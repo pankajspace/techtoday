@@ -5171,6 +5171,8 @@ Class diagrams show structure. **Sequence diagrams** show behaviour over time. E
 
 > **Diagram:** `sequence-checkout-total` — A Sequence Diagram Reads Top to Bottom — Who Calls Whom, in Order. client → total(cart) → Checkout → cost(cart) → ShippingRule → returns 4.80 → Checkout → returns 46.80 → client.
 
+> **Interactive animation:** `sequence-read` — rendered by the page script in the HTML version.
+
 **Interview question**
 
 *Draw the class diagram for this: an Order has one or more OrderLines; each line refers to a Product from the catalogue; an Order is paid with a PaymentMethod, which is either a Card or a Wallet. Then show the code for each relationship.*
@@ -9775,6 +9777,8 @@ Use **both, per operation**. Moving a layer has a cheap and exact inverse, so st
 
 The mechanism is **double dispatch**. Which code runs depends on *two* runtime types: the node's and the visitor's. A method call normally dispatches on one type, the receiver. So `node.accept(v)` dispatches on the node's type, and inside, `v.visit_add(self)` dispatches on the visitor's. This is a deliberate trade, and it has a name: the **expression problem**, which Philip Wadler named in 1998. Object-oriented classes make it easy to add *types* and hard to add *operations*. Visitor makes it easy to add *operations* and hard to add *types*. Real tools pick Visitor when the node types are fixed and the operations keep growing. Python's `ast.NodeVisitor` dispatches to `visit_` plus the class name, and Babel and ESLint plugins are visitors keyed by node type.
 
+> **Diagram:** `visitor-expression-problem` — Visitor Makes a New Operation Cheap and a New Node Type Costly. node types Num, Var, Add, Mul × operations Show, Evaluate → new operation TypeCheck adds one column → new type Neg forces an edit in every visitor.
+
 > **Interactive animation:** `visitor-dispatch` — rendered by the page script in the HTML version.
 
 **Visitor — two operations over one expression tree**
@@ -10119,6 +10123,8 @@ VALUE := number | "string" | true | false
 
 plan == "pro" and (seats > 5 or not trial)   →   And(Cmp(plan == "pro"), Or(Cmp(seats > 5), Not(Cmp(trial == true))))
 ```
+
+> **Diagram:** `interpreter-rule-tree` — A Rule Is a Tree — Each Node Asks Its Children for True or False. `ctx {plan "pro", seats 3, trial false}` → `plan == "pro"` true, `seats > 5` false, `not (trial == true)` true → Or true → And true.
 
 > **Interactive animation:** `interpreter-eval` — rendered by the page script in the HTML version.
 
@@ -10644,6 +10650,8 @@ console.log(String(checkoutTotal(Money.of("80", "GBP"), percentOff(25)))); // 60
 console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
 ```
 
+> **Interactive animation:** `null-object-money` — rendered by the page script in the HTML version.
+
 - **Strength — Null Object removes defensive clutter.** One do-nothing implementation replaces dozens of `None` checks, and the "nothing" case becomes explicit and testable.
 - **Strength — Value Objects make bad states unrepresentable.** Currency mismatches and invalid emails fail at construction, once, instead of everywhere they're used.
 - **Weakness — Null Objects can hide real problems.** A missing configuration that silently becomes a no-op logger means you find out about it during an incident.
@@ -10659,6 +10667,8 @@ Every codebase has to express a missing value. There are four honest ways, and e
 2. **Return `None` or `undefined`** when absence is normal and the caller must decide. Example: `find_user_by_email()`.
 3. **Return a Null Object** when absence is normal and *doing nothing is always right*. Example: `NoDiscount`.
 4. **Return an empty collection** when the answer is a list. Never return `None` instead of `[]`, because every caller will loop over it.
+
+> **Diagram:** `nothing-here-choice` — "Nothing Here" Has Four Honest Answers — Pick by What Absence Means. bug → raise; caller decides → `None`; doing nothing is right → Null Object; list → `[]`.
 
 **Interview question**
 
@@ -11042,6 +11052,8 @@ The **transactional outbox** solves this with one table:
 2. A separate **relay** reads unsent rows, publishes them, and marks them as sent.
 3. If the relay crashes after publishing but before marking, it sends the event again. So delivery is **at least once**, and consumers must ignore repeats (section 13).
 
+> **Diagram:** `outbox-crash-gap` — Save the Order and the Event in One Transaction. publish first or commit first leaves a gap → order and outbox row in one transaction → relay publishes and marks sent.
+
 > **Interactive animation:** `outbox-flow` — rendered by the page script in the HTML version.
 
 **An outbox with a real transaction**
@@ -11310,6 +11322,8 @@ Without an identity map you have **two objects for one row**. Whichever is saved
 In languages with first-class functions, several GoF patterns shrink to a single language feature. This section unpacks the functional *techniques* that replace patterns, and the one architectural idea that matters most. Functions can be passed and returned, so **higher-order functions** replace Strategy, Template Method and Command. **Closures** capture configuration, which replaces small single-method classes. **Partial application** pre-fills arguments, which replaces simple factories. **Composition** builds a function from functions, which replaces Decorator for functions and Chain of Responsibility for pipelines. **Immutability** makes Prototype, Memento and defensive copying largely unnecessary.
 
 The idea with the biggest effect on design is **functional core, imperative shell**, from Gary Bernhardt's 2012 talk *Boundaries*. Put the *decisions* in pure functions: data in, data out, no I/O, no clock, no randomness. Put the *effects* (reading the database, calling APIs, sending email) in a thin outer shell that gathers inputs, calls the core and carries out what it decided. The core can be tested with plain values, millions of cases a second, with no mocks. The shell is so simple that a few integration tests cover it. It's dependency inversion with the dependency removed altogether: the core doesn't call the database through an interface, it never calls it at all.
+
+> **Diagram:** `functional-core-shell` — Decide in a Pure Core — Do the I/O in a Thin Shell Around It. shell reads `trialEnds = 1 Mar` and `today = 28 Feb` → pure `shouldRemind()` returns true → shell sends the email.
 
 > **Analogy** ✂️
 >
@@ -11603,6 +11617,8 @@ An **anti-pattern** is a common response to a recurring problem that *looks* lik
 
 Two heuristics keep you between the extremes. **YAGNI**, "you aren't gonna need it" from Extreme Programming, says don't build for requirements you only imagine. Add the seam when the second case actually arrives. The **rule of three**, which Martin Fowler credits to Don Roberts in *Refactoring*, says the first time you write something, just write it. The second time, you can duplicate it, wincing. The third time, extract the abstraction, because by then you know which parts really vary.
 
+> **Diagram:** `rule-of-three` — Extract the Abstraction on the Third Case, Not the First. CSV: write it → JSON: duplicate it → XML: extract an `Exporter`.
+
 | Anti-pattern | Symptom | Fix |
 | --- | --- | --- |
 | God object | one class that everything imports and every change touches | split by responsibility or actor (section 17) |
@@ -11703,6 +11719,8 @@ export const sendWelcome = (smtp: { send(to: string, body: string): Promise<void
 
 // When SMS genuinely arrives, introduce a Notifier interface THEN, with two real implementations.
 ```
+
+> **Interactive animation:** `remove-layers` — rendered by the page script in the HTML version.
 
 - **Strength — naming anti-patterns speeds up reviews.** "This is speculative generality" is a precise, impersonal comment that points straight at the fix.
 - **Strength — deleting abstractions is cheap.** Inlining an unnecessary layer is usually a safe, mechanical refactoring, and it makes the code smaller.
@@ -12052,6 +12070,8 @@ A refactoring that takes three months can't live on a branch for three months. T
 2. **Branch by abstraction.** Inside one codebase, put an interface in front of the old module and make every caller use it. Build the new module behind the same interface. Switch over with a configuration flag, then delete the old one.
 3. **Compare before you switch.** For a while, run both versions, return the *old* answer, and log every difference. The log tells you when the new one is ready.
 
+> **Diagram:** `strangler-fig-stages` — Strangler Fig — Move One Feature at a Time Behind a Router. all features on the old system → payments moved to the new one → all moved, old system deleted.
+
 Both start with a pattern from this course: a **Facade** in the first case, and an **Adapter** or **Strategy** in the second. The pattern is a temporary tool here, and the last step is to remove what you no longer need.
 
 **Interview question**
@@ -12234,6 +12254,8 @@ When it no longer hides any **variation**. Typical cases: a Strategy with one st
 Michael Feathers defines a **seam** as *a place where you can alter behaviour in your program without editing in that place*. Testability is mostly a question of seams. If a class creates its own database client, reads the system clock and calls a vendor SDK directly, there's no way to run it in a test without the real database, the real time and the real vendor. Patterns are, among other things, a catalogue of seams. **Dependency injection**, **Strategy**, **Adapter**, **Factory** and **Observer** each create one. **Singleton**, static method calls, `new` inside constructors, and hidden reads of the clock or a random generator destroy them.
 
 When a seam exists, a test puts a **test double** in it. Gerard Meszaros's *xUnit Test Patterns* (2007) named five kinds, and using the right word avoids a lot of confusion. A **dummy** is passed in but never used, only to fill a parameter. A **stub** returns canned answers, like a fixed clock. A **spy** records how it was called, so the test can assert on it afterwards. A **mock** is created with expectations about the calls it should receive, and fails if they don't happen. A **fake** is a working, simplified implementation, like an in-memory repository. Meszaros also described the **Humble Object** pattern: when something is hard to test, like a UI widget, an HTTP handler or a cron entry point, move the logic out into a plain object, and leave the hard-to-test part so thin it barely needs tests. That's functional core, imperative shell (section 34) seen from the testing side.
+
+> **Diagram:** `seams-swap-doubles` — A Seam Lets a Test Swap Every Outside Part — the Class Is Unchanged. `TrialReminder` takes users, mailer, clock, audit_log → production passes real parts, the test passes a fake, spy, stub and dummy.
 
 **The five test doubles, in one test file**
 
@@ -12803,6 +12825,10 @@ Whether it is an interview or a planning meeting, the same order works. The patt
 4. **Put a seam at that point,** and name the pattern together with its roles: "`Resizer` is the Strategy, and `UploadJob` is the Context."
 5. **Walk through one change** to prove it. "To add WebP we write one class and add one line. Nothing else is edited."
 6. **Say what it costs, and what you left out.** "There's one more file to open. I didn't add a plugin system, because nobody has asked for one."
+
+> **Diagram:** `design-question-order` — In a Design Question, the Pattern Comes Fourth, Not First. restate → list changes → simplest version → seam and pattern name → walk a change → say the cost.
+
+> **Interactive animation:** `design-walkthrough` — rendered by the page script in the HTML version.
 
 <a id="39-5-what-to-draw-for-each-kind-of-problem"></a>
 

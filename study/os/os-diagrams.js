@@ -791,6 +791,161 @@
             arr(446, 102, 446, 164, "g") + arr(618, 102, 618, 164, "g") +
             mid(532, 242, "each core keeps its own line", "g"),
         "The unit of sharing is the 64-byte line, not the variable: pad hot per-thread data", "a"),
+
+        /* ---- 36. IPC ---- */
+        "ipc-pipe-vs-shm": diagram("A Pipe Copies the Data Twice, Shared Memory Not at All", 316, () =>
+            panel(20, 14, 335, 248, "pipe: through the kernel", "b") + panel(365, 14, 335, 248, "shared memory: one frame", "g") +
+            card2(36, 60, 130, 46, "process A", "write()", "a") + card2(209, 60, 130, 46, "process B", "read()", "a") +
+            card2(92, 170, 190, 48, "kernel buffer", "64 KB, blocks when full", "p") +
+            arr(101, 106, 140, 166, "a") + note(46, 146, "copy 1", "a") +
+            arr(234, 166, 273, 110, "a") + note(266, 146, "copy 2", "a") +
+            mid(187, 244, "syscalls, and the kernel syncs", "b") +
+            card2(381, 60, 130, 46, "process A", "buf[0] = 7", "a") + card2(554, 60, 130, 46, "process B", "reads 7", "g") +
+            card2(437, 170, 190, 48, "same physical frame", "mapped into both", "g") +
+            arr(446, 106, 490, 166, "g") + arr(575, 166, 619, 110, "g") +
+            mid(532, 134, "no syscall", "g") + mid(532, 148, "no copy", "g") +
+            mid(532, 244, "you add the lock yourself", "r"),
+        "Pipe: 2 copies with sync built in. Shared memory: 0 copies, and the sync is your job", "a"),
+
+        /* ---- 37. Signals ---- */
+        "signal-handler-sets-flag": diagram("The Handler Only Sets a Flag, the Main Loop Does the Work", 330, () =>
+            panel(20, 14, 180, 260, "kernel", "p") + panel(215, 14, 230, 260, "main loop", "b") + panel(460, 14, 240, 260, "on_term handler", "a") +
+            card2(230, 56, 200, 42, "stop == 0", "working, inside malloc", "b") +
+            card2(34, 112, 152, 42, "SIGTERM (15)", "arrives any time", "p") +
+            card2(475, 112, 210, 42, "stop = 1", "no printf, no malloc", "a") +
+            card2(230, 168, 200, 42, "resumes where it was", "malloc finishes", "b") +
+            card2(230, 220, 200, 42, "sees stop == 1", "flush, close, exit 0", "g") +
+            arr(186, 133, 471, 133, "p") + mid(322, 126, "interrupt", "p") +
+            curve("M 580 154 C 580 189, 520 189, 434 189", "a") + note(588, 180, "return", "a") +
+            arr(330, 210, 330, 216, "g"),
+        "SIGKILL (9) never runs a handler, so cleanup is only possible on SIGTERM", "a"),
+
+        /* ---- 38. Descriptors ---- */
+        "fd-open-file-inode": diagram("Descriptors Point at Open File Entries, Which Point at Inodes", 318, () =>
+            note(40, 26, "per process: fd table", "b") + note(255, 26, "system-wide: open files", "a") + note(520, 26, "inode table", "g") +
+            card(40, 40, 110, 34, "fd 0", "b") + card(40, 106, 110, 34, "fd 1", "a") + card(40, 148, 110, 34, "fd 2", "a") + card(40, 214, 110, 34, "fd 3", "b") +
+            card2(255, 36, 180, 46, "offset 0", "O_RDONLY", "b") +
+            card2(255, 120, 180, 48, "offset 4096", "O_WRONLY, refcount 2", "a") +
+            card2(255, 208, 180, 46, "offset 0", "O_RDONLY", "b") +
+            card2(520, 36, 170, 46, "inode 12", "the tty", "g") +
+            card2(520, 156, 170, 56, "inode 8421", "size, mode, blocks", "g") +
+            arr(150, 57, 251, 59, "b") + arr(150, 123, 251, 138, "a") + arr(150, 165, 251, 150, "a") + arr(150, 231, 251, 231, "b") +
+            arr(435, 59, 516, 59, "b") + arr(435, 144, 516, 172, "a") + arr(435, 231, 516, 196, "b"),
+        "dup2 shares one entry and its offset. open() twice makes two offsets on one inode", "a"),
+
+        /* ---- 39. File system layout ---- */
+        "fs-layout-path-walk": diagram("Opening /home/pankaj/notes.txt Takes 8 Cold Disk Reads", 318, () =>
+            note(22, 24, "one disk, numbered blocks") +
+            card2(20, 34, 80, 52, "boot", "block", "s") + card2(106, 34, 120, 52, "super block", "sizes, counts", "p") +
+            card2(232, 34, 130, 52, "bitmaps", "free inodes, blocks", "p") + card2(368, 34, 140, 52, "inode table", "1 per file", "a") +
+            card2(514, 34, 186, 52, "data blocks", "files + directories", "b") +
+            ["/", "home", "pankaj", "notes.txt"].map((n, i) => {
+                const x = 20 + i * 176;
+                return mid(x + 72, 124, n, "w", 11) + card(x, 134, 144, 34, `${2 * i + 1}. read inode`, "a", 10.8) +
+                    card(x, 190, 144, 34, i < 3 ? `${2 * i + 2}. read entries` : "8. read data", i < 3 ? "b" : "g", 10.8) +
+                    arr(x + 72, 168, x + 72, 186, "a") + (i < 3 ? arr(x + 144, 207, x + 172, 155, "s") : "");
+            }).join("") +
+            mid(360, 250, "each directory's entries give the next inode number", ""),
+        "4 names x 2 reads = 8 reads for one byte: this is why the dentry cache exists", "a"),
+
+        /* ---- 40. Journalling ---- */
+        "journal-commit-point": diagram("The Commit Record Decides What a Crash Leaves Behind", 300, () =>
+            card2(20, 40, 130, 52, "1. data", "to its block", "b") +
+            card2(188, 40, 130, 52, "2. journal", "new inode + bitmap", "p") +
+            card2(356, 40, 130, 52, "3. commit", "record written", "a") +
+            card2(524, 40, 176, 52, "4. checkpoint", "update real inode, bitmap", "g") +
+            arr(150, 66, 184, 66) + arr(318, 66, 352, 66) + arr(486, 66, 520, 66, "a") +
+            seg(421, 98, 421, 228, "a", "5 4", 2) +
+            box(20, 122, 386, 100, "r", 9) + mid(213, 148, "crash before the commit", "r", 11.4) +
+            mid(213, 172, "transaction is ignored", "w") + mid(213, 192, "the append is lost, the file system is consistent", "") +
+            box(436, 122, 264, 100, "g", 9) + mid(568, 148, "crash after the commit", "g", 11.4) +
+            mid(568, 172, "journal is replayed", "w") + mid(568, 192, "the append survives", ""),
+        "Ordered mode: data first, then metadata through the journal. Replay time follows journal size", "a"),
+
+        /* ---- 41. Zero-copy ---- */
+        "zero-copy-sendfile": diagram("sendfile Skips the Trip Through Your Program", 306, () => {
+            const stage = (x, y, l, k) => card(x, y, 108, 38, l, k, 10.6);
+            return note(22, 28, "read + write: 2 CPU copies, 2 syscalls per chunk", "r") +
+                stage(20, 40, "disk", "s") + stage(167, 40, "page cache", "b") + stage(314, 40, "your buffer", "r") + stage(461, 40, "socket buf", "b") + stage(592, 40, "NIC", "s") +
+                arr(128, 59, 163, 59) + mid(147, 96, "DMA") + arr(275, 59, 310, 59, "r") + mid(294, 96, "CPU", "r") +
+                arr(422, 59, 457, 59, "r") + mid(441, 96, "CPU", "r") + arr(569, 59, 588, 59) + mid(580, 96, "DMA") +
+                note(22, 156, "sendfile: 0 CPU copies, 1 syscall", "g") +
+                stage(20, 168, "disk", "s") + stage(167, 168, "page cache", "g") + stage(592, 168, "NIC", "g") +
+                arr(128, 187, 163, 187) + mid(147, 224, "DMA") + arr(275, 187, 588, 187, "g") + mid(431, 178, "DMA straight out", "g") +
+                mid(431, 214, "your program never sees the bytes", "");
+        }, "Zero-copy works only if nobody must change the bytes: user-space TLS brings copies back", "a"),
+
+        /* ---- 42. SSDs and RAID ---- */
+        "ssd-write-elsewhere": diagram("An SSD Never Overwrites: It Writes Elsewhere and Remaps", 310, () =>
+            card2(20, 108, 150, 52, "write logical 7", "new data B", "a") +
+            card2(212, 108, 150, 52, "translation layer", "7 -> page 3", "p") +
+            panel(420, 14, 280, 244, "one flash block", "s") +
+            card2(450, 58, 220, 40, "page 0", "other live data", "b") +
+            card2(450, 106, 220, 40, "page 1: old A", "marked invalid", "r") +
+            card2(450, 154, 220, 40, "page 2", "other live data", "b") +
+            card2(450, 202, 220, 40, "page 3: new B", "was empty", "g") +
+            arr(170, 134, 208, 134, "a") +
+            curve("M 287 160 C 287 222, 360 222, 446 222", "g") + note(228, 214, "7 now here", "g") +
+            curve("M 362 126 L 446 126", "r", "5 4") + mid(392, 118, "was", "r"),
+        "Pages are written, only whole blocks are erased: garbage collection cleans up later", "a"),
+
+        "raid5-xor-rebuild": diagram("RAID 5 Rebuilds a Dead Disk by XOR of the Others", 296, () =>
+            card2(30, 40, 140, 56, "disk 0", "1011", "b") + card2(200, 40, 140, 56, "disk 1: dead", "was 0110", "r") +
+            card2(370, 40, 140, 56, "disk 2", "1100", "b") + card2(550, 40, 140, 56, "parity", "0001", "p") +
+            mid(360, 24, "parity = 1011 XOR 0110 XOR 1100 = 0001") +
+            card(230, 160, 260, 40, "1011 XOR 1100 XOR 0001", "p") + card2(550, 154, 140, 52, "rebuilt disk 1", "0110", "g") +
+            arr(100, 96, 250, 156, "a") + arr(440, 96, 400, 156, "a") + arr(620, 96, 470, 156, "a") +
+            arr(490, 180, 546, 180, "g") +
+            mid(360, 232, "a second dead disk before the rebuild ends: data is lost", "r"),
+        "One parity disk's worth of space survives one failure. RAID is still not a backup", "a"),
+
+        /* ---- 43. Protection ---- */
+        "defence-layers-attacks": diagram("A Hijacked Web Server Hits a Different Wall for Each Move", 334, () =>
+            note(22, 22, "what the attacker tries", "r") + note(420, 22, "layer that says no", "g") +
+            [["run a privileged instruction", "privilege rings", "CPU traps to the kernel"],
+                ["run code injected on the stack", "page permissions (NX)", "stack is not executable"],
+                ["read /etc/shadow", "users and file modes", "not the owner"],
+                ["load a kernel module", "capabilities", "only CAP_NET_BIND_SERVICE"],
+                ["call execve to start a shell", "seccomp", "syscall not on the list"]].map(([a, l, why], i) => {
+                const y = 32 + i * 50;
+                return card(20, y, 290, 40, a, "r", 11) + arr(310, y + 20, 416, y + 20, "a") + card2(420, y, 280, 40, l, why, "g");
+            }).join(""),
+        "No single layer is enough: stack them, so one bug does not give the whole machine", "a"),
+
+        /* ---- 44. VMs and containers ---- */
+        "vm-vs-container": diagram("A VM Brings Its Own Kernel, a Container Borrows the Host's", 322, () =>
+            panel(20, 14, 335, 250, "two virtual machines", "p") + panel(365, 14, 335, 250, "two containers", "g") +
+            card(36, 58, 146, 36, "app A", "b") + card(193, 58, 146, 36, "app B", "b") +
+            card(36, 106, 146, 36, "guest kernel", "a") + card(193, 106, 146, 36, "guest kernel", "a") +
+            card2(36, 158, 303, 42, "hypervisor", "VT-x / AMD-V guest mode", "p") +
+            card(36, 212, 303, 36, "hardware", "s") +
+            card(381, 58, 146, 36, "process A", "b") + card(538, 58, 146, 36, "process B", "b") +
+            card2(381, 106, 146, 40, "namespaces", "cgroups", "g") + card2(538, 106, 146, 40, "namespaces", "cgroups", "g") +
+            card2(381, 158, 303, 42, "one shared host kernel", "all syscalls land here", "a") +
+            card(381, 212, 303, 36, "hardware", "s"),
+        "A container is an ordinary process: lighter than a VM, but a weaker isolation boundary", "a"),
+
+        /* ---- 45. Performance ---- */
+        "slow-cpu-high-or-low": diagram("Slow? First Ask Whether the CPU Is Busy or Waiting", 310, () =>
+            card2(265, 20, 190, 46, "it is slow", "mpstat, top -H", "a") +
+            arr(300, 66, 190, 110, "a") + note(170, 90, "CPU high", "a") +
+            arr(420, 66, 530, 110, "a") + note(492, 90, "CPU low", "a") +
+            card2(80, 114, 200, 46, "compute-bound", "it is running", "p") + card2(440, 114, 200, 46, "blocked", "it is waiting", "p") +
+            arr(180, 160, 180, 186, "g") + arr(540, 160, 540, 186, "g") +
+            card2(60, 190, 240, 52, "profile the code", "perf record, flame graph", "g") +
+            card2(420, 190, 240, 52, "find what it waits on", "off-CPU profile, strace", "g") +
+        "A CPU profiler shows nothing useful for a process that is asleep", "a"),
+
+        /* ---- 47. Three moves ---- */
+        "three-os-moves": diagram("Most OS Mechanisms Are One of Three Moves", 290, () =>
+            [["add indirection", "page tables, VFS, FTL", "relocate, share, protect", "a lookup", "b"],
+                ["cache it", "TLB, page cache", "orders of magnitude faster", "stale copies", "p"],
+                ["do it lazily", "demand paging, COW", "skip unused work", "a late spike", "a"]].map(([m, eg, buy, bill, k], i) => {
+                const x = 20 + i * 232;
+                return panel(x, 14, 216, 222, m, k) + mid(x + 108, 66, "for example") + mid(x + 108, 84, eg, "w") +
+                    card2(x + 14, 104, 188, 52, "you get", buy, "g") + card2(x + 14, 168, 188, 52, "you pay", bill, "r");
+            }).join(""),
+        "Meet a new mechanism: ask which move it is, then ask what it costs", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

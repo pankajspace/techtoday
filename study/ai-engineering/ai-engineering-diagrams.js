@@ -360,7 +360,227 @@
             s += note(20, 140, "Static part first", "g") + note(20, 174, "request 1", "w") + note(20, 214, "request 2", "w");
             s += row(154, [[190, "system prompt", "s"], [190, "policy docs", "s"], [110, "time 10:01", "a"], [80, "question", "a"]]);
             return s + row(194, [[190, "cache hit", "g"], [190, "cache hit", "g"], [110, "time 10:02", "a"], [80, "question", "a"]]);
-        }, "Order the prompt: static first, changing last", "g")
+        }, "Order the prompt: static first, changing last", "g"),
+
+        "injection-capability": diagram("One Poisoned Page — the Tool List Decides the Damage", 318, () => {
+            let s = card(150, 14, 420, 32, "page text: …forward the finance folder to X…", "r", 10.8);
+            const side = (x, title, k, tools, out, sub) => panel(x, 72, 336, 188, title, k) +
+                mid(x + 168, 122, "one token sequence: your task + the page") +
+                card(x + 22, 134, 292, 34, tools, k === "r" ? "a" : "b", 10.8) + arr(x + 168, 170, x + 168, 192, k) +
+                card2(x + 22, 196, 292, 46, out, sub, k);
+            s += arr(250, 48, 190, 68, "r") + arr(470, 48, 530, 68, "r");
+            s += side(18, "PROMPT SAYS \"IGNORE COMMANDS\"", "r", "tools: read_page, send_email", "send_email(X) runs", "data leaves, cannot be undone");
+            return s + side(366, "NO SEND TOOL", "g", "tools: read_page", "there is nothing to call", "the worst case is a bad summary");
+        }, "A prompt rule can be talked around  •  A tool that does not exist cannot be called", "p"),
+
+        "model-funnel": diagram("Benchmarks Shortlist, Your Own Eval Set Decides", 290, () => {
+            const rows = [[20, 440, "about 20 models", "b", "public benchmarks", "narrow the list"], [100, 280, "about 4 candidates", "a", "your limits", "privacy, speed, budget"], [180, 180, "1 model", "g", "30–50 of your cases", "score, p95 latency, cost"]];
+            let s = "";
+            rows.forEach(([y, w, l, k, how, sub], i) => {
+                s += card(250 - w / 2, y, w, 40, l, k, 12);
+                if (i) s += arr(250, y - 38, 250, y - 4, "s") + note(268, y - 24, how, "p", "start", 11) + note(268, y - 10, sub, "", "start", 9.8);
+            });
+            return s + note(500, 36, "not enough alone:", "r") + note(500, 52, "leaked test items,", "") + note(500, 66, "scores within noise,", "") + note(500, 80, "a different domain", "");
+        }, "A leaderboard rank says little about your tickets  •  Re-run your set when models change", "p"),
+
+        "pretokenize-merge": diagram("Cut Into Pieces First, Then Merge Bytes — Nothing Is Unknown", 292, () => {
+            let s = card(230, 14, 260, 34, "\"I can't zxqv\"", "b", 12);
+            s += arr(360, 50, 360, 70, "p") + note(374, 64, "regex cuts at spaces and '", "p");
+            const cols = [["\"I\"", "49", "1 token", "g"], ["\"·can\"", "20 63 61 6E", "1 token", "g"], ["\"'t\"", "27 74", "1 token", "g"], ["\"·zxqv\"", "20 7A 78 71 76", "about 3 tokens", "a"]];
+            cols.forEach(([p, bytes, out, k], i) => {
+                const x = 112 + i * 148;
+                s += card(x, 74, 136, 32, p, "b") + arr(x + 68, 108, x + 68, 126, "s") + card(x, 130, 136, 32, bytes, "s", 10.2) + arr(x + 68, 164, x + 68, 182, "p") + card(x, 186, 136, 32, out, k);
+            });
+            return s + note(20, 94, "pieces") + note(20, 150, "UTF-8 bytes") + note(20, 206, "after merges") + mid(350, 238, "· marks a space: it stays glued to the word that follows");
+        }, "Common text merges into few tokens  •  Rare text breaks into many, but never fails", "p"),
+
+        "training-stages": diagram("Each Training Stage Leaves a Habit You Can See", 304, () => {
+            const rows = [["Pre-training", "next-token prediction", "knows a lot, only continues text", "b"], ["SFT", "instruction + ideal answer", "answers like an assistant", "b"], ["RLHF / DPO", "people rank two answers", "agrees, rambles, over-refuses", "r"], ["RL, verifiable", "tests or exact answers", "thinks before it answers", "g"]];
+            let s = mid(100, 22, "stage") + mid(332, 22, "learns from") + mid(584, 22, "what you notice");
+            rows.forEach(([a, b, c, k], i) => {
+                const y = 32 + i * 54;
+                s += card(20, y, 160, 36, a, "a") + arr(182, y + 18, 214, y + 18, "s") + card(218, y, 228, 36, b, "p", 10.8) + arr(448, y + 18, 466, y + 18, "s") + card(470, y, 230, 36, c, k, 10.6);
+                if (i < 3) s += arr(100, y + 38, 100, y + 50, "a");
+            });
+            return s;
+        }, "A reward is a proxy  •  The model learns whatever scores, including the wrong habits", "p"),
+
+        "image-to-tokens": diagram("An Image Becomes Input Tokens Next to Your Text", 288, () => {
+            let s = card2(20, 38, 120, 60, "invoice.png", "one page", "b") + arr(142, 68, 172, 68, "s");
+            s += note(176, 26, "patches");
+            for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) s += box(176 + c * 28, 38 + r * 21, 24, 17, "b", 3, 1.2);
+            s += arr(262, 68, 296, 68, "s") + card2(300, 38, 140, 60, "vision encoder", "+ projection", "p") + arr(442, 68, 476, 68, "p") + card2(480, 38, 220, 60, "image tokens", "about 1,500 – 5,000", "a");
+            s += card(20, 140, 260, 36, "\"What is the total?\"", "b") + arr(282, 158, 316, 158, "s") + card(320, 140, 120, 36, "text tokens", "b");
+            s += note(20, 206, "one sequence the model reads:", "w") + bar(232, 190, 340, 28, "a", "image tokens") + bar(576, 190, 124, 28, "b", "text tokens");
+            return s + arr(590, 100, 500, 186, "a") + arr(380, 178, 600, 188, "b");
+        }, "Every pixel you send is billed as input  •  Check extracted totals in code", "p"),
+
+        "thinking-output-limit": diagram("Thinking Spends the Same Output Limit as the Answer", 236, () => {
+            let s = note(20, 40, "limit 500", "w") + bar(130, 22, 140, 30, "p", "thinking: 500") + note(282, 41, "answer: nothing  →  finish reason \"length\"", "r");
+            s += seg(270, 16, 270, 60, "r", "4 3") + mid(270, 74, "limit hit", "r");
+            s += note(20, 122, "limit 4,000", "w") + bar(130, 104, 140, 30, "p", "thinking: 500") + bar(274, 104, 90, 30, "g", "answer: 300") + box(368, 104, 312, 30, "s", 4, 1) + mid(524, 123, "unused, not billed");
+            return s + mid(360, 168, "example: the same request needs about 500 thinking + 300 answer tokens");
+        }, "Set the limit for thinking plus answer, and check the finish reason", "p"),
+
+        "prompt-altitude": diagram("Prompt Altitude — Between Micro-Rules and Vague Wishes", 278, () => {
+            const col = (x, k, head, l1, l2, res) => panel(x, 14, 220, 206, head, k) + card(x + 12, 56, 196, 34, l1, k, 10.2) + card(x + 12, 96, 196, 34, l2, k, 10.2) + mid(x + 110, 164, res[0], k) + mid(x + 110, 182, res[1], k) + mid(x + 110, 200, res[2], k);
+            return col(18, "r", "TOO LOW", "if refund and EU and…", "but if VIP then never…", ["rules contradict,", "a new case", "breaks them"]) +
+                col(250, "g", "RIGHT", "goal + key constraints", "+ rule per seen failure", ["short, tested,", "handles cases", "you did not list"]) +
+                col(482, "r", "TOO HIGH", "be accurate, helpful", "and concise", ["the model must guess", "what you mean", "by all three"]);
+        }, "Start short  •  Run the evals  •  Add a rule only for a failure you have seen", "p"),
+
+        "logit-mask": diagram("Illegal Tokens Are Removed Before the Pick", 292, () => {
+            const t = [["{", "1.8", "1.8", "g"], ["Sure", "3.2", "-∞", "r"], ["\"queue\"", "0.5", "-∞", "s"], ["123", "-1.0", "-∞", "s"]];
+            let s = mid(96, 24, "token") + mid(230, 24, "model score") + mid(444, 24, "grammar: only { may start") + mid(628, 24, "after mask");
+            t.forEach(([w, z, m, k], i) => {
+                const y = 36 + i * 46;
+                s += card(36, y, 120, 34, w, k) + card(180, y, 100, 34, z, i === 1 ? "a" : "b") + arr(282, y + 17, 354, y + 17, "s") + card(358, y, 172, 34, i ? "illegal" : "legal", i ? "r" : "g") + arr(532, y + 17, 574, y + 17, i ? "s" : "g") + card(578, y, 100, 34, m, i ? "s" : "g");
+            });
+            return s + mid(360, 232, "\"Sure\" scored highest, but it can never be picked. The model writes {", "w");
+        }, "The mask guarantees the format  •  It does not make the values true", "p"),
+
+        "vector-memory": diagram("10 Million Vectors — Bytes per Number Set the RAM", 282, () => {
+            const rows = [["float32, 1,536 dims", 61.44, "r", ""], ["int8, 1,536 dims", 15.36, "a", "4× smaller"], ["int8, 512 dims", 5.12, "g", "12× smaller"], ["binary, 1,536 dims", 1.92, "g", "32× smaller"]];
+            let s = mid(360, 22, "vectors × dimensions × bytes per number", "p", 11);
+            rows.forEach(([l, gb, k, x], i) => {
+                const y = 36 + i * 44, w = Math.round(gb * 6.6);
+                s += note(20, y + 20, l, "w") + bar(184, y, w, 30, k, "") + note(194 + w, y + 20, `${gb} GB`, k, "start", 11.4) + note(700, y + 20, x, "", "end");
+            });
+            return s + mid(360, 222, "add about 1–3 GB for the HNSW graph links (100–300 bytes per vector)");
+        }, "Search on small vectors in RAM, then re-score the top 100 with full ones from disk", "p"),
+
+        "rrf-fusion": diagram("RRF Adds Ranks — Good in Both Lists Beats First in One", 312, () => {
+            const list = (y, title, k, a, b) => note(20, y + 4, title, k) + card(20, y + 14, 196, 30, a, k, 10.4) + card(20, y + 48, 196, 30, b, k, 10.4);
+            let s = list(22, "BM25 (exact words)", "a", "1. E1042 log", "2. Fix update crash");
+            s += list(138, "vector (meaning)", "p", "1. Fix update crash", "2. App freezes");
+            s += arr(218, 86, 270, 106, "a") + arr(218, 167, 270, 126, "p");
+            s += card2(274, 90, 120, 56, "RRF", "1 / (60 + rank)", "p") + arr(396, 118, 428, 118, "g");
+            s += note(432, 40, "fused result", "g");
+            s += card2(432, 50, 268, 48, "Fix update crash", "1/62 + 1/61 = 0.0325", "g") + card2(432, 106, 268, 48, "E1042 log", "1/61 = 0.0164", "b") + card2(432, 164, 268, 48, "App freezes", "1/62 = 0.0161", "b");
+            return s + mid(360, 248, "tenant / ACL filter runs inside BOTH searches, before any ranking", "r");
+        }, "Ranks can be added  •  Raw BM25 and cosine scores are on different scales", "p"),
+
+        "query-rewrite": diagram("Rewrite the Follow-up Before You Search", 304, () => {
+            let s = card2(20, 30, 190, 48, "does it cover mine?", "raw message", "b") + arr(212, 54, 250, 54, "a");
+            s += card2(254, 30, 170, 48, "history or pronoun?", "cheap check", "p") + arr(426, 54, 500, 54, "a") + mid(462, 44, "yes", "a");
+            s += card2(504, 30, 196, 48, "rewrite call", "uses chat history", "a");
+            s += arr(339, 80, 339, 186, "s", "5 4") + note(330, 118, "no: first turn,", "", "end") + note(330, 133, "no pronoun", "", "end");
+            s += arr(602, 80, 602, 116, "a");
+            s += card2(392, 120, 308, 48, "does the 30-day warranty cover", "damaged headphones?", "g") + arr(546, 170, 546, 186, "g");
+            s += card(254, 190, 446, 36, "retriever", "b") + note(20, 204, "log both the raw and", "w") + note(20, 220, "the rewritten query", "w");
+            return s + mid(477, 246, "skipping saves about 150 – 300 ms");
+        }, "The retriever sees only the query text  •  So the query must stand on its own", "p"),
+
+        "refusal-gate-edges": diagram("The Top Score Decides: Refuse, or Put the Best at the Edges", 310, () => {
+            let s = note(20, 26, "in scope: top score 0.91 passes the gate (threshold 0.40)", "g");
+            s += note(20, 48, "rank after rerank:") + cells(["#1", "#2", "#3", "#4", "#5"], 170, 34, 74, { k: "b", hl: { 0: "g", 1: "a" }, h: 30 });
+            s += arr(352, 68, 352, 90, "p") + mid(440, 84, "reorder", "p");
+            s += note(20, 116, "order in <sources>:") + cells(["#1", "#3", "#4", "#5", "#2"], 170, 98, 74, { k: "s", hl: { 0: "g", 4: "a" }, h: 30 });
+            s += mid(204, 144, "start", "g") + mid(500, 144, "end", "a") + note(560, 110, "weakest sit", "") + note(560, 126, "in the middle", "");
+            s += seg(20, 160, 700, 160, "s", "4 4");
+            s += note(20, 182, "out of scope: top score 0.08", "r");
+            s += card2(20, 196, 190, 48, "top score 0.08", "below 0.40", "r") + arr(212, 220, 270, 220, "r") + card2(274, 196, 170, 48, "refusal gate", "stop here", "a");
+            s += arr(446, 220, 504, 220, "r") + card2(508, 196, 192, 48, "I don't have that", "no LLM call", "g");
+            return s;
+        }, "Calibrate the threshold on your own data  •  Scores here are examples", "p"),
+
+        "route-by-question": diagram("The Shape of the Question Picks the Retriever", 312, () => {
+            let s = card2(20, 106, 120, 50, "Router", "what shape?", "p");
+            const r = [["\"what does the policy say?\"", "lookup", "Hybrid RAG", "top chunks", "b"],
+                ["\"total refunds by region?\"", "count / sum", "Text-to-SQL", "read-only view", "g"],
+                ["\"who depends on Supplier Y?\"", "multi-hop links", "GraphRAG", "entities + edges", "a"],
+                ["\"research this and compare\"", "open-ended", "Agentic RAG", "tools + step cap", "p"]];
+            s += mid(311, 20, "question") + mid(597, 20, "route");
+            r.forEach(([q, why, to, how, k], i) => {
+                const y = 30 + i * 52;
+                s += arr(142, 131, 186, y + 21, k) + card2(190, y, 242, 42, q, why, k) + arr(434, y + 21, 492, y + 21, k) + card2(496, y, 202, 42, to, how, k);
+            });
+            return s + mid(360, 250, "whole corpus is small (~80k tokens)? skip retrieval: cache it in the prompt", "w");
+        }, "Top-5 chunks can never compute SUM() over 50,000 rows", "r"),
+
+        "stop-guards": diagram("Six Stop Conditions, Six Different Failures", 322, () => {
+            let s = mid(98, 24, "after every step", "w") + card2(24, 126, 148, 56, "Agent step", "think, act, observe", "p");
+            const g = [["no tool_calls", "the answer is ready", "g"],
+                ["step cap: 20 steps", "endless loop", "r"],
+                ["token budget: 100k", "expensive loop", "r"],
+                ["deadline: 120 s", "hanging API", "r"],
+                ["same call 3 times", "stuck agent", "r"],
+                ["give_up(reason)", "would fake success", "a"]];
+            s += mid(378, 24, "stop when") + mid(603, 24, "it catches");
+            g.forEach(([c, w, k], i) => {
+                const y = 34 + i * 40;
+                s += arr(174, 154, 268, y + 16, k) + card(272, y, 212, 32, c, k, 11) + arr(486, y + 16, 506, y + 16, k) + card(510, y, 188, 32, w, k, 10.8);
+            });
+            return s;
+        }, "None fired? Run the next step  •  Limits shown are example values", "p"),
+
+        "hitl-gate": diagram("The Reviewer Sees the Real Call — and Silence Means No", 308, () => {
+            let s = card2(20, 84, 130, 56, "Agent", "wants a refund", "p") + arr(152, 112, 186, 112, "a");
+            s += panel(190, 20, 270, 186, "APPROVAL CARD", "a");
+            s += card(202, 62, 246, 34, "refund(order=\"A-4471\",", "a", 11) + card(202, 100, 246, 34, "amount=\"$82.10\")", "a", 11);
+            s += mid(325, 162, "evidence attached:", "w") + mid(325, 182, "order, photo, policy line");
+            const o = [[24, "approve", "run the refund", "g"], [94, "reject + reason", "agent adapts", "r"], [164, "no answer in time", "expires, not run", "s"]];
+            o.forEach(([y, l, res, k]) => { s += arr(462, 112, 524, y + 24, k) + card2(528, y, 172, 48, l, res, k); });
+            s += curve("M 702 118 L 713 118 L 713 228 L 85 228 L 85 144", "r", "5 4") + mid(345, 248, "the rejection reason goes back to the agent", "r");
+            return s;
+        }, "Log every approval and rejection  •  Rejections are your best eval cases", "p"),
+
+        "holdout-gate": diagram("A Prompt Edit Must Win on Cases the Optimiser Never Saw", 300, () => {
+            let s = mid(94, 24, "optimiser proposes") + mid(294, 24, "training evals") + mid(468, 24, "held-out evals") + mid(630, 24, "decision");
+            const row = (y, name, train, hold, k, res, sub) => card2(24, y, 140, 52, name, "a prompt edit", "p") + arr(166, y + 26, 220, y + 26, "s") +
+                card2(224, y, 140, 52, train, "seen by it", "b") + arr(366, y + 26, 396, y + 26, "s") +
+                card2(400, y, 136, 52, hold, "never seen", k) + arr(538, y + 26, 560, y + 26, k) + card2(564, y, 134, 52, res, sub, k);
+            s += row(40, "candidate A", "70% → 92%", "71% → 69%", "r", "reject", "overfit");
+            s += row(116, "candidate B", "70% → 85%", "71% → 83%", "g", "human review", "then promote");
+            s += mid(360, 204, "A looks better on training data, but it only learned the eval fixtures", "r");
+            return s + mid(360, 228, "keep the old prompt (70% / 71%) until a candidate passes both", "w");
+        }, "The same gate applies to saved skills and SOP files: verify, then reuse", "p"),
+
+        "kappa-chance": diagram("80% Agreement Is Only κ = 0.58", 290, () => {
+            const h = [1, 1, 0, 1, 0, 1, 1, 0, 1, 0], j = [1, 1, 0, 1, 1, 1, 1, 0, 0, 0], bad = { 4: "r", 8: "r" };
+            let s = note(24, 55, "human", "w") + cells(h, 100, 36, 46, { k: "b", hl: bad, idx: true, h: 30 });
+            s += note(24, 95, "judge", "w") + cells(j, 100, 76, 46, { k: "b", hl: bad, h: 30 });
+            s += note(576, 55, "2 items differ", "r") + note(576, 73, "(red)", "r") + note(576, 95, "8 of 10 match", "g");
+            s += card2(24, 130, 200, 54, "observed: 0.80", "8 / 10", "b") + card2(260, 130, 200, 54, "by chance: 0.52", "0.6×0.6 + 0.4×0.4", "s") + card2(496, 130, 204, 54, "κ = 0.58", "(0.80−0.52) / (1−0.52)", "r");
+            s += mid(242, 162, "vs", "w", 11) + arr(462, 157, 492, 157, "p");
+            return s + mid(360, 214, "both say \"pass\" 6 times in 10, so much agreement comes for free", "p");
+        }, "Calibration floor is κ ≥ 0.6  •  At 0.58 this judge still needs work", "a"),
+
+        "lora-shapes": diagram("LoRA Freezes the Big Matrix and Trains Two Thin Ones", 300, () => {
+            let s = box(40, 40, 160, 160, "s", 6, 1.6) + mid(120, 112, "W", "w", 16) + mid(120, 134, "4096 × 4096") + mid(120, 218, "frozen: 16,777,216");
+            s += mid(236, 126, "+", "w", 20) + mid(304, 126, "2 ×", "p", 16) + mid(304, 148, "alpha / r = 32 / 16", "p");
+            s += box(380, 40, 34, 160, "a", 4, 1.8) + mid(397, 124, "B", "w", 14) + mid(397, 218, "4096 × 16", "a");
+            s += mid(436, 126, "·", "w", 22);
+            s += box(458, 40, 160, 34, "a", 4, 1.8) + mid(538, 62, "A", "w", 14) + mid(538, 92, "16 × 4096", "a");
+            s += card2(458, 128, 236, 56, "trained: 131,072", "0.78% of W  (r = 16)", "g");
+            return s + mid(360, 240, "QLoRA: store W in 4-bit, keep training A and B in 16-bit", "p");
+        }, "The adapter is small to train and store, and fits only its own base model", "p"),
+
+        "quantized-fit": diagram("A 14B Model on a 24 GB GPU — Precision Decides", 290, () => {
+            const X = 130, u = 17, lim = X + 24 * u;
+            let s = "";
+            [["FP16", 28, "r", "28 GB: does not fit"], ["FP8", 14, "g", "14 GB: fits"], ["4-bit", 7.7, "g", "~7.7 GB: most room"]].forEach(([l, gb, k, t], i) => {
+                const y = 40 + i * 52;
+                s += note(30, y + 22, l, "w", "start", 12) + bar(X, y, gb * u, 34, k, "") + note(i ? X + gb * u + 10 : X + 10, y + 22, t, i ? k : "w", "start", 11.2);
+            });
+            s += seg(lim, 30, lim, 196, "a", "5 4", 2) + mid(lim, 22, "GPU memory: 24 GB", "a");
+            return s + mid(360, 222, "weights only: the KV cache needs the space that is left");
+        }, "Weights ≈ parameters × bytes each: FP16 2, FP8 1, 4-bit about 0.55", "p"),
+
+        "paged-attention": diagram("PagedAttention Hands Out KV Cache One Block at a Time", 306, () => {
+            const row = (y, x, used, total, k) => Array.from({ length: total }, (_, i) => box(x + i * 16, y, 13, 26, i < used ? k : "s", 2, 1.2)).join("");
+            let s = panel(14, 12, 336, 224, "RESERVE THE MAXIMUM", "r") + panel(370, 12, 336, 224, "BLOCKS ON DEMAND", "g");
+            [["req A", 4, "b"], ["req B", 6, "a"], ["req C", 3, "p"]].forEach(([n, used, k], i) => {
+                const y = 56 + i * 38;
+                s += note(30, y + 17, n, "w") + row(y, 78, used, 16, k);
+            });
+            s += mid(182, 190, "48 blocks held, 13 used", "r") + mid(182, 210, "about 73% wasted", "r");
+            let x = 396;
+            [[4, "b"], [6, "a"], [3, "p"]].forEach(([used, k]) => { s += row(56, x, used, used, k); x += used * 16; });
+            s += row(94, 396, 0, 18, "s") + row(132, 396, 0, 17, "s");
+            s += mid(538, 180, "13 blocks held, 35 free for new requests", "g") + mid(538, 200, "waste: only each request's last block");
+            return s + mid(538, 220, "under 4%", "g");
+        }, "Same memory, more requests in one batch  •  Like virtual memory pages", "p")
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -4404,6 +4404,7 @@ console.log("added later:       ", sameShape(a, d));  // added later:        fal
 console.log("after delete:      ", sameShape(b, e));  // after delete:       false
 </code></pre>
 <p>The third line surprises many people: <code>d</code> has the same properties in the same order, but it started its life with only one. A different history means a different plan.</p>
+<div class="cs-diagram" data-cs-diagram="v8-hidden-class-history"></div>
 <ol class="theory-ordered-list"><li><strong>Create objects completely</strong> and always in the same order.</li><li><strong>Do not use <code>delete</code></strong> in hot code. Set the value to <code>undefined</code>, or use a <code>Map</code>.</li><li><strong>Do not mix types</strong> in one field: a number stays a number, and "no value" is <code>null</code> from the start.</li></ol>
 <div class="ascii">Example 1: How many shapes does one place in the code see?
 
@@ -4729,6 +4730,7 @@ const moved = structuredClone(image, { transfer: [image.buffer] });
 console.log("after transfer, sender has", image.byteLength, "bytes, receiver", moved.byteLength);
 // after transfer, sender has 0 bytes, receiver 8000000
 </code></pre>
+<div class="cs-diagram" data-cs-diagram="worker-copy-vs-transfer"></div>
 <pre><code data-lang="javascript">
 // main.js
 const worker = new Worker(new URL("./filter.worker.js", import.meta.url), { type: "module" });
@@ -5236,12 +5238,7 @@ console.log({ inp, delay: from - start, work: to - from, paint: start + inp - to
 <ul class="meta-strip"><li><b>Window</b> <code class="big-o o-ok">Shifts with gaps under 1 s</code></li><li><b>Maximum</b> <code class="big-o o-ok">5 s per window</code></li><li><b>CLS</b> <code class="big-o o-bad">The worst window</code></li><li><b>Fonts</b> <code class="big-o o-great">Adjust the fallback</code></li></ul>
 <p>A page can be open for hours. If all shifts were simply added up, long visits would always look bad. So the shifts are grouped into <strong>session windows</strong>, and the worst window is the CLS.</p>
 <ol class="theory-ordered-list"><li><strong>A window starts</strong> with a shift.</li><li><strong>It goes on</strong> as long as the next shift follows within 1 second.</li><li><strong>It ends after 5 seconds</strong> at the latest.</li><li><strong>CLS = the largest sum</strong> of all windows of the visit.</li></ol>
-<div class="ascii">Example 1: Shifts of one visit
-
-  time (s)   0.4   0.9   1.5          7.0          20.0  20.6
-  score      0.02  0.05  0.03         0.04         0.06  0.02
-             |--- window 1 ---|       | w 2 |      |-- w 3 --|
-                  0.10                  0.04          0.08         CLS = 0.10</div>
+<div class="cs-diagram" data-cs-diagram="cls-session-windows"></div>
 <h4 id="34-cls-depth-how-the-browser-finds-a-shift" class="theory-subheading">How the Browser Finds a Shift<a class="headerlink" href="#34-cls-depth-how-the-browser-finds-a-shift" title="Permanent link">#</a></h4>
 <p>It compares the positions of all visible elements between two frames. Moved by more than a few pixels? Then it counts, except if there was an input within the last 500 ms (<code>hadRecentInput</code>). <code>transform</code> animations do not count.</p>
 <pre><code data-lang="javascript">
@@ -5418,11 +5415,7 @@ addEventListener("visibilitychange", () =&gt; {
     queue.clear();
 });
 </code></pre>
-<div class="ascii">Example 1: The way of one measurement
-
-  browser                      your server                    report
-  observer -&gt; queue  --beacon--&gt; check, shorten, store  ---&gt;  p75 per page type,
-             (on hidden)         raw or as histogram          device, country, release</div>
+<div class="cs-diagram" data-cs-diagram="rum-measure-to-report"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a flight recorder</b><p>It runs all the time, needs little space and nobody notices it. Only after a problem do you read it. It is only useful if it also recorded <em>what</em> the pilots did, not only the height.</p></div></div>
 <div class="viz" data-viz="wp-rum-flow"></div>
 <h4 id="35-rum-fetchlater-let-the-browser-send-it" class="theory-subheading">fetchLater: Let the Browser Send It<a class="headerlink" href="#35-rum-fetchlater-let-the-browser-send-it" title="Permanent link">#</a></h4>
@@ -5745,16 +5738,7 @@ for (const n of [50, 500, 5000]) {
 <p>The <strong>Performance panel</strong> records everything that happens in a page: network, main thread, frames, interactions. It looks confusing at first, because it shows several stories on top of each other. Read it in a fixed order.</p>
 <ol class="theory-ordered-list"><li><strong>Prepare:</strong> incognito window, CPU slowdown, network profile, and record only a few seconds.</li><li><strong>Look at the metrics first:</strong> LCP, INP and CLS with the elements they belong to. The <em>Insights</em> sidebar already names many causes.</li><li><strong>Zoom in on one moment:</strong> the slow click or the time before the LCP.</li><li><strong>Look at the main thread.</strong> Each bar is a function. Its <em>width</em> is time. The bars below it are the functions that it called.</li><li><strong>Ask the wide one:</strong> is the time in the function itself or in those below it?</li></ol>
 <h4 id="37-devtools-self-time-and-total-time" class="theory-subheading">Self Time and Total Time<a class="headerlink" href="#37-devtools-self-time-and-total-time" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: A small flame chart
-
-  0                                                 100 ms
-  |-------------------- onClick 100 ----------------|
-  |---- filter 30 ----|---------- render 65 --------|
-                      |-- createRow 40 --|
-  
-  onClick   total 100, self   5     (calls others, harmless on its own)
-  render    total  65, self  25
-  createRow total  40, self  40     &lt;- the actual work</div>
+<div class="cs-diagram" data-cs-diagram="flame-chart-self-time"></div>
 <ol class="theory-ordered-list"><li><strong>Total time</strong> answers: "What do I save if I do not call this function at all?"</li><li><strong>Self time</strong> answers: "Where is the processor really working?"</li><li><strong>The views below the chart:</strong> <em>Bottom-up</em> sorts by self time, <em>Call tree</em> by total time, <em>Event log</em> by time.</li></ol>
 <h4 id="37-devtools-your-own-marks" class="theory-subheading">Your Own Marks<a class="headerlink" href="#37-devtools-your-own-marks" title="Permanent link">#</a></h4>
 <p>Give the important sections names. They appear in the <em>Timings</em> row, and your monitoring can read them too.</p>
@@ -5917,14 +5901,7 @@ console.log(phases, "INP:", click.paint);  // { 'input delay': 140, processing: 
 <p>In a <strong>single-page app</strong> (SPA) only the first page is a real page load. After that JavaScript changes the URL and exchanges the content. For the visitor it is a new page, for the browser it is still the old one. This is called a <strong>soft navigation</strong>.</p>
 <ol class="theory-ordered-list"><li><strong>LCP is measured only once,</strong> for the first page. The product page after it can take four seconds, and nobody notices.</li><li><strong>INP and CLS collect everything</strong> from the whole visit under the <em>first</em> URL. A slow filter on <code>/search</code> makes <code>/home</code> look bad.</li><li><strong>From version 151 Chrome recognises soft navigations</strong> and reports separate values for them. Since October 2026 Google publishes them as experimental data in CrUX. The official Core Web Vitals have not changed.</li></ol>
 <h4 id="38-soft-navigations-when-is-it-a-soft-navigation" class="theory-subheading">When Is It a Soft Navigation?<a class="headerlink" href="#38-soft-navigations-when-is-it-a-soft-navigation" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Three conditions, all from one interaction
-
-  1. the visitor does something        click, key press
-  2. the URL changes                   pushState, replaceState or the Navigation API
-  3. something visible is painted      new content, caused by this interaction
-
-  automatic redirect after 3 s         -&gt; no interaction: does not count
-  click opens a dialog, same URL       -&gt; no new URL: does not count</div>
+<div class="cs-diagram" data-cs-diagram="soft-nav-three-conditions"></div>
 <pre><code data-lang="javascript">
 import { onLCP, onINP, onCLS } from "web-vitals";
 
@@ -6111,13 +6088,7 @@ console.log(await bundle());  // globalThis.plugins=["registered"];var o=(e,t)=&
 <p>The first result contains nothing of <code>bigTable</code>. In the second one <code>unused</code> is gone, but the line with <code>globalThis</code> has to stay, because it is a side effect.</p>
 <h4 id="39-bundles-barrel-files" class="theory-subheading">Barrel Files<a class="headerlink" href="#39-bundles-barrel-files" title="Permanent link">#</a></h4>
 <p>A <strong>barrel</strong> is an <code>index.js</code> that only passes on other files: <code>export * from "./button"; export * from "./chart"</code>. It is comfortable, but one import can bring in all files, in development always, and in the build if there are side effects.</p>
-<div class="ascii">Example 1: One import, 40 files
-
-  import { Button } from "./components"
-        -&gt; components/index.js -&gt; button.js, table.js, chart.js -&gt; chart library (180 KB) ...
-
-  import { Button } from "./components/button"
-        -&gt; button.js</div>
+<div class="cs-diagram" data-cs-diagram="barrel-vs-direct-import"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; moving boxes</b><p>Tree shaking means going through the box and taking only the things that you use. That works if every item stands on its own. If everything is glued together (side effects), you have to take the whole box.</p></div></div>
 <div class="viz" data-viz="wp-tree-shaking"></div>
 <h4 id="39-bundles-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-bundles-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -6450,6 +6421,7 @@ for (let i = 0; i &lt; 5; i++) await click("#b");
 console.log("list rendered:", counts);
 // list rendered: { before: 6, after: 1 }
 </code></pre>
+<div class="cs-diagram" data-cs-diagram="react-move-state-down"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a company</b><p>A small change in one department should not lead to a meeting of the whole company. Moving state down means: the department decides on its own. <code>memo</code> is the doorman who asks: "Is there anything new for you? No? Then keep on working."</p></div></div>
 <div class="viz" data-viz="wp-react-rerender"></div>
 <h4 id="41-react-performance-hidden-but-ready-activity" class="theory-subheading">Hidden but Ready: Activity<a class="headerlink" href="#41-react-performance-hidden-but-ready-activity" title="Permanent link">#</a></h4>
@@ -6659,12 +6631,7 @@ for (const by of ["index", "id"]) {
 <ul class="meta-strip"><li><b>Typical Page</b> <code class="big-o o-bad">Many foreign scripts</code></li><li><b>Rule</b> <code class="big-o o-great">Nobody loads before the content</code></li><li><b>Facade</b> <code class="big-o o-great">A picture until the click</code></li><li><b>Off Switch</b> <code class="big-o o-good">For each script</code></li></ul>
 <p>Analytics, tag managers, advertising, chat, A/B tests, videos, maps: these scripts run in your page with full rights and use your main thread, but others decide what is in them. They are often the largest part of the JavaScript, and the least controlled.</p>
 <ol class="theory-ordered-list"><li><strong>They cost connections:</strong> each provider has its own domain.</li><li><strong>They cost main thread time,</strong> often exactly when the visitor starts to click.</li><li><strong>They bring friends:</strong> a tag manager loads more scripts that nobody in your team knows.</li><li><strong>They can fail.</strong> If a blocking script does not answer, your page stays white.</li></ol>
-<div class="ascii">Example 1: Four levels of loading
-
-  1. before the content     only if the page makes no sense without it   (almost nothing)
-  2. async / defer          analytics, error reports
-  3. after the page is idle chat, surveys, advertising below the first screen
-  4. on interaction         video, map, comments: show a facade first</div>
+<div class="cs-diagram" data-cs-diagram="third-party-load-levels"></div>
 <h4 id="42-third-party-the-facade" class="theory-subheading">The Facade<a class="headerlink" href="#42-third-party-the-facade" title="Permanent link">#</a></h4>
 <p>A video player costs about one megabyte, even if nobody starts the video. So show a picture with a play button that looks the same, and load the player with the click. This is called a <strong>facade</strong>.</p>
 <pre><code data-lang="javascript">
@@ -6807,13 +6774,7 @@ for (const [name, cost] of Object.entries(options)) {
 <ul class="meta-strip"><li><b>Worst Pattern</b> <code class="big-o o-bad">Component loads, then its child</code></li><li><b>Load Early</b> <code class="big-o o-great">Before rendering</code></li><li><b>Send Less</b> <code class="big-o o-great">Only the fields you show</code></li><li><b>Feel Instant</b> <code class="big-o o-good">Optimistic update</code></li></ul>
 <p>An application is often fast as code and slow as a conversation. It asks, waits, asks again, waits again. The network part of your data is decided by three numbers: how many round trips <strong>one after the other</strong>, how many bytes, and how long the server thinks.</p>
 <ol class="theory-ordered-list"><li><strong>Client waterfall:</strong> a component loads its data, and only when it is shown does its child start to load. Each level costs a round trip.</li><li><strong>Overfetching:</strong> the API sends 60 fields, you show five.</li><li><strong>Underfetching:</strong> you need three requests for one screen.</li><li><strong>Double loading:</strong> two components ask for the same thing.</li></ol>
-<div class="ascii">Example 1: A page with three levels, RTT 100 ms
-
-  waterfall     user |---|  orders |---|  details |---|       3 round trips
-  parallel      user |---|
-                orders |---|                                   1 to 2 round trips
-                details |---|   (if the IDs are known)
-  one request   page-data |----|                               1 round trip, built on the server</div>
+<div class="cs-diagram" data-cs-diagram="data-waterfall-vs-parallel"></div>
 <h4 id="43-data-fetching-cures-from-simple-to-larger" class="theory-subheading">Cures, from Simple to Larger<a class="headerlink" href="#43-data-fetching-cures-from-simple-to-larger" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Start together:</strong> <code>Promise.all</code>, or start the loading in the router <em>before</em> the components are rendered.</li><li><strong>Put it into the HTML:</strong> the server already knows the data of the first screen.</li><li><strong>One endpoint per screen</strong> (<strong>BFF</strong>, backend for frontend), or GraphQL with stored queries.</li><li><strong>A cache in the client</strong> (TanStack Query, SWR): remove duplicates, show old data at once and refresh it.</li><li><strong>Load ahead:</strong> when the pointer rests on a link.</li></ol>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; shopping for a dinner</b><p>Waterfall: you go to the shop, come home, notice that the salt is missing, go again. A shopping list turns three trips into one. And if you buy a whole pallet of milk for one cup of coffee, you have a problem too: overfetching.</p></div></div>
@@ -7019,12 +6980,7 @@ server.close();
 <p><strong><code>sizes="auto"</code></strong> is the shortest way to a right <code>sizes</code>. It works only together with <code>loading="lazy"</code>, because a lazy image starts after the layout is known. Chrome (126), Firefox (150) and Safari (27) support it. The value after the comma is the fallback for older browsers.</p>
 <h4 id="44-media-depth-video" class="theory-subheading">Video<a class="headerlink" href="#44-media-depth-video" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>An animated GIF</strong> is the worst video format. The same as <code>&lt;video autoplay muted loop playsinline&gt;</code> is usually many times smaller.</li><li><strong><code>preload="none"</code> or <code>"metadata"</code>,</strong> plus a <code>poster</code> image, for all videos that do not start by themselves.</li><li><strong>Long videos</strong> are cut into pieces of a few seconds in several qualities (<strong>HLS</strong>, <strong>DASH</strong>). The player chooses the quality according to the network (<strong>adaptive bitrate</strong>).</li><li><strong>Codecs:</strong> H.264 plays everywhere, AV1 is much smaller but needs newer devices. Offer both with <code>&lt;source&gt;</code>.</li></ol>
-<div class="ascii">Example 1: Adaptive bitrate, one row per quality
-
-  1080p   .    .    [3]  [4]  .    .    [7]
-  720p    .    [2]  .    .    [5]  .    .
-  480p    [1]  .    .    .    .    [6]  .        the network gets worse at piece 5
-          start low, then go up as long as the buffer is full enough</div>
+<div class="cs-diagram" data-cs-diagram="abr-quality-per-piece"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a tin of paint</b><p>The file is the closed tin: small and handy. Decoding is painting the wall: for a wall of 12 square metres you need the same amount of paint, no matter how small the tin was made to look on the shelf.</p></div></div>
 <div class="viz" data-viz="wp-abr"></div>
 <h4 id="44-media-depth-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#44-media-depth-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -7132,13 +7088,7 @@ console.log(trip.map(next).join(" -&gt; "));  // 480p -&gt; 1080p -&gt; 1080p -&
 <ol class="theory-ordered-list"><li><strong>Processor:</strong> cheap phones run JavaScript many times slower than a laptop, and they slow down further when they get hot.</li><li><strong>Memory:</strong> the browser closes tabs in the background. Coming back means loading again.</li><li><strong>Network:</strong> high latency, changing quality, short interruptions ("lie-fi": connected, but nothing arrives).</li><li><strong>Energy and money:</strong> each megabyte costs battery, and in many countries noticeable money.</li></ol>
 <h4 id="45-slow-devices-progressive-enhancement" class="theory-subheading">Progressive Enhancement<a class="headerlink" href="#45-slow-devices-progressive-enhancement" title="Permanent link">#</a></h4>
 <p>Build in layers. Each layer works without the next one.</p>
-<div class="ascii">Example 1: A search form in three layers
-
-  1. HTML          &lt;form action="/search"&gt;&lt;input name="q"&gt;&lt;button&gt;       works everywhere
-  2. CSS           looks good, large buttons                             optional
-  3. JavaScript    suggestions while typing, result without reload       optional
-
-  If layer 3 fails, does not arrive or is too slow, layer 1 still finds shoes.</div>
+<div class="cs-diagram" data-cs-diagram="progressive-enhancement-layers"></div>
 <h4 id="45-slow-devices-adapt-to-the-situation" class="theory-subheading">Adapt to the Situation<a class="headerlink" href="#45-slow-devices-adapt-to-the-situation" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong><code>Save-Data: on</code></strong> is a request header (Chromium). The visitor asks for less.</li><li><strong><code>navigator.connection</code>, <code>navigator.deviceMemory</code> and <code>navigator.cpuPerformance</code></strong> (new in Chrome 152, a class from 1 to 4) give hints, also only in Chromium. Treat them as hints, not as truth.</li><li><strong><code>prefers-reduced-motion</code></strong> works everywhere.</li><li><strong>The simplest solution is often the best one:</strong> a page that is light for everybody needs no switches.</li></ol>
 <pre><code data-lang="javascript">
@@ -7269,11 +7219,7 @@ console.log("additional orders per month:", Math.round(extra), `(+${Math.round((
 <ul class="meta-strip"><li><b>Budget</b> <code class="big-o o-great">A limit that everybody knows</code></li><li><b>Bundle Size</b> <code class="big-o o-great">Exact, check every commit</code></li><li><b>Lab Times</b> <code class="big-o o-ok">Noisy, compare medians</code></li><li><b>Field Data</b> <code class="big-o o-great">Alarm after the release</code></li></ul>
 <p>Pages rarely become slow because of one mistake. They become slow by 20 KB here and 30 ms there, for years. A <strong>performance budget</strong> is a limit that stops this: if you go over it, the build fails, or somebody has to decide.</p>
 <ol class="theory-ordered-list"><li><strong>Three kinds of budgets:</strong> amounts (KB of JavaScript, number of requests), times (LCP, INP in the field), rules (no script in the head without <code>defer</code>).</li><li><strong>Amounts are exact.</strong> The same commit gives the same size. That is ideal for an automatic check.</li><li><strong>Times are noisy.</strong> Use several runs, medians and a tolerance.</li><li><strong>Field data comes late,</strong> but it is the truth. Use it for alarms, not for blocking a commit.</li></ol>
-<div class="ascii">Example 1: Three nets, one after the other
-
-  commit          lint rules, bundle size            seconds, exact        blocks
-  pull request    Lighthouse, 5 runs, median         minutes, noisy        warns or blocks
-  production      p75 of your own visitors, hourly   hours, true           wakes somebody up</div>
+<div class="cs-diagram" data-cs-diagram="budget-three-nets"></div>
 <h4 id="46-budgets-ci-a-budget-you-can-use-tomorrow" class="theory-subheading">A Budget You Can Use Tomorrow<a class="headerlink" href="#46-budgets-ci-a-budget-you-can-use-tomorrow" title="Permanent link">#</a></h4>
 <pre><code data-lang="json">
 {
@@ -7428,12 +7374,7 @@ for (const [part, ms] of Object.entries(today)) if (ms &gt; share[part]) console
 <ol class="theory-ordered-list"><li><strong>Weak: other companies' numbers.</strong> "Company X earned 8% more." Different customers, different site.</li><li><strong>Medium: correlation in your own data.</strong> Fast visits convert better. But people with fast devices often also have more money.</li><li><strong>Strong: an experiment.</strong> Divide visitors by chance into two groups. Only the speed is different. Then the difference in behaviour comes from the speed.</li></ol>
 <h4 id="47-experiments-the-slowdown-experiment" class="theory-subheading">The Slowdown Experiment<a class="headerlink" href="#47-experiments-the-slowdown-experiment" title="Permanent link">#</a></h4>
 <p>You want to know what 200 ms are worth <em>before</em> you spend months on them? Slow down the page for a small group on purpose, by 200 ms. If they buy 1% less, then becoming 200 ms faster will probably bring something similar. This costs a little for a short time, and it saves projects that are not worth it.</p>
-<div class="ascii">Example 1: From the test to the decision
-
-  group         visits     orders    rate
-  normal        200 000    4 800     2.40%
-  +200 ms       200 000    4 610     2.31%      -&gt; 0.09 points for 200 ms
-  a year:       24 million visits x 0.095 points = 22 800 orders</div>
+<div class="cs-diagram" data-cs-diagram="ab-test-slowdown"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a medicine</b><p>"Whoever takes vitamins is healthier" can also mean that healthy people like to buy vitamins. Only when chance decides who gets the pill do you learn what the pill does.</p></div></div>
 <div class="viz" data-viz="wp-experiment"></div>
 <h4 id="47-experiments-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#47-experiments-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -7601,16 +7542,7 @@ console.log("a look every day:   ", ((onAnyDay / tests) * 100).toFixed(1) + "% f
 <p>Everything from this course on one example. The shop "Northfoot" sells shoes. 70% of the visitors come with a phone. The numbers are invented but typical. Read each step first, and think about what you would do before you read on.</p>
 <h4 id="48-case-study-step-1-understand-the-situation" class="theory-subheading">Step 1: Understand the Situation<a class="headerlink" href="#48-case-study-step-1-understand-the-situation" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Which page?</strong> The product page has most visits and the worst values.</li><li><strong>For whom?</strong> Phones, p75: LCP 5.2 s, INP 480 ms, CLS 0.31.</li><li><strong>What does the business want?</strong> More completed orders from phones.</li></ol>
-<div class="ascii">Example 1: The waterfall of the product page (phone, p75)
-
-  0 ms      1000      2000      3000      4000      5000
-  |--TTFB 1400---|
-                 |-css-|
-                 |---- vendor.js 900 ----|run|
-                 |- tag manager in the head -|
-                                             |-API 500-|
-                                                       |--photo 1000 (JPEG, 1.1 MB)--|
-                                                                                 LCP 5200</div>
+<div class="cs-diagram" data-cs-diagram="case-study-waterfall"></div>
 <h4 id="48-case-study-step-2-take-the-lcp-apart" class="theory-subheading">Step 2: Take the LCP Apart<a class="headerlink" href="#48-case-study-step-2-take-the-lcp-apart" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>TTFB 1400:</strong> the server builds each page anew, with 60 queries, one after the other.</li><li><strong>Load delay 2700:</strong> the photo is known only after JavaScript and the API.</li><li><strong>Load duration 1000:</strong> 1.1 MB for a screen of 390 px.</li><li><strong>Render delay 100.</strong></li></ol>
 <p>The largest avoidable part is the load delay. So that comes first, although "compress the image" would be the first idea of most people.</p>
@@ -7760,6 +7692,7 @@ for (const [what, ms] of Object.entries(costs).sort((a, b) =&gt; b[1] - a[1])) c
 <ul class="theory-list"><li><strong>Signs:</strong> fast after a reload, slow after an hour. Or: fast in January, slow in June.</li><li><strong>First question:</strong> what grows?</li><li><strong>Way:</strong> heap snapshots for hours (<a href="#30-memory">topic 30</a>), budgets for months (<a href="#46-budgets-ci">topic 46</a>).</li></ul>
 <h4 id="49-approach-type-8-only-some-people-suffer" class="theory-subheading">Type 8: Only Some People Suffer<a class="headerlink" href="#49-approach-type-8-only-some-people-suffer" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Signs:</strong> good median, bad p75 or p95.</li><li><strong>First question:</strong> what do these visitors have in common?</li><li><strong>Way:</strong> split the field data, then copy their conditions (<a href="#35-rum">topics 35</a>, <a href="#36-statistics">36</a>, <a href="#45-slow-devices">45</a>).</li></ul>
+<div class="cs-diagram" data-cs-diagram="problem-type-ladder"></div>
 <div class="viz" data-viz="wp-problem-types"></div>
 <pre><code data-lang="javascript">
 // The types as a decision: four measured values in, the type out.
@@ -7865,14 +7798,12 @@ for (const [fact, decision, price] of design) console.log(`${fact} -&gt; ${decis
 <div class="ascii">  |-- TTFB --|---- load delay ----|- load -|- render delay -|  = LCP</div>
 <h4 id="50-mental-models-picture-3-the-single-lane" class="theory-subheading">Picture 3: The Single Lane<a class="headerlink" href="#50-mental-models-picture-3-the-single-lane" title="Permanent link">#</a></h4>
 <p><strong>For:</strong> main thread, INP. <strong>Draw:</strong> tasks as blocks on one line, clicks as arrows from above. <strong>Invariant:</strong> only one block at a time, and nobody can interrupt it.</p>
-<div class="ascii">  [ parse ][ ####### long task ####### ][click][paint]
-                 ^ the tap waits from here to there</div>
+<div class="cs-diagram" data-cs-diagram="single-lane-tap-waits"></div>
 <h4 id="50-mental-models-picture-4-the-assembly-line" class="theory-subheading">Picture 4: The Assembly Line<a class="headerlink" href="#50-mental-models-picture-4-the-assembly-line" title="Permanent link">#</a></h4>
 <p><strong>For:</strong> rendering, animation. <strong>Draw:</strong> style, layout, paint, composite. Mark where the change enters. <strong>Invariant:</strong> everything to the right of the entry has to run again.</p>
 <h4 id="50-mental-models-picture-5-the-chain-of-warehouses" class="theory-subheading">Picture 5: The Chain of Warehouses<a class="headerlink" href="#50-mental-models-picture-5-the-chain-of-warehouses" title="Permanent link">#</a></h4>
 <p><strong>For:</strong> caches. <strong>Draw:</strong> browser, edge, shield, server, database, with key and lifetime at each. <strong>Invariant:</strong> the visitor waits only as far as the first copy.</p>
-<div class="ascii">  browser --&gt; edge --&gt; shield --&gt; server --&gt; database
-    0 ms      20 ms     60 ms     200 ms      ...</div>
+<div class="cs-diagram" data-cs-diagram="warehouse-chain-first-copy"></div>
 <h4 id="50-mental-models-picture-6-the-shared-pipe" class="theory-subheading">Picture 6: The Shared Pipe<a class="headerlink" href="#50-mental-models-picture-6-the-shared-pipe" title="Permanent link">#</a></h4>
 <p><strong>For:</strong> priorities, preload, HTTP/2. <strong>Draw:</strong> a pipe with a fixed width and the files in their order. <strong>Invariant:</strong> whatever goes first pushes something else back.</p>
 <h4 id="50-mental-models-picture-7-the-strings-and-the-balloons" class="theory-subheading">Picture 7: The Strings and the Balloons<a class="headerlink" href="#50-mental-models-picture-7-the-strings-and-the-balloons" title="Permanent link">#</a></h4>
@@ -7881,9 +7812,7 @@ for (const [fact, decision, price] of design) console.log(`${fact} -&gt; ${decis
 <p><strong>For:</strong> statistics. <strong>Draw:</strong> a histogram with p50, p75 and p95. <strong>Invariant:</strong> there are people behind every point on the right.</p>
 <h4 id="50-mental-models-picture-9-the-two-clocks" class="theory-subheading">Picture 9: The Two Clocks<a class="headerlink" href="#50-mental-models-picture-9-the-two-clocks" title="Permanent link">#</a></h4>
 <p><strong>For:</strong> SSR, hydration, optimistic updates. <strong>Draw:</strong> one line for "visible", one for "usable". <strong>Invariant:</strong> the distance between them is the time in which the page lies.</p>
-<div class="ascii">  visible  |....x=============
-  usable   |...........x======
-                ^^^^^^^ dead buttons</div>
+<div class="cs-diagram" data-cs-diagram="two-clocks-dead-buttons"></div>
 <div class="viz" data-viz="wp-pictures"></div>
 <h4 id="50-mental-models-when-the-picture-changes" class="theory-subheading">When the Picture Changes<a class="headerlink" href="#50-mental-models-when-the-picture-changes" title="Permanent link">#</a></h4>
 <p>A small change in the conditions can make a picture useless. Notice when this happens.</p>
@@ -7983,6 +7912,7 @@ for (const [name, ttfb] of Object.entries(designs)) console.log(`${name}: TTFB $
 <p>A collection for your daily work: rules of thumb, quick checks, and the mistakes that nearly everybody makes once.</p>
 <h4 id="51-tips-rules-of-thumb" class="theory-subheading">Rules of Thumb<a class="headerlink" href="#51-tips-rules-of-thumb" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>A round trip costs more than a few kilobytes.</strong> Remove steps before you compress.</li><li><strong>First less, then later, then faster.</strong> Leave it out, delay it, and only then optimise it.</li><li><strong>50 ms per task, 200 ms per click, 2.5 s for the main content.</strong></li><li><strong>Phones are at least four times slower</strong> than your computer.</li><li><strong>Every hint has a price.</strong> At most two or three <code>preload</code>, one <code>fetchpriority="high"</code>.</li><li><strong>HTML is the best place for everything that is important immediately.</strong></li><li><strong>If CSS can do it, do not use JavaScript.</strong></li><li><strong>A copy near the visitor beats a fast server far away.</strong></li></ol>
+<div class="cs-diagram" data-cs-diagram="less-later-faster-questions"></div>
 <h4 id="51-tips-quick-checks-under-a-minute-each" class="theory-subheading">Quick Checks (Under a Minute Each)<a class="headerlink" href="#51-tips-quick-checks-under-a-minute-each" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Is compression on?</strong> <code>curl -sI -H "Accept-Encoding: br" URL | grep -i encoding</code></li><li><strong>Does the CDN answer?</strong> Look for <code>age</code> or <code>x-cache</code> in the headers.</li><li><strong>Is the LCP image in the HTML?</strong> <em>View source</em>, search for its file name.</li><li><strong>Is it lazy by mistake?</strong> Search for <code>loading="lazy"</code> in the first <code>&lt;img&gt;</code>.</li><li><strong>What blocks the first paint?</strong> Lighthouse, "Render-blocking requests".</li><li><strong>How much JavaScript is unused?</strong> DevTools, "Coverage".</li><li><strong>Does the page come back from the bfcache?</strong> DevTools, Application, "Back/forward cache".</li><li><strong>Does it work without the third-party scripts?</strong> Block their domains.</li></ol>
 <div class="viz" data-viz="wp-less-later-faster"></div>

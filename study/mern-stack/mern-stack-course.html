@@ -7614,14 +7614,7 @@ console.log("after adding, requests:", reads, screen.getAllByRole("listitem").ma
 // after adding, requests: 2 [ 'Good', 'Great' ]
 </code></pre>
 <h4 id="41-client-cache-an-optimistic-update-step-by-step" class="theory-subheading">An Optimistic Update, Step by Step<a class="headerlink" href="#41-client-cache-an-optimistic-update-step-by-step" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: A "Like" that feels instant
-
-  onMutate    1. cancel running requests for this key
-              2. remember the old value
-              3. write the new value into the cache        &lt;- the user sees it now
-  request     ... 200 ms ...
-  onError     put the old value back, show a message
-  onSettled   invalidate: the truth comes from the server</div>
+<div class="cs-diagram" data-cs-diagram="optimistic-like"></div>
 <pre><code data-lang="jsx">
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { sleep } from "./lab.js";
@@ -8452,6 +8445,7 @@ console.log(reports);  // [ 'report sent' ]
 <ul class="meta-strip"><li><b>Workspaces</b> <code class="big-o o-great">client, server, shared</code></li><li><b>Share</b> <code class="big-o o-great">Schemas, constants, pure functions</code></li><li><b>Do Not Share</b> <code class="big-o o-bad">Models, secrets, server code</code></li><li><b>Rendering</b> <code class="big-o o-good">SPA first, SSR if needed</code></li></ul>
 <p>The client and the server use the same language, so they can use the same <strong>code</strong>. The best candidate is the validation schema: one description of a new book, used by the form <em>and</em> by the route. With <strong>npm workspaces</strong>, several packages live in one repository and import each other.</p>
 <ol class="theory-ordered-list"><li><strong>Three packages:</strong> <code>client</code>, <code>server</code> and <code>shared</code>. Each has its own <code>package.json</code>. One <code>npm install</code> in the root sets up all of them.</li><li><strong><code>shared</code> contains only code that runs everywhere:</strong> Zod schemas, constants, price calculation. No <code>node:fs</code>, no Mongoose, no secrets.</li><li><strong>The form uses the schema for comfort, the route for safety.</strong> The same rules and the same messages.</li><li><strong>Mongoose models stay on the server.</strong> They are the internal shape. The schema in <code>shared</code> is the contract.</li><li><strong>Where is HTML created?</strong> In a MERN app usually in the browser (<strong>SPA</strong>). For pages that search engines and first-time visitors see, the server can do it (<strong>SSR</strong>).</li></ol>
+<div class="cs-diagram" data-cs-diagram="shared-schema"></div>
 <pre><code data-lang="json">
 {
   "name": "bookshop",
@@ -8701,12 +8695,7 @@ export const client = await new MongoClient(process.env.MONGO_URL ?? "mongodb://
 export const db = client.db(`test_${process.pid}`);
 </code></pre>
 <h4 id="46-testing-what-belongs-in-which-kind-of-test" class="theory-subheading">What Belongs in Which Kind of Test<a class="headerlink" href="#46-testing-what-belongs-in-which-kind-of-test" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: The same feature, three kinds of tests
-
-  unit          price(3000) has no shipping                 0.1 ms   many
-  integration   POST /orders twice -&gt; 201 and 409,          20 ms    one or more per route
-                stock is 0 in the database
-  end to end    Ann searches, buys, sees "Thank you"        5 s      three to five</div>
+<div class="cs-diagram" data-cs-diagram="test-levels"></div>
 <h4 id="46-testing-speed-and-independence" class="theory-subheading">Speed and Independence<a class="headerlink" href="#46-testing-speed-and-independence" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Each test starts with its own data.</strong> Never rely on the order of the tests.</li><li><strong>Parallel files need separate databases:</strong> <code>test_${process.pid}</code>.</li><li><strong>Freeze time</strong> with <code>mock.timers</code> from <code>node:test</code>, instead of waiting.</li><li><strong>A flaky test is a bug,</strong> in the test or in the app. Repair it or delete it. A suite that is sometimes red is soon ignored.</li></ol>
 <pre><code data-lang="javascript">
@@ -8900,14 +8889,7 @@ console.log(text.split("\n").filter((l) =&gt; /bucket|count/.test(l)).join("\n")
 // http_request_seconds_count{method="GET",route="/books/:id",status="200"} 3
 </code></pre>
 <p>The label is the <em>pattern</em> <code>/books/:id</code>, not the address. (<code>req.baseUrl</code> adds the beginning if the route is in a router.) Otherwise each book creates its own time series, and your metrics server runs out of memory.</p>
-<div class="ascii">Example 1: From alarm to cause in three steps
-
-  metric   p95 of POST /orders is 4 s since 14:05             WHAT is wrong, since WHEN
-  trace    POST /orders 4.1 s
-             |- find books            6 ms
-             |- payment.charge     4,020 ms   &lt;---            WHERE
-             |- insert order          9 ms
-  log      requestId r-88: "payment: retry 3, timeout"        WHY</div>
+<div class="cs-diagram" data-cs-diagram="alarm-to-cause"></div>
 <h4 id="47-observability-traces-with-es-modules-one-file-more" class="theory-subheading">Traces with ES Modules: One File More<a class="headerlink" href="#47-observability-traces-with-es-modules-one-file-more" title="Permanent link">#</a></h4>
 <p><strong>OpenTelemetry</strong> connects itself to Express and to the MongoDB driver at the moment when they are loaded. With <code>require</code> this works by itself. With <code>import</code>, Node needs a small file that is loaded <em>first</em>. If you forget it, there is no error message: you only see network connections, and no routes and no queries.</p>
 <pre><code data-lang="javascript">
@@ -9101,14 +9083,7 @@ volumes:
   mongo-data:
 </code></pre>
 <p>Inside this network, the database is called <code>mongo</code>, not <code>localhost</code>. The health check also starts the replica set on the first run.</p>
-<div class="ascii">Example 1: Why the order of the lines matters
-
-  COPY . .                       COPY package*.json ./
-  RUN npm ci                     RUN npm ci
-                                 COPY . .
-  you change one letter          you change one letter
-  -&gt; everything after COPY       -&gt; package.json is unchanged
-     runs again: 60 s            -&gt; npm ci comes from the cache: 2 s</div>
+<div class="cs-diagram" data-cs-diagram="docker-layer-cache"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a shipping container</b><p>A crane does not care whether there are shoes or bananas inside. Every ship, train and truck can carry it. The image is the packed container. Your laptop, CI and the cloud are only different ships.</p></div></div>
 <div class="viz" data-viz="mern-docker-layers"></div>
 <h4 id="48-docker-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#48-docker-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -9674,14 +9649,7 @@ console.log(await call(app, "GET /report"), "| stopped early:", performance.now(
 <p>An <strong>incident</strong> is a moment in which users suffer. It is not the time for elegant solutions. First <strong>reduce the damage</strong>: roll back, switch off a feature, start more servers. Then look for the cause calmly. Most incidents begin with a change: a release, a setting, or a sudden rise in traffic.</p>
 <ol class="theory-ordered-list"><li><strong>Look at the time.</strong> When exactly did it begin? What happened at that minute?</li><li><strong>Look at the pattern.</strong> All users or some? All routes or one? All servers or one?</li><li><strong>Form one guess and test it</strong> with a number. If it is wrong, write that down and take the next one.</li><li><strong>Change only one thing at a time.</strong> Otherwise you do not know what helped.</li><li><strong>Afterwards write a report:</strong> timeline, cause, what helped, what will prevent it. It asks how the <em>system</em> allowed it, not who did it.</li></ol>
 <h4 id="51-debugging-the-map-from-symptom-to-suspect" class="theory-subheading">The Map from Symptom to Suspect<a class="headerlink" href="#51-debugging-the-map-from-symptom-to-suspect" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Six typical pictures
-
-  all routes slow, CPU of Node 100 %      event loop blocked           topic 19
-  all routes slow, all CPUs idle          pool full, or a slow service topic 50
-  one route slow                          missing index                topic 26
-  slow every hour on the hour             job, report, expired cache   topics 43, 44
-  memory rises, then a restart            leak                         topic 22
-  errors only after a release             the change itself: roll back topic 49</div>
+<div class="cs-diagram" data-cs-diagram="symptom-map"></div>
 <pre><code data-lang="javascript">
 import http from "node:http";
 import { listen, sleep } from "./lab.js";
@@ -10191,6 +10159,7 @@ console.log((await outbox.find().sort({ _id: 1 }).toArray()).map((n) =&gt; `${n.
 </div>
 <div class="part-body" id="body-53-playbook-theory">
 <p>Most tasks in a MERN app belong to one of eight kinds. If you recognise the kind, you know the first step. This topic gives you the signals and the way to go.</p>
+<div class="cs-diagram" data-cs-diagram="problem-kinds"></div>
 <h4 id="53-playbook-the-way-that-always-works" class="theory-subheading">The Way That Always Works<a class="headerlink" href="#53-playbook-the-way-that-always-works" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Restate it in one sentence.</strong> Who does what, and what must be true afterwards?</li><li><strong>Write down the numbers.</strong> How many users, documents, requests per second? How old may the data be?</li><li><strong>Draw the three boxes</strong> (browser, server, database) and what travels between them.</li><li><strong>Build the simplest version</strong> that is correct.</li><li><strong>Ask "what if?"</strong> Twice at the same time? The process dies here? The input is evil? A thousand times as much data?</li><li><strong>Repair the first real weakness,</strong> measure, and stop when it is good enough.</li></ol>
 <div class="viz" data-viz="mern-playbook"></div>
@@ -10254,9 +10223,7 @@ console.log((await outbox.find().sort({ _id: 1 }).toArray()).map((n) =&gt; `${n.
   +--------+          +--------+           +--------+</div>
 <h4 id="54-mental-models-picture-2-the-line-of-functions" class="theory-subheading">Picture 2: The Line of Functions<a class="headerlink" href="#54-mental-models-picture-2-the-line-of-functions" title="Permanent link">#</a></h4>
 <p>Draw it for middleware and errors. <em>Invariant: each function either answers or calls <code>next</code>, and never both.</em></p>
-<div class="ascii">  request -&gt; json -&gt; session -&gt; guard -&gt; handler -&gt; answer
-                                  |         |
-                                 403      throw ---------&gt; error handler</div>
+<div class="cs-diagram" data-cs-diagram="function-line"></div>
 <h4 id="54-mental-models-picture-3-the-timeline-with-two-columns" class="theory-subheading">Picture 3: The Timeline with Two Columns<a class="headerlink" href="#54-mental-models-picture-3-the-timeline-with-two-columns" title="Permanent link">#</a></h4>
 <p>Draw it for races. One column per request, time runs downwards. <em>Invariant: between reading and writing, nobody else may write.</em></p>
 <div class="ascii">  Request A              Request B

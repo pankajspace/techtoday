@@ -1996,6 +1996,8 @@ Shared database table      no            yes            hidden   through locks a
 
 The last line deserves attention. Two services that share a table look decoupled, because nobody calls anybody. In fact they have the strongest schema coupling of all: every column is a public contract that nobody wrote down.
 
+> **Interactive animation:** `coupling-broker` — rendered by the page script in the HTML version.
+
 - **Strength — explicit coupling analysis prevents accidental monoliths** — Mapping the four axes reveals when a "microservices" architecture is actually a distributed monolith with synchronous failure chains.
 - **Weakness — decoupling everything creates operational fog** — Eliminating temporal and spatial coupling everywhere makes tracing, debugging, and end-to-end latency budgets dramatically harder.
 
@@ -2050,6 +2052,8 @@ Every REST, gRPC, and GraphQL call rides on a transport layer whose quirks show 
 3. **HTTP/3 over QUIC** — Moves streams, encryption (TLS 1.3), and congestion control into user-space over UDP. Streams are independent on loss, 0-RTT resumption speeds up reconnects, and **Connection IDs** survive Wi-Fi → 5G IP changes on mobile.
 
 > **Diagram:** `hol-blocking` — One Lost Packet: HTTP/2 Stops Everything, HTTP/3 Stops One Stream. HTTP/2: streams A, B and C share one TCP connection, a packet of B is lost, all three wait. HTTP/3: only B waits, A and C are delivered.
+
+> **Interactive animation:** `hol-packet-loss` — rendered by the page script in the HTML version.
 
 The next snippet shows the application layer: the total time is the same, but with HTTP/2 the three small responses no longer wait behind the big one.
 
@@ -2392,6 +2396,8 @@ Versioning is what you reach for when additive schema evolution is no longer eno
 
 > **Diagram:** `date-pinned-gates` — One Internal Model, Small Gates Translate for Old Clients. latest model → gate 2026-03-01 (object → number) → client pinned to 2025-01-10; a client pinned to 2026-05-01 needs no gate.
 
+> **Interactive animation:** `version-gates` — rendered by the page script in the HTML version.
+
 ```python
 from datetime import datetime, timezone
 from email.utils import format_datetime
@@ -2496,6 +2502,8 @@ Ben    GET /orders/7                 <- 200   ETag: "v7"
 Ana    PUT /orders/7  If-Match: "v7" <- 200   ETag: "v8"
 Ben    PUT /orders/7  If-Match: "v7" <- 412 Precondition Failed   (Ben reloads, sees Ana's change)
 ```
+
+> **Interactive animation:** `etag-if-match` — rendered by the page script in the HTML version.
 
 A search whose filter is too long for a URL has a proper method since June 2026: `QUERY` (RFC 10008) carries a body like `POST`, but is defined as safe and idempotent like `GET`, so it can be retried and cached. Check that your proxies and frameworks support it before you use it in public; until then, `POST /searches` is the common workaround.
 
@@ -2625,6 +2633,8 @@ In §4 you saw round robin vs least connections. At scale — hundreds of pods, 
 ### Power of Two Choices (P2C) + EWMA
 
 Instead of scanning all `N` backends (expensive and herd-prone), **Power of Two Choices** picks *two* random healthy instances and routes to whichever has lower load (in-flight count × exponentially weighted moving average latency, **EWMA**). The gain over one random choice is large: when `N` requests are spread over `N` servers, the fullest server gets about `log N / log log N` requests with one random choice, but only about `log log N` with two. Each pick costs `O(1)` and needs no central coordination.
+
+> **Interactive animation:** `p2c-ewma` — rendered by the page script in the HTML version.
 
 <a id="22-2-consistent-hashing"></a>
 
@@ -2978,6 +2988,8 @@ A **tied request** goes one step further: the client sends both copies almost at
 
 > **Diagram:** `hedged-request` — The Hedge Starts at p95 and Usually Wins. Time line: request 1 to replica A at 0 ms hits a slow moment (180 ms). At 40 ms request 2 goes to replica B and answers after 15 ms. The client has its answer at 55 ms and cancels request 1.
 
+> **Interactive animation:** `hedged-read` — rendered by the page script in the HTML version.
+
 ```javascript
 // Send a second copy after `hedgeAfter` ms, take the first answer, cancel the other call.
 async function hedged(replicas, hedgeAfter) {
@@ -3055,6 +3067,8 @@ In §6 you added full jitter to retries. Under a sustained brownout, jitter alon
 2. **Adaptive Concurrency (AIMD / Vegas / Gradient)** — Static concurrency limits rot as hardware and traffic change. Borrow TCP's **Additive Increase, Multiplicative Decrease (AIMD)**: track baseline minimum latency; when latency stays near baseline, nudge the concurrency limit up by `+1`; when queueing inflates latency, cut the limit in half and shed excess requests immediately with `503 Service Unavailable`.
 
 > **Diagram:** `retry-budget-load` — A Retry Budget Caps Outage Load at 1.1×, Not 4×. Per 100 normal calls: 3 retries each → 400 calls (4×); a 10% retry budget → 110 calls (1.1×).
+
+> **Interactive animation:** `retry-metastable` — rendered by the page script in the HTML version.
 
 > **Diagram:** `aimd-limit` — AIMD: Climb by One, Drop by Half. Limit 20 → 21 → 22 → 23 → 24 → latency rises → 12 → 13 → 14 → 15 → 16.
 
@@ -3231,6 +3245,8 @@ console.log(claim("k1", "h2", 41));   // 422 same key, different body
 
 > **Diagram:** `idempotency-lease` — A Lease Lets Somebody Finish a Crashed Request. No row → claim → IN_PROGRESS with lease 30 s → finalize → COMPLETED. While the lease runs, a repeat gets 409. After it ends, a repeat takes over.
 
+> **Interactive animation:** `idempotency-takeover` — rendered by the page script in the HTML version.
+
 <a id="27-2-atomic-claim-in-sql"></a>
 
 ### The atomic claim in SQL
@@ -3326,6 +3342,8 @@ console.log(trips([bad, bad]));                                                 
 console.log(trips([...Array(90).fill(ok), ...Array(10).fill(bad)]));             // 20 calls, 50% failed -> OPEN
 console.log(trips(Array(25).fill([ok, ok, ok, bad]).flat()));                    // 20 calls, 25% failed -> stay CLOSED
 ```
+
+> **Interactive animation:** `breaker-window` — rendered by the page script in the HTML version.
 
 <a id="28-1-liveness-vs-readiness"></a>
 
@@ -3458,6 +3476,8 @@ acks = all                    the producer waits until all in-sync replicas have
 3. `acks=1` waits only for the leader. If the leader dies before the others copied the record, it is gone, although your producer was told "ok".
 4. `acks=all` with `min.insync.replicas=1` is a trap: when only the leader is in sync, "all" means one copy.
 
+> **Interactive animation:** `isr-acks` — rendered by the page script in the HTML version.
+
 <a id="29-4-share-groups"></a>
 
 ### Share groups: queue behaviour on a Kafka topic
@@ -3520,6 +3540,8 @@ For the lag that exists now: the old records keep their old key, so let a tempor
 In §10 you saw why ack-before vs ack-after defines delivery semantics. Under the hood, Kafka's "Exactly-Once Semantics (EOS)" combines two mechanisms: **idempotent producers** (each producer gets a `PID` and monotonic sequence number per partition so broker retries never write duplicate log entries) and **Kafka transactions** (atomically committing output records and consumer offsets together for read-process-write pipelines).
 
 > **Diagram:** `producer-sequence-dedupe` — A Resent Batch Is Dropped by Its Sequence Number. send PID 7, seq 0 → appended → ack lost → retry seq 0 → leader has seen it, not added → ack.
+
+> **Interactive animation:** `kafka-transaction` — rendered by the page script in the HTML version.
 
 Crucially, Kafka EOS only covers **Kafka → Kafka** pipelines. The moment your consumer writes to Postgres, sends an email, or charges a card, you are back to **at-least-once delivery + idempotent deduplication**:
 
@@ -3629,6 +3651,8 @@ In §10 you bounded queues to avoid OOM. **Backpressure** is the protocol by whi
 3. **Credit-based application streams (RSocket / Reactive Streams)** — The consumer explicitly requests `request(n)` items; the producer is forbidden from emitting more than `n` until more credits arrive:
 
 > **Diagram:** `backpressure-signals` — A Slow Receiver Tells the Sender to Stop. TCP: server stops reading → buffer full → `rwnd = 0` → write blocks. Credits: `request(3)` → 3 items → wait → `request(2)` → 2 items.
+
+> **Interactive animation:** `backpressure-chain` — rendered by the page script in the HTML version.
 
 ```python
 # Credit-based flow control: producer pauses automatically when consumer credits hit zero.
@@ -3767,6 +3791,8 @@ Ways to keep the order per entity:
 3. **CDC** — The write-ahead log is already in commit order, and one connector reads it from front to back.
 4. **A version in each event** — The consumer ignores anything older than what it has (§10). Do this in any case; it repairs what the other three miss.
 
+> **Interactive animation:** `outbox-relay-order` — rendered by the page script in the HTML version.
+
 <a id="32-3-debezium-outbox-config"></a>
 
 ### A Debezium outbox connector
@@ -3847,6 +3873,8 @@ Teams often say "we're event-driven" while meaning very different things. Martin
 
 **Command Query Responsibility Segregation (CQRS)** splits the write database (normalized Postgres optimized for transactional integrity) from one or more **read models** (Elasticsearch for full-text search, Redis for sub-millisecond lookups, ClickHouse for dashboards) updated asynchronously by projecting domain events:
 
+> **Diagram:** `cqrs-read-lag` — CQRS: the read model can lag behind the write. `name = Anne` saved → `200 OK` → GET 100 ms later returns `Ann` (old) → `NameChanged` event → projector updates the read model.
+
 > **Interactive animation:** `cqrs` — rendered by the page script in the HTML version.
 
 ```python
@@ -3908,6 +3936,8 @@ The payload changes from event to event, but every consumer needs the same few f
 ### Event sourcing in a few lines
 
 With event sourcing, the list of events *is* the database. You change an order by adding an event, and you read it by folding its events. The one rule that keeps it correct is the **expected version**: two writers that both read version 2 cannot both add event number 3:
+
+> **Diagram:** `expected-version-append` — Expected version: only one writer can add event 3. writer A expects v2 → appends v3 (5) → writer B expects v2 → conflict, found v3; state is the fold `40 + 15 + 5 = 60`.
 
 ```javascript
 const streams = new Map();                       // order id -> list of events
@@ -3975,6 +4005,8 @@ In §12 you built a Saga with compensating transactions. Now compare it against 
 
 2PC splits a commit into **Phase 1 (Prepare)** — every participant acquires locks, writes to its WAL, and votes YES/NO — and **Phase 2 (Commit/Abort)**. It guarantees atomicity, *until the coordinator crashes right after participants vote YES*: every participant must hold row locks indefinitely waiting for the coordinator's decision (a blocking protocol). Across heterogeneous microservices and third-party APIs (Stripe does not support XA 2PC), 2PC is unworkable.
 
+> **Diagram:** `two-phase-commit-blocked` — 2PC: a dead coordinator leaves rows locked. prepare → both vote YES → coordinator crashes before phase 2 → both databases keep their row locks and wait.
+
 > **Interactive animation:** `two-phase-commit` — rendered by the page script in the HTML version.
 
 <a id="34-2-durable-execution"></a>
@@ -3982,6 +4014,8 @@ In §12 you built a Saga with compensating transactions. Now compare it against 
 ### Durable Execution: Sagas without hand-rolled state machines
 
 Hand-rolling a Saga orchestrator requires building your own database state tables, retry timers, crash recovery loops, and dead-letter sweeps. **Durable Execution** engines (like Temporal or Restate) turn ordinary sequential code into a crash-proof distributed workflow: every side effect (**activity**) is recorded in an append-only history log. If the worker crashes mid-workflow, another worker replays the function from line 1, feeding cached results back for already-completed activities and resuming live execution at the exact next step!
+
+> **Diagram:** `durable-replay-history` — Replay skips the steps already in the history. worker 1 runs `reserve` and `charge`, saves `res-9` and `chg-4`, crashes at `ship` → worker 2 reads both results from the history → runs only `ship`.
 
 > **Interactive animation:** `durable-execution` — rendered by the page script in the HTML version.
 
@@ -4099,6 +4133,8 @@ When one business action must assemble data from multiple services or move large
 
 1. **Scatter-Gather / Aggregator** — Fan out parallel requests (e.g. querying 5 airline pricing services), set a strict overall deadline, and return partial results from whichever responders finish in time.
 2. **Claim Check** — Brokers are built for small messages. Kafka refuses a record batch above about 1 MB by default, SQS stops at 1 MiB (it was 256 KiB until August 2025), and RabbitMQ 4 at 16 MiB by default. Raising a limit only moves the pain into replication, memory and slow consumers. Upload the large file to S3/GCS and put only the small **claim check** (`{ "s3_uri": "s3://bucket/inv-42.pdf", "sha256": "..." }`) onto the queue.
+
+> **Diagram:** `claim-check-pointer` — Claim check: store the file, send a pointer. producer uploads `inv-42.pdf` (30 MB) to object storage → sends `{ s3_uri, sha256 }` to the queue → consumer reads the claim → downloads the file.
 
 <a id="35-2-cache-stampede"></a>
 
@@ -4356,6 +4392,8 @@ console.log("replay, then subscribe:", await openStream(40, { subscribeFirst: fa
 console.log("subscribe, then replay:", await openStream(40, { subscribeFirst: true }));    // subscribe, then replay: [ 41, 42, 43, 44 ]
 ```
 
+> **Interactive animation:** `sse-replay-race` — rendered by the page script in the HTML version.
+
 <a id="37-1-sse-production-gotchas"></a>
 
 ### Four production SSE pitfalls
@@ -4445,6 +4483,8 @@ They reconnected in the short moment when the load balancer had no healthy serve
 - **Drain** `staggered close` <!-- good -->
 
 Once a WebSocket completes its `101 Switching Protocols` handshake, HTTP disappears: you now own a two-way pipe that carries messages and nothing else. Scaling WebSockets beyond a single server introduces two hard problems: **routing messages across nodes** and **draining stateful connections during deploys**.
+
+> **Diagram:** `websocket-room-fanout` — A backplane takes one room message to the right nodes. node-1 publishes → backplane copies to node-1 and node-2 → u1 and u3 receive `hello`; node-3 has no room member and gets nothing.
 
 > **Interactive animation:** `websocket-backplane` — rendered by the page script in the HTML version.
 
@@ -4559,6 +4599,10 @@ console.log([1, 2, 3].map((seq) => slow.send({ type: "chat", seq })).join(" | ")
 - **Job expiry** `410 Gone` <!-- good -->
 
 In §14 you saw the basics of webhooks and `202 Accepted` async request-reply. Running a webhook delivery system for thousands of external customers exposes a classic multi-tenant hazard: **noisy neighbours**. If Customer A's webhook endpoint hangs for 30 seconds on every call, a shared worker pool fills up with Customer A's timeouts and delays Customer B's healthy deliveries by 20 minutes.
+
+> **Diagram:** `webhook-endpoint-isolation` — One slow customer must not delay the others. shared pool: every worker waits on A, so B is late; a queue per endpoint: A is paused by its circuit breaker, B is delivered on time.
+
+> **Interactive animation:** `webhook-noisy-neighbour` — rendered by the page script in the HTML version.
 
 <a id="39-1-webhook-engine"></a>
 
@@ -4858,6 +4902,8 @@ console.log("reply:", reply);            // reply: { wall: 1050, count: 1 }
 
 With plain wall clocks the reply would be stamped 1000, *before* the order it answers. The HLC gives it 1050 plus a counter.
 
+> **Interactive animation:** `hlc-timestamps` — rendered by the page script in the HTML version.
+
 - **Strength — monotonic clocks eliminate negative-latency and instant-expiry bugs** — Essential for every timeout and rate limiter.
 - **Weakness — Lamport clocks cannot distinguish concurrent events** — `L(A) < L(B)` does *not* prove `A` caused `B`; only the converse (`A → B ⇒ L(A) < L(B)`) holds.
 
@@ -4957,6 +5003,8 @@ Two practical points about tail sampling. All spans of one trace must reach the 
 4. **Name things as everyone does.** OpenTelemetry's conventions for HTTP attributes are stable (`http.request.method`, `http.response.status_code`). Those for messaging (`messaging.system`, `messaging.destination.name`) are still marked as in development, so expect some names to change.
 5. **Baggage** (the `baggage` header) carries your own key-value pairs to all later services, for example a tenant id. It also travels to third parties if you call them, so never put personal data into it, and remove it at the edge.
 
+> **Diagram:** `trace-through-queue` — One trace crosses the queue inside a message header. gateway → orders publishes with `traceparent` in the message header → about 100 ms in the queue → email consumer processes it under the same trace-id.
+
 <a id="42-2-red-and-use"></a>
 
 ### What to alert on: RED for services, USE for infrastructure
@@ -5044,8 +5092,12 @@ console.log(verifyContract({ id: "ord-1", total_minor: 4900 }, contract));      
 console.log(verifyContract({ id: "ord-1", total_minor: "49.00" }, contract));   // FAIL missing=[] wrong=[total_minor]
 ```
 
+> **Diagram:** `contract-test-gate` — A contract test stops a breaking change in CI. checkout writes `total_minor: number` → the provider CI checks it → `4900` passes, `"49.00"` fails the build.
+
 2. **Fault Injection & Chaos Engineering (Toxiproxy / Envoy fault filter)** — Deliberately inject 500 ms latency, 5% HTTP `503`s, TCP resets mid-body, and duplicate webhook deliveries in CI and controlled production GameDays. Verify that timeouts fire, circuit breakers trip, fallbacks render, and idempotency prevents duplicate writes.
 3. **Deterministic Simulation Testing (DST)** — Popularized by FoundationDB and TigerBeetle: replace the real network, clock, and RNG with a deterministic in-memory simulator seeded by a single integer. You can simulate years of partitions, packet reorderings, and crashes in seconds — and replay any discovered bug 100% deterministically from its seed.
+
+> **Interactive animation:** `chaos-experiment` — rendered by the page script in the HTML version.
 
 - **Strength — catches breaking API changes and missing timeouts before production** — Eliminates the "staging is broken again" bottleneck.
 - **Weakness — chaos in production without a blast-radius limit is just an outage** — Always define a steady-state hypothesis, inject faults on a single canary/header-scoped slice first, and keep an instant kill switch.

@@ -1373,20 +1373,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("q-hook-bypass", "Two ways to change a password", {
         save: ["user.save()", [
-            "input: \"new_secret\"* | hook: | database: old_hash :: Someone changes the password.",
-            "input: \"new_secret\" | hook: pre(\"save\")* | database: old_hash :: `save()` runs the hook.",
-            "input: \"new_secret\" | hook: hashed+ | database: old_hash :: It turns the text into a hash.",
-            "hook: hashed+ | database: new_hash+ :: Only the hash is saved.",
-            "database: new_hash+ :: !!This path is safe, and all your tests use it.",
+            "input: | hook: pre(\"save\") | database: old_hash :: The schema has a `pre(\"save\")` hook that hashes the password. The database holds `old_hash`.",
+            "input: \"new_secret\"* | hook: pre(\"save\") | database: old_hash :: Someone changes the password. The plain text is `new_secret`.",
+            "document: password=\"new_secret\"* | hook: pre(\"save\") | database: old_hash :: The code loads the user and sets the field. Only the object in memory has changed.",
+            "document: password=\"new_secret\" | hook: pre(\"save\")* | database: old_hash :: `user.save()` is called. Mongoose runs the hook **before** it writes.",
+            "document: password=\"new_secret\" | hook: hashing* | database: old_hash :: The hook turns the text into a hash.",
+            "document: password=new_hash+ | hook: done+ | database: old_hash :: The hash replaces the plain text in the document.",
+            "document: password=new_hash | hook: done+ | database: new_hash+ :: Now Mongoose writes. Only the hash reaches the database.",
+            "path: save() | database: new_hash+ | tests: green+ :: All your tests change passwords this way, so they are green. They say nothing about other ways to write.",
+            "path: save()+ | database: new_hash+ :: !!This path is safe. The danger is that the hook protects only this one path.",
         ]],
         update: ["User.updateOne()", [
-            "input: \"new_secret\"* | hook: | database: old_hash :: The password reset is written by a colleague.",
-            "input: \"new_secret\" | hook: not_called! | database: old_hash :: `updateOne` goes directly to the database. The `save` hook does not run.",
-            "hook: not_called! | database: \"new_secret\"! :: The plain text is saved.",
-            "database: \"new_secret\"! | error: none! :: No error, no warning.",
-            "database: \"new_secret\"! :: !!Do not hide safety in a hook. Make one method the only door.",
+            "input: | hook: pre(\"save\") | database: old_hash :: The same schema and the same hook. The database holds `old_hash`.",
+            "input: \"new_secret\"* | hook: pre(\"save\") | database: old_hash :: A colleague writes the password reset.",
+            "call: updateOne()* | hook: pre(\"save\") | database: old_hash :: The code calls `User.updateOne({ email }, { password })`. No document is loaded.",
+            "call: updateOne() | hook: not_called! | database: old_hash :: `updateOne` goes directly to the database. The hook only watches `save`, so it does not run.",
+            "call: updateOne() | hook: not_called! | database: \"new_secret\"! :: The plain text is saved.",
+            "database: \"new_secret\"! | error: none! :: No error, no warning. Nobody notices until somebody reads the database.",
+            "database: \"new_secret\"! | schema: passwordHash_only* | method: setPassword()* :: The repair: store only `passwordHash`, and give it one method, `setPassword()`, that hashes.",
+            "call: updateOne({password})? | schema: unknown_field:_dropped+ | database: new_hash+ :: There is no field `password` any more. Mongoose drops it from an `updateOne`, so no plain text is stored.",
+            "method: setPassword()+ | database: new_hash+ :: !!Do not hide safety in a hook. Make one method the only door.",
         ]],
-    }, "now|safe|dangerous");
+    }, "now|safe|dangerous|not stored");
 
     flow("mern-change-stream", "One write, several listeners", "a:Admin_script@0,0 s:Server@0,1.6 d:orders@1.6,0.8 o:oplog@2.9,0.8 w:Change_stream@4.2,0.8 l:Live_page@5.6,0 i:Search_index@5.6,1.6", "a>d s>d d>o o>w w>l w>i", [
         "a s d o w l i w=watching :: Your program listens to the collection `orders`.",
@@ -1401,18 +1409,26 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("q-prefix", "Which titles must be read for \"du\"?", {
         any: ["/du/i", [
-            "index: anna dubliners dune emma momo ubik | read: | found: :: A sorted list of titles.",
-            "index: anna* dubliners dune emma momo ubik | read: 1* | found: :: \"du\" could stand anywhere in the word. So start at the beginning.",
-            "index: anna dubliners* dune* emma momo ubik | read: 3* | found: dubliners+ dune+ :: Two hits. But there could be more.",
-            "index: anna dubliners dune emma* momo* ubik* | read: 6! | found: dubliners+ dune+ :: Every title is checked.",
-            "read: all! | found: dubliners+ dune+ :: !!The order of the index is of no use, because the beginning is not known.",
+            "index: anna dubliners dune emma momo ubik | read: | found: :: A sorted list of 6 titles. The visitor has typed `du`.",
+            "index: anna* dubliners dune emma momo ubik | read: 1* | found: :: `/du/i` allows \"du\" anywhere in a word, so there is no place to jump to. Start at the top: `anna` does not match.",
+            "index: anna~ dubliners* dune emma momo ubik | read: 2* | found: dubliners+ :: `dubliners` matches.",
+            "index: anna~ dubliners+ dune* emma momo ubik | read: 3* | found: dubliners+ dune+ :: `dune` matches too.",
+            "index: anna~ dubliners+ dune+ emma* momo ubik | read: 4* | found: dubliners+ dune+ :: `emma` does not match. But the database cannot stop: a later title might contain \"du\" in the middle.",
+            "index: anna~ dubliners+ dune+ emma~ momo* ubik | read: 5* | found: dubliners+ dune+ :: `momo` is checked: no.",
+            "index: anna~ dubliners+ dune+ emma~ momo~ ubik* | read: 6* | found: dubliners+ dune+ :: `ubik` is checked: no.",
+            "index: anna dubliners dune emma momo ubik | read: 6! | found: dubliners+ dune+ :: Six entries read for two hits. With 6,001 books it reads 6,001 entries, on every letter typed.",
+            "read: all! | found: dubliners+ dune+ :: !!The order of the index is of no use, because the beginning of the word is not fixed.",
         ]],
         range: ["\"du\" to \"du\\uffff\"", [
-            "index: anna dubliners dune emma momo ubik | read: | found: :: The same list.",
-            "index: anna~ dubliners* dune emma momo ubik | read: 1* | found: dubliners+ :: Jump directly to the first entry with \"du\".",
-            "index: anna~ dubliners+ dune* emma momo ubik | read: 2* | found: dubliners+ dune+ :: The neighbour also fits.",
-            "index: anna~ dubliners+ dune+ emma! momo~ ubik~ | read: 3 | found: dubliners+ dune+ :: \"emma\" is outside the range. Stop.",
-            "read: 3+ | found: dubliners+ dune+ :: !!In a sorted list, equal beginnings are neighbours.",
+            "index: anna dubliners dune emma momo ubik | read: | found: :: The same list, stored in lower case in a field `titleLower`.",
+            "typed: Du* | searched: du* | index: anna dubliners dune emma momo ubik :: The input is made lower case too: `Du` becomes `du`.",
+            "range: from_du* to_du+last_character* | index: anna dubliners dune emma momo ubik :: Ask for every text from `du` up to `du\\uffff`. All words that begin with \"du\" lie in between.",
+            "index: anna~ dubliners* dune emma momo ubik | read: | found: :: The sorted list lets the database jump straight to the first entry `>= du`. `anna` is never read.",
+            "index: anna~ dubliners* dune emma momo ubik | read: 1* | found: dubliners+ :: `dubliners` is inside the range: a hit.",
+            "index: anna~ dubliners+ dune* emma momo ubik | read: 2* | found: dubliners+ dune+ :: The neighbour `dune` also fits.",
+            "index: anna~ dubliners+ dune+ emma! momo~ ubik~ | read: 2 | found: dubliners+ dune+ :: The next entry, `emma`, is past the upper end. The walk stops here.",
+            "index: anna~ dubliners+ dune+ emma~ momo~ ubik~ | read: 2+ | found: dubliners+ dune+ :: Two entries read for two hits, also with 6,000 other books. No regex, so special characters cannot do harm.",
+            "read: 2+ | found: dubliners+ dune+ :: !!In a sorted list, equal beginnings are neighbours. A range reads only the hits.",
         ]],
     }, "reading|hit|not needed / too much");
 
@@ -1430,17 +1446,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("q-four-params", "Who gets the error?", {
         three: ["(err, req, res)", [
-            "handler: throws* | your_function: length=3 | default: length=4 :: A route throws an error.",
-            "handler: throws! | your_function: length=3* | default: length=4 :: Express looks at your function: 3 parameters.",
-            "handler: throws! | your_function: skipped! | default: length=4 :: So it is a normal middleware, and those are skipped now.",
-            "handler: throws! | your_function: skipped! | default: HTML_page! :: The built-in handler answers with an HTML page.",
-            "your_function: skipped! :: !!The name `err` means nothing to Express. It only counts.",
+            "stack: route your_function default | request: GET_/ :: Your error function has 3 parameters. Express's built-in handler stands at the very end.",
+            "stack: route* your_function default | request: GET_/* :: A request arrives and the route runs.",
+            "stack: route! your_function default | error: boom! :: The route throws `boom`. Express now looks for the next **error** handler.",
+            "stack: route! your_function* default | your_function: length=3* | error: boom! :: Express reads `handler.length`, the number of parameters: `3`.",
+            "stack: route! your_function~ default | your_function: skipped! | error: boom! :: Fewer than 4, so it is a normal middleware `(req, res, next)`. Those are skipped while there is an error.",
+            "stack: route! your_function~ default* | your_function: skipped! | error: boom* :: The error falls through to the built-in handler.",
+            "stack: route! your_function~ default! | answer: 500_HTML_page! :: It answers with status 500 and an **HTML** page.",
+            "answer: 500_HTML_page! | React_app: expected_JSON! :: The React app expects JSON and cannot read this page.",
+            "your_function: skipped! :: !!The name `err` means nothing to Express. It only counts the parameters.",
         ]],
         four: ["(err, req, res, next)", [
-            "handler: throws* | your_function: length=4 | default: length=4 :: The same error.",
-            "handler: throws! | your_function: length=4* | default: length=4 :: Four parameters: an error handler.",
-            "handler: throws! | your_function: runs+ | default: not_needed~ :: Your function is called with the error.",
-            "handler: throws! | your_function: 500_JSON+ | default: not_needed~ :: The React app gets JSON, as expected.",
+            "stack: route your_function default | request: GET_/ :: The same app, but your function has 4 parameters.",
+            "stack: route* your_function default | request: GET_/* :: The same request. The route runs.",
+            "stack: route! your_function default | error: boom! :: The route throws `boom`. Express looks for the next error handler.",
+            "stack: route! your_function* default | your_function: length=4* | error: boom! :: Express reads `handler.length`: `4`. This is an error handler.",
+            "stack: route! your_function* default | your_function: runs* | error: err=boom* :: Your function is called, and `err` is the thrown error.",
+            "stack: route! your_function+ default~ | your_function: 500_JSON+ | default: not_needed~ :: It sends status 500 with JSON. The built-in handler is never reached.",
+            "answer: 500_JSON+ | React_app: shows_the_message+ :: The React app gets JSON, as expected.",
+            "your_function: (err,req,res,next)+ | next: unused,_but_counted+ :: `next` is not used here, but it must stay. A linter that complains gets an exception for this line.",
             "your_function: 500_JSON+ :: !!Write all four parameters, even if you do not use `next`.",
         ]],
     }, "looking|works|error / skipped");
@@ -1654,18 +1678,27 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     bars("q-rate-limit", "Attempts that get through, of 10,000", {
         ip: ["Limit per IP only", [
-            "A:_1_computer=20+ :: Attack A comes from one address. After 20 attempts it is over.",
-            "A:_1_computer=20+ B:_many_computers,_many_accounts=10000! :: Attack B: each computer tries once. The limit never strikes.",
-            "A:_1_computer=20+ B:_many_computers,_many_accounts=10000! C:_many_computers,_one_account=10000! :: Attack C: the same.",
-            "B:_many_computers,_many_accounts=10000! C:_many_computers,_one_account=10000! :: !!Addresses are cheap. An IP limit stops only simple attacks.",
+            "A:_1_computer,_1_account=0 B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=0 :: One rule: at most 20 attempts per IP address. Three attacks, each with 10,000 attempts.",
+            "A:_1_computer,_1_account=1* B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=0 :: Attack A: one computer tries passwords for `ann`. The first attempt is counted for its address.",
+            "A:_1_computer,_1_account=20+ B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=0 :: After 20 attempts the address is blocked. The other 9,980 are refused.",
+            "A:_1_computer,_1_account=20+ B:_many_computers,_many_accounts=1* C:_many_computers,_1_account=0 :: Attack B: 10,000 computers try `123456`, each for a different account. Each address has 1 attempt.",
+            "A:_1_computer,_1_account=20+ B:_many_computers,_many_accounts=10000! C:_many_computers,_1_account=0 :: No address ever reaches 20. All 10,000 attempts get through.",
+            "A:_1_computer,_1_account=20+ B:_many_computers,_many_accounts=10000! C:_many_computers,_1_account=1* :: Attack C: 10,000 computers all try passwords for `ann`.",
+            "A:_1_computer,_1_account=20+ B:_many_computers,_many_accounts=10000! C:_many_computers,_1_account=10000! :: Again every address tries only once. Nobody counts that `ann` is under attack: 10,000 get through.",
+            "A:_1_computer,_1_account=20+ B:_many_computers,_many_accounts=10000! C:_many_computers,_1_account=10000! :: !!Addresses are cheap. An IP limit stops only the simplest attack.",
         ]],
         both: ["IP + account", [
-            "A:_1_computer=10+ :: The account limit is lower: 10 attempts for A.",
-            "A:_1_computer=10+ C:_many_computers,_one_account=10+ :: C is stopped as well: all attempts aim at the same account.",
-            "A:_1_computer=10+ C:_many_computers,_one_account=10+ B:_many_computers,_many_accounts=10000! :: B gets through: one try per account is normal behaviour.",
-            "A:_1_computer=10+ C:_many_computers,_one_account=10+ B:_many_computers,_many_accounts=10000! :: !!B needs other answers: forbid leaked passwords, second factor, and an alarm when the overall rate of failures rises.",
+            "A:_1_computer,_1_account=0 B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=0 :: Now two counters: 20 per IP address and 10 per account. An attempt must pass both.",
+            "A:_1_computer,_1_account=1* B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=0 :: Attack A raises two counters: its address and the account `ann`.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=0 :: The account limit is lower, so it strikes first: A is stopped after 10.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=1* :: Attack C: each address is new, but every attempt raises the counter of `ann`.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=0 C:_many_computers,_1_account=10+ :: C is stopped after 10 attempts. The number of computers does not help the attacker.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=1* C:_many_computers,_1_account=10+ :: Attack B: each address has 1 attempt, and each account has 1 attempt.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=10000! C:_many_computers,_1_account=10+ :: B gets through completely: one try per account looks like normal use.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=10000? C:_many_computers,_1_account=10+ :: B needs other answers: forbid common passwords, offer a second factor, and raise an alarm when the overall rate of failures rises.",
+            "A:_1_computer,_1_account=10+ B:_many_computers,_many_accounts=10000! C:_many_computers,_1_account=10+ :: !!Use both limits, and know what they cannot stop. Slow down or ask for a second factor, because a hard account lock lets a stranger lock Ann out.",
         ]],
-    }, "now|stopped|gets through");
+    }, "now|stopped|gets through|needs more");
 
     seq("mern-presigned", "Upload a cover, directly to the storage", "Browser|Your server|Storage", [
         "0>1 POST /uploads (png, 48 KB) :: The browser asks for permission. It sends no file yet.",
@@ -1703,20 +1736,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("q-invalidate", "Keys are built like folders", {
         dune: ["[\"books\", \"dune\"]", [
-            "books: page_1 dune dune/reviews | me: me :: Four entries in the cache.",
-            "books: page_1 dune* dune/reviews | me: me :: The key itself is hit.",
-            "books: page_1 dune! dune/reviews! | me: me :: So is everything **below** it: the reviews.",
-            "books: page_1? dune! dune/reviews! | me: me+ :: The list also shows the average, and it stays old.",
-            "books: page_1? dune! dune/reviews! | me: me+ :: !!Exact, but the list was forgotten here.",
+            "books: page_1+ dune+ dune/reviews+ | me: me+ :: Four entries in the cache: the list page, the book `dune`, its reviews, and the user.",
+            "server: new_review_for_dune* | books: page_1 dune dune/reviews | me: me :: A new review is saved. It changes the average rating of `dune`.",
+            "call: invalidate([\"books\",\"dune\"])* | books: page_1 dune dune/reviews | me: me :: The app invalidates the key `[\"books\", \"dune\"]`.",
+            "books: page_1 dune! dune/reviews | me: me :: The key itself is hit and marked as old.",
+            "books: page_1 dune! dune/reviews! | me: me :: So is everything **below** it: the reviews key begins with the same two parts.",
+            "books: page_1? dune! dune/reviews! | me: me+ :: `[\"books\", {page: 1}]` differs in the second part, so it is not hit. `me` is not touched either.",
+            "books: page_1? dune+ dune/reviews+ | me: me+ :: The open book page loads again and shows the new review and the new average.",
+            "books: page_1? dune+ dune/reviews+ | me: me+ | screen: list_shows_old_average! :: Back on the list, it still shows the old average.",
+            "books: page_1? dune+ dune/reviews+ | me: me+ :: !!Exact, but the list was forgotten. Also invalidate every list that shows the average.",
         ]],
         books: ["[\"books\"]", [
-            "books: page_1 dune dune/reviews | me: me :: The same four entries.",
-            "books: page_1* dune* dune/reviews* | me: me :: `[\"books\"]` is the beginning of three keys.",
-            "books: page_1! dune! dune/reviews! | me: me+ :: All three are marked as old.",
-            "books: page_1+ dune? dune/reviews? | me: me+ :: Only what is **visible** is loaded at once. The rest waits until somebody needs it.",
-            "books: page_1+ dune? dune/reviews? | me: me+ :: !!Rather one level too high than one too low. Invisible entries cost nothing.",
+            "books: page_1+ dune+ dune/reviews+ | me: me+ :: The same four entries. Only the list page is on the screen.",
+            "server: new_review_for_dune* | books: page_1 dune dune/reviews | me: me :: The same new review.",
+            "call: invalidate([\"books\"])* | books: page_1 dune dune/reviews | me: me :: This time the app invalidates the shorter key `[\"books\"]`.",
+            "books: page_1* dune* dune/reviews* | me: me :: `[\"books\"]` is the beginning of three keys, so all three match.",
+            "books: page_1! dune! dune/reviews! | me: me+ :: All three are marked as old. `me` starts differently and stays fresh.",
+            "books: page_1* dune! dune/reviews! | me: me+ :: Only the **visible** entry, the list page, is loaded again at once.",
+            "books: page_1+ dune? dune/reviews? | me: me+ :: The list shows the new average. The other two wait, still marked as old.",
+            "books: page_1+ dune* dune/reviews* | me: me+ | screen: opens_dune* :: The user opens the book. Its two entries are old, so they are loaded now.",
+            "books: page_1+ dune+ dune/reviews+ | me: me+ :: !!Rather one level too high than one too low. An invisible entry costs nothing until somebody needs it.",
         ]],
-    }, "hit|fine|marked as old|old");
+    }, "hit / loading|fine|marked as old|old");
 
     seq("mern-realtime", "Order status: paid, then shipped", "Browser|Server", {
         poll: ["Polling", [
@@ -1750,21 +1791,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     flow("q-two-servers", "Ann is on server 1, Bob on server 2", "a:Ann@0,0 b:Bob@0,1.8 s:Server_1@1.5,0 t:Server_2@1.5,1.8 r:Redis_channel@3.1,0.9", "a>s s>r r>s r>t t>b s>a", {
         local: ["Without a channel", [
-            "a b s t r~ s>r~ r>s~ r>t~ :: Two servers. Each knows only its own connections.",
-            "a* a>s* s* b t r~ s>r~ r>s~ r>t~ a=\"hello\" :: Ann sends a message to the room.",
-            "a s* s=who_is_in_the_room? b t r~ s>r~ r>s~ r>t~ :: Server 1 looks at its list: only Ann.",
-            "a s t b! b=sees_nothing r~ s>r~ r>s~ r>t~ :: Bob is in the room too, but server 1 does not know him.",
-            "a s t b! r~ s>r~ r>s~ r>t~ :: !!With one server it works perfectly. With the second one, half of the messages are gone.",
+            "a b s t r~ s>r~ r>s~ r>t~ :: Two servers run the same code. Ann and Bob are both in the chat room `dune`.",
+            "a* a>s* s* b t r~ s>r~ r>s~ r>t~ s=knows:_Ann :: Ann's connection ends at server 1. Server 1 keeps it in its own memory.",
+            "a s b* t* r~ s>r~ r>s~ r>t~ s=knows:_Ann t=knows:_Bob :: Bob's connection ends at server 2. Each server knows only its own connections.",
+            "a* a>s* s* b t r~ s>r~ r>s~ r>t~ a=\"hello\" t=knows:_Bob :: Ann sends `hello` to the room.",
+            "a s* b t r~ s>r~ r>s~ r>t~ s=room:_only_Ann t=knows:_Bob :: Server 1 calls `io.to(\"dune\").emit(...)`. Its list of the room holds only Ann.",
+            "a+ s>a+ s+ b t r~ s>r~ r>s~ r>t~ a=sees_hello :: So the message is delivered to Ann's side only.",
+            "a s t? b r~ s>r~ r>s~ r>t~ t=heard_nothing :: Nothing tells server 2 that a message exists.",
+            "a+ s+ t? b! r~ s>r~ r>s~ r>t~ b=sees_nothing :: Bob sees nothing, and no error appears anywhere.",
+            "a s t b! r~ s>r~ r>s~ r>t~ :: !!With one server it works perfectly. With two, users on the other server miss the messages.",
         ]],
         redis: ["With pub/sub", [
-            "a b s t r r=both_listen :: Both servers listen to the same channel.",
-            "a* a>s* s* b t r a=\"hello\" :: Ann sends her message.",
-            "s+ s>r* r* a b t :: Server 1 does not deliver it itself. It publishes it.",
-            "r+ r>s* r>t* s* t* a b :: Redis gives it to **all** listeners, also to the sender.",
-            "s+ t+ t>b* b+ s>a* a+ r b=\"hello\" :: Each server delivers to its own connections.",
+            "a b s t r~ s>r~ r>s~ r>t~ s=knows:_Ann t=knows:_Bob :: The same two servers. Now a Redis channel is added.",
+            "a b s* t* r* r>s* r>t* s=subscribes t=subscribes :: At the start, both servers **subscribe** to the same channel.",
+            "a* a>s* s* b t r a=\"hello\" :: Ann sends `hello`.",
+            "a s* s>r* r* b t s=publishes :: Server 1 does not only deliver to its own users. It publishes the message to the channel.",
+            "a s r* r>s* r>t* s* t* b r=hello :: Redis passes it to **all** subscribers, also back to server 1.",
+            "a+ s+ s>a+ r b t* s=delivers a=sees_hello :: Server 1 delivers it to its own connections: Ann.",
+            "a+ s+ s>a+ r+ t+ t>b+ b+ t=delivers b=sees_hello :: Server 2 does the same for its connections: Bob has the message.",
+            "a s r t b! t>b~ b=offline :: One limit: pub/sub forgets. A user who is not connected at this moment gets nothing.",
+            "a s r t b* t>b* t=reads_database b=catches_up :: After reconnecting, Bob asks for everything after the last message number he has. The database is the truth.",
             "a+ b+ s+ t+ r+ :: !!A connection belongs to one process. So events must reach every process.",
         ]],
-    }, { px: 175, legend: "active|done|nothing arrives" });
+    }, { px: 175, legend: "active|done|nothing arrives|waiting" });
 
     seq("mern-cache-aside", "Read, read, write, read", "Server|Redis|MongoDB", [
         "0>1 GET book:dune :: First look into the cache.",
@@ -1813,20 +1862,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     bars("q-backoff", "When does attempt n take place? (the mail server is down for 3,600 s)", {
         now: ["Immediately, 3 attempts", [
-            "outage=3600 attempt_1=0! :: The first attempt fails.",
-            "outage=3600 attempt_1=0! attempt_2=0! :: The second one, a millisecond later, as well.",
-            "outage=3600 attempt_1=0! attempt_2=0! attempt_3=0! :: And the third. Now the job is given up.",
-            "outage=3600 attempt_3=0! :: !!All attempts are used up before anybody at the mail service has even noticed the problem.",
+            "outage=3600? :: The mail server is down for 3,600 seconds. 5,000 jobs wait. Each may try 3 times, with no pause.",
+            "outage=3600? attempt_1=0! :: Attempt 1 at second 0 fails.",
+            "outage=3600? attempt_1=0! attempt_2=0! :: The retry comes at once, a few milliseconds later. The server is still down.",
+            "outage=3600? attempt_1=0! attempt_2=0! attempt_3=0! :: Attempt 3, still at second 0. It fails for the same reason.",
+            "outage=3600? attempt_1=0! attempt_2=0! attempt_3=0! job_given_up=0! :: No attempts are left. The job goes to the failed list, and so do all 5,000.",
+            "outage=3600? job_given_up=0! mail_server_repaired=3600+ :: An hour later the mail server is repaired.",
+            "outage=3600? job_given_up=0! mail_server_repaired=3600+ mails_sent_by_retry=0! :: Nothing happens. No job is waiting any more, so somebody must restart them by hand.",
+            "outage=3600? attempt_3=0! :: !!All attempts are used up in the first second of an outage that lasts an hour. Immediate retries only help with tiny hiccups.",
         ]],
         exp: ["Exponential, 12 attempts", [
-            "outage=3600 attempt_1=0! attempt_2=2! attempt_3=6! :: The first ones come quickly. This helps with short hiccups.",
-            "outage=3600 attempt_3=6! attempt_6=62! :: After a minute, six attempts have been made.",
-            "outage=3600 attempt_6=62! attempt_9=510! :: Then it gets calmer. The mail server is not flooded.",
-            "outage=3600 attempt_9=510! attempt_11=2046! :: After half an hour, still failing.",
-            "outage=3600 attempt_11=2046! attempt_12=4094+ :: Attempt 12 comes after the outage: sent.",
-            "outage=3600 attempt_12=4094+ :: !!Doubling the pause covers seconds and hours with few attempts.",
+            "outage=3600? attempt_1=0! :: The same outage, but 12 attempts, and the pause doubles each time. Attempt 1 fails.",
+            "outage=3600? attempt_1=0! attempt_2=2! :: Wait 2 s. Attempt 2 fails.",
+            "outage=3600? attempt_1=0! attempt_2=2! attempt_3=6! :: Wait 4 s. Attempt 3 is at second 6. These quick ones help with short hiccups.",
+            "outage=3600? attempt_3=6! attempt_4=14! attempt_5=30! :: The pauses grow: 8 s, then 16 s.",
+            "outage=3600? attempt_5=30! attempt_6=62! :: After about a minute, six attempts have been made.",
+            "outage=3600? attempt_6=62! attempt_7=126! attempt_8=254! attempt_9=510! :: Then it gets calmer. The mail server is not flooded while it recovers.",
+            "outage=3600? attempt_9=510! attempt_10=1022! attempt_11=2046! :: After half an hour, attempt 11 still fails. The job is not given up.",
+            "outage=3600? attempt_11=2046! attempt_12=4094+ :: Attempt 12 is at second 4,094, after the outage. The mail is sent.",
+            "job_1=4? job_2=5? job_3=6? job_4=8? outage=3600~ :: Add **jitter**: a random part of the pause. A pause of 8 s becomes anything from 4 to 8 s, so 5,000 jobs do not all return at once.",
+            "outage=3600? attempt_12=4094+ :: !!Doubling the pause covers seconds and hours with few attempts.",
         ]],
-    }, "now|success|failed", " s");
+    }, "now|success|failed|waiting / outage", " s");
 
     flow("mern-shared-schema", "One schema, two checks", "s:shared/_NewReview@1.7,0 f:Form@0.4,1.2 r:Route@3,1.2 a:Attacker@0.4,2.4 m:MongoDB@4.5,1.2", "s>f s>r f>r a>r r>m", [
         "s* f r a~ m a>r~ s=text_>=_10_characters :: The rule is written down once, in `shared`.",
@@ -1851,46 +1908,62 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     flow("mern-test-levels", "What each kind of test covers", "p:Page@0,0.7 r:Route@1.3,0.7 s:Service@2.6,0.7 m:MongoDB@3.9,0.7 x:Payment@3.9,1.9", "p>r r>s s>m s>x", {
         unit: ["Unit test", [
-            "p~ r~ s m~ x~ p>r~ r>s~ s>m~ s>x~ :: Only the rules, nothing around them.",
-            "s* s=shipping(3000) p~ r~ m~ x~ p>r~ r>s~ s>m~ s>x~ :: Call a function with a border value.",
-            "s+ s=0_cents,_0.1_ms p~ r~ m~ x~ p>r~ r>s~ s>m~ s>x~ :: Compare the result. Hundreds of these run in a second.",
-            "s+ m? m=query_correct? r? r=status_correct? p~ x~ p>r~ r>s~ s>m~ s>x~ :: But nobody has checked the route and the query.",
-            "s+ :: !!Fast and exact, but blind to everything between the parts.",
+            "p r s m x ^The_parts_of_one_order_feature :: A page, a route, a service with the rules, a database and a payment service.",
+            "p~ r~ s* m~ x~ p>r~ r>s~ s>m~ s>x~ :: A unit test takes **one** part, here the shipping rule in the service.",
+            "p~ r~ s* m~ x~ p>r~ r>s~ s>m~ s>x~ s=price(3000) :: It calls the function with a border value: `3000` cents.",
+            "p~ r~ s+ m~ x~ p>r~ r>s~ s>m~ s>x~ s=no_shipping :: It compares the result: at 3000 there is no shipping.",
+            "p~ r~ s+ m~ x~ p>r~ r>s~ s>m~ s>x~ s=0.1_ms ^Hundreds_run_in_a_second :: No server and no database are needed, so it takes about 0.1 ms. Write many of these.",
+            "p~ r? s+ m? x? p>r~ r=not_checked m=not_checked x=not_checked :: But the route, the query and the payment call were never run.",
+            "p~ r! s+ m! x? p>r~ r=wrong_status? m=wrong_field? :: A typo in a query or a wrong status code passes every unit test.",
+            "p~ r~ s+ m~ x~ p>r~ r>s~ s>m~ s>x~ :: !!Fast and exact, but blind to everything between the parts.",
         ]],
         integration: ["Integration test", [
-            "p~ r s m x p>r~ :: Route, service and a **real** MongoDB. Only the payment is replaced.",
-            "p~ r* r=POST_/orders p>r~ s m x :: The test sends a real HTTP request.",
-            "p~ r+ r>s* s* p>r~ m x :: Middleware, validation and rules run as in production.",
-            "p~ r+ s+ s>m* m* s>x* x=fake:_paid p>r~ :: The query runs on a real database. The payment answers what the test needs.",
+            "p~ r s m x p>r~ :: An integration test runs route, service and a **real** MongoDB together. There is no browser.",
+            "p~ r s m* x* p>r~ m=test_database x=fake :: It prepares its own data: a test database where the stock is 1. The payment service is replaced by a fake.",
+            "p~ r* s m x p>r~ r=POST_/orders :: The test sends a real HTTP request to the route.",
+            "p~ r+ r>s* s* m x p>r~ s=validate,_rules :: Middleware, validation and rules run as in production.",
+            "p~ r+ s+ s>m* m* x p>r~ m=real_query :: The query runs on the real database.",
+            "p~ r+ s+ m+ s>x* x* p>r~ x=fake:_paid :: The fake payment answers exactly what this test needs, and no money moves.",
             "p~ r+ s+ m+ x+ p>r~ r=201 m=stock:_0 :: The test checks the answer **and** the database.",
-            "p~ p>r~ r+ s+ m+ :: !!20 ms per test, and most real mistakes are found here.",
+            "p~ r* r>s* s* s>m* m* x~ p>r~ r=409 m=stock:_0 :: The same request again: the stock is empty, so it must answer `409`.",
+            "p~ p>r~ r+ s+ m+ :: !!About 20 ms per test, and most real mistakes are found here.",
         ]],
         e2e: ["End to end", [
-            "p r s m x :: Everything, with a real browser.",
-            "p* r s m x p=click_\"Buy\" :: Playwright clicks like a customer.",
-            "p+ p>r* r* r>s* s* s>m* m* s>x* x* x=test_mode :: The click goes through all parts.",
-            "p* p=\"Thank_you\" r+ s+ m+ x+ :: The test waits until the page shows \"Thank you\".",
-            "p+ r+ s+ m+ x+ p=5_seconds :: Slow, and more easily disturbed.",
-            "p+ r+ s+ m+ x+ :: !!Only for the few journeys that must never break.",
+            "p r s m x :: An end-to-end test uses everything, with a real browser.",
+            "p* r s m x p=open_shop :: Playwright starts a browser and opens the shop.",
+            "p* r s m x p=search,_\"Buy\" :: Like a customer, Ann searches for a book and clicks \"Buy\".",
+            "p+ p>r* r* r>s* s* m x p=waiting :: The click travels through page, route and service.",
+            "p+ r+ s+ s>m* m* s>x* x* x=test_mode :: The order is stored, and the payment runs in test mode.",
+            "p* r+ s+ m+ x+ p=\"Thank_you\" :: The test waits until the page shows \"Thank you\".",
+            "p+ r+ s+ m+ x+ p=about_5_s ^One_broken_part_fails_the_test :: It is slow and more easily disturbed, and a failure does not say which part broke.",
+            "p+ r+ s+ m+ x+ :: !!Keep these for the three to five journeys that must never break.",
         ]],
     }, { px: 160, legend: "active|checked||not checked" });
 
     rows("q-mock-lies", "The query contains a typo: autor", {
         mock: ["Mocked collection", [
-            "route: find({_autor:_\"herbert\"_})* | collection: mock | test: :: The field is called `author`. The route is wrong.",
-            "route: find({_autor:_\"herbert\"_}) | collection: mock:_always_[Dune]* | test: :: The mock does not look at the filter at all.",
-            "collection: [Dune] | test: 1_book_expected:_ok+ :: The test is happy.",
-            "test: green+ | production: empty_list! :: In production, nobody finds a book.",
+            "request: GET_/books?author=herbert | route: | collection: mock | test: :: The route should return the books of `herbert`. The test replaces the collection with a mock.",
+            "mock: find()_returns_[Dune]* | route: | test: :: The test author programs the mock: `find` always returns one book, Dune.",
+            "route: find({_autor:_\"herbert\"_})* | collection: mock | test: :: The field is called `author`, but the route says `autor`.",
+            "route: find({_autor:_\"herbert\"_}) | collection: mock_ignores_the_filter? | test: :: The mock does not look at the filter at all.",
+            "collection: returns_[Dune]* | test: :: It returns what it was told to return.",
+            "collection: [Dune] | test: 1_book_expected:_ok+ :: The test finds exactly one book and is happy.",
+            "test: green+ | deploy: released* :: Green tests, so the code is released.",
+            "test: green+ | production: empty_list! :: The real database has no field `autor`. Nobody finds a book.",
             "test: green! :: !!This test only checks that the mock returns what you told it to return.",
         ]],
         real: ["Real MongoDB", [
-            "route: find({_autor:_\"herbert\"_})* | collection: Dune:herbert Emma:austen | test: :: The same mistake, with real data.",
-            "route: find({_autor:_\"herbert\"_}) | collection: Dune:herbert* Emma:austen* | test: :: The database really searches.",
-            "collection: 0_hits! | test: 1_book_expected* :: No document has a field `autor`.",
-            "test: red! | production: never_got_there+ :: The test fails, five seconds after the typo.",
-            "test: red! | production: safe+ :: !!Mock what belongs to others. Your own database belongs in the test.",
+            "request: GET_/books?author=herbert | route: | collection: | test: :: The same route. This time the test uses a real, empty test database.",
+            "collection: Dune:herbert* Emma:austen* | test: :: The test inserts its own data: two books with the field `author`.",
+            "route: find({_autor:_\"herbert\"_})* | collection: Dune:herbert Emma:austen | test: :: The route runs with the same typo.",
+            "route: find({_autor:_\"herbert\"_}) | collection: Dune:herbert* Emma:austen* | test: :: The database really searches both documents for a field `autor`.",
+            "collection: 0_hits! | test: 1_book_expected* :: No document has that field, so the result is empty.",
+            "collection: 0_hits! | test: red! | production: not_released+ :: The test fails a few milliseconds later. The typo never reaches production.",
+            "route: find({_author:_\"herbert\"_})* | collection: Dune:herbert Emma:austen | test: :: Fix the field name and run the test again.",
+            "route: find({_author:_\"herbert\"_})+ | collection: Dune:herbert+ Emma:austen | test: green+ :: One book is found. This green now means something.",
+            "test: green+ | production: safe+ :: !!Mock what belongs to others. Your own database belongs in the test.",
         ]],
-    }, "now|good|wrong");
+    }, "now|good|wrong|ignored");
 
     flow("mern-observability", "The alarm goes off at 14:05", "a:Alarm@0,0.7 m:Metrics@1.3,0.7 t:Traces@2.6,0.7 l:Logs@3.9,0.7 f:Repair@5.2,0.7", "a>m m>t t>l l>f", [
         "a* m t l f a=orders_slow! :: The phone rings. The alarm says what users feel: orders take too long.",
@@ -1932,17 +2005,24 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     flow("q-container-localhost", "MONGO_URL in the api container", "", "", {
         wrong: ["localhost", [
-            "a m :: Two containers. Each one is like a computer of its own.",
-            "a* m a=calls_localhost:27017 :: The app calls `localhost`.",
-            "a! m a=that_is_api :: That is the `api` container. Port 27017 is not open there.",
-            "a! m a=ECONNREFUSED m=waits_in_vain :: The database is running, but nobody talks to it.",
-            "a! m :: !!`localhost` always means \"myself\", for each container a different place.",
+            "a m ^On_the_laptop_it_worked :: On your laptop, the app and MongoDB run on one computer, so `localhost` reaches the database.",
+            "a m ^Now:_two_containers a=container_1 m=container_2 :: In Docker Compose they are two containers. Each one is like a computer of its own.",
+            "a m* ^Now:_two_containers m=port_27017_open :: The database is running and listens on port 27017 inside the `mongo` container.",
+            "a* m a=localhost:27017 :: The app reads `MONGO_URL` and connects to `localhost`.",
+            "a* m a=means_itself :: Inside a container, `localhost` is that container. The request never leaves `api`.",
+            "a! m a=no_port_27017 :: In the `api` container, nothing listens on port 27017.",
+            "a! m a=ECONNREFUSED m=never_asked :: The connection is refused. The database is running, but nobody talks to it.",
+            "a! m :: !!`localhost` always means \"myself\", so it is a different place in each container.",
         ], "a:api@0,0.9 m:mongo@2.2,0.9", "a>m"],
         right: ["mongo", [
-            "a m :: Compose puts both into a common network.",
-            "a* m a=calls_mongo:27017 :: The app uses the **name of the service**.",
-            "a* a>m* m* m=172.20.0.3 :: The network translates the name into an address.",
-            "a+ m+ a>m+ a=connected :: Connected.",
+            "a m a=service:_api m=service:_mongo :: The same two containers. In the Compose file they are services named `api` and `mongo`.",
+            "a m ^One_shared_network a>m :: Compose puts both into a common network with its own name lookup.",
+            "a* m a=mongo:27017 ^One_shared_network :: `MONGO_URL` is now `mongodb://mongo:27017/shop`: the **name of the service**.",
+            "a* m a>m* ^Who_is_\"mongo\"? :: The app asks the network for the name `mongo`.",
+            "a m* a>m* ^mongo_has_an_address m=172.20.0.3 :: The network answers with the address of the `mongo` container, for example `172.20.0.3`.",
+            "a* a>m* m* m=port_27017 :: The app connects to that address on port 27017.",
+            "a+ m+ a>m+ a=connected :: The database accepts the connection.",
+            "a+ m+ a>m+ ^Same_code,_other_URL a=URL_from_env m=no_code_change :: On the laptop the environment says `localhost`, in Compose it says `mongo`. The code is the same.",
             "a+ m+ a>m+ :: !!Between containers, use the service name. The address comes from the environment.",
         ], "a:api@0,0.9 m:mongo@2.2,0.9", "a>m"],
     }, { px: 180, legend: "active|connected|failed" });
@@ -1993,29 +2073,39 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     ], { px: 165, legend: "look here|fine|overloaded|idle" });
 
     bars("q-pool", "Queries per second that fit through (needed: 200)", [
-        "needed=200* :: 200 queries per second are wanted.",
-        "needed=200 pool_5,_50_ms=100! :: Five connections, 50 ms per query: each manages 20 per second, together 100. Too few.",
-        "needed=200 pool_5,_50_ms=100! pool_20,_50_ms=400+ :: Twenty connections: 400. That works, but the database has to do more at the same time.",
-        "needed=200 pool_5,_50_ms=100! pool_20,_50_ms=400+ pool_5,_5_ms=1000+ :: Or a faster query: with only five connections, 1,000 fit through.",
-        "needed=200 pool_20,_50_ms=400+ pool_5,_5_ms=1000+ :: !!Throughput = connections / duration. The duration is usually the better lever.",
-    ], "needed|enough|queue builds up", "/s");
+        "needed=200* :: The app must run 200 queries per second. The servers are bored, but answers take 3 s.",
+        "needed=200 1_connection,_50_ms=20? :: One connection runs one query at a time. At 50 ms each, that is 20 per second.",
+        "needed=200 pool_5,_50_ms=100! :: With `maxPoolSize: 5`, five queries run at once: 5 / 0.05 s = 100 per second.",
+        "needed=200 pool_5,_50_ms=100! added_to_the_queue=100! :: 200 arrive and 100 fit through. Every second, 100 more wait, so everybody is slow.",
+        "needed=200 pool_5,_50_ms=100! pool_20,_50_ms=400+ :: Lever 1, more connections: 20 / 0.05 s = 400 per second.",
+        "needed=200 pool_20,_50_ms=400? :: It works, but the database now runs up to 20 queries at once instead of 5.",
+        "needed=200 pool_5,_50_ms=100! pool_5,_5_ms=1000+ :: Lever 2, a faster query, for example with an index: 5 / 0.005 s = 1,000 per second.",
+        "needed=200 pool_20,_50_ms=400+ pool_5,_5_ms=1000+ :: The faster query gives more room with fewer connections, and less work for the database.",
+        "needed=200 pool_20,_50_ms=400+ pool_5,_5_ms=1000+ :: !!Throughput = connections / duration. A bigger pool is the quicker fix, a shorter query the better one.",
+    ], "needed|enough|queue builds up|just for scale", "/s");
 
     bars("q-shedding", "Requests that are answered in time, per second (capacity 100, arriving 150)", {
         all: ["Accept everything", [
-            "second_1=100+ :: At first, everything looks good: 100 are answered.",
-            "second_1=100+ second_5=100? :: But the line grows by 50 each second. The wait is now 2.5 seconds.",
-            "second_1=100+ second_5=100? second_10=100? :: After 10 seconds: 5 seconds of waiting. The first users give up.",
-            "second_1=100+ second_5=100? second_10=100? second_30=0! :: After 30 seconds, everybody waits longer than they are willing to.",
-            "second_30=0! :: !!The server works at full power, and nobody is satisfied.",
+            "arriving=150* capacity=100 :: 150 requests arrive each second, the server can answer 100. Users give up after 5 s.",
+            "arriving=150 second_1=100+ :: Every request is accepted. In the first second, 100 are answered.",
+            "arriving=150 second_1=100+ waiting_in_line=50? :: The other 50 wait. Nobody is refused.",
+            "arriving=150 second_5=100+ waiting_in_line=250? :: The line grows by 50 each second. A request that arrives now waits 2.5 s.",
+            "arriving=150 second_10=100? waiting_in_line=500? :: After 10 s, a new request waits 5 s: the limit of its user.",
+            "arriving=150 second_20=0! waiting_in_line=1000! :: At second 20 the server answers requests that waited over 6 s. Their users have left.",
+            "arriving=150 second_30=0! waiting_in_line=1500! :: At second 30, a new request would wait 15 s. The server is busy only with people who are gone.",
+            "second_1=100+ second_10=100? second_30=0! :: !!The server works at full power, and nobody is satisfied.",
         ]],
         shed: ["Refuse early", [
-            "second_1=100+ :: 100 are answered, 50 get a 503 at once.",
-            "second_1=100+ second_5=100+ :: No line builds up.",
-            "second_1=100+ second_5=100+ second_10=100+ :: Those who are served are served quickly.",
-            "second_1=100+ second_5=100+ second_10=100+ second_30=100+ :: Also after 30 seconds. And the 50 others try again later.",
-            "second_30=100+ :: !!Two thirds happy is better than nobody happy.",
+            "arriving=150* capacity=100 :: The same load. But the app sets an upper limit for requests in progress.",
+            "arriving=150 accepted=100+ refused_with_503=50? :: Requests up to the limit are accepted. The rest get `503` with `Retry-After` at once.",
+            "second_1=100+ waiting_in_line=0 :: The 100 accepted requests are answered. No line builds up.",
+            "second_1=100+ second_5=100+ waiting_in_line=0 :: A finished request frees its place for the next one.",
+            "second_1=100+ second_5=100+ second_10=100+ waiting_in_line=0 :: After 10 s, those who are served are still served quickly.",
+            "second_1=100+ second_5=100+ second_10=100+ second_30=100+ :: After 30 s nothing has changed. The server can stay like this.",
+            "checkout=1+ health=1+ other_requests=50? :: Do not shed everything alike: exempt the checkout and `/health`.",
+            "second_30=100+ refused_with_503=50? :: !!Two thirds served well is better than nobody served.",
         ]],
-    }, "now|in time|too late|waiting", "/s");
+    }, "now|in time|too late|waiting / refused", "/s");
 
     rows("mern-incident", "14:05, orders fail", [
         "time: 14:05 | users: errors! | you: alarm* :: 3 % of all requests answer 500.",

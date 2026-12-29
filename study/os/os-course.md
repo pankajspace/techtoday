@@ -1323,6 +1323,8 @@ sudo unshare --fork --pid --mount-proc bash -c 'echo "My PID inside namespace: $
 # My PID inside namespace: 1
 ```
 
+> **Interactive animation:** `container-start` — rendered by the page script in the HTML version.
+
 - **Strength — near-native speed and millisecond startup** — Containers add almost zero CPU or memory overhead because there is no second kernel.
 - **Weakness — shared kernel blast radius** — A kernel exploit in one container compromises the entire host; multi-tenant clouds layer microVMs (Firecracker) or gVisor on top.
 
@@ -1445,6 +1447,8 @@ A program stuck in `while (true) {}` never makes a system call, so what stops it
 1. **The tick** — a periodic interrupt, 100 to 1,000 times a second depending on the kernel's `HZ` setting. It charges CPU time to the running task and asks whether its turn is over.
 2. **Tickless idle** — an idle core has nothing to account for, so the kernel stops its tick and lets it sleep deeply. This is a large part of laptop battery life.
 3. **High-resolution timers** — `nanosleep` and `epoll_wait` timeouts program the hardware for an exact moment instead of waiting for the next tick. Your thread still wakes slightly late: a 1 ms sleep is a promise of *at least* 1 ms.
+
+> **Interactive animation:** `timer-preemption` — rendered by the page script in the HTML version.
 
 The kernel also keeps more than one clock, and mixing them up is a common bug. `CLOCK_REALTIME` is the wall clock and **can jump**, because time synchronisation adjusts it. `CLOCK_MONOTONIC` only moves forward.
 
@@ -1598,6 +1602,8 @@ Given that some code must run privileged, how much of it should? This is the old
 | **Exokernel** | multiplexing only; abstractions live in libraries | applications tune their own policies | hard to program; largely a research line | MIT Exokernel |
 
 > **Diagram:** `monolithic-vs-microkernel` — A driver bug: whole machine down, or one restart. monolithic: the driver shares the kernel address space → kernel panic; microkernel: the driver is a user process talking by messages → restart only the driver.
+
+> **Interactive animation:** `kernel-driver-crash` — rendered by the page script in the HTML version.
 
 Linux is monolithic but *modular*: drivers load and unload at runtime as `.ko` files. That gives the packaging convenience of a microkernel with none of the isolation — a loaded module runs with full privilege in the same address space as everything else. This is why an out-of-tree graphics driver can take down a machine that has never crashed otherwise.
 
@@ -2468,6 +2474,8 @@ Every modern kernel uses per-CPU queues plus balancing, and the balancing is whe
 
 On a **NUMA** machine memory is attached to sockets, so a task moved across sockets keeps accessing memory that is now remote — permanently slower until the pages are migrated too. Linux therefore has *scheduling domains* mirroring the topology and balances aggressively within a domain, reluctantly across one.
 
+> **Interactive animation:** `load-balancing` — rendered by the page script in the HTML version.
+
 **Controlling placement**
 
 ```bash
@@ -2899,6 +2907,8 @@ Five philosophers, five forks, each needs the two beside them. If all five pick 
 - **Naive retry** — Put the fork down and try again — deadlock becomes **livelock**: everyone busy, nobody eating. Randomised backoff is required.
 
 > **Diagram:** `philosophers-fork-ordering` — Lock ordering breaks the philosophers' circle of waiting. All take left first: P0 → P1 → P2 → P3 → P4 → P0 (arrow = waits for), a full circle. Lower-numbered fork first: P4 wants fork 0 first and holds nothing, so P3 gets fork 4 and eats; no circle.
+
+> **Interactive animation:** `dining-philosophers` — rendered by the page script in the HTML version.
 
 <a id="27-4-the-sleeping-barber"></a>
 
@@ -3513,6 +3523,8 @@ The **working set** of a process is the set of pages it has referenced in the la
 
 > **Diagram:** `thrashing-throughput-cliff` — One process too many and throughput falls off a cliff. More processes → more throughput → the working sets no longer fit in RAM → throughput collapses, CPU near 0, disk 100% busy. Adding workers makes it worse; run fewer processes, shrink them, or add memory.
 
+> **Interactive animation:** `thrashing` — rendered by the page script in the HTML version.
+
 The failure mode is vicious because the obvious response makes it worse. Throughput drops, so a naive autoscaler or connection pool adds more workers, which increases the total working set, which increases paging. The only real fixes are to **reduce the number of concurrent processes** (admission control), reduce each one's footprint, or add memory.
 
 > **Warning**
@@ -3871,6 +3883,10 @@ Writing more than `PIPE_BUF` (4096 bytes) at once is not atomic, so concurrent w
 
 Map the same physical frames into two address spaces and communication becomes an ordinary memory write: no syscall, no copy, nanoseconds. In exchange you get no synchronisation whatsoever and must supply it yourself — typically with a process-shared mutex or an atomic ring buffer placed *inside* the shared region.
 
+> **Diagram:** `ipc-pipe-vs-shm` — A Pipe Copies the Data Twice, Shared Memory Not at All. Pipe: A writes → kernel buffer → B reads (2 copies). Shared memory: A writes the shared frame → B reads it (0 copies, you add the lock).
+
+> **Interactive animation:** `shm-ring` — rendered by the page script in the HTML version.
+
 **Shared memory between processes**
 
 ```python
@@ -3980,6 +3996,10 @@ A signal is a software interrupt delivered to a process: one small integer, arri
 
 The standard discipline is the **self-pipe trick** or its modern replacements: the handler does nothing but set a `volatile sig_atomic_t` flag or write one byte to a pipe, and the real work happens in the main loop where normal rules apply. Linux offers `signalfd` and `eventfd` to make signals just another readable descriptor in your `epoll` set, which is strictly better.
 
+> **Diagram:** `signal-handler-sets-flag` — The Handler Only Sets a Flag, the Main Loop Does the Work. `SIGTERM` arrives → handler sets `stop = 1` → main code resumes → loop sees the flag → flush, close, exit.
+
+> **Interactive animation:** `signal-shutdown` — rendered by the page script in the HTML version.
+
 **Graceful shutdown, done correctly**
 
 ```python
@@ -4086,26 +4106,11 @@ setTimeout(() => process.kill(process.pid, "SIGTERM"), 100);   // simulate the o
 
 ### 38.1 The three levels
 
-```text
-per-process            system-wide                    per-file-system
-descriptor table       open file table                inode table
-┌─────────┐            ┌───────────────────┐          ┌──────────────┐
-│ 0 ──────┼───────────▶│ offset: 0         │─────────▶│ inode 12     │
-├─────────┤            │ flags:  O_RDONLY  │          │ (the tty)    │
-│ 1 ──────┼─────┐      ├───────────────────┤          ├──────────────┤
-├─────────┤     ├─────▶│ offset: 4096      │─────────▶│ inode 8421   │
-│ 2 ──────┼─────┘      │ flags:  O_WRONLY  │          │ size, mode   │
-├─────────┤            │ refcount: 2       │          │ uid, times   │
-│ 3 ──────┼─────┐      ├───────────────────┤     ┌───▶│ block ptrs   │
-└─────────┘     └─────▶│ offset: 0         │─────┘    └──────────────┘
-                       │ flags:  O_RDONLY  │
-                       └───────────────────┘
-
-dup2(1, 2)   → fds 1 and 2 share ONE entry, so they share the OFFSET.
-open() twice → separate entries, independent offsets, same inode.
-```
+> **Diagram:** `fd-open-file-inode` — Descriptors Point at Open File Entries, Which Point at Inodes. fd 0 → offset 0 entry → inode 12; fds 1 and 2 → one shared entry (offset 4096) → inode 8421; fd 3 → its own entry (offset 0) → inode 8421.
 
 Every behaviour you have wondered about falls out of that picture. Redirecting both stdout and stderr with `>file 2>&1` makes them share an offset so their output interleaves correctly; `>file 2>file` creates two entries with independent offsets and they overwrite each other. A child inherits descriptors after `fork`, so parent and child share the offset — and appending safely from several processes needs `O_APPEND`, which makes seek-and-write atomic in the kernel.
+
+> **Interactive animation:** `redirect-offsets` — rendered by the page script in the HTML version.
 
 <a id="38-2-directories-are-just-files"></a>
 
@@ -4201,21 +4206,7 @@ sh -c 'echo out; echo err >&2' 2>&1 >log ; cat log
 
 A disk offers fixed-size blocks at numeric addresses. A file system builds named, growable byte streams on top. Its on-disk layout is always some version of the same four regions.
 
-```text
-┌────────┬──────────────┬──────────────┬───────────────┬────────────────────────┐
-│ boot   │ super block  │ inode bitmap │ inode table   │ data blocks            │
-│ block  │ (geometry,   │ + data       │ (one entry    │ (file contents and     │
-│        │  block size, │ bitmap       │  per file)    │  directory entries)    │
-│        │  counts)     │ (free maps)  │               │                        │
-└────────┴──────────────┴──────────────┴───────────────┴────────────────────────┘
-
-Reading /home/pankaj/notes.txt costs, cold:
-  inode of /      → data of /
-  inode of home   → data of home
-  inode of pankaj → data of pankaj
-  inode of notes.txt → its first data block
-= 8 disk reads to open one file and read one byte. Hence the dentry cache.
-```
+> **Diagram:** `fs-layout-path-walk` — Opening /home/pankaj/notes.txt Takes 8 Cold Disk Reads. boot, super block, bitmaps, inode table, data blocks. Then inode of `/` → its entries → `home` → `pankaj` → `notes.txt` → first data block: 8 reads.
 
 > **Interactive animation:** `inode` — rendered by the page script in the HTML version.
 
@@ -4296,6 +4287,8 @@ The original answer was to scan the entire file system after a crash and repair 
 - **ordered (default)** — Only metadata is journalled, but data is forced to disk *before* the metadata that references it. You never see another file's old bytes.
 - **writeback** — Metadata journalled, data unordered. Fast, and after a crash a file can contain stale data from whoever owned that block previously.
 - **Copy-on-write** — ZFS and btrfs never overwrite: they write new blocks and atomically swap the root pointer. No journal at all, plus free snapshots — at the cost of fragmentation over time.
+
+> **Diagram:** `journal-commit-point` — The Commit Record Decides What a Crash Leaves Behind. data → journal → commit → checkpoint; a crash before the commit is ignored, a crash after it is replayed.
 
 <a id="40-2-fsync-is-the-only-durability-promise"></a>
 
@@ -4507,10 +4500,7 @@ sudo biolatency-bpfcc 10 1     # latency histogram, from eBPF
 
 Serving a file the obvious way — `read` into a buffer, then `write` it to a socket — copies the bytes twice with the CPU and crosses the boundary twice for every chunk, although your program never looks at the contents.
 
-```text
-read + write:  disk ─DMA→ page cache ─CPU→ your buffer ─CPU→ socket buffer ─DMA→ NIC
-sendfile:      disk ─DMA→ page cache ───────────────────────────────────────DMA→ NIC
-```
+> **Diagram:** `zero-copy-sendfile` — sendfile Skips the Trip Through Your Program. read + write: disk → page cache → your buffer → socket buffer → NIC. sendfile: disk → page cache → NIC.
 
 1. **`sendfile`** — "send this file to that socket". The bytes never enter user space. This is how nginx serves static files and how Kafka feeds its consumers.
 2. **`splice`** — the same idea between any descriptor and a pipe, used by proxies.
@@ -4562,6 +4552,8 @@ Flash has no moving parts, so seek distance is meaningless and random reads cost
 
 The flash translation layer therefore never overwrites: it writes the new data elsewhere, remaps the logical address, and marks the old page invalid. A background **garbage collector** later consolidates partly-invalid blocks and erases them. Three consequences follow directly:
 
+> **Diagram:** `ssd-write-elsewhere` — An SSD Never Overwrites: It Writes Elsewhere and Remaps. write logical 7 → translation layer picks empty page 3 → old page 1 is marked invalid.
+
 - **Write amplification** — A 4 KB logical write can cost far more physical writing. Keeping free space (over-provisioning) reduces it substantially.
 - **TRIM matters** — The drive cannot know a block is unused unless the file system says so. Without TRIM the GC preserves data nobody wants.
 - **Latency is bimodal** — Most writes are fast; the one that triggers GC is not. This is a common source of unexplained p99 spikes on otherwise idle-looking storage.
@@ -4611,6 +4603,8 @@ One disk is slow and will eventually die. RAID combines several, and each level 
 3. **RAID 5 (single parity)** — survives one failure and costs one disk of space. Small writes are slow: each one must read the old data and old parity, then write both back.
 4. **RAID 6 (double parity)** — survives two failures. Preferred for large disks, where a rebuild takes many hours and a second failure in that window is a real possibility.
 5. **RAID 10 (mirrored, then striped)** — half the capacity, with no parity penalty. The usual choice for databases.
+
+> **Diagram:** `raid5-xor-rebuild` — RAID 5 Rebuilds a Dead Disk by XOR of the Others. disks `1011`, `0110`, `1100`, parity `0001`; disk 1 dies → `1011 XOR 1100 XOR 0001 = 0110`.
 
 **How parity brings a dead disk back**
 
@@ -4691,6 +4685,8 @@ Linux security primitives, hypervisors and container internals, systematic Linux
 6. **seccomp** — restrict a process to an allowlist of syscalls. This is one of the most effective sandboxing tools available, and what container runtimes and browsers rely on.
 7. **Namespaces and cgroups** — change what a process can see and how much it can use ([§44](#44-virtualisation-and-containers-internals)).
 
+> **Diagram:** `defence-layers-attacks` — A Hijacked Web Server Hits a Different Wall for Each Move. privileged instruction → rings; injected code → NX; `/etc/shadow` → file modes; kernel module → capabilities; shell → seccomp.
+
 <a id="43-2-why-exploitation-got-harder"></a>
 
 ### 43.2 Why exploitation got harder
@@ -4700,6 +4696,8 @@ Linux security primitives, hypervisors and container internals, systematic Linux
 - **Stack canaries** — A random value before the return address; if it changed, abort.
 - **KASLR, KPTI, SMEP/SMAP** — The same ideas applied to the kernel — including unmapping the kernel during user execution, which is the Meltdown mitigation that made syscalls measurably slower.
 - **Side channels remain** — Spectre and friends leak data through timing rather than memory access, so no permission bit stops them. Mitigation is expensive and ongoing.
+
+> **Interactive animation:** `overflow-defences` — rendered by the page script in the HTML version.
 
 **Locking a process down**
 
@@ -4776,6 +4774,8 @@ A virtual machine monitor multiplexes real hardware among guest kernels. The har
 2. **Binary translation** (VMware) — rewrite the guest kernel's instruction stream on the fly. Ingenious and complex.
 3. **Hardware assist** (Intel VT-x, AMD-V) — add a genuine "guest mode" so privileged instructions trap properly, plus *nested paging* (EPT) so guest-virtual → guest-physical → host-physical translation happens in hardware. This is what everything uses now.
 
+> **Interactive animation:** `vm-exit` — rendered by the page script in the HTML version.
+
 <a id="44-2-containers"></a>
 
 ### 44.2 Containers
@@ -4785,6 +4785,8 @@ A container is an ordinary process with three kernel features applied. There is 
 - **Namespaces — what it can see** — PID, mount, network, user, UTS, IPC, cgroup, time. Created by passing `CLONE_NEW*` flags to the same `clone()` that makes threads.
 - **cgroups — what it can use** — CPU weight and quota, memory limit, I/O bandwidth, PID count. Exceeding the memory limit means an OOM kill scoped to the container.
 - **Union file system — what it reads** — Layered, copy-on-write images. Read-only layers shared between containers; writes copy the file up. The same lazy-copy idea as [§31](#31-demand-paging-and-mmap), at file granularity.
+
+> **Diagram:** `vm-vs-container` — A VM Brings Its Own Kernel, a Container Borrows the Host's. VM: app → guest kernel → hypervisor → hardware. Container: process (namespaces, cgroups) → shared host kernel → hardware.
 
 > **Warning**
 >
@@ -4938,6 +4940,10 @@ strace -c -f -p <pid>                  # which syscalls dominate?
 > **Key idea**
 >
 > Two numbers separate almost every case. **High CPU + slow** → you are compute-bound; profile the code and look at cache misses. **Low CPU + slow** → you are blocked; find the syscall, the lock, or the downstream service. Reaching for a CPU profiler on a blocked process is the most common wasted hour in performance work.
+
+> **Diagram:** `slow-cpu-high-or-low` — Slow? First Ask Whether the CPU Is Busy or Waiting. slow → CPU high: profile the code; CPU low: find what it waits on.
+
+> **Interactive animation:** `slow-service-triage` — rendered by the page script in the HTML version.
 
 <a id="45-3-flame-graphs-and-ebpf"></a>
 
@@ -5100,6 +5106,8 @@ Symptom on the left, the mechanism from this course on the right. Most productio
 1. **Add a level of indirection.** Page tables, file descriptors, the VFS, the IDT, the FTL inside an SSD. Costs a lookup; buys relocation, sharing and protection.
 2. **Cache the expensive thing.** TLB, page cache, dentry cache, allocator free lists, per-CPU run queues. Costs coherence and staleness; buys orders of magnitude.
 3. **Do it lazily.** Demand paging, copy-on-write, overcommit, delayed allocation, buffered writes. Costs a fault later and a durability window; buys never paying for what you do not use.
+
+> **Diagram:** `three-os-moves` — Most OS Mechanisms Are One of Three Moves. indirection costs a lookup; caching costs stale copies; laziness costs a late spike.
 
 > **Key idea**
 >

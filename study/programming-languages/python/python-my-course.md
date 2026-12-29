@@ -108,6 +108,8 @@ if isinstance(user_age, int):
     print("user_age is an integer")  # user_age is an integer
 ```
 
+> **Diagram:** `casting-makes-new-value` — int(), str() and float() build a new value and the original stays. `user_age` 30 → `str()` → `"30"`; `user_height` 5.1 → `int()` → 5.
+
 - **Strength — Fast Prototyping** Dynamic typing lets you assign and manipulate values without repetitive type declarations.
 - **Weakness — Runtime Type Mismatches** Adding incompatible types like `"Score: " + 10` raises a `TypeError` at runtime instead of converting automatically.
 
@@ -154,6 +156,10 @@ print("Sum valid integers passed!")  # Sum valid integers passed!
 - **Generics & Legacy Forms** `TypeVar, Optional[X], Iterable[T]` <!-- good -->
 
 Python is dynamically typed, but modern Python (PEP 484 and Python 3.9+) supports **type hints** (type annotations). Type hints do not change runtime behavior—Python will not throw an error if types don't match—but they make code self-documenting, provide rich IDE autocomplete, and allow static analysis tools like `mypy` or `pyright` to catch bugs before runtime.
+
+> **Diagram:** `type-hint-runtime-vs-checker` — greet(42) breaks the hint name: str, and only a checker complains. `python app.py` → returns "Hello, 42!"; `mypy app.py` → int is not str.
+
+> **Interactive animation:** `type-hint-check-vs-run`
 
 > **Analogy** 🎬
 >
@@ -333,6 +339,10 @@ Python keywords are special reserved words that have predefined meanings and pur
 
 Python features 35 standard keywords and a few soft keywords (such as `match`, `case`, `_`, and `type`, which act as keywords only in specific contexts like pattern matching or type statements, while remaining valid variable names elsewhere). They are grouped by their functionality:
 
+> **Diagram:** `keyword-name-check` — Can a word be a variable name? Python checks two lists. in `keyword.kwlist` → SyntaxError; soft keyword → allowed; otherwise an ordinary name.
+
+> **Interactive animation:** `keyword-compile-check`
+
 1. **Value Keywords (`True`, `False`, `None`):** Represent boolean states and the absence of a value (singletons).
 2. **Control Flow (`if`, `elif`, `else`):** Used for conditional branching logic.
 3. **Loops & Iteration (`for`, `while`, `break`, `continue`, `pass`):** Manage loops, exit loops prematurely (`break`), skip to the next iteration (`continue`), or provide null placeholders (`pass`).
@@ -418,6 +428,8 @@ Key everyday operators and patterns:
 11. **Exponentiation (`**`):** `2 ** 8 == 256` (power operator).
 12. **Inline ternary conditional:** `status = "Approved" if score >= 70 else "Rejected"`.
 13. **Walrus operator (`:=`):** Assigns a variable inline within an expression, e.g. `if (n := len(data)) > 0:`.
+
+> **Diagram:** `equal-vs-identical` — == compares values, is asks whether it is the same object. `list_a == list_b` → True; `list_a is list_b` → False; `list_a is list_c` → True.
 
 ```python
 # 1. Arithmetic, Division (/, //, %), Exponentiation (**), and divmod()
@@ -630,6 +642,8 @@ Key features and signatures of `range()`:
 6. **Converting to a List:** Because `range` computes values lazily, `print(range(5))` displays `range(0, 5)`. To materialize the numbers into an explicit list, pass it to `list(range(5))` which produces `[0, 1, 2, 3, 4]`.
 7. **Fast $O(1)$ Membership Testing:** Checking `x in range(...)` runs in $O(1)$ constant time because Python checks bounds and step divisibility with arithmetic instead of scanning elements sequentially.
 
+> **Diagram:** `range-number-line` — range(2, 10, 3) yields 2, 5, 8 and never reaches the stop. start 2 → +3 → 5 → +3 → 8 → 11 is past the stop.
+
 ```python
 fruits = ["apple", "banana", "orange"]
 
@@ -706,6 +720,8 @@ Two more loop tools that appear in search and retry logic:
 
 1. `for ... else`: The `else` block runs only when the loop finishes without hitting `break` — a clean way to express "searched everything and found nothing".
 2. `reversed(seq)`: Iterates a sequence backwards without copying it (e.g. newest messages first).
+
+> **Diagram:** `for-else-break` — for / else: a break skips the else, a clean finish runs it. no break → else runs; break → else is skipped.
 
 ```python
 # for ... else: else runs only if the loop did NOT break
@@ -853,6 +869,8 @@ The part after the colon in an f-string is a **format specifier**. These are the
 5. Debugging: `{value!r}` uses `repr()` (shows quotes), and `{value=}` prints the expression and its value (Python 3.8+).
 6. `textwrap.dedent`: Removes common indentation from triple-quoted strings, keeping multi-line prompts readable inside functions.
 
+> **Diagram:** `fstring-format-spec` — Each part after the colon does one job. `total` → `,` thousands commas → `.2` two decimals → `f` fixed-point → `1,234,567.89`.
+
 ```python
 import textwrap
 
@@ -903,6 +921,8 @@ Converting between strings and lists is one of the most frequent operations in p
 2. Non-string elements (`sep.join(map(str, items))` or `sep.join(str(x) for x in items)`): `.join()` raises `TypeError` if any element is not a `str` (like `int`, `float`, or `None`), so convert items to `str` first.
 3. `str(items)` vs `json.dumps(items)`: `str([10, 20, 30])` returns the Python literal `"[10, 20, 30]"` (handy for debugging); `json.dumps(items)` produces valid JSON `'["rag", "evals"]'` for APIs and storage.
 4. Loop performance rule: Avoid building strings with `out += piece` inside a loop; collect pieces in a `list` and call `"".join(parts)` once at the end.
+
+> **Diagram:** `split-join-roundtrip` — split cuts a string into a list and join glues a list into a string. `"laptop,electronics,999"` → `split(",")` → 3 items → `" -> ".join` → new string.
 
 ```python
 import ast
@@ -1021,6 +1041,8 @@ The primary data structures used every day: ordered lists, fast key-value dictio
 A `list` is Python's standard ordered, mutable array. You can store any types of items in a list. You can access items by index (starting at `0` for the first item, or `-1` for the last item). Slicing allows you to extract sub-portions of a list.
 
 The same slice syntax works on strings: `text[start:stop:step]` extracts a substring. The start index is included, while the stop index is excluded; slicing returns a new string.
+
+> **Diagram:** `list-slice-new-list` — numbers[1:3] copies indexes 1 and 2 into a new list. `[10, 20, 30, 40, 50]` → `part = [20, 30]` → `part[0] = 99` leaves `numbers` unchanged.
 
 > **Analogy** 🎬
 >
@@ -1170,6 +1192,8 @@ del user["level"]
 print("level" in user)  # False
 ```
 
+> **Diagram:** `dict-bracket-vs-get` — A missing key: user["location"] crashes, .get() gives a fallback. `[]` → KeyError; `.get("location", "Remote")` → "Remote".
+
 The `collections` module and modern dict syntax remove most hand-written counting and grouping code:
 
 1. `Counter(iterable)`: Counts hashable items; `.most_common(n)` returns the top `n` pairs, and missing keys count as `0` instead of raising `KeyError`.
@@ -1279,6 +1303,8 @@ print("Summarize latency passed!")  # Summarize latency passed!
 
 A `tuple` is an ordered, immutable sequence written with parentheses `(1, 2)`. Once created, you cannot add, remove, or modify items in a tuple. A `set` is an unordered collection of unique elements written with curly braces `{1, 2}`. Sets automatically eliminate duplicates and offer instant $O(1)$ membership checks.
 
+> **Diagram:** `set-drops-duplicates` — set(raw_roles) keeps one copy of each value. 5 roles → `set()` → 3 unique roles in no fixed order.
+
 > **Analogy** 🎬
 >
 > **Picture it — A GPS Coordinate vs A Unique Badge Scanner**
@@ -1376,6 +1402,8 @@ Unpacking (often called destructuring) allows you to extract elements from itera
 >
 > Imagine a card dealer laying out cards onto labelled player mats. Instead of picking up the deck, finding card 0, and walking it over to Player A, then finding card 1 and handing it to Player B, the dealer deals the cards across the table in one swift motion (`player_a, player_b = deal()`). With a starred variable (`*bench`), any remaining cards are collected into a single pile automatically.
 
+> **Diagram:** `star-unpack-middle` — highest, *others, lowest: the ends go first, the star takes the rest. sorted scores → 98 | [91, 88, 85] | 78.
+
 > **Interactive animation:** `star-unpacking`
 
 Common unpacking patterns:
@@ -1470,6 +1498,8 @@ A list comprehension provides a concise, readable way to create a new list by tr
 > **Picture it — A Filtering Sieve on a Production Line**
 >
 > A standard `for` loop is like an inspector inspecting each widget, deciding if it meets standards, and walking it over to place it into a bin. A list comprehension is a conveyor belt with a built-in filter: pieces that pass the filter drop directly into the box in one smooth motion.
+
+> **Diagram:** `comprehension-anatomy` — `[n * n for n in nums if n % 2 == 0]`: read it as source, filter, then expression. `nums = [1, 2, 3, 4, 5, 6]` → take each item → keep `2`, `4`, `6` (odd ones are dropped) → `n * n` → `[4, 16, 36]`.
 
 > **Interactive animation:** `comprehension-pipeline`
 
@@ -1571,6 +1601,8 @@ Python provides two primary mechanisms for ordering data: the built-in `sorted()
 > **Picture it — Organizing a Physical Bookshelf vs Printing an Ordered Catalog**
 >
 > Using `list.sort()` is like physically walking up to your bookcase and rearranging the books directly on the shelf into alphabetical order: the original arrangement is altered in-place, and no new bookcase is created. Using `sorted()` is like leaving the shelf untouched and printing out a fresh, organized index on paper. You can generate that printed index from any collection — books on a shelf, a box of loose bookmarks (set), an immutable display case (tuple), or an index card drawer (dictionary) — and choose whether to print them A-to-Z or Z-to-A.
+
+> **Diagram:** `sort-vs-sorted` — sort() changes your list, sorted() leaves it and returns a new one. `x = scores.sort()` → scores becomes `[12, 45, 89]` and `x` is `None`; `x = sorted(scores)` → `x` is `[12, 45, 89]` and scores stays `[45, 12, 89]`.
 
 > **Interactive animation:** `python-sorting`
 
@@ -1837,6 +1869,8 @@ Beyond fixed positional and default arguments, Python provides `*args` and `**kw
 > **Picture it — A Blender with an Open Hopper and Labeled Spice Rack**
 >
 > Standard parameters are the fixed measuring cup slots on top of a blender. `*args` is an open hopper where you can drop in as many loose fruit pieces as you want (they all land inside a basket together as a tuple). `**kwargs` is a spice rack where every ingredient arrives labeled with its own name tag (stored neatly inside a dictionary).
+
+> **Diagram:** `args-kwargs-pack` — Extras are packed into args and kwargs. `fn(1, 2, 3, 4, mode="fast")` with `def fn(x, y=10, *args, flag=True, **kwargs)` → `x = 1` → `y = 2` → `args = (3, 4)` → `flag = True` → `kwargs = {'mode': 'fast'}`.
 
 > **Interactive animation:** `call-stack-defaults`
 
@@ -2189,6 +2223,8 @@ Production code (agents, tools, APIs) relies on a few more error-handling patter
 4. Bare `raise`: Inside `except`, re-raises the current exception unchanged after logging or cleanup.
 5. Error boundaries: Tools called by an LLM agent should catch expected errors and return an error message (often JSON) instead of crashing the whole agent loop.
 
+> **Diagram:** `try-except-else-finally` — Three calls to parse_port, three routes, and finally runs on all of them. `'8080'` → try → else → finally → 8080; `'abc'` → try → except → finally → message; `'70000'` → try → else raises → finally → crashes.
+
 ```python
 import json
 
@@ -2344,6 +2380,8 @@ Key everyday OOP concepts:
     - Call `super().__init__(**kwargs)` rather than hardcoding parent names like `ParentA.__init__(self)`.
     - Accept `**kwargs` and pass remaining unconsumed keyword arguments up the chain so sibling classes receive their needed parameters.
     - Let the top-level base class pass any remaining keyword arguments to `object.__init__(**kwargs)`.
+
+> **Diagram:** `copier-mro-chain` — Copier's super() calls follow one line, so Device runs only once. `Copier` → `Scanner` → `Printer` → `Device` → `object`.
 
 ```python
 # 1. Defining a class with __init__ and methods
@@ -2731,6 +2769,8 @@ Key import patterns and practices:
 5. `if __name__ == "__main__":`: When a Python file is run directly (via `python script.py`), Python sets `__name__` to `"__main__"`. When imported as a module, `__name__` is set to the module's file name. This guard lets you write files that act as reusable libraries when imported, but execute scripts or tests when run directly.
 6. Standard library powerhouses: `pathlib` for modern object-oriented filesystem paths, `json` for serializing and deserializing JSON, `datetime` for timestamps, and `math` for mathematical functions.
 
+> **Diagram:** `main-guard-two-ways` — One file, two uses: `__name__` decides whether `run_app()` runs. `python app.py` → `__name__` is `"__main__"` → runs; `import app` → `__name__` is `"app"` → skipped.
+
 ```python
 import json
 import math
@@ -2882,6 +2922,8 @@ A virtual environment is a self-contained, isolated directory tree containing a 
 >
 > Imagine sharing one giant global kitchen with every tenant in a city. If project A needs Chef salt v1 and project B demands Chef salt v2, their conflicting ingredients ruin each other's recipes. A virtual environment is your project's private kitchen: you stock exactly the spices and utensils your specific recipe needs without interfering with anyone else. When you leave the project, you simply step outside or delete the kitchen folder without leaving any mess.
 
+> **Diagram:** `venv-two-projects` — One .venv per project lets two versions of requests live side by side. One global `site-packages` holds one version; `shop-a/.venv` has 2.28 and `shop-b/.venv` has 2.32.
+
 > **Interactive animation:** `venv-isolation`
 
 ### Using
@@ -3019,6 +3061,10 @@ Key everyday patterns:
 6. Load once, pass around: Read the environment in one place (a `settings` module or a `load_settings()` function) and pass typed values into the rest of the code instead of scattering `os.getenv` calls everywhere.
 7. Inheritance: Child processes (`subprocess`, worker pools) inherit a copy of the parent's environment. Changing `os.environ` affects only the current process and the children it starts afterwards, never the parent shell.
 8. Never log secrets: Log the names of loaded settings, not their values; if a key must be shown, mask it as `sk-****7890`.
+
+> **Diagram:** `env-to-settings` — Settings arrive as strings; the shell beats `.env`, then you convert. Shell and `.env` → `load_dotenv()` → `os.environ` → `getenv` / `int()` / `float()` → typed settings.
+
+> **Interactive animation:** `env-config-load`
 
 ```python
 import os
@@ -3167,6 +3213,8 @@ Key everyday patterns:
 7. Handlers & formatters: `StreamHandler` writes to the console and `FileHandler` / `RotatingFileHandler` write to files. Each handler can have its own level and `Formatter`; add `%(asctime)s` to the format for timestamps.
 8. Quiet noisy libraries: `logging.getLogger("httpx").setLevel(logging.WARNING)` silences a chatty dependency without touching your own logs. Read the overall level from an environment variable such as `LOG_LEVEL`.
 9. `print` vs `logging`: Use `print()` for output a user or a pipe consumes, and `logging` (which writes to stderr by default) for diagnostics you may want to silence, redirect, or ship to a log service.
+
+> **Diagram:** `log-level-two-handlers` — The logger level drops records first, then each handler filters again. `debug()` is dropped; `info()` is printed only; `error()` is printed and written to `app.log`.
 
 ```python
 import logging
@@ -3372,6 +3420,8 @@ Key everyday patterns:
 7. `ChainMap`: Searches several mappings in order and returns the first hit, without copying them. Writes go to the first mapping only. Use it for layered configuration and scoped variable lookups.
 8. `UserDict` / `UserList`: Wrapper classes designed for subclassing when you need a customised dict or list; the next topic explains why subclassing `dict` directly is risky.
 
+> **Diagram:** `deque-maxlen-window` — deque(maxlen=3): a fourth message pushes the oldest out. `hi` → `what is RAG?` → `show code` → appending `thanks` drops `hi`.
+
 ```python
 from collections import ChainMap, Counter, OrderedDict, defaultdict, deque, namedtuple
 
@@ -3546,6 +3596,8 @@ Key everyday patterns:
 6. Missing methods fail early: Instantiating an ABC subclass that forgot a required method raises `TypeError` immediately, not halfway through a request. `SomeABC.__abstractmethods__` lists what you must implement.
 7. Do not subclass `dict` to change behaviour: The C implementation of `dict.__init__`, `update()`, and `setdefault()` bypasses an overridden `__setitem__`, so the customisation is applied inconsistently. Subclass `collections.UserDict` or `MutableMapping` instead.
 8. Slices are your job: In a custom `__getitem__`, `obj[1:3]` passes a `slice` object; handle it with `range(*index.indices(len(self)))`, and support negative indices by adding `len(self)`.
+
+> **Diagram:** `sequence-abc-free-methods` — Write 2 methods in Batches, Sequence gives you the rest. `__getitem__` + `__len__` → subclass `Sequence` → `for`, `in`, `reversed()`, `index()` and `count()` for free.
 
 ```python
 from collections import UserDict
@@ -3747,6 +3799,8 @@ Key everyday patterns:
 7. Runtime erasure: `Stack[str]()` creates an ordinary `Stack`; nothing stops `push(42)` at runtime. Run mypy or pyright in CI to enforce the types, and use validation libraries when data really must be checked at runtime.
 8. Variance in one sentence: `list[int]` is not a `list[float]` (a function could append a float to it), but `Sequence[int]` is a `Sequence[float]` because sequences are read-only; another reason to accept `Sequence` instead of `list` in parameters.
 9. Newer additions: Python 3.13 added default values for type parameters (`class Box[T = str]`), and `ParamSpec` (`[**P]`) types decorators that preserve the wrapped function's signature.
+
+> **Diagram:** `generic-t-per-call` — The same T links input to output, filled in afresh at each call. `first(["ada", "linus"])` → `T = str` → `str | None`; `first((0.9, 0.7))` → `T = float` → `float | None`.
 
 ```python
 from collections.abc import Callable, Hashable, Iterable, Sequence
@@ -3962,6 +4016,8 @@ Key everyday patterns:
 8. Pipelines: Chain generators (read → clean → filter → batch) so each item flows through every stage without building intermediate lists.
 9. `itertools`: Ready-made lazy helpers: `islice`, `chain`, `groupby`, and `batched` (Python 3.12+).
 
+> **Diagram:** `generator-pause-resume` — countdown(3) runs only when next() asks, then pauses at yield. create (nothing runs) → `next` → 3, pause → `next` → 2, pause → `list(gen)` → `[1]`, `StopIteration`.
+
 ```python
 import itertools
 from collections.abc import Iterator
@@ -4097,6 +4153,8 @@ Key everyday patterns:
 7. CSV: `csv.DictReader` / `csv.DictWriter` map rows to dictionaries; open CSV files with `newline=""`. Values read from CSV are always strings.
 8. Custom context managers: Decorate a generator with `@contextlib.contextmanager` and wrap the `yield` in `try / finally`, or implement `__enter__` / `__exit__` on a class.
 9. Multiple resources: `with open(src) as fin, open(dst, "w") as fout:` manages both in one statement.
+
+> **Diagram:** `with-always-closes` — with open(...) as f: both ways out of the block close the file. open → run the body → finishes or raises → `__exit__` closes the file → next line, or the error goes on.
 
 ```python
 import csv
@@ -4269,6 +4327,8 @@ Key everyday patterns:
 7. `@functools.lru_cache(maxsize=N)`: Memoizes results of pure functions with hashable arguments; inspect with `.cache_info()` and reset with `.cache_clear()`.
 8. Stacking order: Decorators apply bottom-up: `@a` over `@b` over `def f` means `f = a(b(f))`.
 
+> **Diagram:** `decorator-rebinds-name` — @log_calls points the name add at wrapper, which keeps the original. before: `add` → original function; after: `add` → `wrapper` → print → original `add` → print → `5`.
+
 ```python
 import functools
 
@@ -4431,6 +4491,8 @@ Key everyday patterns:
 8. Flags: `re.I` ignore case, `re.S` (`re.DOTALL`) lets `.` match newlines, `re.M` makes `^` / `$` match on every line.
 9. `re.compile` & `re.escape`: Compile patterns reused in loops once at module level; escape user input with `re.escape(text)` to match it literally.
 
+> **Diagram:** `search-match-fullmatch` — search, match and fullmatch differ in where [A-Z]{1,5} may sit. On `"id MSFT123"`: `search` finds `MSFT`, `match` and `fullmatch` give `None`. On `"MSFT123"`: `search` and `match` find `MSFT`, `fullmatch` gives `None`.
+
 ```python
 import json
 import re
@@ -4547,6 +4609,8 @@ Key async patterns and concepts:
 5. `asyncio.sleep(delay)`: A non-blocking asynchronous sleep. In contrast, `time.sleep()` freezes the entire thread and blocks all concurrent tasks.
 6. `asyncio.create_task(coro)`: Schedules a coroutine to run immediately in the background on the event loop as an independent Task.
 7. I/O-bound vs CPU-bound: Use `asyncio` for I/O-bound operations (network requests, API calls, database queries, file transfers). For CPU-intensive operations (heavy number crunching, image processing), use `multiprocessing` to run tasks on separate CPU cores.
+
+> **Diagram:** `three-fetches-one-thread` — gather overlaps three waits on one thread: about 50 ms, not 90. auth 50 ms, billing 30 ms and analytics 10 ms wait side by side → total about 50 ms.
 
 ```python
 import asyncio
@@ -4725,6 +4789,8 @@ Key everyday patterns:
 7. Shared state: Threads share memory, so read-modify-write operations such as `counter += 1` need a `threading.Lock`. Prefer returning results from workers, or passing work through a thread-safe `queue.Queue`, over sharing mutable objects.
 8. Choosing a tool: Thousands of concurrent network calls in async code → `asyncio`; a handful to a few hundred blocking calls in sync code → threads; heavy pure-Python computation → processes. NumPy, PyTorch, and similar libraries already release the GIL and use several cores internally.
 9. Free-threaded Python: Python 3.13 introduced an optional build without the GIL (`python3.13t`), officially supported from 3.14 (`python3.14t`). On it, threads run CPU-bound Python code in parallel; `sys._is_gil_enabled()` reports which mode you are in. The standard build still has the GIL.
+
+> **Diagram:** `pick-concurrency-model` — Pick the tool by where the time goes: waiting or computing. waiting on I/O → async libraries? yes → `asyncio`, no → `ThreadPoolExecutor`; Python computing → `ProcessPoolExecutor`.
 
 #### `ThreadPoolExecutor` — Simple I/O-Bound Example
 

@@ -2145,4 +2145,16 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "Stage_1: suggests* | Stage_2: locked? | Stage_3: locked? :: The switch goes back to stage 1 within a minute. Nothing has to be built for that.",
         "Stage_1: always_possible+ | Stage_2: earned+ | Stage_3: earned+ :: !!Numbers open a stage, and numbers close it again.",
     ], "current stage|good / unlocked|below the limit|locked");
+
+    bars("sa-utilisation-climb", "A server gets busier and each job waits longer", [
+        "0%_busy=1+ :: One server, one queue, random arrivals. On an idle server a job takes only its working time: `1x`.",
+        "0%_busy=1 50%_busy=2+ :: At `50%` busy, `1 / (1 - 0.5) = 2`. A job often finds another one ahead of it.",
+        "0%_busy=1 50%_busy=2 70%_busy=3.3+ :: At `70%` busy the total time is `3.3x`. Still acceptable for most systems.",
+        "0%_busy=1 50%_busy=2 70%_busy=3.3 80%_busy=5? :: At `80%` it is `5x`. This is the edge of the safe zone.",
+        "0%_busy=1 50%_busy=2 70%_busy=3.3 80%_busy=5 90%_busy=10! :: Only 10 points more load, and the time doubles to `10x`.",
+        "0%_busy=1 50%_busy=2 70%_busy=3.3 80%_busy=5 90%_busy=10 95%_busy=20! :: At `95%` it doubles again to `20x`. The closer to 100%, the steeper the climb.",
+        "0%_busy=1 50%_busy=2* 70%_busy=3.3* 80%_busy=5 90%_busy=10* 95%_busy=20* :: Compare: from 50% to 70% adds `1.3x`. From 90% to 95% adds `10x`.",
+        "0%_busy=1 50%_busy=2 70%_busy=3.3+ 80%_busy=5 90%_busy=10 95%_busy=20! :: For a job with `100 ms` of work: about `330 ms` at 70% busy, but `2,000 ms` at 95%.",
+        "0%_busy=1 50%_busy=2 70%_busy=3.3+ 80%_busy=5? 90%_busy=10! 95%_busy=20! :: !!Spare capacity is not waste. Keep a shared resource below `70 to 80%` busy, or everything that uses it waits.",
+    ], "compared|safe|too slow|limit", "x");
 });

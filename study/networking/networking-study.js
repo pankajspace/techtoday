@@ -2377,6 +2377,517 @@ VIZ["vpn-tunnel"] = {
     },
 };
 
+/* ---- Layers: swap one, keep the rest ---- */
+
+VIZ["layer-swap"] = {
+    title: "Replace one layer, keep the others",
+    legend: [["lg-act", "working or changing now"], ["lg-done", "done, unchanged"], ["lg-out", "rule broken here"], ["lg-idle", "waiting"]],
+    build() {
+        const NAMES = ["app", "transport", "network", "link"];
+        const BASE = ["HTTP/1.1", "TCP", "IPv4", "Ethernet"];
+        const draw = ({ a = [], b = [], wire = "e-idle", peer = -1, cap = "", names = BASE, box = null }) => {
+            let s = capHTML(110, 18, "your laptop") + capHTML(550, 18, "server");
+            NAMES.forEach((layer, i) => {
+                const y = 30 + i * 56;
+                s += boxHTML(30, y, 160, 38, names[i], a[i] || "n-idle");
+                s += boxHTML(470, y, 160, 38, names[i], b[i] || "n-idle");
+                s += capHTML(204, y + 23, layer, "start");
+                if (i === peer) s += pathHTML(`M286 ${y + 19} H462`, "e-act") + capHTML(374, y + 11, "same layer talks");
+            });
+            s += pathHTML("M110 236 V264 H550 V236", wire) + capHTML(330, 256, names[3] === "Wi-Fi" ? "radio" : "copper wire");
+            if (box) s += boxHTML(270, 128, 130, 38, box, "n-out");
+            return svgHTML(660, 298, s + capHTML(330, 288, cap));
+        };
+        const all = ["n-done", "n-done", "n-done", "n-done"];
+        const WIFI = ["HTTP/1.1", "TCP", "IPv4", "Wi-Fi"];
+        const V6 = ["HTTP/1.1", "TCP", "IPv6", "Wi-Fi"];
+        const H3 = ["HTTP/3", "QUIC + UDP", "IPv6", "Wi-Fi"];
+        return [
+            {
+                stage: draw({ cap: "each layer has one job and uses only the layer below" }),
+                note: "Two machines, four layers each. The program wants to say <code>GET /</code> to a program on the server. Each layer solves one difficulty and asks the layer below to carry the result.",
+            },
+            {
+                stage: draw({ a: ["n-act", "n-act", "n-act", "n-act"], cap: "on the laptop the message goes down" }),
+                note: "<strong>Down the stack.</strong> HTTP gives the request to TCP, TCP gives a segment to IPv4, IPv4 gives a packet to Ethernet. Each layer adds only what it needs.",
+            },
+            {
+                stage: draw({ a: all, wire: "e-act", b: ["n-idle", "n-idle", "n-idle", "n-act"], cap: "only the bottom layer touches the wire" }),
+                note: "Only the <strong>link layer</strong> touches the medium. Ethernet moves the frame across the wire and checks for corruption. It does not know the frame holds a web request.",
+            },
+            {
+                stage: draw({ a: all, b: ["n-act", "n-act", "n-act", "n-done"], cap: "on the server the message goes up" }),
+                note: "<strong>Up the stack.</strong> Each layer on the server removes what its twin added and passes the rest up, until HTTP reads <code>GET /</code>.",
+            },
+            {
+                stage: draw({ a: all, b: all, peer: 1, cap: "TCP talks to TCP, using the layers below as a service" }),
+                note: "<strong>The guarantee.</strong> Layer N on one machine only talks to layer N on the other. TCP reads what TCP wrote and never needs to know whether Ethernet or anything else carried it.",
+            },
+            {
+                stage: draw({ names: WIFI, a: ["n-done", "n-done", "n-done", "n-act"], b: ["n-done", "n-done", "n-done", "n-act"], wire: "e-act", cap: "swap 1: the link layer changes" }),
+                note: "<strong>Swap 1.</strong> The cable is replaced by <code>Wi-Fi</code>. Signalling and sharing now work in a completely different way, but <code>IPv4</code>, <code>TCP</code> and <code>HTTP</code> are not rewritten.",
+            },
+            {
+                stage: draw({ names: V6, a: ["n-done", "n-done", "n-act", "n-done"], b: ["n-done", "n-done", "n-act", "n-done"], cap: "swap 2: the network layer changes" }),
+                note: "<strong>Swap 2.</strong> <code>IPv4</code> is replaced by <code>IPv6</code>. The addresses grow from 32 to 128 bits. HTTP carries on unchanged and Wi-Fi just carries the new packets.",
+            },
+            {
+                stage: draw({ names: H3, a: ["n-act", "n-act", "n-done", "n-done"], b: ["n-act", "n-act", "n-done", "n-done"], cap: "swap 3: the top two layers change together" }),
+                note: "<strong>Swap 3.</strong> <code>HTTP/3</code> runs on <code>QUIC</code> inside <code>UDP</code>. A transport inside a transport bends the tidy model, yet IPv6 and Wi-Fi do not notice.",
+            },
+            {
+                stage: draw({ names: WIFI, a: all, b: all, box: "NAT box", cap: "a device in the middle reads and rewrites ports" }),
+                note: "<strong>Where it breaks.</strong> On an ordinary IPv4 network, a NAT box is a network device, yet it rewrites transport ports. Layering is a model, not a law, and a surprising middlebox is often where the bug is.",
+            },
+            {
+                stage: draw({ names: H3, a: all, b: all, cap: "fixed interfaces, changing insides" }),
+                note: "<b>Conclusion.</b> Layers exist so each part can change on its own. The interface between layers stays fixed while the implementation below or above it is replaced.",
+            },
+        ];
+    },
+};
+
+/* ---- Bandwidth-delay product ---- */
+
+VIZ["bdp-window"] = {
+    title: "Window size on a 100 Mbit/s link with 80 ms RTT",
+    legend: [["lg-act", "data in flight"], ["lg-done", "ACKs coming back"], ["lg-out", "link sitting idle"], ["lg-idle", "empty"]],
+    build() {
+        const draw = (data, ack, t, win, status, state = "n-idle") => {
+            let s = capHTML(20, 20, "t = " + t, "start") + capHTML(640, 20, "window = " + win, "end");
+            s += boxHTML(14, 62, 92, 56, "sender", "n-idle") + boxHTML(554, 62, 92, 56, "receiver", "n-idle");
+            for (let i = 0; i < 8; i++) {
+                const x = 122 + i * 53;
+                s += boxHTML(x, 48, 46, 34, "", data.includes(i) ? "n-act" : "n-idle");
+                s += boxHTML(x, 100, 46, 34, "", ack.includes(i) ? "n-done" : "n-idle");
+            }
+            s += capHTML(330, 40, "data → (40 ms one way)") + capHTML(330, 150, "← ACKs (40 ms back)");
+            s += boxHTML(130, 166, 400, 36, status, state);
+            return svgHTML(660, 212, s);
+        };
+        const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
+        return [
+            {
+                stage: draw([], [], "0 ms", "64 KB", "nothing sent yet"),
+                note: "A link carries <code>100 Mbit/s</code> and the round trip is <code>80 ms</code>. The sender may have at most one <strong>window</strong> of <code>64 KB</code> unacknowledged. Each slot is 5 ms of travel.",
+            },
+            {
+                stage: draw([0], [], "5 ms", "64 KB", "window used up: sender must stop", "n-out"),
+                note: "At 100 Mbit/s, <code>64 KB</code> takes only about <code>5 ms</code> to send. The window is now full of unacknowledged bytes, so the sender has to stop.",
+            },
+            {
+                stage: draw([4], [], "25 ms", "64 KB", "idle, waiting for an ACK", "n-out"),
+                note: "The small block is travelling down the pipe. The rest of the link is empty. More bandwidth would not help here, because the sender is not using what it already has.",
+            },
+            {
+                stage: draw([], [7], "45 ms", "64 KB", "idle, waiting for an ACK", "n-out"),
+                note: "The data has reached the receiver, <code>40 ms</code> after it was sent. The ACK has only now started the trip back.",
+            },
+            {
+                stage: draw([0], [], "85 ms", "64 KB", "ACK arrived at 80 ms: next 64 KB", "n-act"),
+                note: "The ACK reaches the sender at about <code>80 ms</code> and opens the window. Another 5 ms of sending, then another wait. This repeats for the whole transfer.",
+            },
+            {
+                stage: draw([0], [], "every 80 ms", "64 KB", "64 KB / 80 ms = 6.5 Mbit/s", "n-out"),
+                note: "<strong>Throughput = window ÷ RTT</strong> = <code>64 KB ÷ 80 ms</code> = <code>6.5 Mbit/s</code>. That is under 7% of the link.",
+            },
+            {
+                stage: draw(ALL, ALL, "steady state", "1 MB", "BDP = 100 Mbit/s x 80 ms = 1 MB", "n-act"),
+                note: "How much must be in flight to keep the pipe busy? <strong>BDP = bandwidth × RTT</strong> = <code>100 Mbit/s × 0.08 s</code> = 8 Mbit, which is <code>1 MB</code>.",
+            },
+            {
+                stage: draw([0, 1, 2, 3], [], "20 ms", "1 MB", "still sending", "n-act"),
+                note: "Start again with a <code>1 MB</code> window. The sender keeps going long after 5 ms because the window is not used up yet, and data fills the pipe.",
+            },
+            {
+                stage: draw(ALL, [4, 5, 6, 7], "60 ms", "1 MB", "still sending, ACKs on the way", "n-act"),
+                note: "The first bytes arrived at <code>40 ms</code> and their ACKs are heading back. The sender is still sending, so the data direction is full.",
+            },
+            {
+                stage: draw(ALL, ALL, "80 ms onward", "1 MB", "never idle: 100 Mbit/s", "n-done"),
+                note: "<b>Conclusion.</b> The first ACK arrives just as the window would run out, so the sender never stops. A window smaller than the BDP leaves the link idle; compute the BDP first when a transfer will not speed up.",
+            },
+        ];
+    },
+};
+
+/* ---- Wi-Fi: listen, back off, send, acknowledge ---- */
+
+VIZ["wifi-csma-ca"] = {
+    title: "Wi-Fi sharing the air: CSMA/CA",
+    legend: [["lg-act", "transmitting"], ["lg-done", "delivered"], ["lg-out", "waiting or lost"], ["lg-idle", "quiet"]],
+    build() {
+        const draw = (a, b, ap, eA, eB, ta, tb, air) => {
+            let s = boxHTML(24, 40, 150, 46, "laptop A", a, ta);
+            s += boxHTML(486, 40, 150, 46, "laptop B", b, tb);
+            s += boxHTML(255, 150, 150, 46, "access point", ap);
+            s += pathHTML("M99 108 V173 H247", eA) + pathHTML("M561 108 V173 H413", eB);
+            s += capHTML(330, 30, air);
+            return svgHTML(660, 220, s);
+        };
+        return [
+            {
+                stage: draw("n-idle", "n-idle", "n-act", "e-idle", "e-idle", "has a frame", "has a frame", "air: busy, someone else is sending"),
+                note: "Laptops A and B each have a frame for the access point. A radio cannot listen while it transmits, so it cannot detect a collision. It must try to <strong>avoid</strong> one.",
+            },
+            {
+                stage: draw("n-out", "n-out", "n-idle", "e-idle", "e-idle", "listening", "listening", "air: just became quiet"),
+                note: "<strong>Listen first.</strong> Both wait until the channel is quiet. If both sent the moment it cleared, they would collide, so each picks a random wait.",
+            },
+            {
+                stage: draw("n-out", "n-out", "n-idle", "e-idle", "e-idle", "backoff 3", "backoff 7", "air: quiet, both count down"),
+                note: "<strong>Random backoff.</strong> A picks <code>3</code> slots and B picks <code>7</code>. Each counts down only while the air is quiet.",
+            },
+            {
+                stage: draw("n-act", "n-out", "n-act", "e-act", "e-idle", "backoff 0: send", "frozen at 4", "air: A is sending"),
+                note: "A reaches <code>0</code> first and sends. B hears the air become busy and <strong>freezes</strong> its counter at <code>4</code>.",
+            },
+            {
+                stage: draw("n-done", "n-out", "n-act", "e-done", "e-idle", "got the ACK", "frozen at 4", "air: access point sends ACK"),
+                note: "<strong>Acknowledge.</strong> The access point replies with an ACK. That reply is A's only proof that the frame arrived.",
+            },
+            {
+                stage: draw("n-idle", "n-act", "n-act", "e-idle", "e-act", "nothing to send", "4, 3, 2, 1, 0: send", "air: B is sending"),
+                note: "The air is quiet again, so B resumes from <code>4</code> instead of picking a new number. It reaches <code>0</code> and sends. Waiting turns are fairly kept.",
+            },
+            {
+                stage: draw("n-act", "n-act", "n-out", "e-act", "e-act", "new frame: send", "new frame: send", "air: two frames overlap"),
+                note: "<strong>Hidden node.</strong> Later both have a new frame. Suppose they sit on opposite sides of the access point and cannot hear each other. Both find the air quiet, both send, and the signals collide at the access point.",
+            },
+            {
+                stage: draw("n-out", "n-out", "n-idle", "e-idle", "e-idle", "no ACK: backoff 11", "no ACK: backoff 2", "air: quiet, no ACK arrived"),
+                note: "No ACK means \"send it again\". Both choose a new random wait from a <strong>larger range</strong>, here <code>11</code> and <code>2</code>, so they are unlikely to collide twice.",
+            },
+            {
+                stage: draw("n-out", "n-done", "n-act", "e-idle", "e-done", "waiting", "got the ACK", "air: B sends again, ACK received"),
+                note: "B's shorter wait ends first, its frame gets through and is acknowledged. A follows later. The application never sees the collision, only extra <strong>delay</strong>.",
+            },
+            {
+                stage: draw("n-done", "n-done", "n-done", "e-done", "e-done", "delivered", "delivered", "air: shared, one sender at a time"),
+                note: "<b>Conclusion.</b> Wi-Fi listens, waits a random time, sends and expects an ACK. Loss is often hidden as delay, and every station shares the same air, so test on a cable when the network feels slow.",
+            },
+        ];
+    },
+};
+
+/* ---- NAT64 and DNS64 ---- */
+
+VIZ["nat64"] = {
+    title: "IPv6-only phone, IPv4-only server: DNS64 + NAT64",
+    legend: [["lg-act", "this step"], ["lg-done", "completed"], ["lg-out", "cannot help"], ["lg-idle", "not yet"]],
+    build() {
+        const draw = (st, hops, lines) => {
+            let s = boxHTML(20, 20, 160, 44, "phone", st.p || "n-idle", "2001:db8::10");
+            s += boxHTML(250, 20, 160, 44, "DNS64", st.d || "n-idle", "resolver");
+            s += boxHTML(250, 138, 160, 44, "NAT64", st.n || "n-idle", "203.0.113.5");
+            s += boxHTML(480, 138, 160, 44, "server", st.s || "n-idle", "93.184.216.34");
+            s += pathHTML("M180 42 H244", hops.pd || "e-idle");
+            s += pathHTML("M100 82 V160 H244", hops.pn || "e-idle");
+            s += pathHTML("M410 160 H474", hops.ns || "e-idle");
+            lines.forEach((t, i) => (s += capHTML(330, 222 + i * 18, t)));
+            return svgHTML(660, 250, s);
+        };
+        return [
+            {
+                stage: draw({ p: "n-act" }, {}, ["the phone has only an IPv6 address", "the server has only an IPv4 address"]),
+                note: "The phone speaks only IPv6 and <code>example.com</code> has only the IPv4 address <code>93.184.216.34</code>. They cannot talk to each other directly.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-act" }, { pd: "e-act" }, ["query: AAAA example.com ?"]),
+                note: "The phone asks its resolver for an <code>AAAA</code> record, which is an IPv6 address for the name.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-out" }, { pd: "e-done" }, ["AAAA record: none", "A record: 93.184.216.34"]),
+                note: "DNS64 looks it up and finds <strong>no AAAA</strong> record, only an <code>A</code> record. A plain resolver would stop here and the phone could not connect.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-act" }, { pd: "e-done" }, ["64:ff9b::  +  5d.b8.d8.22", "= 64:ff9b::5db8:d822"]),
+                note: "DNS64 <strong>builds</strong> an address: the prefix <code>64:ff9b::/96</code> followed by the 32 bits of <code>93.184.216.34</code>, which are <code>5d b8 d8 22</code> in hex.",
+            },
+            {
+                stage: draw({ p: "n-act", d: "n-done" }, { pd: "e-act" }, ["answer: 64:ff9b::5db8:d822"]),
+                note: "The phone receives <code>64:ff9b::5db8:d822</code>. To the phone it looks like any other IPv6 address.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-done", n: "n-act" }, { pd: "e-done", pn: "e-act" }, ["IPv6: 2001:db8::10 → 64:ff9b::5db8:d822"]),
+                note: "The phone sends an ordinary IPv6 packet. The network routes the <code>64:ff9b::/96</code> prefix to the <strong>NAT64 gateway</strong>.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-done", n: "n-act", s: "n-act" }, { pd: "e-done", pn: "e-done", ns: "e-act" }, ["IPv4: 203.0.113.5 → 93.184.216.34", "gateway remembers: 2001:db8::10 asked for this"]),
+                note: "The gateway reads the IPv4 address from the last 32 bits, sends an IPv4 packet from its own address and <strong>remembers the mapping</strong>.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-done", n: "n-act", s: "n-done" }, { pd: "e-done", pn: "e-done", ns: "e-act" }, ["reply: 93.184.216.34 → 203.0.113.5"]),
+                note: "The server answers to <code>203.0.113.5</code> in plain IPv4. It never learns that the client uses IPv6.",
+            },
+            {
+                stage: draw({ p: "n-act", d: "n-done", n: "n-done", s: "n-done" }, { pd: "e-done", pn: "e-act", ns: "e-done" }, ["IPv6: 64:ff9b::5db8:d822 → 2001:db8::10"]),
+                note: "The gateway looks up the mapping, turns the reply back into IPv6 and delivers it to the phone.",
+            },
+            {
+                stage: draw({ p: "n-done", d: "n-done", n: "n-done", s: "n-done" }, { pd: "e-done", pn: "e-done", ns: "e-done" }, ["DNS64 invents the address, NAT64 translates packets", "an app with a literal IPv4 address skips DNS: needs 464XLAT"]),
+                note: "<b>Conclusion.</b> DNS64 gives the phone an IPv6 address that hides the IPv4 one, and NAT64 translates both directions. Apps that use a literal IPv4 address never ask DNS, which is why 464XLAT exists.",
+            },
+        ];
+    },
+};
+
+/* ---- OSPF: flood, build the map, run Dijkstra ---- */
+
+VIZ["ospf-flood-spf"] = {
+    title: "OSPF: flood the links, then compute the paths",
+    legend: [["lg-act", "working now"], ["lg-done", "complete or chosen"], ["lg-idle", "not yet"]],
+    build() {
+        const POS = { R1: [80, 150], R2: [200, 50], R3: [460, 50], R4: [580, 150] };
+        const LINKS = [["R1", "R2", 1, 118, 94], ["R2", "R3", 1, 330, 38], ["R3", "R4", 1, 542, 94], ["R1", "R4", 10, 330, 140]];
+        const draw = ({ n = {}, e = {}, sub = {}, lines = [] }) => {
+            let s = "";
+            LINKS.forEach(([a, b, cost, x, y]) => {
+                const st = e[a + b] || "e-idle";
+                const line = edgeHTML(POS[a][0], POS[a][1], POS[b][0], POS[b][1], st === "e-out" ? "e-idle" : st);
+                s += st === "e-out" ? line.replace("/>", ' stroke-dasharray="4 6"/>') : line;
+                s += capHTML(x, y, st === "e-out" ? "link down" : "cost " + cost);
+            });
+            Object.entries(POS).forEach(([name, [x, y]]) => (s += nodeHTML(x, y, name, n[name] || "n-idle", 22, sub[name] || "")));
+            lines.forEach((t, i) => (s += capHTML(330, 222 + i * 19, t)));
+            return svgHTML(660, 272, s);
+        };
+        const all = (v) => ({ R1: v, R2: v, R3: v, R4: v });
+        const ring = (v) => ({ R1R2: v, R2R3: v, R3R4: v, R1R4: v });
+        const tree = { R1R2: "e-done", R2R3: "e-done", R3R4: "e-done" };
+        return [
+            {
+                stage: draw({ lines: ["R1 knows only its own links: R2 (cost 1), R4 (cost 10)"] }),
+                note: "Four routers, four links. At the start each router knows only the links that touch it. R1 has no idea that R3 exists.",
+            },
+            {
+                stage: draw({ n: all("n-act"), lines: ["R1 says: R2 = 1, R4 = 10  |  R2 says: R1 = 1, R3 = 1", "R3 says: R2 = 1, R4 = 1  |  R4 says: R3 = 1, R1 = 10"] }),
+                note: "Each router writes a short description of <strong>its own links</strong> and their costs. It does not send a routing table, only facts it can see for itself.",
+            },
+            {
+                stage: draw({ n: all("n-act"), e: ring("e-act"), sub: all("has 3 of 4"), lines: ["R1 now has the descriptions of R1, R2 and R4"] }),
+                note: "<strong>Flooding, hop 1.</strong> Every router sends its description to its neighbours. R1 hears from <code>R2</code> and <code>R4</code>, but not yet from <code>R3</code>, which is two hops away.",
+            },
+            {
+                stage: draw({ n: all("n-done"), e: ring("e-act"), sub: all("has 4 of 4"), lines: ["every router holds the same four descriptions", "this is the link-state database"] }),
+                note: "<strong>Flooding, hop 2.</strong> Neighbours pass on what they received, unchanged. Now all four routers hold the <strong>same map</strong> of the network.",
+            },
+            {
+                stage: draw({ n: { R1: "n-done", R2: "n-act", R4: "n-act" }, e: { R1R2: "e-act", R1R4: "e-act" }, sub: { R1: "0", R2: "1", R4: "10?" }, lines: ["R1 runs Dijkstra with itself as the start", "seen so far: R2 = 1, R4 = 10"] }),
+                note: "<strong>Dijkstra at R1.</strong> R1 starts at cost <code>0</code> and looks at its neighbours: <code>R2 = 1</code> and <code>R4 = 10</code>. The cheapest one, R2, is now final.",
+            },
+            {
+                stage: draw({ n: { R1: "n-done", R2: "n-done", R3: "n-act", R4: "n-act" }, e: { R1R2: "e-done", R2R3: "e-act" }, sub: { R1: "0", R2: "1", R3: "2", R4: "10?" }, lines: ["through R2: R3 = 1 + 1 = 2"] }),
+                note: "From R2 it can reach R3 for <code>1 + 1 = 2</code>. That is cheaper than anything else waiting, so R3 becomes final next.",
+            },
+            {
+                stage: draw({ n: all("n-done"), e: tree, sub: { R1: "0", R2: "1", R3: "2", R4: "3" }, lines: ["through R3: R4 = 2 + 1 = 3, which beats 10", "R1 sends traffic for R4 to R2"] }),
+                note: "Through R3, the cost to R4 is <code>3</code>, so the direct link of cost <code>10</code> is dropped. The result is R1's shortest-path tree: the next hop to R4 is <code>R2</code>.",
+            },
+            {
+                stage: draw({ n: { R2: "n-act", R3: "n-act" }, e: { R2R3: "e-out", R1R2: "e-act", R3R4: "e-act", R1R4: "e-act" }, lines: ["R2 says: R1 = 1  |  R3 says: R4 = 1", "the news is flooded at once"] }),
+                note: "<strong>The R2-R3 link fails.</strong> R2 and R3 notice it and flood new descriptions right away. No router waits for a 30 second timer.",
+            },
+            {
+                stage: draw({ n: all("n-done"), e: { R2R3: "e-out", R1R2: "e-done", R1R4: "e-done", R3R4: "e-done" }, sub: { R1: "0", R2: "1", R3: "11", R4: "10" }, lines: ["R1 runs Dijkstra again on the new map", "R4 = 10 (direct), R3 = 10 + 1 = 11"] }),
+                note: "Every router updates its database and recomputes. R1 now reaches <code>R4</code> over the slow direct link and <code>R3</code> through R4. There is no counting upwards, because nobody relies on a neighbour's claim of distance.",
+            },
+            {
+                stage: draw({ n: all("n-done"), e: { R2R3: "e-out", R1R2: "e-done", R1R4: "e-done", R3R4: "e-done" }, lines: ["RIP shares distances; OSPF shares the map", "each router computes its own paths"] }),
+                note: "<b>Conclusion.</b> OSPF floods facts about links, so all routers build the same map and each runs Dijkstra on it. A failure is fixed by flooding the change and computing again.",
+            },
+        ];
+    },
+};
+
+/* ---- Circuit breaker ---- */
+
+VIZ["circuit-breaker"] = {
+    title: "A circuit breaker: stop calling a sick service",
+    legend: [["lg-act", "calling now"], ["lg-done", "healthy"], ["lg-out", "failing or blocked"], ["lg-idle", "not involved"]],
+    build() {
+        const draw = ({ state = "CLOSED", bs = "n-done", ss = "n-done", cs = "n-idle", left = "e-act", right = "e-act", health = "healthy", lines = [] }) => {
+            let s = boxHTML(20, 30, 150, 50, "your service", cs, "the caller");
+            s += boxHTML(255, 30, 150, 50, state, bs, "circuit breaker");
+            s += boxHTML(490, 30, 150, 50, "payments", ss, health);
+            s += arrowHTML(172, 55, 251, 55, left);
+            if (right) s += arrowHTML(407, 55, 486, 55, right);
+            lines.forEach((t, i) => (s += capHTML(330, 130 + i * 19, t)));
+            return svgHTML(660, 180, s);
+        };
+        return [
+            {
+                stage: draw({ lines: ["failures in a row: 0 of 5", "timeout per call: 1 s"] }),
+                note: "The breaker sits between your code and the <code>payments</code> service. <strong>Closed</strong> means calls pass through. In this example it gives up after <code>5</code> failures in a row.",
+            },
+            {
+                stage: draw({ cs: "n-act", ss: "n-out", health: "hanging", lines: ["failures in a row: 1 of 5", "this call waited the full 1 s"] }),
+                note: "The service gets sick and stops answering. A call waits for its whole <code>1 s</code> timeout and fails. The breaker counts it.",
+            },
+            {
+                stage: draw({ cs: "n-act", ss: "n-out", health: "hanging", lines: ["failures in a row: 4 of 5", "more and more threads are waiting"] }),
+                note: "Failures pile up. Each caller holds a thread for a full second, so your own service starts to slow down too. This is how a small failure spreads.",
+            },
+            {
+                stage: draw({ state: "OPEN", bs: "n-out", ss: "n-out", health: "hanging", right: "e-idle", lines: ["failures in a row: 5 of 5", "open for 30 s"] }),
+                note: "The fifth failure <strong>opens</strong> the breaker. For the next <code>30 s</code> it will not send any call to the service.",
+            },
+            {
+                stage: draw({ state: "OPEN", bs: "n-out", cs: "n-act", ss: "n-idle", health: "no calls reach it", right: "", lines: ["answer: error at once, about 0 ms", "no thread waits"] }),
+                note: "New calls <strong>fail immediately</strong> at the breaker. Your code can show a friendly message or use a fallback, and its threads stay free.",
+            },
+            {
+                stage: draw({ state: "OPEN", bs: "n-out", ss: "n-act", health: "restarting", right: "", left: "e-idle", lines: ["15 s of the 30 s have passed", "the sick service gets no extra load"] }),
+                note: "Meanwhile the sick service gets <strong>room to recover</strong>. Without the breaker it would still be receiving calls and retries.",
+            },
+            {
+                stage: draw({ state: "HALF-OPEN", bs: "n-act", cs: "n-act", ss: "n-act", health: "still sick", lines: ["30 s are over", "exactly one trial call is let through"] }),
+                note: "After the wait the breaker is <strong>half-open</strong>: it lets one trial call through to test the service. Everyone else still fails at once.",
+            },
+            {
+                stage: draw({ state: "OPEN", bs: "n-out", ss: "n-out", health: "still sick", right: "e-idle", lines: ["trial failed", "open for another 30 s"] }),
+                note: "The trial call fails, so the breaker opens again for another <code>30 s</code>. Only one request was spent to find out.",
+            },
+            {
+                stage: draw({ cs: "n-done", health: "healthy again", left: "e-done", right: "e-done", lines: ["next trial succeeded", "failures in a row: 0 of 5"] }),
+                note: "The next trial succeeds. The breaker <strong>closes</strong>, resets the counter and normal traffic flows again, with no person involved.",
+            },
+            {
+                stage: draw({ health: "healthy", lines: ["closed → open → half-open → closed", "fail fast while sick, test before trusting again"] }),
+                note: "<b>Conclusion.</b> A circuit breaker turns slow failures into fast ones. It protects the caller's threads and gives the failing service time to recover.",
+            },
+        ];
+    },
+};
+
+/* ---- Security group and network ACL: the path of a reply ---- */
+
+VIZ["sg-vs-nacl-walk"] = {
+    title: "Why the reply gets blocked on the way out",
+    legend: [["lg-act", "checking now"], ["lg-done", "allowed"], ["lg-out", "blocked"], ["lg-idle", "not reached"]],
+    build() {
+        const draw = ({ c = "n-idle", a = "n-idle", g = "n-idle", v = "n-idle", e1 = "e-idle", e2 = "e-idle", e3 = "e-idle", back = false, out = "no rule", memo = "empty", pkt = "" }) => {
+            let s = bandHTML(178, 8, 470, 116, "subnet");
+            s += boxHTML(16, 46, 130, 44, "client", c, "198.51.100.7");
+            s += boxHTML(194, 46, 130, 44, "network ACL", a, "no memory");
+            s += boxHTML(350, 46, 130, 44, "security group", g, "remembers");
+            s += boxHTML(506, 46, 130, 44, "server", v, "10.0.1.5:443");
+            [[148, 190, e1], [326, 346, e2], [482, 502, e3]].forEach(([x1, x2, st]) => {
+                s += back ? arrowHTML(x2, 68, x1, 68, st) : arrowHTML(x1, 68, x2, 68, st);
+            });
+            s += capHTML(330, 148, pkt);
+            s += capHTML(330, 176, "network ACL: in allow 443  |  out " + out);
+            s += capHTML(330, 195, "security group: in allow 443  |  remembered: " + memo);
+            return svgHTML(660, 208, s);
+        };
+        const REQ = "request: from port 51000 to port 443";
+        const RES = "reply (SYN-ACK): from port 443 to port 51000";
+        return [
+            {
+                stage: draw({ pkt: "a client wants to open a connection to port 443" }),
+                note: "A request must pass two filters: the <strong>network ACL</strong> at the edge of the subnet, then the <strong>security group</strong> on the instance. Both allow inbound <code>443</code>. Nobody wrote an outbound rule in the ACL.",
+            },
+            {
+                stage: draw({ c: "n-act", a: "n-act", e1: "e-act", pkt: REQ }),
+                note: "The request reaches the network ACL. Its inbound rule for destination port <code>443</code> matches, so it passes.",
+            },
+            {
+                stage: draw({ c: "n-done", a: "n-done", g: "n-act", e1: "e-done", e2: "e-act", memo: "51000 ↔ 443", pkt: REQ }),
+                note: "The security group allows it too, and because it is <strong>stateful</strong> it writes down the connection: client port <code>51000</code>, server port <code>443</code>.",
+            },
+            {
+                stage: draw({ a: "n-done", g: "n-done", v: "n-act", e1: "e-done", e2: "e-done", e3: "e-act", memo: "51000 ↔ 443", pkt: REQ }),
+                note: "The server receives it and answers. The reply goes <em>to</em> the client's temporary port <code>51000</code>, not to port 443.",
+            },
+            {
+                stage: draw({ v: "n-done", g: "n-act", back: true, e3: "e-act", memo: "51000 ↔ 443", pkt: RES }),
+                note: "On the way out the security group finds this connection in its memory. The reply is allowed with <strong>no outbound rule needed</strong> for it.",
+            },
+            {
+                stage: draw({ v: "n-done", g: "n-done", a: "n-out", back: true, e3: "e-done", e2: "e-act", memo: "51000 ↔ 443", pkt: RES }),
+                note: "The network ACL is <strong>stateless</strong>. It does not remember the request. It checks the reply as a new packet to port <code>51000</code>, finds no outbound rule and drops it.",
+            },
+            {
+                stage: draw({ c: "n-out", a: "n-out", back: true, memo: "51000 ↔ 443", pkt: "the client waits, retries and then times out" }),
+                note: "The client never gets the reply, so the connection attempt <strong>times out</strong>. The server saw the request arrive, which makes this confusing to debug.",
+            },
+            {
+                stage: draw({ a: "n-act", out: "allow 1024-65535", pkt: "fix: add an outbound ACL rule for the client's ports" }),
+                note: "<strong>The fix.</strong> Add an outbound ACL rule for the temporary ports <code>1024-65535</code>. Clients pick a different one for each connection, so the whole range is needed.",
+            },
+            {
+                stage: draw({ c: "n-done", a: "n-done", g: "n-done", v: "n-done", back: true, e1: "e-act", e2: "e-done", e3: "e-done", out: "allow 1024-65535", memo: "51000 ↔ 443", pkt: RES }),
+                note: "The client tries again. This time the reply passes the security group by memory and the network ACL by the new rule, and reaches port <code>51000</code>.",
+            },
+            {
+                stage: draw({ c: "n-done", a: "n-done", g: "n-done", v: "n-done", out: "allow 1024-65535", pkt: "stateful: one rule  |  stateless: a rule for each direction" }),
+                note: "<b>Conclusion.</b> A security group needs a rule only for who starts the conversation. A network ACL needs a rule for <strong>both directions</strong>, including the temporary return ports.",
+            },
+        ];
+    },
+};
+
+/* ---- Climb the layers ---- */
+
+VIZ["climb-the-layers"] = {
+    title: "Finding a fault: climb the layers",
+    legend: [["lg-act", "testing now"], ["lg-done", "works"], ["lg-out", "fails"], ["lg-idle", "not tested"]],
+    build() {
+        const NAMES = ["link", "address", "gateway", "name", "port", "TLS", "HTTP"];
+        const draw = (ok, at, state, lines) => {
+            let s = "";
+            NAMES.forEach((name, i) => {
+                const st = i < ok ? "n-done" : i === at ? state : "n-idle";
+                s += boxHTML(19 + i * 90, 24, 82, 42, name, st);
+            });
+            lines.forEach((t, i) => (s += capHTML(330, 100 + i * 20, t)));
+            return svgHTML(660, 150, s);
+        };
+        return [
+            {
+                stage: draw(0, -1, "n-idle", ["your app cannot reach https://api.example.com", "it fails only from the new server, every time"]),
+                note: "First say exactly what fails, and for whom. The same request works from your laptop and fails from one new server. That difference is the clue. Now test from the bottom up, on that server.",
+            },
+            {
+                stage: draw(0, 0, "n-act", ["ip link", "eth0 is UP"]),
+                note: "<strong>Link.</strong> <code>ip link</code> shows that the network interface is up. This layer works.",
+            },
+            {
+                stage: draw(1, 1, "n-act", ["ip addr", "10.0.1.20/24"]),
+                note: "<strong>Address.</strong> The server has <code>10.0.1.20/24</code>, not a <code>169.254.x.x</code> address. DHCP or the static setup worked.",
+            },
+            {
+                stage: draw(2, 2, "n-act", ["ping 10.0.1.1", "replies arrive"]),
+                note: "<strong>Gateway.</strong> The router <code>10.0.1.1</code> answers, so packets can leave the local network.",
+            },
+            {
+                stage: draw(3, 3, "n-act", ["dig api.example.com", "answer: 203.0.113.10"]),
+                note: "<strong>Name.</strong> DNS returns <code>203.0.113.10</code>, the same answer your laptop gets. The problem is not DNS.",
+            },
+            {
+                stage: draw(4, 4, "n-out", ["nc -vz 203.0.113.10 443", "connection timed out"]),
+                note: "<strong>Port.</strong> The TCP connection to <code>443</code> times out. This is the first failing layer, so stop climbing. TLS and HTTP cannot work until this does.",
+            },
+            {
+                stage: draw(4, 4, "n-out", ["tcpdump at both ends", "the SYN leaves the server but never reaches the API side"]),
+                note: "<strong>Capture at both ends.</strong> The <code>SYN</code> leaves but does not arrive. A timeout and a lost packet point at something in between that drops it silently.",
+            },
+            {
+                stage: draw(4, 4, "n-act", ["what changed? the new server is in a new subnet", "the firewall does not allow 10.0.1.0/24 out: add the rule"]),
+                note: "<strong>Ask what changed.</strong> The new server sits in a new subnet, and the outbound firewall rule lists only the old ones. Add the rule and test the same layer again.",
+            },
+            {
+                stage: draw(7, -1, "n-idle", ["curl -v https://api.example.com", "TCP connects, the certificate is valid, the reply is 200"]),
+                note: "The port now connects. Climb the rest: <code>curl -v</code> shows that <strong>TLS</strong> and <strong>HTTP</strong> work too. The original failing request succeeds.",
+            },
+            {
+                stage: draw(7, -1, "n-idle", ["test from the bottom up", "stop at the first layer that fails"]),
+                note: "<b>Conclusion.</b> Narrow the problem first, climb one layer at a time and stop at the first failure. Then capture at both ends and ask what changed.",
+            },
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

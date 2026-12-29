@@ -1619,14 +1619,24 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 41. lld-rate-limiter-algos ---- */
     VIZ["lld-rate-limiter-algos"] = {
         title: "Lazy Token Bucket (cap=2, rate=0.5/s, Monotonic Clock)",
-        legend: [["lg-act", "request"], ["lg-done", "allowed"], ["lg-out", "throttled + retry_after"]],
+        legend: [["lg-act", "request / refill"], ["lg-done", "allowed"], ["lg-out", "throttled + retry_after"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("t=0.0", [{ t: "tokens: 2.0 -> 1.0", c: "is-done" }]), rowHTML("Req 1", [{ t: "ALLOW (rem=1)", c: "is-done" }])), note: "Bucket starts full (2 tokens); Req 1 consumes 1 token immediately." },
-                { stage: stackHTML(rowHTML("t=0.0", [{ t: "tokens: 1.0 -> 0.0", c: "is-done" }]), rowHTML("Req 2", [{ t: "ALLOW (rem=0)", c: "is-done" }])), note: "Burst Req 2 consumes the second token cleanly." },
-                { stage: stackHTML(rowHTML("t=0.0", [{ t: "tokens: 0.0", c: "is-out" }]), rowHTML("Req 3", [{ t: "DENY (retry_after=2.0s)", c: "is-out" }])), note: "Bucket empty -> rejects and returns exact <code>retry_after = (1 - 0) / 0.5 = 2.0s</code>." },
-                { stage: stackHTML(rowHTML("t=2.0", [{ t: "lazy refill: +2.0 * 0.5 = 1.0", c: "is-act" }]), rowHTML("Req 4", [{ t: "ALLOW (rem=0)", c: "is-done" }])), note: "<b>Conclusion.</b> Lazy monotonic refill runs in <code>O(1)</code> time & memory with zero background timers." },
-            ];
+            const f = (t, tokens, last, req, note) => [[["clock", [`t = ${t}`]], ["bucket (cap 2)", tokens], ["last_ts", [last]], ["request", req]], note];
+            const full = [["token", "is-done"], ["token", "is-done"]];
+            const one = [["token", "is-done"], ["empty", "is-ghost"]];
+            const none = [["empty", "is-ghost"], ["empty", "is-ghost"]];
+            return rowFrames([
+                f("0.0", full, "0.0", [["waiting", "is-ghost"]], "A new key gets a full bucket: <code>2</code> tokens. It refills at <code>0.5</code> tokens per second, and each request costs <code>1</code> token."),
+                f("0.0", full, "0.0", [["Req 1", "is-act"]], "<b>Req 1</b> arrives. Refill first: <code>min(2, 2 + 0 * 0.5) = 2</code>. There is at least <code>1</code> token."),
+                f("0.0", one, "0.0", [["Req 1: ALLOW (rem=1)", "is-done"]], "Take <code>1</code> token and allow. The bucket holds <code>1</code>."),
+                f("0.0", none, "0.0", [["Req 2: ALLOW (rem=0)", "is-done"]], "<b>Req 2</b> arrives in the same instant. A burst is fine while tokens last: <code>1 - 1 = 0</code>."),
+                f("0.0", none, "0.0", [["Req 3: DENY (retry_after=2.0s)", "is-out"]], "<b>Req 3</b> finds <code>0</code> tokens. Reject it and say when to retry: <code>retry_after = (1 - 0) / 0.5 = 2.0s</code>."),
+                f("2.0", none, "0.0", [["Req 4", "is-act"]], "Two seconds pass. No background timer ran, so the stored values are unchanged. They are only updated when a request arrives."),
+                f("2.0", [["refilled", "is-act"], ["empty", "is-ghost"]], "2.0", [["Req 4", "is-act"]], "<b>Lazy refill</b> on arrival: <code>min(2, 0 + (2.0 - 0.0) * 0.5) = 1.0</code> token."),
+                f("2.0", none, "2.0", [["Req 4: ALLOW (rem=0)", "is-done"]], "<code>1.0 &gt;= 1</code>, so Req 4 is allowed and the bucket is empty again."),
+                f("100.0", full, "100.0", [["idle for 98s", "is-cmp"]], "After a long quiet time the formula gives <code>0 + 98 * 0.5 = 49</code>, but <code>min(cap, ...)</code> keeps only <code>2</code>. Idle time cannot build a huge burst."),
+                f("100.0", full, "100.0", [["monotonic clock only", "is-done"]], "<b>Conclusion.</b> Refill lazily from a monotonic clock: <code>O(1)</code> time and memory per key, short bursts up to <code>2</code>, and a long-term rate of <code>0.5/s</code> with no timer threads."),
+            ]);
         },
     };
 
@@ -1639,20 +1649,37 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "sw", label: "Sliding Window Log (Exact)" },
         ],
         build(opt = "tb") {
-            const ticks = [{ at: 0, label: "0.0s" }, { at: 0.35, label: "0.4s" }, { at: 0.7, label: "0.9s" }, { at: 1, label: "1.2s" }];
+            const at = (t) => t / 1.2;
+            const ticks = [0, 0.4, 0.9, 1.2].map((t) => ({ at: at(t), label: `${t.toFixed(1)}s` }));
+            const mk = (t, label, state) => ({ at: at(t), label, state });
+            const f = (lane, marks, now, rows, note) => ({ stage: stackHTML(timelineHTML(540, [{ label: lane, marks }], ticks, at(now)), rowsHTML(rows)), note });
             if (opt === "sw") {
+                const a = mk(0, "OK", "n-done"), b = mk(0.4, "OK", "n-done"), c = mk(0.9, "NO", "n-out"), d = mk(1.05, "OK", "n-done");
+                const log = (items, extra) => [["log (limit 2)", items], ["window 1.0s", [extra]]];
                 return [
-                    { stage: timelineHTML(540, [{ label: "u1 log", marks: [{ at: 0, label: "OK", state: "n-done" }] }], ticks, 0), note: "<code>t=0.0</code>: log <code>[0.0]</code> (size 1 &lt;= 2) -> <code>ALLOW</code>." },
-                    { stage: timelineHTML(540, [{ label: "u1 log", marks: [{ at: 0, label: "OK", state: "n-done" }, { at: 0.35, label: "OK", state: "n-done" }] }], ticks, 0.35), note: "<code>t=0.4</code>: log <code>[0.0, 0.4]</code> (size 2 &lt;= 2) -> <code>ALLOW</code>." },
-                    { stage: timelineHTML(540, [{ label: "u1 log", marks: [{ at: 0, label: "OK", state: "n-done" }, { at: 0.35, label: "OK", state: "n-done" }, { at: 0.7, label: "NO", state: "n-out" }] }], ticks, 0.7), note: "<code>t=0.9</code>: cutoff <code>-0.1</code> evicts nothing; size 2 == limit -> <code>DENY</code>." },
-                    { stage: timelineHTML(540, [{ label: "u1 log", marks: [{ at: 0.35, label: "OK", state: "n-done" }, { at: 0.88, label: "OK", state: "n-done" }] }], ticks, 0.88), note: "<b>Conclusion.</b> At <code>t=1.05</code>, <code>0.0</code> expires from deque -> <code>ALLOW</code> with 100% exact rolling window." },
+                    f("u1 calls", [], 0, log([["empty", "is-ghost"]], "no calls yet"), "Rule: at most <code>2</code> allowed calls in any <code>1.0s</code>. The limiter stores one timestamp for every allowed call."),
+                    f("u1 calls", [mk(0, "?", "n-act")], 0, log([["empty", "is-ghost"]], ["cutoff = -1.0", "is-act"]), "<code>t=0.0</code>: first drop timestamps <code>&lt;= now - 1.0</code>. The log is empty, so its size <code>0</code> is below <code>2</code>."),
+                    f("u1 calls", [a], 0, log([["0.0", "is-done"]], ["ALLOW", "is-done"]), "Allow and append <code>0.0</code>."),
+                    f("u1 calls", [a, b], 0.4, log([["0.0"], ["0.4", "is-done"]], ["ALLOW", "is-done"]), "<code>t=0.4</code>: nothing is old enough to drop. Size <code>1 &lt; 2</code>, so allow and append <code>0.4</code>."),
+                    f("u1 calls", [a, b, mk(0.9, "?", "n-act")], 0.9, log([["0.0", "is-cmp"], ["0.4", "is-cmp"]], ["cutoff = -0.1", "is-act"]), "<code>t=0.9</code>: the cutoff is <code>-0.1</code>, so both entries are still inside the window."),
+                    f("u1 calls", [a, b, c], 0.9, log([["0.0"], ["0.4"]], ["DENY", "is-out"]), "Size <code>2</code> equals the limit, so <code>DENY</code>. A denied call is <b>not</b> added to the log."),
+                    f("u1 calls", [a, b, c, mk(1.05, "?", "n-act")], 1.05, log([["0.0", "is-out"], ["0.4"]], ["cutoff = 0.05", "is-act"]), "<code>t=1.05</code>: the cutoff is now <code>0.05</code>. <code>0.0 &lt;= 0.05</code>, so <code>popleft()</code> removes it."),
+                    f("u1 calls", [a, b, c, d], 1.05, log([["0.4"], ["1.05", "is-done"]], ["ALLOW", "is-done"]), "Size is <code>1 &lt; 2</code>, so allow and append <code>1.05</code>. Results: <code>[True, True, False, True]</code>."),
+                    f("u1 calls", [a, b, c, d], 1.05, [["strength", [["exact rolling window", "is-done"]]], ["cost", [["O(limit) memory per key", "is-cmp"]]]], "<b>Conclusion.</b> The sliding log is exact: no burst can slip over a window edge. The price is one stored timestamp per allowed call, so <code>O(limit)</code> memory per key."),
                 ];
             }
+            const a = mk(0, "OK", "n-done"), b = mk(0.1, "OK", "n-done"), c = mk(0.2, "NO", "n-out"), d = mk(1.2, "OK", "n-done");
+            const st = (tokens, last, res) => [["tokens (cap 2)", [tokens]], ["last_ts", [last]], ["result", [res]]];
             return [
-                { stage: timelineHTML(540, [{ label: "u1 bucket", marks: [{ at: 0, label: "OK", state: "n-done" }, { at: 0.08, label: "OK", state: "n-done" }] }], ticks, 0.08), note: "<code>t=0.0, 0.1</code>: two burst tokens consumed immediately -> <code>[True, True]</code>." },
-                { stage: timelineHTML(540, [{ label: "u1 bucket", marks: [{ at: 0, label: "OK", state: "n-done" }, { at: 0.08, label: "OK", state: "n-done" }, { at: 0.18, label: "NO", state: "n-out" }] }], ticks, 0.18), note: "<code>t=0.2</code>: only <code>0.1</code> tokens refilled (&lt; 1.0) -> <code>DENY</code>." },
-                { stage: timelineHTML(540, [{ label: "u1 bucket", marks: [{ at: 0, label: "OK", state: "n-done" }, { at: 0.08, label: "OK", state: "n-done" }, { at: 0.18, label: "NO", state: "n-out" }, { at: 1, label: "OK", state: "n-done" }] }], ticks, 1), note: "<code>t=1.2</code>: <code>+1.0</code> token refilled lazily -> <code>ALLOW</code>!" },
-                { stage: stackHTML(rowHTML("Comparison", [{ t: "Token Bucket: O(1) RAM", c: "is-done" }, { t: "Sliding Log: O(limit) RAM", c: "is-cmp" }])), note: "<b>Conclusion.</b> Token Bucket gives <code>O(1)</code> memory per key with burst control; Sliding Log enforces strict exact windows." },
+                f("u1 calls", [], 0, st("2.0", "-", ["no calls yet", "is-ghost"]), "Capacity <code>2</code>, refill <code>1</code> token per second. A new key starts full. Only two numbers are stored per key."),
+                f("u1 calls", [mk(0, "?", "n-act")], 0, st(["2.0", "is-act"], "0.0", ["checking", "is-act"]), "<code>t=0.0</code>: refill adds nothing and there are <code>2.0</code> tokens, which is at least <code>1</code>."),
+                f("u1 calls", [a], 0, st("1.0", "0.0", ["ALLOW", "is-done"]), "Spend <code>1</code> token: <code>1.0</code> left."),
+                f("u1 calls", [a, b], 0.1, st(["0.1", "is-act"], "0.1", ["ALLOW", "is-done"]), "<code>t=0.1</code>: refill gives <code>1.0 + 0.1 = 1.1</code>. Spend <code>1</code>, leaving <code>0.1</code>. This is the allowed burst."),
+                f("u1 calls", [a, b, mk(0.2, "?", "n-act")], 0.2, st(["0.2", "is-act"], "0.2", ["checking", "is-act"]), "<code>t=0.2</code>: refill gives only <code>0.1 + 0.1 = 0.2</code> tokens."),
+                f("u1 calls", [a, b, c], 0.2, st("0.2", "0.2", ["DENY", "is-out"]), "<code>0.2 &lt; 1</code>, so <code>DENY</code>. The partial token is kept, and <code>1</code> token will be ready <code>0.8s</code> later."),
+                f("u1 calls", [a, b, c, mk(1.2, "?", "n-act")], 1.2, st(["1.2", "is-act"], "1.2", ["checking", "is-act"]), "<code>t=1.2</code>: refill gives <code>0.2 + 1.0 * 1 = 1.2</code> tokens. No timer was needed."),
+                f("u1 calls", [a, b, c, d], 1.2, st("0.2", "1.2", ["ALLOW", "is-done"]), "Allow and keep <code>0.2</code>. Results: <code>[True, True, False, True]</code>."),
+                f("u1 calls", [a, b, c, d], 1.2, [["Token Bucket", [["O(1) memory per key", "is-done"], ["allows short bursts", "is-done"]]], ["Sliding Log", [["O(limit) memory", "is-cmp"], ["exact window", "is-cmp"]]]], "<b>Conclusion.</b> Token Bucket keeps <code>O(1)</code> memory and allows controlled bursts. Pick the sliding log only when the window must be exact."),
             ];
         },
     };
@@ -1660,12 +1687,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 43. lld-async-logger-pipeline ---- */
     VIZ["lld-async-logger-pipeline"] = {
         title: "Asynchronous Structured Logging Pipeline",
-        legend: [["lg-act", "flowing record"], ["lg-done", "flushed"], ["lg-out", "filtered"]],
+        legend: [["lg-act", "flowing record"], ["lg-done", "written"], ["lg-out", "filtered / failed"]],
         build() {
             const N = {
                 app: { x: 14, y: 74, w: 100, h: 46, label: "App Thread" },
                 flt: { x: 148, y: 74, w: 100, h: 46, label: "LevelFilter", sub: "min=INFO" },
-                buf: { x: 282, y: 74, w: 108, h: 46, label: "BoundedQueue" },
+                buf: { x: 282, y: 74, w: 108, h: 46, label: "BoundedQueue", sub: "empty" },
                 s1: { x: 426, y: 24, w: 108, h: 42, label: "ConsoleSink", sub: "INFO+" },
                 s2: { x: 426, y: 122, w: 108, h: 42, label: "AlertSink", sub: "ERROR+" },
             };
@@ -1673,10 +1700,16 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { a: "app", b: "flt" }, { a: "flt", b: "buf" }, { a: "buf", b: "s1" }, { a: "buf", b: "s2" },
             ];
             return sceneFrames(548, 195, N, E, [
-                [{ n: { app: "n-act", flt: "n-out" }, e: { "app>flt": "e-act" } }, "<code>DEBUG('trace')</code> dropped immediately at <code>LevelFilter</code> before formatting."],
-                [{ n: { app: "n-act", flt: "n-done", buf: "n-act" }, e: { "app>flt": "e-done", "flt>buf": "e-act" } }, "<code>ERROR('disk full')</code> enqueues immutable <code>LogRecord</code> in microseconds — app thread returns immediately!"],
-                [{ n: { buf: "n-idle", s1: "n-done", s2: "n-done" }, e: { "buf>s1": "e-done", "buf>s2": "e-done" } }, "Background flusher routes to both <code>ConsoleSink</code> and <code>AlertSink</code> with isolated error handling."],
-                [{ n: { app: "n-done", flt: "n-done", buf: "n-done", s1: "n-done", s2: "n-done" } }, "<b>Conclusion.</b> Asynchronous buffering decouples request latency from slow disk/network sinks."],
+                [{}, "A log call passes four parts: <b>filter</b>, <b>queue</b>, then the <b>sinks</b>. The app thread only does the first two. A background flusher does the slow writing."],
+                [{ n: { app: "n-act", flt: "n-act" }, e: { "app>flt": "e-act" } }, "The app calls <code>debug('trace')</code>. The filter compares <code>DEBUG</code> with the minimum level <code>INFO</code>."],
+                [{ n: { app: "n-act", flt: "n-out" }, e: { "app>flt": "e-done" }, sub: { flt: "DEBUG dropped" } }, "<code>DEBUG</code> is below <code>INFO</code>, so it is dropped here. No string is formatted and nothing is queued."],
+                [{ n: { app: "n-act", flt: "n-done", buf: "n-act" }, e: { "flt>buf": "e-act" }, sub: { buf: "[INFO]" } }, "<code>info('order placed')</code> passes. An immutable <code>LogRecord</code> goes into the queue in microseconds."],
+                [{ n: { app: "n-act", flt: "n-done", buf: "n-act" }, e: { "app>flt": "e-done", "flt>buf": "e-act" }, sub: { buf: "[INFO, ERROR]" } }, "<code>error('disk full')</code> is queued too. The app thread returns at once and does not wait for any disk or network."],
+                [{ n: { buf: "n-act", s1: "n-done" }, e: { "buf>s1": "e-act" }, sub: { buf: "[ERROR]" } }, "The background flusher takes the <code>INFO</code> record first. <code>ConsoleSink</code> writes it. <code>AlertSink</code> skips it because it accepts only <code>ERROR+</code>."],
+                [{ n: { buf: "n-act", s1: "n-done", s2: "n-act" }, e: { "buf>s1": "e-done", "buf>s2": "e-act" }, sub: { buf: "empty" } }, "The <code>ERROR</code> record goes to <b>both</b> sinks, because it meets both minimum levels."],
+                [{ n: { buf: "n-idle", s1: "n-done", s2: "n-out" }, e: { "buf>s1": "e-done" }, sub: { s2: "network fails" } }, "Suppose the alert collector is down. The flusher catches that sink's error, so <code>ConsoleSink</code> and the app keep working."],
+                [{ n: { app: "n-act", flt: "n-done", buf: "n-out" }, e: { "flt>buf": "e-act" }, sub: { buf: "full, dropped=1" } }, "During a log storm the queue fills up. A new <code>INFO</code> is dropped and counted. The app is never blocked and memory cannot grow without limit."],
+                [{ n: { app: "n-done", flt: "n-done", buf: "n-done", s1: "n-done", s2: "n-done" }, sub: { buf: "flushed" } }, "<b>Conclusion.</b> Filter early, queue fast and write in the background. A bounded queue with a drop policy and a flush on shutdown keeps slow sinks away from request latency."],
             ]);
         },
     };
@@ -1684,26 +1717,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 44. q-async-logger-drop ---- */
     VIZ["q-async-logger-drop"] = {
         title: "Bounded Async Logger (cap=2): Error-Preserving Overload Policy",
-        legend: [["lg-act", "incoming"], ["lg-done", "flushed"], ["lg-out", "dropped INFO"]],
+        legend: [["lg-act", "incoming"], ["lg-done", "written / kept"], ["lg-out", "dropped / blocked"]],
         options: [
             { value: "async", label: "Priority-Aware Bounded Buffer" },
             { value: "sync", label: "Synchronous Direct Dispatch" },
         ],
         build(opt = "async") {
             if (opt === "sync") {
-                return [
-                    { stage: stackHTML(rowHTML("Caller Thread", [{ t: "log('INFO','boot') -> waits disk 15ms", c: "is-cmp" }])), note: "Synchronous logger writes directly to every sink on the hot request thread." },
-                    { stage: stackHTML(rowHTML("Caller Thread", [{ t: "log('ERROR','boom') -> waits HTTP 200ms", c: "is-out" }])), note: "A slow remote log collector adds 200ms directly to API response latency!" },
-                    { stage: stackHTML(rowHTML("Written", [{ t: "INFO:boot", c: "is-done" }, { t: "ERROR:boom", c: "is-done" }])), note: "Zero drops, but severe latency coupling." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Blocks hot path on slowest sink", c: "is-out" }])), note: "<b>Conclusion.</b> Use bounded async queues for latency-sensitive production services." },
-                ];
+                const f = (call, caller, written, note) => [[["call", call], ["caller thread", [caller]], ["written", written]], note];
+                const nil = [["nothing yet", "is-ghost"]];
+                const i = ["INFO:boot", "is-done"], e = ["ERROR:boom", "is-done"];
+                return rowFrames([
+                    f([["none", "is-ghost"]], ["free", "is-done"], nil, "A synchronous logger has no queue. <code>log()</code> writes to every sink on the thread that called it. Suppose a disk sink takes <code>15ms</code> and a remote sink <code>200ms</code>."),
+                    f([["log INFO boot", "is-act"]], ["writing to disk", "is-cmp"], nil, "The request thread calls <code>log(\"INFO\", \"boot\")</code> and starts the disk write itself."),
+                    f([["log INFO boot", "is-act"]], ["waited 15ms", "is-cmp"], [i], "Only after the line is on disk can the thread go back to the user's request."),
+                    f([["log ERROR boom", "is-act"]], ["writing to disk", "is-cmp"], [i], "Next call: <code>log(\"ERROR\", \"boom\")</code>. First the disk again."),
+                    f([["log ERROR boom", "is-act"]], ["blocked on HTTP 200ms", "is-out"], [i], "Then the remote collector. The caller sits idle for <code>200ms</code>, added directly to the response time."),
+                    f([["log ERROR boom", "is-act"]], ["waited 215ms", "is-out"], [i, e], "The line is written, after <code>15 + 200 = 215ms</code> of waiting."),
+                    f([["100 requests log", "is-cmp"]], ["threads pile up", "is-out"], [i, e], "If the collector slows down during an incident, every request that logs gets stuck behind it. Logging now causes the outage."),
+                    f([["done", "is-ghost"]], ["coupled to slowest sink", "is-out"], [i, e], "<b>Conclusion.</b> Synchronous logging drops nothing, but the request is only as fast as the slowest sink. Latency-sensitive services need a bounded async buffer."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Buffer (cap=2)", [{ t: "INFO:req-1" }, { t: "INFO:req-2" }]), rowHTML("dropped", [{ t: "0" }])), note: "First two <code>INFO</code> logs fill the bounded buffer." },
-                { stage: stackHTML(rowHTML("Incoming", [{ t: "INFO:req-3 -> DROPPED", c: "is-out" }]), rowHTML("Buffer", [{ t: "INFO:req-1" }, { t: "INFO:req-2" }]), rowHTML("dropped", [{ t: "1", c: "is-out" }])), note: "Low-severity <code>INFO:req-3</code> drops cleanly when full — RAM stays strictly bounded." },
-                { stage: stackHTML(rowHTML("Incoming", [{ t: "ERROR:db-err", c: "is-act" }]), rowHTML("Evict oldest INFO", [{ t: "drop req-1!", c: "is-out" }]), rowHTML("Buffer", [{ t: "INFO:req-2" }, { t: "ERROR:db-err", c: "is-done" }])), note: "Critical <code>ERROR:db-err</code> evicts oldest <code>INFO:req-1</code> so alerts survive log storms!" },
-                { stage: stackHTML(rowHTML("flush()", [{ t: "INFO:req-2", c: "is-done" }, { t: "ERROR:db-err", c: "is-done" }]), rowHTML("dropped", [{ t: "2" }])), note: "<b>Conclusion.</b> Priority-aware bounded buffers prevent OOM while preserving critical <code>ERROR</code> visibility." },
-            ];
+            const f = (inc, buf, dropped, written, note) => [[["incoming", inc], ["buffer (cap 2)", buf], ["dropped", [dropped]], ["written", written]], note];
+            const none = [["-", "is-ghost"]];
+            const nil = [["nothing yet", "is-ghost"]];
+            const free = ["free", "is-ghost"];
+            const r1 = ["INFO:req-1"], r2 = ["INFO:req-2"], er = ["ERROR:db-err", "is-done"];
+            return rowFrames([
+                f(none, [free, free], "0", nil, "The buffer holds at most <code>2</code> records, so memory is bounded. Nothing is written until <code>flush()</code> runs."),
+                f([["INFO:req-1", "is-act"]], [r1, free], "0", nil, "<code>INFO:req-1</code> arrives. There is room, so it is stored and the caller returns at once."),
+                f([["INFO:req-2", "is-act"]], [r1, r2], "0", nil, "<code>INFO:req-2</code> takes the last slot. The buffer is now full."),
+                f([["INFO:req-3", "is-out"]], [r1, r2], ["1", "is-out"], nil, "<code>INFO:req-3</code> finds no room. It is below <code>ERROR</code>, so drop it and count it. The caller is not blocked."),
+                f([["ERROR:db-err", "is-act"]], [["INFO:req-1", "is-cmp"], r2], "1", nil, "<code>ERROR:db-err</code> also finds the buffer full. It is too important to drop, so look for the oldest record below <code>ERROR</code>."),
+                f([["ERROR:db-err", "is-act"]], [r2, free], ["2", "is-out"], nil, "Evict <code>INFO:req-1</code>. That is a second dropped record."),
+                f(none, [r2, er], "2", nil, "Store <code>ERROR:db-err</code>. If both slots already held errors, the new one would have to be dropped and counted."),
+                f(none, [er, free], "2", [["INFO:req-2", "is-done"]], "<code>flush()</code> pops in arrival order. <code>INFO:req-2</code> goes to the sinks first."),
+                f(none, [free, free], "2", [["INFO:req-2", "is-done"], er], "Then <code>ERROR:db-err</code>. A failing sink is caught, so it cannot stop the drain."),
+                f(none, [free, free], ["2 (reported)", "is-cmp"], [["INFO:req-2", "is-done"], er], "<b>Conclusion.</b> A priority-aware bounded buffer never blocks the caller or runs out of memory, and it keeps the <code>ERROR</code> while <code>2</code> INFO lines are dropped."),
+            ]);
         },
     };
 
@@ -1712,38 +1763,67 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "Min-Heap Task Scheduler with O(1) Lazy Tombstone Cancellation",
         legend: [["lg-act", "popped / due"], ["lg-done", "executed"], ["lg-out", "cancelled tombstone"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("Min-Heap", [{ t: "(t=5, ping)", c: "is-act" }, { t: "(t=8, cancel-me)" }]), rowHTML("Clock", [{ t: "now = 0" }])), note: "Tasks ordered by earliest <code>run_at</code>; dispatcher sleeps until <code>t=5</code>." },
-                { stage: stackHTML(rowHTML("h2.cancel()", [{ t: "(t=5, ping)" }, { t: "(t=8, CANCELLED)", c: "is-out" }])), note: "<code>h2.cancel()</code> flips a boolean flag in <code>O(1)</code> instead of scanning the heap!" },
-                { stage: stackHTML(rowHTML("now=16 tick", [{ t: "run ping@5 -> reschedule@15", c: "is-done" }, { t: "skip cancelled@8", c: "is-out" }])), note: "Pop <code>ping@5</code> (reschedules <code>@15</code>), then discard cancelled tombstone <code>@8</code> in <code>O(1)</code>." },
-                { stage: stackHTML(rowHTML("now=16 tick", [{ t: "run ping@15 -> reschedule@25", c: "is-done" }]), rowHTML("Output", [{ t: "['ping', 'ping']", c: "is-done" }])), note: "<b>Conclusion.</b> Min-heap + Condition wait + lazy tombstones deliver <code>O(log N)</code> scheduling and <code>O(1)</code> cancel." },
-            ];
+            const f = (now, heap, disp, out, note) => [[["clock", [`now = ${now}`]], ["min-heap", heap], ["dispatcher", [disp]], ["executed", out]], note];
+            const nil = [["nothing yet", "is-ghost"]];
+            const dead = ["(8, cancel-me) X", "is-out"];
+            const p5 = ["ping@5", "is-done"], p15 = ["ping@15", "is-done"];
+            return rowFrames([
+                f(0, [["empty", "is-ghost"]], ["waiting", "is-ghost"], nil, "Jobs live in a min-heap ordered by <code>run_at</code>, so the next job due is always at <code>heap[0]</code>."),
+                f(0, [["(8, cancel-me)", "is-act"]], ["wait 8s", "is-act"], nil, "Schedule <code>cancel-me</code> for <code>t=8</code>. The dispatcher sleeps with <code>cond.wait(8)</code> and does not busy-loop."),
+                f(0, [["(5, ping)", "is-act"], ["(8, cancel-me)"]], ["notify: wait 5s", "is-act"], nil, "Schedule <code>ping</code> for <code>t=5</code>, repeating every <code>10</code>. It becomes <code>heap[0]</code>, so <code>cond.notify()</code> wakes the dispatcher to shorten its sleep."),
+                f(1, [["(5, ping)"], dead], ["still waiting", "is-ghost"], nil, "<code>cancel()</code> only sets <code>cancelled = True</code>. That is <code>O(1)</code>. The entry stays in the heap as a <b>tombstone</b>."),
+                f(16, [["(5, ping)", "is-act"], dead], ["pop ping@5", "is-act"], nil, "Now advance to <code>t=16</code> in one call. <code>heap[0].run_at = 5 &lt;= 16</code>, so pop it and hand it to a worker thread."),
+                f(16, [dead, ["(15, ping)", "is-act"]], ["reschedule", "is-act"], [p5], "<code>ping</code> ran. It is fixed-rate, so push it again at <code>5 + 10 = 15</code>."),
+                f(16, [["(15, ping)"]], ["discard tombstone", "is-out"], [p5], "Next is <code>(8, cancel-me)</code>. Its flag is set, so throw it away without running it."),
+                f(16, [["(25, ping)", "is-act"]], ["pop ping@15", "is-act"], [p5, p15], "<code>15 &lt;= 16</code>, so <code>ping</code> runs again and is rescheduled at <code>25</code>."),
+                f(16, [["(25, ping)"]], ["wait 9s", "is-done"], [p5, p15], "<code>heap[0].run_at = 25 &gt; 16</code>. Nothing else is due, so sleep for <code>25 - 16 = 9</code> seconds."),
+                f(16, [["(25, ping)"]], ["idle, no polling", "is-done"], [p5, p15], "<b>Conclusion.</b> A min-heap gives <code>O(log N)</code> insert and pop, a condition wait avoids polling, and tombstones make cancel <code>O(1)</code>."),
+            ]);
         },
     };
 
     /* ---- 46. q-scheduler-heap-recurrence ---- */
     VIZ["q-scheduler-heap-recurrence"] = {
         title: "Fixed-Rate vs Fixed-Delay Scheduling (period=10, duration=3)",
-        legend: [["lg-act", "running (3s)"], ["lg-done", "scheduled tick"], ["lg-out", "skipped ghost"]],
+        legend: [["lg-act", "popped now"], ["lg-done", "already run"], ["lg-cmp", "just pushed / checked"], ["lg-out", "cancelled / wasted"]],
         options: [
             { value: "heap", label: "Min-Heap: Rate vs Delay" },
             { value: "linear", label: "Linear Scan Poll O(N)" },
         ],
         build(opt = "heap") {
             if (opt === "linear") {
-                return [
-                    { stage: stackHTML(rowHTML("Unsorted List", [{ t: "t=10 B", c: "is-cmp" }, { t: "t=5 A", c: "is-act" }, { t: "t=20 C", c: "is-cmp" }])), note: "Even if 0 tasks are due, linear poll scans every registered task." },
-                    { stage: stackHTML(rowHTML("run_due(12)", [{ t: "A (5<=12)", c: "is-done" }, { t: "B (10<=12)", c: "is-done" }, { t: "C (skip)", c: "is-ghost" }])), note: "Costs <code>O(N)</code> on every clock tick." },
-                    { stage: stackHTML(rowHTML("At 100k jobs", [{ t: "100,000 checks per tick!", c: "is-out" }])), note: "Linear polling collapses under large schedules." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Use Min-Heap for O(log N) scheduling", c: "is-out" }])), note: "<b>Conclusion.</b> Min-heaps check only <code>heap[0]</code> in <code>O(1)</code> when nothing is due." },
-                ];
+                const f = (tick, b, a, c, checks, out, note) => [[["tick", [tick]], ["unsorted list", [b, a, c]], ["tasks checked", [checks]], ["run_due returns", out]], note];
+                const B = ["(10, B)"], A = ["(5, A)"], C = ["(20, C)"];
+                const nil = [["nothing yet", "is-ghost"]];
+                const dB = ["(10, B) done", "is-done"], dA = ["(5, A) done", "is-done"];
+                return rowFrames([
+                    f("start", B, A, C, "0", nil, "The simple version keeps tasks in a plain list, in the order they were added: <code>B</code> at 10, <code>A</code> at 5, <code>C</code> at 20."),
+                    f("run_due(12)", ["(10, B)", "is-act"], A, C, "1", nil, "Check <code>B</code>: <code>10 &lt;= 12</code>, so it is due."),
+                    f("run_due(12)", dB, ["(5, A)", "is-act"], C, "2", nil, "Check <code>A</code>: <code>5 &lt;= 12</code>, also due."),
+                    f("run_due(12)", dB, dA, ["(20, C)", "is-cmp"], "3", nil, "Check <code>C</code>: <code>20 &gt; 12</code>, not due. The scan had to look anyway."),
+                    f("run_due(12)", dB, dA, C, "3", [["A", "is-done"], ["B", "is-done"]], "Sort the due tasks by <code>run_at</code> and return <code>['A', 'B']</code>."),
+                    f("run_due(13)", ["(10, B) done", "is-out"], ["(5, A) done", "is-out"], ["(20, C)", "is-cmp"], ["3 more, 0 due", "is-out"], [["empty", "is-ghost"]], "One second later nothing is due, yet all <code>3</code> entries are checked again, even the finished ones."),
+                    f("every tick", B, A, C, ["100,000 jobs = 100,000 checks", "is-out"], [["mostly empty", "is-ghost"]], "With <code>100,000</code> registered jobs, each tick costs <code>100,000</code> checks: <code>O(N)</code> even when the answer is empty."),
+                    f("min-heap", ["heap[0] = (5, A)", "is-done"], ["(10, B)"], ["(20, C)"], ["peek 1", "is-done"], [["only due jobs popped", "is-done"]], "A min-heap keeps the earliest job first. One peek at <code>heap[0]</code> tells whether anything is due."),
+                    f("summary", ["scan: O(N) per tick", "is-out"], ["heap peek: O(1)", "is-done"], ["heap pop: O(log N)", "is-done"], ["heap wins at scale", "is-done"], [["A, B", "is-done"]], "<b>Conclusion.</b> A linear scan is fine for a few tasks, but it pays for every task on every tick. A min-heap pays only for the jobs that are due."),
+                ]);
             }
-            const ticks = [{ at: 0, label: "t=0" }, { at: 0.5, label: "t=10" }, { at: 0.65, label: "t=13" }, { at: 1, label: "t=20" }];
+            const at = (t) => t / 23;
+            const ticks = [0, 10, 13, 20].map((t) => ({ at: at(t), label: `t=${t}` }));
+            const marks = (list, act) => list.map((t) => ({ at: at(t), width: at(3), label: String(t), state: t === act ? "n-act" : "n-done" }));
+            const f = (rate, delay, rAct, dAct, now, heap, note) => ({ stage: stackHTML(timelineHTML(540, [{ label: "fixed_rate", marks: marks(rate, rAct) }, { label: "fixed_delay", marks: marks(delay, dAct) }], ticks, at(now)), rowsHTML([["heap", heap]])), note });
+            const ghost = ["(5, ghost) X", "is-out"];
             return [
-                { stage: timelineHTML(540, [{ label: "fixed_rate", marks: [{ at: 0, width: 0.15, label: "0..3", state: "n-act" }] }, { label: "fixed_delay", marks: [{ at: 0, width: 0.15, label: "0..3", state: "n-act" }] }], ticks, 0), note: "Both jobs start at <code>t=0</code> and run for <code>duration=3</code>." },
-                { stage: timelineHTML(540, [{ label: "fixed_rate", marks: [{ at: 0, width: 0.15, label: "0", state: "n-done" }, { at: 0.5, width: 0.15, label: "10", state: "n-act" }] }, { label: "fixed_delay", marks: [{ at: 0, width: 0.15, label: "0", state: "n-done" }] }], ticks, 0.5), note: "<code>fixed_rate</code> fires at <code>0 + 10 = 10</code> (steady cadence ignoring 3s runtime)." },
-                { stage: timelineHTML(540, [{ label: "fixed_rate", marks: [{ at: 0, width: 0.15, label: "0", state: "n-done" }, { at: 0.5, width: 0.15, label: "10", state: "n-done" }] }, { label: "fixed_delay", marks: [{ at: 0, width: 0.15, label: "0", state: "n-done" }, { at: 0.65, width: 0.15, label: "13", state: "n-act" }] }], ticks, 0.65), note: "<code>fixed_delay</code> fires at <code>finish(3) + 10 = 13</code> (guarantees 10s gap after completion!)." },
-                { stage: timelineHTML(540, [{ label: "fixed_rate", marks: [{ at: 0, width: 0.12, label: "0", state: "n-done" }, { at: 0.5, width: 0.12, label: "10", state: "n-done" }, { at: 0.92, width: 0.08, label: "20", state: "n-done" }] }, { label: "fixed_delay", marks: [{ at: 0, width: 0.12, label: "0", state: "n-done" }, { at: 0.65, width: 0.12, label: "13", state: "n-done" }] }], ticks, 1), note: "<b>Conclusion.</b> Fixed-rate preserves wall cadence; fixed-delay prevents slow jobs from overlapping." },
+                f([], [], null, null, 0, [["(0, rate)"], ["(0, delay)"], ghost], "Two repeating jobs start at <code>t=0</code>. Each takes <code>3</code> and has period <code>10</code>. A third job, <code>ghost</code>, was set for <code>t=5</code> and then cancelled."),
+                f([0], [], 0, null, 0, [["(0, delay)", "is-act"], ghost, ["(10, rate)", "is-cmp"]], "<code>run_until(20)</code> pops <code>rate@0</code>. Fixed-rate uses the <b>scheduled</b> time: next is <code>0 + 10 = 10</code>."),
+                f([0], [0], null, 0, 0, [ghost, ["(10, rate)"], ["(13, delay)", "is-cmp"]], "Pop <code>delay@0</code>. Fixed-delay uses the <b>finish</b> time: next is <code>0 + 3 + 10 = 13</code>."),
+                f([0], [0], null, null, 5, [["(10, rate)"], ["(13, delay)"]], "Next is <code>ghost@5</code>. It is marked cancelled, so it is popped and dropped without running."),
+                f([0, 10], [0], 10, null, 10, [["(13, delay)"], ["(20, rate)", "is-cmp"]], "Pop <code>rate@10</code>. Schedule the next run at <code>10 + 10 = 20</code>."),
+                f([0, 10], [0, 13], null, 13, 13, [["(20, rate)"], ["(26, delay)", "is-cmp"]], "Pop <code>delay@13</code>. It finishes at <code>16</code>, so the next run is <code>16 + 10 = 26</code>."),
+                f([0, 10, 20], [0, 13], 20, null, 20, [["(26, delay)"], ["(30, rate)", "is-cmp"]], "Pop <code>rate@20</code>, because <code>20 &lt;= 20</code>. Its next run is <code>30</code>."),
+                f([0, 10, 20], [0, 13], null, null, 20, [["(26, delay)", "is-cmp"], ["(30, rate)"]], "<code>heap[0]</code> is at <code>26 &gt; 20</code>, so stop. Runs: <code>rate@0, delay@0, rate@10, delay@13, rate@20</code>."),
+                f([0, 10, 20], [0, 13], null, null, 20, [["rate gap: 7 idle", "is-cmp"], ["delay gap: 10 idle", "is-cmp"]], "Compare the gaps. Fixed-rate starts every <code>10</code>, leaving <code>7</code> idle. Fixed-delay always rests a full <code>10</code> after finishing, so it drifts later."),
+                f([0, 10, 20], [0, 13], null, null, 20, [["rate: steady cadence", "is-done"], ["delay: no overlap", "is-done"]], "<b>Conclusion.</b> Use fixed-rate to keep a steady clock cadence and fixed-delay to guarantee a gap after slow runs. The heap handles both and skips cancelled jobs lazily."),
             ];
         },
     };
@@ -1751,14 +1831,22 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 47. lld-pubsub-offsets ---- */
     VIZ["lld-pubsub-offsets"] = {
         title: "Append-Only Topic Log with Independent Group Offsets & Replay",
-        legend: [["lg-act", "reading cursor"], ["lg-done", "consumed"]],
+        legend: [["lg-act", "being read"], ["lg-done", "consumed"], ["lg-cmp", "just published"]],
         build() {
-            const log = ["O1", "O2", "O3"];
+            const f = (log, marks, tags, email, bill, got, note) => ({ stage: stackHTML(cellsHTML(log, marks, tags), rowsHTML([["email offset", [email]], ["billing offset", [bill]], ["returned", [got]]])), note });
+            const all = ["O1", "O2", "O3"];
+            const idle = ["-", "is-ghost"];
             return [
-                { stage: cellsHTML(log, {}, { 0: "email,bill" }), note: "Topic <code>orders</code> holds immutable append-only log <code>[0:O1, 1:O2, 2:O3]</code>." },
-                { stage: cellsHTML(log, { 0: "is-done", 1: "is-done" }, { 2: "email", 0: "bill" }), note: "Group <code>email</code> polls 2 messages -> its offset advances to <code>2</code> while <code>billing</code> stays at <code>0</code>." },
-                { stage: cellsHTML(log, { 0: "is-active" }, { 1: "bill", 2: "email" }), note: "Group <code>billing</code> reads <code>O1</code> at its own pace without slowing down <code>email</code> or publishers!" },
-                { stage: cellsHTML(log, { 0: "is-active" }, { 0: "email(reset)", 1: "bill" }), note: "<b>Conclusion.</b> <code>reset_offset('email', 0)</code> replays history cleanly because the log is append-only." },
+                f(["O1"], { 0: "is-cmp" }, { 0: "email,bill" }, "0", "0", idle, "Publishing appends to the topic log. <code>O1</code> gets index <code>0</code>. Two groups, <code>email</code> and <code>billing</code>, each keep a bookmark called the <b>offset</b>."),
+                f(all, { 1: "is-cmp", 2: "is-cmp" }, { 0: "email,bill" }, "0", "0", idle, "<code>O2</code> and <code>O3</code> are appended. Old entries never change, and the publisher does not wait for any reader."),
+                f(all, { 0: "is-active", 1: "is-active" }, { 0: "email,bill" }, ["0", "is-act"], "0", idle, "<code>poll(\"email\", 2)</code> reads two messages starting at email's offset <code>0</code>."),
+                f(all, { 0: "is-done", 1: "is-done" }, { 0: "bill", 2: "email" }, ["2", "is-done"], "0", ["email: O1, O2", "is-done"], "Only email's offset moves to <code>2</code>. The log is untouched and billing stays at <code>0</code>."),
+                f(all, { 0: "is-active" }, { 0: "bill", 2: "email" }, "2", ["0", "is-act"], idle, "<code>poll(\"billing\", 1)</code> is a slower group. It starts from its own offset <code>0</code>."),
+                f(all, { 0: "is-done" }, { 1: "bill", 2: "email" }, "2", ["1", "is-done"], ["billing: O1", "is-done"], "Billing gets <code>O1</code> too: every group receives every message. Its offset becomes <code>1</code>."),
+                f(all, {}, { 0: "email", 1: "bill" }, ["0 (reset)", "is-act"], "1", idle, "A bug in the email sender is fixed, so we call <code>reset_offset(\"email\", 0)</code>. Only the bookmark moves back."),
+                f(all, { 0: "is-active" }, { 0: "email", 1: "bill" }, ["0", "is-act"], "1", idle, "<code>poll(\"email\", 1)</code> reads from index <code>0</code> again. The message is still there."),
+                f(all, { 0: "is-done" }, { 1: "email,bill" }, ["1", "is-done"], "1", ["email: O1", "is-done"], "<code>O1</code> is replayed to email, and its offset moves to <code>1</code>. Billing was not affected."),
+                f(all, {}, { 1: "email,bill" }, "1", "1", ["replay + fan-out", "is-done"], "<b>Conclusion.</b> Keep messages in an append-only log and let each group own its offset. Slow readers never block others, and replay is just moving a number."),
             ];
         },
     };
@@ -1766,25 +1854,43 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 48. q-pubsub-dlq-offsets ---- */
     VIZ["q-pubsub-dlq-offsets"] = {
         title: "Pub/Sub Poison Pill: Direct Push vs Offset Broker + DLQ",
-        legend: [["lg-act", "processing"], ["lg-done", "delivered"], ["lg-out", "DLQ isolated"]],
+        legend: [["lg-act", "processing"], ["lg-done", "delivered"], ["lg-out", "failed / lost / DLQ"]],
         options: [
             { value: "dlq", label: "Offset Broker + Retries + DLQ" },
             { value: "push", label: "Direct Push Observer" },
         ],
         build(opt = "dlq") {
             if (opt === "push") {
-                return [
-                    { stage: stackHTML(rowHTML("Before Sub", [{ t: "publish('missed-before-sub') -> LOST!", c: "is-out" }])), note: "Events published before subscription vanish forever (no log)." },
-                    { stage: stackHTML(rowHTML("Live Sub", [{ t: "publish('live-msg') -> delivered", c: "is-done" }])), note: "Only currently attached listeners see live messages." },
-                    { stage: stackHTML(rowHTML("Error", [{ t: "Handler crash aborts loop!", c: "is-out" }])), note: "No retry budget, no DLQ, and no replay on restart." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Good for simple UI events, weak for pipelines", c: "is-cmp" }])), note: "<b>Conclusion.</b> Durable workflows need offset-tracked logs + DLQ isolation." },
-                ];
+                const f = (pub, subs, got, note) => [[["publish", [pub]], ["subscribers", subs], ["outcome", [got]]], note];
+                const no = [["none", "is-ghost"]];
+                const one = [["seen.append", "is-done"]];
+                const two = [["handler A", "is-cmp"], ["handler B (audit)"]];
+                return rowFrames([
+                    f(["-", "is-ghost"], no, ["-", "is-ghost"], "A push bus only keeps a list of callbacks. <code>publish</code> calls each one now and stores nothing."),
+                    f(["missed-before-sub", "is-act"], no, ["LOST", "is-out"], "A message is published before anyone subscribes. The loop runs over an empty list, so it is gone for good."),
+                    f(["-", "is-ghost"], one, ["subscribed late", "is-cmp"], "A subscriber joins. There is no log, so it cannot ask for what it missed."),
+                    f(["live-msg", "is-act"], one, ["delivered", "is-done"], "Only listeners attached at this moment receive <code>live-msg</code>. So <code>seen = [\"live-msg\"]</code>."),
+                    f(["-", "is-ghost"], two, ["two handlers", "is-cmp"], "Now picture another topic with two handlers: A processes payments, B writes the audit trail."),
+                    f(["POISON", "is-act"], [["handler A: raises", "is-out"], ["handler B (audit)"]], ["exception", "is-out"], "<code>POISON</code> is published and handler A throws while the loop is calling it."),
+                    f(["POISON", "is-out"], [["handler A: raises", "is-out"], ["handler B: skipped", "is-out"]], ["loop aborted", "is-out"], "The exception leaves <code>publish</code>. Handler B never runs, and the publisher gets another module's error."),
+                    f(["after restart", "is-cmp"], two, ["no retry, no DLQ, no replay", "is-out"], "Nothing recorded the failed message, so it cannot be retried, inspected or replayed."),
+                    f(["-", "is-ghost"], two, ["fine for UI events only", "is-cmp"], "<b>Conclusion.</b> Direct push is fine for simple in-process events. Pipelines that must not lose work need a log, offsets, retries and a DLQ."),
+                ]);
             }
+            const log = ["OK-1", "POISON", "OK-2"];
+            const f = (marks, tags, offset, tries, got, dlq, note) => ({ stage: stackHTML(cellsHTML(log, marks, tags), rowsHTML([["ledger offset", [offset]], ["attempt", [tries]]]), panesHTML([{ title: "Delivered", items: got.map((t) => ({ text: t, cls: "is-done" })) }, { title: "Dead-Letter Queue", items: dlq.map((t) => ({ text: t, cls: "is-out" })) }])), note });
+            const no = ["-", "is-ghost"];
+            const dq = ["(1, POISON)"];
             return [
-                { stage: cellsHTML(["OK-1", "POISON", "OK-2"], { 0: "is-done" }, { 0: "pos=0" }), note: "Offset 0 (<code>OK-1</code>) processes cleanly -> delivered." },
-                { stage: cellsHTML(["OK-1", "POISON", "OK-2"], { 0: "is-done", 1: "is-out" }, { 1: "try 2/2" }), note: "Offset 1 (<code>POISON</code>) fails twice (uses up <code>max_attempts=2</code>)." },
-                { stage: panesHTML([{ title: "Delivered", items: [{ text: "OK-1", cls: "is-done" }, { text: "OK-2", cls: "is-done" }] }, { title: "Dead-Letter Queue", items: [{ text: "(offset=1, POISON)", cls: "is-out" }] }]), note: "Poison pill routes to <code>DLQ</code>; offset advances to 2 and <code>OK-2</code> succeeds!" },
-                { stage: stackHTML(rowHTML("Outcome", [{ t: "Zero pipeline stall + full auditability", c: "is-done" }])), note: "<b>Conclusion.</b> Retries + DLQ isolate corrupt messages so healthy traffic never stalls." },
+                f({}, { 0: "pos" }, "0", no, [], [], "Three messages sit in the log. Group <code>ledger</code> starts at offset <code>0</code>, with <code>max_attempts = 2</code>."),
+                f({ 0: "is-active" }, { 0: "pos" }, "0", ["1 of 2", "is-act"], [], [], "<code>drain</code> calls the handler with <code>OK-1</code>."),
+                f({ 0: "is-done" }, { 1: "pos" }, "1", no, ["OK-1"], [], "It succeeds. <code>OK-1</code> is delivered and the position moves to <code>1</code>."),
+                f({ 0: "is-done", 1: "is-active" }, { 1: "try 1" }, "1", ["1 of 2: raises", "is-out"], ["OK-1"], [], "<code>POISON</code> makes the handler raise. The position does not move yet."),
+                f({ 0: "is-done", 1: "is-out" }, { 1: "try 2" }, "1", ["2 of 2: raises", "is-out"], ["OK-1"], [], "Retry once. It fails again, so the retry budget is used up. Without a limit this would repeat forever and block <code>OK-2</code>."),
+                f({ 0: "is-done", 1: "is-out" }, { 2: "pos" }, ["2", "is-act"], no, ["OK-1"], dq, "Store offset, message and error in the <b>DLQ</b>, then step past it: position <code>2</code>."),
+                f({ 0: "is-done", 1: "is-out", 2: "is-active" }, { 2: "pos" }, "2", ["1 of 2", "is-act"], ["OK-1"], dq, "<code>OK-2</code> is processed. The bad message no longer stands in its way."),
+                f({ 0: "is-done", 1: "is-out", 2: "is-done" }, {}, ["3 (saved)", "is-done"], no, ["OK-1", "OK-2"], dq, "Position <code>3</code> is saved. <code>drain</code> returns <code>['OK-1', 'OK-2']</code> and the DLQ holds offset <code>1</code> for a person to inspect."),
+                f({ 0: "is-done", 1: "is-out", 2: "is-done" }, {}, "3", no, ["OK-1", "OK-2"], dq, "<b>Conclusion.</b> A retry limit plus a DLQ isolates a corrupt message, so healthy traffic never stalls. The log and offsets still allow replay later."),
             ];
         },
     };
@@ -1795,17 +1901,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-act", "evaluating node"], ["lg-done", "True"], ["lg-out", "False"]],
         build() {
             const N = {
-                and: { x: 205, y: 14, w: 120, h: 40, label: "AND (Root)" },
-                min: { x: 28, y: 98, w: 130, h: 42, label: "Subtotal >= 5000" },
-                or: { x: 195, y: 98, w: 140, h: 42, label: "VIP | FirstOrder" },
-                not: { x: 372, y: 98, w: 140, h: 42, label: "NOT Clearance" },
+                and: { x: 205, y: 34, w: 120, h: 40, label: "AND (root)" },
+                min: { x: 24, y: 110, w: 138, h: 40, label: "Subtotal >= 5000" },
+                or: { x: 205, y: 110, w: 120, h: 40, label: "OR" },
+                not: { x: 390, y: 110, w: 120, h: 40, label: "NOT" },
+                vip: { x: 160, y: 190, w: 90, h: 40, label: "VIP" },
+                first: { x: 270, y: 190, w: 100, h: 40, label: "FirstOrder" },
+                clr: { x: 396, y: 190, w: 108, h: 40, label: "Clearance" },
             };
-            const E = [{ a: "and", b: "min" }, { a: "and", b: "or" }, { a: "and", b: "not" }];
-            return sceneFrames(535, 168, N, E, [
-                [{ n: { min: "n-done" } }, "Cart <code>{subtotal: 6000, vip: True, clearance: False}</code>: <code>MinCart</code> = True."],
-                [{ n: { min: "n-done", or: "n-done" } }, "<code>VIP | FirstOrder</code> = True (because <code>vip=True</code>)."],
-                [{ n: { min: "n-done", or: "n-done", not: "n-done", and: "n-done" }, e: { "and>min": "e-done", "and>or": "e-done", "and>not": "e-done" } }, "<code>NOT Clearance</code> = True -> root <code>AND</code> evaluates to <code>True</code>!"],
-                [{ n: { min: "n-done", or: "n-done", not: "n-out", and: "n-out" }, e: { "and>not": "e-act" } }, "<b>Conclusion.</b> Flipping <code>clearance=True</code> makes <code>NOT</code> False and cleanly rejects without writing custom classes."],
+            const E = [{ a: "and", b: "min" }, { a: "and", b: "or" }, { a: "and", b: "not" }, { a: "or", b: "vip" }, { a: "or", b: "first" }, { a: "not", b: "clr" }];
+            const cart = (c) => [[267, 18, `cart: subtotal 6000, vip True, clearance ${c}`]];
+            const t = { min: "n-done", vip: "n-done", or: "n-done" };
+            const no = cart("False");
+            return sceneFrames(535, 244, N, E, [
+                [{ caps: no }, "The promo rule is a tree of small predicates. Every node has one method: <code>is_satisfied_by(ctx)</code>."],
+                [{ caps: no, n: { and: "n-act" }, e: { "and>min": "e-act" } }, "Evaluation starts at the root. <code>AND</code> asks its children one by one."],
+                [{ caps: no, n: { and: "n-act", min: "n-done" }, e: { "and>min": "e-done" } }, "First leaf: <code>6000 &gt;= 5000</code> is <code>True</code>."],
+                [{ caps: no, n: { and: "n-act", min: "n-done", or: "n-act", vip: "n-done" }, e: { "and>or": "e-act", "or>vip": "e-done" } }, "Next is <code>OR</code>. Its first child <code>VIP</code> is <code>True</code>."],
+                [{ caps: no, n: { and: "n-act", ...t }, e: { "and>or": "e-done", "or>vip": "e-done" } }, "One <code>True</code> is enough for <code>OR</code>, so <code>FirstOrder</code> is never checked."],
+                [{ caps: no, n: { and: "n-act", ...t, not: "n-act", clr: "n-out" }, e: { "and>not": "e-act", "not>clr": "e-act" } }, "<code>NOT</code> asks its child: is a clearance coupon in use? <code>False</code>."],
+                [{ caps: no, n: { and: "n-act", ...t, not: "n-done", clr: "n-out" }, e: { "and>not": "e-done" } }, "<code>NOT False</code> is <code>True</code>."],
+                [{ caps: no, n: { and: "n-done", ...t, not: "n-done", clr: "n-out" }, e: { "and>min": "e-done", "and>or": "e-done", "and>not": "e-done" } }, "All three children are <code>True</code>, so the root is <code>True</code>. The promo applies."],
+                [{ caps: cart("True"), n: { and: "n-out", ...t, not: "n-out", clr: "n-done" }, e: { "not>clr": "e-done", "and>not": "e-act" } }, "Same tree, one input changed: <code>clearance = True</code>. Now <code>NOT</code> is <code>False</code>, so <code>AND</code> is <code>False</code> and the failing branch is easy to see."],
+                [{ caps: cart("True"), n: { and: "n-out", ...t, not: "n-out", clr: "n-done" } }, "<b>Conclusion.</b> Build rules by combining small specs with <code>AND</code>, <code>OR</code> and <code>NOT</code>. A new campaign is a new tree, not a new class with nested <code>if</code>s."],
             ]);
         },
     };
@@ -1813,26 +1931,45 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 50. q-promo-rules-pipeline ---- */
     VIZ["q-promo-rules-pipeline"] = {
         title: "Promotion Conflict Resolution: Best-Single vs Stackable Pipeline",
-        legend: [["lg-act", "applied rule"], ["lg-done", "final total"], ["lg-out", "stopped / skipped"]],
+        legend: [["lg-act", "rule being checked"], ["lg-done", "applied"], ["lg-out", "skipped"]],
         options: [
             { value: "stack", label: "Priority Stackable Pipeline" },
             { value: "best", label: "Best-Single Rule Selector" },
         ],
         build(opt = "stack") {
             if (opt === "best") {
-                return [
-                    { stage: stackHTML(rowHTML("Subtotal", [{ t: "5000 cents" }]), rowHTML("Candidates", [{ t: "VIP15 -> -750", c: "is-cmp" }, { t: "FLAT10 -> -1000", c: "is-act" }])), note: "Evaluates each eligible rule against original 5000 subtotal." },
-                    { stage: stackHTML(rowHTML("Winner", [{ t: "FLAT10 (-1000)", c: "is-done" }]), rowHTML("Total", [{ t: "4000 cents", c: "is-done" }])), note: "Picks highest single saving (1000 &gt; 750) and ignores stacking." },
-                    { stage: stackHTML(rowHTML("Audit", [{ t: "applied: ['FLAT10']", c: "is-done" }])), note: "Simple cap on marketing cost per order." },
-                    { stage: stackHTML(rowHTML("Trade-off", [{ t: "Zero stacking risk", c: "is-done" }])), note: "<b>Conclusion.</b> Best-single ensures customers automatically get the top single promo without over-discounting." },
-                ];
+                const f = (rules, best, total, note) => [[["subtotal", ["5000 cents"]], ["rules", rules], ["best so far", [best]], ["total", [total]]], note];
+                const v = "VIP15", fl = "FLAT10";
+                const open = ["not computed", "is-ghost"];
+                return rowFrames([
+                    f([[v], [fl]], ["none, off = 0", "is-ghost"], open, "Best-single applies <b>at most one</b> rule. It tries every rule and remembers the biggest saving."),
+                    f([[v, "is-act"], [fl]], ["none, off = 0", "is-ghost"], open, "Check <code>VIP15</code>: the cart is VIP, so the rule is eligible."),
+                    f([[v, "is-act"], [fl]], ["VIP15: -750", "is-cmp"], open, "Its saving is <code>round(5000 * 0.15) = 750</code>. <code>750 &gt; 0</code>, so it is the best so far."),
+                    f([[v], [fl, "is-act"]], ["VIP15: -750", "is-cmp"], open, "Check <code>FLAT10</code>: <code>5000 &gt;= 4000</code>, so it is eligible. It is judged against the <b>original</b> <code>5000</code>, not a reduced price."),
+                    f([[v], [fl, "is-act"]], ["FLAT10: -1000", "is-cmp"], open, "Its saving is <code>1000</code>, and <code>1000 &gt; 750</code>, so it replaces <code>VIP15</code>."),
+                    f([["VIP15 not applied", "is-out"], [fl, "is-done"]], ["FLAT10: -1000", "is-done"], ["4000 cents", "is-done"], "No more rules. Total: <code>5000 - 1000 = 4000</code>, with <code>applied = ['FLAT10']</code>."),
+                    f([["VIP15 not applied", "is-out"], [fl, "is-done"]], ["one rule only", "is-done"], ["4000 cents", "is-done"], "Rule order does not matter and discounts can never pile up, so marketing cost per order is easy to predict."),
+                    f([["stacking both", "is-cmp"]], ["750 + 1000", "is-cmp"], ["3250 cents", "is-cmp"], "The customer qualified for both. A stacking policy would charge <code>3250</code>. Choosing between them is a business decision, so keep it in one place."),
+                    f([[fl, "is-done"]], ["FLAT10: -1000", "is-done"], ["4000 cents", "is-done"], "<b>Conclusion.</b> Best-single gives the customer the biggest single discount with no stacking risk."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Start", [{ t: "remaining = 5000" }]), rowHTML("Rule 1 (prio=1)", [{ t: "VIP15 (stackable=True) -> -750", c: "is-act" }])), note: "<code>VIP15</code> applies 15% off: <code>5000 -&gt; 4250</code> and allows chaining." },
-                { stage: stackHTML(rowHTML("Rule 2 (prio=2)", [{ t: "FLAT10 (stackable=False) -> -1000", c: "is-act" }]), rowHTML("Remaining", [{ t: "4250 -> 3250", c: "is-done" }])), note: "<code>FLAT10</code> deducts 1000 (<code>4250 -&gt; 3250</code>) and marks <code>stackable=False</code> -> stops chain!" },
-                { stage: stackHTML(rowHTML("Rule 3 (prio=3)", [{ t: "EXTRA5 -> SKIPPED (stopped by FLAT10)", c: "is-out" }])), note: "<code>EXTRA5</code> is skipped cleanly because <code>FLAT10</code> is non-stackable." },
-                { stage: stackHTML(rowHTML("Breakdown", [{ t: "VIP15: -750", c: "is-done" }, { t: "FLAT10: -1000", c: "is-done" }, { t: "Total: 3250", c: "is-done" }])), note: "<b>Conclusion.</b> Priority pipeline + stackable guard + audit breakdown keeps complex promo math explainable." },
-            ];
+            const f = (v, fl, ex, rem, audit, note) => [[["1. VIP15", [v]], ["2. FLAT10", [fl]], ["3. EXTRA5", [ex]], ["remaining", [rem]], ["breakdown", audit]], note];
+            const w = ["waiting", "is-ghost"];
+            const nil = [["empty", "is-ghost"]];
+            const a1 = ["VIP15: 750", "is-done"], a2 = ["FLAT10: 1000", "is-done"];
+            const vd = ["applied, stackable", "is-done"];
+            const fd = ["applied, NOT stackable", "is-done"];
+            return rowFrames([
+                f(w, w, w, "5000", nil, "A VIP cart of <code>5000</code> cents. Rules are sorted by priority, and each one acts on what is <b>left</b> to pay."),
+                f(["eligible: vip", "is-act"], w, w, "5000", nil, "Priority <code>1</code>: <code>VIP15</code>. The spec passes because the user is VIP."),
+                f(vd, w, w, ["4250", "is-act"], [a1], "Take 15%: <code>5000 - 750 = 4250</code> and record it. It is stackable, so continue."),
+                f(vd, ["eligible: >= 4000", "is-act"], w, "4250", [a1], "Priority <code>2</code>: <code>FLAT10</code>. The spec checks the cart subtotal <code>5000 &gt;= 4000</code>, so it passes."),
+                f(vd, ["off = 1000", "is-act"], w, "4250", [a1], "The discount is <code>min(4250, 1000) = 1000</code>. The <code>min</code> is the guard that keeps a total from going below <code>0</code>."),
+                f(vd, fd, w, ["3250", "is-act"], [a1, a2], "Apply it: <code>4250 - 1000 = 3250</code>. This rule says <code>stackable = False</code>."),
+                f(vd, fd, ["SKIPPED", "is-out"], "3250", [a1, a2], "The loop hits <code>break</code>. <code>EXTRA5</code> would take <code>500</code> more, but it is never evaluated."),
+                f(vd, fd, ["SKIPPED", "is-out"], ["total = 3250", "is-done"], [a1, a2], "Return the total with its breakdown, so checkout and support can explain it: <code>5000 - 750 - 1000 = 3250</code>."),
+                f(vd, fd, ["SKIPPED", "is-out"], ["total = 3250", "is-done"], [a1, a2], "<b>Conclusion.</b> Priority order, a <code>stackable</code> flag, a floor at zero and an itemized breakdown keep promo math predictable and explainable."),
+            ]);
         },
     };
 });
@@ -1842,6 +1979,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         VIZ,
         cellsHTML,
         gridHTML,
+        dataGridHTML,
         seqHTML,
         panesHTML,
         timelineHTML,
@@ -1853,17 +1991,35 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     const sceneFrames = (W, H, nodes, edges, steps) =>
         steps.map(([st, note]) => ({ stage: scene(W, H, nodes, edges, st), note }));
 
+    /* Helper: labelled chip rows. rows = [[label, [chip, ...]], ...]; a chip is "text" or ["text", "is-act"] */
+    const rowsHTML = (rows) =>
+        stackHTML(...rows.map(([label, chips]) => rowHTML(label, chips.map((c) => (Array.isArray(c) ? { t: c[0], c: c[1] } : { t: c })))));
+    const rowFrames = (steps) => steps.map(([rows, note]) => ({ stage: rowsHTML(rows), note }));
+
     /* ---- 51. lld-elevator-look ---- */
     VIZ["lld-elevator-look"] = {
         title: "Elevator LOOK Two-Heap Sweep (Start Floor 4, Stops: 7, 2, 5, 9, 1)",
-        legend: [["lg-act", "current floor"], ["lg-done", "served"], ["lg-cmp", "queued"]],
+        legend: [["lg-act", "car is here"], ["lg-done", "served"], ["lg-cmp", "queued"]],
         build() {
             const floors = [1, 2, 4, 5, 7, 9];
+            const f = (car, tag, served, up, down, note) => {
+                const marks = {};
+                [...up, ...down].forEach((x) => (marks[floors.indexOf(Number(x))] = "is-cmp"));
+                served.forEach((x) => (marks[floors.indexOf(x)] = "is-done"));
+                marks[floors.indexOf(car)] = "is-active";
+                return { stage: stackHTML(cellsHTML(floors, marks, { [floors.indexOf(car)]: tag }), panesHTML([{ title: "up_stops (min-heap)", items: up }, { title: "down_stops (max-heap)", items: down }])), note };
+            };
             return [
-                { stage: stackHTML(cellsHTML(floors, { 2: "is-active", 0: "is-cmp", 1: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp" }, { 2: "E1(UP)" }), panesHTML([{ title: "up_stops (min-heap)", items: ["5", "7", "9"] }, { title: "down_stops (max-heap)", items: ["2", "1"] }])), note: "Car starts at floor <code>4</code> heading <code>UP</code>; splits stops into ascending min-heap and descending max-heap." },
-                { stage: stackHTML(cellsHTML(floors, { 3: "is-done", 4: "is-done", 5: "is-active" }, { 5: "E1(UP)" }), panesHTML([{ title: "up_stops", items: [], empty: "done!" }, { title: "down_stops", items: ["2", "1"] }])), note: "Serves <code>5 -&gt; 7 -&gt; 9</code> in one smooth upward sweep (no ping-pong!)." },
-                { stage: stackHTML(cellsHTML(floors, { 3: "is-done", 4: "is-done", 5: "is-done", 1: "is-active" }, { 1: "E1(DOWN)" }), panesHTML([{ title: "up_stops", items: [], empty: "empty" }, { title: "down_stops", items: ["1"] }])), note: "<code>up_stops</code> empty -> reverses at floor <code>9</code> (without wasting a trip to top floor 20) and serves <code>2</code>!" },
-                { stage: stackHTML(cellsHTML(floors, { 0: "is-done", 1: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" }, { 0: "E1(IDLE)" }), rowHTML("Order", [{ t: "[5, 7, 9, 2, 1]", c: "is-done" }])), note: "<b>Conclusion.</b> Two-heap LOOK scheduling minimizes travel distance while preventing starvation on both ends." },
+                f(4, "E1 UP", [], [], [], "Car <code>E1</code> is at floor <code>4</code> heading <code>UP</code>. Requests will arrive for <code>7, 2, 5, 9, 1</code>. (The boxes show only the floors used.)"),
+                f(4, "E1 UP", [], ["5", "7", "9"], [], "Floors above the car (<code>7, 5, 9</code>) go into <code>up_stops</code>, a min-heap. The smallest, <code>5</code>, comes out first."),
+                f(4, "E1 UP", [], ["5", "7", "9"], ["2", "1"], "Floors below (<code>2, 1</code>) go into <code>down_stops</code>, a max-heap. The largest, <code>2</code>, comes out first."),
+                f(5, "E1 UP", [5], ["7", "9"], ["2", "1"], "Pop the smallest up stop: <code>5</code>. Open doors, close them, carry on."),
+                f(7, "E1 UP", [5, 7], ["9"], ["2", "1"], "Next is <code>7</code>. The car keeps its direction even though floors <code>2</code> and <code>1</code> are still waiting."),
+                f(9, "E1 UP", [5, 7, 9], [], ["2", "1"], "Then <code>9</code>. Now <code>up_stops</code> is empty."),
+                f(9, "E1 DOWN", [5, 7, 9], [], ["2", "1"], "Nothing is left above, so <b>reverse here</b>. LOOK does not travel on to the top floor the way SCAN would."),
+                f(2, "E1 DOWN", [5, 7, 9, 2], [], ["1"], "Sweep down and pop the largest down stop: <code>2</code>."),
+                f(1, "E1 IDLE", [5, 7, 9, 2, 1], [], [], "Serve <code>1</code>. Both heaps are empty, so the car becomes <code>IDLE</code>. Order served: <code>5, 7, 9, 2, 1</code>."),
+                f(1, "E1 IDLE", [5, 7, 9, 2, 1], [], [], "<b>Conclusion.</b> LOOK travels <code>13</code> floors here, while first-come-first-served (<code>7, 2, 5, 9, 1</code>) travels <code>23</code>. Two heaps keep each new stop at <code>O(log F)</code>."),
             ];
         },
     };
@@ -1871,25 +2027,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 52. q-elevator-dispatch-cost ---- */
     VIZ["q-elevator-dispatch-cost"] = {
         title: "Hall Call (Floor 5 DOWN): Nearest Floor vs Turnaround-Aware Cost",
-        legend: [["lg-act", "chosen car"], ["lg-done", "lowest ETA"], ["lg-out", "wrong direction / offline"]],
+        legend: [["lg-act", "car being scored / moving"], ["lg-done", "best choice"], ["lg-out", "wrong direction / offline"]],
         options: [
             { value: "smart", label: "Direction-Aware ETA Cost" },
             { value: "nearest", label: "Naive Nearest Floor" },
         ],
         build(opt = "smart") {
+            const floors = [5, 6, 7, 8, 9, 10];
+            const f = (marks, tags, rows, note) => ({ stage: stackHTML(cellsHTML(floors, marks, tags), rowsHTML(rows)), note });
+            const call = ["floor 5, going DOWN", "is-act"];
             if (opt === "nearest") {
+                const rows = (e1, e2) => [["call", [call]], ["E1 (UP to 10)", [e1]], ["E2 (idle)", [e2]]];
+                const q = ["not scored", "is-ghost"];
                 return [
-                    { stage: stackHTML(rowHTML("Call", [{ t: "Floor 5, DOWN", c: "is-act" }]), rowHTML("E1", [{ t: "floor=6, UP -> 10 (dist=1)", c: "is-act" }]), rowHTML("E2", [{ t: "floor=8, IDLE (dist=3)" }])), note: "Naive nearest picks <code>E1</code> solely because <code>|6 - 5| = 1</code>." },
-                    { stage: stackHTML(rowHTML("Reality", [{ t: "E1 travels 6->10 (+4), then 10->5 (+5) = 9 floors!", c: "is-out" }])), note: "<code>E1</code> must finish heading UP to floor 10 before reversing back to 5!" },
-                    { stage: stackHTML(rowHTML("Missed", [{ t: "E2 was IDLE only 3 floors away!", c: "is-cmp" }])), note: "Ignoring direction triples passenger wait time." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Suboptimal Turnaround Penalty", c: "is-out" }])), note: "<b>Conclusion.</b> Always include turnaround distance and car status when scoring elevators." },
+                    f({}, { 0: "call", 1: "E1", 3: "E2" }, rows(q, q), "A rider on floor <code>5</code> wants to go down. <code>E1</code> is at <code>6</code> moving up to <code>10</code>. <code>E2</code> is idle at <code>8</code>."),
+                    f({ 1: "is-active" }, { 0: "call", 1: "E1", 3: "E2" }, rows(["|6 - 5| = 1", "is-act"], q), "The naive rule looks only at floor distance. <code>E1</code> scores <code>1</code>."),
+                    f({ 3: "is-active" }, { 0: "call", 1: "E1", 3: "E2" }, rows(["1"], ["|8 - 5| = 3", "is-act"]), "<code>E2</code> scores <code>3</code>."),
+                    f({ 1: "is-active" }, { 0: "call", 1: "E1", 3: "E2" }, rows(["chosen", "is-act"], ["3"]), "<code>1 &lt; 3</code>, so it picks <code>E1</code>. But <code>E1</code> is moving <b>away</b> from floor 5."),
+                    f({ 3: "is-active" }, { 0: "call", 3: "E1", 5: "E1 goal" }, rows(["2 floors gone", "is-cmp"], ["idle"]), "<code>E1</code> cannot turn back in mid-sweep. It goes on to <code>7</code>, then <code>8</code>."),
+                    f({ 5: "is-active" }, { 0: "call", 3: "E2", 5: "E1" }, rows(["4 floors, now turns", "is-out"], ["idle"]), "It reaches <code>10</code> after <code>4</code> floors and only now turns around."),
+                    f({ 0: "is-done" }, { 0: "E1", 3: "E2" }, rows(["4 + 5 = 9 floors", "is-out"], ["idle"]), "Then <code>5</code> more floors down to the rider: <code>9</code> floors in total."),
+                    f({ 3: "is-done" }, { 0: "call", 3: "E2" }, rows(["9 floors", "is-out"], ["3 floors", "is-done"]), "<code>E2</code> was idle and could have arrived after only <code>3</code>. The rider waited three times as long."),
+                    f({ 3: "is-done" }, { 0: "call", 3: "E2" }, rows(["looked closest", "is-out"], ["was fastest", "is-done"]), "<b>Conclusion.</b> Nearest floor is not nearest in time. A dispatcher must include direction and the turnaround distance."),
                 ];
             }
+            const rows = (e1, e2, e3) => [["call", [call]], ["E1 (UP to 10)", [e1]], ["E2 (idle)", [e2]], ["E3 (maintenance)", [e3]]];
+            const q = ["not scored", "is-ghost"];
+            const inf = ["inf", "is-out"];
+            const tags = { 0: "call,E3", 1: "E1", 3: "E2" };
             return [
-                { stage: stackHTML(rowHTML("Call", [{ t: "Floor 5, DOWN", c: "is-act" }]), rowHTML("E3 (floor=5)", [{ t: "MAINTENANCE -> cost = inf", c: "is-out" }])), note: "Dispatcher skips <code>E3</code> immediately because its status is <code>MAINTENANCE</code>." },
-                { stage: stackHTML(rowHTML("E1 (6, UP->10)", [{ t: "|10-6| + |10-5| = 9 floors", c: "is-cmp" }]), rowHTML("E2 (8, IDLE)", [{ t: "|8-5| = 3 floors", c: "is-done" }])), note: "Turnaround formula scores <code>E1 = 9</code> vs <code>E2 = 3</code>." },
-                { stage: stackHTML(rowHTML("Dispatch", [{ t: "Assign E2 (3 floors ETA!)", c: "is-done" }])), note: "<code>E2</code> moves directly down <code>8 -&gt; 5</code> in 3 floors." },
-                { stage: stackHTML(rowHTML("Result", [{ t: "3× shorter wait + offline car skipped", c: "is-done" }])), note: "<b>Conclusion.</b> Turnaround-aware cost scoring picks the truly fastest eligible elevator." },
+                f({}, tags, rows(q, q, q), "Call: floor <code>5</code> going down. Each car gets an estimated cost in floors, and the lowest wins."),
+                f({ 0: "is-out" }, tags, rows(q, q, inf), "<code>E3</code> is already at floor <code>5</code>, but its status is <code>MAINTENANCE</code>. Its cost is infinite."),
+                f({ 0: "is-out", 1: "is-active" }, tags, rows(["moving away", "is-act"], q, inf), "<code>E1</code> is moving <code>UP</code> and the call is <code>DOWN</code>. It must finish its sweep first."),
+                f({ 0: "is-out", 1: "is-active", 5: "is-cmp" }, tags, rows(["|10 - 6| = 4 up", "is-act"], q, inf), "Leg one: from <code>6</code> to its furthest stop <code>10</code> is <code>4</code> floors."),
+                f({ 0: "is-out", 1: "is-cmp", 5: "is-active" }, tags, rows(["4 + |10 - 5| = 9", "is-cmp"], q, inf), "Leg two: from <code>10</code> back to <code>5</code> is <code>5</code> floors. Cost of <code>E1</code> is <code>9</code>."),
+                f({ 0: "is-out", 3: "is-active" }, tags, rows(["9"], ["|8 - 5| = 3", "is-act"], inf), "<code>E2</code> is idle, so its cost is the plain distance: <code>3</code>."),
+                f({ 0: "is-out", 3: "is-done" }, tags, rows(["9", "is-cmp"], ["3: WINS", "is-done"], inf), "The minimum of <code>9</code>, <code>3</code> and infinity is <code>E2</code>."),
+                f({ 0: "is-done" }, { 0: "E2,E3", 1: "E1" }, rows(["still going up", "is-cmp"], ["arrived after 3", "is-done"], inf), "<code>E2</code> goes straight down <code>8 -&gt; 5</code>, while <code>E1</code> finishes its riders undisturbed."),
+                f({ 0: "is-done" }, { 0: "E2,E3", 1: "E1" }, rows(["9 floors", "is-cmp"], ["3 floors", "is-done"], inf), "<b>Conclusion.</b> Score by real travel (turnaround included) and skip cars that are out of service. Put this in a strategy so the policy can be swapped."),
             ];
         },
     };
@@ -1897,14 +2072,30 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 53. lld-movie-seat-ttl ---- */
     VIZ["lld-movie-seat-ttl"] = {
         title: "ShowSeat Lifecycle with Monotonic TTL Lease",
-        legend: [["lg-act", "HELD lease"], ["lg-done", "BOOKED"], ["lg-out", "expired"]],
+        legend: [["lg-act", "HELD lease"], ["lg-done", "BOOKED"], ["lg-out", "expired / rejected"]],
         build() {
-            const ticks = [{ at: 0, label: "t=0" }, { at: 0.5, label: "t=150" }, { at: 0.8, label: "exp=300" }, { at: 1, label: "t=310" }];
+            const at = (t) => t / 400;
+            const ticks = [0, 150, 300, 400].map((t) => ({ at: at(t), label: `t=${t}` }));
+            const alice = (state, label) => ({ at: 0, width: at(300), label, state });
+            const bob = (state, label) => ({ at: at(310), width: at(90), label, state });
+            const f = (marks, now, status, holder, event, note) => ({ stage: stackHTML(timelineHTML(540, [{ label: "Seat A1", marks }], ticks, at(now)), rowsHTML([["status", [status]], ["hold", [holder]], ["event", [event]]])), note });
+            const held = alice("n-act", "HELD: Alice");
+            const old = alice("n-out", "EXPIRED");
+            const nb = bob("n-act", "Bob");
+            const free = ["no hold", "is-ghost"];
+            const ah = ["Alice, expires 300", "is-act"];
+            const bh = ["Bob, expires 610", "is-act"];
             return [
-                { stage: timelineHTML(540, [{ label: "Seat A1", marks: [{ at: 0, width: 0.8, label: "HELD: Alice (0..300)", state: "n-act" }] }], ticks, 0), note: "At <code>t=0</code>, Alice acquires a 300s hold lease on <code>ShowSeat A1</code>." },
-                { stage: timelineHTML(540, [{ label: "Seat A1", marks: [{ at: 0, width: 0.8, label: "HELD: Alice", state: "n-act" }, { at: 0.5, label: "Bob NO", state: "n-out" }] }], ticks, 0.5), note: "At <code>t=150 &lt; 300</code>, Bob's attempt sees active hold -> rejected immediately." },
-                { stage: timelineHTML(540, [{ label: "Seat A1", marks: [{ at: 0, width: 0.8, label: "EXPIRED", state: "n-out" }, { at: 0.85, width: 0.15, label: "Bob OK", state: "n-done" }] }], ticks, 0.85), note: "Once <code>now &gt;= 300</code>, lazy expiry treats the hold as released — Bob grabs <code>A1</code> cleanly!" },
-                { stage: stackHTML(rowHTML("Key Rule", [{ t: "Always re-check now < exp inside confirm() too!", c: "is-done" }])), note: "<b>Conclusion.</b> Lazy TTL checks on both hold and confirm eliminate stale locks and race windows." },
+                f([], 0, ["AVAILABLE", "is-done"], free, ["show opens", "is-ghost"], "Seat <code>A1</code> of one show starts <code>AVAILABLE</code>."),
+                f([held], 0, ["HELD", "is-act"], ah, ["hold(A1) OK", "is-done"], "At <code>t=0</code> Alice holds it for <code>300s</code>. The hold stores an expiry time, <code>now + ttl = 300</code>."),
+                f([held], 60, ["HELD", "is-act"], ah, ["Alice is paying", "is-cmp"], "Alice goes to pay. Payment can be slow, so no thread lock is kept while we wait. The hold is just data."),
+                f([held], 150, ["HELD", "is-act"], ah, ["Bob: rejected", "is-out"], "At <code>t=150</code> Bob wants <code>A1</code>. <code>150 &lt; 300</code>, so the hold is active and Bob is refused."),
+                f([old], 300, ["AVAILABLE", "is-done"], ["Alice, expired", "is-out"], ["no timer ran", "is-cmp"], "At <code>t=300</code> the lease is over because <code>now &lt; expires_at</code> is false. No timer is needed: the check happens when someone next asks."),
+                f([old, nb], 310, ["HELD", "is-act"], bh, ["Bob: hold OK", "is-done"], "At <code>t=310</code> Bob asks again. The old hold is ignored and replaced, with a new expiry of <code>610</code>."),
+                f([old, nb], 320, ["HELD", "is-act"], bh, ["Alice pays: confirm", "is-act"], "At <code>t=320</code> Alice's slow payment returns. <code>confirm()</code> checks the expiry of <b>her</b> hold again, inside the lock."),
+                f([old, nb], 320, ["HELD", "is-act"], bh, ["rejected + refund", "is-out"], "<code>320 &gt;= 300</code>, so her confirm fails and the payment is refunded. Bob's seat is not overwritten."),
+                f([old, bob("n-done", "BOOKED")], 340, ["BOOKED (Bob)", "is-done"], ["done", "is-done"], ["Bob: confirm OK", "is-done"], "At <code>t=340</code> Bob confirms in time. <code>340 &lt; 610</code>, so the seat becomes <code>BOOKED</code>."),
+                f([old, bob("n-done", "BOOKED")], 340, ["BOOKED (Bob)", "is-done"], ["done", "is-done"], ["1 seat, 1 owner", "is-done"], "<b>Conclusion.</b> Holds expire by time, and both <code>hold</code> and <code>confirm</code> must check <code>now &lt; expires_at</code>. That gives no stuck seats and no double booking."),
             ];
         },
     };
@@ -1912,26 +2103,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 54. q-movie-booking-ttl-race ---- */
     VIZ["q-movie-booking-ttl-race"] = {
         title: "Late Payment After Hold Expiry: Auto-Refund Compensation",
-        legend: [["lg-act", "hold / confirm"], ["lg-done", "booked / refunded"], ["lg-out", "expired / conflict"]],
+        legend: [["lg-act", "call now"], ["lg-done", "success"], ["lg-out", "rejected / stuck"]],
         options: [
             { value: "ttl", label: "TTL Hold + Late-Pay Refund" },
             { value: "nottl", label: "Non-Expiring Lock (Leak)" },
         ],
         build(opt = "ttl") {
             if (opt === "nottl") {
-                return [
-                    { stage: stackHTML(rowHTML("Seat A1", [{ t: "HELD by Alice (no TTL)", c: "is-act" }])), note: "Alice starts checkout, then closes her laptop." },
-                    { stage: stackHTML(rowHTML("30 min later", [{ t: "Bob tries A1 -> FALSE", c: "is-out" }]), rowHTML("2 hrs later", [{ t: "Carol tries A1 -> FALSE", c: "is-out" }])), note: "Without a TTL, abandoned carts permanently starve real buyers!" },
-                    { stage: stackHTML(rowHTML("Theater", [{ t: "Empty seat sold to nobody", c: "is-out" }])), note: "Lost revenue and broken UX until manual admin intervention." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Always attach monotonic TTL to holds", c: "is-out" }])), note: "<b>Conclusion.</b> Temporary checkout locks must always carry a bounded TTL." },
-                ];
+                const f = (time, seat, who, result, note) => [[["time", [time]], ["seat A1", [seat]], ["caller", [who]], ["result", [result]]], note];
+                const held = ["HELD by Alice (no TTL)", "is-act"];
+                const stuck = ["HELD by Alice (no TTL)", "is-out"];
+                return rowFrames([
+                    f("start", ["AVAILABLE", "is-done"], ["-", "is-ghost"], ["-", "is-ghost"], "In this design a hold is only a flag. It has no expiry time."),
+                    f("t = 0", held, ["Alice: hold(A1)", "is-act"], ["OK", "is-done"], "Alice starts checkout and the seat is marked as held."),
+                    f("t = 1 min", held, ["Alice closes laptop", "is-cmp"], ["no confirm, no release", "is-cmp"], "She leaves. The server gets no message, so nothing calls <code>release()</code>."),
+                    f("t = 30 min", stuck, ["Bob: hold(A1)", "is-act"], ["rejected", "is-out"], "Bob wants the seat. The flag still says held, so he is refused."),
+                    f("t = 2 hours", stuck, ["Carol: hold(A1)", "is-act"], ["rejected", "is-out"], "Carol is refused too. The code cannot tell an abandoned cart from an active one."),
+                    f("show starts", stuck, ["-", "is-ghost"], ["seat stays empty", "is-out"], "The film starts with <code>A1</code> empty although people wanted it. That is lost money."),
+                    f("after show", stuck, ["admin", "is-cmp"], ["manual cleanup", "is-out"], "Only a person or a special cleanup job can free the flag. Every abandoned checkout leaks one more seat."),
+                    f("with TTL", ["HELD until t = 60", "is-act"], ["Bob at t = 65", "is-act"], ["hold succeeds", "is-done"], "With an expiry time, any later caller sees <code>65 &gt;= 60</code> and can take the seat. No cleanup is needed."),
+                    f("rule", ["always bounded", "is-done"], ["every hold", "is-done"], ["frees itself", "is-done"], "<b>Conclusion.</b> A checkout hold must be a lease with a TTL, never a permanent lock."),
+                ]);
             }
             const lanes = [{ x: 90, label: "Alice" }, { x: 270, label: "ShowEngine" }, { x: 450, label: "Bob" }];
+            const f = (engine, msgs, note, states = []) => {
+                const ln = lanes.map((l, i) => ({ ...l, state: states[i], sub: i === 1 ? engine : "" }));
+                return { stage: seqHTML(540, 190, ln, msgs.map(([from, to, text, state], k) => ({ from, to, text, state, y: 112 + k * 44 }))), note };
+            };
             return [
-                { stage: seqHTML(540, 210, lanes, [{ from: 0, to: 1, y: 96, text: "t=0 hold(A1,A2, ttl=60) -> H-1", state: "e-done" }, { from: 2, to: 1, y: 126, text: "t=30 hold(A1) -> None", state: "e-act" }]), note: "Alice holds <code>[A1, A2]</code> until <code>t=60</code>; Bob is blocked at <code>t=30</code>." },
-                { stage: seqHTML(540, 210, lanes, [{ from: 2, to: 1, y: 112, text: "t=65 hold(A1) -> H-2 (H-1 expired!)", state: "e-done" }]), note: "At <code>t=65</code>, Alice's hold expired lazily; Bob acquires <code>H-2</code> on <code>A1</code>." },
-                { stage: seqHTML(540, 210, [{ ...lanes[0], state: "n-out" }, { ...lanes[1], state: "n-act" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 146, text: "t=65 confirm(H-1, PAY-1) -> EXPIRED!", state: "e-act" }]), note: "Alice's delayed payment arrives: engine sees <code>65 &gt;= 60</code> -> rejects & triggers compensating refund of <code>PAY-1</code>!" },
-                { stage: seqHTML(540, 210, [{ ...lanes[0] }, { ...lanes[1], state: "n-done", sub: "A1=Bob | PAY-1 Refunded" }, { ...lanes[2], state: "n-done" }], [{ from: 2, to: 1, y: 174, text: "confirm(H-2, PAY-2) -> B-H-2 OK", state: "e-done" }]), note: "<b>Conclusion.</b> Confirm-time expiry guards + automatic refunds prevent double-booking under payment delays." },
+                f("A1, A2 free", [], "Seats <code>A1</code> and <code>A2</code> are free. Holds in this run last <code>60s</code>."),
+                f("A1, A2 = H-1", [[0, 1, "t=0 hold A1,A2", "e-act"], [1, 0, "H-1, expires 60", "e-done"]], "Alice holds both seats in one atomic step: all or nothing. Her hold <code>H-1</code> expires at <code>t=60</code>."),
+                f("A1, A2 = H-1", [[2, 1, "t=30 hold A1", "e-act"], [1, 2, "None (seat taken)", "e-idle"]], "Bob tries <code>A1</code> at <code>t=30</code>. <code>30 &lt; 60</code>, so the hold is live and he gets <code>None</code>.", [null, null, "n-out"]),
+                f("H-1 expired", [], "Time reaches <code>t=65</code>. Alice has not confirmed. Nothing runs in the background; the hold is simply past its expiry."),
+                f("A1 = H-2", [[2, 1, "t=65 hold A1", "e-act"], [1, 2, "H-2, expires 125", "e-done"]], "Bob asks again. The engine sees <code>65 &gt;= 60</code>, frees <code>A1</code> and gives Bob hold <code>H-2</code>.", [null, "n-act", "n-done"]),
+                f("A1 = H-2", [[0, 1, "confirm H-1, PAY-1", "e-act"]], "Now Alice's late payment <code>PAY-1</code> arrives with her old hold <code>H-1</code>.", ["n-act", "n-act"]),
+                f("refunded: PAY-1", [[0, 1, "confirm H-1, PAY-1", "e-idle"], [1, 0, "HOLD_EXPIRED, refund", "e-act"]], "Inside the lock, <code>65 &gt;= 60</code>: reject her and call <code>refund(\"PAY-1\")</code>. Bob's hold is untouched.", ["n-out", "n-act"]),
+                f("A1 = B-H-2", [[2, 1, "confirm H-2, PAY-2", "e-act"], [1, 2, "OK, B-H-2", "e-done"]], "Bob confirms before <code>125</code>, so <code>A1</code> is booked as <code>B-H-2</code>.", [null, "n-done", "n-done"]),
+                f("refunded: PAY-3", [[2, 1, "confirm H-2, PAY-3", "e-act"], [1, 2, "B-H-2, refund PAY-3", "e-done"]], "Bob is charged a second time. The booking is returned unchanged and the extra payment <code>PAY-3</code> is refunded.", [null, "n-act", "n-done"]),
+                f("A1 = B-H-2", [], "<b>Conclusion.</b> Check expiry again at confirm time and refund any payment that cannot book a seat. A slow gateway then never causes a double booking.", ["n-idle", "n-done", "n-done"]),
             ];
         },
     };
@@ -1941,12 +2150,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "Half-Open Intervals [start, end): Back-to-Back vs Overlap",
         legend: [["lg-act", "candidate range"], ["lg-done", "valid booking"], ["lg-out", "conflict"]],
         build() {
-            const ticks = [{ at: 0, label: "Day 1" }, { at: 0.4, label: "Day 3" }, { at: 0.6, label: "Day 4" }, { at: 1, label: "Day 6" }];
+            const ticks = [1, 2, 3, 4, 5, 6].map((d) => ({ at: (d - 1) / 5, label: `Day ${d}` }));
+            const m = (s, e, label, state) => ({ at: (s - 1) / 5, width: (e - s) / 5, label, state });
+            const f = (booked, cand, note, rows = []) => ({
+                stage: stackHTML(timelineHTML(540, [{ label: "Room 101", marks: booked }, { label: "Request", marks: cand }], ticks), rowsHTML(rows.length ? rows : [["test", [["a.start < b.end and b.start < a.end"]]]])),
+                note,
+            });
+            const A = m(1, 4, "A [1,4)", "n-done");
+            const B = m(4, 6, "B [4,6)", "n-done");
+            const C = (state) => m(3, 5, "C [3,5)", state);
             return [
-                { stage: timelineHTML(540, [{ label: "Room 101", marks: [{ at: 0, width: 0.6, label: "A: [1, 4)", state: "n-done" }] }], ticks), note: "Guest A occupies nights 1, 2, 3 and checks out Day 4 morning: <code>[1, 4)</code>." },
-                { stage: timelineHTML(540, [{ label: "Room 101", marks: [{ at: 0, width: 0.6, label: "A: [1, 4)", state: "n-done" }, { at: 0.6, width: 0.4, label: "B: [4, 6)", state: "n-done" }] }], ticks), note: "Guest B checks in Day 4: <code>1 &lt; 6 and 4 &lt; 4</code> is <code>False</code> -> zero conflict!" },
-                { stage: timelineHTML(540, [{ label: "Room 101", marks: [{ at: 0, width: 0.6, label: "A: [1, 4)", state: "n-done" }] }, { label: "Candidate", marks: [{ at: 0.4, width: 0.4, label: "C: [3, 5) OVERLAP!", state: "n-out" }] }], ticks), note: "Guest C requests <code>[3, 5)</code>: <code>1 &lt; 5 and 3 &lt; 4</code> is <code>True</code> -> rejected cleanly!" },
-                { stage: stackHTML(rowHTML("Formula", [{ t: "a.start < b.end and b.start < a.end", c: "is-done" }])), note: "<b>Conclusion.</b> Half-open <code>[start, end)</code> intervals eliminate check-out/check-in off-by-one bugs." },
+                f([], [m(1, 4, "A [1,4)", "n-act")], "Room 101 is empty. Guest A asks for <code>[1, 4)</code>: the start is included and the end is not.", [["nights", [["1"], ["2"], ["3"]]]]),
+                f([A], [], "A is booked for nights <code>1, 2, 3</code> and checks out on the morning of Day 4. Day 4 itself is still free.", [["nights used", [["1", "is-done"], ["2", "is-done"], ["3", "is-done"]]], ["night 4", [["free"]]]]),
+                f([A], [m(4, 6, "B [4,6)", "n-act")], "Guest B wants <code>[4, 6)</code>. The overlap test asks: does each stay start before the other one ends?"),
+                f([A], [m(4, 6, "B [4,6)", "n-act")], "<code>1 &lt; 6</code> is true, but <code>4 &lt; 4</code> is <b>false</b>. One false part is enough: no overlap.", [["A vs B", [["1 < 6 = True", "is-done"], ["4 < 4 = False", "is-done"], ["no overlap", "is-done"]]]]),
+                f([A, B], [C("n-act")], "B is booked: out and in on the same day works with no <code>+1</code> or <code>-1</code> fixes. Now Guest C asks for <code>[3, 5)</code>."),
+                f([A, B], [C("n-out")], "Against A: <code>1 &lt; 5</code> and <code>3 &lt; 4</code> are both true. Night 3 is wanted twice, so C is rejected.", [["A vs C", [["1 < 5 = True", "is-out"], ["3 < 4 = True", "is-out"], ["overlap", "is-out"]]]]),
+                f([A, B], [C("n-out")], "C also clashes with B on night 4: <code>4 &lt; 5</code> and <code>3 &lt; 6</code>. Nothing is written for a rejected request.", [["B vs C", [["4 < 5 = True", "is-out"], ["3 < 6 = True", "is-out"], ["overlap", "is-out"]]]]),
+                f([A], [m(4, 6, "B [4,6)", "n-out")], "The naive closed range <code>[start, end]</code> needs <code>&lt;=</code>: <code>1 &lt;= 6</code> and <code>4 &lt;= 4</code> are true, so B would be wrongly refused.", [["closed test", [["4 <= 4 = True", "is-out"], ["false conflict", "is-out"]]]]),
+                f([A, B], [], "<b>Conclusion.</b> Store stays as half-open <code>[start, end)</code> and test <code>a.start &lt; b.end and b.start &lt; a.end</code>. Back-to-back stays fit, real overlaps are refused.", [["booked", [["A [1,4)", "is-done"], ["B [4,6)", "is-done"]]]]),
             ];
         },
     };
@@ -1954,25 +2176,43 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 56. q-interval-bisect-booking ---- */
     VIZ["q-interval-bisect-booking"] = {
         title: "Sorted Interval Schedule: Checking Only Immediate Neighbors O(log N)",
-        legend: [["lg-act", "binary search idx"], ["lg-done", "booked"], ["lg-out", "neighbor overlap"]],
+        legend: [["lg-act", "insertion index"], ["lg-cmp", "compared"], ["lg-done", "booked"], ["lg-out", "overlap"]],
         options: [
             { value: "bisect", label: "Sorted Binary Search O(log N)" },
             { value: "linear", label: "Unsorted Linear Scan O(N)" },
         ],
         build(opt = "bisect") {
+            const f = (cells, marks, tags, rows, note) => ({ stage: stackHTML(cellsHTML(cells, marks, tags), rowsHTML(rows)), note });
             if (opt === "linear") {
+                const three = ["[1,4)", "[10,14)", "[4,7)"];
+                const four = [...three, "[7,9)"];
+                const req = (r, n) => [["request", [[r, "is-act"]]], ["checks", [[String(n), "is-cmp"]]]];
                 return [
-                    { stage: cellsHTML(["[1,4)", "[4,7)", "[10,14)"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" }), note: "Unsorted scan inspects every single historical reservation on the room." },
-                    { stage: stackHTML(rowHTML("Candidate [3,5)", [{ t: "collides with [1,4) -> False", c: "is-out" }])), note: "Costs <code>O(N)</code> on every non-conflicting booking." },
-                    { stage: stackHTML(rowHTML("Scale", [{ t: "10,000 bookings -> 10,000 checks", c: "is-out" }])), note: "Degrades linearly over a room's booking history." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Sort disjoint intervals for O(log N)", c: "is-out" }])), note: "<b>Conclusion.</b> Sorted disjoint intervals cut checks from <code>N</code> down to just 2 neighbors." },
+                    f(three, {}, {}, [["order", [["as they arrived, not sorted"]]]], "The room has three bookings, stored in the order they arrived. Nothing tells us where a clash could be."),
+                    f(three, { 0: "is-cmp" }, {}, req("[7,9)", 1), "Book <code>[7,9)</code>. Compare with <code>[1,4)</code>: <code>7 &lt; 4</code> is false, so no overlap. Keep going."),
+                    f(three, { 1: "is-cmp" }, {}, req("[7,9)", 2), "Compare with <code>[10,14)</code>: <code>10 &lt; 9</code> is false. No overlap."),
+                    f(three, { 2: "is-cmp" }, {}, req("[7,9)", 3), "Compare with <code>[4,7)</code>: <code>7 &lt; 7</code> is false. All three had to be read before we could say yes."),
+                    f(four, { 3: "is-done" }, {}, req("[7,9)", 3), "<code>[7,9)</code> is accepted and appended at the end. The next request has one more booking to read."),
+                    f(four, { 0: "is-cmp" }, {}, req("[12,13)", 1), "Book <code>[12,13)</code>. <code>[1,4)</code> does not clash, so move on."),
+                    f(four, { 1: "is-out" }, {}, req("[12,13)", 2), "<code>[10,14)</code> clashes: <code>12 &lt; 14</code> and <code>10 &lt; 13</code>. Rejected. The scan stopped early only by luck of the order."),
+                    f(four, { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }, {}, [["10,000 bookings", [["up to 10,000 checks per request", "is-out"]]]], "A free slot is the worst case: every booking is read. With <code>10,000</code> bookings that is <code>10,000</code> checks."),
+                    f(["[1,4)", "[4,7)", "[7,9)", "[10,14)"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }, {}, [["sorted", [["binary search, then 2 neighbours", "is-done"]]]], "<b>Conclusion.</b> A linear scan is simple and correct but costs <code>O(N)</code> per booking. Keep the list sorted and only the two neighbours need a check."),
                 ];
             }
+            const two = ["[10,14)", "[14,18)"];
+            const next = ["[12,14)", "[14,18)"];
+            const done = { 0: "is-done", 1: "is-done" };
             return [
-                { stage: cellsHTML(["[10,14)", "[14,18)"], { 0: "is-done", 1: "is-done" }), note: "Disjoint bookings <code>R-1:[10,14)</code> and <code>R-2:[14,18)</code> stored sorted by start." },
-                { stage: cellsHTML(["[10,14)", "[14,18)"], { 0: "is-out", 1: "is-cmp" }, { 1: "idx=1" }), note: "Book <code>[13,15)</code>: <code>bisect_left(13) = 1</code> -> predecessor <code>[10,14)</code> has <code>end 14 &gt; 13</code> -> CONFLICT!" },
-                { stage: cellsHTML(["[14,18)"], { 0: "is-done" }, { 0: "R-1 cancelled" }), note: "<code>cancel('R-1')</code> removes <code>[10,14)</code>." },
-                { stage: cellsHTML(["[12,14)", "[14,18)"], { 0: "is-done", 1: "is-done" }, { 0: "R-3 OK" }), note: "<b>Conclusion.</b> Book <code>[12,14)</code>: successor <code>14 &lt; 14</code> is False -> inserts cleanly in <code>O(log N)</code> lookup!" },
+                f(["-"], {}, {}, [["request", [["book(10, 14)", "is-act"]]], ["result", [["R-1", "is-done"]]]], "The schedule is empty. <code>book(10, 14)</code> has no neighbours, so it is stored as <code>R-1</code>."),
+                f(["[10,14)"], { 0: "is-cmp" }, { 0: "prev" }, [["request", [["book(14, 18)", "is-act"]]], ["idx", [["1"]]]], "<code>book(14, 18)</code>: binary search gives <code>idx = 1</code>. The one before ends at <code>14</code>, and <code>14 &gt; 14</code> is false."),
+                f(two, done, {}, [["request", [["book(14, 18)", "is-done"]]], ["result", [["R-2", "is-done"]]]], "No clash, so <code>R-2</code> is inserted at index 1. The list stays sorted by start and free of overlaps."),
+                f(two, {}, { 1: "idx=1" }, [["request", [["book(13, 15)", "is-act"]]], ["starts", [["10"], ["14"]]]], "<code>book(13, 15)</code>: <code>bisect_left</code> over the starts <code>[10, 14]</code> gives <code>idx = 1</code>. Only indexes 0 and 1 can clash."),
+                f(two, { 0: "is-out" }, { 0: "prev", 1: "idx=1" }, [["test", [["prev.end 14 > start 13", "is-out"]]], ["result", [["None", "is-out"]]]], "The one before, <code>[10,14)</code>, ends after <code>13</code>. That is an overlap, so the booking returns <code>None</code>."),
+                f(["[14,18)"], { 0: "is-done" }, {}, [["request", [["cancel(R-1)", "is-act"]]]], "<code>cancel('R-1')</code> finds it by id and removes <code>[10,14)</code>. Hours 10 to 14 are free again."),
+                f(["[14,18)"], { 0: "is-cmp" }, { 0: "idx=0" }, [["request", [["book(12, 14)", "is-act"]]], ["test", [["next.start 14 < end 14 = False", "is-done"]]]], "<code>book(12, 14)</code>: <code>idx = 0</code>, so there is nothing before. The next one starts exactly at <code>14</code>, which is not below <code>14</code>."),
+                f(next, done, { 0: "R-3" }, [["result", [["R-3", "is-done"]]]], "It is inserted as <code>R-3</code>. Half-open ranges let <code>[12,14)</code> and <code>[14,18)</code> touch."),
+                f(next, { 1: "is-out" }, { 1: "prev", }, [["request", [["book(16, 17)", "is-act"]]], ["test", [["idx=2, prev.end 18 > 16", "is-out"]]]], "Extra case, <code>book(16, 17)</code>: <code>idx = 2</code> and the one before ends at <code>18</code>. A request fully inside a booking is caught too."),
+                f(next, done, {}, [["cost", [["search O(log N)", "is-done"], ["2 neighbour checks", "is-done"]]]], "<b>Conclusion.</b> Sorted, non-overlapping intervals let a binary search find the spot, and only the two neighbours are checked."),
             ];
         },
     };
@@ -1980,18 +2220,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 57. lld-ride-hailing-grid ---- */
     VIZ["lld-ride-hailing-grid"] = {
         title: "2D Spatial Grid Cell Lookup (cell_size=10, 3×3 Local Ring)",
-        legend: [["lg-act", "searched 3×3 ring"], ["lg-done", "matched driver"], ["lg-cmp", "skipped distant cell"]],
+        legend: [["lg-act", "searched 3×3 ring"], ["lg-done", "matched driver"], ["lg-cmp", "compared / skipped"]],
         build() {
-            const g = [
-                ["D1(2,3)", "D3(8,9)", "", ""],
-                ["Rider(5,5)", "", "", ""],
-                ["", "", "", "D2(50,50)"],
-            ];
+            const cols = [-1, 0, 1, 2, 3, 4, 5];
+            const draw = (items, marks, rows) => {
+                const g = [["cy \\ cx", ...cols.map(String)]];
+                const mk = {};
+                cols.forEach((cy, r) => {
+                    g.push([String(cy), ...cols.map((cx) => items[`${cx},${cy}`] || "·")]);
+                    cols.forEach((cx, c) => { if (marks[`${cx},${cy}`]) mk[`${r + 1},${c + 1}`] = marks[`${cx},${cy}`]; });
+                });
+                return stackHTML(dataGridHTML(g, mk), rowsHTML(rows));
+            };
+            const all = { "0,0": "D1 D3", "5,5": "D2" };
+            const withR = { "0,0": "Rider D1 D3", "5,5": "D2" };
+            const ring = {};
+            [-1, 0, 1].forEach((x) => [-1, 0, 1].forEach((y) => (ring[`${x},${y}`] = "is-act")));
+            const f = (items, marks, rows, note) => ({ stage: draw(items, marks, rows), note });
             return [
-                { stage: gridHTML(g, { "1,0": "is-head" }), note: "Rider at <code>(5,5)</code> hashes to grid cell <code>(0,0)</code> in <code>O(1)</code>." },
-                { stage: gridHTML(g, { "0,0": "is-act", "0,1": "is-act", "1,0": "is-head", "1,1": "is-act", "2,3": "is-cmp" }), note: "Searches ONLY local 3×3 ring; distant <code>D2(50,50)</code> in cell <code>(5,5)</code> is never scanned!" },
-                { stage: gridHTML(g, { "0,0": "is-done", "0,1": "is-cmp", "1,0": "is-head" }), note: "Computes exact distance on local candidates: <code>D1=3.6</code> beats <code>D3=5.0</code>." },
-                { stage: stackHTML(rowHTML("Atomic Claim", [{ t: "D1: AVAILABLE -> ON_TRIP", c: "is-done" }, { t: "removed from cell (0,0)", c: "is-done" }])), note: "<b>Conclusion.</b> Grid bucketing turns <code>O(D)</code> global driver scans into local <code>O(K_local)</code> lookups." },
+                f(all, {}, [["drivers", [["D1 (2,3)"], ["D3 (8,9)"], ["D2 (50,50)"]]]], "The map is cut into square cells of size <code>10</code>. Each cell keeps a set of the available drivers inside it."),
+                f(all, { "0,0": "is-cmp", "5,5": "is-cmp" }, [["cell = floor(x/10), floor(y/10)", [["D1 -> (0,0)"], ["D3 -> (0,0)"], ["D2 -> (5,5)"]]]], "A driver moving updates only its own bucket, in <code>O(1)</code>. <code>D2</code> at <code>(50,50)</code> lives far away in cell <code>(5,5)</code>."),
+                f(withR, { "0,0": "is-head" }, [["rider", [["(5,5) -> cell (0,0)", "is-act"]]]], "A rider asks from <code>(5,5)</code>. The same formula gives cell <code>(0,0)</code> with no searching."),
+                f(withR, ring, [["cells to read", [["9 (3×3 ring)", "is-act"]]]], "Read only that cell and its <code>8</code> neighbours. A driver just over a cell border is still found."),
+                f(withR, { ...ring, "0,0": "is-cmp", "5,5": "is-cmp" }, [["candidates", [["D1", "is-cmp"], ["D3", "is-cmp"]]], ["never read", [["D2"]]]], "The ring holds <code>D1</code> and <code>D3</code>. <code>D2</code> is outside it, so its distance is never computed."),
+                f(withR, { "0,0": "is-done" }, [["distance", [["D1 = 3.6", "is-done"], ["D3 = 5.0", "is-cmp"]]]], "Now measure real distance for the two candidates only: <code>D1 = 3.6</code> beats <code>D3 = 5.0</code>."),
+                f(withR, { "0,0": "is-done" }, [["D1", [["AVAILABLE -> ON_TRIP", "is-done"]]], ["second request", [["sees D1 as taken", "is-cmp"]]]], "The claim is atomic: check <code>AVAILABLE</code> and set <code>ON_TRIP</code> in one step, so two riders cannot both get <code>D1</code>."),
+                f({ "0,0": "Rider D3", "5,5": "D2" }, { "0,0": "is-done" }, [["bucket (0,0)", [["D3"]]], ["D1", [["ON_TRIP, removed from grid", "is-done"]]]], "<code>D1</code> leaves its bucket, so later searches do not even look at it. It returns at the drop-off point."),
+                f(withR, ring, [["global scan", [["reads every driver", "is-out"]]], ["grid", [["reads 9 cells", "is-done"]]]], "<b>Conclusion.</b> Grid buckets turn a scan of all <code>D</code> drivers into a look at a few nearby cells. Then claim the winner atomically."),
             ];
         },
     };
@@ -1999,50 +2254,68 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 58. q-ride-dispatch-grid ---- */
     VIZ["q-ride-dispatch-grid"] = {
         title: "Ride Dispatch: Atomic Claim, Surge Fare & Dropoff Re-Indexing",
-        legend: [["lg-act", "dispatching"], ["lg-done", "assigned / completed"], ["lg-out", "no local driver"]],
+        legend: [["lg-act", "dispatching"], ["lg-done", "assigned / completed"], ["lg-cmp", "compared"], ["lg-out", "no driver / too far"]],
         options: [
             { value: "grid", label: "Spatial Grid + Trip FSM" },
             { value: "linear", label: "Global Linear Scan O(D)" },
         ],
         build(opt = "grid") {
             if (opt === "linear") {
-                return [
-                    { stage: stackHTML(rowHTML("All Drivers", [{ t: "D1(40,40)", c: "is-cmp" }, { t: "D2(3,4) -> best", c: "is-done" }])), note: "Scans every available driver in the city regardless of distance." },
-                    { stage: stackHTML(rowHTML("Req 2", [{ t: "D1(40,40) matched 56km away!", c: "is-out" }])), note: "Without radius rings, matches absurdly distant drivers and scales <code>O(D)</code>." },
-                    { stage: stackHTML(rowHTML("100k drivers", [{ t: "100,000 hypot() calls per ride!", c: "is-out" }])), note: "CPU bottleneck under peak rush-hour dispatch." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Use SpatialGrid / Geohash buckets", c: "is-out" }])), note: "<b>Conclusion.</b> Local spatial indexing is essential for real-time dispatch." },
-                ];
+                const d = (a, b) => ["drivers", [a, b]];
+                return rowFrames([
+                    [[d(["D1 (40,40) free"], ["D2 (3,4) free"])], "No index: all drivers sit in one list. A ride is requested at <code>(0,0)</code>."],
+                    [[d(["D1: 56.6", "is-cmp"], ["D2 (3,4)"]), ["best", [["D1 = 56.6"]]]], "Measure <code>D1</code>: <code>hypot(40, 40) = 56.6</code>. It is the best so far only because it is first."],
+                    [[d(["D1: 56.6"], ["D2: 5.0", "is-cmp"]), ["best", [["D2 = 5.0", "is-done"]]]], "Measure <code>D2</code>: <code>hypot(3, 4) = 5</code>. It is closer, so it wins."],
+                    [[d(["D1 free"], ["D2 busy", "is-done"]), ["returns", [["D2", "is-done"]]]], "<code>D2</code> is marked unavailable and returned."],
+                    [[d(["D1: 56.6", "is-cmp"], ["D2 busy, skipped"]), ["request 2", [["(0,0)", "is-act"]]]], "A second ride at <code>(0,0)</code> loops over the list again. Only <code>D1</code> is free."],
+                    [[d(["D1 busy", "is-out"], ["D2 busy"]), ["returns", [["D1, 56.6 away", "is-out"]]]], "It hands out <code>D1</code>, <code>56.6</code> units away. With no search radius, any free driver is accepted."],
+                    [[["100,000 drivers", [["100,000 checks per ride", "is-out"]]], ["rush hour", [["same work for every request", "is-out"]]]], "The cost grows with the whole city: <code>O(D)</code> distance calculations for each request."],
+                    [[["better", [["grid cells", "is-done"], ["3×3 ring", "is-done"], ["atomic claim", "is-done"]]]], "<b>Conclusion.</b> A global scan is easy to write but slow and may match a far driver. A grid index reads only nearby drivers."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Cell (0,0)", [{ t: "D1(2,2) AVAIL", c: "is-act" }]), rowHTML("Cell (8,8)", [{ t: "D2(80,80)" }])), note: "Alice requests ride <code>(0,0) -&gt; (3,4)</code> with <code>surge=1.5</code>." },
-                { stage: stackHTML(rowHTML("Matched", [{ t: "TRIP-1 -> D1", c: "is-done" }, { t: "fare = (300 + 5*150)*1.5 = 1575", c: "is-done" }]), rowHTML("Cell (0,0)", [{ t: "empty (D1 ON_TRIP)", c: "is-cmp" }])), note: "<code>D1</code> atomically flips <code>ON_TRIP</code> and leaves cell <code>(0,0)</code>." },
-                { stage: stackHTML(rowHTML("Bob (1,1)", [{ t: "3×3 ring empty -> None", c: "is-out" }])), note: "Bob cannot double-claim <code>D1</code>, and distant <code>D2</code> is skipped." },
-                { stage: stackHTML(rowHTML("complete_trip", [{ t: "TRIP-1 COMPLETED", c: "is-done" }, { t: "D1 re-indexed at dropoff (3,4)", c: "is-done" }])), note: "<b>Conclusion.</b> Atomic cell removal + dropoff re-indexing keeps dispatch consistent and fast." },
-            ];
+            const s = (c0, c8, trip, extra) => [["cell (0,0)", [c0]], ["cell (8,8)", [c8]], ["trip", [trip]], ["event", [extra]]];
+            const D2 = ["D2 (80,80) free"];
+            return rowFrames([
+                [s(["D1 (2,2) free", "is-act"], D2, ["none"], ["setup"]), "Two drivers are online. Cell size is <code>10</code>, so <code>D1</code> is in cell <code>(0,0)</code> and <code>D2</code> in cell <code>(8,8)</code>."],
+                [s(["D1: 2.8 from pickup", "is-cmp"], D2, ["none"], ["Alice (0,0) -> (3,4), surge 1.5", "is-act"]), "Alice requests a ride. Only the cells around <code>(0,0)</code> are read, and they hold just <code>D1</code>."],
+                [s(["empty", "is-cmp"], D2, ["TRIP-1 ASSIGNED, D1", "is-done"], ["claim D1", "is-done"]), "<code>D1</code> flips to <code>ON_TRIP</code> and is removed from cell <code>(0,0)</code> in the same step."],
+                [s(["empty"], D2, ["TRIP-1 ASSIGNED, D1"], ["fare 1575", "is-done"]), "Fare: the trip is <code>5</code> long, so <code>(300 + 5 * 150) * 1.5 = 1575</code>. It is stored on the trip."],
+                [s(["empty", "is-out"], D2, ["TRIP-1 ASSIGNED, D1"], ["Bob (1,1): None", "is-out"]), "Bob asks next. The 3×3 ring is empty, so he gets <code>None</code>. <code>D1</code> cannot be booked twice and <code>D2</code> is too far."],
+                [s(["empty"], D2, ["TRIP-1 IN_PROGRESS", "is-act"], ["start_trip", "is-act"]), "<code>start_trip</code> moves <code>ASSIGNED -&gt; IN_PROGRESS</code>. Any other starting state raises an error."],
+                [s(["D1 (3,4) free", "is-done"], D2, ["TRIP-1 COMPLETED", "is-done"], ["complete_trip", "is-done"]), "<code>complete_trip</code> frees <code>D1</code> and indexes it at the drop-off <code>(3,4)</code>, not at its old place."],
+                [s(["empty", "is-cmp"], D2, ["TRIP-2 ASSIGNED, D1", "is-done"], ["Bob (1,1) retries", "is-act"]), "Bob tries again and now gets <code>D1</code> as <code>TRIP-2</code>."],
+                [s(["D1 (3,4) free", "is-done"], D2, ["TRIP-2 CANCELLED", "is-out"], ["cancel before pickup", "is-act"]), "Bob cancels before pickup. The trip is <code>CANCELLED</code> and <code>D1</code> goes back into the grid, ready for the next rider."],
+                [s(["D1 free", "is-done"], D2, ["guarded states", "is-done"], ["1 driver, 1 active trip", "is-done"]), "<b>Conclusion.</b> Claiming removes the driver from the grid at once, and completing or cancelling puts it back. One driver never has two trips."],
+            ]);
         },
     };
 
     /* ---- 59. lld-food-delivery-fsm ---- */
     VIZ["lld-food-delivery-fsm"] = {
         title: "Food Delivery Multi-Actor FSM & Price Snapshot Invariant",
-        legend: [["lg-act", "active phase"], ["lg-done", "settled"], ["lg-out", "compensated"]],
+        legend: [["lg-act", "active phase"], ["lg-done", "settled"], ["lg-out", "compensated / refused"]],
         build() {
             const N = {
-                paid: { x: 18, y: 74, w: 110, h: 46, label: "PAID", sub: "price frozen" },
-                prep: { x: 175, y: 24, w: 120, h: 46, label: "PREPARING", sub: "courier matched" },
-                deliv: { x: 350, y: 24, w: 125, h: 46, label: "DELIVERED" },
-                ref: { x: 255, y: 122, w: 155, h: 46, label: "REFUNDED", sub: "auto-compensation" },
+                cre: { x: 6, y: 34, w: 96, h: 46, label: "CREATED" },
+                paid: { x: 130, y: 34, w: 96, h: 46, label: "PAID" },
+                prep: { x: 254, y: 34, w: 114, h: 46, label: "PREPARING" },
+                pick: { x: 396, y: 34, w: 104, h: 46, label: "PICKED_UP" },
+                deliv: { x: 528, y: 34, w: 104, h: 46, label: "DELIVERED" },
+                ref: { x: 244, y: 146, w: 134, h: 46, label: "REFUNDED" },
             };
-            const E = [
-                { a: "paid", b: "prep", label: "accept" },
-                { a: "prep", b: "deliv", label: "pickup+drop" },
-                { a: "paid", b: "ref", label: "kitchen reject" },
-            ];
-            return sceneFrames(500, 196, N, E, [
-                [{ n: { paid: "n-act" } }, "Checkout freezes immutable <code>OrderLine</code> price snapshots — menu edits never alter placed orders."],
-                [{ n: { paid: "n-done", prep: "n-act" }, e: { "paid>prep": "e-act" } }, "Happy path: kitchen accepts -> emits event waking <code>CourierMatcher</code>."],
-                [{ n: { paid: "n-idle", ref: "n-out" }, e: { "paid>ref": "e-act" } }, "Failure path: kitchen rejects (out of buns) -> auto-triggers compensating refund!"],
-                [{ n: { paid: "n-done", prep: "n-done", deliv: "n-done", ref: "n-done" }, e: { "paid>prep": "e-done", "prep>deliv": "e-done" } }, "<b>Conclusion.</b> Immutable snapshots + explicit compensation paths protect multi-actor order integrity."],
+            const E = [{ a: "cre", b: "paid" }, { a: "paid", b: "prep" }, { a: "prep", b: "pick" }, { a: "pick", b: "deliv" }, { a: "paid", b: "ref" }];
+            const cap = (t) => [[320, 232, t]];
+            return sceneFrames(640, 248, N, E, [
+                [{ n: { cre: "n-act" }, caps: cap("cart: 1 restaurant, still editable") }, "An order starts from a cart. The cart belongs to one restaurant and can still be changed."],
+                [{ n: { cre: "n-done", paid: "n-act" }, e: { "cre>paid": "e-act" }, sub: { paid: "price frozen" }, caps: cap("lines copy name, qty and price") }, "Checkout and payment copy the price into <code>OrderLine</code> objects. A later menu change does not touch this order."],
+                [{ n: { cre: "n-done", paid: "n-done", prep: "n-act" }, e: { "paid>prep": "e-act" }, sub: { paid: "price frozen" }, caps: cap("event: OrderAccepted") }, "The kitchen accepts: <code>PAID -&gt; PREPARING</code>. The order publishes an event and does not call SMS or courier code itself."],
+                [{ n: { cre: "n-done", paid: "n-done", prep: "n-act" }, sub: { prep: "courier C-9" }, caps: cap("free cancel is now closed") }, "<code>CourierMatcher</code> hears the event and assigns a courier. From here a customer cannot cancel for free."],
+                [{ n: { cre: "n-done", paid: "n-done", prep: "n-done", pick: "n-act" }, e: { "prep>pick": "e-act" }, sub: { pick: "live ETA" }, caps: cap("event: OrderPickedUp") }, "The courier picks up the food. Another event updates the live arrival time."],
+                [{ n: { cre: "n-done", paid: "n-done", prep: "n-done", pick: "n-done", deliv: "n-done" }, e: { "cre>paid": "e-done", "paid>prep": "e-done", "prep>pick": "e-done", "pick>deliv": "e-done" }, caps: cap("happy path complete") }, "<code>DELIVERED</code> ends the happy path. Every step was allowed only from the state just before it."],
+                [{ n: { cre: "n-done", paid: "n-act", prep: "n-ghost", pick: "n-ghost", deliv: "n-ghost" }, caps: cap("second order: kitchen is out of buns") }, "Now the failure path. A second order is paid, but the kitchen cannot make it."],
+                [{ n: { cre: "n-done", paid: "n-done", ref: "n-out", prep: "n-ghost", pick: "n-ghost", deliv: "n-ghost" }, e: { "paid>ref": "e-act" }, sub: { ref: "money returned" }, caps: cap("reject or timeout -> refund") }, "Reject (or timeout) moves it to <code>REFUNDED</code> and issues the refund automatically, for the frozen amount."],
+                [{ n: { ref: "n-out", deliv: "n-ghost" }, sub: { ref: "final state" }, caps: cap("REFUNDED -> DELIVERED: refused") }, "A late <code>mark_delivered</code> on the refunded order raises an error, because its state is not <code>PICKED_UP</code>."],
+                [{ n: { cre: "n-done", paid: "n-done", prep: "n-done", pick: "n-done", deliv: "n-done", ref: "n-done" }, caps: cap("snapshot + guarded transitions + refund") }, "<b>Conclusion.</b> Freeze prices at checkout, guard every transition, and give each failure after payment its own refund path."],
             ]);
         },
     };
@@ -2050,65 +2323,103 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 60. q-food-delivery-compensation ---- */
     VIZ["q-food-delivery-compensation"] = {
         title: "Order Fulfillment: Price Drift Bug vs Frozen Snapshot + Auto-Refund",
-        legend: [["lg-act", "event"], ["lg-done", "locked / refunded"], ["lg-out", "drifted price"]],
+        legend: [["lg-act", "event"], ["lg-done", "locked / settled"], ["lg-out", "wrong / refused"]],
         options: [
             { value: "snap", label: "Immutable Snapshot + Refund" },
             { value: "live", label: "Live Menu Reference (Bug)" },
         ],
         build(opt = "snap") {
             if (opt === "live") {
-                return [
-                    { stage: stackHTML(rowHTML("Checkout", [{ t: "2× BURGER @ 800 = 1600", c: "is-act" }])), note: "Customer pays <code>1600</code>; order stores only SKU <code>'BURGER'</code>." },
-                    { stage: stackHTML(rowHTML("Menu Edit", [{ t: "menu['BURGER']: 800 -> 1000", c: "is-out" }])), note: "Restaurant updates menu price 1 minute later." },
-                    { stage: stackHTML(rowHTML("Order Total", [{ t: "Recomputed = 2000 (DRIFT!)", c: "is-out" }])), note: "Historical invoice now disagrees with what the customer actually paid!" },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Never link Orders to live prices", c: "is-out" }])), note: "<b>Conclusion.</b> Always snapshot catalog attributes as immutable Value Objects at checkout." },
-                ];
+                const s = (menu, order, charged, rest) => [["menu", [menu]], ["order O1", [order]], ["paid", [charged]], ["report", [rest]]];
+                return rowFrames([
+                    [s(["BURGER = 800"], ["none yet"], ["0"], ["-"]), "In this design an order stores only the SKU and quantity, and reads the price from the menu each time."],
+                    [s(["BURGER = 800", "is-act"], ["2 × 'BURGER'"], ["0"], ["-"]), "The customer orders two burgers. No price is saved on the order."],
+                    [s(["BURGER = 800"], ["2 × 'BURGER'"], ["1600", "is-act"], ["total 1600", "is-done"]), "At checkout the total is computed as <code>2 * 800 = 1600</code> and the card is charged."],
+                    [s(["BURGER = 1000", "is-out"], ["2 × 'BURGER'"], ["1600"], ["-"]), "A minute later the restaurant raises the price to <code>1000</code>. The order itself was not touched."],
+                    [s(["BURGER = 1000"], ["2 × 'BURGER'"], ["1600"], ["total 2000", "is-out"]), "The receipt screen recomputes: <code>2 * 1000 = 2000</code>. It now disagrees with the <code>1600</code> paid."],
+                    [s(["BURGER = 1000"], ["2 × 'BURGER'"], ["1600"], ["refund 2000?", "is-out"]), "The kitchen rejects the order. A refund from the live total would return <code>2000</code>: <code>400</code> more than was paid."],
+                    [s(["BURGER removed", "is-out"], ["2 × 'BURGER'"], ["1600"], ["lookup fails", "is-out"]), "If the item is later removed from the menu, the old order cannot even be totalled."],
+                    [s(["BURGER = 1000"], ["2 × BURGER @ 800", "is-done"], ["1600", "is-done"], ["total 1600", "is-done"]), "<b>Conclusion.</b> Copy the name and price into the order at checkout. Old orders must never read live catalog prices."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("O1 & O2 Placed", [{ t: "O1: 2×800 = 1600 (frozen)", c: "is-done" }, { t: "O2: 1×800 = 800 (frozen)", c: "is-done" }])), note: "Both orders lock immutable price snapshots at checkout." },
-                { stage: stackHTML(rowHTML("Menu Update", [{ t: "BURGER -> 1000", c: "is-cmp" }]), rowHTML("Orders", [{ t: "O1 still 1600! O2 still 800!", c: "is-done" }])), note: "Live menu change leaves existing orders 100% unaffected." },
-                { stage: stackHTML(rowHTML("O1 Accept", [{ t: "PREPARING + Courier C-9", c: "is-done" }]), rowHTML("O2 Reject", [{ t: "REFUNDED: 800 (OUT_OF_BUNS)", c: "is-act" }])), note: "Kitchen accepts O1 and rejects O2 -> automatic compensating refund of 800 issued!" },
-                { stage: stackHTML(rowHTML("Domain Events", [{ t: "4 audit events emitted", c: "is-done" }])), note: "<b>Conclusion.</b> Frozen snapshots + guarded compensation keep billing and fulfillment strictly consistent." },
-            ];
+            const s = (menu, o1, o2, refunds, events) => [["menu", [menu]], ["O1", [o1]], ["O2", [o2]], ["refunds", [refunds]], ["events", [events]]];
+            const P1 = ["PAID, total 1600", "is-done"];
+            const P2 = ["PAID, total 800", "is-done"];
+            const NO = ["none"];
+            return rowFrames([
+                [s(["BURGER = 800"], ["-"], ["-"], NO, ["0"]), "The menu lists <code>BURGER</code> at <code>800</code>. No orders yet."],
+                [s(["BURGER = 800", "is-act"], P1, ["-"], NO, ["1: OrderPaid O1", "is-act"]), "<code>O1</code> buys two. The line stores <code>(BURGER, 800, 2)</code>, so its total is fixed at <code>1600</code>."],
+                [s(["BURGER = 800", "is-act"], P1, P2, NO, ["2: OrderPaid O2", "is-act"]), "<code>O2</code> buys one, frozen at <code>800</code>."],
+                [s(["BURGER = 1000", "is-act"], P1, P2, NO, ["2"]), "The price rises to <code>1000</code>. Both orders keep their old totals."],
+                [s(["BURGER = 1000"], ["PREPARING, C-9", "is-act"], P2, NO, ["3: CourierAssigned O1", "is-act"]), "The restaurant accepts <code>O1</code>: <code>PAID -&gt; PREPARING</code>, with courier <code>C-9</code>."],
+                [s(["BURGER = 1000"], ["PREPARING, C-9"], ["REFUNDED", "is-out"], ["O2: 800, OUT_OF_BUNS", "is-done"], ["4: OrderRefunded O2", "is-act"]), "It rejects <code>O2</code>. The refund is <code>800</code>, the amount actually paid, not the new price."],
+                [s(["BURGER = 1000"], ["DELIVERED, 1600", "is-done"], ["REFUNDED"], ["O2: 800"], ["4"]), "<code>O1</code> moves on through <code>PICKED_UP</code> to <code>DELIVERED</code>."],
+                [s(["BURGER = 1000"], ["DELIVERED"], ["mark_delivered: refused", "is-out"], ["O2: 800"], ["4"]), "Calling <code>mark_delivered('O2')</code> raises: <code>O2 is REFUNDED, expected PICKED_UP</code>."],
+                [s(["BURGER = 1000"], ["DELIVERED, 1600", "is-done"], ["REFUNDED, 800", "is-done"], ["O2: 800", "is-done"], ["4", "is-done"]), "<b>Conclusion.</b> Frozen lines keep billing right, one guard protects every transition, and a rejection refunds automatically."],
+            ]);
         },
     };
 
     /* ---- 61. lld-splitwise-simplify ---- */
     VIZ["lld-splitwise-simplify"] = {
         title: "Penny-Exact Split + Zero-Sum Net Balance Invariant",
-        legend: [["lg-act", "allocating penny"], ["lg-done", "sum == 1000"]],
+        legend: [["lg-act", "working"], ["lg-done", "correct"], ["lg-out", "lost money"], ["lg-cmp", "owes"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("Expense", [{ t: "1000 cents / 3 users", c: "is-act" }]), rowHTML("Naive //", [{ t: "333 + 333 + 333 = 999 (LOST 1c!)", c: "is-out" }])), note: "Integer division alone loses <code>1000 % 3 = 1</code> cent." },
-                { stage: stackHTML(rowHTML("divmod(1000, 3)", [{ t: "base=333, rem=1", c: "is-act" }]), rowHTML("Shares", [{ t: "Alice: 334 (+1c)", c: "is-done" }, { t: "Bob: 333", c: "is-done" }, { t: "Carol: 333", c: "is-done" }])), note: "Deterministic remainder allocation distributes <code>+1c</code> to the first <code>rem</code> users -> <code>sum == 1000</code>!" },
-                { stage: stackHTML(rowHTML("Net Balances (Alice paid)", [{ t: "Alice: +666", c: "is-done" }, { t: "Bob: -333", c: "is-cmp" }, { t: "Carol: -333", c: "is-cmp" }])), note: "Zero-sum invariant holds strictly: <code>+666 - 333 - 333 == 0</code>." },
-                { stage: stackHTML(rowHTML("Invariant", [{ t: "sum(shares)==total AND sum(net)==0", c: "is-done" }])), note: "<b>Conclusion.</b> Integer cents + remainder allocation eliminate floating-point rounding drift forever." },
-            ];
+            const net = (a, b, c, k = "") => ["net", [[`Alice ${a}`, k || "is-done"], [`Bob ${b}`, k || "is-cmp"], [`Carol ${c}`, k || "is-cmp"]]];
+            return rowFrames([
+                [[["expense 1", [["Alice pays 1000 cents", "is-act"]]], ["split", [["equally, 3 users"]]]], "Alice pays <code>1000</code> cents for three people. Money is kept as whole cents, never as floats."],
+                [[["1000 // 3", [["333"], ["333"], ["333"]]], ["sum", [["999: 1 cent lost", "is-out"]]]], "Plain integer division gives <code>333</code> each. The shares add to <code>999</code>, so one cent vanished."],
+                [[["divmod(1000, 3)", [["base = 333", "is-act"], ["rem = 1", "is-act"]]]], "<code>divmod</code> keeps the leftover: <code>base = 333</code> and <code>rem = 1</code>."],
+                [[["shares", [["Alice 334", "is-done"], ["Bob 333", "is-done"], ["Carol 333", "is-done"]]], ["sum", [["1000", "is-done"]]]], "Give <code>+1</code> cent to the first <code>rem</code> users. The rule is fixed, so the same input always gives the same shares."],
+                [[net("+666", "-333", "-333"), ["sum", [["0", "is-done"]]]], "Net balances: Alice gets <code>1000 - 334 = +666</code>. Bob and Carol are each <code>-333</code>. The total is <code>0</code>."],
+                [[["expense 2", [["Bob pays 300, 100 each", "is-act"]]], net("+566", "-133", "-433"), ["sum", [["0", "is-done"]]]], "A second expense: Bob pays <code>300</code>. Balances move to <code>+566, -133, -433</code> and still sum to <code>0</code>."],
+                [[net("+566", "-133", "-433"), ["largest pair", [["Carol -433", "is-act"], ["Alice +566", "is-act"]]]], "To settle, take the largest debtor, <code>Carol</code>, and the largest creditor, <code>Alice</code>."],
+                [[["transfer", [["Carol -> Alice 433", "is-done"]]], net("+133", "-133", "0")], "Carol pays <code>433</code> and is done. Alice is still owed <code>133</code>."],
+                [[["transfers", [["Carol -> Alice 433", "is-done"], ["Bob -> Alice 133", "is-done"]]], net("0", "0", "0", "is-done")], "Bob pays <code>133</code>. Everyone is at <code>0</code> after only <code>2</code> transfers."],
+                [[["invariants", [["sum(shares) == total", "is-done"], ["sum(net) == 0", "is-done"]]]], "<b>Conclusion.</b> Use integer cents, hand out the remainder, and settle net balances, not every single IOU."],
+            ]);
         },
     };
 
     /* ---- 62. q-splitwise-greedy-vs-exact ---- */
     VIZ["q-splitwise-greedy-vs-exact"] = {
         title: "Debt Simplification: Greedy Two-Heap vs Exact Backtracking",
-        legend: [["lg-act", "matching"], ["lg-done", "settled"], ["lg-cmp", "subset cancel"]],
+        legend: [["lg-act", "matching"], ["lg-done", "settled"], ["lg-cmp", "open balance"], ["lg-out", "extra transfer"]],
         options: [
             { value: "greedy", label: "Greedy Two-Heap O(U log U)" },
             { value: "exact", label: "Exact Min-Tx Backtracking" },
         ],
         build(opt = "greedy") {
+            const panes = (debt, cred, tx) => panesHTML([{ title: "Debtors", items: debt, empty: "all 0" }, { title: "Creditors", items: cred, empty: "all 0" }, { title: "Transfers", items: tx, empty: "none yet" }]);
+            const a = (t) => ({ text: t, cls: "is-act" });
+            const d = (t) => ({ text: t, cls: "is-done" });
+            const x = (t) => ({ text: t, cls: "is-out" });
+            const f = (debt, cred, tx, note) => ({ stage: panes(debt, cred, tx), note });
             if (opt === "exact") {
+                const D = ["A: -200", "B: -200", "C: -300"];
+                const C = ["D: +400", "E: +300"];
                 return [
-                    { stage: stackHTML(rowHTML("Owe", [{ t: "A: -200", c: "is-cmp" }, { t: "B: -200", c: "is-cmp" }, { t: "C: -300", c: "is-act" }]), rowHTML("Get back", [{ t: "D: +400", c: "is-cmp" }, { t: "E: +300", c: "is-act" }])), note: "Two groups cancel out by themselves: <code>A + B</code> owe exactly what <code>D</code> gets, and <code>C</code> owes exactly what <code>E</code> gets." },
-                    { stage: stackHTML(rowHTML("Greedy", [{ t: "C>D 300" }, { t: "A>E 200" }, { t: "B>D 100" }, { t: "B>E 100" }])), note: "Greedy pairs the biggest with the biggest, mixes the two groups, and needs <code>4</code> transfers." },
-                    { stage: stackHTML(rowHTML("Exact", [{ t: "A>D 200", c: "is-done" }, { t: "B>D 200", c: "is-done" }, { t: "C>E 300", c: "is-done" }])), note: "The search tries every partner for each debtor and finds the plan with <code>3</code> transfers." },
-                    { stage: stackHTML(rowHTML("Guidance", [{ t: "Exact for U <= 12, Greedy for larger groups", c: "is-done" }])), note: "<b>Conclusion.</b> Each group that cancels out by itself saves one transfer. Exact search finds those groups; greedy may not." },
+                    f(D, C, [], "Five balances. Look closely: <code>A + B</code> owe exactly what <code>D</code> gets, and <code>C</code> owes exactly what <code>E</code> gets."),
+                    f([a("C: -300"), "A: -200", "B: -200"], [a("D: +400"), "E: +300"], [], "Greedy would start with the biggest pair, <code>C -&gt; D</code>, which mixes the two groups."),
+                    f([], [], [x("C -> D 300"), x("A -> E 200"), x("B -> D 100"), x("B -> E 100")], "Greedy ends with <code>4</code> transfers. The exact search does better by trying <b>every</b> partner."),
+                    f([a("A: -200"), "B: -200", "C: -300"], [a("D: +400"), "E: +300"], [a("A -> D 200")], "Search: take the first open balance, <code>A</code>, and try <code>D</code> first. <code>D</code> drops to <code>+200</code>. Count 1."),
+                    f([d("A: 0"), a("B: -200"), "C: -300"], [a("D: +200"), "E: +300"], [d("A -> D 200"), a("B -> D 200")], "Next is <code>B</code>. Try <code>D</code>: <code>-200 + 200 = 0</code>, an exact cancel, so no other partner for <code>B</code> needs trying. Count 2."),
+                    f([d("A: 0"), d("B: 0"), a("C: -300")], [d("D: 0"), a("E: +300")], [d("A -> D 200"), d("B -> D 200"), a("C -> E 300")], "Only <code>C</code> and <code>E</code> are left, and they match exactly. Count 3."),
+                    f([], [], [d("A -> D 200"), d("B -> D 200"), d("C -> E 300")], "This path finishes with <code>3</code> transfers. It is saved as the best so far."),
+                    f([a("A: -200"), "B: -200", "C: -300"], ["D: +400", a("E: +300")], [a("A -> E 200"), x("needs 4 in total")], "Backtrack and undo. Try <code>A -&gt; E</code> instead: this branch needs <code>4</code> transfers, so <code>3</code> stays the best."),
+                    f([], [], [d("A -> D 200"), d("B -> D 200"), d("C -> E 300")], "<b>Conclusion.</b> Each group that cancels out by itself saves a transfer. Exact search finds them, but its time grows very fast, so use it only for small groups (about 12)."),
                 ];
             }
             return [
-                { stage: panesHTML([{ title: "Debtors (max)", items: [{ text: "A: -700", cls: "is-act" }, "B: -300"] }, { title: "Creditors (max)", items: [{ text: "C: +600", cls: "is-act" }, "D: +400"] }]), note: "Pop largest debtor <code>A(-700)</code> and largest creditor <code>C(+600)</code>." },
-                { stage: panesHTML([{ title: "Settled", items: [{ text: "A -> C: 600", cls: "is-done" }] }, { title: "Remaining", items: ["A: -100", "B: -300", "D: +400"] }]), note: "<code>C</code> is fully settled; <code>A</code> pushes remaining <code>-100</code> back onto debtors heap." },
-                { stage: panesHTML([{ title: "Settled", items: [{ text: "A -> C: 600", cls: "is-done" }, { text: "B -> D: 300", cls: "is-done" }, { text: "A -> D: 100", cls: "is-done" }] }, { title: "Remaining", items: [], empty: "all 0!" }]), note: "<code>B</code> pays <code>D</code> 300, then <code>A</code> pays <code>D</code> 100 -> all balances hit 0." },
-                { stage: stackHTML(rowHTML("Complexity", [{ t: "O(U log U) · <= U-1 transfers", c: "is-done" }])), note: "<b>Conclusion.</b> Greedy two-heap runs fast at any group size and guarantees at most <code>U - 1</code> transfers." },
+                f(["A: -700", "B: -300"], ["C: +600", "D: +400"], [], "Net balances are split into two max-heaps: who owes, and who gets back. The sum is <code>0</code>."),
+                f([a("A: -700"), "B: -300"], [a("C: +600"), "D: +400"], [], "Pop the largest debtor <code>A</code> and the largest creditor <code>C</code>."),
+                f(["A: -100", "B: -300"], ["D: +400"], [d("A -> C 600")], "Pay <code>min(700, 600) = 600</code>. <code>C</code> is settled. <code>A</code> goes back with <code>-100</code>."),
+                f([a("B: -300"), "A: -100"], [a("D: +400")], [d("A -> C 600")], "Now <code>B</code> is the largest debtor, so it is matched with <code>D</code>."),
+                f(["A: -100"], ["D: +100"], [d("A -> C 600"), d("B -> D 300")], "Pay <code>300</code>. <code>B</code> is settled and <code>D</code> goes back with <code>+100</code>."),
+                f([a("A: -100")], [a("D: +100")], [d("A -> C 600"), d("B -> D 300")], "Only one pair is left."),
+                f([], [], [d("A -> C 600"), d("B -> D 300"), d("A -> D 100")], "<code>A</code> pays <code>D</code> <code>100</code>. Both heaps are empty: <code>3</code> transfers for <code>4</code> users."),
+                f([], [], ["each step zeroes at least 1 user", "the last step zeroes 2"], "Every transfer clears at least one person and the last clears two, so there are never more than <code>U - 1</code> transfers."),
+                f([], [], [d("O(U log U)"), d("at most U - 1"), x("not always the minimum")], "<b>Conclusion.</b> Greedy is fast at any group size, but it can miss exact groups and use one more transfer than needed."),
             ];
         },
     };
@@ -2116,13 +2427,34 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 63. lld-double-entry-ledger ---- */
     VIZ["lld-double-entry-ledger"] = {
         title: "Immutable Double-Entry Ledger (Sum of All Legs == 0)",
-        legend: [["lg-act", "journal entry"], ["lg-done", "balanced sum=0"]],
+        legend: [["lg-act", "being written"], ["lg-done", "posted / balanced"], ["lg-out", "not allowed"]],
         build() {
+            const HEAD = ["entry", "from leg", "to leg", "sum"];
+            const J1 = ["JE-1 deposit", "SYS_BANK -1000", "Alice +1000", "0"];
+            const J2 = ["JE-2 tx-1", "Alice -350", "Bob +350", "0"];
+            const J3 = ["JE-3 refund", "Bob -350", "Alice +350", "0"];
+            const f = (entries, act, bal, note, extra = []) => {
+                const marks = {};
+                entries.forEach((_, i) => [0, 1, 2, 3].forEach((c) => (marks[`${i + 1},${c}`] = i === act ? "is-act" : "is-done")));
+                return {
+                    stage: stackHTML(dataGridHTML([HEAD, ...(entries.length ? entries : [["(empty)", "-", "-", "-"]])], marks), rowsHTML([["cached balance", bal.map((b) => [b])], ...extra])),
+                    note,
+                };
+            };
+            const b0 = ["SYS 0", "Alice 0", "Bob 0"];
+            const b1 = ["SYS -1000", "Alice 1000", "Bob 0"];
+            const b2 = ["SYS -1000", "Alice 650", "Bob 350"];
+            const b3 = ["SYS -1000", "Alice 1000", "Bob 0"];
             return [
-                { stage: stackHTML(rowHTML("JE-1 (Deposit)", [{ t: "SYS_BANK: -1000", c: "is-cmp" }, { t: "Alice: +1000", c: "is-done" }]), rowHTML("Sum", [{ t: "0", c: "is-done" }])), note: "External deposit balances <code>SYS_BANK (-1000)</code> with <code>Alice (+1000)</code>." },
-                { stage: stackHTML(rowHTML("JE-2 (idem=tx-1)", [{ t: "Alice: -350", c: "is-act" }, { t: "Bob: +350", c: "is-act" }]), rowHTML("Balances", [{ t: "Alice=650" }, { t: "Bob=350" }])), note: "Transfer posts two immutable legs summing to 0 and caches balances atomically." },
-                { stage: stackHTML(rowHTML("Retry idem=tx-1", [{ t: "Idempotent HIT -> return JE-2", c: "is-done" }])), note: "Retrying <code>tx-1</code> appends zero duplicate rows!" },
-                { stage: stackHTML(rowHTML("Audit Check", [{ t: "SYS(-1000) + Alice(650) + Bob(350) == 0", c: "is-done" }])), note: "<b>Conclusion.</b> Append-only double-entry makes every cent auditable and mathematically verifiable." },
+                f([], -1, b0, "The ledger is an append-only list of entries. Each entry has legs, and the legs must add up to <code>0</code>."),
+                f([J1], 0, b1, "A deposit of <code>1000</code> is not money from nowhere: <code>SYS_BANK</code> goes <code>-1000</code> and Alice <code>+1000</code>."),
+                f([J1], -1, b1, "Alice sends Bob <code>350</code> with key <code>tx-1</code>. Lock both accounts in ascending id order so two transfers cannot deadlock.", [["locks", [["Alice", "is-act"], ["Bob", "is-act"]]]]),
+                f([J1, J2], 1, b2, "Under the locks, <code>JE-2</code> is appended and both cached balances are updated together."),
+                f([J1, J2], -1, b2, "The client times out and retries <code>tx-1</code>. The key is already used, so <code>JE-2</code> is returned and no row is added.", [["retry tx-1", [["return JE-2", "is-done"]]]]),
+                f([J1, J2], -1, b2, "The transfer was a mistake. Posted rows are never changed or deleted.", [["UPDATE / DELETE", [["refused", "is-out"]]]]),
+                f([J1, J2, J3], 2, b3, "Instead, append a reversing entry <code>JE-3</code>. Alice is back at <code>1000</code> and the history shows both events."),
+                f([J1, J2, J3], -1, b3, "Audit: add up the legs of each account and compare with the cache. All balances together are <code>-1000 + 1000 + 0 = 0</code>.", [["audit", [["rows match cache", "is-done"], ["total = 0", "is-done"]]]]),
+                f([J1, J2, J3], -1, b3, "<b>Conclusion.</b> Append balanced entries, never edit them, and keep the cached balance in the same transaction. Every cent can then be traced."),
             ];
         },
     };
@@ -2130,44 +2462,62 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 64. q-atm-greedy-vs-exact ---- */
     VIZ["q-atm-greedy-vs-exact"] = {
         title: "ATM Dispensing $60 from {50: 1, 20: 3}: Greedy vs Exact Solver",
-        legend: [["lg-act", "trying bill"], ["lg-done", "exact match"], ["lg-out", "stuck remainder"]],
+        legend: [["lg-act", "trying bills"], ["lg-done", "exact match"], ["lg-out", "stuck"]],
         options: [
             { value: "exact", label: "Exact Backtracking Dispenser" },
             { value: "greedy", label: "Greedy Chain (Fails $60!)" },
         ],
         build(opt = "exact") {
+            const s = (cass, plan, rem, res = ["-"]) => [["cassettes", cass.map((c) => [c])], ["plan", [plan]], ["remaining", [rem]], ["result", [res]]];
+            const full = ["$50 × 1", "$20 × 3"];
             if (opt === "greedy") {
-                return [
-                    { stage: stackHTML(rowHTML("Cassettes", [{ t: "$50 × 1", c: "is-act" }, { t: "$20 × 3" }]), rowHTML("Target", [{ t: "$60" }])), note: "Greedy always takes the largest bill first: picks <code>1 × $50</code>." },
-                    { stage: stackHTML(rowHTML("Remainder", [{ t: "$60 - $50 = $10", c: "is-out" }]), rowHTML("Next bill", [{ t: "$20 > $10 (cannot use!)", c: "is-out" }])), note: "Remainder is <code>$10</code>, which no remaining cassette can make!" },
-                    { stage: stackHTML(rowHTML("Outcome", [{ t: "Returns None (FALSE REJECTION!)", c: "is-out" }])), note: "Customer is rejected even though <code>3 × $20 = $60</code> sits right in the ATM!" },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Greedy fails non-canonical sets", c: "is-out" }])), note: "<b>Conclusion.</b> Real ATMs with limited cassettes need backtracking/DP, not greedy-only chains." },
-                ];
+                return rowFrames([
+                    [s(full, ["empty"], ["$60"]), "A customer asks for <code>$60</code>. The machine holds one <code>$50</code> and three <code>$20</code> bills."],
+                    [s(full, ["sorted: 50, 20"], ["$60"]), "Greedy sorts the bill sizes from large to small and walks them once, never going back."],
+                    [s(full, ["take 1 × $50", "is-act"], ["$60"]), "For <code>$50</code>: <code>min(60 // 50, 1) = 1</code>. It takes the bill."],
+                    [s(full, ["1 × $50", "is-act"], ["$10", "is-out"]), "Now <code>$10</code> is left to pay."],
+                    [s(full, ["1 × $50 + 0 × $20", "is-out"], ["$10", "is-out"]), "For <code>$20</code>: <code>10 // 20 = 0</code>. No bill fits."],
+                    [s(full, ["1 × $50"], ["$10", "is-out"], ["None", "is-out"]), "The list of bills is used up and the remainder is not <code>0</code>, so it returns <code>None</code>."],
+                    [s(["$50 × 1", "$20 × 3 = $60"], ["3 × $20 was possible", "is-done"], ["$0"], ["false refusal", "is-out"]), "The customer is refused although three <code>$20</code> bills make exactly <code>$60</code>."],
+                    [s(full, ["never undo a choice", "is-out"], ["-"], ["use backtracking", "is-done"]), "<b>Conclusion.</b> Greedy is wrong when a large bill leaves an amount that the other bills cannot make."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Branch 1", [{ t: "try 1×$50 -> rem=$10 -> dead end", c: "is-out" }])), note: "Solver tries largest-bill-first (<code>1×$50</code>) and hits a dead end at <code>$10</code>." },
-                { stage: stackHTML(rowHTML("Backtrack", [{ t: "try 0×$50 -> rem=$60", c: "is-act" }]), rowHTML("Next bill", [{ t: "try 3×$20 -> rem=$0!", c: "is-done" }])), note: "Backtracks cleanly to <code>0×$50</code> and finds <code>3×$20 = $60</code>!" },
-                { stage: stackHTML(rowHTML("Atomic Commit", [{ t: "Dispense: {20: 3}", c: "is-done" }, { t: "Cassettes left: {50: 1, 20: 0}", c: "is-done" }])), note: "Deducts cassettes ONLY after an exact solution is confirmed." },
-                { stage: stackHTML(rowHTML("Guarantee", [{ t: "Always finds a plan if one exists", c: "is-done" }])), note: "<b>Conclusion.</b> Backtracking still tries large bills first, but never refuses an amount that the cassettes can make." },
-            ];
+            return rowFrames([
+                [s(full, ["empty"], ["$60"]), "Same request: <code>$60</code> from one <code>$50</code> and three <code>$20</code> bills. The solver may undo a choice."],
+                [s(full, ["try 1 × $50", "is-act"], ["$10"]), "It still tries large bills first: the most <code>$50</code> bills possible is <code>1</code>."],
+                [s(full, ["1 × $50 + 0 × $20", "is-out"], ["$10", "is-out"]), "No <code>$20</code> fits into <code>$10</code>, and there is no smaller bill. This branch is a dead end."],
+                [s(full, ["remove the $50", "is-act"], ["$60"]), "Backtrack. Try <code>0</code> of the <code>$50</code> bill, so <code>$60</code> is open again."],
+                [s(full, ["try 3 × $20", "is-act"], ["$0", "is-done"]), "For <code>$20</code>: <code>min(60 // 20, 3) = 3</code>. The remainder becomes <code>0</code>."],
+                [s(full, ["{20: 3}", "is-done"], ["$0", "is-done"], ["plan found", "is-done"]), "A full plan exists. Until now no cassette count has been changed."],
+                [s(["$50 × 1", "$20 × 0"], ["{20: 3}", "is-done"], ["$0"], ["dispensed", "is-done"]), "Only now subtract the plan from stock, in one step. The cassettes are <code>{50: 1, 20: 0}</code>."],
+                [s(["$50 × 1", "$20 × 0"], ["ask $60 again", "is-act"], ["$10", "is-out"], ["None, stock unchanged", "is-out"]), "A second <code>$60</code> request has no solution. It returns <code>None</code> and the stock is not touched."],
+                [s(["$50 × 1", "$20 × 0"], ["search, then commit", "is-done"], ["-"], ["never a false refusal", "is-done"]), "<b>Conclusion.</b> Backtracking refuses only when no combination exists, and changes stock only after a complete plan is found."],
+            ]);
         },
     };
 
     /* ---- 65. lld-chess-two-stage ---- */
     VIZ["lld-chess-two-stage"] = {
         title: "Two-Stage Chess Validation: Pseudo-Legal -> King-Safety Filter",
-        legend: [["lg-act", "simulating move"], ["lg-done", "legal"], ["lg-out", "king exposed"]],
+        legend: [["lg-act", "working"], ["lg-done", "legal"], ["lg-out", "king exposed"]],
         build() {
             const N = {
-                piece: { x: 18, y: 66, w: 135, h: 48, label: "1. Piece Strategy", sub: "ray geometry only" },
-                sim: { x: 196, y: 66, w: 145, h: 48, label: "2. Apply + Check?", sub: "is_in_check(color)" },
-                undo: { x: 384, y: 66, w: 145, h: 48, label: "3. Undo + Filter", sub: "O(1) rollback" },
+                piece: { x: 12, y: 46, w: 150, h: 48, label: "1. Piece rules" },
+                sim: { x: 202, y: 46, w: 150, h: 48, label: "2. Apply + check" },
+                undo: { x: 392, y: 46, w: 150, h: 48, label: "3. Undo, keep?" },
             };
-            return sceneFrames(545, 165, N, [{ a: "piece", b: "sim" }, { a: "sim", b: "undo" }], [
-                [{ n: { piece: "n-act" } }, "Stage 1: <code>Rook</code> generates sliding ray squares without knowing anything about pins."],
-                [{ n: { piece: "n-done", sim: "n-act" }, e: { "piece>sim": "e-act" } }, "Stage 2: <code>Board</code> temporarily applies each candidate and tests <code>is_in_check(color)</code>."],
-                [{ n: { sim: "n-done", undo: "n-act" }, e: { "sim>undo": "e-act" } }, "<code>undo()</code> restores the exact board in <code>O(1)</code> and keeps only moves leaving the king safe."],
-                [{ n: { piece: "n-done", sim: "n-done", undo: "n-done" }, e: { "piece>sim": "e-done", "sim>undo": "e-done" } }, "<b>Conclusion.</b> Two-stage validation keeps every Piece class simple while solving pins, check, and checkmate automatically."],
+            const E = [{ a: "piece", b: "sim" }, { a: "sim", b: "undo" }];
+            const cap = (a, b) => [[277, 154, a], [277, 180, b]];
+            return sceneFrames(556, 196, N, E, [
+                [{ caps: cap("pinned rook: WK (0,0), WR (0,1), BR (0,4)", "which rook moves are legal?") }, "A white rook stands between its king and a black rook. It is pinned, and the rook class should not need to know that."],
+                [{ n: { piece: "n-act" }, sub: { piece: "shape + blocking" }, caps: cap("candidates: row 0 and column 1", "10 pseudo-legal moves") }, "Stage 1: <code>Rook</code> slides until a piece blocks it. It returns <code>10</code> squares and ignores the king."],
+                [{ n: { piece: "n-done", sim: "n-act" }, e: { "piece>sim": "e-act" }, sub: { sim: "try (1,1)" }, caps: cap("apply (0,1) -> (1,1)", "black rook now sees the king") }, "Stage 2: apply one candidate, <code>(1,1)</code>, on the real board and ask <code>is_in_check('W')</code>."],
+                [{ n: { piece: "n-done", sim: "n-out", undo: "n-act" }, e: { "sim>undo": "e-act" }, sub: { sim: "in check: True", undo: "discard" }, caps: cap("board restored", "(1,1) is rejected") }, "The king is attacked, so <code>(1,1)</code> is dropped. <code>undo</code> puts the board back in <code>O(1)</code>."],
+                [{ n: { piece: "n-done", sim: "n-act" }, e: { "piece>sim": "e-act" }, sub: { sim: "try (0,2)" }, caps: cap("apply (0,1) -> (0,2)", "rook still blocks row 0") }, "Next candidate, <code>(0,2)</code>. The rook stays between the two pieces."],
+                [{ n: { piece: "n-done", sim: "n-done", undo: "n-done" }, e: { "piece>sim": "e-done", "sim>undo": "e-done" }, sub: { sim: "in check: False", undo: "keep" }, caps: cap("board restored", "(0,2) is legal") }, "Not in check: keep the move, then undo as before. Every candidate takes this same path."],
+                [{ n: { piece: "n-done", sim: "n-done", undo: "n-done" }, sub: { undo: "3 of 10 kept" }, caps: cap("legal: (0,2) (0,3) (0,4)", "no pin code anywhere") }, "Only the three moves along row 0 survive, including the capture on <code>(0,4)</code>."],
+                [{ n: { sim: "n-cmp", undo: "n-cmp" }, caps: cap("no legal moves + in check = checkmate", "no legal moves + not in check = stalemate") }, "The same filter over all pieces gives the game result: an empty legal list means <b>checkmate</b> or <b>stalemate</b>."],
+                [{ n: { piece: "n-done", sim: "n-done", undo: "n-done" }, e: { "piece>sim": "e-done", "sim>undo": "e-done" }, caps: cap("pieces: how they move", "board: is my king safe?") }, "<b>Conclusion.</b> Keep movement shape in the pieces and king safety in one apply-check-undo filter. Pins and check escapes come for free."],
             ]);
         },
     };
@@ -2175,29 +2525,46 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 66. q-chess-pin-filter ---- */
     VIZ["q-chess-pin-filter"] = {
         title: "Pinned White Rook at (0,1): Pseudo-Legal vs Two-Stage Legal Filter",
-        legend: [["lg-act", "pinned piece"], ["lg-done", "legal stay-on-ray"], ["lg-out", "illegal pin break"]],
+        legend: [["lg-act", "pinned piece"], ["lg-cmp", "candidate"], ["lg-done", "legal"], ["lg-out", "illegal"]],
         options: [
             { value: "legal", label: "Two-Stage Pin-Safe Filter" },
             { value: "pseudo", label: "Pseudo-Legal Only (Bug)" },
         ],
         build(opt = "legal") {
-            const board = [
-                ["WK", "WR", "", "", "BR"],
-                ["", "", "", "", ""],
-            ];
+            const board = (rook) => {
+                const g = [0, 1, 2, 3].map(() => ["·", "·", "·", "·", "·"]);
+                g[0][0] = "WK";
+                g[0][4] = "BR";
+                g[rook[0]][rook[1]] = "WR";
+                return g;
+            };
+            const paint = (list, cls) => Object.fromEntries(list.map((k) => [k, cls]));
+            const col = ["1,1", "2,1", "3,1"];
+            const row = ["0,2", "0,3", "0,4"];
+            const f = (rook, marks, note) => ({ stage: gridHTML(board(rook), marks), note });
+            const base = { "0,0": "is-head", "0,1": "is-act" };
             if (opt === "pseudo") {
                 return [
-                    { stage: gridHTML(board, { "0,0": "is-head", "0,1": "is-act", "0,4": "is-cmp" }), note: "White King at <code>(0,0)</code>, White Rook at <code>(0,1)</code>, Black Rook at <code>(0,4)</code>." },
-                    { stage: gridHTML(board, { "0,1": "is-act", "0,2": "is-done", "0,3": "is-done", "0,4": "is-done", "1,1": "is-out" }), note: "Pseudo-legal generator includes <code>(1,1)</code> because the square is empty!" },
-                    { stage: gridHTML([["WK", "", "", "", "BR"], ["", "WR", "", "", ""]], { "0,0": "is-out", "0,4": "is-out", "1,1": "is-out" }), note: "Moving to <code>(1,1)</code> leaves White King directly attacked by Black Rook!" },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Violates King-Safety Invariant", c: "is-out" }])), note: "<b>Conclusion.</b> Never skip the Stage-2 king-safety filter." },
+                    f([0, 1], base, "White king at <code>(0,0)</code>, white rook at <code>(0,1)</code>, black rook at <code>(0,4)</code>. White to move."),
+                    f([0, 1], { ...base, "0,4": "is-out" }, "The white rook is the only piece between the black rook and the white king. It is <b>pinned</b>."),
+                    f([0, 1], { ...base, ...paint(row, "is-cmp") }, "The rook rule slides right: <code>(0,2)</code>, <code>(0,3)</code> and the capture on <code>(0,4)</code>. Left is its own king."),
+                    f([0, 1], { ...base, ...paint([...row, ...col], "is-cmp") }, "It also slides down column 1, <code>(1,1)</code> to <code>(7,1)</code>, because those squares are empty. That is <code>10</code> moves."),
+                    f([0, 1], { ...base, "1,1": "is-cmp" }, "The buggy engine accepts all of them without looking at the king. The player picks <code>(1,1)</code>."),
+                    f([1, 1], { "0,0": "is-head", "1,1": "is-act" }, "The rook moves down. Row 0 between the king and the black rook is now empty."),
+                    f([1, 1], { "0,0": "is-out", "0,1": "is-out", "0,2": "is-out", "0,3": "is-out", "0,4": "is-out" }, "The black rook attacks the white king along row 0. The engine let White leave its own king in check."),
+                    f([1, 1], { "0,0": "is-out", "1,1": "is-out" }, "<b>Conclusion.</b> Pseudo-legal moves are only candidates. Without the king-safety filter, pinned pieces make illegal moves."),
                 ];
             }
             return [
-                { stage: gridHTML(board, { "0,0": "is-head", "0,1": "is-act", "0,4": "is-cmp" }), note: "Candidate 1: simulate <code>WR (0,1) -&gt; (1,1)</code>." },
-                { stage: gridHTML([["WK", "", "", "", "BR"], ["", "WR", "", "", ""]], { "0,0": "is-out", "0,4": "is-out" }), note: "<code>is_in_check('W')</code> returns <code>True</code>! Undo move and discard <code>(1,1)</code>." },
-                { stage: gridHTML(board, { "0,0": "is-head", "0,1": "is-act", "0,2": "is-done", "0,3": "is-done", "0,4": "is-done" }), note: "Simulating moves along row 0 (<code>(0,2), (0,3), (0,4)</code>) keeps King shielded -> ALL LEGAL!" },
-                { stage: stackHTML(rowHTML("legal_moves((0,1))", [{ t: "[(0,2), (0,3), (0,4)]", c: "is-done" }])), note: "<b>Conclusion.</b> Apply -&gt; Check -&gt; Undo filters horizontal/vertical/diagonal pins with zero special-case geometry." },
+                f([0, 1], { ...base, ...paint([...row, ...col], "is-cmp") }, "Stage 1 gives <code>10</code> candidates for the rook: three on row 0 and seven down column 1."),
+                f([1, 1], { "0,0": "is-head", "1,1": "is-cmp" }, "Stage 2 starts: apply <code>(0,1) -&gt; (1,1)</code> on the board."),
+                f([1, 1], { "0,0": "is-out", "0,4": "is-out", "1,1": "is-cmp" }, "<code>is_in_check('W')</code> is <code>True</code>: the black rook now sees the king."),
+                f([0, 1], { ...base, "1,1": "is-out" }, "Undo the move and discard <code>(1,1)</code>. The other squares of column 1 fail the same way."),
+                f([0, 2], { "0,0": "is-head", "0,2": "is-done", "1,1": "is-out", "2,1": "is-out", "3,1": "is-out" }, "Apply <code>(0,2)</code>. The rook still blocks row 0, so the king is safe. Keep it, then undo."),
+                f([0, 3], { "0,0": "is-head", "0,2": "is-done", "0,3": "is-done", "1,1": "is-out", "2,1": "is-out", "3,1": "is-out" }, "Apply <code>(0,3)</code>: still blocked. Keep it, then undo."),
+                f([0, 4], { "0,0": "is-head", "0,2": "is-done", "0,3": "is-done", "0,4": "is-done", "1,1": "is-out", "2,1": "is-out", "3,1": "is-out" }, "Apply <code>(0,4)</code>: the rook captures the attacker, so there is no threat left. Keep it, and undo restores the captured rook."),
+                f([0, 1], { ...base, ...paint(row, "is-done"), ...paint(col, "is-out") }, "The board is exactly as it was. Legal moves: <code>(0,2), (0,3), (0,4)</code>."),
+                f([0, 1], { ...base, ...paint(row, "is-done") }, "<b>Conclusion.</b> Apply, check, undo handles pins with no special pin geometry, while each piece stays simple."),
             ];
         },
     };
@@ -2205,22 +2572,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 67. lld-fs-composite-search ---- */
     VIZ["lld-fs-composite-search"] = {
         title: "Composite File System Tree + Uniform size_bytes()",
-        legend: [["lg-act", "traversing"], ["lg-done", "matched file"]],
+        legend: [["lg-act", "visiting"], ["lg-cmp", "tested, no match"], ["lg-done", "matched / summed"]],
         build() {
             const N = {
-                root: { x: 205, y: 12, w: 120, h: 38, label: "/ (Dir)", sub: "3502 B" },
-                logs: { x: 65, y: 82, w: 120, h: 38, label: "logs/ (Dir)", sub: "2002 B" },
-                docs: { x: 345, y: 82, w: 120, h: 38, label: "docs/ (Dir)", sub: "1500 B" },
-                f1: { x: 16, y: 152, w: 108, h: 36, label: "app.log (2000)" },
-                f2: { x: 138, y: 152, w: 108, h: 36, label: "tiny.log (2)" },
-                f3: { x: 345, y: 152, w: 125, h: 36, label: "readme.md (1500)" },
+                root: { x: 210, y: 12, w: 130, h: 36, label: "/ (Dir)" },
+                logs: { x: 70, y: 90, w: 130, h: 36, label: "logs/ (Dir)" },
+                docs: { x: 370, y: 90, w: 130, h: 36, label: "docs/ (Dir)" },
+                f1: { x: 8, y: 172, w: 128, h: 36, label: "app.log 2000" },
+                f2: { x: 154, y: 172, w: 112, h: 36, label: "tiny.log 2" },
+                f3: { x: 366, y: 172, w: 140, h: 36, label: "readme.md 1500" },
             };
             const E = [{ a: "root", b: "logs" }, { a: "root", b: "docs" }, { a: "logs", b: "f1" }, { a: "logs", b: "f2" }, { a: "docs", b: "f3" }];
-            return sceneFrames(520, 210, N, E, [
-                [{ n: { root: "n-act" } }, "Composite tree: both <code>DirNode</code> and <code>FileNode</code> expose <code>size_bytes()</code>."],
-                [{ n: { root: "n-idle", logs: "n-act", f1: "n-done", f2: "n-cmp" }, e: { "root>logs": "e-act", "logs>f1": "e-done" } }, "<code>find('/', ext('.log') &amp; min_size(1000))</code> matches <code>/logs/app.log</code> (2000B), skips <code>tiny.log</code> (2B)."],
-                [{ n: { docs: "n-act", f3: "n-cmp" }, e: { "root>docs": "e-act" } }, "<code>/docs/readme.md</code> fails <code>ext('.log')</code> even though size &gt;= 1000."],
-                [{ n: { root: "n-done", logs: "n-done", f1: "n-done" } }, "<b>Conclusion.</b> Composite + Specification lets one traversal power unlimited file search filters."],
+            const cap = (t) => [[275, 242, t]];
+            return sceneFrames(550, 258, N, E, [
+                [{ caps: cap("every node is an FSNode with size_bytes()") }, "A directory holds files and other directories. Both kinds answer the same call, <code>size_bytes()</code>."],
+                [{ n: { logs: "n-act", f1: "n-done", f2: "n-done" }, e: { "logs>f1": "e-act", "logs>f2": "e-act" }, sub: { logs: "2000 + 2 = 2002" }, caps: cap("a directory sums its children") }, "A file returns its own length. <code>logs/</code> adds its two children: <code>2002</code>."],
+                [{ n: { root: "n-act", logs: "n-done", docs: "n-done", f3: "n-done" }, e: { "root>logs": "e-act", "root>docs": "e-act" }, sub: { root: "2002 + 1500 = 3502", logs: "2002", docs: "1500" }, caps: cap("the same call works at every level") }, "The root does the same thing one level up and gets <code>3502</code>. No code asks whether a child is a file or a folder."],
+                [{ n: { root: "n-act" }, caps: cap("find(/, ext .log AND size >= 1000)") }, "Now a search. One filter object combines two small rules, and one walk of the tree applies it."],
+                [{ n: { root: "n-cmp", logs: "n-act" }, e: { "root>logs": "e-act" }, caps: cap("matches: []") }, "The walk enters <code>logs/</code>. A directory is not a <code>.log</code> file, so it is not a match, but its children are still visited."],
+                [{ n: { root: "n-cmp", logs: "n-cmp", f1: "n-done" }, e: { "logs>f1": "e-act" }, sub: { f1: ".log yes, size yes" }, caps: cap("matches: [app.log]") }, "<code>app.log</code> ends in <code>.log</code> and has <code>2000</code> bytes: both rules pass."],
+                [{ n: { root: "n-cmp", logs: "n-cmp", f1: "n-done", f2: "n-cmp" }, e: { "logs>f2": "e-act" }, sub: { f2: ".log yes, size no" }, caps: cap("matches: [app.log]") }, "<code>tiny.log</code> has the right ending but only <code>2</code> bytes, so the combined rule is false."],
+                [{ n: { root: "n-cmp", logs: "n-cmp", f1: "n-done", f2: "n-cmp", docs: "n-act", f3: "n-cmp" }, e: { "root>docs": "e-act", "docs>f3": "e-act" }, sub: { f3: ".log no, size yes" }, caps: cap("matches: [app.log]") }, "In <code>docs/</code>, <code>readme.md</code> is big enough but does not end in <code>.log</code>."],
+                [{ n: { f1: "n-done" }, caps: cap("new search = new spec, same walk") }, "To search by name or date, write a new small rule and combine it. <code>find</code> itself does not change."],
+                [{ n: { root: "n-done", logs: "n-done", f1: "n-done" }, e: { "root>logs": "e-done", "logs>f1": "e-done" }, caps: cap("result: /logs/app.log") }, "<b>Conclusion.</b> Composite gives one way to walk any tree, and Specification gives filters you can combine without new <code>find_by_...</code> methods."],
             ]);
         },
     };
@@ -2228,65 +2602,106 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 68. q-fs-composite-find ---- */
     VIZ["q-fs-composite-find"] = {
         title: "File Search: Hardcoded Methods vs Composable Specification find()",
-        legend: [["lg-act", "predicate"], ["lg-done", "matched"], ["lg-out", "API bloat"]],
+        legend: [["lg-act", "working on now"], ["lg-done", "matched"], ["lg-out", "rejected / problem"]],
         options: [
             { value: "spec", label: "Composite + Specification find()" },
             { value: "hard", label: "Hardcoded Search Methods" },
         ],
         build(opt = "spec") {
             if (opt === "hard") {
-                return [
-                    { stage: stackHTML(rowHTML("Methods", [{ t: "find_by_ext()", c: "is-cmp" }, { t: "find_by_size()", c: "is-cmp" }, { t: "find_by_ext_and_size()", c: "is-out" }])), note: "Every combination of filters adds a brand-new method to <code>FileSystem</code>." },
-                    { stage: stackHTML(rowHTML("Add Owner + Date", [{ t: "2^4 = 16 search methods!", c: "is-out" }])), note: "Exponential API bloat whenever criteria combine." },
-                    { stage: stackHTML(rowHTML("Duplication", [{ t: "DFS traversal copy-pasted 16×", c: "is-out" }])), note: "Bug fixes in traversal must be edited in every method." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Extract Specification Predicates", c: "is-out" }])), note: "<b>Conclusion.</b> Separate tree traversal from composable filter predicates." },
-                ];
+                const files = ["a.log 2000", "b.log 50", "c.txt 3000"];
+                return rowFrames([
+                    [[["Files (name, size)", files], ["Methods", [["find_by_ext()", "is-act"]]], [".log", ["a.log", "b.log"]]], "First need: find files by ending. One method, <code>find_by_ext(\".log\")</code>, returns <code>a.log</code> and <code>b.log</code>."],
+                    [[["Files (name, size)", files], ["Methods", ["find_by_ext()", ["find_by_min_size()", "is-act"]]], ["size >= 1000", ["a.log", "c.txt"]]], "Second need: find big files. A second method, with its own loop over the files."],
+                    [[["Files (name, size)", files], ["Methods", ["find_by_ext()", "find_by_min_size()", ["find_by_ext_and_size()", "is-act"]]]], "Third need: both at once. The two old methods cannot be joined, so a <b>third</b> method is written."],
+                    [[["Files (name, size)", [["a.log 2000", "is-done"], ["b.log 50", "is-out"], ["c.txt 3000", "is-out"]]], ["Result", [["['a.log']", "is-done"]]]], "<code>find_by_ext_and_size(files, \".log\", 1000)</code> gives <code>['a.log']</code>. <code>b.log</code> is too small and <code>c.txt</code> has the wrong ending."],
+                    [[["Criteria", ["ext", "size", ["owner", "is-act"]]], ["Possible methods", [["3 criteria: 7", "is-cmp"]]]], "Now add <b>owner</b>. To cover every mix of 3 criteria you need <code>7</code> methods."],
+                    [[["Criteria", ["ext", "size", "owner", ["date", "is-act"]]], ["Possible methods", [["4 criteria: 15", "is-out"]]]], "Add <b>date</b> and it is <code>15</code> methods. Each new criterion about doubles the count."],
+                    [[["Query", [["size >= 1000 OR ext == .log", "is-act"]]], ["Method for it", [["none", "is-out"]]]], "An <code>OR</code> or <code>NOT</code> query fits none of these names. It needs yet more methods."],
+                    [[["Bug in the loop", [["skips hidden files", "is-out"]]], ["Copies to fix", [["find_by_ext", "is-out"], ["find_by_min_size", "is-out"], ["find_by_ext_and_size", "is-out"]]]], "Every method repeats the walk over the files, so one bug in the walk must be fixed in every copy."],
+                    [[["Better", [["one walk: find()", "is-done"], ["small filters you combine", "is-done"]]]], "<b>Conclusion.</b> Keep the walk in one <code>find()</code> and pass the rule in. Then a new rule is one small function, not many new methods."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Spec", [{ t: "and_spec(ext('.log'), min_size(1000))", c: "is-act" }]), rowHTML("Stack", [{ t: "/logs/app.log" }, { t: "/logs/tiny.log" }, { t: "/docs/readme.md" }])), note: "Iterative stack DFS visits each file in deterministic sorted order." },
-                { stage: stackHTML(rowHTML("Check app.log", [{ t: ".log=True", c: "is-done" }, { t: "2000>=1000=True -> MATCH!", c: "is-done" }])), note: "Both predicates pass -> append <code>/logs/app.log</code>." },
-                { stage: stackHTML(rowHTML("Check tiny.log & readme.md", [{ t: "tiny.log: size 2 < 1000", c: "is-out" }, { t: "readme.md: ext != .log", c: "is-out" }])), note: "Both non-matching files skipped cleanly." },
-                { stage: stackHTML(rowHTML("Result", [{ t: "['/logs/app.log']", c: "is-done" }, { t: "root.size_bytes() == 3502", c: "is-done" }])), note: "<b>Conclusion.</b> One <code>find(path, predicate)</code> method handles infinite composable filter queries." },
-            ];
+            const spec = ["Spec", [["ext('.log') AND min_size(1000)", "is-act"]]];
+            const res = (c) => ["matches", c];
+            const hit = res([["/logs/app.log", "is-done"]]);
+            const none = res(["empty"]);
+            return rowFrames([
+                [[["Tree", ["/logs/app.log 2000", "/logs/tiny.log 2", "/docs/readme.md 1500"]], spec, ["Stack", [["/", "is-act"]]], none], "Files have a size in bytes. <code>find(\"/\", spec)</code> starts with only the root <code>/</code> on a stack. The top is on the right."],
+                [[spec, ["Popped", [["/  (folder)", "is-act"]]], ["Stack", ["/logs", "/docs"]], none], "<code>/</code> is a folder, so push its children in reverse sorted order. <code>/docs</code> ends up on top."],
+                [[spec, ["Popped", [["/docs  (folder)", "is-act"]]], ["Stack", ["/logs", "/docs/readme.md"]], none], "Pop <code>/docs</code>. It is also a folder, so its child is pushed. The walk never tests a folder against the spec."],
+                [[spec, ["Popped", [["readme.md", "is-act"]]], ["Test", [["ends .log: no", "is-out"]]], ["Stack", ["/logs"]], none], "<code>readme.md</code> is a file. It does not end in <code>.log</code>, so <code>AND</code> stops there. No match."],
+                [[spec, ["Popped", [["/logs  (folder)", "is-act"]]], ["Stack", ["/logs/tiny.log", "/logs/app.log"]], none], "Pop <code>/logs</code> and push its two files, so that <code>app.log</code> comes out first."],
+                [[spec, ["Popped", [["app.log", "is-act"]]], ["Test", [["ends .log: yes", "is-done"], ["2000 >= 1000: yes", "is-done"]]], ["Stack", ["/logs/tiny.log"]], hit], "Both rules pass, so <code>/logs/app.log</code> is added to the matches."],
+                [[spec, ["Popped", [["tiny.log", "is-act"]]], ["Test", [["ends .log: yes", "is-done"], ["2 >= 1000: no", "is-out"]]], ["Stack", ["empty"]], hit], "<code>tiny.log</code> has the right ending but is only <code>2</code> bytes, so it is rejected."],
+                [[["Stack", ["empty"]], res([["['/logs/app.log']", "is-done"]]), ["root.size_bytes()", [["2000 + 2 + 1500 = 3502", "is-done"]]]], "The stack is empty, so the walk ends. The same tree also adds up sizes: a folder is the sum of its children."],
+                [[["New rule", [["owner('ana')", "is-act"]]], ["find()", [["not changed", "is-done"]]], ["Combine with", ["and_spec", "or_spec", "not_spec"]]], "<b>Conclusion.</b> One walk plus small rules that combine covers any query. A new rule is one function and <code>find()</code> stays as it is."],
+            ]);
         },
     };
 
     /* ---- 69. lld-editor-undo-redo ---- */
     VIZ["lld-editor-undo-redo"] = {
         title: "Q&A Unified Vote Toggle & Flip Delta Math",
-        legend: [["lg-act", "vote action"], ["lg-done", "exact score + delta"]],
+        legend: [["lg-act", "vote action"], ["lg-done", "exact score + delta"], ["lg-out", "wrong / refused"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("Start", [{ t: "score = 0" }, { t: "votes = {}" }]), rowHTML("Action 1", [{ t: "u1 votes +1", c: "is-act" }])), note: "<code>old=0, new=+1 -&gt; delta = +1</code>; score becomes <code>1</code>." },
-                { stage: stackHTML(rowHTML("Action 2", [{ t: "u1 flips to -1", c: "is-act" }]), rowHTML("Delta", [{ t: "new(-1) - old(+1) = -2!", c: "is-done" }])), note: "Flipping upvote to downvote shifts score by <code>-2</code> (<code>1 -&gt; -1</code>) automatically!" },
-                { stage: stackHTML(rowHTML("Action 3", [{ t: "u1 clicks -1 again (toggle off)", c: "is-act" }]), rowHTML("Delta", [{ t: "new(0) - old(-1) = +1", c: "is-done" }])), note: "Clicking the same vote cancels it cleanly: <code>score = 0</code> and map entry deleted." },
-                { stage: stackHTML(rowHTML("Self-Vote Guard", [{ t: "author-1 votes -> ValueError!", c: "is-out" }])), note: "<b>Conclusion.</b> Storing 1 vote per <code>(user, post)</code> and computing <code>new - old</code> makes score & karma exact." },
-            ];
+            const s = (votes, score) => [["votes", votes], ["score", [[score, "is-done"]]]];
+            const act = (t) => ["action", [[t, "is-act"]]];
+            const d = (t) => ["delta = new - old", [t]];
+            return rowFrames([
+                [[["post by", ["author-1"]], ...s(["empty"], "0")], "A post keeps one map, <code>votes[user] = +1 or -1</code>, and a running <code>score</code>."],
+                [[act("u1 votes +1"), d("(+1) - (0) = +1"), ...s(["u1: +1"], "1")], "<code>u1</code> has no vote yet, so <code>old = 0</code> and <code>new = +1</code>. The score becomes <code>1</code>."],
+                [[act("u2 votes +1"), d("(+1) - (0) = +1"), ...s(["u1: +1", "u2: +1"], "2")], "A second user votes. The map has one entry per user, so the score is <code>2</code>."],
+                [[act("u1 clicks -1"), ["naive: score - 1", [["1", "is-out"]]], ...s(["u1: +1", "u2: +1"], "2")], "<code>u1</code> now clicks down. Just subtracting 1 would give <code>1</code>, but the real votes are one up and one down."],
+                [[act("u1 clicks -1"), d("(-1) - (+1) = -2"), ...s([["u1: -1", "is-act"], "u2: +1"], "0")], "A flip removes the old <code>+1</code> and adds <code>-1</code>, so <code>delta = -2</code> and the score is <code>0</code>."],
+                [[act("u1 clicks -1 again"), d("(0) - (-1) = +1"), ...s(["u2: +1"], "1")], "Clicking the same vote turns it off: <code>new = 0</code>. The entry for <code>u1</code> is deleted and the score is <code>1</code>."],
+                [[act("author-1 votes +1"), ["result", [["ValueError: own post", "is-out"]]], ...s(["u2: +1"], "1")], "The guard runs before anything changes, so a vote on your own post is refused and the score stays <code>1</code>."],
+                [[act("u2 clicks +1 again"), d("(0) - (+1) = -1"), ...s(["empty"], "0"), ["send", ["PostVoted(author-1, -1)"]]], "Every accepted vote returns its <code>delta</code>. A reputation listener can use it, so the post does not need karma rules."],
+                [[["one formula", [["delta = new - old", "is-done"]]], ["covers", ["new vote", "flip", "toggle off"]]], "<b>Conclusion.</b> Store one vote per user per post and add <code>new - old</code>. Then double votes are impossible and the score stays exact."],
+            ]);
         },
     };
 
     /* ---- 70. q-editor-command-undo ---- */
     VIZ["q-editor-command-undo"] = {
         title: "TextEditor Undo/Redo: Memento Snapshots vs Reversible Commands",
-        legend: [["lg-act", "active cmd"], ["lg-done", "buffer state"], ["lg-out", "redo cleared"]],
+        legend: [["lg-act", "active now"], ["lg-done", "buffer state"], ["lg-out", "problem / cleared"]],
         options: [
             { value: "cmd", label: "Reversible Delta Commands" },
             { value: "snap", label: "Full Memento Snapshots" },
         ],
         build(opt = "cmd") {
+            const pane = (buf, u, r, note, mark = "is-done", uTitle = "undo_stack", rTitle = "redo_stack") => ({
+                stage: panesHTML([{ title: "Buffer", items: [{ text: buf, cls: mark }] }, { title: uTitle, items: u, empty: "empty" }, { title: rTitle, items: r, empty: "empty" }]),
+                note,
+            });
             if (opt === "snap") {
+                const sn = (buf, u, r, note, mark) => pane(buf, u, r, note, mark, "undo snapshots", "redo snapshots");
                 return [
-                    { stage: panesHTML([{ title: "Buffer", items: ["Hello World"] }, { title: "Undo Snapshots", items: ['""', '"Hello"'] }]), note: "Every edit clones and stores the entire previous string." },
-                    { stage: panesHTML([{ title: "undo()", items: [{ text: '"Hello"', cls: "is-act" }] }, { title: "Redo Snapshots", items: ['"Hello World"'] }]), note: "Undo simply swaps full snapshots — trivial, zero inverse math." },
-                    { stage: stackHTML(rowHTML("At 5 MB doc × 1,000 edits", [{ t: "~5 GB RAM consumed!", c: "is-out" }])), note: "Full snapshots blow up memory on large documents." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Great for tiny state; use Commands for large docs", c: "is-cmp" }])), note: "<b>Conclusion.</b> Switch to reversible delta Commands whenever state size grows large." },
+                    sn('""', [], [], "An empty editor. This design saves a full copy of the text before every edit."),
+                    sn('"Hello"', ['""'], [], "<code>insert(0, \"Hello\")</code> first saves the old text <code>\"\"</code>, then changes the buffer."),
+                    sn('"Hello World"', ['""', '"Hello"'], [], "<code>insert(5, \" World\")</code> saves all of <code>\"Hello\"</code>, even though only the new part differs."),
+                    sn('"Hello"', ['""'], [{ text: '"Hello World"', cls: "is-act" }], "<code>undo()</code> moves the current text to redo and takes back the last snapshot. No inverse maths is needed."),
+                    sn('"Hello World"', ['""', '"Hello"'], [], "<code>redo()</code> does the same swap in the other direction."),
+                    sn('"Hello"', ['""'], [{ text: '"Hello World"' }], "One more <code>undo()</code> leaves a future waiting on the redo stack."),
+                    sn('"Hello!"', ['""', '"Hello"'], [{ text: "cleared", cls: "is-out" }], "A new edit, <code>insert(5, \"!\")</code>, clears the redo stack. That old future no longer fits the text."),
+                    pane('5 MB document', ["5 MB copy", "5 MB copy", "... 1,000 copies"], [], "Now use a <code>5 MB</code> document and <code>1,000</code> edits. The copies take about <code>5 GB</code> of memory.", "is-out", "undo snapshots", "redo snapshots"),
+                    { stage: stackHTML(rowHTML("Small text", [{ t: "snapshots are fine and simple", c: "is-done" }]), rowHTML("Large text", [{ t: "store only the change", c: "is-act" }])), note: "<b>Conclusion.</b> Snapshots are easy to get right, but their cost grows with edits times document size. For large documents use reversible commands." },
                 ];
             }
+            const ins = "Ins(0,'Hello World')";
+            const del = "Del(5,6)";
             return [
-                { stage: panesHTML([{ title: "Buffer", items: [{ text: '"Hello"', cls: "is-act" }] }, { title: "undo_stack", items: ["Ins(0,'Hello World')", "Del(5,6,' World')"] }, { title: "redo_stack", items: [], empty: "empty" }]), note: "<code>DeleteCmd</code> records deleted slice <code>' World'</code> (just 6 chars!) on <code>undo_stack</code>." },
-                { stage: panesHTML([{ title: "Buffer", items: [{ text: '"Hello World"', cls: "is-done" }] }, { title: "undo_stack", items: ["Ins(0,'Hello World')"] }, { title: "redo_stack", items: [{ text: "Del(5,6,' World')", cls: "is-act" }] }]), note: "<code>undo()</code> calls <code>Del.revert()</code> restoring <code>'Hello World'</code> and moves command to <code>redo_stack</code>." },
-                { stage: panesHTML([{ title: "Buffer", items: [{ text: '"Hello World!"', cls: "is-done" }] }, { title: "undo_stack", items: ["Ins(0,'Hello World')", "Ins(11,'!')"] }, { title: "redo_stack", items: [{ text: "CLEARED!", cls: "is-out" }] }]), note: "New forward edit <code>Ins(11,'!')</code> clears <code>redo_stack</code> so abandoned timeline cannot corrupt offsets!" },
-                { stage: stackHTML(rowHTML("Space", [{ t: "O(edited chars) instead of O(edits × doc_size)", c: "is-done" }])), note: "<b>Conclusion.</b> Reversible Commands give tiny memory footprint and safe timeline branching." },
+                pane('""', [], [], "An empty editor. Each edit will be an object that can <code>apply</code> itself and <code>revert</code> itself."),
+                pane('"Hello World"', [ins], [], "<code>execute(InsertCmd(0, \"Hello World\"))</code> applies the command and pushes it on the undo stack."),
+                pane('"Hello"', [ins, { text: del + " saved ' World'", cls: "is-act" }], [], "<code>DeleteCmd(5, 6)</code> saves the 6 characters it removes. That is all it needs to undo."),
+                pane('"Hello"', [ins], [], "<code>undo()</code> pops the last command, <code>Del(5,6)</code>, from the undo stack.", "is-act"),
+                pane('"Hello World"', [ins], [{ text: del, cls: "is-act" }], "<code>revert()</code> puts <code>' World'</code> back at position 5. The command moves to the redo stack."),
+                pane('"Hello World!"', [ins, { text: "Ins(11,'!')", cls: "is-act" }], [del], "Instead of redo, the user types <code>!</code> at position 11. But <code>Del(5,6)</code> is still waiting."),
+                pane('"Hello!"', [ins, "Ins(11,'!')"], [{ text: del + " replayed", cls: "is-out" }], "If it stayed, <code>redo()</code> would cut 6 characters from a text it never saw and give <code>\"Hello!\"</code>.", "is-out"),
+                pane('"Hello World!"', [ins, "Ins(11,'!')"], [{ text: "cleared", cls: "is-out" }], "So every new <code>execute()</code> clears the redo stack."),
+                pane('"Hello World!"', [ins, "Ins(11,'!')"], [], "Now <code>redo()</code> finds an empty stack and does nothing."),
+                { stage: stackHTML(rowHTML("Stored", [{ t: "only the changed characters", c: "is-done" }]), rowHTML("Branching", [{ t: "new edit clears redo", c: "is-done" }])), note: "<b>Conclusion.</b> Reversible commands use memory for the edited text, not one document copy per edit, as long as redo is cleared on every new edit." },
             ];
         },
     };
@@ -2294,20 +2709,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 71. lld-testability-fakes ---- */
     VIZ["lld-testability-fakes"] = {
         title: "Testability by Design: In-Memory Fakes + Shared LSP Contract Suite",
-        legend: [["lg-act", "running contract"], ["lg-done", "verified"]],
+        legend: [["lg-act", "running contract"], ["lg-done", "verified"], ["lg-out", "failed"]],
         build() {
             const N = {
-                suite: { x: 18, y: 68, w: 155, h: 48, label: "Contract Test Suite", sub: "asserts invariants" },
-                fake: { x: 225, y: 20, w: 145, h: 44, label: "InMemoryFake", sub: "<1ms unit test" },
-                prod: { x: 225, y: 118, w: 145, h: 44, label: "PostgresAdapter", sub: "CI integration" },
-                ok: { x: 420, y: 68, w: 108, h: 48, label: "LSP Proven!" },
+                suite: { x: 18, y: 68, w: 155, h: 48, label: "Contract Test Suite", sub: "cache with cap 2" },
+                fake: { x: 225, y: 20, w: 145, h: 44, label: "InMemoryFake", sub: "fast unit test" },
+                prod: { x: 225, y: 118, w: 145, h: 44, label: "RealAdapter", sub: "CI integration" },
+                ok: { x: 420, y: 68, w: 108, h: 48, label: "Swappable" },
             };
             const E = [{ a: "suite", b: "fake" }, { a: "suite", b: "prod" }, { a: "fake", b: "ok" }, { a: "prod", b: "ok" }];
-            return sceneFrames(545, 195, N, E, [
-                [{ n: { suite: "n-act" } }, "Write one shared contract suite testing public port invariants (never internal mock call order)."],
-                [{ n: { suite: "n-idle", fake: "n-done" }, e: { "suite>fake": "e-done" } }, "Run against fast <code>InMemoryFake</code> on every local save (&lt;1ms, 0 flakes)."],
-                [{ n: { suite: "n-idle", prod: "n-done" }, e: { "suite>prod": "e-done" } }, "Run the EXACT SAME suite against <code>PostgresAdapter</code> in CI so Fake and Prod never drift!"],
-                [{ n: { suite: "n-done", fake: "n-done", prod: "n-done", ok: "n-done" }, e: { "fake>ok": "e-done", "prod>ok": "e-done" } }, "<b>Conclusion.</b> Contract tests prove LSP mechanically and keep unit tests fast and refactor-safe."],
+            const cap = (t) => [[272, 202, t]];
+            const both = { "suite>fake": "e-done", "fake>ok": "e-done" };
+            const all = { "suite>fake": "e-done", "suite>prod": "e-done", "fake>ok": "e-done", "prod>ok": "e-done" };
+            return sceneFrames(545, 212, N, E, [
+                [{ n: { suite: "n-ghost", ok: "n-ghost" }, caps: cap("two caches, one promise") }, "A fake and a real cache must behave the same. If they drift apart, unit tests pass and production fails."],
+                [{ n: { suite: "n-act" }, caps: cap("suite takes make_cache(capacity)") }, "Write the rules <b>once</b>. The suite receives a factory, so it does not know which class it is testing."],
+                [{ n: { suite: "n-act", fake: "n-act" }, e: { "suite>fake": "e-act" }, caps: cap("put a=1, b=2  ->  get: 1, 2") }, "Run it on <code>InMemoryFake</code>: put <code>a=1</code> and <code>b=2</code>, then read both back."],
+                [{ n: { suite: "n-act", fake: "n-act" }, e: { "suite>fake": "e-act" }, caps: cap("put a=99  ->  get: 99, 2") }, "Edge case: writing <code>a</code> again is an overwrite. It must <b>not</b> push out <code>b</code>."],
+                [{ n: { fake: "n-done" }, e: { "suite>fake": "e-done" }, caps: cap("fake passes") }, "The fake passes. It can run on every save, with no network and no database."],
+                [{ n: { fake: "n-done", prod: "n-act" }, e: { "suite>fake": "e-done", "suite>prod": "e-act" }, caps: cap("the same suite, no edits") }, "In CI, run exactly the same suite against the real adapter."],
+                [{ n: { fake: "n-done", prod: "n-out" }, e: { "suite>fake": "e-done", "suite>prod": "e-act" }, caps: cap("get b: expected 2, got null") }, "Suppose the adapter evicts before checking that the key exists. Overwriting <code>a</code> drops <code>b</code>, and the suite catches it."],
+                [{ n: { fake: "n-done", prod: "n-done", ok: "n-done" }, e: all, caps: cap("evict only for a NEW key") }, "Fix it: evict only when the key is new and the cache is full. Now both pass the same rules."],
+                [{ n: { fake: "n-done", prod: "n-done", ok: "n-done" }, e: all, caps: cap("asserts results, not internal calls") }, "Later you rewrite the adapter inside. The tests still pass, because they check <code>get</code> results and not which internal methods ran."],
+                [{ n: { suite: "n-done", fake: "n-done", prod: "n-done", ok: "n-done" }, e: all, caps: cap("1 suite, every implementation") }, "<b>Conclusion.</b> One contract suite run on every implementation proves they can be swapped, and keeps the fake honest."],
             ]);
         },
     };
@@ -2322,37 +2746,59 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "di") {
             if (opt === "global") {
-                return [
-                    { stage: stackHTML(rowHTML("Coupled", [{ t: "GLOBAL_COUPONS", c: "is-out" }, { t: "time.time()", c: "is-out" }])), note: "Global state leaks between tests; wall-clock time cannot simulate exact expiry boundary." },
-                    { stage: stackHTML(rowHTML("Test Expiry", [{ t: "sleep(100)?? or monkey-patch!", c: "is-out" }])), note: "Tests become slow, flaky, or coupled to private module imports." },
-                    { stage: stackHTML(rowHTML("Order Bug", [{ t: "Test 2 sees used=True from Test 1!", c: "is-out" }])), note: "Shared globals break parallel test execution." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Inject Clock, Repo & IDGen", c: "is-out" }])), note: "<b>Conclusion.</b> Hard-to-test code is a direct symptom of hidden dependencies." },
-                ];
+                const g = (used, c = "") => ["GLOBAL_COUPONS", [["SAVE10", c], [`used=${used}`, c]]];
+                return rowFrames([
+                    [[g("False"), ["expires_at", ["time.time() + 100"]]], "The coupons live in a global dict, and the function reads the real clock itself."],
+                    [[["test A", [["redeem SAVE10", "is-act"]]], g("True"), ["result", [["True", "is-done"]]]], "Test A redeems <code>SAVE10</code>. It passes, but it leaves <code>used=True</code> behind in the global dict."],
+                    [[["test B", [["redeem SAVE10", "is-act"]]], g("True", "is-out"), ["result", [["expected True, got False", "is-out"]]]], "Test B expects a fresh coupon. It gets <code>False</code> because of what test A did."],
+                    [[["B alone", [["passes", "is-done"]]], ["A then B", [["fails", "is-out"]]]], "The same test passes or fails depending on the order. Running tests in parallel makes it even less predictable."],
+                    [[["test expiry", [["need time past expires_at", "is-act"]]], ["option 1", [["sleep(100)", "is-out"]]]], "To test expiry you could wait 100 seconds. The test suite becomes very slow."],
+                    [[["option 2", [["patch time.time", "is-out"]]], ["test depends on", ["module imports", "private code"]]], "Or replace <code>time.time</code> in the test. Now the test breaks when the code imports the clock differently."],
+                    [[["wanted", [["now == expires_at", "is-act"]]], ["real clock", [["moves between lines", "is-out"]]]], "The exact boundary cannot be hit: you cannot make the real clock stop on one value."],
+                    [[["hidden inputs", [["global dict", "is-out"], ["wall clock", "is-out"]]], ["cure", [["pass them in", "is-act"]]]], "<b>Conclusion.</b> A class that is hard to test is hiding its inputs. Inject the repo, the clock and the ID generator."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Ports", [{ t: "FakeCouponRepo" }, { t: "clock() = 50", c: "is-act" }, { t: "id_gen -> R-1" }])), note: "All three external dependencies injected cleanly at construction." },
-                { stage: stackHTML(rowHTML("redeem('SAVE10')", [{ t: "50 < 100 -> (True, 'R-1')", c: "is-done" }]), rowHTML("redeem('SAVE10') #2", [{ t: "(False, 'ALREADY_USED')", c: "is-cmp" }])), note: "Valid redemption and duplicate rejection verified instantaneously." },
-                { stage: stackHTML(rowHTML("redeem('OLD')", [{ t: "50 >= 50 -> (False, 'EXPIRED')", c: "is-done" }])), note: "Exact boundary condition (<code>now == expires_at</code>) tested in 0.01ms with zero sleeps!" },
-                { stage: stackHTML(rowHTML("Result", [{ t: "100% reproducible · 0 flakes · <1ms", c: "is-done" }])), note: "<b>Conclusion.</b> Constructor injection of Clock, Repo, and IDGen turns flaky tests into instant proofs." },
-            ];
+            const repo = (s, o = "False") => ["repo", [`SAVE10 ends 100, used=${s}`, `OLD ends 50, used=${o}`]];
+            const clock = (t) => ["clock()", [t]];
+            const out = (t, c = "is-done") => ["result", [[t, c]]];
+            const call = (t) => ["call", [[t, "is-act"]]];
+            return rowFrames([
+                [[repo("False"), clock("50"), ["id_gen", ["R-1, R-2, ..."]]], "The test builds a fake repo, a clock fixed at <code>50</code> and a counting ID generator, and passes all three into the service."],
+                [[call("redeem('SAVE10')"), repo("False"), clock("50")], "<code>SAVE10</code> is found and not used. The next check is time."],
+                [[call("redeem('SAVE10')"), ["checks", [["found", "is-done"], ["not used", "is-done"], ["50 >= 100: no", "is-done"]]], clock("50")], "<code>50</code> is before <code>100</code>, so the coupon has not expired."],
+                [[call("redeem('SAVE10')"), repo("True"), out("(True, 'R-1')")], "Mark it used, save it, and return the first ID. The test knows it will be exactly <code>R-1</code>."],
+                [[call("redeem('SAVE10') again"), repo("True"), out("(False, 'ALREADY_USED')", "is-cmp")], "The second call is refused before an ID is made, so no ID is wasted."],
+                [[call("redeem('OLD')"), clock("50"), ["check", ["50 >= 50: yes"]], out("(False, 'EXPIRED')", "is-cmp")], "The exact boundary: when <code>now == expires_at</code> the coupon is already expired."],
+                [[call("redeem('OLD')"), clock("49"), repo("True", "True"), out("(True, 'R-2')")], "Set the clock to <code>49</code> and the same coupon works. Both sides of the boundary are tested with no waiting."],
+                [[call("redeem('NOPE')"), ["repo.get", ["nothing"]], out("(False, 'NOT_FOUND')", "is-cmp")], "An unknown code is the last path. Each test builds its own repo, so no test can disturb another."],
+                [[["every input", [["repo", "is-done"], ["clock", "is-done"], ["id_gen", "is-done"]]], ["test run", [["same result every time", "is-done"]]]], "<b>Conclusion.</b> When time, data and IDs are passed in, the test controls them, and it is fast and repeatable."],
+            ]);
         },
     };
 
     /* ---- 73. lld-expand-contract-api ---- */
     VIZ["lld-expand-contract-api"] = {
         title: "Expand-Contract Safe Public API Evolution Under Hyrum's Law",
-        legend: [["lg-act", "active phase"], ["lg-done", "safe state"], ["lg-out", "deprecated"]],
+        legend: [["lg-act", "active phase"], ["lg-done", "safe state"], ["lg-out", "broken"]],
         build() {
             const N = {
                 v1: { x: 20, y: 68, w: 135, h: 48, label: "1. Legacy v1", sub: "charge(cents)" },
-                v2: { x: 198, y: 68, w: 155, h: 48, label: "2. Expand + Delegate", sub: "charge() -> charge_money()" },
+                v2: { x: 192, y: 68, w: 172, h: 48, label: "2. Expand + Delegate", sub: "charge() -> charge_money()" },
                 v3: { x: 396, y: 68, w: 135, h: 48, label: "3. Contract v2", sub: "charge_money(Money)" },
             };
-            return sceneFrames(548, 165, N, [{ a: "v1", b: "v2" }, { a: "v2", b: "v3" }], [
-                [{ n: { v1: "n-act" } }, "Phase 0: Existing callers depend on <code>charge(cents)</code> (Hyrum's Law forbids sudden breaking deletes)."],
-                [{ n: { v1: "n-idle", v2: "n-act" }, e: { "v1>v2": "e-act" } }, "<b>Expand:</b> add <code>charge_money(Money)</code> and make legacy <code>charge(cents)</code> delegate to it + count deprecations."],
-                [{ n: { v2: "n-done" } }, "<b>Migrate:</b> callers switch gradually with zero downtime while logic lives in ONE single place."],
-                [{ n: { v1: "n-ghost", v2: "n-done", v3: "n-done" }, e: { "v2>v3": "e-done" } }, "<b>Conclusion.</b> <b>Contract:</b> delete legacy <code>charge()</code> safely only once deprecation counter hits zero."],
+            const cap = (a, b) => [[274, 26, a], [274, 164, b]];
+            const e1 = { "v1>v2": "e-act" };
+            const d1 = { "v1>v2": "e-done" };
+            return sceneFrames(548, 176, N, [{ a: "v1", b: "v2" }, { a: "v2", b: "v3" }], [
+                [{ n: { v1: "n-act", v2: "n-ghost", v3: "n-ghost" }, caps: cap("callers on old API: 3", "you want to pass Money, not cents") }, "Three callers use <code>charge(cents)</code>. You want a method that takes <code>Money</code> (amount and currency)."],
+                [{ n: { v1: "n-out", v2: "n-ghost", v3: "n-ghost" }, caps: cap("callers broken: 3", "rename in one commit") }, "The naive way is to change the method in one step. All three callers break at once, including ones you do not control."],
+                [{ n: { v1: "n-idle", v2: "n-act", v3: "n-ghost" }, e: e1, caps: cap("callers broken: 0", "Phase 1: Expand") }, "<b>Expand:</b> add <code>charge_money(Money)</code> next to the old method. Nothing that worked before changes."],
+                [{ n: { v2: "n-act", v3: "n-ghost" }, e: e1, caps: cap("charge(500) -> CHARGED:500:USD", "legacy_calls = 1") }, "The old method now builds <code>Money(500, \"USD\")</code>, calls the new one and counts the call. The charging logic exists once."],
+                [{ n: { v2: "n-done", v3: "n-ghost" }, e: d1, caps: cap("charge_money(500 EUR) -> CHARGED:500:EUR", "legacy_calls = 1") }, "New code calls <code>charge_money</code> directly and can use other currencies. That call does not raise the legacy count."],
+                [{ n: { v1: "n-act", v2: "n-done", v3: "n-ghost" }, e: d1, caps: cap("callers on old API: 2", "Phase 2: Migrate") }, "<b>Migrate:</b> move one caller, release it and watch. If something is wrong, move that caller back."],
+                [{ n: { v1: "n-idle", v2: "n-done", v3: "n-ghost" }, e: d1, caps: cap("callers on old API: 0", "no new legacy calls for the whole window") }, "Move the rest. Wait until the counter has stopped rising long enough to be sure that nobody still calls the old method."],
+                [{ n: { v1: "n-ghost", v2: "n-done", v3: "n-act" }, e: { "v2>v3": "e-act" }, caps: cap("callers broken: 0", "Phase 3: Contract") }, "<b>Contract:</b> delete <code>charge()</code>. Only the new method is left."],
+                [{ n: { v1: "n-ghost", v2: "n-done", v3: "n-done" }, e: { "v2>v3": "e-done" }, caps: cap("expand -> migrate -> contract", "every step can ship on its own") }, "<b>Conclusion.</b> Add first, move callers next, remove last. Remove only when the numbers show that nobody uses the old method."],
             ]);
         },
     };
@@ -2360,54 +2806,91 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 74. q-refactor-feature-envy ---- */
     VIZ["q-refactor-feature-envy"] = {
         title: "Refactoring Feature Envy & Shotgun Surgery into ShippingPolicy",
-        legend: [["lg-act", "single policy"], ["lg-done", "clean"], ["lg-out", "duplicated rule"]],
+        legend: [["lg-act", "changing now"], ["lg-done", "clean"], ["lg-out", "problem"]],
         options: [
             { value: "clean", label: "Order + Single ShippingPolicy" },
             { value: "envy", label: "Feature Envy + Duplicated Math" },
         ],
         build(opt = "clean") {
             if (opt === "envy") {
-                return [
-                    { stage: stackHTML(rowHTML("Checkout", [{ t: "order.customer.address.country == 'US' ? 500 : 2000", c: "is-out" }]), rowHTML("Invoice", [{ t: "order.customer.address.country == 'US' ? 500 : 2000", c: "is-out" }])), note: "Train-wreck Law of Demeter violation + duplicated shipping logic across 2 modules!" },
-                    { stage: stackHTML(rowHTML("Rate Change", [{ t: "Add CA=1200 -> Shotgun Surgery!", c: "is-out" }])), note: "Editing one place and forgetting the other makes invoice disagree with checkout!" },
-                    { stage: stackHTML(rowHTML("Smells", [{ t: "Feature Envy + Shotgun Surgery", c: "is-out" }])), note: "Two classic Fowler smells working together to create silent billing bugs." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Centralize knowledge into one expert", c: "is-out" }])), note: "<b>Conclusion.</b> Move shared domain rules to one authoritative owner." },
-                ];
+                const reach = "order.customer.address.country";
+                const rule = "US ? 500 : 2000";
+                const both = (a, b, ca = "", cb = "") => [["Checkout rule", [[a, ca]]], ["Invoice rule", [[b, cb]]]];
+                return rowFrames([
+                    [[["Order", ["subtotal=3000", "customer > address > country=UK"]], ...both(rule, rule)], "Checkout and invoice each dig into the order and each keep their own copy of the shipping rule."],
+                    [[["Checkout reads", [[reach, "is-act"]]], ["total", [["3000 + 2000 = 5000", "is-cmp"]]]], "Checkout goes three objects deep. It is more interested in the order's data than in its own, which is <b>Feature Envy</b>."],
+                    [[["Invoice reads", [[reach, "is-act"]]], ["prints", [["sub=3000,ship=2000", "is-cmp"]]]], "The invoice does the same walk and the same maths. For now the two agree."],
+                    [[["New rule", [["CA ships for 1200", "is-act"]]], ...both("US 500, CA 1200, else 2000", rule, "is-act", "is-cmp")], "A new rate arrives. Someone edits the checkout code."],
+                    [[...both("US 500, CA 1200, else 2000", rule, "is-done", "is-out")], "The invoice copy is forgotten. No error appears, because both pieces of code still run."],
+                    [[["CA order, 3000", ["same order"]], ["Checkout total", [["4200", "is-cmp"]]], ["Invoice ship", [["2000, expected 1200", "is-out"]]]], "The customer pays <code>4200</code> but the invoice says shipping was <code>2000</code>."],
+                    [[["Address moves", [["country now under order.ship_to", "is-act"]]], ["Breaks", [["Checkout", "is-out"], ["Invoice", "is-out"]]]], "Both callers also know the layout of the address, so a change there breaks both."],
+                    [[["One change", [["many files to edit", "is-out"]]], ["Smells", [["Feature Envy", "is-out"], ["Shotgun Surgery", "is-out"]]]], "<b>Conclusion.</b> A rule copied into its callers will drift apart. Give the rule one owner."],
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Order", [{ t: "destination_country() -> 'UK'", c: "is-done" }]), rowHTML("ShippingPolicy", [{ t: "RATES = {US:500, CA:1200, default:2000}", c: "is-act" }])), note: "<code>Order</code> hides nested address layout (Law of Demeter); <code>ShippingPolicy</code> owns all rates." },
-                { stage: stackHTML(rowHTML("Checkout", [{ t: "3000 + policy.fee_for(order) = 5000", c: "is-done" }]), rowHTML("Invoice", [{ t: "sub=3000, ship=2000", c: "is-done" }])), note: "Both callers ask the exact same authoritative policy." },
-                { stage: stackHTML(rowHTML("Add JP=1800", [{ t: "1 line added to ShippingPolicy.RATES", c: "is-done" }])), note: "Checkout and Invoice stay 100% synchronized automatically." },
-                { stage: stackHTML(rowHTML("Outcome", [{ t: "Zero Feature Envy · Zero Shotgun Surgery", c: "is-done" }])), note: "<b>Conclusion.</b> Small, behavior-preserving refactors eliminate duplication cleanly." },
-            ];
+            const rates = (c) => ["ShippingPolicy", [["US 500, CA 1200, else 2000", c]]];
+            const out = (label, v, c = "is-done") => [label, [[v, c]]];
+            return rowFrames([
+                [[out("before: total", "5000", "is-cmp"), out("before: invoice", "sub=3000,ship=2000", "is-cmp")], "Before moving any code, write tests that record what a UK order of <code>3000</code> gives today."],
+                [[["Order", [["destination_country() -> 'UK'", "is-act"]]]], "Step 1: give <code>Order</code> one method for the country. Callers no longer need to know how the address is stored."],
+                [[["Order", ["destination_country()"]], rates("is-act")], "Step 2: put the rates in one <code>ShippingPolicy</code> with a <code>fee_for(order)</code> method."],
+                [[rates("is-done"), ["Checkout", [["3000 + fee_for(order)", "is-act"]]], out("total", "3000 + 2000 = 5000")], "Step 3: checkout asks the policy. <code>UK</code> is not listed, so it gets the default <code>2000</code>."],
+                [[rates("is-done"), ["Invoice", [["ship = fee_for(order)", "is-act"]]], out("prints", "sub=3000,ship=2000")], "Step 4: the invoice asks the same policy, and its own copy of the rule is deleted."],
+                [[out("after: total", "5000"), out("after: invoice", "sub=3000,ship=2000")], "The recorded tests still pass for the UK order, so this refactor did not change what that caller sees."],
+                [[["New rule", [["JP ships for 1800", "is-act"]]], ["Edit", [["1 line in RATES", "is-done"]]]], "Now a new rate is one line in one class."],
+                [[["JP order, 3000", ["same order"]], out("Checkout total", "4800"), out("Invoice ship", "1800")], "Checkout and invoice both use it, so they cannot disagree."],
+                [[["Order", [["knows its country", "is-done"]]], ["ShippingPolicy", [["knows the rates", "is-done"]]]], "<b>Conclusion.</b> Move each piece of knowledge to the one class that owns it, in small steps that keep behaviour the same."],
+            ]);
         },
     };
 
     /* ---- 75. lld-archetype-router ---- */
     VIZ["lld-archetype-router"] = {
         title: "LLD Problem-Solving Router: 7 Archetypes -> Core Blueprint",
-        legend: [["lg-act", "signal"], ["lg-done", "blueprint"]],
+        legend: [["lg-act", "words to listen for"], ["lg-done", "what to reach for"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("1. Lifecycle / FSM", [{ t: "Vending, Order, Breaker", c: "is-act" }, { t: "-> State Pattern + Atomic Checks", c: "is-done" }]), rowHTML("2. Resource Pools", [{ t: "Parking, Locker", c: "is-act" }, { t: "-> Typed Heaps + Allocation Strategy", c: "is-done" }])), note: "Archetypes 1–2: explicit transition tables and per-size indexed pools." },
-                { stage: stackHTML(rowHTML("3. Booking / Intervals", [{ t: "Movie, Hotel, Car", c: "is-act" }, { t: "-> [start,end) + TTL Hold + Canonical Locks", c: "is-done" }]), rowHTML("4. Spatial Dispatch", [{ t: "Uber, Elevator", c: "is-act" }, { t: "-> Grid / LOOK Heaps + Atomic Claim", c: "is-done" }])), note: "Archetypes 3–4: time/space indexes paired with contention-safe leases." },
-                { stage: stackHTML(rowHTML("5. Financial / Ledger", [{ t: "Wallet, Splitwise, ATM", c: "is-act" }, { t: "-> Integer Cents + Double-Entry + Idempotency", c: "is-done" }]), rowHTML("6. Infra Libraries", [{ t: "Cache, RateLimit, Log, Sched", c: "is-act" }, { t: "-> O(1)/O(log N) DS + Striping + Backpressure", c: "is-done" }])), note: "Archetypes 5–6: strict accounting invariants and high-throughput concurrency." },
-                { stage: stackHTML(rowHTML("7. Rules / Trees / Undo", [{ t: "Chess, FS, Promo, Editor", c: "is-act" }, { t: "-> Composite + Spec + Two-Stage + Command", c: "is-done" }])), note: "<b>Conclusion.</b> Classify any unseen LLD prompt into 1–2 archetypes first, then assemble the proven invariants and seams." },
+            const step = (family, words, egs, reach, note) => [
+                [
+                    ["Family", [[family, ""]]],
+                    ["You hear", words.map((w) => [w, "is-act"])],
+                    ["Examples", egs],
+                    ["Reach for", reach.map((r) => [r, "is-done"])],
+                ],
+                note,
             ];
+            return rowFrames([
+                [[["New prompt", [["which family is it?", "is-act"]]], ["Families", ["Lifecycle", "Pools", "Booking", "Dispatch", "Money", "Infra", "Rules"]]], "Do not start with classes. First read the prompt and pick one or two of seven families from the words it uses."],
+                step("1. Lifecycle / state machine", ["states", "cancel only before X"], ["Vending", "Order", "Circuit breaker"], ["State pattern or table", "check before change"], "Rules about <b>which action is allowed now</b> point to explicit states and transitions."),
+                step("2. Resource pools", ["typed slots", "nearest / smallest fit"], ["Parking lot", "Locker", "Connection pool"], ["free pool per type", "allocation strategy"], "Handing out a limited set of things points to an index of free items and a pluggable choice rule."),
+                step("3. Booking / intervals", ["no double booking", "hold for 5 min"], ["Movie seats", "Hotel", "Meeting room"], ["[start, end) intervals", "hold with TTL", "ordered locks"], "Buyers competing for a time or a seat point to holds that expire and locks taken in one fixed order."),
+                step("4. Spatial dispatch", ["moving agents", "pick the best one"], ["Ride hailing", "Elevator", "Courier"], ["grid or two heaps", "atomic claim"], "Moving workers point to a location or direction index, and a claim that only one request can win."),
+                step("5. Money and ledgers", ["never lose a cent", "safe retries"], ["Wallet", "Splitwise", "Payments"], ["integer cents", "double entry", "idempotency key"], "Money points to whole cents, records that balance to zero and keys that make a retry harmless."),
+                step("6. Infrastructure libraries", ["O(1)", "memory cap", "backpressure"], ["LRU cache", "Rate limiter", "Scheduler"], ["map + list or heap", "lock striping", "bounded queue"], "Speed and memory limits point to the right data structure and a clear rule for overload."),
+                step("7. Rules, trees, history", ["AND / OR / NOT", "nested", "undo"], ["Chess", "File system", "Editor"], ["Composite", "Specification", "Command"], "Combining rules, nesting and undo point to these three patterns."),
+                [[["Method", ["spot the words", "pick 1-2 families", "list the invariants", "add seams only where things change"]]], "<b>Conclusion.</b> Classify an unknown prompt first. The family then suggests the data structures, the locking and the extension points."],
+            ]);
         },
     };
 
     /* ---- 76. lld-mental-models-gallery ---- */
     VIZ["lld-mental-models-gallery"] = {
         title: "6 Scratchpad Visualisations & Their Core Invariants",
-        legend: [["lg-act", "visual lens"], ["lg-done", "invariant to watch"]],
+        legend: [["lg-act", "what to draw"], ["lg-done", "invariant to watch"], ["lg-cmp", "when a requirement changes"]],
         build() {
-            return [
-                { stage: stackHTML(rowHTML("1. Secret-Box", [{ t: "Tall deep modules", c: "is-act" }, { t: "Invariant: 1 secret = 1 box", c: "is-done" }]), rowHTML("2. Aggregate Vault", [{ t: "Dashed perimeter + 1 door", c: "is-act" }, { t: "Invariant: 0 direct child mutation", c: "is-done" }])), note: "Draw #1 and #2 to check modularity and DDD consistency boundaries." },
-                { stage: stackHTML(rowHTML("3. State Interlock", [{ t: "Circles + guarded arrows", c: "is-act" }, { t: "Invariant: missing arrow = illegal", c: "is-done" }]), rowHTML("4. Contention Timeline", [{ t: "2 lifelines + lock brackets", c: "is-act" }, { t: "Invariant: 0 overlapping locks / cycles", c: "is-done" }])), note: "Draw #3 and #4 to catch lifecycle bugs and race conditions before writing code." },
-                { stage: stackHTML(rowHTML("5. Pointer / Index Map", [{ t: "Hash -> DLL / Heap / Grid", c: "is-act" }, { t: "Invariant: primary + index updated together", c: "is-done" }]), rowHTML("6. Dependency Compass", [{ t: "Concentric Hexagonal rings", c: "is-act" }, { t: "Invariant: all imports point inward", c: "is-done" }])), note: "Draw #5 and #6 to verify Big-O latency and clean testability boundaries." },
-                { stage: stackHTML(rowHTML("Workflow", [{ t: "Stuck? Sketch the matching visual model for 60 seconds!", c: "is-done" }])), note: "<b>Conclusion.</b> Holding the right visual picture and its single invariant makes complex LLD choices obvious." },
+            const step = (name, draw, inv, shift, note) => [
+                [["Picture", [name]], ["Draw", [[draw, "is-act"]]], ["Must stay true", [[inv, "is-done"]]], ["If it changes", [[shift, "is-cmp"]]]],
+                note,
             ];
+            return rowFrames([
+                [[["Stuck on a design?", [["sketch for 60 seconds", "is-act"]]], ["6 pictures", ["Secret box", "Vault", "States", "Timeline", "Index map", "Compass"]]], "There are six quick sketches. Each one has a single rule to check while you draw it."],
+                step("1. Secret box", "tall boxes, one secret each", "one decision in one box", "3 boxes turn red: merge the secret", "Draw modules and who knows which secret. It shows leaked knowledge."),
+                step("2. Aggregate vault", "dashed wall with one door", "no arrow to a child", "too much contention: split the vault", "Draw what must change together. Outsiders go through the root only."),
+                step("3. State graph", "circles and guarded arrows", "a missing arrow is forbidden", "late payment: add HELD with timeout", "Draw the life of one object. It shows illegal moves and missing exits."),
+                step("4. Contention timeline", "two threads, lock brackets", "critical sections never overlap", "slow call inside a lock: move it out", "Draw two threads side by side over time. It shows races and deadlocks."),
+                step("5. Pointer / index map", "hash map into list or heap", "data and index change together", "LRU to LFU: add frequency buckets", "Draw the structures that answer the hot query. It shows the real cost of each operation."),
+                step("6. Dependency compass", "core inside, adapters outside", "imports point inward only", "new client: add one outer adapter", "Draw rings with the business rules in the middle. It shows what can be tested without a database."),
+                [[["Symptom", ["spread edits", "bad state", "race", "slow", "hard to test"]], ["Sketch", ["secret box", "state graph", "timeline", "index map", "compass"]]], "Pick the sketch from the symptom. The two rows line up from left to right."],
+                [[["Habit", [["one picture, one rule", "is-done"]]]], "<b>Conclusion.</b> Sketch before you code and check the one rule of that picture. Most design bugs become visible there."],
+            ]);
         },
     };
 });
@@ -2534,12 +3017,18 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-act", "just inserted"], ["lg-done", "same on both screens"], ["lg-out", "wrong place"]],
         build() {
             const text = (label, chars, marks = {}) => rowHTML(label, cellsHTML(chars.split(""), marks));
+            const two = (a, am, b, bm, note) => ({ stage: stackHTML(text("Ana", a, am), text("Ben", b, bm)), note });
             return [
-                { stage: stackHTML(text("Ana", "abc"), text("Ben", "abc")), note: "Both start with <code>abc</code>. Ana will insert X at 1. At the same moment Ben will insert Y at 2." },
-                { stage: stackHTML(text("Ana", "aXbc", { 1: "is-active" }), text("Ben", "abYc", { 2: "is-active" })), note: "Each one sees their own change at once. Now the two edits cross on the network." },
-                { stage: stackHTML(text("Ana", "aXYbc", { 2: "is-out" }), text("Ben", "aXbYc", { 1: "is-active" })), note: "Applied as sent, Y lands at 2 on Ana's screen, which is before the <code>b</code>. The screens now differ." },
-                { stage: stackHTML(rowHTML("Ben's edit", [{ t: "insert Y at 2" }, { t: "X is before it: +1", c: "is-act" }, { t: "insert Y at 3", c: "is-done" }])), note: "So Ana's side transforms the edit first. Her X sits before position 2, and it pushed everything one place to the right." },
-                { stage: stackHTML(text("Ana", "aXbYc", { 1: "is-done", 3: "is-done" }), text("Ben", "aXbYc", { 1: "is-done", 3: "is-done" })), note: "<b>Conclusion.</b> After the transform both screens show <code>aXbYc</code>. Ben's side needed no shift, because Y comes after X." },
+                two("abc", {}, "abc", {}, "Both screens start with <code>abc</code>. Positions count from 0."),
+                two("aXbc", { 1: "is-active" }, "abYc", { 2: "is-active" }, "At the same moment Ana inserts <code>X</code> at 1 and Ben inserts <code>Y</code> at 2. Each sees their own change at once."),
+                { stage: stackHTML(rowHTML("Ana sends", [{ t: "insert X at 1", c: "is-act" }]), rowHTML("Ben sends", [{ t: "insert Y at 2", c: "is-act" }])), note: "The two edits cross on the network. Each position was chosen while looking at <code>abc</code>." },
+                two("aXYbc", { 2: "is-out" }, "abYc", { 2: "is-active" }, "Apply Ben's edit as sent on Ana's screen: <code>Y</code> goes to position 2, which is now before the <code>b</code>."),
+                two("aXYbc", { 2: "is-out" }, "aXbYc", { 1: "is-active" }, "Apply Ana's edit as sent on Ben's screen and you get <code>aXbYc</code>. The two screens now differ."),
+                { stage: stackHTML(rowHTML("On Ana's side", [{ t: "Ben: insert Y at 2" }]), rowHTML("Already applied", [{ t: "X at 1 (before 2)", c: "is-act" }]), rowHTML("Transformed", [{ t: "insert Y at 2 + 1 = 3", c: "is-done" }])), note: "<b>Transform</b> an incoming edit first. <code>X</code> was inserted before position 2, so everything there moved right by 1." },
+                two("aXbYc", { 3: "is-done" }, "abYc", {}, "Ana applies <code>Y</code> at 3 and gets <code>aXbYc</code>: Y is after the <code>b</code>, where Ben meant it."),
+                two("aXbYc", { 1: "is-done", 3: "is-done" }, "aXbYc", { 1: "is-done", 3: "is-done" }, "On Ben's side <code>Y</code> at 2 is not before position 1, so <code>X</code> at 1 needs no shift. Both screens match."),
+                { stage: stackHTML(rowHTML("Tie: both at 1", [{ t: "ana < ben, so X goes first", c: "is-act" }]), text("Ana", "aXYbc", { 1: "is-done", 2: "is-done" }), text("Ben", "aXYbc", { 1: "is-done", 2: "is-done" })), note: "If both insert at the same position, a fixed rule (the user name) decides who goes first. Both screens show <code>aXYbc</code>." },
+                { stage: stackHTML(rowHTML("Rule", [{ t: "shift by what was applied before you", c: "is-done" }]), rowHTML("Harder cases", [{ t: "deletes" }, { t: "3+ users" }])), note: "<b>Conclusion.</b> Transform each incoming edit against what has already happened, with a fixed tie rule, and both copies end up the same." },
             ];
         },
     };
@@ -2547,7 +3036,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 82. q-spreadsheet-recalc ---- */
     VIZ["q-spreadsheet-recalc"] = {
         title: "Spreadsheet Cells Form a Graph",
-        legend: [["lg-act", "changed"], ["lg-done", "up to date"], ["lg-out", "refused"]],
+        legend: [["lg-act", "working on now"], ["lg-done", "up to date"], ["lg-out", "refused"]],
         build() {
             const N = {
                 a: { x: 20, y: 70, w: 110, h: 44, label: "A1" },
@@ -2557,12 +3046,19 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const E = [{ a: "a", b: "b" }, { a: "b", b: "c" }, { a: "a", b: "c" }];
             const back = [...E, { a: "c", b: "a", off: -16, dash: true, state: "e-act" }];
             const f = (edges, st, note) => ({ stage: scene(550, 150, N, edges, st), note });
+            const done = { a: "n-done", b: "n-done", c: "n-done" };
+            const v5 = { a: "5", b: "15", c: "20" };
             return [
-                f(E, { n: { a: "n-done", b: "n-done", c: "n-done" }, sub: { a: "2", b: "12", c: "14" } }, "An arrow means \"is used by\". C1 needs both A1 and B1."),
-                f(E, { n: { a: "n-act" }, sub: { a: "5", b: "12 (old)", c: "14 (old)" } }, "A1 changes from 2 to 5. Everything that the arrows reach from A1 is now out of date."),
-                f(E, { n: { a: "n-done", b: "n-act" }, e: { "a>b": "e-act" }, sub: { a: "5", b: "15", c: "14 (old)" } }, "B1 must be calculated before C1, because C1 uses it."),
-                f(E, { n: { a: "n-done", b: "n-done", c: "n-act" }, e: { "b>c": "e-act", "a>c": "e-act" }, sub: { a: "5", b: "15", c: "20" } }, "Now C1: 5 + 15 = 20."),
-                f(back, { n: { a: "n-out", c: "n-out" }, sub: { a: "= C1+1 ?", b: "15", c: "20" } }, "<b>Conclusion.</b> A1 = C1+1 would close a circle: A1 needs C1, and C1 needs A1. The search finds this before saving, so the sheet stays as it was."),
+                f(E, { n: { a: "n-act", b: "n-ghost", c: "n-ghost" }, sub: { a: "2" } }, "<code>set(\"A1\", 2)</code> stores a plain number."),
+                f(E, { n: { a: "n-done", b: "n-act", c: "n-ghost" }, e: { "a>b": "e-act" }, sub: { a: "2", b: "formula" } }, "<code>set(\"B1\", \"=A1+10\")</code>. An arrow means \"is used by\": B1 uses A1."),
+                f(E, { n: { a: "n-done", b: "n-done", c: "n-act" }, e: { "a>c": "e-act", "b>c": "e-act" }, sub: { a: "2", b: "formula", c: "formula" } }, "<code>set(\"C1\", \"=A1+B1\")</code>. C1 needs both A1 and B1. Only the formulas are stored."),
+                f(E, { n: done, sub: { a: "2", b: "2+10 = 12", c: "2+12 = 14" } }, "<code>get(\"C1\")</code> follows the arrows backwards, works out B1 on the way and returns <code>14</code>."),
+                f(E, { n: { a: "n-act", b: "n-idle", c: "n-idle" }, sub: { a: "5", b: "was 12", c: "was 14" } }, "A1 changes from 2 to 5. Every cell that the arrows reach from A1 now has a new value."),
+                f(E, { n: { a: "n-done", b: "n-act", c: "n-idle" }, e: { "a>b": "e-act" }, sub: { a: "5", b: "5+10 = 15", c: "waiting" } }, "C1 is asked again. It needs B1 first, so B1 is calculated: <code>15</code>."),
+                f(E, { n: { a: "n-done", b: "n-done", c: "n-act" }, e: { "b>c": "e-act", "a>c": "e-act" }, sub: v5 }, "Now C1 is <code>5 + 15 = 20</code>."),
+                f(back, { n: { a: "n-act", c: "n-act" }, sub: { a: "= C1+1 ?", b: "15", c: "20" } }, "Now try <code>set(\"A1\", \"=C1+1\")</code>. Before saving, search from C1: does it reach A1?"),
+                f(back, { n: { a: "n-out", c: "n-out" }, e: { "a>c": "e-act" }, sub: { a: "= C1+1 ?", b: "15", c: "20" } }, "C1 uses A1, so the answer is yes. A1 would need C1 and C1 would need A1, a circle with no end. The edit is refused."),
+                f(E, { n: done, sub: v5 }, "<b>Conclusion.</b> Treat cells as a graph: work out what a cell needs first, and check for a cycle before saving, so a refused edit changes nothing."),
             ];
         },
     };
@@ -2606,20 +3102,65 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 84. q-meeting-rooms ---- */
     VIZ["q-meeting-rooms"] = {
         title: "Meeting Rooms: Reuse the Room That Frees Up First",
-        legend: [["lg-act", "being placed"], ["lg-done", "placed"]],
+        legend: [["lg-act", "being placed"], ["lg-done", "placed"], ["lg-cmp", "top of heap"]],
         build() {
             const ticks = [9, 10, 11, 12, 13].map((h) => ({ at: (h - 9) / 4, label: `${h}:00` }));
             const slot = (s, e, label, state) => ({ at: (s - 9) / 4, width: (e - s) / 4, label, state });
-            const f = (r1, r2, now, note) => ({ stage: timelineHTML(540, [{ label: "Room 1", marks: r1 }, { label: "Room 2", marks: r2 }], ticks, (now - 9) / 4), note });
+            const f = (r1, r2, now, heap, note) => ({
+                stage: stackHTML(timelineHTML(540, [{ label: "Room 1", marks: r1 }, { label: "Room 2", marks: r2 }], ticks, (now - 9) / 4), stackHTML(rowHTML("busy heap (end, room)", heap.map((c) => ({ t: c[0], c: c[1] }))))),
+                note,
+            });
             const A = slot(9, 10, "standup", "n-done");
             const B = slot(9, 12, "design", "n-done");
             const C = slot(10, 11, "1:1", "n-done");
+            const D = slot(11, 13, "review", "n-done");
             return [
-                f([slot(9, 10, "standup", "n-act")], [], 9, "Go through the meetings by start time. The stand-up opens room 1."),
-                f([A], [slot(9, 12, "design", "n-act")], 9, "Design also starts at 9. Room 1 is busy until 10, so open room 2."),
-                f([A, slot(10, 11, "1:1", "n-act")], [B], 10, "The 1:1 starts at 10. The earliest end is 10 (room 1), and <code>[9,10)</code> does not touch <code>[10,11)</code>. Reuse room 1."),
-                f([A, C, slot(11, 13, "review", "n-act")], [B], 11, "The review starts at 11. Room 1 is free again at 11, so reuse it."),
-                f([A, C, slot(11, 13, "review", "n-done")], [B], 13, "<b>Conclusion.</b> Two rooms are enough. The heap only ever has to answer one question: which room is free first?"),
+                f([], [], 9, [["empty"]], "Sort the meetings by start time: stand-up 9-10, design 9-12, 1:1 10-11, review 11-13. The heap of busy rooms is empty."),
+                f([slot(9, 10, "standup", "n-act")], [], 9, [["(10, room 1)", "is-act"]], "The stand-up finds no busy room, so it opens room 1 and pushes end time <code>10</code>."),
+                f([A], [slot(9, 12, "design", "n-act")], 9, [["(10, room 1)", "is-cmp"]], "Design starts at 9. The earliest end is <code>10</code>, and <code>10 &lt;= 9</code> is false. Every room is busy."),
+                f([A], [B], 9, [["(10, room 1)", "is-cmp"], ["(12, room 2)", "is-act"]], "So open room 2. The smallest end stays on top of the heap."),
+                f([A, slot(10, 11, "1:1", "n-act")], [B], 10, [["(10, room 1)", "is-cmp"], ["(12, room 2)"]], "The 1:1 starts at 10. <code>10 &lt;= 10</code> is true: <code>[9,10)</code> and <code>[10,11)</code> only touch. Pop room 1."),
+                f([A, C], [B], 10, [["(11, room 1)", "is-act"], ["(12, room 2)"]], "Room 1 is reused and pushed back with its new end, <code>11</code>. The room count stays <code>2</code>."),
+                f([A, C, slot(11, 13, "review", "n-act")], [B], 11, [["(11, room 1)", "is-cmp"], ["(12, room 2)"]], "The review starts at 11. The top ends at <code>11</code>, so room 1 is free again."),
+                f([A, C, D], [B], 11, [["(12, room 2)"], ["(13, room 1)", "is-act"]], "Push <code>(13, room 1)</code>. Now room 2 is on top because it frees up first."),
+                f([A, C, D], [B], 13, [["2 rooms", "is-done"]], "<b>Conclusion.</b> Two rooms are enough. The heap only has to answer one question: which room is free first?"),
+            ];
+        },
+    };
+
+    /* ---- lld-locker-session-45 ---- */
+    VIZ["lld-locker-session-45"] = {
+        title: "A 45-Minute Session: Design Amazon Locker",
+        legend: [["lg-act", "added in this step"], ["lg-done", "settled earlier"]],
+        build() {
+            const rows = [
+                ["Scope", ["sizes?", "how long stored?", "one parcel each?", "no payments, no courier app"]],
+                ["Rules", ["1 parcel per locker", "code opens 1 locker, once", "code dies after 3 days"]],
+                ["Design", ["LockerBank", "clock + code generator passed in", "locker choice in 1 method"]],
+                ["Running code", ["store()", "collect()", "expiry"]],
+                ["Attacks", ["2 couriers: 1 lock", "guessing: limit tries", "same code: check first"]],
+                ["Twist", ["pick a location", "LockerNetwork"]],
+            ];
+            /* have[i] = chips of row i shown so far; before[i] = how many were there in the previous step */
+            let before = [0, 0, 0, 0, 0, 0];
+            const step = (minute, have, note) => {
+                const table = [["Minute", [[minute, "is-act"]]]].concat(rows.map(([label, chips], i) => [
+                    label,
+                    have[i] ? chips.slice(0, have[i]).map((c, k) => [c, k < before[i] ? "is-done" : "is-act"]) : [["not yet", "is-ghost"]],
+                ]));
+                before = have;
+                return { stage: stackHTML(...table.map(([label, chips]) => rowHTML(label, chips.map(([t, c]) => ({ t, c }))))), note };
+            };
+            return [
+                step("0", [0, 0, 0, 0, 0, 0], "The prompt is only <em>Design Amazon Locker</em>. A strong candidate does not start with classes. Watch what gets added in each time box."),
+                step("0-5", [4, 0, 0, 0, 0, 0], "<b>Ask and decide.</b> Do lockers have sizes? How long may a parcel stay? One parcel per locker? Payments and the courier app are left out, and the interviewer agrees."),
+                step("5-8", [4, 3, 0, 0, 0, 0], "<b>Say the rules that must hold.</b> A locker holds at most one parcel, a code opens exactly one locker once, and it stops working after <code>3</code> days."),
+                step("8-12", [4, 3, 3, 0, 0, 0], "<b>Sketch and name what will change.</b> <code>LockerBank</code> owns lockers and codes. The clock and code generator come from outside. Locker choice stays in one method."),
+                step("12-30", [4, 3, 3, 2, 0, 0], "<b>Main path first.</b> Write <code>store</code>, then <code>collect</code>, and run them. There is now a working answer to show."),
+                step("12-30", [4, 3, 3, 3, 0, 0], "Only now add <b>expiry</b>. The code is run again, so it works at every point in the session."),
+                step("30-38", [4, 3, 3, 3, 3, 0], "<b>Attack your own design.</b> One lock around <code>store</code> because the work inside is tiny, a limit on code attempts, and a check before a code is handed out."),
+                step("38-45", [4, 3, 3, 3, 3, 2], "<b>Take the twist.</b> Customers want to pick a location. A <code>LockerNetwork</code> holds many <code>LockerBank</code>s and chooses one. Nothing inside <code>LockerBank</code> changes."),
+                step("45", [4, 3, 3, 3, 3, 2], "<b>Conclusion.</b> Ask, state the rules, sketch, run the main path, then attack it and extend it. Running code at minute <code>30</code> is what leaves time for the twist."),
             ];
         },
     };

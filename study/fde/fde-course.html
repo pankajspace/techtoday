@@ -1301,6 +1301,7 @@ for (const c of cases) console.log(`${c.claimId}: ${routeDecision(c)}`);
 // C-104: HUMAN_QUEUE: missing evidence or abstained
 </code></pre></div>
     </div>
+<div class="viz" data-viz="hitl-routing"></div>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — turns review into compounding data</b>Every human override with a reason code becomes a high-value eval case and sharpens the autonomy threshold.</li>
     <li class="is-bad"><b>Weakness — rubber-stamping hides drift</b>If reviewers approve 99% of proposals in under two seconds without reading citations, your human-in-the-loop is theatre.</li>
@@ -2415,6 +2416,7 @@ export async function answer(task) {
 }
 </code></pre></div>
     </div>
+<div class="viz" data-viz="reasoning-router"></div>
 <div class="callout callout-warn">
     <p>Two operational traps. First, hidden reasoning tokens are billed as output but not shown (some providers return a short summary instead), so your token accounting must read the provider's usage fields rather than counting the response — teams routinely under-forecast by 5× this way. Second, you usually cannot see the chain of thought, so “show your working” as an audit control does not work here; if the customer needs a reviewable rationale, ask for a structured justification in the <em>answer</em>, and evaluate that.</p>
 </div>
@@ -2975,6 +2977,7 @@ export class Session {
 }
 </code></pre></div>
     </div>
+<div class="viz" data-viz="session-state"></div>
 <h3 id="21-4-prompts-are-code">21.4 Prompts are code<a class="headerlink" href="#21-4-prompts-are-code" title="Permanent link">#</a></h3>
 <p>Keep prompts in files, not string literals. Give each one a semantic version. Record the version with every trace, so that when accuracy moves you can correlate it with a deploy. Run the golden set (§32) in CI against every change. This sounds bureaucratic until the first time a customer asks “what changed on Tuesday?” and you can answer in thirty seconds.</p>
 <div class="callout callout-warn">
@@ -3201,6 +3204,7 @@ extract.failure      rate 0.04%  ← these go to a human queue, not /dev/null
 
 A repair rate that jumps after a model version change is one of the
 earliest and cheapest drift signals you will get. Alert on it.</div>
+<div class="viz" data-viz="repair-attempts"></div>
 <div class="callout callout-key">
     <p>Repair rate and schema-failure rate are two of the four metrics worth putting on the wall from day one (the others are retrieval hit rate and human-override rate). They need no labelled data, they move before quality does, and a customer's ops lead can understand all four without a tutorial.</p>
 </div>
@@ -3433,6 +3437,7 @@ const toMessage = (call, settled) =&gt; ({
 });
 </code></pre></div>
     </div>
+<div class="viz" data-viz="tool-run"></div>
 <div class="callout callout-warn">
     <p>Hallucinated tool calls are normal, not exceptional: a name that does not exist, an argument that is not in the schema, an id invented to fill a required field. Handle all three as ordinary control flow — return a tool message saying exactly what was wrong and let the model correct itself — and cap the corrections. An uncapped correction loop is how a £4 task becomes a £400 one overnight.</p>
 </div>
@@ -3569,6 +3574,7 @@ optimised.save("router.v3.json")     # the artefact you version and ship
 
 Optimising for the small model is usually worth more than the
 accuracy points: it moves the workload down a price tier.</div>
+<div class="viz" data-viz="optimiser-run"></div>
 <h3 id="24-2-when-not-to-reach-for-it">24.2 When not to reach for it<a class="headerlink" href="#24-2-when-not-to-reach-for-it" title="Permanent link">#</a></h3>
 <p>Optimisers need a metric and a dataset. If you do not have 50 labelled examples you do not have an optimisation problem, you have a <em>specification</em> problem, and the fix is to go and sit with the operators until you can write down what a correct answer is. In a customer engagement that is almost always the true blocker, and it is the same work as building the golden set in §32 — so do it once and use it twice.</p>
 <div class="callout callout-tip">
@@ -3684,6 +3690,7 @@ const limit = pLimit(8);
 const out = await Promise.all(docs.map((d) =&gt; limit(() =&gt; summarise(d))));
 </code></pre></div>
     </div>
+<div class="viz" data-viz="blocking-call"></div>
 <h3 id="25-2-streaming-is-a-product-decision">25.2 Streaming is a product decision<a class="headerlink" href="#25-2-streaming-is-a-product-decision" title="Permanent link">#</a></h3>
 <p>Streaming does not make a response faster; it makes the wait legible. A 6-second answer that begins appearing at 600 ms feels quicker than a 3-second answer that appears all at once. In a customer demo that difference decides how the room feels about the system, which is not a trivial consideration.</p>
 <p>It also imposes an architecture. Once you stream, your output guardrails (§46) can no longer inspect a complete response before the user sees it. The usual resolution is to stream the prose and buffer anything structured, or to run rails over a sliding window and be prepared to retract — decide this deliberately rather than discovering it at the security review.</p>
@@ -3991,6 +3998,7 @@ somebody who picked the model from a leaderboard.</div>
 <div class="callout callout-warn">
     <p>Changing the embedding model means re-embedding and re-indexing everything, and during the window where both exist your results are incoherent. Plan it as a migration with a dual-write and a cutover, exactly as you would a database schema change — and budget the GPU hours. On a 10-million-chunk corpus this is days, not hours.</p>
 </div>
+<div class="viz" data-viz="reembed-cutover"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="27-embeddings-questions">
@@ -4197,6 +4205,7 @@ LIMIT  10;
 </ul>
 <div class="viz" data-viz="hybrid-rrf"></div>
 <p>Enterprise queries are full of tokens an embedding model has never seen: <code>4021</code>, <code>LDS-04</code>, <code>BRK-12</code>, a surname, a batch number. Dense retrieval blurs exactly those, because they carry no semantic neighbourhood. Keyword retrieval nails them and fails on paraphrase. Running both and fusing the ranks is not an advanced optimisation; it is the baseline that avoids a whole class of embarrassing demo failures. One detail to know before an architect asks: Postgres's built-in <code>ts_rank</code> is keyword ranking but not BM25, because it ignores how rare a word is in the corpus. For real BM25 inside Postgres you need an extension such as <code>pg_textsearch</code> or ParadeDB's <code>pg_search</code>, and the customer's DBA must approve it.</p>
+<div class="cs-diagram" data-cs-diagram="hybrid-blind-spots"></div>
 <h3 id="29-1-implementing-it-without-a-second-system">29.1 Implementing it without a second system<a class="headerlink" href="#29-1-implementing-it-without-a-second-system" title="Permanent link">#</a></h3>
     <div class="code-tabs" data-label="Postgres does both halves; RRF is fifteen lines">
         <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -4550,6 +4559,7 @@ export async function answerComplex(question, ctx) {
 }
 </code></pre></div>
     </div>
+<div class="cs-diagram" data-cs-diagram="decompose-fan-out"></div>
 <h3 id="31-2-grading-retrieval-before-trusting-it">31.2 Grading retrieval before trusting it<a class="headerlink" href="#31-2-grading-retrieval-before-trusting-it" title="Permanent link">#</a></h3>
 <div class="viz" data-viz="crag-loop"></div>
 <p>Corrective RAG (CRAG) inserts a grader between retrieval and generation. Self-RAG adds a second check after generation: is every sentence entailed by a cited chunk? Agentic RAG generalises both — the retriever becomes a tool the model may call repeatedly, with its own judgement about when it has enough.</p>
@@ -4996,6 +5006,7 @@ Tuesday, and defensible in a regulatory conversation. Compare with
     <li><strong>Generate</strong> with both: structured facts as JSON, prose as cited chunks.</li>
 </ol>
 <p>Step three is what makes this better than either alone. The graph turns a vague semantic search into a precise, filtered one, which is the same precision win a reranker gives you, obtained earlier and more cheaply.</p>
+<div class="cs-diagram" data-cs-diagram="graph-then-vectors"></div>
 <div class="callout callout-warn">
     <p>Do not propose a graph database because the problem sounds “connected”. Propose it when you can name three questions the customer asks weekly that require two or more hops, and when there is an owner for the ontology after you leave. A graph with no maintainer becomes stale faster than any other component, and a stale graph gives confidently wrong answers rather than no answers.</p>
 </div>
@@ -5105,14 +5116,9 @@ FROM   vehicles v JOIN affected a ON a.part_id = v.top_part_id;
 </tbody>
 </table>
 <h3 id="34-2-the-two-architectures">34.2 The two architectures<a class="headerlink" href="#34-2-the-two-architectures" title="Permanent link">#</a></h3>
-<div class="ascii">A · text-first (default)                 B · vision-first (ColPali-style)
- page → layout → OCR → text chunks        page image → patch embeddings
-      → text embeddings                        → multi-vector index
- ✓ cheap, citable to a span               ✓ no OCR errors to propagate
- ✓ works with your existing index         ✓ survives terrible scans, forms
- ✗ every OCR error is permanent           ✗ large index, vision tokens at query
- ✗ tables and figures need special care   ✗ citation is a page, not a sentence</div>
+<div class="cs-diagram" data-cs-diagram="doc-two-paths"></div>
 <p>Start with A and keep a measured list of the pages where it fails. If a specific document family keeps failing — and it is usually one: the forms, the drawings, the legacy scans — run B for that family only. A hybrid where 90% of the corpus is cheap text and 10% is expensive page embeddings is a perfectly respectable production design, and far easier to justify than putting the whole archive through a vision model.</p>
+<div class="viz" data-viz="ingest-ladder"></div>
 <h3 id="34-3-citation-that-humans-accept">34.3 Citation that humans accept<a class="headerlink" href="#34-3-citation-that-humans-accept" title="Permanent link">#</a></h3>
 <p><strong>Keep the coordinates; the UI is what earns adoption</strong></p>
 <pre><code data-lang="python">
@@ -5281,6 +5287,8 @@ export function shouldStop(s, b = BUDGET) {
 }
 </code></pre></div>
     </div>
+<div class="cs-diagram" data-cs-diagram="agent-stop-gates"></div>
+<div class="viz" data-viz="stop-conditions"></div>
 <p>Every one of those reasons is a metric. Plot them as a stacked chart by day and you have the most informative single dashboard an agent system can have: a rising <code>no_progress</code> rate means a tool has started failing, a rising <code>step_budget</code> rate means the task mix has shifted, and a rising <code>cost_budget</code> rate means a conversation with the customer is about to happen whether you start it or not.</p>
 <div class="callout callout-key">
     <p>Hitting a budget is not an error — it is a designed outcome, and it must produce something useful: the partial findings, the reason it stopped, and a route to a human. An agent that stops and says “I checked these four things, could not confirm the fifth, here is what I have” is a colleague. One that times out with a stack trace is a liability.</p>
@@ -5623,6 +5631,7 @@ export async function supervise(task, ctx) {
 }
 </code></pre></div>
     </div>
+<div class="cs-diagram" data-cs-diagram="worker-contract"></div>
 <div class="callout callout-warn">
     <p>Before proposing a multi-agent design to a customer, price a single turn: workers × model calls × tokens, at their expected volume. Four workers at three calls each is twelve model calls per user question. At 250 users and 30 questions a day, that is 90,000 calls a day, and somebody will eventually put that number in front of a CFO. Better that it is you, early, with the justification attached.</p>
 </div>
@@ -5718,6 +5727,7 @@ without "planner" (fixed plan)   49/60   $1.10   38 s
 <tr><td>Working / short-term</td><td>The current task's state: entities, partial results, step count</td><td>The graph state and its checkpoint</td><td>The run, plus a retention window for replay</td></tr><tr><td>Episodic</td><td>“Last time this user asked about Cardiff, the answer was X”</td><td>A table keyed by user and thread</td><td>Weeks; user-deletable</td></tr><tr><td>Semantic / long-term</td><td>Durable facts and preferences: “this team measures SLA from acknowledgement”</td><td>A vector store, or better, a small typed profile table</td><td>Indefinite, with review</td></tr>
 </tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="three-memories"></div>
 <h3 id="38-1-the-write-policy-is-the-hard-part">38.1 The write policy is the hard part<a class="headerlink" href="#38-1-the-write-policy-is-the-hard-part" title="Permanent link">#</a></h3>
 <p>Reading memory is easy. Deciding what is worth remembering is where these systems go wrong: write everything and retrieval fills with noise and stale facts; write nothing and the feature is theatre. A narrow, explicit write policy beats a clever one.</p>
 <p><strong>Type the memory, scope it, expire it</strong></p>
@@ -5764,6 +5774,7 @@ painful to retrofit:
       → deletion must cascade to the index, the checkpoints and the
         traces. Design the cascade on day one; §45 covers the
         governance side.</div>
+<div class="viz" data-viz="memory-write"></div>
 <div class="callout callout-key">
     <p>In most enterprise workflows the durable memory the customer actually wants is not per-user preferences at all — it is <strong>corrections</strong>. “No, for Cardiff the SLA clock starts at acknowledgement.” Capture those, route them to the ontology or the prompt as a proposed change, and show the operator that their correction stuck. That loop does more for adoption than any amount of conversational recall.</p>
 </div>
@@ -5855,6 +5866,7 @@ painful to retrofit:
 </ul>
 <div class="viz" data-viz="mcp-flow"></div>
 <p>MCP standardises how a model-facing application discovers and calls tools, reads resources and fetches prompt templates. The value in field work is not novelty — you could always write a tool. It is <strong>ownership</strong>: the customer's platform team can publish an MCP server for their claims system, and every AI application, including the ones built after you leave, speaks to it the same way.</p>
+<div class="cs-diagram" data-cs-diagram="mcp-n-plus-m"></div>
 <h3 id="39-1-the-three-primitives">39.1 The three primitives<a class="headerlink" href="#39-1-the-three-primitives" title="Permanent link">#</a></h3>
 <ul>
     <li><strong>Tools</strong> Model-invoked functions with JSON Schema arguments. Everything from §23 applies unchanged — description quality still decides accuracy.</li>
@@ -6056,6 +6068,7 @@ the trust boundary with your customer's data. Treat it accordingly.</div>
 </ul>
 <div class="viz" data-viz="lora-adapter"></div>
 <p>The question is never “should we fine-tune”. It is “what kind of gap is this”. A <strong>knowledge gap</strong> — the model does not know the customer's data — is a retrieval problem, and fine-tuning is a bad and expensive way to solve it, because facts baked into weights cannot be updated, cited or permission-filtered. A <strong>behaviour gap</strong> — the model knows enough but will not consistently produce the house format, tone, taxonomy or decision style — is where fine-tuning is genuinely the right tool.</p>
+<div class="cs-diagram" data-cs-diagram="tune-or-retrieve"></div>
 <h3 id="40-1-the-decision-made-honestly">40.1 The decision, made honestly<a class="headerlink" href="#40-1-the-decision-made-honestly" title="Permanent link">#</a></h3>
 <table>
 <thead><tr><th>Symptom</th><th>Reach for</th><th>Why</th></tr></thead>
@@ -6254,6 +6267,7 @@ async def call(tier: str, **kw):
     <li><strong>Self-hosted in their data centre</strong> Full control, and you now own a GPU fleet, a model upgrade path, and a capacity problem. Justified for air-gapped or highest-sensitivity work.</li>
     <li><strong>Deciding late</strong> Placement changes latency, cost, model quality and the whole evaluation baseline. Settle it in the scoping document, not in month three.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="model-placement"></div>
 <div class="callout callout-tip">
     <p>A pattern that resolves many of these arguments: run the sensitive, high-volume, routine work on a small in-tenant model, and escalate the rare hard cases to a hosted frontier model <em>with the sensitive fields redacted</em> (§46). You get the economics and the residency posture of local inference with a quality ceiling close to the hosted one, and the escalation rate is a number you can show.</p>
 </div>
@@ -6446,6 +6460,7 @@ def claims_for(site: str, since: date) -&gt; list[dict]:
 <div class="callout callout-warn">
     <p>Deletions and permission changes are the two updates that a naïve incremental sync misses, and they are the two that matter most: a document withdrawn from the source that your index still cites, or an access revocation that has not propagated (§44). If CDC is unavailable, run a nightly reconciliation that compares source ids against index ids and removes the orphans — and alert on the count, because a sudden spike means an upstream change nobody told you about.</p>
 </div>
+<div class="viz" data-viz="sync-deletes"></div>
 <h3 id="42-4-meeting-users-where-they-already-are">42.4 Meeting users where they already are<a class="headerlink" href="#42-4-meeting-users-where-they-already-are" title="Permanent link">#</a></h3>
 <p>Adoption follows the surface, not the quality. A tool in Slack, Teams or the ticket system is used; a separate web app requiring a new login is visited twice. Both matter technically because both carry the same obligations: verify the request signature, honour the three-second acknowledgement window and do the work asynchronously, map the platform user to your identity model rather than trusting a display name, and post results back into the thread where the decision is happening.</p>
 <div class="callout callout-key">
@@ -6647,6 +6662,7 @@ console.log(looksWrong(18_100, [18_402, 18_377, 18_950, 17_980]));   // null
     <li><strong>Cap.</strong> Statement timeout, row limit, and a concurrency limit on the pool so a burst of questions cannot affect the customer's own reporting.</li>
     <li><strong>Show the SQL.</strong> Non-negotiable. An analyst who can read the query catches the wrong join that no automated check would.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="sql-defence-layers"></div>
 <p><strong>Validation that is worth trusting</strong></p>
 <pre><code data-lang="python">
 import sqlglot
@@ -7741,6 +7757,7 @@ costs more credibility than having none.</div>
     <li><strong>Quality is not binary</strong> There is no 200 or 500 for “a slightly worse summary”, so you need proxies: override rate, abstention rate, repair rate.</li>
     <li><strong>The fix</strong> Version prompts, models, indexes and adapters. Tag every trace with all four. Run evals in CI and on a schedule against production traffic samples. Then a quality question becomes a query rather than an argument.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="silent-regression"></div>
 <h3 id="48-3-the-platforms-and-the-one-question-to-ask-each">48.3 The platforms, and the one question to ask each<a class="headerlink" href="#48-3-the-platforms-and-the-one-question-to-ask-each" title="Permanent link">#</a></h3>
 <table>
 <thead><tr><th>Platform</th><th>Strength</th><th>The question</th></tr></thead>
@@ -7892,10 +7909,12 @@ checkFreshness(sources, now).forEach((a) =&gt; console.log(a));
 // STALE ops_roster: 210m old (slo=60m)
 </code></pre></div>
     </div>
+<div class="cs-diagram" data-cs-diagram="stale-source"></div>
 <h3 id="49-2-the-runbook">49.2 The runbook<a class="headerlink" href="#49-2-the-runbook" title="Permanent link">#</a></h3>
 <p>Written from real incidents, as they happen, symptom-first — because symptom is what the person at 2am has. A runbook written at the end of the engagement is fiction, and everyone can tell.</p>
 <h3 id="49-3-the-kill-switch">49.3 The kill switch<a class="headerlink" href="#49-3-the-kill-switch" title="Permanent link">#</a></h3>
 <p>Every autonomous system needs a documented way to drop to propose-only or to turn off entirely, executable in under a minute by someone who is not you. Test it. Then tell the customer it exists and show them how to use it — the conversation where you demonstrate the kill switch does more for a security review than any architecture document.</p>
+<div class="viz" data-viz="stale-incident"></div>
 <h3 id="49-4-the-review-without-blame">49.4 After the incident: one page without blame<a class="headerlink" href="#49-4-the-review-without-blame" title="Permanent link">#</a></h3>
 <p>Write it within three days, together with the customer's team, and in words that a manager understands. The aim is a change, not a guilty person.</p>
 <ol>
@@ -8093,6 +8112,7 @@ CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", \
     </div>
 <h3 id="50-2-scaling-signals-and-pipelines">50.2 Scaling signals and pipelines<a class="headerlink" href="#50-2-scaling-signals-and-pipelines" title="Permanent link">#</a></h3>
 <p>CPU utilisation is the wrong autoscaling signal for a service that spends its life awaiting a socket: it stays at 8% while the queue grows. Scale on <strong>in-flight requests per replica</strong> or queue depth. And accept that beyond a point scaling your replicas achieves nothing, because the constraint is the provider's rate limit — at which point the answer is a queue with an honest “we'll email you”, not more containers.</p>
+<div class="cs-diagram" data-cs-diagram="scale-signal"></div>
 <p>For the pipeline itself, resist building something bespoke. Use whatever the customer already has — their Actions runners, their Jenkins, their ArgoCD — because a pipeline their platform team recognises is one they will maintain. The AI-specific additions are small: run the golden set on every pull request (§32), block on entitlement and injection categories, publish the eval artefact, and version the prompt, index and adapter alongside the image digest.</p>
 <div class="callout callout-warn">
     <p>Deployment topology is set by the compliance conversation, not by preference: their cloud account, their VPC, their region, their egress rules, their base images, their scanner. The best technical design that does not fit that list loses to a mediocre one that does. Establish the constraints in the scoping document, then build inside them.</p>
@@ -8174,6 +8194,7 @@ Runtime metrics, which are also not evals:
     <li><strong>Autoscaling on the right signal.</strong> A custom or external metric — in-flight requests, queue depth — not CPU (§50.2). KEDA if their cluster has it.</li>
     <li><strong>Secrets and identity.</strong> Workload identity bound to the service account, so the pod assumes a cloud role rather than mounting a key. This is the same least-privilege argument as §56.3 and the same reviewer will ask about it.</li>
 </ol>
+<div class="viz" data-viz="graceful-rollout"></div>
 <h3 id="50-6-one-release-one-number">50.6 One release, one number: code, prompt, model and index together<a class="headerlink" href="#50-6-one-release-one-number" title="Permanent link">#</a></h3>
 <p>"What changed on Tuesday?" is only easy to answer if everything that changes the answers has one common version. Write a small file for each release, and let the application load exactly this.</p>
 <pre><code data-lang="yaml">
@@ -8192,6 +8213,7 @@ approved_by: s.roberts
     <li><strong>Every trace stores the release number.</strong> Then all later questions are a simple filter.</li>
     <li><strong>Change one thing at a time if you can.</strong> A new model and a new prompt in one release leave you guessing.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="release-file"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="50-serving-and-infrastructure-questions">
@@ -8353,6 +8375,7 @@ falls by 4 pence. If reading an answer takes 3 minutes instead of 45
 seconds, the saving falls by half. So spend your effort on answers that
 are quick to check, and show the customer this sensitivity yourself.</div>
 <div class="cs-diagram" data-cs-diagram="cost-per-case"></div>
+<div class="viz" data-viz="cost-build-up"></div>
 <h3 id="51-2-the-levers-in-order-of-return">51.2 The levers, in order of return<a class="headerlink" href="#51-2-the-levers-in-order-of-return" title="Permanent link">#</a></h3>
 <ol>
     <li><strong>Retrieve less.</strong> Rerank 60 to 6 rather than stuffing 20. Usually a 50–70% input-token reduction <em>and</em> an accuracy gain. Always do this first.</li>
@@ -8476,17 +8499,7 @@ console.log(Math.round(ownPerMonth / perRequest));           // 1763889
 <div class="viz" data-viz="platform-feedback"></div>
 <h3 id="52-1-the-unit-economics-you-must-protect">52.1 The unit economics you must protect<a class="headerlink" href="#52-1-the-unit-economics-you-must-protect" title="Permanent link">#</a></h3>
 <p>The whole model only works if the <strong>engineering effort per customer falls over time</strong>. Each engagement should leave behind a reusable component, so the next one starts further along. Plot it and you want a decaying curve.</p>
-<div class="ascii">effort per new customer
-
-high |  ●
-     |     ●
-     |        ●          ← healthy: patterns are being extracted
-     |           ●  ●  ●
- low |________________________________
-     |  ●  ●  ●  ●  ●  ●
-     |                     ← consultancy creep: flat line,
-     |                       every customer costs the same
-        C1 C2 C3 C4 C5 C6</div>
+<div class="cs-diagram" data-cs-diagram="effort-curve"></div>
 <p>A flat line means every account is bespoke, headcount grows linearly with revenue, and the business is a consultancy with a software brand. That is not a moral failure, it is a valuation difference of roughly an order of magnitude — and it is why the pressure to extract patterns is real rather than rhetorical.</p>
 <h3 id="52-2-staffing-ratios-and-compensation">52.2 Staffing ratios and compensation<a class="headerlink" href="#52-2-staffing-ratios-and-compensation" title="Permanent link">#</a></h3>
 <p>A rule of thumb used when standing up an FDE function is roughly <strong>one FDE per $2–5M of enterprise pipeline</strong>, with engagements of eight to sixteen weeks at a single customer. The important framing in that rule is that FDEs are treated as pipeline generation rather than cost of sale.</p>
@@ -8671,17 +8684,7 @@ second language  after the pilot    -                       M. Lind, 4 Dec</div>
 </ul>
 <p>A system that works and is not used has failed. Adoption is the metric that decides renewal, and it is measured, not asserted.</p>
 <h3 id="53-1-the-adoption-funnel">53.1 The adoption funnel<a class="headerlink" href="#53-1-the-adoption-funnel" title="Permanent link">#</a></h3>
-<div class="ascii">eligible users    400          ← everyone who could use it
-      │
-ever used         210  (53%)   ← onboarding / awareness problem if low
-      │
-used this month   120  (30%)   ← habit problem
-      │
-used this week     64  (16%)   ← THE number. Weekly use = it is in the job.
-      │
-acted on output    51  (13%)   ← accepted or edited, not ignored
-      │
-would miss it     ~40          ← ask them. The honest renewal signal.</div>
+<div class="cs-diagram" data-cs-diagram="adoption-funnel"></div>
 <p>Each step has a different diagnosis. A collapse between "ever used" and "used this month" is a habit problem and usually means the system sits outside the workflow — a separate tab, a separate login. A collapse between "used this week" and "acted on output" is a trust problem, and trust problems are quality problems wearing a disguise.</p>
 <div class="callout callout-key">
     <p>The most reliable adoption fix is not a better model. It is <strong>putting the output where the work already happens</strong> — in the ticket, in the case record, in the channel — rather than requiring someone to visit your thing.</p>
@@ -8825,6 +8828,8 @@ would miss it     ~40          ← ask them. The honest renewal signal.</div>
 <div class="callout callout-tip">
     <p>Put the ask in <strong>bold, with a name and a date</strong>. "We need production access" is a wish. "I need the name of the approver by Wednesday or the pilot slips a week" is a decision someone can make — and slipping the date publicly, once, is what makes the next ask land.</p>
 </div>
+<div class="cs-diagram" data-cs-diagram="ask-with-date"></div>
+<div class="viz" data-viz="weekly-ask"></div>
 <p>Every deployment happens inside an organisation with its own history, incentives and unresolved arguments. Ignoring that is not neutrality — it is how technically excellent projects die quietly.</p>
 <h3 id="54-3-the-map-to-draw-in-week-one">54.3 The map to draw in week one<a class="headerlink" href="#54-3-the-map-to-draw-in-week-one" title="Permanent link">#</a></h3>
 <ol>
@@ -8943,36 +8948,11 @@ NEXT     Cause and permanent repair: tomorrow 12:00, in writing.</div>
                         <div class="part-body" id="body-55-reference-architectures-theory">
 <p>Two end-to-end shapes that recur across engagements. Neither is exotic; the value is in seeing which sections of this course each component comes from, and in the ordering of the delivery.</p>
 <h3 id="55-1-a-secure-assistant-over-regulated-data">55.1 A secure assistant over regulated data<a class="headerlink" href="#55-1-a-secure-assistant-over-regulated-data" title="Permanent link">#</a></h3>
-<div class="ascii">SSO (OIDC) ─► FastAPI ─► rails in ─► redact ─┬─► hybrid retrieve ──► rerank
-   §44          §50        §46        §46    │      §29 (ACL pre-filter, §44)
-                                             │              │
-                                             │              ▼
-                                             └─► text-to-SQL (read-only replica)
-                                                    §43      │
-                                                             ▼
-                                              gateway ─► model ─► rails out ─► restore
-                                                §47       §41       §46        §46
-                                                             │
-                                                             ▼
-                                              traces · cost · evals in CI
-                                                 §48            §32</div>
+<div class="cs-diagram" data-cs-diagram="regulated-assistant"></div>
 <p>Delivery order matters more than the diagram. Identity and entitlements first, because they constrain everything and unblock the security review. Then retrieval quality with a measured eval set. Then the SQL path, which is the highest-risk component and the one most likely to be cut. Guardrails and the gateway go in alongside from day one because they are the pieces that are painful to retrofit.</p>
 <h3 id="55-2-a-multi-agent-compliance-workflow">55.2 A multi-agent compliance workflow<a class="headerlink" href="#55-2-a-multi-agent-compliance-workflow" title="Permanent link">#</a></h3>
-<div class="ascii">trigger (ticket / schedule)
-      │
-      ▼
- LangGraph supervisor ──────────────────────────────── checkpointer (Postgres)
-      │   §36/§37                                            §36
-      ├─► evidence agent    → vector + graph retrieval        §29 §33
-      ├─► policy agent      → clause lookup, versioned        §29
-      └─► systems agent     → MCP server (Jira, SAP), read     §39
-      │
-      ▼
- draft finding  ──► interrupt() ──► human approval UI ──► resume
-      │                §36                                  │
-      ▼                                                    ▼
- audit record: inputs, evidence ids, model + prompt versions, approver, time
-                                   §45</div>
+<div class="cs-diagram" data-cs-diagram="compliance-workflow"></div>
+<div class="viz" data-viz="compliance-run"></div>
 <p>Everything here exists because a compliance workflow is judged on its record, not its answer. The checkpointer gives durable pause across days. The interrupt makes approval structural rather than procedural. The audit span ties a decision to the exact prompt, model, evidence and human. And the human-approval UI is where preference pairs come from for free (§40) — the reviewer's edits are training data you did not have to commission.</p>
 <div class="callout callout-tip">
     <p>In both architectures, notice how little of the diagram is the model. That ratio is the honest picture of forward deployed AI work, and showing it early to a customer who expects “we just plug in the AI” is one of the most useful conversations you can have in week one.</p>
@@ -9208,6 +9188,7 @@ done
     <li><strong>The wrong repair.</strong> Switching off the check (<code>NODE_TLS_REJECT_UNAUTHORIZED=0</code>, <code>verify=False</code>). It works at once, it stays in the code for years, and it lets anybody in the network read your keys.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="proxy-tls"></div>
+<div class="viz" data-viz="proxy-handshake"></div>
 <pre><code data-lang="bash">
 # Who signed what we see? A company name here = the proxy opens the traffic.
 openssl s_client -connect api.example-model.com:443 -proxy proxy.corp.example:8080 \
@@ -9331,6 +9312,8 @@ limitation        recurrence is inherently sequential: step t needs t-1, so
 attention         drop recurrence. Let every position look at every other
                   position directly, in parallel (§17). That is the whole
                   reason transformers won — throughput, not just accuracy.</div>
+<div class="cs-diagram" data-cs-diagram="rnn-vs-attention"></div>
+<div class="viz" data-viz="rnn-attention-steps"></div>
 <h3 id="57-2-the-training-regimes-named-correctly">57.2 The training regimes, named correctly<a class="headerlink" href="#57-2-the-training-regimes-named-correctly" title="Permanent link">#</a></h3>
 <table>
 <thead><tr><th>Stage</th><th>What happens</th><th>Why you care</th></tr></thead>
@@ -9446,6 +9429,8 @@ attention         drop recurrence. Let every position look at every other
     <li><strong>Hooks.</strong> Deterministic checks that run on every agent action — formatter, linter, secret scanner, forbidden-path guard. The agent cannot talk its way past a hook, which is exactly why hooks are where the real safety lives.</li>
     <li><strong>Human-in-the-loop review.</strong> You read every line that reaches a customer branch. Not because the code is bad, but because <strong>you will be the one defending it in the architecture review</strong>, and “the agent wrote it” is not an answer anyone accepts.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="permission-ladder"></div>
+<div class="viz" data-viz="agent-guarded-run"></div>
 <p><strong>A repo memory file worth committing</strong></p>
 <div class="ascii"># AGENTS.md
 
@@ -9636,6 +9621,7 @@ Where they do not:
     <li><strong>Use the tool openly.</strong> If you use a coding agent, explain what you asked, and check the answer in front of them. Accepting a change without reading it is the most common reason to fail this round.</li>
     <li><strong>Stop five minutes before the end.</strong> Say the cause, the repair, what you did not check, and the test that would have found it.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="halve-the-path"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="59-getting-hired-questions">

@@ -646,6 +646,143 @@
                 card(462, 52, 144, 34, "you keep cb", "a") + mid(534, 108, "the engine promises…", "g") +
                 good.map((s, i) => card(406, 118 + i * 36, 256, 30, s, "g")).join("");
         }, "Wrap the callback API once in new Promise, then use then / await everywhere", "g"),
+
+        /* ---- 34. Promises in depth */
+        "promise-chain-two-tracks": diagram("A Throw Moves the Chain to the Error Track Until .catch() Repairs It", 290, () => {
+            const x = (i) => 30 + i * 136;
+            const steps = ["resolve(1)", "x => x + 1", "throw fail", ".catch()", "log it"];
+            return mid(360, 26, "every step returns a new Promise", "w") +
+                steps.map((s, i) => card(x(i), 42, 116, 32, s, "p")).join("") +
+                card2(x(0), 98, 116, 44, "1", "fulfilled", "g") + card2(x(1), 98, 116, 44, "2", "fulfilled", "g") +
+                card2(x(2), 176, 116, 44, "Error: fail", "rejected", "r") +
+                card2(x(3), 98, 116, 44, "recovered:fail", "fulfilled", "g") +
+                card2(x(4), 98, 116, 44, "prints it", "chain: …", "g") +
+                arr(146, 120, 162, 120, "g") + arr(282, 126, 320, 172, "r") + arr(418, 176, 456, 146, "g") + arr(554, 120, 570, 120, "g") +
+                note(30, 170, "value track", "g") + note(30, 204, "error track", "r");
+        }, "Return a value to stay green, throw to go red; .catch() returns you to green", "a"),
+
+        /* ---- 35. async / await internals */
+        "return-await-inside-try": diagram("Only return await Lets try/catch See the Rejection", 292, () => {
+            const bad = [["return Promise.reject()", "a"], ["function leaves try at once", "r"], ["catch never runs", "s"], ["buggy: boom", "r"]];
+            const good = [["return await Promise.reject()", "a"], ["function waits inside try", "p"], ["catch returns \"recovered\"", "g"], ["safe: recovered", "g"]];
+            const col = (list, x) => list.map(([s, k], i) => card(x, 52 + i * 44, 272, 30, s, k) +
+                (i < 3 ? arr(x + 136, 82 + i * 44, x + 136, 94 + i * 44, "s") : "")).join("");
+            return panel(18, 12, 336, 224, "buggyCatch()", "r") + col(bad, 50) +
+                panel(366, 12, 336, 224, "safeCatch()", "g") + col(good, 398);
+        }, "Inside try/catch write return await, or the rejection goes straight to the caller", "a"),
+
+        /* ---- 36. Concurrency */
+        "combinators-same-three-promises": diagram("Same Three Promises, Four Combinators, Different Answers", 290, () => {
+            const x = (ms) => 70 + ms * 9;
+            const rows = [["A", 10, "rejects e1", "r"], ["B", 20, "gives b", "g"], ["C", 30, "gives c", "g"]];
+            const res = [["all → rejects e1 at 10 ms", "r"], ["race → rejects e1 at 10 ms", "r"], ["any → fulfills b at 20 ms", "g"], ["allSettled → 3 results at 30 ms", "g"]];
+            return [10, 20, 30].map((ms) => seg(x(ms), 40, x(ms), 198, "s", "3 4", 1) + mid(x(ms), 214, ms + " ms")).join("") +
+                rows.map(([n, ms, label, k], i) => note(28, 69 + i * 56, n, "w", "start", 13) + box(x(0), 50 + i * 56, ms * 9, 30, k) +
+                    txt(x(0) + ms * 4.5, 69 + i * 56, label, C.text, 10.6)).join("") +
+                seg(x(0), 40, x(0), 198, "s", "", 1.2) + mid(x(0), 214, "start") +
+                res.map(([s, k], i) => card(410, 40 + i * 44, 292, 32, s, k)).join("");
+        }, "all needs every success · any needs one · race takes the first · allSettled waits for all", "b"),
+
+        /* ---- 37. Web Workers */
+        "worker-clone-vs-transfer": diagram("Cloning 32 MB Doubles the Memory — Transferring Moves It", 292, () =>
+            panel(18, 12, 336, 224, "postMessage(buffer)", "r") +
+            card2(82, 52, 208, 44, "main thread", "buffer: 32 MB", "b") + arr(186, 100, 186, 138, "r") + note(196, 123, "copy", "r") +
+            card2(82, 142, 208, 44, "worker thread", "its own copy: 32 MB", "b") +
+            mid(186, 216, "about 64 MB in RAM, slower", "r") +
+            panel(366, 12, 336, 224, "postMessage(buffer, [buffer])", "g") +
+            card2(430, 52, 208, 44, "main thread", "byteLength: 0", "s") + arr(534, 100, 534, 138, "g") + note(544, 123, "move", "g") +
+            card2(430, 142, 208, 44, "worker thread", "buffer: 32 MB", "g") +
+            mid(534, 216, "32 MB in RAM, almost instant", "g"),
+        "List the ArrayBuffer as transferable; after that the sender can no longer use it", "a"),
+
+        /* ---- 38. Modules in depth */
+        "esm-live-binding-vs-cjs-copy": diagram("After inc(), an ESM Import Sees 1 — a Destructured require() Copy Keeps 0", 292, () =>
+            panel(18, 12, 336, 224, "ESM: import { count, inc }", "g") +
+            card2(82, 52, 208, 44, "a.js: let count", "0 → 1 after inc()", "a") + arr(186, 138, 186, 100, "g") + note(196, 123, "live link", "g") +
+            card2(82, 142, 208, 44, "b.js reads count", "1", "g") +
+            mid(186, 216, "one variable, two views", "g") +
+            panel(366, 12, 336, 224, "CJS: const { count } = require()", "r") +
+            card2(430, 52, 208, 44, "a.js: let count", "0 → 1 after inc()", "a") + arr(534, 100, 534, 138, "s", "5 4") + note(544, 123, "copied once", "r") +
+            card2(430, 142, 208, 44, "b.js own count", "still 0", "r") +
+            mid(534, 216, "two separate variables", "r"),
+        "ESM exports are live, read-only bindings; a CommonJS destructure is a one-time copy", "b"),
+
+        /* ---- 39. Memory and GC */
+        "reachable-stays-unreachable-swept": diagram("The GC Keeps What a Root Can Reach — Even a Forgotten Listener", 290, () =>
+            card2(24, 52, 132, 48, "GC root", "window", "p") + arr(156, 76, 202, 76, "a") +
+            card2(206, 52, 140, 48, "resize handler", "never removed", "a") + arr(346, 76, 392, 76, "a") +
+            card2(396, 52, 132, 48, "<button>", "in closure", "a") + arr(528, 76, 564, 76, "a") +
+            card2(568, 52, 132, 48, "detached <div>", "kept: a leak", "r") +
+            mid(360, 130, "reachable → marked alive, even if you no longer need it", "a") +
+            seg(24, 146, 696, 146, "s", "4 4", 1) +
+            card(206, 172, 100, 36, "object a", "s") + arr(310, 182, 402, 182, "s") + arr(406, 198, 314, 198, "s") +
+            card(410, 172, 100, 36, "object b", "s") +
+            mid(358, 230, "a ↔ b form a cycle, but no root leads here → swept", "g") +
+            note(24, 194, "no path from root"),
+        "A leak is an object you forgot about that is still reachable; cut the reference", "a"),
+
+        /* ---- 40. DOM and fetch in depth */
+        "style-change-pipeline-cost": diagram("The Property You Change Decides How Much Work the Browser Redoes", 270, () => {
+            const stages = ["Style", "Layout", "Paint", "Composite"];
+            const rows = [["width, top, text", [1, 1, 1, 1], "r"], ["color, box-shadow", [1, 0, 1, 1], "a"], ["transform, opacity", [1, 0, 0, 1], "g"]];
+            return stages.map((s, i) => mid(256 + i * 128, 28, s, "w", 11.2)).join("") +
+                rows.map(([label, on, k], r) => {
+                    const y = 44 + r * 56;
+                    return note(24, y + 22, label, k, "start", 11.2) + on.map((v, i) =>
+                        card(206 + i * 128, y, 100, 36, v ? "runs" : "skipped", v ? k : "s", 10.6) +
+                        (i < 3 ? arr(306 + i * 128, y + 18, 330 + i * 128, y + 18, "s") : "")).join("");
+                }).join("");
+        }, "Animate with transform and opacity: they can skip layout and paint", "g"),
+
+        /* ---- 41. Node.js essentials */
+        "node-one-thread-libuv-pool": diagram("One JavaScript Thread — libuv Hands the Waiting to the OS or a Pool", 292, () =>
+            card2(24, 92, 170, 52, "your JavaScript", "one thread, V8", "a") + arr(194, 118, 236, 118, "a") +
+            card2(240, 92, 140, 52, "libuv", "event loop", "p") +
+            arr(380, 104, 426, 68, "b") + arr(380, 132, 426, 168, "b") +
+            card2(430, 30, 272, 52, "operating system", "network sockets (no extra thread)", "b") +
+            panel(430, 112, 272, 112, "THREAD POOL — 4 BY DEFAULT", "b") +
+            ["fs", "crypto", "zlib", "dns.lookup"].map((s, i) => pill(444 + (i % 2) * 126, 150 + Math.floor(i / 2) * 36, 118, 28, s, "b")).join("") +
+            curve("M 310 148 C 310 204, 110 204, 110 150", "g", "5 4") + mid(210, 214, "done → callback or await resumes", "g"),
+        "Waiting is free for your thread, but a long synchronous call stalls every user", "a"),
+
+        /* ---- 42. Tooling */
+        "semver-range-signs": diagram("^ and ~ Decide Which Newer Versions npm May Install", 270, () => {
+            const rows = [
+                ["^1.4.2", [["1.4.2", 1], ["1.4.9", 1], ["1.9.0", 1], ["2.0.0", 0]]],
+                ["~1.4.2", [["1.4.2", 1], ["1.4.9", 1], ["1.5.0", 0], ["2.0.0", 0]]],
+                ["^0.4.2", [["0.4.2", 1], ["0.4.9", 1], ["0.5.0", 0], ["1.0.0", 0]]],
+            ];
+            return mid(442, 28, "a published version: ✓ allowed, ✕ refused", "w") +
+                rows.map(([range, list], r) => {
+                    const y = 44 + r * 56;
+                    return card(24, y, 120, 36, range, "p", 12.5) + arr(144, y + 18, 178, y + 18, "s") +
+                        list.map(([v, ok], i) => card(182 + i * 132, y, 120, 36, (ok ? "✓ " : "✕ ") + v, ok ? "g" : "r")).join("");
+                }).join("");
+        }, "Ranges say what may be installed; the lockfile and npm ci say what is installed", "b"),
+
+        /* ---- 43. Performance patterns */
+        "debounce-vs-throttle-timeline": diagram("Same Five Events, 100 ms: Debounce Waits for Quiet, Throttle Paces", 276, () => {
+            const x = (ms) => 150 + ms * 1.3;
+            const row = (y, list, k) => seg(x(0), y, x(400) + 20, y, "s", "", 1) +
+                list.map(([ms, v]) => card(x(ms) - 15, y - 15, 30, 30, v, k)).join("");
+            return note(24, 60, "events", "w") + row(56, [[0, 1], [30, 2], [60, 3], [90, 4], [300, 5]], "b") +
+                note(24, 118, "debounce", "a") + row(114, [[190, 4], [400, 5]], "a") +
+                note(24, 176, "throttle", "g") + row(172, [[0, 1], [100, 4], [300, 5]], "g") +
+                [0, 100, 190, 300, 400].map((ms) => mid(x(ms), 212, ms + " ms")).join("");
+        }, "Debounce: 2 calls, each after 100 ms of silence · Throttle: 3 calls, the first at once", "b"),
+
+        /* ---- 45. Decision playbook */
+        "value-event-or-time": diagram("First Ask: Is This About a Value, an Event or Time?", 270, () => {
+            const cols = [
+                [18, "data changes", "array methods", "Map · Set · array", "b"],
+                [252, "a user acts", "event listeners", "long list: delegate", "a"],
+                [486, "you must wait", "promises + await", "cancel: AbortController", "p"],
+            ];
+            return card(260, 16, 200, 36, "value, event or time?", "a") +
+                arr(300, 52, 126, 88, "s") + arr(360, 52, 360, 88, "s") + arr(420, 52, 594, 88, "s") +
+                cols.map(([x, when, tool, extra, k]) => card(x + 20, 92, 176, 32, when, k) + arr(x + 108, 124, x + 108, 152, k) +
+                    card2(x, 156, 216, 50, tool, extra, "g")).join("");
+        }, "Pick the kind of problem first, then the data structure, then make it faster", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -70,6 +70,106 @@
 
     /* ==== Diagrams: "key": diagram(title, height, draw, takeaway, colour) */
     const DIAGRAMS = {
+        /* ---- python-my: basics 1-10 */
+        "casting-makes-new-value": diagram("int(), str() and float() Build a New Value — the Original Stays", 270, () => {
+            const rows = [["user_age", "30", "int", "str(user_age)", '"30"', "str"], ["user_height", "5.1", "float", "int(user_height)", "5", "int, .1 is cut off"],
+                ["user_age", "30", "int", "float(user_age)", "30.0", "float"], ["user_session", "None", "NoneType", "bool(user_session)", "False", "bool"]];
+            return mid(160, 24, "stored value (unchanged)") + mid(380, 24, "explicit conversion", "p") + mid(580, 24, "new value", "g") +
+                rows.map(([n, v, t, f, r, rt], i) => {
+                    const y = 36 + i * 44;
+                    return note(130, y + 20, n, "w", "end") + card(140, y, 80, 32, v, "b") + note(228, y + 20, t, "", "start", 9.6) +
+                        arr(282, y + 16, 300, y + 16, "p") + card(304, y, 152, 32, f, "p", 11) + arr(456, y + 16, 506, y + 16, "g") +
+                        card(510, y, 72, 32, r, "g") + note(590, y + 20, rt, "g", "start", 9.6);
+                }).join("");
+        }, 'Python never converts on its own: "Score: " + 10 raises TypeError, so write str(10) yourself', "b"),
+
+        "type-hint-runtime-vs-checker": diagram('greet(42) Breaks the Hint name: str — Only a Checker Complains', 268, () =>
+            card2(230, 12, 260, 48, "greet(42)", "def greet(name: str) -> str", "a") +
+            curve("M 228 36 C 180 36, 180 50, 180 80", "a") + curve("M 492 36 C 540 36, 540 50, 540 80", "p") +
+            panel(14, 84, 338, 126, "python app.py  (RUN TIME)", "a") +
+            mid(183, 134, "hint is stored, never checked") +
+            card(73, 146, 220, 32, 'returns "Hello, 42!"', "a") + mid(183, 198, "no error at all", "a", 9.8) +
+            panel(368, 84, 338, 126, "mypy app.py  (BEFORE RUNNING)", "p") +
+            mid(537, 134, "reads the hint, compares types") +
+            card(407, 146, 260, 32, "error: int is not str", "r") + mid(537, 198, "caught without executing code", "g", 9.8),
+        "Hints guide tools, not the interpreter. Validate untrusted input with isinstance or Pydantic", "b"),
+
+        "keyword-name-check": diagram("Can This Word Be a Variable Name? Python Checks Two Lists", 280, () =>
+            card2(20, 30, 130, 48, "word = 1", "try it as a name", "a") + arr(150, 54, 206, 54, "a") +
+            card2(210, 30, 210, 48, "in keyword.kwlist?", "35 reserved words", "p") +
+            arr(420, 54, 496, 54, "r") + mid(458, 45, "yes", "r", 9.8) +
+            card2(500, 30, 200, 48, "SyntaxError", "class, True, def", "r") +
+            arr(315, 78, 315, 122, "a") + note(325, 104, "no", "a", "start", 9.8) +
+            card2(210, 126, 210, 48, "a soft keyword?", "match, case, type, _", "p") +
+            arr(420, 150, 496, 150, "b") + mid(458, 141, "yes", "b", 9.8) +
+            card2(500, 126, 200, 48, "allowed", "special only in context", "b") +
+            arr(315, 174, 315, 190, "g") + note(325, 186, "no", "g", "start", 9.8) +
+            card(210, 194, 210, 30, "ordinary name: allowed", "g") + note(432, 213, "total, true (lowercase t)", "g"),
+        "Keywords are case-sensitive: True is reserved, true is just a name that Python does not know", "b"),
+
+        "equal-vs-identical": diagram("== Compares the Values, is Asks Whether It Is the Same Object", 268, () =>
+            pill(24, 36, 80, 30, "list_a", "b", 11.4) + pill(24, 100, 80, 30, "list_c", "b", 11.4) + pill(24, 170, 80, 30, "list_b", "a", 11.4) +
+            mid(232, 58, "object 1") + cells(["1", "2", "3"], 162, 68, 48) +
+            arr(104, 51, 158, 76, "b") + arr(104, 115, 158, 92, "b") +
+            mid(232, 160, "object 2", "a") + cells(["1", "2", "3"], 162, 170, 48, { k: "a" }) + arr(104, 185, 158, 186, "a") +
+            mid(232, 218, "built separately", "", 9.8) +
+            card(360, 30, 180, 34, "list_a == list_b", "p") + arr(540, 47, 576, 47, "g") + card(580, 30, 90, 34, "True", "g") +
+            mid(450, 80, "same items, one by one", "", 9.8) +
+            card(360, 94, 180, 34, "list_a is list_c", "p") + arr(540, 111, 576, 111, "g") + card(580, 94, 90, 34, "True", "g") +
+            mid(450, 144, "both names point to object 1", "", 9.8) +
+            card(360, 164, 180, 34, "list_a is list_b", "p") + arr(540, 181, 576, 181, "r") + card(580, 164, 90, 34, "False", "r") +
+            mid(450, 214, "object 1 is not object 2", "", 9.8),
+        "Use == for values. Keep is and is not for singletons such as None", "b"),
+
+        "split-join-roundtrip": diagram('split Cuts a String Into a List — join Glues a List Into a String', 272, () => {
+            const items = ['"laptop"', '"electronics"', '"999"'];
+            return note(20, 40, "one str", "b") + card(200, 20, 320, 32, '"laptop,electronics,999"', "b") +
+                arr(360, 52, 360, 90, "p") + note(374, 76, 'csv_row.split(",")  cuts at each comma', "p") +
+                note(20, 114, "list of 3 str", "a") + items.map((v, i) => card(174 + i * 126, 94, 120, 32, v, "a")).join("") +
+                arr(360, 126, 360, 164, "p") + note(374, 150, '" -> ".join(parts)  puts it between', "p") +
+                note(20, 188, "new str", "g") + card(200, 168, 320, 32, '"laptop -> electronics -> 999"', "g") +
+                mid(360, 216, "join needs str items: map(str, [10, 20]) first", "r", 9.8);
+        }, "Both calls return new objects; the separator is the argument of split and the owner of join", "b"),
+
+        "list-slice-new-list": diagram("numbers[1:3] Copies Indexes 1 and 2 Into a New List", 270, () => {
+            const X = (i) => 200 + i * 66;
+            return note(20, 58, "numbers", "w") + cells(["10", "20", "30", "40", "50"], 200, 38, 66, { idx: true, hl: { 1: "a", 2: "a" } }) +
+                [-5, -4, -3, -2, -1].map((v, i) => mid(X(i) + 30, 86, v, "", 9.4)).join("") +
+                note(540, 58, "stop 3 is left out", "r") +
+                arr(X(1) + 62, 92, X(1) + 62, 128, "a") + note(X(1) + 74, 114, "part = numbers[1:3]", "a") +
+                note(20, 153, "part", "w") + cells(["99", "30"], 266, 132, 66, { hl: { 0: "g", 1: "a" } }) +
+                note(410, 153, "after part[0] = 99", "g") +
+                mid(360, 192, "numbers still holds 20 at index 1", "g") + mid(360, 210, "numbers[-2:] → [40, 50]  ·  numbers[::-1] → reversed copy", "", 9.8);
+        }, "A slice is a new shallow copy: changing its slots never changes the original list", "b"),
+
+        "dict-bracket-vs-get": diagram('A Missing Key: user["location"] Crashes, .get() Gives a Fallback', 268, () => {
+            const table = (x) => [["name", '"Sarah Connor"'], ["role", '"Engineer"'], ["level", "3"]].map(([k, v], i) =>
+                card(x, 50 + i * 30, 86, 26, k, "b", 10.6) + card(x + 92, 50 + i * 30, 122, 26, v, "b", 10.6)).join("");
+            return panel(14, 12, 338, 198, 'user["location"]', "r") + table(76) +
+                arr(183, 138, 183, 156, "r") + card(73, 160, 220, 32, "KeyError: 'location'", "r") + mid(183, 204, "the program stops", "r", 9.8) +
+                panel(368, 12, 338, 198, 'user.get("location", "Remote")', "g") + table(430) +
+                arr(537, 138, 537, 156, "g") + card(427, 160, 220, 32, 'returns "Remote"', "g") + mid(537, 204, "the dict is not changed", "g", 9.8);
+        }, "Use [] when the key must exist, and get(key, fallback) for optional or external data", "b"),
+
+        "set-drops-duplicates": diagram("set(raw_roles) Keeps One Copy of Each Value", 270, () => {
+            const raw = ['"admin"', '"editor"', '"admin"', '"viewer"', '"editor"'], dup = [false, false, true, false, true];
+            return note(20, 36, "raw_roles: a list of 5, order kept") +
+                raw.map((v, i) => card(64 + i * 120, 46, 112, 32, v, dup[i] ? "r" : "b") + (dup[i] ? mid(120 + i * 120, 94, "repeat: dropped", "r", 9.6) : "")).join("") +
+                arr(360, 100, 360, 130, "p") + note(374, 120, "set(...) hashes each value", "p") +
+                box(150, 134, 420, 54, "g", 12) + ['"admin"', '"viewer"', '"editor"'].map((v, i) => card(170 + i * 132, 145, 116, 32, v, "g")).join("") +
+                mid(360, 208, 'unique_roles: 3 items, no fixed order  ·  "admin" in unique_roles → True');
+        }, "Sets remove repeats and answer in with one hash lookup, but they do not keep your order", "b"),
+
+        "star-unpack-middle": diagram("highest, *others, lowest — the Ends Go First, the Star Takes the Rest", 268, () => {
+            const X = (i) => 190 + i * 70;
+            return note(20, 40, "sorted(scores, reverse=True)", "w") +
+                cells(["98", "91", "88", "85", "78"], 214, 20, 70, { hl: { 0: "g", 1: "a", 2: "a", 3: "a", 4: "p" } }) +
+                arr(246, 52, 118, 116, "g") + arr(386, 52, 360, 116, "a") + arr(526, 52, 602, 116, "p") +
+                card2(50, 120, 136, 48, "highest", "98", "g") + card2(260, 120, 200, 48, "others", "[91, 88, 85]  (a list)", "a") +
+                card2(534, 120, 136, 48, "lowest", "78", "p") +
+                mid(360, 192, "without the *, 3 names for 5 values raises ValueError", "r");
+        }, "One starred name per assignment; it always gets a list, even an empty one", "b"),
+
         /* ---- Topic 1: Hello Python & how it runs */
         "py-source-to-bytecode": diagram("python3 app.py — One Line Becomes Bytecode, Then the VM Runs It", 276, () => {
             const ops = ["LOAD_NAME price", "LOAD_CONST 2", "BINARY_OP *", "STORE_NAME total"];
@@ -583,6 +683,265 @@
                 g(428, 130, 106, "a: [a, a]", "g") + g(544, 130, 90, "b: [b]", "a") +
                 mid(182, 196, '3 groups: key "a" appears twice', "r") + mid(538, 196, "2 groups, one per key", "g");
         }, "Sort by the same key before groupby, or collect into a defaultdict(list)", "b"),
+
+        /* ---- Topics 32-41: regex, time, files, concurrency, tooling, testing, idioms, playbook */
+        "greedy-vs-lazy-span": diagram(".* Takes All It Can — .*? Stops at the First </b>", 262, () => {
+            const chars = [..."<b>one</b>·and·<b>two</b>"];
+            const row = (y, colour) => chars.map((c, i) => card(60 + i * 24, y, 22, 32, c, colour(i), 11.8)).join("");
+            const span = (a, b, y, label, k) => seg(60 + a * 24, y, 60 + b * 24 - 2, y, k, "", 2) + mid(60 + (a + b) * 12, y + 17, label, k);
+            return note(60, 32, "<b>.*</b>   greedy", "a", "start", 11.4) + note(658, 32, "· marks a space", "", "end") +
+                row(42, () => "a") + span(0, 25, 84, "one match: runs to the end, then backs up to the LAST </b>", "a") +
+                note(60, 132, "<b>.*?</b>  lazy", "g", "start", 11.4) +
+                row(142, (i) => i < 10 || i > 14 ? "g" : "s") +
+                span(0, 10, 184, "match 1", "g") + span(10, 15, 184, "skipped", "s") + span(15, 25, 184, "match 2", "g");
+        }, "A lazy quantifier grows one character at a time and stops as soon as the rest fits", "b"),
+
+        "utc-store-local-show": diagram("One Stored UTC Instant, a Different Wall Clock in Each Zone", 270, () =>
+            card2(30, 56, 210, 60, "2026-12-08 12:00+00:00", "stored: aware UTC", "b") +
+            card2(470, 24, 220, 50, "17:30 IST", "Asia/Kolkata · UTC+05:30", "g") +
+            card2(470, 98, 220, 50, "07:00 EST", "America/New_York · UTC-05:00", "g") +
+            arr(240, 74, 466, 49, "p") + arr(240, 98, 466, 123, "p") +
+            mid(355, 90, "astimezone(ZoneInfo(...))", "p") +
+            card2(30, 162, 210, 46, "2026-12-08 12:00", "naive: tzinfo is None", "s") +
+            arr(240, 185, 466, 185, "r") + mid(353, 176, "compare with aware UTC", "r") +
+            card(470, 166, 220, 38, "TypeError", "r"),
+            "Store and calculate in aware UTC; convert to a local zone only when you show it", "b"),
+
+        "json-vs-pickle-loads": diagram("Bytes From a Stranger: json Reads Data, pickle Can Run Code", 300, () => {
+            const side = (x, title, k, a, b, c, d) => panel(x, 70, 338, 172, title, k) +
+                card(x + 24, 112, 290, 34, a, "p", 10.8) + mid(x + 169, 166, b, "") +
+                arr(x + 169, 172, x + 169, 188, k) + card2(x + 24, 192, 290, 40, c, d, k);
+            return card(250, 16, 220, 34, "untrusted bytes", "a") +
+                arr(268, 50, 183, 66, "a") + arr(452, 50, 537, 66, "a") +
+                side(14, "json.loads(bytes)", "g", "parse text into values", "dict, list, str, number, bool, None", "worst case: an error", "or data you did not expect") +
+                side(368, "pickle.loads(bytes)", "r", "follow the opcodes in the bytes", "an opcode can name any function", "that function is called", "the attacker's code runs on your machine");
+        }, "Never unpickle data that crossed a trust boundary: use json for it", "r"),
+
+        "gather-overlapping-waits": diagram("gather Waits for Three Fetches Side by Side: 20 ms, Not 40", 268, () => {
+            const X = (ms) => 190 + ms * 12;
+            const bar = (from, to, y, label, k) => box(X(from), y, X(to) - X(from) - 3, 24, k, 5) + mid((X(from) + X(to)) / 2, y + 16, label, "w");
+            return [0, 10, 20, 30, 40].map((ms) => seg(X(ms), 30, X(ms), 196, "s", "3 4", 1) + mid(X(ms), 22, `${ms} ms`)).join("") +
+                note(20, 54, "gather(...)", "g", "start", 11.2) +
+                bar(0, 20, 38, "item 1 · 20 ms", "g") + bar(0, 10, 68, "item 2 · 10 ms", "g") + bar(0, 10, 98, "item 3 · 10 ms", "g") +
+                note(X(20) + 10, 84, "done at 20 ms", "g") +
+                note(20, 170, "await one by one", "a", "start", 11.2) +
+                bar(0, 20, 154, "item 1", "a") + bar(20, 30, 154, "item 2", "a") + bar(30, 40, 154, "item 3", "a") +
+                mid(X(40), 208, "done at 40 ms", "a");
+        }, "Concurrent waits cost about the longest delay; one after another they cost the sum", "g"),
+
+        "pick-concurrency-model": diagram("Pick the Tool by Where the Time Goes: Waiting or Computing", 290, () =>
+            card(230, 14, 260, 40, "where does the time go?", "p") +
+            arr(280, 54, 196, 94, "b") + mid(196, 72, "waiting on I/O", "b") +
+            arr(440, 54, 595, 178, "a") + mid(586, 92, "Python computing", "a") +
+            card(76, 98, 240, 40, "async libraries available?", "p") +
+            arr(136, 138, 110, 178, "g") + mid(96, 160, "yes", "g") +
+            arr(256, 138, 340, 178, "g") + mid(326, 160, "no", "g") +
+            card2(14, 182, 190, 50, "asyncio", "thousands of connections", "g") +
+            card2(234, 182, 224, 50, "ThreadPoolExecutor", "tens to hundreds of calls", "g") +
+            card2(488, 182, 214, 50, "ProcessPoolExecutor", "one GIL per process", "g") +
+            mid(626, 134, "pure Python,", "") + mid(626, 150, "one core is full", ""),
+            "With the GIL, threads and asyncio overlap waiting; processes compute on more cores", "b"),
+
+        "circular-import-leaf": diagram("Two Modules Importing Each Other Fail — a Leaf Module Breaks the Loop", 296, () =>
+            panel(14, 12, 338, 224, "CYCLE:  import orders", "r") +
+            card2(34, 58, 298, 44, "orders.py  (half built)", "1. from billing import charge", "a") +
+            card2(34, 154, 298, 44, "billing.py", "2. from orders import Order", "b") +
+            arr(92, 102, 92, 150, "a") + arr(274, 154, 274, 106, "r") +
+            mid(183, 132, "Order not defined yet", "r") + mid(183, 221, "3. ImportError", "r", 11.4) +
+            panel(368, 12, 338, 224, "FIXED:  shared class moved out", "g") +
+            card2(388, 52, 298, 44, "orders.py", "from billing import charge", "b") +
+            card2(388, 112, 190, 44, "billing.py", "from models import Order", "b") +
+            card2(388, 180, 298, 44, "models.py", "class Order  (imports neither)", "g") +
+            arr(483, 96, 483, 108, "s") + arr(483, 156, 483, 176, "g") + arr(632, 96, 632, 176, "g"),
+            "Imports should point one way: put what both need in a module that imports neither", "b"),
+
+        "patch-where-looked-up": diagram('app.py Did "from requests import get" — So Patch app.get', 278, () => {
+            const side = (x, title, k, reqSub, reqK, appSub, appK, out) => panel(x, 12, 338, 204, title, k) +
+                card2(x + 20, 56, 132, 44, "requests.get", "name", "s") + arr(x + 152, 78, x + 188, 78, reqK) + card(x + 192, 60, 126, 36, reqSub, reqK, 11) +
+                card2(x + 20, 122, 132, 44, "app.get", "the name app.py calls", "a") + arr(x + 152, 144, x + 188, 144, appK) + card(x + 192, 126, 126, 36, appSub, appK, 11) +
+                mid(x + 169, 196, out, k, 11);
+            return side(14, 'patch("requests.get")', "r", "Mock", "p", "real get", "r", "app.py still calls the network") +
+                side(368, 'patch("app.get")', "g", "real get", "s", "Mock", "g", "app.py calls the fake");
+        }, "from x import y makes a second name: patch the name where the code looks it up", "b"),
+
+        "scan-in-loop-vs-set": diagram("500 Orders, 10,000 Banned IDs — a set Removes the Inner Scan", 276, () =>
+            note(20, 30, "banned is a list:  if order.user in banned", "a", "start", 11.4) +
+            card(20, 44, 120, 34, "1 order", "b") + arr(140, 61, 166, 61, "a") +
+            cells(["id 1", "id 2", "id 3", "…", "id 10000"], 170, 45, 70, { k: "a" }) +
+            mid(612, 58, "up to 10,000 checks", "a") + mid(612, 74, "× 500 = 5,000,000", "r") +
+            note(20, 124, "banned = set(banned)  (built once, before the loop)", "g", "start", 11.4) +
+            card(20, 140, 120, 34, "1 order", "b") + arr(140, 157, 166, 157, "a") +
+            card(170, 140, 134, 34, "hash(user)", "p") + arr(304, 157, 344, 157, "a") +
+            card(348, 140, 168, 34, "one bucket", "g") +
+            mid(612, 154, "about 1 check", "g") + mid(612, 170, "× 500 = 500", "g") +
+            mid(360, 208, "both versions still loop over all 500 orders"),
+            "Measure first, then fix the algorithm: it usually beats any small code tweak", "b"),
+
+        "pick-data-structure": diagram("Choose the Data Structure by What You Do With the Data Most", 296, () => {
+            const rows = [["find a value by its key", "dict", "O(1) average"], ["ask: have I seen this?", "set", "O(1) average"],
+                ["keep order, read by position", "list", "a[i] is O(1)"], ["add and remove at both ends", "deque", "O(1) at each end"],
+                ["always take the smallest", "heapq", "push/pop O(log n)"]];
+            return card2(16, 100, 150, 56, "your data", "what happens most?", "p") +
+                rows.map(([need, name, cost], i) => {
+                    const y = 16 + i * 46;
+                    return arr(166, 128, 212, y + 18, "s") + card(216, y, 240, 36, need, "b", 11) +
+                        arr(456, y + 18, 486, y + 18, "g") + card(490, y, 90, 36, name, "g") + note(594, y + 22, cost);
+                }).join("");
+        }, "Pick the structure before writing the code: it decides how fast the code can be", "b"),
+        /* ---- python-my: topics 11-20 */
+        "sort-vs-sorted": diagram("sort() Changes Your List — sorted() Leaves It and Returns a New One", 270, () => {
+            const before = [45, 12, 89], after = [12, 45, 89];
+            return panel(14, 12, 338, 200, "x = scores.sort()", "a") + panel(368, 12, 338, 200, "x = sorted(scores)", "g") +
+                note(34, 76, "scores before", "") + cells(before, 150, 56, 58, { k: "b" }) +
+                arr(234, 92, 234, 126, "a") + mid(280, 114, "same list", "a") +
+                note(34, 150, "scores after") + cells(after, 150, 130, 58, { k: "a" }) +
+                note(34, 192, "x = None", "r") + note(150, 192, "← nothing comes back", "r") +
+                note(388, 76, "scores") + cells(before, 504, 56, 58, { k: "b" }) +
+                arr(588, 92, 588, 126, "g") + mid(636, 114, "new list", "g") +
+                note(388, 150, "x") + cells(after, 504, 130, 58, { k: "g" }) +
+                note(388, 192, "scores is still [45, 12, 89]", "g");
+        }, "Never write x = my_list.sort(). Tuples, sets, strings and dicts need sorted()", "b"),
+
+        "args-kwargs-pack": diagram('fn(1, 2, 3, 4, mode="fast") — Extras Are Packed Into args and kwargs', 280, () => {
+            const col = (x, value, param, got, k) => card(x, 58, 108, 32, value, k, 11) + arr(x + 54, 90, x + 54, 126, k) +
+                card2(x, 130, 108, 50, param, got, k);
+            return mid(360, 28, "def fn(x, y=10, *args, flag=True, **kwargs):", "w", 11.4) +
+                col(20, "1", "x", "1", "b") + col(137, "2", "y", "2 (not 10)", "b") +
+                col(254, "3, 4", "*args", "(3, 4)", "a") + col(371, "not passed", "flag", "True", "s") +
+                col(488, 'mode="fast"', "**kwargs", "{'mode': 'fast'}", "g") +
+                mid(74, 204, "by position", "b") + mid(191, 204, "by position", "b") + mid(308, 204, "spare values: tuple", "a") +
+                mid(425, 204, "keeps default") + mid(542, 204, "unknown names: dict", "g") +
+                note(608, 78, "in the call") + note(608, 158, "inside fn");
+        }, "Calling with fn(*items, **opts) does the reverse: it spreads them back into arguments", "b"),
+
+        "copier-mro-chain": diagram("Copier's super() Calls Follow One Line — Device Runs Only Once", 308, () => {
+            const chain = [["Copier", "takes is_color", "a"], ["Scanner", "takes resolution_dpi", "b"], ["Printer", "takes print_speed_ppm", "b"], ["Device", "takes device_id", "g"], ["object", "nothing left", "s"]];
+            return panel(14, 12, 290, 236, "THE CLASS DIAMOND", "p") +
+                card(107, 54, 104, 32, "Device", "g") + card(34, 122, 104, 32, "Scanner", "b") + card(180, 122, 104, 32, "Printer", "b") + card(107, 190, 104, 32, "Copier", "a") +
+                arr(86, 122, 132, 90, "s") + arr(232, 122, 186, 90, "s") + arr(132, 190, 86, 158, "s") + arr(186, 190, 232, 158, "s") +
+                mid(159, 240, "arrows point to the parent") +
+                mid(450, 24, "Copier.__mro__", "w") +
+                chain.map(([n, sub, k], i) => {
+                    const y = 34 + i * 45;
+                    return card(384, y, 132, 30, n, k) + note(530, y + 19, sub, k === "s" ? "" : k) +
+                        (i < 4 ? arr(450, y + 30, 450, y + 41, "a") : "");
+                }).join("") +
+                note(330, 99, "super()", "a") + note(330, 114, "goes to", "a") + note(330, 129, "the next", "a");
+        }, "super() means the next class in this list, so Scanner calls Printer, not Device", "b"),
+
+        "main-guard-two-ways": diagram('One File, Two Uses: __name__ Decides Whether run_app() Runs', 270, () => {
+            const half = (x, k, title, value, test, out, sub) => panel(x, 12, 338, 200, title, k) +
+                card(x + 69, 54, 200, 32, value, k) + arr(x + 169, 86, x + 169, 108, k) +
+                card(x + 49, 112, 240, 32, test, "p", 10.6) + arr(x + 169, 144, x + 169, 166, k) +
+                card2(x + 69, 170, 200, 36, out, sub, k);
+            return half(14, "g", "python app.py  (RUN IT)", '__name__ = "__main__"', '__name__ == "__main__" → True', "run_app() runs", "acts as a script") +
+                half(368, "s", "import app  (REUSE IT)", '__name__ = "app"', '__name__ == "__main__" → False', "run_app() is skipped", "only defines names");
+        }, "Keep code that does things behind the guard, so importing a module stays quiet", "b"),
+
+        "env-to-settings": diagram("Settings Arrive as Strings — the Shell Beats .env, Then You Convert", 286, () =>
+            mid(93, 24, "where it is set") + mid(355, 24, "os.environ (all str)", "p") + mid(625, 24, "your settings", "g") +
+            card2(14, 36, 158, 50, "shell", "MODEL_NAME=gpt-5.4", "a") +
+            card2(14, 110, 158, 50, ".env file", "MODEL_NAME=…-mini", "s") +
+            card2(14, 166, 158, 50, ".env file", "MAX_RETRIES=5", "b") +
+            panel(262, 34, 186, 184, "load_dotenv()", "p") +
+            card(274, 74, 162, 30, "'gpt-5.4'", "a") + card(274, 130, 162, 30, "'5'", "b") + card(274, 178, 162, 30, "TEMPERATURE unset", "s", 10.4) +
+            arr(172, 66, 270, 86, "a") + arr(172, 186, 270, 148, "b") +
+            seg(172, 135, 226, 135, "r", "4 4") + mid(217, 126, "ignored", "r") +
+            arr(436, 89, 540, 89, "g") + mid(488, 80, "getenv", "") +
+            arr(436, 145, 540, 145, "g") + mid(488, 136, "int()", "p") +
+            arr(436, 193, 540, 193, "g") + mid(488, 184, 'float("0.2")', "p") +
+            card(544, 74, 162, 30, "model 'gpt-5.4'", "g") + card(544, 130, 162, 30, "max_retries 5", "g") + card(544, 178, 162, 30, "temperature 0.2", "g"),
+        "Read and convert once at startup; a required value that is missing should stop the program", "b"),
+
+        "log-level-two-handlers": diagram("The Logger Level Drops Records First, Then Each Handler Filters Again", 270, () => {
+            const rows = [["debug()", "s"], ["info()", "b"], ["error()", "r"]];
+            return mid(70, 26, "log call") + mid(262, 26, "logger level: INFO", "p") + mid(451, 26, "console handler") + mid(625, 26, "app.log: WARNING+") +
+                rows.map(([n, k], i) => {
+                    const y = 40 + i * 56, pass = i > 0, file = i === 2;
+                    return card(20, y, 100, 36, n, k) + arr(120, y + 18, 186, y + 18, pass ? k : "s") +
+                        card(190, y, 144, 36, pass ? "passes" : "dropped", pass ? "p" : "s") +
+                        (pass ? arr(334, y + 18, 382, y + 18, k) + card(386, y, 130, 36, "printed", "g") +
+                            arr(516, y + 18, 556, y + 18, file ? k : "s", file ? "" : "4 4") + card(560, y, 130, 36, file ? "written" : "skipped", file ? "g" : "s")
+                            : mid(451, y + 22, "never gets here") + mid(625, y + 22, "never gets here"));
+                }).join("") + mid(360, 210, "rag.retriever has no handler of its own: the record travels up to the root's handlers");
+        }, "Set the level on the logger to silence noise; set it on a handler to limit one destination", "b"),
+
+        "deque-maxlen-window": diagram("deque(maxlen=3): a Fourth Message Pushes the Oldest Out", 288, () => {
+            const rows = [['append("hi")', ["hi"]], ['append("what is RAG?")', ["hi", "what is RAG?"]], ['append("show code")', ["hi", "what is RAG?", "show code"]],
+                ['append("thanks")', ["what is RAG?", "show code", "thanks"]]];
+            return mid(324, 26, "oldest") + mid(584, 26, "newest") +
+                rows.map(([call, items], i) => {
+                    const y = 36 + i * 48;
+                    return note(20, y + 21, call, "a") + [0, 1, 2].map((j) => card(262 + j * 130, y, 124, 34, items[j] || "empty",
+                        items[j] === undefined ? "s" : (j === items.length - 1 ? "a" : "b"), 10.8)).join("") +
+                        (i === 3 ? arr(258, y + 17, 232, y + 17, "r") + card(148, y, 80, 34, "'hi'", "r") + mid(188, y - 7, "dropped", "r") : "");
+                }).join("") + mid(360, 232, "no error and no if statement: the buffer trims itself");
+        }, 'Use it for "last N" data: chat memory, recent log lines, rolling averages', "b"),
+
+        /* ---- python-my: topics 21-28 */
+        "sequence-abc-free-methods": diagram("Write 2 Methods in Batches — Sequence Gives You the Rest", 282, () => {
+            const free = [["for b in batches", "__iter__"], ['["c", "d"] in batches', "__contains__"], ["reversed(batches)", "__reversed__"], ["batches.index(['e'])", "index(), count()"]];
+            return panel(14, 14, 250, 216, "YOU WRITE", "a") +
+                card2(34, 66, 210, 50, "__getitem__", "return batch number i", "a") + card2(34, 142, 210, 50, "__len__", "5 items, size 2: 3", "a") +
+                arr(264, 122, 300, 122, "p") + mid(283, 108, "inherit", "p", 9.4) + card(304, 100, 92, 44, "Sequence", "p") +
+                mid(569, 24, "YOU GET FOR FREE", "g") +
+                free.map(([use, m], i) => {
+                    const y = 34 + i * 50;
+                    return arr(396, 122, 434, y + 21, "g") + card2(438, y, 264, 42, use, m, "g");
+                }).join("");
+        }, "Forget a required method and Broken() raises TypeError as soon as you create it", "g"),
+
+        "generic-t-per-call": diagram("The Same T Links Input to Output, Filled In Afresh at Each Call", 262, () => {
+            const row = (y, call, t, out) => card(14, y, 224, 40, call, "b", 11) + arr(238, y + 20, 270, y + 20, "p") +
+                card(274, y, 130, 40, t, "p") + arr(404, y + 20, 436, y + 20, "g") + card(440, y, 176, 40, out, "g", 11) + note(628, y + 24, "or None");
+            return mid(360, 26, "def first[T](items: Sequence[T], default: T | None = None) -> T | None", "w", 11.4) +
+                mid(126, 58, "the call", "b") + mid(339, 58, "the checker solves", "p") + mid(528, 58, "result type", "g") +
+                row(68, 'first(["ada", "linus"])', "T = str", "str") +
+                row(118, "first((0.9, 0.7))", "T = float", "float") +
+                mid(360, 190, "with -> Any instead, both results would lose their type", "r");
+        }, "Only the type checker reads T. At runtime Python does not enforce it", "b"),
+
+        "generator-pause-resume": diagram("countdown(3) Runs Only When next() Asks, Then Pauses at yield", 318, () => {
+            const step = (y, call, body, back, k) => card(40, y, 190, 34, call, "b", 11) + arr(230, y + 10, 436, y + 10, "a") +
+                card(440, y, 240, 34, body, "a", 10.8) + arr(436, y + 26, 234, y + 26, k) + mid(335, y + 39, back, k);
+            return mid(135, 24, "caller", "b") + mid(560, 24, "generator body", "a") +
+                step(36, "gen = countdown(3)", "nothing runs yet", "a generator object", "s") +
+                step(90, "next(gen)", "run to yield n, with n = 3", "3, then pause", "g") +
+                step(144, "next(gen)", "resume: n = 2, yield", "2, then pause", "g") +
+                step(198, "list(gen)", "n = 1: yield, then n = 0 ends", "[1], StopIteration ends it", "g");
+        }, "n survives each pause. A second list(gen) gives [] because the generator is used up", "b"),
+
+        "decorator-rebinds-name": diagram("@log_calls Points the Name add at wrapper, Which Keeps the Original", 290, () =>
+            note(14, 30, "BEFORE decorating", "") + pill(14, 42, 90, 34, "add", "b", 12) + arr(104, 59, 186, 59, "b") + card(190, 42, 200, 34, "original add(a, b)", "b") +
+            mid(560, 63, "add = log_calls(add)", "p", 12) +
+            note(14, 108, "AFTER decorating", "") + pill(14, 140, 90, 34, "add", "a", 12) + arr(104, 157, 186, 157, "a") +
+            panel(190, 98, 516, 132, "wrapper(*args, **kwargs)", "a") +
+            card(206, 140, 134, 34, "print -> add(2, 3)", "p", 10.2) + arr(340, 157, 362, 157, "a") +
+            card(366, 140, 160, 34, "fn: original add", "g", 11) + arr(526, 157, 548, 157, "g") +
+            card(552, 140, 138, 34, "print returned 5", "p", 10.2) +
+            mid(448, 208, "@functools.wraps(fn) keeps __name__ = 'add' and the docstring", "g"),
+        "The call add(2, 3) enters wrapper first; wrapper calls the original and returns 5", "b"),
+
+        "search-match-fullmatch": diagram("search, match and fullmatch Differ in Where [A-Z]{1,5} May Sit", 268, () => {
+            const rows = [["re.search", "anywhere", ["MSFT", "g"], ["MSFT", "g"]], ["re.match", "at the start only", ["None", "r"], ["MSFT", "g"]], ["re.fullmatch", "the whole string", ["None", "r"], ["None", "r"]]];
+            return mid(120, 30, "function: where it may match", "p") + mid(365, 30, 'text "id MSFT123"', "b") + mid(590, 30, 'text "MSFT123"', "b") +
+                rows.map(([fn, where, a, b], i) => {
+                    const y = 42 + i * 58;
+                    return card2(20, y, 200, 46, fn, where, "p") + arr(220, y + 23, 260, y + 23, "s") +
+                        card(264, y + 6, 202, 34, a[0] === "None" ? "None" : 'finds "MSFT"', a[1]) +
+                        card(489, y + 6, 202, 34, b[0] === "None" ? "None" : 'finds "MSFT"', b[1]);
+                }).join("");
+        }, "To validate input use fullmatch: it rejects any extra text before or after", "b"),
+
+        "three-fetches-one-thread": diagram("gather Overlaps Three Waits on One Thread: About 50 ms, Not 90", 290, () => {
+            const X = (ms) => 190 + ms * 9;
+            const bar = (y, name, ms) => note(20, y + 17, name, "b") + box(X(0), y, X(ms) - X(0), 26, "a", 5) + mid((X(0) + X(ms)) / 2, y + 17, `sleep ${ms} ms`, "w", 10) +
+                note(X(ms) + 8, y + 17, "done", "g");
+            return [0, 10, 30, 50].map((ms) => seg(X(ms), 30, X(ms), 176, "s", "3 4", 1) + mid(X(ms), 22, `${ms} ms`)).join("") +
+                bar(42, "auth-service", 50) + bar(86, "billing-service", 30) + bar(130, "analytics-service", 10) +
+                mid(360, 200, "each await hands the thread back to the event loop, so the next coroutine can start", "p") +
+                mid(360, 224, "gather returns auth, billing, analytics: the order passed, not the order finished", "g");
+        }, "Waits overlap, so the total is about the longest one. time.sleep() would block them all", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

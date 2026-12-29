@@ -1256,6 +1256,8 @@ You could solve all five at once, in one enormous protocol. People tried. The re
 
 > **Diagram:** `layers-swap-independently` — Replace One Layer and the Others Keep Working. meaning (HTTP/1.1, 2, 3) → reliability (TCP, QUIC) → reaching strangers (IPv4, IPv6) → sharing and signalling (Ethernet, Wi-Fi, fibre).
 
+> **Interactive animation:** `layer-swap` — rendered by the page script in the HTML version.
+
 > **Analogy** 🚢
 >
 > **Picture it — the shipping container**
@@ -1427,6 +1429,8 @@ The two numbers combine into the single most useful quantity in transport perfor
 
 > **Diagram:** `bdp-window-idle-pipe` — A Small Window Leaves the Link Idle for Most of Each Round Trip. 64 KB window → 5 ms sending, 75 ms idle → 6.5 Mbit/s. 1 MB window (= BDP) → sending all 80 ms → 100 Mbit/s.
 
+> **Interactive animation:** `bdp-window` — rendered by the page script in the HTML version.
+
 **Worked example**
 
 *A backup runs between two regions, 1 Gbit/s available, 90 ms RTT. It sustains 5.8 Mbit/s. Where is the limit, and what are the options?*
@@ -1514,6 +1518,8 @@ Radio breaks two assumptions that a cable gives you for free. A sender cannot li
 2. **Every frame is acknowledged** — with no way to see a collision, the only proof of delivery is a reply. A missing acknowledgement means "send it again", so Wi-Fi hides much of its loss as *delay*.
 3. **Everyone shares the air** — one distant laptop at a low rate takes far longer per frame, and slows the whole room.
 4. **Wi-Fi 6 and later** — the access point schedules several devices into one transmission instead of letting them compete. The gain is less in peak speed than in crowded rooms.
+
+> **Interactive animation:** `wifi-csma-ca` — rendered by the page script in the HTML version.
 
 > **Tip**
 >
@@ -1815,6 +1821,8 @@ The two protocols cannot talk to each other directly, so the internet has spent 
 
 > **Diagram:** `nat64-dns64-path` — An IPv6-Only Phone Reaches an IPv4-Only Server. IPv6-only phone asks DNS64 → gets 64:ff9b::5db8:d822 (93.184.216.34 embedded) → sends IPv6 to the NAT64 gateway → it sends IPv4 to the server.
 
+> **Interactive animation:** `nat64` — rendered by the page script in the HTML version.
+
 > **Warning**
 >
 > **A firewall rule written for IPv4 does not cover IPv6.** A server locked down with careful `iptables` rules can be wide open through `ip6tables`. Check both, or use `nftables` with an `inet` table, which filters the two together.
@@ -2098,6 +2106,8 @@ When a network disappears, the news travels slowly while stale information circu
 - **Heavier** — Every router holds the full database and runs Dijkstra. Large domains are split into **areas**, all connecting to a backbone (area 0), so flooding stays local.
 - **Single administration only** — It assumes every participant is trusted and shares one goal — which is precisely why it cannot be used between companies.
 
+> **Interactive animation:** `ospf-flood-spf` — rendered by the page script in the HTML version.
+
 > **Tip**
 >
 > If you know Dijkstra from an algorithms course, you already know the core of OSPF: nodes are routers, edges are links, weights are costs, and the output is a shortest-path tree rooted at yourself. The [DSA course](../dsa/dsa-course.html) has the algorithm animated; the only addition here is the flooding protocol that keeps every router's copy of the graph identical.
@@ -2298,6 +2308,8 @@ A listening socket has two kernel queues, and knowing the difference explains a 
 
 If the accept queue fills — because your application is too slow to accept, not because the network is busy — new connections are dropped or reset. From the client this looks like a random timeout or a connection reset, with the server showing low CPU and healthy logs. `ss -lnt` shows the queue depths directly, and `nstat -az TcpExtListenOverflows` counts the drops.
 
+> **Diagram:** `listen-two-queues-full` — A Full Accept Queue Means Your App Is Too Slow to accept(). client → SYN queue (half-open) → final ACK → accept queue (512 of 512, full) → the next connection is dropped because the app is slow to call accept().
+
 **A correct TCP server, and the sockets it creates**
 
 ```python
@@ -2371,6 +2383,8 @@ UDP adds exactly two things to IP: port numbers, and an optional checksum. Eight
 - **Zero setup latency** — The first packet carries data. For a single request/response like DNS this halves the total time.
 - **One socket, many peers** — A single UDP socket can serve thousands of clients, which is why it suits game servers and multicast.
 - **You inherit every hard problem** — Loss, ordering, duplication, congestion control, MTU. Skip congestion control and you are the reason a shared link collapses.
+
+> **Diagram:** `udp-keeps-message-boundaries` — UDP Keeps Each Message Whole — TCP Hands You a Stream of Bytes. UDP: send "PING", "PONG" → read "PING", "PONG". TCP: send the same → one possible read is "PINGPO", then "NG".
 
 The right question is never "UDP or TCP?" but **"is late data still valuable?"**. In a voice call a packet 300 ms late is worthless — retransmitting it wastes bandwidth to deliver something that will be discarded. In a bank transfer late is infinitely better than lost. That single question decides it.
 
@@ -2495,6 +2509,8 @@ The initial sequence number is **random**, not zero, and this is a security prop
 
 The side that closes first waits roughly 60 seconds (2 × maximum segment lifetime) before releasing the four-tuple. Two reasons, both real. A delayed duplicate from the old connection could otherwise arrive inside a new connection reusing the same ports and corrupt its stream. And if the final ACK is lost, the peer will retransmit its FIN — someone must still be there to answer.
 
+> **Diagram:** `time-wait-answers-lost-ack` — TIME_WAIT Stays Behind to Answer a Resent FIN. FIN → ACK and FIN back → final ACK lost → peer resends FIN → the side in TIME_WAIT answers with ACK again.
+
 > **Warning**
 >
 > The tempting "fixes" are traps. `tcp_tw_recycle` was removed from Linux because it broke NATed clients outright. `tcp_tw_reuse` is safe only for outbound connections with timestamps enabled. **The real fix is to stop creating so many connections** — keep-alive and connection pooling remove the problem instead of hiding it. And if a server is accumulating TIME_WAIT, ask why the *server* is closing first; usually a very short keep-alive timeout, or a `Connection: close` header sent on every response.
@@ -2556,6 +2572,8 @@ A cumulative ACK cannot express "I have 5 and 7 but not 6". **Selective acknowle
 
 **Delayed ACK** waits up to 40 ms before acknowledging, hoping to piggyback the ACK on outgoing data. Combined with **Nagle's algorithm** — which withholds a small segment until the previous one is acknowledged — it produces a notorious 40 ms stall in request/response protocols that write a header and a body separately. The fix is `TCP_NODELAY`, or simply writing the whole message in one call.
 
+> **Diagram:** `nagle-delayed-ack-stall` — Two Small Writes Can Stall 40 ms — Nagle Meets Delayed ACK. write(header) is sent → write(body) is held by Nagle → receiver delays its ACK about 40 ms → ACK → body → response.
+
 <a id="35-4-what-modern-linux-really-does-rack-and-tail-loss-probes"></a>
 
 ### 35.4 What modern Linux really does: RACK and tail loss probes
@@ -2606,6 +2624,8 @@ Flow control protects the *receiver*. Every ACK carries a **receive window** say
 
 When the application stops reading, the buffer fills and the advertised window shrinks to zero. The sender must stop — and because a window-opening ACK could itself be lost, it periodically sends a one-byte **window probe** to avoid deadlock. This is how backpressure propagates from a slow consumer all the way back to a producer's `send()` call.
 
+> **Diagram:** `zero-window-probe` — Window 0 Stops the Sender — a 1-Byte Probe Prevents Deadlock. data → ACK window 0 → window update lost → probe of 1 byte → ACK window 4000 → data flows again.
+
 > **Key idea**
 >
 > Two windows constrain every sender: **rwnd** (what the receiver can absorb) and **cwnd** (what the network can absorb). In-flight data is capped by `min(rwnd, cwnd)`. Diagnosing throughput starts with identifying which one is binding — `ss -ti` prints both.
@@ -2650,6 +2670,8 @@ After that, **congestion avoidance** adds roughly one segment per round trip and
 ### 37.2 Why BBR exists
 
 Loss-based control rests on an assumption that is no longer safe: *loss means congestion*. On wireless links, loss is often interference — backing off makes things worse for no reason. And on links with oversized buffers, congestion arrives with *no loss at all*: the sender keeps filling the buffer, adding hundreds of milliseconds of queueing delay to every flow sharing the link. That is **bufferbloat**, and the classic symptom is a large download destroying video-call quality while packet loss stays at zero.
+
+> **Diagram:** `bufferbloat-full-buffer` — Bufferbloat — a Full Buffer Adds Delay Long Before It Loses a Packet. 1 MB buffer on a 10 Mbit/s link: full queue → ping about 820 ms; BBR keeps the queue nearly empty → ping about 20 ms.
 
 **BBR** instead models the path — measuring delivery rate and minimum RTT continuously — and paces at the estimated bottleneck bandwidth. It aims to keep the pipe full and the *queue empty*, periodically probing for more bandwidth and draining afterwards.
 
@@ -2739,6 +2761,8 @@ Tuning follows one rule: **identify the binding constraint first**. Almost every
 | High latency *and* zero loss | bufferbloat | fq_codel on the bottleneck; BBR on the sender |
 | Connection setup dominates | too many short connections | keep-alive, pooling, HTTP/2, TLS resumption |
 
+> **Diagram:** `tcp-tuning-symptom-to-fix` — Find the Constraint First — Each Symptom Points to One Fix. symptom → cause → fix: low flat speed → bigger buffers; 200 ms+ spikes → find the loss; 40 ms stalls → TCP_NODELAY; lag with zero loss → fq_codel and BBR; slow setup → reuse connections.
+
 > **Warning**
 >
 > **Do not copy sysctl blogs.** Every one of these settings is a trade — bigger buffers cost memory per connection and can worsen bufferbloat; a wider ephemeral range delays rather than prevents exhaustion; disabling Nagle increases packet count. Measure the actual constraint, change one thing, measure again. The most valuable optimisation in this whole section is not a sysctl at all: it is **reusing connections**.
@@ -2792,6 +2816,8 @@ DNS is a distributed database with delegated authority and aggressive caching. E
 ### 39.3 Caching, TTLs and the migration procedure
 
 Caching happens at every level — authoritative TTL, recursive resolver, OS, library, browser, and application runtime. The consequence is absolute: **a record you have already served cannot be recalled**. "DNS propagation" is a misleading phrase; nothing propagates, entries simply expire at different times because each cache started its countdown at a different moment.
+
+> **Diagram:** `dns-caches-expire-apart` — Nothing Propagates — Each Cache Expires on Its Own Clock. TTL 300 s, record changed at 260 s → resolver A keeps the old IP until 300 s, B until 420 s, C until 550 s.
 
 > **Key idea**
 >
@@ -2929,6 +2955,8 @@ def get_with_backoff(url: str, attempts: int = 4):
 
 HTTP has two separate caching mechanisms, and most confusion comes from mixing them up. **Freshness** lets a client reuse a response without asking. **Validation** lets it ask cheaply whether its copy is still good.
 
+> **Diagram:** `http-cache-fresh-or-validate` — Fresh Copy: No Request. Stale Copy: Ask Before Downloading Again. cached copy → fresh? use it with no request → stale? send If-None-Match → 304 with no body, or 200 with the new body.
+
 > **Interactive animation:** `http-cache` — rendered by the page script in the HTML version.
 
 1. **`max-age=300`** — fresh for five minutes. No request is sent at all.
@@ -2992,6 +3020,8 @@ HTTP/2 keeps every semantic of HTTP/1.1 — the same methods, status codes and h
 - **Prioritisation and flow control** — Per-stream windows, so a large download cannot starve interactive requests on the same connection. The original priority tree proved too complex and was dropped; clients now send a simple `Priority` header.
 - **TCP head-of-line blocking** — All streams share one TCP connection, and TCP delivers in order — so one lost packet stalls *every* stream, including the ones whose data already arrived.
 
+> **Diagram:** `http2-streams-interleaved` — HTTP/2 Interleaves Frames — a Slow Response No Longer Blocks Others. HTTP/1.1: slow /api blocks style.css and logo.png. HTTP/2: css and logo frames arrive first, /api arrives when ready.
+
 > **Warning**
 >
 > **HTTP/1.1 optimisations become anti-optimisations.** Domain sharding splits the single connection that multiplexing depends on. Giant bundles defeat granular caching. Inlining prevents caching entirely. If you moved to HTTP/2 and performance did not improve, the usual reason is that the old workarounds were left in place.
@@ -3018,6 +3048,8 @@ Why UDP rather than a new protocol number? Because **middleboxes** — NATs, fir
 - **1-RTT handshake, 0-RTT resumption** — Transport and TLS 1.3 handshakes are merged. 0-RTT early data is replayable, so it must be restricted to idempotent requests ([§43](#43-tls)).
 - **Connection migration** — A connection is identified by a connection ID carried in every packet, not the four-tuple — so switching from Wi-Fi to mobile does not break the download.
 - **Costs** — Higher per-packet CPU than kernel TCP, UDP sometimes throttled or blocked, and far less operator visibility since almost the entire header is encrypted.
+
+> **Diagram:** `quic-connection-migration` — Wi-Fi to Mobile — TCP Loses the Connection, QUIC Keeps It. TCP knows a connection by the four-tuple, so a new address breaks it → QUIC knows it by a connection ID → the download continues.
 
 > **Tip**
 >
@@ -3072,6 +3104,8 @@ A certificate binds a public key to a set of names, signed by a certificate auth
 
 **Termination** is where TLS ends. If it ends at the load balancer, everything behind is plaintext unless you re-encrypt. That may be an acceptable decision — but make it deliberately, and remember that the padlock in a browser says nothing whatsoever about your internal network.
 
+> **Diagram:** `tls-termination-choice` — Where TLS Ends Decides What Stays Readable Inside. Browser → TLS → load balancer → either plain HTTP or new TLS → your app.
+
 <a id="43-4-what-is-changing-in-tls"></a>
 
 ### 43.4 What is changing in TLS
@@ -3114,6 +3148,8 @@ Most networking bugs in application code come from four assumptions that are fal
 > **Key idea**
 >
 > **Timeout budgets must shrink as you go deeper.** If the user-facing request has a 3 s budget, the service call inside it gets 2 s and the database call inside that gets 1 s. Equal timeouts at every layer guarantee that an outer call times out while inner work continues — burning capacity to produce a result nobody will read.
+
+> **Diagram:** `timeout-budget-shrinks` — Each Layer Down Gets a Smaller Timeout Budget. User request 3 s → service call 2 s → database call 1 s. With 3 s everywhere, the inner call keeps working after the caller gave up.
 
 **A client that survives a real network**
 
@@ -3193,6 +3229,8 @@ Plain HTTP answers when asked. When the *server* has news, there are five ways t
 
 A newer option, **WebTransport**, gives browsers independent streams and unreliable datagrams over HTTP/3. Consider it for games and live media, where one lost packet must not delay the rest.
 
+> **Diagram:** `server-push-four-ways` — Server Has News — Four Ways to Get It to the Client. Polling asks again and again → long polling is held until news → SSE keeps one response open → WebSocket talks both ways.
+
 **How a server accepts a WebSocket**
 
 ```javascript
@@ -3220,6 +3258,8 @@ console.log(accept("dGhlIHNhbXBsZSBub25jZQ=="));   // the example key from the R
 3. **Jitter** — add randomness to every delay. Without it, clients that failed together retry together.
 4. **Load shedding** — when overloaded, answer `503` quickly rather than answering everything late.
 5. **Hedging** — for reads, send a second copy if the first has not returned by the usual p95. It trims the slowest tail for a few percent of extra load.
+
+> **Interactive animation:** `circuit-breaker` — rendered by the page script in the HTML version.
 
 **Interview question**
 
@@ -3264,6 +3304,8 @@ But the feature that actually keeps you online is **health checking**. Two rules
 > **Warning**
 >
 > Size for failure: **when one of three backends dies, the survivors each take 50% more load**. A pool running at 70% utilisation has no headroom for a single failure, so the removal of one node cascades into the removal of the rest. This is the single most common shape of a self-inflicted outage.
+
+> **Diagram:** `one-backend-dies-overload` — At 70% Load, Losing One of Three Backends Overloads the Rest. Three backends at 70% → one dies → the other two need 105% each.
 
 > **Tip**
 >
@@ -3314,6 +3356,8 @@ A CDN's real product is not bandwidth — it is the **elimination of distance**,
 
 Users are steered to a nearby edge by **anycast** (the same IP address announced from many locations, with BGP delivering each user to the topologically nearest one) or by geo-aware DNS. Anycast is elegant for stateless UDP and short connections; for long TCP connections it depends on routing stability, since a mid-connection route change would land packets at a different machine.
 
+> **Diagram:** `anycast-one-ip-many-places` — Anycast — One IP Address, Announced From Many Places. Users in Paris, Delhi and Lima use 203.0.113.10 → BGP delivers them to London, Mumbai and São Paulo.
+
 - **Latency** — TCP and TLS handshakes complete metres away instead of continents away. This benefits even uncacheable, personalised responses.
 - **Origin offload** — A 95% hit ratio means 20× fewer requests reach your servers — and absorbs traffic spikes you could never provision for.
 - **Attack absorption** — A large distributed edge is the practical defence against volumetric DDoS.
@@ -3350,6 +3394,10 @@ Cloud networking is the same set of concepts with new names and one important di
 >
 > The stateful/stateless distinction causes more cloud debugging time than anything else. **Security groups are stateful** — allow inbound 443 and responses flow back automatically. **Network ACLs are stateless** — allow inbound 443 and the reply from an ephemeral port is still blocked unless you allow 1024–65535 outbound. A connection that establishes but returns nothing is very often exactly this.
 
+> **Diagram:** `security-group-vs-nacl-reply` — Same Inbound Rule, Different Fate for the Reply. Request to port 443 allowed → security group lets the reply out → network ACL blocks it unless outbound 1024–65535 is allowed.
+
+> **Interactive animation:** `sg-vs-nacl-walk` — rendered by the page script in the HTML version.
+
 > **Tip**
 >
 > Cloud connectivity debugging ladder: is there a **route** to the destination? Does the **security group** allow it in *and* the source group allow it out? Does the **NACL** allow both directions including return ports? Is the instance in a subnet with an internet or NAT route at all? Managed tools (VPC Reachability Analyzer, flow logs) answer all four faster than any packet capture.
@@ -3367,6 +3415,8 @@ Kubernetes has a flat network: every pod gets its own IP, and any pod can reach 
 3. **Service** — a stable virtual IP (`ClusterIP`) that no machine owns. Rules on every node rewrite the destination to one healthy pod: destination NAT ([§30](#30-nat)), done by `iptables`, `nftables` or eBPF.
 4. **The CNI plugin** (Calico, Cilium and others) carries the packet to the right node, by plain routing or inside a tunnel such as VXLAN, which costs 50 bytes of MTU ([§25](#25-the-ip-header)).
 5. **The pod** receives it through a virtual cable into its own network namespace.
+
+> **Diagram:** `k8s-request-to-pod` — A Request Reaches a Pod Through Stable Names, Not Pod IPs. Load balancer → Ingress or Gateway → Service (destination NAT) → CNI plugin → pod.
 
 > **Warning**
 >
@@ -3410,6 +3460,8 @@ The direction of travel is **zero trust**: stop treating "inside the network" as
 ### 48.1 VPNs: a private cable made of encryption
 
 A VPN takes a whole IP packet, encrypts it, and puts it inside another packet addressed to the VPN server. To your programs it looks like one more network interface.
+
+> **Diagram:** `vpn-packet-in-packet` — A VPN Hides a Whole Packet Inside Another Packet. Your packet to 10.0.0.8 is encrypted → wrapped in an outer packet to 203.0.113.9 → the VPN server opens it and forwards it.
 
 > **Interactive animation:** `vpn-tunnel` — rendered by the page script in the HTML version.
 
@@ -3525,6 +3577,8 @@ phases("https://example.com/").then(console.log);
 >
 > Read the phase numbers as a shape, not as values. **DNS large** → resolver, not your service. **TCP ≈ TLS ≈ TTFB ≈ one RTT each** → you are paying for distance; add a CDN or reuse connections. **TTFB large, everything else small** → it really is your application. **Total large but TTFB small** → transfer, so look at response size, slow start and window.
 
+> **Diagram:** `phase-timing-shapes` — Read the Shape of the Phase Times, Not One Number. Large DNS → resolver; one RTT each → distance; large TTFB → your application; large transfer → size and window.
+
 **Interview question**
 
 *Median latency is 20 ms, but the 99th percentile is 220 ms. CPU, memory and database all look fine. What is your hypothesis?*
@@ -3633,6 +3687,10 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
 3. **Climb the layers.** Link, address, gateway, name, port, TLS, HTTP. Stop at the first one that fails.
 4. **Capture at both ends.** If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.
 5. **Ask what changed.** A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.
+
+> **Diagram:** `capture-both-ends` — Capture at Both Ends — Three Questions Locate the Fault. Did it leave A? → did it reach B? → did B reply? The first "no" locates the fault; three times "yes" means the reply was lost on the way back.
+
+> **Interactive animation:** `climb-the-layers` — rendered by the page script in the HTML version.
 
 <a id="51-2-what-to-draw-for-each-kind-of-problem"></a>
 

@@ -1744,6 +1744,8 @@ git push origin v1.0.0
 #  * [new tag]         v1.0.0 -> v1.0.0
 ```
 
+> **Interactive animation:** `tag-release` — rendered by the page script in the HTML version.
+
 ### What the version number promises
 
 Most projects follow *semantic versioning*, `MAJOR.MINOR.PATCH`:
@@ -2020,6 +2022,8 @@ git rev-parse --git-dir
 # .git
 ```
 
+> **Interactive animation:** `git-dir-writes` — rendered by the page script in the HTML version.
+
 ### Bare vs non-bare repositories
 
 A **bare repository** (`git init --bare repo.git`) puts `HEAD`, `objects/`, `refs/`, and `config` directly at the top level with no working tree. Servers always host bare repositories so a `git push` never collides with someone's checked-out working files.
@@ -2182,6 +2186,8 @@ git rev-parse HEAD | tr -d '\n' | wc -c
 ```
 
 > **Diagram:** `blob-hash` — `print("hello")` plus a newline is 15 bytes. Git puts `blob 15\0` in front, hashes the result to `11b15b1a…`, and stores the compressed bytes under `.git/objects/11/b15b1a…`.
+
+> **Interactive animation:** `blob-hash-steps` — rendered by the page script in the HTML version.
 
 - **Strength — automatic deduplication and end-to-end corruption detection** Renaming a file or copying it into 10 folders writes zero new blob bytes, and `git fsck` verifies every bit against its hash.
 - **Weakness — 256-bucket loose fan-out creates many small files until packed** Thousands of loose objects waste filesystem inodes until `git gc` bundles them into a packfile (§39).
@@ -2420,6 +2426,8 @@ git merge --no-edit feat/payments
 #  1 file changed, 1 insertion(+)
 ```
 
+> **Interactive animation:** `revert-merge-return` — rendered by the page script in the HTML version.
+
 - **Strength — `git log --first-parent` gives a clean high-level mainline view** Walking only parent #1 hides every noisy side-branch commit and shows only the merges into `main`.
 - **Weakness — `author` date and `committer` date diverge after rebases and cherry-picks** Sorting or filtering by date can surprise you if you forget that `git log` displays author date by default while commit ordering in the graph uses committer timestamps.
 
@@ -2644,6 +2652,8 @@ git grep -n "tax" -- ':(top,icase)*.PY'
 
 > **Diagram:** `ignored-folder-negation` — `!dist/README.md` works only if Git looks inside `dist/`. With `dist/` → the folder is not opened → the `!` line has no effect. With `dist/*` → the folder is opened → `README.md` is kept and `app.js` is ignored.
 
+> **Interactive animation:** `ignore-lookup` — rendered by the page script in the HTML version.
+
 ### `.gitattributes` for cross-platform teams
 
 ```ini
@@ -2793,6 +2803,8 @@ git log --oneline --left-right --cherry-pick main...feat/rate
 
 > **Diagram:** `range-dots` — `main..feat` is only the right part, `main...feat` is both outer parts without the shared history. In `git diff` the three dots mean something else: merge base against `feat`.
 
+> **Interactive animation:** `range-walk` — rendered by the page script in the HTML version.
+
 - **Strength — `--cherry-mark` and `--cherry-pick` match commits by patch-id, not hash** Even if a commit was rebased or cherry-picked onto `main` with a new hash, `git log --cherry-pick --right-only main...feat` tells you which feature commits are *truly* still unmerged.
 - **Weakness — `git log <file>` uses history simplification by default** If a merge threw away a side branch's change to `<file>`, default `git log <file>` hides that side branch; pass `--full-history` when investigating mysterious disappearances.
 
@@ -2890,6 +2902,8 @@ git range-diff origin/main..origin/feat/rate main..feat/rate
 Symbols in `range-diff` output: `=` identical commit, `!` commit modified (shows a diff-of-diffs!), `<` commit dropped, `>` commit added. Read the two sign columns from the left: the first column says "old version of the patch" (`-`) or "new version" (`+`); the second column is the sign inside the patch itself. So `-+` was an added line in v1 of the PR, and `++` is the added line that replaced it in v2.
 
 > **Diagram:** `range-diff-pairs` — `range-diff` compares the old patch with the new patch. v1 `4160422` (`x * 0.2`) → paired with v2 `9d8a1c3` (`round(x * 0.2, 2)`) → marked `!` (changed). The other signs: `=` same, `<` dropped, `>` added.
+
+> **Interactive animation:** `range-diff-pairing` — rendered by the page script in the HTML version.
 
 ### Reviewing moved and reformatted code
 
@@ -3031,6 +3045,8 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 git config --global blame.ignoreRevsFile ':(optional).git-blame-ignore-revs'
 ```
 
+> **Interactive animation:** `blame-walk` — rendered by the page script in the HTML version.
+
 - **Strength — `git log -S` finds deleted code even if you forgot which file it lived in** Unlike `git grep`, pickaxe searches *historical diffs*, so deleted functions and removed feature flags show up instantly.
 - **Weakness — `-G` scans every diff in history and can be slow on 100k-commit repos** Narrow it by path (`-- src/`) or date (`--since="1 year ago"`).
 
@@ -3096,6 +3112,8 @@ In §7 you saw `git reset --soft`, `--mixed`, and `--hard`. Two deeper behaviors
 > `git reset --hard` puts every tracked piece of furniture back where it was in the snapshot, but leaves newly dropped boxes (untracked files) lying on the floor. `git clean` sweeps those untracked boxes into the trash — permanently.
 
 > **Diagram:** `path-reset-and-clean` — Which Places Does Each Command Change? `git reset HEAD~1` moves the branch and rewrites the index. With `-- app.py` only that index entry changes. `--hard` also throws away edits in tracked files. Only `git clean -fd` deletes untracked files.
+
+> **Interactive animation:** `reset-vs-clean` — rendered by the page script in the HTML version.
 
 ### Safe `git clean` workflow (always dry-run first!)
 
@@ -3218,6 +3236,8 @@ In §8 you used default `git merge`. Under the hood, Git 2.34+ uses the **`ort`*
 4. **`git merge -X subtree=vendor/lib <branch>`**: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (§38).
 
 > **Diagram:** `strategy-vs-option` — -s ours Drops Their Branch, -X ours Only Breaks Ties. main has `port = 4000`, `feat/a` has `port = 3000` and a new `api.js`. `-s ours` keeps only main's files. `-X ours` keeps `port = 4000` and also adds `api.js`.
+
+> **Interactive animation:** `merge-options` — rendered by the page script in the HTML version.
 
 ```bash
 # Compute the merge base(s) between two branches (add --all to spot criss-cross merges)
@@ -3788,6 +3808,8 @@ git am -3 0001-feat-port-3000.patch
 git apply --check changes.diff
 ```
 
+> **Interactive animation:** `patch-am-flow` — rendered by the page script in the HTML version.
+
 ### `git bundle`: a repository in one file
 
 Patches carry only the changes. A **bundle** carries real Git objects, so hashes, merges, tags and signatures stay the same. You can clone and fetch from it like from a server. It is the best tool for a network without internet access, and for a quick backup:
@@ -3903,6 +3925,8 @@ grep -rn "retry_backoff" .git/lost-found/other/
 4. So a commit that you lose with `reset --hard` is normally safe for at least 30 days: the reflog entry protects it first, and the two weeks only start to count for objects that no reflog mentions.
 
 > **Diagram:** `object-lifetime` — A commit is safe as long as a branch or tag leads to it. After a reset, the reflog entry protects it for 30 more days. Then `git gc` keeps it for another two weeks in a cruft pack, and only then deletes it.
+
+> **Interactive animation:** `dangling-recovery` — rendered by the page script in the HTML version.
 
 - **Strength — even an accidental `git add` followed by `git reset --hard` is recoverable** Once bytes enter `.git/objects/`, they survive until pruned by `git gc`.
 - **Weakness — `git gc --prune=now` deletes unreachable objects immediately** Never run `--prune=now` while you are still trying to recover lost work.
@@ -4340,6 +4364,8 @@ Git hooks are executable scripts triggered automatically around lifecycle events
 > Client-side hooks (`pre-commit`, `pre-push`) are a spell-checker that catches typos before you push. Server-side hooks (`pre-receive`, `update`) and CI branch protection are airport security — nobody can bypass them with `--no-verify`.
 
 > **Diagram:** `hook-points` — On your computer `pre-commit`, `commit-msg` and `pre-push` run, and `--no-verify` skips them. On the server `pre-receive` runs for every push and cannot be skipped.
+
+> **Interactive animation:** `hook-pipeline` — rendered by the page script in the HTML version.
 
 ### The most useful client & server hooks
 
@@ -5154,6 +5180,8 @@ git push --force --mirror origin
 2. On GitHub the refs under `refs/pull/` are read-only, so those lines are rejected. That is expected: GitHub support has to remove them, and the cached commit pages too.
 3. All teammates must delete their old clones and clone again. One person who runs `git pull` and `git push` in an old clone brings the secret back.
 4. Signatures on rewritten commits and tags are lost, and every link to an old commit hash breaks.
+
+> **Interactive animation:** `secret-scrub` — rendered by the page script in the HTML version.
 
 ### What a signature proves, and what it does not
 

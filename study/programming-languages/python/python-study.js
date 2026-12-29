@@ -3103,6 +3103,171 @@ VIZ["asyncio-semaphore"] = {
     },
 };
 
+/* ---- A lazy map and filter pipeline ---- */
+VIZ["lazy-map-filter"] = {
+    title: "map and filter are lazy: one item travels at a time",
+    legend: [["lg-act", "working now"], ["lg-done", "passed / kept"], ["lg-out", "dropped"]],
+    build() {
+        const raw = ["'10'", "'20'", "'30'"];
+        const src = [
+            "def over_15(n): return n > 15",
+            "nums = map(int, raw)",
+            "big = filter(over_15, nums)",
+            "result = list(big)",
+        ];
+        const f = (line, cells, step, result, note) => ({
+            stage: stackHTML(
+                codeHTML(src, line === null ? {} : { [line]: "is-act" }),
+                cellsHTML(raw, cells),
+                panesHTML([
+                    { title: "map: int()", items: step[0] ? [step[0]] : [], empty: "idle" },
+                    { title: "filter: over_15()", items: step[1] ? [step[1]] : [], empty: "idle" },
+                    { title: "result list", items: result.map((t) => ({ text: t, cls: "is-done" })), empty: "[]" },
+                ])
+            ),
+            note,
+        });
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const no = (text) => ({ text, cls: "is-out" });
+        const d = "is-done";
+        return [
+            f(1, {}, [], [], "<code>raw = ['10', '20', '30']</code>. Line 2 creates a <code>map</code> object. It has <b>not</b> called <code>int</code> yet."),
+            f(2, {}, [], [], "Line 3 wraps it in a <code>filter</code> object. Still nothing has been converted or tested."),
+            f(3, { 0: "is-active" }, [act("int('10') = 10")], [], "<code>list</code> asks <code>filter</code> for an item, <code>filter</code> asks <code>map</code>, and <code>map</code> takes <code>'10'</code> from <code>raw</code>."),
+            f(3, { 0: "is-out" }, [ok("10"), no("10 > 15 is False")], [], "<code>over_15(10)</code> is <code>False</code>, so <code>filter</code> drops <code>10</code> and asks for the next item."),
+            f(3, { 0: "is-out", 1: "is-active" }, [act("int('20') = 20")], [], "Only now does <code>map</code> convert <code>'20'</code>."),
+            f(3, { 0: "is-out", 1: d }, [ok("20"), ok("20 > 15 is True")], ["20"], "<code>20</code> passes the test and goes into the list before <code>'30'</code> has been touched."),
+            f(3, { 0: "is-out", 1: d, 2: d }, [ok("int('30') = 30"), ok("30 > 15 is True")], ["20", "30"], "<code>'30'</code> makes the same trip: convert, test, keep."),
+            f(3, { 0: "is-out", 1: d, 2: d }, [no("StopIteration")], ["20", "30"], "<code>raw</code> has no more items. <code>StopIteration</code> passes up the pipe and <code>list</code> returns <code>[20, 30]</code>."),
+            f(null, { 0: "is-ghost", 1: "is-ghost", 2: "is-ghost" }, [no("used up")], ["20", "30"], "The pipe works <b>once</b>. Calling <code>list(big)</code> again gives <code>[]</code>, while the first result stays as it is."),
+            f(null, { 0: "is-out", 1: d, 2: d }, [], ["20", "30"], "<b>Conclusion.</b> <code>map</code> and <code>filter</code> only describe work. A consumer such as <code>list</code>, <code>sum</code> or <code>for</code> pulls items through one at a time, and only once."),
+        ];
+    },
+};
+
+/* ---- A circular import failing, then fixed ---- */
+VIZ["circular-import"] = {
+    title: "A circular import, step by step",
+    legend: [["lg-act", "running this line"], ["lg-done", "fully loaded"], ["lg-cmp", "half loaded"], ["lg-out", "error"]],
+    build() {
+        const broken = {
+            orders: ["from billing import total", "class Order: ..."],
+            billing: ["from orders import Order", "def total(order): ..."],
+        };
+        const fixed = {
+            models: ["class Order: ..."],
+            orders: ["from models import Order", "from billing import total"],
+            billing: ["from models import Order", "def total(order): ..."],
+        };
+        const f = (files, marks, modules, note) => ({
+            stage: stackHTML(
+                ...Object.entries(files).map(([name, lines]) => rowHTML(`${name}.py`, []) + codeHTML(lines, marks[name] || {})),
+                panesHTML([{ title: "sys.modules (our files)", items: modules.map(([text, cls]) => ({ text, cls })), empty: "none yet" }])
+            ),
+            note,
+        });
+        const half = (n) => [`${n}: half loaded`, "is-cmp"];
+        const full = (n) => [`${n}: loaded`, "is-done"];
+        const a = "is-act";
+        const d = "is-done";
+        return [
+            f(broken, {}, [], "<code>main.py</code> runs <code>import orders</code>. The two files import each other. Neither is loaded yet."),
+            f(broken, { orders: { 0: a } }, [half("orders")], "Python first puts an <b>empty</b> <code>orders</code> module in <code>sys.modules</code>, then runs the file from line 1."),
+            f(broken, { orders: { 0: a }, billing: { 0: a } }, [half("orders"), half("billing")], "Line 1 needs <code>billing</code>. So <code>orders</code> pauses, and <code>billing.py</code> starts running."),
+            f(broken, { orders: { 0: a }, billing: { 0: a } }, [["orders: found here", "is-act"], half("billing")], "<code>billing</code> asks for <code>orders</code>. It is already in <code>sys.modules</code>, so Python does not run it again. It looks for <code>Order</code> inside."),
+            f(broken, { orders: { 0: a, 1: "is-ghost" }, billing: { 0: "is-out" } }, [half("orders"), half("billing")], "<code>class Order</code> on line 2 has not run yet. Result: <code>ImportError: cannot import name 'Order' from partially initialized module 'orders'</code>."),
+            f(broken, { orders: { 0: "is-out" }, billing: { 0: "is-out" } }, [], "The error travels back to <code>main.py</code>. Python removes both failed modules from <code>sys.modules</code>."),
+            f(fixed, { orders: { 0: a } }, [half("orders")], "The fix: move <code>Order</code> into a leaf file, <code>models.py</code>, which imports neither of the others. Run <code>import orders</code> again."),
+            f(fixed, { models: { 0: d }, orders: { 0: d } }, [half("orders"), full("models")], "<code>models.py</code> runs from top to bottom with no detours, and <code>orders</code> gets <code>Order</code>."),
+            f(fixed, { models: { 0: d }, orders: { 0: d, 1: a }, billing: { 0: d, 1: d } }, [half("orders"), full("models"), full("billing")], "<code>billing</code> imports <code>Order</code> from the already loaded <code>models</code>, then defines <code>total</code>. It never asks for <code>orders</code>."),
+            f(fixed, { models: { 0: d }, orders: { 0: d, 1: d }, billing: { 0: d, 1: d } }, [full("orders"), full("models"), full("billing")], "<b>Conclusion.</b> A module that is still loading has only the names defined so far. Put shared types in a leaf module so the imports run one way."),
+        ];
+    },
+};
+
+/* ---- A scan inside a loop, then a set ---- */
+VIZ["list-vs-set-loop"] = {
+    title: "Is this user banned? Scan a list, or ask a set",
+    legend: [["lg-act", "match / working now"], ["lg-done", "set ready"], ["lg-out", "checked, no match"]],
+    build() {
+        const banned = [4, 8, 1, 9, 6];
+        const users = [7, 3, 9];
+        const f = (user, marks, built, checks, note) => ({
+            stage: stackHTML(
+                rowHTML("orders (user id)", users.map((u, i) => ({ t: String(u), c: i === user ? "is-act" : "" }))),
+                rowHTML("banned list", []) + cellsHTML(banned, marks),
+                rowHTML("banned_set", built ? banned.map((b) => ({ t: String(b), c: "is-done" })) : [{ t: "not built" }]),
+                rowHTML("work", [{ t: checks }])
+            ),
+            note,
+        });
+        const seen = (n) => Object.fromEntries(banned.map((_, i) => [i, i < n ? "is-out" : ""]));
+        return [
+            f(-1, {}, false, "0 checks", "Three orders, five banned ids. For each order we ask: is <code>user in banned</code>? First with a <b>list</b>."),
+            f(0, seen(5), false, "5 checks", "User <code>7</code>: the list is read item by item. It takes all <b>5</b> comparisons to answer no."),
+            f(1, seen(5), false, "10 checks", "User <code>3</code>: the same five items are read again. Another <b>5</b>."),
+            f(2, { ...seen(3), 3: "is-active" }, false, "14 checks", "User <code>9</code> matches at index <code>3</code> after <b>4</b> comparisons. Total: <code>14</code>."),
+            f(-1, {}, false, "orders x banned", "The cost grows as orders times banned ids. With 500 orders and 10,000 ids it is up to <b>5,000,000</b> comparisons."),
+            f(-1, {}, true, "set built once", "Now build <code>banned_set = set(banned)</code> <b>before</b> the loop. This reads each id once."),
+            f(0, {}, true, "1 lookup", "<code>7 in banned_set</code>: Python hashes <code>7</code> and looks in one place. Not there."),
+            f(1, {}, true, "2 lookups", "<code>3 in banned_set</code>: one more lookup. The other ids are not read."),
+            f(2, {}, true, "3 lookups", "<code>9 in banned_set</code>: found, again with one lookup."),
+            f(-1, {}, true, "14 checks vs 3 lookups", "<b>Conclusion.</b> A list scan inside a loop is <code>O(n × m)</code>. Build a <code>set</code> once and it becomes about <code>O(n + m)</code>."),
+        ];
+    },
+};
+
+/* ---- The approach to a problem, on one example ---- */
+VIZ["solve-first-repeat"] = {
+    title: "The approach, step by step: find the first repeated value",
+    legend: [["lg-act", "looking at it now"], ["lg-cmp", "read again"], ["lg-done", "remembered / answer"]],
+    build() {
+        const nums = [4, 7, 2, 7, 4];
+        const simple = [
+            "def first_repeat(values):",
+            "    for i, x in enumerate(values):",
+            "        if x in values[:i]:",
+            "            return x",
+            "    return None",
+        ];
+        const better = [
+            "def first_repeat(values):",
+            "    seen = set()",
+            "    for x in values:",
+            "        if x in seen:",
+            "            return x",
+            "        seen.add(x)",
+            "    return None",
+        ];
+        const f = (step, marks, code, codeMarks, extra, note) => ({
+            stage: stackHTML(
+                rowHTML("step", [{ t: step, c: "is-act" }]),
+                cellsHTML(nums, marks),
+                code ? codeHTML(code, codeMarks) : "",
+                extra ? rowHTML(extra[0], extra[1]) : ""
+            ),
+            note,
+        });
+        const chips = (list, c = "is-done") => list.map((t) => ({ t: String(t), c }));
+        const a = "is-active";
+        const c = "is-cmp";
+        const d = "is-done";
+        return [
+            f("1. restate with an example", { 3: d }, null, {}, ["expected", chips([7])], "Input <code>[4, 7, 2, 7, 4]</code> must give <code>7</code>: it is the first value we meet for the second time. An empty list gives <code>None</code>."),
+            f("2. choose the data structure", {}, null, {}, ["question", [{ t: "seen this before?" }, { t: "set", c: "is-act" }]], "The input is a <code>list</code> because order matters. The question we repeat is \"have I seen this?\", which points to a <code>set</code>."),
+            f("3. write the simple version", {}, simple, { 2: "is-act" }, null, "Start with the plain idea: for each value, look for it among the earlier ones. It is <code>O(n²)</code> but easy to check."),
+            f("3. run the simple version", { 0: c, 1: c, 2: c, 3: a }, simple, { 3: "is-act" }, ["comparisons", [{ t: "1 + 2 + 2 = 5" }]], "It returns <code>7</code> at index <code>3</code>. That is correct."),
+            f("4. find the repeated work", { 0: c, 1: c }, simple, { 2: "is-act" }, ["read again", chips([4, 7], "is-cmp")], "<code>values[:i]</code> copies and reads the earlier values <b>again</b> on every turn. Store them instead."),
+            f("4. store it: turn 1 and 2", { 0: d, 1: d }, better, { 5: "is-act" }, ["seen", chips([4, 7])], "<code>4</code> and <code>7</code> are not in <code>seen</code> yet, so each one is added."),
+            f("4. store it: turn 3", { 0: d, 1: d, 2: a }, better, { 5: "is-act" }, ["seen", chips([4, 7, 2])], "<code>2</code> is new too. Each check is one set lookup, however large <code>seen</code> grows."),
+            f("4. store it: turn 4", { 0: d, 1: d, 2: d, 3: a }, better, { 3: "is-act", 4: "is-act" }, ["seen", chips([4, 7, 2])], "<code>7 in seen</code> is <code>True</code>: return <code>7</code>. Same answer, now in <code>O(n)</code> average time."),
+            f("5. check the edges", {}, better, { 6: "is-act" }, ["edge results", [{ t: "[] gives None" }, { t: "[1, 2, 3] gives None" }, { t: "[5, 5] gives 5" }]], "Try empty input, no repeats and the smallest repeat. The last line covers the first two."),
+            f("6. clean up", { 3: d }, better, {}, ["test", [{ t: "assert first_repeat([4, 7, 2, 7, 4]) == 7", c: "is-done" }]], "<b>Conclusion.</b> Example first, then a data structure, a simple version, remove the repeated work, check the edges, and keep a test."),
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 /* ---- What @dataclass writes for you ---- */
@@ -3166,6 +3331,132 @@ VIZ["dst-day"] = {
             "If you need exactly 24 hours, for example for a token that expires, do the calculation in <b>UTC</b>. The wall clock in New York then shows 13:00.");
         push([["same clock time", [{ t: "calculate in local time", c: "is-done" }]], ["exact duration", [{ t: "calculate in UTC", c: "is-cmp" }]]],
             "<b>Conclusion.</b> \"One day later\" has two meanings. Decide whether you mean the <b>same clock time</b> or <b>24 real hours</b>, and calculate in the matching clock.");
+        return frames;
+    },
+};
+
+/* ---- Type hints: a checker reads the file, Python runs it ---- */
+VIZ["type-hint-check-vs-run"] = {
+    title: "The same wrong call, seen by mypy and by Python",
+    legend: [["lg-act", "happening now"], ["lg-done", "fine"], ["lg-out", "type mismatch"]],
+    build() {
+        const code = [
+            "def greet(name: str) -> str:",
+            "    return f\"Hello, {name}!\"",
+            "",
+            "print(greet(42))",
+        ];
+        const f = (marks, mypy, py, note) => ({
+            stage:
+                codeHTML(code, marks) +
+                panesHTML([
+                    { title: "mypy app.py (only reads)", items: mypy, empty: "not started" },
+                    { title: "python app.py (runs)", items: py, empty: "not started" },
+                ]),
+            note,
+        });
+        const sig = { text: "greet: str → str", cls: "is-done" };
+        const body = { text: "body returns str: ok", cls: "is-done" };
+        const bad = { text: "42 is int, name wants str", cls: "is-out" };
+        const report = [sig, body, bad, { text: "Found 1 error, exit status 1", cls: "is-out" }];
+        const stored = { text: "hints saved on greet", cls: "is-done" };
+        return [
+            f({ 3: "is-cmp" }, [], [], "The last line passes <code>42</code> to a parameter hinted as <code>str</code>. Two different tools can look at this file."),
+            f({ 0: "is-act" }, [{ ...sig, cls: "is-act" }], [], "<code>mypy</code> reads the <code>def</code> line and notes the promise: <code>name</code> is <code>str</code>, the result is <code>str</code>. It runs nothing."),
+            f({ 1: "is-act" }, [sig, { ...body, cls: "is-act" }], [], "It checks the body against that promise: an f-string is always a <code>str</code>, so the return type is right."),
+            f({ 3: "is-out" }, [sig, body, bad], [], "At <code>greet(42)</code> it compares the argument with the hint: <code>int</code> does not fit <code>str</code>."),
+            f({ 3: "is-out" }, report, [], "mypy reports <code>Argument 1 to \"greet\" has incompatible type \"int\"; expected \"str\"</code>. Your program has not run at all."),
+            f({ 0: "is-act" }, report, [{ ...stored, cls: "is-act" }], "Now <code>python app.py</code>. The <code>def</code> line creates <code>greet</code> and only stores the hints in <code>greet.__annotations__</code>."),
+            f({ 3: "is-act" }, report, [stored, { text: "name = 42, no check", cls: "is-act" }], "Python calls <code>greet(42)</code>. It binds <code>name</code> to <code>42</code> without ever looking at the hint."),
+            f({ 1: "is-act" }, report, [stored, { text: "name = 42, no check" }, { text: "builds 'Hello, 42!'", cls: "is-act" }], "The f-string turns <code>42</code> into text, so the body works and returns <code>\"Hello, 42!\"</code>."),
+            f({ 3: "is-done" }, report, [stored, { text: "name = 42, no check" }, { text: "prints Hello, 42!", cls: "is-done" }, { text: "exit status 0", cls: "is-done" }], "<code>print</code> shows <code>Hello, 42!</code> and the program ends normally. The wrong type caused no error."),
+            f({}, [{ text: "catches it before running", cls: "is-done" }], [{ text: "ignores the hint", cls: "is-out" }], "<b>Conclusion.</b> Hints are promises for checkers and editors, not rules that Python enforces. Run <code>mypy</code> or <code>pyright</code> to find the mistake, and use <code>isinstance()</code> or Pydantic if data must be checked while running."),
+        ];
+    },
+};
+
+/* ---- Keywords: the whole file is parsed before any line runs ---- */
+VIZ["keyword-compile-check"] = {
+    title: "A keyword used as a name stops the whole file",
+    legend: [["lg-act", "being read"], ["lg-done", "accepted"], ["lg-out", "SyntaxError"]],
+    build() {
+        const lines = [
+            "print(\"start\")",
+            "match = 10",
+            "type_ = \"geometry\"",
+            "class = \"math\"",
+            "print(\"done\")",
+        ];
+        const fixed = lines.map((l) => l.replace("class =", "class_ ="));
+        const f = (src, marks, checks, out, note) => ({
+            stage:
+                codeHTML(src, marks) +
+                panesHTML([
+                    { title: "Parser says", items: checks, empty: "nothing read yet" },
+                    { title: "Program output", items: out, empty: "nothing has run" },
+                ]),
+            note,
+        });
+        const c1 = { text: "print: ordinary name", cls: "is-done" };
+        const c2 = { text: "match: soft keyword, ok here", cls: "is-done" };
+        const c3 = { text: "type_: ordinary name", cls: "is-done" };
+        const err = { text: "class = ...: invalid syntax", cls: "is-out" };
+        const ok = { 0: "is-done", 1: "is-done", 2: "is-done" };
+        const all = { ...ok, 3: "is-done", 4: "is-done" };
+        const fine = { text: "all 5 lines are valid", cls: "is-done" };
+        return [
+            f(lines, {}, [], [], "You run this file. Before it executes even line 1, Python <b>parses the whole file</b>."),
+            f(lines, { 0: "is-act" }, [{ ...c1, cls: "is-act" }], [], "Line 1: <code>print</code> is not a keyword, it is a built-in name. The line is valid, but it is only read, not run."),
+            f(lines, { 0: "is-done", 1: "is-act" }, [c1, { ...c2, cls: "is-act" }], [], "Line 2: <code>match</code> is a <b>soft</b> keyword. It is special only in a <code>match</code> statement, so here it is a normal variable name."),
+            f(lines, { 0: "is-done", 1: "is-done", 2: "is-act" }, [c1, c2, { ...c3, cls: "is-act" }], [], "Line 3: <code>type_</code> with the trailing underscore is just an ordinary name."),
+            f(lines, { ...ok, 3: "is-out" }, [c1, c2, c3, err], [], "Line 4: <code>class</code> is a reserved keyword. After it Python expects a class name, finds <code>=</code>, and raises <code>SyntaxError</code>."),
+            f(lines, { 3: "is-out" }, [err], [{ text: "no 'start', no 'done'", cls: "is-out" }], "Parsing failed, so <b>nothing runs</b>. Even <code>print(\"start\")</code> on line 1 never prints."),
+            f(fixed, { 3: "is-act" }, [{ text: "class_: ordinary name", cls: "is-act" }], [], "The fix is one character: rename it to <code>class_</code>, then run the file again."),
+            f(fixed, all, [fine], [], "This time the whole file parses. Only now does Python start running it, from the top."),
+            f(fixed, { 0: "is-act" }, [fine], [{ text: "start", cls: "is-act" }], "Line 1 runs and prints <code>start</code>. Lines 2 to 4 then just bind the three names."),
+            f(fixed, all, [fine], [{ text: "start" }, { text: "done", cls: "is-done" }], "<b>Conclusion.</b> A reserved keyword can never be a name, and the mistake is caught before any code runs. Add a trailing underscore; <code>keyword.iskeyword()</code> tells you which words are reserved."),
+        ];
+    },
+};
+
+/* ---- Environment variables: shell, .env, os.environ, typed settings ---- */
+VIZ["env-config-load"] = {
+    title: "From shell and .env to typed settings at startup",
+    legend: [["lg-act", "current step"], ["lg-done", "ready to use"], ["lg-out", "ignored or missing"]],
+    build() {
+        const frames = [];
+        const f = (shell, file, env, settings, note) => frames.push({
+            stage: panesHTML([
+                { title: "Shell", items: shell },
+                { title: ".env file", items: file },
+                { title: "os.environ (all str)", items: env, empty: "not set" },
+                { title: "Settings in code", items: settings, empty: "none yet" },
+            ]),
+            note,
+        });
+        const sh = "MODEL_NAME=gpt-5.4";
+        const fm = "MODEL_NAME=gpt-5.4-mini";
+        const fr = "MAX_RETRIES=5";
+        const fk = "OPENAI_API_KEY=sk-local-123";
+        const file = [fm, fr, fk];
+        const em = { text: "MODEL_NAME='gpt-5.4'", cls: "is-done" };
+        const er = { text: "MAX_RETRIES='5'", cls: "is-done" };
+        const ek = { text: "OPENAI_API_KEY='sk-…'", cls: "is-done" };
+        const env = [em, er, ek];
+        const sm = { text: "model = 'gpt-5.4'", cls: "is-done" };
+        const sr = { text: "max_retries = 5 (int)", cls: "is-done" };
+        const st = { text: "temperature = 0.2 (float)", cls: "is-done" };
+        const sk = { text: "api_key = sk-… (masked)", cls: "is-done" };
+        f([sh], file, [], [], "The shell has already set <code>MODEL_NAME</code>. The <code>.env</code> file has three more lines, but Python has not read it yet.");
+        f([{ text: sh, cls: "is-act" }], file, [{ ...em, cls: "is-act" }], [], "The Python process starts and gets a <b>copy</b> of the shell's variables in <code>os.environ</code>.");
+        f([sh], [{ text: fm, cls: "is-out" }, fr, fk], [{ ...em, cls: "is-act" }], [], "<code>load_dotenv()</code> reads <code>.env</code>. <code>MODEL_NAME</code> is already set, so the file's value is <b>ignored</b>.");
+        f([sh], [{ text: fm, cls: "is-out" }, { text: fr, cls: "is-act" }, { text: fk, cls: "is-act" }], [em, { ...er, cls: "is-act" }, { ...ek, cls: "is-act" }], [], "<code>MAX_RETRIES</code> and <code>OPENAI_API_KEY</code> were not set, so they are copied in, as strings.");
+        f([sh], file, [{ ...em, cls: "is-act" }, er, ek], [{ ...sm, cls: "is-act" }], "<code>os.getenv(\"MODEL_NAME\", \"gpt-5.4\")</code> finds the variable and returns <code>'gpt-5.4'</code>, the shell's value.");
+        f([sh], file, [em, { ...er, cls: "is-act" }, ek], [sm, { ...sr, cls: "is-act" }], "<code>int(os.getenv(\"MAX_RETRIES\", \"3\"))</code> turns the string <code>'5'</code> into the number <code>5</code>.");
+        f([sh], file, [...env, { text: "TEMPERATURE: missing", cls: "is-out" }], [sm, sr, { ...st, cls: "is-act" }], "<code>TEMPERATURE</code> is nowhere, so <code>getenv</code> returns the default <code>\"0.2\"</code> and <code>float()</code> converts it.");
+        f([sh], file, [em, er, { ...ek, cls: "is-act" }], [sm, sr, st, { ...sk, cls: "is-act" }], "<code>require_env(\"OPENAI_API_KEY\")</code> checks the required secret once, at startup. It is there, so the program goes on. Never log its value.");
+        f([sh], [fm, fr, { text: "no API key line", cls: "is-out" }], [em, er, { text: "OPENAI_API_KEY: missing", cls: "is-out" }], [{ text: "sys.exit, status 1", cls: "is-out" }], "Suppose the key line is absent: <code>require_env</code> calls <code>sys.exit</code> with a message naming the variable. The program stops now, not at the first API call.");
+        f([sh], file, env, [sm, sr, st, sk], "<b>Conclusion.</b> The shell beats <code>.env</code>, every value arrives as a string, and you read, convert and validate them in one place. The rest of the code gets typed settings.");
         return frames;
     },
 };

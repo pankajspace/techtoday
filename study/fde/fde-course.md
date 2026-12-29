@@ -1045,6 +1045,8 @@ for (const c of cases) console.log(`${c.claimId}: ${routeDecision(c)}`);
 - **Strength — turns review into compounding data** — Every human override with a reason code becomes a high-value eval case and sharpens the autonomy threshold.
 - **Weakness — rubber-stamping hides drift** — If reviewers approve 99% of proposals in under two seconds without reading citations, your human-in-the-loop is theatre.
 
+> **Interactive animation:** `hitl-routing` — rendered by the page script in the HTML version.
+
 > **Warning**
 >
 > The most dangerous failure mode in a deployed AI system is the one that still returns a confident, well-formatted answer. Everything in this section exists to convert silent mistakes into visible, human-routable events.
@@ -1979,6 +1981,8 @@ export async function answer(task) {
 }
 ```
 
+> **Interactive animation:** `reasoning-router` — rendered by the page script in the HTML version.
+
 > **Warning**
 >
 > Two operational traps. First, hidden reasoning tokens are billed as output but not shown (some providers return a short summary instead), so your token accounting must read the provider's usage fields rather than counting the response — teams routinely under-forecast by 5× this way. Second, you usually cannot see the chain of thought, so “show your working” as an audit control does not work here; if the customer needs a reviewable rationale, ask for a structured justification in the *answer*, and evaluate that.
@@ -2497,6 +2501,8 @@ export class Session {
 }
 ```
 
+> **Interactive animation:** `session-state` — rendered by the page script in the HTML version.
+
 <a id="21-4-prompts-are-code"></a>
 
 ### 21.4 Prompts are code
@@ -2711,6 +2717,8 @@ A repair rate that jumps after a model version change is one of the
 earliest and cheapest drift signals you will get. Alert on it.
 ```
 
+> **Interactive animation:** `repair-attempts` — rendered by the page script in the HTML version.
+
 > **Key idea**
 >
 > Repair rate and schema-failure rate are two of the four metrics worth putting on the wall from day one (the others are retrieval hit rate and human-override rate). They need no labelled data, they move before quality does, and a customer's ops lead can understand all four without a tutorial.
@@ -2923,6 +2931,8 @@ const toMessage = (call, settled) => ({
 });
 ```
 
+> **Interactive animation:** `tool-run` — rendered by the page script in the HTML version.
+
 > **Warning**
 >
 > Hallucinated tool calls are normal, not exceptional: a name that does not exist, an argument that is not in the schema, an id invented to fill a required field. Handle all three as ordinary control flow — return a tool message saying exactly what was wrong and let the model correct itself — and cap the corrections. An uncapped correction loop is how a £4 task becomes a £400 one overnight.
@@ -3034,6 +3044,8 @@ Optimising for the small model is usually worth more than the
 accuracy points: it moves the workload down a price tier.
 ```
 
+> **Interactive animation:** `optimiser-run` — rendered by the page script in the HTML version.
+
 <a id="24-2-when-not-to-reach-for-it"></a>
 
 ### 24.2 When not to reach for it
@@ -3122,6 +3134,8 @@ import pLimit from "p-limit";
 const limit = pLimit(8);
 const out = await Promise.all(docs.map((d) => limit(() => summarise(d))));
 ```
+
+> **Interactive animation:** `blocking-call` — rendered by the page script in the HTML version.
 
 <a id="25-2-streaming-is-a-product-decision"></a>
 
@@ -3399,6 +3413,8 @@ Several modern models are trained with Matryoshka representation learning, which
 >
 > Changing the embedding model means re-embedding and re-indexing everything, and during the window where both exist your results are incoherent. Plan it as a migration with a dual-write and a cutover, exactly as you would a database schema change — and budget the GPU hours. On a 10-million-chunk corpus this is days, not hours.
 
+> **Interactive animation:** `reembed-cutover` — rendered by the page script in the HTML version.
+
 **Field practice**
 
 *The customer's data scientist says: "Your embedding model is number 40 on the leaderboard. Why not number 1?" You have five minutes.*
@@ -3554,6 +3570,8 @@ The interviewer wants to see that you use the constraint as an input, and do not
 > **Interactive animation:** `hybrid-rrf` — rendered by the page script in the HTML version.
 
 Enterprise queries are full of tokens an embedding model has never seen: `4021`, `LDS-04`, `BRK-12`, a surname, a batch number. Dense retrieval blurs exactly those, because they carry no semantic neighbourhood. Keyword retrieval nails them and fails on paraphrase. Running both and fusing the ranks is not an advanced optimisation; it is the baseline that avoids a whole class of embarrassing demo failures. One detail to know before an architect asks: Postgres's built-in `ts_rank` is keyword ranking but not BM25, because it ignores how rare a word is in the corpus. For real BM25 inside Postgres you need an extension such as `pg_textsearch` or ParadeDB's `pg_search`, and the customer's DBA must approve it.
+
+> **Diagram:** `hybrid-blind-spots` — Each Retriever Misses What the Other One Finds. `LDS-04`: keyword finds it, dense blurs it. "why was I charged twice?": keyword misses it, dense finds it. Run both and fuse with RRF.
 
 <a id="29-1-implementing-it-without-a-second-system"></a>
 
@@ -3874,6 +3892,8 @@ export async function answerComplex(question, ctx) {
   return synthesise(question, findings, ctx);
 }
 ```
+
+> **Diagram:** `decompose-fan-out` — One Comparison Question Needs Two Retrievals. "Compare our SLA with the supplier's" → two sub-questions → one retrieval each → one combined answer.
 
 <a id="31-2-grading-retrieval-before-trusting-it"></a>
 
@@ -4331,6 +4351,8 @@ Tuesday, and defensible in a regulatory conversation. Compare with
 
 Step three is what makes this better than either alone. The graph turns a vague semantic search into a precise, filtered one, which is the same precision win a reranker gives you, obtained earlier and more cheaply.
 
+> **Diagram:** `graph-then-vectors` — The Graph Picks the Vehicles, the Vectors Fetch Their Text. Question → graph traversal (claim → lot → parts → 273 vehicle ids) → vector search only on those ids → the model answers from facts and cited chunks.
+
 > **Warning**
 >
 > Do not propose a graph database because the problem sounds “connected”. Propose it when you can name three questions the customer asks weekly that require two or more hops, and when there is an owner for the ontology after you leave. A graph with no maintainer becomes stale faster than any other component, and a stale graph gives confidently wrong answers rather than no answers.
@@ -4417,17 +4439,11 @@ Enterprise knowledge does not arrive as clean markdown. It arrives as twenty yea
 
 ### 34.2 The two architectures
 
-```text
-A · text-first (default)                 B · vision-first (ColPali-style)
- page → layout → OCR → text chunks        page image → patch embeddings
-      → text embeddings                        → multi-vector index
- ✓ cheap, citable to a span               ✓ no OCR errors to propagate
- ✓ works with your existing index         ✓ survives terrible scans, forms
- ✗ every OCR error is permanent           ✗ large index, vision tokens at query
- ✗ tables and figures need special care   ✗ citation is a page, not a sentence
-```
+> **Diagram:** `doc-two-paths` — Two Ways to Index a Scanned Page. Text-first: page → layout → OCR → text vectors, cheap but OCR errors are permanent. Vision-first: page image → patch embeddings → multi-vector index, no OCR errors but large and costly.
 
 Start with A and keep a measured list of the pages where it fails. If a specific document family keeps failing — and it is usually one: the forms, the drawings, the legacy scans — run B for that family only. A hybrid where 90% of the corpus is cheap text and 10% is expensive page embeddings is a perfectly respectable production design, and far easier to justify than putting the whole archive through a vision model.
+
+> **Interactive animation:** `ingest-ladder` — rendered by the page script in the HTML version.
 
 <a id="34-3-citation-that-humans-accept"></a>
 
@@ -4582,6 +4598,10 @@ export function shouldStop(s, b = BUDGET) {
   return null;
 }
 ```
+
+> **Diagram:** `agent-stop-gates` — A ReAct Loop Needs Six Ways to Stop Besides Success. think → act → observe → shouldStop? → answered, or one of six budget and no-progress stops → hand over with partial findings, else loop again.
+
+> **Interactive animation:** `stop-conditions` — rendered by the page script in the HTML version.
 
 Every one of those reasons is a metric. Plot them as a stacked chart by day and you have the most informative single dashboard an agent system can have: a rising `no_progress` rate means a tool has started failing, a rising `step_budget` rate means the task mix has shifted, and a rising `cost_budget` rate means a conversation with the customer is about to happen whether you start it or not.
 
@@ -4877,6 +4897,8 @@ export async function supervise(task, ctx) {
 }
 ```
 
+> **Diagram:** `worker-contract` — Workers Return Data, So the Supervisor Never Re-reads Prose. A prose reply forces the supervisor to re-parse it; a reply with status, confidence and source fields makes merging mechanical.
+
 > **Warning**
 >
 > Before proposing a multi-agent design to a customer, price a single turn: workers × model calls × tokens, at their expected volume. Four workers at three calls each is twelve model calls per user question. At 250 users and 30 questions a day, that is 90,000 calls a day, and somebody will eventually put that number in front of a CFO. Better that it is you, early, with the justification attached.
@@ -4944,6 +4966,8 @@ Then choose the technology. A normal API with these three requests is ready in d
 | Episodic | “Last time this user asked about Cardiff, the answer was X” | A table keyed by user and thread | Weeks; user-deletable |
 | Semantic / long-term | Durable facts and preferences: “this team measures SLA from acknowledgement” | A vector store, or better, a small typed profile table | Indefinite, with review |
 
+> **Diagram:** `three-memories` — Three Kinds of Memory, Three Stores, Three Lifetimes. Working memory in the graph checkpoint, episodic memory in a table per user, semantic memory in a profile table. "Delete it" must reach all of them and the traces.
+
 <a id="38-1-the-write-policy-is-the-hard-part"></a>
 
 ### 38.1 The write policy is the hard part
@@ -4998,6 +5022,8 @@ painful to retrofit:
         traces. Design the cascade on day one; §45 covers the
         governance side.
 ```
+
+> **Interactive animation:** `memory-write` — rendered by the page script in the HTML version.
 
 > **Key idea**
 >
@@ -5059,6 +5085,8 @@ Why not save them as memory directly? Because one wrong correction by one person
 > **Interactive animation:** `mcp-flow` — rendered by the page script in the HTML version.
 
 MCP standardises how a model-facing application discovers and calls tools, reads resources and fetches prompt templates. The value in field work is not novelty — you could always write a tool. It is **ownership**: the customer's platform team can publish an MCP server for their claims system, and every AI application, including the ones built after you leave, speaks to it the same way.
+
+> **Diagram:** `mcp-n-plus-m` — 3 Apps and 3 Systems: 9 Integrations Become 6. Without MCP, 3 apps × 3 systems = 9 hand-built links. With MCP, 3 + 3 = 6: each side is built once.
 
 <a id="39-1-the-three-primitives"></a>
 
@@ -5240,6 +5268,8 @@ Fine-tuning, quantisation, legacy integration and data pipelines, text-to-SQL, e
 > **Interactive animation:** `lora-adapter` — rendered by the page script in the HTML version.
 
 The question is never “should we fine-tune”. It is “what kind of gap is this”. A **knowledge gap** — the model does not know the customer's data — is a retrieval problem, and fine-tuning is a bad and expensive way to solve it, because facts baked into weights cannot be updated, cited or permission-filtered. A **behaviour gap** — the model knows enough but will not consistently produce the house format, tone, taxonomy or decision style — is where fine-tuning is genuinely the right tool.
+
+> **Diagram:** `tune-or-retrieve` — First Ask What Kind of Gap It Is. Knowledge gap → retrieval. Unclear target → build the eval set first. Behaviour gap → fine-tune, after trying constrained output.
 
 <a id="40-1-the-decision-made-honestly"></a>
 
@@ -5440,6 +5470,8 @@ async def call(tier: str, **kw):
 - **Self-hosted in their data centre** Full control, and you now own a GPU fleet, a model upgrade path, and a capacity problem. Justified for air-gapped or highest-sensitivity work.
 - **Deciding late** Placement changes latency, cost, model quality and the whole evaluation baseline. Settle it in the scoping document, not in month three.
 
+> **Diagram:** `model-placement` — Where the Model Runs Decides Where the Data Goes. Self-hosted and cloud-tenant models keep the prompt inside the customer's network; in-region hosted and public APIs send it outside and need approval.
+
 > **Tip**
 >
 > A pattern that resolves many of these arguments: run the sensitive, high-volume, routine work on a small in-tenant model, and escalate the rare hard cases to a hosted frontier model *with the sensitive fields redacted* (§46). You get the economics and the residency posture of local inference with a quality ceiling close to the hosted one, and the escalation rate is a number you can show.
@@ -5622,6 +5654,8 @@ On the connector side the mechanics are dull and unavoidable: REST with cursor p
 > **Warning**
 >
 > Deletions and permission changes are the two updates that a naïve incremental sync misses, and they are the two that matter most: a document withdrawn from the source that your index still cites, or an access revocation that has not propagated (§44). If CDC is unavailable, run a nightly reconciliation that compares source ids against index ids and removes the orphans — and alert on the count, because a sudden spike means an upstream change nobody told you about.
+
+> **Interactive animation:** `sync-deletes` — rendered by the page script in the HTML version.
 
 <a id="42-4-meeting-users-where-they-already-are"></a>
 
@@ -5810,6 +5844,8 @@ Text-to-SQL is the pattern customers ask for most often and the one most likely 
 4. **Plan before executing.** `EXPLAIN`, compare the estimated cost against a threshold, and refuse or repair above it.
 5. **Cap.** Statement timeout, row limit, and a concurrency limit on the pool so a burst of questions cannot affect the customer's own reporting.
 6. **Show the SQL.** Non-negotiable. An analyst who can read the query catches the wrong join that no automated check would.
+
+> **Diagram:** `sql-defence-layers` — Six Layers Between the Model's SQL and the Database. Generated SQL → parse → add entitlements → EXPLAIN → cap → show the SQL; a read-only role with row-level security sits under all of it.
 
 **Validation that is worth trusting**
 
@@ -6855,6 +6891,8 @@ costs more credibility than having none.
 - **Quality is not binary** There is no 200 or 500 for “a slightly worse summary”, so you need proxies: override rate, abstention rate, repair rate.
 - **The fix** Version prompts, models, indexes and adapters. Tag every trace with all four. Run evals in CI and on a schedule against production traffic samples. Then a quality question becomes a query rather than an argument.
 
+> **Diagram:** `silent-regression` — Every Call Returns 200 While Quality Falls. Every week the uptime check shows 200 OK while the human override rate climbs from about 4% to 14% after a model or corpus change.
+
 <a id="48-3-the-platforms-and-the-one-question-to-ask-each"></a>
 
 ### 48.3 The platforms, and the one question to ask each
@@ -6981,6 +7019,8 @@ checkFreshness(sources, now).forEach((a) => console.log(a));
 // STALE ops_roster: 210m old (slo=60m)
 ```
 
+> **Diagram:** `stale-source` — No Errors, Yet One Source Is Over Three Hours Old. HTTP errors stay at 0 → `ops_roster` is 210m old against a 60m limit → only a freshness alert fires (`policies_index` 45/120 and `claims_replica` 2/10 are fresh).
+
 <a id="49-2-the-runbook"></a>
 
 ### 49.2 The runbook
@@ -7038,6 +7078,8 @@ FIX       Add the group to GROUP_MAP (config/groups.yaml), PR + deploy.
 ### 49.3 The kill switch
 
 Every autonomous system needs a documented way to drop to propose-only or to turn off entirely, executable in under a minute by someone who is not you. Test it. Then tell the customer it exists and show them how to use it — the conversation where you demonstrate the kill switch does more for a security review than any architecture document.
+
+> **Interactive animation:** `stale-incident` — rendered by the page script in the HTML version.
 
 <a id="49-4-the-review-without-blame"></a>
 
@@ -7174,6 +7216,8 @@ CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", \
 
 CPU utilisation is the wrong autoscaling signal for a service that spends its life awaiting a socket: it stays at 8% while the queue grows. Scale on **in-flight requests per replica** or queue depth. And accept that beyond a point scaling your replicas achieves nothing, because the constraint is the provider's rate limit — at which point the answer is a queue with an honest “we'll email you”, not more containers.
 
+> **Diagram:** `scale-signal` — CPU Stays at 8% While the Queue Grows. CPU: 40 waiting requests, CPU 8%, 1 replica stays 1. In-flight: 40 / 10 per replica = 4 replicas.
+
 For the pipeline itself, resist building something bespoke. Use whatever the customer already has — their Actions runners, their Jenkins, their ArgoCD — because a pipeline their platform team recognises is one they will maintain. The AI-specific additions are small: run the golden set on every pull request (§32), block on entitlement and injection categories, publish the eval artefact, and version the prompt, index and adapter alongside the image digest.
 
 > **Warning**
@@ -7272,6 +7316,8 @@ Many enterprises have one platform and it is Kubernetes. You do not need to be a
 3. **Autoscaling on the right signal.** A custom or external metric — in-flight requests, queue depth — not CPU (§50.2). KEDA if their cluster has it.
 4. **Secrets and identity.** Workload identity bound to the service account, so the pod assumes a cloud role rather than mounting a key. This is the same least-privilege argument as §56.3 and the same reviewer will ask about it.
 
+> **Interactive animation:** `graceful-rollout` — rendered by the page script in the HTML version.
+
 <a id="50-6-one-release-one-number"></a>
 
 ### 50.6 One release, one number: code, prompt, model and index together
@@ -7293,6 +7339,8 @@ approved_by: s.roberts
 2. **Keep the old index** as long as a rollback to it must be possible.
 3. **Every trace stores the release number.** Then all later questions are a simple filter.
 4. **Change one thing at a time if you can.** A new model and a new prompt in one release leave you guessing.
+
+> **Diagram:** `release-file` — Roll Back the Release File, and Everything Goes Back Together. bad release 12-08 → code only back leaves the old code with the new prompt and index → loading the previous file brings image, prompt, model and index back together.
 
 **Field practice**
 
@@ -7428,6 +7476,8 @@ are quick to check, and show the customer this sensitivity yourself.
 
 > **Diagram:** `cost-per-case` — Where the money goes: the model is 2% of the cost per case. £5.45 by hand → model £0.02 + infrastructure £0.01 + review £0.68 + redo £0.49 = £1.20.
 
+> **Interactive animation:** `cost-build-up` — rendered by the page script in the HTML version.
+
 <a id="51-2-the-levers-in-order-of-return"></a>
 
 ### 51.2 The levers, in order of return
@@ -7525,19 +7575,7 @@ Classical SaaS economics assume low marginal cost per customer: build once, sell
 
 The whole model only works if the **engineering effort per customer falls over time**. Each engagement should leave behind a reusable component, so the next one starts further along. Plot it and you want a decaying curve.
 
-```text
-effort per new customer
-
-high |  ●
-     |     ●
-     |        ●          ← healthy: patterns are being extracted
-     |           ●  ●  ●
- low |________________________________
-     |  ●  ●  ●  ●  ●  ●
-     |                     ← consultancy creep: flat line,
-     |                       every customer costs the same
-        C1 C2 C3 C4 C5 C6
-```
+> **Diagram:** `effort-curve` — Healthy Teams Spend Less on Each New Customer. effort per new customer C1 → C6: the healthy line falls as reusable parts build up; the consultancy line stays high and flat.
 
 A flat line means every account is bespoke, headcount grows linearly with revenue, and the business is a consultancy with a software brand. That is not a moral failure, it is a valuation difference of roughly an order of magnitude — and it is why the pressure to extract patterns is real rather than rhetorical.
 
@@ -7734,19 +7772,7 @@ A system that works and is not used has failed. Adoption is the metric that deci
 
 ### 53.1 The adoption funnel
 
-```text
-eligible users    400          ← everyone who could use it
-      │
-ever used         210  (53%)   ← onboarding / awareness problem if low
-      │
-used this month   120  (30%)   ← habit problem
-      │
-used this week     64  (16%)   ← THE number. Weekly use = it is in the job.
-      │
-acted on output    51  (13%)   ← accepted or edited, not ignored
-      │
-would miss it     ~40          ← ask them. The honest renewal signal.
-```
+> **Diagram:** `adoption-funnel` — Each Drop in the Funnel Points to a Different Problem. 400 eligible → 210 ever used → 120 this month → 64 this week → 51 acted on output → about 40 would miss it.
 
 Each step has a different diagnosis. A collapse between "ever used" and "used this month" is a habit problem and usually means the system sits outside the workflow — a separate tab, a separate login. A collapse between "used this week" and "acted on output" is a trust problem, and trust problems are quality problems wearing a disguise.
 
@@ -7954,6 +7980,10 @@ NEXT      Multi-site claim modelling; dry-run of the deploy with your SRE
 >
 > Put the ask in **bold, with a name and a date**. "We need production access" is a wish. "I need the name of the approver by Wednesday or the pilot slips a week" is a decision someone can make — and slipping the date publicly, once, is what makes the next ask land.
 
+> **Diagram:** `ask-with-date` — An Ask With a Name and a Date Is a Decision Someone Can Make. a wish (no name, no date) → nobody acts. An ask with a name, a date and the cost of delay → someone says yes or no.
+
+> **Interactive animation:** `weekly-ask` — rendered by the page script in the HTML version.
+
 Every deployment happens inside an organisation with its own history, incentives and unresolved arguments. Ignoring that is not neutrality — it is how technically excellent projects die quietly.
 
 
@@ -8018,21 +8048,7 @@ Two end-to-end shapes that recur across engagements. Neither is exotic; the valu
 
 ### 55.1 A secure assistant over regulated data
 
-```text
-SSO (OIDC) ─► FastAPI ─► rails in ─► redact ─┬─► hybrid retrieve ──► rerank
-   §44          §50        §46        §46    │      §29 (ACL pre-filter, §44)
-                                             │              │
-                                             │              ▼
-                                             └─► text-to-SQL (read-only replica)
-                                                    §43      │
-                                                             ▼
-                                              gateway ─► model ─► rails out ─► restore
-                                                §47       §41       §46        §46
-                                                             │
-                                                             ▼
-                                              traces · cost · evals in CI
-                                                 §48            §32
-```
+> **Diagram:** `regulated-assistant` — Of All These Boxes, Only One Is the Model. SSO → FastAPI → rails in → redact → (hybrid retrieve → rerank) and read-only text-to-SQL → gateway → model → rails out → restore → traces, cost, evals.
 
 Delivery order matters more than the diagram. Identity and entitlements first, because they constrain everything and unblock the security review. Then retrieval quality with a measured eval set. Then the SQL path, which is the highest-risk component and the one most likely to be cut. Guardrails and the gateway go in alongside from day one because they are the pieces that are painful to retrofit.
 
@@ -8040,23 +8056,9 @@ Delivery order matters more than the diagram. Identity and entitlements first, b
 
 ### 55.2 A multi-agent compliance workflow
 
-```text
-trigger (ticket / schedule)
-      │
-      ▼
- LangGraph supervisor ──────────────────────────────── checkpointer (Postgres)
-      │   §36/§37                                            §36
-      ├─► evidence agent    → vector + graph retrieval        §29 §33
-      ├─► policy agent      → clause lookup, versioned        §29
-      └─► systems agent     → MCP server (Jira, SAP), read     §39
-      │
-      ▼
- draft finding  ──► interrupt() ──► human approval UI ──► resume
-      │                §36                                  │
-      ▼                                                    ▼
- audit record: inputs, evidence ids, model + prompt versions, approver, time
-                                   §45
-```
+> **Diagram:** `compliance-workflow` — A Compliance Workflow Is Judged on Its Record. trigger → supervisor (checkpointer) → evidence, policy and systems agents → draft finding → `interrupt()` → human approval → resume → audit record.
+
+> **Interactive animation:** `compliance-run` — rendered by the page script in the HTML version.
 
 Everything here exists because a compliance workflow is judged on its record, not its answer. The checkpointer gives durable pause across days. The interrupt makes approval structural rather than procedural. The audit span ties a decision to the exact prompt, model, evidence and human. And the human-approval UI is where preference pairs come from for free (§40) — the reviewer's edits are training data you did not have to commission.
 
@@ -8311,6 +8313,8 @@ Many large companies do not let servers talk to the internet directly. All traff
 
 > **Diagram:** `proxy-tls` — The browser works, your program does not: who signed the certificate? Your service → company proxy with its own certificate → model provider. Repair: trust the company root as well; never switch the check off.
 
+> **Interactive animation:** `proxy-handshake` — rendered by the page script in the HTML version.
+
 ```bash
 # Who signed what we see? A company name here = the proxy opens the traffic.
 openssl s_client -connect api.example-model.com:443 -proxy proxy.corp.example:8080 \
@@ -8404,6 +8408,10 @@ attention         drop recurrence. Let every position look at every other
                   position directly, in parallel (§17). That is the whole
                   reason transformers won — throughput, not just accuracy.
 ```
+
+> **Diagram:** `rnn-vs-attention` — An RNN Walks Word by Word; Attention Looks Everywhere at Once. RNN: 4 words need 4 steps in a row. Attention: every pair of words is linked in one parallel step.
+
+> **Interactive animation:** `rnn-attention-steps` — rendered by the page script in the HTML version.
 
 <a id="57-2-the-training-regimes-named-correctly"></a>
 
@@ -8506,6 +8514,10 @@ An FDE's edge is throughput: one engineer, one quarter, someone else's codebase.
 6. **Skills and subagents.** Package a repeated procedure (“scaffold a connector to this house standard”) as a reusable instruction file, and delegate wide searches to a subagent so the main context stays clean. This is the platform-feature move applied to your own workflow.
 7. **Hooks.** Deterministic checks that run on every agent action — formatter, linter, secret scanner, forbidden-path guard. The agent cannot talk its way past a hook, which is exactly why hooks are where the real safety lives.
 8. **Human-in-the-loop review.** You read every line that reaches a customer branch. Not because the code is bad, but because **you will be the one defending it in the architecture review**, and “the agent wrote it” is not an answer anyone accepts.
+
+> **Diagram:** `permission-ladder` — Start at the Most Restrictive Mode and Justify Every Step Up. read-only → (justify) approved edits → (justify) full autonomy in a scratch copy; hooks run on every action in all modes.
+
+> **Interactive animation:** `agent-guarded-run` — rendered by the page script in the HTML version.
 
 **A repo memory file worth committing**
 
@@ -8699,6 +8711,8 @@ Many companies now add a round in which something is broken: a small application
 3. **Say your guess and how you will test it.** "I think the filter is too strict. If I remove it and results appear, I am right." A guess that is wrong and tested is a good sign, not a bad one.
 4. **Use the tool openly.** If you use a coding agent, explain what you asked, and check the answer in front of them. Accepting a change without reading it is the most common reason to fail this round.
 5. **Stop five minutes before the end.** Say the cause, the repair, what you did not check, and the test that would have found it.
+
+> **Diagram:** `halve-the-path` — In the Debugging Round, Each Question Cuts the System in Half. database has the data → search does not return it → guess the filter is too strict → remove it to test.
 
 **Interview question**
 

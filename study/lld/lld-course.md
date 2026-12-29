@@ -12260,11 +12260,7 @@ A **Food Delivery System** (DoorDash / Swiggy / UberEats) tests whether you can 
 
 #### Multi-Actor Order Fulfillment & Compensation Flow
 
-```text
-  [PAID] ──kitchen_accepts──► [PREPARING] ──courier_pickup──► [PICKED_UP] ──► [DELIVERED]
-     │                            │
-     └──kitchen_rejects──► [REFUNDED]   (Domain Event ──► CourierMatcher + CustomerNotifier)
-```
+> **Diagram:** `delivery-order-lifecycle` — A paid order either moves forward or gets refunded. CREATED → PAID → PREPARING → PICKED_UP → DELIVERED; PAID → REFUNDED on reject or timeout; OrderAccepted → CourierMatcher and CustomerNotifier.
 
 > **Analogy** 🎬
 >
@@ -12651,14 +12647,7 @@ Systems where penny-exact accounting invariants, immutable double-entry ledgers,
 
 #### Penny-Exact Split + Net-Balance Graph Simplification
 
-```text
-  Raw IOUs:  Alice -> Bob $10,  Bob -> Carol $10,  Carol -> Alice $10
-  Net Balances:  Alice: 0,  Bob: 0,  Carol: 0   ──► 0 transfers needed!
-
-  General Group:
-    Debtors:  [Deb1: -600, Deb2: -400]   ──►  Greedy Match  ──►  Creditors: [+1000]
-    Settlements: Deb1 -> Cred (600), Deb2 -> Cred (400)  (<= U - 1 transfers!)
-```
+> **Diagram:** `splitwise-net-balances` — Settle net balances, not every IOU. A → B → C → A, $10 each → all nets 0 → no transfers. Deb1 -600 and Deb2 -400 → Cred +1000 in 2 transfers.
 
 > **Analogy** 🎬
 >
@@ -12994,12 +12983,9 @@ If you build a Digital Wallet by storing a single mutable column `balance = 500`
 
 #### Double-Entry Ledger + ATM Cassette Architecture
 
-```text
-  JournalEntry #42 (idem="K-9", sum == 0):
-    Leg 1: Account(Alice)  -500 cents
-    Leg 2: Account(Bob)    +500 cents
-    ──► Reversal = New JournalEntry #43 (Alice +500, Bob -500) [Never edit #42!]
-```
+> **Diagram:** `ledger-append-reversal` — Fix a wrong transfer by adding an entry, not editing. Alice 2000, Bob 1000 → #42 (Alice -500, Bob +500) → 1500, 1500 → #43 reverses it → 2000, 1000, and #42 stays.
+
+> **Diagram:** `atm-greedy-gets-stuck` — Paying $60 from {50: 1, 20: 3}: greedy fails. Greedy takes 50 → 10 left → refused. Backtracking skips 50 → 20 + 20 + 20 = 60.
 
 > **Analogy** 🎬
 >
@@ -13431,16 +13417,7 @@ console.log(book.submit("S4", "SELL", 90, 3));  // [ 'B2:1@102' ]
 
 #### Two-Stage Chess Move Pipeline
 
-```text
-  PieceStrategy.pseudo_moves(board, sq)
-       │ (geometry + ray obstruction only)
-       ▼
-  For each candidate move:
-    apply_move(m) ──► is_in_check(my_color)? ──► undo_move(m)
-                            │ No
-                            ▼
-                     Fully Legal Move!
-```
+> **Diagram:** `chess-pinned-rook-filter` — A pinned rook: try the move, test the king, undo. White king (0,0), white rook (0,1), black rook (0,4) → rook to (1,1) exposes the king and is dropped → rook to (0,2) keeps it safe and is kept.
 
 > **Analogy** 🎬
 >
@@ -13843,13 +13820,7 @@ Designing an **In-Memory File System** (plus Unix `find`-style search) is a favo
 
 #### Composite File Tree + Composable Search Filter
 
-```text
-  / (Directory)
-   ├── logs/ (Directory)
-   │     ├── app.log (File, 2048 B)    ◄── matches Ext(".log") AND Size >= 1000
-   │     └── tiny.log (File, 100 B)
-   └── README.md (File, 1500 B)
-```
+> **Diagram:** `fs-tree-composable-search` — One tree walk, any filter: .log AND size >= 1000. / → logs/ → app.log (2048 B, match), tiny.log (100 B, too small); README.md (not .log).
 
 > **Analogy** 🎬
 >
@@ -14326,14 +14297,9 @@ Two distinct real-world interactive domains round out Unit 7: **Document Editors
 
 #### Command Undo/Redo Stack + Q&A Vote State
 
-```text
-  Editor Command Stacks:
-    undo_stack: [Insert(0,"Hi"), Insert(2,"!")]  ──undo()──►  redo_stack: [Insert(2,"!")]
-    (Any new edit clears redo_stack!)
+> **Diagram:** `editor-undo-redo-stacks` — Undo moves a command across; a new edit clears redo. "Hi!" → undo() → "Hi" with ins(2,"!") on redo_stack → type "?" → "Hi?" and redo_stack is empty.
 
-  Q&A Vote Toggle Math:
-    None -> +1 (delta +1)  |  +1 -> -1 (delta -2)  |  +1 -> +1 (toggle off: delta -1)
-```
+> **Diagram:** `vote-toggle-deltas` — One vote per user: the score changes by the difference. none → up (+1), up → none (-1), up → down (-2), down → up (+2), none → down (-1).
 
 > **Analogy** 🎬
 >
@@ -14749,12 +14715,7 @@ As *Software Engineering at Google* emphasizes, **testability is a live diagnost
 
 #### Test Double Hierarchy (Most Reliable to Most Brittle)
 
-```text
-  1. Real Pure Domain Objects (Functional Core)     ──► Zero doubles needed!
-  2. In-Memory Fakes implementing Driven Ports      ──► High fidelity, refactor-safe
-  3. Stubs (canned return values for error paths)   ──► Good for simulating 503 / timeout
-  4. Interaction Mocks (asserting internal calls)   ──► Use sparingly (brittle on refactor!)
-```
+> **Diagram:** `test-double-ladder` — Prefer the highest rung that can do the job. Real domain objects → in-memory fakes → stubs → interaction mocks (most brittle).
 
 > **Analogy** 🎬
 >
@@ -15070,11 +15031,7 @@ In real jobs, you spend 80% of your career **evolving existing designs** rather 
 
 #### Expand-Contract Safe API Evolution
 
-```text
-  v1 (Legacy):   charge(cents)
-  v2 (Expand):   charge_money(Money)  ◄── legacy charge(cents) delegates here + logs deprecation
-  v3 (Contract): charge_money(Money)  (legacy charge removed once callers == 0)
-```
+> **Diagram:** `expand-contract-charge-api` — Change charge(cents) in 3 releases, breaking no one. v1: only charge(cents) → v2: charge_money added, charge delegates to it and logs deprecation → v3: charge removed once callers are 0.
 
 > **Analogy** 🎬
 >
@@ -15382,14 +15339,7 @@ Every Low Level Design prompt — whether a familiar Vending Machine or a brand-
 5. **Implement a Working Vertical Slice First:** Write clean, deep modules with immutable Value Objects, Parse-at-boundary constructors, and deterministic injected `Clock`.
 6. **Stress-Test Against Failure Twists:** Ask *"What if two threads call this simultaneously? What if the network retries? What if a hold expires 1 ms before payment confirms? What if input is empty or huge?"*
 
-```text
-Prompt arrives ──► Identify Archetype(s) (1..7)
-                       │
-                       ▼
-   [1. Scope & Verbs] ─► [2. Invariants] ─► [3. Volatile Axes]
-                                                   │
-   [6. Concurrency/Retry Audit] ◄─ [5. Vertical Slice] ◄─ [4. Data Structures & Ports]
-```
+> **Diagram:** `lld-six-step-workflow` — Six steps, shown on movie seat booking. Scope (hold, confirm, cancel) → invariant (never sell A1 twice) → what will change (pricing) → data and ports (seat map, Clock) → vertical slice (hold → confirm) → attack it (two users, retries).
 
 > **Interactive animation:** `lld-archetype-router`
 
@@ -15431,13 +15381,7 @@ Great software designers rarely think directly in lines of code — they hold **
 2. **Invariant to track:** *"Every volatile design decision (storage layout, pricing formula, external SDK) sits inside ONE box only."*
 3. **Constraint shift:** If changing one requirement forces you to draw red marks inside 3 different boxes, information has leaked — merge the shared secret or extract a dedicated policy box.
 
-```text
-  Good (Tall & Narrow)          Smell (Wide & Shallow)
-   ┌──────┐  2 methods          ┌────────────────────────┐ 12 pass-through methods
-   │      │                     │  leaks internal format │
-   │ deep │                     └────────────────────────┘
-   └──────┘
-```
+> **Diagram:** `secret-box-deep-vs-shallow` — Deep box: small lid, secrets inside. Good: 2 methods hide storage, price formula and vendor SDK. Smell: 12 pass-through methods leak the format to every caller.
 
 #### 2. The Aggregate Vault Box (DDD Consistency Boundaries)
 
@@ -15445,12 +15389,7 @@ Great software designers rarely think directly in lines of code — they hold **
 2. **Invariant to track:** *"No external arrow may cross the dashed wall directly to a child entity or raw field."*
 3. **Constraint shift:** Adding high concurrent writes across two child lists inside one vault? Split into two smaller Aggregate vaults connected by IDs + Domain Events to eliminate lock contention.
 
-```text
-  ┌ ─ ─ Order Vault ─ ─ ┐          ┌ ─ ─ Customer Vault ─ ─ ┐
-  │  [Order (Root)]     │─ ─id─ ─► │  [Customer (Root)]     │
-  │   └── OrderLine[]   │          └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
-  └ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ┘
-```
+> **Diagram:** `aggregate-vault-id-only` — Go through the root; point to other vaults by ID. caller → Order (root) → OrderLine[]; editing a line directly is not allowed; Order → Customer only by customer_id "c7".
 
 #### 3. The State Interlock Graph (Lifecycles & Illegal States)
 
@@ -15464,14 +15403,7 @@ Great software designers rarely think directly in lines of code — they hold **
 2. **Invariant to track:** *"No two threads ever overlap inside the same invariant's critical section, and lock arrows never cross in opposite orders."*
 3. **Constraint shift:** Adding a 2-second external HTTP payment call inside the shaded lock bracket? Pull the network call *outside* the bracket by switching to a `HELD` state + optimistic version check!
 
-```text
-  Thread A            Shared Seat A1            Thread B
-     │── lock(A1) ─────────►│                      │
-     │── hold(exp=60) ─────►│                      │
-     │── unlock(A1) ───────►│                      │
-     │   (slow payment...)  │◄── lock(A1) ─────────│
-     │                      │◄── sees HELD -> FAIL │
-```
+> **Diagram:** `seat-contention-timeline` — Hold under the lock, pay outside it. A: lock(A1) → hold(exp = 60) → unlock → slow payment; B: lock(A1) → sees HELD → fails → unlock.
 
 #### 5. The Pointer & Index Layout (Infrastructure & O(1)/O(log N) Structures)
 
@@ -15513,6 +15445,8 @@ Whether you are leading a production design review or facing a 60-minute machine
 3. **Minutes 15–40 — Build the Runnable Vertical Slice (MVP):** Implement immutable Value Objects, rich Aggregates, In-Memory Repositories, and a clean Service layer. Keep classes **deep** (avoid shallow wrapper noise!). Run a driver script every 10 minutes so your code is *always* executable.
 4. **Minutes 40–52 — Concurrency, Edge Cases & Extensions:** Add thread safety (locks / canonical ordering / atomic transitions), lazy TTL expiry, idempotency, or the interviewer's surprise extension (e.g., *"Now add a new pricing tier or undo"*).
 5. **Minutes 52–60 — Deterministic Verification Suite:** Run end-to-end tests with an injected `FakeClock` proving happy paths, edge rejections, concurrent conflicts, and zero invariant violations.
+
+> **Diagram:** `machine-coding-60-minutes` — A 60-minute round: most time goes to running code. scope 0–7 → sketch 7–15 → build the working slice 15–40 → edge cases 40–52 → verify 52–60.
 
 #### 10 Practical Heuristics & Rules of Thumb
 
@@ -15556,6 +15490,8 @@ The prompt: *"Design Amazon Locker."* This is what a strong candidate says and d
 6. **38–45 min, take the twist.** "*Customers want to pick a location.* Then a `LockerNetwork` holds many `LockerBank`s and chooses one. Nothing inside `LockerBank` changes."
 
 The full code is in Topic 13, Question 2.
+
+> **Interactive animation:** `lld-locker-session-45`
 
 #### What Interviewers Look For
 

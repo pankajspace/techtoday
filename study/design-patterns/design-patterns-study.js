@@ -2597,6 +2597,189 @@ VIZ["contract-tests"] = {
     },
 };
 
+/* ---- 16. Reading a sequence diagram ---- */
+
+VIZ["sequence-read"] = {
+    title: "Reading a sequence diagram: client asks Checkout for a total",
+    legend: [["lg-act", "running now"], ["lg-cmp", "waiting for an answer"], ["lg-done", "returned"], ["lg-idle", "not involved yet"]],
+    build() {
+        const xs = [130, 430, 730];
+        const names = ["client", "Checkout", "ShippingRule"];
+        // [from, to, y, label, is this a return]
+        const msgs = [
+            [0, 1, 100, "1. total(cart)", false],
+            [1, 2, 150, "2. cost(cart)", false],
+            [2, 1, 205, "3. returns 4.80", true],
+            [1, 0, 260, "4. returns 46.80", true],
+        ];
+        const draw = (states, count, current, caption) => {
+            let s = "";
+            xs.forEach((x, i) => {
+                s += `<line x1="${x}" y1="56" x2="${x}" y2="280" class="e-idle" stroke-dasharray="4 6"/>`;
+                s += boxHTML(x - 84, 14, 168, 40, names[i], states[i] || "n-idle");
+            });
+            msgs.slice(0, count).forEach(([from, to, y, label, back], i) => {
+                const dir = xs[to] > xs[from] ? 1 : -1;
+                const state = i === current ? "e-act" : "e-done";
+                const x1 = xs[from] + 4 * dir;
+                const x2 = xs[to] - 6 * dir;
+                if (back) {
+                    s += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="${state}" stroke-dasharray="7 5"/>`;
+                    s += pathHTML(`M${x2 - 9 * dir} ${y - 5} L${x2} ${y} L${x2 - 9 * dir} ${y + 5}`, state);
+                } else {
+                    s += arrowHTML(x1, y, x2, y, state);
+                }
+                s += capHTML((x1 + x2) / 2, y - 9, label);
+            });
+            if (caption) s += headlineHTML(430, 302, caption);
+            return svgHTML(860, 312, s);
+        };
+        const frames = [];
+        const push = (states, count, current, caption, note) => frames.push({ stage: draw(states, count, current, caption), note });
+        push([], 0, -1, "", "Three objects, three <b>lifelines</b>: <code>client</code>, <code>Checkout</code> and <code>ShippingRule</code>. Time runs from the top to the bottom.");
+        push(["n-act"], 0, -1, "cart is ready", "The <code>client</code> has a <code>cart</code> and wants to know the total.");
+        push(["n-cmp", "n-act"], 1, 0, "", "A <b>solid</b> arrow is a call. Message 1, <code>total(cart)</code>, goes to <code>Checkout</code>, and the client now waits.");
+        push(["n-cmp", "n-act"], 1, -1, "cart items: 42.00", "<code>Checkout</code> adds up the items: <code>42.00</code>. It does not know the shipping rules.");
+        push(["n-cmp", "n-cmp", "n-act"], 2, 1, "", "Message 2, <code>cost(cart)</code>. <code>Checkout</code> calls <code>ShippingRule</code> and waits, so two objects are now waiting.");
+        push(["n-cmp", "n-cmp", "n-act"], 2, -1, "shipping = 4.80", "Only <code>ShippingRule</code> is working. It works out the shipping cost: <code>4.80</code>.");
+        push(["n-cmp", "n-act", "n-done"], 3, 2, "", "A <b>dashed</b> arrow is a return. <code>4.80</code> goes back to <code>Checkout</code>, which was waiting for it.");
+        push(["n-cmp", "n-act", "n-done"], 3, -1, "42.00 + 4.80 = 46.80", "<code>Checkout</code> adds the two numbers: <code>46.80</code>.");
+        push(["n-act", "n-done", "n-done"], 4, 3, "", "Message 4 returns <code>46.80</code> to the <code>client</code>. The calls finish in the reverse order they started.");
+        push(["n-done", "n-done", "n-done"], 4, -1, "read top to bottom: who calls whom, in what order", "<b>Conclusion.</b> Read a sequence diagram from the top down. Solid arrows are calls, dashed arrows are returns, and an object waits until its own call comes back.");
+        return frames;
+    },
+};
+
+/* ---- 32. Null Object and Value Object ---- */
+
+VIZ["null-object-money"] = {
+    title: "checkout_total: a real discount, then a do-nothing discount",
+    legend: [["lg-act", "running now"], ["lg-done", "result"], ["lg-out", "rejected"], ["lg-idle", "unchanged"]],
+    build() {
+        const frames = [];
+        const push = (call, discount, objects, result, note) =>
+            frames.push({
+                stage: stackHTML(
+                    rowHTML("call", [call]),
+                    rowHTML("discount", [discount]),
+                    rowHTML("Money objects", objects.length ? objects : [{ t: "none yet", c: "" }]),
+                    rowHTML("result", [result])
+                ),
+                note,
+            });
+        const price = (c) => ({ t: "price: 80.00 GBP", c });
+        const none = { t: "not decided", c: "" };
+        push({ t: "Money(Decimal(\"80\"), \"GBP\")", c: "is-act" }, none, [], none,
+            "A <b>Value Object</b> checks itself when it is built. <code>\"GBP\"</code> is three capital letters, so it is accepted.");
+        push({ t: "checkout_total(price, PercentOff(25))", c: "is-act" }, { t: "PercentOff(25)", c: "is-act" }, [price("is-done")], none,
+            "The price is now <code>80.00 GBP</code>, and it can never change. The caller passes a real discount.");
+        push({ t: "discount.apply(price)", c: "is-act" }, { t: "PercentOff(25)", c: "is-act" }, [price(""), { t: "price.times(0.25) = 20.00 GBP", c: "is-act" }], none,
+            "<code>PercentOff.apply</code> first works out a quarter of the price: a new <code>Money</code> of <code>20.00 GBP</code>.");
+        push({ t: "price - 20.00 GBP", c: "is-act" }, { t: "PercentOff(25)", c: "is-done" }, [price(""), { t: "20.00 GBP", c: "" }, { t: "new: 60.00 GBP", c: "is-done" }], { t: "60.00 GBP", c: "is-done" },
+            "Subtracting returns a <b>new</b> object, <code>60.00 GBP</code>. The old <code>80.00 GBP</code> is untouched.");
+        push({ t: "checkout_total(price)", c: "is-act" }, { t: "NoDiscount() by default", c: "is-act" }, [price("")], none,
+            "Second call, no discount given. The default is not <code>None</code> but a <b>Null Object</b>, <code>NoDiscount()</code>.");
+        push({ t: "discount.apply(price)", c: "is-act" }, { t: "NoDiscount", c: "is-done" }, [price("is-done")], { t: "80.00 GBP", c: "is-done" },
+            "The same line runs as before. <code>NoDiscount.apply</code> just returns the price, so there is no <code>if discount is not None</code>.");
+        push({ t: "Money(\"10\", \"GBP\") == Money(\"10.00\", \"GBP\")", c: "is-act" }, none, [{ t: "10.00 GBP", c: "is-act" }, { t: "10.00 GBP", c: "is-act" }], { t: "True", c: "is-done" },
+            "Two separate objects with the same values are <b>equal</b>. A Value Object is defined only by its values.");
+        push({ t: "Money(Decimal(\"5\"), \"gbp\")", c: "is-out" }, none, [], { t: "ValueError: bad currency 'gbp'", c: "is-out" },
+            "Lower case fails the check in <code>__post_init__</code>. An invalid <code>Money</code> never exists.");
+        push({ t: "10.00 GBP + 10.00 USD", c: "is-out" }, none, [{ t: "10.00 GBP", c: "" }, { t: "10.00 USD", c: "" }], { t: "ValueError: can't combine GBP and USD", c: "is-out" },
+            "Adding pounds to dollars is refused at once, so a wrong total cannot travel through the program.");
+        push({ t: "discount.apply(price)", c: "is-done" }, { t: "always an object", c: "is-done" }, [{ t: "always valid", c: "is-done" }], { t: "no None checks", c: "is-done" },
+            "<b>Conclusion.</b> A Null Object removes the <code>None</code> checks, and a Value Object removes bad values. Use a Null Object only when doing nothing is truly correct.");
+        return frames;
+    },
+};
+
+/* ---- 35. Speculative generality ---- */
+
+VIZ["remove-layers"] = {
+    title: "Sending one welcome email: remove the layers nobody needs",
+    legend: [["lg-act", "running now"], ["lg-out", "speculative layer"], ["lg-done", "does real work"], ["lg-idle", "not involved yet"]],
+    build() {
+        const W = 860;
+        const H = 270;
+        const nodes = {
+            App: { x: 20, y: 30, w: 160, h: 46, label: "caller" },
+            Prov: { x: 250, y: 30, w: 200, h: 46, label: "FactoryProvider" },
+            Fac: { x: 540, y: 30, w: 200, h: 46, label: "Factory" },
+            Iface: { x: 250, y: 140, w: 200, h: 46, label: "Strategy", iface: true },
+            Email: { x: 540, y: 140, w: 200, h: 46, label: "EmailStrategy" },
+            Smtp: { x: 20, y: 140, w: 160, h: 46, label: "smtp.send" },
+        };
+        const edges = [
+            { a: "App", b: "Prov" },
+            { a: "Prov", b: "Fac" },
+            { a: "Fac", b: "Email" },
+            { a: "Email", b: "Iface", dash: true },
+            { a: "Email", b: "Smtp", id: "send", off: 0, hide: true },
+            { a: "App", b: "Smtp" },
+        ];
+        // The long Email -> smtp.send call runs under the interface box, so it is drawn as its own path.
+        const frames = [];
+        const push = (n, e, send, caption, note) => {
+            let svg = scene(W, H, nodes, edges.filter((x) => !x.hide), { n, e: { "App>Smtp": "hide", ...e }, caps: [[430, 260, caption]] });
+            if (send) svg = svg.replace("</svg>", `${pathHTML("M640 186 L640 222 L100 222 L100 192", send)}${pathHTML("M95 201 L100 192 L105 201", send)}</svg>`);
+            frames.push({ stage: svg, note });
+        };
+        push({}, {}, "", "goal: send \"Welcome!\"", "The requirement is one sentence: send a welcome email. The code has <b>four types</b> around it.");
+        push({ App: "n-act", Prov: "n-act" }, { "App>Prov": "e-act" }, "", "Provider.get()", "Hop 1. The caller asks <code>NotificationStrategyFactoryProvider.get()</code> for a factory.");
+        push({ App: "n-done", Prov: "n-done", Fac: "n-act" }, { "Prov>Fac": "e-act" }, "", ".create(\"email\")", "Hop 2. The factory gets the string <code>\"email\"</code>, the only kind that has ever existed.");
+        push({ App: "n-done", Fac: "n-act", Email: "n-act" }, { "Fac>Email": "e-act" }, "", "returns an EmailNotificationStrategy", "Hop 3. It builds an <code>EmailNotificationStrategy</code>, typed as the <code>NotificationStrategy</code> interface, which has one implementation.");
+        push({ App: "n-done", Email: "n-act", Smtp: "n-done" }, {}, "e-act", ".send(user, \"Welcome!\")", "Hop 4. Only now does something happen: <code>smtp.send(user.email, message)</code>.");
+        push({ Prov: "n-out", Smtp: "n-done" }, {}, "e-idle", "what breaks if we delete it?", "Review question for each layer. The provider only holds a factory: the caller could receive <code>smtp</code> directly. Speculative.");
+        push({ Prov: "hide", Fac: "n-out", Smtp: "n-done" }, {}, "e-idle", "a factory with one product", "Provider deleted. The factory chooses between one option, so there is no choice to make.");
+        push({ Prov: "hide", Fac: "hide", Iface: "n-out", Email: "n-out", Smtp: "n-done" }, {}, "e-idle", "an interface with one implementation", "Factory deleted. The interface and its single class only pass the call on to <code>smtp.send</code>.");
+        push({ App: "n-done", Prov: "hide", Fac: "hide", Iface: "hide", Email: "hide", Smtp: "n-done" }, { "App>Smtp": "e-done" }, "", "send_welcome(smtp, user)", "What is left is one function, <code>send_welcome(smtp, user)</code>. Same email, no hops in between.");
+        push({ App: "n-done", Prov: "hide", Fac: "hide", Iface: "hide", Email: "hide", Smtp: "n-done" }, { "App>Smtp": "e-done" }, "", "add the seam when SMS arrives",
+            "<b>Conclusion.</b> Delete layers that have no second case. When SMS really arrives, add a <code>Notifier</code> then, with two real implementations.");
+        return frames;
+    },
+};
+
+/* ---- 39. Working through a design question ---- */
+
+VIZ["design-walkthrough"] = {
+    title: "Design question: a user uploads a photo, three sizes appear",
+    legend: [["lg-act", "focus"], ["lg-cmp", "likely to change"], ["lg-done", "added or settled"], ["lg-out", "must be edited"], ["lg-idle", "existing"]],
+    build() {
+        const W = 860;
+        const H = 270;
+        const nodes = {
+            Job: { x: 40, y: 80, w: 200, h: 50, label: "UploadJob" },
+            Seam: { x: 340, y: 80, w: 200, h: 50, label: "Resizer", iface: true },
+            Jpeg: { x: 640, y: 20, w: 180, h: 46, label: "JpegResizer" },
+            Png: { x: 640, y: 95, w: 180, h: 46, label: "PngResizer" },
+            Webp: { x: 640, y: 170, w: 180, h: 46, label: "WebpResizer" },
+        };
+        const edges = [
+            { a: "Job", b: "Seam" },
+            { a: "Jpeg", b: "Seam", dash: true },
+            { a: "Png", b: "Seam", dash: true },
+            { a: "Webp", b: "Seam", dash: true },
+        ];
+        const hidden = { Seam: "hide", Jpeg: "hide", Png: "hide", Webp: "hide" };
+        const frames = [];
+        const push = (n, sub, caption, note, e = {}) =>
+            frames.push({ stage: scene(W, H, nodes, edges, { n, sub, e, caps: [[430, 255, caption]] }), note });
+        push({ ...hidden, Job: "n-idle" }, {}, "the question", "The pattern is not the first step. Start by restating the problem with one example.");
+        push({ ...hidden, Job: "n-act" }, { Job: "photo -> 3 sizes" }, "1. restate, and ask what is out of scope", "Step 1. <code>photo.jpg</code> goes in; small, medium and large come out. Video is out of scope.");
+        push({ ...hidden, Job: "n-cmp" }, { Job: "new formats?" }, "2. list what will change: formats, providers, steps", "Step 2. Ask which change is most likely. Here the answer is <b>new image formats</b>.");
+        push({ ...hidden, Job: "n-act" }, { Job: "if jpg ... elif png ..." }, "3. the simplest version first", "Step 3. One <code>UploadJob</code> with an <code>if</code> per format. It is short and it works.");
+        push({ ...hidden, Job: "n-out" }, { Job: "elif webp ..." }, "what hurts when WebP arrives?", "Say what would hurt: every new format means editing <code>UploadJob</code>, the code that already works.");
+        push({ Job: "n-idle", Seam: "n-done", Jpeg: "n-done", Png: "n-done", Webp: "hide" }, { Job: "Context", Seam: "Strategy" }, "4. put a seam there and name the roles",
+            "Step 4. <code>Resizer</code> is the <b>Strategy</b> and <code>UploadJob</code> is the <b>Context</b>. The name comes only now.", { "Job>Seam": "e-done" });
+        push({ Webp: "n-done" }, { Job: "not edited", Seam: "Strategy" }, "5. walk one change: add WebP", "Step 5. To add WebP, write <b>one class</b>, <code>WebpResizer</code>.", { "Webp>Seam": "e-act" });
+        push({ Job: "n-done", Webp: "n-done" }, { Job: "1 line: \"webp\"", Seam: "Strategy" }, "and register it with one line", "Then add <b>one line</b> that maps <code>\"webp\"</code> to the new class. Nothing else changes.", { "Job>Seam": "e-done", "Webp>Seam": "e-done" });
+        push({ Jpeg: "n-cmp", Png: "n-cmp", Webp: "n-cmp" }, { Seam: "one more hop to read" }, "6. say the cost, and what you left out", "Step 6. The cost: more files to open. Left out: a plugin system, because nobody has asked for one.");
+        push({ Job: "n-done", Seam: "n-done", Jpeg: "n-done", Png: "n-done", Webp: "n-done" }, {}, "restate, change, simple, seam, prove, cost",
+            "<b>Conclusion.</b> Find the likely change first, then put the seam exactly there. The pattern name comes <b>fourth</b>, not first.");
+        return frames;
+    },
+};
+
 /* ==========================================================================
    Structure diagrams: small UML class diagrams for each pattern
    ==========================================================================

@@ -5249,6 +5249,8 @@ console.log("after delete:      ", sameShape(b, e));  // after delete:       fal
 
 The third line surprises many people: `d` has the same properties in the same order, but it started its life with only one. A different history means a different plan.
 
+> **Diagram:** `v8-hidden-class-history` — Same properties, different history: a different hidden class. `{ x: 1, y: 2 }` → plan 1 (a, b); other order → plan 2 (c); `y` added later → plan 3 (d); after `delete` → plan 4 (e).
+
 1. **Create objects completely** and always in the same order.
 2. **Do not use `delete`** in hot code. Set the value to `undefined`, or use a `Map`.
 3. **Do not mix types** in one field: a number stays a number, and "no value" is `null` from the start.
@@ -5639,6 +5641,8 @@ const moved = structuredClone(image, { transfer: [image.buffer] });
 console.log("after transfer, sender has", image.byteLength, "bytes, receiver", moved.byteLength);
 // after transfer, sender has 0 bytes, receiver 8000000
 ```
+
+> **Diagram:** `worker-copy-vs-transfer` — postMessage copies the bytes, transfer hands them over. Copy: sender 8,000,000 bytes and worker 8,000,000 bytes. Transfer: sender 0 bytes → worker 8,000,000 bytes, one copy of the data.
 
 ```javascript
 // main.js
@@ -6254,14 +6258,7 @@ A page can be open for hours. If all shifts were simply added up, long visits wo
 3. **It ends after 5 seconds** at the latest.
 4. **CLS = the largest sum** of all windows of the visit.
 
-```text
-Example 1: Shifts of one visit
-
-  time (s)   0.4   0.9   1.5          7.0          20.0  20.6
-  score      0.02  0.05  0.03         0.04         0.06  0.02
-             |--- window 1 ---|       | w 2 |      |-- w 3 --|
-                  0.10                  0.04          0.08         CLS = 0.10
-```
+> **Diagram:** `cls-session-windows` — CLS is the worst window, not the sum of all shifts. Window 1: 0.02 + 0.05 + 0.03 = 0.10 → gap 5.5 s → window 2: 0.04 → gap 13 s → window 3: 0.06 + 0.02 = 0.08 → CLS = 0.10.
 
 #### How the Browser Finds a Shift
 
@@ -6462,13 +6459,7 @@ addEventListener("visibilitychange", () => {
 });
 ```
 
-```text
-Example 1: The way of one measurement
-
-  browser                      your server                    report
-  observer -> queue  --beacon--> check, shorten, store  --->  p75 per page type,
-             (on hidden)         raw or as histogram          device, country, release
-```
+> **Diagram:** `rum-measure-to-report` — One measurement: collect, send when hidden, report p75. Browser: PerformanceObserver → queue (newest value wins) → sendBeacon when hidden → server: check, shorten, store → report: p75 by page type, device, country, release.
 
 > **Analogy** 🎬
 >
@@ -6847,18 +6838,7 @@ The **Performance panel** records everything that happens in a page: network, ma
 
 #### Self Time and Total Time
 
-```text
-Example 1: A small flame chart
-
-  0                                                 100 ms
-  |-------------------- onClick 100 ----------------|
-  |---- filter 30 ----|---------- render 65 --------|
-                      |-- createRow 40 --|
-  
-  onClick   total 100, self   5     (calls others, harmless on its own)
-  render    total  65, self  25
-  createRow total  40, self  40     <- the actual work
-```
+> **Diagram:** `flame-chart-self-time` — Width is total time, what is left uncovered is self time. onClick 100 ms (self 5) → filter 30 and render 65 (self 25) → createRow 40 inside render (self 40, the real work).
 
 1. **Total time** answers: "What do I save if I do not call this function at all?"
 2. **Self time** answers: "Where is the processor really working?"
@@ -7052,16 +7032,7 @@ In a **single-page app** (SPA) only the first page is a real page load. After th
 
 #### When Is It a Soft Navigation?
 
-```text
-Example 1: Three conditions, all from one interaction
-
-  1. the visitor does something        click, key press
-  2. the URL changes                   pushState, replaceState or the Navigation API
-  3. something visible is painted      new content, caused by this interaction
-
-  automatic redirect after 3 s         -> no interaction: does not count
-  click opens a dialog, same URL       -> no new URL: does not count
-```
+> **Diagram:** `soft-nav-three-conditions` — A soft navigation needs all three, from one interaction. Interaction → new URL → new paint → soft navigation. A redirect by timer, a dialog with the same URL, or a URL change without paint does not count.
 
 ```javascript
 import { onLCP, onINP, onCLS } from "web-vitals";
@@ -7282,15 +7253,7 @@ The first result contains nothing of `bigTable`. In the second one `unused` is g
 
 A **barrel** is an `index.js` that only passes on other files: `export * from "./button"; export * from "./chart"`. It is comfortable, but one import can bring in all files, in development always, and in the build if there are side effects.
 
-```text
-Example 1: One import, 40 files
-
-  import { Button } from "./components"
-        -> components/index.js -> button.js, table.js, chart.js -> chart library (180 KB) ...
-
-  import { Button } from "./components/button"
-        -> button.js
-```
+> **Diagram:** `barrel-vs-direct-import` — One button through a barrel can pull in everything. `from "./components"` → index.js → button.js, table.js, chart.js → chart library (180 KB). `from "./components/button"` → button.js only.
 
 > **Analogy** 🎬
 >
@@ -7685,6 +7648,8 @@ console.log("list rendered:", counts);
 // list rendered: { before: 6, after: 1 }
 ```
 
+> **Diagram:** `react-move-state-down` — 5 clicks: where the state lives decides what renders. State in the page: SlowList renders 6 times. State in Menu: SlowList renders once.
+
 > **Analogy** 🎬
 >
 > **Picture it — a company**
@@ -7913,14 +7878,7 @@ Analytics, tag managers, advertising, chat, A/B tests, videos, maps: these scrip
 3. **They bring friends:** a tag manager loads more scripts that nobody in your team knows.
 4. **They can fail.** If a blocking script does not answer, your page stays white.
 
-```text
-Example 1: Four levels of loading
-
-  1. before the content     only if the page makes no sense without it   (almost nothing)
-  2. async / defer          analytics, error reports
-  3. after the page is idle chat, surveys, advertising below the first screen
-  4. on interaction         video, map, comments: show a facade first
-```
+> **Diagram:** `third-party-load-levels` — Four levels of loading: push every script as far down as you can. 1. before content (almost nothing) → 2. async / defer (analytics) → 3. when idle (chat, surveys) → 4. on interaction (video, map, comments).
 
 #### The Facade
 
@@ -8084,15 +8042,7 @@ An application is often fast as code and slow as a conversation. It asks, waits,
 3. **Underfetching:** you need three requests for one screen.
 4. **Double loading:** two components ask for the same thing.
 
-```text
-Example 1: A page with three levels, RTT 100 ms
-
-  waterfall     user |---|  orders |---|  details |---|       3 round trips
-  parallel      user |---|
-                orders |---|                                   1 to 2 round trips
-                details |---|   (if the IDs are known)
-  one request   page-data |----|                               1 round trip, built on the server
-```
+> **Diagram:** `data-waterfall-vs-parallel` — Three levels, RTT 100 ms: order decides the waiting. Waterfall: user → orders → details = 300 ms. Parallel (IDs known): 100 ms. One request joined on the server: 100 ms.
 
 #### Cures, from Simple to Larger
 
@@ -8333,14 +8283,7 @@ server.close();
 3. **Long videos** are cut into pieces of a few seconds in several qualities (**HLS**, **DASH**). The player chooses the quality according to the network (**adaptive bitrate**).
 4. **Codecs:** H.264 plays everywhere, AV1 is much smaller but needs newer devices. Offer both with `<source>`.
 
-```text
-Example 1: Adaptive bitrate, one row per quality
-
-  1080p   .    .    [3]  [4]  .    .    [7]
-  720p    .    [2]  .    .    [5]  .    .
-  480p    [1]  .    .    .    .    [6]  .        the network gets worse at piece 5
-          start low, then go up as long as the buffer is full enough
-```
+> **Diagram:** `abr-quality-per-piece` — Adaptive Bitrate — Each Video Piece Gets the Quality the Network Can Carry. The network is 4, 8, 8, 2, 2 Mbit/s for pieces 1 to 5, so the player picks 480p → 1080p → 1080p → 480p → 480p, while the buffer (0, 8, 14, 10, 3 s) bridges the tunnel.
 
 > **Analogy** 🎬
 >
@@ -8468,15 +8411,7 @@ Most developers have fast devices, good networks and empty tabs. Many visitors h
 
 Build in layers. Each layer works without the next one.
 
-```text
-Example 1: A search form in three layers
-
-  1. HTML          <form action="/search"><input name="q"><button>       works everywhere
-  2. CSS           looks good, large buttons                             optional
-  3. JavaScript    suggestions while typing, result without reload       optional
-
-  If layer 3 fails, does not arrive or is too slow, layer 1 still finds shoes.
-```
+> **Diagram:** `progressive-enhancement-layers` — Progressive Enhancement — Every Layer Works Without the One Above It. HTML form (always works) → CSS (optional) → JavaScript (suggestions, no reload). If the upper layers fail, the HTML form still finds shoes.
 
 #### Adapt to the Situation
 
@@ -8632,13 +8567,7 @@ Pages rarely become slow because of one mistake. They become slow by 20 KB here 
 3. **Times are noisy.** Use several runs, medians and a tolerance.
 4. **Field data comes late,** but it is the truth. Use it for alarms, not for blocking a commit.
 
-```text
-Example 1: Three nets, one after the other
-
-  commit          lint rules, bundle size            seconds, exact        blocks
-  pull request    Lighthouse, 5 runs, median         minutes, noisy        warns or blocks
-  production      p75 of your own visitors, hourly   hours, true           wakes somebody up
-```
+> **Diagram:** `budget-three-nets` — Three Nets — Quick and Exact First, Slow and True Last. Commit: lint rules and bundle size, seconds, exact, blocks → pull request: Lighthouse median of 5 runs, minutes, noisy, warns or blocks → production: p75 of real visitors, hours, true, wakes somebody up.
 
 #### A Budget You Can Use Tomorrow
 
@@ -8816,14 +8745,7 @@ Sooner or later somebody asks: "What does it bring us?" There are weak and stron
 
 You want to know what 200 ms are worth *before* you spend months on them? Slow down the page for a small group on purpose, by 200 ms. If they buy 1% less, then becoming 200 ms faster will probably bring something similar. This costs a little for a short time, and it saves projects that are not worth it.
 
-```text
-Example 1: From the test to the decision
-
-  group         visits     orders    rate
-  normal        200 000    4 800     2.40%
-  +200 ms       200 000    4 610     2.31%      -> 0.09 points for 200 ms
-  a year:       24 million visits x 0.095 points = 22 800 orders
-```
+> **Diagram:** `ab-test-slowdown` — Slow One Group by 200 ms — Chance Makes Speed the Only Difference. 400 000 visits split by chance → normal 4 800 orders (2.400%) and +200 ms 4 610 orders (2.305%) → 0.095 points → 22 800 orders a year at 24 million visits.
 
 > **Analogy** 🎬
 >
@@ -9015,18 +8937,7 @@ Everything from this course on one example. The shop "Northfoot" sells shoes. 70
 2. **For whom?** Phones, p75: LCP 5.2 s, INP 480 ms, CLS 0.31.
 3. **What does the business want?** More completed orders from phones.
 
-```text
-Example 1: The waterfall of the product page (phone, p75)
-
-  0 ms      1000      2000      3000      4000      5000
-  |--TTFB 1400---|
-                 |-css-|
-                 |---- vendor.js 900 ----|run|
-                 |- tag manager in the head -|
-                                             |-API 500-|
-                                                       |--photo 1000 (JPEG, 1.1 MB)--|
-                                                                                 LCP 5200
-```
+> **Diagram:** `case-study-waterfall` — Product Page: the Photo Waits 2.7 s Before It Even Starts to Load. TTFB 0–1400 ms → CSS, vendor.js and the tag manager → run JS → API call → photo 4100–5100 ms → LCP 5200 ms. The load delay (2700 ms) is the largest part.
 
 #### Step 2: Take the LCP Apart
 
@@ -9234,6 +9145,8 @@ This topic turns the course into a method. Almost every performance problem belo
 - **First question:** what do these visitors have in common?
 - **Way:** split the field data, then copy their conditions ([topics 35](#35-rum), [36](#36-statistics), [45](#45-slow-devices)).
 
+> **Diagram:** `problem-type-ladder` — Check in Order — the First Number Over Its Limit Names the Type. For TTFB 300, FCP 900, LCP 3900: TTFB over 800? no → FCP minus TTFB over 1000? no → LCP over 2500? yes → type 3, main content last.
+
 > **Interactive animation:** `wp-problem-types`
 
 ```javascript
@@ -9346,10 +9259,7 @@ Experts do not know more tricks by heart. They have better pictures in their hea
 
 **For:** main thread, INP. **Draw:** tasks as blocks on one line, clicks as arrows from above. **Invariant:** only one block at a time, and nobody can interrupt it.
 
-```text
-  [ parse ][ ####### long task ####### ][click][paint]
-                 ^ the tap waits from here to there
-```
+> **Diagram:** `single-lane-tap-waits` — The Single Lane — a Tap Waits Until the Long Task Is Over. parse → long task → click handler → paint. A tap during the long task waits until that task is over.
 
 #### Picture 4: The Assembly Line
 
@@ -9359,10 +9269,7 @@ Experts do not know more tricks by heart. They have better pictures in their hea
 
 **For:** caches. **Draw:** browser, edge, shield, server, database, with key and lifetime at each. **Invariant:** the visitor waits only as far as the first copy.
 
-```text
-  browser --> edge --> shield --> server --> database
-    0 ms      20 ms     60 ms     200 ms      ...
-```
+> **Diagram:** `warehouse-chain-first-copy` — Chain of Warehouses — You Wait Only as Far as the First Copy. browser (0 ms, no copy) → edge (20 ms, has a copy) → answer. Shield, server and database are not asked.
 
 #### Picture 6: The Shared Pipe
 
@@ -9380,11 +9287,7 @@ Experts do not know more tricks by heart. They have better pictures in their hea
 
 **For:** SSR, hydration, optimistic updates. **Draw:** one line for "visible", one for "usable". **Invariant:** the distance between them is the time in which the page lies.
 
-```text
-  visible  |....x=============
-  usable   |...........x======
-                ^^^^^^^ dead buttons
-```
+> **Diagram:** `two-clocks-dead-buttons` — The Two Clocks — Visible Comes First, Usable Comes Later. Visible: blank → page on the screen. Usable: not ready → buttons work, later. In between, the buttons are dead.
 
 > **Interactive animation:** `wp-pictures`
 
@@ -9493,6 +9396,8 @@ A collection for your daily work: rules of thumb, quick checks, and the mistakes
 6. **HTML is the best place for everything that is important immediately.**
 7. **If CSS can do it, do not use JavaScript.**
 8. **A copy near the visitor beats a fast server far away.**
+
+> **Diagram:** `less-later-faster-questions` — First Less, Then Later, Then Faster — 600 KB Down to 150 KB. 600 KB → needed at all? no: leave it out (430) → needed now? no: load later (190) → can it be smaller? yes: compress (150).
 
 #### Quick Checks (Under a Minute Each)
 

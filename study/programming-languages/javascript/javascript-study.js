@@ -2335,6 +2335,595 @@ VIZ["pipe-steps"] = {
     },
 };
 
+/* ---- 32. A throw unwinding the call stack (Basic topic 11) ---- */
+VIZ["throw-unwind"] = {
+    title: "throw: the error climbs the call stack",
+    legend: [["lg-act", "running now"], ["lg-out", "error on its way"], ["lg-done", "handled / cleaned up"]],
+    build() {
+        const src = [
+            "function parse(text) {",
+            "  try { return JSON.parse(text); }",
+            "  finally { console.log('parse done'); }",
+            "}",
+            "function load(text) {",
+            "  const user = parse(text);",
+            "  console.log('loaded', user.name);",
+            "}",
+            "try { load('{bad'); }",
+            "catch (err) { console.log(err.name); }",
+            "console.log('still running');",
+        ];
+        const f = [];
+        const step = (marks, stack, error, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Call stack (top first)", items: stack, empty: "empty", stack: true },
+                    { title: "Error in flight", items: error, empty: "none" },
+                    { title: "Console", items: out, empty: "no output yet" },
+                ]),
+                note,
+            });
+        const on = (text) => ({ text, cls: "is-act" });
+        const err = [{ text: "SyntaxError", cls: "is-out" }];
+        const done = { text: "parse done", cls: "is-done" };
+        const name = { text: "SyntaxError", cls: "is-done" };
+        step({ 8: "is-act" }, [on("top-level code")], [], [], "The script is inside a <code>try</code> block and calls <code>load('{bad')</code>. The text is not valid JSON.");
+        step({ 5: "is-act" }, [on("load"), "top-level code"], [], [], "<code>load</code> gets its own frame on the stack, then calls <code>parse</code>.");
+        step({ 1: "is-act" }, [on("parse"), "load", "top-level code"], [], [], "<code>parse</code> enters its own <code>try</code> and calls <code>JSON.parse</code> on <code>'{bad'</code>.");
+        step({ 1: "is-out" }, [on("parse"), "load", "top-level code"], err, [], "<code>JSON.parse</code> <b>throws</b> a <code>SyntaxError</code>. Normal execution stops here: nothing is returned.");
+        step({ 2: "is-act" }, [on("parse"), "load", "top-level code"], err, [done], "<code>parse</code> has no <code>catch</code>, but its <code>finally</code> still runs on the way out and prints <code>parse done</code>.");
+        step({ 5: "is-out", 6: "is-out" }, [{ text: "load", cls: "is-out" }, "top-level code"], err, [done], "The <code>parse</code> frame is removed. <code>load</code> has no handler either, so <code>user</code> is never set and line 7 is <b>skipped</b>.");
+        step({ 9: "is-act" }, [on("top-level code")], err, [done], "The <code>load</code> frame is removed too. The next level up has a <code>catch</code>, so the climb ends here.");
+        step({ 9: "is-done" }, [on("top-level code")], [], [done, name], "<code>catch</code> receives the error object as <code>err</code> and prints <code>err.name</code>. The error is now handled.");
+        step({ 10: "is-act" }, [on("top-level code")], [], [done, name, { text: "still running", cls: "is-done" }], "The program carries on with the line after the <code>try ... catch</code>.");
+        step({ 8: "is-done", 9: "is-done", 10: "is-done" }, [], [], [done, name, { text: "still running", cls: "is-done" }], "<b>Conclusion.</b> A <code>throw</code> leaves one function after another until a <code>catch</code> takes it. Each <code>finally</code> on the way runs. With no <code>catch</code> anywhere, the program crashes.");
+        return f;
+    },
+};
+
+/* ---- 33. What crosses a module boundary (Basic topic 13) ---- */
+VIZ["module-bindings"] = {
+    title: "export and import: what crosses the file boundary",
+    legend: [["lg-act", "new in this step"], ["lg-done", "shared through export"], ["lg-out", "stays private"]],
+    build() {
+        const math = [
+            "// math.js",
+            "const square = (n) => n * n;",
+            "export const PI = 3.14159;",
+            "export function area(r) { return PI * square(r); }",
+            "export default function double(n) { return n * 2; }",
+            "export let count = 0;",
+            "export function tick() { count++; }",
+        ];
+        const app = [
+            "// app.js",
+            "import double, { PI, area, count, tick } from './math.js';",
+            "console.log(double(5), area(2).toFixed(2));",
+            "tick();",
+            "console.log(count);",
+        ];
+        const f = [];
+        const step = (m, a, inside, out, seen, note) =>
+            f.push({
+                stage: `<div class="vstack">${codeHTML(math, m)}${codeHTML(app, a)}${panesHTML([
+                    { title: "Private to math.js", items: inside, empty: "nothing yet" },
+                    { title: "Exported by math.js", items: out, empty: "nothing yet" },
+                    { title: "app.js can use", items: seen, empty: "nothing yet" },
+                ])}</div>`,
+                note,
+            });
+        const sq = { text: "square", cls: "is-out" };
+        const ex = (names, hot) => names.map((text) => ({ text, cls: text === hot ? "is-act" : "is-done" }));
+        const all = ["PI", "area", "default (double)", "count", "tick"];
+        const got = (n) => [{ text: "double" }, { text: "PI" }, { text: "area" }, { text: `count = ${n}` }, { text: "tick" }];
+        step({}, {}, [], [], [], "Two files. Nothing written in <code>math.js</code> is visible to <code>app.js</code> until <code>math.js</code> exports it.");
+        step({ 1: "is-act" }, {}, [{ text: "square", cls: "is-act" }], [], [], "<code>square</code> has no <code>export</code>. It belongs to this file only, and it cannot clash with a <code>square</code> in another file.");
+        step({ 2: "is-act", 3: "is-act" }, {}, [sq], ex(["PI", "area"]), [], "<code>PI</code> and <code>area</code> are <b>named exports</b>. Other files ask for them by these exact names.");
+        step({ 4: "is-act" }, {}, [sq], ex(["PI", "area", "default (double)"], "default (double)"), [], "<code>export default</code> marks the one main value of the file. A file can have at most one.");
+        step({ 5: "is-act", 6: "is-act" }, {}, [sq], ex(all), [], "<code>count</code> is a variable and <code>tick</code> changes it. Both are exported.");
+        step({}, { 1: "is-act" }, [sq], ex(all), got(0).map((i) => ({ ...i, cls: "is-act" })), "The <code>import</code> line takes the default without braces (we choose the name) and the named exports inside <code>{ }</code>. The file path ends in <code>.js</code>.");
+        step({ 4: "is-done", 3: "is-done", 1: "is-done" }, { 2: "is-act" }, [{ text: "square", cls: "is-act" }], ex(all), got(0), "This prints <code>10 12.57</code>. <code>area</code> may call <code>square</code>, because it runs inside <code>math.js</code>. <code>app.js</code> cannot name <code>square</code>.");
+        step({ 6: "is-act" }, { 3: "is-act" }, [sq], ex(all, "count"), got(0), "<code>tick()</code> runs inside <code>math.js</code> and changes its variable <code>count</code> from 0 to 1.");
+        step({ 5: "is-done" }, { 4: "is-act" }, [sq], ex(all), got(1).map((i) => (i.text === "count = 1" ? { ...i, cls: "is-act" } : i)), "<code>app.js</code> now reads <code>1</code>. An import is a <b>live link</b> to the variable, not a copy. <code>app.js</code> may read it but not assign to it.");
+        step({}, {}, [sq], ex(all), got(1).map((i) => ({ ...i, cls: "is-done" })), "<b>Conclusion.</b> A module keeps everything private by default. <code>export</code> opens a name, and <code>import</code> links to it by name.");
+        return f;
+    },
+};
+
+/* ---- 34. The two awaits of fetch (Basic topic 15) ---- */
+VIZ["fetch-flow"] = {
+    title: "fetch(): headers first, body second",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "on the network"], ["lg-done", "finished"], ["lg-out", "failed"]],
+    build() {
+        const src = [
+            "async function createTask(title) {",
+            "  const res = await fetch(url, {",
+            "    method: 'POST',",
+            "    body: JSON.stringify({ title }),",
+            "  });",
+            "  if (!res.ok) throw new Error(`HTTP ${res.status}`);",
+            "  return res.json();",
+            "}",
+        ];
+        const f = [];
+        const step = (marks, code, wire, server, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Your code", items: code, empty: "waiting" },
+                    { title: "Network", items: wire, empty: "quiet" },
+                    { title: "Server", items: server, empty: "idle" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step({ 3: "is-act" }, [i("body = '{\"title\":\"Tea\"}'", "is-act")], [], [], "You call <code>createTask('Tea')</code>. First <code>JSON.stringify</code> turns the object into text, because only text or bytes can travel.");
+        step({ 1: "is-act", 2: "is-act" }, [i("got a pending promise", "is-cmp")], [i("POST request →", "is-cmp")], [], "<code>fetch</code> sends the request and returns a promise at once. The first <code>await</code> pauses this function. Other code keeps running.");
+        step({ 1: "is-cmp" }, [i("paused at await fetch", "")], [], [i("creating the task", "is-act")], "The server receives the request and does its work.");
+        step({ 1: "is-done" }, [i("res.status = 201", "is-done"), i("body not read yet", "")], [i("← status + headers", "is-cmp")], [i("sending the body", "is-act")], "The <b>headers</b> arrive, so the first promise resolves with a <code>Response</code>. The body may still be on its way.");
+        step({ 5: "is-act" }, [i("res.ok = true", "is-done")], [i("← body", "is-cmp")], [i("done", "is-done")], "<code>res.ok</code> is true for status 200 to 299, so no error is thrown.");
+        step({ 6: "is-act" }, [i("paused at res.json()", "is-cmp")], [i("← body text", "is-cmp")], [i("done", "is-done")], "<code>res.json()</code> is the second wait: it reads the whole body and then parses the text.");
+        step({ 6: "is-done" }, [i("{ id: 1, title: 'Tea' }", "is-done")], [], [i("done", "is-done")], "The caller gets a normal JavaScript object. (The id <code>1</code> stands for whatever the server chose.)");
+        step({ 5: "is-out" }, [i("res.status = 404", "is-out"), i("throws Error('HTTP 404')", "is-out")], [i("← status + headers", "is-cmp")], [i("not found", "is-out")], "Other case: the server answers <code>404</code>. <code>fetch</code> still <b>resolves</b>. Only your <code>res.ok</code> check turns it into an error.");
+        step({ 1: "is-out" }, [i("await fetch throws TypeError", "is-out")], [i("connection failed", "is-out")], [i("never reached", "")], "Other case: the network is down. Here <code>fetch</code> itself rejects, and no <code>Response</code> exists at all.");
+        step({ 1: "is-done", 5: "is-done", 6: "is-done" }, [i("1. await fetch", "is-done"), i("2. check res.ok", "is-done"), i("3. await res.json()", "is-done")], [], [], "<b>Conclusion.</b> Wait for the headers, check <code>res.ok</code>, then wait for the body. Catch errors for both a bad status and a broken network.");
+        return f;
+    },
+};
+
+/* ---- 35. Automatic Semicolon Insertion (topic 17) ---- */
+VIZ["asi-parser"] = {
+    title: "ASI: where the parser ends a statement",
+    legend: [["lg-act", "being read"], ["lg-cmp", "joined to the line above"], ["lg-done", "as written by you"], ["lg-out", "surprise"]],
+    build() {
+        const one = ["function make() {", "  return", "  { ok: true };", "}", "console.log(make());"];
+        const two = ["const list = [1, 2]", "[3, 4].forEach(print)"];
+        const f = [];
+        const step = (src, marks, sees, result, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "The parser reads it as", items: sees, empty: "not read yet" },
+                    { title: "Result", items: result, empty: "?" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        step(one, {}, [], [], "This function looks as if it returns an object. Let us read it the way the parser does, token by token.");
+        step(one, { 1: "is-act" }, [i("return", "is-act")], [], "The parser reads <code>return</code> and then meets a <b>line break</b>.");
+        step(one, { 1: "is-out" }, [i("return;", "is-out")], [], "A rule says no line break is allowed between <code>return</code> and its value. So a semicolon is inserted right after <code>return</code>.");
+        step(one, { 2: "is-act" }, [i("return;", "is-out"), i("{ ok: true };  (a block, never reached)", "is-act")], [], "Line 3 is now a separate statement: a <b>block</b> containing the label <code>ok:</code> and the value <code>true</code>. It never runs.");
+        step(one, { 4: "is-done" }, [i("return;", "is-out")], [i("undefined", "is-out")], "So <code>make()</code> returns <code>undefined</code>, with no error at all.");
+        step(one, { 1: "is-done" }, [i("return {", "is-done"), i("  ok: true };", "is-done")], [i("{ ok: true }", "is-done")], "Fix: put <code>{</code> on the same line, as <code>return {</code>. The value has now started, so no semicolon can be added there.");
+        step(two, { 0: "is-act" }, [i("const list = [1, 2]", "is-act")], [], "Second trap, the opposite one. Line 1 has no semicolon and the parser reaches a line break.");
+        step(two, { 1: "is-cmp" }, [i("const list = [1, 2][3, 4]...", "is-cmp")], [], "The next token is <code>[</code>. It can <b>continue</b> line 1 as indexing, so no semicolon is inserted.");
+        step(two, { 0: "is-out", 1: "is-out" }, [i("[1, 2][3, 4] means [1, 2][4]", "is-cmp"), i("undefined.forEach(print)", "is-out")], [i("TypeError", "is-out")], "<code>3, 4</code> inside the brackets gives <code>4</code>. There is no item 4, so the parser built a call of <code>.forEach</code> on <code>undefined</code>.");
+        step(two, { 0: "is-done", 1: "is-done" }, [i("const list = [1, 2];", "is-done"), i("[3, 4].forEach(print);", "is-done")], [i("print runs for 3 and 4", "is-done")], "<b>Conclusion.</b> A line break ends a statement only when the rules say so. Keep a value on the <code>return</code> line, and end statements with semicolons or let a formatter guard them.");
+        return f;
+    },
+};
+
+/* ---- 36. Property flags and the freeze levels (topic 21) ---- */
+VIZ["property-flags"] = {
+    title: "Property flags: locking an object step by step",
+    legend: [["lg-act", "changed now"], ["lg-done", "allowed"], ["lg-cmp", "locked flag"]],
+    build() {
+        const src = [
+            "const user = { name: 'Ada', tags: [] };",
+            "Object.defineProperty(user, 'id', { value: 7 });",
+            "Object.preventExtensions(user);",
+            "Object.seal(user);",
+            "Object.freeze(user);",
+            "user.tags.push('admin');",
+        ];
+        const f = [];
+        /* each row is [key, value, writable, enumerable, configurable] */
+        const step = (marks, rows, extensible, tries, hot, note) => {
+            const table = [["key", "value", "writable", "enumerable", "configurable"], ...rows];
+            const cls = {};
+            table.forEach((row, r) => row.forEach((v, c) => { if (v === "false") cls[`${r},${c}`] = "is-cmp"; }));
+            hot.forEach((k) => { cls[k] = "is-act"; });
+            f.push({
+                stage: codeHTML(src, marks) + (rows.length ? dataGridHTML(table, cls) : "") + panesHTML([
+                    { title: "New properties", items: [{ text: extensible ? "allowed" : "blocked", cls: extensible ? "is-done" : "is-cmp" }] },
+                    { title: "Try it (strict mode)", items: tries, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        };
+        const ok = (text) => ({ text, cls: "is-done" });
+        const no = (text) => ({ text: `${text} → TypeError`, cls: "is-out" });
+        const t = "true", x = "false";
+        const id = ["id", "7", x, x, x];
+        const name = (w, c, v = "'Ada'") => ["name", v, w, t, c];
+        const tags = (w, c, v = "[]") => ["tags", v, w, t, c];
+        const all = [0, 1, 2, 3, 4];
+        step({ 0: "is-act" }, [name(t, t), tags(t, t)], true, [], [], "A property made by a normal literal or assignment has all three flags set to <code>true</code>.");
+        step({ 1: "is-act" }, [name(t, t), tags(t, t), id], true, [], all.map((c) => `3,${c}`), "<code>defineProperty</code> adds <code>id</code>. Flags you leave out become <code>false</code>: it is read-only, hidden and cannot be deleted.");
+        step({ 1: "is-done" }, [name(t, t), tags(t, t), id], true, [no("user.id = 8"), ok("Object.keys → name, tags")], ["3,2", "3,3"], "Because <code>writable</code> is false the write fails. Because <code>enumerable</code> is false, <code>Object.keys</code> does not list <code>id</code>.");
+        step({ 2: "is-act" }, [name(t, t), tags(t, t), id], false, [no("user.age = 36"), ok("user.name = 'Lin'"), ok("delete user.tags would work")], [], "<b>Level 1, preventExtensions:</b> no new keys. Existing properties can still be changed or deleted.");
+        step({ 3: "is-act" }, [name(t, x, "'Lin'"), tags(t, x), id], false, [], ["1,4", "2,4"], "<b>Level 2, seal:</b> it also sets <code>configurable</code> to <code>false</code> on every property.");
+        step({ 3: "is-done" }, [name(t, x, "'Lin'"), tags(t, x), id], false, [no("delete user.name"), ok("user.name = 'Grace'")], ["1,1"], "A sealed object keeps its set of keys. Values that are still writable can change.");
+        step({ 4: "is-act" }, [name(x, x, "'Grace'"), tags(x, x), id], false, [], ["1,2", "2,2"], "<b>Level 3, freeze:</b> it also sets <code>writable</code> to <code>false</code>.");
+        step({ 4: "is-done" }, [name(x, x, "'Grace'"), tags(x, x), id], false, [no("user.name = 'Zed'"), no("user.tags = []")], ["1,1"], "Now no property of <code>user</code> can be added, removed or reassigned.");
+        step({ 5: "is-act" }, [name(x, x, "'Grace'"), tags(x, x, "['admin']"), id], false, [ok("user.tags.push('admin')")], ["2,1"], "Freeze is <b>shallow</b>. <code>tags</code> still points to the same array, and that array is not frozen.");
+        step({}, [name(x, x, "'Grace'"), tags(x, x, "['admin']"), id], false, [ok("read: allowed"), no("write to user")], [], "<b>Conclusion.</b> preventExtensions, then seal, then freeze each lock one more thing. To protect nested objects, freeze them too.");
+        return f;
+    },
+};
+
+/* ---- 37. Map keeps its key alive, WeakMap does not (topic 26) ---- */
+VIZ["weakmap-release"] = {
+    title: "Map and WeakMap after the last variable is gone",
+    legend: [["lg-act", "line running"], ["lg-cmp", "holds a strong reference"], ["lg-done", "weak entry"], ["lg-out", "can be freed / freed"]],
+    build() {
+        const src = [
+            "let ann = { name: 'Ann' };",
+            "let bob = { name: 'Bob' };",
+            "const strong = new Map([[ann, 'admin']]);",
+            "const weak = new WeakMap([[bob, 'guest']]);",
+            "ann = null;",
+            "bob = null;",
+        ];
+        const f = [];
+        const step = (marks, vars, map, wm, heap, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Variables", items: vars, empty: "none yet" },
+                    { title: "Map strong", items: map, empty: "empty" },
+                    { title: "WeakMap weak", items: wm, empty: "empty" },
+                    { title: "Heap objects", items: heap, empty: "empty" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const A = "#1 { name: 'Ann' }", B = "#2 { name: 'Bob' }";
+        const mA = [i("#1 → 'admin'", "is-cmp")], wB = [i("#2 → 'guest'", "is-done")];
+        step({ 0: "is-act", 1: "is-act" }, [i("ann → #1", "is-cmp"), i("bob → #2", "is-cmp")], [], [], [i(A, "is-act"), i(B, "is-act")], "Two objects are created. Each variable holds a strong reference to one of them.");
+        step({ 2: "is-act" }, [i("ann → #1", "is-cmp"), i("bob → #2", "is-cmp")], mA, [], [i(A), i(B)], "<code>Map</code> stores object <code>#1</code> as a key. That is a <b>second strong reference</b> to it.");
+        step({ 3: "is-act" }, [i("ann → #1", "is-cmp"), i("bob → #2", "is-cmp")], mA, wB, [i(A), i(B)], "<code>WeakMap</code> stores <code>#2</code> as a key, but its reference to the key is <b>weak</b>: it does not keep the object alive.");
+        step({ 4: "is-act" }, [i("ann → null", "is-act"), i("bob → #2", "is-cmp")], mA, wB, [i(A, "is-cmp"), i(B)], "<code>ann = null</code>. The <code>Map</code> still points to <code>#1</code>, so <code>#1</code> stays in memory.");
+        step({ 4: "is-done" }, [i("ann → null", ""), i("bob → #2", "is-cmp")], mA, wB, [i(A, "is-cmp"), i(B)], "You can still reach it: <code>[...strong.keys()]</code> gives Ann's object, and <code>strong.size</code> is <code>1</code>.");
+        step({ 5: "is-act" }, [i("ann → null", ""), i("bob → null", "is-act")], mA, wB, [i(A, "is-cmp"), i(B, "is-out")], "<code>bob = null</code>. No strong reference to <code>#2</code> is left, so the garbage collector is allowed to free it.");
+        step({}, [i("ann → null", ""), i("bob → null", "")], mA, [i("entry removed", "is-out")], [i(A, "is-cmp"), i("#2 freed", "is-out")], "At some later time the collector frees <code>#2</code>, and the <code>WeakMap</code> entry goes with it. You cannot predict or force when.");
+        step({}, [i("ann → null", ""), i("bob → null", "")], mA, [], [i(A, "is-cmp")], "That is why <code>WeakMap</code> has no <code>size</code> and cannot be looped over: the answer would depend on when the collector ran.");
+        step({ 2: "is-act" }, [i("ann → null", ""), i("bob → null", "")], [], [], [i("#1 freed (later)", "is-out")], "To free <code>#1</code> you must remove it yourself: <code>strong.delete(key)</code>, or drop the whole <code>Map</code>.");
+        step({ 2: "is-done", 3: "is-done" }, [], [i("you remove entries", "is-cmp")], [i("entries follow the key", "is-done")], [], "<b>Conclusion.</b> Use a <code>Map</code> when you need to list or count entries. Use a <code>WeakMap</code> for extra data that should disappear with its object.");
+        return f;
+    },
+};
+
+/* ---- 38. How spread uses Symbol.iterator (topic 27) ---- */
+VIZ["symbol-iterator"] = {
+    title: "[...range]: the Symbol.iterator protocol",
+    legend: [["lg-act", "running now"], ["lg-cmp", "iterator state"], ["lg-done", "collected"], ["lg-out", "finished signal"]],
+    build() {
+        const src = [
+            "const range = {",
+            "  from: 1, to: 3,",
+            "  [Symbol.iterator]() {",
+            "    let cur = this.from;",
+            "    return { next: () => cur <= this.to",
+            "      ? { value: cur++, done: false }",
+            "      : { done: true } };",
+            "  },",
+            "};",
+            "console.log([...range]);",
+        ];
+        const f = [];
+        const step = (marks, cur, answer, result, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Iterator", items: cur, empty: "not created yet" },
+                    { title: "next() answered", items: answer, empty: "nothing yet" },
+                    { title: "Array being built", items: result.map((text) => ({ text, cls: "is-done" })), empty: "[ ]" },
+                ]),
+                note,
+            });
+        const c = (n, cls = "is-cmp") => [{ text: `cur = ${n}`, cls }];
+        const a = (v) => [{ text: `{ value: ${v}, done: false }`, cls: "is-act" }];
+        step({ 9: "is-act" }, [], [], [], "<code>[...range]</code> needs values one by one. A plain object has no order of its own, so the language needs a hook.");
+        step({ 2: "is-act", 9: "is-cmp" }, [], [], [], "The spread looks for the property whose key is the well-known symbol <code>Symbol.iterator</code>. No string key can clash with it.");
+        step({ 3: "is-act" }, c(1, "is-act"), [], [], "It calls that method once. <code>cur</code> starts at <code>this.from</code>, which is <code>1</code>.");
+        step({ 4: "is-act" }, c(1), [], [], "The method returns an <b>iterator</b>: an object with a <code>next()</code> function that remembers <code>cur</code>.");
+        step({ 5: "is-act" }, c(2), a(1), ["1"], "First <code>next()</code>: <code>1 &lt;= 3</code>, so it hands out <code>1</code> and moves <code>cur</code> to 2.");
+        step({ 5: "is-act" }, c(3), a(2), ["1", "2"], "Second <code>next()</code> hands out <code>2</code> and moves <code>cur</code> to 3.");
+        step({ 5: "is-act" }, c(4), a(3), ["1", "2", "3"], "Third <code>next()</code> hands out <code>3</code> and moves <code>cur</code> to 4.");
+        step({ 6: "is-act" }, c(4), [{ text: "{ done: true }", cls: "is-out" }], ["1", "2", "3"], "Fourth <code>next()</code>: <code>4 &lt;= 3</code> is false, so it answers <code>done: true</code>. The spread stops.");
+        step({ 9: "is-done" }, [], [], ["1", "2", "3"], "The log prints <code>[ 1, 2, 3 ]</code>. A second spread calls the method again and gets a fresh iterator starting at 1.");
+        step({ 2: "is-done" }, [], [], ["1", "2", "3"], "<b>Conclusion.</b> Give an object a <code>[Symbol.iterator]</code> method and <code>for...of</code>, spread and destructuring all work with it.");
+        return f;
+    },
+};
+
+/* ---- 39. One ArrayBuffer, several typed views (topic 29) ---- */
+VIZ["typed-array-views"] = {
+    title: "One block of bytes, several views",
+    legend: [["lg-act", "written now"], ["lg-cmp", "being read"], ["lg-done", "stored"]],
+    build() {
+        const f = [];
+        const step = (line, bytes, marks, seen, note) =>
+            f.push({
+                stage: codeHTML([line]) + (bytes.length ? cellsHTML(bytes, marks) : "") + panesHTML([
+                    { title: "Result", items: seen, empty: "nothing read yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls = "is-done") => ({ text, cls });
+        step("const buf = new ArrayBuffer(4);", [0, 0, 0, 0], {}, [], "An <code>ArrayBuffer</code> is 4 raw bytes, all zero. You cannot read or write it directly: you need a <b>view</b>.");
+        step("const u8 = new Uint8Array(buf);", [0, 0, 0, 0], {}, [i("u8.length = 4")], "<code>Uint8Array</code> treats every byte as one number from 0 to 255. Creating the view copies nothing.");
+        step("u8[0] = 255;", [255, 0, 0, 0], { 0: "is-active" }, [i("u8[0] → 255")], "<code>255</code> is the largest value one byte can hold.");
+        step("u8[1] = 256;", [255, 0, 0, 0], { 1: "is-active" }, [i("u8[1] → 0", "is-out")], "<code>256</code> does not fit. It wraps around (256 mod 256), so byte 1 holds <code>0</code>.");
+        step("new Int8Array(buf)[0];", [255, 0, 0, 0], { 0: "is-cmp" }, [i("-1", "is-cmp")], "Another view reads the <b>same byte</b> as a signed number: the bits of 255 mean <code>-1</code>.");
+        step("const u16 = new Uint16Array(buf);", [255, 0, 0, 0], { 0: "is-cmp", 1: "is-cmp" }, [i("u16.length = 2"), i("u16[0] → 255", "is-cmp")], "This view groups bytes in pairs. On most computers the low byte comes first, so <code>u16[0]</code> is <code>255 + 0 × 256</code>.");
+        step("u16[1] = 513;", [255, 0, 1, 2], { 2: "is-active", 3: "is-active" }, [i("513 = 1 + 2 × 256")], "One write fills bytes 2 and 3: the low part <code>1</code> goes first, then <code>2</code>.");
+        step("u8[2] + ', ' + u8[3];", [255, 0, 1, 2], { 2: "is-cmp", 3: "is-cmp" }, [i("'1, 2'", "is-cmp")], "The byte view sees the change at once, because both views share the memory.");
+        step("new DataView(buf).getUint16(2);", [255, 0, 1, 2], { 2: "is-cmp", 3: "is-cmp" }, [i("258", "is-cmp")], "<code>DataView</code> lets you choose the byte order. By default it reads the high byte first: <code>1 × 256 + 2 = 258</code>.");
+        step("// same 4 bytes, different meanings", [255, 0, 1, 2], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }, [i("bytes: 255, 0, 1, 2"), i("u16: 255, 513")], "<b>Conclusion.</b> The buffer holds the bytes, and a view decides how to read them. Views share memory, so a write through one is seen by all.");
+        return f;
+    },
+};
+
+/* ---- 40. A global regex remembers where it stopped (topic 30) ---- */
+VIZ["regex-lastindex"] = {
+    title: "test() on a /g regex: lastIndex carries over",
+    legend: [["lg-act", "happening now"], ["lg-done", "match found"], ["lg-out", "no match"]],
+    build() {
+        const src = [
+            "const re = /foo/g;",
+            "console.log(re.test('foo'));",
+            "console.log(re.test('foo'));",
+            "console.log(re.test('foo'));",
+        ];
+        const f = [];
+        const step = (line, last, lastCls, search, out, note) =>
+            f.push({
+                stage: codeHTML(src, line === null ? {} : { [line]: "is-act" }) + panesHTML([
+                    { title: "re.lastIndex", items: [{ text: String(last), cls: lastCls }] },
+                    { title: "Search in 'foo'", items: search ? [search] : [], empty: "not searching" },
+                    { title: "Console", items: out, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls = "") => ({ text, cls });
+        const t = i("true", "is-done");
+        const no = i("false", "is-out");
+        step(0, 0, "", null, [], "A regex with the <code>g</code> flag is an object with memory. Its <code>lastIndex</code> says where the next search starts. It is <code>0</code> now.");
+        step(1, 0, "is-act", i("start at index 0", "is-act"), [], "First <code>test()</code>. The search starts at index <code>lastIndex = 0</code>.");
+        step(1, 3, "is-done", i("'foo' at 0..2", "is-done"), [t], "It finds <code>foo</code>, prints <code>true</code>, and moves <code>lastIndex</code> to <code>3</code>, just after the match.");
+        step(2, 3, "is-act", i("start at index 3", "is-act"), [t], "Second <code>test()</code>, on the same text. The search does not start over: it starts at index <code>3</code>.");
+        step(2, 3, "is-out", i("nothing left after 3", "is-out"), [t], "Index <code>3</code> is the end of <code>'foo'</code>, so there is nothing left to match.");
+        step(2, 0, "is-act", null, [t, no], "It prints <code>false</code>. A failed search also resets <code>lastIndex</code> to <code>0</code>.");
+        step(3, 0, "is-act", i("start at index 0", "is-act"), [t, no], "Third <code>test()</code>. The search starts at <code>0</code> again.");
+        step(3, 3, "is-done", i("'foo' at 0..2", "is-done"), [t, no, t], "It prints <code>true</code> again. The same call on the same text gives <code>true</code>, <code>false</code>, <code>true</code>.");
+        step(null, 0, "is-done", i("/foo/: always starts at 0", "is-done"), [t, t, t], "Fix: write <code>/foo/</code> without <code>g</code>. Then <code>lastIndex</code> stays <code>0</code> and all three calls print <code>true</code>.");
+        step(null, 0, "is-done", null, [t, t, t], "<b>Conclusion.</b> Do not use <code>g</code> on a regex that you only <code>test()</code>. To get every match, use <code>matchAll()</code>: it works on its own copy of the regex.");
+        return f;
+    },
+};
+
+/* ---- 41. A date going to JSON and back (topic 31) ---- */
+VIZ["json-round-trip"] = {
+    title: "JSON.stringify and JSON.parse: a Date there and back",
+    legend: [["lg-act", "handled now"], ["lg-done", "finished"], ["lg-out", "removed or wrong type"]],
+    build() {
+        const src = [
+            "const task = { id: 1, secret: 'x', due: new Date(iso) };",
+            "const text = JSON.stringify(task, (k, v) =>",
+            "  k === 'secret' ? undefined : v);",
+            "const back = JSON.parse(text, (k, v) =>",
+            "  k === 'due' ? new Date(v) : v);",
+        ];
+        const f = [];
+        const step = (marks, obj, text, back, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "task (object)", items: obj },
+                    { title: "text (JSON string)", items: text, empty: "nothing yet" },
+                    { title: "back (object)", items: back, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls = "") => ({ text, cls });
+        const obj = (a, b, c) => [i("id: 1", a), i("secret: 'x'", b), i("due: Date", c)];
+        const id = i('"id": 1', "is-done");
+        const due = i('"due": "2026-12-08T…Z"', "is-done");
+        step({ 0: "is-act" }, obj("", "", ""), [], [], "<code>iso</code> is <code>'2026-12-08T12:00:00Z'</code>. The object holds a number, a secret and a real <code>Date</code>. JSON has no date type.");
+        step({ 1: "is-act", 2: "is-act" }, obj("is-act", "", ""), [id], [], "<code>stringify</code> visits each property. The replacer returns <code>1</code> for <code>id</code>, so it is written as it is.");
+        step({ 1: "is-act", 2: "is-act" }, obj("is-done", "is-out", ""), [id], [], "For <code>secret</code> the replacer returns <code>undefined</code>. The property is left out of the text.");
+        step({ 1: "is-act" }, obj("is-done", "is-out", "is-act"), [id], [], "Next is <code>due</code>. A <code>Date</code> has a <code>toJSON()</code> method, and it is called <b>before</b> the replacer.");
+        step({ 1: "is-done", 2: "is-done" }, obj("is-done", "is-out", "is-done"), [id, due], [], "So the replacer receives an ISO string, keeps it, and the text is complete. This string is what you store or send.");
+        step({ 3: "is-act", 4: "is-act" }, [], [id, due], [i("id: 1", "is-act")], "<code>parse</code> reads the text and calls the reviver for each value. <code>id</code> is returned unchanged.");
+        step({ 3: "is-act", 4: "is-act" }, [], [id, due], [i("id: 1", "is-done"), i("due: '2026-12-08T…' (string)", "is-out")], "For <code>due</code> the parser only sees a <b>string</b>. Without a reviver it would stay a string, and <code>due.getTime()</code> would throw.");
+        step({ 4: "is-act" }, [], [id, due], [i("id: 1", "is-done"), i("due: Date", "is-act")], "The reviver sees the key <code>due</code> and returns <code>new Date(v)</code>. The value is a <code>Date</code> again.");
+        step({ 3: "is-done", 4: "is-done" }, [], [id, due], [i("id: 1", "is-done"), i("due: Date", "is-done")], "Last, the reviver gets the whole object (key <code>''</code>) and returns it. <code>secret</code> is gone for good.");
+        step({ 3: "is-done", 4: "is-done" }, [], [id, due], [i("id: 1", "is-done"), i("due: Date", "is-done")], "<b>Conclusion.</b> A date travels as a UTC ISO string. JSON does not turn it back into a <code>Date</code>: your code must do that.");
+        return f;
+    },
+};
+
+/* ---- 42. A callback that is sometimes sync (topic 33) ---- */
+VIZ["zalgo-order"] = {
+    title: "One function, two different orders",
+    legend: [["lg-act", "running now"], ["lg-cmp", "waiting"], ["lg-done", "expected output"], ["lg-out", "surprising output"]],
+    build() {
+        const src = [
+            "function getUser(cb) {",
+            "  if (cached) return cb(cached);",
+            "  setTimeout(() => cb(cached = 'Asha'), 5);",
+            "}",
+            "getUser(console.log);",
+            "console.log('after');",
+        ];
+        const fixed = src.slice();
+        fixed[1] = "  if (cached) return queueMicrotask(() => cb(cached));";
+        const f = [];
+        const step = (code, line, cache, queue, out, note) =>
+            f.push({
+                stage: codeHTML(code, line === null ? {} : { [line]: "is-act" }) + panesHTML([
+                    { title: "cached", items: cache ? [{ text: "'Asha'", cls: "is-done" }] : [], empty: "undefined" },
+                    { title: "Waiting to run", items: queue, empty: "nothing" },
+                    { title: "Console", items: out, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const after = i("after", "is-done");
+        const asha = i("Asha", "is-done");
+        step(src, 4, false, [], [], "<code>getUser</code> uses a cache. The cache is empty, and we make the first call.");
+        step(src, 2, false, [i("timer: 5 ms", "is-cmp")], [], "Cache miss: the function only starts a timer and returns. The callback has not run yet.");
+        step(src, 5, false, [i("timer: 5 ms", "is-cmp")], [after], "The line after the call runs first and prints <code>after</code>.");
+        step(src, 2, true, [], [after, asha], "Later the timer fires, fills the cache and calls <code>cb</code>. Order of the first call: <code>after</code>, then <code>Asha</code>.");
+        step(src, 1, true, [], [i("Asha", "is-out")], "Now the same call again (console cleared to compare). Cache hit: <code>cb</code> is called <b>at once</b>, inside <code>getUser</code>, before the call returns.");
+        step(src, 5, true, [], [i("Asha", "is-out"), i("after", "is-out")], "Order of the second call: <code>Asha</code>, then <code>after</code>. It is reversed. Code that relied on the first order now breaks.");
+        step(fixed, 1, true, [i("microtask: cb", "is-cmp")], [], "Fix line 2 with <code>queueMicrotask</code>. On a hit, the callback is now queued, not called.");
+        step(fixed, 5, true, [i("microtask: cb", "is-cmp")], [after], "<code>getUser</code> has returned, so <code>after</code> prints first, the same as on a miss.");
+        step(fixed, 1, true, [], [after, asha], "The current code has finished, so the microtask runs and prints <code>Asha</code>.");
+        step(fixed, null, true, [], [after, asha], "<b>Conclusion.</b> A callback API must be always asynchronous (or always synchronous). Promises guarantee this: <code>.then()</code> handlers never run at once.");
+        return f;
+    },
+};
+
+/* ---- 43. Values and errors moving down a chain (topic 34) ---- */
+VIZ["promise-chain-flow"] = {
+    title: "A promise chain, one handler at a time",
+    legend: [["lg-act", "running now"], ["lg-cmp", "pending"], ["lg-done", "fulfilled"], ["lg-out", "rejected"]],
+    build() {
+        const src = [
+            "Promise.resolve(1)",
+            "  .then((x) => x + 1)",
+            "  .then(() => { throw new Error('fail'); })",
+            "  .catch((e) => 'recovered:' + e.message)",
+            "  .then((v) => console.log('chain:', v));",
+        ];
+        const f = [];
+        const pend = (n) => ({ text: `p${n}: pending`, cls: "is-cmp" });
+        const ok = (n, v) => ({ text: `p${n}: ${v}`, cls: "is-done" });
+        const bad = (n) => ({ text: `p${n}: Error fail`, cls: "is-out" });
+        const step = (marks, chain, running, out, note) =>
+            f.push({
+                stage: codeHTML(src, marks) + panesHTML([
+                    { title: "Promises (line 1 to 5)", items: chain, empty: "none yet" },
+                    { title: "Handler running", items: running ? [{ text: running, cls: "is-act" }] : [], empty: "none" },
+                    { title: "Console", items: out, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const p0 = ok(0, "1");
+        step({ 0: "is-act" }, [p0], "", [], "<code>Promise.resolve(1)</code> makes <code>p0</code>, already fulfilled with <code>1</code>.");
+        step({ 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp" }, [p0, pend(1), pend(2), pend(3), pend(4)], "", [], "The whole chain is built at once. Each <code>.then()</code> or <code>.catch()</code> returns a <b>new</b> pending promise. No handler has run yet.");
+        step({ 1: "is-act" }, [p0, pend(1), pend(2), pend(3), pend(4)], "x = 1, returns 2", [], "In a microtask, the first handler gets <code>1</code> and returns <code>2</code>.");
+        step({ 2: "is-act" }, [p0, ok(1, "2"), pend(2), pend(3), pend(4)], "throws Error('fail')", [], "The returned value fulfills <code>p1</code> with <code>2</code>. That starts the next handler, which throws.");
+        step({ 3: "is-act" }, [p0, ok(1, "2"), bad(2), pend(3), pend(4)], "e.message = 'fail'", [], "The throw rejects <code>p2</code>. The chain is now on the error track, and <code>.catch()</code> receives the error.");
+        step({ 4: "is-act" }, [p0, ok(1, "2"), bad(2), ok(3, "'recovered:fail'"), pend(4)], "console.log(...)", [], "<code>.catch()</code> returned a normal value, so <code>p3</code> is <b>fulfilled</b>. The chain is back on the value track.");
+        step({ 4: "is-done" }, [p0, ok(1, "2"), bad(2), ok(3, "'recovered:fail'"), ok(4, "undefined")], "", [{ text: "chain: recovered:fail", cls: "is-done" }], "The last handler prints and returns nothing, so <code>p4</code> is fulfilled with <code>undefined</code>.");
+        step({ 2: "is-out", 3: "is-act" }, [p0, ok(1, "2"), bad(2), ok(3, "'recovered:fail'"), ok(4, "undefined")], "", [{ text: "chain: recovered:fail", cls: "is-done" }], "A <code>.then()</code> placed between lines 3 and 4 would be <b>skipped</b>: its new promise would just be rejected with the same error.");
+        step({ 3: "is-done" }, [p0, ok(1, "2"), bad(2), ok(3, "'recovered:fail'"), ok(4, "undefined")], "", [{ text: "chain: recovered:fail", cls: "is-done" }], "<b>Conclusion.</b> Each step's return or throw decides the next promise. An error slides down to the first <code>.catch()</code>, and the chain can carry on after it.");
+        return f;
+    },
+};
+
+/* ---- 44. Layout thrashing: reads and writes in a loop (topic 40) ---- */
+VIZ["layout-thrashing"] = {
+    title: "Reading layout between writes forces extra work",
+    legend: [["lg-act", "happening now"], ["lg-done", "up to date"], ["lg-out", "stale or forced"]],
+    options: [
+        { value: "mixed", label: "Read and write in the loop" },
+        { value: "batched", label: "Read once, then write" },
+    ],
+    build(option) {
+        const mixed = option !== "batched";
+        const src = mixed
+            ? [
+                "for (const card of cards) {          // 3 cards",
+                "  const w = list.offsetWidth;        // read",
+                "  card.style.width = w + 'px';       // write",
+                "}",
+            ]
+            : [
+                "const w = list.offsetWidth;          // read once",
+                "for (const card of cards) {          // 3 cards",
+                "  card.style.width = w + 'px';       // write",
+                "}",
+            ];
+        const f = [];
+        const step = (line, done, clean, count, note, forced = false) =>
+            f.push({
+                stage: codeHTML(src, line === null ? {} : { [line]: "is-act" }) + panesHTML([
+                    { title: "Cards", items: [1, 2, 3].map((n) => ({ text: `card ${n}: ${n <= done ? "new width" : "old width"}`, cls: n <= done ? "is-done" : "" })) },
+                    { title: "Browser's layout", items: [{ text: clean ? "up to date" : "stale", cls: clean ? "is-done" : "is-out" }] },
+                    { title: "Layouts computed", items: [{ text: String(count), cls: forced ? "is-out" : "is-act" }] },
+                ]),
+                note,
+            });
+        if (mixed) {
+            step(0, 0, true, 0, "Three cards must get the width of the list. The layout is up to date at the start.");
+            step(1, 0, true, 0, "Card 1, read: <code>offsetWidth</code> needs the layout. It is up to date, so the answer is free.");
+            step(2, 1, false, 0, "Card 1, write: the new width makes the layout <b>stale</b>. The browser would like to wait until later to redo it.");
+            step(1, 1, true, 1, "Card 2, read: it cannot wait. To give a correct number, the browser must compute the layout <b>right now</b>.", true);
+            step(2, 2, false, 1, "Card 2, write: the layout that was just computed is stale again.");
+            step(1, 2, true, 2, "Card 3, read: a second forced layout, in the middle of your JavaScript.", true);
+            step(2, 3, false, 2, "Card 3, write: stale once more.");
+            step(null, 3, true, 3, "The code ends. Before painting, the browser computes the layout one more time: <b>3</b> layouts in total.");
+            step(null, 3, true, 3, "<b>Conclusion.</b> A read after a write forces a layout. With 1,000 cards this loop costs about 1,000 layouts instead of one.");
+        } else {
+            step(0, 0, true, 0, "The same three cards and the same starting layout, but the read is moved above the loop.");
+            step(0, 0, true, 0, "One read of <code>offsetWidth</code>. The layout is up to date, so it costs nothing extra. The value is saved in <code>w</code>.");
+            step(2, 1, false, 0, "Card 1, write. The layout is now stale, and nothing asks for it.");
+            step(2, 2, false, 0, "Card 2, write. No read in between, so no layout is forced.");
+            step(2, 3, false, 0, "Card 3, write. All changes are collected while the layout is simply marked stale.");
+            step(null, 3, false, 0, "The loop ends and your code returns control to the browser.");
+            step(null, 3, true, 1, "Before painting, the browser computes the layout <b>once</b> for all three changes.");
+            step(null, 3, true, 1, "<b>Conclusion.</b> Do all reads first, then all writes. The result is the same, with 1 layout here instead of 3.");
+        }
+        return f;
+    },
+};
+
+/* ---- 45. One test file running (topic 42) ---- */
+VIZ["test-run-mock"] = {
+    title: "node --test: two tests with a mock",
+    legend: [["lg-act", "running now"], ["lg-done", "passed"], ["lg-cmp", "recorded or thrown"]],
+    build() {
+        const src = [
+            "// loadTotal(fetchCart)",
+            "const cart = await fetchCart();",
+            "if (!cart.length) throw new Error('empty cart');",
+            "return total(cart);",
+            "// test 1",
+            "assert.equal(await loadTotal(fetchCart), 13);",
+            "assert.equal(fetchCart.mock.callCount(), 1);",
+            "// test 2",
+            "await assert.rejects(loadTotal(async () => []), /empty cart/);",
+        ];
+        const f = [];
+        const step = (line, data, checks, results, note) =>
+            f.push({
+                stage: codeHTML(src, line === null ? {} : { [line]: "is-act" }) + panesHTML([
+                    { title: "Values", items: data, empty: "none" },
+                    { title: "Assertions", items: checks, empty: "none yet" },
+                    { title: "Test report", items: results, empty: "nothing yet" },
+                ]),
+                note,
+            });
+        const i = (text, cls) => ({ text, cls });
+        const cart = i("cart: 5×2, 1×3", "is-act");
+        const a1 = i("total is 13", "is-done");
+        const a2 = i("called 1 time", "is-done");
+        const t1 = i("pass: adds up price × qty", "is-done");
+        const t2 = i("pass: rejects an empty cart", "is-done");
+        step(null, [], [], [], "<code>node --test</code> finds <code>price.test.js</code> and runs its two tests. The lines shown are the important ones.");
+        step(5, [i("fetchCart: mock, 0 calls", "is-cmp")], [], [], "Test 1 creates <code>fetchCart</code> with <code>mock.fn</code>. It stands in for the network and returns a fixed cart.");
+        step(1, [i("fetchCart: mock, 1 call", "is-cmp"), cart], [], [], "<code>loadTotal</code> calls it. No request is sent. The mock records the call and returns two items.");
+        step(3, [cart, i("5×2 + 1×3 = 13", "is-act")], [], [], "The cart is not empty, so the function returns the total: <code>13</code>.");
+        step(5, [i("result: 13", "is-act")], [a1], [], "The first assertion compares the result with <code>13</code>. They are equal, so the test goes on.");
+        step(6, [i("fetchCart: mock, 1 call", "is-cmp")], [a1, a2], [t1], "The mock was called exactly once. Nothing threw, so test 1 passes.");
+        step(8, [i("cart: empty", "is-act")], [], [t1], "Test 2 passes in a function that returns an empty cart.");
+        step(2, [i("throws 'empty cart'", "is-cmp")], [], [t1], "<code>loadTotal</code> throws. Because it is <code>async</code>, the throw becomes a rejected promise.");
+        step(8, [], [i("rejected, matches /empty cart/", "is-done")], [t1, t2], "<code>assert.rejects</code> waits for the rejection and checks the message. An expected error is a <b>pass</b>.");
+        step(null, [], [], [t1, t2], "<b>Conclusion.</b> A mock replaces the slow or outside part, so tests are fast and repeatable. Test the normal case and the failing case.");
+        return f;
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

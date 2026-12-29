@@ -4188,6 +4188,255 @@ VIZ["cascading-failure"] = {
     },
 };
 
+/* ---- Linux: a file descriptor leak ---- */
+
+VIZ["fd-leak"] = {
+    title: "A socket leak: CPU and RAM are fine, yet every new request fails",
+    legend: [["lg-done", "healthy"], ["lg-act", "changing"], ["lg-out", "failing"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (table, app) => panesHTML([
+            { title: "FD table of the app (ulimit -n = 1024)", items: table },
+            { title: "What the app does", items: app },
+        ]);
+        const std = { text: "0, 1, 2: stdin, stdout, stderr", cls: "is-done" };
+        const files = { text: "39 more: log files, listen socket, pool", cls: "is-done" };
+        const f = [];
+        f.push({
+            stage: draw([std, files, { text: "42 used, 982 free", cls: "is-done" }], [{ text: "serving requests", cls: "is-done" }]),
+            note: "A healthy service holds <code>42</code> file descriptors. Every file, pipe and socket takes one, and the soft limit here is <code>1024</code>.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "42: socket to the payment API", cls: "is-act" }, { text: "43 used", cls: "is-done" }], [{ text: "request 1: open a new HTTP client", cls: "is-act" }, { text: "call the payment API", cls: "is-act" }]),
+            note: "Request 1 creates a new HTTP client and calls another service. The kernel gives the new socket the next free number, <code>42</code>.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "42: socket, still open", cls: "is-out" }, { text: "43 used", cls: "is-act" }], [{ text: "request 1: answered", cls: "is-done" }, { text: "client.close() is never called", cls: "is-out" }]),
+            note: "The request succeeds, but the code never closes the client. The socket keeps its ticket. Nothing looks wrong yet.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "42 ... 541: leaked sockets", cls: "is-out" }, { text: "542 used, 482 free", cls: "is-act" }], [{ text: "500 requests answered", cls: "is-done" }, { text: "one socket leaked per request", cls: "is-out" }]),
+            note: "Each request leaks one more socket. After <code>500</code> requests the count is <code>542</code>. CPU and memory graphs still look normal.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "42 ... 1023: leaked sockets", cls: "is-out" }, { text: "1024 used, 0 free", cls: "is-out" }], [{ text: "request 983 arrives", cls: "is-act" }]),
+            note: "After <code>982</code> leaking requests the table is full: numbers <code>0</code> to <code>1023</code> are all taken.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "1024 used, 0 free", cls: "is-out" }], [{ text: "accept() or connect() fails", cls: "is-out" }, { text: "EMFILE: Too many open files", cls: "is-out" }, { text: "CPU and RAM: mostly free", cls: "is-done" }]),
+            note: "The next socket cannot be opened and the call fails with <code>EMFILE</code>. New users are turned away although the machine has plenty of CPU and RAM.",
+        });
+        f.push({
+            stage: draw([{ text: "ls /proc/1/fd | wc -l  ->  1024", cls: "is-act" }, { text: "grep 'Max open files' /proc/1/limits  ->  1024", cls: "is-act" }, { text: "ls -l /proc/1/fd  ->  mostly socket:[...]", cls: "is-out" }], [{ text: "diagnosis: a socket leak", cls: "is-act" }]),
+            note: "<code>/proc</code> shows the cause: the count equals the limit, and almost every entry is a socket. A leak of files would show file paths instead.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "42 used again", cls: "is-act" }, { text: "climbing: 43, 44, 45 ...", cls: "is-out" }], [{ text: "restart the process", cls: "is-act" }, { text: "the same code still runs", cls: "is-out" }]),
+            note: "A restart closes every descriptor, so the service recovers. It is not a fix: the count starts to climb again. A higher <code>ulimit -n</code> also only delays the failure.",
+        });
+        f.push({
+            stage: draw([std, files, { text: "42: one reused connection", cls: "is-done" }, { text: "43 used, stays flat", cls: "is-done" }], [{ text: "one shared client for all requests", cls: "is-done" }, { text: "close it at shutdown", cls: "is-done" }]),
+            note: "The fix is in the code: create one client, reuse its connections, and close it when the app stops. The count now stays flat.",
+        });
+        f.push({
+            stage: draw([{ text: "open files stay near 43", cls: "is-done" }, { text: "alert at 80% of the limit", cls: "is-act" }], [{ text: "requests succeed", cls: "is-done" }]),
+            note: "<b>Conclusion.</b> A file descriptor is a limited resource, just like memory. When you see <code>EMFILE</code>, count <code>/proc/&lt;pid&gt;/fd</code>, see what the entries are, and close what you open.",
+        });
+        return f;
+    },
+};
+
+/* ---- Pod Security Admission: warn first, then enforce ---- */
+
+VIZ["pod-security-rollout"] = {
+    title: "Rolling out Pod Security on the prod namespace",
+    legend: [["lg-done", "accepted"], ["lg-act", "changing"], ["lg-out", "rejected or warned"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (labels, api, tool) => panesHTML([
+            { title: "Labels on namespace prod", items: labels },
+            { title: "Deployment api", items: api },
+            { title: "Deployment debug-tool", items: tool },
+        ]);
+        const none = [{ text: "no pod-security labels" }];
+        const soft = [{ text: "warn: restricted", cls: "is-act" }, { text: "audit: restricted", cls: "is-act" }];
+        const hard = [{ text: "enforce: baseline", cls: "is-done" }, { text: "warn: restricted", cls: "is-done" }, { text: "audit: restricted", cls: "is-done" }];
+        const apiBad = [{ text: "runs as root", cls: "is-out" }, { text: "Pods running", cls: "is-done" }];
+        const apiOk = [{ text: "meets restricted", cls: "is-done" }, { text: "Pods running", cls: "is-done" }];
+        const toolOld = [{ text: "not applied yet" }];
+        const f = [];
+        f.push({
+            stage: draw(none, apiBad, toolOld),
+            note: "The namespace has no labels, so any Pod is accepted. <code>api</code> runs as root with no <code>securityContext</code>.",
+        });
+        f.push({
+            stage: draw(soft, apiBad, toolOld),
+            note: "Step 1: add only <code>warn</code> and <code>audit</code> with the <code>restricted</code> profile. Nothing is blocked and running Pods are not touched.",
+        });
+        f.push({
+            stage: draw(soft, [{ text: "kubectl apply: accepted", cls: "is-done" }, { text: "Warning: runAsNonRoot != true", cls: "is-out" }, { text: "Warning: capabilities not dropped", cls: "is-out" }, { text: "Warning: no seccompProfile", cls: "is-out" }], toolOld),
+            note: "The next <code>kubectl apply</code> of <code>api</code> succeeds, but prints what <code>restricted</code> would reject, including <code>allowPrivilegeEscalation</code>. The audit log records it too.",
+        });
+        f.push({
+            stage: draw(soft, [{ text: "runAsNonRoot: true", cls: "is-act" }, { text: "allowPrivilegeEscalation: false", cls: "is-act" }, { text: "capabilities drop: ALL", cls: "is-act" }, { text: "seccomp: RuntimeDefault", cls: "is-act" }, { text: "no warnings", cls: "is-done" }], toolOld),
+            note: "Step 2: fix the workload. After these four settings the apply is silent.",
+        });
+        f.push({
+            stage: draw(hard, apiOk, toolOld),
+            note: "Step 3: switch on <code>enforce: baseline</code>. From now on a new Pod that breaks <code>baseline</code> is refused. Existing Pods keep running.",
+        });
+        f.push({
+            stage: draw(hard, apiOk, [{ text: "privileged: true", cls: "is-out" }, { text: "kubectl apply: Deployment created", cls: "is-act" }]),
+            note: "The blind spot: someone applies a Deployment with <code>privileged: true</code>. The command succeeds (with a warning), because <code>enforce</code> checks Pods, not Deployments.",
+        });
+        f.push({
+            stage: draw(hard, apiOk, [{ text: "Deployment exists", cls: "is-act" }, { text: "ReplicaSet asks for a Pod", cls: "is-act" }, { text: "API server: 403 forbidden", cls: "is-out" }]),
+            note: "The ReplicaSet then tries to create the Pod, and Pod Security Admission rejects that request.",
+        });
+        f.push({
+            stage: draw(hard, apiOk, [{ text: "READY 0/1", cls: "is-out" }, { text: "kubectl get pods: nothing for it", cls: "is-out" }]),
+            note: "No Pod appears, not even a <code>Pending</code> one. The Deployment just stays at <code>0/1</code>.",
+        });
+        f.push({
+            stage: draw(hard, apiOk, [{ text: "kubectl describe rs", cls: "is-act" }, { text: "FailedCreate: violates PodSecurity baseline", cls: "is-out" }, { text: "reason: privileged", cls: "is-out" }]),
+            note: "The reason is in the events of the <b>ReplicaSet</b>. Look there when a Deployment has no Pods at all.",
+        });
+        f.push({
+            stage: draw(hard, apiOk, [{ text: "privileged removed", cls: "is-done" }, { text: "Pod created", cls: "is-done" }, { text: "READY 1/1", cls: "is-done" }]),
+            note: "<b>Conclusion.</b> Start with <code>warn</code> and <code>audit</code>, fix the workloads, then <code>enforce</code>. And remember that a rejected Pod shows up in the ReplicaSet events, not in the output of <code>kubectl apply</code>.",
+        });
+        return f;
+    },
+};
+
+/* ---- StatefulSet: stable names and disks ---- */
+
+VIZ["statefulset-identity"] = {
+    title: "A StatefulSet keeps each Pod's name and disk",
+    legend: [["lg-done", "Ready"], ["lg-act", "starting or stopping"], ["lg-out", "gone"], ["lg-idle", "not there / disk kept"]],
+    build() {
+        const draw = (pods, disks) => {
+            let s = "";
+            [0, 1, 2].forEach((i) => {
+                const x = 60 + i * 220;
+                const [podState, podText] = pods[i];
+                const [diskState, diskText] = disks[i];
+                s += boxHTML(x, 30, 160, 46, `kafka-${i}`, podState, podText);
+                s += arrowHTML(x + 80, 100, x + 80, 134, diskState === "n-idle" ? "e-idle" : "e-done");
+                s += boxHTML(x, 140, 160, 46, `data-kafka-${i}`, diskState, diskText);
+            });
+            return svgHTML(720, 215, s);
+        };
+        const off = ["n-idle", "not created"];
+        const up = ["n-done", "Ready"];
+        const disk = ["n-done", "PVC bound"];
+        const kept = ["n-idle", "PVC kept"];
+        const f = [];
+        f.push({
+            stage: draw([off, off, off], [off, off, off]),
+            note: "A StatefulSet <code>kafka</code> with <code>replicas: 3</code> and a <code>volumeClaimTemplates</code> entry named <code>data</code> is applied.",
+        });
+        f.push({
+            stage: draw([["n-act", "starting"], off, off], [disk, off, off]),
+            note: "Only <code>kafka-0</code> is created first, together with its own claim <code>data-kafka-0</code>.",
+        });
+        f.push({
+            stage: draw([up, ["n-act", "starting"], off], [disk, disk, off]),
+            note: "<code>kafka-1</code> starts only after <code>kafka-0</code> is Ready. It gets a separate disk, <code>data-kafka-1</code>.",
+        });
+        f.push({
+            stage: draw([up, up, up], [disk, disk, disk]),
+            note: "Then <code>kafka-2</code>. Three Pods with fixed numbers and three disks. A Deployment would give random names and no disk per Pod.",
+        });
+        f.push({
+            stage: draw([up, ["n-out", "deleted"], up], [disk, kept, disk]),
+            note: "<code>kafka-1</code> is deleted. Its claim <code>data-kafka-1</code> is not deleted, so the data is still there.",
+        });
+        f.push({
+            stage: draw([up, ["n-act", "starting"], up], [disk, ["n-act", "re-attaching"], disk]),
+            note: "The controller creates a Pod with the <b>same name</b>, <code>kafka-1</code>, and connects it to the <b>same claim</b>.",
+        });
+        f.push({
+            stage: draw([up, up, up], [disk, disk, disk]),
+            note: "<code>kafka-1</code> is back with its old data. The other members can find it under the hostname they already know.",
+        });
+        f.push({
+            stage: draw([up, up, ["n-act", "stopping"]], [disk, disk, disk]),
+            note: "Now scale to <code>replicas: 2</code>. Teardown runs in reverse order: the highest number, <code>kafka-2</code>, goes first.",
+        });
+        f.push({
+            stage: draw([up, up, off], [disk, disk, kept]),
+            note: "The Pod is gone, but by default <code>data-kafka-2</code> stays (and you keep paying for it). Scaling back to 3 reuses it.",
+        });
+        f.push({
+            stage: draw([up, up, up], [disk, disk, disk]),
+            note: "<b>Conclusion.</b> A StatefulSet gives each replica an identity: a fixed number, ordered start and stop, and its own disk that outlives the Pod. It does not give you backups or failover.",
+        });
+        return f;
+    },
+};
+
+/* ---- Kustomize: base + overlay = the rendered YAML ---- */
+
+VIZ["kustomize-build"] = {
+    title: "How kubectl apply -k overlays/prod builds the YAML",
+    legend: [["lg-done", "final value"], ["lg-act", "changed in this step"], ["lg-cmp", "read from the overlay"], ["lg-idle", "from the base"]],
+    build() {
+        const draw = (overlay, output) => panesHTML([
+            { title: "overlays/prod", items: overlay },
+            { title: "Rendered output", items: output, empty: "nothing yet" },
+        ]);
+        const ov = (active) => ["resources: ../../base", "images: 1.4.2 + digest", "replicas: orders-api = 6", "configMapGenerator: orders-config"]
+            .map((text, i) => ({ text, cls: i === active ? "is-cmp" : "" }));
+        const dep = { text: "Deployment orders-api" };
+        const rep = (n, cls) => ({ text: `replicas: ${n}`, cls });
+        const img = (t, cls) => ({ text: `image: orders${t}`, cls });
+        const ref = (t, cls) => ({ text: `config from: ${t}`, cls });
+        const cm = (name, level, cls) => ({ text: `ConfigMap ${name} (LOG_LEVEL=${level})`, cls });
+        const newImg = ":1.4.2@sha256:7d3e...";
+        const f = [];
+        f.push({
+            stage: draw(ov(-1), []),
+            note: "The prod folder holds only the differences. <code>kubectl kustomize overlays/prod</code> builds the full YAML from it, and the base files are never edited.",
+        });
+        f.push({
+            stage: draw(ov(0), [dep, rep(1), img(""), ref("orders-config")]),
+            note: "First, <code>resources</code> loads the base: plain Kubernetes YAML. In this example it has <code>1</code> replica and no tag on the image.",
+        });
+        f.push({
+            stage: draw(ov(1), [dep, rep(1), img(newImg, "is-act"), ref("orders-config")]),
+            note: "<code>images</code> rewrites the image with tag <code>1.4.2</code> and its digest, wherever that image name is used.",
+        });
+        f.push({
+            stage: draw(ov(2), [dep, rep(6, "is-act"), img(newImg), ref("orders-config")]),
+            note: "<code>replicas</code> changes <code>orders-api</code> from <code>1</code> to <code>6</code>.",
+        });
+        f.push({
+            stage: draw(ov(3), [dep, rep(6), img(newImg), ref("orders-config"), cm("orders-config-k7f2m9", "info", "is-act")]),
+            note: "<code>configMapGenerator</code> creates the ConfigMap and adds a hash of its content to the name (shortened here).",
+        });
+        f.push({
+            stage: draw(ov(3), [dep, rep(6), img(newImg), ref("orders-config-k7f2m9", "is-act"), cm("orders-config-k7f2m9", "info")]),
+            note: "Kustomize also updates every reference, so the Deployment now points to the hashed name.",
+        });
+        f.push({
+            stage: draw(ov(-1), [dep, rep(6, "is-done"), img(newImg, "is-done"), ref("orders-config-k7f2m9", "is-done"), cm("orders-config-k7f2m9", "info", "is-done")]),
+            note: "<code>kubectl apply -k overlays/prod</code> sends this result to the cluster, and six Pods start.",
+        });
+        f.push({
+            stage: draw([{ text: "LOG_LEVEL=info -> debug", cls: "is-act" }], [dep, rep(6), img(newImg), ref("orders-config-k7f2m9"), cm("orders-config-p4x8c1", "debug", "is-act")]),
+            note: "Later you change one literal. The content changes, so the hash and the ConfigMap name change too.",
+        });
+        f.push({
+            stage: draw([{ text: "LOG_LEVEL=debug", cls: "is-cmp" }], [dep, rep(6), img(newImg), ref("orders-config-p4x8c1", "is-act"), cm("orders-config-p4x8c1", "debug"), { text: "Pod template changed -> rolling update", cls: "is-act" }]),
+            note: "The new name changes the Pod template, so Kubernetes replaces the Pods. Without the hash, running Pods would keep the old environment values.",
+        });
+        f.push({
+            stage: draw([{ text: "a few lines per environment", cls: "is-done" }], [rep(6, "is-done"), img(newImg, "is-done"), ref("orders-config-p4x8c1", "is-done"), { text: "all Pods use LOG_LEVEL=debug", cls: "is-done" }]),
+            note: "<b>Conclusion.</b> Base plus overlay gives plain YAML that you can preview and diff. One copy of the manifests, small patches per environment, and config edits that roll out by themselves.",
+        });
+        return f;
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

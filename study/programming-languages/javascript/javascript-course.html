@@ -1480,6 +1480,8 @@ console.log(limit, page, limit ?? 10);   // null 1 10
 
 <div class="cs-diagram" data-cs-diagram="throw-unwinds-to-catch"></div>
 
+<div class="viz" data-viz="throw-unwind"></div>
+
 <pre><code data-lang="javascript">
 try {
   JSON.parse(&quot;{bad&quot;);
@@ -1766,6 +1768,8 @@ console.log(result);   // worked on try 3
 
 <div class="cs-diagram" data-cs-diagram="module-exports-and-imports"></div>
 
+<div class="viz" data-viz="module-bindings"></div>
+
 <pre><code data-lang="javascript">
 // math.js — named exports + one optional default export
 export const PI = 3.14159;
@@ -1994,6 +1998,8 @@ document.querySelector(&quot;#rows&quot;).addEventListener(&quot;click&quot;, (e
 
 <div class="cs-diagram" data-cs-diagram="fetch-two-awaits"></div>
 
+<div class="viz" data-viz="fetch-flow"></div>
+
 <pre><code data-lang="javascript">
 // JSON serialization drops undefined keys and functions
 const payload = { id: 1, active: true, skip: undefined };
@@ -2218,6 +2224,8 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {&quot;a&quot
 </ol>
 
 <div class="cs-diagram" data-cs-diagram="asi-return-newline"></div>
+
+<div class="viz" data-viz="asi-parser"></div>
 
 <pre><code data-lang="javascript">
 // Trap 1: newline after return triggers ASI -&gt; returns undefined!
@@ -2672,6 +2680,8 @@ console.log(club.team());                            // [ &#x27;Ana@Chess&#x27;,
 </ol>
 
 <div class="cs-diagram" data-cs-diagram="freeze-levels-table"></div>
+
+<div class="viz" data-viz="property-flags"></div>
 
 <pre><code data-lang="javascript">
 const cfg = {};
@@ -3307,6 +3317,8 @@ state.name = &quot;y&quot;;        // nobody reads name, so nothing runs
 
 <div class="cs-diagram" data-cs-diagram="map-vs-weakmap-reachability"></div>
 
+<div class="viz" data-viz="weakmap-release"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — coat-check tags that evaporate when the guest leaves</b><p>A <code>Map</code> keeps holding a guest&#x27;s coat forever even after the guest has left the building (memory leak if you forget to <code>.delete()</code>). A <code>WeakMap</code> is a magic coat-check: the instant the guest leaves (no references left to the object), their coat vanishes automatically.</p></div>
@@ -3438,6 +3450,8 @@ console.log(cache.keys());   // [ &#x27;a&#x27;, &#x27;c&#x27; ]
 <p>A <strong><code>Symbol</code></strong> is a primitive value guaranteed to be unique — <code>Symbol(&quot;id&quot;) === Symbol(&quot;id&quot;)</code> is always <code>false</code>. That makes Symbols collision-free property keys for metadata that won&#x27;t clash with user properties or show up in <code>JSON.stringify()</code>. Even more importantly, JavaScript uses <strong>Well-Known Symbols</strong> (like <code>Symbol.iterator</code>, <code>Symbol.asyncIterator</code>, and <code>Symbol.toPrimitive</code>) as internal protocol hooks: implementing <code>[Symbol.iterator]()</code> on any object makes it work natively with <code>for...of</code>, spread <code>[...obj]</code>, and destructuring.</p>
 
 <div class="cs-diagram" data-cs-diagram="symbol-iterator-hook"></div>
+
+<div class="viz" data-viz="symbol-iterator"></div>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3717,6 +3731,8 @@ for (const row of rows()) {
 
 <div class="cs-diagram" data-cs-diagram="arraybuffer-typed-views"></div>
 
+<div class="viz" data-viz="typed-array-views"></div>
+
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a block of raw clay vs cookie cutters</b><p>An <code>ArrayBuffer</code> is a raw slab of bytes you cannot touch directly. <code>Uint8Array</code>, <code>Int32Array</code>, and <code>Float64Array</code> are different cookie cutters pressed onto that <em>same</em> slab — letting you read the exact same memory as 1-byte unsigned integers, 4-byte signed integers, or 8-byte floats.</p></div>
@@ -3844,6 +3860,8 @@ console.log([...&quot;a1 b22 c333&quot;.matchAll(/\d+/g)].map((x) =&gt; x[0]));
 
 <div class="callout callout-interview"><b>Interview</b><p>Why does <code>const re = /foo/g; console.log(re.test(&quot;foo&quot;), re.test(&quot;foo&quot;));</code> print <code>true false</code>? Because the <code>g</code> (global) flag advances <code>re.lastIndex</code> to <code>3</code> after the first match, so the second <code>.test()</code> starts searching at index <code>3</code> and fails (which then resets <code>lastIndex</code> to <code>0</code>). Never put <code>/g</code> on a regex used only with <code>.test()</code>.</p></div>
 
+<div class="viz" data-viz="regex-lastindex"></div>
+
 <h3 id="the-flags-and-escaping-user-input" class="theory-subheading">The flags, and escaping user input<a class="headerlink" href="#the-flags-and-escaping-user-input" title="Permanent link">#</a></h3>
 
 <ol>
@@ -3955,6 +3973,8 @@ console.log(json);                                    // {&quot;a&quot;:1}
 </ul>
 
 <div class="callout callout-interview"><b>Interview</b><p>If an object defines a <code>toJSON()</code> method (like <code>Date.prototype.toJSON</code> does), <code>JSON.stringify()</code> calls it automatically before serializing the object.</p></div>
+
+<div class="viz" data-viz="json-round-trip"></div>
 
 <h3 id="temporal-the-modern-date-api" class="theory-subheading"><code>Temporal</code>: the modern date API<a class="headerlink" href="#temporal-the-modern-date-api" title="Permanent link">#</a></h3>
 
@@ -4209,6 +4229,8 @@ readAsync(7).then((res) =&gt; console.log(res));   // record-7
 </ul>
 
 <div class="callout callout-interview"><b>Interview</b><p>Why did Promises fix Inversion of Control? Because the Promise specification guarantees: 1. Settling is <strong>immutable</strong> (calling <code>resolve()</code> twice ignores the second call). 2. <code>.then()</code> handlers <strong>always</strong> run asynchronously in a microtask (never synchronously — zero Zalgo). 3. Synchronous exceptions thrown inside the executor or <code>.then()</code> automatically become rejections.</p></div>
+
+<div class="viz" data-viz="zalgo-order"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="33-callbacks-and-ioc-questions">
@@ -4291,6 +4313,10 @@ Promise.resolve(1)
   .then((v) =&gt; console.log(&quot;chain:&quot;, v));
 // chain: recovered:fail
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="promise-chain-two-tracks"></div>
+
+<div class="viz" data-viz="promise-chain-flow"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Always return or <code>await</code> Promises, and attach a <code>.catch()</code> at chain boundaries</b> In Node.js, an unhandled rejection terminates the process by default.</li>
@@ -4415,6 +4441,8 @@ safeCatch().then((v) =&gt; console.log(&quot;safe:&quot;, v));          // safe:
 buggyCatch().catch((e) =&gt; console.log(&quot;buggy:&quot;, e.message)); // buggy: boom
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="return-await-inside-try"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Always use <code>return await</code> inside <code>try/catch</code>, and use <code>for...of</code> (not <code>.forEach</code>) for sequential <code>await</code></b> <code>arr.forEach(async (x) =&gt; await save(x))</code> fires all callbacks without awaiting any of them!</li>
     <li class="is-bad"><b>Anti-pattern — Sequential <code>await</code> inside a loop for independent network calls</b> If you need to fetch 10 independent URLs, use <code>Promise.all(urls.map(fetch))</code> (or a concurrency-limited pool) instead of awaiting them one by one.</li>
@@ -4514,6 +4542,8 @@ console.log(results.map((r) =&gt; r.value ?? r.reason.message));   // [ &#x27;ok
     <li><strong><code>Promise.race(list)</code>:</strong> Settles with the <em>first</em> Promise to fulfill OR reject (useful for timeouts).</li>
     <li><strong><code>Promise.any(list)</code>:</strong> Fulfills with the <em>first</em> Promise to fulfill; rejects with <code>AggregateError</code> only if <em>all</em> reject (useful for redundant mirrors).</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="combinators-same-three-promises"></div>
 
 <pre><code data-lang="javascript">
 // Combinators in action
@@ -4702,6 +4732,8 @@ self.onmessage = (event) =&gt; {
 };
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="worker-clone-vs-transfer"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Transfer <code>ArrayBuffer</code>s when sending megabytes between threads</b> Structured cloning 32 MB takes tens of milliseconds and doubles RAM; transferring takes microseconds.</li>
     <li class="is-bad"><b>Anti-pattern — Spawning a brand-new Worker per tiny 1 ms task</b> Worker startup costs ~5–30 ms and several megabytes of memory; reuse a small long-lived worker pool (<code>navigator.hardwareConcurrency</code>).</li>
@@ -4827,6 +4859,8 @@ port1.close();
     <li><strong>Code splitting:</strong> Dynamic <code>import(&quot;./chart.js&quot;)</code> returns a Promise that loads a module lazily on demand — keeping initial page load bundles tiny.</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="esm-live-binding-vs-cjs-copy"></div>
+
 <div class="viz" data-viz="module-graph"></div>
 
 <pre><code data-lang="javascript">
@@ -4935,6 +4969,8 @@ try { counter.count = 5; } catch (err) { console.log(err.name); }   // TypeError
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a moving crew checking sticky notes</b><p>The garbage collector doesn&#x27;t care how old an object is — it only checks whether a chain of pointers still connects it to a live root. Even one forgotten <code>window.addEventListener(&quot;resize&quot;, handler)</code> keeps <code>handler</code>, its closure, and any detached DOM subtree it touches alive forever.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="reachable-stays-unreachable-swept"></div>
 
 <div class="viz" data-viz="garbage-collection"></div>
 
@@ -5047,6 +5083,8 @@ console.log([...recent.keys()]);                              // [ &#x27;b&#x27;
 
 <p>In §14–15 you learned everyday DOM and <code>fetch</code>. At scale, two browser pitfalls dominate performance: <strong>layout thrashing</strong> (reading geometric properties like <code>el.offsetHeight</code> right after mutating styles inside a loop, forcing the browser to synchronously recalculate layout on every iteration) and <strong>scroll-event spam</strong>. Replace scroll listeners with <strong><code>IntersectionObserver</code></strong> (for lazy-loading images and infinite scroll), pass <code>{ passive: true }</code> on <code>wheel</code>/<code>touchstart</code> listeners so the browser can scroll smoothly without waiting for JS, and pass <code>signal: AbortSignal.timeout(8000)</code> to <code>fetch()</code> calls.</p>
 
+<div class="viz" data-viz="layout-thrashing"></div>
+
 <pre><code data-lang="javascript">
 // Batch DOM writes with DocumentFragment (1 reflow instead of 1,000)
 function renderItems(listEl, items) {
@@ -5094,6 +5132,8 @@ async function streamText(url) {
     <li>Changing <code>color</code> or <code>box-shadow</code> skips layout but still paints.</li>
     <li>Changing <code>transform</code> or <code>opacity</code> can go straight to the composite step on the GPU. Use these two for animations.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="style-change-pipeline-cost"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="40-dom-and-fetch-in-depth-questions">
@@ -5187,6 +5227,8 @@ observer.observe(sentinel);
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — a garden hose vs filling a swimming pool first</b><p><code>fs.readFile(&quot;2gb.log&quot;)</code> tries to load all 2 GB into RAM before processing byte 1 (often crashing with OOM). <code>pipeline(createReadStream(), transform, createWriteStream())</code> streams 64 KB chunks through a hose — automatically pausing the reader (<strong>backpressure</strong>) whenever the writer falls behind.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="node-one-thread-libuv-pool"></div>
 
 <pre><code data-lang="javascript">
 import { EventEmitter } from &quot;node:events&quot;;
@@ -5393,6 +5435,8 @@ describe(&quot;loadTotal&quot;, () =&gt; {
 });
 </code></pre>
 
+<div class="viz" data-viz="test-run-mock"></div>
+
 <h3 id="running-typescript-without-a-build-step" class="theory-subheading">Running TypeScript without a build step<a class="headerlink" href="#running-typescript-without-a-build-step" title="Permanent link">#</a></h3>
 
 <p>Current Node.js versions can run a <code>.ts</code> file directly: <code>node app.ts</code>. Node.js only <strong>removes</strong> the types and does not check them, so keep <code>tsc --noEmit</code> in your CI. Features that need real code generation, such as <code>enum</code>, are not supported in this mode.</p>
@@ -5405,6 +5449,8 @@ describe(&quot;loadTotal&quot;, () =&gt; {
     <li><code>^0.4.2</code> is stricter: below version 1, the caret stays inside <code>0.4.x</code>.</li>
     <li><code>npm ci</code> installs exactly what the lockfile says. Use it in CI and in Docker builds.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="semver-range-signs"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="42-tooling-testing-debugging-questions">
@@ -5489,6 +5535,8 @@ mock.timers.reset();
     <span class="analogy-icon">🎬</span>
     <div class="analogy-body"><b>Picture it — an elevator door vs a subway turnstile</b><p><strong>Debounce</strong> is an elevator door: every time another person walks in, the close-door timer resets; the elevator only moves once nobody arrives for 3 seconds. <strong>Throttle</strong> is a subway turnstile: no matter how fast people push, at most one person passes every second.</p></div>
 </div>
+
+<div class="cs-diagram" data-cs-diagram="debounce-vs-throttle-timeline"></div>
 
 <div class="viz" data-viz="debounce-throttle"></div>
 
@@ -5675,6 +5723,8 @@ console.log(Object.fromEntries(items.map((x) =&gt; [x.id, x.n])));   // { a: 1, 
     <li><strong>Ask what can go wrong.</strong> Empty list, <code>null</code>, a rejected promise, a double click, answers in the wrong order.</li>
     <li><strong>Only then make it faster</strong>, and measure before and after.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="value-event-or-time"></div>
 
 <h3 id="what-to-draw-for-each-kind-of-problem" class="theory-subheading">What to draw for each kind of problem<a class="headerlink" href="#what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h3>
 

@@ -2302,6 +2302,8 @@ aws organizations attach-policy \
 
 > **Diagram:** `account-tree` — One mistake, one account. The management account holds billing and policies only. Security, infrastructure and workload accounts sit in OUs below it, and each OU has its own SCP. A leaked key in a development account cannot reach production.
 
+> **Interactive animation:** `org-guardrails` — rendered by the page script in the HTML version.
+
 <a id="17-5-policy-types"></a>
 
 ### 17.5 Which organization policy does what
@@ -2907,6 +2909,8 @@ The cost has two components: roughly $0.045 per hour per gateway, and roughly $0
 
 > **Diagram:** `endpoint-vs-nat-path` — Send AWS traffic through endpoints, and only the rest through NAT. Private app → gateway endpoint → S3/DynamoDB (free); → interface endpoint → SSM, ECR, logs (hourly + per GB); → NAT → internet gateway → internet (per GB). 20 TB a month from S3 through NAT costs about $900.
 
+> **Interactive animation:** `private-egress` — rendered by the page script in the HTML version.
+
 **PrivateLink** generalises the interface endpoint: a service provider puts a Network Load Balancer behind an *endpoint service*, and consumers create interface endpoints to it in their own VPCs. (Since December 2024 a *resource endpoint* can also share a single database or IP address without any load balancer.) Traffic flows over the AWS network, unidirectionally initiated by the consumer, with no VPC peering, no route exchange, and no requirement that the two VPCs have non-overlapping CIDRs. For exposing an internal API to another team, another account, or a customer, it is a much smaller security surface than peering.
 
 ```yaml
@@ -3164,6 +3168,8 @@ For hybrid connectivity, the production pattern is **Direct Connect with a VPN b
 > **Design the address plan before the connectivity.** Every one of these options fails identically when CIDRs overlap, and the fix is renumbering, which means downtime. Allocate non-overlapping ranges per account and per Region from a central plan, and use IPAM to enforce it. This is the cheapest hour of architecture you will ever spend.
 
 > **Diagram:** `peering-vs-tgw` — Full mesh against hub. Five VPCs that all peer with each other need 10 connections, and n VPCs need n(n−1)/2. With a Transit Gateway the same five VPCs need 5 attachments, and its route tables can keep spokes apart.
+
+> **Interactive animation:** `dx-vpn-failover` — rendered by the page script in the HTML version.
 
 <a id="23-1-lattice"></a>
 
@@ -3801,6 +3807,8 @@ You pay $4,000 once to pay *more* every month. Since September 2024, S3 lifecycl
 >
 > **EFS is NFS, with NFS's latency.** Per-file operations cost a network round trip, so an application that opens thousands of small files — a Node.js `node_modules` tree, a Python site-packages directory — will be dramatically slower on EFS than on EBS. Use EFS for shared *data*, not for shared *code*.
 
+> **Interactive animation:** `efs-shared-folder` — rendered by the page script in the HTML version.
+
 <a id="29-1-choosing"></a>
 
 ### 29.1 EBS, EFS, FSx or S3 Files?
@@ -4177,6 +4185,8 @@ The three failure modes worth designing against: **thundering herd**, where a po
 
 > **Diagram:** `cache-aside-flow` — Cache-aside with a lock. On a hit the cache answers in about one millisecond. On a miss, one request takes a short lock, reads the database and fills the cache with a TTL plus a random extra. The others wait a moment and read the cache again.
 
+> **Interactive animation:** `cache-aside-lock` — rendered by the page script in the HTML version.
+
 **Interview question**
 
 *A home page is cached for 60 seconds. The database is calm, but once a minute it gets a spike of several hundred identical queries that takes the site down on busy days. Name the problem and fix it in code.*
@@ -4348,6 +4358,8 @@ Rules: never keep request data in a global, `await` everything before you return
 | Choose it when | Default for new APIs | You need caching, usage plans, WAF or heavy transformation | Chat, live updates, streaming clients |
 
 API Gateway gives you throttling and quotas, request validation against a JSON schema, stages and canary deployments, custom domains with ACM certificates, authorizers, and CloudWatch and X-Ray integration. Its direct **service integrations** are underused: an endpoint can put a message on SQS or an item in DynamoDB with no Lambda at all, which removes a whole component from the critical path.
+
+> **Interactive animation:** `api-request-pipeline` — rendered by the page script in the HTML version.
 
 <a id="34-1-cors"></a>
 
@@ -4598,6 +4610,8 @@ Once a process has more than about three steps with retries, branches and partia
 }
 ```
 
+> **Interactive animation:** `order-workflow-run` — rendered by the page script in the HTML version.
+
 |   | Standard workflow | Express workflow |
 | --- | --- | --- |
 | Duration | Up to 1 year | Up to 5 minutes |
@@ -4835,6 +4849,8 @@ Queues delete a message once it is processed. **Streams** keep an ordered log th
 
 > **Diagram:** `stream-reader-positions` — A Stream Keeps the Records: Each Reader Has Its Own Place. Fraud check at 9, reporting at 5, a rebuild job rewound to 2; a queue has already deleted messages 0 to 6.
 
+> **Interactive animation:** `stream-checkpoints` — rendered by the page script in the HTML version.
+
 | Service | Model | Use for |
 | --- | --- | --- |
 | Kinesis Data Streams | Sharded log, 1–365 day retention, ordered per shard | Real-time ingestion with multiple consumers and replay |
@@ -4946,6 +4962,8 @@ s3://acme-lake/events/                         one table
 WHERE dt = DATE '2026-12-28'                   reads 1 file
 WHERE date(event_time) = DATE '2026-12-28'     reads ALL files: the filter is not on the partition column
 ```
+
+> **Interactive animation:** `athena-partition-pruning` — rendered by the page script in the HTML version.
 
 1. **Partition by what people filter on**, usually the day. Not by user ID: a million tiny partitions are slower than none.
 2. **Iceberg tables** solve the trap in the last line. Iceberg knows the relation between `event_time` and its partitions and skips files by itself. It also allows `UPDATE`, `DELETE` and "the table as it was yesterday".
@@ -6174,6 +6192,8 @@ All of them are defeated by a database migration that only the new code understa
 
 > **Diagram:** `deploy-strategies` — Three ways to replace version 1. Rolling swaps tasks a few at a time, both versions serve during the change. Blue/green builds a full second copy and switches all traffic at once, and can switch back. Canary sends 5% first, watches the alarms, then sends the rest.
 
+> **Interactive animation:** `canary-release` — rendered by the page script in the HTML version.
+
 **Interview question**
 
 *You set up a canary: 10% of traffic for 5 minutes, with an alarm on error rate above 1%. A broken release passes and hurts everybody. The service has 3 requests per second. Why did the canary not notice?*
@@ -6289,6 +6309,8 @@ for (const cover of [0, 6, 10, 14, 18]) {
 Covering the peak costs *more* than buying nothing. Here the best choice is close to the level of the quietest hours, and covering the middle of the day already saves less. When two sizes save about the same, take the smaller one: it leaves you free to shrink. Buy in small steps, for example every quarter, so that the commitments do not all end on one day.
 
 > **Diagram:** `savings-commit-level` — Commit Near the Quiet Hours, Not at the Peak. No plan $273 a day → cover $6/h $233 (15% saved) → cover $14/h $268 (2% saved).
+
+> **Interactive animation:** `savings-commit-hours` — rendered by the page script in the HTML version.
 
 > **Tip**
 >

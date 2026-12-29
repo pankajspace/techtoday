@@ -3901,6 +3901,8 @@ print(sorted(rows, key=itemgetter("score"), reverse=True))
 
 > **Diagram:** `map-filter-reduce-flow` — map Changes Items, a Filter Drops Some, reduce Folds Into One. map changes items, a filter drops some, reduce folds into one. `"10", "20", "30"` → `map(int)` → `10, 20, 30` → keep `n > 15` → `20, 30`. `reduce(mul, [2, 3, 4, 5])`: 2 → 6 → 24 → 120.
 
+> **Interactive animation:** `lazy-map-filter` — rendered by the page script in the HTML version.
+
 - **Strength — `operator.itemgetter`/`attrgetter` run in C** Faster than Python `lambda` callbacks in `sorted()`, `min()`, `max()`, and `itertools.groupby()`.
 - **Weakness — `reduce` hurts readability for simple aggregates** Always prefer `sum()`, `any()`, `all()`, `min()`, `max()`, or `math.prod()` over `reduce()`.
 
@@ -4356,6 +4358,8 @@ print(re.findall(r"\d+(?=px)", "width: 120px; height: 48px; margin: 10em"))   # 
 print(re.sub(r"\d+", lambda m: str(int(m.group()) * 2), "a1 b20"))   # a2 b40
 ```
 
+> **Diagram:** `greedy-vs-lazy-span` — .* takes all it can, .*? stops at the first </b>. On "<b>one</b> and <b>two</b>" the greedy pattern gives one match from the first <b> to the last </b> → the lazy one gives <b>one</b>, skips " and ", then gives <b>two</b>.
+
 ### Edge case: catastrophic backtracking (ReDoS)
 
 Nested quantifiers like `r"(a+)+b"` on `"aaaaaaaaaaaaaaaaaaaaaaaa!"` explore `2^n` backtracking paths, freezing your Python process on a 30-character string! Avoid nested ambiguous quantifiers (`(a+)+`, `(.*a){20}`) and prefer negated character classes (`[^"]+`) over `.*?`.
@@ -4475,6 +4479,8 @@ print(deadline == parsed)                  # True
 # Edge case: comparing naive and aware datetimes raises TypeError
 datetime(2026, 12, 8, 12, 0) < utc_dt   # TypeError: can't compare offset-naive and offset-aware datetimes
 ```
+
+> **Diagram:** `utc-store-local-show` — One stored UTC instant, a different wall clock in each zone. 2026-12-08 12:00+00:00 → astimezone → 17:30 IST in Asia/Kolkata and 07:00 EST in America/New_York. A naive 12:00 compared with aware UTC → TypeError.
 
 ### Measuring elapsed time: `time.perf_counter()` vs `time.time()`
 
@@ -4613,6 +4619,8 @@ print(log_stream.getvalue().strip())               # INFO orders.service: Proces
 ### Edge case: `pickle` is a remote code execution vector
 
 `pickle` serializes arbitrary Python objects by emitting stack-machine opcodes that call arbitrary Python callables during `pickle.loads()`. **Unpickling untrusted bytes executes arbitrary code on your machine.** Use `json` (or `msgpack`/`protobuf`) for any data crossing a trust boundary.
+
+> **Diagram:** `json-vs-pickle-loads` — Bytes from a stranger: json reads data, pickle can run code. json.loads → only dict, list, str, number, bool, None. pickle.loads → follows opcodes → an opcode can name any function → that function is called.
 
 - **Strength — Lazy formatting in `logging`** Writing `logger.debug("User %s", user)` skips string formatting entirely when `DEBUG` is disabled, unlike `logger.debug(f"User {user}")`.
 - **Weakness — `logging.basicConfig()` in libraries** Libraries should never call `basicConfig()` or attach handlers to the root logger; they should only call `logging.getLogger(__name__)` and let the application configure output.
@@ -4866,6 +4874,8 @@ async def main():
 asyncio.run(main())
 ```
 
+> **Diagram:** `gather-overlapping-waits` — gather waits for three fetches side by side. Delays of 20, 10 and 10 ms under gather → done at 20 ms. The same three awaited one by one → done at 40 ms.
+
 ### Edge case: forgetting `await` or blocking the loop
 
 1. **Calling `fetch_item(1, 0.1)` without `await`** never runs the body and emits `RuntimeWarning: coroutine 'fetch_item' was never awaited`.
@@ -5065,6 +5075,8 @@ print(results, counter)   # [100, 100, 100, 100] 400
 2. **`ThreadPoolExecutor`:** Tens to hundreds of blocking I/O tasks using synchronous libraries (`requests`, legacy DB drivers).
 3. **`ProcessPoolExecutor`:** Pure-Python CPU-bound work (parsing, image/data crunching, simulations) — remember to guard entry with `if __name__ == "__main__":` and keep inter-process payloads small (they are pickled!).
 
+> **Diagram:** `pick-concurrency-model` — Pick the tool by where the time goes. Waiting on I/O with async libraries → asyncio. Waiting with blocking libraries → ThreadPoolExecutor. Pure-Python computing → ProcessPoolExecutor.
+
 - **Strength — `concurrent.futures` unifies threads and processes** Switching from threads to processes is often a one-line class swap.
 - **Weakness — Race conditions and pickling overhead** Even with the GIL, compound operations like `counter += 1` are **not atomic** (read → add → write can interleave across threads) — always guard shared mutable state with a `threading.Lock` or communicate via `queue.Queue`.
 
@@ -5224,6 +5236,10 @@ When `a.py` imports `b.py` and `b.py` imports `a.py`, Python raises `ImportError
 
 1. Extract shared types/models into a leaf module (`models.py`) that neither depends on the other.
 2. For type-only references, guard imports with `if TYPE_CHECKING:` (runs only for `mypy`/`pyright`, skipped at runtime).
+
+> **Diagram:** `circular-import-leaf` — Two modules importing each other fail, a leaf module breaks the loop. orders.py imports billing → billing.py asks orders for Order before it is defined → ImportError. Fixed: orders and billing both import Order from models.py, which imports neither.
+
+> **Interactive animation:** `circular-import` — rendered by the page script in the HTML version.
 
 - **Strength — `src/` layout + editable install prevents accidental local-import bugs** Putting package code in `src/mypkg/` ensures tests always test the *installed* package rather than accidentally importing from the working directory.
 - **Weakness — Unpinned dependencies break builds silently** Always commit a lockfile (`uv.lock`, `poetry.lock`, or `pip-compile` output) for applications (leave library ranges looser in `pyproject.toml`).
@@ -5397,6 +5413,8 @@ def test_invalid_raises():
 2. **`python3 -m cProfile -s cumtime app.py`:** Shows which functions actually consume wall/CPU time before you optimize anything.
 3. **Mock where it is *looked up*, not where it is *defined*:** If `app.py` does `from requests import get`, patch `"app.get"`, not `"requests.get"`.
 
+> **Diagram:** `patch-where-looked-up` — app.py did "from requests import get", so patch app.get. patch("requests.get") → app.get still points to the real function → network call. patch("app.get") → app.py calls the Mock.
+
 - **Strength — Parametrized tests catch edge cases without copy-paste** Testing `0`, negative numbers, empty lists, and Unicode takes 4 tuple rows instead of 4 test functions.
 - **Weakness — Over-mocking couples tests to implementation details** Prefer dependency injection and thin fakes over mocking 6 private methods.
 
@@ -5561,6 +5579,10 @@ print(timeout)   # 30
 5. **Cache** results that repeat, with `functools.lru_cache`.
 6. **Only then** use NumPy, several processes, or a compiled extension.
 
+> **Diagram:** `scan-in-loop-vs-set` — 500 orders and 10,000 banned IDs. List: each order is checked against up to 10,000 IDs → up to 5,000,000 checks. Set (built once): hash the user → one bucket → about 500 checks in all.
+
+> **Interactive animation:** `list-vs-set-loop` — rendered by the page script in the HTML version.
+
 ### Common myths
 
 1. **"Python passes by reference."** It passes the object itself. The function can change the object, but it cannot rebind your variable (§2).
@@ -5695,6 +5717,10 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
 4. **Find the repeated work.** Ask "what do I compute again and again?" and store it.
 5. **Check the edges.** Empty, one item, duplicates, negative numbers, `None`, and very large input.
 6. **Clean up.** Good names, small functions, and a test for each bug you met.
+
+> **Diagram:** `pick-data-structure` — Choose the data structure by what you do most. Find by key → dict. Have I seen this → set. Keep order and read by position → list. Add and remove at both ends → deque. Always take the smallest → heapq.
+
+> **Interactive animation:** `solve-first-repeat` — rendered by the page script in the HTML version.
 
 ### What to draw for each kind of problem
 

@@ -2393,6 +2393,455 @@ VIZ["dr-strategies"] = {
     },
 };
 
+/* ---- Topology stage used by the request-flow widgets below ----
+   boxes: [x, y, w, h, label, state, sub], edges: [x1, y1, x2, y2, state],
+   caps: [x, y, text]. */
+const topoHTML = (H, boxes, edges = [], caps = []) =>
+    svgHTML(
+        660,
+        H,
+        edges.map((e) => arrowHTML(...e)).join("") +
+            boxes.map((b) => boxHTML(...b)).join("") +
+            caps.map((c) => capHTML(...c)).join("")
+    );
+
+/* ---- 27. Organization guardrails: SCP and RCP ---- */
+
+VIZ["org-guardrails"] = {
+    title: "A request meets the organization guardrails",
+    legend: [["lg-act", "request here"], ["lg-done", "passed"], ["lg-out", "denied"], ["lg-idle", "not consulted"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            const y = 125;
+            const edge = (x1, x2, s) => [x1, y, x2, y, s || "e-idle"];
+            f.push({
+                stage: topoHTML(
+                    230,
+                    [
+                        [10, 100, 180, 50, o.who || "admin role", o.c || "n-idle", o.where || "payments-dev"],
+                        [224, 100, 116, 50, "SCP", o.scp || "n-idle", "your principals"],
+                        [374, 100, 116, 50, "RCP", o.rcp || "n-idle", "your resources"],
+                        [524, 100, 126, 50, o.svc || "AWS API", o.t || "n-idle", o.svcSub || ""],
+                    ],
+                    [edge(190, 224, o.e1), edge(340, 374, o.e2), edge(490, 524, o.e3)],
+                    [[330, 40, o.req || "no request yet"], [330, 200, o.out || ""]]
+                ),
+                note,
+            });
+        };
+        const PASS = { scp: "n-done", rcp: "n-done", e1: "e-done", e2: "e-done", e3: "e-done", t: "n-done", c: "n-act" };
+        const STOP = { c: "n-act", scp: "n-out", e1: "e-act" };
+        add({ c: "n-act" }, "A role in the <code>payments-dev</code> account has <code>AdministratorAccess</code>. The organization adds two guardrails around it. Neither one <em>grants</em> anything; they only set a maximum.");
+        add({ c: "n-act", scp: "n-act", e1: "e-act", req: "ec2:RunInstances in us-east-1" }, "The role calls <code>ec2:RunInstances</code> in <code>us-east-1</code>. Its own policy says yes, but the request must also get through the service control policy (SCP) on its OU.");
+        add({ ...STOP, req: "ec2:RunInstances in us-east-1", out: "AccessDenied: RegionFence" }, "<b>Denied.</b> The <code>RegionFence</code> statement allows only <code>eu-west-1</code> and <code>eu-central-1</code>. An explicit deny in an SCP beats <code>AdministratorAccess</code>.");
+        add({ ...STOP, req: "RunInstances in eu-west-1, IMDSv2 optional", out: "AccessDenied: RequireImdsV2" }, "The Region is now <code>eu-west-1</code>, but the launch leaves <code>HttpTokens</code> optional. A second statement, <code>RequireImdsV2</code>, denies it.");
+        add({ ...PASS, req: "RunInstances in eu-west-1, IMDSv2 required", out: "instance starts", svc: "EC2" }, "With <code>HttpTokens=required</code> no statement denies the call. The identity policy allows it, so the instance starts.");
+        add({ ...STOP, req: "cloudtrail:StopLogging", out: "AccessDenied: ProtectSecurityControls" }, "Someone with stolen admin keys tries <code>cloudtrail:StopLogging</code>. The <code>ProtectSecurityControls</code> statement stops it, so the audit trail keeps running.");
+        add({ ...PASS, req: "iam:CreateRole (handled in us-east-1)", out: "allowed", svc: "IAM" }, "<code>iam:CreateRole</code> goes to <code>us-east-1</code> because IAM is global. It still passes: <code>iam:*</code> is in the <code>NotAction</code> list, so the Region fence skips it.");
+        add({ c: "n-act", where: "management acct", scp: "n-idle", e1: "e-act", e2: "e-act", e3: "e-act", t: "n-done", req: "RunInstances in us-east-1", out: "SCP not applied: allowed", svc: "EC2" }, "The same kind of role in the <b>management account</b> is not limited at all, because SCPs do not apply there. This is why that account should run no workloads.");
+        add({ who: "outsider", where: "another org", c: "n-act", rcp: "n-out", e1: "e-act", e2: "e-act", req: "s3:GetObject on a payments-prod bucket", out: "AccessDenied: RCP", svc: "S3 bucket", svcSub: "open policy" }, "A bucket policy in <code>payments-prod</code> is wrongly open to everyone. The SCP cannot help, since the caller is not your principal. The resource control policy (RCP) denies it because <code>aws:PrincipalOrgID</code> does not match.");
+        add({ ...PASS, c: "n-done", t: "n-done", req: "every call: allowed only if nothing denies it", out: "SCP limits who you are. RCP guards what you own." }, "<b>Conclusion.</b> An SCP caps what your principals may do, and an RCP caps what anyone may do to your resources. The identity or resource policy must still grant the access.");
+        return f;
+    },
+};
+
+/* ---- 28. Ways out of a private subnet ---- */
+
+VIZ["private-egress"] = {
+    title: "How a private server reaches the outside",
+    legend: [["lg-act", "traffic now"], ["lg-done", "reached"], ["lg-out", "blocked"], ["lg-idle", "unused"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            const row = (y, a, b) => [[150, 150, 250, y, a || "e-idle"], [420, y, 500, y, b || "e-idle"]];
+            f.push({
+                stage: topoHTML(
+                    330,
+                    [
+                        [20, 125, 130, 50, "app server", o.app || "n-idle", "private subnet"],
+                        [250, 20, 170, 50, "gateway endpoint", o.gw || "n-idle", o.gwSub || ""],
+                        [500, 20, 140, 50, "S3", o.s3 || "n-idle"],
+                        [250, 125, 170, 50, "interface endpoint", o.ep || "n-idle", o.epSub || ""],
+                        [500, 125, 140, 50, "SSM", o.ssm || "n-idle"],
+                        [250, 230, 170, 50, "NAT gateway", o.nat || "n-idle", o.natSub || ""],
+                        [500, 230, 140, 50, "internet", o.net || "n-idle", "via the IGW"],
+                    ],
+                    [...row(45, o.a1, o.b1), ...row(150, o.a2, o.b2), ...row(255, o.a3, o.b3)],
+                    [[330, 322, o.foot || ""]]
+                ),
+                note,
+            });
+        };
+        add({ app: "n-act" }, "An app server in a private subnet has no public IP. Nothing on the internet can reach it, so how does it call out?");
+        add({ app: "n-act", nat: "n-act", a3: "e-act", natSub: "0.0.0.0/0 route", foot: "destination: api.example.com" }, "The app calls <code>api.example.com</code>. The private route table sends <code>0.0.0.0/0</code> to the NAT gateway.");
+        add({ app: "n-done", nat: "n-done", net: "n-done", a3: "e-done", b3: "e-done", natSub: "rewrites source IP", foot: "replies come back the same way" }, "The NAT gateway swaps the private source address for its own, the internet gateway maps that to a public IP, and the reply returns to the app. You pay per hour and about <code>$0.045</code> per GB.");
+        add({ net: "n-act", nat: "n-out", b3: "e-act", natSub: "no matching connection", foot: "new inbound connection: dropped" }, "Now someone on the internet tries to open a new connection to the app. NAT only forwards replies to connections started inside, so it is dropped.");
+        add({ app: "n-act", nat: "n-act", s3: "n-act", a3: "e-act", b3: "e-act", natSub: "20 TB a month", foot: "S3 through NAT: about $900 a month" }, "Without an endpoint, S3 traffic takes the same NAT path. At 20 TB a month that is roughly <code>$900</code> in data processing alone.");
+        add({ app: "n-done", gw: "n-done", s3: "n-done", a1: "e-done", b1: "e-done", gwSub: "free", foot: "prefix list route beats 0.0.0.0/0" }, "Add a <b>gateway endpoint</b>. It puts a more specific route to the S3 prefix list in the route table, so S3 traffic skips NAT for free. No code changes.");
+        add({ app: "n-act", ep: "n-act", a2: "e-act", epSub: "private IP (ENI)", foot: "private DNS: ssm name -> 10.x address" }, "For SSM, add an <b>interface endpoint</b>. It is a network interface in your subnet, and private DNS makes the normal service name resolve to its private IP.");
+        add({ app: "n-act", ep: "n-out", a2: "e-act", epSub: "no inbound 443", foot: "call times out, no fallback to NAT" }, "The endpoint has a security group. Without an inbound rule for TCP <code>443</code> from the app, the call just times out. DNS already points here, so it does not fall back to NAT.");
+        add({ app: "n-done", ep: "n-done", ssm: "n-done", a2: "e-done", b2: "e-done", epSub: "443 allowed", foot: "private path to SSM" }, "Allow <code>443</code> from the app's security group and the call reaches SSM without touching the internet. Price: about <code>$0.01</code> per hour per AZ plus per GB.");
+        add({ app: "n-done", gw: "n-done", s3: "n-done", ep: "n-done", ssm: "n-done", nat: "n-done", net: "n-done", a1: "e-done", b1: "e-done", a2: "e-done", b2: "e-done", a3: "e-done", b3: "e-done", foot: "three destinations, three paths" }, "<b>Conclusion.</b> Send S3 and DynamoDB through gateway endpoints, other AWS services through interface endpoints, and only real internet traffic through NAT.");
+        return f;
+    },
+};
+
+/* ---- 29. Direct Connect with VPN backup ---- */
+
+VIZ["dx-vpn-failover"] = {
+    title: "Direct Connect fails over to a VPN",
+    legend: [["lg-act", "carrying traffic"], ["lg-done", "standby, healthy"], ["lg-out", "failed"], ["lg-idle", "not built"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            f.push({
+                stage: topoHTML(
+                    250,
+                    [
+                        [10, 100, 160, 50, "data centre", "n-idle", "172.16.0.0/16"],
+                        [245, 25, 170, 50, "Direct Connect", o.dx || "n-idle", o.dxSub || "private fibre"],
+                        [245, 180, 170, 50, "Site-to-Site VPN", o.vpn || "n-idle", o.vpnSub || "over internet"],
+                        [490, 100, 160, 50, "AWS VPC", "n-idle", "10.20.0.0/16"],
+                    ],
+                    [
+                        [170, 112, 245, 50, o.d || "e-idle"], [415, 50, 490, 112, o.d || "e-idle"],
+                        [170, 138, 245, 205, o.v || "e-idle"], [415, 205, 490, 138, o.v || "e-idle"],
+                    ],
+                    [[330, 130, o.mid || ""]]
+                ),
+                note,
+            });
+        };
+        add({ dx: "n-act", d: "e-act", vpnSub: "not built", mid: "one link only" }, "The office reaches AWS over one Direct Connect circuit. Latency and bandwidth are steady, but it is a single physical link.");
+        add({ dx: "n-out", vpnSub: "not built", mid: "office is cut off" }, "If that fibre is cut and there is no backup, the office loses its connection to AWS. A new circuit takes weeks to provision.");
+        add({ dx: "n-act", d: "e-act", vpn: "n-done", v: "e-done", vpnSub: "two IPsec tunnels", mid: "backup added" }, "So add a Site-to-Site VPN. It runs as two encrypted tunnels over the public internet and costs little while idle.");
+        add({ dx: "n-done", d: "e-done", vpn: "n-done", v: "e-done", mid: "BGP: 10.20/16 on both" }, "Both connections run BGP, the routing protocol. Each side now learns the same network prefixes twice, once per path.");
+        add({ dx: "n-act", d: "e-act", vpn: "n-done", v: "e-done", mid: "preferred: DX" }, "With equal prefixes, AWS prefers Direct Connect over VPN. Set your own router to prefer it too. All traffic uses the fibre; the VPN waits.");
+        add({ dx: "n-out", d: "e-act", vpn: "n-done", v: "e-done", dxSub: "fibre cut", mid: "packets are lost" }, "The fibre is cut. For a short time the routers still think the path is there, so packets sent down it are lost.");
+        add({ dx: "n-out", vpn: "n-done", v: "e-done", dxSub: "BGP session down", mid: "DX routes withdrawn" }, "BGP notices the neighbour is gone and removes the Direct Connect routes. This can take up to about 90 seconds; with BFD (fast failure detection) it takes about a second.");
+        add({ dx: "n-out", vpn: "n-act", v: "e-act", dxSub: "down", mid: "traffic now on VPN" }, "Only the VPN routes are left, so traffic moves to the tunnels on its own. No one changes a route table by hand.");
+        add({ dx: "n-out", vpn: "n-act", v: "e-act", dxSub: "down", vpnSub: "1.25 Gbps / tunnel", mid: "slower, but up" }, "The backup is weaker: by default <code>1.25 Gbps</code> per tunnel, with internet latency. If the fibre carried 10 Gbps, decide in advance which traffic matters most.");
+        add({ dx: "n-act", d: "e-act", vpn: "n-done", v: "e-done", dxSub: "repaired", mid: "preferred: DX again" }, "<b>Conclusion.</b> When the fibre returns, BGP restores its routes and traffic moves back. Direct Connect for steady performance, VPN so that one cut cable is not an outage.");
+        return f;
+    },
+};
+
+/* ---- 30. EFS shared by many machines ---- */
+
+VIZ["efs-shared-folder"] = {
+    title: "One EFS folder, many machines",
+    legend: [["lg-act", "working"], ["lg-done", "in sync"], ["lg-out", "slow"], ["lg-idle", "not involved"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            f.push({
+                stage: topoHTML(
+                    270,
+                    [
+                        [20, 30, 160, 50, "web A", o.a || "n-idle", o.aSub || "AZ a"],
+                        [20, 110, 160, 50, "web B", o.b || "n-idle", "AZ b"],
+                        [20, 190, 160, 50, "web C", o.c || "n-idle", o.cSub || "not started"],
+                        [430, 100, 200, 70, "EFS /shared", o.fs || "n-idle", o.files || "empty"],
+                    ],
+                    [
+                        [180, 55, 430, 112, o.ea || "e-idle"],
+                        [180, 135, 430, 135, o.eb || "e-idle"],
+                        [180, 215, 430, 158, o.ec || "e-idle"],
+                    ],
+                    [[330, 258, o.foot || ""]]
+                ),
+                note,
+            });
+        };
+        const AB = { a: "n-done", b: "n-done", fs: "n-done", ea: "e-done", eb: "e-done" };
+        add({ a: "n-act", b: "n-act" }, "Two web servers in different AZs must see the same uploaded files. An EBS disk lives in one AZ and normally serves one machine.");
+        add({ ...AB, foot: "both mount over NFS" }, "Both servers mount one EFS file system over NFS. To the app it is an ordinary folder, <code>/shared</code>.");
+        add({ ...AB, a: "n-act", ea: "e-act", files: "photo.jpg", foot: "A writes photo.jpg" }, "A user uploads <code>photo.jpg</code> and server A saves it into the folder. EFS stores it across several AZs.");
+        add({ ...AB, b: "n-act", eb: "e-act", files: "photo.jpg", foot: "B reads the same file" }, "The next request lands on server B, which opens the same path and reads the file. There is no copy step.");
+        add({ ...AB, c: "n-act", cSub: "scaled out", ec: "e-act", files: "photo.jpg", foot: "C mounts and sees it at once" }, "Auto Scaling adds server C. It mounts the folder and sees every file at once. The file system also grows by itself as data arrives.");
+        add({ a: "n-act", aSub: "starting app", ea: "e-act", fs: "n-act", files: "10,000 code files", foot: "one network round trip per file operation" }, "Now put the application code there too. At start-up, server A opens 10,000 small files, and each file operation is a network round trip.");
+        add({ a: "n-out", aSub: "still loading", ea: "e-act", fs: "n-out", files: "10,000 code files", foot: "10,000 x 1 ms = 10 s of waiting" }, "Say one round trip takes 1 ms. 10,000 of them are at least 10 seconds of waiting. A local disk would be far faster.");
+        add({ ...AB, aSub: "code on local disk", files: "uploads only", foot: "share data, not code" }, "Put the code in the machine image or container image, on local disk. Keep only the shared <em>data</em> on EFS.");
+        add({ ...AB, c: "n-done", cSub: "scaled out", ec: "e-done", files: "uploads only", foot: "many writers, one folder" }, "<b>Conclusion.</b> Use EFS when many Linux machines must share files. Expect network latency on each operation, so do not load thousands of code files from it.");
+        return f;
+    },
+};
+
+/* ---- 31. Cache-aside and the expiry rush ---- */
+
+VIZ["cache-aside-lock"] = {
+    title: "Cache-aside: miss, hit, change and rush",
+    legend: [["lg-act", "working"], ["lg-done", "fresh data"], ["lg-out", "overloaded"], ["lg-idle", "not used"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            f.push({
+                stage: topoHTML(
+                    280,
+                    [
+                        [20, 115, 160, 50, o.who || "request 1", o.app || "n-idle", "GET product 42"],
+                        [380, 30, 230, 56, "cache", o.cache || "n-idle", o.key || "empty"],
+                        [380, 195, 230, 56, "database", o.db || "n-idle", o.row || "price = 20"],
+                    ],
+                    [
+                        [180, 128, 380, 60, o.c || "e-idle"],
+                        [180, 152, 380, 222, o.d || "e-idle"],
+                    ],
+                    [[330, 272, o.foot || ""]]
+                ),
+                note,
+            });
+        };
+        add({ app: "n-act" }, "The cache is empty and the database holds the price of product 42, which is <code>20</code>. With cache-aside, the application manages both.");
+        add({ app: "n-act", cache: "n-act", c: "e-act", key: "not found", foot: "miss" }, "Request 1 asks the cache first. The key is not there: a <b>miss</b>.");
+        add({ app: "n-act", db: "n-act", d: "e-act", foot: "read from the database" }, "The application reads the database and gets <code>price = 20</code>.");
+        add({ app: "n-done", cache: "n-done", c: "e-done", key: "20, TTL 317 s", foot: "TTL = 300 s + random extra" }, "It writes the value into the cache with a time to live (TTL). The random extra stops many keys from expiring together.");
+        add({ who: "request 2", app: "n-done", cache: "n-done", c: "e-done", key: "20, TTL 240 s", foot: "hit: about 1 ms" }, "Request 2 finds the key: a <b>hit</b>. The database is not touched at all.");
+        add({ who: "price update", app: "n-act", db: "n-done", cache: "n-act", c: "e-act", d: "e-act", row: "price = 25", key: "key deleted", foot: "write the database, then delete the key" }, "The price changes to <code>25</code>. The application updates the database and deletes the cached key. If the delete is ever missed, the TTL still limits how long the old value lives.");
+        add({ who: "1000 requests", app: "n-act", cache: "n-act", db: "n-out", c: "e-act", d: "e-act", row: "1000 same reads", foot: "thundering herd" }, "A popular key is gone and 1000 requests arrive together. All miss and all hit the database at once: a <b>thundering herd</b>.");
+        add({ who: "1 of 1000", app: "n-act", cache: "n-act", db: "n-act", c: "e-act", d: "e-act", row: "1 read", key: "lock:42 taken", foot: "only the lock holder reads" }, "The fix is a short per-key lock. One request takes it and reads the database. The other 999 wait a moment.");
+        add({ who: "999 waiting", app: "n-done", cache: "n-done", c: "e-done", row: "price = 25", key: "25, TTL 342 s", foot: "they retry the cache and hit" }, "The lock holder fills the cache with <code>25</code> and releases the lock. The waiting requests try again and get a hit.");
+        add({ who: "any request", app: "n-done", cache: "n-done", db: "n-done", c: "e-done", row: "price = 25", key: "25, with TTL", foot: "read cache, fall back to database" }, "<b>Conclusion.</b> Read the cache, fill it on a miss, delete on change, always set a TTL, and protect hot keys with a lock.");
+        return f;
+    },
+};
+
+/* ---- 32. A request through API Gateway ---- */
+
+VIZ["api-request-pipeline"] = {
+    title: "One request through API Gateway",
+    legend: [["lg-act", "request here"], ["lg-done", "passed"], ["lg-out", "rejected"], ["lg-idle", "not reached"]],
+    build() {
+        const f = [];
+        /* at = index of the last box reached (0 = client); bad = it rejected there */
+        const add = (o, note) => {
+            const names = ["client", "authorizer", "throttle", "validator", o.back || "Lambda"];
+            const boxes = names.map((n, i) => {
+                const state = i > o.at ? "n-idle" : i < o.at ? "n-done" : o.bad ? "n-out" : "n-act";
+                return [8 + i * 132, 75, 116, 50, n, state];
+            });
+            const edges = [0, 1, 2, 3].map((i) => [124 + i * 132, 100, 140 + i * 132, 100, i < o.at ? "e-done" : "e-idle"]);
+            f.push({
+                stage: topoHTML(190, boxes, edges, [[330, 35, o.req], [330, 170, o.res || ""]]),
+                note,
+            });
+        };
+        add({ at: 0, req: "POST /orders" }, "A client sends <code>POST /orders</code> to a REST API. API Gateway runs several checks before any of your code runs.");
+        add({ at: 1, bad: true, req: "POST /orders, no token", res: "401 Unauthorized" }, "There is no token. The authorizer rejects the call with <code>401</code>, and Lambda is never invoked.");
+        add({ at: 2, req: "POST /orders, valid token", res: "identity confirmed" }, "With a valid token the authorizer passes it on. Next comes the rate limit for this client.");
+        add({ at: 2, bad: true, req: "500 requests/s, limit 100/s", res: "429 Too Many Requests" }, "The client floods the API. Requests over the limit get <code>429</code> at the gateway, which shields the backend.");
+        add({ at: 3, bad: true, req: "body without \"quantity\"", res: "400 Bad Request" }, "A request within the limit has a broken body. JSON schema validation rejects it with <code>400</code>.");
+        add({ at: 4, req: "valid token, under limit, valid body", res: "201 Created" }, "A good request passes every check and reaches Lambda, which creates the order.");
+        add({ at: 4, bad: true, req: "a report that takes 45 s", res: "504 after 29 s" }, "A slow job hits the default integration timeout of <code>29</code> seconds. The client gets <code>504</code>, even though the function may still be running.");
+        add({ at: 4, back: "SQS queue", req: "POST /reports", res: "202 Accepted + status URL" }, "For long work, let the gateway put a message straight onto an SQS queue, with no Lambda in between, and answer <code>202</code> with a status URL.");
+        add({ at: 0, req: "GET /reports/7", res: "status: done" }, "A worker processes the queue in its own time. The client asks the status URL until the report is ready.");
+        add({ at: 4, req: "auth, limit, validate, then backend", res: "bad calls stop early" }, "<b>Conclusion.</b> The gateway rejects bad calls before they cost backend work. Keep requests short, and queue anything long.");
+        return f;
+    },
+};
+
+/* ---- 33. The order workflow in Step Functions ---- */
+
+VIZ["order-workflow-run"] = {
+    title: "Two runs of the order workflow: success and compensation",
+    legend: [["lg-act", "running"], ["lg-done", "succeeded"], ["lg-out", "failed"], ["lg-idle", "not reached"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            f.push({
+                stage: topoHTML(
+                    260,
+                    [
+                        [10, 50, 180, 50, "ReserveStock", o.r || "n-idle", o.stock || "stock = 5"],
+                        [240, 50, 180, 50, "ChargeCard", o.c || "n-idle", o.cSub || ""],
+                        [470, 50, 180, 50, "ShipInParallel", o.s || "n-idle", o.sSub || "warehouse + e-mail"],
+                        [240, 170, 180, 50, "ReleaseStock", o.u || "n-idle", "undo the reserve"],
+                        [10, 170, 180, 50, "FailOrder", o.x || "n-idle", "end as Failed"],
+                    ],
+                    [
+                        [190, 75, 240, 75, o.e1 || "e-idle"],
+                        [420, 75, 470, 75, o.e2 || "e-idle"],
+                        [330, 119, 330, 170, o.e3 || "e-idle"],
+                        [240, 195, 190, 195, o.e4 || "e-idle"],
+                    ],
+                    [[330, 24, o.data || ""], [560, 200, o.side || ""]]
+                ),
+                note,
+            });
+        };
+        const R = { r: "n-done", e1: "e-done", stock: "stock = 4" };
+        add({ r: "n-act", data: "input: { sku }" }, "An execution starts at <code>ReserveStock</code> with the order as its input. There are <code>5</code> items in stock.");
+        add({ r: "n-out", data: "DynamoDB.ThrottlingException", side: "attempt 1 of up to 4 retries" }, "DynamoDB throttles the update. The task has a <code>Retry</code> block for this error, so the execution does not fail.");
+        add({ ...R, r: "n-done", data: "ResultPath: null keeps { sku }", side: "waited up to 1 s, then ok" }, "After a random wait of up to <code>1 s</code> (full jitter) the retry works and stock becomes <code>4</code>. <code>ResultPath: null</code> throws the answer away and keeps the order.");
+        add({ ...R, c: "n-act", data: "input: { sku }", e2: "e-idle" }, "<code>ChargeCard</code> calls the <code>charge</code> Lambda function. The workflow records every finished step, so it knows exactly how far the order got.");
+        add({ ...R, c: "n-done", s: "n-act", e2: "e-act", data: "{ sku, payment }", cSub: "charged" }, "The charge works and <code>ResultPath</code> adds it as <code>$.payment</code>. <code>ShipInParallel</code> now tells the warehouse and sends the e-mail at the same time.");
+        add({ ...R, c: "n-done", s: "n-done", e2: "e-done", data: "execution SUCCEEDED", cSub: "charged", sSub: "both branches done" }, "Both branches finish, so the execution succeeds. Now follow a second order where the card is declined.");
+        add({ ...R, c: "n-out", e3: "e-act", u: "n-act", stock: "stock = 3", cSub: "declined", data: "Catch: { sku, error }" }, "Second run: stock went from <code>4</code> to <code>3</code>, then the charge fails. <code>Catch</code> saves the error as <code>$.error</code> and jumps to <code>ReleaseStock</code>.");
+        add({ ...R, c: "n-out", u: "n-done", x: "n-out", e3: "e-done", e4: "e-act", stock: "stock = 4", cSub: "declined", data: "execution FAILED: OrderFailed" }, "<code>ReleaseStock</code> puts the item back (<code>4</code> again). <code>FailOrder</code> then ends the run with the error <code>OrderFailed</code>. Nothing is left half done.");
+        add({ ...R, c: "n-done", s: "n-out", e2: "e-done", cSub: "charged", sSub: "a branch fails", data: "no Catch here", side: "money taken, order failed" }, "Look for the gap: <code>ShipInParallel</code> has no <code>Catch</code>. If a branch fails there, the card stays charged. Add a <code>Catch</code> that refunds and then releases the stock.");
+        add({ ...R, c: "n-done", s: "n-done", e2: "e-done", cSub: "charged", u: "n-idle", data: "every step: retry, then undo" }, "<b>Conclusion.</b> <code>Retry</code> handles short faults. <code>Catch</code> runs the undo steps for real failures. Give every step that changes something both.");
+        return f;
+    },
+};
+
+/* ---- 34. Readers of one shard ---- */
+
+VIZ["stream-checkpoints"] = {
+    title: "Two consumers read one shard at their own pace",
+    legend: [["lg-act", "being read"], ["lg-done", "already read"], ["lg-out", "expired"], ["lg-idle", "not read yet"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            const count = o.n;
+            const state = (i, pos, act) => (i < (o.gone || 0) ? "n-out" : act && act.includes(i) ? "n-act" : i < pos ? "n-done" : "n-idle");
+            let s = "";
+            const row = (y, name, pos, act) => {
+                s += capHTML(10, y + 24, name, "start");
+                for (let i = 0; i < count; i += 1) s += boxHTML(140 + i * 62, y, 52, 38, `r${i}`, state(i, pos, act));
+                s += capHTML(140, y + 56, `checkpoint: next = r${pos}`, "start");
+            };
+            row(36, "billing", o.b, o.ba);
+            row(130, "analytics", o.a, o.aa);
+            s += capHTML(330, 18, o.cap) + capHTML(330, 222, o.foot || "");
+            f.push({ stage: svgHTML(660, 236, s), note });
+        };
+        add({ n: 3, b: 0, a: 0, cap: "one shard, records in order" }, "A producer has written <code>r0</code>, <code>r1</code> and <code>r2</code> to one shard. Two consumers read it. Both rows show the <b>same records</b>, not copies.");
+        add({ n: 3, b: 0, a: 0, ba: [0, 1, 2], cap: "billing reads r0 to r2" }, "Billing reads all three records. Reading does not remove anything from the shard.");
+        add({ n: 3, b: 3, a: 1, aa: [0], cap: "analytics is slower" }, "Billing saves its position: next is <code>r3</code>. Analytics is slower and has only handled <code>r0</code>, so its position is <code>r1</code>.");
+        add({ n: 6, b: 3, a: 1, cap: "producer appends r3, r4, r5", foot: "new records go to the end" }, "The producer adds three more records. They join the end of the log. A slow consumer does not slow down the producer.");
+        add({ n: 6, b: 6, a: 4, ba: [3, 4, 5], aa: [1, 2, 3], cap: "each consumer moves on its own" }, "Billing handles <code>r3</code> to <code>r5</code> and moves to <code>r6</code>. Analytics is now at <code>r4</code>. Neither one waits for the other.");
+        add({ n: 6, b: 6, a: 4, cap: "billing finds a bug", foot: "r2, r3, r4, r5 were handled wrongly" }, "Billing finds a bug that damaged every record from <code>r2</code> on. In a queue these messages would already be deleted.");
+        add({ n: 6, b: 2, a: 4, cap: "rewind billing to r2" }, "After the fix, billing sets its checkpoint <b>back</b> to <code>r2</code>. The records are still there. Analytics is not touched.");
+        add({ n: 6, b: 6, a: 4, ba: [2, 3, 4, 5], cap: "replay" }, "Billing reads <code>r2</code> to <code>r5</code> again. A replay repeats work, so writes must be safe to run twice.");
+        add({ n: 6, b: 6, a: 4, gone: 2, cap: "retention time passes", foot: "r0 and r1 expire by age, not because they were read" }, "Records leave only when the retention time ends (1 to 365 days). A consumer that is slower than the retention time loses data.");
+        add({ n: 6, b: 6, a: 6, aa: [4, 5], gone: 2, cap: "everyone is caught up" }, "<b>Conclusion.</b> A stream keeps the records. Each consumer keeps only its position, so many teams can read, and rewind, without affecting each other.");
+        return f;
+    },
+};
+
+/* ---- 35. Partition pruning in Athena ---- */
+
+VIZ["athena-partition-pruning"] = {
+    title: "How much data does one Athena query read?",
+    legend: [["lg-act", "being read"], ["lg-done", "result"], ["lg-out", "read for nothing"], ["lg-idle", "skipped"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            const names = ["dt=12-27 / part-0001", "dt=12-27 / part-0002", "dt=12-28 / part-0001"];
+            let s = boxHTML(10, 20, 150, 44, "SQL query", o.q || "n-idle") + boxHTML(10, 110, 150, 44, "Glue catalog", o.g || "n-idle", "partitions, columns");
+            names.forEach((n, i) => {
+                s += boxHTML(240, 20 + i * 62, 220, 44, n, (o.files || [])[i] || "n-idle", (o.subs || [])[i] || "256 MB");
+            });
+            s += arrowHTML(85, 64, 85, 110, o.e1 || "e-idle") + arrowHTML(160, 42, 240, 42, o.e2 || "e-idle");
+            s += boxHTML(500, 82, 150, 44, o.read || "0 MB", o.res || "n-idle", "data scanned");
+            s += capHTML(330, 222, o.sql || "");
+            f.push({ stage: svgHTML(660, 236, s), note });
+        };
+        const three = (x) => [x, x, x];
+        add({}, "The table has two days of data in three Parquet files of <code>256 MB</code> (<code>768 MB</code> in total). Say each file has 4 columns of equal size.");
+        add({ q: "n-act", g: "n-act", e1: "e-act", sql: "SELECT sum(amount) ... WHERE dt = DATE '2026-12-28'" }, "A query arrives. Athena first asks the Glue Data Catalog for the columns and partitions. No file is read yet.");
+        add({ q: "n-act", g: "n-done", e1: "e-done", files: ["n-idle", "n-idle", "n-cmp"], sql: "WHERE dt = DATE '2026-12-28'" }, "The filter is on the partition column <code>dt</code>. Athena can skip both files of 27 December without opening them.");
+        add({ q: "n-act", e2: "e-act", files: ["n-idle", "n-idle", "n-act"], subs: ["skipped", "skipped", "1 column of 4"], read: "64 MB", sql: "read only the amount column" }, "It reads one file, and Parquet lets it read only the <code>amount</code> column: <code>256 / 4 = 64 MB</code>.");
+        add({ q: "n-done", e2: "e-done", files: ["n-idle", "n-idle", "n-done"], subs: ["skipped", "skipped", "64 MB read"], read: "64 MB", res: "n-done", sql: "answer returned, billed for 64 MB" }, "The query scanned <code>64 MB</code> of <code>768 MB</code>. Athena bills by data scanned, so this is also the cheap query.");
+        add({ q: "n-act", g: "n-out", e1: "e-act", sql: "WHERE date(event_time) = DATE '2026-12-28'" }, "Now the same question filters on <code>event_time</code>. The catalog does not know how that column relates to <code>dt</code>, so it cannot skip any file.");
+        add({ q: "n-out", e2: "e-act", files: three("n-out"), subs: three("2 columns of 4"), read: "384 MB", res: "n-out", sql: "all files opened to check event_time" }, "All three files are read, now two columns each: <code>3 x 128 = 384 MB</code>. Same answer, <b>6 times</b> the data.");
+        add({ q: "n-out", e2: "e-act", files: three("n-out"), subs: three("all 4 columns"), read: "768 MB", res: "n-out", sql: "SELECT * with no filter" }, "The worst case is <code>SELECT *</code> with no filter: every column of every file, <code>768 MB</code>. A workgroup scan limit stops such queries on big tables.");
+        add({ q: "n-done", g: "n-done", e1: "e-done", e2: "e-done", files: ["n-idle", "n-idle", "n-done"], subs: ["skipped", "skipped", "2 columns read"], read: "128 MB", res: "n-done", sql: "Iceberg table: WHERE date(event_time) = ..." }, "An Iceberg table partitioned by day of <code>event_time</code> knows that relation. It skips the old files by itself and reads <code>128 MB</code>.");
+        add({ q: "n-done", g: "n-done", files: ["n-idle", "n-idle", "n-done"], subs: ["skipped", "skipped", "needed data only"], read: "less", res: "n-done", sql: "partitions, columns, sensible file size" }, "<b>Conclusion.</b> Filter on the partition column and ask only for the columns you need. Data you skip is time and money you save.");
+        return f;
+    },
+};
+
+/* ---- 36. A canary release with an alarm ---- */
+
+VIZ["canary-release"] = {
+    title: "A canary release that rolls back, then succeeds",
+    legend: [["lg-act", "new version on trial"], ["lg-done", "healthy"], ["lg-out", "failing"], ["lg-idle", "no traffic"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            f.push({
+                stage: topoHTML(
+                    250,
+                    [
+                        [10, 90, 140, 50, "users", "n-idle", "all requests"],
+                        [260, 20, 180, 50, "version 1", o.v1 || "n-done", o.v1Sub || "current"],
+                        [260, 160, 180, 50, o.name || "version 2", o.v2 || "n-idle", o.v2Sub || "not built"],
+                        [500, 90, 150, 50, "alarm", o.al || "n-idle", o.alSub || "errors > 1%"],
+                    ],
+                    [
+                        [150, 105, 260, 45, o.e1 || "e-done"],
+                        [150, 125, 260, 185, o.e2 || "e-idle"],
+                        [440, 185, 500, 130, o.e3 || "e-idle"],
+                    ],
+                    [[190, 50, o.p1 || "100%"], [190, 188, o.p2 || "0%"], [330, 244, o.foot || ""]]
+                ),
+                note,
+            });
+        };
+        add({}, "Version 1 serves all traffic. A new commit is pushed, and we want to release it without risking every user.");
+        add({ v2: "n-cmp", v2Sub: "digest sha256:ab1", foot: "build once, keep the digest" }, "The pipeline builds the artefact <b>once</b> and records its digest. Staging and production run exactly this digest.");
+        add({ v2: "n-act", v2Sub: "smoke test", foot: "tested before any user traffic" }, "Version 2 is deployed but gets <code>0%</code> of the traffic. A pre-traffic test checks that it starts and answers.");
+        add({ v2: "n-act", v2Sub: "canary", p1: "95%", p2: "5%", e2: "e-act", e3: "e-act", al: "n-act", alSub: "watching v2", foot: "wait 5 minutes" }, "The test passes, so <code>5%</code> of requests go to version 2. An alarm watches the error rate of <b>version 2 only</b>.");
+        add({ v2: "n-out", v2Sub: "4% errors", p1: "95%", p2: "5%", e2: "e-act", e3: "e-act", al: "n-out", alSub: "ALARM", foot: "4% of 5% is only 0.2% of all requests" }, "Version 2 fails on <code>4%</code> of its requests. The alarm fires. An alarm on the whole service would see only <code>0.2%</code> and stay quiet.");
+        add({ v2: "n-idle", v2Sub: "stopped", al: "n-done", alSub: "rolled back", foot: "automatic rollback, no rebuild" }, "Traffic returns to <code>100%</code> on version 1 automatically. Only a small share of users saw errors, and only for a short time.");
+        add({ name: "version 2 fixed", v2: "n-act", v2Sub: "new digest, tested", foot: "fix, build, test again" }, "The bug is fixed in a new commit. It gets its own digest and goes through the same build and test steps.");
+        add({ name: "version 2 fixed", v2: "n-act", v2Sub: "0.3% errors", p1: "95%", p2: "5%", e2: "e-act", e3: "e-act", al: "n-done", alSub: "stays OK", foot: "enough requests to judge" }, "The canary runs again. Its error rate is <code>0.3%</code>, under the limit for the whole waiting time. Low traffic would need a longer wait.");
+        add({ name: "version 2 fixed", v2: "n-done", v2Sub: "current", v1: "n-idle", v1Sub: "kept for rollback", p1: "0%", p2: "100%", e1: "e-idle", e2: "e-done", al: "n-done", alSub: "OK" }, "All traffic moves to the fixed version. Version 1 is kept, so going back is one step.");
+        add({ name: "version 2 fixed", v2: "n-done", v2Sub: "current", v1: "n-idle", v1Sub: "kept for rollback", p1: "0%", p2: "100%", e1: "e-idle", e2: "e-done", e3: "e-done", al: "n-done", alSub: "on guard", foot: "build once, try small, let the alarm decide" }, "<b>Conclusion.</b> Give the new version a little traffic, judge it on its own metrics, and roll back automatically. A bad release then hurts few users.");
+        return f;
+    },
+};
+
+/* ---- 37. How much to commit in a Savings Plan ---- */
+
+VIZ["savings-commit-hours"] = {
+    title: "Trying commitment levels against one day of usage",
+    legend: [["lg-done", "covered by the plan"], ["lg-act", "paid On-Demand"], ["lg-out", "paid but not used"]],
+    build() {
+        const HOURS = [6, 6, 6, 6, 6, 7, 8, 10, 14, 16, 18, 18, 17, 18, 18, 17, 16, 14, 12, 10, 9, 8, 7, 6];
+        const DISCOUNT = 0.28;
+        const BASE = 200;
+        const U = 9;
+        const f = [];
+        const add = (cover, note, caption, preview, hours = HOURS) => {
+            let s = "";
+            let over = 0;
+            let idle = 0;
+            hours.forEach((h, i) => {
+                const x = 14 + i * 26;
+                const applied = preview ? 0 : cover;
+                const used = Math.min(h, applied);
+                const extra = Math.max(0, h - applied);
+                const lost = Math.max(0, applied - h);
+                over += extra;
+                idle += lost;
+                if (used) s += `<rect x="${x}" y="${BASE - used * U}" width="22" height="${used * U}" class="n-done"/>`;
+                if (extra) s += `<rect x="${x}" y="${BASE - h * U}" width="22" height="${extra * U}" class="n-act"/>`;
+                if (lost) s += `<rect x="${x}" y="${BASE - cover * U}" width="22" height="${lost * U}" class="n-out"/>`;
+                if (i % 4 === 0) s += capHTML(x + 11, BASE + 16, `${i}h`);
+            });
+            if (cover) s += arrowHTML(10, BASE - cover * U, 646, BASE - cover * U, "e-idle");
+            const total = 24 * cover * (1 - DISCOUNT) + over;
+            s += capHTML(330, 18, caption || `plan covers $${cover}/h: total $${total.toFixed(0)} per day`);
+            s += capHTML(330, 238, preview ? "not applied yet" : `On-Demand part $${over} | unused plan hours worth $${idle}`);
+            f.push({ stage: svgHTML(660, 250, s), note });
+        };
+        add(0, "One normal day, as On-Demand dollars per hour: <code>$6</code> at night, <code>$18</code> at the peak. With no plan the day costs <code>$273</code>.", "no plan: $273 per day");
+        add(6, "Cover <code>$6/h</code>, the quietest level. With a 28% discount you pay <code>$4.32</code> every hour, used or not.", "a line at $6/h", true);
+        add(6, "Every hour uses at least <code>$6</code>, so nothing is wasted. The day costs <code>$233</code>, which saves <b>15%</b>.");
+        add(10, "Cover <code>$10/h</code>. The daytime is covered better, but the red parts at night would be paid for and not used.", "a line at $10/h", true);
+        add(10, "The waste outweighs the extra discount: <code>$241</code> per day, a saving of only <b>12%</b>.");
+        add(14, "Cover <code>$14/h</code>. More hours now fall below the line, and the unused part keeps growing: <code>$268</code>, only <b>2%</b> saved.");
+        add(18, "Cover the peak, <code>$18/h</code>. The day costs <code>$311</code>, which is <b>14% more</b> than buying no plan at all.");
+        add(8, "Try between the two best points: <code>$8/h</code> costs <code>$233</code>. It saves about the same as <code>$6/h</code>, so take the smaller commitment.");
+        add(6, "Turn things off and right-size first. If the night load drops later, a plan sized for today turns into waste.", "night load cut to $3/h: a $6 plan now wastes money", false, HOURS.map((h) => (h <= 7 ? 3 : h)));
+        add(6, "<b>Conclusion.</b> Commit near the level that is almost always used, not the average or the peak. Buy in small steps.", "$6/h: $233 per day, 15% saved");
+        return f;
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

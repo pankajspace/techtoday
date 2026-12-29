@@ -656,6 +656,152 @@
                 bar(152, "14.4", "1.44%", 30, "about 50 hours", "r", "page: 2% gone in 1 hour") +
                 bar(206, "1000", "100%", 3, "43 minutes", "r", "everything is failing");
         }, "Alert on how fast the budget burns, not on CPU: burn rate = error ratio / (1 - SLO)", "a"),
+
+        /* ---- Topic 30: architecture styles */
+        "services-vs-distributed-monolith": diagram("Services Are Independent Only If Their Data Is Separate Too", 300, () => {
+            const names = ["Orders", "Billing", "Shipping"];
+            return panel(16, 14, 220, 226, "Modular monolith", "b") + mid(126, 62, "one deploy, strict borders", "") +
+                names.map((n, i) => card(40, 76 + i * 46, 108, 32, n, "b") + arr(148, 92 + i * 46, 166, 92 + i * 46, "b") + card(170, 76 + i * 46, 54, 32, "table", "b", 9.6)).join("") +
+                mid(126, 228, "each module: own tables", "b") +
+                panel(250, 14, 220, 226, "Microservices", "g") + mid(360, 62, "one deploy per service", "") +
+                names.map((n, i) => card(270, 76 + i * 46, 100, 32, n, "g") + arr(370, 92 + i * 46, 396, 92 + i * 46, "g") + card(400, 76 + i * 46, 54, 32, "DB", "g", 10)).join("") +
+                mid(360, 228, "release one alone: yes", "g") +
+                panel(484, 14, 220, 226, "Distributed monolith", "r") + mid(594, 62, "many services, one database", "") +
+                names.map((n, i) => card(500, 76 + i * 46, 96, 32, n, "r") + arr(596, 92 + i * 46, 630, 134 + i * 4, "r")).join("") +
+                card2(634, 114, 60, 48, "1 DB", "shared", "r") +
+                mid(594, 228, "released together", "r");
+        }, "Network cost without independence is the worst of both: split data when you split services", "a"),
+
+        /* ---- Topic 31: trust borders */
+        "trust-borders-one-request": diagram("Every Trust Border Asks Again: Who Is Calling, and May They Do This?", 290, () => {
+            const step = (x, title, sub, l1, l2, k) => card2(x, 56, 138, 50, title, sub, k) + mid(x + 69, 132, l1, "w") + mid(x + 69, 148, l2, "");
+            const border = (x) => seg(x, 30, x, 172, "r", "5 4");
+            return mid(360, 22, "one request: GET /invoices/124 from a user of tenant acme", "a") +
+                step(16, "Internet", "trusted: nothing", "anyone can send", "anything", "s") +
+                step(202, "Edge", "TLS, WAF, limits", "token valid?", "tenant = acme", "a") +
+                step(388, "Service", "checks the object", "is invoice 124", "yours to read?", "p") +
+                step(574, "Data", "row-level security", "returns acme rows", "only", "g") +
+                [154, 340, 526].map((x) => arr(x, 81, x + 44, 81, "a") + border(x + 24)).join("") +
+                mid(360, 194, "authentication at the edge", "a") + mid(360, 212, "authorisation on every access to data, with least-privilege accounts and encryption", "") +
+                mid(360, 230, "invoice 124 belongs to globex? the answer is: refused", "r");
+        }, "Being inside the private network proves nothing: check identity and permission at each border", "a"),
+
+        /* ---- Topic 32: compatibility during a deploy */
+        "rolling-deploy-compatibility": diagram("During a Deploy, Old and New Code Must Read Each Other's Data", 290, () =>
+            panel(16, 14, 336, 222, "Backward: new reads old", "b") +
+            card2(36, 62, 118, 46, "v1 server", "old code writes", "s") + arr(154, 85, 210, 85, "b") + card2(214, 62, 118, 46, "v2 server", "new code reads", "b") +
+            card(36, 126, 296, 30, '{ "name": "Asha" }', "b") + arr(184, 156, 184, 174, "p") +
+            card(36, 178, 296, 30, 'name "Asha", tier "free" (default)', "g") + mid(184, 226, "a missing field gets a default", "g") +
+            panel(368, 14, 336, 222, "Forward: old reads new", "a") +
+            card2(388, 62, 118, 46, "v2 server", "new code writes", "a") + arr(506, 85, 562, 85, "a") + card2(566, 62, 118, 46, "v1 server", "old code reads", "s") +
+            card(388, 126, 296, 30, '{ "name": "Asha", "tier": "pro" }', "a") + arr(536, 156, 536, 174, "p") +
+            card(388, 178, 296, 30, 'name "Asha" (tier ignored)', "g") + mid(536, 226, "an unknown field is ignored", "g"),
+        "Rolling deploys and rollbacks need both directions, so each step only adds, never renames", "a"),
+
+        /* ---- Topic 33: match the purchase to the load shape */
+        "commit-base-on-demand-peak": diagram("Commit to the Load That Never Stops, Rent the Peak by the Hour", 320, () => {
+            const X = (h) => 70 + h * 18, Y = (n) => 232 - n * 1.8;
+            return note(20, 32, "servers", "", "start", 10) +
+                [[0, "0"], [40, "40"], [100, "100"]].map(([n, s]) => note(56, Y(n) + 4, s, "", "end")).join("") +
+                box(X(0), Y(40), 432, 72, "b", 3) + box(X(12), Y(100), 216, 108, "a", 3) +
+                mid(X(12), Y(20) - 2, "committed base: 40 servers, all 24 h", "w", 11) + mid(X(12), Y(20) + 16, "40 x 24 x $0.60 = $576", "b") +
+                mid(X(18), Y(70) - 2, "on demand: +60", "w", 11) + mid(X(18), Y(70) + 16, "60 x 12 x $1 = $720", "a") +
+                mid(X(6), 250, "night, 12 h", "") + mid(X(18), 250, "day, 12 h", "") +
+                card2(530, 80, 170, 50, "$1,296 per day", "base + peak", "g") + card2(530, 148, 170, 50, "$1,680 per day", "all on demand", "r");
+        }, "A commitment pays off only above 60% busy (0.60 / 1.00); stoppable work: interruptible", "a"),
+
+        /* ---- Topic 55: recognise the kind of difficulty */
+        "difficulty-from-signal": diagram("Name the Difficulty First: Each Signal Points to a First Move", 350, () => {
+            const row = (x, i, signal, name, move, k) => {
+                const y = 40 + i * 64;
+                return box(x, y, 336, 54, k, 8) + note(x + 12, y + 17, signal, "", "start", 10) + note(x + 12, y + 33, name, k, "start", 11.4) + note(x + 12, y + 47, move, "w", "start", 9.6);
+            };
+            return mid(360, 24, "what does the question sound like?", "w", 11) +
+                row(16, 0, "“millions of readers”", "1. Read-heavy", "cache, CDN, read replicas", "b") +
+                row(16, 1, "events, clicks, sensors", "2. Write-heavy", "log in front, batch, partition", "b") +
+                row(16, 2, "one action, many receivers", "3. Fan-out", "do the work on the smaller side", "p") +
+                row(16, 3, "“the last seat”", "4. Contention", "one atomic conditional write", "a") +
+                row(368, 0, "money, “exactly once”", "5. Must not be wrong", "idempotency key, ledger, outbox", "r") +
+                row(368, 1, "“instantly”, presence", "6. Real time", "WebSocket or SSE, sequence numbers", "a") +
+                row(368, 2, "video, files, long jobs", "7. Large objects, long work", "object storage, queue, workers", "p") +
+                row(368, 3, "“find”, “near me”", "8. Search and proximity", "a dedicated index", "g");
+        }, "Most real problems mix two of these: name both and treat them in separate parts", "a"),
+
+        /* ---- Topic 56: pictures */
+        "truth-and-derived-copies": diagram("One Place Holds the Truth, Everything Else Is a Copy", 360, () =>
+            [0, 1, 2].map((i) => card(180 + i * 128, 20, 104, 30, "app", "s")).join("") + note(560, 40, "no state: replace freely") +
+            arr(232, 50, 330, 82, "s") + arr(360, 50, 360, 82, "s") + arr(488, 50, 390, 82, "s") +
+            card2(294, 86, 132, 46, "cache", "derived", "b") + note(442, 106, "may be lost,") + note(442, 122, "costs time") +
+            arr(360, 164, 360, 136, "g") + note(370, 154, "fill: late by the TTL", "a") +
+            card2(280, 168, 160, 48, "primary", "THE TRUTH", "g") + note(456, 190, "must never") + note(456, 206, "be lost", "") +
+            arr(316, 216, 216, 254, "a") + arr(404, 216, 504, 254, "a") + note(196, 232, "delay: ms", "a") + note(470, 232, "delay: seconds", "a") +
+            card2(130, 258, 150, 46, "replica", "derived", "b") + card2(440, 258, 150, 46, "search index", "derived", "b") +
+            mid(360, 286, "can be rebuilt", "b"),
+        "Invariant: exactly one place is the truth for each fact; write the delay on every copy", "g"),
+
+        "crash-gap-timeline": diagram("Put a Crash Mark in Every Gap of the Timeline", 330, () => {
+            const lanes = [[90, "client"], [270, "service"], [450, "database"], [630, "broker"]];
+            return lanes.map(([x, n]) => card(x - 55, 16, 110, 30, n, "b") + seg(x, 46, x, 250, "s", "4 4")).join("") +
+                arr(90, 82, 266, 82, "b") + mid(180, 74, "1. order", "w") +
+                arr(270, 122, 446, 122, "b") + mid(360, 114, "2. save", "w") +
+                card(246, 144, 48, 28, "X", "r", 13) + note(234, 156, "crash here: order saved,", "r", "end") + note(234, 172, "never announced", "r", "end") +
+                arr(270, 210, 626, 210, "s", "5 4") + mid(360, 202, "3. publish (never happens)", "") +
+                mid(360, 268, "for each X ask: what is stored, who notices, who continues?", "w", 11);
+        }, "After a crash at ANY gap someone can finish the work: an outbox, a lease or a sweeper", "a"),
+
+        "ring-and-grid-placement": diagram("Placement Pictures: a Ring for Keys, a Grid for Places", 330, () => {
+            const cx = 184, cy = 138, R = 68;
+            const at = (deg, r) => [cx + r * Math.sin(deg * Math.PI / 180), cy - r * Math.cos(deg * Math.PI / 180)];
+            const dot = (deg, label, k) => {
+                const [x, y] = at(deg, R);
+                return `<circle cx="${x}" cy="${y}" r="15" fill="${C.bg}" stroke="none"/><circle cx="${x}" cy="${y}" r="15" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8"/>` + txt(x, y + 4, label, C.text, 10.4);
+            };
+            const cell = (c, r) => [456 + c * 58, 56 + r * 56];
+            return panel(16, 12, 336, 262, "Ring: keys to nodes", "b") +
+                `<circle cx="${cx}" cy="${cy + 6}" r="${R}" fill="none" stroke="${P.s[0]}" stroke-width="1.6"/>` +
+                `<g transform="translate(0 6)">` + ["n1", "k1", "n2", "k2", "n3", "k3", "n4", "k4"].map((l, i) => dot(i * 45, l, l[0] === "n" ? "b" : i === 1 ? "a" : "s")).join("") + `</g>` +
+                mid(cx, 150, "clockwise", "a") + mid(cx, 246, "k1 belongs to n2: the next", "w") + mid(cx, 262, "node clockwise", "w") +
+                panel(368, 12, 336, 262, "Grid: places to cells", "p") +
+                [0, 1, 2].map((r) => [0, 1, 2].map((c) => {
+                    const [x, y] = cell(c, r), here = r === 1 && c === 1, driver = (r === 0 && c === 1) || (r === 1 && c === 2);
+                    return card(x, y, 52, 50, here ? "P" : driver ? "D" : "", here ? "a" : driver ? "g" : "p", 13);
+                }).join("")).join("") +
+                mid(536, 246, "P searches 9 cells for drivers D,", "w") + mid(536, 262, "then compares distances", "w");
+        }, "Invariant: the next node clockwise owns a key; nothing outside the cells read is closer", "a"),
+
+        "queue-and-latency-knee": diagram("Under Load: a Queue Only Buys Time, and Latency Has a Knee", 340, () => {
+            const X = (u) => 420 + u * 250, Y = (t) => 232 - t * 1.6;
+            const pts = [];
+            for (let u = 0; u <= 0.9901; u += 0.01) pts.push(`${X(u).toFixed(1)},${Y(1 / (1 - u)).toFixed(1)}`);
+            const mark = (u, t, label, k, dx, dy) => `<circle cx="${X(u)}" cy="${Y(t)}" r="4" fill="${P[k][0]}"/>` + note(X(u) + dx, Y(t) + dy, label, k, "end");
+            return panel(16, 12, 336, 272, "The bathtub (a queue)", "b") +
+                mid(184, 60, "tap: 100 jobs/s arrive", "w") + arr(184, 68, 184, 94, "b") +
+                box(100, 98, 168, 90, "b", 10) + box(108, 134, 152, 46, "a", 4) + mid(184, 154, "backlog", "w", 11) + mid(184, 171, "6,000 jobs", "a") +
+                arr(184, 188, 184, 214, "g") + mid(184, 232, "drain: 120 jobs/s finish", "w") +
+                mid(184, 256, "empty in 6,000 / (120 - 100) = 300 s", "g") + mid(184, 273, "drain below tap: it never empties", "r") +
+                panel(368, 12, 336, 272, "Latency against load", "p") +
+                seg(420, 232, 684, 232) + seg(420, 62, 420, 232) +
+                `<polyline points="${pts.join(" ")}" fill="none" stroke="${P.a[0]}" stroke-width="2.4"/>` +
+                mark(0.5, 2, "50% busy: 2x", "g", 14, -10) + mark(0.9, 10, "90%: 10x", "a", -8, -6) + mark(0.99, 100, "99% busy: 100x", "r", -10, 4) +
+                mid(545, 250, "utilisation →", "") + mid(536, 273, "time = service time / (1 - utilisation)", "p");
+        }, "Keep drain above tap, and stay left of the knee: a bigger queue never fixes a tap too strong", "a"),
+
+        /* ---- Topic 57: debugging a design */
+        "symptom-to-first-suspect": diagram("Start From the Symptom: Each One Has Usual Suspects", 340, () => {
+            const rows = [
+                ["only p99 is slow", "queues, locks, hot keys, garbage collection", "a"],
+                ["sometimes wrong data", "stale cache, replica read after write, two writers", "p"],
+                ["sometimes duplicates", "retry without idempotency key, late confirm", "p"],
+                ["sometimes missing", "dual write, early confirm, last write wins", "r"],
+                ["falls over at peaks", "unbounded queue, stacked retries, connection limits", "r"],
+                ["does not recover", "a loop that feeds itself: reduce the load", "r"],
+            ];
+            return mid(128, 24, "what you see", "w", 11) + mid(506, 24, "where to look first", "w", 11) +
+                rows.map(([symptom, suspect, k], i) => {
+                    const y = 36 + i * 41;
+                    return card(24, y, 208, 32, symptom, k, 11) + arr(232, y + 16, 298, y + 16, k) + card(302, y, 394, 32, suspect, "b", 10.6);
+                }).join("");
+        }, "p50 and p99 both slow is different: then look at the basic path, not at rare events", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -1587,6 +1587,7 @@ head -4 /proc/interrupts
 sudo unshare --fork --pid --mount-proc bash -c &#x27;echo &quot;My PID inside namespace: $$&quot;&#x27;
 # My PID inside namespace: 1
 </code></pre>
+<div class="viz" data-viz="container-start"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; near-native speed and millisecond startup</b> Containers add almost zero CPU or memory overhead because there is no second kernel.</li>
 <li class="is-bad"><b>Weakness &mdash; shared kernel blast radius</b> A kernel exploit in one container compromises the entire host; multi-tenant clouds layer microVMs (Firecracker) or gVisor on top.</li>
@@ -1738,6 +1739,7 @@ cat /sys/fs/cgroup/memory.max
 <li><strong>Tickless idle</strong> — an idle core has nothing to account for, so the kernel stops its tick and lets it sleep deeply. This is a large part of laptop battery life.</li>
 <li><strong>High-resolution timers</strong> — <code>nanosleep</code> and <code>epoll_wait</code> timeouts program the hardware for an exact moment instead of waiting for the next tick. Your thread still wakes slightly late: a 1 ms sleep is a promise of <em>at least</em> 1 ms.</li>
 </ol>
+<div class="viz" data-viz="timer-preemption"></div>
 <p>The kernel also keeps more than one clock, and mixing them up is a common bug. <code>CLOCK_REALTIME</code> is the wall clock and <strong>can jump</strong>, because time synchronisation adjusts it. <code>CLOCK_MONOTONIC</code> only moves forward.</p>
 <div class="code-tabs" data-label="Timestamps versus durations">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
@@ -1935,6 +1937,7 @@ perf stat -e &#x27;syscalls:sys_enter_write&#x27; -p &lt;pid&gt; sleep 5
 <tbody><tr><td><strong>Monolithic</strong></td><td>scheduler, memory, file systems, drivers, network stack</td><td>fast — everything is a function call</td><td>a driver bug panics the machine; huge trusted base</td><td>Linux, BSD</td></tr><tr><td><strong>Microkernel</strong></td><td>IPC, scheduling, address spaces — nothing else</td><td>drivers are restartable processes; tiny trusted base</td><td>every interaction becomes message passing</td><td>seL4, QNX, MINIX 3</td></tr><tr><td><strong>Hybrid</strong></td><td>microkernel structure, most services still privileged</td><td>pragmatic</td><td>the vocabulary of one, the trust base of the other</td><td>Windows NT, XNU</td></tr><tr><td><strong>Unikernel</strong></td><td>everything, but only one application</td><td>no protection needed, so no crossing cost</td><td>no isolation at all; one app per VM</td><td>MirageOS, IncludeOS</td></tr><tr><td><strong>Exokernel</strong></td><td>multiplexing only; abstractions live in libraries</td><td>applications tune their own policies</td><td>hard to program; largely a research line</td><td>MIT Exokernel</td></tr></tbody>
 </table>
 <div class="cs-diagram" data-cs-diagram="monolithic-vs-microkernel"></div>
+<div class="viz" data-viz="kernel-driver-crash"></div>
 <p>Linux is monolithic but <em>modular</em>: drivers load and unload at runtime as <code>.ko</code> files. That gives the packaging convenience of a microkernel with none of the isolation — a loaded module runs with full privilege in the same address space as everything else. This is why an out-of-tree graphics driver can take down a machine that has never crashed otherwise.</p>
 <div class="callout callout-tip"><p>Much of the argument has been side-stepped by a third option: move work across the boundary <em>safely</em>. <code>FUSE</code> puts file systems in user space, <code>DPDK</code> and <code>io_uring</code> move I/O out of the syscall path, and <strong>eBPF</strong> lets you run verified, sandboxed programs <em>inside</em> the kernel without being able to crash it. Since Linux 6.12 even the CPU scheduler can be written this way (<code>sched_ext</code>): safe extensibility without a mode switch or a kernel patch.</p></div>
                         </div>
@@ -2874,6 +2877,7 @@ for (const t of tasks) {
 <h3 id="24-1-affinity-topology-and-numa">24.1 Affinity, topology and NUMA<a class="headerlink" href="#24-1-affinity-topology-and-numa" title="Permanent link">#</a></h3>
 <div class="cs-diagram" data-cs-diagram="numa-two-sockets"></div>
 <p>On a <strong>NUMA</strong> machine memory is attached to sockets, so a task moved across sockets keeps accessing memory that is now remote — permanently slower until the pages are migrated too. Linux therefore has <em>scheduling domains</em> mirroring the topology and balances aggressively within a domain, reluctantly across one.</p>
+<div class="viz" data-viz="load-balancing"></div>
 <div class="code-tabs" data-label="Controlling placement">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 # What does the machine actually look like?
@@ -3342,6 +3346,7 @@ Promise.all(Array.from({ length: 10 }, query))
 <li><strong>Naive retry</strong> — Put the fork down and try again — deadlock becomes <strong>livelock</strong>: everyone busy, nobody eating. Randomised backoff is required.</li>
 </ul>
 <div class="cs-diagram" data-cs-diagram="philosophers-fork-ordering"></div>
+<div class="viz" data-viz="dining-philosophers"></div>
 <h3 id="27-4-the-sleeping-barber">27.4 The sleeping barber<a class="headerlink" href="#27-4-the-sleeping-barber" title="Permanent link">#</a></h3>
 <p>A barber sleeps when no customers wait; customers leave if the waiting room is full. This is a thread pool with a bounded queue and a rejection policy — precisely the shape of an HTTP server with a connection backlog. The lesson is that <strong>shedding load is a valid strategy</strong>: refusing a request quickly is better than accepting it into an unbounded queue where it will time out anyway.</p>
 <div class="code-tabs" data-label="Philosophers, with and without ordering">
@@ -4054,6 +4059,7 @@ for (const policy of [&quot;fifo&quot;, &quot;lru&quot;]) {
                         <div class="part-body" id="body-33-thrashing-and-working-set-theory">
 <p>The <strong>working set</strong> of a process is the set of pages it has referenced in the last <code>Δ</code> units of time. If the sum of all working sets exceeds physical memory, every eviction removes a page that is about to be needed, and the system enters <strong>thrashing</strong>: all time spent paging, none computing.</p>
 <div class="cs-diagram" data-cs-diagram="thrashing-throughput-cliff"></div>
+<div class="viz" data-viz="thrashing"></div>
 <p>The failure mode is vicious because the obvious response makes it worse. Throughput drops, so a naive autoscaler or connection pool adds more workers, which increases the total working set, which increases paging. The only real fixes are to <strong>reduce the number of concurrent processes</strong> (admission control), reduce each one&#x27;s footprint, or add memory.</p>
 <div class="callout callout-warn"><p><strong>The signature is unmistakable.</strong> CPU near zero, disk at 100% utilisation, load average climbing, <code>si</code>/<code>so</code> in <code>vmstat</code> non-zero and rising, major faults per second in the thousands, everything unresponsive including SSH. If you see high CPU instead, it is not thrashing — look elsewhere.</p></div>
 <div class="code-tabs" data-label="Confirming thrashing">
@@ -4461,6 +4467,8 @@ async function time(label, slotB) {
 <p>Writing more than <code>PIPE_BUF</code> (4096 bytes) at once is not atomic, so concurrent writers can interleave mid-message. This is exactly why several processes sharing one pipe to a log collector produce occasional mangled lines.</p>
 <h3 id="36-2-shared-memory">36.2 Shared memory<a class="headerlink" href="#36-2-shared-memory" title="Permanent link">#</a></h3>
 <p>Map the same physical frames into two address spaces and communication becomes an ordinary memory write: no syscall, no copy, nanoseconds. In exchange you get no synchronisation whatsoever and must supply it yourself — typically with a process-shared mutex or an atomic ring buffer placed <em>inside</em> the shared region.</p>
+<div class="cs-diagram" data-cs-diagram="ipc-pipe-vs-shm"></div>
+<div class="viz" data-viz="shm-ring"></div>
 <div class="code-tabs" data-label="Shared memory between processes">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import multiprocessing as mp
@@ -4589,6 +4597,8 @@ int main(void) {
 </table>
 <div class="callout callout-warn"><p><strong>A signal handler runs on your thread&#x27;s stack, at an arbitrary instruction.</strong> It may interrupt <code>malloc</code> halfway through updating its free list. So a handler may only call <strong>async-signal-safe</strong> functions — a short list that excludes <code>printf</code>, <code>malloc</code> and almost every library you would want. Calling <code>printf</code> from a handler is the most common signal bug and it deadlocks rarely enough to reach production.</p></div>
 <p>The standard discipline is the <strong>self-pipe trick</strong> or its modern replacements: the handler does nothing but set a <code>volatile sig_atomic_t</code> flag or write one byte to a pipe, and the real work happens in the main loop where normal rules apply. Linux offers <code>signalfd</code> and <code>eventfd</code> to make signals just another readable descriptor in your <code>epoll</code> set, which is strictly better.</p>
+<div class="cs-diagram" data-cs-diagram="signal-handler-sets-flag"></div>
+<div class="viz" data-viz="signal-shutdown"></div>
 <div class="code-tabs" data-label="Graceful shutdown, done correctly">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import signal, socket, sys, time
@@ -4724,23 +4734,9 @@ setTimeout(() =&gt; process.kill(process.pid, &quot;SIGTERM&quot;), 100);   // s
                         <div class="part-body" id="body-38-vfs-and-descriptors-theory">
 <p>&quot;Everything is a file&quot; means one interface — <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>, <code>lseek</code> — serves regular files, directories, devices, pipes, sockets, and kernel data exposed through <code>/proc</code> and <code>/sys</code>. One vocabulary, dozens of implementations behind a dispatch table.</p>
 <h3 id="38-1-the-three-levels">38.1 The three levels<a class="headerlink" href="#38-1-the-three-levels" title="Permanent link">#</a></h3>
-<div class="ascii">per-process            system-wide                    per-file-system
-descriptor table       open file table                inode table
-┌─────────┐            ┌───────────────────┐          ┌──────────────┐
-│ 0 ──────┼───────────▶│ offset: 0         │─────────▶│ inode 12     │
-├─────────┤            │ flags:  O_RDONLY  │          │ (the tty)    │
-│ 1 ──────┼─────┐      ├───────────────────┤          ├──────────────┤
-├─────────┤     ├─────▶│ offset: 4096      │─────────▶│ inode 8421   │
-│ 2 ──────┼─────┘      │ flags:  O_WRONLY  │          │ size, mode   │
-├─────────┤            │ refcount: 2       │          │ uid, times   │
-│ 3 ──────┼─────┐      ├───────────────────┤     ┌───▶│ block ptrs   │
-└─────────┘     └─────▶│ offset: 0         │─────┘    └──────────────┘
-                       │ flags:  O_RDONLY  │
-                       └───────────────────┘
-
-dup2(1, 2)   → fds 1 and 2 share ONE entry, so they share the OFFSET.
-open() twice → separate entries, independent offsets, same inode.</div>
+<div class="cs-diagram" data-cs-diagram="fd-open-file-inode"></div>
 <p>Every behaviour you have wondered about falls out of that picture. Redirecting both stdout and stderr with <code>&gt;file 2&gt;&amp;1</code> makes them share an offset so their output interleaves correctly; <code>&gt;file 2&gt;file</code> creates two entries with independent offsets and they overwrite each other. A child inherits descriptors after <code>fork</code>, so parent and child share the offset — and appending safely from several processes needs <code>O_APPEND</code>, which makes seek-and-write atomic in the kernel.</p>
+<div class="viz" data-viz="redirect-offsets"></div>
 <h3 id="38-2-directories-are-just-files">38.2 Directories are just files<a class="headerlink" href="#38-2-directories-are-just-files" title="Permanent link">#</a></h3>
 <p>A directory&#x27;s contents are (name → inode number) pairs. The name is not in the inode. Consequences:</p>
 <ul>
@@ -4864,19 +4860,7 @@ sh -c &#x27;echo out; echo err &gt;&amp;2&#x27; 2&gt;&amp;1 &gt;log ; cat log
                         </div>
                         <div class="part-body" id="body-39-file-system-implementation-theory">
 <p>A disk offers fixed-size blocks at numeric addresses. A file system builds named, growable byte streams on top. Its on-disk layout is always some version of the same four regions.</p>
-<div class="ascii">┌────────┬──────────────┬──────────────┬───────────────┬────────────────────────┐
-│ boot   │ super block  │ inode bitmap │ inode table   │ data blocks            │
-│ block  │ (geometry,   │ + data       │ (one entry    │ (file contents and     │
-│        │  block size, │ bitmap       │  per file)    │  directory entries)    │
-│        │  counts)     │ (free maps)  │               │                        │
-└────────┴──────────────┴──────────────┴───────────────┴────────────────────────┘
-
-Reading /home/pankaj/notes.txt costs, cold:
-  inode of /      → data of /
-  inode of home   → data of home
-  inode of pankaj → data of pankaj
-  inode of notes.txt → its first data block
-= 8 disk reads to open one file and read one byte. Hence the dentry cache.</div>
+<div class="cs-diagram" data-cs-diagram="fs-layout-path-walk"></div>
 <div class="viz" data-viz="inode"></div>
 <h3 id="39-1-three-ways-to-record-where-the-data-is">39.1 Three ways to record where the data is<a class="headerlink" href="#39-1-three-ways-to-record-where-the-data-is" title="Permanent link">#</a></h3>
 <ul>
@@ -4975,6 +4959,7 @@ console.log(&quot;max file:&quot;, (maxBlocks * BLOCK / 1024 ** 4).toFixed(2), &
 <li><strong>ordered (default)</strong> — Only metadata is journalled, but data is forced to disk <em>before</em> the metadata that references it. You never see another file&#x27;s old bytes.</li>
 <li><strong>writeback</strong> — Metadata journalled, data unordered. Fast, and after a crash a file can contain stale data from whoever owned that block previously.</li>
 <li><strong>Copy-on-write</strong> — ZFS and btrfs never overwrite: they write new blocks and atomically swap the root pointer. No journal at all, plus free snapshots — at the cost of fragmentation over time.</li>
+<div class="cs-diagram" data-cs-diagram="journal-commit-point"></div>
 </ul>
 <h3 id="40-2-fsync-is-the-only-durability-promise">40.2 <code>fsync</code> is the only durability promise<a class="headerlink" href="#40-2-fsync-is-the-only-durability-promise" title="Permanent link">#</a></h3>
 <p><code>write()</code> returning means the bytes are in the page cache. Nothing more. Until <code>fsync</code> returns, a power cut loses them. And <code>fsync</code> on the file is not enough when you created or renamed it — the <em>directory entry</em> needs its own <code>fsync</code>, which is the step almost everyone omits.</p>
@@ -5183,8 +5168,7 @@ sudo biolatency-bpfcc 10 1     # latency histogram, from eBPF
 </div>
 <h3 id="41-4-zero-copy-not-moving-the-data-at-all">41.4 Zero-copy: not moving the data at all<a class="headerlink" href="#41-4-zero-copy-not-moving-the-data-at-all" title="Permanent link">#</a></h3>
 <p>Serving a file the obvious way — <code>read</code> into a buffer, then <code>write</code> it to a socket — copies the bytes twice with the CPU and crosses the boundary twice for every chunk, although your program never looks at the contents.</p>
-<div class="ascii">read + write:  disk ─DMA→ page cache ─CPU→ your buffer ─CPU→ socket buffer ─DMA→ NIC
-sendfile:      disk ─DMA→ page cache ───────────────────────────────────────DMA→ NIC</div>
+<div class="cs-diagram" data-cs-diagram="zero-copy-sendfile"></div>
 <ol>
 <li><strong><code>sendfile</code></strong> — &quot;send this file to that socket&quot;. The bytes never enter user space. This is how nginx serves static files and how Kafka feeds its consumers.</li>
 <li><strong><code>splice</code></strong> — the same idea between any descriptor and a pipe, used by proxies.</li>
@@ -5260,6 +5244,7 @@ http.createServer((req, res) =&gt; {
 <h3 id="42-2-ssds-are-a-different-machine">42.2 SSDs are a different machine<a class="headerlink" href="#42-2-ssds-are-a-different-machine" title="Permanent link">#</a></h3>
 <p>Flash has no moving parts, so seek distance is meaningless and random reads cost about the same as sequential ones. But it has a constraint no disk has: <strong>you can program a page but you can only erase a whole block</strong> (hundreds of pages). Overwriting 4 KB in place would mean erasing and rewriting megabytes.</p>
 <p>The flash translation layer therefore never overwrites: it writes the new data elsewhere, remaps the logical address, and marks the old page invalid. A background <strong>garbage collector</strong> later consolidates partly-invalid blocks and erases them. Three consequences follow directly:</p>
+<div class="cs-diagram" data-cs-diagram="ssd-write-elsewhere"></div>
 <ul>
 <li><strong>Write amplification</strong> — A 4 KB logical write can cost far more physical writing. Keeping free space (over-provisioning) reduces it substantially.</li>
 <li><strong>TRIM matters</strong> — The drive cannot know a block is unused unless the file system says so. Without TRIM the GC preserves data nobody wants.</li>
@@ -5301,6 +5286,7 @@ lsblk --discard                              # DISC-GRAN non-zero = supported
 <li><strong>RAID 6 (double parity)</strong> — survives two failures. Preferred for large disks, where a rebuild takes many hours and a second failure in that window is a real possibility.</li>
 <li><strong>RAID 10 (mirrored, then striped)</strong> — half the capacity, with no parity penalty. The usual choice for databases.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="raid5-xor-rebuild"></div>
 <div class="code-tabs" data-label="How parity brings a dead disk back">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 // RAID 5 parity is XOR. Lose any ONE disk and XOR of the rest rebuilds it.
@@ -5407,6 +5393,7 @@ for (const [name, order] of Object.entries(policies)) {
 <li><strong>seccomp</strong> — restrict a process to an allowlist of syscalls. This is one of the most effective sandboxing tools available, and what container runtimes and browsers rely on.</li>
 <li><strong>Namespaces and cgroups</strong> — change what a process can see and how much it can use (<a href="#44-virtualisation-and-containers-internals">§44</a>).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="defence-layers-attacks"></div>
 <h3 id="43-2-why-exploitation-got-harder">43.2 Why exploitation got harder<a class="headerlink" href="#43-2-why-exploitation-got-harder" title="Permanent link">#</a></h3>
 <ul>
 <li><strong>ASLR</strong> — Randomise where the stack, heap and libraries land, so an attacker cannot hard-code an address.</li>
@@ -5415,6 +5402,7 @@ for (const [name, order] of Object.entries(policies)) {
 <li><strong>KASLR, KPTI, SMEP/SMAP</strong> — The same ideas applied to the kernel — including unmapping the kernel during user execution, which is the Meltdown mitigation that made syscalls measurably slower.</li>
 <li><strong>Side channels remain</strong> — Spectre and friends leak data through timing rather than memory access, so no permission bit stops them. Mitigation is expensive and ongoing.</li>
 </ul>
+<div class="viz" data-viz="overflow-defences"></div>
 <div class="code-tabs" data-label="Locking a process down">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import os, resource, ctypes
@@ -5520,6 +5508,7 @@ grep Seccomp /proc/&lt;pid&gt;/status
 <li><strong>Binary translation</strong> (VMware) — rewrite the guest kernel&#x27;s instruction stream on the fly. Ingenious and complex.</li>
 <li><strong>Hardware assist</strong> (Intel VT-x, AMD-V) — add a genuine &quot;guest mode&quot; so privileged instructions trap properly, plus <em>nested paging</em> (EPT) so guest-virtual → guest-physical → host-physical translation happens in hardware. This is what everything uses now.</li>
 </ol>
+<div class="viz" data-viz="vm-exit"></div>
 <h3 id="44-2-containers">44.2 Containers<a class="headerlink" href="#44-2-containers" title="Permanent link">#</a></h3>
 <p>A container is an ordinary process with three kernel features applied. There is no container object in the kernel — <code>ps</code> on the host shows the processes plainly.</p>
 <ul>
@@ -5527,6 +5516,7 @@ grep Seccomp /proc/&lt;pid&gt;/status
 <li><strong>cgroups — what it can use</strong> — CPU weight and quota, memory limit, I/O bandwidth, PID count. Exceeding the memory limit means an OOM kill scoped to the container.</li>
 <li><strong>Union file system — what it reads</strong> — Layered, copy-on-write images. Read-only layers shared between containers; writes copy the file up. The same lazy-copy idea as <a href="#31-demand-paging-and-mmap">§31</a>, at file granularity.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="vm-vs-container"></div>
 <div class="callout callout-warn"><p>Two consequences bite people constantly. First, <strong>a runtime that sizes its thread pool or heap from the host&#x27;s CPU and memory count will be wrong inside a container</strong>, because <code>/proc/cpuinfo</code> and <code>/proc/meminfo</code> still describe the host — read <code>/sys/fs/cgroup/cpu.max</code> and <code>memory.max</code> instead. Second, your process is <strong>PID 1</strong>, so it must reap zombies and handle <code>SIGTERM</code>, or use <code>--init</code>.</p></div>
 <div class="code-tabs" data-label="Building a container by hand">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -5691,6 +5681,8 @@ strace -c -f -p &lt;pid&gt;                  # which syscalls dominate?
 </code></pre></div>
 </div>
 <div class="callout callout-key"><p>Two numbers separate almost every case. <strong>High CPU + slow</strong> → you are compute-bound; profile the code and look at cache misses. <strong>Low CPU + slow</strong> → you are blocked; find the syscall, the lock, or the downstream service. Reaching for a CPU profiler on a blocked process is the most common wasted hour in performance work.</p></div>
+<div class="cs-diagram" data-cs-diagram="slow-cpu-high-or-low"></div>
+<div class="viz" data-viz="slow-service-triage"></div>
 <h3 id="45-3-flame-graphs-and-ebpf">45.3 Flame graphs and eBPF<a class="headerlink" href="#45-3-flame-graphs-and-ebpf" title="Permanent link">#</a></h3>
 <p>A CPU flame graph shows where cycles go: sample stacks at 99 Hz, aggregate, plot width by frequency. An <strong>off-CPU</strong> flame graph is the more useful half for the &quot;low CPU + slow&quot; case: it samples where threads are <em>blocked</em>, aggregating by the stack that led to the sleep. eBPF makes both cheap enough to run in production, along with tools like <code>biolatency</code>, <code>runqlat</code> (scheduler queueing) and <code>execsnoop</code>.</p>
 <div class="code-tabs" data-label="Profiling both halves">
@@ -5848,6 +5840,7 @@ ss -tnp | grep &#x27;pid=812,fd=14&#x27;
 <li><strong>Cache the expensive thing.</strong> TLB, page cache, dentry cache, allocator free lists, per-CPU run queues. Costs coherence and staleness; buys orders of magnitude.</li>
 <li><strong>Do it lazily.</strong> Demand paging, copy-on-write, overcommit, delayed allocation, buffered writes. Costs a fault later and a durability window; buys never paying for what you do not use.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="three-os-moves"></div>
 <div class="callout callout-key"><p>Meet an unfamiliar mechanism and ask which of the three it is. Then ask what it costs, because all three have the same shape of bill: indirection costs a lookup, caching costs staleness, laziness costs a spike at the worst moment. Every &quot;surprising&quot; OS behaviour in this course is one of those three bills arriving.</p></div>
 <h3 id="47-2-how-to-approach-an-unfamiliar-os-problem">47.2 How to approach an unfamiliar OS problem<a class="headerlink" href="#47-2-how-to-approach-an-unfamiliar-os-problem" title="Permanent link">#</a></h3>
 <ol>

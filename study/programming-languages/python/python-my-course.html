@@ -208,6 +208,7 @@ print(bool(user_session), type(bool(user_session))) # False &lt;class 'bool'&gt;
 if isinstance(user_age, int):
     print("user_age is an integer")  # user_age is an integer
 </code></pre>
+                            <div class="cs-diagram" data-cs-diagram="casting-makes-new-value"></div>
                             <ul class="card-grid">
                                 <li class="is-good"><b>Strength — Fast Prototyping:</b> Dynamic typing lets you assign
                                     and manipulate values without repetitive type declarations.</li>
@@ -328,6 +329,8 @@ print("Sum valid integers passed!")  # Sum valid integers passed!
                                 self-documenting, provide rich IDE autocomplete, and allow static analysis tools like
                                 <code>mypy</code> or <code>pyright</code> to catch bugs before runtime.
                             </p>
+                            <div class="cs-diagram" data-cs-diagram="type-hint-runtime-vs-checker"></div>
+                            <div class="viz" data-viz="type-hint-check-vs-run"></div>
                             <div class="analogy">
                                 <span class="analogy-icon">🎬</span>
                                 <div class="analogy-body">
@@ -618,6 +621,8 @@ print("Parse record with type hints passed!")  # Parse record with type hints pa
                                 specific contexts like pattern matching or type statements, while remaining valid
                                 variable names elsewhere). They are grouped by their functionality:
                             </p>
+                            <div class="cs-diagram" data-cs-diagram="keyword-name-check"></div>
+                            <div class="viz" data-viz="keyword-compile-check"></div>
                             <ol class="theory-ordered-list">
                                 <li><strong>Value Keywords (<code>True</code>, <code>False</code>,
                                         <code>None</code>):</strong> Represent boolean states and the absence of a value
@@ -834,6 +839,7 @@ print(f"Variables: {class_name}, {type_}")  # Variables: Mathematics, geometry
                                 <li><strong>Walrus operator (<code>:=</code>):</strong> Assigns a variable inline within
                                     an expression, e.g. <code>if (n := len(data)) &gt; 0:</code>.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="equal-vs-identical"></div>
                             <pre><code data-lang="python"># 1. Arithmetic, Division (/, //, %), Exponentiation (**), and divmod()
 print(10 / 2)     # 5.0 (True division ALWAYS returns a float)
 print(7 / 2)      # 3.5
@@ -1136,6 +1142,7 @@ print("FizzBuzz passed!")  # FizzBuzz passed!
                                         class="big-o o-great">O(1)</code> constant time because Python checks bounds and
                                     step divisibility with arithmetic instead of scanning elements sequentially.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="range-number-line"></div>
 
                             <pre><code data-lang="python">fruits = ["apple", "banana", "orange"]
 
@@ -1212,6 +1219,7 @@ while count &gt; 0:
                                 <li><strong><code>for ... else</code>:</strong> The <code>else</code> block runs only when the loop finishes without hitting <code>break</code> — a clean way to express "searched everything and found nothing".</li>
                                 <li><strong><code>reversed(seq)</code>:</strong> Iterates a sequence backwards without copying it (e.g. newest messages first).</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="for-else-break"></div>
                             <pre><code data-lang="python"># for ... else: else runs only if the loop did NOT break
 for attempt in range(1, 4):
     if attempt == 2:
@@ -1446,6 +1454,7 @@ print(status == "active")  # True (always use == for string comparisons)
                                 <li><strong>Debugging:</strong> <code>{value!r}</code> uses <code>repr()</code> (shows quotes), and <code>{value=}</code> prints the expression and its value (Python 3.8+).</li>
                                 <li><strong><code>textwrap.dedent</code>:</strong> Removes common indentation from triple-quoted strings, keeping multi-line prompts readable inside functions.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="fstring-format-spec"></div>
                             <pre><code data-lang="python">import textwrap
 
 price, ratio, big, delta = 1234.5678, 0.4567, 12_500_000, 3.27
@@ -1495,6 +1504,7 @@ print(build_prompt("What is RAG?").splitlines())
                                 <li><code>str(items)</code> vs <code>json.dumps(items)</code>: <code>str([10, 20, 30])</code> returns the Python literal <code>"[10, 20, 30]"</code> (handy for debugging); <code>json.dumps(items)</code> produces valid JSON <code>'["rag", "evals"]'</code> for APIs and storage.</li>
                                 <li><strong>Loop performance rule:</strong> Avoid building strings with <code>out += piece</code> inside a loop; collect pieces in a <code>list</code> and call <code>"".join(parts)</code> once at the end.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="split-join-roundtrip"></div>
                             <pre><code data-lang="python">import ast
 import json
 import re
@@ -1685,6 +1695,7 @@ print("Parse and format IDs passed!")  # Parse and format IDs passed!
                                 sub-portions of a list. The same slice syntax works on strings:
                                 <code>text[start:stop:step]</code> extracts a substring. The start index is included,
                                 while the stop index is excluded; slicing returns a new string.</p>
+                            <div class="cs-diagram" data-cs-diagram="list-slice-new-list"></div>
                             <div class="analogy">
                                 <span class="analogy-icon">🎬</span>
                                 <div class="analogy-body">
@@ -1876,6 +1887,7 @@ for key, value in user.items():
 del user["level"]
 print("level" in user)  # False
 </code></pre>
+                            <div class="cs-diagram" data-cs-diagram="dict-bracket-vs-get"></div>
                             <p>The <code>collections</code> module and modern dict syntax remove most hand-written counting and grouping code:</p>
                             <ol class="theory-ordered-list">
                                 <li><strong><code>Counter(iterable)</code>:</strong> Counts hashable items; <code>.most_common(n)</code> returns the top <code>n</code> pairs, and missing keys count as <code>0</code> instead of raising <code>KeyError</code>.</li>
@@ -2049,6 +2061,7 @@ print("Summarize latency passed!")  # Summarize latency passed!
                                 <code>{1, 2}</code>. Sets automatically eliminate duplicates and offer instant O(1)
                                 membership checks.
                             </p>
+                            <div class="cs-diagram" data-cs-diagram="set-drops-duplicates"></div>
                             <div class="analogy">
                                 <span class="analogy-icon">🎬</span>
                                 <div class="analogy-body">
@@ -2210,6 +2223,7 @@ print("Common users passed!")  # Common users passed!
                                         single pile automatically.</p>
                                 </div>
                             </div>
+                            <div class="cs-diagram" data-cs-diagram="star-unpack-middle"></div>
                             <div class="viz" data-viz="star-unpacking"></div>
                             <pre><code data-lang="python"># 1. Multiple assignment and variable swap
 a, b = 10, 20
@@ -2378,6 +2392,7 @@ print("Extract successful totals passed!")  # Extract successful totals passed!
                                         the filter drop directly into the box in one smooth motion.</p>
                                 </div>
                             </div>
+                            <div class="cs-diagram" data-cs-diagram="comprehension-anatomy"></div>
                             <div class="viz" data-viz="comprehension-pipeline"></div>
                             <pre><code data-lang="python"># Example 1: Squaring numbers
 numbers = [1, 2, 3, 4, 5]
@@ -2547,6 +2562,7 @@ print("Filter CSV files passed!")  # Filter CSV files passed!
                                         choose whether to print them A-to-Z or Z-to-A.</p>
                                 </div>
                             </div>
+                            <div class="cs-diagram" data-cs-diagram="sort-vs-sorted"></div>
                             <div class="viz" data-viz="python-sorting"></div>
                             <ol class="theory-ordered-list">
                                 <li><strong>Lists (In-Place vs New List):</strong>
@@ -2911,6 +2927,7 @@ print("Sorting by factors passed!")      # Sorting by factors passed!
                                     </p>
                                 </div>
                             </div>
+                            <div class="cs-diagram" data-cs-diagram="args-kwargs-pack"></div>
                             <div class="viz" data-viz="call-stack-defaults"></div>
                             <ol class="theory-ordered-list">
                                 <li>Positional arguments: <code>def add(a, b): return a + b</code></li>
@@ -3335,6 +3352,7 @@ print(parse_percentage("85.5"))  # 85.5
                                 <li><strong>Bare <code>raise</code>:</strong> Inside <code>except</code>, re-raises the current exception unchanged after logging or cleanup.</li>
                                 <li><strong>Error boundaries:</strong> Tools called by an LLM agent should catch expected errors and return an error message (often JSON) instead of crashing the whole agent loop.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="try-except-else-finally"></div>
                             <pre><code data-lang="python">import json
 
 # Custom exception hierarchy for a package
@@ -3600,6 +3618,7 @@ print("Parse port passed!")  # Parse port passed!
                                     </ul>
                                 </li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="copier-mro-chain"></div>
                             <pre><code data-lang="python"># 1. Defining a class with __init__ and methods
 class BankAccount:
     bank_name = "TechBank"  # Class attribute (shared)
@@ -4113,6 +4132,7 @@ print("Temperature property passed!")  # Temperature property passed!
                                     deserializing JSON, <code>datetime</code> for timestamps, and <code>math</code> for
                                     mathematical functions.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="main-guard-two-ways"></div>
                             <pre><code data-lang="python">import json
 import math
 from datetime import datetime
@@ -4346,6 +4366,7 @@ print("Load config passed!")  # Load config passed!
                                         simply step outside or delete the kitchen folder without leaving any mess.</p>
                                 </div>
                             </div>
+                            <div class="cs-diagram" data-cs-diagram="venv-two-projects"></div>
                             <div class="viz" data-viz="venv-isolation"></div>
                             <h4 id="17-virtual-environments-using" class="theory-subheading">Using<a class="headerlink" href="#17-virtual-environments-using" title="Permanent link">#</a></h4>
                             <pre><code data-lang="bash"># Create a virtual environment named `.venv`
@@ -4564,6 +4585,8 @@ print("Parse requirements passed!")  # Parse requirements passed!
                                 <li><strong>Inheritance:</strong> Child processes (<code>subprocess</code>, worker pools) inherit a copy of the parent's environment. Changing <code>os.environ</code> affects only the current process and the children it starts afterwards, never the parent shell.</li>
                                 <li><strong>Never log secrets:</strong> Log the names of loaded settings, not their values; if a key must be shown, mask it as <code>sk-****7890</code>.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="env-to-settings"></div>
+                            <div class="viz" data-viz="env-config-load"></div>
                             <pre><code data-lang="python">import os
 import sys
 
@@ -4763,6 +4786,7 @@ print("Load settings passed!")  # Load settings passed!
                                 <li><strong>Quiet noisy libraries:</strong> <code>logging.getLogger("httpx").setLevel(logging.WARNING)</code> silences a chatty dependency without touching your own logs. Read the overall level from an environment variable such as <code>LOG_LEVEL</code>.</li>
                                 <li><strong><code>print</code> vs <code>logging</code>:</strong> Use <code>print()</code> for output a user or a pipe consumes, and <code>logging</code> (which writes to stderr by default) for diagnostics you may want to silence, redirect, or ship to a log service.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="log-level-two-handlers"></div>
                             <pre><code data-lang="python">import logging
 import os
 import sys
@@ -5028,6 +5052,7 @@ print("Redact secrets passed!")  # Redact secrets passed!
                                 <li><strong><code>ChainMap</code>:</strong> Searches several mappings in order and returns the first hit, without copying them. Writes go to the first mapping only. Use it for layered configuration and scoped variable lookups.</li>
                                 <li><strong><code>UserDict</code> / <code>UserList</code>:</strong> Wrapper classes designed for subclassing when you need a customised dict or list; the next topic explains why subclassing <code>dict</code> directly is risky.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="deque-maxlen-window"></div>
                             <pre><code data-lang="python">from collections import ChainMap, Counter, OrderedDict, defaultdict, deque, namedtuple
 
 # 1. deque: O(1) appends and pops at BOTH ends (list.pop(0) is O(n))
@@ -5251,6 +5276,7 @@ print("Rate limiter passed!")  # Rate limiter passed!
                                 <li><strong>Do not subclass <code>dict</code> to change behaviour:</strong> The C implementation of <code>dict.__init__</code>, <code>update()</code>, and <code>setdefault()</code> bypasses an overridden <code>__setitem__</code>, so the customisation is applied inconsistently. Subclass <code>collections.UserDict</code> or <code>MutableMapping</code> instead.</li>
                                 <li><strong>Slices are your job:</strong> In a custom <code>__getitem__</code>, <code>obj[1:3]</code> passes a <code>slice</code> object; handle it with <code>range(*index.indices(len(self)))</code>, and support negative indices by adding <code>len(self)</code>.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="sequence-abc-free-methods"></div>
                             <pre><code data-lang="python">from collections import UserDict
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence, Sized
 
@@ -5500,6 +5526,7 @@ print("Text chunks passed!")  # Text chunks passed!
                                 <li><strong>Variance in one sentence:</strong> <code>list[int]</code> is not a <code>list[float]</code> (a function could append a float to it), but <code>Sequence[int]</code> is a <code>Sequence[float]</code> because sequences are read-only; another reason to accept <code>Sequence</code> instead of <code>list</code> in parameters.</li>
                                 <li><strong>Newer additions:</strong> Python 3.13 added default values for type parameters (<code>class Box[T = str]</code>), and <code>ParamSpec</code> (<code>[**P]</code>) types decorators that preserve the wrapped function's signature.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="generic-t-per-call"></div>
                             <pre><code data-lang="python">from collections.abc import Callable, Hashable, Iterable, Sequence
 from typing import Protocol, TypeVar
 
@@ -5766,6 +5793,7 @@ print("Top-k passed!")  # Top-k passed!
                                 <li><strong>Pipelines:</strong> Chain generators (read → clean → filter → batch) so each item flows through every stage without building intermediate lists.</li>
                                 <li><strong><code>itertools</code>:</strong> Ready-made lazy helpers: <code>islice</code>, <code>chain</code>, <code>groupby</code>, and <code>batched</code> (Python 3.12+).</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="generator-pause-resume"></div>
                             <pre><code data-lang="python">import itertools
 from collections.abc import Iterator
 
@@ -5953,6 +5981,7 @@ print("Read JSONL generator passed!")  # Read JSONL generator passed!
                                 <li><strong>Custom context managers:</strong> Decorate a generator with <code>@contextlib.contextmanager</code> and wrap the <code>yield</code> in <code>try / finally</code>, or implement <code>__enter__</code> / <code>__exit__</code> on a class.</li>
                                 <li><strong>Multiple resources:</strong> <code>with open(src) as fin, open(dst, "w") as fout:</code> manages both in one statement.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="with-always-closes"></div>
                             <pre><code data-lang="python">import csv
 import json
 import time
@@ -6175,6 +6204,7 @@ print("Atomic write passed!")  # Atomic write passed!
                                 <li><strong><code>@functools.lru_cache(maxsize=N)</code>:</strong> Memoizes results of pure functions with hashable arguments; inspect with <code>.cache_info()</code> and reset with <code>.cache_clear()</code>.</li>
                                 <li><strong>Stacking order:</strong> Decorators apply bottom-up: <code>@a</code> over <code>@b</code> over <code>def f</code> means <code>f = a(b(f))</code>.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="decorator-rebinds-name"></div>
                             <pre><code data-lang="python">import functools
 
 # 1. A basic decorator: log every call and its result
@@ -6388,6 +6418,7 @@ print("Memoize decorator passed!")  # Memoize decorator passed!
                                 <li><strong>Flags:</strong> <code>re.I</code> ignore case, <code>re.S</code> (<code>re.DOTALL</code>) lets <code>.</code> match newlines, <code>re.M</code> makes <code>^</code> / <code>$</code> match on every line.</li>
                                 <li><strong><code>re.compile</code> &amp; <code>re.escape</code>:</strong> Compile patterns reused in loops once at module level; escape user input with <code>re.escape(text)</code> to match it literally.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="search-match-fullmatch"></div>
                             <pre><code data-lang="python">import json
 import re
 
@@ -6592,6 +6623,7 @@ print("Extract JSON passed!")  # Extract JSON passed!
                                     <code>multiprocessing</code> to run tasks on separate CPU cores.
                                 </li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="three-fetches-one-thread"></div>
                             <pre><code data-lang="python">import asyncio
 import time
 
@@ -6842,6 +6874,7 @@ asyncio.run(run_tests())
                                 <li><strong>Choosing a tool:</strong> Thousands of concurrent network calls in async code → <code>asyncio</code>; a handful to a few hundred blocking calls in sync code → threads; heavy pure-Python computation → processes. NumPy, PyTorch, and similar libraries already release the GIL and use several cores internally.</li>
                                 <li><strong>Free-threaded Python:</strong> Python 3.13 introduced an optional build without the GIL (<code>python3.13t</code>), officially supported from 3.14 (<code>python3.14t</code>). On it, threads run CPU-bound Python code in parallel; <code>sys._is_gil_enabled()</code> reports which mode you are in. The standard build still has the GIL.</li>
                             </ol>
+                            <div class="cs-diagram" data-cs-diagram="pick-concurrency-model"></div>
                             <h4 id="28-parallel-processing-threadpoolexecutor-example" class="theory-subheading"><code>ThreadPoolExecutor</code> — Simple I/O-Bound Example<a class="headerlink" href="#28-parallel-processing-threadpoolexecutor-example" title="Permanent link">#</a></h4>
                             <p>Use <code>ThreadPoolExecutor</code> when tasks spend their time waiting on network requests, database queries, or disk I/O.</p>
                             <div class="viz" data-viz="thread-pool-io"></div>

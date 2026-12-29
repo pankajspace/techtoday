@@ -2093,6 +2093,8 @@ When a process dies from a signal `N`, shells and Kubernetes report exit code `1
 >
 > Every open file or TCP socket takes one numbered ticket (file descriptor) from your process's rack (`ulimit -n`). If you never return tickets by closing sockets, the rack runs empty and the host turns away every new guest at the door.
 
+> **Interactive animation:** `fd-leak` — rendered by the page script in the HTML version.
+
 ### Reading `/proc` and decoding exit codes
 
 Every running process exposes its live kernel state under `/proc/<pid>/`: `cmdline` (exact startup args), `environ` (inherited env vars), `fd/` (every open socket/file), and `limits` (soft/hard resource caps).
@@ -2639,6 +2641,8 @@ metadata:
     pod-security.kubernetes.io/audit: restricted
 ```
 
+> **Interactive animation:** `pod-security-rollout` — rendered by the page script in the HTML version.
+
 **Interview question**
 
 *You enabled `readOnlyRootFilesystem: true` on your Python FastAPI Pod and it now crashes with `OSError: [Errno 30] Read-only file system: '/tmp/tmp8a3f'`. Should you revert `readOnlyRootFilesystem`?*
@@ -2855,6 +2859,8 @@ Deployments assume every replica is identical and interchangeable. Four other bu
 > **Picture it — hiring staff for different roles**
 >
 > **Deployments** are interchangeable cashiers; **Jobs** are a moving crew hired to finish one task and leave; **CronJobs** are the nightly cleaning crew; **StatefulSets** are assigned-desk specialists who keep their own filing cabinet; **DaemonSets** are one security guard posted on every floor.
+
+> **Interactive animation:** `statefulset-identity` — rendered by the page script in the HTML version.
 
 ```yaml
 # CronJob for nightly report generation — safe concurrency & history limits
@@ -3552,6 +3558,8 @@ configMapGenerator:
       - LOG_LEVEL=info
       - ENV=production
 ```
+
+> **Interactive animation:** `kustomize-build` — rendered by the page script in the HTML version.
 
 ```bash
 # Preview the exact rendered YAML before applying

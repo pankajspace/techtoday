@@ -623,6 +623,258 @@
             s += note(342, 180, "server's pools:") + card(446, 160, 126, 30, "10.0.1.0/24", "s", 11) + card(576, 160, 126, 30, "10.0.2.0/24", "a", 11);
             return s + mid(639, 210, "← this pool", "a");
         }, "Routers do not forward broadcasts. The relay names the subnet, so the right pool answers.", "p"),
+
+        /* ---- 32. Sockets: the two queues behind listen() */
+        "listen-two-queues-full": diagram("A Full Accept Queue Means Your App Is Too Slow to accept()", 262, () => {
+            let s = card2(18, 62, 108, 50, "client", "sends SYN", "b") + panel(166, 26, 160, 122, "SYN QUEUE", "b") + panel(366, 26, 170, 122, "ACCEPT QUEUE", "r") + card2(586, 62, 116, 50, "your app", "slow accept()", "a");
+            s += card(182, 68, 128, 30, "half-open", "b", 10.6) + mid(246, 120, "handshake not done", "", 9.6) + mid(246, 134, "SYN+ACK sent", "", 9.6);
+            s += card(382, 68, 138, 30, "512 of 512", "r", 11.4) + mid(451, 120, "handshake done,", "", 9.6) + mid(451, 134, "FULL", "r", 9.6);
+            s += arr(130, 87, 162, 87, "b") + arr(330, 87, 362, 87, "a") + mid(346, 166, "final ACK moves it on", "a", 9.6) + arr(540, 87, 582, 87, "a");
+            s += card(366, 178, 170, 28, "new one: dropped", "r", 10.6) + arr(451, 150, 451, 174, "r");
+            return s + note(586, 134, "server CPU stays low", "", "start", 9.6) + note(18, 196, "client sees a random timeout or reset", "r");
+        }, "Watch ss -lnt (Recv-Q near Send-Q) and ListenOverflows. The backlog is a queue depth.", "a"),
+
+        /* ---- 33. UDP: message boundaries */
+        "udp-keeps-message-boundaries": diagram("UDP Keeps Each Message Whole — TCP Hands You a Stream of Bytes", 250, () => {
+            const side = (x, title, k, r1, r2, hk, line) =>
+                panel(x, 12, 338, 182, title, k) + note(x + 16, 66, "you send") + card(x + 96, 48, 108, 30, "\"PING\"", "b") + card(x + 214, 48, 108, 30, "\"PONG\"", "b") +
+                arr(x + 209, 82, x + 209, 104, k) + note(x + 16, 128, "they read") + card(x + 96, 110, 108, 30, r1, hk) + card(x + 214, 110, 108, 30, r2, hk) + mid(x + 169, 172, line, hk);
+            return side(14, "UDP: DATAGRAMS", "b", "\"PING\"", "\"PONG\"", "g", "1 sendto() = 1 datagram = 1 recvfrom()") +
+                side(368, "TCP: BYTE STREAM", "p", "\"PINGPO\"", "\"NG\"", "a", "one possible split: you must add framing");
+        }, "With UDP a message arrives whole or not at all. With TCP you must mark where it ends.", "b"),
+
+        /* ---- 34. TCP connections: why TIME_WAIT exists */
+        "time-wait-answers-lost-ack": diagram("TIME_WAIT Stays Behind to Answer a Resent FIN", 310, () => {
+            let s = card(120, 12, 160, 30, "closes first", "a") + card(440, 12, 160, 30, "other side", "b") + seg(200, 46, 200, 250, "s", "3 4") + seg(520, 46, 520, 250, "s", "3 4");
+            s += arr(204, 58, 516, 72, "a") + mid(360, 58, "FIN", "a") + arr(516, 90, 204, 104, "b") + mid(360, 90, "ACK, then FIN", "b");
+            s += seg(204, 128, 430, 138, "r", "5 4", 1.8) + mid(446, 143, "✕", "r", 14) + mid(320, 124, "final ACK is lost", "r");
+            s += arr(516, 170, 204, 184, "b") + mid(360, 170, "FIN again (no ACK came)", "b") + arr(204, 210, 516, 224, "g") + mid(360, 210, "ACK again", "g");
+            s += box(130, 122, 62, 112, "a") + note(186, 254, "TIME_WAIT, about 60 s", "a", "middle") + note(590, 158, "LAST_ACK:", "b") + note(590, 173, "waiting", "b") + note(590, 228, "CLOSED", "g");
+            return s;
+        }, "It also lets old duplicate packets die before the same ports are used again.", "a"),
+
+        /* ---- 35. Reliability: Nagle meets delayed ACK */
+        "nagle-delayed-ack-stall": diagram("Two Small Writes Can Stall 40 ms — Nagle Meets Delayed ACK", 308, () => {
+            let s = card(150, 12, 150, 30, "sender (Nagle)", "p") + card(450, 12, 170, 30, "receiver (delayed ACK)", "p") + seg(225, 46, 225, 254, "s", "3 4") + seg(535, 46, 535, 254, "s", "3 4");
+            s += note(18, 66, "write(header)", "w") + arr(229, 62, 531, 76, "b") + mid(380, 60, "header", "b");
+            s += note(18, 104, "write(body)", "w") + note(18, 119, "held: header not", "r", "start", 9.6) + note(18, 133, "ACKed yet", "r", "start", 9.6);
+            s += box(544, 76, 14, 84, "r", 3) + note(568, 108, "waits to", "r") + note(568, 123, "piggyback the", "r") + note(568, 138, "ACK: ~40 ms", "r");
+            s += arr(531, 160, 229, 174, "a") + mid(380, 156, "ACK, sent late", "a");
+            s += arr(229, 194, 531, 208, "b") + mid(380, 192, "body", "b") + arr(531, 228, 229, 242, "g") + mid(380, 226, "response", "g");
+            return s;
+        }, "Fix: write header and body in one call, or set TCP_NODELAY.", "g"),
+
+        /* ---- 36. Flow control: zero window and the probe */
+        "zero-window-probe": diagram("Window 0 Stops the Sender — a 1-Byte Probe Prevents Deadlock", 318, () => {
+            let s = card(140, 12, 150, 30, "sender", "b") + card(440, 12, 150, 30, "receiver", "b") + seg(215, 46, 215, 262, "s", "3 4") + seg(515, 46, 515, 262, "s", "3 4");
+            const msg = (y, toRight, label, k) => arr(toRight ? 219 : 511, y, toRight ? 511 : 219, y + 10, k) + mid(365, y - 1, label, k);
+            s += msg(62, true, "data: 4000 bytes", "b") + msg(94, false, "ACK, window = 0", "r");
+            s += note(526, 80, "app stopped", "r") + note(526, 95, "reading: buffer full", "r");
+            s += note(18, 112, "must stop sending", "r") + seg(515, 140, 330, 147, "r", "5 4", 1.8) + mid(316, 151, "✕", "r", 14) + mid(420, 134, "window = 4000 (lost)", "r");
+            s += note(526, 144, "app reads again", "g");
+            s += note(18, 182, "probe timer fires", "a") + msg(178, true, "window probe: 1 byte", "a") + msg(210, false, "ACK, window = 4000", "g") + msg(242, true, "data flows again", "g");
+            return s;
+        }, "Without the probe both sides would wait forever. This is how backpressure reaches send().", "a"),
+
+        /* ---- 37. Congestion: bufferbloat */
+        "bufferbloat-full-buffer": diagram("Bufferbloat — a Full Buffer Adds Delay Long Before It Loses a Packet", 256, () => {
+            const side = (x, title, k, fill, l1, l2, lk) => {
+                let s = panel(x, 12, 338, 188, title, k) + mid(x + 169, 62, "router buffer 1 MB, link 10 Mbit/s", "", 9.6);
+                for (let i = 0; i < 8; i++) s += box(x + 41 + i * 32, 76, 28, 34, i >= 8 - fill ? k : "s", 4);
+                s += arr(x + 299, 93, x + 326, 93, k);
+                return s + mid(x + 169, 132, l1, lk) + card(x + 49, 148, 240, 32, l2, lk, 11);
+            };
+            return side(14, "LOSS-BASED, BIG BUFFER", "r", 8, "queue full: about 800 ms to drain", "call ping about 820 ms", "r") +
+                side(368, "BBR PACES AT LINK RATE", "g", 1, "queue kept nearly empty", "call ping about 20 ms", "g");
+        }, "Same link, same download. High delay with zero loss is the sign of bufferbloat.", "a"),
+
+        /* ---- 38. Tuning: find the binding constraint */
+        "tcp-tuning-symptom-to-fix": diagram("Find the Constraint First — Each Symptom Points to One Fix", 296, () => {
+            let s = card(270, 12, 180, 32, "what do you see?", "p");
+            const cols = [["low, flat speed", "window < BDP", "bigger buffers"], ["200 ms+ spikes", "RTO timeouts", "find the loss"], ["~40 ms stalls", "Nagle + del. ACK", "TCP_NODELAY"], ["lag, zero loss", "bufferbloat", "fq_codel, BBR"], ["slow setup", "short connections", "reuse them"]];
+            s += seg(81, 62, 637, 62, "s") + seg(360, 46, 360, 62, "s");
+            cols.forEach(([a, b, c], i) => {
+                const x = 17 + i * 139, cx = x + 64;
+                s += arr(cx, 62, cx, 76, "s") + card(x, 80, 128, 34, a, "a", 10.4) + arr(cx, 116, cx, 134, "p") + card(x, 138, 128, 34, b, "p", 10.4) + arr(cx, 174, cx, 192, "g") + card(x, 196, 128, 34, c, "g", 10.4);
+            });
+            return s;
+        }, "Measure, change one thing, measure again. The best fix is often reusing connections.", "p"),
+
+        /* ---- 39. DNS caching */
+        "dns-caches-expire-apart": diagram("Nothing Propagates — Each Cache Expires on Its Own Clock", 276, () => {
+            const X = (t) => 170 + t * 0.88;
+            let s = note(18, 22, "TTL = 300 s") + seg(X(260), 36, X(260), 196, "a", "4 4") + mid(X(260), 28, "record changed at 260 s", "a");
+            [["resolver A", 0], ["resolver B", 120], ["resolver C", 250]].forEach(([who, t], i) => {
+                const y = 46 + i * 48, end = t + 300;
+                s += note(18, y + 15, who, "w") + note(18, y + 29, `asked at ${t} s`, "", "start", 9.6);
+                s += box(X(t), y, X(end) - X(t), 32, "r", 5) + mid(X(t === 120 ? 345 : (t + end) / 2), y + 20, `old IP until ${end} s`, "r");
+                s += box(X(end) + 2, y, 700 - X(end) - 2, 32, "g", 5) + mid((X(end) + 702) / 2, y + 20, "new", "g");
+            });
+            s += seg(170, 196, 700, 196, "s");
+            [0, 100, 200, 300, 400, 500, 600].forEach((t) => { s += seg(X(t), 192, X(t), 200, "s") + mid(X(t), 213, `${t} s`, "", 9.4); });
+            return s;
+        }, "A record already served cannot be recalled. C fetched just before the change: old until 550 s.", "a"),
+
+        /* ---- 40. HTTP caching */
+        "http-cache-fresh-or-validate": diagram("Fresh Copy: No Request. Stale Copy: Ask Before Downloading Again", 282, () => {
+            let s = card2(18, 46, 150, 50, "GET /app.js", "copy cached, ETag abc", "b") + arr(172, 71, 226, 71, "a") + card2(230, 46, 180, 50, "age < max-age?", "max-age=300", "p");
+            s += arr(414, 71, 508, 71, "g") + mid(461, 63, "yes: fresh", "g") + card2(512, 46, 190, 50, "use the copy", "no request at all", "g");
+            s += arr(320, 100, 320, 130, "a") + note(328, 119, "no: stale", "a") + card2(230, 134, 180, 50, "ask the server", "If-None-Match: abc", "a");
+            s += arr(414, 148, 508, 138, "g") + mid(459, 131, "unchanged", "g", 9.6) + card2(512, 112, 190, 48, "304 Not Modified", "no body, use the copy", "g");
+            s += arr(414, 170, 508, 190, "b") + mid(456, 200, "changed", "b", 9.6) + card2(512, 170, 190, 48, "200 OK", "new body and new ETag", "b");
+            return s + note(18, 150, "304 saves bytes,") + note(18, 165, "not the round trip");
+        }, "max-age avoids the request. An ETag only avoids the download.", "g"),
+
+        /* ---- 41. HTTP/2 multiplexing */
+        "http2-streams-interleaved": diagram("HTTP/2 Interleaves Frames — a Slow Response No Longer Blocks Others", 248, () => {
+            let s = note(18, 22, "one connection, three requests: /api (slow), style.css, logo.png. Time goes right.");
+            s += note(18, 62, "HTTP/1.1", "w") + note(18, 77, "in request order", "", "start", 9.6);
+            s += card(150, 46, 340, 34, "/api: server still working", "r", 11) + card(494, 46, 100, 34, "style.css", "s", 11) + card(598, 46, 100, 34, "logo.png", "s", 11);
+            s += mid(596, 96, "stuck behind /api", "r", 9.6);
+            s += note(18, 138, "HTTP/2", "w") + note(18, 153, "frames by stream id", "", "start", 9.6);
+            [["3 css", "g"], ["5 logo", "b"], ["3 css", "g"], ["5 logo", "b"]].forEach(([label, k], i) => { s += card(150 + i * 78, 122, 74, 34, label, k, 10.6); });
+            s += card(494, 122, 100, 34, "1 api", "a", 10.6) + card(598, 122, 100, 34, "1 api", "a", 10.6);
+            return s + mid(304, 174, "css and logo are done early", "g", 9.6) + mid(596, 174, "api arrives when ready", "a", 9.6);
+        }, "All streams still share one TCP connection, so one lost packet stalls all of them.", "p"),
+
+        /* ---- 42. HTTP/3 */
+        "quic-connection-migration": diagram("Wi-Fi to Mobile — TCP Loses the Connection, QUIC Keeps It", 286, () => {
+            const row = (y, title, k, before, after, result, rk) => {
+                let s = note(18, y, title, k, "start", 11.5);
+                s += note(18, y + 20, "on Wi-Fi", "", "start", 9.6) + note(268, y + 20, "moved to mobile", "a", "start", 9.6);
+                s += card(18, y + 28, 210, 38, before, "b", 11) + arr(232, y + 47, 262, y + 47, "a") + card(268, y + 28, 210, 38, after, "a", 11);
+                return s + arr(482, y + 47, 510, y + 47, rk) + card(516, y + 28, 186, 38, result, rk, 11);
+            };
+            return row(28, "TCP: known by the four-tuple", "b", "10.0.0.7:51514", "100.64.3.9:40022", "no match: broken", "r") +
+                seg(18, 120, 702, 120, "s", "4 4") +
+                row(146, "QUIC: known by a connection ID", "p", "10.0.0.7 · ID 7f3a", "100.64.3.9 · ID 7f3a", "same ID: continues", "g");
+        }, "The address changes when you change networks. A connection ID inside the packet does not.", "p"),
+
+        /* ---- 43. TLS termination */
+        "tls-termination-choice": diagram("Where TLS Ends Decides What Stays Readable Inside", 270, () => {
+            const row = (y, title, link, k, word) => {
+                let s = note(18, y, title, "w", "start", 11.2);
+                s += card(18, y + 12, 130, 42, "browser", "b") + card2(294, y + 12, 144, 42, "load balancer", "TLS ends here", "p") + card(572, y + 12, 130, 42, "your app", "b");
+                s += arr(152, y + 33, 290, y + 33, "g") + mid(221, y + 25, "TLS: encrypted", "g", 9.6);
+                return s + arr(442, y + 33, 568, y + 33, k) + mid(505, y + 25, link, k, 9.6) + mid(505, y + 49, word, k, 9.6);
+            };
+            return row(28, "Terminate only", "plain HTTP", "r", "readable") + seg(18, 108, 702, 108, "s", "4 4") +
+                row(132, "Terminate, then re-encrypt", "new TLS", "g", "encrypted") +
+                mid(360, 208, "the browser padlock covers only the first hop");
+        }, "Both can be right. Choose on purpose: without re-encryption the inside network is plaintext.", "a"),
+
+        /* ---- 44. Writing network code */
+        "timeout-budget-shrinks": diagram("Each Layer Down Gets a Smaller Timeout Budget", 300, () => {
+            const bar = (y, label, w, x, k, text) => note(18, y + 17, label, "w") + card(x, y, w, 26, text, k, 10.6);
+            let s = note(18, 24, "Shrinking budgets", "g", "start", 11.5);
+            s += bar(34, "user request", 540, 140, "g", "3 s") + bar(64, "service call", 360, 140, "g", "2 s") + bar(94, "database call", 180, 140, "g", "1 s");
+            s += seg(18, 134, 702, 134, "s", "4 4") + note(18, 156, "Equal 3 s everywhere", "r", "start", 11.5);
+            s += bar(168, "user request", 450, 140, "b", "3 s: gives up") + bar(198, "service call", 450, 190, "a", "3 s, started later");
+            s += seg(590, 162, 590, 230, "r", "4 4") + card(594, 198, 46, 26, "waste", "r", 9.4);
+            return s + mid(360, 246, "work after the caller has left produces a result nobody reads", "r");
+        }, "Inner calls must end before the outer one does. Pass the remaining budget down.", "g"),
+
+        "server-push-four-ways": diagram("Server Has News — Four Ways to Get It to the Client", 300, () => {
+            const rows = [["Polling", 36], ["Long polling", 84], ["SSE", 132], ["WebSocket", 180]];
+            const step = (x, y, w, h, label, k, size) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${C.bg}"/>` + pill(x, y, w, h, label, k, size);
+            let s = mid(470, 22, "news is ready here", "a") + seg(470, 30, 470, 218, "a", "4 4");
+            rows.forEach(([name, y]) => { s += note(18, y + 19, name, "w", "start", 11.2) + seg(132, y + 15, 702, y + 15, "s"); });
+            [150, 262, 374].forEach((x) => { s += step(x, 40, 92, 22, "ask → none", "s", 9.4); });
+            s += step(530, 40, 100, 22, "ask → news", "g", 9.4);
+            s += step(150, 88, 60, 22, "ask", "b", 9.4) + step(230, 88, 190, 22, "server holds it", "p", 9.4) + step(476, 88, 80, 22, "← news", "g", 9.4);
+            s += step(150, 136, 60, 22, "ask", "b", 9.4) + step(230, 136, 190, 22, "response stays open", "p", 9.4) + step(476, 136, 80, 22, "← news", "g", 9.4) + step(600, 136, 80, 22, "← more", "g", 9.4);
+            s += step(150, 184, 74, 22, "upgrade", "b", 9.4) + step(300, 184, 80, 22, "chat →", "b", 9.4) + step(476, 184, 80, 22, "← news", "g", 9.4) + step(600, 184, 80, 22, "chat →", "b", 9.4);
+            return s + mid(360, 240, "time →    blue = client sends, green = news arrives");
+        }, "Use the simplest one that works. WebSocket is for when the client also talks often."),
+
+        /* ---- 45. Health and capacity */
+        "one-backend-dies-overload": diagram("At 70% Load, Losing One of Three Backends Overloads the Rest", 290, () => {
+            const base = 214, full = 140;
+            const bar = (x, pct, k, name) => {
+                const h = full * pct / 100;
+                return box(x, base - h, 70, h, k, 6) + mid(x + 35, base - h - 7, pct + "%", k, 11.4) + mid(x + 35, base + 17, name, "w");
+            };
+            let s = note(18, 22, "before: 3 × 70 = 210", "g") + note(424, 22, "after: 210 ÷ 2 = 105", "r");
+            s += seg(18, base - full, 702, base - full, "r", "5 4") + note(702, base - full - 7, "100% capacity", "r", "end");
+            s += bar(30, 70, "g", "A") + bar(120, 70, "g", "B") + bar(210, 70, "g", "C");
+            s += arr(306, 150, 394, 150, "a") + mid(350, 138, "C dies", "a");
+            s += bar(424, 105, "r", "A") + bar(514, 105, "r", "B") + card(604, 184, 70, 30, "dead", "s", 10.6) + mid(639, 231, "C", "");
+            return s + seg(18, base, 702, base, "s");
+        }, "Each survivor takes 50% more. Keep enough headroom to lose a node, or all of them fall.", "r"),
+
+        /* ---- 46. Anycast */
+        "anycast-one-ip-many-places": diagram("Anycast — One IP Address, Announced From Many Places", 274, () => {
+            const cols = [[18, "user in Paris", "London edge"], [258, "user in Delhi", "Mumbai edge"], [498, "user in Lima", "São Paulo edge"]];
+            let s = card(230, 14, 260, 34, "all connect to 203.0.113.10", "a");
+            cols.forEach(([x, user, edge]) => {
+                s += card(x, 82, 204, 34, user, "b") + arr(x + 102, 120, x + 102, 158, "g") + note(x + 112, 143, "nearest", "g");
+                s += card2(x, 162, 204, 44, edge, "announces 203.0.113.10", "g");
+                s += seg(360, 48, x + 102, 78, "s", "4 4");
+            });
+            return s;
+        }, "BGP delivers each user to the closest copy of the same address. No per-user DNS answer needed.", "g"),
+
+        /* ---- 47. Cloud */
+        "security-group-vs-nacl-reply": diagram("Same Inbound Rule, Different Fate for the Reply", 304, () => {
+            const side = (x, title, k) => panel(x, 12, 338, 240, title, k) +
+                card2(x + 20, 52, 298, 44, "request → port 443", "inbound rule: allow 443", "g") +
+                arr(x + 169, 100, x + 169, 126, "b") + card(x + 20, 130, 298, 32, "server answers to client port 51514", "b", 10.6);
+            let s = side(14, "SECURITY GROUP: STATEFUL", "g") + side(368, "NETWORK ACL: STATELESS", "r");
+            s += arr(183, 166, 183, 190, "g") + arr(537, 166, 537, 190, "r");
+            s += card2(34, 194, 298, 44, "reply leaves", "it remembers the request", "g");
+            return s + card2(388, 194, 298, 44, "reply blocked", "needs outbound 1024–65535", "r");
+        }, "Connects but nothing comes back? Check the NACL's outbound rule for the return ports.", "a"),
+
+        "k8s-request-to-pod": diagram("A Request Reaches a Pod Through Stable Names, Not Pod IPs", 280, () => {
+            let s = card2(18, 30, 190, 52, "1. load balancer", "forwards to a node", "b") + card2(265, 30, 190, 52, "2. Ingress / Gateway", "picks by host and path", "p") + card2(512, 30, 190, 52, "3. Service", "ClusterIP 10.96.0.20", "a");
+            s += arr(212, 56, 261, 56, "b") + arr(459, 56, 508, 56, "p");
+            s += arr(607, 86, 607, 146, "a") + note(597, 112, "destination NAT:", "a", "end") + note(597, 128, "10.96.0.20 → 10.244.2.7", "a", "end");
+            s += card2(512, 150, 190, 52, "4. CNI plugin", "carries it to the node", "b") + arr(508, 176, 459, 176, "g");
+            s += card2(265, 150, 190, 52, "5. pod", "10.244.2.7", "g");
+            s += card(18, 150, 190, 52, "other healthy pods", "s") + mid(360, 222, "pods come and go; the Service address stays");
+            return s;
+        }, "Call the Service, never a pod IP. Node rules swap in one healthy pod for each connection."),
+
+        /* ---- 48. VPN */
+        "vpn-packet-in-packet": diagram("A VPN Hides a Whole Packet Inside Another Packet", 272, () => {
+            let s = note(18, 24, "what travels over the cafe Wi-Fi", "", "start", 10.6);
+            s += box(18, 34, 684, 106, "a", 10);
+            s += card2(32, 50, 150, 74, "outer IP + UDP", "to 203.0.113.9", "a") + card2(192, 50, 100, 74, "VPN header", "+ seal", "p");
+            s += box(302, 50, 386, 74, "g", 9) + mid(495, 68, "encrypted inner packet", "g");
+            s += card(314, 80, 128, 32, "IP to 10.0.0.8", "b", 10.6) + card(450, 80, 70, 32, "TCP", "b", 10.6) + card(528, 80, 148, 32, "your data", "b", 10.6);
+            s += arr(120, 144, 120, 172, "a") + arr(495, 144, 495, 172, "g");
+            s += card2(18, 176, 330, 44, "an observer reads only the outside", "you talk to a VPN server, and how much", "a");
+            return s + card2(372, 176, 330, 44, "only the VPN server opens the inside", "then forwards it to 10.0.0.8", "g");
+        }, "A tunnel is encapsulation once more, with encryption. Past the VPN server it protects nothing.", "p"),
+
+        /* ---- 49. Phase timings */
+        "phase-timing-shapes": diagram("Read the Shape of the Phase Times, Not One Number", 362, () => {
+            const shape = (x, y, title, k, vals) => {
+                let s = panel(x, y, 338, 144, title, k);
+                const max = Math.max(...vals);
+                ["DNS", "TCP", "TLS", "TTFB", "transfer"].forEach((n, i) => {
+                    const by = y + 36 + i * 20, w = Math.max(4, Math.round(210 * vals[i] / max));
+                    s += note(x + 14, by + 11, n, "w", "start", 9.6) + box(x + 76, by, w, 14, vals[i] > max / 2 ? k : "s", 3) + note(x + 82 + w, by + 11, vals[i] + " ms", "", "start", 9.4);
+                });
+                return s;
+            };
+            return shape(14, 10, "DNS LARGE: THE RESOLVER", "a", [900, 20, 25, 30, 10]) +
+                shape(368, 10, "ONE RTT EACH: DISTANCE", "b", [21, 84, 92, 89, 10]) +
+                shape(14, 162, "TTFB LARGE: YOUR APP", "r", [5, 20, 25, 900, 10]) +
+                shape(368, 162, "TRANSFER LARGE: SIZE, WINDOW", "p", [5, 20, 25, 30, 900]);
+        }, "Split the time first. The tall bar names the place to look. Figures are examples.", "g"),
+
+        /* ---- 51. Playbook */
+        "capture-both-ends": diagram("Capture at Both Ends — Three Questions Locate the Fault", 300, () => {
+            const rows = [["Did the request leave A?", "problem is on A"], ["Did it reach B?", "between: firewall, route"], ["Did B send a reply?", "problem is on B"]];
+            let s = "";
+            rows.forEach(([q, fault], i) => {
+                const y = 14 + i * 64;
+                s += card(70, y, 270, 36, q, "p") + arr(344, y + 18, 436, y + 18, "r") + mid(390, y + 11, "no", "r");
+                s += card(440, y, 262, 36, fault, "r", 11) + arr(205, y + 40, 205, y + 60, "g") + note(215, y + 54, "yes", "g");
+            });
+            return s + card(70, 206, 270, 36, "reply lost on the way back", "a") + note(354, 228, "between them, B → A", "a");
+        }, "A is the sender, B the receiver. A capture at each end beats any amount of discussion.", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

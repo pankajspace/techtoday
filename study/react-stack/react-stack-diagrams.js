@@ -517,6 +517,103 @@
             s += card(30, 188, 200, 32, '"Log in" button', "b", 10.8) + card(260, 188, 200, 32, "form is gone", "a", 10.8) + card(490, 188, 200, 32, '"Hello Ann" appears', "g", 10.8);
             return s + seg(130, 168, 130, 186, "b") + seg(360, 168, 360, 186, "a") + seg(590, 168, 590, 186, "g");
         }, "getBy for now, queryBy for absence, findBy for after a request", "g"),
+
+        /* ---- Advanced: testing to tips */
+        "e2e-auto-wait": diagram('Waiting — Ask Again Until "2 items" Is There', 264, () => {
+            let s = note(20, 34, "page shows", "b") + bar(120, 20, 328, '"Loading..."', "s") + bar(452, 20, 248, '"2 items"  (from 60 ms)', "g");
+            s += note(20, 96, "look once", "r") + card(120, 76, 118, 32, "0 ms: FAIL", "r", 10.8) + note(250, 96, "too early, never looks again");
+            s += note(20, 166, "keep asking", "a");
+            for (let i = 0; i < 6; i++) s += card(120 + i * 55, 146, 49, 32, `${i * 10}`, "a", 10.6) + mid(144 + i * 55, 194, "not yet", "", 9.4);
+            s += card(452, 146, 88, 32, "60: PASS", "g", 10.8) + note(552, 166, "stops asking", "g");
+            return s + seg(450, 52, 450, 144, "g", "4 4");
+        }, "Never sleep a fixed time: assert what you expect and let Playwright retry until the limit", "a"),
+
+        "debug-backwards": diagram('Cart Shows "1 item" — Walk Back Until the Value Is Right', 250, () => {
+            let s = mid(360, 30, "data flows this way: two clicks on Add, so 2 is expected", "", 10.4) + arr(180, 44, 540, 44, "s");
+            const steps = [[20, "event", "Add × 2", "right", "g"], [200, "state", "items.length 2", "right: stop here", "g"], [380, "prop", "count = 1", "wrong", "r"], [560, "screen", '"1 item"', "wrong: start here", "r"]];
+            steps.forEach(([x, name, value, verdict, k]) => { s += card2(x, 72, 140, 52, name, value, k) + mid(x + 70, 144, verdict, k); });
+            s += curve("M 630 154 C 610 180, 480 180, 456 154", "a") + curve("M 444 154 C 420 180, 300 180, 276 154", "a");
+            return s + mid(360, 192, "the bug sits between state and prop: the code that computes count", "a");
+        }, "Follow the data backwards and stop at the last place where it is still right", "a"),
+
+        "hydration-compare": diagram("Hydration — Same First Render Keeps the HTML, Else Rebuild", 292, () => {
+            const side = (x, k, title, client, verdict, act, after) => panel(x, 12, 336, 222, title, k) +
+                card2(x + 20, 52, 132, 44, "server HTML", "<button>5</button>", "b") + card2(x + 184, 52, 132, 44, "client renders", client, k === "g" ? "b" : "r") +
+                arr(x + 86, 98, x + 146, 118, "p") + arr(x + 250, 98, x + 190, 118, "p") + card(x + 108, 120, 120, 30, verdict, k, 11) +
+                arr(x + 168, 152, x + 168, 162, k) + card(x + 30, 166, 276, 28, act, k, 10.6) + mid(x + 168, 218, after, k);
+            return side(14, "g", "server 5, browser 5", "<button>5</button>", "equal", "keep the HTML, attach onClick", "after a click: 6, same button node") +
+                side(370, "r", "server 5, browser 7", "<button>7</button>", "different", "throw it away, render again", "after a click: 8, a new button node");
+        }, "Both sides must render the same thing first; browser-only values come afterwards", "g"),
+
+        "app-router-nesting": diagram("/products/7 — Folders Become Nested Wrappers", 306, () => {
+            let s = card2(20, 100, 150, 52, "/products/7", "the URL", "a") + arr(172, 126, 206, 126, "a");
+            s += box(210, 12, 490, 238, "b", 10) + note(226, 34, "app/layout.js — html and menu, stays while navigating", "b");
+            s += box(234, 46, 450, 190, "r", 9) + note(250, 68, "error.js — shown if something inside fails", "r");
+            s += box(258, 80, 410, 142, "p", 9) + note(274, 102, "loading.js — shown while the page is waiting", "p");
+            s += card2(282, 118, 362, 52, "[id]/page.js", 'params: { id: "7" }', "g") + mid(463, 200, "(shop) groups files but adds nothing to the URL");
+            return s + mid(95, 176, "[id] is a variable") + mid(95, 192, "7 fills it in");
+        }, "error.js sits inside the layout, so it cannot catch an error of that same layout", "r"),
+
+        "virtual-list": diagram("Virtualisation — 10,000 Rows, Only 14 Are on the Page", 300, () => {
+            let s = mid(110, 24, "full height 300,000px", "s");
+            s += box(40, 36, 140, 200, "s", 8) + mid(110, 60, "row 0") + mid(110, 224, "row 9999") + box(40, 124, 140, 26, "a", 4) + mid(110, 141, "window", "a");
+            s += arr(182, 137, 236, 137, "a") + mid(209, 126, "zoom", "a", 9.4);
+            s += panel(240, 12, 270, 232, "box 300px, scrollTop 150,000", "a");
+            s += card(258, 52, 234, 28, "rows 4998, 4999  (spare)", "p", 10.6) + card(258, 86, 234, 112, "rows 5000 to 5009  (seen)", "g", 11) + card(258, 204, 234, 28, "rows 5010, 5011  (spare)", "p", 10.6);
+            s += note(530, 66, "first = 5000 - 2", "p") + note(530, 130, "150,000 / 30px", "g") + note(530, 148, "= row 5000", "g") + note(530, 164, "300 / 30 = 10 rows", "g") + note(530, 222, "last = 5010 + 2", "p");
+            return s;
+        }, "The tall empty list keeps the scrollbar honest; only the rows near the window exist", "a"),
+
+        "attack-barriers": diagram("Security — Each Attack Meets Its Own Barrier", 300, () => {
+            const rows = [["<img src=x onerror=steal()>", "typed into a comment", "escaping, DOMPurify, CSP", "no script runs"], ['"javascript:steal()"', "sent as a redirect address", "allowed protocols only", "http, https, mailto"], ["form on evil.com", "posts to your site", "SameSite cookie", "+ origin check"], ["POST /orders/8", "not your order", "server checks the owner", "for this very order"]];
+            let s = mid(160, 22, "attack", "r") + mid(540, 22, "barrier", "g");
+            rows.forEach(([a, b, c, d], i) => { const y = 34 + i * 54; s += card2(20, y, 280, 44, a, b, "r") + arr(302, y + 22, 398, y + 22, "r") + mid(350, y + 15, "stopped by", "", 9.4) + card2(402, y, 298, 44, c, d, "g"); });
+            return s;
+        }, "The browser belongs to the user: the checks that matter run on the server", "g"),
+
+        "feature-imports": diagram("Imports Flow One Way — app → features → shared", 300, () => {
+            let s = card2(260, 14, 200, 46, "app/", "router, providers", "p");
+            s += arr(300, 62, 220, 104, "g") + arr(420, 62, 500, 104, "g");
+            s += card2(100, 108, 200, 46, "features/cart/", "public door: index.js", "b") + card2(420, 108, 200, 46, "features/catalog/", "public door: index.js", "b");
+            s += seg(304, 131, 416, 131, "r", "5 4") + mid(360, 123, "no import", "r");
+            s += arr(220, 156, 300, 200, "g") + arr(500, 156, 420, 200, "g");
+            s += card2(260, 204, 200, 46, "shared/", "ui, api client, format", "s");
+            s += curve("M 258 227 C 150 227, 110 200, 120 158", "r", "5 4") + note(20, 234, "shared must not", "r") + note(20, 249, "know a feature", "r");
+            return s + note(492, 224, "green: may import", "g") + note(492, 240, "red: not allowed", "r");
+        }, "Two features that need each other are connected one level up, in app", "p"),
+
+        "problem-types": diagram("Eight Problem Types — Each Starts With One Question", 318, () => {
+            const types = [["1 wrong screen", "Where is it still right?", "b"], ["2 state location", "Who owns the truth?", "p"], ["3 server data", "How old may it be?", "g"], ["4 form", "React to every key?", "a"], ["5 outside React", "What must be undone?", "b"], ["6 too slow", "Loading or reacting?", "r"], ["7 shared component", "Who decides what?", "p"], ["8 whole feature", "How many, how fresh?", "g"]];
+            let s = card(250, 12, 220, 32, "which type is this?", "a", 11.4) + seg(360, 46, 360, 244, "s");
+            types.forEach(([name, ask, k], i) => {
+                const left = i < 4, y = 60 + (i % 4) * 54, x = left ? 20 : 400;
+                s += card2(x, y, 300, 44, name, ask, k) + seg(left ? 322 : 398, y + 22, 360, y + 22, "s");
+            });
+            return s;
+        }, "Name the type first: the question tells you where to look before you write code", "a"),
+
+        "five-pictures": diagram("Five of the Pictures, Drawn — and What Stays True", 406, () => {
+            let s = panel(14, 10, 336, 106, "1 photo: one box per render", "b");
+            ["count 0", "count 1", "count 2"].forEach((v, i) => { s += card(30 + i * 110, 50, 84, 30, v, "b", 10.6) + (i ? arr(30 + i * 110 - 24, 65, 30 + i * 110 - 4, 65, "a") : ""); });
+            s += mid(182, 102, "a timer from render 1 sees 0 for ever", "a");
+            s += panel(370, 10, 336, 106, "2 tree: who owns the data", "p") + card(468, 48, 140, 24, "Page: query", "p", 10.4);
+            s += arr(500, 74, 462, 84, "g") + arr(576, 74, 614, 84, "g") + card(392, 86, 140, 22, "Search asks up", "b", 10) + card(544, 86, 140, 22, "Results reads", "b", 10);
+            s += panel(14, 126, 336, 106, "4 light switch: on and off", "g") + note(28, 180, "music") + bar(82, 165, 150, "on ... off", "g", 22) + note(28, 212, "travel") + bar(170, 197, 150, "on ... off", "g", 22);
+            s += panel(370, 126, 336, 106, "6 time line: one bar per request", "a") + note(384, 180, '"re"') + bar(440, 165, 250, "arrives last: ignore", "r", 22) + note(384, 212, '"react"') + bar(480, 197, 120, "shown", "g", 22);
+            s += panel(14, 242, 692, 106, "9 state machine: exactly one state at a time", "b");
+            s += card(40, 302, 80, 30, "idle", "b", 11) + arr(122, 317, 216, 317, "a") + mid(169, 310, "submit", "a");
+            s += card(220, 302, 90, 30, "saving", "a", 11) + arr(312, 309, 426, 309, "r") + mid(369, 302, "fail", "r") + arr(426, 326, 314, 326, "p") + mid(369, 341, "retry", "p", 9.4);
+            s += card(430, 302, 80, 30, "error", "r", 11) + curve("M 265 300 C 300 276, 560 276, 626 298", "g") + mid(560, 310, "ok", "g") + card(590, 302, 90, 30, "saved", "g", 11);
+            return s;
+        }, "Say the sentence that must stay true, then find the line of code that breaks it", "b"),
+
+        "time-budgets": diagram("Numbers Worth Knowing — Time Limits Drawn to Scale", 284, () => {
+            const rows = [["16 ms", 16, "one frame at 60 Hz", "p"], ["100 ms", 100, "feels immediate", "g"], ["200 ms", 200, "INP limit", "b"], ["300 ms", 300, "search debounce", "b"], ["1 s", 1000, "thoughts wander", "a"], ["2.5 s", 2500, "LCP limit", "r"]];
+            return rows.map(([label, ms, what, k], i) => {
+                const y = 14 + i * 36, w = Math.round(ms * 0.2);
+                return note(74, y + 17, label, k, "end", 11) + box(84, y, w, 26, k, 3, 1.4) + note(84 + w + 10, y + 17, what, "w");
+            }).join("");
+        }, "Under 100 ms feels instant; near 1 s the user needs to see that something happens", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

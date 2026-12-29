@@ -2440,6 +2440,547 @@ VIZ["add-p-staging"] = {
     },
 };
 
+/* ---- Tags: a fixed name on one commit ---- */
+
+VIZ["tag-release"] = {
+    title: "Release v1.0.0: the branch moves, the tag stays",
+    legend: [["lg-act", "just changed"], ["lg-done", "tagged release"], ["lg-idle", "existing"]],
+    build() {
+        const frames = [];
+        const W = 660;
+        const H = 190;
+        const push = (o, local, remote, note) => {
+            const commits = [{ id: "C1", x: 140, y: 100 }, { id: "C2", x: 320, y: 100, state: o.tag ? "n-done" : "n-idle" }];
+            const edges = [["C2", "C1"]];
+            if (o.c3) {
+                commits.push({ id: "C3", x: 500, y: 100, state: o.c3 });
+                edges.push(["C3", "C2"]);
+            }
+            const refs = [{ at: o.main, label: "main", state: o.mainState, dy: 36 }];
+            if (o.tag) refs.push({ at: "C2", label: "v1.0.0", state: o.tag, dy: -58 });
+            frames.push({
+                stage:
+                    dagHTML(W, H, commits, edges, refs) +
+                    belowHTML(panesHTML([
+                        { title: "your repository", items: local, empty: "no tags" },
+                        { title: "origin (server)", items: remote, empty: "no tags" },
+                    ])),
+                note,
+            });
+        };
+        const obj = { text: "tag object: tagger, message", cls: "is-done" };
+        const ref = { text: "refs/tags/v1.0.0", cls: "is-done" };
+
+        push({ main: "C2" }, [], [], "<code>main</code> points at commit <code>C2</code>. This is the code you want to ship as <code>v1.0.0</code>.");
+        push({ main: "C2", tag: "n-act" }, [{ ...obj, cls: "is-act" }], [], "<code>git tag -a v1.0.0 -m \"Release v1.0.0\"</code> first writes a <b>tag object</b>. It records the target commit, the tagger, the date and the message.");
+        push({ main: "C2", tag: "n-act" }, [obj, { ...ref, cls: "is-act" }], [], "Then it writes the ref <code>refs/tags/v1.0.0</code>, which holds the id of that tag object. A lightweight tag would skip the object and point straight at <code>C2</code>.");
+        push({ main: "C3", c3: "n-act", mainState: "n-act", tag: "n-done" }, [obj, ref], [], "You keep working. A new commit <code>C3</code> moves <code>main</code> forward. The tag does <b>not</b> move: <code>v1.0.0</code> still means <code>C2</code>.");
+        push({ main: "C3", c3: "n-idle", tag: "n-done" }, [obj, ref], [{ text: "main at C3", cls: "is-act" }], "<code>git push origin main</code> sends the commits. The tag is <b>not</b> sent, so the server has no <code>v1.0.0</code> yet.");
+        push({ main: "C3", c3: "n-idle", tag: "n-done" }, [obj, ref], [{ text: "main at C3" }, { text: "refs/tags/v1.0.0 (new tag)", cls: "is-act" }], "<code>git push origin v1.0.0</code> sends the tag ref and its tag object. Now teammates and CI can build exactly this release.");
+        push({ main: "C3", c3: "n-idle", tag: "n-done" }, [obj, ref], [{ text: "main at C3" }, { text: "refs/tags/v1.0.0", cls: "is-done" }], "<code>git describe C3</code> looks back for the nearest annotated tag and prints a name like <code>v1.0.0-1-g&lt;hash&gt;</code>: one commit after <code>v1.0.0</code>.");
+        push({ main: "C3", c3: "n-idle", tag: "n-act" }, [obj, { text: "v1.0.0 moved to C3 with -f", cls: "is-out" }], [{ text: "main at C3" }, { text: "v1.0.0: rejected (already exists)", cls: "is-out" }], "Trying to move the tag (<code>git tag -f</code>) and push it again fails: <code>already exists</code>. A forced push would leave other clones with the old tag.");
+        push({ main: "C3", c3: "n-done", tag: "n-done" }, [obj, ref, { text: "bug fix: tag v1.0.1", cls: "is-done" }], [{ text: "main at C3" }, ref], "<b>Conclusion.</b> A branch follows new commits, a tag stays on one. Push tags explicitly, and fix a bad release with a new version such as <code>v1.0.1</code>.");
+        return frames;
+    },
+};
+
+/* ---- Inside .git/: which files change on add and commit ---- */
+
+VIZ["git-dir-writes"] = {
+    title: "What git add and git commit write inside .git/",
+    legend: [["lg-act", "written now"], ["lg-done", "already written"], ["lg-idle", "unchanged"]],
+    build() {
+        const frames = [];
+        const files = ["HEAD", "index", "objects/", "refs/heads/main", "logs/", "COMMIT_EDITMSG"];
+        const state = {
+            "HEAD": "ref: refs/heads/main",
+            "index": "src/app.py -> old blob",
+            "objects/": "older objects",
+            "refs/heads/main": "old commit id",
+            "logs/": "older moves",
+            "COMMIT_EDITMSG": "last message",
+        };
+        const written = new Set();
+        const push = (cmd, changes, note) => {
+            Object.assign(state, changes);
+            const now = Object.keys(changes);
+            const rows = files.map((f) => [f, state[f]]);
+            const marks = {};
+            files.forEach((f, r) => {
+                const cls = now.includes(f) ? "is-act" : written.has(f) ? "is-done" : "";
+                if (cls) marks[`${r},0`] = marks[`${r},1`] = cls;
+            });
+            now.forEach((f) => written.add(f));
+            frames.push({ stage: codeHTML([`$ ${cmd}`]) + belowHTML(dataGridHTML(rows, marks)), note });
+        };
+
+        push("edit src/app.py", {}, "You edit <code>src/app.py</code>. Only the working tree changes. Nothing inside <code>.git/</code> is touched.");
+        push("git add src/app.py", { "objects/": "+ new blob" }, "<code>git add</code> compresses the file contents and writes a new <b>blob</b> into <code>objects/</code>.");
+        push("git add src/app.py", { "index": "src/app.py -> new blob" }, "It then updates the <code>index</code>. Git writes <code>index.lock</code> first and renames it, so a reader never sees half a file.");
+        push("git commit -m \"fix tax\"", { "COMMIT_EDITMSG": "fix tax" }, "<code>git commit</code> saves the message in <code>COMMIT_EDITMSG</code>.");
+        push("git commit -m \"fix tax\"", { "objects/": "+ blob + trees" }, "Git turns the index into <b>tree</b> objects: one for <code>src/</code> and one for the root.");
+        push("git commit -m \"fix tax\"", { "objects/": "+ blob + trees + commit" }, "It writes the <b>commit</b> object with the root tree id, the old commit as parent, author and message. No ref points to it yet.");
+        push("git commit -m \"fix tax\"", { "refs/heads/main": "new commit id" }, "Git reads <code>HEAD</code>, finds <code>refs/heads/main</code> and moves that ref to the new commit. <code>HEAD</code> itself does not change.");
+        push("git commit -m \"fix tax\"", { "logs/": "+ old id -> new id" }, "The move is added to <code>logs/</code>. This is the reflog that can bring the old value back.");
+        push("git log -1", {}, "<b>Conclusion.</b> A command is a few small file writes in <code>.git/</code>: objects first, the pointer last. If it stops halfway, the ref still names the old, complete commit.");
+        return frames;
+    },
+};
+
+/* ---- Blob: from file bytes to a path on disk ---- */
+
+VIZ["blob-hash-steps"] = {
+    title: "From file contents to .git/objects/11/b15b1a...",
+    legend: [["lg-act", "this step"], ["lg-idle", "earlier step"], ["lg-out", "mismatch"]],
+    build() {
+        const frames = [];
+        const id = "11b15b1a4584b08fa423a57964bdbf018b0da0d5";
+        const lines = [
+            "contents : print(\"hello\")\\n",
+            "size     : 15 bytes",
+            "header   : blob 15\\0",
+            "hashed   : blob 15\\0print(\"hello\")\\n",
+            "object id: " + id,
+            "stored   : zlib(header + contents)",
+            "path     : .git/objects/11/" + id.slice(2),
+        ];
+        const push = (shown, act, note, out = {}) => {
+            const marks = {};
+            for (let i = 0; i < shown; i += 1) marks[i] = "is-done";
+            act.forEach((i) => (marks[i] = "is-act"));
+            Object.assign(marks, out);
+            frames.push({ stage: codeHTML(lines.slice(0, shown), marks), note });
+        };
+
+        push(1, [0], "Start with the bytes of <code>src/app.py</code>. The file name and its permissions are not part of a blob.");
+        push(2, [1], "Count the bytes: <code>print(\"hello\")</code> is 14 and the newline makes <code>15</code>.");
+        push(3, [2], "Build the header: the type <code>blob</code>, a space, the length <code>15</code> and one NUL byte <code>\\0</code>.");
+        push(4, [3], "Put the header in front of the contents. These joined bytes are what Git hashes.");
+        push(5, [4], "SHA-1 of those bytes gives 40 hex characters: <code>11b15b1a...</code>. <code>git hash-object src/app.py</code> prints the same id.");
+        push(6, [5], "zlib compresses header and contents. The id was computed <b>before</b> compression.");
+        push(7, [6], "The first 2 characters <code>11</code> name the folder. The other 38 name the file.");
+        push(7, [], "A second file with the same 15 bytes produces the same id. The object already exists, so Git writes nothing new.");
+        push(7, [], "If one byte of the stored object is damaged, its hash no longer fits the name. <code>git fsck --full</code> reports the object as corrupt.", { 4: "is-out", 6: "is-out" });
+        push(7, [4], "<b>Conclusion.</b> The id is a hash of type, size and contents. Same contents give one object, and any change gives a new id.");
+        return frames;
+    },
+};
+
+/* ---- Revert a merge, then bring the branch back ---- */
+
+VIZ["revert-merge-return"] = {
+    title: "Revert a merge, then merge the fixed branch again",
+    legend: [["lg-act", "just created"], ["lg-done", "content is in main"], ["lg-out", "content undone"], ["lg-idle", "existing"]],
+    build() {
+        const frames = [];
+        const W = 660;
+        const H = 250;
+        const all = {
+            A: { x: 60, y: 160 },
+            M: { x: 210, y: 160, hash: "5cff888" },
+            R: { x: 320, y: 160, hash: "479858e" },
+            R2: { x: 440, y: 160, hash: "c96421f" },
+            M2: { x: 570, y: 160, hash: "new merge" },
+            F1: { x: 120, y: 80 },
+            F2: { x: 380, y: 80 },
+        };
+        const links = [["M", "A"], ["M", "F1"], ["R", "M"], ["R2", "R"], ["M2", "R2"], ["M2", "F2"], ["F1", "A"], ["F2", "F1"]];
+        const push = (states, main, feat, note) => {
+            const commits = Object.keys(states).map((id) => ({ id, x: all[id].x, y: all[id].y, state: states[id] }));
+            const edges = links.filter(([c, p]) => states[c] && states[p]);
+            const caps = commits.map((c) => (all[c.id].hash ? capHTML(c.x, c.y > 100 ? c.y + 34 : c.y - 30, all[c.id].hash) : "")).join("");
+            const refs = [
+                { at: main, label: "main", state: "n-idle", dy: 46 },
+                { at: feat, label: "feat/payments", state: "n-idle", dy: -66 },
+            ];
+            frames.push({ stage: dagHTML(W, H, commits, edges, refs, caps), note });
+        };
+
+        push({ A: "n-idle", F1: "n-idle" }, "A", "F1", "<code>feat/payments</code> has a commit <code>F1</code> that is not yet in <code>main</code>.");
+        push({ A: "n-idle", F1: "n-done", M: "n-act" }, "M", "F1", "You merge it. The merge commit <code>M</code> has two parents: <code>A</code> (first) and <code>F1</code> (second).");
+        push({ A: "n-idle", F1: "n-out", M: "n-idle", R: "n-act" }, "R", "F1", "A bug appears. <code>git revert -m 1 5cff888</code> adds commit <code>R</code>, which removes the changes of <code>F1</code> from the files.");
+        push({ A: "n-idle", F1: "n-out", M: "n-idle", R: "n-idle" }, "R", "F1", "The content is gone, but the history is not: <code>F1</code> is still an ancestor of <code>main</code>. Git treats it as already merged.");
+        push({ A: "n-idle", F1: "n-out", M: "n-idle", R: "n-idle", F2: "n-act" }, "R", "F2", "Two days later you fix the bug on the branch with a new commit <code>F2</code>.");
+        push({ A: "n-idle", F1: "n-out", M: "n-idle", R: "n-idle", F2: "n-cmp" }, "R", "F2", "If you merged now, only <code>F2</code> would arrive. The work from <code>F1</code> would stay missing.");
+        push({ A: "n-idle", F1: "n-done", M: "n-idle", R: "n-idle", R2: "n-act", F2: "n-idle" }, "R2", "F2", "So revert the revert first: <code>git revert 479858e</code> creates <code>R2</code>. The changes of <code>F1</code> are back.");
+        push({ A: "n-idle", F1: "n-done", M: "n-idle", R: "n-idle", R2: "n-idle", F2: "n-done", M2: "n-act" }, "M2", "F2", "<code>git merge feat/payments</code> now brings only <code>F2</code>, on top of the restored <code>F1</code>.");
+        push({ A: "n-done", F1: "n-done", M: "n-done", R: "n-idle", R2: "n-done", F2: "n-done", M2: "n-done" }, "M2", "F2", "<b>Conclusion.</b> Reverting a merge undoes files, not history. To bring the branch back: revert the revert, then merge the new commits.");
+        return frames;
+    },
+};
+
+/* ---- Which ignore rule wins ---- */
+
+VIZ["ignore-lookup"] = {
+    title: "Why is logs/keep.log not ignored?",
+    legend: [["lg-act", "being checked"], ["lg-done", "decides"], ["lg-out", "blocked"], ["lg-idle", "matches, but overruled"]],
+    build() {
+        const frames = [];
+        const lines = [
+            "command line patterns        (none here)",
+            "logs/.gitignore      line 1: !keep.log",
+            ".gitignore (root)    line 1: *.log",
+            ".git/info/exclude            (no match)",
+            "core.excludesFile            (no match)",
+        ];
+        const push = (path, src, marks, note) =>
+            frames.push({ stage: codeHTML([`path: ${path}`]) + belowHTML(codeHTML(src, marks)), note });
+
+        push("logs/keep.log (untracked)", lines, {}, "Is <code>logs/keep.log</code> ignored? Git asks its rule sources from highest to lowest priority.");
+        push("logs/keep.log (untracked)", lines, { 0: "is-act" }, "First the command line. Only a few commands accept patterns there, and here there are none.");
+        push("logs/keep.log (untracked)", lines, { 1: "is-act" }, "Next the <code>.gitignore</code> closest to the file: <code>logs/.gitignore</code>. Its line <code>!keep.log</code> matches.");
+        push("logs/keep.log (untracked)", lines, { 1: "is-cmp", 2: "is-done" }, "The root rule <code>*.log</code> also matches, but it has lower priority. The first source with a match decides.");
+        push("logs/keep.log (untracked)", lines, { 1: "is-cmp", 2: "is-done" }, "Result: <b>not ignored</b>, because the deciding rule starts with <code>!</code>. <code>git check-ignore -v</code> shows which rule matched.");
+        push("logs/debug.log (untracked)", lines, { 1: "is-act" }, "Now try <code>logs/debug.log</code>. The nearest file only names <code>keep.log</code>, so it has no match.");
+        push("logs/debug.log (untracked)", lines, { 2: "is-cmp" }, "The search walks up to the root. <code>*.log</code> matches, so <code>debug.log</code> is <b>ignored</b>. The sources below are not needed.");
+        const dist = [".gitignore  line 1: dist/", ".gitignore  line 2: !dist/README.md"];
+        push("dist/README.md", dist, { 0: "is-out" }, "A special case. <code>dist/</code> ignores the whole folder, so Git never looks inside it. The <code>!</code> line is never applied.");
+        push("dist/README.md", [".gitignore  line 1: dist/*", ".gitignore  line 2: !dist/README.md"], { 1: "is-cmp" }, "With <code>dist/*</code> Git opens the folder and tests each file. The last matching line wins, so <code>README.md</code> is kept.");
+        push("logs/keep.log (untracked)", lines, { 1: "is-cmp" }, "<b>Conclusion.</b> The nearest matching rule wins, and inside one file the last match wins. You cannot re-include a file below an ignored folder.");
+        return frames;
+    },
+};
+
+/* ---- Revision ranges as set subtraction ---- */
+
+VIZ["range-walk"] = {
+    title: "How git log main..feat/rate picks commits",
+    legend: [["lg-act", "walking"], ["lg-done", "printed"], ["lg-out", "excluded"], ["lg-cmp", "same patch"]],
+    build() {
+        const frames = [];
+        const W = 660;
+        const H = 260;
+        const pos = { e82: [90, 130], a5e: [280, 190], ed1: [470, 190], "416": [280, 70], "58c": [470, 70] };
+        const links = [["a5e", "e82"], ["ed1", "a5e"], ["416", "e82"], ["58c", "416"]];
+        const push = (cmd, st, note) => {
+            const commits = Object.keys(pos).map((id) => ({ id, x: pos[id][0], y: pos[id][1], state: st[id] || "n-idle" }));
+            const refs = [
+                { at: "58c", label: "feat/rate", dy: -58 },
+                { at: "ed1", label: "main", dy: 34 },
+            ];
+            frames.push({ stage: codeHTML([`$ git log ${cmd}`]) + belowHTML(dagHTML(W, H, commits, links, refs)), note });
+        };
+
+        push("main..feat/rate", {}, "<code>main</code> and <code>feat/rate</code> split at <code>e82</code>. <code>ed1</code> and <code>58c</code> are the same test commit, one a cherry-picked copy.");
+        push("main..feat/rate", { "58c": "n-act" }, "<code>A..B</code> starts at the tip of <code>B</code>, here <code>58c</code>, and follows parent links.");
+        push("main..feat/rate", { "58c": "n-act", "416": "n-act", e82: "n-act" }, "Everything reachable from <code>feat/rate</code> is a candidate: <code>58c</code>, <code>416</code> and <code>e82</code>.");
+        push("main..feat/rate", { "58c": "n-act", "416": "n-act", ed1: "n-out", a5e: "n-out", e82: "n-out" }, "Then Git removes all that is reachable from <code>main</code>: <code>ed1</code>, <code>a5e</code> and the shared <code>e82</code>.");
+        push("main..feat/rate", { "58c": "n-done", "416": "n-done", ed1: "n-out", a5e: "n-out", e82: "n-out" }, "Result: <code>58c</code> and <code>416</code>. These are the commits on <code>feat/rate</code> that <code>main</code> does not have.");
+        push("--left-right main...feat/rate", { "58c": "n-done", "416": "n-done", ed1: "n-done", a5e: "n-done", e82: "n-out" }, "Three dots keep what is reachable from <b>either</b> tip, but not from both. Only the shared <code>e82</code> drops out.");
+        push("--left-right main...feat/rate", { "58c": "n-done", "416": "n-done", ed1: "n-act", a5e: "n-act", e82: "n-out" }, "<code>--left-right</code> marks each one: <code>&lt;</code> for <code>ed1</code> and <code>a5e</code> (main), <code>&gt;</code> for <code>58c</code> and <code>416</code> (feat/rate).");
+        push("--left-right --cherry-pick main...feat/rate", { ed1: "n-cmp", "58c": "n-cmp", "416": "n-act", a5e: "n-act", e82: "n-out" }, "<code>--cherry-pick</code> compares the patches. <code>ed1</code> and <code>58c</code> make the same change, although their hashes differ.");
+        push("--left-right --cherry-pick main...feat/rate", { ed1: "n-out", "58c": "n-out", "416": "n-done", a5e: "n-done", e82: "n-out" }, "Both copies are hidden. What is left is the real difference: <code>a5e</code> on <code>main</code> and <code>416</code> on <code>feat/rate</code>.");
+        push("main..feat/rate", { "58c": "n-done", "416": "n-done", ed1: "n-out", a5e: "n-out", e82: "n-out" }, "<b>Conclusion.</b> A range is set arithmetic on reachable commits. <code>..</code> means in B and not in A. <code>...</code> means in one side only.");
+        return frames;
+    },
+};
+
+/* ---- range-diff: compare two versions of a branch ---- */
+
+VIZ["range-diff-pairing"] = {
+    title: "git range-diff: compare version 1 and version 2 of a branch",
+    legend: [["lg-act", "being compared"], ["lg-done", "v2"], ["lg-out", "v1 only"]],
+    build() {
+        const frames = [];
+        const old = "4160422 feat: raise rate to 20%";
+        const neu = "9d8a1c3 feat: raise rate to 20%";
+        const push = (left, right, out, marks, note) =>
+            frames.push({
+                stage:
+                    panesHTML([
+                        { title: "v1: origin/main..origin/feat/rate", items: left, empty: "not read yet" },
+                        { title: "v2: main..feat/rate", items: right, empty: "not read yet" },
+                    ]) + (out.length ? belowHTML(codeHTML(out, marks)) : ""),
+                note,
+            });
+        const l = (cls) => [{ text: old, cls }];
+        const r = (cls) => [{ text: neu, cls }];
+        const p1 = ["patch v1:  + return x * 0.2"];
+        const p2 = [...p1, "patch v2:  + return round(x * 0.2, 2)"];
+        const res = [
+            "1:  4160422 ! 1:  9d8a1c3 feat: raise rate to 20%",
+            "      def tax(x):",
+            "     -    return x * 0.1",
+            "    -+    return x * 0.2",
+            "    ++    return round(x * 0.2, 2)",
+        ];
+
+        push([], [], [], {}, "You rebased <code>feat/rate</code> and fixed a review comment. The reviewer wants to see only what changed since version 1.");
+        push(l("is-act"), [], [], {}, "Git reads the first range: the commits of the old branch that are not in the old <code>main</code>.");
+        push(l(), r("is-act"), [], {}, "Then it reads the second range. The commit has a new hash, <code>9d8a1c3</code>, because it was rewritten.");
+        push(l("is-act"), r("is-act"), p1, { 0: "is-act" }, "Hashes cannot pair them, so Git compares the <b>patches</b>: the changes each commit makes.");
+        push(l("is-act"), r("is-act"), p2, { 1: "is-act" }, "The two patches are similar enough to be a pair: commit <code>1</code> of v1 is commit <code>1</code> of v2.");
+        push(l(), r(), res.slice(0, 1), { 0: "is-act" }, "The patches are not identical, so the pair gets <code>!</code>. An unchanged commit would get <code>=</code>.");
+        push(l(), r(), res.slice(0, 3), { 2: "is-done" }, "A diff of the two diffs follows. The line removing <code>x * 0.1</code> is the same in both versions, so its first column is empty.");
+        push(l("is-out"), r(), res.slice(0, 4), { 3: "is-out" }, "<code>-+</code> means: an added line (<code>+</code>) that only version 1 had (<code>-</code>).");
+        push(l(), r("is-done"), res, { 3: "is-out", 4: "is-cmp" }, "<code>++</code> means: an added line that only version 2 has. It replaced the old one.");
+        push(l("is-done"), r("is-done"), res, { 3: "is-out", 4: "is-cmp" }, "<b>Conclusion.</b> <code>range-diff</code> pairs commits by their patches, then shows how each patch changed. Run it before you force-push a rebased branch.");
+        return frames;
+    },
+};
+
+/* ---- blame: walking back to the real author ---- */
+
+VIZ["blame-walk"] = {
+    title: "git blame: looking through a reformatting commit",
+    legend: [["lg-act", "looking here"], ["lg-done", "real origin"], ["lg-idle", "formatting only"]],
+    build() {
+        const frames = [];
+        const hist = [
+            "f0a1b2c  style: reformat     (only indentation changed)",
+            "4160422  feat: raise rate to 20%",
+            "e82015d  init: tax calc",
+        ];
+        const push = (cmd, code, marks, note) =>
+            frames.push({ stage: codeHTML([`$ ${cmd}`, code]) + belowHTML(codeHTML(hist, marks)), note });
+        const plain = "git blame src/tax.py";
+        const w = "git blame -w src/tax.py";
+        const two = "2) return x * 0.2";
+        const one = "1) def tax(x):";
+
+        push(plain, two, {}, "Question: who decided that the rate is <code>0.2</code>? The history of <code>src/tax.py</code> has three commits.");
+        push(plain, two, { 0: "is-act" }, "<code>git blame</code> starts at the newest version. Did <code>f0a1b2c</code> change line 2? Yes, its indentation changed.");
+        push(plain, `f0a1b2c  ${two}`, { 0: "is-done" }, "So plain blame names <code>f0a1b2c</code>. That is the formatting commit, not the answer you want.");
+        push(w, two, { 0: "is-act" }, "<code>-w</code> ignores whitespace. Without it, line 2 is equal before and after <code>f0a1b2c</code>.");
+        push(w, two, { 0: "is-done", 1: "is-act" }, "Blame passes the line to the parent commit. <code>4160422</code> changed <code>0.1</code> into <code>0.2</code>: a real change.");
+        push(w, `4160422  ${two}`, { 0: "is-done", 1: "is-cmp" }, "Line 2 is assigned to <code>4160422</code>. Its message explains the change.");
+        push(w, one, { 0: "is-done", 1: "is-act" }, "Now line 1. <code>4160422</code> did not touch <code>def tax(x):</code>, so blame keeps walking back.");
+        push(w, `^e82015d  ${one}`, { 0: "is-done", 2: "is-cmp" }, "The line was born in <code>e82015d</code>. The <code>^</code> marks the oldest commit that blame reached.");
+        push("cat .git-blame-ignore-revs", "full hash of f0a1b2c", { 0: "is-done" }, "A formatter often changes more than spaces. List the full hash in <code>.git-blame-ignore-revs</code> and blame skips that commit.");
+        push("git blame -w -C -C -C src/tax.py", `4160422  ${two}`, { 0: "is-done", 1: "is-cmp" }, "<b>Conclusion.</b> Blame walks each line back to the commit that last changed it. <code>-w</code> skips whitespace edits, <code>-C</code> follows code moved from other files.");
+        return frames;
+    },
+};
+
+/* ---- reset --hard and git clean: which files survive ---- */
+
+VIZ["reset-vs-clean"] = {
+    title: "reset --hard and git clean remove different files",
+    legend: [["lg-act", "edited or staged"], ["lg-cmp", "untracked / ignored"], ["lg-done", "matches HEAD"], ["lg-out", "deleted"]],
+    build() {
+        const frames = [];
+        const app = { text: "app.js  edited", cls: "is-act" };
+        const appOk = { text: "app.js  = HEAD", cls: "is-done" };
+        const junk = { text: "junk.tmp  untracked", cls: "is-cmp" };
+        const dist = { text: "dist/  untracked", cls: "is-cmp" };
+        const env = { text: ".env  ignored", cls: "is-cmp" };
+        const push = (wt, index, note, cmd) =>
+            frames.push({
+                stage:
+                    panesHTML([
+                        { title: "Working tree", items: wt },
+                        { title: "Index", items: index },
+                        { title: "HEAD", items: ["app.js v1"] },
+                    ]) + belowHTML(codeHTML([cmd || "$ git status"], { 0: "is-act" })),
+                note,
+            });
+        const idxEdit = [{ text: "app.js v2", cls: "is-act" }];
+        const idxOk = [{ text: "app.js v1", cls: "is-done" }];
+
+        push([app, junk, dist, env], idxEdit, "Four kinds of files: <code>app.js</code> has a staged edit, <code>junk.tmp</code> and <code>dist/</code> are untracked, and <code>.env</code> is ignored by <code>.gitignore</code>.");
+        push([app, junk, dist, env], idxOk, "First, a path reset: <code>git reset HEAD -- app.js</code> copies <code>app.js</code> from <code>HEAD</code> into the index only. The branch does not move and your edit stays on disk.", "$ git reset HEAD -- app.js");
+        push([appOk, junk, dist, env], idxOk, "<code>git reset --hard</code> makes the index and every tracked file match <code>HEAD</code>. The edit in <code>app.js</code> is gone for good.", "$ git reset --hard");
+        push([appOk, junk, dist, env], idxOk, "But <code>junk.tmp</code>, <code>dist/</code> and <code>.env</code> are still there. No snapshot contains them, so <code>reset</code> does not touch them here.", "$ git status --short   ->   ?? dist/   ?? junk.tmp");
+        push([appOk, junk, dist, env], idxOk, "Before deleting, do a dry run. <code>git clean -nd</code> only lists <code>dist/</code> and <code>junk.tmp</code>. Nothing is removed yet.", "$ git clean -nd");
+        push([appOk, { text: "junk.tmp  would go", cls: "is-act" }, { text: "dist/  would go", cls: "is-act" }, env], idxOk, "Read that list. The <code>-d</code> flag is why the folder <code>dist/</code> is included. <code>.env</code> is not listed because ignored files are skipped.", "Would remove dist/   Would remove junk.tmp");
+        push([appOk, { text: "junk.tmp  deleted", cls: "is-out" }, { text: "dist/  deleted", cls: "is-out" }, env], idxOk, "<code>git clean -fd</code> deletes them. Git never stored these files, so there is no reflog or object to bring them back.", "$ git clean -fd");
+        push([appOk, { text: ".env  would go too", cls: "is-out" }], idxOk, "Danger: adding <code>-x</code> also removes ignored files. <code>git clean -ndx</code> would now show <code>.env</code>, your local secrets.", "$ git clean -ndx   ->   Would remove .env");
+        push([appOk, env], idxOk, "<b>Conclusion.</b> <code>reset --hard</code> restores tracked files; <code>git clean</code> removes untracked ones. Run <code>-n</code> first, and add <code>-x</code> only when you really want ignored files gone.", "$ git status   ->   working tree clean");
+        return frames;
+    },
+};
+
+/* ---- ort, -X ours/theirs, -s ours, --squash on the same two branches ---- */
+
+VIZ["merge-options"] = {
+    title: "One pair of branches, four ways to merge",
+    legend: [["lg-act", "conflict"], ["lg-done", "taken into the result"], ["lg-out", "thrown away"], ["lg-cmp", "compared"]],
+    build() {
+        const frames = [];
+        const push = (base, ours, theirs, result, note, cmd) =>
+            frames.push({
+                stage:
+                    panesHTML([
+                        { title: "Merge base", items: base },
+                        { title: "main (ours)", items: ours },
+                        { title: "feat/a (theirs)", items: theirs },
+                        { title: "Result", items: result, empty: "not built yet" },
+                    ]) + belowHTML(codeHTML([cmd], { 0: "is-act" })),
+                note,
+            });
+        const b = ["port=80"];
+        const o = ["port=8080"];
+        const t = ["port=3000", "log.js (new)"];
+
+        push(b, o, t, [], "<code>main</code> changed the port to <code>8080</code>. <code>feat/a</code> changed it to <code>3000</code> and also added <code>log.js</code>.", "$ git merge feat/a");
+        push([{ text: "port=80", cls: "is-cmp" }], [{ text: "port=8080", cls: "is-cmp" }], [{ text: "port=3000", cls: "is-cmp" }, "log.js (new)"], [], "The default <code>ort</code> strategy compares each side with the merge base. Both sides changed the same line, so it cannot choose.", "$ git merge-base main feat/a");
+        push(b, o, t, [{ text: "port: CONFLICT", cls: "is-act" }, { text: "log.js", cls: "is-done" }], "Plain merge: <code>log.js</code> comes in cleanly, the port line is a conflict. Git stops and waits for you.", "CONFLICT (content): Merge conflict");
+        push(b, [{ text: "port=8080", cls: "is-done" }], [{ text: "port=3000", cls: "is-out" }, { text: "log.js (new)", cls: "is-done" }], [{ text: "port=8080", cls: "is-done" }, { text: "log.js", cls: "is-done" }], "<code>-X ours</code> is an option of <code>ort</code>. It breaks only the tie in our favor. <code>log.js</code> is still merged.", "$ git merge -X ours feat/a");
+        push(b, [{ text: "port=8080", cls: "is-out" }], [{ text: "port=3000", cls: "is-done" }, { text: "log.js (new)", cls: "is-done" }], [{ text: "port=3000", cls: "is-done" }, { text: "log.js", cls: "is-done" }], "<code>-X theirs</code> is the mirror case: the conflicting line comes from <code>feat/a</code>.", "$ git merge -X theirs feat/a");
+        push(b, [{ text: "port=8080", cls: "is-done" }], [{ text: "port=3000", cls: "is-out" }, { text: "log.js (new)", cls: "is-out" }], [{ text: "port=8080", cls: "is-done" }], "<code>-s ours</code> is a different <em>strategy</em>. It ignores <b>every</b> change from <code>feat/a</code>, even <code>log.js</code>, which did not conflict.", "$ git merge -s ours feat/a");
+        push(b, o, t, [{ text: "port=8080", cls: "is-done" }, { text: "parents: main + feat/a", cls: "is-cmp" }], "Yet the <code>-s ours</code> commit has two parents. Git now believes <code>feat/a</code> is merged and will not bring its changes later.", "$ git log --oneline --graph");
+        push(b, o, t, [{ text: "port=3000", cls: "is-done" }, { text: "log.js", cls: "is-done" }, { text: "parents: main only", cls: "is-act" }], "<code>--squash</code> with <code>-X theirs</code> stages the same files, but your commit has only one parent. Git forgets that <code>feat/a</code> was merged.", "$ git merge --squash -X theirs feat/a");
+        push(b, o, t, [{ text: "-X: tie breaker", cls: "is-done" }, { text: "-s: whole strategy", cls: "is-act" }], "<b>Conclusion.</b> <code>-X ours</code> decides conflicting lines only. <code>-s ours</code> throws the other branch away. After <code>--squash</code>, delete the source branch.", "-X = option of ort    -s = choose strategy");
+        return frames;
+    },
+};
+
+/* ---- format-patch then am: a commit travels as a file ---- */
+
+VIZ["patch-am-flow"] = {
+    title: "A commit travels as a file: format-patch, then am",
+    legend: [["lg-act", "in this step"], ["lg-done", "commit created"], ["lg-cmp", "compared"], ["lg-idle", "existing"]],
+    build() {
+        const frames = [];
+        const push = (mine, file, theirs, note, cmd) =>
+            frames.push({
+                stage:
+                    panesHTML([
+                        { title: "Your repo", items: mine },
+                        { title: "Patch file", items: file, empty: "none yet" },
+                        { title: "Their repo", items: theirs },
+                    ]) + belowHTML(codeHTML([cmd], { 0: "is-act" })),
+                note,
+            });
+        const mine = ["a1 base", { text: "65dd port 3000", cls: "is-done" }];
+        const theirs = ["a1 base", "c7 docs"];
+        const name = "0001-feat-port-3000.patch";
+        const file = [name, "From: Ada  Date: 10 Jan", "Subject: feat: port 3000", "diff of cfg.txt"];
+        const hl = (i) => file.map((x, n) => (n === i ? { text: x, cls: "is-act" } : x));
+
+        push(mine, [], theirs, "You made commit <code>65dd</code>, but you cannot push to their repository. Their branch also has its own commit <code>c7</code>.", "$ git log --oneline -1");
+        push([mine[0], { text: "65dd port 3000", cls: "is-act" }], file, theirs, "<code>git format-patch -1</code> writes the commit into a mail-style text file.", "$ git format-patch -1 feat/a");
+        push(mine, hl(1), theirs, "The header keeps the <b>author</b> and the <b>date</b>. A plain <code>git diff</code> would lose both.", "From: Ada Lovelace   Date: Sat, 10 Jan 2026");
+        push(mine, hl(3), theirs, "Below the message is the diff. It only says how lines change; it does not contain the whole snapshot.", "-port = 80   +port = 3000");
+        push(mine, hl(0), theirs, "The file is sent by mail or USB stick. No network connection between the two repositories is needed.", "send " + name);
+        push(mine, file, [theirs[0], { text: "c7 docs", cls: "is-cmp" }], "Their <code>HEAD</code> is <code>c7</code>, not <code>a1</code>. With <code>-3</code>, Git can fall back to a three-way merge if the context lines moved.", "$ git am -3 " + name);
+        push(mine, file, [...theirs, { text: "9e2 port 3000", cls: "is-done" }], "<code>git am</code> creates a real commit <code>9e2</code> with the same author, date and message. The parent and committer differ, so the hash differs.", "Applying: feat: port 3000");
+        push(mine, file, [...theirs, { text: "files changed, no commit", cls: "is-act" }], "Compare: <code>git apply</code> only changes the working tree. You would have to write the commit and its author yourself.", "$ git apply changes.diff");
+        push(mine, file, [...theirs, { text: "9e2 port 3000", cls: "is-done" }], "<b>Conclusion.</b> <code>format-patch</code> + <code>am</code> moves commits with their history details. <code>diff</code> + <code>apply</code> moves only the changes.", "$ git log --format='%h %an %s'");
+        return frames;
+    },
+};
+
+/* ---- A staged file is lost and found again ---- */
+
+VIZ["dangling-recovery"] = {
+    title: "Recover a staged file after reset --hard",
+    legend: [["lg-act", "in this step"], ["lg-done", "safe"], ["lg-out", "gone"], ["lg-idle", "existing"]],
+    build() {
+        const frames = [];
+        const push = (wt, index, objects, note, cmd) =>
+            frames.push({
+                stage:
+                    panesHTML([
+                        { title: "Working tree", items: wt, empty: "no new.py" },
+                        { title: "Index", items: index, empty: "no new.py" },
+                        { title: ".git/objects", items: objects, empty: "no blob yet" },
+                    ]) + belowHTML(codeHTML([cmd], { 0: "is-act" })),
+                note,
+            });
+        const f = [{ text: "new.py  200 lines", cls: "is-done" }];
+
+        push([{ text: "new.py  200 lines", cls: "is-act" }], [], [], "You wrote <code>new.py</code>. It is only on disk; Git has not stored anything yet.", "$ git status --short   ->   ?? new.py");
+        push(f, [{ text: "new.py -> 8a12", cls: "is-act" }], [{ text: "blob 8a12", cls: "is-act" }], "<code>git add new.py</code> already writes the content as blob <code>8a12</code>. The index points to it. No commit exists.", "$ git add new.py");
+        push([{ text: "new.py deleted", cls: "is-out" }], [{ text: "entry removed", cls: "is-out" }], [{ text: "blob 8a12" }], "<code>git reset --hard</code> removes the file from the index and the disk. It was never committed, so the reflog cannot help.", "$ git reset --hard");
+        push([], [], [{ text: "blob 8a12  dangling", cls: "is-act" }], "The blob is still in <code>.git/objects</code>. Nothing refers to it: it is <b>dangling</b>.", "no ref, no index entry, no tree");
+        push([], [], [{ text: "blob 8a12  dangling", cls: "is-cmp" }], "<code>git fsck --lost-found</code> scans all objects and reports it.", "$ git fsck --lost-found   ->   dangling blob 8a12...");
+        push([], [], [{ text: "blob 8a12" }, { text: "lost-found/other/8a12", cls: "is-act" }], "It also writes the content to <code>.git/lost-found/other/</code>. The file name is the hash, the old name is lost.", "$ ls .git/lost-found/other/");
+        push([], [], [{ text: "blob 8a12" }, { text: "lost-found/other/8a12", cls: "is-cmp" }], "Find the right one by searching for a line you remember, such as <code>retry_backoff</code>.", "$ grep -rn retry_backoff .git/lost-found/other/");
+        push([{ text: "new.py  restored", cls: "is-done" }], [], [{ text: "blob 8a12" }], "Copy it back under its old name, then <code>git add</code> and commit so that a ref protects it.", "$ cp .git/lost-found/other/8a12... new.py");
+        push([{ text: "new.py  restored", cls: "is-done" }], [], [{ text: "blob 8a12 after gc: pruned", cls: "is-out" }], "Do not wait too long. Once the blob is older than the 2 week grace period, <code>git gc</code> may delete it, and <code>--prune=now</code> deletes it at once.", "$ git gc --prune=now   (never while recovering)");
+        push([{ text: "new.py  restored", cls: "is-done" }], [], [{ text: "stored = recoverable", cls: "is-done" }], "<b>Conclusion.</b> Anything you <code>git add</code> can usually be recovered for a while with <code>git fsck --lost-found</code>. Content that was never added cannot.", "add, then fsck --lost-found, then copy");
+        return frames;
+    },
+};
+
+/* ---- Where hooks run between commit and the server ---- */
+
+VIZ["hook-pipeline"] = {
+    title: "A change passes the hooks on its way to main",
+    legend: [["lg-act", "running"], ["lg-done", "passed"], ["lg-out", "rejected / skipped"], ["lg-idle", "not yet"]],
+    build() {
+        const frames = [];
+        const W = 680;
+        const H = 210;
+        const steps = [
+            ["pc", 20, 40, "pre-commit", "your laptop"],
+            ["cm", 190, 40, "commit-msg", "your laptop"],
+            ["pp", 360, 40, "pre-push", "your laptop"],
+            ["pr", 530, 40, "pre-receive", "server"],
+        ];
+        const push = (states, main, note, cmd) => {
+            let s = "";
+            steps.forEach(([id, x, y, label, sub], i) => {
+                s += boxHTML(x, y, 130, 44, label, states[id] || "n-idle", sub);
+                if (i < 3) s += arrowHTML(x + 134, y + 22, x + 166, y + 22);
+            });
+            s += arrowHTML(595, 106, 595, 142);
+            s += boxHTML(530, 146, 130, 40, "main", main || "n-idle");
+            frames.push({ stage: svgHTML(W, H, s) + belowHTML(codeHTML([cmd], { 0: "is-act" })), note });
+        };
+
+        push({}, undefined, "A change travels from your laptop to <code>main</code> on your own Git server. Four hooks can stop it on the way.", "$ git config core.hooksPath .githooks");
+        push({ pc: "n-act" }, undefined, "<code>git commit</code> first runs <code>pre-commit</code>. It checks the <b>staged</b> files, not the files on disk.", "$ git commit -m \"update stuff\"");
+        push({ pc: "n-done", cm: "n-out" }, undefined, "Next <code>commit-msg</code> reads the message. <code>update stuff</code> has no <code>type:</code> prefix, so it exits 1 and no commit is made.", "commit-msg: expected \"type(scope): summary\"");
+        push({ pc: "n-done", cm: "n-done" }, undefined, "With <code>fix(api): reject empty keys</code> both hooks exit 0, and the commit is created.", "$ git commit -m \"fix(api): reject empty keys\"");
+        push({ pc: "n-done", cm: "n-done", pp: "n-act" }, undefined, "<code>git push</code> runs <code>pre-push</code> before anything is uploaded, a good place for fast unit tests.", "$ git push origin main");
+        push({ pc: "n-out", cm: "n-out", pp: "n-out" }, undefined, "But client hooks can be skipped: <code>--no-verify</code> on commit or push bypasses them. They help you; they enforce nothing.", "$ git commit --no-verify ; git push --no-verify");
+        push({ pc: "n-out", cm: "n-out", pp: "n-out", pr: "n-act" }, undefined, "On the server, <code>pre-receive</code> runs for every push. It reads <code>old new ref</code> lines. The client cannot skip it.", "stdin: <old-id> <new-id> refs/heads/main");
+        push({ pr: "n-out" }, undefined, "A force-push arrives: <code>old</code> is not an ancestor of <code>new</code>. The hook exits 1 and the whole push is rejected. <code>main</code> stays as it was.", "remote: force-push to main is not allowed");
+        push({ pc: "n-done", cm: "n-done", pp: "n-done", pr: "n-done" }, "n-done", "A normal push adds commits on top of <code>old</code>. <code>pre-receive</code> accepts it and <code>main</code> moves.", "$ git push origin main   ->   main -> main");
+        push({ pr: "n-done" }, "n-done", "<b>Conclusion.</b> Client hooks give fast feedback; rules that must hold belong on the server (<code>pre-receive</code>, or branch protection on GitHub and GitLab).", "laptop = convenience    server = enforcement");
+        return frames;
+    },
+};
+
+/* ---- Scrubbing a leaked secret with git filter-repo ---- */
+
+VIZ["secret-scrub"] = {
+    title: "A leaked secret: revoke first, then rewrite history",
+    legend: [["lg-act", "has the secret"], ["lg-done", "safe"], ["lg-out", "replaced"], ["lg-idle", "existing"]],
+    build() {
+        const frames = [];
+        const W = 660;
+        const H = 250;
+        const push = (states, fresh, at, note, cmd) => {
+            const commits = [
+                { id: "c1", x: 90, y: 90 },
+                { id: "c2", x: 240, y: 90 },
+                { id: "c3", x: 390, y: 90 },
+                { id: "c4", x: 540, y: 90 },
+            ];
+            const edges = [["c2", "c1"], ["c3", "c2"], ["c4", "c3"]];
+            if (fresh) {
+                commits.push({ id: "c2'", x: 240, y: 190 }, { id: "c3'", x: 390, y: 190 }, { id: "c4'", x: 540, y: 190 });
+                edges.push(["c2'", "c1"], ["c3'", "c2'"], ["c4'", "c3'"]);
+            }
+            const main = { at, label: "main", state: "n-idle", dy: at.endsWith("'") ? 32 : -58 };
+            frames.push({
+                stage:
+                    dagHTML(W, H, commits.map((c) => ({ ...c, state: states[c.id] || "n-idle" })), edges, [main]) +
+                    belowHTML(codeHTML([cmd], { 0: "is-act" })),
+                note,
+            });
+        };
+        const bad = { c2: "n-act", c3: "n-act", c4: "n-act" };
+        const old = { c2: "n-out", c3: "n-out", c4: "n-out" };
+        const clean = { ...old, c1: "n-done", "c2'": "n-done", "c3'": "n-done", "c4'": "n-done" };
+
+        push({ c2: "n-act" }, false, "c4", "Commit <code>c2</code> added <code>.env</code> with an API key, together with some code. It was pushed.", "$ git log --oneline -- .env");
+        push(bad, false, "c4", "Deleting the file in a new commit is not enough: the snapshots from <code>c2</code> on still contain it and anyone can read it.", "$ git show c2:.env");
+        push(bad, false, "c4", "<b>First revoke the key</b> at the provider and create a new one. Someone may already have copied it, and no rewrite can undo that.", "1. revoke and rotate the API key");
+        push(bad, false, "c4", "If the data must also leave the history, work in a fresh mirror clone, which holds every branch and tag.", "$ git clone --mirror <url>");
+        push({ ...bad, "c2'": "n-done" }, true, "c4", "<code>filter-repo</code> goes through every commit and drops <code>.env</code>. <code>c1</code> never had it, so it keeps its id. <code>c2</code> becomes <code>c2'</code>.", "$ git filter-repo --sensitive-data-removal --path .env --invert-paths");
+        push({ ...bad, "c2'": "n-done", "c3'": "n-done", "c4'": "n-done" }, true, "c4", "<code>c3</code> and <code>c4</code> change too, although their files may be fine: each commit id includes its parent id.", "new parent -> new commit id");
+        push(clean, true, "c4'", "<code>main</code> now points at <code>c4'</code>. Check that no commit still has the file.", "$ git log --oneline --all -- .env   (no output)");
+        push(clean, true, "c4'", "Force-push all branches and tags. On GitHub the <code>refs/pull/</code> refs are read-only: ask support to remove them and the cached views.", "$ git push --force --mirror origin");
+        push({ ...clean, c2: "n-act", c3: "n-act", c4: "n-act" }, true, "c4'", "Risk: a teammate pulls and pushes from an old clone, and <code>c2</code> to <code>c4</code> come back with the secret. Everyone must clone again.", "old clone: git pull && git push");
+        push(clean, true, "c4'", "<b>Conclusion.</b> Revoke first. Rewriting is for data you cannot revoke; it changes every later id, breaks old signatures and needs fresh clones.", "revoke -> rewrite -> force-push -> re-clone");
+        return frames;
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

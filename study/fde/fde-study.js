@@ -2078,6 +2078,647 @@ VIZ["prompt-cache-prefix"] = {
     },
 };
 
+/* ---- Topic 9. Routing four proposals ---- */
+
+VIZ["hitl-routing"] = {
+    title: "Four claim proposals, three queues",
+    legend: [["lg-act", "being checked"], ["lg-done", "passed"], ["lg-out", "stopped by this check"], ["lg-idle", "not reached"]],
+    build() {
+        const frames = [];
+        const snap = (claim, checks, queues, counts, note) => {
+            let body = boxHTML(20, 12, 600, 40, claim, "n-cmp");
+            ["abstain / no citation?", "confidence < 0.90?", "amount > £500?"].forEach((label, i) => {
+                body += boxHTML(20 + i * 205, 84, 190, 46, label, checks[i] || "n-idle");
+            });
+            ["AUTO_ACT", "PROPOSE_QUEUE", "HUMAN_QUEUE"].forEach((label, i) => {
+                body += boxHTML(20 + i * 205, 166, 190, 46, label, queues[i] || "n-idle", `claims: ${counts[i]}`);
+            });
+            frames.push({ stage: svgHTML(640, 232, body), note });
+        };
+
+        snap("4 proposals are waiting", [], [], [0, 0, 0], "The model has drafted four decisions. It does not act on any of them yet. <code>route_decision</code> checks each one with fixed rules and picks a queue.");
+        snap("C-101 · approve · £240 · 0.95 · cited", ["n-done"], [], [0, 0, 0], "<code>C-101</code> first check: the decision is not <code>abstain</code> and it cites <code>pol-12#p4</code>. It may go on.");
+        snap("C-101 · approve · £240 · 0.95 · cited", ["n-done", "n-done", "n-done"], ["n-done"], [1, 0, 0], "Confidence <code>0.95</code> is high enough and <code>£240</code> is under the <code>£500</code> limit. It acts alone, and the action is logged and reversible.");
+        snap("C-102 · approve · £1800 · 0.96 · cited", ["n-done", "n-done", "n-out"], ["", "n-act"], [1, 1, 0], "<code>C-102</code> is even more confident (<code>0.96</code>), but <code>£1800</code> is over the limit. A human must approve it. Confidence does not buy a bigger limit.");
+        snap("C-103 · decline · £120 · 0.72 · cited", ["n-done", "n-out"], ["", "n-act"], [1, 2, 0], "<code>C-103</code> is small, but confidence <code>0.72</code> is below <code>0.90</code>. It also waits for a human.");
+        snap("C-104 · abstain · £90 · 0.40 · none", ["n-out"], ["", "", "n-act"], [1, 2, 1], "<code>C-104</code>: the model says <code>abstain</code> and cites nothing. It stops at the first check and a person handles the claim. “I do not know” is a valid answer.");
+        snap("retrieval is down → proposal has no citation", ["n-out"], ["", "", "n-act"], [1, 2, 2], "Now retrieval fails for a new claim, so no evidence comes back. The same first rule sends it to a human. The screen should show a banner and a link to the manual steps.");
+        snap("a reviewer does not answer in time", [], ["n-out", "n-act"], [1, 2, 2], "A timeout must never turn a waiting proposal into <code>AUTO_ACT</code>. It stays in the queue, or goes up to another person.");
+        snap("routed: 1 alone, 4 to people", [], ["n-done", "n-done", "n-done"], [1, 2, 2], "<b>Conclusion.</b> The model proposes, plain code decides who acts. Only a cited, confident and small decision runs alone. Every failure path ends with a person, never with a default approval.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 18. Routing to a reasoning model ---- */
+
+VIZ["reasoning-router"] = {
+    title: "Which tasks pay for a reasoning model?",
+    legend: [["lg-act", "rule that decides"], ["lg-done", "tier chosen"], ["lg-cmp", "rule passed, keep checking"], ["lg-idle", "not checked"]],
+    build() {
+        const frames = [];
+        const snap = (task, rules, tiers, counts, note) => {
+            let body = boxHTML(20, 12, 600, 40, task, "n-cmp");
+            ["extract / classify?", "clauses > 3?", "value > £10k?", "confid. < 0.7?"].forEach((label, i) => {
+                body += boxHTML(20 + i * 152, 84, 144, 46, label, rules[i] || "n-idle");
+            });
+            ["small-fast", "reasoning"].forEach((label, i) => {
+                body += boxHTML(96 + i * 268, 166, 180, 46, label, tiers[i] || "n-idle", `tasks: ${counts[i]}`);
+            });
+            frames.push({ stage: svgHTML(640, 232, body), note });
+        };
+        const c = "n-cmp", a = "n-act", d = "n-done";
+
+        snap("5 tasks arrive", [], [], [0, 0], "Two model tiers are available. <code>route</code> reads signals you can measure, in a fixed order. The first rule that fires wins.");
+        snap("T1: extract 6 fields from an invoice", [a], [d], [1, 0], "Rule 1 fires: the type is <code>extract</code>. A small model does this as well, much cheaper and faster.");
+        snap("T2: is it payable? 6 clauses", [c, a], ["", d], [1, 1], "Not an extraction. It has <code>6</code> clauses to hold at once, more than <code>3</code>, so it goes to the reasoning model.");
+        snap("T3: 2 clauses, value £24,000", [c, c, a], ["", d], [1, 2], "Few clauses, but the value is <code>£24,000</code>. A wrong answer is expensive, so the extra cost is worth it.");
+        snap("T4: 2 clauses, £300, first pass 0.55", [c, c, c, a], ["", d], [1, 3], "Cheap on paper, but the small model already tried and reported only <code>0.55</code> confidence. Escalate.");
+        snap("T5: 2 clauses, £300, first pass 0.92", [c, c, c, c], [d], [2, 3], "No rule fires. The default is <code>small-fast</code>: the reasoning model has to be earned.");
+        snap("log the tier with the trace id", [], [c, c], [2, 3], "Every task logs its tier. Here <code>3</code> of <code>5</code> escalated. This rate drives the bill.");
+        snap("next week: the escalation rate climbs", [], ["", "n-out"], [2, 3], "If the rate rises with the same kind of work, check the cheap path. A worse prompt or model there quietly pushes tasks up to the expensive tier.");
+        snap("escalate deliberately", [], [d, d], [2, 3], "<b>Conclusion.</b> Do not send everything, or nothing, to a reasoning model. Route on measurable signals, default to the cheap tier and watch the escalation rate.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 21. Rendering a prompt from state ---- */
+
+VIZ["session-state"] = {
+    title: "A chat rendered from state, not from raw history",
+    legend: [["lg-act", "just changed"], ["lg-done", "stays fixed"], ["lg-cmp", "sent to the model"], ["lg-out", "leaving the recent list"], ["lg-idle", "empty"]],
+    build() {
+        const frames = [];
+        const snap = (site, recent, summary, marks, cap, note) => {
+            const slots = [0, 1, 2, 3].map((i) => ({ label: recent[i] || "—", state: recent[i] ? marks.recent?.[i] || "n-cmp" : "n-idle" }));
+            const body =
+                laneLabel("STATE OBJECT", 62, 16) +
+                boxHTML(10, 26, 250, 42, `site: ${site}`, marks.site || "n-idle") +
+                boxHTML(270, 26, 360, 42, summary ? `summary: ${summary}` : "summary: empty", marks.summary || "n-idle") +
+                laneLabel("RECENT, VERBATIM (MAX 4)", 112, 90) +
+                laneHTML(slots, 100, 42) +
+                laneLabel("PROMPT ORDER", 62, 170) +
+                laneHTML([
+                    { label: "system", state: "n-done" },
+                    { label: "summary", state: summary ? "n-cmp" : "n-idle" },
+                    { label: "recent turns", state: recent.length ? "n-cmp" : "n-idle" },
+                    { label: "state + question", state: "n-cmp" },
+                ], 180, 42);
+            frames.push({ stage: svgHTML(640, 232, body) + captionHTML(cap), note });
+        };
+        const u1 = "U: Leeds", a1 = "A: 14 claims", u2 = "U: last week", a2 = "A: 5 claims", u3 = "U: Cardiff", a3 = "A: 8 claims";
+
+        snap("unset", [], "", {}, "session starts", "The app keeps a small object: facts it knows, the last few messages and a summary. Each request is rendered fresh from it.");
+        snap("Leeds", [u1], "", { site: "n-act", recent: { 0: "n-act" } }, "turn 1: “show overdue claims in Leeds”", "The user names a site. It is stored as a field, <code>site = Leeds</code>, and the message goes into the recent list.");
+        snap("Leeds", [u1, a1], "", { recent: { 1: "n-act" } }, "the answer is observed too", "<code>observe</code> also stores the reply. Two messages so far, so nothing is compressed.");
+        snap("Leeds", [u1, a1, u2, a2], "", { recent: { 2: "n-act", 3: "n-act" } }, "turn 2: “only last week”", "A second exchange fills the list: <code>4</code> messages, which is the limit. All of them are still sent word for word.");
+        snap("Cardiff", [u1, a1, u2, a2], "", { site: "n-act", recent: { 0: "n-out" } }, "turn 3: “actually, make it Cardiff”", "The correction overwrites one field: <code>site = Cardiff</code>. The model does not have to work out which of two sites in the history is current.");
+        snap("Cardiff", [a1, u2, a2, u3], "Leeds asked", { summary: "n-act", recent: { 3: "n-act" } }, "5th message: the oldest moves to the summary", "Storing the new message makes <code>5</code>. The oldest one is popped and folded into <code>summary</code>.");
+        snap("Cardiff", [u2, a2, u3, a3], "Leeds: 14 claims", { summary: "n-act", recent: { 3: "n-act" } }, "the reply pushes out the next one", "The same happens after the answer. The recent list stays at <code>4</code>, so the prompt stops growing with the chat.");
+        snap("Cardiff", [u2, a2, u3, a3], "Leeds: 14 claims", { site: "n-cmp", summary: "n-cmp" }, "render: fixed first, changing last", "The system text never changes, so it goes first and stays cached. The known facts change often, so they are written next to the question at the end.");
+        snap("Cardiff", [u2, a2, u3, a3], "Leeds: 14 claims", { site: "n-done" }, "state is the truth, history is background", "<b>Conclusion.</b> Carry facts in a state object and render the prompt from it. A correction changes one field, old turns shrink into a summary and the cached prefix stays stable.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 22. The bounded repair loop ---- */
+
+VIZ["repair-attempts"] = {
+    title: "One reply fails validation: repair once, then stop",
+    legend: [["lg-act", "current step"], ["lg-done", "passed"], ["lg-out", "failed"], ["lg-idle", "not reached"]],
+    build() {
+        const frames = [];
+        const snap = (attempt, states, cap, note) => {
+            const names = ["call model", "stop reason", "validate", "result"];
+            let body = boxHTML(220, 10, 200, 38, attempt, "n-cmp");
+            body += laneHTML(names.map((label, i) => ({ label, state: states[i] || "n-idle" })), 74, 50);
+            body += boxHTML(220, 150, 200, 42, "human queue", states[4] || "n-idle");
+            frames.push({ stage: svgHTML(640, 200, body) + captionHTML(cap), note });
+        };
+        const d = "n-done", a = "n-act", o = "n-out";
+
+        snap("attempt 1 of 2", [a], "prompt + schema", "The call asks for a <code>decline</code> decision. It needs a <code>reason_code</code> from a closed list and at least one evidence id.");
+        snap("attempt 1 of 2", [d, d, a], "stop reason: <code>end_turn</code>", "The model finished normally, so the text is complete and worth checking.");
+        snap("attempt 1 of 2", [d, d, o], "<code>reason_code: \"LATE\"</code>, <code>evidence_chunk_ids: []</code>", "Validation fails twice: <code>LATE</code> is not an allowed code and the evidence list is empty. Nothing half-valid moves on.");
+        snap("attempt 1 of 2", [a, "", o], "send back the validator's errors", "The bad reply and the exact errors are added to the messages: which field, which rule, what value. The repair rate counter goes up.");
+        snap("attempt 2 of 2", [d, d, a], "<code>reason_code: \"SLA_MET\"</code>, <code>evidence_chunk_ids: [\"c-41\"]</code>", "The model now knows what was wrong. The new reply ends normally and goes through the same check.");
+        snap("attempt 2 of 2", [d, d, d, d], "a typed <code>Result</code> is returned", "It passes. Code after this point can trust the shape. It must still check that <code>c-41</code> really exists.");
+        snap("other case: still invalid", [d, d, o, o, a], "<code>SchemaFailure</code> after 2 attempts", "If the second reply also fails, stop. The case is counted and sent to a person. A loop without a limit only burns money.");
+        snap("other case: cut off", [d, o, "", o, a], "stop reason: <code>max_tokens</code>", "A cut-off or refused answer is not bad JSON. Asking the model to fix it wastes a call, so it goes straight to the queue without validation.");
+        snap("at most 2 calls", [d, d, d, d], "schema check, one repair, honest failure", "<b>Conclusion.</b> Check the stop reason, validate, repair once with the real error, then fail loudly. Downstream code only ever sees valid objects.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 23. Executing a batch of tool calls ---- */
+
+VIZ["tool-run"] = {
+    title: "Four tool calls: reads together, the write alone",
+    legend: [["lg-act", "running"], ["lg-done", "succeeded"], ["lg-out", "failed"], ["lg-cmp", "returned to the model"], ["lg-idle", "waiting"]],
+    build() {
+        const frames = [];
+        const snap = (states, msgs, cap, note) => {
+            const names = ["find_claims", "get_claim", "get_policy", "approve_claim"];
+            let body = laneLabel("CALLS FROM THE MODEL", 100, 16) + laneHTML(names.map((label, i) => ({ label, state: states[i] || "n-idle", sub: i < 3 ? "read" : "write" })), 28, 46);
+            body += laneLabel("MESSAGES FOR THE MODEL", 108, 118) + laneHTML(names.map((_, i) => ({ label: msgs[i] || "—", state: msgs[i] ? "n-cmp" : "n-idle" })), 130, 46);
+            frames.push({ stage: svgHTML(640, 190, body) + captionHTML(cap), note });
+        };
+        const d = "n-done", a = "n-act", o = "n-out";
+
+        snap([], [], "one model reply asks for 4 calls", "The executor first splits them. Three names are in <code>READ_ONLY</code>. <code>approve_claim</code> is not, so it counts as a write.");
+        snap([a, a, a], [], "3 reads start at the same time", "Reads change nothing and do not depend on each other, so they run in parallel. The total wait is the slowest one, not the sum.");
+        snap([d, d, a], [], "two have answered", "<code>find_claims</code> and <code>get_claim</code> are back. <code>get_policy</code> is still waiting. The write has not started.");
+        snap([d, d, o], [], "<code>get_policy</code> times out", "One read fails. The executor catches it, so the other two results are not lost and the run does not crash.");
+        snap([d, d, o], ["rows", "claim", "error"], "failure becomes data", "Each call gets a reply with its id. The failed one says <code>TimeoutError</code> and <code>retryable: true</code>, so the model can decide what to do.");
+        snap([d, d, o, a], ["rows", "claim", "error"], "write starts, with an idempotency key", "Only now does the write run, one at a time and in the order asked. Its key is built from the trace id, tool name and arguments.");
+        snap([d, d, o, d], ["rows", "claim", "error", "approved"], "4 calls → 4 messages", "The write succeeds. All four results go back to the model together.");
+        snap([d, d, o, a], ["rows", "claim", "error"], "the run is retried: same key again", "If a retry sends the same write, the key is the same. A service that stores keys returns the first result and does not approve twice.");
+        snap([d, d, o, d], ["rows", "claim", "error", "approved"], "parallel reads, serial writes, errors as values", "<b>Conclusion.</b> Fan out what is safe, run writes one by one with an idempotency key, and return every failure as a message. A raised error would just end the run.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 24. A prompt optimiser at work ---- */
+
+VIZ["optimiser-run"] = {
+    title: "The optimiser searches, the metric judges",
+    legend: [["lg-act", "being tried"], ["lg-done", "best so far"], ["lg-cmp", "scored"], ["lg-idle", "not tried"]],
+    build() {
+        const frames = [];
+        const names = ["hand-written", "+ instruction", "+ 4 demos", "small model"];
+        const snap = (inputs, states, scores, cap, note) => {
+            let body = "";
+            ["signature", "metric", "120 train · 60 dev"].forEach((label, i) => {
+                body += boxHTML(20 + i * 205, 12, 190, 40, label, inputs[i] || "n-idle");
+            });
+            body += laneHTML(names.map((label, i) => ({ label, state: states[i] || "n-idle", sub: scores[i] ? `dev ${scores[i]}` : "not scored" })), 90, 50);
+            frames.push({ stage: svgHTML(640, 165, body) + captionHTML(cap), note });
+        };
+        const d = "n-done", a = "n-act", c = "n-cmp";
+
+        snap([a], [], [], "declare the step", "You write what goes in and what comes out: a handler's note and site codes in, the owning team and a reason out. You do not write the final prompt.");
+        snap([d, a], [], [], "say what a good answer is worth", "The metric gives <code>1.0</code> for the right team, <code>0.3</code> for <code>none</code> and <code>0</code> for a wrong team. It is the real specification.");
+        snap([d, d, a], [], [], "labelled examples", "The optimiser learns from <code>120</code> training examples and is scored on <code>60</code> others.");
+        snap([d, d, d], [a], ["0.71"], "baseline first", "The hand-written prompt scores <code>0.71</code>. Every candidate must beat this number.");
+        snap([d, d, d], [c, a], ["0.71"], "try a proposed instruction", "The optimiser writes new instruction text and runs it on the examples. No person edits words by hand.");
+        snap([d, d, d], [c, d], ["0.71", "0.78"], "keep what scores higher", "The better instruction reaches <code>0.78</code>, so it is kept.");
+        snap([d, d, d], [c, c, d], ["0.71", "0.78", "0.86"], "add worked examples", "Adding <code>4</code> selected demonstrations to that instruction gives <code>0.86</code>.");
+        snap([d, d, d], [c, c, c, a], ["0.71", "0.78", "0.86", "0.83"], "same prompt design, cheaper model", "On a small model it scores <code>0.83</code>: slightly less than <code>0.86</code>, still far above the baseline, and at a lower price tier.");
+        snap([d, d, d], [c, c, c, d], ["0.71", "0.78", "0.86", "0.83"], "save <code>router.v3.json</code>", "The chosen result is saved as a versioned file. It is shipped and reviewed like code.");
+        snap([d, d, d], [c, c, c, d], ["0.71", "0.78", "0.86", "0.83"], "a compiler for prompts", "<b>Conclusion.</b> Give the optimiser a step, a metric and examples, and let it search. Often the best prize is not the top score but a small model that is good enough.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 25. One blocking call stalls the event loop ---- */
+
+VIZ["blocking-call"] = {
+    title: "One blocking call freezes every request",
+    legend: [["lg-act", "has the event loop"], ["lg-cmp", "waiting on a socket"], ["lg-done", "answered"], ["lg-out", "stuck"], ["lg-idle", "not started"]],
+    build() {
+        const frames = [];
+        const snap = (loop, loopState, reqs, subs, cap, note) => {
+            let body = boxHTML(170, 10, 300, 42, loop, loopState);
+            body += laneHTML(["request A", "request B", "request C"].map((label, i) => ({ label, state: reqs[i], sub: subs[i] })), 92, 46);
+            frames.push({ stage: svgHTML(640, 165, body) + captionHTML(cap), note });
+        };
+        const i = "n-idle", a = "n-act", w = "n-cmp", d = "n-done", o = "n-out";
+
+        snap("event loop: free", i, [i, i, i], ["", "", ""], "one process, one event loop", "Three requests reach one async service. A single event loop runs their code, one piece at a time.");
+        snap("running A", a, [a, i, i], ["sends LLM call", "", ""], "A starts", "The loop runs request A until it reaches <code>await</code> on the model call.");
+        snap("running B", a, [w, a, i], ["awaiting model", "sends LLM call", ""], "await gives the loop back", "A only waits on a socket now, so the loop is free and runs B.");
+        snap("event loop: free", i, [w, w, w], ["awaiting model", "awaiting model", "awaiting reply"], "three waits overlap", "All three are waiting and the loop has nothing to do. This is why one core can hold hundreds of requests.");
+        snap("running C: requests.get", o, [w, w, o], ["reply has arrived", "awaiting model", "no await"], "a blocking call inside a coroutine", "C now calls <code>requests.get(url)</code>. It has no <code>await</code>, so it keeps the loop while it waits.");
+        snap("still inside requests.get", o, [o, o, o], ["cannot resume", "cannot resume", "blocking"], "every request stands still", "A's answer is ready but nothing can read it. Latency rises on endpoints that did nothing wrong.");
+        snap("running C: await client.get", a, [w, w, a], ["awaiting model", "awaiting model", "httpx, awaited"], "the fix for I/O", "With <code>await client.get(url)</code> from <code>httpx.AsyncClient</code>, C gives the loop back while it waits.");
+        snap("running A", a, [a, w, w], ["reads answer", "awaiting model", "awaiting page"], "replies are handled as they arrive", "A resumes as soon as its reply arrives. B and C keep waiting without holding anything.");
+        snap("event loop: free", i, [d, w, w], ["done", "awaiting model", "to_thread(pdf)"], "slow library code goes to a thread", "C must then read a big PDF with a blocking library. <code>await asyncio.to_thread(pdf_extract, path)</code> keeps the loop free.");
+        snap("event loop: free", i, [d, d, d], ["done", "done", "done"], "never hold the loop while you wait", "<b>Conclusion.</b> Async only helps if every wait is awaited. One blocking call stalls all requests, so use async clients and move slow blocking work off the loop.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 27. Changing the embedding model ---- */
+
+VIZ["reembed-cutover"] = {
+    title: "Changing the embedding model without mixing vectors",
+    legend: [["lg-act", "changing now"], ["lg-done", "serves queries"], ["lg-cmp", "being built or kept"], ["lg-out", "wrong or removed"], ["lg-idle", "not there yet"]],
+    build() {
+        const frames = [];
+        const snap = (query, oldI, newI, cap, note) => {
+            let body = boxHTML(190, 8, 260, 40, query[0], query[1]);
+            body += laneLabel("OLD INDEX (model v1)", 160, 76) + laneLabel("NEW INDEX (model v2)", 480, 76);
+            body += boxHTML(30, 86, 260, 48, oldI[0], oldI[1]) + boxHTML(350, 86, 260, 48, newI[0], newI[1]);
+            const toNew = query[2] === "new";
+            body += arrowHTML(toNew ? 390 : 250, 50, toNew ? 470 : 170, 68, query[2] ? "e-act" : "e-idle");
+            frames.push({ stage: svgHTML(640, 144, body) + captionHTML(cap), note });
+        };
+        const i = "n-idle", a = "n-act", w = "n-cmp", d = "n-done", o = "n-out";
+
+        snap(["queries embed with v1", a, "old"], ["10M chunks", d], ["empty", i], "starting point", "The index holds 10 million chunks embedded with model v1, and every query is embedded with v1 too.");
+        snap(["queries embed with v2", o, "old"], ["10M v1 vectors", o], ["empty", i], "the shortcut that fails", "Switching only the query model compares v2 vectors with v1 vectors. The two spaces do not match, so the results are noise.");
+        snap(["queries embed with v1", a, "old"], ["10M chunks", d], ["created, 0 chunks", a], "build beside, not on top", "Instead, create a second index for v2. Users stay on the old one.");
+        snap(["queries embed with v1", a, "old"], ["gets new writes", d], ["gets new writes", a], "dual-write", "From now on every new or changed document is embedded twice and written to both indexes, so neither falls behind.");
+        snap(["queries embed with v1", a, "old"], ["10M chunks", d], ["backfill: 4M of 10M", a], "backfill", "A batch job re-embeds the old chunks. At this size it takes days, so plan the GPU hours or API cost.");
+        snap(["queries embed with v1", a, "old"], ["10M chunks", d], ["10M of 10M", w], "complete, not yet trusted", "The new index is full. Compare the counts, then run the golden questions against both indexes.");
+        snap(["queries embed with v2", a, "new"], ["kept as fallback", w], ["10M chunks", d], "cutover", "If the new index scores well, switch query model and index <strong>together</strong>, in one setting.");
+        snap(["queries embed with v1", a, "old"], ["10M chunks", d], ["kept, to be fixed", w], "rollback stays cheap", "If answers get worse, flip the same setting back. The old index is still complete because writes go to both.");
+        snap(["queries embed with v2", a, "new"], ["deleted", o], ["10M chunks", d], "clean up", "After a safe period on v2, stop the dual-write and delete the old index.");
+        snap(["queries embed with v2", d, "new"], ["gone", i], ["10M chunks", d], "a model change is a schema migration", "<b>Conclusion.</b> Never mix vectors from two models. Dual-write, backfill, test, then cut over query and index together.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 34. Routing pages through ingest ---- */
+
+VIZ["ingest-ladder"] = {
+    title: "Each page takes the cheapest path that can read it",
+    legend: [["lg-act", "current step"], ["lg-done", "passed"], ["lg-cmp", "extra work"], ["lg-out", "not trusted"], ["lg-idle", "not used"]],
+    build() {
+        const frames = [];
+        const snap = (page, s, cap, note) => {
+            let body = boxHTML(200, 8, 240, 38, page, "n-cmp");
+            body += laneHTML(["read text layer", "layout + OCR", "table model", "vision index"].map((label, i) => ({ label, state: s[i] || "n-idle" })), 74, 46);
+            body += boxHTML(120, 148, 400, 42, s[5] || "chunk + page + box + confidence", s[4] || "n-idle");
+            frames.push({ stage: svgHTML(640, 198, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", c = "n-cmp", o = "n-out";
+
+        snap("a folder of claim PDFs", [], "not all pages are alike", "Ingest looks at each page first. The type of page decides how much work it needs.");
+        snap("page 1: digital PDF", [a], "it has a text layer", "The text is already inside the file. Read it directly, with the layout. No OCR, so no reading errors.");
+        snap("page 1: digital PDF", [d, "", "", "", a], "keep where it came from", "The chunk keeps the page number and the box on the page, so a citation can highlight the exact line.");
+        snap("page 2: scanned letter", [o, a], "no text layer", "A scan is only a picture. Find the regions first, then run OCR on each one.");
+        snap("page 2: scanned letter", ["", d, "", "", a], "OCR confidence 0.97", "The chunk also stores <code>ocr_confidence</code>, because OCR can be wrong.");
+        snap("page 3: a price table", ["", d, a], "OCR alone would mix up cells", "A table needs its rows and columns. A table-structure model writes it out as markdown, one table at a time.");
+        snap("page 3: a price table", ["", d, d, "", a], "one chunk per table", "The header stays with the numbers, so a figure keeps its meaning.");
+        snap("page 4: poor scan", ["", d, "", "", o, "low confidence: do not assert"], "a 1 may be a 7", "OCR reports low confidence. The answer must not state this number as fact. Show the page and ask a person to check.");
+        snap("this family keeps failing", ["", o, "", a], "measured, not guessed", "If one family of documents, such as these old scans, keeps failing, index <em>those pages</em> as images with a vision model.");
+        snap("mixed corpus, one index path each", [d, d, d, c, d], "cheap by default, costly where needed", "<b>Conclusion.</b> Route each page to the cheapest reader that works, keep page, box and confidence, and use vision indexing only for the families that keep failing.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 35. A ReAct run that has to be stopped ---- */
+
+VIZ["stop-conditions"] = {
+    title: "A looping agent, checked after every turn",
+    legend: [["lg-act", "current step"], ["lg-done", "check passed"], ["lg-out", "failed or stopped"], ["lg-cmp", "counter"], ["lg-idle", "waiting"]],
+    build() {
+        const frames = [];
+        const snap = (counts, loop, cap, note) => {
+            let body = laneHTML([`steps ${counts[0]} / 8`, `tool calls ${counts[1]} / 12`, `cost £${counts[2]} / 0.50`].map((label) => ({ label, state: "n-cmp" })), 12, 40);
+            body += laneHTML(["think", "call tool", "observe", "shouldStop?"].map((label, i) => ({ label, state: loop[i] || "n-idle" })), 82, 46);
+            body += boxHTML(170, 156, 300, 40, loop[5] || "partial answer + reason", loop[4] || "n-idle");
+            frames.push({ stage: svgHTML(640, 204, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", o = "n-out";
+
+        snap([0, 0, "0.00"], [], "task: check why a claim is late", "An agent gets a task and a budget. The model chooses each next step, so your code must decide when to stop.");
+        snap([1, 0, "0.02"], [a], "turn 1", "The model thinks and decides to look up the claim.");
+        snap([1, 1, "0.02"], [d, d, a], "<code>get_claim</code> returns a record", "The tool works and the result is added to the state.");
+        snap([1, 1, "0.02"], [d, d, d, d], "answered? no. any budget used up? no.", "<code>should_stop</code> returns <code>None</code>, so the loop goes round again.");
+        snap([2, 2, "0.04"], [d, a], "turn 2: <code>get_status(\"C-77\")</code>", "The model asks the carrier system for the status.");
+        snap([2, 2, "0.04"], [d, d, o], "the call times out", "The result is an error. No limit is reached yet, so one retry is reasonable and the loop goes on.");
+        snap([3, 3, "0.06"], [d, a], "turn 3: <code>get_status(\"C-77\")</code> again", "The model sends exactly the same call with the same arguments.");
+        snap([3, 3, "0.06"], [d, d, d, o], "<code>no_progress</code>", "Two identical calls in a row. The loop stops at step 3, long before the 8-step or £0.50 limit.");
+        snap([3, 3, "0.06"], [d, d, d, d, a], "return something useful", "The agent reports what it checked, what it could not confirm and why it stopped, then hands the case to a person.");
+        snap([3, 3, "0.06"], [d, d, d, d, d], "stopping is a designed outcome", "<b>Conclusion.</b> Check every limit after every turn, including repeated calls. A stop must return partial findings and a reason, not a stack trace.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 38. The memory write policy ---- */
+
+VIZ["memory-write"] = {
+    title: "What gets remembered, replaced and deleted",
+    legend: [["lg-act", "checking now"], ["lg-done", "stored"], ["lg-cmp", "archived"], ["lg-out", "rejected or deleted"], ["lg-idle", "empty"]],
+    build() {
+        const frames = [];
+        const snap = (turn, gates, store, cap, note) => {
+            let body = boxHTML(100, 8, 440, 38, turn[0], turn[1]);
+            body += laneHTML(["explicit signal?", "allowed kind?", "no personal data?"].map((label, i) => ({ label, state: gates[i] || "n-idle" })), 70, 42);
+            body += laneLabel("MEMORY STORE", 320, 140);
+            body += laneHTML(store.map(([label, state]) => ({ label, state })), 150, 42);
+            frames.push({ stage: svgHTML(640, 200, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", c = "n-cmp", o = "n-out";
+        const none = [["empty", "n-idle"], ["empty", "n-idle"]];
+        const one = [["Cardiff SLA: from opening", d], ["empty", "n-idle"]];
+
+        snap(["a chat turn ends", c], [], none, "most turns are not memories", "After each turn a write policy decides if anything is worth keeping. The default is to write nothing.");
+        snap(["“show me the Cardiff claims”", c], [o], none, "no correction, no standing rule", "This is just a question. It fails the first gate, so nothing is stored.");
+        snap(["“our Cardiff SLA starts at opening”", c], [a], none, "a standing rule", "The user states a lasting rule. That is an explicit signal.");
+        snap(["“our Cardiff SLA starts at opening”", c], [d, d, d], one, "typed, scoped, with a source", "It is a <code>domain_fact</code> with no personal data. It is stored with its source thread, scope and expiry date.");
+        snap(["“call Sam on 07700 900123 about it”", c], [d, d, o], one, "the detector runs too", "This rule contains a phone number. Your own detector rejects it, even if the model flagged nothing.");
+        snap(["“No. It starts at acknowledgement.”", c], [a], one, "a correction", "The user corrects the system. This is often the most valuable memory there is.");
+        snap(["“No. It starts at acknowledgement.”", c], [d, d, d], [["from opening (archived)", c], ["from acknowledgement", d]], "supersede, do not pile up", "The new fact replaces the old one for the same subject. The old one is archived, so two rules never compete.");
+        snap(["a new thread asks about Cardiff", c], [], [["from opening (archived)", c], ["from acknowledgement", a]], "retrieved when needed", "Only the current fact is retrieved into the prompt.");
+        snap(["“delete what you know about this”", c], [], [["deleted", o], ["deleted", o]], "cascade", "Deletion must also reach the search index, checkpoints and traces. Design this from day one.");
+        snap(["memory you can list and remove", d], [d, d, d], [["typed records", d], ["with provenance", d]], "a narrow policy beats a clever one", "<b>Conclusion.</b> Write only on explicit signals, block personal data, replace old facts and keep every record easy to list and delete.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 42. What incremental sync misses ---- */
+
+VIZ["sync-deletes"] = {
+    title: "Incremental sync, and the delete it never sees",
+    legend: [["lg-act", "changed or read now"], ["lg-done", "in step"], ["lg-out", "stale or deleted"], ["lg-idle", "no row"]],
+    build() {
+        const frames = [];
+        const snap = (src, idx, mark, cap, note) => {
+            const row = (items) => items.map(([label, state]) => ({ label, state }));
+            let body = laneLabel("SOURCE SYSTEM", 320, 14) + laneHTML(row(src), 24, 42);
+            body += laneLabel("YOUR INDEX", 320, 94) + laneHTML(row(idx), 104, 42);
+            body += boxHTML(170, 164, 300, 36, `watermark: ${mark}`, "n-idle");
+            frames.push({ stage: svgHTML(640, 208, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", o = "n-out", i = "n-idle";
+        const A = ["doc A v1", d], B = ["doc B v1", d], C = ["doc C v1", d];
+        const gone = ["no row", i];
+
+        snap([A, B, C], [A, B, C], "09:00", "in step", "The index is a copy of the source. The watermark says how far the source has been read: <code>09:00</code>.");
+        snap([A, ["doc B v2", a], C], [A, B, C], "09:00", "09:10: B is edited", "Someone edits B. Its <code>updated_at</code> becomes 09:10.");
+        snap([A, ["doc B v2", a], C], [A, ["doc B v2", a], C], "09:10", "poll: updated_at > 09:00", "The next sync asks only for rows changed after the watermark. It gets B, stores it and moves the watermark.");
+        snap([A, ["doc B v2", d], ["doc C gone", o]], [A, ["doc B v2", d], C], "09:10", "09:20: C is deleted", "C is withdrawn from the source. A deleted row has no <code>updated_at</code> any more.");
+        snap([A, ["doc B v2", d], gone], [A, ["doc B v2", d], ["doc C v1", o]], "09:10", "poll: updated_at > 09:10", "The query returns nothing. The sync reports success, yet C is still in the index.");
+        snap([A, ["doc B v2", d], gone], [A, ["doc B v2", d], ["cites C", o]], "09:10", "the user sees a withdrawn document", "An answer now cites a document that no longer exists. Nothing raised an error.");
+        snap([["id A", a], ["id B", a], gone], [["id A", a], ["id B", a], ["id C", o]], "09:10", "nightly reconciliation", "Compare the list of source ids with the list of index ids. C exists only in the index: an orphan.");
+        snap([A, ["doc B v2", d], gone], [A, ["doc B v2", d], ["removed", a]], "09:10", "remove and count", "Delete the orphan and count it. A sudden jump in the count should raise an alert.");
+        snap([A, ["doc B v2", d], gone], [A, ["doc B v2", d], gone], "09:10", "change data capture is better", "If the customer can offer change data capture, deletes arrive as events and need no nightly wait.");
+        snap([A, ["doc B v2", d], gone], [A, ["doc B v2", d], gone], "09:10", "plan for deletes on day one", "<b>Conclusion.</b> A watermark poll finds new and edited rows but not hard deletes. Add CDC or a reconciliation job.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 49. A stale source, from alert to restore ---- */
+
+VIZ["stale-incident"] = {
+    title: "A 2am incident with no error in the logs",
+    legend: [["lg-act", "acting now"], ["lg-done", "healthy"], ["lg-cmp", "limited mode"], ["lg-out", "failed"], ["lg-idle", "quiet"]],
+    build() {
+        const frames = [];
+        const snap = (s, cap, note) => {
+            const names = ["nightly export", "ops_roster index", "assistant"];
+            let body = laneHTML(names.map((label, i) => ({ label, state: s[i][1], sub: s[i][0] })), 16, 48);
+            body += arrowHTML(206, 40, 214, 40) + arrowHTML(420, 40, 428, 40);
+            body += laneHTML([["freshness alert", s[3]], ["on-call engineer", s[4]]].map(([label, state]) => ({ label, state })), 108, 44);
+            frames.push({ stage: svgHTML(640, 165, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", c = "n-cmp", o = "n-out", i = "n-idle";
+
+        snap([["ran on time", d], ["age 20m", d], ["acting alone", d], i, i], "limit for this source: 60 minutes", "The roster index is fed by an export. The assistant acts on it without asking first.");
+        snap([["did not run", o], ["age 40m", d], ["acting alone", d], i, i], "the export fails silently", "The job stops. No request fails, so the error-rate graph stays flat.");
+        snap([["did not run", o], ["age 210m", o], ["answers anyway", o], i, i], "confident and wrong", "The index grows old. The assistant still answers, using yesterday's picture.");
+        snap([["did not run", o], ["age 210m", o], ["answers anyway", o], a, i], "STALE ops_roster: 210m old", "A check on the <em>age of the data</em> fires. In a well set up system it fires right after minute 60.");
+        snap([["did not run", o], ["age 210m", o], ["answers anyway", o], d, a], "open the runbook by symptom", "The on-call person finds the entry for a stale source. It names the owner of the export.");
+        snap([["did not run", o], ["age 210m", o], ["propose-only", c], d, a], "kill switch, under 60 seconds", "First limit the harm: switch to propose-only. A person now approves every action, and the screen shows the data age.");
+        snap([["being rerun", a], ["age 225m", o], ["propose-only", c], d, a], "call the owner", "The customer's team, who can log in to the source, reruns the export.");
+        snap([["ran", d], ["age 1m", d], ["propose-only", c], i, a], "verify before restoring", "The data is fresh again. Check row counts and a few known records first.");
+        snap([["ran", d], ["age 5m", d], ["acting alone", d], i, d], "restore", "Turn the switch back and tell the customer what happened and when.");
+        snap([["owner is alerted", d], ["age 5m", d], ["acting alone", d], i, d], "one page, no blame", "<b>Conclusion.</b> Alert on data age, limit harm with the kill switch, then fix and verify. Afterwards change something: here, tell the export's owner when it fails.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 50. A rolling deploy that drops no answers ---- */
+
+VIZ["graceful-rollout"] = {
+    title: "Replacing a pod while an answer is still streaming",
+    legend: [["lg-act", "changing now"], ["lg-done", "serving"], ["lg-cmp", "finishing old work"], ["lg-out", "cut off"], ["lg-idle", "not serving"]],
+    build() {
+        const frames = [];
+        const snap = (lb, oldPod, newPod, stream, cap, note) => {
+            let body = boxHTML(220, 8, 200, 40, "load balancer", "n-idle");
+            body += arrowHTML(260, 50, 170, 82, lb[0] ? "e-act" : "e-idle") + arrowHTML(380, 50, 470, 82, lb[1] ? "e-act" : "e-idle");
+            body += boxHTML(40, 86, 260, 46, oldPod[0], oldPod[1]) + boxHTML(340, 86, 260, 46, newPod[0], newPod[1]);
+            body += boxHTML(40, 148, 260, 40, stream[0], stream[1]);
+            frames.push({ stage: svgHTML(640, 196, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", c = "n-cmp", o = "n-out", i = "n-idle";
+
+        snap([1, 0], ["old pod", d], ["no new pod yet", i], ["answer: 40 s, at 5 s", a], "a deploy starts mid-answer", "One pod is streaming a long, paid-for answer. A new version has to replace it.");
+        snap([0, 0], ["old pod: killed", o], ["new pod: starting", a], ["answer lost", o], "without graceful shutdown", "If the old pod is simply stopped, the stream breaks. The user sees half an answer and the tokens are wasted.");
+        snap([1, 0], ["old pod", d], ["new pod: starting", a], ["streaming", a], "done properly: new pod first", "Start the new pod and keep the old one serving.");
+        snap([1, 1], ["old pod", d], ["new pod: ready", d], ["streaming", a], "<code>/readyz</code> answers OK", "Traffic reaches the new pod only after its readiness probe passes.");
+        snap([0, 1], ["old pod: preStop sleep", c], ["new pod", d], ["streaming", a], "<code>preStop</code>: about 10 s", "The old pod is taken off the endpoint list. The short sleep lets the balancer stop sending it new requests.");
+        snap([0, 1], ["old pod: draining", c], ["new pod", d], ["streaming, at 25 s", a], "<code>SIGTERM</code>", "Uvicorn stops taking new requests and waits for the running ones, up to <code>120</code> s.");
+        snap([0, 1], ["old pod: draining", c], ["new pod", d], ["answer complete, 40 s", d], "the stream finishes", "The user gets the whole answer from the old version.");
+        snap([0, 1], ["old pod: closed", i], ["new pod", d], ["delivered", d], "pools close, process exits", "Then <code>lifespan</code> closes the HTTP client and database pool.");
+        snap([0, 1], ["gone", i], ["new pod", d], ["delivered", d], "150 s is more than 10 s + 120 s", "<code>terminationGracePeriodSeconds</code> must cover the sleep and the drain, for example <code>150</code>. If it is shorter, Kubernetes kills the pod mid-answer.");
+        snap([0, 1], ["gone", i], ["new pod", d], ["nothing was dropped", d], "ready, unroute, drain, exit", "<b>Conclusion.</b> Add the new pod, stop routing to the old one, let it finish, then stop it. Every timeout must be longer than the work inside it.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 51. Building the cost of one task ---- */
+
+VIZ["cost-build-up"] = {
+    title: "Building the cost of one task, term by term",
+    legend: [["lg-act", "term added now"], ["lg-done", "with the system"], ["lg-cmp", "earlier terms"], ["lg-out", "today, or a change that hurts"]],
+    build() {
+        const frames = [];
+        const keys = ["model", "infra", "review", "redo"];
+        const snap = (parts, hot, result, cap, note) => {
+            let body = laneLabel("today, by hand: £5.45", 320, 14) + `<rect x="75" y="22" width="490" height="30" rx="5" class="n-out"/>`;
+            let x = 75, total = 0;
+            body += laneLabel("with the system, same scale", 320, 74);
+            body += `<rect x="75" y="82" width="490" height="30" rx="5" class="n-idle"/>`;
+            keys.forEach((k, i) => {
+                if (parts[i] === undefined) return;
+                const w = Math.max(parts[i] * 90, 3);
+                const state = result ? "n-done" : hot === i ? "n-act" : "n-cmp";
+                body += `<rect x="${x}" y="82" width="${w}" height="30" class="${state}" stroke-width="1"/>`;
+                x += w;
+                total += parts[i];
+            });
+            body += laneHTML(keys.map((k, i) => ({
+                label: parts[i] === undefined ? `${k} ?` : `${k} £${parts[i].toFixed(2)}`,
+                state: parts[i] === undefined ? "n-idle" : hot === i ? "n-act" : "n-cmp",
+            })), 126, 36);
+            body += boxHTML(170, 174, 300, 34, result || `total £${total.toFixed(2)}`, result ? "n-done" : "n-idle");
+            frames.push({ stage: svgHTML(640, 214, body) + captionHTML(cap), note });
+        };
+
+        snap([], -1, "", "claims triage, 157,500 tasks a month", "Start with what the customer pays today: 6 minutes of a handler, at £54.50 an hour, is <code>£5.45</code> a task.");
+        snap([0.02], 0, "", "1.4 calls per task, retries included", "The model: <code>7,100</code> tokens in and <code>400</code> out per call. That is only <code>£0.02</code> a task.");
+        snap([0.02, 0.006], 1, "", "£950 a month, shared over all tasks", "Infrastructure adds less than 1 penny. A table that stops here claims a saving of more than £5.40.");
+        snap([0.02, 0.006, 0.681], 2, "", "45 seconds to check one answer", "Someone reads <em>every</em> answer. That review costs <code>£0.68</code>, far more than the model.");
+        snap([0.02, 0.006, 0.681, 0.49], 3, "", "9% of tasks are done again", "A human still redoes <code>9%</code> of tasks from the start: <code>0.09 × £5.45 = £0.49</code>.");
+        snap([0.02, 0.006, 0.681, 0.49], -1, "net saving £4.25 per task", "total £1.20 against £5.45", "The honest total is <code>£1.20</code>. The net saving is <code>£4.25</code>, and the model is only about 2% of the cost.");
+        snap([0.06, 0.006, 0.681, 0.49], 0, "", "what if tokens cost 3 times more?", "The model term grows to <code>£0.06</code> and the total to <code>£1.24</code>. The saving falls by only 4 pence, to <code>£4.21</code>.");
+        snap([0.02, 0.006, 2.725, 0.49], 2, "", "what if checking takes 3 minutes?", "Review grows to <code>£2.73</code> and the total to <code>£3.24</code>. The saving falls to <code>£2.21</code>, about half.");
+        snap([0.02, 0.006, 0.681, 0.49], -1, "show the sensitivity yourself", "cost per outcome, against the human", "<b>Conclusion.</b> Count review and redo, compare with the human cost, and make answers quick to check. That matters more than the token price.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 54. A wish becomes a decision ---- */
+
+VIZ["weekly-ask"] = {
+    title: "The same blocker in four weekly updates",
+    legend: [["lg-act", "this week"], ["lg-done", "answered"], ["lg-out", "no result"], ["lg-idle", "not yet"]],
+    build() {
+        const frames = [];
+        const snap = (weeks, ask, owner, result, cap, note) => {
+            let body = laneHTML(weeks.map((state, i) => ({ label: `week ${i + 1} update`, state })), 12, 40);
+            body += boxHTML(40, 66, 560, 40, ask[0], ask[1]);
+            body += laneHTML([owner, result].map(([label, state]) => ({ label, state })), 122, 44);
+            frames.push({ stage: svgHTML(640, 176, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", o = "n-out", i = "n-idle";
+
+        snap([i, i, i, i], ["blocker: no production access", i], ["owner: unknown", i], ["pilot: on plan", i], "same format, same day, every week", "You are blocked on production access. The weekly update is the place to say what you need.");
+        snap([a, i, i, i], ["“We need production access”", a], ["owner: nobody named", o], ["no deadline", o], "week 1: a wish", "No name and no date. Everybody agrees, and nobody has to act.");
+        snap([o, a, i, i], ["“We need production access”", o], ["owner: nobody named", o], ["nothing happened", o], "week 2: the same line", "The line is repeated unchanged. Readers learn that they can skip it.");
+        snap([o, o, a, i], ["“Name of the approver by Wednesday, or the pilot slips a week”", a], ["ask to: the sponsor", a], ["date: Wednesday", a], "week 3: a decision someone can make", "Put it in <strong>bold</strong>, with a name, a date and the cost of delay. The sponsor can now say yes or no.");
+        snap([o, o, a, i], ["Wednesday passes: no name", o], ["sponsor: no answer", o], ["pilot: slips 1 week", o], "the date is real", "Nothing arrives. Do not move the date quietly. The cost you named now happens.");
+        snap([o, o, o, a], ["“Pilot slipped 1 week: approver still not named”", a], ["ask to: the sponsor", a], ["new date: Friday", a], "week 4: say the slip openly", "Report the slip as a plain fact, without blame, and ask again with a new date.");
+        snap([o, o, o, a], ["approver named", d], ["sponsor: answered", d], ["access requested", d], "somebody acts", "The sponsor names the approver, because the delay is now visible to others.");
+        snap([o, o, o, d], ["next ask: “Test data by Friday”", a], ["ask to: data owner", a], ["arrives Thursday", d], "the next ask lands", "People have seen that your dates mean something, so the next ask is answered in time.");
+        snap([d, d, d, d], ["bold ask + named owner + date", d], ["written record", d], ["blockers seen early", d], "the habit, not one heroic message", "<b>Conclusion.</b> A wish can be ignored. An ask with a name and a date must be answered, and a weekly written record makes the delay visible.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 55. A compliance case, paused and resumed ---- */
+
+VIZ["compliance-run"] = {
+    title: "One compliance case, from ticket to audit record",
+    legend: [["lg-act", "working now"], ["lg-done", "saved or finished"], ["lg-cmp", "paused"], ["lg-idle", "waiting"]],
+    build() {
+        const frames = [];
+        const snap = (top, agents, low, record, cap, note) => {
+            const row = (names, states) => names.map((label, i) => ({ label, state: states[i] || "n-idle" }));
+            let body = laneHTML(row(["trigger", "supervisor", "checkpointer"], top), 8, 38);
+            body += laneHTML(row(["evidence agent", "policy agent", "systems agent"], agents), 58, 38);
+            body += laneHTML(row(["draft finding", "interrupt()", "human approval"], low), 108, 38);
+            body += boxHTML(20, 160, 600, 36, `audit record: ${record[0]}`, record[1]);
+            frames.push({ stage: svgHTML(640, 204, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", c = "n-cmp", i = "n-idle";
+
+        snap([a], [], [], ["empty", i], "a ticket or a timer starts the case", "A compliance check starts. It will be judged on its record, not only on its answer.");
+        snap([d, a, d], [], [], ["inputs", a], "the supervisor plans", "The supervisor reads the case. The checkpointer saves the state after every step.");
+        snap([d, a, d], [a, a, a], [], ["inputs", d], "three specialists", "It asks for evidence, the matching policy clauses and the current system data. The systems agent can only read.");
+        snap([d, d, d], [d, d, d], [], ["inputs, evidence ids", a], "results come back", "Each result carries ids, so every later claim can be traced to its source.");
+        snap([d, d, d], [d, d, d], [a], ["+ model and prompt versions", a], "a draft, not a decision", "A finding is drafted. The record notes which model and prompt wrote it.");
+        snap([d, d, d], [d, d, d], [d, c, c], ["+ model and prompt versions", d], "interrupt(): the run stops here", "The graph pauses before anything final. There is no path around the approver.");
+        snap([d, i, c], [], [d, c, a], ["+ model and prompt versions", d], "three days later", "Nothing is running. The state waits in the checkpointer until the approver opens the case.");
+        snap([d, a, d], [], [d, d, a], ["+ approver, edit, time", a], "approve or edit, then resume", "The approver changes one sentence and approves. The same run resumes from the saved step, and the edit is kept as training data.");
+        snap([d, d, d], [d, d, d], [d, d, d], ["complete: who, what, why, when", d], "months later an auditor asks", "<b>Conclusion.</b> Save the state, stop for a human and write every input and version into one record. Then the decision can be explained later.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 56. The company proxy and the certificate ---- */
+
+VIZ["proxy-handshake"] = {
+    title: "Why the browser works and your program fails",
+    legend: [["lg-act", "doing something"], ["lg-done", "trusted"], ["lg-out", "refused or unsafe"], ["lg-idle", "waiting"]],
+    build() {
+        const frames = [];
+        const snap = (svc, proxy, model, list, cap, note) => {
+            let body = boxHTML(10, 14, 180, 44, svc[0], svc[1], "your service") + boxHTML(230, 14, 180, 44, proxy[0], proxy[1], "company proxy") + boxHTML(450, 14, 180, 44, model[0], model[1], "model provider");
+            body += arrowHTML(192, 36, 228, 36, svc[1] === "n-idle" ? "e-idle" : "e-act") + arrowHTML(412, 36, 448, 36, model[1] === "n-idle" ? "e-idle" : "e-act");
+            body += laneLabel("authorities your program trusts", 320, 94);
+            body += laneHTML(list.map(([label, state]) => ({ label, state })), 104, 42);
+            frames.push({ stage: svgHTML(640, 154, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", o = "n-out", i = "n-idle";
+        const pub = [["public authorities", d], ["Corp Root CA: missing", i]];
+        const both = [["public authorities", d], ["Corp Root CA", d]];
+
+        snap(["calls the API", a], ["not used yet", i], ["not reached", i], pub, "first day on site", "Your program calls the model API. All traffic must go through the company proxy.");
+        snap(["calls the API", a], ["opens the traffic", a], ["answers proxy", a], pub, "two encrypted connections", "The proxy connects to the provider itself, so that it can look inside the traffic.");
+        snap(["calls the API", a], ["signed by Corp Root", a], ["real certificate", d], pub, "a replaced certificate", "To your program, the proxy shows a certificate signed by the company's own authority, not by a public one.");
+        snap(["refuses", o], ["signed by Corp Root", o], ["real certificate", d], pub, "self-signed certificate in chain", "Your program does not know that authority, so it closes the connection. The browser knows it, so the browser works.");
+        snap(["check switched off", o], ["anyone accepted", o], ["not reached", i], [["public: not checked", o], ["any certificate passes", o]], "the wrong repair", "With <code>verify=False</code> the call works at once. Now anybody in the network can pretend to be the server and read your keys.");
+        snap(["calls the API", a], ["not used yet", i], ["not reached", i], [["public authorities", d], ["corp-root.pem", a]], "the right repair", "Get the company root certificate from the network team and add it, for example with <code>NODE_EXTRA_CA_CERTS</code>. The check stays on.");
+        snap(["accepts", d], ["signed by Corp Root", d], ["real certificate", d], both, "handshake succeeds", "The proxy certificate now chains to a trusted authority. The request reaches the provider and the answer returns.");
+        snap(["waits 20 s", o], ["holds the answer", o], ["streams tokens", a], both, "one more first-day test", "Some proxies collect the whole answer first. Test streaming, and ask for an exception for this one address if needed.");
+        snap(["trusts both", d], ["streaming allowed", d], ["answers", d], both, "trust more, never check less", "<b>Conclusion.</b> Add the company root to the trusted list, never switch the check off, and test streaming through the proxy on day one.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 57. Recurrence against attention ---- */
+
+VIZ["rnn-attention-steps"] = {
+    title: "Reading four words: one at a time, or all at once",
+    legend: [["lg-act", "computing now"], ["lg-done", "computed"], ["lg-cmp", "fading memory"], ["lg-idle", "waiting"]],
+    build() {
+        const frames = [];
+        const words = ["the", "claim", "was", "late"];
+        const snap = (rnn, att, tags, cap, note) => {
+            const row = (states) => words.map((label, i) => ({ label, state: states[i] || "n-idle" }));
+            let body = laneLabel("RNN: a hidden state is passed along", 320, 14) + laneHTML(row(rnn).map((it, i) => ({ ...it, sub: tags[i] || "" })), 24, 40);
+            body += laneLabel("ATTENTION: every position looks at every position", 320, 108) + laneHTML(row(att), 118, 40);
+            frames.push({ stage: svgHTML(640, 166, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", c = "n-cmp";
+
+        snap([], [], [], "the input: 4 words", "Both designs must build a meaning for <code>the claim was late</code>.");
+        snap([a], [], ["h1"], "RNN step 1", "The RNN reads <code>the</code> and keeps a hidden state <code>h1</code>.");
+        snap([d, a], [], ["h1", "h2"], "RNN step 2", "It reads <code>claim</code> together with <code>h1</code> and makes <code>h2</code>. It could not start before step 1 finished.");
+        snap([d, d, a], [], ["h1", "h2", "h3"], "RNN step 3", "<code>was</code> plus <code>h2</code> gives <code>h3</code>. Only one position is computed at a time.");
+        snap([c, d, d, a], [], ["faded", "h2", "h3", "h4"], "RNN step 4", "<code>late</code> gives <code>h4</code>. The first word now reaches it only through three updates, so far-away information gets weaker. LSTM gates help, but stay step by step.");
+        snap([d, d, d, d], [a, a, a, a], [], "attention: 1 parallel step", "Attention drops the chain. All four words are computed at the same time, and <code>late</code> looks straight at <code>claim</code>.");
+        snap([d, d, d, d], [c, d, c, a], [], "4 × 4 = 16 pair scores", "Each word scores each word. No link is indirect, but the number of pairs is the length squared.");
+        snap([d, d, d, d], [d, d, d, d], [], "8 words: 64 scores; 8,000 words: 64 million", "Twice the text means four times this work. That is why long prompts are expensive to read and need a large cache.");
+        snap([d, d, d, d], [d, d, d, d], [], "mechanism, then consequence", "<b>Conclusion.</b> RNNs must go word after word. Attention runs in parallel and links far words directly, at a cost that grows with length squared.");
+
+        return frames;
+    },
+};
+
+/* ---- Topic 58. A coding agent on a customer repository ---- */
+
+VIZ["agent-guarded-run"] = {
+    title: "A coding agent on a customer's repository",
+    legend: [["lg-act", "current step"], ["lg-done", "passed"], ["lg-out", "blocked or failed"], ["lg-idle", "not yet"]],
+    build() {
+        const frames = [];
+        const snap = (mode, steps, event, cap, note) => {
+            let body = boxHTML(170, 10, 300, 38, `mode: ${mode}`, "n-idle");
+            body += laneHTML(["explore", "plan", "edit", "hooks", "make check", "review"].map((label, i) => ({ label, state: steps[i] || "n-idle" })), 66, 44);
+            body += boxHTML(60, 132, 520, 40, event[0], event[1]);
+            frames.push({ stage: svgHTML(640, 180, body) + captionHTML(cap), note });
+        };
+        const a = "n-act", d = "n-done", o = "n-out", i = "n-idle";
+
+        snap("read-only", [], ["task: add a retry to the claims connector", i], "start at the most restrictive mode", "The agent works on its own branch, with no production secrets and a closed network.");
+        snap("read-only", [a], ["reads AGENTS.md and the connector code", a], "project memory first", "<code>AGENTS.md</code> gives it the test command, the rules and the things that look wrong but are deliberate.");
+        snap("read-only", [d, a], ["plan: retry every call 5 times", a], "a plan before a diff", "You read the plan. Retrying a write could create the same claim twice.");
+        snap("read-only", [d, d], ["corrected: retry reads only, 3 times", d], "cheap to fix now", "You correct one line of the plan. No code had to be thrown away.");
+        snap("approved edits", [d, d, a], ["edits connector.py and its test", a], "one justified step up", "Now it may edit, with your approval. Full autonomy stays off.");
+        snap("approved edits", [d, d, d, o], ["secret scanner: API key in a test file", o], "a hook runs on every action", "The hook blocks the change. The agent cannot talk its way past a fixed check.");
+        snap("approved edits", [d, d, d, d, o], ["make check: 1 test failed", o], "“done” is a command", "The key is removed and the hooks pass, but a test shows that a write is still retried.");
+        snap("approved edits", [d, d, d, d, d], ["make check passes, 90 lines changed", d], "green and small", "The fix passes tests, types and format. The change is small enough to really read.");
+        snap("approved edits", [d, d, d, d, d, a], ["you read every line", a], "you own the diff", "You ask why a delay is <code>2</code> seconds, check the answer and only then accept the change.");
+        snap("approved edits", [d, d, d, d, d, d], ["a change you can defend", d], "typing is cheap, understanding is not", "<b>Conclusion.</b> Read-only first, plan before diff, hooks and tests as fixed gates, then a human reads every line.");
+
+        return frames;
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

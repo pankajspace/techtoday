@@ -449,6 +449,300 @@
                 mid(534, 242, "database returns: traffic again", "g");
             return left + right;
         }, "Failed liveness means restart me. Failed readiness means send me no traffic for now.", "g"),
+
+        /* ---- Topic 25: broker vs mediator */
+        "broker-vs-mediator": diagram("Shipping Fails Silently — Only a Mediator Notices That Order 42 Stopped", 320, () => {
+            const left = panel(18, 50, 336, 214, "BROKER: EACH REACTS", "r") +
+                card(34, 98, 90, 40, "Orders", "b") + card(141, 98, 90, 40, "Payment", "b") + card(248, 98, 90, 40, "Shipping", "r") +
+                arr(124, 118, 137, 118, "a") + arr(231, 118, 244, 118, "a") +
+                mid(132, 160, "OrderPlaced", "a") + mid(238, 160, "PaymentTaken", "a") +
+                mid(293, 188, "fails ✗", "r") +
+                card(70, 206, 232, 40, "who knows it stopped? nobody", "s", 10.8);
+            const right = panel(366, 50, 336, 214, "MEDIATOR: ONE CONDUCTOR", "g") +
+                card2(454, 92, 160, 48, "Mediator", "order 42: paid", "a") +
+                card(390, 196, 130, 40, "Payment", "g") + card(548, 196, 130, 40, "Shipping", "r") +
+                arr(486, 142, 448, 192, "g") + arr(582, 142, 620, 192, "a") +
+                mid(432, 164, "1. pay ✓", "g") + mid(642, 164, "2. ship ✗", "r") +
+                mid(534, 254, "it knows: retry or refund", "g");
+            return left + right;
+        }, "A broker is faster and looser. A mediator can answer: where is order 42 right now?", "a"),
+
+        /* ---- Topic 31: combining styles */
+        "hybrid-styles-per-area": diagram("One Shop, Three Styles — Each Area Gets What Its Drivers Need", 330, () => {
+            const need = (x, a, b) => mid(x, 74, a, "a") + mid(x, 90, b, "a");
+            return need(130, "driver: simple, cheap,", "clear domains") + need(360, "driver: nightly import,", "one-way data flow") + need(590, "driver: extreme,", "sudden sale peaks") +
+                card2(30, 108, 200, 56, "Ordering", "modular monolith", "b") +
+                card2(260, 108, 200, 56, "Catalog import", "pipeline", "p") +
+                card2(490, 108, 200, 56, "Flash sale", "space-based part", "g") +
+                arr(130, 164, 130, 208, "a") + arr(360, 164, 360, 208, "a") + arr(590, 164, 590, 208, "a") +
+                box(30, 212, 660, 40, "a") + txt(360, 236, "events between the areas: OrderPlaced, PriceChanged, ItemSold", C.text, 11.2);
+        }, "Start with the simplest style that passes. Differ only where a driver demands it.", "b"),
+
+        /* ---- Topic 32: granularity */
+        "granularity-split-merge": diagram("Split the Letters, Keep SMS and Email — Weigh Both Lists", 340, () => {
+            const left = panel(18, 50, 336, 126, "REASONS TO SPLIT", "a") +
+                note(34, 102, "change/year: SMS 1, email 1, letter 8", "w") +
+                note(34, 126, "load: SMS 200,000/min, letter 1/min", "w") +
+                note(34, 154, "→ letter and SMS differ a lot", "a");
+            const right = panel(366, 50, 336, 126, "REASONS TO STAY TOGETHER", "b") +
+                note(382, 102, "shared address book", "w") +
+                note(382, 126, "shared templates, change often", "w") +
+                note(382, 154, "no shared transaction: no glue", "b");
+            return left + right +
+                arr(186, 178, 250, 208, "a") + arr(534, 178, 470, 208, "b") +
+                card2(120, 212, 260, 52, "SMS + email service", "still share code and addresses", "b") +
+                card2(420, 212, 180, 52, "Letter service", "split off", "g");
+        }, "The right size is where the reasons to split and to stay together balance.", "g"),
+
+        /* ---- Topic 33: table ownership */
+        "table-ownership-three-cases": diagram("Count the Writers of a Table to Find Its Owner", 340, () => {
+            const row = (y, writers, k, table, verdict, sub) =>
+                writers.map((w, i) => pill(30 + i * 92, y + 9, 84, 30, w, k)).join("") +
+                arr(34 + writers.length * 92, y + 24, 340, y + 24, k) +
+                card(344, y + 4, 118, 40, table, k) + arr(462, y + 24, 488, y + 24, k) +
+                card2(492, y, 210, 48, verdict, sub, k);
+            return note(30, 62, "WHO WRITES") + note(344, 62, "TABLE") + note(492, 62, "ANSWER") +
+                row(76, ["orders"], "g", "order", "single: orders owns", "billing only reads it") +
+                row(146, ["orders", "billing", "catalog"], "p", "audit_log", "common: audit owns", "the others send messages") +
+                row(216, ["catalog", "stock"], "r", "product", "joint: decide", "split, share, delegate, merge");
+        }, "The writer is the owner. Two writers of one table mean the design is not finished.", "a"),
+
+        /* ---- Topic 34: expand, migrate, contract */
+        "expand-migrate-contract": diagram("Rename total to total_cents in Three Steps — Nobody Breaks", 340, () => {
+            const row = (y, step, fields, k, b, s) =>
+                card(18, y, 130, 44, step, "p") + arr(148, y + 22, 176, y + 22, "p") +
+                card(180, y, 230, 44, fields, k, 11.2) + arr(410, y + 22, 438, y + 22, k) +
+                card2(442, y, 126, 44, "Billing", b, k === "a" ? "a" : "g") + card2(576, y, 126, 44, "Shipping", s, k === "a" ? "b" : "g");
+            return note(18, 62, "STEP") + note(180, 62, "THE PROVIDER SENDS") + note(442, 62, "CONSUMERS READ") +
+                row(76, "1. expand", "total + total_cents", "b", "total", "total") +
+                row(140, "2. migrate", "total + total_cents", "a", "total_cents", "still total") +
+                row(214, "3. contract", "total_cents only", "g", "total_cents", "total_cents") +
+                mid(360, 202, "move the consumers one by one, and check that nobody reads total", "a");
+        }, "Add, move every consumer, then remove. Never rename in place.", "g"),
+
+        /* ---- Topic 35: orchestration vs choreography */
+        "workflow-lines-grow": diagram("Add Three Failure Cases — Only Choreography Grows New Lines", 350, () => {
+            const left = panel(18, 50, 300, 232, "ORCHESTRATION: 4 LINES", "g") +
+                net({
+                    c: [168, 184, "C", "a"], o: [92, 122, "Ord", "b"], p: [244, 122, "Pay", "b"],
+                    s: [92, 246, "Stk", "b"], h: [244, 246, "Shp", "b"],
+                }, [["c", "o", "g"], ["c", "p", "g"], ["c", "s", "g"], ["c", "h", "g"]], false, 21) +
+                mid(168, 122, "coordinator C", "a");
+            const x = { o: 376, p: 472, s: 568, h: 664 };
+            const node = (k, label) => `<circle cx="${x[k]}" cy="178" r="21" fill="${P.b[1]}" stroke="${P.b[0]}" stroke-width="1.8"/>` + txt(x[k], 182, label, C.text, 11.4);
+            const right = panel(330, 50, 372, 232, "CHOREOGRAPHY: 3 + 5 = 8", "r") +
+                node("o", "Ord") + node("p", "Pay") + node("s", "Stk") + node("h", "Shp") +
+                arr(x.o + 22, 178, x.p - 26, 178, "g") + arr(x.p + 22, 178, x.s - 26, 178, "g") + arr(x.s + 22, 178, x.h - 26, 178, "g") +
+                curve(`M ${x.p - 10} 158 C ${x.p - 30} 126, ${x.o + 30} 126, ${x.o + 10} 154`, "r", "5 4") +
+                curve(`M ${x.s - 10} 198 C ${x.s - 30} 230, ${x.p + 30} 230, ${x.p + 8} 202`, "r", "5 4") +
+                curve(`M ${x.s} 156 C ${x.s - 40} 90, ${x.o + 20} 90, ${x.o} 153`, "r", "5 4") +
+                curve(`M ${x.h - 10} 198 C ${x.h - 30} 230, ${x.s + 30} 230, ${x.s + 8} 202`, "r", "5 4") +
+                curve(`M ${x.h} 200 C ${x.h - 40} 262, ${x.p + 20} 262, ${x.p - 4} 204`, "r", "5 4") +
+                mid(516, 272, "solid: happy path   dashed: undo messages", "");
+            return left + right;
+        }, "Draw the failures too. Many error cases favour one place that knows the steps.", "a"),
+
+        /* ---- Topic 36: order of saga steps */
+        "saga-step-order": diagram("The Lamp Is Out of Stock — Step Order Decides What You Must Undo", 320, () => {
+            const bad = note(18, 68, "BAD ORDER", "r") +
+                card(18, 80, 150, 44, "charge card ✓", "a") + arr(168, 102, 196, 102, "a") +
+                card(200, 80, 150, 44, "ship ✓", "a") + arr(350, 102, 378, 102, "a") +
+                card(382, 80, 150, 44, "check stock ✗", "r") + arr(532, 102, 560, 102, "r") +
+                card2(564, 80, 138, 44, "undo two", "refund, recall", "r");
+            const good = note(18, 164, "GOOD ORDER", "g") +
+                card(18, 176, 150, 44, "reserve stock ✗", "r") + arr(168, 198, 196, 198, "s", "5 4") +
+                card(200, 176, 150, 44, "charge card", "s") + arr(350, 198, 378, 198, "s", "5 4") +
+                card(382, 176, 150, 44, "ship", "s") +
+                card2(564, 176, 138, 44, "stop", "nothing to undo", "g") +
+                mid(360, 244, "never ran", "") +
+                curve("M 93 222 C 93 268, 633 268, 633 224", "g");
+            return bad + good;
+        }, "Easy to undo first, impossible to undo (a sent parcel) last.", "g"),
+
+        /* ---- Topic 38: who has to act after a fix */
+        "reuse-fix-effort": diagram("One Security Fix, 40 Services — How the Code Is Shared Sets the Work", 330, () => {
+            const bar = (x, y, n, k) => box(x, y, Math.max(n * 5, 6), 22, k, 4) + note(x + Math.max(n * 5, 6) + 8, y + 15, n, k);
+            const row = (y, name, sub, edits, deploys, k) =>
+                card2(18, y, 160, 50, name, sub, k) + bar(196, y + 12, edits, k) + bar(456, y + 12, deploys, k);
+            return note(196, 64, "PLACES TO EDIT") + note(456, 64, "DEPLOYMENTS") +
+                row(76, "Copy", "no coupling", 40, 40, "r") +
+                row(140, "Shared library", "versioned", 1, 40, "a") +
+                row(204, "Shared service", "one network call", 1, 1, "g") +
+                mid(360, 272, "the price of the last row: a bad change hits all 40 at once", "r");
+        }, "Ask who must act when shared code changes, and how bad an old version is.", "b"),
+
+        /* ---- Topic 40: ratchet */
+        "ratchet-limit-only-falls": diagram("A Ratchet: Old Violations Are Tolerated, New Ones Fail the Build", 330, () => {
+            const col = (x, name, found, limit, result, sub, k) =>
+                mid(x + 100, 108, name, "w", 11) +
+                card2(x, 118, 200, 46, `found ${found}`, `limit ${limit}`, "b") +
+                arr(x + 100, 164, x + 100, 188, k) +
+                card2(x, 192, 200, 52, result, sub, k);
+            return pill(150, 54, 420, 30, "ADR 12: modules talk only through public interfaces", "p") +
+                col(30, "build 1: freeze", 214, 214, "pass", "limit stays 214", "g") +
+                col(260, "build 2: 5 repaired", 209, 214, "pass", "limit drops to 209", "g") +
+                col(490, "build 3: 2 new ones", 211, 209, "FAIL", "limit stays 209", "r") +
+                arr(232, 141, 256, 141, "s") + arr(462, 141, 486, 141, "s") +
+                mid(360, 264, "211 is better than the start (214), and it still fails", "a");
+        }, "The limit only moves down, so progress is never lost.", "g"),
+
+        /* ---- Topic 41: utility tree */
+        "risk-utility-tree": diagram("A Utility Tree Shows Which Scenarios to Analyse First", 316, () => {
+            const rows = [
+                ["performance", "search p95 < 400 ms at 5x load", "(H, M)", "b"],
+                ["availability", "region fails, back within 15 minutes", "(H, H) first", "a"],
+                ["modifiability", "new payment method in 3 days", "(M, L)", "b"],
+                ["security", "stolen service key: no card data", "(H, H) first", "a"],
+            ];
+            return mid(78, 32, "root", "", 9.6) + mid(232, 32, "quality", "", 9.6) + mid(442, 32, "scenario with a number", "", 9.6) + mid(642, 32, "(importance, difficulty)", "", 9.6) +
+                card(30, 122, 96, 42, "utility", "p") +
+                rows.map(([q, s, r, k], i) => {
+                    const y = 42 + i * 54;
+                    return arr(126, 143, 164, y + 20, k) +
+                        card(168, y, 128, 40, q, k, 11) +
+                        arr(296, y + 20, 312, y + 20, k) +
+                        card(316, y, 252, 40, s, k, 10.2) +
+                        pill(580, y + 5, 124, 30, r, k, 10.4);
+                }).join("");
+        }, "Analyse the (H, H) scenarios first: they matter most and are the hardest.", "a"),
+
+        /* ---- Topic 42: debt quadrant */
+        "debt-quadrant": diagram("Sort Debt With Two Questions: On Purpose? Careful?", 318, () => {
+            const cell = (x, y, quote, then, k) =>
+                box(x, y, 278, 92, k, 9, 1.8) + mid(x + 139, y + 36, quote, "w", 10.6) + mid(x + 139, y + 66, then, k, 10.2);
+            return mid(269, 36, "careless", "r", 11.4) + mid(559, 36, "careful", "g", 11.4) +
+                note(24, 96, "on purpose", "w", "start", 11) + note(24, 196, "by accident", "w", "start", 11) +
+                cell(130, 48, '"No time for design."', "training and reviews", "r") +
+                cell(420, 48, '"We ship now, repair in May."', "plan the repayment, keep the date", "g") +
+                cell(130, 150, '"What is a layer?"', "training and reviews", "r") +
+                cell(420, 150, '"Now we know how to do it."', "normal: you learn while you build", "b") +
+                mid(414, 262, "careless debt comes again unless the team learns", "");
+        }, "Debt is not a sin. Careless debt and forgotten debt are the problem.", "b"),
+
+        /* ---- Topic 44: moving a table */
+        "table-move-phases": diagram("Move a Table in Phases, So There Is Always a Way Back", 330, () => {
+            const rows = [
+                ["start", "old", "old", "old", "-", "b"],
+                ["expand", "old + new", "old", "old", "easy", "g"],
+                ["switch", "old + new", "new", "new", "easy", "g"],
+                ["remove", "new", "new", "new", "hard: wait", "r"],
+            ];
+            const heads = [[90, "phase"], [232, "app writes to"], [380, "app reads"], [502, "truth"], [632, "way back"]];
+            return heads.map(([x, h]) => mid(x, 36, h, "", 10)).join("") +
+                rows.map(([ph, w, r, t, back, k], i) => {
+                    const y = 46 + i * 54;
+                    return card(30, y, 120, 40, ph, "p") +
+                        card(166, y, 132, 40, w, w === "old + new" ? "a" : "b") +
+                        card(324, y, 112, 40, r, r === "new" ? "g" : "b") +
+                        card(458, y, 88, 40, t, t === "new" ? "g" : "b") +
+                        card(568, y, 128, 40, back, k === "b" ? "s" : k) +
+                        (i < 3 ? arr(90, y + 40, 90, y + 50, "p") : "");
+                }).join("") +
+                mid(360, 272, "between expand and switch: backfill old rows in small portions, then verify", "a");
+        }, "Switching reads is reversible while both tables are still written.", "g"),
+
+        /* ---- Topic 45: handovers */
+        "conway-handovers": diagram("Same 2 Days of Work: Team Borders Decide When It Is Live", 300, () => {
+            const px = 28, x0 = 118;
+            const bar = (x, y, days, label, k) => card(x, y, days * px - 3, 38, label, k, 10);
+            return note(24, 46, "Teams by layer: UI team -> API team -> DB team, each with a queue", "w") +
+                note(24, 80, "layers", "r", "start", 11) +
+                bar(x0, 57, 5, "wait UI 5 d", "s") + bar(x0 + 5 * px, 57, 8, "wait API 8 d", "s") + bar(x0 + 13 * px, 57, 4, "wait DB 4 d", "s") + bar(x0 + 17 * px, 57, 2, "work", "g") +
+                note(x0 + 19 * px - 3, 112, "19 days until live", "r", "end", 11) +
+                note(24, 144, "One stream-aligned team: checkout team owns UI + API + table", "w") +
+                note(24, 178, "streams", "g", "start", 11) +
+                bar(x0, 155, 1, "1 d", "s") + bar(x0 + px, 155, 2, "work", "g") +
+                note(x0 + 3 * px + 8, 178, "3 days until live", "g", "start", 11) +
+                mid(360, 232, "share of time spent working: 2 of 19 days = 11%, 2 of 3 days = 67%", "a");
+        }, "Fewer handovers, less waiting. Arrange teams the way the system should look.", "g"),
+
+        /* ---- Topic 46: views */
+        "arc42-three-views": diagram("One Picture Cannot Answer Three Questions", 316, () => {
+            return panel(18, 20, 220, 236, "BUILDING BLOCKS", "b") +
+                mid(128, 68, "what are the parts?", "w") +
+                card(78, 80, 100, 34, "web", "b") + arr(128, 114, 128, 134, "b") +
+                card(78, 138, 100, 34, "orders", "b") + arr(112, 172, 84, 196, "b") + arr(144, 172, 172, 196, "b") +
+                card(36, 200, 86, 34, "billing", "b") + card(134, 200, 86, 34, "stock", "b") +
+                panel(250, 20, 220, 236, "RUNTIME", "a") +
+                mid(360, 68, "what happens in order?", "w") +
+                ["web -> orders", "orders -> billing", "orders -> stock"].map((s, i) => card(284, 84 + i * 56, 152, 34, `${i + 1}. ${s}`, "a", 10.6) + (i < 2 ? arr(360, 118 + i * 56, 360, 136 + i * 56, "a") : "")).join("") +
+                panel(482, 20, 220, 236, "DEPLOYMENT", "p") +
+                mid(592, 68, "which machines?", "w") +
+                box(500, 82, 184, 68, "p") + mid(592, 100, "app server", "p") + card(512, 108, 76, 32, "web", "b", 10.4) + card(596, 108, 76, 32, "orders", "b", 10.4) +
+                arr(592, 150, 592, 178, "p") +
+                box(500, 182, 184, 58, "p") + mid(592, 207, "database server", "p") + mid(592, 225, "one database", "");
+        }, "Pick the view by the question: structure, sequence or machines.", "b"),
+
+        /* ---- Topic 47: advice process */
+        "advice-process-flow": diagram("The Advice Process: Ask, Listen, Then Decide Yourself", 300, () => {
+            return card2(24, 100, 150, 60, "anyone", "needs a decision", "a") +
+                arr(150, 100, 262, 60, "a") + arr(262, 86, 178, 118, "b", "5 4") +
+                arr(150, 160, 262, 200, "a") + arr(262, 174, 178, 142, "b", "5 4") +
+                card2(266, 42, 172, 60, "affected people", "live with the result", "b") +
+                card2(266, 160, 172, 60, "experts", "know the topic", "b") +
+                arr(174, 130, 470, 130, "p") + mid(344, 123, "after listening", "p") +
+                card2(474, 100, 108, 60, "decides", "the asker", "p") +
+                arr(582, 130, 602, 130, "g") +
+                card2(606, 100, 90, 60, "ADR", "why", "g") +
+                mid(99, 186, "solid: ask", "a") + mid(99, 204, "dashed: advice", "b") +
+                mid(570, 196, "listen to all of it,", "w") + mid(570, 214, "no duty to obey", "w");
+        }, "Decisions do not queue at the architect, and the reasons are written down.", "g"),
+
+        /* ---- Topic 57: sentence to type */
+        "sentence-to-type": diagram("A Complaint Names the Problem Type and the First Move", 316, () => {
+            const rows = [
+                ['"Marketing waits 3 weeks"', "type 2: change", "measure the waiting"],
+                ['"At 18:00 checkout times out"', "type 3: load", "find the narrowest point"],
+                ['"Shop and stock disagree"', "type 4: agree", "ask who owns the data"],
+                ['"X needs a field, Y too"', "type 6: variants", "ask what varies"],
+            ];
+            return mid(137, 36, "the sentence you hear", "", 10) + mid(384, 36, "problem type", "", 10) + mid(596, 36, "first move", "", 10) +
+                rows.map(([s, t, m], i) => {
+                    const y = 46 + i * 52;
+                    return card(24, y, 226, 40, s, "b", 10.6) + arr(250, y + 20, 302, y + 20, "a") +
+                        card(306, y, 156, 40, t, "p", 11) + arr(462, y + 20, 494, y + 20, "a") +
+                        card(498, y, 198, 40, m, "g", 10.6);
+                }).join("");
+        }, "The type gives you the first question, never the answer.", "a"),
+
+        /* ---- Topic 58: ink drop */
+        "ink-drop-change": diagram("Ink Drop: A Good Change Stays Inside One Box", 298, () => {
+            return panel(18, 20, 336, 222, "BEFORE: CUT BY LAYER", "r") +
+                mid(186, 70, "change the orders field", "w") +
+                ["ui  *", "logic  *", "table  *"].map((s, i) => card(116, 84 + i * 48, 140, 30, s, "r") + (i < 2 ? arr(186, 132 + i * 48, 186, 116 + i * 48, "r") : "")).join("") +
+                mid(186, 232, "ink reaches all 3 boxes", "r") +
+                panel(366, 20, 336, 222, "AFTER: CUT BY BUSINESS AREA", "g") +
+                mid(534, 70, "change the orders field", "w") +
+                card(382, 112, 96, 66, "orders  *", "a") + card(486, 112, 96, 66, "billing", "s") + card(590, 112, 96, 66, "stock", "s") +
+                mid(430, 200, "ui, logic, table", "a", 9.6) + mid(534, 200, "untouched", "") + mid(638, 200, "untouched", "") +
+                mid(534, 232, "ink stays in 1 box", "g");
+        }, "Watch for shared tables: they connect boxes without a visible arrow.", "a"),
+
+        /* ---- Topic 58: waiting line */
+        "waiting-line-queue": diagram("Waiting Line: A Queue Cuts the Chain in Two", 300, () => {
+            return note(24, 38, "Synchronous chain: each one holds the next one's hand", "r") +
+                card(40, 52, 110, 40, "A", "b") + arr(150, 72, 280, 72, "r") + mid(215, 64, "waits", "r") +
+                card(284, 52, 110, 40, "B", "b") + arr(394, 72, 524, 72, "r") + mid(459, 64, "waits", "r") +
+                card(528, 52, 110, 40, "C  down", "r") +
+                mid(360, 116, "C down, so B and A fail too. Availability = product of all.", "r") +
+                note(24, 158, "With a queue between A and B", "g") +
+                card(40, 172, 110, 40, "A", "g") + arr(150, 192, 280, 192, "g") + mid(215, 184, "puts in", "g") +
+                card(284, 172, 110, 40, "queue", "a") + arr(394, 192, 524, 192, "s", "5 4") + mid(459, 184, "later", "") +
+                card(528, 172, 110, 40, "B  down", "r") +
+                mid(360, 236, "A no longer waits. B may be down and catches up later.", "g");
+        }, "Synchronous: as fast as the slowest, as available as the product of all.", "b"),
+
+        /* ---- Topic 59: utilisation */
+        "utilisation-slowdown": diagram("Above 80% Busy, Waiting Time Explodes", 330, () => {
+            const data = [[50, 2], [70, 3.3], [80, 5], [90, 10], [95, 20]];
+            return note(24, 34, "total time = 1 / (1 - utilisation), in multiples of the pure working time", "p") +
+                data.map(([u, f], i) => {
+                    const x = 80 + i * 118, h = f * 10, y = 246 - h, k = u < 80 ? "g" : u === 80 ? "a" : "r";
+                    return box(x, y, 84, h, k, 4) + mid(x + 42, y - 7, `${f}x`, "w", 11.4) + mid(x + 42, 264, `${u}% busy`, k);
+                }).join("") +
+                seg(60, 247, 660, 247, "s") +
+                note(80, 120, "keep spare capacity:", "w") + note(80, 138, "stay below 70 to 80%", "w");
+        }, "A nearly full system is not efficient: everything in it waits.", "r"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

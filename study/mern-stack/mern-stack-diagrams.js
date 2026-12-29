@@ -424,6 +424,21 @@
             return s + mid(538, 214, "4. server asks the storage: is it there?", "", 9.8);
         }, "The signature fixes the place, the size, the type and five minutes. Then check before you show it", "p"),
 
+        "optimistic-like": diagram("Optimistic Like: Show 11 at Once, Put 10 Back If It Fails", 300, () => {
+            let s = panel(18, 30, 196, 200, "onMutate (at the click)", "a");
+            s += pill(32, 72, 168, 30, "1. cancel refetches", "s", 10) + pill(32, 112, 168, 30, "2. before = 10", "b", 10.4) + pill(32, 152, 168, 30, "3. cache = 11", "a", 10.4);
+            s += mid(116, 208, "screen: 11 likes", "a", 11);
+            s += card2(250, 101, 120, 58, "request", "about 200 ms", "p");
+            s += arr(216, 130, 246, 130, "a");
+            s += card2(410, 50, 134, 58, "success", "cache stays 11", "g");
+            s += card2(410, 160, 134, 58, "onError", "put back 10", "r");
+            s += curve("M 370 118 C 390 108 384 79 406 79", "g") + curve("M 370 142 C 390 152 384 189 406 189", "r");
+            s += card2(584, 101, 118, 58, "onSettled", "ask the server", "b");
+            s += curve("M 544 79 C 566 79 560 118 580 118", "g") + curve("M 544 189 C 566 189 560 142 580 142", "r");
+            s += mid(643, 184, "the server's", "", 9.8) + mid(643, 198, "value wins", "", 9.8);
+            return s;
+        }, "Keep the old value: you need it to go back when the server refuses", "a"),
+
         "pubsub-two-servers": diagram("Ann Is on Server 1, Bob Is on Server 2", 270, () => {
             let s = card2(20, 34, 96, 46, "Ann", 'sends "hello"', "b") + card2(20, 146, 96, 46, "Bob", 'reads "hello"', "g");
             s += card2(214, 34, 140, 46, "Server 1", "knows only Ann", "p") + card2(214, 146, 140, 46, "Server 2", "knows only Bob", "p");
@@ -451,6 +466,47 @@
             return s + mid(234, 202, "both or none", "a") + mid(530, 202, "may run twice: the ID stops a second mail", "", 9.8);
         }, "Never write into two systems at once: write into one, and let a relay carry it over", "a"),
 
+        "shared-schema": diagram("One Schema in shared: Form and Route Use the Same Rule", 300, () => {
+            let s = card2(262, 16, 196, 50, "shared/review.js", "NewReview (Zod)", "p");
+            s += panel(18, 100, 250, 140, "client (browser)", "b") + panel(452, 100, 250, 140, "server", "g");
+            s += curve("M 258 41 C 180 41 143 60 143 96", "p") + curve("M 462 41 C 540 41 577 60 577 96", "p");
+            s += mid(143, 156, 'form: text "Great"', "w", 11) + mid(143, 178, '"at least 10 characters"', "r", 10) + pill(48, 196, 190, 28, "check for comfort", "b", 10.4);
+            s += mid(577, 156, "POST /reviews: 400", "w", 11) + mid(577, 178, "same message", "r", 10) + pill(482, 196, 190, 28, "check for safety", "g", 10.4);
+            s += arr(272, 172, 448, 172, "a", "5 5") + mid(360, 162, "POST /reviews", "a", 10.4) + mid(360, 192, "curl can skip the form", "", 9.8);
+            s += mid(360, 224, "models: server only", "", 9.8);
+            return s;
+        }, "The form is for comfort, the route is for safety: both import the same schema", "p"),
+
+        "test-levels": diagram("Three Kinds of Tests: Many Fast Ones Below, Few Slow Ones Above", 270, () => {
+            const layer = (x, y, w, title, sub, k) => card2(x, y, w, 54, title, sub, k);
+            let s = layer(150, 26, 240, "end to end", 'Ann searches, buys, "Thank you"', "a");
+            s += layer(100, 90, 340, "integration", "POST /orders twice: 201 and 409", "g");
+            s += layer(50, 154, 440, "unit", "price(3000) has no shipping", "b");
+            s += pill(522, 38, 176, 30, "5 s · 3 to 5", "a") + pill(522, 102, 176, 30, "20 ms · per route", "g") + pill(522, 166, 176, 30, "0.1 ms · many", "b");
+            s += seg(394, 53, 518, 53, "s", "3 5") + seg(444, 117, 518, 117, "s", "3 5") + seg(494, 181, 518, 181, "s", "3 5");
+            return s;
+        }, "Most MERN bugs sit between the parts: integration tests with a real MongoDB find them", "g"),
+
+        "alarm-to-cause": diagram("From Alarm to Cause: WHAT, Then WHERE, Then WHY", 290, () => {
+            let s = pill(18, 20, 90, 36, "metric", "b") + card(124, 20, 456, 36, "p95 of POST /orders is 4 s since 14:05", "r") + note(596, 42, "WHAT, when", "r", "start", 11);
+            s += pill(18, 72, 90, 110, "trace", "p") + box(124, 72, 456, 110, "s") + note(596, 131, "WHERE", "a", "start", 11);
+            s += note(136, 92, "POST /orders  4.1 s", "w") + box(270, 82, 296, 14, "b", 3);
+            s += note(136, 118, "find books") + box(270, 108, 3, 14, "s", 1) + note(280, 119, "6 ms");
+            s += note(136, 144, "payment.charge", "a") + box(270, 134, 290, 14, "a", 3) + txt(415, 145, "4,020 ms", C.text, 10);
+            s += note(136, 170, "insert order") + box(560, 160, 3, 14, "s", 1) + note(552, 171, "9 ms", "", "end");
+            s += pill(18, 198, 90, 36, "log", "g") + card(124, 198, 456, 36, 'r-88: "payment: retry 3, timeout"', "g") + note(596, 220, "WHY", "g", "start", 11);
+            return s;
+        }, "One request ID ties the three together: here the payment service is the cause", "a"),
+
+        "docker-layer-cache": diagram("Change One Letter of Code: Line Order Decides What Runs Again", 280, () => {
+            let s = panel(18, 16, 336, 208, "copy everything first", "r") + panel(366, 16, 336, 208, "copy package*.json first", "g");
+            s += card2(42, 56, 288, 40, "COPY . .", "your letter changed: run", "a") + card2(42, 104, 288, 40, "RUN npm ci", "runs again: 60 s", "r");
+            s += card2(390, 56, 288, 40, "COPY package*.json ./", "unchanged: cached", "g") + card2(390, 104, 288, 40, "RUN npm ci", "from the cache: 2 s", "g") + card2(390, 152, 288, 40, "COPY . .", "your letter changed: run", "a");
+            s += mid(186, 190, "every line below a change", "r") + mid(186, 208, "is built again", "r");
+            s += mid(534, 212, "only the last copy is new", "g");
+            return s;
+        }, "Order the lines from rarely changed to often changed", "g"),
+
         "graceful-stop": diagram("A Container Stops Without Losing a Request", 290, () => {
             const X = (t) => 150 + t * 53;
             let s = "";
@@ -477,6 +533,42 @@
             return row(32, "5 connections, 50 ms per query:  5 / 0.05 s = 100 queries per second", "r", [["Server", "2,000", 52, "b"], ["Pool", "100", 18, "r"], ["Database", "5,000", 64, "b"]]) +
                 row(140, "the same pool with an index, 5 ms per query:  5 / 0.005 s = 1,000", "g", [["Server", "2,000", 52, "b"], ["Pool", "1,000", 40, "g"], ["Database", "5,000", 64, "b"]]);
         }, "More servers would not have helped. Find the narrow place, widen it, measure again", "a"),
+
+        "symptom-map": diagram("Each Symptom Points to One First Suspect", 310, () => {
+            const rows = [["all slow, Node CPU 100 %", "event loop blocked · topic 19"], ["all slow, CPUs idle", "pool full or slow service · 50"], ["only one route slow", "missing index · topic 26"],
+                ["slow every full hour", "job or expired cache · 43, 44"], ["memory rises, restart", "memory leak · topic 22"], ["errors after a release", "the release: roll back · 49"]];
+            let s = card2(18, 118, 128, 56, "what do", "you see?", "p");
+            rows.forEach(([seen, suspect], i) => {
+                const y = 16 + i * 40, last = i === 5;
+                s += curve(`M 148 146 C 180 146 170 ${y + 16} 200 ${y + 16}`, last ? "r" : "s");
+                s += card(204, y, 208, 32, seen, last ? "r" : "b", 10.6) + arr(414, y + 16, 440, y + 16, last ? "r" : "a") + card(444, y, 258, 32, suspect, last ? "r" : "g", 10.4);
+            });
+            return s;
+        }, "After a release: roll back first, look for the cause afterwards", "r"),
+
+        "problem-kinds": diagram("Eight Kinds of Tasks: the Signal Gives the First Step", 268, () => {
+            const kinds = [["1. new feature", "fix data shape"], ["2. how to store?", "list the screens"], ["3. it is slow", "measure first"], ["4. sometimes wrong", "look for a race"],
+                ["5. must not get lost", "what if it dies?"], ["6. who may do this?", "known? allowed?"], ["7. should be live", "how old is ok?"], ["8. more users", "run a load test"]];
+            let s = mid(96, 22, "signal", "a", 11) + mid(266, 22, "first step", "g", 11) + mid(450, 22, "signal", "a", 11) + mid(620, 22, "first step", "g", 11);
+            kinds.forEach(([signal, step], i) => {
+                const x = i < 4 ? 18 : 372, y = 34 + (i % 4) * 46;
+                s += card(x, y, 156, 36, signal, "a", 10.6) + arr(x + 158, y + 18, x + 170, y + 18, "s") + card(x + 174, y, 148, 36, step, "g", 10.6);
+            });
+            return s;
+        }, "Say the kind of problem aloud before you write code: the name brings the way", "b"),
+
+        "function-line": diagram("Line of Functions: Each One Answers or Calls next, Never Both", 250, () => {
+            let s = mid(350, 28, "each blue arrow is a call to next()", "b");
+            const parts = [[18, 84, "request", "s"], [128, 84, "json", "b"], [238, 92, "session", "b"], [356, 84, "guard", "a"], [466, 90, "handler", "a"], [590, 112, "answer", "g"]];
+            parts.forEach(([x, w, label, k], i) => {
+                s += card(x, 48, w, 44, label, k);
+                if (i) { const [px, pw] = parts[i - 1]; s += arr(px + pw + 2, 70, x - 4, 70, i === 5 ? "g" : i === 1 ? "s" : "b"); }
+            });
+            s += arr(398, 94, 398, 140, "r") + card2(322, 144, 152, 48, "403", "guard answers", "r");
+            s += arr(511, 94, 560, 140, "r") + note(544, 114, "throw", "r") + card2(520, 144, 182, 48, "error handler", "sends the answer", "r");
+            s += mid(160, 162, "a function that answers") + mid(160, 178, "ends the line");
+            return s;
+        }, "Answer and also call next, and two functions try to answer one request", "a"),
 
         "checkout-crash-points": diagram("Four Small Steps, and Each One May Be Repeated", 300, () => {
             const st = [["1. Reserve", "key k1, stock - 1", "a"], ["2. Pay", "at the provider", "b"], ["3. Webhook", "paid + note", "p"], ["4. Mail", "from the outbox", "g"]];
@@ -654,7 +746,7 @@
                 col(482, "tag, price fields only", "g", "PROJECTION_COVERED", "IXSCAN", 20, 0, 20, "covered: no documents");
         }, "Goal: documents examined is about the same as documents returned, or even 0", "g"),
 
-        "schema-patterns-book": diagram("One Book Page: Keep What It Shows in One Document", 328, () => {
+        "schema-patterns-book": diagram("One Book Page: Keep What It Shows in One Document", 344, () => {
             let s = panel(196, 14, 328, 252, "books: dune (one read)", "a");
             s += card2(214, 56, 292, 54, "author: { id: 7, name: \"Herbert\" }", "extended reference", "b");
             s += card2(214, 124, 292, 54, "ratings: { count: 3, sum: 13, avg: 4.3 }", "computed", "p");
@@ -690,7 +782,7 @@
                 const y = 38 + i * 45;
                 s += card(468, y, 118, 34, n, k, 10.4) + note(596, y + 21, sum, k === "g" ? "g" : "", "start", 9.4);
             });
-            s += arr(408, 100, 460, 100, "g") + mid(215, 196, "dune is in both lists,", "a", 10.6) + mid(215, 214, "so it gets two parts", "a", 10.6);
+            s += mid(215, 196, "dune is in both lists,", "a", 10.6) + mid(215, 214, "so it gets two parts", "a", 10.6);
             return s + mid(215, 250, "raw scores (3.75, 0.81) are never added", "", 10.4);
         }, "Places can be compared between any two sorted lists; raw scores cannot", "g"),
 

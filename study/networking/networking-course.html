@@ -1574,6 +1574,7 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -&gt; and only here is it y
 </ol>
 <p>You could solve all five at once, in one enormous protocol. People tried. The reason nobody does it any more is not elegance — it is <strong>independent evolution</strong>. Ethernet has been replaced by Wi-Fi and fibre; IPv4 is being replaced by IPv6; HTTP has been through four major versions. Each of those changes happened without rewriting the others, because the interface between layers stayed fixed while the implementations churned.</p>
 <div class="cs-diagram" data-cs-diagram="layers-swap-independently"></div>
+<div class="viz" data-viz="layer-swap"></div>
 <div class="analogy"><span class="analogy-icon">🚢</span><div class="analogy-body"><b>Picture it — the shipping container</b><p>A container's dimensions and lifting points are standardised; what is inside is nobody's business. That one interface let ships, cranes, trucks and trains all be redesigned independently over sixty years. The container is the layer boundary, and it is worth remembering that the standard is <em>deliberately unambitious</em>: it says nothing about cargo, insurance, or routes.</p></div></div>
 <h3 id="15-1-what-a-layer-boundary-guarantees">15.1 What a layer boundary actually guarantees<a class="headerlink" href="#15-1-what-a-layer-boundary-guarantees" title="Permanent link">#</a></h3>
 <p>The rule that makes layering work is narrower than people assume: <strong>layer N on one machine communicates only with layer N on the other machine, using services provided by layer N−1</strong>. It does not know how N−1 works, and it must not care.</p>
@@ -1788,6 +1789,7 @@ console.log("checksum ok", sum === 0xffff);
 <p>The two numbers combine into the single most useful quantity in transport performance: <strong>BDP = bandwidth × round-trip time</strong>. It is the amount of data that must be <em>in flight</em> — sent but not yet acknowledged — to keep the pipe full. Send less and the link idles while you wait for acknowledgements.</p>
 <div class="callout callout-key"><p><strong>Throughput = window ÷ RTT</strong>, capped by bandwidth. A 64 KB window on an 80 ms path yields 6.5 Mbit/s regardless of a 10 Gbit/s link. Whenever a transfer refuses to speed up, compute the BDP before blaming anything else — it identifies the bottleneck in ten seconds.</p></div>
 <div class="cs-diagram" data-cs-diagram="bdp-window-idle-pipe"></div>
+<div class="viz" data-viz="bdp-window"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="18-latency-and-bandwidth-questions">
@@ -1896,6 +1898,7 @@ iperf3 -c 10.30.0.7 -t 20 -P 8       # eight streams: 8 windows in parallel
 <li><strong>Everyone shares the air</strong> — one distant laptop at a low rate takes far longer per frame, and slows the whole room.</li>
 <li><strong>Wi-Fi 6 and later</strong> — the access point schedules several devices into one transmission instead of letting them compete. The gain is less in peak speed than in crowded rooms.</li>
 </ol>
+<div class="viz" data-viz="wifi-csma-ca"></div>
 <div class="callout callout-tip"><p>When someone reports "the network is slow", ask first whether they are on Wi-Fi, and repeat the test on a cable. It is the cheapest experiment in networking, and it removes a whole layer from the investigation.</p></div>
                         </div>
                     </div>
@@ -2292,6 +2295,7 @@ console.log(overlaps("10.42.0.0/19", "10.42.16.0/20"));   // true
 <li><strong>IPv6 at the edge only</strong> — the load balancer or CDN accepts IPv6 and speaks IPv4 to your servers. The cheapest way to support IPv6 users.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="nat64-dns64-path"></div>
+<div class="viz" data-viz="nat64"></div>
 <div class="callout callout-warn"><p><strong>A firewall rule written for IPv4 does not cover IPv6.</strong> A server locked down with careful <code>iptables</code> rules can be wide open through <code>ip6tables</code>. Check both, or use <code>nftables</code> with an <code>inet</code> table, which filters the two together.</p></div>
                         </div>
                     </div>
@@ -2664,6 +2668,7 @@ for (const ip of ["93.184.216.34", "93.184.9.1", "8.8.8.8"]) {
 <li><strong>Heavier</strong> — Every router holds the full database and runs Dijkstra. Large domains are split into <strong>areas</strong>, all connecting to a backbone (area 0), so flooding stays local.</li>
 <li><strong>Single administration only</strong> — It assumes every participant is trusted and shares one goal — which is precisely why it cannot be used between companies.</li>
 </ul>
+<div class="viz" data-viz="ospf-flood-spf"></div>
 <div class="callout callout-tip"><p>If you know Dijkstra from an algorithms course, you already know the core of OSPF: nodes are routers, edges are links, weights are costs, and the output is a shortest-path tree rooted at yourself. The <a href="../dsa/dsa-course.html">DSA course</a> has the algorithm animated; the only addition here is the flooding protocol that keeps every router's copy of the graph identical.</p></div>
                         </div>
                     </div>
@@ -2949,6 +2954,7 @@ console.log("per instance, 500 instances:", 55_000 / 500, "connections each");
 <h3 id="32-2-the-two-queues">32.2 The two queues behind <code>listen()</code><a class="headerlink" href="#32-2-the-two-queues" title="Permanent link">#</a></h3>
 <p>A listening socket has two kernel queues, and knowing the difference explains a whole family of production incidents. The <strong>SYN queue</strong> holds half-open connections whose handshake is incomplete. The <strong>accept queue</strong> holds fully established connections waiting for your application to call <code>accept()</code>.</p>
 <p>If the accept queue fills — because your application is too slow to accept, not because the network is busy — new connections are dropped or reset. From the client this looks like a random timeout or a connection reset, with the server showing low CPU and healthy logs. <code>ss -lnt</code> shows the queue depths directly, and <code>nstat -az TcpExtListenOverflows</code> counts the drops.</p>
+<div class="cs-diagram" data-cs-diagram="listen-two-queues-full"></div>
 <div class="code-tabs" data-label="A correct TCP server, and the sockets it creates">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import socket
@@ -3054,6 +3060,7 @@ sysctl net.core.somaxconn
 <li><strong>One socket, many peers</strong> — A single UDP socket can serve thousands of clients, which is why it suits game servers and multicast.</li>
 <li><strong>You inherit every hard problem</strong> — Loss, ordering, duplication, congestion control, MTU. Skip congestion control and you are the reason a shared link collapses.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="udp-keeps-message-boundaries"></div>
 <p>The right question is never "UDP or TCP?" but <strong>"is late data still valuable?"</strong>. In a voice call a packet 300 ms late is worthless — retransmitting it wastes bandwidth to deliver something that will be discarded. In a bank transfer late is infinitely better than lost. That single question decides it.</p>
 <div class="callout callout-tip"><p>Keep UDP payloads under about <strong>1200 bytes</strong>. Larger datagrams get fragmented at the IP layer, and a single lost fragment destroys the whole message. This is exactly why DNS responses above 512 bytes historically fell back to TCP, and why EDNS0 negotiates a larger size explicitly rather than assuming one — in practice 1,232 bytes, chosen to fit any IPv6 path. QUIC follows the same rule.</p></div>
 <div class="code-tabs" data-label="UDP: the whole API, and the reliability you must add">
@@ -3186,6 +3193,7 @@ receiver.bind(0, "127.0.0.1", () =&gt; {
 </table>
 <h3 id="34-3-time-wait">34.3 TIME_WAIT, defended<a class="headerlink" href="#34-3-time-wait" title="Permanent link">#</a></h3>
 <p>The side that closes first waits roughly 60 seconds (2 × maximum segment lifetime) before releasing the four-tuple. Two reasons, both real. A delayed duplicate from the old connection could otherwise arrive inside a new connection reusing the same ports and corrupt its stream. And if the final ACK is lost, the peer will retransmit its FIN — someone must still be there to answer.</p>
+<div class="cs-diagram" data-cs-diagram="time-wait-answers-lost-ack"></div>
 <div class="callout callout-warn"><p>The tempting "fixes" are traps. <code>tcp_tw_recycle</code> was removed from Linux because it broke NATed clients outright. <code>tcp_tw_reuse</code> is safe only for outbound connections with timestamps enabled. <strong>The real fix is to stop creating so many connections</strong> — keep-alive and connection pooling remove the problem instead of hiding it. And if a server is accumulating TIME_WAIT, ask why the <em>server</em> is closing first; usually a very short keep-alive timeout, or a <code>Connection: close</code> header sent on every response.</p></div>
 <h3 id="34-4-reset">34.4 RST — the abrupt close<a class="headerlink" href="#34-4-reset" title="Permanent link">#</a></h3>
 <p>A <strong>RST</strong> tears a connection down immediately with no four-way exchange. You get one when connecting to a port with nothing listening (that is "connection refused"), when sending on a connection the peer has already forgotten, or when a firewall rejects rather than drops. In application code it surfaces as <code>ECONNRESET</code> — "connection reset by peer" — which almost always means the other side crashed, timed out, or closed while data was still in flight.</p>
@@ -3253,6 +3261,7 @@ a jittery path  -&gt; large RTTVAR -&gt; patient RTO, avoids spurious resends</d
 <h3 id="35-3-sack">35.3 SACK and delayed ACKs<a class="headerlink" href="#35-3-sack" title="Permanent link">#</a></h3>
 <p>A cumulative ACK cannot express "I have 5 and 7 but not 6". <strong>Selective acknowledgement</strong> adds a TCP option listing the blocks actually received, so only the true gap is resent instead of everything after it. It is enabled by default everywhere and matters enormously on high-BDP paths.</p>
 <p><strong>Delayed ACK</strong> waits up to 40 ms before acknowledging, hoping to piggyback the ACK on outgoing data. Combined with <strong>Nagle's algorithm</strong> — which withholds a small segment until the previous one is acknowledged — it produces a notorious 40 ms stall in request/response protocols that write a header and a body separately. The fix is <code>TCP_NODELAY</code>, or simply writing the whole message in one call.</p>
+<div class="cs-diagram" data-cs-diagram="nagle-delayed-ack-stall"></div>
 <h3 id="35-4-what-modern-linux-really-does-rack-and-tail-loss-probes">35.4 What modern Linux really does: RACK and tail loss probes<a class="headerlink" href="#35-4-what-modern-linux-really-does-rack-and-tail-loss-probes" title="Permanent link">#</a></h3>
 <p>Counting three duplicate ACKs is the textbook rule, and it has two weak spots: packets that arrive out of order look like loss, and a lost <em>last</em> packet produces no duplicates at all. Current stacks fix both with time instead of counting.</p>
 <ol>
@@ -3331,6 +3340,7 @@ console.log("jumping 50-250 ms  :", Math.round(last(Array.from({ length: 30 }, (
 <p>Flow control protects the <em>receiver</em>. Every ACK carries a <strong>receive window</strong> saying how much buffer space is left, and the sender may never have more than that outstanding.</p>
 <div class="viz" data-viz="tcp-window"></div>
 <p>When the application stops reading, the buffer fills and the advertised window shrinks to zero. The sender must stop — and because a window-opening ACK could itself be lost, it periodically sends a one-byte <strong>window probe</strong> to avoid deadlock. This is how backpressure propagates from a slow consumer all the way back to a producer's <code>send()</code> call.</p>
+<div class="cs-diagram" data-cs-diagram="zero-window-probe"></div>
 <div class="callout callout-key"><p>Two windows constrain every sender: <strong>rwnd</strong> (what the receiver can absorb) and <strong>cwnd</strong> (what the network can absorb). In-flight data is capped by <code>min(rwnd, cwnd)</code>. Diagnosing throughput starts with identifying which one is binding — <code>ss -ti</code> prints both.</p></div>
 <p>The window field is only 16 bits, capping it at 65,535 bytes — hopeless on modern paths. <strong>Window scaling</strong> negotiates a shift factor during the handshake, allowing windows up to 1 GB. It is negotiated in the SYN <em>only</em>, so a middlebox that strips the option silently caps the connection at 64 KB for its whole life.</p>
 <div class="callout callout-tip"><p>Reading <code>ss -tim</code>: a large <code>Send-Q</code> with a small <code>cwnd</code> means the <em>network</em> is the limit; a large <code>Send-Q</code> with a small advertised window means the <em>receiver</em> is the limit; a large <code>Recv-Q</code> on the receiving side means <em>your application</em> is too slow to read. Three different bugs, three different fixes, distinguished in one command.</p></div>
@@ -3391,6 +3401,7 @@ console.log("jumping 50-250 ms  :", Math.round(last(Array.from({ length: 30 }, (
 </table>
 <h3 id="37-2-bbr-and-bufferbloat">37.2 Why BBR exists<a class="headerlink" href="#37-2-bbr-and-bufferbloat" title="Permanent link">#</a></h3>
 <p>Loss-based control rests on an assumption that is no longer safe: <em>loss means congestion</em>. On wireless links, loss is often interference — backing off makes things worse for no reason. And on links with oversized buffers, congestion arrives with <em>no loss at all</em>: the sender keeps filling the buffer, adding hundreds of milliseconds of queueing delay to every flow sharing the link. That is <strong>bufferbloat</strong>, and the classic symptom is a large download destroying video-call quality while packet loss stays at zero.</p>
+<div class="cs-diagram" data-cs-diagram="bufferbloat-full-buffer"></div>
 <p><strong>BBR</strong> instead models the path — measuring delivery rate and minimum RTT continuously — and paces at the estimated bottleneck bandwidth. It aims to keep the pipe full and the <em>queue empty</em>, periodically probing for more bandwidth and draining afterwards.</p>
 <div class="code-tabs" data-label="Inspect and change congestion control">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -3503,6 +3514,7 @@ for (let rtt = 1; rtt &lt;= 200; rtt++) {
 <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
 <tbody><tr><td>Throughput plateaus far below the link</td><td>window &lt; bandwidth-delay product</td><td>raise <code>tcp_rmem</code>/<code>tcp_wmem</code>; confirm window scaling</td></tr><tr><td>Sporadic multi-hundred-ms latency</td><td>retransmission timeouts</td><td>find the loss; enable SACK; consider BBR</td></tr><tr><td>Exactly ~40 ms stalls on small writes</td><td>Nagle + delayed ACK</td><td><code>TCP_NODELAY</code>, or write the message in one call</td></tr><tr><td>High latency <em>and</em> zero loss</td><td>bufferbloat</td><td>fq_codel on the bottleneck; BBR on the sender</td></tr><tr><td>Connection setup dominates</td><td>too many short connections</td><td>keep-alive, pooling, HTTP/2, TLS resumption</td></tr></tbody>
 </table>
+<div class="cs-diagram" data-cs-diagram="tcp-tuning-symptom-to-fix"></div>
 <div class="callout callout-warn"><p><strong>Do not copy sysctl blogs.</strong> Every one of these settings is a trade — bigger buffers cost memory per connection and can worsen bufferbloat; a wider ephemeral range delays rather than prevents exhaustion; disabling Nagle increases packet count. Measure the actual constraint, change one thing, measure again. The most valuable optimisation in this whole section is not a sysctl at all: it is <strong>reusing connections</strong>.</p></div>
                         </div>
                     </div>
@@ -3573,6 +3585,7 @@ for (let rtt = 1; rtt &lt;= 200; rtt++) {
 </table>
 <h3 id="39-3-caching-and-ttl">39.3 Caching, TTLs and the migration procedure<a class="headerlink" href="#39-3-caching-and-ttl" title="Permanent link">#</a></h3>
 <p>Caching happens at every level — authoritative TTL, recursive resolver, OS, library, browser, and application runtime. The consequence is absolute: <strong>a record you have already served cannot be recalled</strong>. "DNS propagation" is a misleading phrase; nothing propagates, entries simply expire at different times because each cache started its countdown at a different moment.</p>
+<div class="cs-diagram" data-cs-diagram="dns-caches-expire-apart"></div>
 <div class="callout callout-key"><p>The safe migration procedure: <strong>(1)</strong> lower the TTL to 60 s and wait at least the <em>old</em> TTL so every cache has picked up the short one; <strong>(2)</strong> make the change; <strong>(3)</strong> keep the old endpoint serving for hours — some clients ignore TTLs entirely; <strong>(4)</strong> raise the TTL again once traffic has moved. Skipping step 1 is the classic cause of a day-long partial outage.</p></div>
 <div class="callout callout-warn"><p>Two client-side traps. Older JVMs with a security manager cached successful lookups <em>forever</em> (<code>networkaddress.cache.ttl</code>; the usual default is 30 s) — set it explicitly in long-lived services. And connection pools resolve once at creation: a pool holding connections to a decommissioned IP will keep using it long after DNS has changed, so pools need max-lifetime settings too.</p></div>
 <h3 id="39-4-modern-dns">39.4 DNSSEC, DoT and DoH<a class="headerlink" href="#39-4-modern-dns" title="Permanent link">#</a></h3>
@@ -3711,6 +3724,7 @@ def get_with_backoff(url: str, attempts: int = 4):
 </div>
 <h3 id="40-3-caching-the-fastest-request-is-the-one-you-never-send">40.3 Caching: the fastest request is the one you never send<a class="headerlink" href="#40-3-caching-the-fastest-request-is-the-one-you-never-send" title="Permanent link">#</a></h3>
 <p>HTTP has two separate caching mechanisms, and most confusion comes from mixing them up. <strong>Freshness</strong> lets a client reuse a response without asking. <strong>Validation</strong> lets it ask cheaply whether its copy is still good.</p>
+<div class="cs-diagram" data-cs-diagram="http-cache-fresh-or-validate"></div>
 <div class="viz" data-viz="http-cache"></div>
 <ol>
 <li><strong><code>max-age=300</code></strong> — fresh for five minutes. No request is sent at all.</li>
@@ -3805,6 +3819,7 @@ const server = http.createServer((req, res) =&gt; {
 <li><strong>Prioritisation and flow control</strong> — Per-stream windows, so a large download cannot starve interactive requests on the same connection. The original priority tree proved too complex and was dropped; clients now send a simple <code>Priority</code> header.</li>
 <li><strong>TCP head-of-line blocking</strong> — All streams share one TCP connection, and TCP delivers in order — so one lost packet stalls <em>every</em> stream, including the ones whose data already arrived.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="http2-streams-interleaved"></div>
 <div class="callout callout-warn"><p><strong>HTTP/1.1 optimisations become anti-optimisations.</strong> Domain sharding splits the single connection that multiplexing depends on. Giant bundles defeat granular caching. Inlining prevents caching entirely. If you moved to HTTP/2 and performance did not improve, the usual reason is that the old workarounds were left in place.</p></div>
 <p>Server push — the ability to send resources the client had not requested — was the headline feature and has been removed from Chrome and largely abandoned: it usually pushed things the client already had. <code>103 Early Hints</code> with <code>preload</code> achieves the intent without the waste.</p>
                         </div>
@@ -3862,6 +3877,7 @@ const server = http.createServer((req, res) =&gt; {
 <li><strong>Connection migration</strong> — A connection is identified by a connection ID carried in every packet, not the four-tuple — so switching from Wi-Fi to mobile does not break the download.</li>
 <li><strong>Costs</strong> — Higher per-packet CPU than kernel TCP, UDP sometimes throttled or blocked, and far less operator visibility since almost the entire header is encrypted.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="quic-connection-migration"></div>
 <div class="callout callout-tip"><p>Deployment is by negotiation, not switchover: a server advertises HTTP/3 with an <code>Alt-Svc</code> header (or an HTTPS DNS record), and clients that can use it will, falling back to HTTP/2 when UDP is blocked. Verify with <code>curl --http3 -sSI</code>, and confirm the protocol actually used rather than the one offered.</p></div>
                         </div>
                     </div>
@@ -3928,6 +3944,7 @@ const server = http.createServer((req, res) =&gt; {
 <h3 id="43-3-mtls-and-termination">43.3 mTLS and termination<a class="headerlink" href="#43-3-mtls-and-termination" title="Permanent link">#</a></h3>
 <p><strong>Mutual TLS</strong> makes the client present a certificate too, so both ends are authenticated cryptographically. It is the foundation of service-to-service authentication in a service mesh, where identity comes from a certificate rather than a shared secret in an environment variable.</p>
 <p><strong>Termination</strong> is where TLS ends. If it ends at the load balancer, everything behind is plaintext unless you re-encrypt. That may be an acceptable decision — but make it deliberately, and remember that the padlock in a browser says nothing whatsoever about your internal network.</p>
+<div class="cs-diagram" data-cs-diagram="tls-termination-choice"></div>
 <h3 id="43-4-what-is-changing-in-tls">43.4 What is changing in TLS<a class="headerlink" href="#43-4-what-is-changing-in-tls" title="Permanent link">#</a></h3>
 <ol>
 <li><strong>Post-quantum key exchange</strong> — a future quantum computer could decrypt traffic <em>recorded today</em>. Browsers and large CDNs therefore already combine classical X25519 with ML-KEM (<code>X25519MLKEM768</code>). The cost is about 2 KB more in the handshake, enough to split the ClientHello over two packets, which a few old middleboxes mishandle.</li>
@@ -4001,6 +4018,7 @@ openssl s_client -connect cloudflare.com:443 -groups X25519MLKEM768 &lt;/dev/nul
 <li><strong>"Resolve once at startup"</strong> — Addresses change. Long-lived pools need a maximum connection lifetime so they pick up DNS changes.</li>
 </ul>
 <div class="callout callout-key"><p><strong>Timeout budgets must shrink as you go deeper.</strong> If the user-facing request has a 3 s budget, the service call inside it gets 2 s and the database call inside that gets 1 s. Equal timeouts at every layer guarantee that an outer call times out while inner work continues — burning capacity to produce a result nobody will read.</p></div>
+<div class="cs-diagram" data-cs-diagram="timeout-budget-shrinks"></div>
 <div class="code-tabs" data-label="A client that survives a real network">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import random, socket, time
@@ -4073,6 +4091,7 @@ async function call(url, { budgetMs = 2000, attempts = 3 } = {}) {
 <li><strong>gRPC</strong> — typed calls over HTTP/2, with streaming in either direction. Excellent between services; browsers need a translating proxy.</li>
 </ol>
 <p>A newer option, <strong>WebTransport</strong>, gives browsers independent streams and unreliable datagrams over HTTP/3. Consider it for games and live media, where one lost packet must not delay the rest.</p>
+<div class="cs-diagram" data-cs-diagram="server-push-four-ways"></div>
 <div class="code-tabs" data-label="How a server accepts a WebSocket">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 const { createHash } = require("node:crypto");
@@ -4095,6 +4114,7 @@ console.log(accept("dGhlIHNhbXBsZSBub25jZQ=="));   // the example key from the R
 <li><strong>Load shedding</strong> — when overloaded, answer <code>503</code> quickly rather than answering everything late.</li>
 <li><strong>Hedging</strong> — for reads, send a second copy if the first has not returned by the usual p95. It trims the slowest tail for a few percent of extra load.</li>
 </ol>
+<div class="viz" data-viz="circuit-breaker"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="44-network-code-questions">
@@ -4159,6 +4179,7 @@ console.log(accept("dGhlIHNhbXBsZSBub25jZQ=="));   // the example key from the R
 <p>Choose by <strong>how variable request cost is</strong>. Uniform work → round robin. Variable work → least connections, so slow backends stop attracting more. Cache locality or sticky sessions → consistent hashing, which moves only the affected keys when a backend leaves, instead of reshuffling everything as <code>hash % n</code> would.</p>
 <p>But the feature that actually keeps you online is <strong>health checking</strong>. Two rules: check something meaningful (an endpoint that touches the dependencies you need, not just an open port), and <strong>never let the health check cascade</strong> — if the shared database hiccups and every backend fails its check simultaneously, the load balancer removes the entire fleet and turns a slow minute into a total outage.</p>
 <div class="callout callout-warn"><p>Size for failure: <strong>when one of three backends dies, the survivors each take 50% more load</strong>. A pool running at 70% utilisation has no headroom for a single failure, so the removal of one node cascades into the removal of the rest. This is the single most common shape of a self-inflicted outage.</p></div>
+<div class="cs-diagram" data-cs-diagram="one-backend-dies-overload"></div>
 <div class="callout callout-tip"><p>Behind any proxy your application sees the <em>proxy's</em> address. The client's real IP arrives in <code>X-Forwarded-For</code> or the <code>Forwarded</code> header — and you must only trust it when it comes from your own proxies, otherwise anyone can forge their apparent origin and bypass IP-based rate limits or allow-lists.</p></div>
                         </div>
                     </div>
@@ -4237,6 +4258,7 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <p>A CDN's real product is not bandwidth — it is the <strong>elimination of distance</strong>, and with it the round trips that dominate page load time.</p>
 <div class="viz" data-viz="cdn"></div>
 <p>Users are steered to a nearby edge by <strong>anycast</strong> (the same IP address announced from many locations, with BGP delivering each user to the topologically nearest one) or by geo-aware DNS. Anycast is elegant for stateless UDP and short connections; for long TCP connections it depends on routing stability, since a mid-connection route change would land packets at a different machine.</p>
+<div class="cs-diagram" data-cs-diagram="anycast-one-ip-many-places"></div>
 <ul>
 <li><strong>Latency</strong> — TCP and TLS handshakes complete metres away instead of continents away. This benefits even uncacheable, personalised responses.</li>
 <li><strong>Origin offload</strong> — A 95% hit ratio means 20× fewer requests reach your servers — and absorbs traffic spikes you could never provision for.</li>
@@ -4296,6 +4318,8 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <tbody><tr><td>VPC</td><td>a private address space you own</td><td>CIDR cannot be shrunk; overlapping ranges block peering forever</td></tr><tr><td>Subnet</td><td>a per-AZ slice of the VPC</td><td>Cannot be resized; the provider reserves ~5 addresses in each</td></tr><tr><td>Route table</td><td>a routing table</td><td>"Public subnet" simply means it has a route to the internet gateway</td></tr><tr><td>Security group</td><td>a stateful per-instance firewall</td><td>Stateful: allow inbound and the reply is automatically permitted</td></tr><tr><td>Network ACL</td><td>a stateless per-subnet filter</td><td><strong>Stateless</strong>: you must also allow the ephemeral return ports</td></tr><tr><td>NAT gateway</td><td>source NAT for private subnets</td><td>Per-destination port limits; and you pay per GB processed</td></tr><tr><td>VPC endpoint / PrivateLink</td><td>a private path to a managed service</td><td>Bypasses NAT entirely — cheaper and removes a shared bottleneck</td></tr><tr><td>Peering / Transit Gateway</td><td>routing between VPCs</td><td>Peering is not transitive; overlapping CIDRs cannot be peered</td></tr></tbody>
 </table>
 <div class="callout callout-key"><p>The stateful/stateless distinction causes more cloud debugging time than anything else. <strong>Security groups are stateful</strong> — allow inbound 443 and responses flow back automatically. <strong>Network ACLs are stateless</strong> — allow inbound 443 and the reply from an ephemeral port is still blocked unless you allow 1024–65535 outbound. A connection that establishes but returns nothing is very often exactly this.</p></div>
+<div class="cs-diagram" data-cs-diagram="security-group-vs-nacl-reply"></div>
+<div class="viz" data-viz="sg-vs-nacl-walk"></div>
 <div class="callout callout-tip"><p>Cloud connectivity debugging ladder: is there a <strong>route</strong> to the destination? Does the <strong>security group</strong> allow it in <em>and</em> the source group allow it out? Does the <strong>NACL</strong> allow both directions including return ports? Is the instance in a subnet with an internet or NAT route at all? Managed tools (VPC Reachability Analyzer, flow logs) answer all four faster than any packet capture.</p></div>
 <p>Container networking adds one more layer: each pod gets its own address, a <code>Service</code> is a virtual IP implemented with iptables, nftables or eBPF rules (this is destination NAT), and cluster DNS resolves service names. When a pod cannot reach a service, the ladder is the same one — DNS, then routing, then the network policy that is quietly denying the traffic.</p>
 <h3 id="47-1-kubernetes-how-a-request-reaches-a-pod">47.1 Kubernetes: how a request reaches a pod<a class="headerlink" href="#47-1-kubernetes-how-a-request-reaches-a-pod" title="Permanent link">#</a></h3>
@@ -4307,6 +4331,7 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <li><strong>The CNI plugin</strong> (Calico, Cilium and others) carries the packet to the right node, by plain routing or inside a tunnel such as VXLAN, which costs 50 bytes of MTU (<a href="#25-the-ip-header">§25</a>).</li>
 <li><strong>The pod</strong> receives it through a virtual cable into its own network namespace.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="k8s-request-to-pod"></div>
 <div class="callout callout-warn"><p><strong><code>ndots:5</code> quietly multiplies DNS traffic.</strong> Inside a pod, a name with fewer than five dots is tried with each cluster suffix first, so <code>api.example.com</code> can cause several failed lookups before the real one. Write a trailing dot (<code>api.example.com.</code>) for outside names, or lower <code>ndots</code>.</p></div>
 <div class="callout callout-tip"><p>By default a <code>NetworkPolicy</code> does not exist, and every pod can talk to every other pod. The first policy that selects a pod flips it to <em>deny everything not listed</em>, so add the DNS rule (port 53) at the same time, or name resolution is the first thing to break.</p></div>
                         </div>
@@ -4364,6 +4389,7 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <p>The direction of travel is <strong>zero trust</strong>: stop treating "inside the network" as an authorisation decision. Authenticate every request with mTLS or a signed token, authorise per identity rather than per subnet, and encrypt internal traffic. Network position becomes one signal among several rather than the whole security model.</p>
 <h3 id="48-1-vpns-a-private-cable-made-of-encryption">48.1 VPNs: a private cable made of encryption<a class="headerlink" href="#48-1-vpns-a-private-cable-made-of-encryption" title="Permanent link">#</a></h3>
 <p>A VPN takes a whole IP packet, encrypts it, and puts it inside another packet addressed to the VPN server. To your programs it looks like one more network interface.</p>
+<div class="cs-diagram" data-cs-diagram="vpn-packet-in-packet"></div>
 <div class="viz" data-viz="vpn-tunnel"></div>
 <ol>
 <li><strong>WireGuard</strong> — a few thousand lines in the Linux kernel, over UDP. Each peer is a public key plus the addresses it may use. Fast, and small enough to audit.</li>
@@ -4503,6 +4529,7 @@ phases("https://example.com/").then(console.log);
 </code></pre></div>
 </div>
 <div class="callout callout-key"><p>Read the phase numbers as a shape, not as values. <strong>DNS large</strong> → resolver, not your service. <strong>TCP ≈ TLS ≈ TTFB ≈ one RTT each</strong> → you are paying for distance; add a CDN or reuse connections. <strong>TTFB large, everything else small</strong> → it really is your application. <strong>Total large but TTFB small</strong> → transfer, so look at response size, slow start and window.</p></div>
+<div class="cs-diagram" data-cs-diagram="phase-timing-shapes"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="49-performance-debugging-questions">
@@ -4640,6 +4667,8 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
 <li><strong>Capture at both ends.</strong> If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.</li>
 <li><strong>Ask what changed.</strong> A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="capture-both-ends"></div>
+<div class="viz" data-viz="climb-the-layers"></div>
 <h3 id="51-2-what-to-draw-for-each-kind-of-problem">51.2 What to draw for each kind of problem<a class="headerlink" href="#51-2-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h3>
 <ol>
 <li><strong>Slow requests</strong> — a two-line sequence diagram, client and server, with an arrow for every crossing. Count the crossings and multiply by the RTT. <em>Invariant:</em> no answer arrives before one full round trip.</li>

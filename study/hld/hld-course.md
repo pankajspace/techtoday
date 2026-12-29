@@ -9133,6 +9133,8 @@ Architecture style decides how many separately deployed parts a system has. It i
 5. **A distributed monolith** is the worst of both: many services that must be released together because they share a database or call each other in long chains.
 6. **Split where the business splits.** Orders, payments and inventory, not "controller service" and "database service".
 
+> **Diagram:** `services-vs-distributed-monolith` — Services Are Independent Only If Their Data Is Separate Too. Modular monolith: one deploy, each module has its own tables. Microservices: each service has its own database and releases alone. Distributed monolith: Orders, Billing and Shipping share one database → released together.
+
 #### Good Reasons to Extract a Service
 
 1. A team is blocked by others' release schedule again and again.
@@ -9391,15 +9393,7 @@ Security in HLD means deciding **where trust ends**. Every arrow that crosses su
 3. **Full stack per tenant:** strongest and most expensive; for regulated or very large customers.
 4. **Mix them:** small customers share, large ones get their own.
 
-```text
-Example 1: Trust borders in a simple system
-
-  Internet  ||  Edge: TLS, WAF, rate limit, token check
-            ||      |
-            ||  Services: check permission for THIS object, service identity
-            ||      |
-            ||  Data: row-level security, encryption, least-privilege accounts
-```
+> **Diagram:** `trust-borders-one-request` — Every Trust Border Asks Again: Who Is Calling, and May They Do This?. `GET /invoices/124` → edge (TLS, WAF, rate limit, token check) → service (is invoice 124 yours to read?) → data (row-level security, encryption, least-privilege accounts). Every border checks again.
 
 > **Analogy** 🎬
 >
@@ -9732,6 +9726,8 @@ A system that serves users is changed while it runs. During every deployment, ol
 4. **Expand and contract** for schemas: add the new thing, write to both, copy old data, switch reads, and only later remove the old thing.
 5. **Never combine a risky step with an irreversible one.** Dropping a column is always a separate change, weeks later.
 
+> **Diagram:** `rolling-deploy-compatibility` — During a Deploy, Old and New Code Must Read Each Other's Data. Backward: v1 writes `{name: Asha}` → v2 reads it and fills `tier = free`. Forward: v2 writes `{name: Asha, tier: pro}` → v1 reads `name` and ignores `tier`.
+
 #### Which Changes Are Safe?
 
 - **Safe:** adding an optional field, a new table, a new endpoint, a new nullable column.
@@ -10020,6 +10016,8 @@ Cost is a non-functional requirement like latency. A design that works and costs
 4. **Match the purchase to the shape.** Commit in advance for the steady base, on demand for daily peaks, and discounted interruptible machines for work that may be stopped.
 5. **Storage cost is storage x time x copies.** Lifecycle rules, compression and shorter retention beat clever engineering.
 6. **Plan with a lead time.** Compute when you reach 60 to 70% of a limit and start before that. Quotas and hardware take weeks.
+
+> **Diagram:** `commit-base-on-demand-peak` — Commit to the Load That Never Stops, Rent the Peak by the Hour. 40 servers all day committed (`40 x 24 x $0.60 = $576`) plus 60 more for 12 day hours on demand (`60 x 12 x $1 = $720`) → `$1,296` per day instead of `$1,680`.
 
 #### Cheaper Without Being Worse
 
@@ -17410,6 +17408,8 @@ Hundreds of design questions exist, but only about eight kinds of difficulty. On
 
 > **Interactive animation:** `hld-playbook`
 
+> **Diagram:** `difficulty-from-signal` — Name the Difficulty First: Each Signal Points to a First Move. Readers → read-heavy (cache). Events → write-heavy (log, batch). Many receivers → fan-out. Last seat → contention (atomic write). Money → must not be wrong (idempotency). Instantly → real time (WebSocket). Video, files → long work (queue). Find, near me → search (index).
+
 #### Archetype 1: Read-Heavy
 
 1. **Signals:** many views per change; "millions of readers"; the same items for many people.
@@ -17629,17 +17629,7 @@ Experts do not keep more boxes in their heads. They pick the *right drawing* for
 
 #### Picture 1: State Has Gravity
 
-```text
-   [app] [app] [app]        no state: copy, kill and replace freely
-        \   |   /
-        [cache]             derived state: may be lost, costs time
-           |
-       [(primary)]          source of truth: must never be lost
-        /       \
-   [(replica)] [(index)]    derived: can be rebuilt
-
-   Invariant: exactly one place is the truth for each fact.
-```
+> **Diagram:** `truth-and-derived-copies` — One Place Holds the Truth, Everything Else Is a Copy. App servers hold no state → cache (derived, may be lost) → primary (the truth, must never be lost) → replica and search index (derived, can be rebuilt, each with a delay). Invariant: exactly one place is the truth for each fact.
 
 1. Colour the truth in one colour and derived data in another.
 2. Every arrow from truth to copy is a *delay*. Write the delay on it.
@@ -17647,15 +17637,7 @@ Experts do not keep more boxes in their heads. They pick the *right drawing* for
 
 #### Picture 2: The Timeline With a Crash Mark
 
-```text
-   client        service         database        broker
-     |--- order --->|                |              |
-     |              |---- save ----->|              |
-     |              |      X  <- crash here: saved, never announced
-     |              |------------- publish -------->|
-
-   Invariant: after a crash at ANY gap, someone can finish the work.
-```
+> **Diagram:** `crash-gap-timeline` — Put a Crash Mark in Every Gap of the Timeline. Client → service: order. Service → database: save. Crash here: saved, never announced; publish to the broker never happens. Invariant: after a crash at any gap, someone can finish the work.
 
 1. Draw each step as an arrow and put an X into every gap.
 2. For each X ask: what is stored, who notices, who continues?
@@ -17678,51 +17660,16 @@ Experts do not keep more boxes in their heads. They pick the *right drawing* for
 
 #### Picture 4: The Ring and the Grid
 
-```text
-   ring (keys -> nodes)              grid (places -> cells)
-
-        n1                            +---+---+---+
-     k4    k1                         | . | D | . |
-   n4        n2                       +---+---+---+
-     k3    k2                         | . | P | D |   read 9 cells,
-        n3                            +---+---+---+   then compare distances
-
-   Invariant (ring): a key belongs to the next node clockwise.
-   Invariant (grid): nothing outside the cells you read can be closer.
-```
+> **Diagram:** `ring-and-grid-placement` — Placement Pictures: a Ring for Keys, a Grid for Places. Ring: n1, k1, n2, k2, n3, k3, n4, k4 clockwise; a key belongs to the next node clockwise. Grid: P reads the 9 cells around it, then compares distances; nothing outside the cells read can be closer.
 
 #### Picture 5: The Bathtub
-
-```text
-        arrivals (tap)
-             |
-        |~~~~v~~~~|  <- backlog = queue length
-        |~~~~~~~~~|
-        '----+----'
-             |
-        completions (drain)
-
-   Invariant: the level only stays stable if drain >= tap.
-   Time to empty = backlog / (drain - tap)
-```
 
 1. A queue does not add capacity. It only buys time.
 2. A bigger bathtub helps with peaks and never with a tap that is permanently too strong.
 
 #### Picture 6: The Curve With a Knee
 
-```text
-   latency
-     |                      |
-     |                     /      99% busy: 100x
-     |                   _/
-     |           ____---'         90% busy: 10x
-     |___-------'                 50% busy: 2x
-     +-------------------------- load
-                 ^ stay to the left of the knee
-
-   Invariant: time in system = service time / (1 - utilisation)
-```
+> **Diagram:** `queue-and-latency-knee` — Under Load: a Queue Only Buys Time, and Latency Has a Knee. Bathtub: 100 jobs/s arrive, 120 finish, backlog 6,000 → empty in `6,000 / (120 - 100) = 300 s` (drain must be at least the tap). Curve: time = service time / (1 - utilisation): 50% → 2x, 90% → 10x, 99% → 100x.
 
 > **Interactive animation:** `hld-pictures`
 
@@ -17790,6 +17737,8 @@ Short rules that save time, followed by the mistakes that appear again and again
 4. **Sometimes missing?** Look for a dual write, a message confirmed too early, or a last-write-wins rule.
 5. **Falls over at peaks?** Look for an unbounded queue, retries on several layers, or connection limits.
 6. **Does not recover?** Look for a loop that feeds itself, and reduce the load.
+
+> **Diagram:** `symptom-to-first-suspect` — Start From the Symptom: Each One Has Usual Suspects. Slow p99 → queues, locks, hot keys. Wrong data → cache, replica, two writers. Duplicates → retry without key. Missing → dual write. Peaks → unbounded queue, retries. No recovery → a feeding loop.
 
 #### Mistake and Fix
 

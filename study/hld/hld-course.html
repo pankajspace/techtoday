@@ -8114,6 +8114,7 @@ console.log(kept);  // { sample: 100, slow: 500, error: 50 }
 <ul class="meta-strip"><li><b>Default Start</b> <code class="big-o o-great">Modular monolith</code></li><li><b>Microservices Solve</b> <code class="big-o o-good">Team scaling</code></li><li><b>They Cost</b> <code class="big-o o-bad">Network, data, operations</code></li><li><b>Worst Case</b> <code class="big-o o-bad">Distributed monolith</code></li></ul>
 <p>Architecture style decides how many separately deployed parts a system has. It is mainly a decision about <em>people</em>: how many teams must be able to change and release without waiting for each other.</p>
 <ol class="theory-ordered-list"><li><strong>Monolith:</strong> one deployable unit. Simple calls, simple transactions, one thing to run. It hurts when many teams queue for the same release.</li><li><strong>Modular monolith:</strong> still one unit, but with strict internal borders. Modules use each other only through public interfaces and never touch each other's tables. Best starting point for most products.</li><li><strong>Microservices:</strong> each service owns its data and is deployed on its own. You gain independence and pay with networks, partial failure, eventual consistency, and much more tooling.</li><li><strong>Serverless functions:</strong> the platform runs and scales your code per request. Excellent for spiky or rare work. Cold starts, time limits and connection storms to databases are the price.</li><li><strong>A distributed monolith</strong> is the worst of both: many services that must be released together because they share a database or call each other in long chains.</li><li><strong>Split where the business splits.</strong> Orders, payments and inventory, not "controller service" and "database service".</li></ol>
+<div class="cs-diagram" data-cs-diagram="services-vs-distributed-monolith"></div>
 <h4 id="30-architecture-styles-good-reasons-to-extract-a-service" class="theory-subheading">Good Reasons to Extract a Service<a class="headerlink" href="#30-architecture-styles-good-reasons-to-extract-a-service" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li>A team is blocked by others' release schedule again and again.</li><li>One part needs very different scaling or hardware, such as video encoding.</li><li>One part needs a different security or compliance boundary, such as card data.</li><li>One part must stay up when the rest is down.</li></ol>
 <p>"The code is messy" is not on the list. A messy monolith becomes messy services plus a network.</p>
@@ -8338,13 +8339,7 @@ console.log("(b) serverless $", serverless(500 * 86400, 0.2, 0.5), "servers $", 
 <ol class="theory-ordered-list"><li><strong>Authentication</strong> proves who you are. <strong>Authorisation</strong> decides what you may do. The first happens once at the edge, the second on every access to data.</li><li><strong>Do not trust the network.</strong> Being inside the private network is no proof. Services identify each other, typically with mutual TLS.</li><li><strong>Least privilege.</strong> The thumbnail worker can read one bucket and write another, and nothing else. When it is broken into, that is all the attacker gets.</li><li><strong>Encrypt in transit and at rest,</strong> and keep keys in a key service. With <strong>envelope encryption</strong>, each object has its own data key, which is itself encrypted by a master key that never leaves the service.</li><li><strong>Collect less.</strong> Data that you never stored cannot leak. Set a deletion date for everything personal.</li><li><strong>Record who did what.</strong> Audit logs are append-only and stored where the audited system cannot change them.</li></ol>
 <h4 id="31-security-multitenancy-tenant-isolation-models" class="theory-subheading">Tenant Isolation Models<a class="headerlink" href="#31-security-multitenancy-tenant-isolation-models" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Shared tables</strong> with a <code>tenant_id</code> column: cheapest, and relies on every query being right. Enforce it in one place, such as row-level security.</li><li><strong>Database or schema per tenant:</strong> stronger separation, more to operate; fine for hundreds of tenants.</li><li><strong>Full stack per tenant:</strong> strongest and most expensive; for regulated or very large customers.</li><li><strong>Mix them:</strong> small customers share, large ones get their own.</li></ol>
-<div class="ascii">Example 1: Trust borders in a simple system
-
-  Internet  ||  Edge: TLS, WAF, rate limit, token check
-            ||      |
-            ||  Services: check permission for THIS object, service identity
-            ||      |
-            ||  Data: row-level security, encryption, least-privilege accounts</div>
+<div class="cs-diagram" data-cs-diagram="trust-borders-one-request"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — an office building</b><p>Reception checks your ID (authentication). Your badge opens only your floor (authorisation). Several companies rent floors (tenants): they share lifts, but the lift does not open on someone else's floor by accident. And the cleaner has keys to the bins and not to the safe.</p></div></div>
 <div class="viz" data-viz="hld-tenant-leak"></div>
 <h4 id="31-security-multitenancy-login-tokens-and-sign-in-with" class="theory-subheading">Login, Tokens and "Sign in With ..."<a class="headerlink" href="#31-security-multitenancy-login-tokens-and-sign-in-with" title="Permanent link">#</a></h4>
@@ -8644,6 +8639,7 @@ console.log(read(backup, "ana"), "|", read(backup, "bob"));  // unreadable | bob
 <ul class="meta-strip"><li><b>Most Outages Start With</b> <code class="big-o o-bad">A change</code></li><li><b>Rule</b> <code class="big-o o-great">Old and new run together</code></li><li><b>Schema Change</b> <code class="big-o o-great">Expand -&gt; migrate -&gt; contract</code></li><li><b>Rollback</b> <code class="big-o o-good">Must stay possible</code></li></ul>
 <p>A system that serves users is changed while it runs. During every deployment, old and new versions exist at the same time, talk to the same database and read each other's messages. Safe evolution means that each step works with the step before it <em>and</em> the step after it.</p>
 <ol class="theory-ordered-list"><li><strong>Backward compatible:</strong> new code can read old data. <strong>Forward compatible:</strong> old code can read new data, by ignoring fields it does not know. Rolling deployments and rollbacks need both.</li><li><strong>Separate deploying from releasing.</strong> Ship code switched off, then turn it on with a <strong>feature flag</strong> for 1% of users. Turning it off takes seconds.</li><li><strong>Canary:</strong> give the new version a small share of real traffic and compare its errors and latency with the old one <em>at the same moment</em>.</li><li><strong>Expand and contract</strong> for schemas: add the new thing, write to both, copy old data, switch reads, and only later remove the old thing.</li><li><strong>Never combine a risky step with an irreversible one.</strong> Dropping a column is always a separate change, weeks later.</li></ol>
+<div class="cs-diagram" data-cs-diagram="rolling-deploy-compatibility"></div>
 <h4 id="32-safe-evolution-which-changes-are-safe" class="theory-subheading">Which Changes Are Safe?<a class="headerlink" href="#32-safe-evolution-which-changes-are-safe" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Safe:</strong> adding an optional field, a new table, a new endpoint, a new nullable column.</li><li><strong>Unsafe in one step:</strong> renaming or removing a field, changing a type or a unit, making a field required, giving an old name a new meaning.</li><li>An unsafe change becomes safe when you split it into several safe ones.</li></ul>
 <div class="ascii">Example 1: Renaming users.name to users.full_name with zero downtime
@@ -8896,6 +8892,7 @@ console.log("differences:", differences, "| k2 =", fresh.get("k2"));
 <ul class="meta-strip"><li><b>Think In</b> <code class="big-o o-great">Cost per user or request</code></li><li><b>Often Overlooked</b> <code class="big-o o-bad">Data transfer</code></li><li><b>Baseline</b> <code class="big-o o-good">Commit; peaks on demand</code></li><li><b>Biggest Lever</b> <code class="big-o o-great">Delete and right-size</code></li></ul>
 <p>Cost is a non-functional requirement like latency. A design that works and costs more than it earns has failed. <strong>Capacity planning</strong> makes sure that resources are there before the load, and <strong>cost design</strong> makes sure that you do not pay for much more than you need.</p>
 <ol class="theory-ordered-list"><li><strong>Use unit cost.</strong> Total spending rises with success. <em>Cost per thousand requests</em> or <em>per active user</em> shows whether the design is improving.</li><li><strong>Know the four big items:</strong> compute, storage, data transfer and managed services. In media products, transfer out to the internet often dominates.</li><li><strong>Transfer has direction.</strong> Incoming is usually free; between zones, between regions and to the internet usually is not. A chatty service that crosses zones pays on each call.</li><li><strong>Match the purchase to the shape.</strong> Commit in advance for the steady base, on demand for daily peaks, and discounted interruptible machines for work that may be stopped.</li><li><strong>Storage cost is storage x time x copies.</strong> Lifecycle rules, compression and shorter retention beat clever engineering.</li><li><strong>Plan with a lead time.</strong> Compute when you reach 60 to 70% of a limit and start before that. Quotas and hardware take weeks.</li></ol>
+<div class="cs-diagram" data-cs-diagram="commit-base-on-demand-peak"></div>
 <h4 id="33-capacity-cost-cheaper-without-being-worse" class="theory-subheading">Cheaper Without Being Worse<a class="headerlink" href="#33-capacity-cost-cheaper-without-being-worse" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li>Turn off what nobody uses. It is the least exciting and most effective action.</li><li>Reduce oversized machines; aim for 50 to 60% busy at peak.</li><li>Cache at the edge to cut transfer.</li><li>Batch small writes and compress before sending.</li><li>Move old data to cold storage automatically.</li><li>Accept slower answers where nobody waits: run batch jobs at night on interruptible machines.</li></ol>
 <div class="ascii">Example 1: Unit cost tells the truth
@@ -15383,6 +15380,7 @@ console.log("available:", r.available, "| spent:", 10_000 - r.available);  // av
 <h4 id="55-decision-playbook-the-workflow-for-any-problem" class="theory-subheading">The Workflow for Any Problem<a class="headerlink" href="#55-decision-playbook-the-workflow-for-any-problem" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Clarify (5 minutes).</strong> Three to five functional requirements. Then the non-functional ones <em>with numbers</em>: scale, latency, consistency, durability. Say what you leave out.</li><li><strong>Entities and API (5 to 7 minutes).</strong> What are the nouns? Which requests exist? This settles the meaning of the system before any box is drawn.</li><li><strong>Simple design (10 minutes).</strong> The smallest set of boxes that fulfils all functional requirements. Trace one write and one read through it aloud.</li><li><strong>Find the bottleneck.</strong> Calculate only what can change a decision. Multiply the current design by the expected load: what breaks <em>first</em>?</li><li><strong>Deep dives (10 to 15 minutes).</strong> Fix that one thing, name the cost, then look for the next. Two solved deeply are worth more than six mentioned.</li><li><strong>Failure pass.</strong> Kill each box in turn. What does the user see, and what happens to the data?</li><li><strong>Close.</strong> Which metric tells you that it works, and what would you change at ten times the load?</li></ol>
 <div class="viz" data-viz="hld-playbook"></div>
+<div class="cs-diagram" data-cs-diagram="difficulty-from-signal"></div>
 <h4 id="55-decision-playbook-archetype-1-read-heavy" class="theory-subheading">Archetype 1: Read-Heavy<a class="headerlink" href="#55-decision-playbook-archetype-1-read-heavy" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Signals:</strong> many views per change; "millions of readers"; the same items for many people.</li><li><strong>First moves:</strong> cache, CDN, read replicas, precomputed views.</li><li><strong>Then watch:</strong> stale data, stampedes, hot keys.</li><li><strong>When it changes:</strong> if each user sees something different, caching stops helping and precomputing per user begins.</li><li><strong>Study:</strong> <a href="#9-caching-essentials">Caching Essentials</a>, <a href="#20-caching-at-scale">Caching at Scale</a>, <a href="#15-url-shortener">URL Shortener</a>, <a href="#38-design-typeahead">Typeahead</a>.</li></ol>
 <h4 id="55-decision-playbook-archetype-2-write-heavy" class="theory-subheading">Archetype 2: Write-Heavy<a class="headerlink" href="#55-decision-playbook-archetype-2-write-heavy" title="Permanent link">#</a></h4>
@@ -15466,24 +15464,10 @@ console.log("available:", r.available, "| spent:", 10_000 - r.available);  // av
 <h4 id="56-mental-models-which-drawing-for-which-question" class="theory-subheading">Which Drawing for Which Question<a class="headerlink" href="#56-mental-models-which-drawing-for-which-question" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>"What are the parts?"</strong> Boxes and arrows. Mark every box that holds state, because these are the difficult ones.</li><li><strong>"What happens when two things occur at once?"</strong> A timeline with one vertical line per participant.</li><li><strong>"What states can it be in?"</strong> A state diagram, including <em>unknown</em> and <em>expired</em>.</li><li><strong>"Where does the data live?"</strong> A ring, a grid or a table of partitions.</li><li><strong>"What happens under load?"</strong> A curve: load to the right, latency upwards.</li><li><strong>"What if this part fails?"</strong> The box diagram again with one box crossed out.</li></ol>
 <h4 id="56-mental-models-picture-1-state-has-gravity" class="theory-subheading">Picture 1: State Has Gravity<a class="headerlink" href="#56-mental-models-picture-1-state-has-gravity" title="Permanent link">#</a></h4>
-<div class="ascii">   [app] [app] [app]        no state: copy, kill and replace freely
-        \   |   /
-        [cache]             derived state: may be lost, costs time
-           |
-       [(primary)]          source of truth: must never be lost
-        /       \
-   [(replica)] [(index)]    derived: can be rebuilt
-
-   Invariant: exactly one place is the truth for each fact.</div>
+<div class="cs-diagram" data-cs-diagram="truth-and-derived-copies"></div>
 <ol class="theory-ordered-list"><li>Colour the truth in one colour and derived data in another.</li><li>Every arrow from truth to copy is a <em>delay</em>. Write the delay on it.</li><li>If two boxes both claim to be the truth, you have found a bug.</li></ol>
 <h4 id="56-mental-models-picture-2-the-timeline-with-a-crash-mark" class="theory-subheading">Picture 2: The Timeline With a Crash Mark<a class="headerlink" href="#56-mental-models-picture-2-the-timeline-with-a-crash-mark" title="Permanent link">#</a></h4>
-<div class="ascii">   client        service         database        broker
-     |--- order ---&gt;|                |              |
-     |              |---- save -----&gt;|              |
-     |              |      X  &lt;- crash here: saved, never announced
-     |              |------------- publish --------&gt;|
-
-   Invariant: after a crash at ANY gap, someone can finish the work.</div>
+<div class="cs-diagram" data-cs-diagram="crash-gap-timeline"></div>
 <ol class="theory-ordered-list"><li>Draw each step as an arrow and put an X into every gap.</li><li>For each X ask: what is stored, who notices, who continues?</li><li>If nobody notices, add an outbox, a lease or a sweeper.</li></ol>
 <h4 id="56-mental-models-picture-3-the-interleaving" class="theory-subheading">Picture 3: The Interleaving<a class="headerlink" href="#56-mental-models-picture-3-the-interleaving" title="Permanent link">#</a></h4>
 <div class="ascii">   time   request A            request B
@@ -15495,39 +15479,11 @@ console.log("available:", r.available, "| spent:", 10_000 - r.available);  // av
    Invariant: check and change happen in one step, or the change re-checks.</div>
 <ol class="theory-ordered-list"><li>Write two columns and shuffle the steps on purpose.</li><li>Look for the pattern <em>read, gap, write</em>. It is almost always a race.</li></ol>
 <h4 id="56-mental-models-picture-4-the-ring-and-the-grid" class="theory-subheading">Picture 4: The Ring and the Grid<a class="headerlink" href="#56-mental-models-picture-4-the-ring-and-the-grid" title="Permanent link">#</a></h4>
-<div class="ascii">   ring (keys -&gt; nodes)              grid (places -&gt; cells)
-
-        n1                            +---+---+---+
-     k4    k1                         | . | D | . |
-   n4        n2                       +---+---+---+
-     k3    k2                         | . | P | D |   read 9 cells,
-        n3                            +---+---+---+   then compare distances
-
-   Invariant (ring): a key belongs to the next node clockwise.
-   Invariant (grid): nothing outside the cells you read can be closer.</div>
+<div class="cs-diagram" data-cs-diagram="ring-and-grid-placement"></div>
 <h4 id="56-mental-models-picture-5-the-bathtub" class="theory-subheading">Picture 5: The Bathtub<a class="headerlink" href="#56-mental-models-picture-5-the-bathtub" title="Permanent link">#</a></h4>
-<div class="ascii">        arrivals (tap)
-             |
-        |~~~~v~~~~|  &lt;- backlog = queue length
-        |~~~~~~~~~|
-        '----+----'
-             |
-        completions (drain)
-
-   Invariant: the level only stays stable if drain &gt;= tap.
-   Time to empty = backlog / (drain - tap)</div>
 <ol class="theory-ordered-list"><li>A queue does not add capacity. It only buys time.</li><li>A bigger bathtub helps with peaks and never with a tap that is permanently too strong.</li></ol>
 <h4 id="56-mental-models-picture-6-the-curve-with-a-knee" class="theory-subheading">Picture 6: The Curve With a Knee<a class="headerlink" href="#56-mental-models-picture-6-the-curve-with-a-knee" title="Permanent link">#</a></h4>
-<div class="ascii">   latency
-     |                      |
-     |                     /      99% busy: 100x
-     |                   _/
-     |           ____---'         90% busy: 10x
-     |___-------'                 50% busy: 2x
-     +-------------------------- load
-                 ^ stay to the left of the knee
-
-   Invariant: time in system = service time / (1 - utilisation)</div>
+<div class="cs-diagram" data-cs-diagram="queue-and-latency-knee"></div>
 <div class="viz" data-viz="hld-pictures"></div>
 <h4 id="56-mental-models-how-one-changed-constraint-changes-the-picture" class="theory-subheading">How One Changed Constraint Changes the Picture<a class="headerlink" href="#56-mental-models-how-one-changed-constraint-changes-the-picture" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Feed for ordinary users</strong> is a mailbox picture (push). Add <em>one celebrity</em>, and it becomes mailbox plus newspaper.</li><li><strong>One region</strong> is a tree with one truth. Add <em>writes in two regions</em>, and the tree becomes two trees with a conflict, unless every record gets a home.</li><li><strong>A lock</strong> is a key on a hook. Add <em>a process that can pause</em>, and you need numbered keys (fencing tokens).</li><li><strong>Counting visitors</strong> is a list with crosses. Add <em>a billion of them</em>, and it becomes a tiny sketch with a known error.</li><li><strong>A document with one author</strong> is a file. Add <em>a second author at the same time</em>, and it becomes a stream of operations.</li></ol>
@@ -15559,6 +15515,7 @@ console.log("available:", r.available, "| spent:", 10_000 - r.available);  // av
 <ol class="theory-ordered-list"><li><strong>Start with one relational database.</strong> Every additional store must be justified by a requirement that it cannot meet.</li><li><strong>Asynchronous if the user does not need the result right now.</strong> Synchronous if they do.</li><li><strong>Cache what is read often and changes rarely.</strong> Never cache something you could not explain when it is wrong.</li><li><strong>Strong consistency for decisions, relaxed consistency for display.</strong> The seat map may lag, the booking may not.</li><li><strong>Every network call</strong> has a timeout, a retry limit and an idempotency key if it changes something.</li><li><strong>Prefer boring technology</strong> that your team can repair at 3 a.m.</li><li><strong>Make it reversible.</strong> If a decision can be undone cheaply, decide quickly. If not, take your time.</li></ol>
 <h4 id="57-tips-pitfalls-debugging-a-design" class="theory-subheading">Debugging a Design<a class="headerlink" href="#57-tips-pitfalls-debugging-a-design" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Too slow?</strong> Compare p50 and p99. If only p99 is bad, look for queues, locks, hot keys and garbage collection. If both are bad, look at the basic path.</li><li><strong>Sometimes wrong data?</strong> Look for a cache without invalidation, a read from a replica after a write, or two writers.</li><li><strong>Sometimes duplicates?</strong> Look for a retry without an idempotency key, or a consumer that confirms too late.</li><li><strong>Sometimes missing?</strong> Look for a dual write, a message confirmed too early, or a last-write-wins rule.</li><li><strong>Falls over at peaks?</strong> Look for an unbounded queue, retries on several layers, or connection limits.</li><li><strong>Does not recover?</strong> Look for a loop that feeds itself, and reduce the load.</li></ol>
+<div class="cs-diagram" data-cs-diagram="symptom-to-first-suspect"></div>
 <h4 id="57-tips-pitfalls-mistake-and-fix" class="theory-subheading">Mistake and Fix<a class="headerlink" href="#57-tips-pitfalls-mistake-and-fix" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Drawing everything at once.</strong> Fix: finish the simple version first, and let each addition solve a problem that you have named.</li><li><strong>"We use microservices" as a first sentence.</strong> Fix: one service until something must scale or be released separately.</li><li><strong>Calculating for ten minutes without consequences.</strong> Fix: before each calculation say which decision depends on it.</li><li><strong>"NoSQL because it scales."</strong> Fix: name the access pattern and the key.</li><li><strong>"The queue guarantees exactly once."</strong> Fix: at least once, plus an idempotent consumer.</li><li><strong>A cache as the answer to everything.</strong> Fix: say the hit rate, the expiry time, and what happens when it is empty.</li><li><strong>Sharding on day one.</strong> Fix: index, cache, replicas, bigger machine, archive old data, and only then shards.</li><li><strong>CAP as a slogan.</strong> Fix: say what <em>this operation</em> does during a network partition, and what it costs in normal times.</li><li><strong>Ignoring the largest customer.</strong> Fix: calculate for the maximum and not only for the average.</li><li><strong>No word about failure.</strong> Fix: reserve the last five minutes for it.</li></ol>
 <div class="ascii">Example 1: The edge-case checklist for any design

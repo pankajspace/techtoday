@@ -9033,6 +9033,8 @@ An **end-to-end test** opens a real browser, loads your real app and goes throug
 5. **`webServer` in the config** starts your app before the tests.
 6. **The trace viewer** shows every step with a picture, network and console. Turn it on for the first retry.
 
+> **Diagram:** `e2e-auto-wait` — Waiting — Ask Again Until "2 items" Is There. The path in words: look once at 0 ms → FAIL; ask every 10 ms → not yet → page shows "2 items" from 60 ms → PASS.
+
 ```javascript
 // playwright.config.js
 import { defineConfig, devices } from "@playwright/test";
@@ -9254,6 +9256,8 @@ React errors repeat. If you know the ten most common messages, you save hours. F
 3. **Follow the data backwards:** wrong screen, wrong prop, wrong state, wrong event. Stop where the value is still right.
 4. **Halve the problem.** Remove half of the component. Still there? Go on with this half.
 5. **Do not silence, understand.** A key made of the index or a disabled lint rule only hides the bug.
+
+> **Diagram:** `debug-backwards` — Cart Shows "1 item" — Walk Back Until the Value Is Right. The path in words: screen "1 item" (wrong) → prop count = 1 (wrong) → state items.length 2 (right, stop here): the bug is in the code that computes count.
 
 #### The Ten Messages You Will Meet
 
@@ -9685,14 +9689,7 @@ The server sent HTML. It looks finished, but a click does nothing, because no Ja
 - **Two passes:** render a neutral value first and set the real one in an effect.
 - **`use(browser())` from `react-dom`** (React 19.3): the server skips this part and sends the fallback of the closest `<Suspense>`. The browser renders it.
 
-```text
-Example 1: From HTML to app
-
-  server HTML       visible, but dead        <button>0</button>
-  JS arrives        React renders <App />    expects <button>0</button>
-  compare           equal                    attach onClick, keep the HTML
-                    different                throw away and render again
-```
+> **Diagram:** `hydration-compare` — Hydration — Same First Render Keeps the HTML, Else Rebuild. The path in words: server 5, browser 5 → equal → attach onClick, click gives 6; server 5, browser 7 → different → render again, click gives 8.
 
 > **Analogy** 🎬
 >
@@ -10171,6 +10168,8 @@ console.log("client:", sorted.client.join(", "));  // client: image gallery, sea
 5. **`<Link>`** changes pages without a reload and loads them in advance.
 6. **`route.js`** answers requests without a page, for example `GET /api/export`. **`proxy.js`** (called `middleware.js` before version 16) runs before a request, for redirects and simple checks.
 7. **Folders in round brackets,** such as `(shop)`, group files without appearing in the URL.
+
+> **Diagram:** `app-router-nesting` — /products/7 — Folders Become Nested Wrappers. The path in words: `/products/7` → `app/layout.js` → `error.js` → `loading.js` → `[id]/page.js` with `params: { id: "7" }`.
 
 ```bash
 npx create-next-app@latest shop --js --app
@@ -10984,6 +10983,8 @@ Make it fast, safe and maintainable, build one complete case, and collect everyt
 5. **Too many renders:** move state down, pass `children`, turn on the compiler ([topic 22](#22-memo-compiler)).
 6. **Images:** right size, modern format, `width` and `height` set, `loading="lazy"` below the first screen, and never for the biggest image at the top.
 
+> **Diagram:** `virtual-list` — Virtualisation — 10,000 Rows, Only 14 Are on the Page. The path in words: scrollTop 150,000 / 30px = row 5000 → 10 rows seen (5000 to 5009) plus 2 spare on each side → rows 4998 to 5011.
+
 #### From Symptom to Tool
 
 ```text
@@ -11215,15 +11216,7 @@ React protects you from the most common attack without your doing anything: text
 
 #### Four Attacks, Four Barriers
 
-```text
-Example 1: What stops what?
-
-  attack                              barrier
-  <img src=x onerror=steal()>         escaping, DOMPurify, CSP
-  location = "javascript:steal()"     list of allowed protocols
-  form on evil.com posts to you       SameSite cookie + origin check
-  POST /orders/8 (not your order)     check the owner on the server
-```
+> **Diagram:** `attack-barriers` — Security — Each Attack Meets Its Own Barrier. The path in words: injected HTML → escaping, DOMPurify, CSP; `javascript:` address → allowed protocols; form on evil.com → SameSite cookie + origin check; foreign order → owner check on the server.
 
 > **Analogy** 🎬
 >
@@ -11481,6 +11474,8 @@ A project with ten files needs no architecture. With five hundred files, two que
 4. **Keep libraries at the edge.** One file wraps the API client, one the analytics. Then a change of library is one file.
 5. **CI runs the same steps for every push:** install, lint, types, tests, build, size check.
 6. **Deploy the files with a hash in the name for ever, and `index.html` never.** This is the whole secret of caching a Vite app.
+
+> **Diagram:** `feature-imports` — Imports Flow One Way — app → features → shared. The path in words: `app/` → `features/cart/` and `features/catalog/` → `shared/`; no import between features, none from shared back to a feature.
 
 ```text
 Example 1: A structure that grows
@@ -11974,6 +11969,8 @@ show("refused:");
 
 This topic turns the course into a method. Almost every React problem belongs to one of eight types. Each type has typical signs, a first question and a proven way to solve it.
 
+> **Diagram:** `problem-types` — Eight Problem Types — Each Starts With One Question. The path in words: which type? → wrong screen, state location, server data, form, outside React, too slow, shared component, whole feature → its first question.
+
 #### The Workflow for Every Problem
 
 1. **Restate it.** What does the user see, and what should they see?
@@ -12183,25 +12180,15 @@ for (const [minutes, step, notes] of plan) {
 
 Experts do not know more functions by heart. They have better pictures in their heads. Here are the nine pictures of this course: when to draw them, and which sentence must stay true in each. That sentence is called the *invariant*.
 
+> **Diagram:** `five-pictures` — Five of the Pictures, Drawn — and What Stays True. The path in words: photo: count 0 → 1 → 2; tree: Page owns, Search asks up, Results reads; light switch: music and travel on/off; time line: "re" arrives last and is ignored; state machine: idle → saving → saved, fail → error → retry.
+
 #### Picture 1: The Photo
 
 **For:** state, handlers, old values. **Draw:** one box per render, with the values inside. **Invariant:** values in a box never change.
 
-```text
-  render 1 [count 0]  --set(1)-->  render 2 [count 1]  --set(2)-->  render 3 [count 2]
-       ^ a timer started here sees 0 for ever
-```
-
 #### Picture 2: The Tree
 
 **For:** where state lives, who renders, what survives. **Draw:** components as nodes, and mark owner and readers. **Invariant:** data goes down, requests go up.
-
-```text
-        Page (owner: query)
-        /        \
-   Search       Results
-   asks up      reads down
-```
 
 #### Picture 3: The Name Tag
 
@@ -12211,11 +12198,6 @@ Experts do not know more functions by heart. They have better pictures in their 
 
 **For:** effects. **Draw:** a time line with "on" and "off". **Invariant:** every "on" has exactly one "off".
 
-```text
-  room music   on=========off
-  room travel             on=========off
-```
-
 #### Picture 5: The Newspaper Stand
 
 **For:** server data. **Draw:** component, cache entry with its age, server. **Invariant:** one key, one entry, any number of readers.
@@ -12223,11 +12205,6 @@ Experts do not know more functions by heart. They have better pictures in their 
 #### Picture 6: The Time Line
 
 **For:** races, waterfalls, loading. **Draw:** one bar per request. **Invariant:** answers may come in any order.
-
-```text
-  re     |-------------------------|  arrives last, must be ignored
-  react      |---------|
-```
 
 #### Picture 7: The Two Phases
 
@@ -12240,12 +12217,6 @@ Experts do not know more functions by heart. They have better pictures in their 
 #### Picture 9: The State Machine
 
 **For:** loading states, wizards, players. **Draw:** circles for states and arrows for events. **Invariant:** exactly one state at a time.
-
-```text
-  idle --submit--> saving --ok--> saved
-                     |
-                     +--fail--> error --retry--> saving
-```
 
 > **Interactive animation:** `rs-pictures`
 
@@ -12428,6 +12399,8 @@ Short rules from practice. None of them is a law, but if you break one, you shou
 - **2.5 s / 200 ms / 0.1** are the limits for LCP, INP and CLS.
 - **300 ms** is a good debounce for searching.
 - **1,000 simple rows** are usually fine, **10,000** need virtualisation.
+
+> **Diagram:** `time-budgets` — Numbers Worth Knowing — Time Limits Drawn to Scale. The path in words: 16 ms frame → 100 ms immediate → 200 ms INP → 300 ms debounce → 1 s thoughts wander → 2.5 s LCP.
 
 > **Interactive animation:** `rs-pitfall-map`
 

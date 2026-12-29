@@ -665,6 +665,141 @@
             s += curve("M 530 129 C 490 129 500 209 464 209", "g") + note(474, 162, "m2", "g");
             return s;
         }, "History only stores and returns snapshots; only the Editor can read what is inside.", "g"),
+        /* ---- 30. Visitor */
+        "visitor-expression-problem": diagram("Visitor Makes a New Operation Cheap and a New Node Type Costly", 292, () => {
+            let s = note(20, 30, "node type", "", "start") + mid(225, 30, "Show", "b") + mid(355, 30, "Evaluate", "b") + mid(485, 30, "TypeCheck (new)", "g");
+            ["Num", "Var", "Add", "Mul"].forEach((n, i) => {
+                const y = 40 + i * 34, m = "visit_" + n.toLowerCase();
+                s += card(20, y, 110, 28, n, "a") + card(165, y, 120, 28, m, "b", 10.6) + card(295, y, 120, 28, m, "b", 10.6) + card(425, y, 120, 28, m, "g", 10.6);
+            });
+            s += card(20, 182, 110, 28, "Neg (new)", "r") + card(165, 182, 120, 28, "edit!", "r") + card(295, 182, 120, 28, "edit!", "r") + card(425, 182, 120, 28, "edit!", "r");
+            s += note(560, 82, "new column:", "g") + note(560, 98, "1 new class,", "g") + note(560, 114, "no node edited", "g");
+            s += note(560, 188, "new row: edit", "r") + note(560, 204, "every visitor", "r");
+            s += mid(355, 232, "each cell is picked by two types: node.accept(v), then v.visit_add(node)", "p");
+            return s;
+        }, "Stable node types, new operations arriving: Visitor. New types arriving: use methods.", "b"),
+
+        /* ---- 31. Interpreter */
+        "interpreter-rule-tree": diagram("A Rule Is a Tree — Each Node Asks Its Children for True or False", 356, () => {
+            let s = card2(18, 18, 190, 46, "context (ctx)", "plan \"pro\", seats 3", "p") + mid(113, 80, "trial false", "p");
+            s += card2(285, 16, 150, 44, "And", "true and true → true", "g");
+            s += card2(110, 108, 170, 44, "Cmp", "plan == \"pro\" → true", "g") + card2(440, 108, 170, 44, "Or", "false or true → true", "g");
+            s += card2(330, 196, 170, 44, "Cmp", "seats > 5 → false", "r") + card2(540, 196, 160, 44, "Not", "not false → true", "g");
+            s += card2(530, 264, 180, 40, "Cmp", "trial == true → false", "r");
+            s += arr(320, 60, 228, 104) + arr(400, 60, 492, 104) + arr(492, 152, 432, 192) + arr(556, 152, 605, 192) + arr(620, 240, 620, 260);
+            s += note(20, 196, "Cmp: a leaf, reads ctx") + note(20, 214, "And / Or / Not: hold") + note(20, 232, "other rules");
+            return s;
+        }, "evaluate(ctx) walks down the tree; the answers come back up. No eval() anywhere.", "g"),
+
+        /* ---- 32. Null Object, Value Object & Specification */
+        "nothing-here-choice": diagram("\"Nothing Here\" Has Four Honest Answers — Pick by What Absence Means", 318, () => {
+            const rows = [
+                ["absence is a bug", "raise an error", "get_order(id)", "r"],
+                ["normal, caller must decide", "return None", "find_user_by_email()", "a"],
+                ["normal, doing nothing is right", "return a Null Object", "NoDiscount", "g"],
+                ["the answer is a list", "return []", "new user's orders", "b"],
+            ];
+            let s = card2(18, 106, 130, 52, "no value", "what now?", "p");
+            rows.forEach(([why, what, ex, k], i) => {
+                const y = 18 + i * 60;
+                s += arr(148, 132, 176, y + 22, k) + card(180, y, 200, 44, why, "s", 10.4);
+                s += arr(380, y + 22, 404, y + 22, k) + card(408, y, 166, 44, what, k, 10.4) + note(582, y + 26, ex, k, "start", 9.4);
+            });
+            return s;
+        }, "A Null Object that hides a real failure (a fake payment gateway) is a bug: raise.", "r"),
+
+        /* ---- 33. Repository & Unit of Work */
+        "outbox-crash-gap": diagram("Save the Order and the Event in One Transaction", 290, () => {
+            let s = panel(14, 12, 222, 220, "PUBLISH FIRST", "r") + panel(249, 12, 222, 220, "COMMIT FIRST", "r") + panel(484, 12, 222, 220, "OUTBOX", "g");
+            s += card(40, 52, 170, 32, "publish event", "a") + arr(125, 84, 125, 108) + card(40, 112, 170, 32, "commit fails", "r") + mid(125, 180, "others act on an order", "r") + mid(125, 196, "that does not exist", "r");
+            s += card(275, 52, 170, 32, "commit order", "b") + arr(360, 84, 360, 108) + card(275, 112, 170, 32, "crash", "r") + mid(360, 180, "event never sent:", "r") + mid(360, 196, "nobody hears of it", "r");
+            s += card2(510, 52, 170, 46, "one transaction", "order + outbox row", "g") + arr(595, 98, 595, 122, "g") + card2(510, 126, 170, 46, "relay", "publish, mark sent", "a");
+            s += mid(595, 196, "crash before marking:", "a") + mid(595, 212, "the event is sent again", "a");
+            return s;
+        }, "Delivery is at least once, so consumers must ignore repeated events.", "a"),
+
+        /* ---- 34. Functional Patterns */
+        "functional-core-shell": diagram("Decide in a Pure Core — Do the I/O in a Thin Shell Around It", 282, () => {
+            let s = panel(14, 14, 692, 212, "IMPERATIVE SHELL: database, clock, email", "a");
+            s += card2(34, 66, 180, 48, "1. read the database", "trialEnds = 1 Mar", "a") + card2(34, 136, 180, 48, "2. read the clock", "today = 28 Feb", "a");
+            s += panel(260, 56, 200, 142, "PURE CORE", "p") + mid(360, 112, "shouldRemind(", "w") + mid(360, 128, "trialEnds, today)", "w") + mid(360, 160, "1 day left → true", "g") + mid(360, 182, "no I/O, no clock", "p");
+            s += arr(214, 90, 256, 112, "a") + arr(214, 160, 256, 142, "a") + arr(460, 126, 502, 126, "g");
+            s += card2(506, 102, 180, 48, "3. send the email", "\"ends tomorrow\"", "g");
+            return s;
+        }, "Test the core with plain values, no mocks. The shell has almost no logic to test.", "g"),
+
+        /* ---- 35. Anti-Patterns */
+        "rule-of-three": diagram("Extract the Abstraction on the Third Case, Not the First", 272, () => {
+            const rows = [
+                ["1st: CSV export", "just write it", "exportCsv()", "b"],
+                ["2nd: JSON export", "duplicate it, wincing", "exportCsv()  exportJson()", "a"],
+                ["3rd: XML export", "now extract", "Exporter: csv, json, xml", "g"],
+            ];
+            let s = mid(95, 26, "request") + mid(286, 26, "what to do") + mid(520, 26, "code afterwards");
+            rows.forEach(([req, act, code, k], i) => {
+                const y = 36 + i * 48;
+                s += card(20, y, 150, 36, req, k, 10.8) + arr(170, y + 18, 196, y + 18, k) + card(200, y, 172, 36, act, k, 10.8) + arr(372, y + 18, 398, y + 18, k) + card(402, y, 236, 36, code, k, 10.4);
+            });
+            s += note(20, 200, "too early: an interface for one case is speculative", "r") + note(20, 216, "too late: ten copies, and a fix must be made ten times", "r");
+            return s;
+        }, "YAGNI: add the seam when the case really arrives, not when you imagine it.", "b"),
+
+        /* ---- 36. Refactoring Toward Patterns */
+        "strangler-fig-stages": diagram("Strangler Fig — Move One Feature at a Time Behind a Router", 278, () => {
+            const stages = [["START", [0, 0, 0]], ["HALFWAY", [1, 0, 0]], ["END", [1, 1, 1]]];
+            const names = ["payments", "search", "cart"];
+            let s = "";
+            stages.forEach(([title, moved], i) => {
+                const x = 14 + i * 235;
+                s += panel(x, 12, 222, 208, title, i === 2 ? "g" : "b") + card(x + 61, 50, 100, 28, "router", "p");
+                const old = moved.filter((m) => !m).length, neu = 3 - old;
+                s += arr(x + 90, 78, x + 62, 100, old ? "a" : "s", old ? "" : "4 3") + arr(x + 132, 78, x + 160, 100, neu ? "g" : "s", neu ? "" : "4 3");
+                s += card(x + 12, 104, 96, 28, old ? "old system" : "deleted", old ? "a" : "s", 10.4) + card(x + 114, 104, 96, 28, "new system", neu ? "g" : "s", 10.4);
+                let o = 0, n = 0;
+                names.forEach((f, j) => {
+                    if (moved[j]) s += mid(x + 162, 152 + 20 * n++, f, "g");
+                    else s += mid(x + 60, 152 + 20 * o++, f, "a");
+                });
+            });
+            return s;
+        }, "Users keep being served the whole time; the last step deletes the old system.", "g"),
+
+        /* ---- 37. Patterns and Testability */
+        "seams-swap-doubles": diagram("A Seam Lets a Test Swap Every Outside Part — the Class Is Unchanged", 290, () => {
+            let s = mid(100, 24, "in production", "a") + mid(360, 24, "same code", "p") + mid(618, 24, "in the test", "g");
+            const rows = [
+                ["Postgres users", "users", "InMemoryUsers (fake)"],
+                ["real email API", "mailer", "RecordingMailer (spy)"],
+                ["system clock", "clock", "FixedClock (stub)"],
+                ["real audit log", "audit_log", "None (dummy)"],
+            ];
+            s += panel(270, 34, 180, 200, "TrialReminder", "p");
+            rows.forEach(([real, seam, fake], i) => {
+                const y = 76 + i * 40;
+                s += card(20, y, 160, 30, real, "a", 10.6) + arr(180, y + 15, 280, y + 15, "a") + card(284, y, 152, 30, seam, "p", 10.8);
+                s += arr(528, y + 15, 440, y + 15, "g", "4 3") + card(532, y, 174, 30, fake, "g", 10.2);
+            });
+            return s;
+        }, "Pass dependencies in: the test needs no network, no database and no waiting.", "g"),
+
+        /* ---- 39. Pattern-Recognition Playbook */
+        "design-question-order": diagram("In a Design Question, the Pattern Comes Fourth, Not First", 352, () => {
+            const rows = [
+                ["1. restate with an example", "upload a photo → 3 sizes appear", "b"],
+                ["2. list what will change", "new image formats", "b"],
+                ["3. write the simplest version", "one resize() function", "b"],
+                ["4. add a seam, name roles", "Resizer = Strategy, UploadJob = Context", "a"],
+                ["5. walk through one change", "add WebP: 1 class + 1 line", "g"],
+                ["6. say the cost", "one more file; no plugin system yet", "p"],
+            ];
+            let s = "";
+            rows.forEach(([step, ex, k], i) => {
+                const y = 14 + i * 47;
+                s += card(60, y, 250, 34, step, k, 10.8) + card(360, y, 300, 34, ex, k === "b" ? "s" : k, 10.4) + seg(310, y + 17, 360, y + 17, k, "4 3");
+                if (i < 5) s += arr(185, y + 34, 185, y + 45);
+            });
+            return s;
+        }, "Name a pattern only after you know which change it has to absorb.", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

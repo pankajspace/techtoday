@@ -4538,10 +4538,9 @@ Reports, indexes, query plans, data models that last, transactions, and what hap
 2. **`$group`** puts documents with the same key together and calculates per group: `$sum`, `$avg`, `$max`, `$push`. The key is called `_id`.
 3. **`$project`**, `$set` and `$unset` shape the fields.
 4. **`$unwind`** turns an array with three elements into three documents.
+5. **The order matters.** A `$match` at the beginning can use an index and makes all later stages cheaper.
 
 > **Diagram:** `aggregation-stages` — 3 orders go in, 2 bestseller rows come out. 3 orders → `$match` keeps 2 paid → `$unwind` makes 3 lines → `$group` makes dune 3 and emma 1 → `$sort` and `$limit`.
-
-5. **The order matters.** A `$match` at the beginning can use an index and makes all later stages cheaper.
 
 ```javascript
 import { freshDb } from "./lab.js";
@@ -4801,12 +4800,11 @@ These three stages do the things for which people think they need SQL. **`$looku
 
 1. **`$lookup` always returns an array**, even if there is only one match. Follow it with `$unwind` or `$first`.
 2. **It is a left join.** Documents without a partner stay, with an empty array.
-
-> **Diagram:** `lookup-left-join` — $lookup is a left join: every book stays. dune → Herbert, emma → Austen, anon (authorId 99) → empty array → `"unknown"`.
-
 3. **It needs an index on the foreign field.** Otherwise each document causes a scan of the other collection.
 4. **Filter first, join later.** Joining ten documents is cheap. Joining a million and then taking ten is not.
 5. **If you join on every page view, your model is asking for a change.** Embed the two fields that you need ([topic 12](#12-embed-reference)).
+
+> **Diagram:** `lookup-left-join` — $lookup is a left join: every book stays. dune → Herbert, emma → Austen, anon (authorId 99) → empty array → `"unknown"`.
 
 ```javascript
 import { freshDb } from "./lab.js";
@@ -8818,16 +8816,7 @@ console.log("after adding, requests:", reads, screen.getAllByRole("listitem").ma
 
 #### An Optimistic Update, Step by Step
 
-```text
-Example 1: A "Like" that feels instant
-
-  onMutate    1. cancel running requests for this key
-              2. remember the old value
-              3. write the new value into the cache        <- the user sees it now
-  request     ... 200 ms ...
-  onError     put the old value back, show a message
-  onSettled   invalidate: the truth comes from the server
-```
+> **Diagram:** `optimistic-like` — Optimistic like: show 11 at once, put 10 back if it fails. `onMutate` (cancel refetches → before = 10 → cache = 11, the user sees it) → request, about 200 ms → success: cache stays 11, or `onError`: put 10 back → `onSettled`: ask the server, its value wins.
 
 ```jsx
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
@@ -9782,6 +9771,8 @@ The client and the server use the same language, so they can use the same **code
 4. **Mongoose models stay on the server.** They are the internal shape. The schema in `shared` is the contract.
 5. **Where is HTML created?** In a MERN app usually in the browser (**SPA**). For pages that search engines and first-time visitors see, the server can do it (**SSR**).
 
+> **Diagram:** `shared-schema` — One schema in `shared`: form and route use the same rule. `shared/review.js` → client form (text "Great" → "at least 10 characters", for comfort) and → server route `POST /reviews` (400, same message, for safety). curl can skip the form. Models stay on the server.
+
 ```json
 {
   "name": "bookshop",
@@ -10066,14 +10057,7 @@ export const db = client.db(`test_${process.pid}`);
 
 #### What Belongs in Which Kind of Test
 
-```text
-Example 1: The same feature, three kinds of tests
-
-  unit          price(3000) has no shipping                 0.1 ms   many
-  integration   POST /orders twice -> 201 and 409,          20 ms    one or more per route
-                stock is 0 in the database
-  end to end    Ann searches, buys, sees "Thank you"        5 s      three to five
-```
+> **Diagram:** `test-levels` — Three kinds of tests: many fast ones below, few slow ones above. Unit (`price(3000)` has no shipping, 0.1 ms, many) → integration (`POST /orders` twice: 201 and 409, 20 ms, per route) → end to end (Ann searches, buys, sees "Thank you", 5 s, three to five).
 
 #### Speed and Independence
 
@@ -10298,16 +10282,7 @@ console.log(text.split("\n").filter((l) => /bucket|count/.test(l)).join("\n"));
 
 The label is the *pattern* `/books/:id`, not the address. (`req.baseUrl` adds the beginning if the route is in a router.) Otherwise each book creates its own time series, and your metrics server runs out of memory.
 
-```text
-Example 1: From alarm to cause in three steps
-
-  metric   p95 of POST /orders is 4 s since 14:05             WHAT is wrong, since WHEN
-  trace    POST /orders 4.1 s
-             |- find books            6 ms
-             |- payment.charge     4,020 ms   <---            WHERE
-             |- insert order          9 ms
-  log      requestId r-88: "payment: retry 3, timeout"        WHY
-```
+> **Diagram:** `alarm-to-cause` — From alarm to cause: WHAT, then WHERE, then WHY. Metric: p95 of `POST /orders` is 4 s since 14:05 → trace of 4.1 s: find books 6 ms, `payment.charge` 4,020 ms, insert order 9 ms → log r-88: "payment: retry 3, timeout".
 
 #### Traces with ES Modules: One File More
 
@@ -10532,16 +10507,7 @@ volumes:
 
 Inside this network, the database is called `mongo`, not `localhost`. The health check also starts the replica set on the first run.
 
-```text
-Example 1: Why the order of the lines matters
-
-  COPY . .                       COPY package*.json ./
-  RUN npm ci                     RUN npm ci
-                                 COPY . .
-  you change one letter          you change one letter
-  -> everything after COPY       -> package.json is unchanged
-     runs again: 60 s            -> npm ci comes from the cache: 2 s
-```
+> **Diagram:** `docker-layer-cache` — Change one letter of code: line order decides what runs again. `COPY . .` then `RUN npm ci`: the install runs again, 60 s. `COPY package*.json ./` then `RUN npm ci` then `COPY . .`: the install comes from the cache, 2 s, and only the last copy is new.
 
 > **Analogy** 🎬
 >
@@ -11193,16 +11159,7 @@ An **incident** is a moment in which users suffer. It is not the time for elegan
 
 #### The Map from Symptom to Suspect
 
-```text
-Example 1: Six typical pictures
-
-  all routes slow, CPU of Node 100 %      event loop blocked           topic 19
-  all routes slow, all CPUs idle          pool full, or a slow service topic 50
-  one route slow                          missing index                topic 26
-  slow every hour on the hour             job, report, expired cache   topics 43, 44
-  memory rises, then a restart            leak                         topic 22
-  errors only after a release             the change itself: roll back topic 49
-```
+> **Diagram:** `symptom-map` — Each symptom points to one first suspect. All slow with Node CPU 100 % → event loop blocked (topic 19); all slow, CPUs idle → pool full or slow service (50); one route slow → missing index (26); slow every full hour → job or expired cache (43, 44); memory rises, then restart → leak (22); errors after a release → roll back (49).
 
 ```javascript
 import http from "node:http";
@@ -11767,6 +11724,8 @@ A collection for daily work and interviews: how to approach problems, which pict
 
 Most tasks in a MERN app belong to one of eight kinds. If you recognise the kind, you know the first step. This topic gives you the signals and the way to go.
 
+> **Diagram:** `problem-kinds` — Eight kinds of tasks: the signal gives the first step. New feature → fix data shape; how to store → list the screens; slow → measure first; sometimes wrong → look for a race; must not get lost → what if it dies; who may do this → known and allowed; should be live → how old is ok; more users → run a load test.
+
 #### The Way That Always Works
 
 1. **Restate it in one sentence.** Who does what, and what must be true afterwards?
@@ -11888,11 +11847,7 @@ Draw it for every feature. *Invariant: the server trusts nothing that comes from
 
 Draw it for middleware and errors. *Invariant: each function either answers or calls `next`, and never both.*
 
-```text
-  request -> json -> session -> guard -> handler -> answer
-                                  |         |
-                                 403      throw ---------> error handler
-```
+> **Diagram:** `function-line` — Line of functions: each one answers or calls `next`, never both. request → json → session → guard → handler → answer. The guard can answer 403 itself; a throw in the handler goes to the error handler.
 
 #### Picture 3: The Timeline with Two Columns
 

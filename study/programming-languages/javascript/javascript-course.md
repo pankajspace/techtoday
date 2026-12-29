@@ -1142,6 +1142,8 @@ When something goes wrong at runtime, JavaScript throws an exception that unwind
 
 > **Diagram:** `throw-unwinds-to-catch` — A throw Climbs Back Down the Call Stack Until a catch Takes It. A `throw` climbs back down the call stack until a `catch` takes it. `fetchUser()` throws → `loadProfile()` catches, adds `{ cause: err }` and throws again → `loadPage()` handles it.
 
+> **Interactive animation:** `throw-unwind` — rendered by the page script in the HTML version.
+
 ```javascript
 try {
   JSON.parse("{bad");
@@ -1375,6 +1377,8 @@ ES Modules (ESM) let you split a program across files with explicit dependencies
 
 > **Diagram:** `module-exports-and-imports` — A Module Shares Only What It Exports — Everything Else Stays Private. A module shares only what it exports. `math.js` exports `PI`, `area` and a default → `app.js` imports them; the private `cache` cannot be reached.
 
+> **Interactive animation:** `module-bindings` — rendered by the page script in the HTML version.
+
 ```javascript
 // math.js — named exports + one optional default export
 export const PI = 3.14159;
@@ -1544,6 +1548,8 @@ The script ran before the browser had read the rest of the page. Add `defer` to 
 
 > **Diagram:** `fetch-two-awaits` — fetch Needs Two awaits — and a 404 Does Not Reject. `fetch` needs two `await`s, and a 404 does not reject. `await fetch(url)` → check `res.ok` → `await res.json()` → data. `res.ok` false → throw yourself; no reply → `fetch` rejects.
 
+> **Interactive animation:** `fetch-flow` — rendered by the page script in the HTML version.
+
 ```javascript
 // JSON serialization drops undefined keys and functions
 const payload = { id: 1, active: true, skip: undefined };
@@ -1712,6 +1718,8 @@ In §1 you saw that ES modules enable strict mode automatically. Under the hood,
 3. **Postfix `++` / `--`:** A newline before `++` splits the statement (`a\n++b` parses as `a; ++b;`).
 
 > **Diagram:** `asi-return-newline` — A Newline After return Ends the Statement — ASI Adds the Semicolon There. A newline after `return` ends the statement. `return` then `{ ok: true };` on the next line → `undefined`; `return {` on one line → the object.
+
+> **Interactive animation:** `asi-parser` — rendered by the page script in the HTML version.
 
 ```javascript
 // Trap 1: newline after return triggers ASI -> returns undefined!
@@ -2048,6 +2056,8 @@ In §7 you used objects as simple key-value maps. Internally, every property is 
 3. **`Object.freeze(obj)`:** Seals AND sets `writable: false` on all data properties — shallowly immutable!
 
 > **Diagram:** `freeze-levels-table` — Three Lock Levels — Each One Forbids One More Thing. Three lock levels, each forbidding one more thing. `preventExtensions` → no adding; `seal` → also no deleting; `freeze` → also no changing values.
+
+> **Interactive animation:** `property-flags` — rendered by the page script in the HTML version.
 
 ```javascript
 const cfg = {};
@@ -2542,6 +2552,8 @@ Plain objects `{}` only accept string or symbol keys and suffer from prototype c
 
 > **Diagram:** `map-vs-weakmap-reachability` — After user = null, Map Keeps the Object Alive — WeakMap Does Not. After `user = null`: a `Map` entry still holds `{ id: 1 }` strongly (size 1) → a `WeakMap` entry holds it weakly, so the garbage collector may free both.
 
+> **Interactive animation:** `weakmap-release` — rendered by the page script in the HTML version.
+
 > **Analogy** 🎬
 >
 > **Picture it — coat-check tags that evaporate when the guest leaves**
@@ -2646,6 +2658,8 @@ console.log(cache.keys());   // [ 'a', 'c' ]
 A **`Symbol`** is a primitive value guaranteed to be unique — `Symbol("id") === Symbol("id")` is always `false`. That makes Symbols collision-free property keys for metadata that won't clash with user properties or show up in `JSON.stringify()`. Even more importantly, JavaScript uses **Well-Known Symbols** (like `Symbol.iterator`, `Symbol.asyncIterator`, and `Symbol.toPrimitive`) as internal protocol hooks: implementing `[Symbol.iterator]()` on any object makes it work natively with `for...of`, spread `[...obj]`, and destructuring.
 
 > **Diagram:** `symbol-iterator-hook` — [...range] Works Because range Has a Symbol.iterator Method. `[...range]` → `range[Symbol.iterator]()` → iterator object → `next()` gives 1, 2, 3, then `done: true` → `[1, 2, 3]`.
+
+> **Interactive animation:** `symbol-iterator` — rendered by the page script in the HTML version.
 
 > **Analogy** 🎬
 >
@@ -2871,6 +2885,8 @@ In §5 you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check that t
 
 > **Diagram:** `arraybuffer-typed-views` — One 4-Byte Buffer, Read Through Different Views. Same 4 bytes: `Uint8Array` → `[255, 0, 0, 0]`, `Uint16Array` → `[255, 0]`, `Int32Array` → `[255]` (little-endian).
 
+> **Interactive animation:** `typed-array-views` — rendered by the page script in the HTML version.
+
 > **Analogy** 🎬
 >
 > **Picture it — a block of raw clay vs cookie cutters**
@@ -2972,6 +2988,8 @@ console.log([..."a1 b22 c333".matchAll(/\d+/g)].map((x) => x[0]));
 >
 > Why does `const re = /foo/g; console.log(re.test("foo"), re.test("foo"));` print `true false`? Because the `g` (global) flag advances `re.lastIndex` to `3` after the first match, so the second `.test()` starts searching at index `3` and fails (which then resets `lastIndex` to `0`). Never put `/g` on a regex used only with `.test()`.
 
+> **Interactive animation:** `regex-lastindex` — rendered by the page script in the HTML version.
+
 ### The flags, and escaping user input
 
 1. **`g`** find all, **`i`** ignore case, **`m`** make `^` and `$` match at each line, **`s`** let `.` match a newline.
@@ -3053,6 +3071,8 @@ console.log(json);                                    // {"a":1}
 > **Interview**
 >
 > If an object defines a `toJSON()` method (like `Date.prototype.toJSON` does), `JSON.stringify()` calls it automatically before serializing the object.
+
+> **Interactive animation:** `json-round-trip` — rendered by the page script in the HTML version.
 
 ### `Temporal`: the modern date API
 
@@ -3251,6 +3271,8 @@ readAsync(7).then((res) => console.log(res));   // record-7
 >
 > Why did Promises fix Inversion of Control? Because the Promise specification guarantees: 1. Settling is **immutable** (calling `resolve()` twice ignores the second call). 2. `.then()` handlers **always** run asynchronously in a microtask (never synchronously — zero Zalgo). 3. Synchronous exceptions thrown inside the executor or `.then()` automatically become rejections.
 
+> **Interactive animation:** `zalgo-order` — rendered by the page script in the HTML version.
+
 **Interview question**
 
 *Write your own `promisify` for callbacks of the form `(err, data)`.*
@@ -3304,6 +3326,10 @@ Promise.resolve(1)
   .then((v) => console.log("chain:", v));
 // chain: recovered:fail
 ```
+
+> **Diagram:** `promise-chain-two-tracks` — A throw moves the chain to the error track until .catch() repairs it. `resolve(1)` → `x + 1` gives `2` → `throw` rejects with `fail` → `.catch()` returns `recovered:fail` → the last `.then()` prints it.
+
+> **Interactive animation:** `promise-chain-flow` — rendered by the page script in the HTML version.
 
 - **Best practice — Always return or `await` Promises, and attach a `.catch()` at chain boundaries** In Node.js, an unhandled rejection terminates the process by default.
 - **Anti-pattern — The Promise constructor anti-pattern** Wrapping an already Promise-returning function inside `new Promise((res, rej) => fetch(u).then(res).catch(rej))` is redundant and hides synchronous errors; just `return fetch(u)`.
@@ -3400,6 +3426,8 @@ safeCatch().then((v) => console.log("safe:", v));          // safe: recovered
 buggyCatch().catch((e) => console.log("buggy:", e.message)); // buggy: boom
 ```
 
+> **Diagram:** `return-await-inside-try` — Only return await lets try/catch see the rejection. `return promise` leaves `try` at once → `catch` never runs → `buggy: boom`; `return await promise` waits inside `try` → `catch` returns `"recovered"` → `safe: recovered`.
+
 - **Best practice — Always use `return await` inside `try/catch`, and use `for...of` (not `.forEach`) for sequential `await`** `arr.forEach(async (x) => await save(x))` fires all callbacks without awaiting any of them!
 - **Anti-pattern — Sequential `await` inside a loop for independent network calls** If you need to fetch 10 independent URLs, use `Promise.all(urls.map(fetch))` (or a concurrency-limited pool) instead of awaiting them one by one.
 
@@ -3469,6 +3497,8 @@ Real applications rarely await a single Promise in isolation. JavaScript provide
 2. **`Promise.allSettled(list)`:** Always fulfills with `[{ status: "fulfilled", value } | { status: "rejected", reason }]` once *every* Promise settles.
 3. **`Promise.race(list)`:** Settles with the *first* Promise to fulfill OR reject (useful for timeouts).
 4. **`Promise.any(list)`:** Fulfills with the *first* Promise to fulfill; rejects with `AggregateError` only if *all* reject (useful for redundant mirrors).
+
+> **Diagram:** `combinators-same-three-promises` — Same three promises, four combinators, different answers. A rejects with `e1` at 10 ms, B gives `b` at 20 ms, C gives `c` at 30 ms → `all` and `race` reject at 10 ms → `any` fulfills with `b` at 20 ms → `allSettled` returns three results at 30 ms.
 
 ```javascript
 // Combinators in action
@@ -3630,6 +3660,8 @@ self.onmessage = (event) => {
 };
 ```
 
+> **Diagram:** `worker-clone-vs-transfer` — Cloning 32 MB doubles the memory, transferring moves it. `postMessage(buffer)` → both threads hold 32 MB; `postMessage(buffer, [buffer])` → the sender sees `byteLength` 0 and only the worker holds the 32 MB.
+
 - **Best practice — Transfer `ArrayBuffer`s when sending megabytes between threads** Structured cloning 32 MB takes tens of milliseconds and doubles RAM; transferring takes microseconds.
 - **Anti-pattern — Spawning a brand-new Worker per tiny 1 ms task** Worker startup costs ~5–30 ms and several megabytes of memory; reuse a small long-lived worker pool (`navigator.hardwareConcurrency`).
 
@@ -3723,6 +3755,8 @@ In §13 you learned everyday `import`/`export` syntax. Under the hood, **ES Modu
 2. **Bindings vs copies:** ESM exports **live read-only bindings** — if module A increments an exported `let count`, module B immediately reads the updated value. With CommonJS, `const { count } = require("./a")` copies the value once and never sees later changes (reading `a.count` through the exports object does see them).
 3. **Code splitting:** Dynamic `import("./chart.js")` returns a Promise that loads a module lazily on demand — keeping initial page load bundles tiny.
 
+> **Diagram:** `esm-live-binding-vs-cjs-copy` — After inc(), an ESM import sees 1 and a destructured require() copy keeps 0. ESM: `a.js` `count` 0 → 1 → live link → `b.js` reads 1. CommonJS: `const { count } = require(...)` copied 0 once → `b.js` still has 0.
+
 > **Interactive animation:** `module-graph` — rendered by the page script in the HTML version.
 
 ```javascript
@@ -3799,6 +3833,8 @@ JavaScript manages memory automatically using a **tracing garbage collector** (M
 > **Picture it — a moving crew checking sticky notes**
 >
 > The garbage collector doesn't care how old an object is — it only checks whether a chain of pointers still connects it to a live root. Even one forgotten `window.addEventListener("resize", handler)` keeps `handler`, its closure, and any detached DOM subtree it touches alive forever.
+
+> **Diagram:** `reachable-stays-unreachable-swept` — The GC keeps what a root can reach, even a forgotten listener. `window` → resize handler → `<button>` → detached `<div>` are all kept (a leak); objects `a` ↔ `b` have no path from a root, so they are swept.
 
 > **Interactive animation:** `garbage-collection` — rendered by the page script in the HTML version.
 
@@ -3880,6 +3916,8 @@ console.log([...recent.keys()]);                              // [ 'b', 'c' ]
 
 In §14–15 you learned everyday DOM and `fetch`. At scale, two browser pitfalls dominate performance: **layout thrashing** (reading geometric properties like `el.offsetHeight` right after mutating styles inside a loop, forcing the browser to synchronously recalculate layout on every iteration) and **scroll-event spam**. Replace scroll listeners with **`IntersectionObserver`** (for lazy-loading images and infinite scroll), pass `{ passive: true }` on `wheel`/`touchstart` listeners so the browser can scroll smoothly without waiting for JS, and pass `signal: AbortSignal.timeout(8000)` to `fetch()` calls.
 
+> **Interactive animation:** `layout-thrashing` — rendered by the page script in the HTML version.
+
 ```javascript
 // Batch DOM writes with DocumentFragment (1 reflow instead of 1,000)
 function renderItems(listEl, items) {
@@ -3925,6 +3963,8 @@ The browser works through these steps: **Style → Layout → Paint → Composit
 1. Changing `width`, `top` or the text runs **all** steps, starting with layout.
 2. Changing `color` or `box-shadow` skips layout but still paints.
 3. Changing `transform` or `opacity` can go straight to the composite step on the GPU. Use these two for animations.
+
+> **Diagram:** `style-change-pipeline-cost` — The property you change decides how much work the browser redoes. `width` → Style, Layout, Paint, Composite; `color` → Style, Paint, Composite; `transform` → Style, Composite.
 
 **Interview question**
 
@@ -3991,6 +4031,8 @@ Node.js embeds V8 alongside **`libuv`**, a C library that drives asynchronous OS
 > **Picture it — a garden hose vs filling a swimming pool first**
 >
 > `fs.readFile("2gb.log")` tries to load all 2 GB into RAM before processing byte 1 (often crashing with OOM). `pipeline(createReadStream(), transform, createWriteStream())` streams 64 KB chunks through a hose — automatically pausing the reader (**backpressure**) whenever the writer falls behind.
+
+> **Diagram:** `node-one-thread-libuv-pool` — One JavaScript thread, and libuv hands the waiting to the OS or a pool. Your JavaScript → libuv → network sockets go to the operating system; `fs`, `crypto`, `zlib` and `dns.lookup` go to the 4-thread pool → done → callback or `await` resumes.
 
 ```javascript
 import { EventEmitter } from "node:events";
@@ -4170,6 +4212,8 @@ describe("loadTotal", () => {
 });
 ```
 
+> **Interactive animation:** `test-run-mock` — rendered by the page script in the HTML version.
+
 ### Running TypeScript without a build step
 
 Current Node.js versions can run a `.ts` file directly: `node app.ts`. Node.js only **removes** the types and does not check them, so keep `tsc --noEmit` in your CI. Features that need real code generation, such as `enum`, are not supported in this mode.
@@ -4180,6 +4224,8 @@ Current Node.js versions can run a `.ts` file directly: `node app.ts`. Node.js o
 2. `~1.4.2` allows only bug fixes: `1.4.x`.
 3. `^0.4.2` is stricter: below version 1, the caret stays inside `0.4.x`.
 4. `npm ci` installs exactly what the lockfile says. Use it in CI and in Docker builds.
+
+> **Diagram:** `semver-range-signs` — ^ and ~ decide which newer versions npm may install. `^1.4.2` allows `1.4.9` and `1.9.0`, not `2.0.0`; `~1.4.2` allows `1.4.9`, not `1.5.0`; `^0.4.2` allows `0.4.9`, not `0.5.0`.
 
 **Interview question**
 
@@ -4236,6 +4282,8 @@ Two rate-limiting patterns appear in almost every frontend and backend JS codeba
 > **Picture it — an elevator door vs a subway turnstile**
 >
 > **Debounce** is an elevator door: every time another person walks in, the close-door timer resets; the elevator only moves once nobody arrives for 3 seconds. **Throttle** is a subway turnstile: no matter how fast people push, at most one person passes every second.
+
+> **Diagram:** `debounce-vs-throttle-timeline` — Same five events with 100 ms: debounce waits for quiet, throttle paces. Events at 0, 30, 60, 90 and 300 ms → debounce runs at 190 ms (value 4) and 400 ms (value 5) → throttle runs at 0 ms (1), 100 ms (4) and 300 ms (5).
 
 > **Interactive animation:** `debounce-throttle` — rendered by the page script in the HTML version.
 
@@ -4370,6 +4418,8 @@ When you hit a recurring design problem, reach for the matching tool:
 4. **Write the simple version** and run it.
 5. **Ask what can go wrong.** Empty list, `null`, a rejected promise, a double click, answers in the wrong order.
 6. **Only then make it faster**, and measure before and after.
+
+> **Diagram:** `value-event-or-time` — First ask: is this about a value, an event or time? Data changes → array methods (with `Map`, `Set` or array); a user acts → event listeners; you must wait → promises and `await`.
 
 ### What to draw for each kind of problem
 

@@ -2382,6 +2382,7 @@ groups:
 <p>When a process dies from a signal <code>N</code>, shells and Kubernetes report exit code <code>128 + N</code>: <code>SIGTERM</code> (15) becomes <code>143</code>, <code>SIGKILL</code> (9) becomes <code>137</code>, and <code>SIGSEGV</code> (11) becomes <code>139</code>. Meanwhile, <em>everything</em> in Linux — regular files, sockets, pipes, epoll instances — consumes a <strong>file descriptor (FD)</strong>. If your HTTP client leaks connections and hits <code>EMFILE: Too many open files</code>, your service stops accepting new requests even with 90% free RAM and CPU.</p>
 <div class="cs-diagram" data-cs-diagram="exit-137-two-causes"></div>
 <div class="analogy"><span class="analogy-icon">🗂️</span><div class="analogy-body"><b>Picture it — a coat-check counter with numbered tickets</b><p>Every open file or TCP socket takes one numbered ticket (file descriptor) from your process&#x27;s rack (<code>ulimit -n</code>). If you never return tickets by closing sockets, the rack runs empty and the host turns away every new guest at the door.</p></div></div>
+<div class="viz" data-viz="fd-leak"></div>
 <h3 id="17-linux-foundations-sub-1">Reading <code>/proc</code> and decoding exit codes<a class="headerlink" href="#17-linux-foundations-sub-1" title="Permanent link">#</a></h3>
 <p>Every running process exposes its live kernel state under <code>/proc/&lt;pid&gt;/</code>: <code>cmdline</code> (exact startup args), <code>environ</code> (inherited env vars), <code>fd/</code> (every open socket/file), and <code>limits</code> (soft/hard resource caps).</p>
 <pre><code data-lang="python">
@@ -2992,6 +2993,7 @@ metadata:
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/audit: restricted
 </code></pre>
+<div class="viz" data-viz="pod-security-rollout"></div>
             </div>
         </div>
         <div class="part-section is-collapsed" id="21-production-containers-questions">
@@ -3251,6 +3253,7 @@ console.log(frozen.length, &quot;of&quot;, Object.keys(needsApiServer).length, &
 </ol>
 <div class="cs-diagram" data-cs-diagram="four-controllers"></div>
 <div class="analogy"><span class="analogy-icon">🧰</span><div class="analogy-body"><b>Picture it — hiring staff for different roles</b><p><strong>Deployments</strong> are interchangeable cashiers; <strong>Jobs</strong> are a moving crew hired to finish one task and leave; <strong>CronJobs</strong> are the nightly cleaning crew; <strong>StatefulSets</strong> are assigned-desk specialists who keep their own filing cabinet; <strong>DaemonSets</strong> are one security guard posted on every floor.</p></div></div>
+<div class="viz" data-viz="statefulset-identity"></div>
 <pre><code data-lang="yaml">
 # CronJob for nightly report generation — safe concurrency &amp; history limits
 apiVersion: batch/v1
@@ -4037,6 +4040,7 @@ configMapGenerator:
       - LOG_LEVEL=info
       - ENV=production
 </code></pre>
+<div class="viz" data-viz="kustomize-build"></div>
 <pre><code data-lang="bash">
 # Preview the exact rendered YAML before applying
 kubectl kustomize overlays/prod | grep -E &quot;replicas:|image:&quot;

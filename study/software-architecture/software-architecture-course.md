@@ -6568,6 +6568,8 @@ console.log(Object.entries(plugins).map(([c, p]) => [c, p.approvals ?? 2]));  //
 4. **An event is a public interface.** Consumers you do not know depend on its fields. Treat changes like changes to a public API.
 5. **Every consumer must handle duplicates and wrong order.** Brokers usually promise "at least once", and order only within one partition or group.
 
+> **Diagram:** `broker-vs-mediator` — Shipping Fails Silently — Only a Mediator Notices That Order 42 Stopped. Broker: Orders → OrderPlaced → Payment → PaymentTaken → Shipping fails and nobody knows. Mediator: pay ✓ → ship ✗ → the mediator sees it and retries or refunds.
+
 #### Thin or Fat Events
 
 - **Thin** (ID only): "order 42 changed". Always fresh, small, private. But every consumer calls back, so you get a load peak and coupling at run time.
@@ -8135,6 +8137,8 @@ You know the styles. This topic turns them into a decision. No style wins everyw
 4. **Then compare characteristics.** Every style has a profile. Choose the one whose *weak* points hurt you least.
 5. **Combine at the borders.** Event-driven between areas and layered inside one is normal and healthy.
 
+> **Diagram:** `hybrid-styles-per-area` — One Shop, Three Styles — Each Area Gets What Its Drivers Need. Ordering → modular monolith; catalog import → pipeline; flash sale → space-based part; all three connected by events.
+
 #### Profiles in One Line
 
 - **Layered:** cheap and simple; weak in change and scale.
@@ -8449,6 +8453,8 @@ Once a system has more than one part, the hard questions begin: how big, who own
 4. **Transactions are the strongest glue.** If two things must succeed or fail together, keep them in one service.
 5. **Start coarse.** Splitting a clean service later is easy. Merging two services with separate data is painful.
 
+> **Diagram:** `granularity-split-merge` — Split the Letters, Keep SMS and Email — Weigh Both Lists. Reasons to split (change rate, load) against reasons to stay together (shared address book and templates, no transaction) → SMS + email stay one service, letter is split off.
+
 #### Questions That Bring It to the Point
 
 - "Which is more important: security of the card data, or the all-or-nothing signup?" There is no technical answer; the business must decide.
@@ -8693,6 +8699,8 @@ Code is easy to divide, data is not. Foreign keys, joins, views and transactions
 3. **Joint ownership:** two or three services write the same table. This is the hard case, with four ways out: split the table by columns, share a small data domain, delegate to one owner, or merge the services.
 4. **Readers never read the table directly.** They call the owner, keep a copy, or, as a conscious exception, share a schema.
 5. **Reasons to split a database:** too many services touched by one change, connection limits, different scaling, fault tolerance, a better-fitting database type. **Reasons to keep it:** foreign keys and transactions.
+
+> **Diagram:** `table-ownership-three-cases` — Count the Writers of a Table to Find Its Owner. One writer (order) → that service owns it; everybody writes (audit_log) → an audit owner; two writers (product) → joint, decide.
 
 #### Four Ways to Read Data You Do Not Own
 
@@ -8958,6 +8966,8 @@ A **contract** is everything that others rely on: field names, types, meaning, o
 3. **Adding an optional field is safe. Removing, renaming, changing a type or a meaning is not.** Making an optional input required is breaking too.
 4. **Expand, migrate, contract:** add the new field next to the old one, move all consumers, then remove the old field.
 5. **Consumer-driven contracts:** each consumer writes a small test: "I send this and need these fields". The provider runs all these tests in its build and knows at once whom a change would hurt.
+
+> **Diagram:** `expand-migrate-contract` — Rename total to total_cents in Three Steps — Nobody Breaks. Expand: send total and total_cents → migrate: consumers move one by one → contract: send total_cents only.
 
 #### Versioning Options
 
@@ -9234,6 +9244,8 @@ Example 1: Count the communication lines
 
   The orchestrator's lines stay the same; the others grow with each error.
 ```
+
+> **Diagram:** `workflow-lines-grow` — Add Three Failure Cases — Only Choreography Grows New Lines. Orchestration keeps 4 lines. Choreography starts with 3 and three failure cases add 5 undo messages → 8.
 
 > **Analogy** 🎬
 >
@@ -9524,6 +9536,8 @@ Example 1: The order of steps matters
   good   reserve stock -> charge card -> ship    undo: release, refund
          (easy to undo) (possible)  (impossible: last)
 ```
+
+> **Diagram:** `saga-step-order` — The Lamp Is Out of Stock — Step Order Decides What You Must Undo. Bad: charge ✓ → ship ✓ → stock ✗ → refund and recall. Good: reserve ✗ → stop, nothing to undo.
 
 > **Analogy** 🎬
 >
@@ -10093,6 +10107,8 @@ for (const [name, answers] of Object.entries(areas)) console.log(`${name}: ${sto
 4. **Sidecar or service mesh:** a helper process next to each service for *operational* things: encryption, retries, metrics.
 5. **Platform:** an internal product with self-service: pipelines, templates, databases by button. The team behind it treats developers as customers.
 
+> **Diagram:** `reuse-fix-effort` — One Security Fix, 40 Services — How the Code Is Shared Sets the Work. Copy: edit 40, deploy 40 → library: edit 1, deploy 40 → shared service: edit 1, deploy 1.
+
 #### How to Decide
 
 - **How often does it change?** Often: service or library with discipline. Rarely: copy or library.
@@ -10610,6 +10626,8 @@ An architecture decision that nobody checks is a wish. A **fitness function** is
 - Each time somebody repairs one, the limit goes down. This is called a **ratchet**.
 - After some months, the last ones are worth a planned effort.
 
+> **Diagram:** `ratchet-limit-only-falls` — A Ratchet: Old Violations Are Tolerated, New Ones Fail the Build. Limit 214: found 214 passes → found 209 passes and the limit drops to 209 → found 211 fails.
+
 ```text
 Example 1: From ADR to fitness function
 
@@ -10892,15 +10910,7 @@ Every architecture has weak spots. The question is whether you find them on pape
 - Analyse the approaches against the most important scenarios. Then collect more scenarios from all stakeholders, prioritise by vote and analyse again.
 - Results: risks, non-risks, sensitivity points and trade-off points, summarised in themes.
 
-```text
-Example 1: A utility tree (importance, difficulty: H/M/L)
-
-  utility
-    +- performance   -- search p95 < 400 ms at 5x load        (H, M)
-    +- availability  -- region fails, back within 15 minutes  (H, H) <- first
-    +- modifiability -- new payment method in 3 days          (M, L)
-    +- security      -- stolen service key: no card data      (H, H) <- first
-```
+> **Diagram:** `risk-utility-tree` — A Utility Tree Shows Which Scenarios to Analyse First. utility → quality → scenario with a number → (importance, difficulty); availability (region fails, back within 15 minutes) and security (stolen service key: no card data) are (H, H) and come first; performance (search p95 < 400 ms at 5x load) is (H, M); modifiability (new payment method in 3 days) is (M, L).
 
 > **Analogy** 🎬
 >
@@ -11177,17 +11187,7 @@ Example 1: A debt list that a manager understands
 
 Martin Fowler sorts debt with two questions: *was it on purpose?* and *was it careful?*
 
-```text
-Example 2: The debt quadrant
-
-                 careless                         careful
-  on purpose     "No time for design."            "We ship now and repair it in May."
-  by accident    "What is a layer?"               "Now we know how it should have been."
-
-  careful + on purpose    plan the repayment, keep the date
-  careful + by accident   normal: you learn while you build
-  careless                training and reviews, or it will come again
-```
+> **Diagram:** `debt-quadrant` — Sort Debt With Two Questions: On Purpose? Careful?. on purpose and careful ("We ship now, repair in May") → plan the repayment; by accident and careful ("Now we know how to do it") → normal learning; careless, on purpose ("No time for design") or by accident ("What is a layer?") → training and reviews.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -11698,15 +11698,7 @@ Splitting code takes weeks. Splitting data takes months. That is why most failed
 - **Switch:** read from the new one. Keep writing to both for a while, so that you can go back.
 - **Remove:** stop writing to the old one, later delete it.
 
-```text
-Example 1: Where are you in the move?
-
-  phase       writes      reads   truth   way back
-  start       old         old     old     -
-  expand      old + new   old     old     easy
-  switch      old + new   new     new     easy
-  remove      new         new     new     hard: wait before you do this
-```
+> **Diagram:** `table-move-phases` — Move a Table in Phases, So There Is Always a Way Back. start (write old, read old) → expand (write old + new, read old, easy way back) → backfill and verify → switch (write both, read new, easy way back) → remove (write and read new only, hard way back).
 
 > **Analogy** 🎬
 >
@@ -11941,15 +11933,7 @@ Object.keys(domains)
 - Draw the teams into the container diagram. A box with two teams is a problem; a box without a team is a bigger one.
 - Change the organisation and the code **together, in small steps**. A new organisation chart does not repair an old system in one night.
 
-```text
-Example 1: The same feature, two organisations
-
-  layers    UI team (wait 5 d) -> API team (wait 8 d) -> DB team (wait 4 d)
-            2 days of work, 19 days until it is live
-
-  streams   checkout team: UI + API + table
-            2 days of work, 3 days until it is live
-```
+> **Diagram:** `conway-handovers` — Same 2 Days of Work: Team Borders Decide When It Is Live. layer teams: wait UI 5 d → wait API 8 d → wait DB 4 d → 2 d of work = 19 days (11% work); checkout team owning UI, API and table: 1 d wait → 2 d of work = 3 days (67% work).
 
 > **Analogy** 🎬
 >
@@ -12186,6 +12170,8 @@ Good documentation answers the questions that the code cannot answer: *why is it
 4. **Generate what can be generated:** module dependencies, API descriptions, deployment pictures. Write by hand only the reasons.
 5. **Documentation is part of "finished".** If a change makes a page wrong, the page belongs in the same commit.
 6. **Delete.** An outdated page is worse than none, because people believe it.
+
+> **Diagram:** `arc42-three-views` — One Picture Cannot Answer Three Questions. building blocks: web → orders → billing and stock; runtime: web → orders, then orders → billing, then orders → stock; deployment: app server (web, orders) → database server.
 
 #### The Minimum for a Service
 
@@ -12444,6 +12430,8 @@ The hardest part of architecture is not technical. An architect has a lot of res
 4. **Stay hands-on:** reviews, prototypes, fixing bugs. Avoid work on the critical path, or everybody waits for you.
 5. **Ride the elevator** (Gregor Hohpe): talk with management about risk and options, with developers about code, and carry the meaning in both directions.
 6. **T-shaped, then broad:** for architects, knowing that five solutions *exist* is worth more than knowing one by heart.
+
+> **Diagram:** `advice-process-flow` — The Advice Process: Ask, Listen, Then Decide Yourself. anyone who needs a decision → asks affected people and experts → listens to their advice (no duty to obey) → decides → writes an ADR.
 
 #### Negotiating Without Winning
 
@@ -15198,14 +15186,7 @@ One hour each. The crux is the point on which good solutions differ from average
 
 #### From a Sentence to Its Type
 
-```text
-Example 2: From sentence to type
-
-  "Marketing waits 3 weeks for each change"        type 2  -> measure waiting
-  "At 18:00 checkout times out"                    type 3  -> narrowest point
-  "Warehouse and shop show different stock"        type 4  -> who owns it?
-  "Customer X needs an extra field, Y as well"     type 6  -> what varies?
-```
+> **Diagram:** `sentence-to-type` — A Complaint Names the Problem Type and the First Move. "Marketing waits 3 weeks" → type 2 → measure the waiting; "At 18:00 checkout times out" → type 3 → find the narrowest point; "Shop and stock disagree" → type 4 → ask who owns the data; "X needs a field, Y too" → type 6 → ask what varies.
 
 ```python
 # A tiny classifier: signals lead to the first question, not to the solution.
@@ -15274,10 +15255,7 @@ Experienced architects do not know more facts, they have better pictures. For ea
 2. **Must stay true:** the ink stays inside one box for a normal change.
 3. **What changes the picture:** a shared table. It connects boxes without a visible arrow.
 
-```text
-  before:  [ui]<-[logic]<-[table]     after:  [orders*]  [billing]  [stock]
-            *       *        *                  ink stays here
-```
+> **Diagram:** `ink-drop-change` — Ink Drop: A Good Change Stays Inside One Box. cut by layer: changing the orders field colours ui, logic and table; cut by business area: the change stays inside the orders box, billing and stock are untouched.
 
 #### 2. Rings: "Who May Know Whom?"
 
@@ -15303,10 +15281,7 @@ Experienced architects do not know more facts, they have better pictures. For ea
 2. **Must stay true:** the chain is as fast as its slowest and as available as the product of all.
 3. **What changes the picture:** a queue. It cuts the chain in two.
 
-```text
-  A --waits--> B --waits--> C        rate = min, availability = product
-  A --> [queue] --> B                A no longer waits; B may be down
-```
+> **Diagram:** `waiting-line-queue` — Waiting Line: A Queue Cuts the Chain in Two. A waits for B waits for C, so if C is down the whole chain fails; A → queue → B: A no longer waits and B may be down and catch up later.
 
 #### 6. Owner Map: "Who Writes What?"
 
@@ -15374,6 +15349,10 @@ Collected from the previous topics: numbers for quick estimates, the most freque
 10. **Payback time under six months:** do it. Over two years: only for a good reason.
 11. **Three uses before you share** something.
 12. **An experiment of one day** beats a discussion of one week.
+
+> **Diagram:** `utilisation-slowdown` — Above 80% Busy, Waiting Time Explodes. total time = 1 / (1 - utilisation): 50% busy → 2x, 70% → 3.3x, 80% → 5x, 90% → 10x, 95% → 20x the pure working time.
+
+> **Interactive animation:** `sa-utilisation-climb`
 
 #### Twelve Classic Pitfalls and Their Fixes
 

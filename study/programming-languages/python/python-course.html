@@ -4729,6 +4729,8 @@ print(sorted(rows, key=itemgetter(&quot;score&quot;), reverse=True))
 
 <div class="cs-diagram" data-cs-diagram="map-filter-reduce-flow"></div>
 
+<div class="viz" data-viz="lazy-map-filter"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>operator.itemgetter</code>/<code>attrgetter</code> run in C</b> Faster than Python <code>lambda</code> callbacks in <code>sorted()</code>, <code>min()</code>, <code>max()</code>, and <code>itertools.groupby()</code>.</li>
     <li class="is-bad"><b>Weakness — <code>reduce</code> hurts readability for simple aggregates</b> Always prefer <code>sum()</code>, <code>any()</code>, <code>all()</code>, <code>min()</code>, <code>max()</code>, or <code>math.prod()</code> over <code>reduce()</code>.</li>
@@ -5262,6 +5264,8 @@ print(re.findall(r&quot;\d+(?=px)&quot;, &quot;width: 120px; height: 48px; margi
 print(re.sub(r&quot;\d+&quot;, lambda m: str(int(m.group()) * 2), &quot;a1 b20&quot;))   # a2 b40
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="greedy-vs-lazy-span"></div>
+
 <h3 id="32-regular-expressions-edge-case-catastrophic-backtracking-redos">Edge case: catastrophic backtracking (ReDoS)<a class="headerlink" href="#32-regular-expressions-edge-case-catastrophic-backtracking-redos" title="Permanent link">#</a></h3>
 
 <p>Nested quantifiers like <code>r&quot;(a+)+b&quot;</code> on <code>&quot;aaaaaaaaaaaaaaaaaaaaaaaa!&quot;</code> explore <code>2^n</code> backtracking paths, freezing your Python process on a 30-character string! Avoid nested ambiguous quantifiers (<code>(a+)+</code>, <code>(.*a){20}</code>) and prefer negated character classes (<code>[^&quot;]+</code>) over <code>.*?</code>.</p>
@@ -5407,6 +5411,8 @@ print(deadline == parsed)                  # True
 # Edge case: comparing naive and aware datetimes raises TypeError
 datetime(2026, 12, 8, 12, 0) &lt; utc_dt   # TypeError: can&#x27;t compare offset-naive and offset-aware datetimes
 </code></pre>
+
+<div class="cs-diagram" data-cs-diagram="utc-store-local-show"></div>
 
 <h3 id="33-datetime-measuring-elapsed-time-time-perf-counter-vs-time-time">Measuring elapsed time: <code>time.perf_counter()</code> vs <code>time.time()</code><a class="headerlink" href="#33-datetime-measuring-elapsed-time-time-perf-counter-vs-time-time" title="Permanent link">#</a></h3>
 
@@ -5571,6 +5577,8 @@ print(log_stream.getvalue().strip())               # INFO orders.service: Proces
 <h3 id="34-files-serialization-logging-edge-case-pickle-is-a-remote-code-execution-vector">Edge case: <code>pickle</code> is a remote code execution vector<a class="headerlink" href="#34-files-serialization-logging-edge-case-pickle-is-a-remote-code-execution-vector" title="Permanent link">#</a></h3>
 
 <p><code>pickle</code> serializes arbitrary Python objects by emitting stack-machine opcodes that call arbitrary Python callables during <code>pickle.loads()</code>. <strong>Unpickling untrusted bytes executes arbitrary code on your machine.</strong> Use <code>json</code> (or <code>msgpack</code>/<code>protobuf</code>) for any data crossing a trust boundary.</p>
+
+<div class="cs-diagram" data-cs-diagram="json-vs-pickle-loads"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Lazy formatting in <code>logging</code></b> Writing <code>logger.debug(&quot;User %s&quot;, user)</code> skips string formatting entirely when <code>DEBUG</code> is disabled, unlike <code>logger.debug(f&quot;User {user}&quot;)</code>.</li>
@@ -5839,6 +5847,8 @@ async def main():
 asyncio.run(main())
 </code></pre>
 
+<div class="cs-diagram" data-cs-diagram="gather-overlapping-waits"></div>
+
 <h3 id="35-asyncio-edge-case-forgetting-await-or-blocking-the-loop">Edge case: forgetting <code>await</code> or blocking the loop<a class="headerlink" href="#35-asyncio-edge-case-forgetting-await-or-blocking-the-loop" title="Permanent link">#</a></h3>
 
 <ol>
@@ -6062,6 +6072,8 @@ print(results, counter)   # [100, 100, 100, 100] 400
     <li><strong><code>ProcessPoolExecutor</code>:</strong> Pure-Python CPU-bound work (parsing, image/data crunching, simulations) — remember to guard entry with <code>if __name__ == &quot;__main__&quot;:</code> and keep inter-process payloads small (they are pickled!).</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="pick-concurrency-model"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>concurrent.futures</code> unifies threads and processes</b> Switching from threads to processes is often a one-line class swap.</li>
     <li class="is-bad"><b>Weakness — Race conditions and pickling overhead</b> Even with the GIL, compound operations like <code>counter += 1</code> are <strong>not atomic</strong> (read → add → write can interleave across threads) — always guard shared mutable state with a <code>threading.Lock</code> or communicate via <code>queue.Queue</code>.</li>
@@ -6251,6 +6263,10 @@ pytest                    # run test suite
     <li>Extract shared types/models into a leaf module (<code>models.py</code>) that neither depends on the other.</li>
     <li>For type-only references, guard imports with <code>if TYPE_CHECKING:</code> (runs only for <code>mypy</code>/<code>pyright</code>, skipped at runtime).</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="circular-import-leaf"></div>
+
+<div class="viz" data-viz="circular-import"></div>
 
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>src/</code> layout + editable install prevents accidental local-import bugs</b> Putting package code in <code>src/mypkg/</code> ensures tests always test the <em>installed</em> package rather than accidentally importing from the working directory.</li>
@@ -6451,6 +6467,8 @@ def test_invalid_raises():
     <li><strong>Mock where it is <em>looked up</em>, not where it is <em>defined</em>:</strong> If <code>app.py</code> does <code>from requests import get</code>, patch <code>&quot;app.get&quot;</code>, not <code>&quot;requests.get&quot;</code>.</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="patch-where-looked-up"></div>
+
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Parametrized tests catch edge cases without copy-paste</b> Testing <code>0</code>, negative numbers, empty lists, and Unicode takes 4 tuple rows instead of 4 test functions.</li>
     <li class="is-bad"><b>Weakness — Over-mocking couples tests to implementation details</b> Prefer dependency injection and thin fakes over mocking 6 private methods.</li>
@@ -6647,6 +6665,10 @@ print(timeout)   # 30
     <li><strong>Only then</strong> use NumPy, several processes, or a compiled extension.</li>
 </ol>
 
+<div class="cs-diagram" data-cs-diagram="scan-in-loop-vs-set"></div>
+
+<div class="viz" data-viz="list-vs-set-loop"></div>
+
 <h3 id="39-pythonic-idioms-common-myths">Common myths<a class="headerlink" href="#39-pythonic-idioms-common-myths" title="Permanent link">#</a></h3>
 
 <ol>
@@ -6837,6 +6859,10 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
     <li><strong>Check the edges.</strong> Empty, one item, duplicates, negative numbers, <code>None</code>, and very large input.</li>
     <li><strong>Clean up.</strong> Good names, small functions, and a test for each bug you met.</li>
 </ol>
+
+<div class="cs-diagram" data-cs-diagram="pick-data-structure"></div>
+
+<div class="viz" data-viz="solve-first-repeat"></div>
 
 <h3 id="41-decision-playbook-what-to-draw-for-each-kind-of-problem">What to draw for each kind of problem<a class="headerlink" href="#41-decision-playbook-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h3>
 

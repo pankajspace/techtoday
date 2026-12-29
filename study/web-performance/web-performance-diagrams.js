@@ -427,6 +427,229 @@
             return row(20, "CSR", 1240, 1240, "1240") + row(64, "SSR", 300, 1200, "1200") + row(108, "SSG", 90, 990, "990") + row(152, "SSG + islands", 90, 180, "180: usable") +
                 axis(X, f, 196, [0, 200, 400, 600, 800, 1000, 1200], " ms") + note(X, 234, "grey: nothing to see", "") + note(X + 190, 234, "red: looks finished, but is dead", "r");
         }, "The place of rendering decides the grey part, the amount of JavaScript decides the red one", "p"),
+
+        "v8-hidden-class-history": diagram("Same Properties, Different History — a Different Hidden Class", 344, () => {
+            const row = (y, code, s1, s2, map, who, k) =>
+                card2(24, y, 176, 44, code, who, k) + arr(204, y + 22, 244, y + 22, k) +
+                card(248, y, 130, 44, s1, k, 11) + (s2 ? arr(382, y + 22, 422, y + 22, k) + card(426, y, 130, 44, s2, k, 11) : seg(382, y + 22, 560, y + 22, k)) +
+                arr(560, y + 22, 588, y + 22, k) + pill(592, y + 6, 104, 32, map, k, 11);
+            return note(24, 20, "code", "") + note(248, 20, "what the engine sees, step by step", "") + note(592, 20, "hidden class", "") +
+                row(32, "{ x: 1, y: 2 }", "has x, then y", "", "plan 1", "a and b", "g") +
+                row(88, "{ y: 2, x: 1 }", "has y, then x", "", "plan 2", "c: other order", "a") +
+                row(144, "{ x: 1 }; d.y = 2", "starts with x", "gets y later", "plan 3", "d: added later", "a") +
+                row(200, "delete e.x", "had x and y", "x removed", "plan 4", "e: after delete", "r") +
+                mid(360, 272, "one place in the code that only sees plan 1 reads x in a single step", "g", 11);
+        }, "Create objects completely and in the same order; then they share one plan", "g"),
+
+        "worker-copy-vs-transfer": diagram("postMessage Copies the Bytes — Transfer Hands Them Over", 290, () => {
+            const side = (x, title, k, after, afterK, recv, label, foot) =>
+                panel(x, 14, 334, 218, title, k) +
+                mid(x + 66, 64, "main thread", "", 10) + mid(x + 268, 64, "worker", "", 10) +
+                card2(x + 14, 74, 104, 48, "image", "8,000,000 bytes", "b") + arr(x + 122, 98, x + 212, 98, k) + mid(x + 167, 90, label, k, 10) +
+                mid(x + 66, 140, "after sending", "", 9.6) +
+                card2(x + 14, 148, 104, 48, "sender", after, afterK) + card2(x + 216, 148, 104, 48, "receiver", recv, "g") +
+                card2(x + 216, 74, 104, 48, "message", "arrives", k) + arr(x + 268, 126, x + 268, 144, k) +
+                mid(x + 167, 218, foot, k, 10.2);
+            return side(18, "COPY (structured clone)", "a", "8,000,000 bytes", "a", "8,000,000 bytes", "copy", "two copies: costs time on both sides") +
+                side(368, "TRANSFER [image.buffer]", "g", "0 bytes: lost", "s", "8,000,000 bytes", "hand over", "one copy of the data, new owner");
+        }, "Transfer large buffers; the sender must not need them any more", "g"),
+
+        "cls-session-windows": diagram("CLS Is the Worst Window, Not the Sum of All Shifts", 300, () => {
+            const shift = (x, t, v, k) => box(x, 150 - v * 1400, 34, v * 1400, k, 3) + mid(x + 17, 142 - v * 1400, v.toFixed(2), k, 10.6) + mid(x + 17, 168, t + " s", "", 10);
+            const win = (x, w, name, sum, k) => box(x, 180, w, 46, k, 9) + mid(x + w / 2, 199, name, "w", 11) + mid(x + w / 2, 216, sum, k, 10.4);
+            return seg(30, 150, 690, 150, "s") +
+                shift(62, "0.4", 0.02, "r") + shift(112, "0.9", 0.05, "r") + shift(162, "1.5", 0.03, "r") +
+                shift(352, "7.0", 0.04, "b") + shift(538, "20.0", 0.06, "b") + shift(588, "20.6", 0.02, "b") +
+                mid(279, 128, "gap 5.5 s", "", 10) + mid(279, 143, "over 1 s: new window", "", 9.6) +
+                mid(462, 128, "gap 13 s", "", 10) + mid(462, 143, "new window", "", 9.6) +
+                win(54, 150, "window 1", "sum 0.10: the worst", "r") + win(314, 110, "window 2", "sum 0.04", "b") + win(525, 110, "window 3", "sum 0.08", "b") +
+                mid(360, 246, "added up: 0.22 — but the page reports CLS = 0.10", "a", 11);
+        }, "A window goes on while gaps stay under 1 s, and lasts 5 s at most", "a"),
+
+        "rum-measure-to-report": diagram("One Measurement — Collect, Send When Hidden, Report p75", 314, () => {
+            return panel(18, 14, 236, 226, "BROWSER", "b") + panel(296, 14, 180, 226, "YOUR SERVER", "p") + panel(518, 14, 184, 226, "REPORT", "g") +
+                card2(36, 58, 200, 42, "PerformanceObserver", "gets each entry", "b") + arr(136, 104, 136, 120, "b") +
+                box(36, 124, 200, 98, "a", 9) + mid(136, 144, "queue: newest value wins", "a", 10) +
+                mid(136, 166, "LCP 1900 -> 2300 ms", "w", 11) + mid(136, 186, "INP 180 ms", "w", 11) + mid(136, 206, "CLS 0.05", "w", 11) +
+                arr(258, 173, 308, 173, "a") + mid(276, 161, "send", "a", 9.6) + mid(276, 192, "once", "a", 9.6) +
+                card2(312, 70, 148, 44, "check", "reject bad data", "p") + arr(386, 118, 386, 132, "p") +
+                card2(312, 136, 148, 44, "shorten", "page type only", "p") + arr(386, 184, 386, 198, "p") +
+                card(312, 202, 148, 28, "store", "p", 11) +
+                arr(464, 216, 532, 216, "p") +
+                mid(610, 68, "p75 by:", "w", 11.4) +
+                pill(542, 80, 136, 28, "page type", "g") + pill(542, 114, 136, 28, "device", "g") + pill(542, 148, 136, 28, "country", "g") + pill(542, 182, 136, 28, "release", "g") +
+                mid(360, 260, "send = navigator.sendBeacon(\"/rum\", body), on visibilitychange to hidden", "a", 10.4);
+        }, "Send when the page is hidden: values change until then, and unload is not reliable", "a"),
+
+        "flame-chart-self-time": diagram("Width Is Total Time — What Is Left Uncovered Is Self Time", 300, () => {
+            const X = 60, f = 6;
+            return note(X, 22, "onClick: total 100 ms, self 5 ms", "b", "start", 11) +
+                bar(X, f, 0, 100, 32, "onClick 100", "b", 34, 11.4) +
+                bar(X, f, 0, 30, 70, "filter 30", "b", 34, 11.4) + bar(X, f, 30, 95, 70, "render 65", "a", 34, 11.4) +
+                bar(X, f, 30, 70, 108, "createRow 40", "r", 34, 11.4) +
+                seg(X + 70 * f, 122, X + 95 * f, 122, "a", "4 3") + mid(X + 82.5 * f, 138, "render self 25", "a", 10.4) +
+                mid(X + 50 * f, 160, "createRow: total 40, self 40 — the real work", "r", 11) +
+                axis(X, f, 180, [0, 25, 50, 75, 100], " ms") +
+                mid(360, 226, "total: saved if it is never called — self: where the processor really works", "", 10.6);
+        }, "Start at the wide bar, then go down until the self time is large", "a"),
+
+        "soft-nav-three-conditions": diagram("A Soft Navigation Needs All Three, From One Interaction", 310, () => {
+            const step = (x, n, sub) => card2(x, 56, 140, 58, n, sub, "p");
+            const no = (x, a, b) => arr(x + 70, 118, x + 70, 164, "r", "5 4") + note(x + 78, 144, "no", "r") + card2(x - 4, 168, 148, 56, a, b, "r");
+            return mid(108, 36, "1. interaction?", "p") + mid(304, 36, "2. new URL?", "p") + mid(500, 36, "3. new paint?", "p") +
+                step(38, "click or key", "by the visitor") + arr(182, 85, 230, 85, "g") + mid(206, 75, "yes", "g", 10) +
+                step(234, "URL changes", "pushState etc.") + arr(378, 85, 426, 85, "g") + mid(402, 75, "yes", "g", 10) +
+                step(430, "content shows", "from this click") + arr(574, 85, 602, 85, "g") + card2(606, 56, 96, 58, "soft", "navigation", "g") +
+                no(38, "redirect by timer", "nobody did anything") + no(234, "dialog opens", "same URL") + no(430, "URL only", "nothing painted") +
+                mid(360, 250, "each red case is not counted", "r", 11);
+        }, "User action + URL change + visible paint: only then Chrome reports a soft navigation", "g"),
+
+        "barrel-vs-direct-import": diagram("One Button Through a Barrel Can Pull In Everything", 300, () => {
+            return panel(18, 14, 440, 228, "import { Button } from \"./components\"", "r") +
+                card2(34, 108, 112, 50, "index.js", "barrel, 40 files", "a") +
+                arr(150, 120, 186, 76, "r") + arr(150, 133, 186, 133, "g") + arr(150, 146, 186, 190, "r") +
+                card(190, 58, 104, 34, "table.js", "r") + card(190, 116, 104, 34, "button.js", "g") + card(190, 174, 104, 34, "chart.js", "r") +
+                arr(298, 191, 326, 191, "r") + card2(330, 166, 112, 50, "chart library", "180 KB", "r") +
+                mid(382, 130, "wanted: 1", "g") + mid(382, 80, "not wanted", "r") +
+                panel(476, 14, 226, 228, "from \"./components/button\"", "g") +
+                card(524, 108, 130, 50, "button.js", "g", 12) + mid(589, 190, "nothing else", "g", 11) + mid(589, 208, "is read", "g", 11);
+        }, "In development always; in the build if the other files have side effects", "r"),
+
+        "react-move-state-down": diagram("5 Clicks — Where the State Lives Decides What Renders", 310, () => {
+            const side = (x, title, k) => panel(x, 14, 334, 228, title, k);
+            return side(18, "PageBefore: state in the page", "r") +
+                card2(115, 56, 140, 46, "Page", "state: open", "r") + arr(160, 106, 110, 150, "r") + arr(210, 106, 260, 150, "r") +
+                card2(40, 154, 130, 46, "button", "uses open", "a") + card2(200, 154, 130, 46, "SlowList", "rendered 6 times", "r") +
+                mid(185, 226, "1 first + 5 clicks", "r") +
+                side(368, "PageAfter: state in Menu", "g") +
+                card2(465, 56, 140, 46, "Page", "no state", "s") + arr(510, 106, 460, 150, "s") + arr(560, 106, 610, 150, "s") +
+                card2(390, 154, 130, 46, "Menu", "state: open", "a") + card2(550, 154, 130, 46, "SlowList", "rendered once", "g") +
+                mid(535, 226, "clicks render only Menu", "g");
+        }, "Keep state next to the code that uses it, before you reach for memo", "g"),
+
+        "third-party-load-levels": diagram("Four Levels of Loading — Push Every Script as Far Down as You Can", 310, () => {
+            const row = (y, level, what, x, k) => note(20, y + 22, level, k, "start", 11) + box(x, y, 702 - x, 36, k, 7) + mid((x + 702) / 2, y + 22, what, "w", 10.6);
+            return note(190, 24, "page starts", "") + note(702, 24, "time ->", "", "end") + seg(190, 32, 702, 32, "s") +
+                row(44, "1. before content", "almost nothing: page is useless without it", 190, "r") +
+                row(90, "2. async / defer", "analytics, error reports", 270, "a") +
+                row(136, "3. when idle", "chat, surveys, ads below the first screen", 370, "b") +
+                row(182, "4. on interaction", "video, map, comments (facade)", 480, "g") +
+                mid(360, 244, "level 4 costs nothing until somebody clicks", "g", 11);
+        }, "Nobody loads before the content; a script that nobody uses gets removed", "g"),
+
+        "data-waterfall-vs-parallel": diagram("Three Levels, RTT 100 ms — Order Decides the Waiting", 310, () => {
+            const X = 190, f = 1.4;
+            return note(20, 38, "waterfall", "r", "start", 11.6) + bar(X, f, 0, 100, 20, "user", "r") + bar(X, f, 100, 200, 20, "orders", "r") + bar(X, f, 200, 300, 20, "details", "r") + note(X + 300 * f + 10, 38, "300 ms", "r") +
+                note(20, 82, "parallel", "a", "start", 11.6) + bar(X, f, 0, 100, 64, "user", "a") + bar(X, f, 0, 100, 94, "orders", "a") + bar(X, f, 0, 100, 124, "details", "a") + note(X + 100 * f + 10, 112, "100 ms, only if all IDs are known", "a") +
+                note(20, 180, "one request", "g", "start", 11.6) + bar(X, f, 0, 100, 162, "page-data", "g") + note(X + 100 * f + 10, 180, "100 ms, joined on the server", "g") +
+                axis(X, f, 206, [0, 100, 200, 300], " ms") + mid(360, 244, "server thinking time comes on top of each bar", "");
+        }, "Count the round trips that happen one after the other, then remove them", "a"),
+
+    /* ---- advanced topics 44-51 */
+    "abr-quality-per-piece": diagram("Adaptive Bitrate — Each Video Piece Gets the Quality the Network Can Carry", 280, () => {
+        const net = [4, 8, 8, 2, 2], buf = [0, 8, 14, 10, 3], pick = [2, 0, 0, 2, 2], X = 140, w = 108;
+        const row = ["1080p", "720p", "480p"];
+        return note(20, 38, "piece") + note(20, 62, "network") + row.map((r, i) => note(20, 96 + i * 36, r, "w", "start", 11)).join("") + note(20, 208, "buffer") +
+            net.map((n, i) => {
+                const x = X + i * w, weak = n < 4;
+                return mid(x + 46, 38, i + 1, "w") + mid(x + 46, 62, n + " Mbit/s", weak ? "r" : "g") +
+                    row.map((r, j) => pick[i] === j ? card(x, 78 + j * 36, 92, 28, r, weak ? "a" : "g") : card(x, 78 + j * 36, 92, 28, "·", "s")).join("") +
+                    mid(x + 46, 208, buf[i] + " s", buf[i] === 3 ? "r" : "b");
+            }).join("") + mid(X + 3 * w + 46, 224, "tunnel: the buffer bridges it", "a", 9.6);
+    }, "Begin low, go up while the buffer fills, drop fast when the network gets worse", "a"),
+
+    "progressive-enhancement-layers": diagram("Progressive Enhancement — Every Layer Works Without the One Above It", 290, () => {
+        const layer = (y, name, what, when, k) => box(110, y, 400, 48, k, 8) + txt(126, y + 21, name, P[k][0], 11.6, "start") + note(126, y + 38, what, "w") + note(496, y + 29, when, k, "end");
+        return layer(24, "3. JavaScript", "suggestions while typing, result without reload", "optional", "a") +
+            layer(82, "2. CSS", "looks good, large buttons", "optional", "b") +
+            layer(140, "1. HTML", '<form action="/search"> + input + button', "always works", "g") +
+            note(528, 45, "fails or too slow?", "r") + note(528, 61, "search still works", "r") +
+            curve("M 616 74 C 616 140 570 164 518 164", "r", "5 4") +
+            mid(310, 218, "build from the bottom up  ·  the visitor still finds shoes with layer 1 alone", "");
+    }, "The core task must work with HTML; everything above it is a bonus", "g"),
+
+    "budget-three-nets": diagram("Three Nets — Quick and Exact First, Slow and True Last", 270, () => {
+        const net = (x, when, what, speed, act, k) => panel(x, 46, 204, 160, when, k) + mid(x + 102, 101, what[0], "w", 11) + mid(x + 102, 117, what[1], "w", 11) +
+            mid(x + 102, 146, speed, "") + pill(x + 14, 164, 176, 28, act, k);
+        return note(18, 28, "a change travels this way ->", "") + note(702, 28, "later = closer to the truth", "", "end") +
+            net(18, "COMMIT", ["lint rules,", "bundle size"], "seconds, exact", "blocks", "g") +
+            net(258, "PULL REQUEST", ["Lighthouse,", "5 runs, median"], "minutes, noisy", "warns or blocks", "a") +
+            net(498, "PRODUCTION", ["p75 of your own", "visitors, hourly"], "hours, true", "wakes somebody up", "r") +
+            arr(224, 126, 254, 126, "a") + arr(464, 126, 494, 126, "a");
+    }, "Block on exact numbers; use noisy and late numbers to warn and to alarm", "b"),
+
+    "ab-test-slowdown": diagram("Slow One Group by 200 ms — Chance Makes Speed the Only Difference", 330, () => {
+        return card2(260, 16, 200, 46, "400 000 visits", "split by chance", "p") +
+            arr(310, 66, 210, 100, "a") + arr(410, 66, 510, 100, "a") +
+            card2(90, 104, 220, 52, "normal", "200 000 visits, 4 800 orders", "b") +
+            card2(410, 104, 220, 52, "+200 ms", "200 000 visits, 4 610 orders", "r") +
+            arr(200, 160, 200, 180, "b") + arr(520, 160, 520, 180, "r") +
+            pill(140, 184, 120, 28, "2.400%", "b", 12) + pill(460, 184, 120, 28, "2.305%", "r", 12) +
+            arr(264, 204, 292, 224, "a") + arr(456, 204, 428, 224, "a") +
+            card2(266, 228, 188, 46, "0.095 points", "what 200 ms cost", "a") +
+            arr(458, 251, 500, 251, "g") + card2(504, 228, 198, 46, "22 800 orders", "a year, at 24M visits", "g") +
+            note(18, 248, "both groups are equal") + note(18, 264, "in everything else");
+    }, "Correlation hints; only a random split proves that speed changes what people do", "a"),
+
+    "case-study-waterfall": diagram("Product Page: the Photo Waits 2.7 s Before It Even Starts to Load", 340, () => {
+        const X = 130, f = 0.094;
+        const row = (y, name, from, to, label, k) => note(20, y + 15, name, "w") + bar(X, f, from, to, y, label, k, 22, 9.6);
+        return row(20, "HTML (TTFB)", 0, 1400, "1400 ms", "p") +
+            row(48, "CSS", 1400, 1800, "css", "b") +
+            row(76, "vendor.js", 1400, 2300, "900 ms", "b") +
+            row(104, "tag manager", 1400, 3000, "in the head", "r") +
+            row(132, "run JS", 3000, 3600, "run", "p") +
+            row(160, "API call", 3600, 4100, "500 ms", "b") +
+            row(188, "photo", 4100, 5100, "1.1 MB JPEG", "a") +
+            note(X + 5200 * f + 8, 203, "LCP 5.2 s", "r", "start", 11.4) +
+            seg(X + 5200 * f, 188, X + 5200 * f, 232, "r", "4 3") +
+            bar(X, f, 0, 1400, 222, "TTFB 1400", "p", 22, 9.6) + bar(X, f, 1400, 4100, 222, "load delay 2700: photo not known yet", "r", 22, 9.6) +
+            bar(X, f, 4100, 5100, 222, "load 1000", "a", 22, 9.6) + note(X + 5200 * f + 8, 237, "+ render 100", "") +
+            axis(X, f, 256, [0, 1000, 2000, 3000, 4000, 5000], " ms");
+    }, "Fix the largest avoidable part first: here the load delay, not the image size", "r"),
+
+    "problem-type-ladder": diagram("Check in Order — the First Number Over Its Limit Names the Type", 350, () => {
+        const rows = [["TTFB > 800 ?", "300: no", "1: starts late", "s"], ["FCP - TTFB > 1000 ?", "600: no", "2: nothing visible", "s"],
+            ["LCP > 2500 ?", "3900: yes", "3: main content last", "g"], ["INP > 200 ?", "skipped", "4: does not react", "s"], ["CLS > 0.1 ?", "skipped", "5: it jumps", "s"]];
+        return note(20, 24, "page: TTFB 300, FCP 900, LCP 3900", "a", "start", 11) + rows.map(([q, a, t, k], i) => {
+            const y = 40 + i * 52, on = i < 3;
+            return card(170, y, 190, 34, q, on ? "a" : "s", 11) + note(372, y + 13, a, on ? "a" : "") +
+                arr(366, y + 20, 456, y + 20, k === "g" ? "g" : "s", k === "g" ? "" : "4 3") + card(460, y, 190, 34, t, k, 11) +
+                (i < 4 ? arr(265, y + 37, 265, y + 49, i < 2 ? "a" : "s") : "");
+        }).join("");
+    }, "Types 6-8 (stutter, slower over time, only some people) need other data", "b"),
+
+    "single-lane-tap-waits": diagram("The Single Lane — a Tap Waits Until the Long Task Is Over", 230, () => {
+        return note(20, 98, "main thread", "w") + card(120, 78, 90, 34, "parse", "b") + card(216, 78, 250, 34, "long task", "r") +
+            card(472, 78, 110, 34, "click handler", "g", 11) + card(588, 78, 90, 34, "paint", "g") +
+            mid(290, 26, "the finger taps here", "a") + arr(290, 34, 290, 74, "a") +
+            seg(290, 130, 472, 130, "r") + seg(290, 122, 290, 138, "r") + seg(472, 122, 472, 138, "r") +
+            mid(381, 152, "the tap waits", "r") + arr(120, 172, 678, 172, "s") + note(678, 164, "time", "", "end");
+    }, "Only one block at a time, and nobody can interrupt it", "a"),
+
+    "warehouse-chain-first-copy": diagram("Chain of Warehouses — You Wait Only as Far as the First Copy", 230, () => {
+        const stop = [["browser", "0 ms", "no copy", "a"], ["edge", "20 ms", "has a copy", "g"], ["shield", "60 ms", "not asked", "s"], ["server", "200 ms", "not asked", "s"], ["database", "...", "not asked", "s"]];
+        return stop.map(([n, t, s, k], i) => card2(18 + i * 143, 72, 112, 50, n, t, k) + mid(74 + i * 143, 142, s, k === "s" ? "" : k) +
+            (i ? arr(134 + (i - 1) * 143, 97, 157 + (i - 1) * 143, 97, i === 1 ? "a" : "s", i === 1 ? "" : "4 3") : "")).join("") +
+            curve("M 217 68 C 217 24 74 24 74 66", "g") + mid(146, 24, "answer after 20 ms", "g");
+    }, "Every cache has a key and a lifetime; a nearer copy makes the visit faster", "g"),
+
+    "two-clocks-dead-buttons": diagram("The Two Clocks — Visible Comes First, Usable Comes Later", 220, () => {
+        return note(20, 52, "visible", "b", "start", 11.6) + box(120, 36, 130, 26, "s", 4) + mid(185, 53, "blank") + box(250, 36, 440, 26, "b", 4) + mid(470, 53, "page is on the screen", "w") +
+            note(20, 100, "usable", "g", "start", 11.6) + box(120, 84, 370, 26, "s", 4) + mid(305, 101, "not ready") + box(490, 84, 200, 26, "g", 4) + mid(590, 101, "buttons work", "w") +
+            seg(250, 28, 250, 132, "r", "4 3") + seg(490, 28, 490, 132, "r", "4 3") + seg(250, 130, 490, 130, "r") +
+            mid(370, 152, "dead buttons: it looks ready but does not react", "r", 11);
+    }, "The distance between the two lines is the time in which the page lies", "r"),
+
+    "less-later-faster-questions": diagram("First Less, Then Later, Then Faster — 600 KB Down to 150 KB", 300, () => {
+        const q = (y, question, ans, result, sub) => card(150, y, 210, 40, question, "p") + arr(364, y + 20, 446, y + 20, "g") + mid(404, y + 13, ans, "g") + card2(450, y - 3, 220, 46, result, sub, "g");
+        return pill(18, 30, 100, 28, "600 KB JS", "r") + arr(122, 44, 146, 44, "a") +
+            q(24, "1. needed at all?", "no", "leave it out", "old library: 600 -> 430") +
+            arr(255, 68, 255, 100, "a") + note(265, 88, "yes", "a") +
+            q(104, "2. needed now?", "no", "load it later", "editor, charts: 430 -> 190") +
+            arr(255, 148, 255, 180, "a") + note(265, 168, "yes", "a") +
+            q(184, "3. can it be smaller?", "yes", "make it faster", "compression: 190 -> 150");
+    }, "In this order, each step leaves less work for the next one", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

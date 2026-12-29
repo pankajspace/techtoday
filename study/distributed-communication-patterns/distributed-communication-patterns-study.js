@@ -3158,6 +3158,659 @@ VIZ["durable-execution"] = {
     },
 };
 
+/* ---- Coupling: direct call, then a broker (topic 16) ---- */
+
+VIZ["coupling-broker"] = {
+    title: "What a broker removes, and what it keeps",
+    legend: [["lg-act", "happening now"], ["lg-done", "works"], ["lg-out", "broken"], ["lg-cmp", "coupling that stays"]],
+    build() {
+        const axes = ["temporal", "spatial", "schema", "failure"];
+        const frame = (checkout, middle, billing, on, note) => {
+            const pane = (title, item) => ({ title, items: [item] });
+            return {
+                stage: panesHTML([
+                    pane("checkout", checkout),
+                    pane("channel", middle),
+                    pane("billing", billing),
+                    { title: "couplings", items: axes.map((a) => ({ text: a + ": " + (on[a] || "no"), cls: on[a] ? "is-cmp" : "" })) },
+                ]),
+                note,
+            };
+        };
+        const all = { temporal: "yes", spatial: "yes", schema: "yes", failure: "yes" };
+        const broker = { schema: "yes", failure: "later" };
+        const http = "HTTP call to billing";
+        const topic = "topic: orders";
+        return [
+            frame({ text: "order { id, total }" }, { text: http }, { text: "up", cls: "is-done" }, all,
+                "Checkout calls Billing directly over HTTP. All four couplings are present, even while everything works."),
+            frame({ text: "POST /charge", cls: "is-act" }, { text: http, cls: "is-act" }, { text: "up: 200 OK", cls: "is-done" }, all,
+                "A good day: Checkout knows Billing's address (<b>spatial</b>), both are running (<b>temporal</b>) and both agree on <code>total</code> (<b>schema</b>)."),
+            frame({ text: "POST /charge", cls: "is-act" }, { text: http, cls: "is-act" }, { text: "DOWN", cls: "is-out" }, all,
+                "Billing goes down during a deploy. Checkout's request has nowhere to go."),
+            frame({ text: "order FAILED", cls: "is-out" }, { text: "connection refused", cls: "is-out" }, { text: "DOWN", cls: "is-out" }, all,
+                "The error climbs into Checkout and the order is lost. This is <b>failure</b> coupling, caused by <b>temporal</b> coupling."),
+            frame({ text: "publish OrderPlaced", cls: "is-act" }, { text: topic + " (empty)", cls: "is-act" }, { text: "DOWN", cls: "is-out" }, broker,
+                "Change the design: Checkout publishes <code>OrderPlaced</code> to a broker topic. It no longer needs Billing to be alive."),
+            frame({ text: "order accepted", cls: "is-done" }, { text: "backlog: 3 events", cls: "is-act" }, { text: "DOWN", cls: "is-out" }, broker,
+                "Checkout knows only the topic name, not Billing's address. The outage shows up later, as a <b>backlog</b>."),
+            frame({ text: "order accepted", cls: "is-done" }, { text: "backlog: 0", cls: "is-done" }, { text: "up: consumed 3", cls: "is-done" }, broker,
+                "Billing returns and reads the three waiting events. Nothing was lost, only delayed."),
+            frame({ text: "renames total to amount", cls: "is-act" }, { text: topic + ": { id, amount }", cls: "is-act" }, { text: "cannot read total", cls: "is-out" }, broker,
+                "Now Checkout renames a field. The broker carries the event happily, but Billing still expects <code>total</code>."),
+            frame({ text: "OrderPlaced { id, total }", cls: "is-done" }, { text: topic, cls: "is-done" }, { text: "reads total", cls: "is-done" }, broker,
+                "<b>Conclusion.</b> A broker removes temporal and spatial coupling and softens failure into a backlog. <b>Schema</b> and meaning stay coupled, so evolve events with care."),
+        ];
+    },
+};
+
+/* ---- Head-of-line blocking: one lost packet (topic 17) ---- */
+
+VIZ["hol-packet-loss"] = {
+    title: "One lost packet on HTTP/2 and on HTTP/3",
+    legend: [["lg-act", "arriving now"], ["lg-done", "given to the app"], ["lg-out", "lost"], ["lg-cmp", "held back"]],
+    build() {
+        const item = (text, cls) => ({ text, cls });
+        const frame = (title, wire, buffer, app, note) => ({
+            stage: panesHTML([
+                { title, items: wire, empty: "nothing in flight" },
+                { title: "receiver holds", items: buffer, empty: "nothing" },
+                { title: "app received", items: app, empty: "nothing yet" },
+            ]),
+            note,
+        });
+        const h2 = "HTTP/2 wire (one TCP)";
+        const h3 = "HTTP/3 wire (QUIC)";
+        const a1 = item("A1", "is-done");
+        const c1 = item("C1", "is-done");
+        const a2 = item("A2", "is-done");
+        const lost = item("B1 lost", "is-out");
+        return [
+            frame(h2, ["A1", "B1", "C1", "A2"], [], [],
+                "Three streams, A, B and C, share one connection. Four packets are sent: <code>A1 B1 C1 A2</code>."),
+            frame(h2, ["B1", "C1", "A2"], [], [item("A1", "is-act")],
+                "<code>A1</code> arrives in order, so TCP hands it to the application at once."),
+            frame(h2, [lost, item("C1"), item("A2")], [], [a1],
+                "The packet with <code>B1</code> is lost on the way."),
+            frame(h2, [lost, item("A2")], [item("C1", "is-cmp")], [a1],
+                "<code>C1</code> arrives, but TCP promises bytes <b>in order</b>. It must hold <code>C1</code> until the gap is filled."),
+            frame(h2, [lost], [item("C1", "is-cmp"), item("A2", "is-cmp")], [a1],
+                "<code>A2</code> is held too. Streams A and C lost nothing, yet both are stalled."),
+            frame(h2, [], [], [a1, item("B1", "is-act"), c1, a2],
+                "TCP resends <code>B1</code>. Only now are <code>B1 C1 A2</code> released, all together."),
+            frame(h3, [lost, item("C1"), item("A2")], [], [a1],
+                "Same loss with HTTP/3. QUIC runs over UDP and keeps a separate order for <b>each stream</b>."),
+            frame(h3, [lost, item("A2")], [], [a1, item("C1", "is-act")],
+                "<code>C1</code> belongs to stream C, which has no gap, so the application gets it at once."),
+            frame(h3, [lost], [], [a1, c1, item("A2", "is-act")],
+                "<code>A2</code> is delivered too. Only stream B is waiting."),
+            frame(h3, [], [], [a1, c1, a2, item("B1", "is-act")],
+                "<b>Conclusion.</b> <code>B1</code> is resent and stream B finishes. HTTP/2 lets one loss stall <b>every</b> stream; HTTP/3 stalls only the stream that lost the packet."),
+        ];
+    },
+};
+
+/* ---- Date-pinned version gates (topic 20) ---- */
+
+VIZ["version-gates"] = {
+    title: "One handler, gates for older clients",
+    legend: [["lg-act", "in flight"], ["lg-done", "settled"], ["lg-idle", "idle"]],
+    build() {
+        const lanes = [
+            { x: 130, label: "Client", sub: "sends API-Version" },
+            { x: 430, label: "Edge adapter", sub: "gate 2026-03-01" },
+            { x: 730, label: "Handler", sub: "latest model only" },
+        ];
+        const script = [
+            { from: 0, to: 1, y: 110, text: "GET /orders/7 (2025-01-10)", note: "An old client is pinned to <code>2025-01-10</code>, the day it integrated. It sends that date with the request." },
+            { from: 1, to: 2, y: 146, text: "getOrder(7)", note: "The pin is <b>older</b> than the gate <code>2026-03-01</code>, so the adapter notes that this gate must run. The handler is not told about versions." },
+            { from: 2, to: 1, y: 182, text: "total: {amount, ccy}", note: "The handler answers in the latest shape: <code>total</code> is an object, <code>{ amount: 1250, ccy }</code>." },
+            { from: 1, to: 0, y: 218, text: "total: 1250", note: "The gate turns the object back into the number <code>1250</code>. The old client keeps working without any change." },
+            { from: 0, to: 1, y: 254, text: "GET /orders/7 (2026-05-01)", note: "A new client is pinned to <code>2026-05-01</code>, which is <b>after</b> the gate date." },
+            { from: 1, to: 2, y: 290, text: "getOrder(7)", note: "No gate applies. The very same handler runs." },
+            { from: 2, to: 1, y: 326, text: "total: {amount, ccy}", note: "It returns the same latest model as before." },
+            { from: 1, to: 0, y: 362, text: "total: {amount, ccy}", note: "The response passes through untouched, and the new client gets the object." },
+        ];
+        return seqFrames(
+            860, 390, lanes, script,
+            "A breaking change shipped on <code>2026-03-01</code>: <code>total</code> went from a number to an object. Old clients must not notice.",
+            "<b>Conclusion.</b> Each breaking change adds one small <b>gate</b> at the edge. There is one handler and one internal model, not one copy of the code per version."
+        );
+    },
+};
+
+/* ---- ETag and If-Match (topic 21) ---- */
+
+VIZ["etag-if-match"] = {
+    title: "If-Match stops a lost update",
+    legend: [["lg-act", "in flight"], ["lg-done", "settled"], ["lg-idle", "idle"]],
+    build() {
+        const lanes = [
+            { x: 130, label: "Ana", sub: "editing order 7" },
+            { x: 430, label: "Orders API", sub: "holds the version" },
+            { x: 730, label: "Ben", sub: "editing order 7" },
+        ];
+        const script = [
+            { from: 0, to: 1, y: 108, text: "GET /orders/7", note: "Ana opens order 7." },
+            { from: 1, to: 0, y: 142, text: "200, ETag v7", note: "She receives the order and its version tag, <code>ETag: \"v7\"</code>." },
+            { from: 2, to: 1, y: 176, text: "GET /orders/7", note: "Ben opens the same order before Ana saves." },
+            { from: 1, to: 2, y: 210, text: "200, ETag v7", note: "Ben also holds <code>\"v7\"</code>. Both now plan a change based on the same copy." },
+            { from: 0, to: 1, y: 244, text: "PUT If-Match v7", note: "Ana saves with <code>If-Match: \"v7\"</code>, meaning: write only if the order is still v7." },
+            { from: 1, to: 0, y: 278, text: "200, ETag v8", note: "It is still v7, so the write happens and the version moves to <code>\"v8\"</code>." },
+            { from: 2, to: 1, y: 312, text: "PUT If-Match v7", note: "Ben saves with the old tag. Without <code>If-Match</code> this write would silently erase Ana's change." },
+            { from: 1, to: 2, y: 346, text: "412 Precondition Failed", note: "v7 is not v8, so the server refuses. Ben must reload, see Ana's change and try again." },
+        ];
+        return seqFrames(
+            860, 372, lanes, script,
+            "Two people edit order 7 at the same time. No lock is taken. Watch the version tag.",
+            "<b>Conclusion.</b> <code>If-Match</code> turns a write into <b>compare-and-swap</b>: the first writer wins, the second gets <code>412</code> and nothing is lost."
+        );
+    },
+};
+
+/* ---- Power of two choices (topic 22) ---- */
+
+VIZ["p2c-ewma"] = {
+    title: "Pick two at random, take the lighter one",
+    legend: [["lg-cmp", "the two picked"], ["lg-done", "winner"], ["lg-out", "overloaded"]],
+    build() {
+        const frame = (pods, marks, note) => ({
+            stage: dataGridHTML(
+                [["pod", "in flight", "EWMA ms", "load"], ...pods.map(([n, f, ms]) => [n, f, ms, f * ms])],
+                marks
+            ),
+            note,
+        });
+        const row = (r, cls) => Object.fromEntries([0, 1, 2, 3].map((c) => [r + "," + c, cls]));
+        const start = [["A", 4, 10], ["B", 1, 80], ["C", 3, 12], ["D", 2, 15]];
+        const c4 = [["A", 4, 10], ["B", 1, 80], ["C", 4, 12], ["D", 2, 15]];
+        const d3 = [["A", 4, 10], ["B", 1, 80], ["C", 4, 12], ["D", 3, 15]];
+        const a5 = [["A", 5, 10], ["B", 1, 80], ["C", 4, 12], ["D", 3, 15]];
+        return [
+            frame(start, {}, "Four pods. <code>load = in flight x EWMA latency</code>. Pod B has few requests but it is slow."),
+            frame([["A", 4, 10], ["B", 4, 80], ["C", 3, 12], ["D", 2, 15]], row(2, "is-out"),
+                "Naive <b>least connections</b>: three callers all see B with only 1 request, and all send to it. Its load jumps to <code>320</code>. That is a herd."),
+            frame(start, { ...row(2, "is-cmp"), ...row(3, "is-cmp") },
+                "Start again with <b>P2C</b>. Caller 1 picks two pods at random: B (<code>80</code>) and C (<code>36</code>)."),
+            frame(c4, { ...row(2, "is-cmp"), ...row(3, "is-done") },
+                "C is lighter, so C gets the request: 4 in flight, load <code>48</code>."),
+            frame(c4, { ...row(1, "is-cmp"), ...row(4, "is-cmp") },
+                "Caller 2 draws a different pair: A (<code>40</code>) and D (<code>30</code>)."),
+            frame(d3, { ...row(1, "is-cmp"), ...row(4, "is-done") },
+                "D wins: 3 in flight, load <code>45</code>."),
+            frame(d3, { ...row(1, "is-cmp"), ...row(3, "is-cmp") },
+                "Caller 3 draws A (<code>40</code>) and C (<code>48</code>)."),
+            frame(a5, { ...row(1, "is-done"), ...row(3, "is-cmp") },
+                "A wins: load <code>50</code>. Three callers went to three different pods, with no coordinator."),
+            frame(a5, row(2, "is-out"),
+                "<b>Conclusion.</b> P2C looks at only two pods per request, spreads callers out, and EWMA latency keeps traffic away from the slow pod B."),
+        ];
+    },
+};
+
+/* ---- Hedged request (topic 25) ---- */
+
+VIZ["hedged-read"] = {
+    title: "A hedged read beats a slow replica",
+    legend: [["lg-act", "in flight"], ["lg-done", "settled"], ["lg-idle", "idle"]],
+    build() {
+        const lanes = [
+            { x: 430, label: "Client", sub: "hedge after p95 = 40 ms" },
+            { x: 130, label: "Replica A", sub: "" },
+            { x: 730, label: "Replica B", sub: "" },
+        ];
+        const script = [
+            { from: 0, to: 1, y: 110, text: "0 ms: GET item", note: "The client sends a read to replica A only." },
+            { from: 0, to: 2, y: 150, text: "40 ms: same GET", note: "At <code>40 ms</code> (the p95) there is still no answer: A is in a slow moment. The client sends a <b>second copy</b> to replica B." },
+            { from: 2, to: 0, y: 190, text: "55 ms: answer", note: "B needs only <code>15 ms</code>. The client has its answer at <code>55 ms</code>." },
+            { from: 0, to: 1, y: 230, text: "55 ms: cancel", note: "The first answer wins, so the client cancels the call to A." },
+            { from: 1, to: 0, y: 270, text: "stopped", note: "A stops working on a result nobody needs. Waiting for A would have taken <code>180 ms</code>." },
+            { from: 0, to: 1, y: 310, text: "next GET", note: "The next read goes to A again. This time A is healthy." },
+            { from: 1, to: 0, y: 350, text: "10 ms: answer", note: "The answer arrives long before <code>40 ms</code>, so <b>no copy is sent</b>. Most requests look like this." },
+        ];
+        return seqFrames(
+            860, 376, lanes, script,
+            "Two replicas hold the same data. A read is safe to send twice.",
+            "<b>Conclusion.</b> Hedge only after the <b>p95</b>: about 5% extra load cuts the slow tail. Use it for idempotent reads, with a budget, so it cannot feed an overload."
+        );
+    },
+};
+
+/* ---- Metastable failure and the retry budget (topic 26) ---- */
+
+VIZ["retry-metastable"] = {
+    title: "A short pause, a long outage",
+    legend: [["lg-done", "healthy"], ["lg-out", "overloaded"], ["lg-act", "changing"]],
+    build() {
+        const frame = (offered, state, service, good, line, note) => {
+            const x0 = 70;
+            const px = 1.5;
+            let s = capHTML(x0, 28, `offered load: ${offered} requests/s`, "start");
+            s += `<rect x="${x0}" y="40" width="${Math.max(offered * px, 4)}" height="34" rx="6" class="${state}" stroke-width="2"/>`;
+            s += edgeHTML(x0 + 120 * px, 34, x0 + 120 * px, 86, "e-act");
+            s += capHTML(x0 + 120 * px, 102, "capacity 120/s");
+            s += boxHTML(x0, 122, 280, 46, service, state);
+            s += boxHTML(x0 + 320, 122, 280, 46, `useful answers: ${good}`, state);
+            s += capHTML(x0, 196, line, "start");
+            return { stage: svgHTML(740, 210, s), note };
+        };
+        return [
+            frame(100, "n-done", "service healthy", "100/s", "100 new calls/s, almost no retries",
+                "Normal traffic is <code>100</code> requests/s. The service can do <code>120</code>/s, so there is a little room."),
+            frame(100, "n-act", "GC pause: 10 s", "0/s", "every call in the pause times out",
+                "The <b>trigger</b>: a 10-second GC pause. Nothing is answered and callers time out."),
+            frame(400, "n-out", "still paused", "0/s", "1 call + 3 retries = 4 attempts per call",
+                "Each call is retried <code>3</code> times. Offered load climbs toward <code>400</code>/s. The retries pile up in a FIFO queue."),
+            frame(400, "n-out", "pause is over", "about 0/s", "the queue is full of requests whose callers gave up",
+                "The pause ends and capacity is <code>120</code>/s again. But the server works on old requests first, so answers arrive <b>after</b> the caller's timeout."),
+            frame(400, "n-out", "stuck: metastable", "about 0/s", "timeouts make retries, retries make timeouts",
+                "The trigger is gone, yet the outage stays. Retries cause the overload and the overload causes the retries."),
+            frame(110, "n-act", "same pause, retry budget", "0/s", "retries capped at 10% of 100 = 10/s",
+                "Run it again with a <b>retry budget</b>. During the pause, clients may add only <code>10</code> retries/s. Offered load is at most <code>110</code>/s."),
+            frame(110, "n-act", "pause over, draining", "rising", "expired requests are dropped, not served",
+                "The pause ends. <code>110</code> is below <code>120</code>, and the server drops requests that already timed out, so the queue can empty."),
+            frame(100, "n-done", "recovered", "100/s", "back to normal with no restart",
+                "Fresh requests are answered in time, so there is nothing left to retry. Load is back to <code>100</code>/s."),
+            frame(100, "n-done", "recovered", "100/s", "at most 1.1x with a budget, up to 4x without",
+                "<b>Conclusion.</b> A short trigger can cause a lasting outage if retries are unlimited. A retry budget limits the extra load so the service can recover."),
+        ];
+    },
+};
+
+/* ---- Three-phase idempotency with a lease (topic 27) ---- */
+
+VIZ["idempotency-takeover"] = {
+    title: "Claim, execute, finalize (and a crash)",
+    legend: [["lg-act", "this step"], ["lg-done", "completed"], ["lg-out", "crash or rejected"]],
+    build() {
+        const frame = (t, row, handler, provider, reply, marks, note) => ({
+            stage: dataGridHTML(
+                [
+                    ["time", "row k1", "lease until", "handler", "provider", "reply"],
+                    [t, row[0], row[1], handler, provider, reply],
+                ],
+                marks
+            ),
+            note,
+        });
+        const none = ["no row", "-"];
+        const busy = ["IN_PROGRESS", "30 s"];
+        const taken = ["IN_PROGRESS", "61 s"];
+        const done = ["COMPLETED ch_99", "-"];
+        return [
+            frame("0 s", none, "idle", "no charge", "-", {},
+                "A request arrives with key <code>k1</code>. There is no row for it yet."),
+            frame("0 s", busy, "H1 claimed", "no charge", "-", { "1,1": "is-act", "1,2": "is-act" },
+                "<b>Claim (TX 1).</b> Handler H1 inserts <code>k1</code> as <code>IN_PROGRESS</code> with a lease until <code>30 s</code>, then commits."),
+            frame("1 s", busy, "H1 calling", "working on k1", "-", { "1,3": "is-act", "1,4": "is-act" },
+                "<b>Execute.</b> H1 calls the payment provider and passes <code>k1</code> on. No database transaction is open."),
+            frame("5 s", busy, "H1 calling", "working on k1", "409 retry later", { "1,5": "is-out" },
+                "A duplicate arrives. The row is <code>IN_PROGRESS</code> and the lease still runs, so it gets <code>409</code>."),
+            frame("6 s", busy, "H1 crashed", "charged ch_99", "-", { "1,3": "is-out", "1,4": "is-done" },
+                "The provider charges <code>ch_99</code>, then H1 crashes before it can save the result. The row stays <code>IN_PROGRESS</code>."),
+            frame("31 s", taken, "H2 took over", "charged ch_99", "-", { "1,1": "is-act", "1,2": "is-act", "1,3": "is-act" },
+                "A retry comes after the lease ended. One atomic statement lets H2 take over, with a new lease until <code>61 s</code>."),
+            frame("32 s", taken, "H2 calling", "returns ch_99", "-", { "1,4": "is-act" },
+                "H2 calls the provider with the same <code>k1</code>. The provider recognises it and returns <code>ch_99</code>. No second charge."),
+            frame("33 s", done, "H2 finalized", "one charge", "200 ch_99", { "1,1": "is-done", "1,5": "is-done" },
+                "<b>Finalize (TX 2).</b> H2 saves <code>COMPLETED</code> and the response."),
+            frame("40 s", done, "H3: read only", "not called", "replay ch_99", { "1,5": "is-done", "1,4": "is-cmp" },
+                "Another retry finds <code>COMPLETED</code> and gets the stored response. The provider is not called."),
+            frame("41 s", done, "H4: hash differs", "not called", "422", { "1,5": "is-out" },
+                "<b>Conclusion.</b> The lease lets a later retry finish crashed work, and the shared key stops a second charge. The same key with a different body gets <code>422</code>."),
+        ];
+    },
+};
+
+/* ---- Sliding window breaker (topic 28) ---- */
+
+VIZ["breaker-window"] = {
+    title: "A sliding window of the last 8 calls",
+    legend: [["lg-done", "ok"], ["lg-out", "failed"], ["lg-act", "probe"]],
+    build() {
+        const frame = (slots, state, stats, note) => {
+            const marks = {};
+            slots.split("").forEach((v, i) => {
+                if (v === "F") marks[`1,${i}`] = "is-out";
+                if (v === "o") marks[`1,${i}`] = "is-done";
+                if (v === "p") marks[`1,${i}`] = "is-act";
+            });
+            const text = { F: "fail", o: "ok", p: "probe", "-": "" };
+            return {
+                stage:
+                    dataGridHTML([[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `slot ${n}`), slots.split("").map((v) => text[v])], marks) +
+                    panesHTML([{ title: "breaker", items: [{ text: state, cls: state === "CLOSED" ? "is-done" : state === "OPEN" ? "is-out" : "is-act" }] }, { title: "window", items: [stats] }]),
+                note,
+            };
+        };
+        return [
+            frame("--------", "CLOSED", "0 calls",
+                "The breaker keeps the last <code>8</code> results. It may open only after <code>5</code> calls and at <code>50%</code> failures."),
+            frame("FF------", "CLOSED", "2 of 2 failed = 100%",
+                "Calls 1 and 2 fail. That is <code>100%</code>, but only <code>2</code> calls, below the minimum. It stays closed."),
+            frame("FFooo---", "CLOSED", "2 of 5 failed = 40%",
+                "Calls 3 to 5 succeed. Now there are enough calls, and <code>40%</code> is under the limit."),
+            frame("FFoooooo", "CLOSED", "2 of 8 failed = 25%",
+                "Calls 6 to 8 succeed. The window is full."),
+            frame("Fooooooo", "CLOSED", "1 of 8 failed = 13%",
+                "Call 9 fails and replaces slot 1. Call 10 succeeds and replaces slot 2. <b>Old results leave the window.</b>"),
+            frame("FoFFoooo", "CLOSED", "3 of 8 failed = 38%",
+                "Calls 11 and 12 fail and replace slots 3 and 4. Still under <code>50%</code>."),
+            frame("FoFFFooo", "OPEN", "4 of 8 failed = 50%",
+                "Call 13 fails. The rate reaches <code>50%</code>, so the breaker <b>opens</b> and rejects calls at once."),
+            frame("ppp-----", "HALF-OPEN", "3 probes allowed",
+                "After the cool-down it lets only <code>3</code> probe calls through. All other calls are still rejected."),
+            frame("ooo-----", "CLOSED", "new window, 0 failed",
+                "All probes succeed, so the breaker closes. In this example the window starts fresh from these calls."),
+            frame("ooo-----", "CLOSED", "rate + minimum volume",
+                "<b>Conclusion.</b> Trip on the failure <b>rate</b> over recent calls, and only after a minimum number of calls. Probe with a few calls before closing."),
+        ];
+    },
+};
+
+/* ---- In-sync replicas and acks (topic 29) ---- */
+
+VIZ["isr-acks"] = {
+    title: "When is a record safe?",
+    legend: [["lg-act", "new record"], ["lg-done", "acknowledged"], ["lg-out", "down or lost"]],
+    build() {
+        const frame = (b1, b2, b3, producer, marks, note) => ({
+            stage:
+                dataGridHTML([["broker", "role", "log"], ["B1", ...b1], ["B2", ...b2], ["B3", ...b3]], marks) +
+                panesHTML([{ title: "producer", items: [producer] }]),
+            note,
+        });
+        const L = (log) => ["leader", log];
+        const F = (log) => ["follower", log];
+        const down = (log) => ["down", log];
+        return [
+            frame(L("a"), F("a"), F("a"), "acks=all, min.insync.replicas=2", {},
+                "Three copies of one partition. All three are in sync and hold record <code>a</code>."),
+            frame(L("a b"), F("a"), F("a"), "sent b, waiting", { "1,2": "is-act" },
+                "The leader B1 writes <code>b</code>. With <code>acks=all</code> the producer does not get an answer yet."),
+            frame(L("a b"), F("a b"), F("a b"), "b acknowledged", { "1,2": "is-done", "2,2": "is-done", "3,2": "is-done" },
+                "B2 and B3 copy <code>b</code>. All in-sync replicas have it, so the producer gets the ack."),
+            frame(L("a b c"), F("a b c"), down("a b"), "c acknowledged", { "1,2": "is-done", "2,2": "is-done", "3,1": "is-out" },
+                "B3 dies. Two replicas are still in sync, which meets the minimum of <code>2</code>, so writes continue."),
+            frame(L("a b c"), down("a b c"), down("a b"), "d: NOT_ENOUGH_REPLICAS", { "2,1": "is-out", "3,1": "is-out" },
+                "B2 dies too. Only one copy is left, below the minimum, so <code>d</code> is <b>refused</b>. Nothing acknowledged is lost."),
+            frame(L("a b c d"), F("a b c d"), down("a b"), "d retried, acknowledged", { "1,2": "is-done", "2,2": "is-done", "3,1": "is-out" },
+                "B2 returns and catches up. The producer retries <code>d</code> and it is stored on two brokers."),
+            frame(L("a b"), F("a"), F("a"), "acks=1: b already acknowledged", { "1,2": "is-act" },
+                "Now compare <code>acks=1</code> from the start. The leader writes <code>b</code> and answers <b>at once</b>, before any follower copies it."),
+            frame(down("a b"), L("a"), F("a"), "was told b is ok", { "1,1": "is-out", "1,2": "is-out", "2,1": "is-act" },
+                "B1 dies before the copy. B2 becomes leader and has no <code>b</code>. The record is lost although the producer got an ok."),
+            frame(down("a b"), L("a"), F("a"), "use acks=all and min.insync.replicas=2", { "1,2": "is-out" },
+                "<b>Conclusion.</b> A record is safe when at least two copies exist before the ack. Then one broker can die with no loss and no stop."),
+        ];
+    },
+};
+
+/* ---- Kafka transaction: read, process, write (topic 30) ---- */
+
+VIZ["kafka-transaction"] = {
+    title: "Output and offset commit together",
+    legend: [["lg-act", "in the open transaction"], ["lg-done", "committed"], ["lg-out", "aborted or crashed"]],
+    build() {
+        const frame = (worker, output, offset, seen, note) => ({
+            stage: panesHTML([
+                { title: "processor", items: [worker] },
+                { title: "output log", items: output, empty: "empty" },
+                { title: "committed input offset", items: [offset] },
+                { title: "read_committed reader", items: seen, empty: "sees nothing" },
+            ]),
+            note,
+        });
+        const pending = { text: "0: result 10 (open)", cls: "is-act" };
+        const aborted = [{ text: "0: result 10 (aborted)", cls: "is-out" }, { text: "1: ABORT marker", cls: "is-out" }];
+        const at10 = { text: "10", cls: "" };
+        return [
+            frame("ready", [], at10, [],
+                "The processor reads an input topic, and writes results to an output topic. The next input record is offset <code>10</code>."),
+            frame({ text: "read 10, begin txn", cls: "is-act" }, [], at10, [],
+                "It reads record <code>10</code> and begins a transaction."),
+            frame({ text: "wrote result", cls: "is-act" }, [pending], at10, [],
+                "It writes the result. It is in the log, but a <code>read_committed</code> reader does not see it yet."),
+            frame({ text: "added offset 11", cls: "is-act" }, [pending], { text: "10 (11 pending)", cls: "is-act" }, [],
+                "It adds the new input offset <code>11</code> to the <b>same</b> transaction."),
+            frame({ text: "crashed", cls: "is-out" }, [pending], { text: "10 (11 pending)", cls: "is-act" }, [],
+                "The processor crashes before the commit."),
+            frame("restarted", aborted, at10, [],
+                "The new instance uses the same <code>transactional.id</code>. Kafka aborts the old transaction. The offset is still <code>10</code>."),
+            frame({ text: "read 10 again", cls: "is-act" }, [...aborted, { text: "2: result 10 (open)", cls: "is-act" }], { text: "10 (11 pending)", cls: "is-act" }, [],
+                "It reads record <code>10</code> again, writes the result again and adds offset <code>11</code>."),
+            frame({ text: "commit", cls: "is-done" }, [...aborted, { text: "2: result 10", cls: "is-done" }, { text: "3: COMMIT marker", cls: "is-done" }], { text: "11", cls: "is-done" }, [{ text: "result 10, once", cls: "is-done" }],
+                "The commit makes the result visible and moves the offset to <code>11</code> in one step."),
+            frame("ready for 11", [...aborted, { text: "2: result 10", cls: "is-done" }, { text: "3: COMMIT marker", cls: "is-done" }], { text: "11", cls: "is-done" }, [{ text: "result 10, once", cls: "is-done" }],
+                "<b>Conclusion.</b> The reader sees the result exactly once. This works from Kafka to Kafka only. A database write or an email still needs its own duplicate check."),
+        ];
+    },
+};
+
+/* ---- End-to-end backpressure (topic 31) ---- */
+
+VIZ["backpressure-chain"] = {
+    title: "Pressure travels back to the source",
+    legend: [["lg-done", "flowing"], ["lg-cmp", "full or waiting"], ["lg-out", "rejected"], ["lg-act", "changing"]],
+    build() {
+        const frame = (d, note) => {
+            let s = boxHTML(10, 40, 140, 56, "clients", d.c[0], d.c[1]);
+            s += boxHTML(210, 40, 140, 56, "API", d.a[0], d.a[1]);
+            s += boxHTML(410, 40, 140, 56, `queue ${d.q}/4`, d.qs, "max 4 items");
+            s += boxHTML(610, 40, 140, 56, "worker + DB", d.w[0], d.w[1]);
+            s += arrowHTML(154, 68, 206, 68, d.e1);
+            s += arrowHTML(354, 68, 406, 68, d.e2);
+            s += arrowHTML(554, 68, 606, 68, d.e3);
+            s += capHTML(380, 148, d.line);
+            return { stage: svgHTML(760, 164, s), note };
+        };
+        const base = { c: ["n-done", "sending"], a: ["n-done", "accepting"], q: 0, qs: "n-done", w: ["n-done", "2 free slots"], e1: "e-done", e2: "e-done", e3: "e-done", line: "worker asks: request(2)" };
+        const slow = { ...base, w: ["n-cmp", "2 of 2 busy"], e3: "e-idle", line: "no new credits: request(0)" };
+        const full = { ...slow, q: 4, qs: "n-cmp", a: ["n-cmp", "cannot enqueue"], e2: "e-idle" };
+        return [
+            frame(base, "The worker <b>asks</b> for work: <code>request(2)</code> means it has two free slots."),
+            frame({ ...base, w: ["n-act", "DB slows down"] }, "The database gets slow. Each write now takes much longer."),
+            frame(slow, "Both slots are busy, so the worker asks for nothing more. The queue may not push items to it."),
+            frame({ ...slow, q: 2, qs: "n-act" }, "New work waits in the queue: <code>2</code> of <code>4</code>. A short burst is absorbed."),
+            frame(full, "The queue is full. The API cannot add more, so the pressure has moved one hop back."),
+            frame({ ...full, c: ["n-out", "gets 503"], a: ["n-out", "rejecting"], e1: "e-act", line: "503 + Retry-After" },
+                "A public HTTP caller cannot be held forever. At the edge the API turns pressure into <code>503</code> with <code>Retry-After</code>."),
+            frame({ ...full, c: ["n-cmp", "waiting"], a: ["n-cmp", "cannot enqueue"], e1: "e-idle", line: "memory stays bounded at 4 queued + 2 in work" },
+                "Clients wait before they retry. Memory does not grow: <code>4</code> items queued and <code>2</code> in work."),
+            frame({ ...slow, q: 3, qs: "n-act", w: ["n-act", "1 write done"], e3: "e-act", line: "worker asks: request(1)" },
+                "One write finishes. The worker asks for <code>1</code> item and the queue drops to <code>3</code>, so there is room again."),
+            frame({ ...base, q: 1, line: "DB healthy again, API accepts" }, "The database recovers, the queue drains and the API accepts requests again."),
+            frame(base, "<b>Conclusion.</b> Each stage takes only what it asked for, and every buffer has a limit. The slowness reaches the source, where you slow down or reject."),
+        ];
+    },
+};
+
+/* ---- Outbox relay: keeping the order per entity ---- */
+
+VIZ["outbox-relay-order"] = {
+    title: "Two relay workers can publish one order's events backwards",
+    legend: [["lg-act", "current step"], ["lg-done", "correct"], ["lg-out", "wrong order"], ["lg-cmp", "claimed"]],
+    build() {
+        const paid = "#50 order 7 paid v1";
+        const shipped = "#150 order 7 shipped v2";
+        const it = (text, cls) => ({ text, cls });
+        const draw = (rows, w0, w1, topic, consumer) =>
+            panesHTML([
+                { title: "outbox table", items: rows, empty: "all published" },
+                { title: "worker 0", items: w0, empty: "idle" },
+                { title: "worker 1", items: w1, empty: "idle" },
+                { title: "topic (arrival order)", items: topic, stack: false },
+                { title: "consumer: order 7", items: consumer, empty: "no status yet" },
+            ]);
+        const f = (note, ...args) => ({ stage: draw(...args), note });
+        return [
+            f("Order <code>7</code> has two unpublished rows: <code>#50 paid</code> and <code>#150 shipped</code>. Two relay workers claim rows with <code>FOR UPDATE SKIP LOCKED</code>.",
+                [paid, shipped], [], [], [], []),
+            f("<b>Worker 0</b> claims rows 1\u2013100 and locks them. Row <code>#50</code> is in this batch.",
+                [it(paid, "is-cmp"), shipped], [it("rows 1-100", "is-cmp")], [], [], []),
+            f("<b>Worker 1</b> skips the locked rows and claims rows 101\u2013200, including <code>#150</code>. No lock contention, but the two events of order 7 are now with different workers.",
+                [it(paid, "is-cmp"), it(shipped, "is-cmp")], [it("rows 1-100", "is-cmp")], [it("rows 101-200", "is-cmp")], [], []),
+            f("Worker 1 happens to be faster. It publishes <code>shipped</code> first, and the consumer sets order 7 to <code>shipped</code>.",
+                [it(paid, "is-cmp")], [it("rows 1-100", "is-cmp")], [it("#150 sent", "is-act")], [it("shipped v2", "is-act")], [it("shipped v2", "is-act")]),
+            f("Worker 0 now publishes <code>paid</code>. A consumer that applies whatever arrives moves order 7 <b>back</b> to <code>paid</code>. That is wrong.",
+                [], [it("#50 sent", "is-act")], [], [it("shipped v2"), it("paid v1", "is-out")], [it("paid v1", "is-out")]),
+            f("<b>Safety net: a version in each event.</b> The consumer holds <code>v2</code>, so it ignores the older <code>v1</code> and stays on <code>shipped</code>.",
+                [], [], [], [it("shipped v2"), it("paid v1", "is-ghost")], [it("shipped v2", "is-done"), it("v1 ignored: 1 < 2", "is-ghost")]),
+            f("<b>Fix at the source: split by key.</b> Worker <code>i</code> takes only rows with <code>hash(order_id) % 2 = i</code>. Say <code>hash(7) % 2 = 1</code>: both rows belong to worker 1.",
+                [it(paid, "is-cmp"), it(shipped, "is-cmp")], [it("other orders")], [it("#50 then #150", "is-act")], [], []),
+            f("Worker 1 works through its rows by id: <code>paid</code> goes out first, and the consumer applies it.",
+                [it(shipped, "is-cmp")], [it("other orders")], [it("#50 sent", "is-act")], [it("paid v1", "is-act")], [it("paid v1", "is-act")]),
+            f("Then <code>shipped</code> follows. Arrival order and business order now agree for order 7.",
+                [], [it("other orders")], [it("#150 sent", "is-act")], [it("paid v1", "is-done"), it("shipped v2", "is-done")], [it("shipped v2", "is-done")]),
+            f("<b>Conclusion.</b> A relay does not keep order by itself. Use one active relay, split by key, or CDC, and <b>always</b> put a version in the event: ids can be handed out in a different order than transactions commit.",
+                [], [it("other orders")], [it("order 7 only", "is-done")], [it("paid v1", "is-done"), it("shipped v2", "is-done")], [it("shipped v2", "is-done")]),
+        ];
+    },
+};
+
+/* ---- SSE: the replay-to-live race ---- */
+
+VIZ["sse-replay-race"] = {
+    title: "Replay first loses an event; subscribe first does not",
+    legend: [["lg-act", "current step"], ["lg-done", "delivered"], ["lg-out", "lost"], ["lg-cmp", "held"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const ids = (list, cls) => list.map((n) => it("event " + n, cls));
+        const f = (note, sub, log, buffer, client) => ({
+            stage: panesHTML([
+                { title: "server", items: [sub] },
+                { title: "backlog", items: ids(log) },
+                { title: "live buffer", items: buffer, empty: "empty" },
+                { title: "client (last id 40)", items: client, empty: "nothing yet" },
+            ]),
+            note,
+        });
+        const off = it("not subscribed");
+        const on = it("subscribed", "is-cmp");
+        return [
+            f("A client reconnects with <code>Last-Event-ID: 40</code>. The backlog holds <code>41</code> and <code>42</code>. The server must send them and then continue live.", off, [41, 42], [], []),
+            f("<b>Wrong order: replay first.</b> The server reads the backlog after 40. The query result <code>[41, 42]</code> is on its way.", it("reading backlog", "is-act"), [41, 42], [], []),
+            f("Event <code>43</code> is published right now. It is stored in the backlog, but the query has already run and nobody is listening to the live channel.", it("not subscribed", "is-out"), [41, 42, 43], [], []),
+            f("The server sends <code>41, 42</code> and only then subscribes. Too late for <code>43</code>.", on, [41, 42, 43], [], ids([41, 42], "is-done")),
+            f("Event <code>44</code> arrives live. The client has <code>41, 42, 44</code>: <b>43 is gone</b>, and no error is raised anywhere.", on, [41, 42, 43, 44], [], [...ids([41, 42], "is-done"), it("43 missing", "is-out"), ...ids([44], "is-done")]),
+            f("<b>Right order: start again and subscribe first.</b> From this moment every new event lands in a live buffer.", it("subscribed first", "is-act"), [41, 42], [], []),
+            f("The server reads the backlog, and <code>43</code> is published during the read. This time the live buffer catches it.", it("reading backlog", "is-act"), [41, 42, 43], ids([43], "is-cmp"), []),
+            f("The backlog rows <code>41, 42</code> are sent. The last sent id is now <code>42</code>.", on, [41, 42, 43], ids([43], "is-cmp"), ids([41, 42], "is-done")),
+            f("Flush the buffer: <code>43 &gt; 42</code>, so send it. Had the query returned 43 too, the rule <code>id &lt;= last sent</code> would skip the duplicate.", on, [41, 42, 43], [], [...ids([41, 42], "is-done"), ...ids([43], "is-act")]),
+            f("<b>Conclusion.</b> <b>Subscribe, then replay, then flush with dedupe by id.</b> Event <code>44</code> follows live and the client has <code>41, 42, 43, 44</code> with no gap and no repeat.", on, [41, 42, 43, 44], [], ids([41, 42, 43, 44], "is-done")),
+        ];
+    },
+};
+
+/* ---- Webhooks: the noisy neighbour ---- */
+
+VIZ["webhook-noisy-neighbour"] = {
+    title: "One hanging endpoint, shared workers, then isolated queues",
+    legend: [["lg-act", "current step"], ["lg-done", "delivered"], ["lg-out", "stuck or failing"], ["lg-cmp", "waiting"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const busy = it("A: hanging", "is-out");
+        const shared = (note, queue, workers, b) => ({
+            stage: panesHTML([
+                { title: "one shared queue", items: queue, empty: "empty" },
+                { title: "worker 1", items: [workers[0]] },
+                { title: "worker 2", items: [workers[1]] },
+                { title: "worker 3", items: [workers[2]] },
+                { title: "customer B", items: [b] },
+            ]),
+            note,
+        });
+        const split = (note, qa, wa, qb, wb, b) => ({
+            stage: panesHTML([
+                { title: "queue A", items: qa, empty: "empty" },
+                { title: "A: max 1 worker", items: [wa] },
+                { title: "queue B", items: qb, empty: "empty" },
+                { title: "B's workers", items: [wb] },
+                { title: "customer B", items: [b] },
+            ]),
+            note,
+        });
+        const free = it("free");
+        const none = it("no event yet");
+        return [
+            shared("Three workers deliver for all customers from one queue. Customer <b>A</b>'s endpoint now takes <code>30 s</code> to answer each call.", [it("A1"), it("A2"), it("A3"), it("A4")], [free, free, free], none),
+            shared("Each worker takes one of A's events and sits waiting on the slow endpoint.", [it("A4", "is-cmp")], [busy, busy, busy], none),
+            shared("An event for healthy customer <b>B</b> arrives. No worker is free, so it waits behind A's work.", [it("A4", "is-cmp"), it("B1", "is-act")], [busy, busy, busy], it("B1 waiting", "is-cmp")),
+            shared("After <code>30 s</code> the calls fail. The workers pick up more A events and A's retries. B is pushed back again, until it is about <code>20 min</code> late.", [it("B1", "is-cmp"), it("A retries", "is-out")], [busy, busy, busy], it("B1 about 20 min late", "is-out")),
+            split("<b>Fix: a queue per endpoint.</b> Each endpoint has its own queue, concurrency limit and health state, so A can only use its own share.", [it("A1"), it("A2")], free, [it("B1", "is-act")], free, it("B1 queued", "is-cmp")),
+            split("B's worker sends <code>B1</code> at once and gets <code>200 OK</code>, while A's worker is still waiting.", [it("A2", "is-cmp")], it("A1: waiting", "is-act"), [], it("B1: 200 OK", "is-done"), it("B1 on time", "is-done")),
+            split("A strict timeout of <code>5-10 s</code> ends A's call. It counts as a failure for A's endpoint only.", [it("A2", "is-cmp"), it("A1 retry", "is-cmp")], it("A1: timed out", "is-out"), [], free, it("B1 on time", "is-done")),
+            split("A keeps failing, so A's <b>circuit breaker opens</b>. Its queue is paused and its events are scheduled for later.", [it("paused", "is-out"), it("A1, A2: retry in 1 min", "is-cmp")], free, [], free, it("B1 on time", "is-done")),
+            split("Meanwhile <code>B2</code> and <code>B3</code> flow normally. A's outage costs B nothing.", [it("paused", "is-out"), it("A1, A2: retry later", "is-cmp")], free, [], it("B2, B3: 200 OK", "is-done"), it("B1-B3 on time", "is-done")),
+            split("<b>Conclusion.</b> Isolate per endpoint: <b>timeout, queue, breaker</b>. Retry A after <code>1 m, 5 m, 30 m, 2 h, 8 h</code> so its events survive a long outage without touching anyone else.", [it("retry schedule", "is-cmp")], it("returns when healthy"), [], free, it("never waited for A", "is-done")),
+        ];
+    },
+};
+
+/* ---- Hybrid logical clock ---- */
+
+VIZ["hlc-timestamps"] = {
+    title: "A hybrid logical clock keeps cause before effect",
+    legend: [["lg-act", "current step"], ["lg-done", "in causal order"], ["lg-out", "wrong order"], ["lg-idle", "value"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, clockA, a, wire, clockB, b) => ({
+            stage: panesHTML([
+                { title: "fast server (50 ms ahead)", items: [it("wall clock " + clockA), ...a] },
+                { title: "network", items: wire, empty: "quiet" },
+                { title: "slow server", items: [it("wall clock " + clockB), ...b] },
+            ]),
+            note,
+        });
+        return [
+            f("Two servers. At the same real moment the fast one reads <code>1050</code> and the slow one reads <code>1000</code>.", 1050, [], [], 1000, []),
+            f("With <b>plain wall clocks</b> the order is stamped <code>1050</code> and the reply to it <code>1000</code>. Sorted by time, the reply comes before the order.", 1050, [it("order @1050", "is-out")], [], 1000, [it("reply @1000", "is-out")]),
+            f("Now use an HLC: a pair <code>(wall, count)</code>. Creating the order takes the max of the stored wall <code>0</code> and the clock <code>1050</code>, giving <code>(1050, 0)</code>.", 1050, [it("order (1050, 0)", "is-act")], [], 1000, [it("HLC (0, 0)")]),
+            f("The message carries its timestamp <code>(1050, 0)</code> to the slow server.", 1050, [it("order (1050, 0)")], [it("order (1050, 0)", "is-act")], 1000, [it("HLC (0, 0)")]),
+            f("<code>receive</code>: wall = <code>max(0, 1050, 1000) = 1050</code>. The winner is the remote wall, so count = remote count <code>0</code> + 1. The reply is <code>(1050, 1)</code>.", 1050, [it("order (1050, 0)")], [], 1000, [it("reply (1050, 1)", "is-act")]),
+            f("A later local event on the slow server, clock <code>1010</code>: the stored wall <code>1050</code> still wins, so only the counter moves: <code>(1050, 2)</code>.", 1060, [it("order (1050, 0)")], [], 1010, [it("reply (1050, 1)"), it("next (1050, 2)", "is-act")]),
+            f("The slow clock reaches <code>1060</code>, past the stored wall. The HLC follows real time again and the counter resets: <code>(1060, 0)</code>.", 1110, [it("order (1050, 0)")], [], 1060, [it("reply (1050, 1)"), it("next (1050, 2)"), it("later (1060, 0)", "is-act")]),
+            f("Compare <code>wall</code> first, then <code>count</code>: <code>(1050,0) &lt; (1050,1) &lt; (1050,2) &lt; (1060,0)</code>. Every effect sorts after its cause.", 1110, [it("1st (1050, 0)", "is-done")], [], 1060, [it("2nd (1050, 1)", "is-done"), it("3rd (1050, 2)", "is-done"), it("4th (1060, 0)", "is-done")]),
+            f("<b>Conclusion.</b> An HLC stays close to wall time, never goes backwards, and never orders an effect before its cause, even when server clocks disagree.", 1110, [it("cause (1050, 0)", "is-done")], [], 1060, [it("effect (1050, 1)", "is-done")]),
+        ];
+    },
+};
+
+/* ---- Fault injection experiment ---- */
+
+VIZ["chaos-experiment"] = {
+    title: "A fault injection experiment: slow down payments on purpose",
+    legend: [["lg-act", "current step"], ["lg-done", "behaves well"], ["lg-out", "fault or failure"], ["lg-idle", "unchanged"]],
+    build() {
+        const W = 880;
+        const H = 250;
+        const draw = (st, top, bottom) => {
+            let s = capHTML(440, 28, top);
+            s += boxHTML(30, 80, 180, 60, "checkout", st.c || "n-idle", "client timeout 300 ms");
+            s += boxHTML(350, 80, 180, 60, "Toxiproxy", st.p || "n-idle", st.toxic || "no fault");
+            s += boxHTML(670, 80, 180, 60, "payments", st.s || "n-idle", st.sub || "answers in 40 ms");
+            s += arrowHTML(214, 110, 346, 110, st.e1 || "e-idle");
+            s += arrowHTML(534, 110, 666, 110, st.e2 || "e-idle");
+            s += capHTML(440, 214, bottom);
+            return svgHTML(W, H, s);
+        };
+        const toxic = { p: "n-out", toxic: "+500 ms latency" };
+        const f = (note, st, top, bottom) => ({ stage: draw(st, top, bottom), note });
+        return [
+            f("Start with a <b>hypothesis</b>: if payments gets 500 ms slower, checkout still answers quickly and nobody is charged twice.", {}, "steady state: what normal looks like", "success rate and latency are on a dashboard"),
+            f("Measure the baseline first. A normal request takes about <code>40 ms</code> and succeeds.", { c: "n-done", p: "n-done", s: "n-done", e1: "e-done", e2: "e-done" }, "baseline request", "200 OK in about 40 ms"),
+            f("Limit the <b>blast radius</b>: only 5% canary traffic goes through the fault, and one switch removes it.", { p: "n-act" }, "canary only: 5% of requests", "kill switch ready"),
+            f("Inject the fault: the proxy now delays every canary response by <code>500 ms</code>.", toxic, "fault on", "payments itself is healthy"),
+            f("A request goes through. At <code>300 ms</code> checkout's timeout fires, before the delayed reply at about <code>540 ms</code>.", { ...toxic, c: "n-act", e1: "e-act", e2: "e-act" }, "timeout fires at 300 ms", "outcome unknown: payments may still have charged"),
+            f("Checkout retries with the <b>same idempotency key</b>. Payments finds the first charge and does not charge again.", { ...toxic, c: "n-act", s: "n-done", sub: "1 charge, not 2", e1: "e-act", e2: "e-act" }, "retry with the same key", "check in the database: one row per order"),
+            f("After several timeouts in a row the <b>circuit breaker opens</b>. Checkout stops calling payments.", { ...toxic, c: "n-act", e1: "e-idle" }, "breaker open", "no more threads stuck for 300 ms each"),
+            f("The <b>fallback</b> answers at once with <code>payment pending</code>. The hypothesis is checked against the dashboard.", { ...toxic, c: "n-done" }, "fallback: order accepted, payment pending", "checkout stays fast"),
+            f("Remove the fault. After the cool-down a probe succeeds, the breaker closes, and pending payments are processed.", { c: "n-done", p: "n-done", s: "n-done", e1: "e-done", e2: "e-done" }, "fault off, breaker closed", "back to the steady state"),
+            f("<b>Conclusion.</b> A fault experiment has a <b>hypothesis, a small blast radius and a kill switch</b>. It proves that the timeout, retry key, breaker and fallback really work before an outage tests them.", { c: "n-done", p: "n-done", s: "n-done", e1: "e-done", e2: "e-done" }, "hypothesis confirmed", "repeat in CI so it stays true"),
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

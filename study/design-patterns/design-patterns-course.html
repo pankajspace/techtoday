@@ -5208,6 +5208,7 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
 <h3 id="16-1-sequence-diagrams">Sequence diagrams<a class="headerlink" href="#16-1-sequence-diagrams" title="Permanent link">#</a></h3>
 <p>Class diagrams show structure. <strong>Sequence diagrams</strong> show behaviour over time. Each object gets a vertical <em>lifeline</em>, time flows downwards, and a horizontal arrow is a message, meaning a method call. A solid arrowhead is a synchronous call. A dashed arrow going back is its return. An open arrowhead is an asynchronous message. You'll see sequence diagrams for the behavioural patterns, where <em>who calls whom, in what order</em> is the whole point.</p>
 <div class="cs-diagram" data-cs-diagram="sequence-checkout-total"></div>
+<div class="viz" data-viz="sequence-read"></div>
 <div class="callout callout-tip"><p>People argue a lot about <strong>aggregation versus composition</strong>, and the argument rarely matters. The useful question is about <em>lifetime</em>: who creates the part, and does the part outlive the whole? Delete an order and its lines go too (composition). Delete a team and the players still exist (aggregation). If the answer doesn't affect your design, a plain association line is fine. Most real diagrams use only association, inheritance, realization and dependency.</p></div>
                         </div>
                     </div>
@@ -9873,6 +9874,7 @@ console.log(form.current.name); // Mia
 <ul class="meta-strip"><li><b>Adding an operation</b> <code class="big-o o-great">one new visitor</code></li><li><b>Adding an element type</b> <code class="big-o o-bad">edit every visitor</code></li><li><b>Mechanism</b> <code class="big-o o-ok">double dispatch</code></li><li><b>Modern alternative</b> <code class="big-o o-good">matching on a closed union</code></li></ul>
 <p><strong>Intent:</strong> <em>represent an operation to be performed on the elements of an object structure. Visitor lets you define a new operation without changing the classes of the elements on which it operates.</em> Take a syntax tree with <code>Num</code>, <code>Add</code> and <code>Mul</code> nodes. You want many operations over it: evaluate, pretty-print, type-check, optimise, compile. Putting every operation as a method on every node class scatters each operation across all the classes, and every new operation edits all of them. Visitor turns that around. Each operation becomes one <strong>visitor</strong> class with a method per node type (<code>visit_num</code>, <code>visit_add</code>), and each node gets one generic method, <code>accept(visitor)</code>, that calls the right one.</p>
 <p>The mechanism is <strong>double dispatch</strong>. Which code runs depends on <em>two</em> runtime types: the node's and the visitor's. A method call normally dispatches on one type, the receiver. So <code>node.accept(v)</code> dispatches on the node's type, and inside, <code>v.visit_add(self)</code> dispatches on the visitor's. This is a deliberate trade, and it has a name: the <strong>expression problem</strong>, which Philip Wadler named in 1998. Object-oriented classes make it easy to add <em>types</em> and hard to add <em>operations</em>. Visitor makes it easy to add <em>operations</em> and hard to add <em>types</em>. Real tools pick Visitor when the node types are fixed and the operations keep growing. Python's <code>ast.NodeVisitor</code> dispatches to <code>visit_</code> plus the class name, and Babel and ESLint plugins are visitors keyed by node type.</p>
+<div class="cs-diagram" data-cs-diagram="visitor-expression-problem"></div>
 <div class="viz" data-viz="visitor-dispatch"></div>
 <div class="code-tabs" data-label="Visitor — two operations over one expression tree">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -10222,6 +10224,7 @@ OP    := == | != | &gt; | &gt;= | &lt; | &lt;=
 VALUE := number | "string" | true | false
 
 plan == "pro" and (seats &gt; 5 or not trial)   →   And(Cmp(plan == "pro"), Or(Cmp(seats &gt; 5), Not(Cmp(trial == true))))</div>
+<div class="cs-diagram" data-cs-diagram="interpreter-rule-tree"></div>
 <div class="viz" data-viz="interpreter-eval"></div>
 <div class="code-tabs" data-label="Interpreter — the rule language's AST and its evaluation">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -10752,6 +10755,7 @@ console.log(String(checkoutTotal(Money.of("80", "GBP"), percentOff(25)))); // 60
 console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
 </code></pre></div>
 </div>
+<div class="viz" data-viz="null-object-money"></div>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; Null Object removes defensive clutter.</b> One do-nothing implementation replaces dozens of <code>None</code> checks, and the "nothing" case becomes explicit and testable.</li><li class="is-good"><b>Strength &mdash; Value Objects make bad states unrepresentable.</b> Currency mismatches and invalid emails fail at construction, once, instead of everywhere they're used.</li><li class="is-bad"><b>Weakness &mdash; Null Objects can hide real problems.</b> A missing configuration that silently becomes a no-op logger means you find out about it during an incident.</li><li class="is-bad"><b>Weakness &mdash; value objects cost some ceremony.</b> Every boundary, such as JSON, the database or forms, needs conversion code to and from the primitive form.</li></ul>
 <div class="callout callout-warn"><p><strong>A Null Object is right only when "do nothing" is genuinely correct.</strong> <code>NoDiscount</code> is fine, because no discount is a legitimate business case. A <code>NullPaymentGateway</code> returned when configuration is missing isn't: every checkout would "succeed" without charging anyone. If absence is an <em>error</em>, fail loudly at startup. If absence is a <em>valid choice</em>, model it as a Null Object. If the caller needs to <em>know</em> whether something was there, return an explicit optional value (<code>None</code>, <code>undefined</code>, a <code>Result</code>) and let the type checker force the check.</p></div>
 <h3 id="32-1-choosing-how-to-say-nothing-here">Choosing how to say "nothing here"<a class="headerlink" href="#32-1-choosing-how-to-say-nothing-here" title="Permanent link">#</a></h3>
@@ -10762,6 +10766,7 @@ console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
     <li><strong>Return a Null Object</strong> when absence is normal and <em>doing nothing is always right</em>. Example: <code>NoDiscount</code>.</li>
     <li><strong>Return an empty collection</strong> when the answer is a list. Never return <code>None</code> instead of <code>[]</code>, because every caller will loop over it.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="nothing-here-choice"></div>
                             </div>
                     </div>
                         <div class="part-section is-collapsed" id="32-small-patterns-questions">
@@ -11145,6 +11150,7 @@ console.log([...store.values()]); // [{ id: 'a', balance: 70 }, { id: 'b', balan
     <li>A separate <strong>relay</strong> reads unsent rows, publishes them, and marks them as sent.</li>
     <li>If the relay crashes after publishing but before marking, it sends the event again. So delivery is <strong>at least once</strong>, and consumers must ignore repeats (section 13).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="outbox-crash-gap"></div>
 <div class="viz" data-viz="outbox-flow"></div>
 <div class="code-tabs" data-label="An outbox with a real transaction">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -11427,6 +11433,7 @@ console.log(orders.get("A-1").note, orders.get("A-1").version); // call customer
 <ul class="meta-strip"><li><b>Strategy, Command, Template Method</b> <code class="big-o o-great">become plain functions</code></li><li><b>Pipelines</b> <code class="big-o o-good">compose small functions</code></li><li><b>Errors as values</b> <code class="big-o o-ok">Result types</code></li><li><b>Architecture</b> <code class="big-o o-great">functional core, imperative shell</code></li></ul>
 <p>In languages with first-class functions, several GoF patterns shrink to a single language feature. This section unpacks the functional <em>techniques</em> that replace patterns, and the one architectural idea that matters most. Functions can be passed and returned, so <strong>higher-order functions</strong> replace Strategy, Template Method and Command. <strong>Closures</strong> capture configuration, which replaces small single-method classes. <strong>Partial application</strong> pre-fills arguments, which replaces simple factories. <strong>Composition</strong> builds a function from functions, which replaces Decorator for functions and Chain of Responsibility for pipelines. <strong>Immutability</strong> makes Prototype, Memento and defensive copying largely unnecessary.</p>
 <p>The idea with the biggest effect on design is <strong>functional core, imperative shell</strong>, from Gary Bernhardt's 2012 talk <em>Boundaries</em>. Put the <em>decisions</em> in pure functions: data in, data out, no I/O, no clock, no randomness. Put the <em>effects</em> (reading the database, calling APIs, sending email) in a thin outer shell that gathers inputs, calls the core and carries out what it decided. The core can be tested with plain values, millions of cases a second, with no mocks. The shell is so simple that a few integration tests cover it. It's dependency inversion with the dependency removed altogether: the core doesn't call the database through an interface, it never calls it at all.</p>
+<div class="cs-diagram" data-cs-diagram="functional-core-shell"></div>
 <div class="analogy"><span class="analogy-icon">✂️</span><div class="analogy-body"><b>Picture it — a sewing pattern versus a shop-bought shirt</b><p>A sewing pattern tells you how to cut cloth into a shirt. If the shop already sells the shirt you want, you don't need the pattern. Knowing the pattern still tells you why the seams are where they are. First-class functions and closures are the shop-bought shirts, and knowing the GoF pattern helps you see what <code>sorted(key=...)</code> is quietly doing for you.</p></div></div>
 <div class="viz" data-viz="pattern-to-function"></div>
 <div class="code-tabs" data-label="Functional building blocks — composition and errors as values">
@@ -11724,6 +11731,7 @@ app({ path: "/admin" }); // /admin -&gt; 401
 <ul class="meta-strip"><li><b>The rule of three</b> <code class="big-o o-good">abstract on the third repetition</code></li><li><b>YAGNI</b> <code class="big-o o-ok">you aren't gonna need it</code></li><li><b>Most common anti-pattern</b> <code class="big-o o-bad">the god object</code></li><li><b>Cheapest fix available</b> <code class="big-o o-great">delete the abstraction</code></li></ul>
 <p>An <strong>anti-pattern</strong> is a common response to a recurring problem that <em>looks</em> like a solution but makes things worse. The term was popularised by the 1998 book <em>AntiPatterns</em>. Patterns fail in two opposite directions. <strong>Under-design</strong> means one class doing everything, globals everywhere, and copy-paste instead of abstraction. <strong>Over-design</strong> means interfaces with one implementation, factories that build one thing, and three layers of indirection around a function call. Over-design is the one that experienced developers fall into, because every individual abstraction looks responsible. The result is code where finding the line that actually <em>does</em> something takes six "go to definition" jumps.</p>
 <p>Two heuristics keep you between the extremes. <strong>YAGNI</strong>, "you aren't gonna need it" from Extreme Programming, says don't build for requirements you only imagine. Add the seam when the second case actually arrives. The <strong>rule of three</strong>, which Martin Fowler credits to Don Roberts in <em>Refactoring</em>, says the first time you write something, just write it. The second time, you can duplicate it, wincing. The third time, extract the abstraction, because by then you know which parts really vary.</p>
+<div class="cs-diagram" data-cs-diagram="rule-of-three"></div>
 <table><thead><tr><th>Anti-pattern</th><th>Symptom</th><th>Fix</th></tr></thead><tbody>
 <tr><td>God object</td><td>one class that everything imports and every change touches</td><td>split by responsibility or actor (section 17)</td></tr>
 <tr><td>Singleton abuse</td><td><code>get_instance()</code> calls everywhere, tests depend on run order</td><td>dependency injection, composition root (section 5)</td></tr>
@@ -11822,6 +11830,7 @@ export const sendWelcome = (smtp: { send(to: string, body: string): Promise&lt;v
 // When SMS genuinely arrives, introduce a Notifier interface THEN, with two real implementations.
 </code></pre></div>
 </div>
+<div class="viz" data-viz="remove-layers"></div>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; naming anti-patterns speeds up reviews.</b> "This is speculative generality" is a precise, impersonal comment that points straight at the fix.</li><li class="is-good"><b>Strength &mdash; deleting abstractions is cheap.</b> Inlining an unnecessary layer is usually a safe, mechanical refactoring, and it makes the code smaller.</li><li class="is-bad"><b>Weakness &mdash; the labels can be misused.</b> "YAGNI" isn't an argument against <em>every</em> seam. A real second implementation, including a test fake, justifies an interface.</li><li class="is-bad"><b>Weakness &mdash; hindsight bias.</b> Some abstractions look speculative until the day they're needed. Judge by evidence in the requirements, not by taste.</li></ul>
 <div class="callout callout-tip"><p>In code review, ask <strong>"what would break if we deleted this layer?"</strong> If the honest answer is "nothing, we'd just call the real thing directly", the layer is speculative. Ask for it to be removed now, and re-added when a second implementation or a real variation shows up. Adding an abstraction later is rarely hard, because your tools find every call site. Living with a wrong abstraction for years is what's expensive.</p></div>
                         </div>
@@ -12170,6 +12179,7 @@ export function cost(method: string, weightKg: number): number {
     <li><strong>Branch by abstraction.</strong> Inside one codebase, put an interface in front of the old module and make every caller use it. Build the new module behind the same interface. Switch over with a configuration flag, then delete the old one.</li>
     <li><strong>Compare before you switch.</strong> For a while, run both versions, return the <em>old</em> answer, and log every difference. The log tells you when the new one is ready.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="strangler-fig-stages"></div>
 <p>Both start with a pattern from this course: a <strong>Facade</strong> in the first case, and an <strong>Adapter</strong> or <strong>Strategy</strong> in the second. The pattern is a temporary tool here, and the last step is to remove what you no longer need.</p>
                             </div>
                     </div>
@@ -12368,6 +12378,7 @@ console.log(revenuePerDay(3_100_000, may)); // 1000.00 EUR/day
 <ul class="meta-strip"><li><b>A seam is</b> <code class="big-o o-great">a place to change behaviour without editing</code></li><li><b>Test doubles</b> <code class="big-o o-ok">dummy · stub · spy · mock · fake</code></li><li><b>Fakes stay honest through</b> <code class="big-o o-great">contract tests</code></li><li><b>Don't mock</b> <code class="big-o o-bad">what you don't own</code></li></ul>
 <p>Michael Feathers defines a <strong>seam</strong> as <em>a place where you can alter behaviour in your program without editing in that place</em>. Testability is mostly a question of seams. If a class creates its own database client, reads the system clock and calls a vendor SDK directly, there's no way to run it in a test without the real database, the real time and the real vendor. Patterns are, among other things, a catalogue of seams. <strong>Dependency injection</strong>, <strong>Strategy</strong>, <strong>Adapter</strong>, <strong>Factory</strong> and <strong>Observer</strong> each create one. <strong>Singleton</strong>, static method calls, <code>new</code> inside constructors, and hidden reads of the clock or a random generator destroy them.</p>
 <p>When a seam exists, a test puts a <strong>test double</strong> in it. Gerard Meszaros's <em>xUnit Test Patterns</em> (2007) named five kinds, and using the right word avoids a lot of confusion. A <strong>dummy</strong> is passed in but never used, only to fill a parameter. A <strong>stub</strong> returns canned answers, like a fixed clock. A <strong>spy</strong> records how it was called, so the test can assert on it afterwards. A <strong>mock</strong> is created with expectations about the calls it should receive, and fails if they don't happen. A <strong>fake</strong> is a working, simplified implementation, like an in-memory repository. Meszaros also described the <strong>Humble Object</strong> pattern: when something is hard to test, like a UI widget, an HTTP handler or a cron entry point, move the logic out into a plain object, and leave the hard-to-test part so thin it barely needs tests. That's functional core, imperative shell (section 34) seen from the testing side.</p>
+<div class="cs-diagram" data-cs-diagram="seams-swap-doubles"></div>
 <div class="code-tabs" data-label="The five test doubles, in one test file">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from dataclasses import dataclass
@@ -12913,6 +12924,8 @@ None of the above, or nothing varies yet? .................. no pattern: write t
     <li><strong>Walk through one change</strong> to prove it. "To add WebP we write one class and add one line. Nothing else is edited."</li>
     <li><strong>Say what it costs, and what you left out.</strong> "There's one more file to open. I didn't add a plugin system, because nobody has asked for one."</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="design-question-order"></div>
+<div class="viz" data-viz="design-walkthrough"></div>
 <h3 id="39-5-what-to-draw-for-each-kind-of-problem">What to draw for each kind of problem<a class="headerlink" href="#39-5-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h3>
 <ol>
     <li><strong>Wrappers</strong> (Adapter, Decorator, Facade, Proxy): nested boxes. Write the interface on the edge of each box. If two edges say the same thing, it's a Decorator or a Proxy.</li>

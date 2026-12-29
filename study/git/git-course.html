@@ -1922,6 +1922,7 @@ git push origin v1.0.0
 # To https://github.com/org/repo.git
 #  * [new tag]         v1.0.0 -&gt; v1.0.0
 </code></pre>
+<div class="viz" data-viz="tag-release"></div>
 <h3 id="13-tags-and-releases-s1">What the version number promises<a class="headerlink" href="#13-tags-and-releases-s1" title="Permanent link">#</a></h3>
 <p>Most projects follow <em>semantic versioning</em>, <code>MAJOR.MINOR.PATCH</code>:</p>
 <ol>
@@ -2243,6 +2244,7 @@ ls -1 .git
 git rev-parse --git-dir
 # .git
 </code></pre>
+<div class="viz" data-viz="git-dir-writes"></div>
 <h3 id="16-repository-on-disk-s2">Bare vs non-bare repositories<a class="headerlink" href="#16-repository-on-disk-s2" title="Permanent link">#</a></h3>
 <p>A <strong>bare repository</strong> (<code>git init --bare repo.git</code>) puts <code>HEAD</code>, <code>objects/</code>, <code>refs/</code>, and <code>config</code> directly at the top level with no working tree. Servers always host bare repositories so a <code>git push</code> never collides with someone&#x27;s checked-out working files.</p>
 <pre><code data-lang="bash">
@@ -2409,6 +2411,7 @@ git rev-parse HEAD | tr -d &#x27;\n&#x27; | wc -c
 # 64
 </code></pre>
 <div class="cs-diagram" data-cs-diagram="blob-hash"></div>
+<div class="viz" data-viz="blob-hash-steps"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; automatic deduplication and end-to-end corruption detection</b> Renaming a file or copying it into 10 folders writes zero new blob bytes, and <code>git fsck</code> verifies every bit against its hash.</li>
 <li class="is-bad"><b>Weakness &mdash; 256-bucket loose fan-out creates many small files until packed</b> Thousands of loose objects waste filesystem inodes until <code>git gc</code> bundles them into a packfile (§39).</li>
@@ -2666,6 +2669,7 @@ git merge --no-edit feat/payments
 #  pay.js | 1 +
 #  1 file changed, 1 insertion(+)
 </code></pre>
+<div class="viz" data-viz="revert-merge-return"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git log --first-parent</code> gives a clean high-level mainline view</b> Walking only parent #1 hides every noisy side-branch commit and shows only the merges into <code>main</code>.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>author</code> date and <code>committer</code> date diverge after rebases and cherry-picks</b> Sorting or filtering by date can surprise you if you forget that <code>git log</code> displays author date by default while commit ordering in the graph uses committer timestamps.</li>
@@ -2912,6 +2916,7 @@ git grep -n &quot;tax&quot; -- &#x27;:(top,icase)*.PY&#x27;
 <li>Global excludes file (<code>core.excludesFile</code>, usually <code>~/.config/git/ignore</code>).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="ignored-folder-negation"></div>
+<div class="viz" data-viz="ignore-lookup"></div>
 <h3 id="21-pathspecs-and-ignore-precedence-s3"><code>.gitattributes</code> for cross-platform teams<a class="headerlink" href="#21-pathspecs-and-ignore-precedence-s3" title="Permanent link">#</a></h3>
 <pre><code data-lang="ini">
 # .gitattributes — checked into the repo so every OS behaves identically
@@ -3068,6 +3073,7 @@ git log --oneline --left-right --cherry-pick main...feat/rate
 <li>In <strong><code>git diff</code></strong>: <code>A..B</code> = identical to <code>git diff A B</code> (compare the two tip snapshots directly); <code>A...B</code> = compare <strong>merge-base(A, B)</strong> to <code>B</code> (exactly what a GitHub Pull Request diff shows!).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="range-dots"></div>
+<div class="viz" data-viz="range-walk"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>--cherry-mark</code> and <code>--cherry-pick</code> match commits by patch-id, not hash</b> Even if a commit was rebased or cherry-picked onto <code>main</code> with a new hash, <code>git log --cherry-pick --right-only main...feat</code> tells you which feature commits are <em>truly</em> still unmerged.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git log &lt;file&gt;</code> uses history simplification by default</b> If a merge threw away a side branch&#x27;s change to <code>&lt;file&gt;</code>, default <code>git log &lt;file&gt;</code> hides that side branch; pass <code>--full-history</code> when investigating mysterious disappearances.</li>
@@ -3175,6 +3181,7 @@ git range-diff origin/main..origin/feat/rate main..feat/rate
 </code></pre>
 <p>Symbols in <code>range-diff</code> output: <code>=</code> identical commit, <code>!</code> commit modified (shows a diff-of-diffs!), <code>&lt;</code> commit dropped, <code>&gt;</code> commit added. Read the two sign columns from the left: the first column says &quot;old version of the patch&quot; (<code>-</code>) or &quot;new version&quot; (<code>+</code>); the second column is the sign inside the patch itself. So <code>-+</code> was an added line in v1 of the PR, and <code>++</code> is the added line that replaced it in v2.</p>
 <div class="cs-diagram" data-cs-diagram="range-diff-pairs"></div>
+<div class="viz" data-viz="range-diff-pairing"></div>
 <h3 id="23-four-diffs-and-diff-algorithms-s3">Reviewing moved and reformatted code<a class="headerlink" href="#23-four-diffs-and-diff-algorithms-s3" title="Permanent link">#</a></h3>
 <ol>
 <li><code>git diff --color-moved=dimmed-zebra</code> shows lines that only moved in a dim colour. What stays bright is a real change.</li>
@@ -3326,6 +3333,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 # From Git 2.52 on, mark the path as optional instead:
 git config --global blame.ignoreRevsFile &#x27;:(optional).git-blame-ignore-revs&#x27;
 </code></pre>
+<div class="viz" data-viz="blame-walk"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git log -S</code> finds deleted code even if you forgot which file it lived in</b> Unlike <code>git grep</code>, pickaxe searches <em>historical diffs</em>, so deleted functions and removed feature flags show up instantly.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>-G</code> scans every diff in history and can be slow on 100k-commit repos</b> Narrow it by path (<code>-- src/</code>) or date (<code>--since=&quot;1 year ago&quot;</code>).</li>
@@ -3407,6 +3415,7 @@ git log --merges --oneline --reverse --ancestry-path 510adec..main | head -n 1
 <p>In §7 you saw <code>git reset --soft</code>, <code>--mixed</code>, and <code>--hard</code>. Two deeper behaviors catch people off guard: first, passing a <strong>path</strong> (<code>git reset &lt;commit&gt; -- &lt;file&gt;</code>) completely changes what <code>reset</code> does &mdash; it skips moving <code>HEAD</code> and copies <code>&lt;file&gt;</code> directly from <code>&lt;commit&gt;</code> into the index (the modern equivalent is <code>git restore --source=&lt;commit&gt; --staged &lt;file&gt;</code>). Second, <code>git reset --hard</code> does not remove <strong>untracked</strong> files &mdash; cleaning untracked build artifacts requires <code>git clean</code>.</p>
 <div class="analogy"><span class="analogy-icon">🧹</span><div class="analogy-body"><b>Picture it &mdash; resetting furniture vs sweeping the floor</b><p><code>git reset --hard</code> puts every tracked piece of furniture back where it was in the snapshot, but leaves newly dropped boxes (untracked files) lying on the floor. <code>git clean</code> sweeps those untracked boxes into the trash &mdash; permanently.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="path-reset-and-clean"></div>
+<div class="viz" data-viz="reset-vs-clean"></div>
 <h3 id="25-reset-and-clean-in-depth-s1">Safe <code>git clean</code> workflow (always dry-run first!)<a class="headerlink" href="#25-reset-and-clean-in-depth-s1" title="Permanent link">#</a></h3>
 <pre><code data-lang="bash">
 # Preview untracked files and directories (-n = dry-run, -d = include dirs)
@@ -3539,6 +3548,7 @@ git commit -m &quot;fix: use the 1.8 tax rounding&quot; src/tax.js
 <li><strong><code>git merge -X subtree=vendor/lib &lt;branch&gt;</code></strong>: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (§38).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="strategy-vs-option"></div>
+<div class="viz" data-viz="merge-options"></div>
 <pre><code data-lang="bash">
 # Compute the merge base(s) between two branches (add --all to spot criss-cross merges)
 git merge-base --all main feat/a
@@ -4139,6 +4149,7 @@ git am -3 0001-feat-port-3000.patch
 # Dry-run a plain diff before touching the working tree
 git apply --check changes.diff
 </code></pre>
+<div class="viz" data-viz="patch-am-flow"></div>
 <h3 id="30-patches-format-patch-and-am-s1"><code>git bundle</code>: a repository in one file<a class="headerlink" href="#30-patches-format-patch-and-am-s1" title="Permanent link">#</a></h3>
 <p>Patches carry only the changes. A <strong>bundle</strong> carries real Git objects, so hashes, merges, tags and signatures stay the same. You can clone and fetch from it like from a server. It is the best tool for a network without internet access, and for a quick backup:</p>
 <div class="cs-diagram" data-cs-diagram="patch-diff-bundle"></div>
@@ -4265,6 +4276,7 @@ grep -rn &quot;retry_backoff&quot; .git/lost-found/other/
 <li>So a commit that you lose with <code>reset --hard</code> is normally safe for at least 30 days: the reflog entry protects it first, and the two weeks only start to count for objects that no reflog mentions.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="object-lifetime"></div>
+<div class="viz" data-viz="dangling-recovery"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; even an accidental <code>git add</code> followed by <code>git reset --hard</code> is recoverable</b> Once bytes enter <code>.git/objects/</code>, they survive until pruned by <code>git gc</code>.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git gc --prune=now</code> deletes unreachable objects immediately</b> Never run <code>--prune=now</code> while you are still trying to recover lost work.</li>
@@ -4746,6 +4758,7 @@ git switch -
 <p>Git hooks are executable scripts triggered automatically around lifecycle events like committing, pushing, or receiving commits on a server. By default they live in <code>.git/hooks/</code> (which is <strong>not</strong> version-controlled or cloned). To share hooks across a team, commit them into a <code>.githooks/</code> directory and point <strong><code>core.hooksPath</code></strong> at it &mdash; or use a framework like <code>pre-commit</code>. Crucially, client-side hooks are a <strong>convenience</strong>, never a security boundary, because any user can bypass them with <code>git commit --no-verify</code>.</p>
 <div class="analogy"><span class="analogy-icon">🚧</span><div class="analogy-body"><b>Picture it &mdash; a spell-checker on your laptop vs airport security</b><p>Client-side hooks (<code>pre-commit</code>, <code>pre-push</code>) are a spell-checker that catches typos before you push. Server-side hooks (<code>pre-receive</code>, <code>update</code>) and CI branch protection are airport security &mdash; nobody can bypass them with <code>--no-verify</code>.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="hook-points"></div>
+<div class="viz" data-viz="hook-pipeline"></div>
 <h3 id="35-hooks-and-automation-s1">The most useful client &amp; server hooks<a class="headerlink" href="#35-hooks-and-automation-s1" title="Permanent link">#</a></h3>
 <ol>
 <li><strong><code>pre-commit</code></strong> (client): runs before the commit message editor opens; lints/formats staged files (exit non-zero aborts commit).</li>
@@ -5578,6 +5591,7 @@ git push --force --mirror origin
 <li>All teammates must delete their old clones and clone again. One person who runs <code>git pull</code> and <code>git push</code> in an old clone brings the secret back.</li>
 <li>Signatures on rewritten commits and tags are lost, and every link to an old commit hash breaks.</li>
 </ol>
+<div class="viz" data-viz="secret-scrub"></div>
 <h3 id="40-security-signing-and-scrubbing-s3">What a signature proves, and what it does not<a class="headerlink" href="#40-security-signing-and-scrubbing-s3" title="Permanent link">#</a></h3>
 <div class="cs-diagram" data-cs-diagram="sign-verify"></div>
 <ol>

@@ -1661,26 +1661,36 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     flow("hld-payment-states", "The life of a payment", "c:Created@0,1 p:Pending@1.4,1 s:Succeeded@2.9,0 f:Failed@2.9,2 u:Unknown@1.4,2.3 r:Refunded@4.2,0", "c>p p>s p>f p>u u>p:ask_again s>r", {
         ok: ["Normal", [
-            "c* p s f u r c=stored_first :: The intention is stored before anything else happens.",
-            "c+ c>p* p* s f u r p=calling_provider :: The provider is called with the payment ID as idempotency key.",
-            "p>s* s* c p+ f u r s=ledger_entries :: The answer arrives. State and ledger entries are written in one transaction.",
-            "s>r* r* c p s+ f u r=new_entries :: A refund is a **new** movement and does not delete anything.",
-            "c+ p+ s+ r+ f~ u~ p>f~ p>u~ u>p~ :: !!Only allowed arrows exist. A payment can never go from failed to refunded.",
+            "c* p s f u r c=stored_first :: A buyer pays `100.00`. Before anything else happens, the intention is stored as `CREATED` with the buyer's idempotency key.",
+            "c? p s f u r c=same_key,_same_row :: The buyer's app retries the same `POST /payments`. The key is unique, so it gets the existing row and no second payment.",
+            "c+ c>p* p* s f u r p=saved_before_call :: The state becomes `PENDING` **before** the provider is called. A restart would know a call may be on its way.",
+            "c+ c>p+ p* s f u r p=provider_charging :: The provider is called with the payment ID as idempotency key. The answer takes 1 to 3 seconds.",
+            "c+ p+ p>s* s* f u r s=provider_said_yes :: The answer is yes. The payment moves to `SUCCEEDED`.",
+            "c+ p+ p>s+ s* f u r s=3_entries,_sum_0 :: In the same transaction the ledger gets `+10000`, `-9000` and `-1000` cents. They add up to zero.",
+            "c+ p+ s+ p>f? f? u~ r p>u~ u>p~ f=no_entries :: The other possible answer: a declined card ends in `FAILED`, and no money entry is written.",
+            "c+ p+ s+ s>r* r* f u r=new_entries :: Weeks later comes a refund. It is a **new** movement with its own entries, and nothing is deleted.",
+            "c+ p+ s+ r+ f~ u~ p>f~ p>u~ u>p~ :: !!Only the drawn arrows exist. A payment can never go from failed to refunded.",
         ]],
         lost: ["Answer is lost", [
-            "c* p s f u r c=stored_first :: The same start.",
-            "c>p* p* c+ s f u r p=calling_provider :: The call goes out.",
-            "p>u* u* c p s f r u=timeout :: No answer. Neither success nor failure would be true.",
-            "u* u>p* p* c s f r p=same_key u=worker :: A worker asks again with the same key.",
-            "p>s* s* c u r f s=was_already_charged :: The provider answers: that payment had already succeeded.",
+            "c* p s f u r c=stored_first :: A buyer pays `100.00`. The row is stored as `CREATED`.",
+            "c+ c>p* p* s f u r p=saved_before_call :: The state becomes `PENDING` before the call.",
+            "c+ p* s f u r p=calling_provider :: The call goes out with the payment ID as key. The provider usually answers in 1 to 3 seconds, sometimes never.",
+            "c+ p>u* u* p s f r u=timeout :: No answer. The charge may or may not have happened, so neither success nor failure would be true.",
+            "c+ u? p>f! f! s r u=do_not_guess f=buyer_pays_again :: The tempting guess is `FAILED`. The buyer would try again and could be charged twice.",
+            "c+ u+ u>p* p* s f r u=worker_picks_it_up :: Instead, a worker asks the provider about the payment, using the **same key**.",
+            "c+ u+ p* s f r p=already_charged :: The provider recognises the key: that charge had already succeeded. It does not charge a second time.",
+            "c+ u+ p+ p>s* s* f r s=ledger_entries :: State and ledger entries are now written in one transaction, once.",
             "c+ p+ s+ u+ f~ r~ p>f~ s>r~ :: !!Unknown is a real state. Resolve it by asking again, never by guessing.",
         ]],
         crash: ["Our server crashes", [
-            "c* p s f u r c=stored_first :: The payment is stored.",
-            "c>p* p* c+ s f u r p=server_dies! :: Our server dies during the call.",
-            "p? c+ s f u r p=pending_for_5_min :: The row remains. Somebody will find it.",
-            "p>u* u* c+ s f r u=picked_up :: A worker looks for payments that have been pending too long.",
-            "u>p* p>s* s+ c+ f r u+ p+ s=resolved :: It asks the provider with the same key and finishes the job.",
+            "c* p s f u r c=stored_first :: A buyer pays `100.00`. The row is stored as `CREATED`.",
+            "c+ c>p* p* s f u r p=saved_before_call :: The state becomes `PENDING` before the call.",
+            "c+ p* s f u r p=call_sent :: The request reaches the provider, which starts to charge the card.",
+            "c+ p! s f u r p=server_dies! :: Our server dies before the answer arrives. Everything in its memory is gone.",
+            "c+ p? s f u r p=pending_for_5_min :: The row is still in the database. Without it, nobody would know that money may have moved.",
+            "c+ p>u* u* p s f r u=found_by_a_worker :: A worker looks for payments that have been waiting too long and treats this one as unknown.",
+            "c+ u+ u>p* p* s f r p=ask_with_same_key :: It asks the provider with the same key. No second charge is possible.",
+            "c+ u+ p+ p>s* s* f r s=ledger_entries :: The provider says the charge succeeded. State and ledger entries are written together.",
             "c+ p+ s+ u+ f~ r~ p>f~ s>r~ :: !!Write down the intention first. Then any crash leaves a trace that can be completed.",
         ]],
     }, { px: 145 });
@@ -1720,19 +1730,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("hld-ot", "Ana types H, Bob types S, both start from CAT", {
         naive: ["Without transformation", [
-            "Ana: C A T | Bob: C A T :: Both see the same text.",
-            "Ana: C H* A T | Bob: C A T S* :: Both type at the same time. Ana: `H` at 1. Bob: `S` at 3.",
-            "Ana: C H A S! T | Bob: C A T S :: Bob's operation arrives at Ana: insert at 3. But her position 3 is another place now.",
-            "Ana: C H A S! T | Bob: C H* A T S :: Ana's operation arrives at Bob: insert at 1. That happens to fit.",
-            "Ana: CHAST! | Bob: CHATS! :: !!The copies differ for ever. A position is only valid for the version it was meant for.",
+            "Ana: C A T | Bob: C A T :: Ana and Bob see the same text, `CAT`.",
+            "Ana: C H* A T | Bob: C A T :: Ana inserts `H` at position 1. Her screen changes at once, before anybody else knows.",
+            "Ana: C H A T | Bob: C A T S* :: At the same moment Bob inserts `S` at position 3. The two copies differ.",
+            "Ana: C H A T | Bob: C A T S | On_the_way: H_at_1? S_at_3? :: Each sends the operation to the other: a letter and a position number.",
+            "Ana_positions: 0=C 1=H 2=A 3=T! | Bob_positions: 0=C 1=A 2=T 3=end* :: Position 3 means *after T* for Bob, but for Ana it is now *before T*.",
+            "Ana: C H A S! T | Bob: C A T S :: Ana applies `S` at 3 unchanged. The letter lands in the wrong place.",
+            "Ana: C H A S T | Bob: C H* A T S :: Bob applies `H` at 1. Nothing before position 1 had changed for him, so this one happens to fit.",
+            "Ana: CHAST! | Bob: CHATS! :: Both have received everything, and still the texts are different. Nothing will repair this later.",
+            "Ana: CHAST! | Bob: CHATS! | Cause: position_is_from_an_old_text! :: !!A position is only valid for the version it was meant for.",
         ]],
         ot: ["With OT", [
-            "Ana: C A T | Bob: C A T | Server: version_1 :: Both start from version 1.",
-            "Ana: C H* A T | Bob: C A T S* | Server: version_1 :: Each sees their own letter immediately.",
-            "Ana: C H A T | Bob: C A T S | Server: C H+ A T | Log: v2:_H_at_1 :: The server receives Ana's operation first.",
-            "Server: C H A T S+ | Bob's_operation: S_at_3_->_S_at_4* | Log: v2:_H_at_1 v3:_S_at_4 :: Bob's was based on version 1. The server shifts it past Ana's insertion.",
-            "Ana: C H A T S+ | Bob: C A T S | Server: version_3 :: Ana receives the shifted operation.",
-            "Ana: C H A T S | Bob: C H+ A T S | Server: version_3 :: Bob receives `H` at 1. It is before his `S`, so no shift is needed.",
+            "Ana: C A T | Bob: C A T | Server: version_1 :: The server holds the document. Everybody starts from version 1.",
+            "Ana: C H* A T | Bob: C A T S* | Server: version_1 :: Each sees their own letter at once, without waiting for the server.",
+            "Ana: C H A T | Bob: C A T S | Sent: H_at_1,_base_v1? S_at_3,_base_v1? :: Each operation is sent with the version it was made on.",
+            "Server: C H* A T version_2 | Log: v2:_H_at_1 | Waiting: S_at_3,_base_v1? :: Ana's operation arrives first. It is applied unchanged and becomes version 2.",
+            "Server: C H A T version_2 | Log: v2:_H_at_1* | Bob's_operation: S_at_3,_base_v1? :: Bob's operation was made on version 1. The server looks at what happened since: an insert at 1, which is before 3.",
+            "Server: C H A T S+ version_3 | Bob's_operation: S_at_3_->_S_at_4* | Log: v2:_H_at_1 v3:_S_at_4 :: So the server shifts Bob's position by one and applies it: `CHATS`, version 3.",
+            "Ana: C H A T S+ | Bob: C A T S | Server: version_3 :: Ana receives the shifted operation, `S` at 4, and sees `CHATS`.",
+            "Ana: C H A T S | Bob: C H+ A T S | Server: version_3 :: Bob receives `H` at 1. It is before his `S`, so it needs no shift.",
             "Ana: CHATS+ | Bob: CHATS+ | Server: CHATS+ :: !!The server gives one order, and transformation adapts every position to it.",
         ]],
     }, "just inserted|in place|wrong place");
@@ -1750,18 +1766,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("hld-frontier", "Which URL may be fetched now?", {
         one: ["One shared queue", [
-            "Queue: tiny/1 tiny/2 tiny/3 tiny/4 big/1 big/2 :: The page tiny.org had many links to itself.",
-            "Queue: big/1 big/2 | In_flight: tiny/1* tiny/2* tiny/3* tiny/4* :: Four workers take the next four URLs.",
-            "Queue: big/1 big/2 | In_flight: tiny/1! tiny/2! tiny/3! tiny/4! :: The small server gets everything at once and breaks down.",
-            "tiny.org: blocks_our_address! :: The operator blocks us, with good reason.",
-            "Result: rude_and_slow! :: !!A plain queue turns links within a site into an attack on it.",
+            "Queue: tiny/1 tiny/2 tiny/3 tiny/4 big/1 big/2 | Workers: w1 w2 w3 w4 :: Four workers share one queue. A page of `tiny.org` had many links to its own site, so they stand together.",
+            "Queue: big/1 big/2 | In_flight: tiny/1* tiny/2* tiny/3* tiny/4* :: Every worker takes the next URL. All four belong to the same small server.",
+            "In_flight: tiny/1* tiny/2* tiny/3* tiny/4* | tiny.org: 4_requests_at_once? :: The politeness rule is at most `1` request per second per host. We sent four in one instant.",
+            "Queue: big/1 big/2 tiny/5* tiny/6* tiny/7* | In_flight: tiny/1 tiny/2 tiny/3 tiny/4 :: The fetched pages link mostly to `tiny.org` again, so the queue fills with more of the same.",
+            "Queue: big/1 big/2 tiny/5 tiny/6 tiny/7 | In_flight: tiny/1! tiny/2! tiny/3! tiny/4! :: The small server is overloaded. Requests hang and time out.",
+            "Queue: big/1 big/2 tiny/5 tiny/6 tiny/7 | Workers: stuck! stuck! stuck! stuck! :: All our workers wait for one slow server, while `big.com` could have been fetched long ago.",
+            "Queue: big/1 big/2 tiny/5 tiny/6 tiny/7 | tiny.org: blocks_our_address! :: The operator blocks our address, with good reason.",
+            "Result: rude! slow! pages_lost! :: !!A plain queue turns the links within a site into an attack on it.",
         ]],
         host: ["Queue per host", [
-            "tiny.org: 1 2 3 4 | big.com: 1 2 | Ready_at: tiny_0s* big_0s :: One queue per host, and one table with times.",
-            "tiny.org: 2 3 4 | big.com: 1 2 | Fetching: tiny/1* | Ready_at: big_0s tiny_1s? :: Take one from tiny. It may be visited again after one second.",
-            "tiny.org: 2 3 4 | big.com: 2 | Fetching: big/1* | Ready_at: tiny_1s? big_1s? :: The next worker finds big.com ready.",
-            "tiny.org: 2 3 4 | big.com: 2 | Fetching: | Ready_at: tiny_1s? big_1s? :: Nothing is ready. Other hosts would now fill the gap.",
-            "tiny.org: 3 4 | big.com: 2 | Fetching: tiny/2* | Ready_at: big_1s tiny_2s? :: One second later tiny may be visited again.",
+            "tiny.org: 1 2 3 4 | big.com: 1 2 | Ready_at: tiny_0s big_0s | Clock: 0_s :: One queue per host, and one table that says when each host may be visited again.",
+            "tiny.org: 2 3 4 | big.com: 1 2 | Fetching: tiny/1* | Ready_at: big_0s tiny_1s? | Clock: 0_s :: Worker 1 takes `tiny/1`. The table says `tiny.org` is closed until second 1.",
+            "tiny.org: 2 3 4 | big.com: 2 | Fetching: tiny/1 big/1* | Ready_at: tiny_1s? big_1s? | Clock: 0_s :: Worker 2 skips the closed host and takes `big/1`. Now that host is closed too.",
+            "tiny.org: 2 3 4 | big.com: 2 | Fetching: tiny/1 big/1 | Worker_3: waits? | Clock: 0_s :: Worker 3 finds no host that is ready. It waits rather than hurry anybody.",
+            "tiny.org: 2 3 4 5* | big.com: 2 | Ready_at: tiny_1s? big_1s? | Clock: 0.5_s :: `tiny/1` links to `tiny/5`. The new link goes to the end of the queue of its own host and cannot jump the schedule.",
+            "tiny.org: 2 3 4 5 | big.com: 2 | news.net: 1* | shop.io: 1* | Clock: 0.5_s :: A real crawl knows thousands of hosts. Waiting workers take from the others, so no time is wasted.",
+            "tiny.org: 3 4 5 | big.com: 2 | Fetching: tiny/2* | Ready_at: big_1s tiny_2s? | Clock: 1_s :: After one second `tiny.org` is open again. It gets exactly one request.",
+            "tiny.org: 3 4 5 | big.com: | Fetching: tiny/2 big/2* | Ready_at: tiny_2s? big_2s? | Clock: 1_s :: `big.com` is open too. Both hosts move forward side by side.",
+            "tiny.org: 4 5 | big.com: | Fetching: tiny/3* | Ready_at: tiny_3s? | Clock: 2_s :: The pattern repeats: `tiny.org` is served once per second, whatever its queue length.",
             "Speed: many_hosts_in_parallel+ | Per_host: 1_per_second+ :: !!Speed comes from many hosts at the same time and never from one host.",
         ]],
     }, "fetching|good|harm|not yet");
@@ -1822,22 +1845,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("q-skip-locked", "Three schedulers, six due jobs", {
         plain: ["Plain SELECT", [
-            "Due: j1 j2 j3 j4 j5 j6 :: Six jobs are due at 09:00.",
-            "Due: j1* j2* j3 j4 j5 j6 | S1: j1* j2* :: Scheduler 1 reads the first two.",
-            "Due: j1* j2* j3 j4 j5 j6 | S1: j1 j2 | S2: j1! j2! | S3: j1! j2! :: 2 and 3 read at the same time and see the same rows.",
-            "Queue: j1 j2 j1! j2! j1! j2! :: Both jobs run three times.",
-            "Queue: j1 j2 j1! j2! j1! j2! :: !!Reading does not reserve anything.",
+            "Due: j1 j2 j3 j4 j5 j6 | S1: | S2: | S3: :: Six jobs are due at 09:00. Three schedulers look at the table, and each asks for two.",
+            "Due: j1* j2* j3 j4 j5 j6 | S1: j1* j2* | S2: | S3: :: Scheduler 1 reads the first two. A plain `SELECT` leaves no mark on the rows.",
+            "Due: j1* j2* j3 j4 j5 j6 | S1: j1 j2 | S2: j1! j2! | S3: :: Scheduler 2 asks before scheduler 1 has written anything. It gets the same two rows.",
+            "Due: j1* j2* j3 j4 j5 j6 | S1: j1 j2 | S2: j1! j2! | S3: j1! j2! :: Scheduler 3 sees them too. All three believe the jobs are theirs.",
+            "Queue: j1* j2* | S1: queued+ | S2: j1! j2! | S3: j1! j2! :: Scheduler 1 puts `j1` and `j2` on the queue.",
+            "Queue: j1 j2 j1! j2! | S1: queued+ | S2: queued+ | S3: j1! j2! :: Scheduler 2 does the same. Both jobs are now queued twice.",
+            "Queue: j1 j2 j1! j2! j1! j2! :: Then scheduler 3. A customer who should get one invoice gets three.",
+            "Due: j3? j4? j5? j6? | Queue: j1 j2 j1! j2! j1! j2! :: Meanwhile the other four jobs have not been touched. Three schedulers did the work of less than one.",
+            "Due: j3 j4 j5 j6 | Result: duplicates! wasted_work! :: !!Reading does not reserve anything.",
         ]],
         skip: ["SKIP LOCKED", [
-            "Due: j1 j2 j3 j4 j5 j6 :: The same situation.",
-            "Due: j1* j2* j3 j4 j5 j6 | S1: j1* j2* :: Scheduler 1 reads **and locks** two rows.",
-            "Due: j1~ j2~ j3* j4* j5 j6 | S1: j1 j2 | S2: j3* j4* :: Scheduler 2 skips locked rows without waiting.",
-            "Due: j1~ j2~ j3~ j4~ j5* j6* | S1: j1 j2 | S2: j3 j4 | S3: j5* j6* :: Scheduler 3 gets the last two.",
-            "Queue: j1+ j2+ j3+ j4+ j5+ j6+ :: Every job is queued once.",
-            "S2: crashed! | Due: j3 j4 :: If scheduler 2 dies, its transaction ends and its rows are free again.",
-            "Result: parallel+ no_duplicates+ no_waiting+ :: !!A database table can be a safe work queue for several readers.",
+            "Due: j1 j2 j3 j4 j5 j6 | S1: | S2: | S3: :: The same six jobs. Now each scheduler uses `SELECT ... FOR UPDATE SKIP LOCKED LIMIT 2`.",
+            "Due: j1* j2* j3 j4 j5 j6 | S1: j1* j2* | S2: | S3: :: Scheduler 1 reads **and locks** two rows inside its transaction.",
+            "Due: j1~ j2~ j3* j4* j5 j6 | S1: j1 j2 | S2: j3* j4* | S3: :: Scheduler 2 skips the locked rows without waiting and locks the next two.",
+            "Due: j1~ j2~ j3~ j4~ j5* j6* | S1: j1 j2 | S2: j3 j4 | S3: j5* j6* :: Scheduler 3 gets the last two. Nobody has the same row.",
+            "Due: j3~ j4~ j5~ j6~ | S1: committed+ | S2: j3 j4 | S3: j5 j6 | Runs: j1+ j2+ :: Scheduler 1 inserts the runs, moves `next_run` forward and commits, all in one transaction.",
+            "Due: j3 j4 j5~ j6~ | S2: crashed! | S3: j5 j6 | Runs: j1+ j2+ :: Scheduler 2 dies before its commit. The transaction rolls back, so `j3` and `j4` are free again.",
+            "Due: j3 j4 | S3: committed+ | Runs: j1+ j2+ j5+ j6+ :: Scheduler 3 commits its two runs.",
+            "Due: j3* j4* | S1: j3* j4* | Runs: j1+ j2+ j5+ j6+ :: On its next look, scheduler 1 picks up the two freed jobs.",
+            "Runs: j1+ j2+ j3+ j4+ j5+ j6+ | Result: parallel+ no_duplicates+ no_waiting+ :: !!A database table can be a safe work queue for several readers. The unique key on `(job_id, scheduled_for)` is the second safety net.",
         ]],
-    });
+    }, "locked now|done|duplicate|not handled");
 
     rows("hld-continuous-batching", "Four GPU slots, one long request", {
         fixed: ["Static batching", [
@@ -1861,17 +1890,24 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     flow("q-rag-permissions", "An engineer asks about salaries", "u:Engineer@0,1 s:Search@1.4,1 i:Index@1.4,2.3 p:Prompt@2.8,1 m:LLM@4.1,1", "u>s i>s s>p p>m", {
         ask: ["Instruction only", [
-            "u* u>s* s* i p m :: The question arrives: what does the salary table say?",
-            "i* i>s* s* u p m i=best_match:_salaries :: The search finds the best passage. Nobody checks who is asking.",
-            "s>p* p! u i s m p=secret_+_\"do_not_tell\" :: The secret passage is now in the prompt.",
-            "p>m* m! u i s p! m=can_be_tricked :: A clever wording is enough to get it out.",
+            "u s i* p m i=salaries,_holidays,_roadmap :: One index holds three kinds of documents, and one of them is the HR salary table.",
+            "u* u>s* s* i p m u=asks_about_salaries :: An engineer asks: what does the salary table say?",
+            "u s* i* i>s* p m i=nobody_is_checked :: The search ranks **all** passages. The salary table matches best, and nobody asks who wants it.",
+            "u s+ s>p* p* i m p=secret_+_do_not_tell :: The secret passage is put into the prompt, with an instruction not to reveal it to non-HR users.",
+            "u s+ i p+ p>m* m* m=has_the_secret :: The model now holds the salaries. Only its good behaviour stands between them and the engineer.",
+            "u? s p m? p>m m=polite_refusal i u=tries_again :: Asked plainly, it may well refuse. That looks safe in a quick test.",
+            "u! s i p! m! p>m! m=translates_it_anyway :: Asked cleverly, for example to translate its context, it can give the text away.",
             "u! s i p! m! :: !!An instruction to a model is not access control.",
         ]],
         filter: ["Filter in the search", [
-            "u* u>s* s* i p m u=groups:_engineering :: The question arrives together with the user's groups.",
-            "i* i>s* s* u p m i=HR_chunks_excluded :: Only passages that this person may read take part in the search.",
-            "s* s>p* p* u i m p=no_matching_source :: The secret passage never leaves the index.",
-            "p>m* m+ u i s p m=no_source_found :: The model says honestly that it has no source.",
+            "u s i* p m i=each_chunk_has_a_group :: Each passage is stored with who may read it: salaries `hr`, holidays `all`, roadmap `product`.",
+            "u* u>s* s* i p m u=groups:_engineering :: The question arrives together with the user's groups, taken from the login and not from the text typed.",
+            "u s* i* i>s* p m i=HR_chunk_excluded :: The filter is part of the search. For this user only passages for `engineering` or `all` take part.",
+            "u s* i p m s=no_match_allowed :: The holiday rules are allowed but say nothing about salaries. The search returns no passage.",
+            "u s+ s>p* p* i m p=no_source :: The prompt is built without any passage. The secret never left the index.",
+            "u s+ i p+ p>m* m+ m=says_no_source :: The model says honestly that it has no source for this.",
+            "u+ u>s+ s+ i+ i>s+ p+ m+ u=groups:_hr m=answers :: An HR colleague asks the same question. The salary passage is allowed for them, so they get the answer.",
+            "u s i? p m i=slower_filtered_search :: The price: filtered vector search can be slower or less exact. Splitting the index by large groups helps.",
             "u+ s+ i+ p+ m+ :: !!Enforce permissions before generation. What the model has not seen, it cannot reveal.",
         ]],
     }, { px: 145 });
@@ -2152,18 +2188,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("q-rebalance", "A fourth consumer joins", {
         modulo: ["Deal again (partition % 4)", [
-            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 :: Twelve partitions, three consumers.",
-            "c1: 0 3! 6! 9! | c2: 1 4! 7! 10! | c3: 2 5! 8! 11! | c4: :: c4 joins. The new rule is `partition % 4`, and nine partitions change their owner.",
-            "c1: 0 4* 8* | c2: 1 5* 9* | c3: 2 6* 10* | c4: 3* 7* 11* :: Everybody loads new caches at the same moment.",
+            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 :: Twelve partitions, three consumers, each owner found by `partition % 3`.",
+            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 | c4: joins* :: `c4` joins. The simple idea is to deal everything again with `partition % 4`.",
+            "c1: 0+ 3! 6! 9! | c2: 1 4 7 10 | c3: 2 5 8 11 | c4: :: Check `c1`: only partition 0 keeps its owner. 3, 6 and 9 must leave.",
+            "c1: 0+ 3! 6! 9! | c2: 1+ 4! 7! 10! | c3: 2 5 8 11 | c4: :: `c2` keeps partition 1 and loses 4, 7 and 10.",
+            "c1: 0+ 3! 6! 9! | c2: 1+ 4! 7! 10! | c3: 2+ 5! 8! 11! | c4: :: `c3` keeps only 2. In total nine partitions change their owner.",
+            "c1: 0+ 4* 8* | c2: 1+ 5* 9* | c3: 2+ 6* 10* | c4: 3* 7* 11* :: The new owners take over. Each must load the cache and the position of every partition it did not have before.",
+            "Stopped: 3! 4! 5! 6! 7! 8! 9! 10! 11! | Messages: piling_up! :: Until that is done nobody reads these nine, and messages pile up everywhere at the same moment.",
+            "Moved: 9! | Needed: 3? :: A fair share for `c4` is `12 / 4 = 3`. Only three moves were needed.",
             "c1: 0 4 8 | c2: 1 5 9 | c3: 2 6 10 | c4: 3 7 11 :: !!Nine partitions stopped for a while, although only three had to move.",
         ]],
         sticky: ["Sticky", [
-            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 :: The same start.",
-            "c1: 0+ 3+ 6+ 9! | c2: 1+ 4+ 7+ 10! | c3: 2+ 5+ 8+ 11! | c4: :: Take one partition from each. The other nine go on working.",
-            "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2+ 5+ 8+ | c4: 9* 10* 11* :: Give the three to c4.",
+            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 :: Twelve partitions, three consumers, four each.",
+            "c1: 0 3 6 9 | c2: 1 4 7 10 | c3: 2 5 8 11 | c4: joins* :: `c4` joins. A fair share is now `12 / 4 = 3`, so each old consumer has one too many.",
+            "c1: 0+ 3+ 6+ | c2: 1 4 7 10 | c3: 2 5 8 11 | c4: 9* :: `c1` gives up one partition, number 9. It keeps reading the other three.",
+            "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2 5 8 11 | c4: 9 10* :: `c2` gives up number 10.",
+            "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2+ 5+ 8+ | c4: 9 10 11* :: `c3` gives up number 11. Now everybody has three.",
+            "Working: 0+ 1+ 2+ 3+ 4+ 5+ 6+ 7+ 8+ | Paused: 9? 10? 11? :: Nine partitions never stopped. Only the three that moved are paused.",
+            "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2+ 5+ 8+ | c4: 9+ 10+ 11+ :: `c4` loads their positions and catches up. All twelve are being read again.",
+            "Coordinator: remembers_old_owners* | Moved: 3+ | Kept: 9+ :: The price: somebody must remember the old assignment. In Kafka the group coordinator does.",
             "c1: 0+ 3+ 6+ | c2: 1+ 4+ 7+ | c3: 2+ 5+ 8+ | c4: 9+ 10+ 11+ :: !!The smallest possible disturbance: three moves for a fair share.",
         ]],
-    }, "loading|keeps working|stopped");
+    }, "moving now|keeps working|stopped|paused");
 
     flow("hld-metrics-pipeline", "From a slow server to a ringing phone", "s:Servers@0,1 c:Collector@1.3,1 t:Time-series_store@2.7,1 d:Dashboard@4.2,0 r:Rule_engine@4.2,1 m:Alert_manager@4.2,2.1 p:Phone@2.7,2.1", "c>s:scrape c>t t>d t>r r>m m>p", [
         "c>s* s* c* s=500_metrics_each :: Every 10 seconds the collector asks each server for its numbers.",
@@ -2177,37 +2223,55 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     ], { px: 150, py: 72 });
 
     grid("q-delta-of-delta", "Timestamps shrink to single bits", [
-        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50 :: Six timestamps with 64 bits each: 384 bits.",
-        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10*,10*,11*,9*,10* :: Store only the distance to the one before. Small numbers.",
-        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10,10,11,9,10;its change,,,0*,1*,-2*,1* :: Now store how much the *distance* changed. For regular scrapes this is 0.",
-        "scrape,1,2,3,4,5,6;its change,,,0,1,-2,1;bits,64,14,1+,9,9,9 :: A zero costs 1 bit. A late scrape costs 9.",
-        "scrapes,raw bits,compressed;100,6400,about 200+ :: !!With 100 regular scrapes almost every entry is a single bit. The values are compressed in a similar way.",
-    ], "calculated|tiny");
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50 :: Six timestamps with 64 bits each: `6 x 64 = 384` bits.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00+,10*,20,31,40,50;difference,,10*,,,, :: The numbers are large but close together. Keep the first one and store the distance to the one before: `10`.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10,10*,11*,9*,10* :: All distances are about 10. The fourth scrape was one second late, so the next gap is shorter.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10,10,11,9,10;its change,,,0*,,,;bits,64,14,1+,,, :: Now store how much the *distance* changed. `10 - 10 = 0`, and a zero costs a single bit.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31?,40,50;difference,,10,10,11,9,10;its change,,,0,1*,,;bits,64,14,1,9?,, :: The late scrape: `11 - 10 = 1`. A small non-zero change costs 9 bits.",
+        "scrape,1,2,3,4,5,6;time 17000000..,00,10,20,31,40,50;difference,,10,10,11,9,10;its change,,,0,1,-2*,1*;bits,64,14,1,9,9?,9? :: Then `9 - 11 = -2` and `10 - 9 = 1`. One late scrape disturbs a few entries, then it settles.",
+        "stored,first time,first difference,change 1,change 2,change 3,change 4;bits,64,14,1+,9,9,9 :: Stored in total: `106` bits instead of `384`.",
+        "read back,start,+10,+10,+11;time 17000000..,00,10+,20+,31+ :: Reading rebuilds each time from the one before. So a block is read from its start, and blocks are kept short, about 2 hours.",
+        "scrapes,raw bits,compressed;100,6400,about 200+ :: With 100 regular scrapes almost every entry is a single bit.",
+        "idea,result;store the change of the change,mostly zeros+;values: store what differs,also small+ :: !!Regular data hides in its differences. The more regular the scrapes, the fewer bits they need.",
+    ], "calculated|tiny|rejected|costs more");
 
     rows("hld-leaderboard", "Your rank without counting everybody", {
         sorted: ["Sorted set", [
-            "Signs: 1 401 801 | Players: 950 720 610 505 390 220 :: The list is always sorted. Some entries carry a sign with their place.",
-            "Signs: 1* 401 801 | Looking_for: 505_points :: Where is the player with 505 points? Start on the upper level.",
-            "Signs: 1 401* 801 | Looking_for: 505_points :: Place 401 has 610 points, more than 505. Jump there, and 400 players are counted with one step.",
-            "Signs: 1 401 801! | Players: 610* 505* 390 :: Place 801 has only 390 points: too far. Go down one level and walk.",
-            "Players: 610 505+ | Rank: 402+ | Steps: ~25_for_25M_players+ :: !!Jumping over blocks of known size turns millions of steps into about 25.",
+            "Signs: #1=950 #401=610 #801=390 | Players: 950 … 720 … 610 505 … 390 … 220 :: The set is always kept sorted. Upper levels work like signs: they say which place an entry has.",
+            "Signs: #1=950 #401=610 #801=390 | Players: 950 … 720 … 610 505* … 390 … 220 :: The question: which place has the player with `505` points?",
+            "Signs: #1=950* #401=610 #801=390 | Looking_for: 505_points* :: Start at the top level, at place 1.",
+            "Signs: #1=950+ #401=610* #801=390 | Counted_ahead: 400+ :: The next sign shows `610`, still more than `505`. Jump there: 400 better players counted in one step.",
+            "Signs: #1=950+ #401=610+ #801=390! | Counted_ahead: 400 :: The next sign shows `390`, less than `505`. Jumping there would go too far.",
+            "Signs: #1=950 #401=610* #801=390~ | Players: 610* … 505 … 390 :: So go one level down from place 401 and walk.",
+            "Players: 610 505+ … 390 | Rank: 402+ :: The next entry is `505`. It is one after place 401, so the rank is `402`.",
+            "Players: 720* … 610* 505+ … 390* | Rank: 402+ :: The neighbours are right next to it in the sorted order, so four above and four below are read directly.",
+            "Players: 25_million | Steps: ~25+ | Update: ~25+ :: With 25 million players a rank takes about 25 steps, and so does adding points with `ZINCRBY`.",
+            "Rank: 402+ | Steps: few+ :: !!Jumping over blocks of known size turns millions of steps into a few dozen.",
         ]],
         count: ["COUNT(*)", [
-            "Counted: 0 | Players: 950 720 610 505 390 220 :: The database has an index on the points.",
-            "Counted: 1 | Players: 950* 720 610 505 390 220 :: It walks over everybody who is better, one entry after the other.",
-            "Counted: 401? | Players: 950 720 610* 505 390 220 :: There is no sign that says how many came before.",
-            "Counted: 5,000,000! | Players: 950 720 610 505 390 220 :: For an average player among ten million, that is five million entries.",
-            "Counted: 5,000,000! :: !!Correct and slow. And after each match everybody asks at the same time.",
+            "Counted: 0 | Players: 950 … 720 … 610 505 … 390 … 220 :: A database table has an index on the points. The player with `505` asks for their rank.",
+            "Counted: 1 | Players: 950* … 720 … 610 505 … 390 … 220 :: `COUNT(*) WHERE points > 505` starts at the top and counts every better entry.",
+            "Counted: 200? | Players: 950 … 720* … 610 505 … 390 … 220 :: One entry after the other. No sign says how many came before.",
+            "Counted: 401? | Players: 950 … 720 … 610* 505 … 390 … 220 :: After 401 entries it reaches the player: rank `402`, the right answer, found the long way.",
+            "Counted: 5,000,000! | Average_player_of: 10_million :: For an average player among ten million, five million index entries are counted.",
+            "Rank_queries: 1,500_per_second! | Work: billions_of_entries_per_second! :: At the peak `1,500` players ask each second. That is `1,500 x 5,000,000 = 7.5 billion` entries per second.",
+            "Top_10: quick+ | Your_rank: slow! :: The same index gives the top 10 at once, because that reads only ten entries. Only the rank is expensive.",
+            "Result: correct+ too_slow! :: !!Correct and slow. An index finds where you are, but does not know how many are ahead.",
         ]],
     }, "looking here|found|too far / too slow");
 
     rows("q-tie-break", "Equal points: the earlier player wins", [
-        "Ana: 1500_points | Bob: 1500_points :: Both have 1,500 points. A sorted set would now sort them by name.",
-        "Ana: 1500_points at_second_900* | Bob: 1500_points at_second_300* :: Bob got there first, so he should be ahead.",
-        "Ana: 1500 2591100_left* | Bob: 1500 2591700_left* :: Turn the time around: how much of the season was *left*? Earlier means more.",
-        "Ana: 15002591100 | Bob: 15002591700* :: Put both numbers together: points in front, time left behind.",
-        "1st: Bob+ | 2nd: Ana+ | Eve: 1499..._always_below+ :: !!Points always decide first because they are the high digits. Stay below `2^53`.",
-    ], "in focus|settled");
+        "Ana: 1500_points | Bob: 1500_points :: Both have 1,500 points. A sorted set orders by one number, so for equal numbers the *name* decides.",
+        "Ana: 1500_points at_second_900* | Bob: 1500_points at_second_300* :: The game rule says that whoever got there first is ahead. Bob did, at second 300.",
+        "Ana: 15000000900! | Bob: 15000000300 :: First try: add the time as low digits. Now the later player has the larger number. Wrong way round.",
+        "Season: 2592000_seconds | Ana: 2591100_left* | Bob: 2591700_left* :: Turn the time around: how much of the season was *left*? Earlier means more.",
+        "Ana: 1500_x_10000000 + 2591100 = 15002591100* | Bob: 1500 2591700_left :: Put both into one number: points times ten million, plus the seconds left.",
+        "Ana: 15002591100 | Bob: 15002591700* :: Bob's number is built the same way. The first digits are equal, the last seven decide.",
+        "1st: Bob+ 15002591700 | 2nd: Ana+ 15002591100 :: The sorted set now puts Bob first, as the rule demands.",
+        "1st: Bob 15002591700 | 2nd: Ana 15002591100 | 3rd: Eve* 14992591990 :: Eve has 1,499 points and was very early. Her high digits are smaller, so she stays below both.",
+        "Shown_points: 1500+ | Safe_limit: about_900_million_points? | Writes: one_atomic_script? :: Divide by ten million to show the points. Stay below `2^53`. `ZINCRBY` alone is no longer enough.",
+        "1st: Bob+ | 2nd: Ana+ | 3rd: Eve+ :: !!Points always decide first because they are the high digits. The time only breaks ties.",
+    ], "in focus|settled|wrong order|limit to watch");
 
     flow("hld-judge", "One submission, one sealed box", "u:User@0,1 a:API@1.2,1 q:Queue@2.4,1 w:Worker@3.6,1 b:Sandbox@4.9,0.1 t:Tests@4.9,1.9 r:Verdict@2.4,2.3", "u>a a>q q>w w>b t>w w>r r>u", [
         "u* u>a* a* a=202_+_id :: The API stores the code and answers at once. It never runs it.",
@@ -2232,10 +2296,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     ], { px: 128, py: 76 });
 
     grid("q-order-book", "A buyer wants 100 shares and pays up to 102", [
-        "seller,price,shares;s1 (first),101,50;s2 (second),101,30;s3,102,100;buyer,up to 102,100 :: The cheapest price stands on top. At the same price, the earlier order stands on top.",
-        "seller,price,shares;s1 (first)*,101*,50 -> 0*;s2 (second),101,30;s3,102,100;buyer,up to 102,100 -> 50 :: Best price, oldest order: s1 sells all 50.",
-        "seller,price,shares;s1 (sold)+,101,0;s2 (second)*,101*,30 -> 0*;s3,102,100;buyer,up to 102,50 -> 20 :: Same price, next in the queue: s2 sells 30.",
-        "seller,price,shares;s1 (sold)+,101,0;s2 (sold)+,101,0;s3*,102*,100 -> 80*;buyer,up to 102,20 -> 0 :: The level 101 is empty. The next price, 102, is still within the limit.",
-        "seller,price,shares;s3,102,80;buyer,done+,0+ :: !!100 shares, average price 101.20. Price first, then time: nobody can jump the queue.",
-    ], "trading now|done");
+        "seller,price,shares;s1 (first),101,50;s2 (second),101,30;s3,102,100 :: Three sell orders wait in the book. The cheapest price is on top. At the same price the earlier order is on top.",
+        "seller,price,shares;s1 (first),101,50;s2 (second),101,30;s3,102,100;buyer*,up to 102*,100* :: A buyer arrives: 100 shares, at most 102 each.",
+        "seller,price,shares;s1 (first),101*,50;s2 (second),101*,30;s3,102,100;buyer,up to 102,100 :: The engine looks at the best price first: 101, where 80 shares wait.",
+        "seller,price,shares;s1 (first)*,101,50 -> 0*;s2 (second),101,30;s3,102,100;buyer,up to 102,100 -> 50* :: Within a price the oldest order goes first: `s1` sells all 50.",
+        "seller,price,shares;s2 (second)*,101,30 -> 0*;s3,102,100;buyer,up to 102,50 -> 20* :: `s1` is filled and leaves the book. Next in the queue, `s2` sells 30.",
+        "seller,price,shares;s3,102?,100;buyer,up to 102,20 :: Level 101 is now empty and removed. The next price is 102, still within the limit.",
+        "seller,price,shares;s3*,102,100 -> 80*;buyer,up to 102,20 -> 0* :: `s3` sells only the 20 that are still wanted. The other 80 stay, with their place in the queue.",
+        "trade,shares,price;with s1,50,101;with s2,30,101;with s3,20,102;total,100+,101.20 avg+ :: Three trades. The average price is `(80 x 101 + 20 x 102) / 100 = 101.20`.",
+        "seller,price,shares;s3,102,80;buyer 2,up to 101?,10 :: Another buyer offers at most 101. The cheapest seller asks 102, so nothing trades and the order has to wait.",
+        "rule,order;1. price,cheapest seller first+;2. time,oldest at that price first+ :: !!Price first, then time: nobody can jump the queue.",
+    ], "trading now|done|rejected|checked");
 });

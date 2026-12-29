@@ -2180,6 +2180,7 @@ Topic / log                no            topic name     yes      later, as consu
 202 + status URL           short         yes            yes      only while submitting
 Shared database table      no            yes            hidden   through locks and migrations</div>
 <p>The last line deserves attention. Two services that share a table look decoupled, because nobody calls anybody. In fact they have the strongest schema coupling of all: every column is a public contract that nobody wrote down.</p>
+<div class="viz" data-viz="coupling-broker"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — explicit coupling analysis prevents accidental monoliths</b>Mapping the four axes reveals when a &quot;microservices&quot; architecture is actually a distributed monolith with synchronous failure chains.</li>
 <li class="is-bad"><b>Weakness — decoupling everything creates operational fog</b>Eliminating temporal and spatial coupling everywhere makes tracing, debugging, and end-to-end latency budgets dramatically harder.</li>
@@ -2251,6 +2252,7 @@ Shared database table      no            yes            hidden   through locks a
 <li><strong>HTTP/3 over QUIC</strong> — Moves streams, encryption (TLS 1.3), and congestion control into user-space over UDP. Streams are independent on loss, 0-RTT resumption speeds up reconnects, and <strong>Connection IDs</strong> survive Wi-Fi → 5G IP changes on mobile.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="hol-blocking"></div>
+<div class="viz" data-viz="hol-packet-loss"></div>
 <p>The next snippet shows the application layer: the total time is the same, but with HTTP/2 the three small responses no longer wait behind the big one.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -2622,6 +2624,7 @@ console.log(checkBackward([&quot;id&quot;, &quot;total&quot;], [&quot;id&quot;, 
 <li><strong>Date-pinned rolling versions (<code>API-Version: 2026-05-01</code>)</strong> — Popularized by Stripe: every client is pinned to the date they integrated, and the server runs a small chain of request/response transformation layers (gates) from the latest internal model back to the client&#x27;s pinned date.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="date-pinned-gates"></div>
+<div class="viz" data-viz="version-gates"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from datetime import datetime, timezone
@@ -2741,6 +2744,7 @@ new error format                         YES         error handling is part of t
 Ben    GET /orders/7                 &lt;- 200   ETag: &quot;v7&quot;
 Ana    PUT /orders/7  If-Match: &quot;v7&quot; &lt;- 200   ETag: &quot;v8&quot;
 Ben    PUT /orders/7  If-Match: &quot;v7&quot; &lt;- 412 Precondition Failed   (Ben reloads, sees Ana&#x27;s change)</div>
+<div class="viz" data-viz="etag-if-match"></div>
 <p>A search whose filter is too long for a URL has a proper method since June 2026: <code>QUERY</code> (RFC 10008) carries a body like <code>POST</code>, but is defined as safe and idempotent like <code>GET</code>, so it can be retried and cached. Check that your proxies and frameworks support it before you use it in public; until then, <code>POST /searches</code> is the common workaround.</p>
 <h3 id="21-2-grpc-trailers" class="theory-subheading">gRPC: HTTP/2 frames, deadlines, and trailers<a class="headerlink" href="#21-2-grpc-trailers" title="Permanent link">#</a></h3>
 <p>A gRPC call is an HTTP/2 <code>POST</code> with <code>Content-Type: application/grpc</code>, length-prefixed Protobuf frames (<code>1-byte compressed flag + 4-byte length + payload</code>), and a <code>grpc-timeout</code> header. Crucially, the real status (<code>grpc-status: 0</code> or <code>4 DEADLINE_EXCEEDED</code>) arrives in <strong>HTTP/2 trailers</strong> <em>after</em> the body — because a streaming RPC can fail halfway through after already sending <code>200 OK</code> headers.</p>
@@ -2878,6 +2882,7 @@ console.log(&quot;page 2 by cursor:&quot;, byCursor(8, 3));          // page 2 b
 <p>In §4 you saw round robin vs least connections. At scale — hundreds of pods, thousands of callers, and noisy cloud VMs — naive least-connections has its own flaw: <strong>herd behavior</strong>. If every caller sees that Pod 7 has the lowest in-flight count, all 100 callers send their next request to Pod 7 simultaneously, crushing it.</p>
 <h3 id="22-1-p2c-ewma" class="theory-subheading">Power of Two Choices (P2C) + EWMA<a class="headerlink" href="#22-1-p2c-ewma" title="Permanent link">#</a></h3>
 <p>Instead of scanning all <code>N</code> backends (expensive and herd-prone), <strong>Power of Two Choices</strong> picks <em>two</em> random healthy instances and routes to whichever has lower load (in-flight count × exponentially weighted moving average latency, <strong>EWMA</strong>). The gain over one random choice is large: when <code>N</code> requests are spread over <code>N</code> servers, the fullest server gets about <code>log N / log log N</code> requests with one random choice, but only about <code>log log N</code> with two. Each pick costs <code>O(1)</code> and needs no central coordination.</p>
+<div class="viz" data-viz="p2c-ewma"></div>
 <h3 id="22-2-consistent-hashing" class="theory-subheading">Consistent hashing with virtual nodes<a class="headerlink" href="#22-2-consistent-hashing" title="Permanent link">#</a></h3>
 <p>When backends hold warm in-memory caches or sticky state, hashing <code>hash(key) % N</code> invalidates almost every key whenever <code>N</code> changes. <strong>Consistent hashing</strong> places both nodes (as 100–200 virtual nodes each to prevent skew) and keys on a ring so adding or removing a node only moves <code>~1/N</code> of keys:</p>
 <div class="cs-diagram" data-cs-diagram="hash-ring"></div>
@@ -3265,6 +3270,7 @@ console.log(`100 shards slow prob: ${(fanoutSlowProb(100) * 100).toFixed(1)}%`);
 <p>When a read call has not responded after the backend&#x27;s <strong>p95</strong> latency (not after a full timeout), send a duplicate <strong>hedged request</strong> to a different replica and take whichever finishes first, cancelling the loser. Because only the slowest 5% of calls trigger a hedge, the extra load is about 5%, while the tail shrinks a lot. <em>The Tail at Scale</em> reports one Google benchmark in which hedging after 10 ms cut the p99.9 from 1,800 ms to 74 ms with 2% more requests.</p>
 <p>A <strong>tied request</strong> goes one step further: the client sends both copies almost at once, and each copy knows about the other. The first server that <em>starts</em> the work tells the other one to drop its copy. This helps when most of the delay is waiting in a queue, because the client does not have to wait for the p95 mark first.</p>
 <div class="cs-diagram" data-cs-diagram="hedged-request"></div>
+<div class="viz" data-viz="hedged-read"></div>
 <pre><code data-lang="javascript">
 // Send a second copy after `hedgeAfter` ms, take the first answer, cancel the other call.
 async function hedged(replicas, hedgeAfter) {
@@ -3360,6 +3366,7 @@ Incident       p50 = 300 ms    100% hedged    load x 2.00</div>
 <li><strong>Adaptive Concurrency (AIMD / Vegas / Gradient)</strong> — Static concurrency limits rot as hardware and traffic change. Borrow TCP&#x27;s <strong>Additive Increase, Multiplicative Decrease (AIMD)</strong>: track baseline minimum latency; when latency stays near baseline, nudge the concurrency limit up by <code>+1</code>; when queueing inflates latency, cut the limit in half and shed excess requests immediately with <code>503 Service Unavailable</code>.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="retry-budget-load"></div>
+<div class="viz" data-viz="retry-metastable"></div>
 <div class="cs-diagram" data-cs-diagram="aimd-limit"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -3543,6 +3550,7 @@ console.log(claim(&quot;k1&quot;, &quot;h2&quot;, 41));   // 422 same key, diffe
 </code></pre></div>
 </div>
 <div class="cs-diagram" data-cs-diagram="idempotency-lease"></div>
+<div class="viz" data-viz="idempotency-takeover"></div>
 <h3 id="27-2-atomic-claim-in-sql" class="theory-subheading">The atomic claim in SQL<a class="headerlink" href="#27-2-atomic-claim-in-sql" title="Permanent link">#</a></h3>
 <p>Claim and takeover must be <strong>one</strong> statement. If you <code>SELECT</code> first and <code>INSERT</code> or <code>UPDATE</code> afterwards, two retries can both see &quot;no row&quot; or both see &quot;lease expired&quot;. In PostgreSQL:</p>
 <pre><code data-lang="sql">
@@ -3654,6 +3662,7 @@ console.log(trips([...Array(90).fill(ok), ...Array(10).fill(bad)]));            
 console.log(trips(Array(25).fill([ok, ok, ok, bad]).flat()));                    // 20 calls, 25% failed -&gt; stay CLOSED
 </code></pre></div>
 </div>
+<div class="viz" data-viz="breaker-window"></div>
 <h3 id="28-1-liveness-vs-readiness" class="theory-subheading">Liveness vs Readiness vs Startup probes<a class="headerlink" href="#28-1-liveness-vs-readiness" title="Permanent link">#</a></h3>
 <ol class="theory-ordered-list">
 <li><strong>Liveness probe</strong> — Answers <em>&quot;is this process deadlocked and needs a <code>SIGKILL</code>?&quot;</em> <strong>Never</strong> check downstream databases or external APIs in a liveness probe! If Postgres blinks for 5 seconds and your liveness probe checks Postgres, Kubernetes restarts <em>every</em> pod in your fleet simultaneously, turning a 5-second blip into a 10-minute cold-start outage.</li>
@@ -3794,6 +3803,7 @@ acks = all                    the producer waits until all in-sync replicas have
 <li><code>acks=1</code> waits only for the leader. If the leader dies before the others copied the record, it is gone, although your producer was told &quot;ok&quot;.</li>
 <li><code>acks=all</code> with <code>min.insync.replicas=1</code> is a trap: when only the leader is in sync, &quot;all&quot; means one copy.</li>
 </ol>
+<div class="viz" data-viz="isr-acks"></div>
 <h3 id="29-4-share-groups" class="theory-subheading">Share groups: queue behaviour on a Kafka topic<a class="headerlink" href="#29-4-share-groups" title="Permanent link">#</a></h3>
 <p>A normal consumer group binds a partition to one consumer. A <strong>share group</strong> (production-ready since Kafka 4.2) removes that rule and hands out <em>records</em> instead of partitions:</p>
 <ol class="theory-ordered-list">
@@ -3877,6 +3887,7 @@ console.log(keyFor(&quot;small-shop&quot;, &quot;ord-7&quot;));                 
 </ul>
 <p>In §10 you saw why ack-before vs ack-after defines delivery semantics. Under the hood, Kafka&#x27;s &quot;Exactly-Once Semantics (EOS)&quot; combines two mechanisms: <strong>idempotent producers</strong> (each producer gets a <code>PID</code> and monotonic sequence number per partition so broker retries never write duplicate log entries) and <strong>Kafka transactions</strong> (atomically committing output records and consumer offsets together for read-process-write pipelines).</p>
 <div class="cs-diagram" data-cs-diagram="producer-sequence-dedupe"></div>
+<div class="viz" data-viz="kafka-transaction"></div>
 <p>Crucially, Kafka EOS only covers <strong>Kafka → Kafka</strong> pipelines. The moment your consumer writes to Postgres, sends an email, or charges a card, you are back to <strong>at-least-once delivery + idempotent deduplication</strong>:</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -4003,6 +4014,7 @@ console.log(tracker.done(101));                      // 105
 <li><strong>Credit-based application streams (RSocket / Reactive Streams)</strong> — The consumer explicitly requests <code>request(n)</code> items; the producer is forbidden from emitting more than <code>n</code> until more credits arrive:</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="backpressure-signals"></div>
+<div class="viz" data-viz="backpressure-chain"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # Credit-based flow control: producer pauses automatically when consumer credits hit zero.
@@ -4154,6 +4166,7 @@ print(&quot;claimed unlocked rows:&quot;, claimed)   # claimed unlocked rows: [2
 <li><strong>CDC</strong> — The write-ahead log is already in commit order, and one connector reads it from front to back.</li>
 <li><strong>A version in each event</strong> — The consumer ignores anything older than what it has (§10). Do this in any case; it repairs what the other three miss.</li>
 </ol>
+<div class="viz" data-viz="outbox-relay-order"></div>
 <h3 id="32-3-debezium-outbox-config" class="theory-subheading">A Debezium outbox connector<a class="headerlink" href="#32-3-debezium-outbox-config" title="Permanent link">#</a></h3>
 <p>Debezium reads the outbox table from the log, and its <em>outbox event router</em> turns each row into a clean event: the column <code>aggregatetype</code> chooses the topic, <code>aggregateid</code> becomes the message key (so the order per entity is kept), and <code>payload</code> becomes the body:</p>
 <pre><code data-lang="json">
@@ -4815,6 +4828,7 @@ async function openStream(lastId, { subscribeFirst }) {
 console.log(&quot;replay, then subscribe:&quot;, await openStream(40, { subscribeFirst: false }));   // replay, then subscribe: [ 41, 42, 44 ]
 console.log(&quot;subscribe, then replay:&quot;, await openStream(40, { subscribeFirst: true }));    // subscribe, then replay: [ 41, 42, 43, 44 ]
 </code></pre>
+<div class="viz" data-viz="sse-replay-race"></div>
 <h3 id="37-1-sse-production-gotchas" class="theory-subheading">Four production SSE pitfalls<a class="headerlink" href="#37-1-sse-production-gotchas" title="Permanent link">#</a></h3>
 <ol class="theory-ordered-list">
 <li><strong>HTTP/1.1 6-connection browser limit</strong> — Browsers allow only 6 concurrent HTTP/1.1 connections per origin. Open 6 tabs with SSE and every normal <code>fetch()</code> in tab 7 freezes! Serving SSE over <strong>HTTP/2</strong> multiplexes 100+ streams over a single TCP connection and eliminates this limit.</li>
@@ -5057,6 +5071,7 @@ console.log([1, 2, 3].map((seq) =&gt; slow.send({ type: &quot;chat&quot;, seq })
 </ul>
 <p>In §14 you saw the basics of webhooks and <code>202 Accepted</code> async request-reply. Running a webhook delivery system for thousands of external customers exposes a classic multi-tenant hazard: <strong>noisy neighbours</strong>. If Customer A&#x27;s webhook endpoint hangs for 30 seconds on every call, a shared worker pool fills up with Customer A&#x27;s timeouts and delays Customer B&#x27;s healthy deliveries by 20 minutes.</p>
 <div class="cs-diagram" data-cs-diagram="webhook-endpoint-isolation"></div>
+<div class="viz" data-viz="webhook-noisy-neighbour"></div>
 <h3 id="39-1-webhook-engine" class="theory-subheading">Building an industrial-strength webhook dispatcher<a class="headerlink" href="#39-1-webhook-engine" title="Permanent link">#</a></h3>
 <ol class="theory-ordered-list">
 <li><strong>Per-endpoint circuit breakers &amp; isolated queues</strong> — Enforce strict 5–10 s timeouts per delivery, track per-endpoint health, and pause/backoff failing endpoints into delayed retry queues so one dead partner never starves healthy ones.</li>
@@ -5366,6 +5381,7 @@ console.log(&quot;order:&quot;, order);            // order: { wall: 1050, count
 console.log(&quot;reply:&quot;, reply);            // reply: { wall: 1050, count: 1 }
 </code></pre>
 <p>With plain wall clocks the reply would be stamped 1000, <em>before</em> the order it answers. The HLC gives it 1050 plus a counter.</p>
+<div class="viz" data-viz="hlc-timestamps"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — monotonic clocks eliminate negative-latency and instant-expiry bugs</b>Essential for every timeout and rate limiter.</li>
 <li class="is-bad"><b>Weakness — Lamport clocks cannot distinguish concurrent events</b><code>L(A) &lt; L(B)</code> does <em>not</em> prove <code>A</code> caused <code>B</code>; only the converse (<code>A → B ⇒ L(A) &lt; L(B)</code>) holds.</li>
@@ -5587,6 +5603,7 @@ console.log(verifyContract({ id: &quot;ord-1&quot;, total_minor: &quot;49.00&quo
 <li><strong>Fault Injection &amp; Chaos Engineering (Toxiproxy / Envoy fault filter)</strong> — Deliberately inject 500 ms latency, 5% HTTP <code>503</code>s, TCP resets mid-body, and duplicate webhook deliveries in CI and controlled production GameDays. Verify that timeouts fire, circuit breakers trip, fallbacks render, and idempotency prevents duplicate writes.</li>
 <li><strong>Deterministic Simulation Testing (DST)</strong> — Popularized by FoundationDB and TigerBeetle: replace the real network, clock, and RNG with a deterministic in-memory simulator seeded by a single integer. You can simulate years of partitions, packet reorderings, and crashes in seconds — and replay any discovered bug 100% deterministically from its seed.</li>
 </ol>
+<div class="viz" data-viz="chaos-experiment"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — catches breaking API changes and missing timeouts before production</b>Eliminates the &quot;staging is broken again&quot; bottleneck.</li>
 <li class="is-bad"><b>Weakness — chaos in production without a blast-radius limit is just an outage</b>Always define a steady-state hypothesis, inject faults on a single canary/header-scoped slice first, and keep an instant kill switch.</li>

@@ -457,6 +457,285 @@
                 mid(360, 188, "in memory, with the HNSW graph, 2 replicas", "") +
                 mid(360, 214, "pgvector HNSW index: vector up to 2,000 dims, halfvec up to 4,000", "w");
         }, "Truncating a Matryoshka model (3072 → 768, renormalise) is the first lever for RAM", "a"),
+
+        /* ---- Topic 29 */
+        "hybrid-blind-spots": diagram("Each Retriever Misses What the Other One Finds", 286, () => {
+            const col = (x, t, k) => mid(x, 24, t, k, 10.8);
+            const row = (y, q, sub, kk, vk) => card2(16, y, 228, 58, q, sub, "b") +
+                card2(292, y, 180, 58, kk === "g" ? "finds it" : "misses it", kk === "g" ? "exact token match" : "no shared words", kk) +
+                card2(516, y, 188, 58, vk === "g" ? "finds it" : "blurs it", vk === "g" ? "same meaning" : "code has no meaning", vk) +
+                arr(248, y + 29, 288, y + 29, kk);
+            return col(130, "QUERY", "w") + col(382, "KEYWORD (BM25)", "p") + col(610, "DENSE (embeddings)", "p") +
+                row(38, "\"LDS-04\"", "a code", "g", "r") + row(108, "\"why was I charged twice?\"", "a paraphrase", "r", "g") +
+                mid(360, 196, "run both, then fuse the two ranked lists with RRF (k = 60)", "a") +
+                mid(360, 214, "each query still has one retriever that finds it", "");
+        }, "Hybrid is the baseline: ids and codes need keywords, paraphrases need embeddings", "g"),
+
+        /* ---- Topic 31 */
+        "decompose-fan-out": diagram("One Comparison Question Needs Two Retrievals", 282, () => {
+            const branch = (y, q, src) => card2(214, y, 190, 56, q, "sub-question", "p") + card2(438, y, 118, 56, "retrieve", src, "b") +
+                arr(408, y + 28, 434, y + 28, "a");
+            return card2(16, 86, 152, 66, "Compare our SLA", "with the supplier's", "a") +
+                branch(34, "What is our SLA?", "our contract") + branch(150, "Their SLA?", "supplier's") +
+                curve("M 170 108 C 190 108 190 62 210 62", "a") + curve("M 170 130 C 190 130 190 178 210 178", "a") +
+                card2(598, 86, 106, 66, "answer", "compare both", "g") +
+                curve("M 558 62 C 586 62 576 106 594 106", "g") + curve("M 558 178 C 586 178 576 132 594 132", "g") +
+                mid(360, 224, "sub-answers stay separate until the final step", "");
+        }, "One search for the whole sentence tends to find only one side of the comparison", "a"),
+
+        /* ---- Topic 33 */
+        "graph-then-vectors": diagram("The Graph Picks the Vehicles, the Vectors Fetch Their Text", 300, () =>
+            card2(16, 24, 200, 52, "which fleets are hit?", "by the lot behind a claim", "a") +
+            panel(16, 98, 446, 74, "GRAPH: exact traversal", "p") +
+            pill(28, 134, 70, 28, "Claim", "p") + arr(100, 148, 118, 148, "p") + pill(122, 134, 62, 28, "Lot", "p") + arr(186, 148, 204, 148, "p") +
+            pill(208, 134, 70, 28, "Parts", "p") + arr(280, 148, 298, 148, "p") + pill(302, 134, 148, 28, "273 vehicle ids", "g", 10.6) +
+            arr(116, 80, 116, 94, "a") +
+            card2(510, 108, 194, 56, "VECTOR STORE", "search only those ids", "b") + arr(466, 136, 506, 136, "g") +
+            card2(16, 192, 200, 48, "facts as JSON", "counts per fleet", "g") + card2(510, 192, 194, 48, "cited chunks", "prose about them", "b") +
+            arr(116, 176, 116, 188, "g") + arr(607, 168, 607, 188, "b") +
+            card2(276, 192, 174, 48, "model answers", "with both", "g") + arr(220, 216, 272, 216, "g") + arr(506, 216, 454, 216, "b"),
+        "Resolve and traverse first, then retrieve: a filtered search is far more precise", "g"),
+
+        /* ---- Topic 34 */
+        "doc-two-paths": diagram("Two Ways to Index a Scanned Page", 366, () => {
+            const side = (x, title, k, steps, good, bad) => panel(x, 14, 336, 294, title, k) +
+                steps.map((s, i) => card(x + 68, 54 + i * 44, 200, 30, s, k, 10.8) + (i ? arr(x + 168, 42 + i * 44, x + 168, 50 + i * 44, k) : "")).join("") +
+                good.map((s, i) => note(x + 16, 242 + i * 16, `+ ${s}`, "g")).join("") +
+                bad.map((s, i) => note(x + 16, 276 + i * 16, `- ${s}`, "r")).join("");
+            return side(16, "A · TEXT-FIRST (default)", "b", ["page", "layout", "OCR", "text chunks → vectors"], ["cheap, cites a sentence", "works with your index"], ["OCR errors are permanent", "tables need special care"]) +
+                side(368, "B · VISION-FIRST (ColPali)", "p", ["page image", "patch embeddings", "multi-vector index"], ["no OCR errors, survives bad scans", "handles forms"], ["large index, costly at query", "cites a page, not a sentence"]);
+        }, "Start with A; run B only for the document family that keeps failing", "a"),
+
+        /* ---- Topic 35 */
+        "agent-stop-gates": diagram("A ReAct Loop Needs Six Ways to Stop Besides Success", 310, () => {
+            const stops = ["step_budget: 8 steps", "tool_budget: 12 calls", "token_budget: 60,000", "timeout: 45 s", "cost_budget: £0.50", "no_progress: same call twice"];
+            return card(30, 34, 110, 34, "think", "p") + card(190, 34, 110, 34, "act", "a") + card(110, 112, 110, 34, "observe", "b") +
+                arr(144, 51, 186, 51, "a") + curve("M 245 72 C 245 110 240 129 224 129", "a") + curve("M 106 129 C 85 129 85 100 85 72", "a") +
+                card2(78, 182, 174, 44, "shouldStop?", "after every turn", "a") + arr(165, 150, 165, 178, "a") +
+                curve("M 74 204 C 6 204 6 90 36 72", "s", "4 3") + note(20, 253, "no: loop again", "") +
+                card(330, 20, 180, 32, "answered → success", "g") +
+                stops.map((s, i) => pill(330, 68 + i * 29, 222, 24, s, "r", 10.2) + seg(552, 80 + i * 29, 566, 80 + i * 29, "r")).join("") +
+                seg(566, 80, 566, 225, "r") + arr(566, 152, 582, 152, "r") +
+                card2(586, 122, 118, 60, "hand over", "partial + reason", "a") +
+                curve("M 256 196 C 296 196 290 36 326 36", "g") + curve("M 256 214 C 300 214 296 140 326 140", "r") + note(276, 253, "yes: which reason?", "");
+        }, "Hitting a budget is a designed outcome: return findings, the reason and a human route", "a"),
+
+        /* ---- Topic 37 */
+        "worker-contract": diagram("Workers Return Data, So the Supervisor Never Re-reads Prose", 300, () => {
+            const side = (x, title, k, l1, l2, l3, out, sub) => panel(x, 14, 336, 210, title, k) +
+                card(x + 18, 56, 118, 34, "worker", "b") + arr(x + 140, 73, x + 160, 73, k) +
+                box(x + 164, 54, 156, 76, k) + note(x + 174, 74, l1, "w") + note(x + 174, 94, l2, "w") + note(x + 174, 114, l3, "w") +
+                arr(x + 242, 134, x + 242, 154, k) + card2(x + 40, 158, 270, 50, out, sub, k);
+            return side(16, "PROSE REPLY", "r", "\"I think the", "claim is probably", "covered...\"", "supervisor re-parses it", "lossy, costly, coordination bugs") +
+                side(368, "STRUCTURED REPLY", "g", "status: \"ok\"", "confidence: 0.82", "source: \"CL-4.1\"", "supervisor reads fields", "merging is mechanical") +
+                mid(360, 242, "illustrative values", "");
+        }, "The return format decides whether a multi-agent system works", "g"),
+
+        /* ---- Topic 38 */
+        "three-memories": diagram("Three Kinds of Memory, Three Stores, Three Lifetimes", 282, () => {
+            const head = [[96, "KIND"], [276, "HOLDS"], [466, "LIVES IN"], [630, "KEPT"]].map(([x, t]) => mid(x, 24, t, "", 10)).join("");
+            const row = (y, k, kind, holds, lives, kept) => card(16, y, 160, 44, kind, k, 11) + card(192, y, 168, 44, holds, "s", 10) +
+                card(392, y, 148, 44, lives, k, 10.4) + card(564, y, 140, 44, kept, "s", 10) + arr(364, y + 22, 388, y + 22, k);
+            return head + row(36, "a", "working", "step 3, partial result", "graph checkpoint", "run + replay") +
+                row(90, "b", "episodic", "\"asked about Cardiff\"", "table per user", "weeks") +
+                row(144, "p", "semantic", "SLA from acknowledge", "profile table", "until reviewed") +
+                mid(360, 212, "\"Delete it\" must reach the index, the checkpoints and the traces too", "r");
+        }, "Name the kind before you store it: what cannot be listed per person cannot be deleted", "a"),
+
+        /* ---- Topic 39 */
+        "mcp-n-plus-m": diagram("3 Apps and 3 Systems: 9 Integrations Become 6", 300, () => {
+            const apps = ["chat app", "coding tool", "agent"], sys = ["claims", "policies", "tickets"];
+            const col = (x, list, k) => list.map((s, i) => card(x, 56 + i * 56, 92, 32, s, k, 10.6)).join("");
+            const ys = [72, 128, 184];
+            return panel(16, 14, 336, 228, "WITHOUT MCP: 3 × 3 = 9", "r") + col(30, apps, "b") + col(246, sys, "p") +
+                ys.map((a) => ys.map((b) => seg(122, a, 246, b, "r", "", 1.3)).join("")).join("") +
+                panel(368, 14, 336, 228, "WITH MCP: 3 + 3 = 6", "g") + col(380, apps, "b") + col(600, sys, "p") +
+                card2(504, 102, 64, 52, "MCP", "one", "g") + ys.map((y) => seg(472, y, 504, 128, "g") + seg(568, 128, 600, y, "g")).join("") +
+                mid(184, 228, "each pair built by hand", "r") + mid(536, 228, "each side built once", "g");
+        }, "A claims server the customer owns serves every later app, including ones you never see", "g"),
+
+        /* ---- Topic 40 */
+        "tune-or-retrieve": diagram("First Ask What Kind of Gap It Is", 300, () =>
+            card2(250, 16, 220, 50, "\"the output is not right\"", "what is missing?", "a") +
+            curve("M 250 41 C 130 41 120 60 120 96", "b") + curve("M 470 41 C 590 41 600 60 600 96", "p") + arr(360, 70, 360, 96, "s") +
+            card2(20, 100, 200, 52, "knowledge", "\"doesn't know our products\"", "b") +
+            card2(260, 100, 200, 52, "unclear target", "\"wrong on edge cases\"", "s") +
+            card2(500, 100, 200, 52, "behaviour", "\"won't use our 40 codes\"", "p") +
+            arr(120, 156, 120, 184, "g") + arr(360, 156, 360, 184, "g") + arr(600, 156, 600, 184, "g") +
+            card2(20, 188, 200, 50, "retrieval (RAG)", "update and cite facts", "g") +
+            card2(260, 188, 200, 50, "build the eval set", "neither, yet", "g") +
+            card2(500, 188, 200, 50, "fine-tune", "try constrained output first", "g"),
+        "Facts baked into weights cannot be updated, cited or permission-filtered", "b"),
+
+        /* ---- Topic 41 */
+        "model-placement": diagram("Where the Model Runs Decides Where the Data Goes", 300, () =>
+            panel(16, 14, 388, 224, "CUSTOMER'S NETWORK BOUNDARY", "g") +
+            card2(34, 60, 170, 60, "customer record", "the prompt", "a") +
+            card2(232, 56, 156, 60, "self-hosted", "you own the GPUs", "g") +
+            card2(232, 144, 156, 60, "cloud tenant", "their account + VPC", "g") +
+            arr(208, 90, 228, 90, "a") + curve("M 119 124 C 119 174 180 174 228 174", "a") +
+            panel(440, 14, 264, 224, "OUTSIDE IT", "r") +
+            card2(458, 56, 228, 60, "hosted, in-region", "zero-retention agreement", "a") +
+            card2(458, 144, 228, 60, "hosted API", "best quality, fastest start", "r") +
+            mid(210, 226, "data stays inside", "g") + mid(572, 226, "data leaves: needs approval", "r"),
+        "Settle placement in the scoping document: it changes cost, latency, quality and evals", "a"),
+
+        /* ---- Topic 43 */
+        "sql-defence-layers": diagram("Six Layers Between the Model's SQL and the Database", 330, () => {
+            const gate = (i, x, y, label, sub, k) => card2(x, y, 196, 56, `${i}. ${label}`, sub, k);
+            return card2(16, 22, 150, 56, "generated SQL", "from the question", "a") + arr(170, 50, 194, 50, "a") +
+                gate(1, 198, 22, "parse to a tree", "one SELECT, allowed tables", "p") + arr(398, 50, 424, 50, "a") +
+                gate(2, 428, 22, "add entitlements", "filter every table", "p") + arr(526, 82, 526, 112, "a") +
+                gate(3, 428, 116, "EXPLAIN the plan", "too costly? refuse", "p") + arr(424, 144, 398, 144, "a") +
+                gate(4, 198, 116, "cap", "timeout, row limit", "p") + arr(194, 144, 170, 144, "a") +
+                card2(16, 116, 150, 56, "5. show the SQL", "analyst reads it", "g") +
+                box(16, 206, 688, 50, "g") + txt(360, 227, "6. read-only role on a replica, row-level security", C.text, 11.4) +
+                txt(360, 244, "the actual control; applies to every query that runs", P.g[0], 9.6) + arr(296, 176, 296, 202, "a") +
+                note(400, 194, "\"DROP TABLE\" fails at 1, and again here", "r");
+        }, "Privilege is the real control; everything above it is defence in depth", "g"),
+
+        /* ---- Topic 48 */
+        "silent-regression": diagram("Every Call Returns 200 While Quality Falls", 294, () => {
+            const weeks = ["week 1", "week 2", "week 3", "week 4"], rate = [4, 5, 9, 14];
+            return note(16, 40, "uptime check", "w") + weeks.map((w, i) => card(150 + i * 140, 22, 120, 30, "200 OK", "g", 11)).join("") +
+                note(16, 120, "human override", "w") + note(16, 136, "rate", "w") +
+                rate.map((r, i) => { const h = r * 6, x = 150 + i * 140, k = r > 6 ? "r" : "b"; return box(x + 30, 172 - h, 60, h, k, 4) + mid(x + 60, 166 - h, `${r}%`, k); }).join("") +
+                seg(146, 172, 704, 172, "s") + weeks.map((w, i) => mid(210 + i * 140, 188, w, "")).join("") +
+                pill(422, 200, 260, 26, "model or corpus changed here", "a", 10.2) +
+                note(16, 217, "illustrative figures", "");
+        }, "Tag traces with prompt, model, index and adapter versions so you can ask what changed", "a"),
+
+        /* ---- Topic 49 */
+        "stale-source": diagram("No Errors, Yet One Source Is Over Three Hours Old", 264, () => {
+            const x0 = 150, s = 1.7;
+            const rows = [["policies_index", 45, 120, "g", "fresh"], ["ops_roster", 210, 60, "r", "STALE: alert"], ["claims_replica", 2, 10, "g", "fresh"]];
+            return pill(150, 12, 190, 28, "HTTP 5xx errors: 0", "s") + note(354, 30, "an error-rate alert stays silent", "") +
+                rows.map(([name, age, slo, k, state], i) => {
+                    const y = 62 + i * 46;
+                    return note(138, y + 17, name, "w", "end", 11) + box(x0, y, Math.max(age * s, 5), 26, k, 4) +
+                        seg(x0 + slo * s, y - 7, x0 + slo * s, y + 33, "a", "4 3", 2) +
+                        note(540, y + 11, `age ${age}m, limit ${slo}m`, "w") + note(540, y + 27, state, k);
+                }).join("") + note(x0, 204, "bar = age of the data", "") + note(x0 + 170, 204, "dashed line = freshness limit (SLO)", "a");
+        }, "Alert on the age of the data: a stale index raises no error and still answers with confidence", "a"),
+
+        /* ---- Topic 50 */
+        "scale-signal": diagram("CPU Stays at 8% While the Queue Grows", 278, () => {
+            const left = panel(16, 12, 336, 208, "SCALE ON CPU", "r") + note(34, 62, "40 requests waiting on the model", "w") +
+                box(34, 76, 300, 22, "s", 4) + box(34, 76, 24, 22, "r", 4) + seg(244, 68, 244, 106, "a", "4 3", 2) +
+                note(34, 116, "CPU 8%", "r") + note(244, 116, "scale at 70%", "a", "middle") +
+                card(84, 134, 200, 34, "1 replica, stays 1", "r") + mid(184, 196, "the trigger is never reached", "r");
+            const right = panel(368, 12, 336, 208, "SCALE ON IN-FLIGHT REQUESTS", "g") + note(386, 62, "40 in flight, target 10 per replica", "w") +
+                pill(466, 76, 140, 28, "40 / 10 = 4", "p") + arr(536, 108, 536, 130, "p") +
+                [0, 1, 2, 3].map((i) => card2(386 + i * 77, 134, 69, 40, "replica", "10", "g")).join("") +
+                mid(536, 196, "the queue is shared out", "g");
+            return left + right;
+        }, "Past the provider's rate limit, more replicas add nothing: queue the work and say so", "a"),
+        "release-file": diagram("Roll Back the Release File, and Everything Goes Back Together", 264, () => {
+            const X = [190, 320, 450, 580];
+            const head = ["code image", "prompt", "model", "index"].map((t, i) => mid(X[i] + 56, 24, t, "w", 10.8)).join("");
+            const row = (y, who, sub, k, vals, ks) => note(174, y + 14, who, "w", "end", 10.8) + note(174, y + 30, sub, k, "end", 9.6) +
+                vals.map((v, i) => card(X[i], y, 112, 36, v, ks[i], 10.4)).join("");
+            return head +
+                row(40, "release 12-08", "answers went wrong", "r", ["new digest", "triage/v7", "small-fast", "policies_v12"], ["r", "r", "r", "r"]) +
+                row(98, "code only back", "old code, new prompt", "a", ["old digest", "triage/v7", "small-fast", "policies_v12"], ["g", "r", "r", "r"]) +
+                row(156, "previous file", "one tested set", "g", ["old digest", "triage/v6", "small-fast", "policies_v11"], ["g", "g", "g", "g"]) +
+                mid(360, 209, "example: the model version is the same in both files, and the old index is still kept", "");
+        }, "Rollback means: load the previous release file. Every trace stores the release number", "g"),
+
+        /* ---- Topic 52 */
+        "effort-curve": diagram("Healthy Teams Spend Less on Each New Customer", 282, () => {
+            const X = [0, 1, 2, 3, 4, 5].map((i) => 120 + i * 82);
+            const line = (ys, k) => X.slice(1).map((x, i) => seg(X[i], ys[i], x, ys[i + 1], k, "", 2.2)).join("") +
+                X.map((x, i) => `<circle cx="${x}" cy="${ys[i]}" r="5" fill="${P[k][0]}"/>`).join("");
+            return seg(90, 24, 90, 204, "s") + seg(90, 204, 556, 204, "s") + note(80, 34, "high", "", "end") + note(80, 196, "low", "", "end") +
+                note(98, 24, "effort per new customer", "w") + X.map((x, i) => mid(x, 222, `C${i + 1}`, "w")).join("") +
+                line([52, 55, 50, 54, 51, 53], "r") + line([52, 92, 128, 156, 162, 166], "g") +
+                note(568, 50, "consultancy creep:", "r") + note(568, 66, "every customer", "r") + note(568, 82, "costs the same", "r") +
+                note(568, 156, "healthy: each one", "g") + note(568, 172, "leaves reusable", "g") + note(568, 188, "parts behind", "g");
+        }, "A flat line means headcount grows with revenue: the company is a consultancy (shape only)", "a"),
+
+        /* ---- Topic 53 */
+        "adoption-funnel": diagram("Each Drop in the Funnel Points to a Different Problem", 310, () => {
+            const rows = [["eligible users", 400, "100%", "b", "everyone who could use it"], ["ever used", 210, "53%", "b", "low: onboarding, awareness"],
+                ["used this month", 120, "30%", "b", "drop here: habit"], ["used this week", 64, "16%", "a", "THE number: it is in the job"],
+                ["acted on output", 51, "13%", "p", "drop here: trust, so quality"], ["would miss it", 40, "about 40", "g", "ask them: the renewal signal"]];
+            return rows.map(([name, n, pct, k, why], i) => {
+                const y = 14 + i * 40, w = n * 0.8;
+                return note(128, y + 19, name, "w", "end", 10.8) + box(138, y, w, 30, k, 4) + note(146 + w, y + 19, i < 5 ? `${n} (${pct})` : pct, k) +
+                    note(704, y + 19, why, k === "b" ? "" : k, "end", 10.2);
+            }).join("");
+        }, "Fix the biggest drop first; often the fix is to put the output where the work already happens", "a"),
+
+        /* ---- Topic 54 */
+        "ask-with-date": diagram("An Ask With a Name and a Date Is a Decision Someone Can Make", 268, () => {
+            const side = (x, title, k, l1, l2, steps) => panel(x, 12, 336, 200, title, k) + mid(x + 168, 64, l1, "w") + mid(x + 168, 80, l2, "w") +
+                steps.map((s, i) => card(x + 48, 92 + i * 43, 240, 26, s, k, 10.4) + (i < 2 ? arr(x + 168, 119 + i * 43, x + 168, 133 + i * 43, k) : "")).join("");
+            return side(16, "A WISH", "r", "\"We need production access\"", "", ["no name, no date", "nobody has to act", "same line next week"]) +
+                side(368, "A DECISION", "g", "\"I need the approver's name by", "Wednesday or the pilot slips a week\"", ["name + date + cost of delay", "someone must say yes or no", "if it slips, it slips in public"]);
+        }, "Put the ask in bold in the weekly update: same format, same day, every week", "a"),
+
+        /* ---- Topic 55 */
+        "regulated-assistant": diagram("Of All These Boxes, Only One Is the Model", 326, () => {
+            const top = [["SSO (OIDC)", "§44"], ["FastAPI", "§50"], ["rails in", "§46"], ["redact", "§46"]];
+            const low = [["gateway", "§47", "b"], ["model", "§41", "a"], ["rails out", "§46", "b"], ["restore", "§46", "b"]];
+            return top.map(([a, b], i) => card2(16 + i * 140, 14, 116, 44, a, b) + (i < 3 ? arr(134 + i * 140, 36, 152 + i * 140, 36, "b") : "")).join("") +
+                note(564, 34, "identity and", "") + note(564, 49, "rights first", "") +
+                seg(494, 60, 494, 74, "b") + seg(494, 74, 306, 74, "b") + seg(306, 74, 306, 166, "b") +
+                arr(306, 108, 326, 108, "b") + arr(306, 166, 326, 166, "b") +
+                card2(330, 88, 180, 40, "hybrid retrieve", "§29, ACL pre-filter §44") + arr(514, 108, 536, 108, "b") + card2(540, 88, 110, 40, "rerank", "§29") +
+                card2(330, 146, 180, 40, "text-to-SQL", "§43, read-only replica", "p") +
+                seg(595, 130, 595, 200, "s") + seg(420, 188, 420, 200, "s") + seg(595, 200, 74, 200, "s") + arr(74, 200, 74, 212, "s") +
+                low.map(([a, b, k], i) => card2(16 + i * 140, 216, 116, 44, a, b, k) + (i < 3 ? arr(134 + i * 140, 238, 152 + i * 140, 238, "b") : "")).join("") +
+                arr(554, 238, 572, 238, "s") + card2(576, 216, 128, 44, "traces · cost", "§48, evals in CI §32", "g");
+        }, "Build order: identity, then measured retrieval, then SQL; rails and gateway from day one", "g"),
+        "compliance-workflow": diagram("A Compliance Workflow Is Judged on Its Record", 340, () => {
+            return card2(16, 62, 104, 44, "trigger", "ticket, timer", "s") + arr(122, 84, 142, 84, "b") +
+                card2(146, 62, 140, 44, "supervisor", "LangGraph §36 §37") + arr(216, 108, 216, 128, "s") + card2(146, 132, 140, 40, "checkpointer", "Postgres §36", "p") +
+                [["evidence agent", "vector + graph §29 §33", 14], ["policy agent", "versioned clauses §29", 64], ["systems agent", "MCP, read only §39", 114]]
+                    .map(([a, b, y]) => curve(`M 288 84 L 326 ${y + 20}`, "b") + card2(330, y, 170, 40, a, b) + curve(`M 502 ${y + 20} L 546 84`, "b")).join("") +
+                card(550, 64, 150, 40, "draft finding", "b") + arr(625, 106, 625, 188, "a") +
+                card2(550, 192, 150, 40, "interrupt()", "pause for days §36", "a") + arr(548, 212, 488, 212, "a") +
+                card2(334, 192, 150, 40, "human approval", "approve or edit", "a") + arr(332, 212, 278, 212, "g") +
+                card(174, 192, 100, 40, "resume", "g") + arr(224, 234, 224, 248, "g") +
+                box(16, 252, 684, 36, "g") + mid(358, 274, "audit record §45: inputs, evidence ids, model + prompt versions, approver, time", "w", 10.6);
+        }, "The interrupt makes approval part of the structure, not a promise in a procedure", "a"),
+
+        /* ---- Topic 57 */
+        "rnn-vs-attention": diagram("An RNN Walks Word by Word; Attention Looks Everywhere at Once", 276, () => {
+            const words = ["the", "claim", "was", "late"];
+            const left = panel(16, 12, 336, 208, "RNN / LSTM", "a") +
+                words.map((w, i) => card(36 + i * 80, 112, 56, 34, w, "a", 11) + mid(64 + i * 80, 166, `step ${i + 1}`, "a") + (i < 3 ? arr(94 + i * 80, 129, 112 + i * 80, 129, "a") : "")).join("") +
+                mid(184, 70, "step t needs step t-1", "w") + mid(184, 196, "4 words = 4 steps in a row", "") ;
+            const X = [414, 494, 574, 654];
+            const links = [];
+            for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) links.push(curve(`M ${X[i]} 110 Q ${(X[i] + X[j]) / 2} ${110 - (j - i) * 34} ${X[j]} 110`, "p"));
+            const right = panel(368, 12, 336, 208, "ATTENTION", "p") + links.join("") +
+                words.map((w, i) => card(X[i] - 28, 112, 56, 34, w, "p", 11) + mid(X[i], 166, "step 1", "p")).join("") +
+                mid(536, 196, "every pair is linked, computed in parallel", "");
+            return left + right;
+        }, "Parallel work is why transformers won; the price is work that grows with length squared", "p"),
+
+        /* ---- Topic 58 */
+        "permission-ladder": diagram("Start at the Most Restrictive Mode and Justify Every Step Up", 280, () => {
+            return card2(16, 122, 200, 52, "read-only", "explore unfamiliar code", "g") +
+                card2(260, 80, 200, 52, "approved edits", "real work", "a") +
+                card2(504, 38, 200, 52, "full autonomy", "a scratch copy you can delete", "r") +
+                curve("M 116 118 C 130 92, 200 96, 254 104", "a") + note(132, 90, "justify", "a") +
+                curve("M 360 76 C 374 50, 444 54, 498 62", "r") + note(376, 48, "justify", "r") +
+                box(16, 188, 688, 36, "p") + mid(360, 210, "hooks run on every action: formatter · linter · secret scanner · forbidden-path guard", "w", 10.6);
+        }, "Whatever the mode, you read every line that reaches a customer branch", "g"),
+
+        /* ---- Topic 59 */
+        "halve-the-path": diagram("In the Debugging Round, Each Question Cuts the System in Half", 272, () => {
+            return mid(360, 26, "symptom: the search finds nothing", "r", 11.4) +
+                card2(16, 58, 148, 50, "database", "is the data there?", "g") + arr(166, 83, 194, 83, "g") +
+                card2(198, 58, 148, 50, "search", "does it return it?", "r") + arr(348, 83, 376, 83, "s") +
+                card2(380, 58, 148, 50, "prompt", "does it contain it?", "s") + arr(530, 83, 558, 83, "s") +
+                card2(562, 58, 142, 50, "answer", "what you saw", "s") +
+                mid(90, 128, "yes", "g") + mid(272, 128, "no: fault is here", "r") + mid(540, 128, "not checked yet", "") +
+                arr(272, 136, 272, 156, "a") + card(172, 160, 200, 40, "guess: filter too strict", "a", 10.8) +
+                arr(374, 180, 410, 180, "a") + card2(414, 160, 210, 40, "test: remove the filter", "results appear = guess right", "p");
+        }, "Say the guess and the test out loud: a wrong guess that you tested is still a good sign", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

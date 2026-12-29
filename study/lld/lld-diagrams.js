@@ -686,6 +686,180 @@
                 card2(384, 186, 130, 46, "CANCELLED", "releases driver", "r") +
                 mid(505, 258, "claiming D1 is atomic: one trip per driver", "w");
         }, "The grid limits who is checked; the trip state machine limits what can happen next", "b"),
+
+        /* ---- Topics 31-41 */
+        "delivery-order-lifecycle": diagram("A Paid Order Either Moves Forward or Gets Refunded", 270, () =>
+            card2(20, 46, 112, 46, "CREATED", "pizza at $12", "b") + arr(134, 69, 154, 69, "a") +
+            card2(158, 46, 112, 46, "PAID", "price frozen", "a") + arr(272, 69, 292, 69, "a") +
+            card2(296, 46, 112, 46, "PREPARING", "kitchen", "a") + arr(410, 69, 430, 69, "a") +
+            card2(434, 46, 112, 46, "PICKED_UP", "courier", "a") + arr(548, 69, 568, 69, "a") +
+            card2(572, 46, 128, 46, "DELIVERED", "bill still $12", "g") +
+            mid(144, 34, "pay") + mid(282, 34, "accept") + mid(420, 34, "pick up") + mid(558, 34, "deliver") +
+            arr(214, 96, 214, 154, "r") + note(224, 128, "reject or timeout", "r") +
+            card2(150, 158, 128, 46, "REFUNDED", "auto refund $12", "r") +
+            seg(372, 96, 372, 130, "p", "5 4") + seg(364, 130, 512, 130, "p", "5 4") +
+            arr(364, 130, 364, 154, "p", "5 4") + arr(512, 130, 512, 154, "p", "5 4") +
+            note(522, 134, "OrderAccepted event", "p") +
+            card2(300, 158, 128, 46, "CourierMatcher", "find a courier", "p") +
+            card2(442, 158, 140, 46, "CustomerNotifier", "tell the customer", "p"),
+        "Each actor moves the order one step; side effects listen to events", "a"),
+
+        "splitwise-net-balances": diagram("Settle Net Balances, Not Every IOU", 300, () =>
+            panel(18, 14, 300, 232, "3 IOUs IN A CIRCLE", "s") +
+            net({ A: [168, 82, "A", "b"], B: [236, 170, "B", "b"], C: [100, 170, "C", "b"] }, [["A", "B", "a"], ["B", "C", "a"], ["C", "A", "a"]], true) +
+            mid(232, 120, "$10", "a") + mid(168, 188, "$10", "a") + mid(108, 120, "$10", "a") +
+            mid(168, 216, "each: +10 and -10 = 0") + mid(168, 234, "0 transfers needed", "g") +
+            panel(334, 14, 368, 232, "TWO DEBTORS, ONE CREDITOR", "g") +
+            card2(352, 64, 116, 46, "Deb1", "net -600", "r") + card2(352, 150, 116, 46, "Deb2", "net -400", "r") +
+            card2(568, 107, 116, 46, "Cred", "net +1000", "g") +
+            arr(472, 87, 564, 120, "g") + arr(472, 173, 564, 140, "g") +
+            mid(522, 88, "pays 600", "g") + mid(522, 180, "pays 400", "g") +
+            mid(518, 224, "-600 - 400 + 1000 = 0", "w"),
+        "Balances always add up to 0, and U people need at most U - 1 transfers", "g"),
+
+        "ledger-append-reversal": diagram("Fix a Wrong Transfer by Adding an Entry, Not Editing", 280, () => {
+            const row = (y, id, a, b, ab, bb, k) =>
+                card(20, y, 150, 40, id, k) + card(184, y, 120, 40, a, k) + card(316, y, 120, 40, b, k) +
+                card(490, y, 100, 40, ab, "b") + card(600, y, 100, 40, bb, "b");
+            return mid(95, 34, "ledger entry") + mid(244, 34, "Alice leg") + mid(376, 34, "Bob leg") +
+                mid(540, 34, "Alice has") + mid(650, 34, "Bob has") +
+                card(20, 46, 150, 40, "start", "s") + card(490, 46, 100, 40, "2000", "b") + card(600, 46, 100, 40, "1000", "b") +
+                row(100, "#42 pay", "-500", "+500", "1500", "1500", "a") +
+                row(154, "#43 reverse", "+500", "-500", "2000", "1000", "p") +
+                mid(310, 216, "#42 is still there, so the history explains every cent", "g") +
+                seg(463, 40, 463, 196, "s", "4 4");
+        }, "Legs of one entry add up to 0; posted rows are never updated or deleted", "g"),
+
+        "atm-greedy-gets-stuck": diagram("Paying $60 from {50: 1, 20: 3}: Greedy Fails", 290, () =>
+            panel(18, 14, 336, 222, "GREEDY: BIGGEST NOTE FIRST", "r") +
+            card(34, 70, 80, 38, "need 60", "b") + arr(118, 89, 144, 89, "a") +
+            card(148, 70, 70, 38, "take 50", "a") + arr(222, 89, 248, 89, "r") +
+            card(252, 70, 86, 38, "10 left", "r") +
+            mid(186, 144, "no 10 note, and a 20 is too big") + mid(186, 172, "REFUSED, although cash is there", "r") +
+            panel(366, 14, 336, 222, "BACKTRACK: TRY SKIPPING 50", "g") +
+            card(382, 70, 80, 38, "need 60", "b") + arr(466, 89, 480, 89, "g") +
+            card(484, 70, 56, 38, "20", "g") + card(548, 70, 56, 38, "20", "g") + card(612, 70, 56, 38, "20", "g") +
+            mid(534, 144, "20 + 20 + 20 = 60") + mid(534, 172, "PAID: 50 stays in the cassette", "g"),
+        "Greedy can miss a valid plan; bounded DP or backtracking finds it if one exists", "a"),
+
+        "chess-pinned-rook-filter": diagram("A Pinned Rook: Try the Move, Test the King, Undo", 300, () => {
+            const row = ["wK", "wR", "", "", "bR"];
+            let s = mid(134, 30, "row 0 of the board");
+            row.forEach((v, i) => { s += card(34 + i * 40, 42, 36, 34, v || "·", i === 0 ? "b" : i === 1 ? "a" : i === 4 ? "r" : "s", 11) + mid(52 + i * 40, 94, "c" + i); });
+            return s + card2(272, 36, 190, 46, "Stage 1: Rook moves", "geometry only", "p") + arr(236, 59, 268, 59, "a") +
+                arr(330, 86, 200, 126, "a") + arr(405, 86, 520, 126, "a") +
+                card2(100, 130, 200, 46, "to (1,1)", "leaves row 0", "a") +
+                card2(420, 130, 200, 46, "to (0,2)", "stays on row 0", "a") +
+                arr(200, 180, 200, 196, "r") + arr(520, 180, 520, 196, "g") +
+                card2(100, 200, 200, 46, "king in check? yes", "undo, drop the move", "r") +
+                card2(420, 200, 200, 46, "king in check? no", "undo, keep the move", "g") +
+                mid(360, 228, "Stage 2");
+        }, "Pieces know only how they walk; one king-safety filter handles every pin", "p"),
+
+        "fs-tree-composable-search": diagram("One Tree Walk, Any Filter: .log AND Size >= 1000", 296, () =>
+            card2(296, 14, 128, 44, "/", "folder", "a") +
+            seg(330, 58, 208, 100, "a") + seg(390, 58, 520, 100, "s") +
+            card2(144, 102, 128, 44, "logs/", "folder", "a") +
+            card2(456, 102, 140, 44, "README.md", "1500 B: not .log", "s") +
+            seg(180, 146, 114, 188, "a") + seg(236, 146, 312, 188, "s") +
+            card2(46, 190, 136, 44, "app.log", "2048 B: match", "g") +
+            card2(244, 190, 136, 44, "tiny.log", "100 B: too small", "s") +
+            panel(430, 168, 270, 72, "spec", "p") +
+            mid(565, 222, "Ext(.log) & MinSize(1000)", "p", 11),
+        "Folders and files share one node type; the filter is passed in, not hard-coded", "g"),
+
+        "editor-undo-redo-stacks": diagram("Undo Moves a Command Across; a New Edit Clears Redo", 290, () => {
+            const row = (y, step, text, undo, redo, k) =>
+                note(20, y + 24, step, "w") + card(140, y, 80, 38, text, "b") + card(240, y, 260, 38, undo, k) +
+                card(520, y, 180, 38, redo, redo === "empty" ? "s" : "p");
+            return mid(180, 30, "text") + mid(370, 30, "undo_stack") + mid(610, 30, "redo_stack") +
+                row(42, "2 inserts", "Hi!", 'ins(0,"Hi")  ins(2,"!")', "empty", "a") +
+                row(94, "undo()", "Hi", 'ins(0,"Hi")', 'ins(2,"!")', "a") +
+                row(146, "type ?", "Hi?", 'ins(0,"Hi")  ins(2,"?")', "empty", "g") +
+                mid(360, 214, "the old \"!\" can no longer be redone: history took a new branch", "r");
+        }, "Each command stores only its own change and knows how to reverse it", "a"),
+
+        "vote-toggle-deltas": diagram("One Vote per User: the Score Changes by the Difference", 250, () =>
+            card2(60, 80, 130, 46, "no vote", "0", "s") +
+            card2(300, 80, 130, 46, "upvote", "+1", "g") +
+            card2(540, 80, 130, 46, "downvote", "-1", "r") +
+            arr(194, 92, 296, 92, "g") + mid(245, 80, "up: +1", "g") +
+            arr(296, 116, 194, 116, "s") + mid(245, 134, "up again: -1") +
+            arr(434, 92, 536, 92, "r") + mid(485, 80, "down: -2", "r") +
+            arr(536, 116, 434, 116, "g") + mid(485, 134, "up: +2", "g") +
+            curve("M 110 130 C 150 190, 560 190, 605 131", "r") + mid(360, 192, "down from no vote: -1", "r"),
+        "Store votes[(user, post)]; delta = new value - old value, so no double count", "p"),
+
+        "test-double-ladder": diagram("Prefer the Highest Rung That Can Do the Job", 290, () => {
+            const rows = [["1. Real domain objects", "no double needed", "g"], ["2. In-memory Fakes", "behave like the real port", "g"],
+                ["3. Stubs", "canned reply, e.g. 503", "a"], ["4. Interaction mocks", "break on refactor", "r"]];
+            return rows.map(([a, b, k], i) => card(60, 24 + i * 52, 250, 40, a, k) + card(326, 24 + i * 52, 250, 40, b, k)).join("") +
+                arr(624, 34, 624, 214, "s") + mid(656, 110, "more") + mid(656, 126, "brittle");
+        }, "Test what the code does through its interface, not which methods it called", "g"),
+
+        "expand-contract-charge-api": diagram("Change charge(cents) in 3 Releases, Breaking No One", 290, () => {
+            const col = (x, title, k) => panel(x, 14, 216, 228, title, k);
+            return col(18, "v1: LEGACY", "s") + col(252, "v2: EXPAND + MIGRATE", "a") + col(486, "v3: CONTRACT", "g") +
+                card2(48, 60, 156, 46, "old callers", "charge(500)", "b") + arr(126, 110, 126, 166, "s") +
+                card2(48, 170, 156, 46, "charge(cents)", "the only method", "s") +
+                card2(266, 60, 88, 46, "old", "charge", "b") + card2(366, 60, 88, 46, "moved", "new API", "g") +
+                arr(310, 110, 310, 126, "a") + card2(266, 130, 188, 36, "charge(cents)", "logs deprecated", "a") +
+                arr(360, 170, 360, 188, "a") + arr(424, 110, 424, 188, "g") +
+                card2(266, 192, 188, 42, "charge_money", "one real logic", "g") +
+                card2(516, 60, 156, 46, "all callers", "Money(500)", "g") + arr(594, 110, 594, 166, "g") +
+                card2(516, 170, 156, 46, "charge_money", "old one removed", "g");
+        }, "Remove the old method only after telemetry shows zero callers", "a"),
+
+        "lld-six-step-workflow": diagram("Six Steps, Shown on Movie Seat Booking", 270, () =>
+            card2(20, 34, 200, 52, "1. Scope + verbs", "hold, confirm, cancel", "b") + arr(224, 60, 256, 60, "a") +
+            card2(260, 34, 200, 52, "2. Invariants", "never sell A1 twice", "r") + arr(464, 60, 496, 60, "a") +
+            card2(500, 34, 200, 52, "3. What will change", "pricing rule", "p") + arr(600, 90, 600, 138, "a") +
+            card2(500, 142, 200, 52, "4. Data + ports", "seat map, Clock", "p") + arr(496, 168, 464, 168, "a") +
+            card2(260, 142, 200, 52, "5. Vertical slice", "hold → confirm runs", "g") + arr(256, 168, 224, 168, "a") +
+            card2(20, 142, 200, 52, "6. Attack it", "two users, retries", "a") +
+            mid(360, 214, "first pick the archetype: here, booking under contention"),
+        "Invariants come before classes: they decide the boundaries and the locks", "b"),
+
+        "secret-box-deep-vs-shallow": diagram("Deep Box: Small Lid, Secrets Inside", 290, () =>
+            panel(18, 14, 336, 222, "GOOD: TALL AND NARROW", "g") +
+            card(126, 54, 120, 30, "2 methods", "a") + box(126, 90, 120, 134, "g") +
+            mid(186, 122, "hidden:", "g") + mid(186, 146, "storage layout", "w") + mid(186, 168, "price formula", "w") + mid(186, 190, "vendor SDK", "w") +
+            panel(366, 14, 336, 222, "SMELL: WIDE AND SHALLOW", "r") +
+            card(386, 54, 296, 30, "12 pass-through methods", "r") + box(386, 90, 296, 40, "r") +
+            mid(534, 114, "thin: leaks its internal format", "w") +
+            arr(450, 172, 450, 135, "r") + arr(534, 172, 534, 135, "r") + arr(618, 172, 618, 135, "r") +
+            card(402, 176, 86, 32, "caller A", "s") + card(492, 176, 86, 32, "caller B", "s") + card(582, 176, 86, 32, "caller C", "s") +
+            mid(534, 226, "all 3 must know the format", "r"),
+        "One volatile decision lives in one box; if 3 boxes change, it has leaked", "g"),
+
+        "aggregate-vault-id-only": diagram("Go Through the Root; Point to Other Vaults by ID", 290, () =>
+            `<rect x="170" y="30" width="220" height="200" rx="12" fill="none" stroke="#e0af68" stroke-width="1.8" stroke-dasharray="7 5"/>` +
+            `<rect x="480" y="30" width="220" height="200" rx="12" fill="none" stroke="#8cc8ff" stroke-width="1.8" stroke-dasharray="7 5"/>` +
+            mid(280, 52, "Order vault", "a") + mid(590, 52, "Customer vault", "b") +
+            card2(20, 66, 110, 46, "caller", "add item", "b") + arr(134, 89, 196, 89, "g") +
+            card2(200, 66, 160, 46, "Order (root)", "the only door", "a") + arr(280, 116, 280, 160, "a") +
+            card(200, 164, 160, 40, "OrderLine[]", "a") +
+            arr(75, 184, 154, 184, "r", "5 4") + mid(75, 172, "edit a line", "r") + mid(75, 206, "directly: NO", "r") +
+            card2(510, 66, 160, 46, "Customer (root)", "id = c7", "b") +
+            arr(364, 89, 506, 89, "p", "5 4") + mid(435, 76, "customer_id", "p") + mid(435, 108, '"c7"', "p"),
+        "Rules stay true inside one vault; vaults share only IDs, never objects", "a"),
+
+        "seat-contention-timeline": diagram("Hold Under the Lock, Pay Outside It", 330, () => {
+            const lane = (x, label, k) => card(x - 70, 14, 140, 32, label, k) + seg(x, 50, x, 272, "s", "4 4");
+            const msg = (y, x1, x2, s, k) => arr(x1, y, x2, y, k) + mid((x1 + x2) / 2, y - 7, s, k);
+            return lane(130, "Thread A", "a") + lane(360, "Seat A1", "b") + lane(590, "Thread B", "p") +
+                msg(80, 134, 356, "lock(A1)", "a") + msg(112, 134, 356, "hold(exp = 60)", "a") + msg(144, 134, 356, "unlock(A1)", "a") +
+                box(56, 160, 148, 92, "s") + mid(130, 202, "slow payment") + mid(130, 220, "no lock held") +
+                msg(188, 586, 364, "lock(A1)", "p") + msg(220, 586, 364, "sees HELD: fail", "r") + msg(252, 586, 364, "unlock(A1)", "p");
+        }, "Keep the lock only for check-and-change; the HELD state protects the seat", "b"),
+
+        "machine-coding-60-minutes": diagram("A 60-Minute Round: Most Time Goes to Running Code", 240, () => {
+            const parts = [[0, 7, "scope", "b"], [7, 15, "sketch", "p"], [15, 40, "build the working slice", "g"], [40, 52, "edge cases", "a"], [52, 60, "verify", "b"]];
+            const X = (m) => 30 + m * 11;
+            return parts.map(([a, b, s, k]) => card(X(a), 60, X(b) - X(a) - 3, 56, s, k, 11) + mid((X(a) + X(b)) / 2, 138, b - a + " min", k)).join("") +
+                [0, 7, 15, 40, 52, 60].map((m) => mid(X(m), 46, m)).join("") +
+                mid(360, 172, "from minute 15 on, run a driver script every 10 minutes", "w");
+        }, "Working core first, extensions second: something should always run", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

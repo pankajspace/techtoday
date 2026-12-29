@@ -591,7 +591,7 @@
 
         /* 34. 2PC blocking */
         "two-phase-commit-blocked": diagram("2PC: A Dead Coordinator Leaves Rows Locked", 310, () => {
-            let s = lane(130, "orders DB", 250) + lane(360, "coordinator", 134, "p") + lane(590, "payments DB", 250);
+            let s = lane(130, "orders DB", 134) + lane(360, "coordinator", 134, "p") + lane(590, "payments DB", 134);
             s += msg(360, 130, 72, "1. prepare", "p") + msg(360, 590, 72, "1. prepare", "p");
             s += msg(130, 360, 108, "vote YES", "g") + msg(590, 360, 108, "vote YES", "g");
             s += cross(360, 140) + mid(360, 164, "crash before phase 2", "r");

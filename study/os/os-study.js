@@ -2136,6 +2136,560 @@ VIZ["pipe-backpressure"] = {
     },
 };
 
+/* ---- Containers: an ordinary process plus three kernel features ---- */
+
+VIZ["container-start"] = {
+    title: "Starting a container: one process, three kernel features",
+    legend: [["lg-act", "happening now"], ["lg-done", "in place"], ["lg-out", "killed"], ["lg-idle", "not set up"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(240, 20, 200, 44, st.proc || "no process yet", st.p || "n-idle");
+            s += edgeHTML(280, 66, 130, 100, st.e1 || "e-idle");
+            s += edgeHTML(340, 66, 340, 100, st.e2 || "e-idle");
+            s += edgeHTML(400, 66, 550, 100, st.e3 || "e-idle");
+            s += boxHTML(30, 102, 200, 44, "namespaces", st.ns || "n-idle", st.see || "what it can see");
+            s += boxHTML(240, 102, 200, 44, "cgroup", st.cg || "n-idle", st.use || "what it can use");
+            s += boxHTML(450, 102, 200, 36, st.top || "writable layer", st.w || "n-idle");
+            s += boxHTML(450, 144, 200, 36, "image layers (read-only)", st.ro || "n-idle");
+            s += boxHTML(30, 204, 620, 44, "one shared host kernel", st.k || "n-idle");
+            s += capHTML(340, 276, st.caption);
+            return svgHTML(680, 290, s);
+        };
+        const on = { proc: "app process", p: "n-done", e1: "e-done", ns: "n-done", see: "sees itself as PID 1" };
+        const cg = { ...on, e2: "e-done", cg: "n-done", use: "40 MB of 256 MB" };
+        const fs = { ...cg, e3: "e-done", ro: "n-done", w: "n-done", top: "writable: empty" };
+        return [
+            { stage: draw({ k: "n-act", caption: "docker run --memory=256m my-app" }),
+              note: "You run <code>docker run --memory=256m my-app</code>. There is one machine and one running kernel. No second kernel is going to boot." },
+            { stage: draw({ proc: "app process", p: "n-act", caption: "host view: PID 4210" }),
+              note: "The runtime asks the host kernel for a new process. On the host it is an ordinary process, say <code>PID 4210</code>." },
+            { stage: draw({ ...on, ns: "n-act", e1: "e-act", caption: "host PID 4210 = container PID 1" }),
+              note: "<strong>Namespaces</strong> give it a private view of PIDs, mounts and network. Inside, the same process is <code>PID 1</code> and cannot see the other host processes." },
+            { stage: draw({ ...on, e2: "e-act", cg: "n-act", use: "limit 256 MB", caption: "a limit, written by the runtime" }),
+              note: "A <strong>cgroup</strong> sets what it may use. Here the memory ceiling is <code>256 MB</code>, and every page the process touches is charged to it." },
+            { stage: draw({ ...cg, e3: "e-act", ro: "n-act", w: "n-act", top: "writable: empty", caption: "OverlayFS stacks the layers into one tree" }),
+              note: "<strong>OverlayFS</strong> builds its file system: the image layers stay read-only and shared, with an empty writable layer on top. Nothing is copied yet, so the start takes milliseconds." },
+            { stage: draw({ ...fs, p: "n-act", ro: "n-act", caption: "read /etc/app.conf: no copy" }),
+              note: "The app reads <code>/etc/app.conf</code>. The file comes straight from the read-only image layer, which other containers can share." },
+            { stage: draw({ ...fs, p: "n-act", w: "n-act", top: "writable: app.conf", caption: "first write: copy the file up, then change it" }),
+              note: "Now the app writes to <code>/etc/app.conf</code>. The file is first copied into the writable layer, then changed there. The image underneath stays untouched." },
+            { stage: draw({ ...fs, top: "writable: app.conf", p: "n-act", cg: "n-act", use: "250 MB of 256 MB", caption: "close to the ceiling" }),
+              note: "The app keeps allocating and reaches <code>250 MB</code> of 256 MB. The host may have gigabytes free, but the limit belongs to this cgroup." },
+            { stage: draw({ ...fs, top: "writable: app.conf", proc: "SIGKILL, exit 137", p: "n-out", cg: "n-out", use: "over 256 MB", k: "n-act", caption: "128 + 9 = 137" }),
+              note: "It asks for more than <code>256 MB</code> and cannot be given it. The kernel OOM killer sends <code>SIGKILL</code>, and the exit code is <code>137</code>. Other containers keep running." },
+            { stage: draw({ ...fs, k: "n-done", caption: "see + use + files, on a shared kernel" }),
+              note: "<b>Conclusion.</b> A container is a normal process with namespaces (see), a cgroup (use) and a layered file system, all on the <em>host's</em> kernel. That makes it fast to start, and it is also why a kernel bug affects every container." },
+        ];
+    },
+};
+
+/* ---- The timer interrupt takes the CPU back ---- */
+
+VIZ["timer-preemption"] = {
+    title: "while (true): how the kernel gets the CPU back",
+    legend: [["lg-act", "active now"], ["lg-cmp", "ready, waiting"], ["lg-done", "set up"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (st) => {
+            let s = bandHTML(14, 10, 652, 100, "USER MODE - ring 3");
+            s += bandHTML(14, 150, 652, 104, "KERNEL MODE - ring 0");
+            s += boxHTML(60, 40, 200, 46, "A: while (true) {}", st.a || "n-cmp");
+            s += boxHTML(420, 40, 200, 46, "program B", st.b || "n-cmp");
+            s += boxHTML(40, 184, 190, 44, "trap entry", st.entry || "n-idle");
+            s += boxHTML(250, 184, 180, 44, "tick handler", st.tick || "n-idle");
+            s += boxHTML(450, 184, 190, 44, "scheduler", st.sched || "n-idle");
+            s += edgeHTML(215, 90, 195, 180, st.down || "e-idle");
+            s += edgeHTML(540, 180, 520, 90, st.up || "e-idle");
+            s += boxHTML(240, 272, 200, 40, st.timer, st.t || "n-done");
+            s += capHTML(340, 134, st.caption);
+            return svgHTML(680, 322, s);
+        };
+        return [
+            { stage: draw({ entry: "n-act", timer: "timer armed: 4 ms", t: "n-act", caption: "kernel arms the timer before leaving" }),
+              note: "Before it returns to user code, the kernel arms a hardware timer. Only kernel mode may do this. Here it will fire in <code>4 ms</code>." },
+            { stage: draw({ a: "n-act", timer: "timer: 4 ms left", caption: "mode bit = user, A is running" }),
+              note: "The CPU drops to <strong>user mode</strong> and runs program A, which is stuck in <code>while (true) {}</code>. B is ready but has no CPU." },
+            { stage: draw({ a: "n-act", timer: "timer: 2 ms left", caption: "no system call, no fault: A never enters" }),
+              note: "A makes no system call and causes no fault. It also cannot switch the timer off, because that needs a privileged instruction." },
+            { stage: draw({ a: "n-act", timer: "timer fires!", t: "n-act", down: "e-act", caption: "an interrupt from hardware" }),
+              note: "The timer reaches zero and raises an <strong>interrupt</strong>. This does not depend on A doing anything." },
+            { stage: draw({ a: "n-cmp", entry: "n-act", down: "e-act", timer: "timer fired", caption: "save state, kernel stack, mode bit = kernel" }),
+              note: "The CPU saves A's state, switches to A's <strong>kernel stack</strong>, sets kernel mode and jumps to the address the kernel put in the trap table." },
+            { stage: draw({ entry: "n-done", tick: "n-act", down: "e-done", timer: "timer fired", caption: "charge the time, check the turn" }),
+              note: "The tick handler charges the <code>4 ms</code> to A and asks whether A's turn is over. B has been waiting, so the answer here is yes." },
+            { stage: draw({ entry: "n-done", tick: "n-done", sched: "n-act", down: "e-done", b: "n-act", timer: "timer fired", caption: "pick the next task: B" }),
+              note: "The scheduler picks <code>B</code>. The kernel switches from A's saved context to B's." },
+            { stage: draw({ sched: "n-done", entry: "n-act", timer: "timer armed: 4 ms", t: "n-act", caption: "re-arm before returning" }),
+              note: "The kernel arms the timer again for <code>4 ms</code>, so B cannot keep the CPU for ever either." },
+            { stage: draw({ b: "n-act", up: "e-act", timer: "timer: 4 ms left", caption: "B runs in user mode, A is ready" }),
+              note: "The CPU returns to user mode inside <strong>B</strong>. A is not broken or killed: it is ready and will continue its loop from the same instruction later." },
+            { stage: draw({ b: "n-act", up: "e-done", down: "e-done", t: "n-done", timer: "timer keeps ticking", caption: "preemption rests on the timer" }),
+              note: "<b>Conclusion.</b> A program can avoid system calls but it cannot avoid the timer interrupt. The kernel sets the timer, user code cannot turn it off, so the kernel always gets the CPU back." },
+        ];
+    },
+};
+
+/* ---- Monolithic vs microkernel: cost of a read, and a driver bug ---- */
+
+VIZ["kernel-driver-crash"] = {
+    title: "Monolithic vs microkernel: a read, then a driver bug",
+    legend: [["lg-act", "working now"], ["lg-done", "healthy"], ["lg-out", "crashed"], ["lg-idle", "idle"]],
+    build() {
+        const draw = (st) => {
+            let s = bandHTML(10, 10, 320, 270, "MONOLITHIC");
+            s += bandHTML(350, 10, 320, 270, "MICROKERNEL - servers in user mode");
+            s += boxHTML(100, 40, 140, 40, "app", st.ma || "n-idle");
+            s += boxHTML(40, 130, 260, 40, "file system", st.mf || "n-idle");
+            s += boxHTML(40, 180, 260, 40, "disk driver", st.md || "n-idle", "all in kernel mode");
+            s += edgeHTML(170, 82, 170, 126, st.m1 || "e-idle");
+            s += boxHTML(440, 40, 140, 40, "app", st.ua || "n-idle");
+            s += boxHTML(362, 112, 140, 40, "FS server", st.uf || "n-idle");
+            s += boxHTML(518, 112, 140, 40, "driver server", st.ud || "n-idle");
+            s += boxHTML(390, 210, 240, 40, "kernel: IPC, scheduling", st.uk || "n-idle");
+            s += edgeHTML(510, 82, 510, 206, st.u1 || "e-idle");
+            s += edgeHTML(432, 154, 460, 206, st.u2 || "e-idle");
+            s += edgeHTML(588, 154, 560, 206, st.u3 || "e-idle");
+            s += capHTML(170, 266, st.left || "");
+            s += capHTML(510, 266, st.right || "");
+            return svgHTML(680, 290, s);
+        };
+        const ok = { ma: "n-done", mf: "n-done", md: "n-done", ua: "n-done", uf: "n-done", ud: "n-done", uk: "n-done" };
+        return [
+            { stage: draw({ ma: "n-act", ua: "n-act", left: "crossings: 0", right: "crossings: 0" }),
+              note: "The same <code>read()</code> on two designs. On the left the file system and driver live inside the kernel. On the right they are ordinary user processes." },
+            { stage: draw({ ma: "n-done", m1: "e-act", mf: "n-act", ua: "n-done", u1: "e-act", uk: "n-act", left: "crossings: 1", right: "crossings: 1" }),
+              note: "Both apps enter the kernel. The monolithic kernel is already at the file system code. The microkernel only has a <strong>message</strong> to deliver." },
+            { stage: draw({ ma: "n-done", mf: "n-done", md: "n-act", ua: "n-done", uk: "n-done", u2: "e-act", uf: "n-act", left: "a function call: still 1", right: "crossings: 2" }),
+              note: "Left: the file system calls the driver with a <strong>function call</strong>. Right: the kernel switches to the FS server process and hands it the message." },
+            { stage: draw({ ma: "n-done", mf: "n-done", md: "n-done", ua: "n-done", uf: "n-done", uk: "n-done", u2: "e-done", u3: "e-act", ud: "n-act", left: "driver is running", right: "crossings: 4" }),
+              note: "The FS server cannot call the driver directly. It sends a message into the kernel (3), which switches to the driver server (4)." },
+            { stage: draw({ ...ok, m1: "e-done", u1: "e-done", u2: "e-done", u3: "e-done", left: "total crossings: 2", right: "total crossings: 8" }),
+              note: "The replies travel back the same way. Monolithic used <code>2</code> crossings (in and out), the microkernel <code>8</code>. That is the speed cost of isolation." },
+            { stage: draw({ ...ok, md: "n-out", ud: "n-out", left: "bad pointer in driver", right: "bad pointer in driver" }),
+              note: "Now the same bug hits both: the disk driver writes through a bad pointer." },
+            { stage: draw({ ...ok, ma: "n-out", mf: "n-out", md: "n-out", left: "kernel panic", right: "only the driver died" }),
+              note: "Left: the driver has full privilege in the kernel's address space, so the damage can <strong>panic the whole machine</strong>. Right: the hardware stops the driver process at its own boundary." },
+            { stage: draw({ ...ok, ma: "n-out", mf: "n-out", md: "n-out", ud: "n-act", uk: "n-act", u3: "e-act", left: "reboot needed", right: "restarting the driver" }),
+              note: "The microkernel system notices the dead process and <strong>restarts the driver</strong>. The app and the FS server are still alive." },
+            { stage: draw({ ...ok, ma: "n-out", mf: "n-out", md: "n-out", u1: "e-done", u2: "e-done", u3: "e-done", left: "everything lost", right: "request retried" }),
+              note: "The FS server sends the request again to the new driver and the app gets its data, a little late." },
+            { stage: draw({ ...ok, left: "fast, shared fate", right: "isolated, more messages" }),
+              note: "<b>Conclusion.</b> The question is how much code runs privileged. More in the kernel means cheap function calls and shared fate. Less means restartable services and many more boundary crossings." },
+        ];
+    },
+};
+
+/* ---- Per-CPU run queues and load balancing on two NUMA nodes ---- */
+
+VIZ["load-balancing"] = {
+    title: "Balancing per-CPU run queues on two sockets",
+    legend: [["lg-act", "moved this step"], ["lg-cmp", "queued task"], ["lg-out", "slow remote memory"]],
+    build() {
+        const draw = (queues, st = {}) => {
+            let s = bandHTML(10, 10, 320, 270, "NODE 0");
+            s += bandHTML(350, 10, 320, 270, "NODE 1");
+            queues.forEach((q, cpu) => {
+                const x = 24 + (cpu % 2) * 156 + (cpu > 1 ? 340 : 0);
+                s += boxHTML(x, 40, 136, 34, `CPU ${cpu}: ${q.length}`, (st.cpu || [])[cpu] || "n-idle");
+                q.split("").forEach((t, i) => {
+                    const state = (st.moved || "").includes(t) ? "n-act" : (st.remote || "").includes(t) ? "n-out" : "n-cmp";
+                    s += boxHTML(x + (i % 3) * 47, 84 + Math.floor(i / 3) * 40, 42, 32, t, state);
+                });
+            });
+            s += boxHTML(70, 224, 200, 40, "memory of node 0", st.mem0 || "n-idle");
+            s += boxHTML(410, 224, 200, 40, "memory of node 1", st.mem1 || "n-idle");
+            if (st.far) s += pathHTML("M432 118 L240 222", "e-act") + pathHTML("M588 118 L262 228", "e-act");
+            s += capHTML(340, 298, st.caption || "");
+            return svgHTML(680, 310, s);
+        };
+        return [
+            { stage: draw(["ABCD", "", "E", "F"], { caption: "one queue and one lock per CPU" }),
+              note: "Each CPU has its own run queue, so picking a task needs no shared lock. But the load can drift: CPU 0 holds <code>4</code> tasks and CPU 1 none." },
+            { stage: draw(["ABCD", "", "E", "F"], { cpu: ["n-cmp", "n-act"], caption: "CPU 1 is idle: look nearby first" }),
+              note: "CPU 1 goes idle and looks for work. It starts in its own <strong>scheduling domain</strong>, the CPUs on the same socket, and finds CPU 0 busy." },
+            { stage: draw(["ABC", "D", "E", "F"], { moved: "D", caption: "pull D from CPU 0" }),
+              note: "CPU 1 pulls <code>D</code>. D starts with a cold core cache, but its memory is still local on node 0." },
+            { stage: draw(["AB", "DC", "E", "F"], { moved: "C", caption: "node 0 is now 2 + 2" }),
+              note: "It pulls <code>C</code> too. Node 0 is balanced at <code>2</code> and <code>2</code>." },
+            { stage: draw(["AB", "DC", "E", "F"], { mem0: "n-done", mem1: "n-done", caption: "node 0: 4 tasks, node 1: 2 tasks" }),
+              note: "Node 0 has 4 tasks and node 1 has 2. Across sockets the balancer is reluctant: this small gap is not worth moving a task away from its memory." },
+            { stage: draw(["ABGHIJ", "DC", "E", "F"], { moved: "GHIJ", caption: "a burst of new work on CPU 0" }),
+              note: "Four new tasks <code>G H I J</code> start on CPU 0. Its queue jumps to <code>6</code>." },
+            { stage: draw(["ABGH", "DCIJ", "E", "F"], { moved: "IJ", caption: "first balance inside the socket" }),
+              note: "Again the near domain goes first: CPU 1 pulls <code>I</code> and <code>J</code>. Node 0 is even (4 and 4) but holds <code>8</code> tasks against 2 on node 1." },
+            { stage: draw(["ABG", "DCI", "EJ", "FH"], { moved: "HJ", caption: "the gap is now large: cross the socket" }),
+              note: "Now the imbalance is worth the cost. <code>J</code> and <code>H</code> move to node 1, giving queues of 3, 3, 2 and 2." },
+            { stage: draw(["ABG", "DCI", "EJ", "FH"], { remote: "HJ", far: true, mem0: "n-out", caption: "H and J still read node 0's memory" }),
+              note: "The catch: the pages of <code>H</code> and <code>J</code> are still on <strong>node 0</strong>. Every cache miss is now a remote access, slower until the pages are migrated too." },
+            { stage: draw(["ABG", "DCI", "EJ", "FH"], { mem1: "n-done", mem0: "n-done", caption: "balance freely nearby, carefully across sockets" }),
+              note: "<b>Conclusion.</b> Per-CPU queues remove lock contention, and balancing fills idle CPUs. It moves tasks readily inside a socket and only for a clear gain across sockets, because memory does not follow for free." },
+        ];
+    },
+};
+
+/* ---- Dining philosophers: deadlock, then resource ordering ---- */
+
+VIZ["dining-philosophers"] = {
+    title: "Dining philosophers: deadlock, then ordered forks",
+    legend: [["lg-act", "eating"], ["lg-cmp", "holds one fork"], ["lg-out", "deadlocked"], ["lg-done", "fork in use or meal done"]],
+    build() {
+        const at = (deg, r) => [340 + r * Math.cos((deg * Math.PI) / 180), 180 + r * Math.sin((deg * Math.PI) / 180)];
+        const seat = (i) => at(-90 + i * 72, 138);
+        const forkAt = (f) => at(-126 + f * 72, 76);
+        // held: fork -> philosopher, wants: [philosopher, fork]
+        const draw = (held, st = {}) => {
+            let s = "";
+            const link = (p, f, cls, dash) => {
+                const [a, b] = seat(p);
+                const [c, d] = forkAt(f);
+                return `<path d="M${a.toFixed(0)} ${b.toFixed(0)} L${c.toFixed(0)} ${d.toFixed(0)}" class="${cls}"${dash ? ' stroke-dasharray="5 5"' : ""}/>`;
+            };
+            Object.entries(held).forEach(([f, p]) => (s += link(p, +f, "e-done")));
+            (st.wants || []).forEach(([p, f]) => (s += link(p, f, "e-act", true)));
+            for (let i = 0; i < 5; i++) {
+                const [x, y] = seat(i);
+                const [fx, fy] = forkAt(i);
+                s += boxHTML(x - 33, y - 19, 66, 38, `P${i}`, (st.p || [])[i] || "n-idle");
+                s += boxHTML(fx - 19, fy - 15, 38, 30, `f${i}`, i in held ? "n-done" : "n-idle");
+            }
+            s += capHTML(340, 182, st.caption || "");
+            return svgHTML(680, 344, s);
+        };
+        const all = (v) => [v, v, v, v, v];
+        const ring = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]];
+        const four = { 0: 0, 1: 1, 2: 2, 3: 3 };
+        return [
+            { stage: draw({}, { caption: "Pi needs f i and f i+1" }),
+              note: "Five philosophers share five forks. <code>P0</code> needs <code>f0</code> and <code>f1</code>, and so on round the table, so <code>P4</code> needs <code>f4</code> and <code>f0</code>." },
+            { stage: draw({ 0: 0 }, { p: ["n-cmp"], caption: "rule: left fork first" }),
+              note: "Naive rule: take your left fork first. <code>P0</code> takes <code>f0</code>." },
+            { stage: draw({ 0: 0, 1: 1, 2: 2, 3: 3, 4: 4 }, { p: all("n-cmp"), caption: "no fork is left" }),
+              note: "Before anyone reaches for the right fork, <code>P1</code> to <code>P4</code> take their left forks too. Each holds one." },
+            { stage: draw({ 0: 0, 1: 1, 2: 2, 3: 3, 4: 4 }, { p: all("n-out"), wants: ring, caption: "circular wait" }),
+              note: "Each now waits for the fork its neighbour holds: P0 waits for P1, P1 for P2, and so on back to P0. Nobody can move. This is <strong>deadlock</strong>." },
+            { stage: draw({}, { caption: "new rule: lower number first" }),
+              note: "Start again with <strong>resource ordering</strong>: always take the lower-numbered fork first. Only <code>P4</code> changes: it must take <code>f0</code> before <code>f4</code>." },
+            { stage: draw(four, { p: ["n-cmp", "n-cmp", "n-cmp", "n-cmp"], wants: [[4, 0]], caption: "P4 waits, holding nothing" }),
+              note: "Same timing as before. <code>P0</code> to <code>P3</code> take their first fork, but <code>P4</code> needs <code>f0</code>, which is taken. It waits with empty hands, so <code>f4</code> stays free." },
+            { stage: draw({ ...four, 4: 3 }, { p: ["n-cmp", "n-cmp", "n-cmp", "n-act"], wants: [[4, 0]], caption: "P3 eats" }),
+              note: "<code>P3</code> takes the free <code>f4</code>, has both forks and eats. The cycle cannot form." },
+            { stage: draw({ 0: 0, 1: 1, 2: 2, 3: 2 }, { p: ["n-cmp", "n-cmp", "n-act", "n-done"], wants: [[4, 0]], caption: "P2 eats" }),
+              note: "<code>P3</code> puts down <code>f3</code> and <code>f4</code>. <code>P2</code> picks up <code>f3</code> and eats." },
+            { stage: draw({ 0: 4, 4: 4 }, { p: ["n-done", "n-done", "n-done", "n-done", "n-act"], caption: "P1, then P0, then P4 ate" }),
+              note: "The freed forks let <code>P1</code> eat, then <code>P0</code>. When <code>f0</code> is free, <code>P4</code> takes <code>f0</code> then <code>f4</code> and eats." },
+            { stage: draw({}, { p: all("n-done"), caption: "everyone ate" }),
+              note: "<b>Conclusion.</b> Deadlock needs a cycle of waiting. One global order for taking locks makes a cycle impossible, which is why it is the fix to use in real code." },
+        ];
+    },
+};
+
+/* ---- Thrashing: working sets stop fitting in RAM ---- */
+
+VIZ["thrashing"] = {
+    title: "Thrashing: when the working sets no longer fit",
+    legend: [["lg-act", "loaded or changed now"], ["lg-done", "page in RAM"], ["lg-out", "missing page: waiting for disk"], ["lg-idle", "free frame"]],
+    build() {
+        const draw = (ram, st) => {
+            let s = capHTML(340, 24, "physical memory: 12 frames (number = owning process)");
+            ram.split("").forEach((c, i) => {
+                const state = c === "." ? "n-idle" : (st.fresh || []).includes(i) ? "n-act" : "n-done";
+                s += boxHTML(28 + i * 52, 40, 46, 40, c === "." ? "" : `P${c}`, state);
+            });
+            s += boxHTML(40, 108, 290, 42, `working sets need ${st.need} frames`, st.need > 12 ? "n-out" : "n-done");
+            s += boxHTML(350, 108, 290, 42, st.wait, st.w || "n-idle");
+            [["CPU doing work", st.cpu, 180], ["disk busy paging", st.disk, 228]].forEach(([label, v, y]) => {
+                s += capHTML(170, y + 14, `${label}: ${v}%`, "end");
+                s += `<rect x="186" y="${y}" width="440" height="20" rx="5" class="n-idle" stroke-width="2"/>`;
+                s += `<rect x="186" y="${y}" width="${Math.round(4.4 * v)}" height="20" rx="5" class="${label[0] === "C" ? "n-done" : "n-act"}" stroke-width="2"/>`;
+            });
+            return svgHTML(680, 270, s);
+        };
+        return [
+            { stage: draw("11112222....", { need: 8, wait: "no process waiting", cpu: 60, disk: 5 }),
+              note: "Each process is actively using <code>4</code> pages: its working set. Two processes need <code>8</code> of the 12 frames. The percentages here are illustrative." },
+            { stage: draw("111122223333", { need: 12, wait: "no process waiting", cpu: 90, disk: 5, fresh: [8, 9, 10, 11] }),
+              note: "Start a third process. <code>12</code> pages fit in <code>12</code> frames, page faults stay rare and the CPU is well used." },
+            { stage: draw("111122223333", { need: 16, wait: "P4 needs a page", w: "n-out", cpu: 90, disk: 10 }),
+              note: "A fourth process starts. Together they need <code>16</code> frames but only <code>12</code> exist." },
+            { stage: draw("411122223333", { need: 16, wait: "P1 just lost a page", w: "n-out", cpu: 60, disk: 40, fresh: [0] }),
+              note: "To load a page for <code>P4</code>, the kernel must evict one. Every frame is in use, so it takes a page that <code>P1</code> still needs." },
+            { stage: draw("414122223333", { need: 16, wait: "P1 and P2 waiting", w: "n-out", cpu: 35, disk: 70, fresh: [2] }),
+              note: "<code>P1</code> soon touches the missing page and faults. Loading it back evicts something another process needs, and the next fault follows." },
+            { stage: draw("414142423134", { need: 16, wait: "all 4 waiting on disk", w: "n-out", cpu: 5, disk: 100, fresh: [4, 6, 9, 11] }),
+              note: "Soon every process is waiting for a page. The disk is at <code>100%</code> and the CPU has almost nothing to run. This is <strong>thrashing</strong>." },
+            { stage: draw("514542423154", { need: 20, wait: "all 5 waiting on disk", w: "n-out", cpu: 2, disk: 100, fresh: [0, 3, 10] }),
+              note: "The obvious reaction backfires: the CPU looks idle, so something starts a fifth worker. Now <code>20</code> frames are needed and paging gets worse." },
+            { stage: draw("............", { need: 12, wait: "suspend P4 and P5", w: "n-act", cpu: 2, disk: 60 }),
+              note: "The real fix is <strong>admission control</strong>: suspend or stop <code>P4</code> and <code>P5</code>. If swap runs out too, the kernel's OOM killer picks a process to kill." },
+            { stage: draw("111122223333", { need: 12, wait: "no process waiting", cpu: 90, disk: 5, fresh: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }),
+              note: "The three remaining working sets load and stay. Faults stop, and the CPU returns to <code>90%</code>." },
+            { stage: draw("111122223333", { need: 12, wait: "P4 and P5 run later", w: "n-done", cpu: 90, disk: 5 }),
+              note: "<b>Conclusion.</b> When working sets exceed RAM, pages are evicted just before they are needed. Run fewer processes, make them smaller or add memory. More workers only make it worse." },
+        ];
+    },
+};
+
+/* ---- Shared memory: a ring buffer you must synchronise yourself ---- */
+
+VIZ["shm-ring"] = {
+    title: "Shared memory: zero copies, but you do the signalling",
+    legend: [["lg-act", "running or written now"], ["lg-cmp", "message ready"], ["lg-out", "unsafe or asleep"], ["lg-done", "set up"]],
+    build() {
+        const draw = (slots, st) => {
+            let s = bandHTML(140, 90, 400, 150, "SHARED REGION: same frames in both processes");
+            s += boxHTML(40, 20, 180, 42, "producer", st.pr || "n-idle");
+            s += boxHTML(460, 20, 180, 42, "consumer", st.co || "n-idle");
+            s += edgeHTML(150, 64, 180, 88, st.e1 || "e-idle");
+            s += edgeHTML(530, 64, 500, 88, st.e2 || "e-idle");
+            slots.forEach((v, i) => {
+                const state = (st.bad || []).includes(i) ? "n-out" : (st.fresh || []).includes(i) ? "n-act" : v ? "n-cmp" : "n-idle";
+                s += boxHTML(164 + i * 90, 124, 82, 40, v, state, `slot ${i}`);
+            });
+            s += boxHTML(180, 192, 150, 34, `head = ${st.head}`, st.h || "n-done");
+            s += boxHTML(350, 192, 150, 34, `tail = ${st.tail}`, st.t || "n-done");
+            s += capHTML(340, 266, st.caption);
+            return svgHTML(680, 280, s);
+        };
+        const none = ["", "", "", ""];
+        return [
+            { stage: draw(none, { pr: "n-done", co: "n-done", e1: "e-done", e2: "e-done", head: 0, tail: 0, caption: "shm_open + mmap, once" }),
+              note: "Both processes map the same physical frames. That takes system calls once, at setup. The region holds 4 slots, a <code>head</code> (written count) and a <code>tail</code> (read count)." },
+            { stage: draw(["msg A", "", "", ""], { pr: "n-act", e1: "e-act", fresh: [0], head: 0, tail: 0, caption: "a plain memory write: no syscall, no copy" }),
+              note: "The producer builds <code>msg A</code> directly in slot 0. The consumer can see the same bytes at once, but it has no idea that they are there." },
+            { stage: draw(["ms??", "", "", ""], { pr: "n-act", co: "n-out", e2: "e-act", bad: [0], head: 1, h: "n-out", tail: 0, caption: "WRONG: published before the data was finished" }),
+              note: "The danger: suppose <code>head = 1</code> becomes visible before the message is complete. The consumer would read half a message. Nothing in shared memory prevents this." },
+            { stage: draw(["msg A", "", "", ""], { pr: "n-act", e1: "e-act", head: 1, h: "n-act", tail: 0, caption: "data first, then release-store head" }),
+              note: "The rule: finish the data, <em>then</em> publish with an atomic <strong>release</strong> store of <code>head = 1</code>. The store cannot move ahead of the data writes." },
+            { stage: draw(["msg A", "", "", ""], { co: "n-act", e2: "e-act", fresh: [0], head: 1, tail: 0, caption: "acquire-load head, then read" }),
+              note: "The consumer loads <code>head</code> with <strong>acquire</strong> order, sees <code>1 &gt; tail</code>, and reads slot 0 in place. The whole message is guaranteed to be visible." },
+            { stage: draw(none, { co: "n-act", e2: "e-done", head: 1, tail: 1, t: "n-act", caption: "slot 0 is free again" }),
+              note: "It stores <code>tail = 1</code>, which tells the producer that slot 0 may be reused." },
+            { stage: draw(none, { co: "n-out", head: 1, tail: 1, caption: "head == tail: empty, so sleep on a futex" }),
+              note: "Now <code>head == tail</code>, so the ring is empty. Spinning would burn a core, so the consumer sleeps in the kernel with a <strong>futex</strong> wait on <code>head</code>." },
+            { stage: draw(["", "msg B", "", ""], { pr: "n-act", co: "n-act", e1: "e-act", fresh: [1], head: 2, h: "n-act", tail: 1, caption: "publish, then futex wake" }),
+              note: "The producer writes <code>msg B</code>, publishes <code>head = 2</code> and calls futex wake. A system call is needed only because someone is asleep." },
+            { stage: draw(["msg E", "msg F", "msg C", "msg D"], { pr: "n-out", fresh: [], head: 6, tail: 2, caption: "head - tail = 4: full" }),
+              note: "The consumer takes B (<code>tail = 2</code>), then works slowly. The producer writes C to F, so <code>head - tail = 4</code>. It must wait, or it would overwrite unread data." },
+            { stage: draw(["msg E", "msg F", "msg C", "msg D"], { pr: "n-done", co: "n-done", e1: "e-done", e2: "e-done", head: 6, tail: 2, caption: "fast, and all the rules are yours" }),
+              note: "<b>Conclusion.</b> Shared memory removes both copies and most system calls. In exchange you write the publishing order, the sleeping and waking, and the full and empty checks that a pipe gave you for free." },
+        ];
+    },
+};
+
+/* ---- Signals: the handler sets a flag, the main loop does the work ---- */
+
+VIZ["signal-shutdown"] = {
+    title: "SIGTERM: set a flag, then shut down in the main loop",
+    legend: [["lg-act", "running now"], ["lg-cmp", "waiting"], ["lg-done", "finished safely"], ["lg-out", "unsafe or killed"]],
+    build() {
+        const draw = (st) => {
+            let s = bandHTML(10, 10, 660, 92, "KERNEL");
+            s += boxHTML(40, 42, 240, 40, st.pend || "no signal pending", st.pk || "n-idle");
+            s += boxHTML(400, 42, 240, 40, st.sender || "orchestrator", st.sk || "n-idle");
+            s += bandHTML(10, 116, 660, 134, "PROCESS");
+            s += boxHTML(40, 150, 240, 44, st.main, st.mk || "n-act", "main code");
+            s += boxHTML(400, 150, 240, 44, st.handler || "on_term: not running", st.hk || "n-idle", "signal handler");
+            s += boxHTML(250, 208, 180, 32, `stop = ${st.stop}`, st.fk || (st.stop ? "n-done" : "n-idle"));
+            s += edgeHTML(398, 62, 284, 62, st.in || "e-idle");
+            s += capHTML(340, 274, st.caption);
+            return svgHTML(680, 286, s);
+        };
+        return [
+            { stage: draw({ stop: 0, main: "inside malloc()", caption: "malloc holds its lock, free list half updated" }),
+              note: "The server is working. Right now it is inside <code>malloc</code>, halfway through updating the free list. The flag is <code>stop = 0</code>." },
+            { stage: draw({ stop: 0, main: "inside malloc()", sender: "send SIGTERM (15)", sk: "n-act", pend: "SIGTERM pending", pk: "n-cmp", in: "e-act", caption: "the kernel only records it" }),
+              note: "The orchestrator sends <code>SIGTERM</code> (15). The kernel marks it <strong>pending</strong>. A second SIGTERM sent now would not queue: it is still one pending signal." },
+            { stage: draw({ stop: 0, main: "paused mid-malloc", mk: "n-cmp", pend: "delivered", pk: "n-done", handler: "on_term starts", hk: "n-act", caption: "runs on the same stack, at any instruction" }),
+              note: "The kernel delivers it: the main code is paused wherever it is, and <code>on_term</code> runs on the same thread." },
+            { stage: draw({ stop: 0, main: "holds malloc lock", mk: "n-cmp", handler: "printf()? deadlock", hk: "n-out", caption: "WRONG: unsafe call inside a handler" }),
+              note: "What <em>not</em> to do: <code>printf</code> may call <code>malloc</code>, which wants the lock that the paused code still holds. The handler waits for code that cannot run until the handler returns." },
+            { stage: draw({ stop: 1, fk: "n-act", main: "paused mid-malloc", mk: "n-cmp", handler: "stop = 1", hk: "n-act", caption: "async-signal-safe: one assignment" }),
+              note: "The safe handler only sets the flag: <code>stop = 1</code>. No <code>printf</code>, no <code>malloc</code>, no locks." },
+            { stage: draw({ stop: 1, main: "malloc resumes", handler: "returned", hk: "n-done", caption: "nothing was corrupted" }),
+              note: "The handler returns and <code>malloc</code> carries on from the exact instruction where it was stopped." },
+            { stage: draw({ stop: 1, fk: "n-act", main: "loop sees stop = 1", handler: "returned", hk: "n-done", caption: "normal code: any function is allowed" }),
+              note: "At the top of the next loop turn the main code reads <code>stop = 1</code> and leaves the loop." },
+            { stage: draw({ stop: 1, main: "drain, flush, close", handler: "returned", hk: "n-done", sender: "grace timer: 10 s", sk: "n-cmp", caption: "docker stop allows 10 s" }),
+              note: "It stops accepting work, finishes requests in flight, flushes and closes. <code>docker stop</code> waits <code>10 s</code> for this." },
+            { stage: draw({ stop: 1, main: "stuck request", mk: "n-out", handler: "never runs", hk: "n-idle", sender: "send SIGKILL (9)", sk: "n-out", pend: "SIGKILL", pk: "n-out", in: "e-act", caption: "the failure case: deadline passed" }),
+              note: "If a stuck request runs past the deadline, <code>SIGKILL</code> (9) follows. No handler can catch it, so the process is removed with no cleanup." },
+            { stage: draw({ stop: 1, main: "exit(0) in time", mk: "n-done", handler: "returned", hk: "n-done", caption: "handler: note it. main loop: do it" }),
+              note: "<b>Conclusion.</b> A handler interrupts code at any instruction, so it should only record that the signal arrived. The main loop does the real shutdown, with its own deadline that is shorter than the one before <code>SIGKILL</code>." },
+        ];
+    },
+};
+
+/* ---- Descriptors: one shared offset against two separate offsets ---- */
+
+VIZ["redirect-offsets"] = {
+    title: ">log 2>&1 against >log 2>log: who owns the offset?",
+    legend: [["lg-act", "changing now"], ["lg-cmp", "open file entry"], ["lg-done", "correct result"], ["lg-out", "data lost"], ["lg-idle", "not open"]],
+    build() {
+        const draw = (st) => {
+            let s = capHTML(100, 22, "fd table") + capHTML(340, 22, "open file entries") + capHTML(580, 22, "file: log");
+            s += boxHTML(30, 40, 140, 40, "fd 1 (stdout)", st.f1 || "n-idle");
+            s += boxHTML(30, 130, 140, 40, "fd 2 (stderr)", st.f2 || "n-idle");
+            if (st.a !== undefined) s += boxHTML(260, 40, 160, 40, `A: offset ${st.a}`, st.ak || "n-cmp");
+            if (st.b !== undefined) s += boxHTML(260, 130, 160, 40, `B: offset ${st.b}`, st.bk || "n-cmp");
+            if (st.a !== undefined) s += edgeHTML(172, 60, 256, 60, "e-done") + edgeHTML(422, 60, 486, 100, "e-done");
+            if (st.to2 === "A") s += edgeHTML(172, 150, 256, 68, "e-done");
+            if (st.to2 === "B") s += edgeHTML(172, 150, 256, 150, "e-done") + edgeHTML(422, 150, 486, 110, "e-done");
+            s += boxHTML(490, 85, 180, 40, st.file, st.fk || "n-idle");
+            s += capHTML(340, 208, st.caption);
+            return svgHTML(680, 222, s);
+        };
+        return [
+            { stage: draw({ file: "(empty)", caption: "cmd >log 2>&1, applied left to right" }),
+              note: "The command prints <code>hello\\n</code> (6 bytes) to stdout and then <code>ERR\\n</code> (4 bytes) to stderr. First we run it as <code>cmd &gt;log 2&gt;&amp;1</code>." },
+            { stage: draw({ a: 0, ak: "n-act", f1: "n-act", file: "(empty)", caption: ">log: open the file on fd 1" }),
+              note: "<code>&gt;log</code> opens the file and puts it on <code>fd 1</code>. The kernel creates open file entry <code>A</code> with offset <code>0</code>." },
+            { stage: draw({ a: 0, to2: "A", f2: "n-act", file: "(empty)", caption: "2>&1 is dup2(1, 2)" }),
+              note: "<code>2&gt;&amp;1</code> copies the descriptor: <code>fd 2</code> now points at the <em>same</em> entry <code>A</code>. One entry, so one offset." },
+            { stage: draw({ a: 6, ak: "n-act", to2: "A", f1: "n-act", file: "hello\\n", fk: "n-act", caption: "stdout writes 6 bytes" }),
+              note: "stdout writes <code>hello\\n</code> at offset 0. The shared offset moves to <code>6</code>." },
+            { stage: draw({ a: 10, ak: "n-act", to2: "A", f2: "n-act", file: "hello\\nERR\\n", fk: "n-done", caption: "stderr continues where stdout stopped" }),
+              note: "stderr writes <code>ERR\\n</code> at offset <code>6</code>, not at 0. The file holds all 10 bytes and the offset is <code>10</code>." },
+            { stage: draw({ a: 0, b: 0, to2: "B", f1: "n-act", f2: "n-act", file: "(empty)", caption: "now: cmd >log 2>log" }),
+              note: "Now run <code>cmd &gt;log 2&gt;log</code>. There are two <code>open()</code> calls, so two entries, <code>A</code> and <code>B</code>, each with its own offset <code>0</code>." },
+            { stage: draw({ a: 6, ak: "n-act", b: 0, to2: "B", f1: "n-act", file: "hello\\n", fk: "n-act", caption: "only A's offset moves" }),
+              note: "stdout writes <code>hello\\n</code>. Entry <code>A</code> moves to <code>6</code>. Entry <code>B</code> still says <code>0</code>." },
+            { stage: draw({ a: 6, b: 4, bk: "n-out", to2: "B", f2: "n-out", file: "ERR\\no\\n", fk: "n-out", caption: "stderr starts again at byte 0" }),
+              note: "stderr writes at <code>B</code>'s offset <code>0</code>, on top of the first four bytes. The file now reads <code>ERR\\no\\n</code>: most of <code>hello</code> is gone." },
+            { stage: draw({ a: 10, to2: "A", ak: "n-done", f1: "n-done", f2: "n-done", file: "hello\\nERR\\n", fk: "n-done", caption: "share the entry, share the offset" }),
+              note: "<b>Conclusion.</b> The offset lives in the open file entry, not in the descriptor. <code>dup2</code> (and <code>fork</code>) share it, while a second <code>open()</code> gets its own and can overwrite." },
+        ];
+    },
+};
+
+/* ---- A stack overflow meets one defence after another ---- */
+
+VIZ["overflow-defences"] = {
+    title: "A stack overflow against canary, NX and ASLR",
+    legend: [["lg-act", "being written or used"], ["lg-done", "defence holds"], ["lg-out", "attacker data"], ["lg-idle", "untouched"]],
+    build() {
+        const draw = (st) => {
+            let s = capHTML(340, 24, "one stack frame, low address to high address");
+            s += boxHTML(30, 40, 230, 46, st.buf || "char buf[8]", st.bk || "n-idle");
+            s += boxHTML(270, 40, 150, 46, st.can || "(no canary)", st.ck || "n-idle");
+            s += boxHTML(430, 40, 220, 46, st.ret || "return: caller", st.rk || "n-cmp");
+            s += boxHTML(30, 140, 290, 44, "libc code", st.lk || "n-idle", st.where || "a known address");
+            s += boxHTML(360, 140, 290, 44, st.out, st.ok || "n-idle", "result");
+            s += capHTML(340, 232, st.caption);
+            return svgHTML(680, 244, s);
+        };
+        return [
+            { stage: draw({ out: "waiting for input", caption: "a function copies input into an 8-byte buffer" }),
+              note: "A function copies network input into <code>buf[8]</code> without checking the length. The <strong>return address</strong> sits just above the buffer." },
+            { stage: draw({ buf: "shellcode", bk: "n-out", ret: "return: &buf", rk: "n-out", out: "waiting for return", caption: "no defences yet" }),
+              note: "The attacker sends a long input. It fills the buffer with machine code and keeps writing until the return address points back at <code>buf</code>." },
+            { stage: draw({ buf: "shellcode runs", bk: "n-out", ret: "return: &buf", rk: "n-act", out: "attacker's code runs", ok: "n-out", caption: "the function returns into the data" }),
+              note: "When the function returns, the CPU jumps into the buffer and runs the attacker's bytes. The service is taken over." },
+            { stage: draw({ buf: "shellcode", bk: "n-out", can: "XXXX (was K7)", ck: "n-act", ret: "return: &buf", rk: "n-out", out: "abort", ok: "n-done", caption: "stack canary: check before returning" }),
+              note: "Add a <strong>stack canary</strong>, a random value before the return address. The overflow must cross it. The function sees it changed and aborts before returning." },
+            { stage: draw({ buf: "shellcode", bk: "n-out", can: "canary K7", ck: "n-out", ret: "return: &buf", rk: "n-act", out: "fault: stack not exec", ok: "n-done", caption: "NX: pages are writable or executable, not both" }),
+              note: "Suppose the attacker leaks the canary and writes it back unchanged. With <strong>NX</strong> the stack is not executable, so jumping into <code>buf</code> faults." },
+            { stage: draw({ buf: "padding", bk: "n-out", can: "canary K7", ck: "n-out", ret: "return: libc", rk: "n-act", lk: "n-act", where: "same address every run", out: "existing code is reused", ok: "n-out", caption: "return-oriented programming" }),
+              note: "So the attacker injects no code. The return address points into code that is already executable, such as libc. NX does not stop this." },
+            { stage: draw({ buf: "padding", bk: "n-out", can: "canary K7", ck: "n-out", ret: "return: old guess", rk: "n-out", lk: "n-done", where: "new random address", out: "wrong address: crash", ok: "n-done", caption: "ASLR: libraries move on each run" }),
+              note: "<strong>ASLR</strong> loads the stack, heap and libraries at random places. The guessed address is wrong, so the process most likely just crashes." },
+            { stage: draw({ buf: "padding", bk: "n-out", can: "leaked", ck: "n-out", ret: "return: real libc", rk: "n-out", lk: "n-act", where: "address leaked", out: "seccomp: no execve", ok: "n-done", caption: "assume they still get in" }),
+              note: "With leaks, an attacker can still get through. Then limits such as <strong>seccomp</strong> decide what the hijacked process can do: here <code>execve</code> is refused, so no shell." },
+            { stage: draw({ can: "canary K7", ck: "n-done", lk: "n-done", where: "random address", out: "layers stacked", ok: "n-done", caption: "harder to get in, less to gain" }),
+              note: "<b>Conclusion.</b> Canaries, NX and ASLR make the break-in harder, but none is complete. Stack them, and also limit what the process may do afterwards." },
+        ];
+    },
+};
+
+/* ---- Hardware-assisted virtualisation: when does the guest leave? ---- */
+
+VIZ["vm-exit"] = {
+    title: "Inside a VM: what runs directly and what traps to the hypervisor",
+    legend: [["lg-act", "running now"], ["lg-cmp", "paused"], ["lg-done", "handled"], ["lg-out", "fails"]],
+    build() {
+        const draw = (st) => {
+            let s = bandHTML(10, 10, 660, 100, "GUEST MODE - the virtual machine");
+            s += boxHTML(60, 44, 220, 42, "guest app", st.app || "n-idle");
+            s += boxHTML(400, 44, 220, 42, "guest kernel", st.gk || "n-idle");
+            s += bandHTML(10, 140, 660, 96, "HOST MODE");
+            s += boxHTML(400, 176, 220, 42, "hypervisor", st.hv || "n-idle");
+            s += boxHTML(60, 176, 220, 42, "real hardware", st.hw || "n-idle");
+            s += edgeHTML(510, 88, 510, 174, st.exit || "e-idle");
+            s += edgeHTML(284, 197, 398, 197, st.io || "e-idle");
+            s += capHTML(340, 128, st.mid || "");
+            s += capHTML(340, 262, st.caption);
+            return svgHTML(680, 274, s);
+        };
+        return [
+            { stage: draw({ hv: "n-act", caption: "VT-x / AMD-V add a guest mode" }),
+              note: "The hypervisor runs in <strong>host mode</strong>. It prepares a virtual machine and tells the CPU which actions in it must be handed back." },
+            { stage: draw({ app: "n-act", hv: "n-cmp", mid: "VM entry", exit: "e-done", caption: "guest code runs on the real CPU" }),
+              note: "A <strong>VM entry</strong> switches the CPU to guest mode. The guest app's ordinary instructions run directly on the hardware at full speed." },
+            { stage: draw({ app: "n-cmp", gk: "n-act", hv: "n-cmp", caption: "system call: no exit needed" }),
+              note: "The app makes a system call. It goes straight to the <em>guest</em> kernel, which has its own privilege level inside guest mode. The hypervisor is not involved." },
+            { stage: draw({ gk: "n-act", hv: "n-cmp", hw: "n-done", mid: "GVA page 4 -> GPA frame 9 -> HPA frame 57", caption: "nested paging (EPT), done by hardware" }),
+              note: "The guest reads memory. The MMU translates guest-virtual page <code>4</code> to guest-physical frame <code>9</code>, then to host-physical frame <code>57</code>, with no exit." },
+            { stage: draw({ gk: "n-act", hv: "n-cmp", exit: "e-act", caption: "a sensitive instruction: talk to a device" }),
+              note: "Now the guest kernel writes to what it thinks is a disk controller. This instruction is on the list, so it <strong>traps</strong>." },
+            { stage: draw({ gk: "n-cmp", hv: "n-act", exit: "e-act", mid: "VM exit: guest state saved", caption: "the CPU is back in host mode" }),
+              note: "A <strong>VM exit</strong> saves the guest's registers and resumes the hypervisor, which reads why the guest stopped." },
+            { stage: draw({ gk: "n-cmp", hv: "n-act", hw: "n-act", io: "e-act", caption: "emulate the virtual disk" }),
+              note: "The hypervisor performs the request on a real file or device on the guest's behalf." },
+            { stage: draw({ gk: "n-act", hv: "n-done", exit: "e-done", mid: "VM entry", caption: "the guest never noticed" }),
+              note: "It updates the guest's state and does another VM entry. The guest continues at the next instruction, believing it owns a disk." },
+            { stage: draw({ gk: "n-out", hv: "n-idle", caption: "old x86, without hardware assist" }),
+              note: "Before this hardware, some sensitive instructions did not trap when deprivileged. <code>popf</code> silently ignored the interrupt flag, so the hypervisor never got a chance to emulate it." },
+            { stage: draw({ app: "n-done", gk: "n-done", hv: "n-done", hw: "n-done", caption: "run directly, exit only when needed" }),
+              note: "<b>Conclusion.</b> Most guest code and memory accesses run directly on the hardware. Only selected actions cause a VM exit, and each exit costs time, so fewer exits means a faster VM." },
+        ];
+    },
+};
+
+/* ---- Triage of a slow service with the USE method ---- */
+
+VIZ["slow-service-triage"] = {
+    title: "A request takes 800 ms: find the constraint",
+    legend: [["lg-act", "measuring now"], ["lg-done", "ruled out"], ["lg-out", "the constraint"], ["lg-idle", "not checked"]],
+    build() {
+        const names = ["CPU", "memory", "disk", "network"];
+        const draw = (vals, keys, st) => {
+            let s = boxHTML(220, 14, 240, 42, st.top, st.tk || "n-cmp");
+            names.forEach((n, i) => {
+                const x = 14 + i * 166;
+                s += boxHTML(x, 86, 154, 40, n, keys[i] || "n-idle", vals[i] || "?");
+            });
+            s += boxHTML(140, 170, 400, 42, st.why || "cause unknown", st.wk || "n-idle");
+            s += capHTML(340, 244, st.caption);
+            return svgHTML(680, 256, s);
+        };
+        const cpu = "8% busy";
+        const mem = "no swapping";
+        const disk = "4% util";
+        const net = "no errors";
+        const D = "n-done";
+        return [
+            { stage: draw([], [], { top: "latency: 800 ms", tk: "n-out", caption: "start from the symptom" }),
+              note: "Users report that a request takes <code>800 ms</code>. Do not guess a fix. For each resource check utilisation, saturation and errors." },
+            { stage: draw([cpu], ["n-act"], { top: "latency: 800 ms", caption: "mpstat -P ALL 1, vmstat 1" }),
+              note: "CPU first: it is only <code>8%</code> busy and the run queue is empty. The request is not slow because of computing." },
+            { stage: draw([cpu, mem], [D, "n-act"], { top: "latency: 800 ms", caption: "free -h, vmstat si/so" }),
+              note: "Memory: plenty is available, <code>si</code> and <code>so</code> are 0, and <code>dmesg</code> shows no OOM kill." },
+            { stage: draw([cpu, mem, disk], [D, D, "n-act"], { top: "latency: 800 ms", caption: "iostat -xz 1" }),
+              note: "Disk: <code>4%</code> utilised with an empty queue and short waits." },
+            { stage: draw([cpu, mem, disk, net], [D, D, D, "n-act"], { top: "latency: 800 ms", caption: "sar -n DEV 1, ss -ti" }),
+              note: "Network: the link is far from full, with no drops or retransmits. The local resources are all healthy." },
+            { stage: draw([cpu, mem, disk, net], [D, D, D, D], { top: "low CPU + slow", why: "hypothesis: the thread is waiting", wk: "n-act", caption: "running or waiting?" }),
+              note: "Low CPU and slow means <strong>blocked</strong>. A CPU profiler would show almost nothing, so measure where the threads sleep." },
+            { stage: draw([cpu, mem, disk, net], [D, D, D, D], { top: "40 ms running", why: "760 ms waiting on the database", wk: "n-out", caption: "off-CPU profile" }),
+              note: "An off-CPU profile shows <code>760 ms</code> of the 800 spent waiting for a reply on the database socket, and only <code>40 ms</code> running." },
+            { stage: draw([cpu, mem, disk, net], [D, D, D, D], { top: "predict: under 100 ms", tk: "n-act", why: "database query has no index", wk: "n-out", caption: "say what should change, then change it" }),
+              note: "On the database, the query scans a whole table. Prediction: with an index the request drops below <code>100 ms</code>." },
+            { stage: draw([cpu, mem, disk, net], [D, D, D, D], { top: "latency: 60 ms", tk: D, why: "index added, wait is now 20 ms", wk: D, caption: "measured again: prediction held" }),
+              note: "After adding the index the wait is <code>20 ms</code>, so the request takes <code>40 + 20 = 60 ms</code>." },
+            { stage: draw([cpu, mem, disk, net], [D, D, D, D], { top: "latency: 60 ms", tk: D, why: "measure, predict, change, check", wk: D, caption: "method before tools" }),
+              note: "<b>Conclusion.</b> Start from the symptom, rule out resources one by one, decide whether the work is running or waiting, and predict the effect of a fix before you make it." },
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {
