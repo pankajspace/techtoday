@@ -498,46 +498,51 @@ VIZ["engagement-loop"] = {
     legend: [["lg-act", "current stage"], ["lg-done", "complete"], ["lg-idle", "not started"]],
     build() {
         const stages = [
-            ["Discover", 20, "wks 1–3"],
-            ["Prototype", 180, "wks 2–8"],
-            ["Harden", 340, "mo 3–6"],
-            ["Hand off", 500, "mo 6+"],
+            ["Discover", "wks 1–3"],
+            ["Prototype", "wks 2–8"],
+            ["Harden", "mo 3–6"],
+            ["Hand off", "mo 6+"],
         ];
         const frames = [];
 
-        const view = (active, doneCount, feedback) => {
+        /* made[i] = the things stage i has produced so far, shown under it */
+        const view = (active, doneCount, made, feedback) => {
             let body = "";
-            stages.forEach(([label, x, sub], i) => {
+            stages.forEach(([label, sub], i) => {
+                const x = 40 + i * 154;
                 const state = i === active ? "n-act" : i < doneCount ? "n-done" : "n-idle";
-                body += boxHTML(x, 40, 120, 54, label, state, sub);
+                body += boxHTML(x, 30, 116, 54, label, state, sub);
+                (made[i] || []).forEach((item, k) => {
+                    body += boxHTML(x, 112 + k * 38, 116, 30, item, i === active ? "n-cmp" : "n-idle");
+                });
+                if (i < 3) body += arrowHTML(x + 116, 57, x + 150, 57, i < (active >= 0 ? active : doneCount - 1) ? "e-done" : "e-idle");
             });
-            for (let i = 0; i < 3; i += 1) {
-                const st = i < doneCount - 1 || (i === active - 1) ? "e-done" : "e-idle";
-                body += arrowHTML(stages[i][1] + 120, 67, stages[i + 1][1] - 6, 67, st);
-            }
             const fb = feedback ? "e-act" : "e-idle";
-            body += boxHTML(380, 185, 200, 48, "Platform team", feedback ? "n-cmp" : "n-idle");
+            body += boxHTML(360, 205, 200, 44, "Platform team", feedback ? "n-cmp" : "n-idle");
             // Hand off feeds patterns down into the platform...
-            body += arrowHTML(600, 100, 572, 181, fb);
+            body += edgeHTML(618, 57, 632, 57, fb) + edgeHTML(632, 57, 632, 227, fb) + arrowHTML(632, 227, 564, 227, fb);
             // ...and the platform makes the next Discover start further along.
-            body += edgeHTML(376, 209, 30, 209, fb);
-            body += arrowHTML(30, 209, 30, 100, fb);
-            body += `<text x="205" y="228" class="n-sub">extracted patterns ship with the platform</text>`;
-            return svgHTML(640, 245, body);
+            body += edgeHTML(356, 227, 18, 227, fb) + edgeHTML(18, 227, 18, 57, fb) + arrowHTML(18, 57, 36, 57, fb);
+            body += `<text x="190" y="246" class="n-sub">extracted patterns ship with the platform</text>`;
+            return svgHTML(640, 260, body);
         };
 
-        const snap = (active, done, fb, note) => frames.push({ stage: view(active, done, fb), note });
+        const snap = (active, done, made, fb, note) => frames.push({ stage: view(active, done, made, fb), note });
+        const d = ["watch the work", "hypothesis"];
+        const p = ["real data", "problems found"];
+        const h = ["CI + traces", "runbook"];
+        const o = ["they deploy", "they debug"];
 
-        snap(-1, 0, false, "Four stages, run in order, then run again. The loop is the job — an FDE who only does one stage is a different role with a different title.");
-        snap(0, 0, false, "<strong>Discover.</strong> Weeks one to three are mostly listening: sitting with operators, watching the work, mapping the gap between the documented process and the lived one.");
-        snap(0, 0, false, "The output of discovery is <em>not</em> a requirements document. It is a <strong>problem hypothesis you can test with code inside a week</strong>.");
-        snap(1, 1, false, "<strong>Prototype.</strong> Something running against real data in the customer's environment. Ugly, internal, and deliberately disposable.");
-        snap(1, 1, false, "Its job is to surface the second-order problems that no kickoff meeting mentions: permissions, latency, schema drift, hallucination on the customer's real edge cases.");
-        snap(2, 2, false, "<strong>Harden.</strong> Months three to six. Eval notebooks become CI gates, print statements become traces, and you start negotiating with a security team you have never met.");
-        snap(2, 2, false, "This stage is where the role stops looking like consulting. Nobody writes a runbook for a system they are about to walk away from.");
-        snap(3, 3, false, "<strong>Hand off.</strong> The test of whether the work was real: can the customer's own engineers change it, debug it and deploy it without you?");
-        snap(3, 4, true, "The fifth arrow is the one that makes the model economic. Patterns discovered in the field get <strong>extracted into the platform</strong> so the next engagement starts further along.");
-        snap(0, 4, true, "<b>Conclusion.</b> Then it starts again — new team, new workflow, same loop. Without the feedback arrow, an FDE org quietly degrades into a consultancy with a worse brand.");
+        snap(-1, 0, [], false, "Four stages, run in order, then run again. The loop is the job — an FDE who only does one stage is a different role with a different title.");
+        snap(0, 0, [[d[0]]], false, "<strong>Discover.</strong> Weeks one to three are mostly listening: sitting with operators, watching the work, mapping the gap between the documented process and the lived one.");
+        snap(0, 0, [d], false, "The output of discovery is <em>not</em> a requirements document. It is a <strong>problem hypothesis you can test with code inside a week</strong>.");
+        snap(1, 1, [d, [p[0]]], false, "<strong>Prototype.</strong> Something running against real data in the customer's environment. Ugly, internal, and deliberately disposable.");
+        snap(1, 1, [d, p], false, "Its job is to surface the second-order problems that no kickoff meeting mentions: permissions, latency, schema drift, hallucination on the customer's real edge cases.");
+        snap(2, 2, [d, p, [h[0]]], false, "<strong>Harden.</strong> Months three to six. Eval notebooks become CI gates, print statements become traces, and you start negotiating with a security team you have never met.");
+        snap(2, 2, [d, p, h], false, "This stage is where the role stops looking like consulting. Nobody writes a runbook for a system they are about to walk away from.");
+        snap(3, 3, [d, p, h, o], false, "<strong>Hand off.</strong> The test of whether the work was real: can the customer's own engineers change it, debug it and deploy it without you?");
+        snap(-1, 4, [d, p, h, o], true, "The fifth arrow is the one that makes the model economic. Patterns discovered in the field get <strong>extracted into the platform</strong> so the next engagement starts further along.");
+        snap(0, 0, [["reuses parts"]], true, "<b>Conclusion.</b> Then it starts again — new team, new workflow, same loop. Without the feedback arrow, an FDE org quietly degrades into a consultancy with a worse brand.");
 
         return frames;
     },
@@ -782,31 +787,34 @@ VIZ["agent-loop"] = {
         ];
         const frames = [];
 
-        const view = (modelState, activeTool, guard, note) => {
+        /* done = how many tools have already returned; log = the newest line of the conversation */
+        const view = (modelState, activeTool, done, guard, log, note, human) => {
             let body = boxHTML(230, 110, 150, 56, "model", modelState, "plans the next step");
             tools.forEach(([label, y], i) => {
-                const st = i === activeTool ? "n-act" : i < activeTool ? "n-done" : "n-idle";
+                const st = i === activeTool ? (guard === "block" ? "n-out" : "n-act") : i < done ? "n-done" : "n-idle";
                 body += boxHTML(440, y, 180, 46, label, st);
-                body += arrowHTML(384, 138, 436, y + 23, i === activeTool ? "e-act" : i < activeTool ? "e-done" : "e-idle");
+                body += arrowHTML(384, 138, 436, y + 23, i === activeTool ? "e-act" : i < done ? "e-done" : "e-idle");
             });
             const gs = guard === "block" ? "n-out" : guard === "pass" ? "n-done" : "n-idle";
             body += boxHTML(40, 110, 170, 56, "guardrails", gs, "cost cap · allowlist · sign-off");
             body += arrowHTML(226, 138, 214, 138, guard ? (guard === "block" ? "e-act" : "e-done") : "e-idle");
-            frames.push({ stage: svgHTML(640, 290, body), note });
+            if (human) body += boxHTML(40, 222, 170, 46, "human sign-off", "n-act", "above a threshold");
+            body += boxHTML(20, 298, 600, 36, log, "n-idle");
+            frames.push({ stage: svgHTML(640, 345, body), note });
         };
 
-        view("n-act", -1, null, "The agent loop is three lines of logic: the model proposes a tool call, you run it, you feed the result back. Everything hard is in the boundaries around it.");
-        view("n-act", 0, null, "Turn 1. The model asks for the shipment record. Notice it does not get a database connection — it gets a <em>named function</em> you wrote and can audit.");
-        view("n-cmp", 0, null, "You run the tool and append the result to the conversation. This is the observation step, and it is where token budgets die if you paste raw JSON blobs back in.");
-        view("n-act", 1, null, "Turn 2. Weather at the destination hub. Each tool call is a chance for the run to diverge, which is why you cap the number of turns.");
-        view("n-cmp", 1, null, "Observed: storm closure, 14 hours. The model now has enough to form a plan.");
-        view("n-act", 2, null, "Turn 3. It quotes an alternative carrier — $4,180 for next-day air.");
-        view("n-act", 2, "block", "<strong>Blocked.</strong> The guardrail, not the model, enforces the $2,000 per-shipment cap. Policy that lives in a prompt is a suggestion; policy that lives in code is a control.");
-        view("n-cmp", 2, "block", "The rejection goes back to the model as an observation, with the reason. Told <em>why</em> it was blocked, a model will usually replan rather than loop.");
-        view("n-act", 3, null, "Turn 4. Ground freight via the secondary hub, $860, arrives 11 hours late instead of 38.");
-        view("n-done", 3, "pass", "Under the cap, carrier on the allowlist, route within policy. The guardrail passes and the booking tool executes.");
-        view("n-done", 3, "pass", "One more control matters for anything that spends money or touches a customer: <strong>human sign-off above a threshold</strong>. Autonomy is a dial, and the customer sets it, not you.");
-        view("n-done", 3, "pass", "<b>Conclusion.</b> Write down the whole run — prompts, tool calls, observations, decision — as a trace. In six months that trace is the only way anyone will explain this booking to an auditor.");
+        view("n-act", -1, 0, null, "goal: reroute a delayed shipment", "The agent loop is three lines of logic: the model proposes a tool call, you run it, you feed the result back. Everything hard is in the boundaries around it.");
+        view("n-act", 0, 0, null, "call: get_shipment()", "Turn 1. The model asks for the shipment record. Notice it does not get a database connection — it gets a <em>named function</em> you wrote and can audit.");
+        view("n-cmp", 0, 0, null, "result: shipment record added to the messages", "You run the tool and append the result to the conversation. This is the observation step, and it is where token budgets die if you paste raw JSON blobs back in.");
+        view("n-act", 1, 1, null, "call: get_weather(destination hub)", "Turn 2. Weather at the destination hub. Each tool call is a chance for the run to diverge, which is why you cap the number of turns.");
+        view("n-cmp", 1, 1, null, "result: storm closure, 14 hours", "Observed: storm closure, 14 hours. The model now has enough to form a plan.");
+        view("n-act", 2, 2, null, "result: next-day air, $4,180", "Turn 3. It asks for a quote from an alternative carrier: <code>$4,180</code> for next-day air.");
+        view("n-act", 3, 3, "block", "book_reroute($4,180) blocked: cap is $2,000", "<strong>Blocked.</strong> Turn 4 tries to book it. The guardrail, not the model, enforces the <code>$2,000</code> per-shipment cap. Policy that lives in a prompt is a suggestion; policy that lives in code is a control.");
+        view("n-cmp", 3, 3, "block", "result: refused, over the $2,000 cap", "The rejection goes back to the model as an observation, with the reason. Told <em>why</em> it was blocked, a model will usually replan rather than loop.");
+        view("n-act", 2, 3, null, "result: ground freight, $860, 11 h late", "Turn 5. It asks for a cheaper quote: ground freight via the secondary hub, <code>$860</code>, arrives 11 hours late instead of 38.");
+        view("n-done", 3, 3, "pass", "book_reroute($860) passed: booking made", "Turn 6. Under the cap, carrier on the allowlist, route within policy. The guardrail passes and the booking tool executes.");
+        view("n-done", -1, 4, "pass", "above the threshold, a person approves first", "One more control matters for anything that spends money or touches a customer: <strong>human sign-off above a threshold</strong>. Autonomy is a dial, and the customer sets it, not you.", true);
+        view("n-done", -1, 4, "pass", "trace: 6 turns, 1 block, 1 booking at $860", "<b>Conclusion.</b> Write down the whole run — prompts, tool calls, observations, decision — as a trace. In six months that trace is the only way anyone will explain this booking to an auditor.");
 
         return frames;
     },
@@ -871,7 +879,7 @@ VIZ["eval-harness"] = {
 
 VIZ["integration-wall"] = {
     title: "Getting a working prototype into production",
-    legend: [["lg-act", "current blocker"], ["lg-done", "cleared"], ["lg-out", "blocked"]],
+    legend: [["lg-done", "cleared"], ["lg-out", "blocked"], ["lg-idle", "not reached"]],
     build() {
         const gates = [
             ["identity", "identity — SSO / SCIM", "Your prototype has one API key. Production needs OIDC, group-based authorisation and de-provisioning when someone leaves."],
@@ -882,38 +890,35 @@ VIZ["integration-wall"] = {
         ];
         const frames = [];
 
-        const view = (cleared, active) => {
-            let body = boxHTML(10, 90, 120, 56, "prototype", "n-done", "works on your laptop");
+        const view = (cleared, blocked, caption) => {
+            let body = `<text x="320" y="24" class="n-sub">${esc(caption)}</text>`;
+            body += boxHTML(10, 90, 120, 56, "prototype", "n-done", "works on your laptop");
+            const reach = Math.min(cleared, 5);
             gates.forEach(([short], i) => {
-                const st = i < cleared ? "n-done" : i === active ? "n-out" : "n-idle";
+                const st = i < cleared ? "n-done" : blocked.includes(i) ? "n-out" : "n-idle";
                 const x = 150 + i * 88;
                 body += `<rect x="${x}" y="40" width="70" height="160" rx="6" class="${st}" stroke-width="2"/>`;
                 body += `<text x="${x + 35}" y="215" class="n-sub">${esc(short)}</text>`;
             });
-            body += boxHTML(596, 90, 34, 56, "prod", cleared >= 5 ? "n-done" : "n-idle");
-            const tipX = 130 + Math.min(cleared, 5) * 88;
-            body += arrowHTML(130, 118, Math.min(tipX + 14, 592), 118, cleared >= 5 ? "e-done" : "e-act");
+            body += boxHTML(594, 90, 40, 56, "prod", cleared >= 5 ? "n-done" : "n-idle");
+            body += arrowHTML(130, 118, cleared >= 5 ? 590 : 146 + reach * 88, 118, cleared >= 5 ? "e-done" : "e-act");
             return svgHTML(640, 230, body);
         };
+        const snap = (cleared, blocked, caption, note) => frames.push({ stage: view(cleared, blocked, caption), note });
 
-        frames.push({
-            stage: view(0, -1),
-            note: "The prototype works. Everyone is delighted. You are now roughly 20% of the way to production, and the remaining 80% has nothing to do with the model.",
-        });
+        snap(0, [], "demo day: it works", "The prototype works. Everyone is delighted. You are now roughly 20% of the way to production, and the remaining 80% has nothing to do with the model.");
 
-        gates.forEach(([, label, note], i) => {
-            frames.push({ stage: view(i, i), note: `<strong>${esc(label)}.</strong> ${note}` });
-            frames.push({ stage: view(i + 1, -1), note: `Cleared. Note what cleared it: a named person in the customer's org who owed you a favour, or a document you wrote. Neither is code.` });
-        });
+        const captions = [
+            "gate 1 of 5",
+            "identity cleared by their IT team",
+            "network cleared by a firewall change",
+            "residency cleared by an in-region endpoint",
+            "security cleared by the signed review",
+        ];
+        gates.forEach(([, label, note], i) => snap(i, [i], captions[i], `<strong>${esc(label)}.</strong> ${note}`));
 
-        frames.push({
-            stage: view(5, -1),
-            note: "Five gates, and the only one an engineer instinctively prepares for is the security review. <strong>Run them in parallel from week two</strong> — they are queues, and queues compose badly in series.",
-        });
-        frames.push({
-            stage: view(5, -1),
-            note: "<b>Conclusion.</b> This wall is also why FDE tooling choices look conservative. Every dependency you add is one more line on the sub-processor list and one more question you have to answer on a Thursday.",
-        });
+        snap(0, [0, 1, 2, 3, 4], "week 2: open all five requests at once", "An engineer instinctively prepares only for the security review. <strong>Run all five in parallel from week two</strong> — they are queues, and queues compose badly in series.");
+        snap(5, [], "all five cleared: in production", "<b>Conclusion.</b> What opened the gates was named people and documents you wrote, not code. That is also why FDE tooling choices look conservative: every dependency you add is one more line on the sub-processor list and one more question you have to answer on a Thursday.");
 
         return frames;
     },

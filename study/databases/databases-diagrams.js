@@ -89,7 +89,7 @@
             let s = pill(20, 10, 504, 26, "UPDATE accounts SET balance = 8200 WHERE id = 2", "a");
             rows.forEach(([stage, out, sub, k], i) => {
                 const y = 48 + i * 50;
-                s += arr(105, y - 11, 105, y - 4, i ? "s" : "a") + card(20, y, 170, 40, stage, "b") + arr(192, y + 20, 220, y + 20, k) + card2(224, y, 300, 40, out, sub, k);
+                s += arr(105, y - 13, 105, y - 4, i ? "s" : "a") + card(20, y, 170, 36, stage, "b") + arr(192, y + 18, 220, y + 18, k) + card2(224, y, 300, 36, out, sub, k);
             });
             s += seg(538, 50, 538, 186, "p") + note(548, 114, "CPU only:", "p") + note(548, 129, "no page read yet", "");
             s += note(540, 214, "RAM: about", "a") + note(540, 229, "100 ns a page", "");
@@ -425,9 +425,9 @@
             const side = (x, title, k, rows) => {
                 let s = panel(x, 12, 336, 196, title, k);
                 rows.forEach(([l, c], i) => {
-                    const y = 52 + i * 38;
-                    s += card(x + 24, y, 288, 28, l, c, 11);
-                    if (i < rows.length - 1) s += arr(x + 168, y + 29, x + 168, y + 37, "s");
+                    const y = 50 + i * 40;
+                    s += card(x + 24, y, 288, 26, l, c, 11);
+                    if (i < rows.length - 1) s += arr(x + 168, y + 27, x + 168, y + 37, "s");
                 });
                 return s;
             };
@@ -435,16 +435,16 @@
                 side(370, "BEGIN ... COMMIT: SAME CRASH", "g", [["ada - 30  → not committed", "a"], ["app crashes before COMMIT", "r"], ["engine rolls back", "p"], ["ada $100, bob $20: nothing lost", "g"]]);
         }, "Changes that must happen together belong in one transaction", "g"),
 
-        "offset-vs-keyset": diagram("Page 3: OFFSET Walks Past 4 Rows, a Cursor Jumps", 290, () => {
-            const X = (i) => 130 + i * 112;
+        "offset-vs-keyset": diagram("Page 3: OFFSET Reads 6 Rows for 2, a Cursor Reads Only 2", 290, () => {
+            const X = (i) => 130 + i * 96;
             let s = note(20, 22, "posts, newest first, 2 per page", "");
-            const row = (y, ks, labels) => labels.map((l, i) => card2(X(i), y, 100, 44, `row ${5 - i}`, l, ks[i])).join("");
+            const row = (y, ks, labels) => labels.map((l, i) => card2(X(i), y, 86, 44, `row ${6 - i}`, l, ks[i])).join("");
             s += note(20, 58, "OFFSET 4", "r", "start", 11.5) + note(20, 74, "LIMIT 2", "r", "start", 11.5);
-            s += row(36, ["r", "r", "r", "r", "g"], ["read, drop", "read, drop", "read, drop", "read, drop", "returned"]);
-            s += arr(132, 94, 640, 94, "r") + mid(386, 112, "5 rows read for 1 row returned (page 3 is the last one)", "r");
-            s += note(20, 164, "cursor =", "g", "start", 11.5) + note(20, 180, "row 4", "g", "start", 11.5);
-            s += row(142, ["s", "a", "g", "g", "s"], ["not read", "last seen", "returned", "returned", "not read"]);
-            s += curve("M 292 190 C 300 214, 366 214, 402 190", "a") + mid(470, 218, "one index seek to just after row 4, then read 2", "a");
+            s += row(36, ["r", "r", "r", "r", "g", "g"], ["read, drop", "read, drop", "read, drop", "read, drop", "returned", "returned"]);
+            s += arr(132, 94, 692, 94, "r") + mid(412, 112, "6 rows read, 4 of them thrown away, 2 returned", "r");
+            s += note(20, 164, "cursor =", "g", "start", 11.5) + note(20, 180, "row 3", "g", "start", 11.5);
+            s += row(142, ["s", "s", "s", "a", "g", "g"], ["not read", "not read", "not read", "last seen", "returned", "returned"]);
+            s += curve("M 461 190 C 470 214, 535 214, 551 190", "a") + mid(461, 220, "one index seek to just after row 3, then read 2", "a");
             return s;
         }, "OFFSET 100000 reads 100,020 rows; a keyset cursor reads about 20 at any depth", "a"),
 
@@ -534,7 +534,7 @@
             s += card(468, 50, 100, 30, "⋈ join", "g", 11) + arr(432, 120, 486, 84, "g") + arr(604, 120, 550, 84, "g");
             s += card2(342, 124, 170, 44, "π id, code", "200 rows × 16 B", "p") + card2(524, 124, 170, 44, "π uid, cents", "only these 2 columns", "p");
             s += arr(427, 190, 427, 172, "a") + arr(609, 190, 609, 172, "a") + card(342, 194, 170, 30, "σ tier = 'VIP'", "a", 11) + card(524, 194, 170, 30, "σ cents > 5000", "a", 11);
-            s += arr(427, 236, 427, 228, "s") + arr(609, 236, 609, 228, "s") + mid(427, 252, "users: 10,000 × 300 B", "") + mid(609, 252, "orders: 200 B rows", "");
+            s += arr(427, 236, 427, 228, "s") + arr(609, 236, 609, 228, "s") + mid(427, 252, "users: 10,000 × 300 B", "") + mid(609, 252, "orders: 200 B per row", "");
             return s;
         }, "Same result, far smaller join input: the users side drops from 3 MB to 3.2 KB", "g"),
 
@@ -580,7 +580,7 @@
         }, "Columns that move together need extended statistics, then ANALYZE", "a"),
 
         "execution-models-calls": diagram("Bigger Steps Mean Far Fewer Calls for the Same 10M Rows", 290, () => {
-            const stack = (x, k, sub) => ["Aggregate", "Join", "Filter", "Scan"].map((n, i) => card(x + 40, 44 + i * 36, 130, 24, n, k, 10.6) + (i < 3 ? arr(x + 105, 80 + i * 36, x + 105, 70 + i * 36, k) : "")).join("") + mid(x + 105, 200, sub, "w");
+            const stack = (x, k, sub) => ["Aggregate", "Join", "Filter", "Scan"].map((n, i) => card(x + 40, 44 + i * 38, 130, 22, n, k, 10.6) + (i < 3 ? arr(x + 105, 81 + i * 38, x + 105, 70 + i * 38, k) : "")).join("") + mid(x + 105, 200, sub, "w");
             let s = panel(14, 10, 222, 222, "VOLCANO", "r") + panel(249, 10, 222, 222, "VECTORIZED", "g") + panel(484, 10, 222, 222, "JIT COMPILED", "p");
             s += stack(20, "b", "next() returns 1 row") + stack(255, "b", "returns 2,048 rows");
             s += box(530, 44, 130, 132, "p", 9) + mid(595, 74, "one machine", "w", 11) + mid(595, 90, "code loop", "w", 11) + mid(595, 118, "scan + filter", "p") + mid(595, 134, "+ join + sum", "p") + mid(595, 158, "in registers", "p");
@@ -611,17 +611,17 @@
             let s = panel(20, 12, 250, 150, "T1 (Ada goes off call)", "b") + panel(450, 12, 250, 150, "T2 (Bob goes off call)", "r");
             s += card(40, 54, 210, 30, "1. reads Bob = ON", "b", 11) + card(40, 112, 210, 30, "3. writes Ada = OFF", "a", 11);
             s += card(470, 54, 210, 30, "2. reads Ada = ON", "b", 11) + card(470, 112, 210, 30, "4. writes Bob = OFF", "a", 11);
-            s += arr(468, 74, 254, 120, "p") + arr(252, 74, 466, 120, "p");
-            s += mid(360, 60, "T2 --rw--> T1", "p") + mid(360, 146, "T1 --rw--> T2", "p");
+            s += arr(468, 74, 254, 120, "r") + arr(252, 74, 466, 120, "b");
+            s += mid(360, 134, "T1 --rw--> T2", "b") + mid(360, 152, "T2 --rw--> T1", "r");
             s += mid(360, 188, "rw: one read a value that the other then changed", "");
-            return s + card(140, 198, 440, 26, "T2 has an edge in and an edge out: abort with 40001", "r", 11);
+            return s + card(140, 198, 440, 26, "both have an edge in and out: here T2 is aborted (40001)", "r", 11);
         }, "Nobody waited for a lock. T2 retries the whole transaction and now sees 1 doctor on call", "g"),
 
         "version-vector-compare": diagram("Version Vectors Tell an Update Apart From a Conflict", 264, () => {
             let s = panel(20, 12, 334, 196, "V2 SAW V1", "g") + panel(366, 12, 334, 196, "NEITHER SAW THE OTHER", "a");
             const pair = (x, a, b, k) => card2(x + 18, 56, 130, 46, "V1", a, "b") + card2(x + 186, 56, 130, 46, "V2", b, k);
             s += pair(20, "{A:1, B:1}", "{A:1, B:2}", "g") + pair(366, "{A:2, B:1}", "{A:1, B:2}", "a");
-            s += arr(170, 79, 202, 79, "g") + mid(187, 126, "A: 1 = 1   B: 1 < 2", "p", 11) + mid(533, 126, "A: 2 > 1   B: 1 < 2", "p", 11);
+            s += arr(170, 79, 202, 79, "g") + mid(187, 126, "A: 1 = 1,  B: 1 < 2", "p", 11) + mid(533, 126, "A: 2 > 1,  B: 1 < 2", "p", 11);
             s += card(87, 144, 200, 30, "keep V2 {A:1, B:2}", "g", 11) + mid(187, 194, "safe overwrite", "g");
             s += card(433, 144, 200, 30, "merge {A:2, B:2}", "a", 11) + mid(533, 194, "keep both changes (CRDT)", "a");
             return s;
@@ -676,10 +676,10 @@
 
         "root-blocker-wait-tree": diagram("Kill the One Root Blocker and All Four Waiters Move", 344, () => {
             let s = card2(260, 20, 200, 48, "PID 88", "idle in transaction, 9 min", "r");
-            s += card2(260, 100, 200, 48, "PID 105 (UPDATE)", "waits on 88", "a") + arr(360, 98, 360, 72, "a");
-            s += card2(100, 180, 200, 48, "PID 201 (ALTER TABLE)", "waits on 105", "a") + card2(420, 180, 200, 48, "PID 202 (SELECT)", "waits on 105", "a");
+            s += card2(260, 100, 200, 48, "PID 105", "waits on 88", "a") + arr(360, 98, 360, 72, "a");
+            s += card2(100, 180, 200, 48, "PID 201", "waits on 105", "a") + card2(420, 180, 200, 48, "PID 202", "waits on 105", "a");
             s += arr(200, 178, 300, 151, "a") + arr(520, 178, 420, 151, "a");
-            s += card(100, 254, 200, 30, "PID 203 (INSERT)", "a", 11) + arr(200, 252, 200, 232, "a");
+            s += card2(100, 254, 200, 36, "PID 203", "waits on 201", "a") + arr(200, 252, 200, 232, "a");
             s += note(480, 40, "← waits on nobody", "r") + note(480, 58, "pg_terminate_backend(88)", "g");
             return s;
         }, "Root blocker = holds a lock others need and waits for none", "g"),

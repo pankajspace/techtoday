@@ -255,7 +255,7 @@
                 s += note(438, y + 15, w, k === "a" ? "a" : "", "end", 11) + bar(448, y, p * 2.5, 21, k, "") + note(448 + p * 2.5 + 8, y + 15, (p / 100).toFixed(2), k === "a" ? "a" : "");
             });
             s += note(664, 51, "← picked", "a");
-            s += curve("M 500 182 C 500 236, 99 236, 99 134", "g");
+            s += curve("M 690 62 C 690 260, 99 260, 99 134", "g");
             return s + mid(300, 238, "append \"Paris\" to the context and run again", "g");
         }, "No database, no plan, no memory inside: only this loop", "p"),
 
@@ -411,15 +411,15 @@
             for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) s += box(176 + c * 28, 38 + r * 21, 24, 17, "b", 3, 1.2);
             s += arr(262, 68, 296, 68, "s") + card2(300, 38, 140, 60, "vision encoder", "+ projection", "p") + arr(442, 68, 476, 68, "p") + card2(480, 38, 220, 60, "image tokens", "about 1,500 – 5,000", "a");
             s += card(20, 140, 260, 36, "\"What is the total?\"", "b") + arr(282, 158, 316, 158, "s") + card(320, 140, 120, 36, "text tokens", "b");
-            s += note(20, 206, "one sequence the model reads:", "w") + bar(232, 190, 340, 28, "a", "image tokens") + bar(576, 190, 124, 28, "b", "text tokens");
-            return s + arr(590, 100, 500, 186, "a") + arr(380, 178, 600, 188, "b");
+            s += note(20, 210, "one sequence the model reads:", "w") + bar(232, 196, 124, 28, "b", "text tokens") + bar(360, 196, 340, 28, "a", "image tokens");
+            return s + arr(590, 100, 590, 192, "a") + arr(356, 178, 310, 192, "b");
         }, "Every pixel you send is billed as input  •  Check extracted totals in code", "p"),
 
         "thinking-output-limit": diagram("Thinking Spends the Same Output Limit as the Answer", 236, () => {
             let s = note(20, 40, "limit 500", "w") + bar(130, 22, 140, 30, "p", "thinking: 500") + note(282, 41, "answer: nothing  →  finish reason \"length\"", "r");
             s += seg(270, 16, 270, 60, "r", "4 3") + mid(270, 74, "limit hit", "r");
             s += note(20, 122, "limit 4,000", "w") + bar(130, 104, 140, 30, "p", "thinking: 500") + bar(274, 104, 90, 30, "g", "answer: 300") + box(368, 104, 312, 30, "s", 4, 1) + mid(524, 123, "unused, not billed");
-            return s + mid(360, 168, "example: the same request needs about 500 thinking + 300 answer tokens");
+            return s + mid(360, 168, "example (bars not to scale): one request needs about 500 thinking + 300 answer tokens");
         }, "Set the limit for thinking plus answer, and check the finish reason", "p"),
 
         "prompt-altitude": diagram("Prompt Altitude — Between Micro-Rules and Vague Wishes", 278, () => {
@@ -575,9 +575,9 @@
                 s += note(30, y + 17, n, "w") + row(y, 78, used, 16, k);
             });
             s += mid(182, 190, "48 blocks held, 13 used", "r") + mid(182, 210, "about 73% wasted", "r");
-            let x = 396;
+            let x = 412;
             [[4, "b"], [6, "a"], [3, "p"]].forEach(([used, k]) => { s += row(56, x, used, used, k); x += used * 16; });
-            s += row(94, 396, 0, 18, "s") + row(132, 396, 0, 17, "s");
+            s += row(56, x, 0, 3, "s") + row(94, 412, 0, 16, "s") + row(132, 412, 0, 16, "s");
             s += mid(538, 180, "13 blocks held, 35 free for new requests", "g") + mid(538, 200, "waste: only each request's last block");
             return s + mid(538, 220, "under 4%", "g");
         }, "Same memory, more requests in one batch  •  Like virtual memory pages", "p")

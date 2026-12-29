@@ -177,7 +177,7 @@
                 s += card(392, y, 132, 34, prefix, k, 11) + mid(580, y + 21, bits, k === "s" ? "" : k) + card(656, y, 46, 34, hop, win ? "g" : "s", 11);
             });
             return s + mid(188, 196, "a longer prefix = a more specific route") + mid(188, 92, "R1 knows only the next hop", "p");
-        }, "Row order does not matter. The most specific prefix wins; 0.0.0.0/0 matches all and loses every tie.", "a"),
+        }, "Row order does not matter. The longest match wins; 0.0.0.0/0 is used only when nothing else fits.", "a"),
 
         "nat-rewrites-source": diagram("NAT Swaps the Source on the Way Out and Swaps It Back on the Reply", 302, () => {
             let s = card2(18, 96, 150, 46, "laptop", "10.0.0.7:51514", "b") + card2(285, 96, 150, 46, "NAT router", "public 203.0.113.5", "p") + card2(552, 96, 150, 46, "web server", "93.184.216.34:443", "b");
@@ -324,12 +324,12 @@
 
         "http-retry-decision": diagram("Retry or Not? The Status Code Decides First, the Method Second", 304, () => {
             let s = card2(250, 14, 220, 46, "the request failed", "what is the status code?", "p");
-            s += arr(300, 64, 156, 100, "r") + note(214, 84, "4xx", "r", "end") + arr(420, 64, 560, 100, "a") + note(504, 84, "5xx or 429", "a");
+            s += arr(300, 64, 156, 100, "r") + note(214, 84, "other 4xx", "r", "end") + arr(420, 64, 560, 100, "a") + note(504, 84, "5xx or 429", "a");
             s += card2(40, 104, 220, 46, "do not retry", "the request itself is wrong", "r") + card2(450, 104, 230, 46, "safe to repeat?", "is the method idempotent", "p");
             s += arr(520, 154, 384, 188, "g") + note(420, 174, "GET, PUT, DELETE", "g", "end") + arr(610, 154, 610, 188, "a") + note(620, 176, "POST", "a");
             s += card2(250, 192, 220, 46, "retry", "with backoff and jitter", "g") + card2(490, 192, 212, 46, "retry only with a key", "an idempotency key", "a");
             return s + note(40, 172, "examples: 400, 401, 404") + note(40, 188, "a retry gets the same answer");
-        }, "4xx: fix the request. 5xx and 429: retry with backoff, but only what is safe to repeat.", "p"),
+        }, "4xx: fix the request (429 excepted). 5xx and 429: back off, and repeat only what is safe.", "p"),
 
         /* ---- 11. TLS */
         "tls-certificate-chain": diagram("Trusting example.com — Follow the Signatures Up to a Root You Already Have", 252, () => {
@@ -531,12 +531,12 @@
             const L = (x, y, label, k) => mid(x + 117, y - 7, label, k, 9.6) + arr(x + 62, y, x + 172, y, k);
             s += L(14, 106, "1500, don't fragment", "a");
             s += mid(131, 135, "frag needed: 1400", "p", 9.6) + arr(186, 142, 76, 142, "p");
-            s += L(14, 186, "resend as 1400", "g") + arr(194, 186, 298, 186, "g") + mid(183, 222, "delivered", "g");
+            s += L(14, 186, "resend as 1400", "g") + arr(194, 186, 298, 186, "g") + mid(246, 222, "delivered", "g");
             s += L(368, 106, "1500, don't fragment", "a");
-            s += mid(515, 135, "ICMP blocked", "r", 9.6) + arr(540, 142, 484, 142, "r", "4 4") + txt(470, 146, "✕", P.r[0], 14);
+            s += mid(498, 135, "ICMP blocked", "r", 9.6) + arr(540, 142, 466, 142, "r", "4 4") + txt(448, 147, "✕", P.r[0], 14);
             s += L(368, 186, "1500 again", "r") + L(368, 222, "1500 again ...", "r");
             return s;
-        }, "Black hole: small requests work, large ones hang. Test with ping -M do -s 1372 (1400 bytes).", "r"),
+        }, "Black hole: small requests work, large ones hang. ping -M do -s 1372 tests a 1400-byte path.", "r"),
 
         /* ---- 26. ICMP and traceroute */
         "traceroute-ttl-staircase": diagram("traceroute — Each Probe Is Built to Die One Hop Later", 280, () => {
@@ -862,7 +862,7 @@
                 shape(368, 10, "ONE RTT EACH: DISTANCE", "b", [21, 84, 92, 89, 10]) +
                 shape(14, 162, "TTFB LARGE: YOUR APP", "r", [5, 20, 25, 900, 10]) +
                 shape(368, 162, "TRANSFER LARGE: SIZE, WINDOW", "p", [5, 20, 25, 30, 900]);
-        }, "Split the time first. The tall bar names the place to look. Figures are examples.", "g"),
+        }, "Split the time first. The long bar names the place to look. Figures are examples.", "g"),
 
         /* ---- 51. Playbook */
         "capture-both-ends": diagram("Capture at Both Ends — Three Questions Locate the Fault", 300, () => {

@@ -145,7 +145,7 @@
                 card(374, 54, 316, 30, "claims-policy.pdf · claims team", "g", 10.4) + card(374, 90, 316, 30, "salary-bands.pdf · HR only", "r", 10.4) +
                 note(20, 166, "SERVE, per question", "a") +
                 card2(20, 178, 150, 52, "claims handler", "asks a question", "a") + arr(174, 204, 214, 204, "a") +
-                card2(218, 178, 170, 52, "search", "filtered by her rights", "p") + curve("M 303 174 C 303 120, 320 96, 356 92", "a") +
+                card2(218, 178, 170, 52, "search", "filtered by her rights", "p") + curve("M 303 174 C 303 110, 318 72, 356 72", "a") +
                 arr(392, 204, 442, 204, "a") + mid(416, 196, "20", "a") + card(446, 184, 90, 40, "rerank", "p") + arr(540, 204, 590, 204, "a") + mid(564, 196, "5", "a") + card2(594, 178, 110, 52, "answer", "with citations", "g") +
                 mid(532, 154, "salary chunk never leaves the index", "r") + mid(303, 252, "same embedding model as ingest", "");
         }, "Check permission at retrieval: a prompt cannot take back a passage it was already given", "a"),
@@ -516,8 +516,9 @@
                 card(330, 20, 180, 32, "answered → success", "g") +
                 stops.map((s, i) => pill(330, 68 + i * 29, 222, 24, s, "r", 10.2) + seg(552, 80 + i * 29, 566, 80 + i * 29, "r")).join("") +
                 seg(566, 80, 566, 225, "r") + arr(566, 152, 582, 152, "r") +
+                stops.map((s, i) => seg(318, 80 + i * 29, 330, 80 + i * 29, "r")).join("") + seg(318, 80, 318, 225, "r") +
                 card2(586, 122, 118, 60, "hand over", "partial + reason", "a") +
-                curve("M 256 196 C 296 196 290 36 326 36", "g") + curve("M 256 214 C 300 214 296 140 326 140", "r") + note(276, 253, "yes: which reason?", "");
+                curve("M 256 196 C 296 196 290 36 326 36", "g") + curve("M 256 214 C 292 214 282 152 314 152", "r") + note(276, 253, "yes: which reason?", "");
         }, "Hitting a budget is a designed outcome: return findings, the reason and a human route", "a"),
 
         /* ---- Topic 37 */
@@ -582,16 +583,16 @@
 
         /* ---- Topic 43 */
         "sql-defence-layers": diagram("Six Layers Between the Model's SQL and the Database", 330, () => {
-            const gate = (i, x, y, label, sub, k) => card2(x, y, 196, 56, `${i}. ${label}`, sub, k);
+            const gate = (x, y, label, sub, k) => card2(x, y, 196, 56, label, sub, k);
             return card2(16, 22, 150, 56, "generated SQL", "from the question", "a") + arr(170, 50, 194, 50, "a") +
-                gate(1, 198, 22, "parse to a tree", "one SELECT, allowed tables", "p") + arr(398, 50, 424, 50, "a") +
-                gate(2, 428, 22, "add entitlements", "filter every table", "p") + arr(526, 82, 526, 112, "a") +
-                gate(3, 428, 116, "EXPLAIN the plan", "too costly? refuse", "p") + arr(424, 144, 398, 144, "a") +
-                gate(4, 198, 116, "cap", "timeout, row limit", "p") + arr(194, 144, 170, 144, "a") +
-                card2(16, 116, 150, 56, "5. show the SQL", "analyst reads it", "g") +
-                box(16, 206, 688, 50, "g") + txt(360, 227, "6. read-only role on a replica, row-level security", C.text, 11.4) +
+                gate(198, 22, "parse to a tree", "one SELECT, allowed tables", "p") + arr(398, 50, 424, 50, "a") +
+                gate(428, 22, "add entitlements", "filter every table", "p") + arr(526, 82, 526, 112, "a") +
+                gate(428, 116, "EXPLAIN the plan", "too costly? refuse", "p") + arr(424, 144, 398, 144, "a") +
+                gate(198, 116, "cap", "timeout, row limit", "p") + arr(194, 144, 170, 144, "a") +
+                card2(16, 116, 150, 56, "show the SQL", "analyst reads it", "g") +
+                box(16, 206, 688, 50, "g") + txt(360, 227, "read-only role on a replica, row-level security", C.text, 11.4) +
                 txt(360, 244, "the actual control; applies to every query that runs", P.g[0], 9.6) + arr(296, 176, 296, 202, "a") +
-                note(400, 194, "\"DROP TABLE\" fails at 1, and again here", "r");
+                note(400, 194, "\"DROP TABLE\" fails at parse, and again here", "r");
         }, "Privilege is the real control; everything above it is defence in depth", "g"),
 
         /* ---- Topic 48 */

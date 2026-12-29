@@ -2389,7 +2389,7 @@ request(method="GET", url="/items")
 # TypeError: request() missing 2 required positional arguments: 'method' and 'url'
 ```
 
-> **Diagram:** `signature-slot-binding` — How `request("GET", "/items", 10, "Accept: json", retries=3, page=2)` binds. `method` and `url` by position → `timeout` = 10 → `*headers` takes the extra value → `retries` by name → `**query` takes `page`.
+> **Diagram:** `signature-slot-binding` — request("GET", "/items", 10, ...): where each value lands. The call is `request("GET", "/items", 10, "Accept: json", retries=3, page=2)`. `method` and `url` by position → `timeout` = 10 → `*headers` takes the extra value → `retries` by name → `**query` takes `page`.
 
 ### `functools.partial` and `singledispatch`
 

@@ -112,16 +112,16 @@
                 note(580, 173, "use Array.isArray", "g");
         }, 'typeof null and typeof [] both say "object" — check x === null and Array.isArray(x) instead', "r"),
 
-        "plus-joins-minus-converts": diagram("With a String, + Joins — Every Other Operator Converts to Numbers", 244, () => {
-            const side = (x, title, k, op, hint, conv, res, word) =>
+        "plus-joins-minus-converts": diagram("With a String, + Joins — but -, * and / Convert to Numbers", 244, () => {
+            const side = (x, title, k, op, hint, conv, joined, res, word) =>
                 panel(x, 12, 336, 172, title, k) +
                 card(x + 24, 54, 64, 30, '"5"', "b") + mid(x + 108, 74, op, "w", 13) + card(x + 128, 54, 64, 30, "3", "b") +
                 note(x + 208, 73, hint, k) +
                 arr(x + 108, 90, x + 108, 112, "a") +
                 card(x + 24, 118, 168, 32, conv, "p") + arr(x + 192, 134, x + 216, 134, "g") + card(x + 220, 118, 92, 32, res, "g") +
-                mid(x + 108, 168, "the other side is converted") + mid(x + 266, 168, word, "g");
-            return side(18, '"5" + 3', "a", "+", "one side is text", 'String(3) → "3"', '"53"', "joined") +
-                side(366, '"5" - 3', "b", "-", "numbers only", 'Number("5") → 5', "2", "subtracted");
+                mid(x + 108, 168, joined) + mid(x + 266, 168, word, "g");
+            return side(18, '"5" + 3', "a", "+", "one side is text", 'String(3) → "3"', "the number is converted", '"53"', "joined") +
+                side(366, '"5" - 3', "b", "-", "numbers only", 'Number("5") → 5', "the string is converted", "2", "subtracted");
         }, '1 + 2 + "3" gives "33": + works left to right, so 1 + 2 = 3 first, then 3 + "3" joins', "p"),
 
         /* ---- 3. Variables and scope */
@@ -300,7 +300,7 @@
             pill(258, 100, 204, 30, 'role: userRole = "viewer"', "p", 10.4) + arr(462, 115, 510, 115, "a") +
             pill(514, 100, 176, 30, 'userRole = "viewer"', "g", 10.4) +
             mid(118, 152, "no role key here") + mid(360, 152, "key: newName = default") + mid(602, 152, "default was used", "a"),
-            "A default is used only when the value is missing — a stored null stays null", "a"),
+            "A default applies only when the value is missing or undefined — a stored null stays null", "a"),
 
         "rest-gathers-spread-expands": diagram("Same Three Dots, Opposite Jobs — Rest Gathers, Spread Expands", 264, () =>
             panel(18, 12, 336, 196, "REST — ON THE LEFT SIDE", "p") +
@@ -317,7 +317,7 @@
             mid(534, 192, "expands the keys — the later b: 99 wins", "a"),
             "Spread copies one level only — nested objects inside the copy are still shared", "a"),
         /* ---- 11. Errors */
-        "throw-unwinds-to-catch": diagram("A throw Climbs Back Down the Call Stack Until a catch Takes It", 300, () =>
+        "throw-unwinds-to-catch": diagram("A throw Unwinds the Call Stack, Call by Call, Until a catch Takes It", 300, () =>
             panel(18, 12, 440, 232, "CALL STACK — newest call on top", "s") +
             card2(36, 52, 404, 48, "fetchUser()", 'throw new Error("ECONNREFUSED")', "r") +
             card2(36, 116, 404, 48, "loadProfile()  · catch", 'new Error("Failed to load profile", { cause: err })', "a") +
@@ -678,7 +678,7 @@
             const res = [["all → rejects e1 at 10 ms", "r"], ["race → rejects e1 at 10 ms", "r"], ["any → fulfills b at 20 ms", "g"], ["allSettled → 3 results at 30 ms", "g"]];
             return [10, 20, 30].map((ms) => seg(x(ms), 40, x(ms), 198, "s", "3 4", 1) + mid(x(ms), 214, ms + " ms")).join("") +
                 rows.map(([n, ms, label, k], i) => note(28, 69 + i * 56, n, "w", "start", 13) + box(x(0), 50 + i * 56, ms * 9, 30, k) +
-                    txt(x(0) + ms * 4.5, 69 + i * 56, label, C.text, 10.6)).join("") +
+                    txt(x(ms === 10 ? 5 : 15), 69 + i * 56, label, C.text, 10.6)).join("") +
                 seg(x(0), 40, x(0), 198, "s", "", 1.2) + mid(x(0), 214, "start") +
                 res.map(([s, k], i) => card(410, 40 + i * 44, 292, 32, s, k)).join("");
         }, "all needs every success · any needs one · race takes the first · allSettled waits for all", "b"),

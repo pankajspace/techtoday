@@ -103,7 +103,7 @@ Requests, encryption, origins and cookies. Most attacks on the web bend one of t
 2. **Integrity:** only the right people can change it. A changed bank account number breaks this.
 3. **Availability:** it works when people need it. An overloaded server breaks this.
 
-> **Diagram:** `shop-trust-boundaries` — The price from the browser stops at the boundary. Browser sends qty 2, price 0.01 → boundary 1 → server looks up 45 and computes 90 → database. Answers from the payment company cross boundary 2 and are input too.
+> **Diagram:** `shop-trust-boundaries` — The price from the browser stops at the boundary. Browser sends 2 lamps, price 0.01 → boundary 1 → server looks up 45 and computes 90 → database. Answers from the payment company cross boundary 2 and are input too.
 
 > **Analogy** 🔐
 >

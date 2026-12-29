@@ -962,7 +962,7 @@ console.log("the box wins above", (boxDays / transferDays(1, 1)).toFixed(0), "TB
 4. **Serial dependencies multiply.** Three services at 99.9% in a chain give 99.7%.
 5. **Redundant copies multiply their failure rates.** Two independent copies at 99% give `1 - 0.01 x 0.01 = 99.99%`. The word *independent* carries all the weight.
 
-> **Diagram:** `average-hides-tail` — The average says 60 ms, yet one request in 100 waits 900 ms or more. 100 requests sorted: 94 take `20 ms`, 4 take `300 ms`, 2 take `900 ms` and `2,020 ms` → p50 `20 ms` → average `60 ms` (no request took this) → p95 `300 ms` → p99 `900 ms`.
+> **Diagram:** `average-hides-tail` — The average says 60 ms, yet 2 requests in 100 wait 900 ms or more. 100 requests sorted: 94 take `20 ms`, 4 take `300 ms`, 2 take `900 ms` and `2,020 ms` → p50 `20 ms` → average `60 ms` (no request took this) → p95 `300 ms` → p99 `900 ms`.
 
 #### Downtime per 30 Days
 
@@ -2985,7 +2985,7 @@ for (const c of candidates.sort((a, b) => savedSeconds(b) / b.gb - savedSeconds(
 4. **Treat objects as immutable.** A new version gets a new key such as `avatar/7/v3.jpg`. Then caches never hold the wrong content and never need clearing.
 5. **Choose storage class by access.** Hot files in standard storage, rarely read ones in cheaper classes with slower or paid retrieval. Automate the move by age.
 
-> **Diagram:** `blob-key-and-bytes` — The Database Keeps the Key, Blob Storage Keeps the Bytes. The database keeps the key, blob storage keeps the bytes. Client → API (presigned URL) → upload straight to blob storage → CDN edge → viewers.
+> **Diagram:** `blob-key-and-bytes` — The Database Keeps the Key, Blob Storage Keeps the Bytes. The database keeps the key, blob storage keeps the bytes. Client → API (presigned URL) → upload straight to blob storage → CDN edge on the first miss → other viewers download from the edge.
 
 #### The Upload Lifecycle
 
@@ -7046,7 +7046,7 @@ Distributed systems need names for things and an order for events. Both look tri
 - **Version vector:** one counter per replica. It can tell "B is newer" from "A and B happened concurrently", which is a real conflict.
 - **Hybrid logical clock:** physical time plus a small counter. Used by several distributed databases.
 
-> **Diagram:** `lamport-clock-lanes` — Lamport clock: a receiver jumps past the stamp it gets. A1 → A2 → message with stamp 2 → B3 → reply with stamp 3 → A4. B1 and A1 are unrelated.
+> **Diagram:** `lamport-clock-lanes` — Lamport clock: a receiver jumps past the stamp it gets. A1 → A2 → message with stamp 2 → B3 → B4 sends the reply with stamp 4 → A5. B1 and A1 are unrelated.
 
 > **Analogy** 🎬
 >

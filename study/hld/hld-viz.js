@@ -722,21 +722,17 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "Waiting_on_recs=80? Other_work=20 Free=100 :: `0.05 s` later, `50` more threads wait. Each one is held for `10 s`.",
             "Waiting_on_recs=130? Other_work=20 Free=50 :: After `0.1 s`, `1,000` new requests per second keep arriving and almost none finish.",
             "Waiting_on_recs=200! Other_work=0! Free=0! :: After about `0.2 s`, all `200` threads wait on recommendations.",
-            "Waiting_on_recs=200! Other_work=0! Free=0! :: Little's Law: `1,000 rps x 10 s = 10,000` threads would be needed. A bigger pool of `400` only buys `0.2 s` more.",
-            "Waiting_on_recs=200! Other_work=0! Free=0! :: Login, search and checkout share this pool. They do not need recommendations, yet they cannot get a thread.",
-            "Waiting_on_recs=200! Other_work=0! Free=0! :: !!An optional feature took the whole site down by being slow. A call with no timeout can hold your threads for as long as it likes.",
+            "Waiting_on_recs=400! Other_work=0! Free=0! :: A bigger pool of `400` fills too, only `0.2 s` later. Little's Law: `1,000 rps x 10 s = 10,000` threads would be needed.",
+            "Waiting_on_recs=200! Threads_for_login=0! Threads_for_search=0! Threads_for_checkout=0! :: !!Login, search and checkout never needed recommendations, yet get no thread. A slow call with no timeout takes the whole site down.",
         ]],
         safe: ["Timeout + breaker + fallback", [
             "Waiting_on_recs=30+ Other_work=20+ Free=150 :: The same healthy start. Now each recommendations call has a `100 ms` timeout and a circuit breaker.",
             "Waiting_on_recs=80? Other_work=20 Free=100 :: Recommendations slows to `10 s`. Threads start to wait, as before.",
-            "Waiting_on_recs=100? Other_work=20 Free=80 :: The first calls give up after `100 ms`. So at most `1,000 x 0.1 = 100` threads wait.",
-            "Waiting_on_recs=100! Other_work=20 Free=80 :: A few timeouts in a row, `3` in the code here, make the breaker **open**.",
-            "Waiting_on_recs=0+ Other_work=20+ Free=180+ :: While it is open, the call is skipped at once. Nobody waits any more.",
-            "Waiting_on_recs=0+ Other_work=20+ Free=180+ :: The page shows popular items instead of personal ones. Login and checkout work normally.",
+            "Waiting_on_recs=100! Other_work=20 Free=80 :: Calls give up after `100 ms`, so at most `1,000 x 0.1 = 100` threads wait. A few timeouts in a row, `3` in the code here, make the breaker **open**.",
+            "Waiting_on_recs=0+ Other_work=20+ Free=180+ :: While it is open, the call is skipped at once. The page shows popular items, and login and checkout work normally.",
             "Waiting_on_recs=1* Other_work=20 Free=179 :: After a cool-down the breaker is **half-open**: it lets one test call through.",
             "Waiting_on_recs=0 Other_work=20 Free=180 :: The test call times out too, so the breaker opens again for another cool-down.",
-            "Waiting_on_recs=30+ Other_work=20+ Free=150+ :: A later test call succeeds. The breaker closes and personal picks return.",
-            "Waiting_on_recs=30+ Other_work=20+ Free=150+ :: !!Users lost one panel, not the page. Timeout first, then breaker, then fallback.",
+            "Waiting_on_recs=30+ Other_work=20+ Free=150+ :: !!A later test call succeeds and personal picks return. Users lost one panel, not the page: timeout first, then breaker, then fallback.",
         ]],
     }, "active|healthy|exhausted|waiting");
 
@@ -944,14 +940,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     bars("q-cold-cache", "Successful requests while an empty cache warms up", {
         open: ["Let everything in", [
-            "Success=98+ Hit_rate=98+ DB_queries_(k/s)=1 :: Before the restart: `98%` hits, so only `1,000` of `50,000` requests per second reach the database.",
-            "Success=0? Hit_rate=0! DB_queries_(k/s)=0 :: The cache cluster restarts. It is completely empty.",
-            "Success=0! Hit_rate=0! DB_queries_(k/s)=50! :: Every request is now a miss, so all `50,000` per second go to the database.",
-            "Success=0! Hit_rate=0! DB_queries_(k/s)=50! :: The database survives only `3,000` per second. Queries pile up and time out.",
-            "Success=0! Hit_rate=0! DB_queries_(k/s)=50! :: A query that times out returns no value, so nothing is written into the cache.",
-            "Success=0! Hit_rate=0! DB_queries_(k/s)=100! :: If clients retry each failure once, the load doubles to `100,000` per second.",
-            "Success=0! Hit_rate=0! DB_queries_(k/s)=100! :: Minutes later the hit rate is still `0%`. Waiting does not help.",
-            "Success=0! Hit_rate=0! DB_queries_(k/s)=100! :: !!The system is stuck: the cache cannot fill until load falls, and load cannot fall until the cache fills.",
+            "Success_%=98+ Hit_rate_%=98+ DB_queries_(k/s)=1 Timed_out_(k/s)=0 :: Before the restart: `98%` hits, so only `1,000` of `50,000` requests per second reach the database.",
+            "Success_%=0? Hit_rate_%=0! DB_queries_(k/s)=0 Timed_out_(k/s)=0 :: The cache cluster restarts. It is completely empty.",
+            "Success_%=0! Hit_rate_%=0! DB_queries_(k/s)=50! Timed_out_(k/s)=0 :: Every request is now a miss, so all `50,000` per second go to the database, which survives only `3,000`.",
+            "Success_%=0! Hit_rate_%=0! DB_queries_(k/s)=50! Timed_out_(k/s)=50! :: Queries pile up and time out. A query that times out returns no value, so nothing is written into the cache.",
+            "Success_%=0! Hit_rate_%=0! DB_queries_(k/s)=100! Timed_out_(k/s)=100! :: If clients retry each failure once, the load doubles to `100,000` per second.",
+            "Success_%=0! Hit_rate_%=0! DB_queries_(k/s)=50! Timed_out_(k/s)=50! :: !!Even without retries, `50,000` misses are far over `3,000`. The cache cannot fill until load falls, and load cannot fall until the cache fills.",
         ]],
         capped: ["Admit 3,000 misses/s", [
             "Success=0 Hit_rate=0 DB_queries_(k/s)=0 :: The same empty cache. Now a limit admits at most `3,000` misses per second.",
@@ -962,8 +956,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "Success=65? Hit_rate=59? DB_queries_(k/s)=3* :: After 30 s about two thirds of all requests succeed.",
             "Success=89? Hit_rate=83? DB_queries_(k/s)=3* :: After 60 s most requests are hits.",
             "Success=100+ Hit_rate=97+ DB_queries_(k/s)=1.7+ :: After 2 minutes the misses no longer reach the limit, and nothing is rejected.",
-            "Success=100+ Hit_rate=98+ DB_queries_(k/s)=1+ :: The hit rate settles at `98%` again, as before the restart.",
-            "Success=100+ Hit_rate=98+ DB_queries_(k/s)=1+ :: !!Limit the misses to what the database can take, and the cache refills by itself.",
+            "Success=100+ Hit_rate=98+ DB_queries_(k/s)=1+ :: !!The hit rate settles at `98%` again. Limit the misses to what the database can take, and the cache refills by itself.",
         ]],
     }, "limited on purpose|healthy|failing|recovering");
 
@@ -1103,22 +1096,23 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "50%_busy=20+ 70%_busy=33+ 80%_busy=50 90%_busy=100? 95%_busy=200! 97%_busy=333! :: !!The last 20% of capacity is not free. Plan for 60 to 70% and use the rest for surprises.",
     ], "bending|comfortable|dangerous|warning", " ms");
 
-    bars("q-goodput", "Per second at 150 arriving, 100 possible", {
+    bars("q-goodput", "Requests per second, capacity 100", {
         open: ["Unbounded queue", [
-            "Useful=100+ Wasted=0 Rejected=0 Queue=50? :: First second: 100 done, 50 waiting.",
-            "Useful=100+ Wasted=0 Rejected=0 Queue=100? :: The queue already holds one second of work.",
-            "Useful=100? Wasted=0 Rejected=0 Queue=150! :: New arrivals will wait longer than their timeout.",
+            "Useful=80+ Wasted=0 Rejected=0 Queue=0 :: Before the peak: `80` requests a second arrive, the server can do `100`, and nothing waits.",
+            "Useful=100+ Wasted=0 Rejected=0 Queue=50? :: The peak: `150` a second arrive. After 1 s, `100` are done and `50` wait.",
+            "Useful=100+ Wasted=0 Rejected=0 Queue=100? :: After 2 s the queue already holds one second of work.",
+            "Useful=100? Wasted=0 Rejected=0 Queue=150! :: After 3 s, new arrivals will wait longer than their `1 s` timeout.",
             "Useful=0! Wasted=100! Rejected=0 Queue=200! :: From now on, every finished request was abandoned earlier.",
-            "Useful=0! Wasted=100! Rejected=0 Queue=3000! :: After a minute the queue holds 30 seconds of dead work. Even after the peak it takes long to clear.",
-            "Useful=0! Wasted=100! Rejected=0 Queue=3000! :: !!The server was busy all the time and helped nobody.",
+            "Useful=0! Wasted=100! Rejected=0 Queue=3000! :: After a minute the queue holds `30 s` of dead work.",
+            "Useful=0! Wasted=100! Rejected=0 Queue=2400! :: !!The peak ends and 30 s later `2,400` still wait. The server was busy all the time and helped nobody.",
         ]],
         bounded: ["Bounded queue", [
-            "Useful=100+ Wasted=0 Rejected=0 Queue=50? :: First second: the same.",
-            "Useful=100+ Wasted=0 Rejected=50* Queue=50? :: The queue is full. 50 requests get an instant `503`.",
-            "Useful=100+ Wasted=0 Rejected=50* Queue=50? :: Accepted requests wait at most half a second.",
-            "Useful=100+ Wasted=0 Rejected=50* Queue=50? :: This state is stable. It can last for hours.",
-            "Useful=100+ Wasted=0 Rejected=0 Queue=0+ :: When the peak ends, the queue empties within a second.",
-            "Useful=100+ Wasted=0+ Rejected=50 Queue=50 :: !!A short queue and a fast no keep the server useful at any load.",
+            "Useful=80+ Wasted=0 Rejected=0 Queue=0 :: Before the peak: the same. Now the queue may hold at most `50` requests.",
+            "Useful=100+ Wasted=0 Rejected=0 Queue=50? :: The peak: `150` a second arrive. After 1 s, `100` are done and the queue is full.",
+            "Useful=100+ Wasted=0 Rejected=50* Queue=50? :: From now on `50` requests a second get an instant `503`. Accepted ones wait at most `0.5 s`.",
+            "Useful=100+ Wasted=0 Rejected=200* Queue=50? :: Even if `300` a second arrive, only the rejections grow. Useful work stays at `100`.",
+            "Useful=100+ Wasted=0 Rejected=0 Queue=30+ :: The peak ends: `80` arrive, `100` are done, so the queue shrinks by `20` a second.",
+            "Useful=80+ Wasted=0 Rejected=0 Queue=0+ :: !!Within 3 s the queue is empty again. A short queue and a fast no keep the server useful at any load.",
         ]],
     }, "refused quickly|useful|useless|waiting");
 

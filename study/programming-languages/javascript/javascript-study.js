@@ -2586,7 +2586,7 @@ VIZ["weakmap-release"] = {
         step({}, [i("ann → null", ""), i("bob → null", "")], mA, [i("entry removed", "is-out")], [i(A, "is-cmp"), i("#2 freed", "is-out")], "At some later time the collector frees <code>#2</code>, and the <code>WeakMap</code> entry goes with it. You cannot predict or force when.");
         step({}, [i("ann → null", ""), i("bob → null", "")], mA, [], [i(A, "is-cmp")], "That is why <code>WeakMap</code> has no <code>size</code> and cannot be looped over: the answer would depend on when the collector ran.");
         step({ 2: "is-act" }, [i("ann → null", ""), i("bob → null", "")], [], [], [i("#1 freed (later)", "is-out")], "To free <code>#1</code> you must remove it yourself: <code>strong.delete(key)</code>, or drop the whole <code>Map</code>.");
-        step({ 2: "is-done", 3: "is-done" }, [], [i("you remove entries", "is-cmp")], [i("entries follow the key", "is-done")], [], "<b>Conclusion.</b> Use a <code>Map</code> when you need to list or count entries. Use a <code>WeakMap</code> for extra data that should disappear with its object.");
+        step({ 2: "is-done", 3: "is-done" }, [i("ann → null", ""), i("bob → null", "")], [i("you remove entries", "is-cmp")], [i("entries follow the key", "is-done")], [i("#1 and #2 both freed", "is-out")], "<b>Conclusion.</b> Use a <code>Map</code> when you need to list or count entries. Use a <code>WeakMap</code> for extra data that should disappear with its object.");
         return f;
     },
 };
@@ -2845,12 +2845,14 @@ VIZ["layout-thrashing"] = {
                 "}",
             ];
         const f = [];
-        const step = (line, done, clean, count, note, forced = false) =>
+        const step = (line, done, clean, count, note, forced = false, extra = []) =>
             f.push({
                 stage: codeHTML(src, line === null ? {} : { [line]: "is-act" }) + panesHTML([
                     { title: "Cards", items: [1, 2, 3].map((n) => ({ text: `card ${n}: ${n <= done ? "new width" : "old width"}`, cls: n <= done ? "is-done" : "" })) },
                     { title: "Browser's layout", items: [{ text: clean ? "up to date" : "stale", cls: clean ? "is-done" : "is-out" }] },
                     { title: "Layouts computed", items: [{ text: String(count), cls: forced ? "is-out" : "is-act" }] },
+                    ...(mixed ? [] : [{ title: "Saved width w", items: [{ text: line === 0 && !f.length ? "not read yet" : "list width", cls: f.length ? "is-done" : "" }] }]),
+                    ...extra,
                 ]),
                 note,
             });
@@ -2863,16 +2865,17 @@ VIZ["layout-thrashing"] = {
             step(1, 2, true, 2, "Card 3, read: a second forced layout, in the middle of your JavaScript.", true);
             step(2, 3, false, 2, "Card 3, write: stale once more.");
             step(null, 3, true, 3, "The code ends. Before painting, the browser computes the layout one more time: <b>3</b> layouts in total.");
-            step(null, 3, true, 3, "<b>Conclusion.</b> A read after a write forces a layout. With 1,000 cards this loop costs about 1,000 layouts instead of one.");
+            step(null, 3, true, 3, "<b>Conclusion.</b> A read after a write forces a layout. With 1,000 cards this loop costs about 1,000 layouts instead of one.", false,
+                [{ title: "With 1,000 cards", items: [{ text: "about 1,000 layouts", cls: "is-out" }] }]);
         } else {
             step(0, 0, true, 0, "The same three cards and the same starting layout, but the read is moved above the loop.");
             step(0, 0, true, 0, "One read of <code>offsetWidth</code>. The layout is up to date, so it costs nothing extra. The value is saved in <code>w</code>.");
             step(2, 1, false, 0, "Card 1, write. The layout is now stale, and nothing asks for it.");
             step(2, 2, false, 0, "Card 2, write. No read in between, so no layout is forced.");
-            step(2, 3, false, 0, "Card 3, write. All changes are collected while the layout is simply marked stale.");
-            step(null, 3, false, 0, "The loop ends and your code returns control to the browser.");
+            step(2, 3, false, 0, "Card 3, write. The loop ends with all three changes collected, and the layout is simply marked stale.");
             step(null, 3, true, 1, "Before painting, the browser computes the layout <b>once</b> for all three changes.");
-            step(null, 3, true, 1, "<b>Conclusion.</b> Do all reads first, then all writes. The result is the same, with 1 layout here instead of 3.");
+            step(null, 3, true, 1, "<b>Conclusion.</b> Do all reads first, then all writes. The result is the same, with 1 layout here instead of 3.", false,
+                [{ title: "With 1,000 cards", items: [{ text: "still 1 layout", cls: "is-done" }] }]);
         }
         return f;
     },

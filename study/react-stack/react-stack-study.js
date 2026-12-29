@@ -739,7 +739,12 @@ const classHTML = (n, state = "n-idle", sub = "", label = n.label) => {
     } else {
         s += `<text x="${x + w / 2}" y="${y + h / 2}" class="n-label${dark}">${esc(label)}</text>`;
     }
-    if (sub) s += `<text x="${x + w / 2}" y="${y + h + 15}" class="n-sub">${esc(sub)}</text>`;
+    if (sub) {
+        /* a plate behind the caption, so that an arrow passing under the box does not strike through it */
+        const sw = sub.length * 6 + 6;
+        s += `<rect x="${x + w / 2 - sw / 2}" y="${y + h + 8}" width="${sw}" height="14" style="fill:var(--code)"/>`;
+        s += `<text x="${x + w / 2}" y="${y + h + 15}" class="n-sub">${esc(sub)}</text>`;
+    }
     return s;
 };
 

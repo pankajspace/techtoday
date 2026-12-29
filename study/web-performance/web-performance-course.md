@@ -124,7 +124,7 @@ These limits come from research on human perception and have been stable for dec
 2. **About 1 second:** I notice the delay, but I stay in my flow.
 3. **About 10 seconds:** I lose attention and do something else.
 
-> **Diagram:** `same-total-time` — Both pages finish at 3.0 s, but B feels far faster. Page A: white until 2.6 s → everything at 3.0 s. Page B: header at 0.6 s → photo and price at 1.2 s → reviews at 2.2 s → ads at 3.0 s.
+> **Diagram:** `same-total-time` — Both pages finish at 3 s, but B feels far faster. Page A: white screen → everything at 3.0 s. Page B: header at 0.6 s → photo and price at 1.2 s → reviews at 2.2 s → ads at 3.0 s.
 
 #### What Speed Is Worth
 
@@ -4247,7 +4247,7 @@ After the connection is open, everybody waits for your code. There are three way
 
 HTML can be sent in pieces. The head with the styles is always the same, so send it at once. The browser already loads CSS and fonts while the database is still working.
 
-> **Diagram:** `stream-timeline` — Streaming shows the header while the database still works. At once: 600 ms work → HTML → CSS → first paint at 850 ms. Streaming: head at 30 ms → CSS → header painted at 230 ms, while the work runs → content at 700 ms.
+> **Diagram:** `stream-timeline` — Streaming shows the header while the database still works. At once: 600 ms work → HTML → CSS → first paint at 790 ms. Streaming: head at 10 ms → CSS → header painted at 180 ms, while the work runs → content at 640 ms.
 
 ```javascript
 import { createServer } from "node:http";
@@ -9397,7 +9397,7 @@ A collection for your daily work: rules of thumb, quick checks, and the mistakes
 7. **If CSS can do it, do not use JavaScript.**
 8. **A copy near the visitor beats a fast server far away.**
 
-> **Diagram:** `less-later-faster-questions` — First Less, Then Later, Then Faster — 600 KB Down to 150 KB. 600 KB → needed at all? no: leave it out (430) → needed now? no: load later (190) → can it be smaller? yes: compress (150).
+> **Diagram:** `less-later-faster-questions` — First Less, Then Later, Then Faster — 600 KB Down to 150 KB. 600 KB → needed at all? no: leave it out (430) → needed now? no: load later (190) → can it be smaller? yes: better compression (150).
 
 #### Quick Checks (Under a Minute Each)
 

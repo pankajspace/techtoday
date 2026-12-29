@@ -1616,6 +1616,7 @@ console.log(await users.findOne({}, { projection: { name: 1 } }));  // { _id: 1,
 <ul class="meta-strip"><li><b>Compare</b> <code class="big-o o-great">$gt $gte $lt $lte $ne $in</code></li><li><b>Arrays</b> <code class="big-o o-good">$elemMatch $all $size</code></li><li><b>Change</b> <code class="big-o o-great">$set $inc $push $pull</code></li><li><b>Create if Missing</b> <code class="big-o o-good">upsert: true</code></li></ul>
 <p>A plain filter such as <code>{ author: "Dick" }</code> asks for equality. For everything else there are <strong>operators</strong>, which begin with <code>$</code>. Query operators describe <em>which</em> documents you want. Update operators describe <em>how</em> to change them.</p>
 <ol class="theory-ordered-list"><li><strong>Several fields mean AND.</strong> <code>{ author: "Dick", price: { $lt: 9 } }</code> needs both. For OR, write <code>$or: [...]</code> or, for one field, <code>$in: [...]</code>.</li><li><strong>A dot reaches inside.</strong> <code>"author.name"</code> is a field of a nested object. It needs quotes.</li><li><strong>Arrays match if any element matches.</strong> <code>{ tags: "sf" }</code> finds each book whose tags contain "sf".</li><li><strong><code>$elemMatch</code> ties conditions to the same element.</strong> Without it, two different elements may each fulfil one condition.</li><li><strong>Update operators change only what you name.</strong> <code>$set</code> leaves all other fields alone.</li></ol>
+<div class="cs-diagram" data-cs-diagram="elemmatch-same-element"></div>
 <pre><code data-lang="javascript">
 import { freshDb } from "./lab.js";
 const books = (await freshDb()).collection("books");
@@ -1657,7 +1658,6 @@ console.log(await books.findOne());
 </code></pre>
 <h4 id="10-operators-findoneandupdate-and-upsert" class="theory-subheading">findOneAndUpdate and Upsert<a class="headerlink" href="#10-operators-findoneandupdate-and-upsert" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong><code>findOneAndUpdate</code></strong> changes a document and gives it back in one step. Add <code>returnDocument: "after"</code> to see the new version.</li><li><strong><code>upsert: true</code></strong> creates the document if nothing matches. Good for counters and settings.</li><li><strong><code>$setOnInsert</code></strong> sets fields only when the document is created.</li></ol>
-<div class="cs-diagram" data-cs-diagram="elemmatch-same-element"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a shop assistant</b><p>A filter tells the assistant which shelf to go to. An update operator is the instruction: "add two of these", "remove the red one", "write a new price tag". You do not carry the whole shelf home, change it and bring it back.</p></div></div>
 <div class="viz" data-viz="mern-operators"></div>
 <h4 id="10-operators-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-operators-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -10216,11 +10216,7 @@ console.log((await outbox.find().sort({ _id: 1 }).toArray()).map((n) =&gt; `${n.
 <div class="viz" data-viz="mern-which-picture"></div>
 <h4 id="54-mental-models-picture-1-three-boxes-and-arrows" class="theory-subheading">Picture 1: Three Boxes and Arrows<a class="headerlink" href="#54-mental-models-picture-1-three-boxes-and-arrows" title="Permanent link">#</a></h4>
 <p>Draw it for every feature. <em>Invariant: the server trusts nothing that comes from the left.</em></p>
-<div class="ascii">   Browser              Server               Database
-  +--------+   JSON   +--------+   BSON    +--------+
-  | state  | -------&gt; | rules  | --------&gt; | truth  |
-  | (copy) | &lt;------- |        | &lt;-------- |        |
-  +--------+          +--------+           +--------+</div>
+<div class="cs-diagram" data-cs-diagram="three-boxes"></div>
 <h4 id="54-mental-models-picture-2-the-line-of-functions" class="theory-subheading">Picture 2: The Line of Functions<a class="headerlink" href="#54-mental-models-picture-2-the-line-of-functions" title="Permanent link">#</a></h4>
 <p>Draw it for middleware and errors. <em>Invariant: each function either answers or calls <code>next</code>, and never both.</em></p>
 <div class="cs-diagram" data-cs-diagram="function-line"></div>

@@ -2108,7 +2108,7 @@ VIZ["shared-responsibility"] = {
             "Hypervisor and virtualisation",
             "Physical servers, network, datacentre",
         ];
-        const SPLIT = { ec2: 5, rds: 4, lambda: 3 };
+        const SPLIT = { ec2: 5, rds: 3, lambda: 3 };
         const NOTES = {
             ec2: [
                 "Bottom of the stack: AWS owns the building, the power, the network fabric and the hypervisor. You will never see any of it, and you cannot be responsible for it.",
@@ -2373,7 +2373,7 @@ VIZ["dr-strategies"] = {
         }
         // Default: pilot light
         const OFF = "DB replica LIVE, App tasks: 0";
-        add({ dBox: "n-idle", dSub: "App tasks: 0", rep: "setting up" }, { ep: "e-done" }, "All users are served by us-east-1",
+        add({ dBox: "n-idle", dSub: "App tasks: 0", rep: "replication" }, { ep: "e-done" }, "All users are served by us-east-1",
             "<b>Pilot Light.</b> The full application runs in <code>us-east-1</code>. In <code>us-west-2</code> the services are defined but set to <code>desiredCount = 0</code>.");
         add({ dBox: "n-cmp", dSub: OFF, rep: "async, < 1 s" }, { ep: "e-done", er: "e-act" }, "Only the data stays on: the small flame",
             "The database replicates all the time, and S3 objects are copied too. You pay for data, not for idle app servers.");

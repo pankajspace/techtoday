@@ -171,7 +171,7 @@
                 note(566, 188, "a simple queue", "", "start", 9.6) + note(566, 202, "model: about", "", "start", 9.6);
         }, "Above roughly 70 to 80% busy, waiting dominates: a second till beats a faster cashier", "a"),
 
-        "average-hides-tail": diagram("The Average Says 60 ms, yet One Request in 100 Waits 900 ms or More", 300, () => {
+        "average-hides-tail": diagram("The Average Says 60 ms, yet 2 Requests in 100 Wait 900 ms or More", 300, () => {
             let s = note(24, 30, "100 requests, fastest first", "w");
             for (let i = 0; i < 100; i++) s += box(24 + (i % 10) * 22, 42 + Math.floor(i / 10) * 17, 19, 13, i < 94 ? "b" : i < 98 ? "a" : "r", 3, 1.2);
             s += note(254, 106, "94 requests", "b") + note(254, 122, "take 20 ms", "b") +
@@ -370,7 +370,8 @@
             arr(152, 153, 536, 153, "a") + mid(380, 144, "3 upload 2 MB straight to storage", "a", 9.8) +
             card2(290, 210, 150, 46, "CDN edge", "keeps a copy", "p") +
             arr(560, 176, 444, 228, "g") + note(516, 218, "first miss only", "g", "start", 9.8) +
-            arr(286, 232, 96, 180, "g") + note(176, 228, "4 viewers download", "g", "end", 9.8),
+            card2(24, 210, 128, 46, "Viewers", "see photo 42", "g") +
+            arr(290, 233, 156, 233, "g") + mid(221, 224, "4 download", "g", 9.8),
         "No file byte passes through the API: it only handles small requests and the row", "g"),
 
         /* ---- Topic 11: queues */
@@ -569,10 +570,10 @@
             const ev = (x, y, label, k) => pill(x - 26, y - 13, 52, 26, label, k, 11.4);
             return note(24, 66, "process A", "b", "start", 11) + seg(112, 62, 696, 62, "s") +
                 note(24, 186, "process B", "p", "start", 11) + seg(112, 182, 696, 182, "s") +
-                ev(160, 62, "A1", "b") + ev(286, 62, "A2", "b") + ev(212, 182, "B1", "p") + ev(430, 182, "B3", "p") + ev(590, 62, "A4", "b") +
+                ev(160, 62, "A1", "b") + ev(286, 62, "A2", "b") + ev(212, 182, "B1", "p") + ev(430, 182, "B3", "p") + ev(540, 182, "B4", "p") + ev(640, 62, "A5", "b") +
                 arr(298, 76, 412, 168, "a") + note(366, 116, "message, stamp 2", "a") +
-                arr(442, 168, 576, 77, "g") + note(520, 138, "reply, stamp 3", "g") +
-                mid(430, 212, "max(1, 2) + 1 = 3", "a") + mid(590, 42, "max(2, 3) + 1 = 4", "g") +
+                arr(550, 168, 632, 79, "g") + note(600, 138, "reply, stamp 4", "g") +
+                mid(430, 212, "max(1, 2) + 1 = 3", "a") + mid(620, 42, "max(2, 4) + 1 = 5", "g") + mid(554, 212, "send: +1 = 4", "p") +
                 mid(186, 42, "local events: +1", "") + mid(212, 212, "local: 1", "") +
                 mid(360, 236, "A1 and B1 both have stamp 1: the numbers alone cannot say which was first", "r");
         }, "If A caused B, then A has the smaller number. A smaller number does not prove cause", "p"),
@@ -744,7 +745,7 @@
             return lanes.map(([x, n]) => card(x - 55, 16, 110, 30, n, "b") + seg(x, 46, x, 250, "s", "4 4")).join("") +
                 arr(90, 82, 266, 82, "b") + mid(180, 74, "1. order", "w") +
                 arr(270, 122, 446, 122, "b") + mid(360, 114, "2. save", "w") +
-                card(246, 144, 48, 28, "X", "r", 13) + note(234, 156, "crash here: order saved,", "r", "end") + note(234, 172, "never announced", "r", "end") +
+                `<rect x="246" y="144" width="48" height="28" rx="7" fill="${C.bg}"/>` + card(246, 144, 48, 28, "X", "r", 13) + note(234, 156, "crash here: order saved,", "r", "end") + note(234, 172, "never announced", "r", "end") +
                 arr(270, 210, 626, 210, "s", "5 4") + mid(360, 202, "3. publish (never happens)", "") +
                 mid(360, 268, "for each X ask: what is stored, who notices, who continues?", "w", 11);
         }, "After a crash at ANY gap someone can finish the work: an outbox, a lease or a sweeper", "a"),

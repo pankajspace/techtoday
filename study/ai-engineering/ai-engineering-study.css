@@ -4197,7 +4197,8 @@ details.extra[open] {
 }
 
 .study .viz .viz-stage {
-    padding: 9px 4px;
+    /* keep the top room: pointer tags sit above the first row of cells */
+    padding: 14px 4px 9px;
 }
 
 .study .viz .viz-note {

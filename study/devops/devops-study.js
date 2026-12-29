@@ -1692,7 +1692,7 @@ VIZ["test-pyramid"] = {
 
 VIZ["deploy-strategies"] = {
     title: "Four ways to replace v1 with v2",
-    legend: [["lg-done", "v2 serving"], ["lg-act", "changing"], ["lg-out", "down or draining"], ["lg-idle", "v1 serving"]],
+    legend: [["lg-done", "serving"], ["lg-act", "starting or changing"], ["lg-out", "down, draining or failing"], ["lg-idle", "idle"]],
     options: [
         { value: "recreate", label: "Recreate" },
         { value: "rolling", label: "Rolling update" },
@@ -1720,7 +1720,7 @@ VIZ["deploy-strategies"] = {
                 stage: fleet(["—","—","—","v2"], { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-active" }) + traffic(0, 0, "100%"),
                 note: "v1 is gone and v2 is still booting. Every request fails during this gap: pulling the image and starting the app both count as downtime.",
             });
-            f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-active", 1: "is-active", 2: "is-active", 3: "is-active" }) + traffic(0, 100, "—"), note: "v2 starts. Depending on your boot time, the outage lasted between twenty seconds and five minutes, and the whole user base experienced it." });
+            f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(0, 100, "0.2%"), note: "All four v2 instances are up and traffic returns. Depending on your boot time, the outage lasted between twenty seconds and five minutes, and the whole user base experienced it." });
             f.push({
                 stage: fleet(["v2","v2","v2","v2"], { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out" }) + traffic(0, 100, "6.3%"),
                 note: "<b>If v2 is broken</b>, everyone sees it at once, and going back means a second full stop and start: more downtime to undo the first deploy.",
@@ -1733,7 +1733,7 @@ VIZ["deploy-strategies"] = {
                 stage: panesHTML([{ title: "v1 and v2 together", items: [{ text: "never happens", cls: "is-done" }] }, { title: "Downtime", items: [{ text: "on deploy", cls: "is-out" }, { text: "again on rollback", cls: "is-out" }] }]),
                 note: "What you get for the outage: the two versions never run side by side, so they never have to be compatible with each other.",
             });
-            f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(0, 100, "0.2%"), note: "<b>Conclusion.</b> Recreate is the only strategy with planned downtime. It is still the right answer for a schema change the two versions cannot share, a licensing constraint on concurrent instances, a batch worker where a maintenance window is free. Simplicity has real value — just choose it deliberately rather than by default." });
+            f.push({ stage: panesHTML([{ title: "Recreate gives you", items: [{ text: "one version at a time", cls: "is-done" }, { text: "no extra capacity", cls: "is-done" }] }, { title: "Recreate costs you", items: [{ text: "downtime on every deploy", cls: "is-out" }, { text: "a slow rollback", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Recreate is the only strategy with planned downtime. It is still the right answer for a schema change the two versions cannot share, a licensing constraint on concurrent instances, a batch worker where a maintenance window is free. Simplicity has real value — just choose it deliberately rather than by default." });
             return f;
         }
 
@@ -1777,7 +1777,7 @@ VIZ["deploy-strategies"] = {
         f.push({ stage: fleet(["v1", "v1", "v1", "v1", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-active" }) + traffic(100, 0, "0.2%"), note: "<code>maxSurge: 1</code> permits one extra Pod above the desired count, so a v2 Pod starts <em>before</em> anything is removed. Capacity never dips below 100% — that is what surge buys." });
         f.push({ stage: fleet(["v1", "v1", "v1", "v1", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out", 4: "is-done" }) + traffic(75, 25, "0.2%"), note: "The new Pod passes its readiness probe and joins the Service endpoints. Only now is an old Pod sent <code>SIGTERM</code> and drained. <b>Readiness is the gate</b>: without a correct probe the rollout advances into Pods that cannot serve, and you get an outage with a perfectly green deploy log." });
         f.push({ stage: fleet(["v1", "v1", "v2", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(50, 50, "0.2%"), note: "Repeat. Note that <b>both versions are serving simultaneously</b> for the whole rollout. Your v2 must therefore tolerate v1's messages, v1's cache entries and v1's database schema — this is the constraint people forget until a rollout half-fails." });
-        f.push({ stage: fleet(["v2", "v2", "v2", "v1", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out", 4: "is-done" }) + traffic(25, 75, "0.2%"), note: "Each step is the same pair of moves: the new Pod becomes Ready, then one v1 Pod drains. One v1 Pod is left, and it takes about a quarter of the traffic until the last v2 Pod replaces it." });
+        f.push({ stage: fleet(["v2", "v2", "v2", "v1", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-active" }) + traffic(25, 75, "0.2%"), note: "Each step is the same pair of moves: the new Pod becomes Ready, then one v1 Pod drains. One v1 Pod is left, and it takes about a quarter of the traffic until the last v2 Pod replaces it." });
         f.push({ stage: fleet(["v2", "v2", "v2", "v2"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(0, 100, "0.2%"), note: "Rollout complete, no downtime, no extra fleet, one Pod of extra capacity at peak. Cheap and safe for the ordinary case." });
         f.push({ stage: fleet(["v2", "v1", "v1", "v1"], { 0: "is-out", 1: "is-done", 2: "is-done", 3: "is-done" }) + traffic(100, 0, "1.1%"), note: "<b>And the rollback:</b> Kubernetes keeps the previous ReplicaSet, so <code>kubectl rollout undo</code> is another rolling update in reverse. Safe, but <em>gradual</em> — minutes, not the seconds blue-green gives you. That difference is the entire reason the other strategies exist." });
         f.push({

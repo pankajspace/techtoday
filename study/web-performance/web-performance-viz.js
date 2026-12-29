@@ -162,7 +162,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     const y = 12 + i * 36;
                     const w = Math.max(3, (b.v / max) * 330);
                     s += capHTML(left - 8, y + 14, b.label, "end");
-                    s += `<rect x="${left}" y="${y}" width="${w.toFixed(1)}" height="24" rx="5" class="n-${b.st || "idle"}" stroke-width="2"/>`;
+                    s += `<rect x="${left}" y="${y}" width="${w.toFixed(1)}" height="24" rx="5" class="n-${b.st && b.st !== "ghost" ? b.st : "idle"}" stroke-width="2"${b.st === "ghost" ? ' opacity="0.45"' : ""}/>`;
                     s += capHTML(left + w + 8, y + 14, `${b.v.toLocaleString("en-US")}${unit}`, "start");
                 });
                 return svgHTML(left + 440, 18 + bs.length * 36, s);
@@ -176,7 +176,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const data = toks.split(";").map((r, y) => r.split(",").map((c, x) => {
                 const [text, s] = mark(c.trim());
                 if (y === 0) marks[`${y},${x}`] = "is-head";
-                else if (s && s !== "ghost") marks[`${y},${x}`] = `is-${s === "out" ? "cmp" : s}`;
+                else if (s && s !== "ghost") marks[`${y},${x}`] = `is-${s}`;
                 return sp(text);
             }));
             return dataGridHTML(data, marks);
@@ -2214,12 +2214,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     ], "check|counts|missing");
 
     bars("q-inp-per-route", "INP by route (ms)", [
-        "/home=80* :: On `/home` the slowest click takes 80 ms.",
-        "/home=410! :: Then a slow key on `/search`. With the classic way it is added to `/home`.",
-        "/home=410! :: The team looks for hours at `/home` and finds nothing.",
-        "/home=80+ /search=410! :: With one value per route the slow one is easy to see.",
-        "/home=80+ /search=410! /item=120+ :: `/item` is fine too.",
-        "/home=80+ /search=410! /item=120+ :: !!A number is only useful if it stands next to the right address.",
+        "/home=60* :: One value for the whole visit. `/home` is loaded, and the first click takes `60 ms`.",
+        "/home=80* :: A second click takes `80 ms`. The slowest so far is `80 ms`.",
+        "/home=90* :: A soft navigation to `/search`. A key takes `90 ms`, but the browser still counts it for `/home`.",
+        "/home=410! :: The next key takes `410 ms`. The report says `/home` is slow, and the team searches in the wrong place.",
+        "/home=80+ :: Now with one value per page. At the soft navigation, `/home` is closed with its own `80 ms`.",
+        "/home=80+ /search=90* :: `/search` starts a new value. The first key takes `90 ms`.",
+        "/home=80+ /search=410! :: The slow key takes `410 ms` and lands on `/search`, where it happened.",
+        "/home=80+ /search=410! /item=120* :: The next soft navigation closes `/search`. On `/item` a click takes `120 ms`.",
+        "old_report_/home=410! /home=80+ /search=410! /item=120+ :: !!The same clicks, two reports. A number is only useful if it stands next to the right address.",
     ], "now|good|slow", " ms");
 
     bars("q-spa-mpa", "Waiting time for the whole visit (s)", [
@@ -2592,7 +2595,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "piece,network,buffer,quality; 2,8 Mbit/s,8 s+,1080p+; 3,8 Mbit/s,14 s+,1080p+ :: It stays like this, and the buffer grows.",
         "piece,network,buffer,quality; 3,8 Mbit/s,14 s+,1080p+; 4,2 Mbit/s!,10 s+,480p* :: A tunnel: 2 Mbit/s. Only 480p fits. The buffer bridges the change.",
         "piece,network,buffer,quality; 4,2 Mbit/s!,10 s+,480p; 5,2 Mbit/s!,3 s!,480p* :: The buffer is nearly empty: safety first.",
-        "piece,network,buffer,quality; 1,4,0,480p; 2,8,8,1080p+; 3,8,14,1080p+; 4,2!,10,480p; 5,2!,3!,480p :: !!Small pieces make the change possible. A blurred minute is better than a pause.",
+        "piece,network,buffer,quality; 1,4 Mbit/s,0 s,480p; 2,8 Mbit/s,8 s,1080p+; 3,8 Mbit/s,14 s,1080p+; 4,2 Mbit/s!,10 s,480p; 5,2 Mbit/s!,3 s!,480p :: !!Small pieces make the change possible. A blurred minute is better than a pause.",
     ], "decision|good|bad");
 
     bars("q-quality-knee", "Visible gain per extra KB", [
@@ -2633,31 +2636,31 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "goal=5000 budget_KB=567+ :: !!A budget is no matter of taste. It follows from the goal and the device.",
     ], "subtract|left", "");
 
-    time("q-backoff", "The network is gone for 3 seconds", {
+    rows("q-backoff", "The network is gone for 20 seconds", {
         wild: ["at once, again and again", [
-            "network: fine=0-0~ | attempts: =0-0~ | server: fine=0-0~ :: The visitor presses \"Save\". The app retries at once whenever it fails.",
-            "network: gone=0-3! | attempts: =0-0~ :: The network disappears for `3 s`.",
-            "network: gone=0-3! | attempts: =0-0.1! =0.1-0.2! =0.2-0.3! :: An attempt every `100 ms`. Each one fails.",
-            "network: gone=0-3! | attempts: 10_per_second=0-1! :: After `1 s`: `10` attempts, `0` successes.",
-            "network: gone=0-3! | attempts: 10_per_second=0-3! :: After `3 s`: `30` attempts for nothing. The radio of the phone was busy all the time.",
-            "network: gone=0-3! back=3-5+ | attempts: 10_per_second=0-3! wave=3-3.6? :: The network comes back.",
-            "network: gone=0-3! back=3-5+ | attempts: 10_per_second=0-3! wave=3-3.6! | server: many_visitors_at_once=3-3.6! :: All visitors were hammering in the same way, so they all hit the server in the same moment.",
-            "network: gone=0-3! back=3-5+ | attempts: 10_per_second=0-3! wave=3-3.6! | server: many_visitors_at_once=3-3.6! overloaded=3.6-5! :: The server is weak just now, and the wave knocks it over. Then the retries start again.",
-            "network: gone=0-3! back=3-5+ | attempts: 10_per_second=0-3! wave=3-3.6! | server: many_visitors_at_once=3-3.6! overloaded=3.6-5! :: !!Impatience makes a small failure large.",
+            "clock: 0_s | network: fine+ | attempts: | server: fine+ :: The visitor presses \"Save\". The app retries at once whenever it fails.",
+            "clock: 0.1_s | network: gone! | attempts: 1! | server: not_reached? :: The network disappears. The first attempt fails.",
+            "clock: 0.3_s | network: gone! | attempts: 1! 2! 3! | server: not_reached? :: An attempt every `100 ms`. Each one fails.",
+            "clock: 1_s | network: gone! | attempts: 10_failed! | server: not_reached? :: After `1 s`: `10` attempts, `0` successes.",
+            "clock: 20_s | network: gone! | attempts: 200_failed! | server: not_reached? :: After `20 s`: `200` attempts for nothing. The radio of the phone was busy all the time.",
+            "clock: 20_s | network: back+ | attempts: 200_failed! wave* | server: all_visitors_at_once? :: The network comes back. All visitors were hammering in the same way, so they all hit the server in the same moment.",
+            "clock: 20.5_s | network: back+ | attempts: 200_failed! wave! | server: overloaded! :: The server is weak just now, and the wave knocks it over.",
+            "clock: later | tab: closed? | order: lost! | server: overloaded! :: The visitor gives up and closes the tab. The order was only in memory, so it is gone.",
+            "attempts: 200! | order: lost! | server: overloaded! :: !!Impatience makes a small failure large.",
         ]],
         calm: ["growing pauses", [
-            "network: fine=0-0~ | attempts: =0-0~ | order: =0-0~ :: Before sending, the app creates one key for this order, `order-7f3a`.",
-            "network: gone=0-3! | attempts: 1=0-0.1* :: Attempt 1 fails. Each attempt has a time limit, so it can never hang for ever.",
-            "network: gone=0-3! | attempts: 1=0-0.1! pause=0.1-0.6? :: Wait `0.5 s` before trying again.",
-            "network: gone=0-3! | attempts: 1=0-0.1! pause=0.1-0.6 2=0.6-0.7* :: Attempt 2 fails too.",
-            "network: gone=0-3! | attempts: 1=0-0.1! =0.6-0.7! pause=0.7-1.7? :: The pause doubles to `1 s`. A little randomness (jitter) keeps visitors from retrying in step.",
-            "network: gone=0-3! | attempts: 1=0-0.1! =0.6-0.7! 3=1.7-1.8* pause=1.8-3.8? :: Attempt 3 fails. Now wait `2 s`.",
-            "network: gone=0-3! back=3-5+ | attempts: 1=0-0.1! =0.6-0.7! =1.7-1.8! pause=1.8-3.8 4=3.8-3.9* :: The network is back at `3 s`. Attempt 4 at `3.8 s` succeeds.",
-            "network: gone=0-3! back=3-5+ | attempts: 1=0-0.1! =0.6-0.7! =1.7-1.8! 4=3.8-3.9+ | order: same_key_each_time=0-3.9+ :: Perhaps an earlier attempt did arrive and only the answer was lost. Same key, so the server keeps `1` order.",
-            "network: gone=0-3! back=3-5+ | attempts: 1=0-0.1! =0.6-0.7! =1.7-1.8! 4=3.8-3.9+ | order: same_key_each_time=0-3.9+ :: And if all tries fail, save the order on the device and send it later. Nothing is lost.",
-            "network: gone=0-3! back=3-5+ | attempts: 1=0-0.1! =0.6-0.7! =1.7-1.8! 4=3.8-3.9+ | order: same_key_each_time=0-3.9+ :: !!Four calm attempts instead of thirty. Time limit, growing pause, chance, same key.",
+            "clock: 0_s | network: fine+ | key: order-7f3a* | attempts: | next: :: Before sending, the app creates one key for this order, `order-7f3a`.",
+            "clock: 0_s | network: gone! | key: order-7f3a | attempts: 1! | next: wait_0.5_s? :: Attempt 1 fails. Each attempt has a time limit, so it can never hang for ever.",
+            "clock: 0.5_s | network: gone! | key: order-7f3a | attempts: 1! 2! | next: wait_1_s? :: Attempt 2 fails too. The pause doubles. A little randomness (jitter) keeps visitors from retrying in step.",
+            "clock: 1.5_s | network: gone! | key: order-7f3a | attempts: 1! 2! 3! | next: wait_2_s? :: Attempt 3 fails. Now wait up to `2 s`.",
+            "clock: 3.5_s | network: gone! | key: order-7f3a | attempts: 1! 2! 3! 4! | next: wait_4_s? :: Attempt 4 fails. Now wait up to `4 s`.",
+            "clock: 7.5_s | network: gone! | key: order-7f3a | attempts: 1! 2! 3! 4! 5! | next: stop? :: Attempt 5 was the last one. The app stops hammering.",
+            "clock: 7.5_s | network: gone! | on_device: order-7f3a+ | screen: will_be_sent_later? :: The order is saved on the device with its key. Even closing the tab loses nothing.",
+            "clock: 20_s | network: back+ | on_device: order-7f3a | send: order-7f3a* :: The network is back. The saved order is sent with the same key.",
+            "clock: 20_s | network: back+ | server: order-7f3a+ | orders: exactly_1+ :: Perhaps an earlier attempt did arrive and only the answer was lost. Same key, so the server keeps `1` order.",
+            "attempts: 5_+_1_later+ | orders: exactly_1+ | lost: nothing+ :: !!A few calm attempts instead of two hundred. Time limit, growing pause, chance, same key, saved on the device.",
         ]],
-    }, "now|works|fails|waiting", " s");
+    }, "now|works|fails|waiting");
 
     flow("wp-budget-nets", "Three nets for one change", "c:Change@0,0.8 s:Size_check@1.3,0.8 l:Lighthouse@2.65,0.8 p:Production@4,0.8 f:Field_alarm@5.35,0.8", "c>s s>l l>p p>f", [
         "c* s l p f c=new_library :: Somebody adds a library.",
@@ -2947,26 +2950,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     time("q-answer-race", "Two questions on their way", {
         naive: ["show what arrives", [
-            "sho: =0-0~ | shoe: =0-0~ | list: empty=0-600? :: Every new letter sends a search. The code shows each answer as soon as it arrives.",
-            "sho: =0-100* | list: empty=0-100? :: The visitor has typed `sho`. This search has many results and will take `400 ms`.",
-            "sho: =0-100 | shoe: =100-120* | list: empty=0-120? :: After `100 ms` comes one more letter. A second request, `shoe`, starts.",
-            "sho: =0-180? | shoe: =100-180* | list: empty=0-180? :: Two questions are now on their way. `shoe` has fewer results and needs only `80 ms`.",
-            "sho: =0-180? | shoe: =100-180+ | list: empty=0-180 shoe=180-250+ :: `shoe` answers first, at `180 ms`. The list is right, for the moment.",
-            "sho: =0-400* | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ :: At `400 ms` the old answer for `sho` arrives.",
-            "sho: =0-400! | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ sho=400-600! :: The code takes it like any answer and writes `list = results for \"sho\"`.",
-            "sho: =0-400! | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ sho=400-600! :: The field says `shoe`, the list shows `sho`. On a fast network this bug hardly ever shows.",
-            "sho: =0-400! | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ sho=400-600! :: !!The last answer has won, not the last question.",
+            "field: =0-0~ | sho: =0-0~ | shoe: =0-0~ | list: empty=0-600? :: Every new letter sends a search. The code shows each answer as soon as it arrives.",
+            "field: sho=0-100* | sho: =0-100* | list: empty=0-100? :: The visitor has typed `sho`. This search has many results and will take `400 ms`.",
+            "field: sho=0-100 shoe=100-120* | sho: =0-120 | shoe: =100-120* | list: empty=0-120? :: After `100 ms` comes one more letter. A second request, `shoe`, starts.",
+            "field: sho=0-100 shoe=100-180 | sho: =0-180? | shoe: =100-180* | list: empty=0-180? :: Two questions are now on their way. `shoe` has fewer results and needs only `80 ms`.",
+            "field: sho=0-100 shoe=100-250 | sho: =0-250? | shoe: =100-180+ | list: empty=0-180 shoe=180-250+ :: `shoe` answers first, at `180 ms`. The list is right, for the moment.",
+            "field: sho=0-100 shoe=100-400 | sho: =0-400* | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ | ^old_answer_arrives=400 :: At `400 ms` the old answer for `sho` arrives.",
+            "field: sho=0-100 shoe=100-600 | sho: =0-400! | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ sho=400-600! :: The code takes it like any answer and writes `list = results for \"sho\"`.",
+            "field: sho=0-100 shoe=100-600! | sho: =0-400! | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ sho=400-600! :: The field says `shoe`, the list shows `sho`. On a fast network this bug hardly ever shows.",
+            "field: sho=0-100 shoe=100-600? | sho: =0-400! | shoe: =100-180+ | list: empty=0-180 shoe=180-400+ sho=400-600! | ^last_answer=400 :: !!The last answer has won, not the last question.",
         ]],
         abort: ["cancel the old one", [
-            "sho: =0-0~ | shoe: =0-0~ | list: empty=0-600? :: The same two searches, but the code keeps one `AbortController` for the current question.",
-            "sho: =0-100* | list: empty=0-100? :: `sho` is sent with `signal: controller.signal`.",
-            "sho: =0-100? | list: empty=0-100? | controller: abort_old=100-110* :: The new letter arrives. First the code calls `controller?.abort()`.",
-            "sho: =0-100! | list: empty=0-100? | controller: abort_old=100-110+ :: The browser closes the old request, and the server may stop its work.",
-            "sho: =0-100! | shoe: =100-120* | list: empty=0-120? | controller: abort_old=100-110+ :: A new controller is created, and `shoe` is sent with its signal.",
-            "sho: =0-100! | shoe: =100-180* | list: empty=0-180? | controller: abort_old=100-110+ :: The old `fetch` rejects with `AbortError`. That was on purpose, so there is nothing to report.",
-            "sho: =0-100! | shoe: =100-180+ | list: empty=0-180 shoe=180-600+ :: `shoe` answers at `180 ms`, and the list shows its results.",
-            "sho: =0-100! | shoe: =100-180+ | list: empty=0-180 shoe=180-600+ | ^old_answer_would_be=400 :: At `400 ms`, where the old answer used to land, nothing happens.",
-            "sho: =0-100! | shoe: =100-180+ | list: empty=0-180 shoe=180-600+ | ^old_answer_would_be=400 :: !!One controller for the current question. Old answers cannot do any harm.",
+            "field: =0-0~ | sho: =0-0~ | shoe: =0-0~ | list: empty=0-600? :: The same two searches, but the code keeps one `AbortController` for the current question.",
+            "field: sho=0-100* | sho: =0-100* | list: empty=0-100? :: `sho` is sent with `signal: controller.signal`.",
+            "field: sho=0-100 shoe=100-110* | sho: =0-100? | list: empty=0-110? | controller: abort_old=100-110* :: The new letter arrives. First the code calls `controller?.abort()`.",
+            "field: sho=0-100 shoe=100-110 | sho: =0-100! | list: empty=0-110? | controller: abort_old=100-110+ :: The browser closes the old request, and the server may stop its work.",
+            "field: sho=0-100 shoe=100-120 | sho: =0-100! | shoe: =100-120* | list: empty=0-120? | controller: abort_old=100-110+ :: A new controller is created, and `shoe` is sent with its signal.",
+            "field: sho=0-100 shoe=100-180 | sho: =0-100! | shoe: =100-180* | list: empty=0-180? | controller: abort_old=100-110+ :: The old `fetch` rejects with `AbortError`. That was on purpose, so there is nothing to report.",
+            "field: sho=0-100 shoe=100-250 | sho: =0-100! | shoe: =100-180+ | list: empty=0-180 shoe=180-250+ | controller: abort_old=100-110+ :: `shoe` answers at `180 ms`, and the list shows its results.",
+            "field: sho=0-100 shoe=100-600+ | sho: =0-100! | shoe: =100-180+ | list: empty=0-180 shoe=180-390+ =390-600+ | controller: abort_old=100-110+ | ^old_answer_would_be=400 :: !!At `400 ms`, where the old answer used to land, nothing happens. One controller for the current question, and old answers cannot do any harm.",
         ]],
     }, "on the way|right|old|waiting");
 

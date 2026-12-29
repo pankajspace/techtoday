@@ -801,7 +801,7 @@ print(f&quot;vpn={hex(vpn)} offset={hex(offset)}&quot;)   # vpn=0x12 offset=0x34
 <li><strong>mmap&#x27;d files</strong> — File contents appear as memory. Reads fault the data in; the page cache and your address space are the same pages.</li>
 <li><strong>And the error case</strong> — No mapping at all → <code>SIGSEGV</code>. Same mechanism, different verdict.</li>
 </ol>
-<div class="cs-diagram" data-cs-diagram="page-fault-outcomes"></div>
+<div class="cs-diagram" data-cs-diagram="page-fault-four-verdicts"></div>
 <div class="viz" data-viz="copy-on-write"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; zero external fragmentation and instant <code>fork()</code></b> Any free physical frame fits any virtual page, and Copy-on-Write lets processes share gigabytes until written.</li>
@@ -1346,7 +1346,7 @@ printf &quot;a\nb\nc\n&quot; | wc -l
 <div class="viz" data-viz="inode"></div>
 <div class="callout callout-key"><p>The inode holds everything about a file <em>except its name</em>. A directory is simply a file whose contents are <code>(name → inode number)</code> pairs. That one design decision explains hard links, why renaming within a file system is instant regardless of file size, and why deleting an open file frees nothing until the last descriptor closes.</p></div>
 <h3 id="the-descriptor-chain">What a file descriptor really is<a class="headerlink" href="#the-descriptor-chain" title="Permanent link">#</a></h3>
-<div class="cs-diagram" data-cs-diagram="fd-open-file-inode"></div>
+<div class="cs-diagram" data-cs-diagram="fd-dup-vs-second-open"></div>
 <p>Three levels, and each one explains a behaviour. <code>dup2</code> makes two descriptors share an <em>open file entry</em>, so they share the offset. Two separate <code>open()</code> calls make two entries with independent offsets pointing at the same inode. And the inode&#x27;s link count plus open-reference count decides when the blocks are freed.</p>
 <pre><code data-lang="python">
 import os, tempfile
@@ -4959,8 +4959,8 @@ console.log(&quot;max file:&quot;, (maxBlocks * BLOCK / 1024 ** 4).toFixed(2), &
 <li><strong>ordered (default)</strong> — Only metadata is journalled, but data is forced to disk <em>before</em> the metadata that references it. You never see another file&#x27;s old bytes.</li>
 <li><strong>writeback</strong> — Metadata journalled, data unordered. Fast, and after a crash a file can contain stale data from whoever owned that block previously.</li>
 <li><strong>Copy-on-write</strong> — ZFS and btrfs never overwrite: they write new blocks and atomically swap the root pointer. No journal at all, plus free snapshots — at the cost of fragmentation over time.</li>
-<div class="cs-diagram" data-cs-diagram="journal-commit-point"></div>
 </ul>
+<div class="cs-diagram" data-cs-diagram="journal-commit-point"></div>
 <h3 id="40-2-fsync-is-the-only-durability-promise">40.2 <code>fsync</code> is the only durability promise<a class="headerlink" href="#40-2-fsync-is-the-only-durability-promise" title="Permanent link">#</a></h3>
 <p><code>write()</code> returning means the bytes are in the page cache. Nothing more. Until <code>fsync</code> returns, a power cut loses them. And <code>fsync</code> on the file is not enough when you created or renamed it — the <em>directory entry</em> needs its own <code>fsync</code>, which is the step almost everyone omits.</p>
 <div class="callout callout-warn"><p>It gets worse: on Linux, if <code>fsync</code> fails, the dirty pages may be marked clean and dropped, so <strong>retrying <code>fsync</code> can return success while your data is gone</strong>. This is the &quot;fsyncgate&quot; that led PostgreSQL to panic and recover from the WAL rather than retry. The lesson for application code: treat a failed <code>fsync</code> as an unrecoverable error for that file, not something to retry.</p></div>

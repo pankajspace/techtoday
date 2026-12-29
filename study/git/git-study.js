@@ -369,7 +369,7 @@ const VIZ = {};
 /* ---- render helpers ---- */
 
 const cellsHTML = (arr, marks = {}, tags = {}) =>
-    `<div class="cells">${arr
+    `<div class="cells" style="padding-top:12px">${arr
         .map((value, i) => {
             const cls = marks[i] ? ` ${marks[i]}` : "";
             const tag = tags[i] ? `<span class="cell-tag">${tags[i]}</span>` : "";
@@ -1865,7 +1865,7 @@ VIZ["stash-flow"] = {
 
 VIZ["reflog-rescue"] = {
     title: "reflog: the undo history Git keeps for you",
-    legend: [["lg-act", "HEAD now"], ["lg-out", "unreachable"], ["lg-done", "recovered"], ["lg-idle", "existing"]],
+    legend: [["lg-act", "in focus"], ["lg-out", "unreachable"], ["lg-done", "recovered"], ["lg-idle", "existing"]],
     build() {
         const frames = [];
         const W = 660;
@@ -2025,12 +2025,18 @@ VIZ["bisect"] = {
         push({}, {}, "Sixteen commits since the last release, and the test suite passes on <code>c1</code> but fails on <code>c16</code>. Somewhere in between, something broke.");
         push({ 0: "is-done", 15: "is-out" }, { 0: "good", 15: "bad" }, "<code>git bisect start; git bisect good c1; git bisect bad c16</code>. Two known points define the search window.");
         push({ 0: "is-done", 15: "is-out", 7: "is-active" }, { 0: "good", 15: "bad", 7: "test" }, "Git checks out the middle commit, <code>c8</code>, and hands your working tree to you. One test now eliminates half the range.");
-        push({ 0: "is-done", 7: "is-done", 15: "is-out" }, { 7: "good", 15: "bad" }, "It passes, so you run <code>git bisect good</code>. Everything up to <code>c8</code> is cleared: seven of the fifteen unknown commits are gone in one step.");
-        push({ 7: "is-done", 15: "is-out", 11: "is-active" }, { 7: "good", 15: "bad", 11: "test" }, "Git jumps to <code>c12</code>. Note it never asks about commits it has already ruled out.");
-        push({ 7: "is-done", 11: "is-out", 15: "is-out" }, { 7: "good", 11: "bad" }, "It fails: <code>git bisect bad</code>. The window is now <code>c9</code>&ndash;<code>c12</code>.");
-        push({ 7: "is-done", 9: "is-active", 11: "is-out" }, { 9: "test", 11: "bad" }, "Next is <code>c10</code>, which passes, and then <code>c11</code>, which fails. Four tests were enough for fifteen unknown commits. Ten thousand commits need about fourteen.");
-        push({ 10: "is-out" }, { 10: "first bad" }, "<code>c11 is the first bad commit</code>. Git prints the full commit &mdash; author, message, diff &mdash; and <code>git bisect reset</code> returns you to where you started.");
-        push({ 10: "is-out" }, { 10: "first bad" }, "<b>Conclusion.</b> Each test halves the range, and <code>git bisect run ./test.sh</code> does it alone. Exit 0 means good, <b>125 means skip</b> (use it when a commit does not build), and 1&ndash;127 means bad.");
+        /* Cells ruled out by a test are dimmed, so the range visibly halves. */
+        const dim = (from, to) => Object.fromEntries(Array.from({ length: to - from + 1 }, (_, i) => [from + i, "is-dim"]));
+        const after8 = { ...dim(0, 6), 7: "is-done" };
+        push({ ...after8, 15: "is-out" }, { 7: "good", 15: "bad" }, "It passes, so you run <code>git bisect good</code>. Everything up to <code>c8</code> is cleared: seven of the fifteen suspects (<code>c2</code>&ndash;<code>c16</code>) are gone in one step.");
+        push({ ...after8, 15: "is-out", 11: "is-active" }, { 7: "good", 15: "bad", 11: "test" }, "Git jumps to <code>c12</code>. Note it never asks about commits it has already ruled out.");
+        const after12 = { ...after8, ...dim(12, 15), 11: "is-out" };
+        push(after12, { 7: "good", 11: "bad" }, "It fails: <code>git bisect bad</code>. The window is now <code>c9</code>&ndash;<code>c12</code>.");
+        push({ ...after12, 9: "is-active" }, { 7: "good", 9: "test", 11: "bad" }, "Git checks out <code>c10</code>, the middle of what is left.");
+        push({ ...after12, ...dim(0, 8), 9: "is-done", 10: "is-active" }, { 9: "good", 10: "test", 11: "bad" }, "<code>c10</code> passes, so only <code>c11</code> and <code>c12</code> are still suspects. Git checks out <code>c11</code>.");
+        const found = { ...dim(0, 15), 9: "is-done", 10: "is-out" };
+        push(found, { 9: "good", 10: "first bad" }, "<code>c11</code> fails, so Git prints <code>c11 is the first bad commit</code> with its author, message and diff. <code>git bisect reset</code> returns you to where you started.");
+        push({ ...found, ...dim(0, 9), 10: "is-out" }, { 10: "first bad" }, "<b>Conclusion.</b> Four tests were enough for sixteen commits, and ten thousand need about fourteen. <code>git bisect run ./test.sh</code> does it alone: exit 0 is good, <b>125 is skip</b>, other codes from 1 to 127 are bad.");
         return frames;
     },
 };
@@ -2119,20 +2125,26 @@ VIZ["packfile"] = {
                 note,
             });
 
-        const loose4 = [
-            { text: "3b18e51 blob 14 KB" },
-            { text: "802992c blob 14 KB" },
-            { text: "a042389 blob 14 KB" },
-            { text: "83d44d3 tree" },
-        ];
+        const act = (items) => items.map((o) => ({ ...o, cls: "is-act" }));
+        const v1 = { text: "blob v1 1127304, 14 KB" };
+        const later = [2, 3, 4, 5].map((n) => ({ text: `blob v${n}, about 14 KB` }));
+        const meta = (n) => [{ text: `${n} tree${n > 1 ? "s" : ""}` }, { text: `${n} commit${n > 1 ? "s" : ""}` }];
+        const zipped = [1, 2, 3, 4, 5].map((n) => ({ text: `blob v${n}, ~6.5 KB zlib` }));
+        const full = { text: "1127304 full, 6,473 B", cls: "is-done" };
+        const rest = { text: "5 trees + 5 commits", cls: "is-done" };
+        const deltas = ["ad5dee7", "8f08ddd", "a9fc4b8", "54a4fc5"].map((id) => ({ text: `${id} delta, 19 B`, cls: "is-cmp" }));
+        const idx = (cls) => ({ text: ".idx: ad5dee7 → offset 7176", cls });
 
-        push(loose4, [], "Each commit stores a <em>complete</em> snapshot, so editing one line of a 14&nbsp;KB file writes another whole 14&nbsp;KB blob. Naively that is ruinous.");
-        push(loose4, [], "First saving grace: every loose object is zlib-compressed on the way to disk. Text typically shrinks by two thirds before anything clever happens.");
-        push(loose4.map((o) => ({ ...o, cls: "is-act" })), [], "<code>git gc</code> &mdash; run automatically after enough loose objects accumulate &mdash; collects them into a single packfile.");
-        push([], [{ text: "pack-a1b2 (4 objects)", cls: "is-done" }, { text: "3b18e51 full", cls: "is-done" }, { text: "802992c delta", cls: "is-cmp" }, { text: "a042389 delta", cls: "is-cmp" }, { text: "83d44d3 tree", cls: "is-done" }], "Inside the pack, similar objects are stored as <b>deltas</b> against each other: one full copy plus tiny difference records.");
-        push([], [{ text: "pack-a1b2.pack", cls: "is-done" }, { text: "pack-a1b2.idx", cls: "is-done" }], "A sibling <code>.idx</code> file maps each object id to an offset, so Git finds an object with a short binary search and does not have to read the pack from the start.");
-        push([], [{ text: "pack-a1b2.pack", cls: "is-done" }, { text: "pack-a1b2.idx", cls: "is-done" }], "Crucially the delta pairing is chosen by <em>similarity and size</em>, not by commit order. The full copy is usually the newest version, because files tend to grow.");
-        push([{ text: "new commits", cls: "is-act" }], [{ text: "pack-a1b2.pack", cls: "is-done" }], "<b>Conclusion.</b> Snapshots in the model, deltas on disk. New work lands loose again and is repacked later. <code>git count-objects -vH</code> shows the split; <code>git gc --aggressive</code> repacks from scratch and is rarely worth the time.");
+        push([v1, ...meta(1)], [], "First commit of a 14&nbsp;KB file. Git writes three <b>loose objects</b>, one file each: a blob, a tree and a commit.");
+        push([v1, { text: "blob v2, about 14 KB", cls: "is-act" }, ...meta(2)], [], "The second commit changes the file a little. Git stores a <em>complete</em> new blob, not a diff.");
+        push([v1, ...later, ...meta(5)], [], "After five commits there are <code>15</code> loose objects: 5 blobs, 5 trees and 5 commits.");
+        push([...zipped, ...meta(5)], [], "Each loose object is zlib-compressed on its own, but the five blobs still repeat almost the same text. <code>git count-objects -v</code> reports <code>size: 80</code> KiB.");
+        push(act([...zipped, ...meta(5)]), [], "Now you run <code>git gc</code>. It gathers all <code>15</code> objects and compares similar ones with each other.");
+        push(act(zipped.slice(1)), [full, rest], "The largest blob is stored in full. In this test the file got <em>shorter</em> with each commit, so that is the oldest one, <code>1127304</code>: 6,473 bytes.");
+        push([], [full, ...deltas, rest], "The other four blobs become <b>deltas</b> against it, <code>19</code> bytes each in the pack. The loose files are removed: <code>in-pack: 15</code>, <code>size-pack: 8</code> KiB.");
+        push([], [full, ...deltas, rest, idx("is-act")], "Next to the <code>.pack</code> file Git writes an <code>.idx</code> file. It maps each object id to an offset, so Git does not read the pack from the start.");
+        push([], [full, { ...deltas[0], cls: "is-act" }, ...deltas.slice(1), rest, idx("is-act")], "To read <code>ad5dee7</code>, Git looks up offset <code>7176</code>, reads the delta and applies it to <code>1127304</code>. You get the whole file back.");
+        push([{ text: "new blob, tree, commit", cls: "is-act" }], [full, ...deltas, rest, idx("is-done")], "<b>Conclusion.</b> Snapshots in the model, deltas on disk. New work lands loose again and is packed later. <code>git count-objects -vH</code> shows both.");
         return frames;
     },
 };

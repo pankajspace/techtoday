@@ -1872,6 +1872,8 @@ A plain filter such as `{ author: "Dick" }` asks for equality. For everything el
 4. **`$elemMatch` ties conditions to the same element.** Without it, two different elements may each fulfil one condition.
 5. **Update operators change only what you name.** `$set` leaves all other fields alone.
 
+> **Diagram:** `elemmatch-same-element` — `$elemMatch`: one element must pass both tests. Scores: math 40, art 95. Separate conditions: element 0 gives "math", element 1 gives "> 90" → found, which is wrong. With `$elemMatch`: no single element passes both → not found.
+
 ```javascript
 import { freshDb } from "./lab.js";
 const books = (await freshDb()).collection("books");
@@ -1919,8 +1921,6 @@ console.log(await books.findOne());
 1. **`findOneAndUpdate`** changes a document and gives it back in one step. Add `returnDocument: "after"` to see the new version.
 2. **`upsert: true`** creates the document if nothing matches. Good for counters and settings.
 3. **`$setOnInsert`** sets fields only when the document is created.
-
-> **Diagram:** `elemmatch-same-element` — `$elemMatch`: one element must pass both tests. Scores: math 40, art 95. Separate conditions: element 0 gives "math", element 1 gives "> 90" → found, which is wrong. With `$elemMatch`: no single element passes both → not found.
 
 > **Analogy** 🎬
 >
@@ -11835,13 +11835,7 @@ Good developers do not remember more code. They have better pictures. For each k
 
 Draw it for every feature. *Invariant: the server trusts nothing that comes from the left.*
 
-```text
-   Browser              Server               Database
-  +--------+   JSON   +--------+   BSON    +--------+
-  | state  | -------> | rules  | --------> | truth  |
-  | (copy) | <------- |        | <-------- |        |
-  +--------+          +--------+           +--------+
-```
+> **Diagram:** `three-boxes` — Three boxes: the server trusts nothing from the left. Browser (a copy) sends JSON → server (rules) → BSON → database (truth); `{ stars: 99 }` gets 400 and nothing is stored.
 
 #### Picture 2: The Line of Functions
 

@@ -2636,13 +2636,13 @@ for (const useCounter of [useUnstable, useStable]) {
 5. **`useReducer(reducer, initial)`** returns `[state, dispatch]`. `dispatch({ type: "added" })` describes what happened.
 6. **Reducers are pure.** They calculate the next state and do nothing else: no requests, no changes to the old state.
 
+> **Diagram:** `context-skips-levels` — Context: The Value "dark" Reaches Button Without Props. Props: `App` → `Page` → `Sidebar` → `Button`, each passes `theme` on. Context: `<ThemeContext value="dark">` → `Button` reads it with `useContext`, `Page` and `Sidebar` get no prop.
+
 #### useState or useReducer?
 
 - One or two independent values: `useState`.
 - Many handlers change the same state, or the next state follows rules: `useReducer`.
 - You want to test the logic without a screen: `useReducer`.
-
-> **Diagram:** `context-skips-levels` — Context: The Value "dark" Reaches Button Without Props. Props: `App` → `Page` → `Sidebar` → `Button`, each passes `theme` on. Context: `<ThemeContext value="dark">` → `Button` reads it with `useContext`, `Page` and `Sidebar` get no prop.
 
 > **Analogy** 🎬
 >
@@ -2859,11 +2859,11 @@ A single-page app has one HTML file but many pages. **React Router** looks at th
 5. **`useNavigate()`** changes the page from code, for example after saving.
 6. **`path: "*"`** catches everything else: your 404 page.
 
+> **Diagram:** `nested-route-outlet` — /products/7: The Layout Stays, the Outlet Is Filled. URL → route `/` (Layout) → child `products/:id` (Product) → Product appears in `<Outlet />` with `id = "7"`.
+
 #### Where to Import From
 
 In React Router 8 everything comes from `react-router`, and `RouterProvider` for the browser comes from `react-router/dom`. The old package `react-router-dom` no longer exists in version 8, but you will still see it in many tutorials.
-
-> **Diagram:** `nested-route-outlet` — /products/7: The Layout Stays, the Outlet Is Filled. URL → route `/` (Layout) → child `products/:id` (Product) → Product appears in `<Outlet />` with `id = "7"`.
 
 > **Analogy** 🎬
 >
@@ -3068,11 +3068,11 @@ Data from a server is not like other state. You do not own it. Others can change
 5. **`useMutation({ mutationFn })`** changes data on the server.
 6. **After a change, call `invalidateQueries`.** It marks the data as old, and visible data is loaded again.
 
+> **Diagram:** `query-shared-cache` — Two Components, One Key ["user"], One Request. `Header` and `Profile` → cache entry `["user"]` → `GET /user` once. Back on the tab: show cached → load in background → update if different.
+
 #### Why Not useEffect and fetch?
 
 A correct version needs loading state, error state, protection against slow old answers, a cache, retries and refreshing. The five-line version from many tutorials has none of them ([topic 21](#21-effects-depth) shows the race).
-
-> **Diagram:** `query-shared-cache` — Two Components, One Key ["user"], One Request. `Header` and `Profile` → cache entry `["user"]` → `GET /user` once. Back on the tab: show cached → load in background → update if different.
 
 > **Analogy** 🎬
 >
@@ -4589,6 +4589,8 @@ A render is usually cheap. When it is not, you can tell React to reuse an old re
 5. **The three work only as a team.** `memo` without stable props does nothing.
 6. **The compiler needs pure components.** Code that breaks the rules of React is skipped, not optimised.
 
+> **Diagram:** `memo-prop-compare` — memo: One New Function Is Enough to Render Again. Inline arrow → `onSelect` is new → Row renders. `useCallback` or compiler → same function → Row is skipped.
+
 #### Turning the Compiler On
 
 ```javascript
@@ -4605,8 +4607,6 @@ export default defineConfig({
 In Next.js set `reactCompiler: true` in `next.config.js` and install `babel-plugin-react-compiler`. The rules from `eslint-plugin-react-hooks` tell you which components the compiler cannot handle.
 
 A second way exists since 2026: the compiler was also written in Rust, which makes the build faster. `react({ compiler: true })` switches it on in Vite after installing `oxc-transform-react`. It is still marked as experimental, so use the version above for real projects.
-
-> **Diagram:** `memo-prop-compare` — memo: One New Function Is Enough to Render Again. Inline arrow → `onSelect` is new → Row renders. `useCallback` or compiler → same function → Row is skipped.
 
 > **Analogy** 🎬
 >
@@ -7725,12 +7725,12 @@ Some lists are too long to load at once, and some change while you look at them.
 5. **Server-Sent Events** (`EventSource`) push messages from server to browser and reconnect by themselves.
 6. **WebSockets** send in both directions: chat, games, editing together.
 
+> **Diagram:** `offset-vs-cursor` — A new row arrives — offset repeats C, the cursor does not. page 1 is E D C → F arrives on top → offset 3 returns C B A (C twice) → after "C" returns B A.
+
 #### How to Feed Live Messages into the Cache
 
 - **Message contains the data?** `setQueryData` writes it directly.
 - **Message says only "something changed"?** `invalidateQueries`. Simple and always right.
-
-> **Diagram:** `offset-vs-cursor` — A new row arrives — offset repeats C, the cursor does not. page 1 is E D C → F arrives on top → offset 3 returns C B A (C twice) → after "C" returns B A.
 
 > **Analogy** 🎬
 >
@@ -8155,11 +8155,11 @@ A component that you use once may look any way it likes. A component that thirty
 4. **Controlled and uncontrolled:** `value` + `onValueChange`, or just `defaultValue`. Good components support both.
 5. **Render functions:** `children` as a function. Today a custom hook is usually simpler.
 
+> **Diagram:** `pattern-openness` — Tabs three ways — who decides, the component or the caller? one component with items (caller decides content) → compound parts (order and layout) → useTabs() hook (all markup and styles).
+
 #### shadcn/ui: Copy Instead of Install
 
 shadcn/ui is not a normal library. A command copies finished components, headless parts plus Tailwind classes, into your project. From then on the code belongs to you. You may change everything, and nobody else fixes it for you.
-
-> **Diagram:** `pattern-openness` — Tabs three ways — who decides, the component or the caller? one component with items (caller decides content) → compound parts (order and layout) → useTabs() hook (all markup and styles).
 
 > **Analogy** 🎬
 >
@@ -9683,13 +9683,13 @@ The server sent HTML. It looks finished, but a click does nothing, because no Ja
 4. **Typical causes:** `new Date()`, `Math.random()`, `window` or `localStorage` while rendering, browser extensions, and invalid nesting such as `<p><div>`.
 5. **Hydration works in pieces.** Each `<Suspense>` area is hydrated on its own, and the area the user clicks on goes first.
 
+> **Diagram:** `hydration-compare` — Hydration — Same First Render Keeps the HTML, Else Rebuild. The path in words: server 5, browser 5 → equal → attach onClick, click gives 6; server 5, browser 7 → different → render again, click gives 8.
+
 #### Three Clean Ways to Show Browser-Only Values
 
 - **Accept it for one text:** `<time suppressHydrationWarning>`. Only for this element, one level deep.
 - **Two passes:** render a neutral value first and set the real one in an effect.
 - **`use(browser())` from `react-dom`** (React 19.3): the server skips this part and sends the fallback of the closest `<Suspense>`. The browser renders it.
-
-> **Diagram:** `hydration-compare` — Hydration — Same First Render Keeps the HTML, Else Rebuild. The path in words: server 5, browser 5 → equal → attach onClick, click gives 6; server 5, browser 7 → different → render again, click gives 8.
 
 > **Analogy** 🎬
 >

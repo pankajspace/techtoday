@@ -603,7 +603,7 @@
             s += panel(14, 242, 692, 106, "9 state machine: exactly one state at a time", "b");
             s += card(40, 302, 80, 30, "idle", "b", 11) + arr(122, 317, 216, 317, "a") + mid(169, 310, "submit", "a");
             s += card(220, 302, 90, 30, "saving", "a", 11) + arr(312, 309, 426, 309, "r") + mid(369, 302, "fail", "r") + arr(426, 326, 314, 326, "p") + mid(369, 341, "retry", "p", 9.4);
-            s += card(430, 302, 80, 30, "error", "r", 11) + curve("M 265 300 C 300 276, 560 276, 626 298", "g") + mid(560, 310, "ok", "g") + card(590, 302, 90, 30, "saved", "g", 11);
+            s += card(430, 302, 80, 30, "error", "r", 11) + curve("M 265 300 C 300 276, 560 276, 626 298", "g") + mid(578, 298, "ok", "g") + card(590, 302, 90, 30, "saved", "g", 11);
             return s;
         }, "Say the sentence that must stay true, then find the line of code that breaks it", "b"),
 

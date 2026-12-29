@@ -351,24 +351,26 @@
         }, "inner radius = max(0px, outer radius - padding): 20px - 12px = 8px", "g"),
 
         "line-height-inherit": diagram("A px line-height Is Inherited as px, a Number as a Factor", 312, () => {
-            const half = (x, title, k, passed, lh) => {
+            /* drawn to scale (1px = 1.3 units): grey = 36px glyph height, coloured = line box */
+            const half = (x, title, k, passed, lh, verdict) => {
                 let s = panel(x, 12, 330, 240, title, k) + mid(x + 165, 62, passed, "w", 11);
-                /* two 36px lines of an h1, drawn to scale (1px = 1.3 units) */
+                const h = lh * 1.3, g = 36 * 1.3, top = 140 - h;
                 [0, 1].forEach((i) => {
-                    const y = 82 + i * lh * 1.3;
-                    s += box(x + 40, y, 250, 36 * 1.3, k, 4, 1.4) + txt(x + 165, y + (i ? 34 : 20), `h1 line ${i + 1} (36px text)`, C.text, 11);
+                    const y = top + i * h, gy = y + (h - g) / 2;
+                    s += box(x + 30, y, 270, h, k, 2, 1.4) + box(x + 60, gy, 210, g, "s", 2, 1).replace(`fill="${C.bg}"`, 'fill="none"');
                 });
-                return s;
+                [0, 1].forEach((i) => { s += txt(x + 165, top + i * h + h / 2 + 4 + (lh < 36 ? (i ? 7 : -7) : 0), `h1 line ${i + 1} (36px text)`, C.text, 11); });
+                return s + mid(x + 165, 232, verdict, k);
             };
-            return half(20, "body: line-height 24px", "r", "h1 gets a 24px line box", 24) +
-                half(370, "body: line-height 1.5", "g", "h1 gets 36 x 1.5 = 54px", 54);
+            return half(20, "body: line-height 24px", "r", "h1 gets a 24px line box", 24, "letters are taller than the box: lines collide") +
+                half(370, "body: line-height 1.5", "g", "h1 gets 36 x 1.5 = 54px", 54, "9px of space above and below the letters");
         }, "Unitless line-height: each child multiplies the number by its own font size", "g"),
 
         "media-query-gap": diagram("At 767.6px the Old px Pair Matches Neither Query", 288, () => {
             const x = (px) => 190 + (px - 766.5) * 200;
             const row = (y, title, k) => note(20, y + 4, title, k, "start", 11);
             const band = (y, a, b, l, k) => card(x(a), y - 16, x(b) - x(a), 32, l, k, 10.6);
-            let s = row(72, "old pair", "r") + band(72, 766.5, 767, "max 767px", "b") + band(72, 768, 769, "min-width: 768px", "b") + band(72, 767, 768, "no match", "r");
+            let s = row(72, "old pair", "r") + band(72, 766.5, 767, "max 767px", "b") + band(72, 768, 769, "min-width: 768px", "b") + band(72, 767, 768, "", "r") + mid(x(767.3), 76, "no match", "r", 10.6);
             s += row(160, "range pair", "g") + band(160, 766.5, 768, "width < 48rem", "g") + band(160, 768, 769, "width >= 48rem", "b");
             s += seg(x(767.6), 34, x(767.6), 196, "a", "5 4", 2) + mid(x(767.6), 28, "window 767.6px", "a", 11);
             [767, 768].forEach((v) => { s += seg(x(v), 196, x(v), 204, "s") + mid(x(v), 218, `${v}px`); });
@@ -399,8 +401,8 @@
 
         "accname-ladder": diagram("The First Source That Exists Gives the Accessible Name", 338, () => {
             let s = mid(360, 24, "<button aria-labelledby=\"hdr action\" aria-label=\"Ignored\">×</button>", "w", 11.5);
-            [["1. aria-labelledby", "\"Billing Plan\" + \"Close\"", "g", "used"], ["2. aria-label", "\"Ignored\"", "s", "not used"],
-             ["3. <label> or alt", "none on this button", "s", "not reached"], ["4. inner text", "\"×\"", "s", "not used"], ["5. title", "none", "s", "not reached"]].forEach(([a, b, k, c], i) => {
+            [["1. aria-labelledby", "\"Billing Plan\" + \"Close\"", "g", "used"], ["2. aria-label", "\"Ignored\"", "s", "not reached"],
+             ["3. <label> or alt", "none on this button", "s", "not reached"], ["4. inner text", "\"×\"", "s", "not reached"], ["5. title", "none", "s", "not reached"]].forEach(([a, b, k, c], i) => {
                 const y = 40 + i * 42;
                 s += card(60, y, 180, 32, a, k === "g" ? "a" : "s", 11) + card(264, y, 230, 32, b, k, 11) + note(510, y + 20, c, k === "g" ? "g" : "");
             });
@@ -476,7 +478,7 @@
         "shadow-after-clip": diagram("clip-path Cuts Off a Shadow Drawn on the Same Element", 300, () => {
             const bubble = (x, y, fill, k, dash = "") => `<path d="M ${x} ${y} h 120 v 60 h -70 l -16 22 v -22 h -34 z" fill="${P[k][1]}" stroke="${P[k][0]}" stroke-width="1.8" fill-opacity="${fill}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
             const col = (x, title, k) => panel(x, 12, 222, 224, title, k);
-            let s = col(14, "box-shadow", "r") + col(249, "same element", "r") + col(484, "wrapper + child", "g");
+            let s = col(14, "box-shadow + ::after tail", "r") + col(249, "same element", "r") + col(484, "wrapper + child", "g");
             s += box(78, 72, 120, 82, "s", 3) + bubble(66, 60, 1, "b") + mid(125, 180, "shadow = border box,", "r") + mid(125, 196, "a plain rectangle", "r");
             s += bubble(312, 72, 1, "s", "4 4") + bubble(300, 60, 1, "b") + mid(360, 180, "filter draws shadow,", "w") + mid(360, 196, "then clip-path cuts it off", "r") + mid(360, 214, "dashed = lost shadow");
             s += bubble(547, 72, 1, "g") + bubble(535, 60, 1, "b") + mid(595, 180, "parent: drop-shadow()", "p") + mid(595, 196, "child: clip-path", "a") + mid(595, 214, "shadow follows the shape", "g");
@@ -499,8 +501,8 @@
             let s = note(20, 24, "contrast on a #0f172a card", "", "start", 11) + note(20, 50, "hsl(H 100% 50%)", "r", "start", 11);
             s += row(60, "yellow  H=60", 16.6, "a", "16.6 : 1 glares") + row(86, "blue    H=240", 2.08, "r", "2.08 : 1 fails");
             s += note(20, 132, "oklch(0.76 0.14 H)", "g", "start", 11);
-            [["amber   H=85", 8.81], ["emerald H=155", 8.25], ["blue    H=250", 8.25], ["violet  H=305", 7.92]].forEach(([l, v], i) => { s += row(142 + i * 26, l, v, "g", `${v} : 1`); });
-            return s + seg(x0 + 4.5 * sc, 44, x0 + 4.5 * sc, 248, "p", "4 4") + note(x0 + 4.5 * sc + 6, 50, "4.5 : 1 minimum", "p");
+            [["amber   H=85", 8.25], ["emerald H=155", 8.81], ["blue    H=250", 8.25], ["violet  H=305", 7.92]].forEach(([l, v], i) => { s += row(142 + i * 26, l, v, "g", `${v} : 1`); });
+            return s + seg(x0 + 4.5 * sc, 44, x0 + 4.5 * sc, 83, "p", "4 4") + seg(x0 + 4.5 * sc, 110, x0 + 4.5 * sc, 248, "p", "4 4") + note(x0 + 4.5 * sc + 6, 50, "4.5 : 1 minimum", "p");
         }, "In OKLCH, L follows what the eye sees, so you can change hue and keep contrast", "g"),
 
         "font-weight-range": diagram("One Weight in @font-face Makes the Browser Fake Bold", 262, () => {
@@ -556,7 +558,7 @@
         }, "Never put untrusted CSS on a signed-in page; CSP is the second line of defence", "a"),
 
         "devtools-triage": diagram("Start From the Symptom and Open the One Tool That Answers It", 324, () => {
-            const rows = [["rule is not applied", "Computed tab", "layer, specificity, ⓘ badge"], ["sideways page scroll", "Console rect scan", "right > clientWidth"], ["tooltip disappears", "Styles :hov", "pin :hover, :focus-within"], ["columns not equal", "[grid] badge", "track sizes: minmax(0,1fr)?"], ["animation stutters", "Paint flashing", "green = repaint"]];
+            const rows = [["rule is not applied", "Computed tab", "rules in winning order"], ["sideways page scroll", "Console rect scan", "right > clientWidth"], ["tooltip disappears", "Styles :hov", "pin :hover, :focus-within"], ["columns not equal", "[grid] badge", "track sizes: minmax(0,1fr)?"], ["animation stutters", "Paint flashing", "green = repaint"]];
             let s = mid(120, 22, "symptom", "", 11) + mid(354, 22, "tool", "", 11) + mid(580, 22, "what to read", "", 11);
             rows.forEach(([a, b, c], i) => {
                 const y = 32 + i * 48;

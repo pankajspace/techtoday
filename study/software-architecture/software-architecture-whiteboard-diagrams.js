@@ -250,7 +250,7 @@
         }, "Each context keeps its own small model of the word. Only the ID connects them.", "g"),
 
         "shop-context-map": diagram("A Context Map Shows Who Adapts to Whom", 322, () =>
-            note(40, 50, "our contexts", "", "start", 9.6) + note(690, 50, "who they need", "", "end", 9.6) +
+            note(40, 50, "our contexts", "", "start", 9.6) + note(690, 50, "the other side", "", "end", 9.6) +
             card(40, 62, 120, 38, "Catalog", "b") + arr(164, 81, 536, 81, "g") +
             mid(350, 73, "published language: ProductChanged", "g", 10) +
             card(540, 62, 150, 38, "Search", "b") +
@@ -636,7 +636,7 @@
                         card(324, y, 112, 40, r, r === "new" ? "g" : "b") +
                         card(458, y, 88, 40, t, t === "new" ? "g" : "b") +
                         card(568, y, 128, 40, back, k === "b" ? "s" : k) +
-                        (i < 3 ? arr(90, y + 40, 90, y + 50, "p") : "");
+                        (i < 3 ? seg(90, y + 40, 90, y + 54, "p") : "");
                 }).join("") +
                 mid(360, 272, "between expand and switch: backfill old rows in small portions, then verify", "a");
         }, "Switching reads is reversible while both tables are still written.", "g"),
@@ -694,7 +694,7 @@
                 ['"Marketing waits 3 weeks"', "type 2: change", "measure the waiting"],
                 ['"At 18:00 checkout times out"', "type 3: load", "find the narrowest point"],
                 ['"Shop and stock disagree"', "type 4: agree", "ask who owns the data"],
-                ['"X needs a field, Y too"', "type 6: variants", "ask what varies"],
+                ['"X needs a field, Y too"', "type 6: variants", "ask what is the same"],
             ];
             return mid(137, 36, "the sentence you hear", "", 10) + mid(384, 36, "problem type", "", 10) + mid(596, 36, "first move", "", 10) +
                 rows.map(([s, t, m], i) => {
@@ -730,7 +730,7 @@
                 card(284, 172, 110, 40, "queue", "a") + arr(394, 192, 524, 192, "s", "5 4") + mid(459, 184, "later", "") +
                 card(528, 172, 110, 40, "B  down", "r") +
                 mid(360, 236, "A no longer waits. B may be down and catches up later.", "g");
-        }, "Synchronous: as fast as the slowest, as available as the product of all.", "b"),
+        }, "Synchronous: waiting times add up and availabilities multiply, so every link counts.", "b"),
 
         /* ---- Topic 59: utilisation */
         "utilisation-slowdown": diagram("Above 80% Busy, Waiting Time Explodes", 330, () => {

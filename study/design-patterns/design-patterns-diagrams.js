@@ -431,7 +431,7 @@
         }, "A weak method reference does not keep the observer alive; a strong one would leak it.", "b"),
 
         /* ---- 13. Command */
-        "command-macro-rollback": diagram("A Failed Macro Undoes the Finished Steps — Balance Returns to 50", 270, () => {
+        "command-macro-rollback": diagram("A Failed Macro Undoes the Finished Steps — Balance Returns to 50", 284, () => {
             const rows = [
                 ["start", "nothing done", "50", "1", "[ ]", "s"],
                 ["Debit(30).execute()", "succeeds", "20", "1", "[Debit]", "a"],
@@ -440,10 +440,10 @@
             ];
             let s = mid(116, 24, "step") + mid(316, 24, "what happens") + mid(456, 24, "wallet") + mid(546, 24, "stock A-17") + mid(646, 24, "_done");
             rows.forEach(([step, what, w, st, done, k], i) => {
-                const y = 34 + i * 46;
+                const y = 34 + i * 50;
                 s += card(18, y, 196, 34, step, k, 10.6) + mid(316, y + 21, what, k === "s" ? "" : k);
                 s += card(418, y, 76, 34, w, k, 12) + card(508, y, 76, 34, st, "s", 12) + card(598, y, 96, 34, done, k === "r" ? "a" : k, 10.6);
-                if (i < 3) s += arr(116, y + 34, 116, y + 42, rows[i + 1][5]);
+                if (i < 3) s += arr(116, y + 34, 116, y + 47, rows[i + 1][5]);
             });
             return s;
         }, "Each command carries its own inverse, so the macro can be all-or-nothing.", "g"),
@@ -587,7 +587,7 @@
         }, "A proxy keeps the same interface and decides if, and when, the real object is reached.", "b"),
 
         /* ---- 25. Template Method */
-        "template-run-skeleton": diagram("run() Fixes the Order — PriceImport Only Fills In the Steps", 330, () => {
+        "template-run-skeleton": diagram("run() Fixes the Order — PriceImport Only Fills In the Steps", 342, () => {
             let s = mid(150, 22, "BatchJob.run()  (never overridden)", "w") + mid(526, 22, "PriceImport, 3 input rows", "w");
             const rows = [
                 ["before()", "hook", "s", "not overridden: does nothing"],
@@ -597,12 +597,12 @@
                 ["after(ok, failed)", "hook", "g", "imported 2 prices, 1 rejected"],
             ];
             rows.forEach(([step, kind, k, what], i) => {
-                const y = 34 + i * 46;
-                s += card2(50, y, 200, 36, step, kind, k === "s" ? "s" : k);
-                if (i < 4) s += arr(150, y + 36, 150, y + 43, "b");
-                s += arr(250, y + 18, 346, y + 18, k, k === "s" ? "5 4" : "") + card(350, y, 352, 36, what, k, 10.4);
+                const y = 32 + i * 49;
+                s += card2(50, y, 200, 35, step, kind, k === "s" ? "s" : k);
+                if (i < 4) s += arr(150, y + 35, 150, y + 46, "b");
+                s += arr(250, y + 18, 346, y + 18, k, k === "s" ? "5 4" : "") + card(350, y, 352, 35, what, k, 10.4);
             });
-            s += mid(360, 274, "for each item: try process(item), and on an exception call on_error, then go on");
+            s += mid(360, 283, "for each item: try process(item), and on an exception call on_error, then go on");
             return s;
         }, "The base class owns the order and the error handling; subclasses cannot skip them.", "b"),
 
@@ -794,9 +794,9 @@
             ];
             let s = "";
             rows.forEach(([step, ex, k], i) => {
-                const y = 14 + i * 47;
-                s += card(60, y, 250, 34, step, k, 10.8) + card(360, y, 300, 34, ex, k === "b" ? "s" : k, 10.4) + seg(310, y + 17, 360, y + 17, k, "4 3");
-                if (i < 5) s += arr(185, y + 34, 185, y + 45);
+                const y = 12 + i * 50;
+                s += card(60, y, 250, 32, step, k, 10.8) + card(360, y, 300, 32, ex, k === "b" ? "s" : k, 10.4) + seg(310, y + 16, 360, y + 16, k, "4 3");
+                if (i < 5) s += arr(185, y + 32, 185, y + 46);
             });
             return s;
         }, "Name a pattern only after you know which change it has to absorb.", "a"),

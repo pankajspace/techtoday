@@ -158,7 +158,7 @@
                 arr(360, 100, 360, 130, "p") + note(374, 120, "set(...) hashes each value", "p") +
                 box(150, 134, 420, 54, "g", 12) + ['"admin"', '"viewer"', '"editor"'].map((v, i) => card(170 + i * 132, 145, 116, 32, v, "g")).join("") +
                 mid(360, 208, 'unique_roles: 3 items, no fixed order  ·  "admin" in unique_roles → True');
-        }, "Sets remove repeats and answer in with one hash lookup, but they do not keep your order", "b"),
+        }, "Sets remove repeats and test membership with one hash lookup, but they do not keep your order", "b"),
 
         "star-unpack-middle": diagram("highest, *others, lowest — the Ends Go First, the Star Takes the Rest", 268, () => {
             const X = (i) => 190 + i * 70;
@@ -183,7 +183,7 @@
                 card2(571, 85, 122, 48, "CPython VM", "one step at a time", "a") +
                 arr(632, 133, 632, 158, "g") + card(571, 162, 122, 32, "total = 20", "g") +
                 mid(443, 214, "imported modules keep this in __pycache__/*.pyc");
-        }, "No separate compile step: parse, compile and run happen every time you launch, top to bottom", "b"),
+        }, "No build step for you: each launch compiles your script, then runs it. Imports reuse .pyc", "b"),
 
         "indentation-blocks": diagram("Indentation Is the Block — Step In to Enter, Step Back Out to Leave", 272, () => {
             const line = (x, y, s) => note(x, y, s, "w", "start", 11.6);
@@ -265,8 +265,7 @@
         "if-elif-first-match": diagram("classify_http(404): The First True Test Wins, the Rest Are Never Checked", 276, () => {
             const Y = (i) => 20 + i * 52;
             return card2(22, 13, 104, 48, "status", "404", "b") + arr(126, 37, 162, 37, "a") +
-                card(166, Y(0), 200, 34, "200 <= status < 300", "a") + mid(410, Y(0) + 10, "False", "s", 9.6) +
-                arr(366, Y(0) + 17, 452, Y(0) + 17, "s", "4 4") + pill(456, Y(0) + 3, 150, 28, '"success"', "s") +
+                card(166, Y(0), 200, 34, "200 <= status < 300", "a") + seg(366, Y(0) + 17, 456, Y(0) + 17, "s", "4 4") + pill(456, Y(0) + 3, 150, 28, '"success"', "s") +
                 arr(266, Y(0) + 34, 266, Y(1) - 4, "a") + note(276, Y(1) - 7, "False: try the next test", "a", "start", 9.6) +
                 card(166, Y(1), 200, 34, "400 <= status < 500", "a") + mid(410, Y(1) + 10, "True", "g", 9.6) +
                 arr(366, Y(1) + 17, 452, Y(1) + 17, "g") + card(456, Y(1), 150, 34, '"client_error"', "g") + note(616, Y(1) + 21, "← returned", "g") +
@@ -436,7 +435,7 @@
             panel(558, 34, 148, 144, "BankAccount", "g") +
             mid(632, 90, "currency = 'USD'", "g") + mid(632, 112, "deposit", "w") + mid(632, 134, "__repr__", "w") + mid(632, 163, "← found", "g") +
             mid(360, 200, "acct.deposit is found the same way: not on the object, not on SavingsAccount, then BankAccount"),
-        "The first match wins. Writing acct.x = ... always stores on the object itself, never the class", "b"),
+        "The first match wins. acct.x = ... stores on the object, not the class, unless x is a property", "b"),
 
         /* ---- Topic 12: Error handling */
         "try-except-else-finally": diagram("Three Calls to parse_port, Three Routes — finally Runs on All of Them", 282, () => {
@@ -523,7 +522,7 @@
         }, "A closure looks the variable up when it is called; a default is evaluated when it is made", "b"),
 
         /* ---- Topic 19: Parameters */
-        "signature-slot-binding": diagram('request("GET", "/items", 10, "Accept: json", retries=3, page=2)', 268, () => {
+        "signature-slot-binding": diagram('request("GET", "/items", 10, ...): Where Each Value Lands', 268, () => {
             const col = (i, param, value, rule, k) => {
                 const x = 14 + i * 117;
                 return card(x, 58, 107, 32, param, "b", 11) + arr(x + 53, 90, x + 53, 120, k) + card(x, 124, 107, 34, value, k, 9.2) + mid(x + 53, 178, rule, k, 9.6);
@@ -532,7 +531,7 @@
                 col(0, "method", "'GET'", "1st value", "p") + col(1, "url", "'/items'", "2nd value", "p") +
                 col(2, "timeout=5", "10", "3rd value", "a") + col(3, "*headers", "('Accept: json',)", "extra values", "a") +
                 col(4, "retries=1", "3", "by name", "g") + col(5, "**query", "{'page': 2}", "extra names", "g") +
-                mid(360, 206, "/ and the * before headers are markers in the signature, not arguments you pass");
+                mid(360, 206, "/ is only a marker; *headers collects extras, so later parameters are keyword only");
         }, "Positions fill from the left, *args takes extra values, **kwargs takes unknown names", "b"),
 
         /* ---- Topic 20: Pattern matching */
@@ -703,7 +702,7 @@
             arr(240, 74, 466, 49, "p") + arr(240, 98, 466, 123, "p") +
             mid(355, 90, "astimezone(ZoneInfo(...))", "p") +
             card2(30, 162, 210, 46, "2026-12-08 12:00", "naive: tzinfo is None", "s") +
-            arr(240, 185, 466, 185, "r") + mid(353, 176, "compare with aware UTC", "r") +
+            arr(240, 185, 466, 185, "r") + mid(353, 176, "< or - with aware UTC", "r") +
             card(470, 166, 220, 38, "TypeError", "r"),
             "Store and calculate in aware UTC; convert to a local zone only when you show it", "b"),
 
@@ -749,7 +748,7 @@
             arr(92, 102, 92, 150, "a") + arr(274, 154, 274, 106, "r") +
             mid(183, 132, "Order not defined yet", "r") + mid(183, 221, "3. ImportError", "r", 11.4) +
             panel(368, 12, 338, 224, "FIXED:  shared class moved out", "g") +
-            card2(388, 52, 298, 44, "orders.py", "from billing import charge", "b") +
+            card2(388, 52, 298, 44, "orders.py", "imports charge and Order", "b") +
             card2(388, 112, 190, 44, "billing.py", "from models import Order", "b") +
             card2(388, 180, 298, 44, "models.py", "class Order  (imports neither)", "g") +
             arr(483, 96, 483, 108, "s") + arr(483, 156, 483, 176, "g") + arr(632, 96, 632, 176, "g"),

@@ -295,7 +295,7 @@
 
         "retry-layers": diagram("Three Tries at Each of Five Layers Is 243 Calls", 262, () => {
             const rows = [["only 1 layer retries", 3, "g"], ["2 layers retry", 9, "a"], ["3 layers retry", 27, "a"], ["4 layers retry", 81, "a"], ["all 5 layers retry", 243, "r"]];
-            return mid(110, 22, "WHO RETRIES 3 TIMES", "", 10) + mid(420, 22, "CALLS THAT REACH THE LAST SERVICE, FOR ONE USER REQUEST", "", 10) + rows.map(([t, n, k], i) => {
+            return mid(110, 22, "WHO TRIES 3 TIMES", "", 10) + mid(420, 22, "CALLS THAT REACH THE LAST SERVICE, FOR ONE USER REQUEST", "", 10) + rows.map(([t, n, k], i) => {
                 const y = 32 + i * 34, w = Math.max(6, Math.round(n * 1.7));
                 return note(20, y + 17, t, i === 0 ? "g" : "w", "start", 10.6) + box(200, y, w, 24, k, 4) +
                     (n === 243 ? mid(200 + w / 2, y + 16, "243 calls hit a service that is already struggling", "w", 10) : note(200 + w + 10, y + 16, n + " calls", k, "start", 10.6));
@@ -346,7 +346,7 @@
         }, "No folders and no editing in place: list by prefix, and replace an object to change one byte", "a"),
 
         "s3-class-stairs": diagram("Each Step Down Is Cheaper to Keep and Dearer to Read", 292, () => {
-            const steps = [["Standard", 0.023, "$0.023", "day 0", "read: free", "g", "b"], ["Standard-IA", 0.0125, "$0.0125", "day 30", "read: $0.01/GB", "a", "b"],
+            const steps = [["Standard", 0.023, "$0.023", "day 0", "no retrieval fee", "g", "b"], ["Standard-IA", 0.0125, "$0.0125", "day 30", "read: $0.01/GB", "a", "b"],
                 ["Glacier Instant", 0.004, "$0.004", "day 90", "read: $0.03/GB", "a", "b"], ["Deep Archive", 0.00099, "$0.00099", "day 180", "read: wait 12 hours", "r", "g"]];
             let s = seg(40, 194, 700, 194, "s", "", 2);
             steps.forEach(([name, price, label, day, read, rk, k], i) => {
@@ -442,7 +442,7 @@
             const layers = ["data and who reads it", "application code", "IAM and network settings", "runtime patching", "guest operating system", "hypervisor", "hardware and buildings"];
             const col = (x, title, mine) => mid(x + 80, 20, title, "w", 11.4) + layers.map((_, j) => card(x, 30 + j * 32, 160, 27, j < mine ? "you" : "AWS", j < mine ? "a" : "g", 10.6)).join("") +
                 seg(x - 4, 30 + mine * 32 - 2.5, x + 164, 30 + mine * 32 - 2.5, "r", "", 2.4);
-            return layers.map((t, j) => note(196, 48 + j * 32, t, "w", "end", 10)).join("") + col(212, "EC2", 5) + col(378, "RDS", 4) + col(544, "Lambda", 3) +
+            return layers.map((t, j) => note(196, 48 + j * 32, t, "w", "end", 10)).join("") + col(212, "EC2", 5) + col(378, "RDS", 3) + col(544, "Lambda", 3) +
                 mid(450, 268, "red line: your side ends here, and it climbs as the service does more for you", "r", 10);
         }, "Your data and your IAM settings are always yours. Managed services only take the layers below", "a"),
 

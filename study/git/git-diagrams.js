@@ -524,9 +524,9 @@
             s += card2(20, 42, 190, 54, "conflict", "port = 4000  vs  3000", "r") + card2(265, 42, 190, 54, "you fix the file", "port = 4000", "a") + card2(510, 42, 190, 54, "git commit", "merge finished", "b");
             s += arr(214, 69, 261, 69, "a") + arr(459, 69, 506, 69, "a");
             s += card2(150, 182, 190, 54, "same conflict", "after a retry or rebase", "r") + card2(510, 182, 190, 54, "file is fixed", "port = 4000", "g");
-            s += pill(20, 110, 190, 32, "preimage saved", "p") + pill(510, 110, 190, 32, "postimage saved", "p");
-            s += arr(115, 100, 115, 106, "p") + arr(605, 100, 605, 106, "p");
-            s += arr(344, 209, 506, 209, "g") + mid(425, 199, "replayed by rerere", "g") + curve("M 115 146 L 115 209 L 146 209", "p", "5 4");
+            s += pill(20, 116, 190, 32, "preimage saved", "p") + pill(510, 116, 190, 32, "postimage saved", "p");
+            s += arr(115, 98, 115, 113, "p") + arr(605, 98, 605, 113, "p");
+            s += arr(344, 209, 506, 209, "g") + mid(425, 199, "replayed by rerere", "g") + curve("M 115 150 L 115 209 L 146 209", "p", "5 4");
             return s + mid(245, 256, "matched by a fingerprint", "p") + mid(605, 256, "you check it, then git add", "");
         }, "autoUpdate = true also stages the file  •  you still finish the merge yourself", "p"),
 
@@ -556,7 +556,7 @@
             return s + mid(360, 248, "ask by name to get it", "") ;
         }, "Leading +: fetch may also move origin/* backwards, for example after a force-push", "p"),
 
-        "force-push-checks": diagram("Bob Pushed 216d1f7 and a Background Fetch Saw It", 322, () => {
+        "force-push-checks": diagram("A Background Fetch Fools --force-with-lease, Not --force-if-includes", 322, () => {
             let s = card2(20, 28, 216, 50, "your feat/rate", "9d8a1c3, without Bob", "a") + card2(252, 28, 216, 50, "your origin/feat/rate", "216d1f7, moved by fetch", "p") + card2(484, 28, 216, 50, "server feat/rate", "216d1f7, Bob's fix", "b");
             s += mid(360, 100, "you now force-push your rebased branch", "w", 11);
             const rows = [
@@ -578,7 +578,7 @@
                 const k = n === 1 ? "g" : i === 0 ? "r" : "a";
                 return box(x, y, 46, h, k, Math.min(4, h / 2)) + mid(x + 23, y - 7, n, k === "g" ? "g" : "w", 11) + mid(x + 23, 228, i === 0 ? "start" : `test ${i}`, "", 9.8);
             }).join("");
-            return s + note(150, 66, "bars drawn to scale", "") + note(150, 84, "one by one: up to 999 tests", "r") + note(150, 102, "halving: about 10 tests", "g");
+            return s + note(150, 66, "tiny bars are enlarged so they show", "") + note(150, 84, "one by one: up to 999 tests", "r") + note(150, 102, "halving: about 10 tests", "g");
         }, "1,000,000 commits would need only about 20 tests: the cost grows with log2(N)", "g"),
     };
 

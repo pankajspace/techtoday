@@ -103,7 +103,7 @@
             return s + mid(657, 26, "config, injected", "p", 9.4);
         }, "Promote the digest, never rebuild: production runs the exact bytes that staging tested", "g"),
 
-        "lockfile-same-tree": diagram("^1.3.0 Installs a Different Version Each Day; the Lockfile Installs One", 280, () => {
+        "lockfile-same-tree": diagram("^1.3.0 Can Install a Different Version Each Day; the Lockfile Installs One", 280, () => {
             const side = (x, title, k, cmd, rows, last) => panel(x, 12, 336, 212, title, k) + rows.map(([who, v, c], i) => {
                 const y = 50 + i * 44;
                 return note(x + 14, y + 20, who) + arr(x + 122, y + 16, x + 226, y + 16, c) + mid(x + 172, y + 9, cmd, c, 9.4) + card(x + 230, y, 92, 32, v, c);
@@ -401,7 +401,7 @@
             s += card2(528, 24, 178, 52, "running container", "/app/src updated", "g") + card2(528, 114, 178, 52, "new container", "replaces the old one", "g");
             s += arr(206, 50, 278, 50, "b") + arr(440, 50, 524, 50, "g") + arr(206, 140, 278, 140, "a") + arr(440, 140, 524, 140, "g");
             s += mid(360, 96, "seconds", "g") + mid(360, 186, "slower: reinstalls packages", "a");
-            return s + box(14, 196, 692, 30, "s") + mid(360, 215, "jaeger has a profile: plain up skips it, --profile observability starts it", "", 10.6);
+            return s + mid(360, 215, "jaeger has a profile: plain up skips it, --profile observability starts it", "", 10.6);
         }, "Core services start fast; optional ones stay off until you name their profile", "b"),
 
         "hardening-blocks": diagram("An Attacker Gets Code Execution: Each Rule Removes One Next Step", 306, () => {
@@ -453,7 +453,7 @@
             s += arr(196, 57, 266, 57, "r") + arr(452, 57, 522, 57, "p") + arr(616, 86, 616, 134, "a");
             s += card2(526, 138, 180, 54, "node autoscaler", "Karpenter or CA", "p") + card2(270, 138, 180, 54, "new node", "1 to 3 minutes", "b") + card2(14, 138, 180, 54, "2 Pods Running", "ready: take traffic", "g");
             s += arr(524, 165, 454, 165, "p") + arr(268, 165, 198, 165, "g");
-            return s + mid(360, 214, "both read requests, not real usage") + mid(360, 108, "polls about every 15 s");
+            return s + mid(360, 214, "the node autoscaler counts Pod requests, not real usage") + mid(360, 108, "polls about every 15 s");
         }, "Scale early, at 60 to 70% CPU: new capacity takes time to arrive", "a"),
 
         "kustomize-overlays": diagram("One Base, Three Overlays: Only the Differences Are Written Again", 300, () => {

@@ -656,18 +656,18 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("mern-four-states", "The four faces of a list", {
         ok: ["Everything works", [
-            "state: idle~ | page: | request: :: A list of books comes from the server. Follow the state and the page.",
-            "state: loading* | page: | request: :: The state starts as `loading`, with no books.",
-            "state: loading | page: Loading...* | request: :: The first drawing has no data yet, so the page says so.",
+            "state: idle~ | page: nothing_yet~ | request: not_sent~ :: A list of books comes from the server. Follow the state and the page.",
+            "state: loading* | page: nothing_yet~ | request: not_sent~ :: The state starts as `loading`, with no books.",
+            "state: loading | page: Loading...* | request: not_sent~ :: The first drawing has no data yet, so the page says so.",
             "state: loading | page: Loading... | request: GET_/books* :: After drawing, the effect sends the request.",
             "state: loading? | page: Loading...? | request: waiting? :: While the answer travels, the user sees that something happens.",
             "state: loading | page: Loading... | request: 200_[Dune]* :: The answer arrives with one book.",
             "state: success* | page: Loading... | request: done+ :: `setState` stores the books and the status `success`.",
             "state: success+ | page: Dune+ | request: done+ :: React draws again, now with data. Nobody removed the loading text by hand.",
-            "state: success+ | page: Dune+ :: !!Describe the page for each state. React switches between them when the state changes.",
+            "state: success+ | page: Dune+ | request: done+ :: !!Describe the page for each state. React switches between them when the state changes.",
         ]],
         empty: ["No data", [
-            "state: loading* | page: Loading... | request: :: The same start.",
+            "state: loading* | page: Loading... | request: not_sent~ :: The same start.",
             "state: loading | page: Loading... | request: GET_/books* :: The effect sends the request.",
             "state: loading | page: Loading... | request: 200_[]+ :: The server answers without an error. The list is empty.",
             "state: success* | page: Loading... | books: 0 :: So the status becomes `success`, with `books.length === 0`.",
@@ -678,7 +678,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "state: success+ | page: No_books_yet+ :: !!Empty is not an error and not loading. It needs its own face.",
         ]],
         error: ["The server fails", [
-            "state: loading* | page: Loading... | request: :: The same start.",
+            "state: loading* | page: Loading... | request: not_sent~ :: The same start.",
             "state: loading | page: Loading... | request: GET_/books* :: The effect sends the request.",
             "state: loading | page: Loading... | request: 500! :: The server answers with an error.",
             "state: loading! | page: Loading_for_ever! | request: failed! :: Without `catch`, the state never changes. The page waits for ever.",

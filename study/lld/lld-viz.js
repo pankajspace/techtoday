@@ -31,6 +31,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         stackHTML,
     } = api;
 
+    /* Helper: cells whose tags sit above them; the blank line keeps the tags from being clipped */
+    const taggedCells = (...args) => `<div>&nbsp;</div>${cellsHTML(...args)}`;
+
     /* Helper: step-through scene sequence */
     const sceneFrames = (W, H, nodes, edges, steps) =>
         steps.map(([st, note]) => ({ stage: scene(W, H, nodes, edges, st), note }));
@@ -1833,7 +1836,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "Append-Only Topic Log with Independent Group Offsets & Replay",
         legend: [["lg-act", "being read"], ["lg-done", "consumed"], ["lg-cmp", "just published"]],
         build() {
-            const f = (log, marks, tags, email, bill, got, note) => ({ stage: stackHTML(cellsHTML(log, marks, tags), rowsHTML([["email offset", [email]], ["billing offset", [bill]], ["returned", [got]]])), note });
+            const f = (log, marks, tags, email, bill, got, note) => ({ stage: stackHTML(taggedCells(log, marks, tags), rowsHTML([["email offset", [email]], ["billing offset", [bill]], ["returned", [got]]])), note });
             const all = ["O1", "O2", "O3"];
             const idle = ["-", "is-ghost"];
             return [
@@ -1877,15 +1880,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     f(["-", "is-ghost"], two, ["fine for UI events only", "is-cmp"], "<b>Conclusion.</b> Direct push is fine for simple in-process events. Pipelines that must not lose work need a log, offsets, retries and a DLQ."),
                 ]);
             }
-            const log = ["OK-1", "POISON", "OK-2"];
-            const f = (marks, tags, offset, tries, got, dlq, note) => ({ stage: stackHTML(cellsHTML(log, marks, tags), rowsHTML([["ledger offset", [offset]], ["attempt", [tries]]]), panesHTML([{ title: "Delivered", items: got.map((t) => ({ text: t, cls: "is-done" })) }, { title: "Dead-Letter Queue", items: dlq.map((t) => ({ text: t, cls: "is-out" })) }])), note });
+            const log = ["OK-1", "PILL", "OK-2"];
+            const f = (marks, tags, offset, tries, got, dlq, note) => ({ stage: stackHTML(taggedCells(log, marks, tags), rowsHTML([["ledger offset", [offset]], ["attempt", [tries]]]), panesHTML([{ title: "Delivered", items: got.map((t) => ({ text: t, cls: "is-done" })) }, { title: "Dead-Letter Queue", items: dlq.map((t) => ({ text: t, cls: "is-out" })) }])), note });
             const no = ["-", "is-ghost"];
             const dq = ["(1, POISON)"];
             return [
                 f({}, { 0: "pos" }, "0", no, [], [], "Three messages sit in the log. Group <code>ledger</code> starts at offset <code>0</code>, with <code>max_attempts = 2</code>."),
                 f({ 0: "is-active" }, { 0: "pos" }, "0", ["1 of 2", "is-act"], [], [], "<code>drain</code> calls the handler with <code>OK-1</code>."),
                 f({ 0: "is-done" }, { 1: "pos" }, "1", no, ["OK-1"], [], "It succeeds. <code>OK-1</code> is delivered and the position moves to <code>1</code>."),
-                f({ 0: "is-done", 1: "is-active" }, { 1: "try 1" }, "1", ["1 of 2: raises", "is-out"], ["OK-1"], [], "<code>POISON</code> makes the handler raise. The position does not move yet."),
+                f({ 0: "is-done", 1: "is-active" }, { 1: "try 1" }, "1", ["1 of 2: raises", "is-out"], ["OK-1"], [], "<code>POISON</code> (the poison pill, shown as <code>PILL</code>) makes the handler raise. The position does not move yet."),
                 f({ 0: "is-done", 1: "is-out" }, { 1: "try 2" }, "1", ["2 of 2: raises", "is-out"], ["OK-1"], [], "Retry once. It fails again, so the retry budget is used up. Without a limit this would repeat forever and block <code>OK-2</code>."),
                 f({ 0: "is-done", 1: "is-out" }, { 2: "pos" }, ["2", "is-act"], no, ["OK-1"], dq, "Store offset, message and error in the <b>DLQ</b>, then step past it: position <code>2</code>."),
                 f({ 0: "is-done", 1: "is-out", 2: "is-active" }, { 2: "pos" }, "2", ["1 of 2", "is-act"], ["OK-1"], dq, "<code>OK-2</code> is processed. The bad message no longer stands in its way."),
@@ -1988,6 +1991,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         stackHTML,
     } = api;
 
+    /* Cells whose tags sit above them; the blank line keeps the tags from being clipped */
+    const taggedCells = (...args) => `<div>&nbsp;</div>${cellsHTML(...args)}`;
+
     const sceneFrames = (W, H, nodes, edges, steps) =>
         steps.map(([st, note]) => ({ stage: scene(W, H, nodes, edges, st), note }));
 
@@ -2007,7 +2013,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 [...up, ...down].forEach((x) => (marks[floors.indexOf(Number(x))] = "is-cmp"));
                 served.forEach((x) => (marks[floors.indexOf(x)] = "is-done"));
                 marks[floors.indexOf(car)] = "is-active";
-                return { stage: stackHTML(cellsHTML(floors, marks, { [floors.indexOf(car)]: tag }), panesHTML([{ title: "up_stops (min-heap)", items: up }, { title: "down_stops (max-heap)", items: down }])), note };
+                return { stage: stackHTML(taggedCells(floors, marks, { [floors.indexOf(car)]: tag }), panesHTML([{ title: "up_stops (min-heap)", items: up }, { title: "down_stops (max-heap)", items: down }])), note };
             };
             return [
                 f(4, "E1 UP", [], [], [], "Car <code>E1</code> is at floor <code>4</code> heading <code>UP</code>. Requests will arrive for <code>7, 2, 5, 9, 1</code>. (The boxes show only the floors used.)"),
@@ -2034,7 +2040,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "smart") {
             const floors = [5, 6, 7, 8, 9, 10];
-            const f = (marks, tags, rows, note) => ({ stage: stackHTML(cellsHTML(floors, marks, tags), rowsHTML(rows)), note });
+            const f = (marks, tags, rows, note) => ({ stage: stackHTML(taggedCells(floors, marks, tags), rowsHTML(rows)), note });
             const call = ["floor 5, going DOWN", "is-act"];
             if (opt === "nearest") {
                 const rows = (e1, e2) => [["call", [call]], ["E1 (UP to 10)", [e1]], ["E2 (idle)", [e2]]];
@@ -2182,7 +2188,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "linear", label: "Unsorted Linear Scan O(N)" },
         ],
         build(opt = "bisect") {
-            const f = (cells, marks, tags, rows, note) => ({ stage: stackHTML(cellsHTML(cells, marks, tags), rowsHTML(rows)), note });
+            /* A cell box fits about 5 characters, so [10,14) is drawn as 10-14 */
+            const f = (cells, marks, tags, rows, note) => ({ stage: stackHTML(taggedCells(cells.map((c) => c.replace(/^\[(\d+),(\d+)\)$/, "$1-$2")), marks, tags), rowsHTML(rows)), note });
             if (opt === "linear") {
                 const three = ["[1,4)", "[10,14)", "[4,7)"];
                 const four = [...three, "[7,9)"];

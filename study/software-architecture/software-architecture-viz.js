@@ -510,22 +510,24 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     bars("q-bulkhead", "Threads in use when the report starts", {
         shared: ["One shared pool", [
-            "Report=0 Checkout=40+ :: 100 threads for everybody. Checkout needs 40 and gets them.",
-            "Report=30* Checkout=40+ :: The month-end report starts.",
-            "Report=60* Checkout=40+ :: It takes every thread that is free.",
-            "Report=75? Checkout=25? :: When a checkout thread finishes, the report grabs it.",
-            "Report=90! Checkout=10! :: Checkout has 10 threads for a demand of 40. Three out of four customers wait.",
-            "Report=90! Checkout=10! :: Restarting helps for a minute, until the report is retried.",
-            "Report=90! Checkout=10! :: !!A shared pool means that the greediest work wins.",
+            "Report=0 Checkout=40+ Free=60 :: 100 threads for everybody. Checkout needs 40 and gets them.",
+            "Report=30* Checkout=40+ Free=30 :: The month-end report starts.",
+            "Report=60* Checkout=40+ Free=0 :: It takes every thread that is free.",
+            "Report=75? Checkout=25? Checkout_short_of=15! :: When a checkout thread finishes, the report grabs it. Checkout requests start to queue.",
+            "Report=90! Checkout=10! Checkout_short_of=30! :: Checkout has 10 threads for a demand of 40. Three out of four requests wait.",
+            "Report=0 Checkout=40+ Checkout_short_of=0 :: A restart kills the report and checkout recovers...",
+            "Report=90! Checkout=10! Checkout_short_of=30! :: ...until the report is retried a minute later.",
+            "Report_wants=90 Checkout_wants=40 Checkout_gets=10! :: !!A shared pool means that the greediest work wins.",
         ]],
         wall: ["Two pools (bulkhead)", [
-            "Report_pool=15 Checkout_pool=85 :: The same 100 threads, but with a wall between them.",
-            "Report_pool=15 Checkout_pool=40+ :: Checkout uses 40 of its 85.",
-            "Report_pool=15* Checkout_pool=40+ :: The report starts and fills its own 15.",
-            "Report_pool=15? Checkout_pool=40+ :: It wants 90, but the wall holds. It needs longer.",
-            "Report_pool=15? Checkout_pool=85+ :: A wave of customers arrives. There is still room.",
-            "Report_pool=15+ Checkout_pool=40+ :: The report finishes two hours later. Nobody noticed.",
-            "Report_pool=15+ Checkout_pool=40+ :: !!Isolate first, redesign later. A wall in the same process costs one afternoon.",
+            "Report_limit=15 Checkout_limit=85 :: The same 100 threads, but with a wall between them.",
+            "Report=0 Checkout=40+ :: Checkout uses 40 of its 85.",
+            "Report=15* Checkout=40+ Report_short_of=0 :: The report starts and fills its own 15.",
+            "Report=15? Checkout=40+ Report_short_of=75? :: It wants 90, but the wall holds. The other 75 tasks wait.",
+            "Report=15? Checkout=85+ Report_short_of=60? :: A wave of customers arrives. Checkout can still grow to 85.",
+            "Report=15? Checkout=40+ Report_short_of=30? :: The report keeps working through its queue at its own pace.",
+            "Report=0+ Checkout=40+ Report_short_of=0+ :: The report finishes two hours later. Nobody noticed.",
+            "Checkout_with_wall=40+ Checkout_shared_pool=10! :: !!Isolate first, redesign later. A wall in the same process costs one afternoon.",
         ]],
     }, "taking threads|healthy|starving|waiting", " threads");
 
@@ -748,14 +750,14 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     bars("q-freshbox-choice", "Weighted score for FreshBox", [
         "Layered=0 Modular_monolith=0 Microservices=0 :: Three options. Weights: agility 4, elasticity 2, simplicity 5.",
-        "Layered=0 Modular_monolith=0 Microservices=0! :: **First sieve, constraints.** No experience and four months: microservices is out, whatever it scores.",
+        "Layered=0 Modular_monolith=0 Microservices_(out)=0! :: **First sieve, constraints.** No experience and four months: microservices is out, whatever it scores.",
         "Layered=8* Modular_monolith=16* :: **Second sieve, drivers.** Agility: `2 x 4` against `4 x 4`.",
         "Layered=12* Modular_monolith=20* :: Elasticity: both score 2, so both get 4 points.",
         "Layered=37* Modular_monolith=40* :: Simplicity: `5 x 5` against `4 x 5`.",
         "Layered=37 Modular_monolith=40+ :: The modular monolith wins, but not by much.",
-        "Layered=37 Modular_monolith=40+ :: The deciding fact is agility: rules change every week, and they change per business area.",
-        "Layered=37 Modular_monolith=40+ :: !!Constraints remove, drivers rank. Then look at the winner's weakest score, here elasticity, and plan for it.",
-    ], "adding points|winner|removed");
+        "Layered_agility=8 Modular_agility=16+ :: The deciding fact is agility: rules change every week, and they change per business area.",
+        "Modular_agility=16+ Modular_elasticity=4? Modular_simplicity=20+ :: !!Constraints remove, drivers rank. Then look at the winner's weakest score, here elasticity, and plan for it.",
+    ], "adding points|winner|removed|weakest score");
 
     bars("q-thursday-peak", "Orders waiting for farm planning", [
         "17:42=0 :: The farm planner can handle `900` orders per minute.",
@@ -998,12 +1000,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     bars("q-filter-order", "Seconds of work for one million rows", {
         slow: ["Expensive filter first", [
             "Enrich=0 Valid?=0 Country?=0 :: The order as someone wrote it.",
-            "Enrich=4000! Valid?=0 Country?=0 :: Enrich handles all 1,000,000 rows at 4 ms each.",
-            "Enrich=4000! Valid?=10 Country?=0 :: Then half of the rows are thrown away.",
-            "Enrich=4000! Valid?=10 Country?=10 :: Then 90% of the rest.",
-            "Enrich=4000! Valid?=10 Country?=10 :: 950,000 rows were enriched for nothing.",
+            "Enrich=4000* Valid?=0 Country?=0 :: Enrich handles all 1,000,000 rows at 4 ms each.",
+            "Enrich=4000 Valid?=10* Country?=0 :: Then half of the rows are thrown away.",
+            "Enrich=4000 Valid?=10 Country?=10* :: Then 90% of the rest.",
+            "Enrich_useful=200+ Enrich_wasted=3800! :: Only 50,000 rows survive. 950,000 rows were enriched for nothing.",
+            "Cheap_checks=20 Enrich=4000! :: The two cheap checks cost only 20 seconds together, but they ran after Enrich had already paid for every row.",
             "Total=4020! :: More than an hour.",
-            "Total=4020! :: !!The most expensive filter did 95% of its work for the bin.",
+            "Total=4020! Wasted=3800! :: !!The most expensive filter did 95% of its work for the bin.",
         ]],
         fast: ["Cheap and picky first", [
             "Valid?=0 Country?=0 Enrich=0 :: The same three filters in a different order.",
@@ -1011,8 +1014,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "Valid?=10 Country?=10* Enrich=0 :: The country check removes 90% of those. 50,000 remain.",
             "Valid?=10 Country?=10 Enrich=200* :: Enrich now handles only 50,000 rows.",
             "Total=220+ :: 220 seconds.",
+            "Enrich_before=4000! Enrich_after=200+ :: The same 4 ms per row, on 20 times fewer rows.",
             "Before=4020! After=220+ :: Eighteen times faster without any new hardware.",
-            "Before=4020! After=220+ :: !!Narrow the funnel early. Put cheap tests that remove a lot first and expensive work last.",
+            "Before=4020! After=220+ Saved=3800+ :: !!Narrow the funnel early. Put cheap tests that remove a lot first and expensive work last.",
         ]],
     }, "working|good|wasted", " s");
 
@@ -1417,8 +1421,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         "Orchestration=4+ Choreography=6! :: ...and an email.",
         "Orchestration=4+ Choreography=7! :: Bad address: shipping must trigger the refund...",
         "Orchestration=4+ Choreography=8! :: ...and the restocking. The email link already exists.",
-        "Orchestration=4+ Choreography=8! :: In the star, the *rules* in the centre grew, but not the number of links.",
-        "Orchestration=4+ Choreography=8! :: !!Compare designs with the errors included. The happy path always flatters choreography.",
+        "Orchestration_happy=4 Orchestration_with_errors=4+ :: In the star, the *rules* in the centre grew, but not the number of links.",
+        "Choreography_happy=3 Choreography_with_errors=8! Orchestration_with_errors=4+ :: !!Compare designs with the errors included. The happy path always flatters choreography.",
     ], "growing|simpler|harder to follow");
 
     flow("sa-saga-compensation", "Three local transactions and a way back", "s:Stock@0,0.4 p:Payment@1.7,0.4 h:Shipping@3.4,0.4 o:Order@1.7,2", "s>p p>h h>p:refund p>s:release o>s", [
@@ -1935,7 +1939,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     rows("sa-saga-picker", "Three questions choose the saga", {
         order: ["Online order", [
-            "Steps: reserve_stock charge_card ship | Choices: consistency:_? coordination:_? communication:_? :: One order, three services, three local transactions. Three questions choose the kind of saga.",
+            "Steps: reserve_stock charge_card ship | Choices: consistency:_?? coordination:_?? communication:_?? :: One order, three services, three local transactions. Three questions choose the kind of saga.",
             "Steps: reserve_stock charge_card ship | Undo: release_stock? refund? none:_parcel_is_gone! :: First list the undo of each step. A shipped parcel cannot be undone, so `ship` goes **last**.",
             "Question_1: must_all_be_visible_at_once?* | Answer: ? :: **Consistency.** Would it do harm to see the order half finished for a moment?",
             "Question_1: must_all_be_visible_at_once? | Answer: no,_a_state_is_fine+ | Choices: eventual+ :: `Paid, not shipped yet` is an honest state. So: **eventual**.",
@@ -1947,7 +1951,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "Result: async eventual orchestrated | Name: Parallel_Saga+ :: !!Orchestrated and eventual is easy to live with. Most business processes end here.",
         ]],
         likes: ["Counting likes", [
-            "Steps: store_like update_counter notify_author | Choices: consistency:_? coordination:_? communication:_? :: A user presses `like`. Three services each do a small local step.",
+            "Steps: store_like update_counter notify_author | Choices: consistency:_?? coordination:_?? communication:_?? :: A user presses `like`. Three services each do a small local step.",
             "Question_1: must_all_be_visible_at_once?* | Answer: ? :: **Consistency.** What harm is there if the counter is a second behind?",
             "Question_1: must_all_be_visible_at_once? | Answer: no+ | Choices: eventual+ :: Nobody notices. So: **eventual**.",
             "Question_2: who_handles_the_errors?* | Answer: almost_none,_nobody_asks+ :: **Coordination.** There is nothing to undo and no status that somebody asks for.",
@@ -1959,7 +1963,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "Result: async eventual choreographed | Name: Anthology_Saga+ :: !!Very fast and loosely coupled. Right for simple steps with few errors.",
         ]],
         wrong: ["All or nothing, please", [
-            "Ticket: order_must_be_both_or_nothing! | Choices: consistency:_? coordination:_? communication:_? :: Somebody wrote \"both or nothing\", and nobody asked why.",
+            "Ticket: order_must_be_both_or_nothing! | Choices: consistency:_?? coordination:_?? communication:_?? :: Somebody wrote \"both or nothing\", and nobody asked why.",
             "Question_1: must_all_be_visible_at_once? | Answer: yes,_says_the_ticket! | Choices: atomic! :: The ticket is taken literally: **atomic** across services.",
             "Question_2: who_handles_the_errors? | Answer: every_service_itself! | Choices: atomic! choreographed! :: No conductor. Each service must know how to undo the others.",
             "Question_3: must_the_caller_wait? | Answer: no! | Choices: atomic! choreographed! asynchronous! :: And nobody waits, so nobody sees a mistake at once.",
@@ -1978,9 +1982,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "u* u>c* c* c=step_1_of_3 b>h~ h~ :: The mail arrives. Your code, not the model, knows what happens first.",
             "u c* c>m* m* m=read_the_mail b>h~ h~ :: Step 1: your code asks the model for one thing only, the topic of the mail.",
             "u c* c>m m+ m=topic:_delivery c>m+ b>h~ h~ :: The model returns a topic. That is all it does.",
-            "u c=check_topic* m+ b>h~ h~ :: Your code checks that the topic is one of the known ones. If not, a fixed fallback runs.",
-            "u c=step_2_of_3* m+ c>a* a* a=order_42 b>h~ h~ :: Step 2: ordinary code finds order 42 and checks that it belongs to this user.",
-            "u c=step_3_of_3* a+ c>m* m* m=write_answer b>h~ h~ :: Step 3: the model writes the answer from the order data.",
+            "u c* c=check_topic m+ b>h~ h~ :: Your code checks that the topic is one of the known ones. If not, a fixed fallback runs.",
+            "u c* c=step_2_of_3 m+ c>a* a* a=order_42 b>h~ h~ :: Step 2: ordinary code finds order 42 and checks that it belongs to this user.",
+            "u c* c=step_3_of_3 a+ c>m* m* m=write_answer b>h~ h~ :: Step 3: the model writes the answer from the order data.",
             "u+ u>c+ c+ m+ a+ b~ c>b~ b>h~ h~ u=gets_answer :: The answer goes out. `Refund` was never possible, because no step calls it.",
             "u+ c+ m+ a+ b~ c>b~ b>h~ h~ :: !!Your code sets the steps. Predictable, cheap and testable: start here.",
         ]],
@@ -1988,11 +1992,11 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "u c m a b h :: A customer asks: refund order 42, 80 euro. This time the model chooses the steps.",
             "u* u>c* c* c=goal_and_tools :: Your code passes the goal and a small list of tools.",
             "c>m* m* c m=call_find_order :: The model decides what comes first. It only suggests a call.",
-            "c>a* a* c=allowed?_yes* m a=order_42 :: Your code checks the right and runs the tool.",
+            "c>a* a* c* c=allowed?_yes m a=order_42 :: Your code checks the right and runs the tool.",
             "a+ c>m* m* c m=sees_result :: The result goes back to the model, which chooses the next step.",
             "m* m=call_refund c c>m* a+ :: It suggests a refund of 80 euro.",
-            "c=amount_<=_paid?* m a+ b? c>b? :: A hard rule in code: the amount must not be more than what was paid.",
-            "c=80_>_50_euro* a+ b? c>b? b>h* h* h=please_approve :: Above 50 euro a human must approve. A refund cannot be undone.",
+            "c* c=amount_<=_paid? m a+ b? c>b? :: A hard rule in code: the amount must not be more than what was paid.",
+            "c* c=80_>_50_euro a+ b? c>b? b>h* h* h=please_approve :: Above 50 euro a human must approve. A refund cannot be undone.",
             "c* a+ h+ h=approved b>h+ c>b+ b+ b=80_euro :: Approved. Only now does the refund run.",
             "u+ c+ m+ a+ b+ h+ c=limit:_10_steps :: !!An agent is flexible but harder to test and limit. Give it few tools, a budget, a step limit and approval.",
         ]],

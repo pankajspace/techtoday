@@ -2135,6 +2135,8 @@ Domain-Driven Design (Eric Evans) gives the best tool for finding boundaries: la
 4. **Generic subdomains** are the same in every company: login, payments, email. Buy them.
 5. **When the meaning of a word changes, you have crossed a boundary.** Listen for sentences like "what we call an order is not what the warehouse calls an order".
 
+> **Diagram:** `product-three-meanings` — One word, three models: only the product ID is shared. Catalog: name, photos, description. Warehouse: weight, shelf, quantity. Accounting: tax class, purchase cost. All three → product ID 42, and nothing else.
+
 #### How Contexts Talk to Each Other
 
 - **Customer and supplier:** the downstream team's needs influence the upstream team's plan.
@@ -2143,8 +2145,6 @@ Domain-Driven Design (Eric Evans) gives the best tool for finding boundaries: la
 - **Published language:** a documented, shared format such as a public event or interface.
 - **Shared kernel:** two contexts share a small piece of code. Handy, but every change needs both teams.
 
-> **Diagram:** `product-three-meanings` — One word, three models: only the product ID is shared. Catalog: name, photos, description. Warehouse: weight, shelf, quantity. Accounting: tax class, purchase cost. All three → product ID 42, and nothing else.
-
 > **Analogy** 🎬
 >
 > **Picture it — the word "table"**
@@ -2152,6 +2152,8 @@ Domain-Driven Design (Eric Evans) gives the best tool for finding boundaries: la
 > A carpenter, a database administrator and a statistician all use tables every day. Nobody suggests that they agree on one common definition. They only need to know who is speaking. A bounded context tells you who is speaking.
 
 > **Interactive animation:** `sa-one-word`
+
+> **Diagram:** `shop-context-map` — A context map shows who adapts to whom. Catalog → Search (published language: `ProductChanged`); Ordering → Billing (customer and supplier); Ordering → Card provider (conformist: we accept their model); Shipping → anti-corruption layer → Parcel partner.
 
 #### Finding Borders in One Morning: Event Storming
 
@@ -2162,8 +2164,6 @@ You need a long wall, sticky notes and the people who know the business. No lapt
 3. **Add what causes each event (20 minutes):** a person, a rule ("whenever paid, then ship") or another system.
 4. **Look for borders (30 minutes).** Mark where the vocabulary changes, where another group of people takes over, and where one event ends a phase.
 5. **Name the areas and draw a context map:** which area needs something from which, and who adapts to whom.
-
-> **Diagram:** `shop-context-map` — A context map shows who adapts to whom. Catalog → Search (published language: `ProductChanged`); Ordering → Billing (customer and supplier); Ordering → Card provider (conformist: we accept their model); Shipping → anti-corruption layer → Parcel partner.
 
 > **Interactive animation:** `sa-event-storming`
 
@@ -2429,12 +2429,12 @@ An **architecture style** is a named overall structure with known strengths and 
 4. **Layer is not the same as tier.** Layers are a code structure. Tiers are separate machines. A three-layer application can run in one process.
 5. **Watch the sinkhole.** If most requests just pass through every layer without any logic being added, the layers cost more than they give.
 
+> **Diagram:** `closed-and-open-layers` — Closed layers must not be skipped, an open layer may be. Allowed: Presentation → Business logic → (around the open Shared services layer) → Persistence → Database. Not allowed: Presentation → Persistence, because it skips the closed Business logic layer.
+
 #### Characteristics at a Glance
 
 - **Good:** simplicity, cost, speed of the first version, easy hiring because everybody knows it.
 - **Weak:** deployability (a small change redeploys everything), scalability (you copy the whole application), fault isolation (one memory leak stops all).
-
-> **Diagram:** `closed-and-open-layers` — Closed layers must not be skipped, an open layer may be. Allowed: Presentation → Business logic → (around the open Shared services layer) → Persistence → Database. Not allowed: Presentation → Persistence, because it skips the closed Business logic layer.
 
 > **Diagram:** `layered` — One deployable, three layers. A request passes through all of them, and so does nearly every new feature.
 
@@ -3501,6 +3501,8 @@ The **C4 model** by Simon Brown describes a system at four zoom levels, like a m
 4. **Level 4, code:** classes. Rarely drawn by hand; let your editor generate it.
 5. **A C4 container is not a Docker container.** It is an application or a data store. A library or a JAR file is not one, because it does not run by itself.
 
+> **Diagram:** `c4-two-zoom-levels` — Zooming in opens the one "Shop" box into its containers. Context: customer → Shop → bank. Containers inside Shop: web app → API → database, and API → bank.
+
 #### Rules That Make Any Diagram Readable
 
 - Give it a title that says type and scope: "Container diagram for Shop".
@@ -3508,8 +3510,6 @@ The **C4 model** by Simon Brown describes a system at four zoom levels, like a m
 - Label every arrow with a verb: "reads prices from", not just a line.
 - Do not mix levels. A class next to a neighbouring company's system confuses everybody.
 - Add a key for colours and shapes, even if it seems obvious.
-
-> **Diagram:** `c4-two-zoom-levels` — Zooming in opens the one "Shop" box into its containers. Context: customer → Shop → bank. Containers inside Shop: web app → API → database, and API → bank.
 
 > **Analogy** 🎬
 >
@@ -3811,13 +3811,13 @@ An **Architecture Decision Record (ADR)** is a short text file that explains one
 5. **Consequences:** everything that follows, good *and* bad.
 6. **Records are immutable.** If you change your mind, write a new record and mark the old one "superseded by 31". The history stays readable.
 
+> **Diagram:** `adr-status-lifecycle` — An accepted ADR is never rewritten, a new one replaces it. proposed → accepted → superseded by 31 (or deprecated); the old record stays readable.
+
 #### Useful Additions
 
 - **Options considered,** with one line each on why they lost.
 - **How we check it:** which automated test or review makes sure the decision is followed.
 - **When to reconsider:** "if we have more than 20 modules".
-
-> **Diagram:** `adr-status-lifecycle` — An accepted ADR is never rewritten, a new one replaces it. proposed → accepted → superseded by 31 (or deprecated); the old record stays readable.
 
 ```text
 Example 1: A complete ADR

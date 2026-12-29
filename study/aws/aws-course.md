@@ -844,7 +844,7 @@ S3 is object storage: a flat namespace of keys mapped to blobs, reachable over H
 
 The second half of S3 is cost management, and it is almost entirely automatic once configured. An object's access pattern nearly always decays over time, and **lifecycle rules** move it down the storage-class ladder as it does — each step cheaper to store and slower or dearer to retrieve.
 
-> **Diagram:** `s3-class-stairs` — Each step down is cheaper to keep and dearer to read. Day 0 Standard, $0.023 per GB-month, reading is free → day 30 Standard-IA, $0.0125, reading costs $0.01/GB → day 90 Glacier Instant Retrieval, $0.004, reading costs $0.03/GB → day 180 Deep Archive, $0.00099, reading means waiting 12 hours → day 365 deleted. A lifecycle rule moves the object one step down at each age.
+> **Diagram:** `s3-class-stairs` — Each step down is cheaper to keep and dearer to read. Day 0 Standard, $0.023 per GB-month, no retrieval fee → day 30 Standard-IA, $0.0125, reading costs $0.01/GB → day 90 Glacier Instant Retrieval, $0.004, reading costs $0.03/GB → day 180 Deep Archive, $0.00099, reading means waiting 12 hours → day 365 deleted. A lifecycle rule moves the object one step down at each age.
 
 > **Interactive animation:** `s3-lifecycle` — rendered by the page script in the HTML version.
 
@@ -1611,7 +1611,7 @@ The second thing worth internalising is where the responsibility line sits, beca
 
 > **Interactive animation:** `shared-responsibility` — rendered by the page script in the HTML version.
 
-> **Diagram:** `responsibility-line` — The line between your job and AWS's job moves with the service. You handle five of seven layers on EC2 → four on RDS → three on Lambda. Data and IAM settings are always yours.
+> **Diagram:** `responsibility-line` — The line between your job and AWS's job moves with the service. You handle five of seven layers on EC2 → three on RDS → three on Lambda. Data and IAM settings are always yours.
 
 - **Strength — encryption is nearly free and nearly automatic** S3 and DynamoDB always encrypt at rest, EBS and RDS do it with one setting, and every AWS endpoint speaks TLS (add a policy that denies plain HTTP on buckets and queues). Secrets Manager rotates database credentials without you writing rotation logic. There is very little reason left to run anything unencrypted.
 - **Weakness — the default account layout has no blast radius at all** One account holding dev, staging and production means one over-broad policy, one leaked credential, or one `terraform apply` in the wrong terminal reaches everything. Separate accounts per environment, under Organizations, is the single highest-leverage security decision available to a small team.

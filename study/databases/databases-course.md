@@ -3211,7 +3211,7 @@ Three everyday application data-access patterns account for the majority of prod
 3. **Eliminating the `N + 1` Query Problem:** Fetching 50 users (`1` query) and lazily accessing `user.orders` inside a `for` loop fires **`50` separate round-trip SQL queries**. At `1.5 ms` network RTT per query, one endpoint wastes `75 ms` waiting on sockets. Eager-load via a single `WHERE user_id IN (?, ?, ...)` batch query (`2` queries total) or one `LEFT JOIN`.
 4. **Chunked Transactional Batching:** Inserting 10,000 rows as 10,000 separate autocommit statements forces **10,000 `fsync` disk barriers** (~15 seconds). Grouping 1,000–5,000 rows into one multi-row `INSERT` or transaction flushes the WAL **once** (~50 ms — 250× faster) without holding locks long enough to starve concurrent traffic.
 
-> **Diagram:** `offset-vs-keyset` — Page 3: OFFSET Walks Past 4 Rows, a Cursor Jumps. `OFFSET 4 LIMIT 2` reads rows 5, 4, 3, 2 only to drop them, then returns row 1. A cursor at row 4 seeks straight there and reads rows 3 and 2.
+> **Diagram:** `offset-vs-keyset` — Page 3: OFFSET Reads 6 Rows for 2, a Cursor Reads Only 2. `OFFSET 4 LIMIT 2` reads rows 6, 5, 4, 3 only to drop them, then returns rows 2 and 1. A cursor at row 3 seeks just past it and reads rows 2 and 1.
 
 > **Analogy** 🔖
 >

@@ -633,7 +633,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "template: WHERE_owner_=_'___' | input: ann :: The query is a text with a gap. The program joins the input into the gap.",
             "query: WHERE_owner_=_'ann'+ | result: plan+ :: With the input `ann` everything works. Every test with a normal name passes.",
             "template: WHERE_owner_=_'___' | input: '_OR_1=1_--? :: Now an outsider types `' OR 1=1 --` into the same field.",
-            "query: WHERE_owner_=_'' input_part:OR_1=1_--'! :: The first quote of the input closes the text early. The rest is no longer data. It is SQL.",
+            "query: WHERE_owner_=_'' OR_1=1_--'! :: The first quote of the input closes the text early. The rest is no longer data. It is SQL.",
             "database_reads: owner_is_empty OR! 1=1! :: The question has changed to: the owner is empty, *or* one equals one.",
             "database_ignores: --'~ :: `--` starts a comment. The last quote of the template is thrown away, so there is no syntax error.",
             "check_ann: 1=1_true! | check_bob: 1=1_true! :: The database tests every row. `1=1` is true for all of them.",
@@ -1090,8 +1090,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             "code: 1_take_50_from_ann 2_give_50_to_bob :: The program does this with two separate updates.",
             "step_1: running* | ann: 50 | bob: 0 :: The first update runs.",
             "ann: 50 | bob: 0 | step_1: final! :: Without a transaction, each update is saved for good on its own.",
-            "sum: 50? | step_2: still_to_come :: For a moment the money is nowhere. On a good day nobody notices.",
-            "step_2: never_runs | crash: here! :: The program stops between the two updates.",
+            "ann: 50 | bob: 0 | sum: 50? | step_2: still_to_come :: For a moment the money is nowhere. On a good day nobody notices.",
+            "ann: 50 | bob: 0 | step_2: never_runs | crash: here! :: The program stops between the two updates.",
             "restart: program_is_back | memory_of_step_2: none! :: After the restart, nothing knows that a second step was planned.",
             "ann: 50! | bob: 0! | sum: 50! :: The database keeps exactly what was saved: the first half.",
             "result: 50_are_gone! :: !!No line of code was wrong. Only the plan for the bad day was missing.",
@@ -1110,7 +1110,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ]],
     }, "changed|correct|wrong|not final");
 
-    flow("ws-incident", "The five phases", "p:Prepare@0,0.6 n:Notice@1.25,0.6 c:Contain@2.5,0.6 r:Recover@3.75,0.6 l:Learn@3.75,1.9", "p>n n>c c>r r>l l>p", [
+    flow("ws-incident", "The five phases", "p:Prepare@0,0.6 n:Notice@1.25,0.6 c:Contain@2.5,0.6 r:Recover@3.75,0.6 l:Learn@1.9,2.2", "p>n n>c c>r r>l l>p", [
         "p* p=plan,_backups n c r l :: Most of the work happens on a calm day.",
         "p+ p>n* n* n=09:14_alert c r l :: An alert rings. Is it real? How bad is it?",
         "n+ n>c* c* c=key_off,_account_closed p+ r l :: Stop the damage first. The cause can wait.",

@@ -3064,41 +3064,44 @@ VIZ["asyncio-semaphore"] = {
     build(option) {
         const pages = ["page 0", "page 1", "page 2", "page 3", "page 4", "page 5"];
         const all = [0, 1, 2, 3, 4, 5];
-        const view = (running, done, note, max) => ({
+        /* extra: { paused: tasks stopped at the semaphore, peak, result } */
+        const view = (running, done, note, max, { paused = [], peak = running.length, result = "not yet" } = {}) => ({
             stage: stackHTML(
                 rowHTML(max ? "free places" : "limit", [{ t: max ? String(max - running.length) : "none" }]),
                 panesHTML([
-                    { title: "Waiting to start", items: pages.filter((_, i) => !running.includes(i) && !done.includes(i)).map((t) => ({ text: t, cls: "is-cmp" })), empty: "nobody" },
+                    { title: "Waiting to start", items: pages.filter((_, i) => !running.includes(i) && !done.includes(i)).map((t) => ({ text: paused.includes(pages.indexOf(t)) ? t + " (paused)" : t, cls: "is-cmp" })), empty: "nobody" },
                     { title: "Running (" + running.length + (max ? " of " + max : "") + ")", items: running.map((i) => ({ text: pages[i], cls: "is-act" })), empty: "nobody" },
                     { title: "Finished", items: done.map((i) => ({ text: pages[i], cls: "is-done" })), empty: "none yet" },
-                ])
+                ]),
+                rowHTML("peak", [{ t: String(peak) }]),
+                rowHTML("gather returns", [{ t: result }])
             ),
             note,
         });
+        const list = "[0, 1, 2, 3, 4, 5]";
         if (option === "none") {
             return [
                 view([], [], "<code>gather</code> receives six <code>fetch</code> calls. This time there is no semaphore."),
                 view([0], [], "Page 0 starts its request and reaches <code>await</code>."),
                 view([0, 1, 2], [], "Nothing stops page 1 and page 2: they start right away."),
                 view(all, [], "All <b>six</b> requests are now open at once, so <code>peak = 6</code>."),
-                view([0, 2, 3, 5], [1, 4], "Replies arrive in any order. Here pages 1 and 4 finish first."),
-                view([], all, "All six finish in roughly one network delay."),
-                view([], all, "<code>gather</code> still returns <code>[0, 1, 2, 3, 4, 5]</code>, the order of the calls."),
-                view([], all, "With 5,000 URLs the same code opens 5,000 requests. The server may refuse you, or you run out of connections."),
-                view([], all, "<b>Conclusion.</b> No limit is fine for a handful of tasks and risky for thousands."),
+                view([0, 2, 3, 5], [1, 4], "Replies arrive in any order. Here pages 1 and 4 finish first.", undefined, { peak: 6 }),
+                view([], all, "All six finish in roughly one network delay.", undefined, { peak: 6 }),
+                view([], all, "<code>gather</code> returns <code>[0, 1, 2, 3, 4, 5]</code>, the order of the calls, not the order of the replies.", undefined, { peak: 6, result: list }),
+                view([], all, "<b>Conclusion.</b> With 5,000 URLs the same code would open 5,000 requests at once. No limit is fine for a handful of tasks and risky for thousands.", undefined, { peak: "6 here, 5,000 for 5,000 URLs", result: list }),
             ];
         }
         return [
             view([], [], "Six <code>fetch</code> tasks are created. <code>Semaphore(2)</code> starts with <b>2</b> free places.", 2),
             view([0], [], "Page 0 enters <code>async with limit:</code> and takes a place. <code>1</code> is left.", 2),
             view([0, 1], [], "Page 1 takes the last place. The counter is <code>0</code>.", 2),
-            view([0, 1], [], "Pages 2 to 5 reach <code>async with limit:</code> and pause there. They have not sent a request.", 2),
-            view([1, 2], [0], "Say page 0 finishes first. Leaving the block gives its place back, and page 2 takes it.", 2),
-            view([2, 3], [0, 1], "Page 1 finishes, so page 3 starts.", 2),
-            view([3, 4], [0, 1, 2], "Page 2 finishes and page 4 starts.", 2),
+            view([0, 1], [], "Pages 2 to 5 reach <code>async with limit:</code> and pause there. They have not sent a request.", 2, { paused: [2, 3, 4, 5] }),
+            view([1, 2], [0], "Say page 0 finishes first. Leaving the block gives its place back, and page 2 takes it.", 2, { paused: [3, 4, 5] }),
+            view([2, 3], [0, 1], "Page 1 finishes, so page 3 starts.", 2, { paused: [4, 5] }),
+            view([3, 4], [0, 1, 2], "Page 2 finishes and page 4 starts.", 2, { paused: [5] }),
             view([4, 5], [0, 1, 2, 3], "Page 3 finishes and page 5 starts. Never more than two run: <code>peak = 2</code>.", 2),
-            view([], all, "The last two finish. <code>gather</code> returns <code>[0, 1, 2, 3, 4, 5]</code> and both places are free.", 2),
-            view([], all, "<b>Conclusion.</b> <code>async with semaphore:</code> puts an upper limit on work in progress. Choose the number to suit the server.", 2),
+            view([], all, "The last two finish and both places are free again.", 2, { peak: 2 }),
+            view([], all, "<b>Conclusion.</b> <code>gather</code> returns <code>[0, 1, 2, 3, 4, 5]</code> and <code>peak</code> stayed at 2. <code>async with semaphore:</code> caps the work in progress, so choose a number that suits the server.", 2, { peak: 2, result: list }),
         ];
     },
 };

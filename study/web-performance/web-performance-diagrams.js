@@ -79,12 +79,12 @@
     /* ==== Diagrams */
     const DIAGRAMS = {
     /* ---- basic topics: speed, waterfall, lab/field, bytes, images, code, main thread, rendering */
-    "same-total-time": diagram("Both pages finish at 3.0 s, but B feels far faster", 250, () => {
-        const x0 = 90, f = 190;
-        return note(18, 49, "Page A", "r") + bar(x0, f, 0, 2.6, 32, "white screen", "s") + bar(x0, f, 2.6, 3, 32, "all", "r") +
-            mid(x0 + 2.8 * f, 24, "everything at 3.0 s", "r") +
-            note(18, 115, "Page B", "g") + bar(x0, f, 0, 0.6, 98, "header", "b") + bar(x0, f, 0.6, 1.2, 98, "photo+price", "g") +
-            bar(x0, f, 1.2, 2.2, 98, "reviews", "b") + bar(x0, f, 2.2, 3, 98, "ads", "s") +
+    "same-total-time": diagram("Both pages finish at 3 s, but B feels far faster", 250, () => {
+        const x0 = 90, f = 180;
+        return note(18, 49, "Page A", "r") + bar(x0, f, 0, 3, 32, "white screen", "s") + bar(x0, f, 3, 3.2, 32, "all", "r") +
+            mid(x0 + 2.85 * f, 24, "everything at 3.0 s", "r") +
+            note(18, 115, "Page B", "g") + bar(x0, f, 0, 0.6, 98, "white", "s") + bar(x0, f, 0.6, 1.2, 98, "header", "b") +
+            bar(x0, f, 1.2, 2.2, 98, "+ photo, price", "g") + bar(x0, f, 2.2, 3, 98, "+ reviews", "b") + bar(x0, f, 3, 3.2, 98, "ads", "s") +
             seg(x0 + 1.2 * f, 90, x0 + 1.2 * f, 148, "g", "4 3") +
             mid(x0 + 1.2 * f, 160, "1.2 s: I see what I came for", "g") + axis(x0, f, 174, [0, 1, 2, 3], " s");
     }, "People judge when the useful content appears, not only when loading ends", "g"),
@@ -173,15 +173,15 @@
             mid(360, 254, "stale while revalidate answers from the cache and refreshes it for next time", "");
     }, "Choose a strategy per type of request, never one for all", "p"),
 
-    "stream-timeline": diagram("Streaming shows the header while the database still works", 290, () => {
-        const x0 = 100, f = 0.66;
-        return note(18, 57, "at once", "r") + bar(x0, f, 0, 600, 40, "database work 600 ms", "p") + bar(x0, f, 600, 700, 40, "HTML", "b") + bar(x0, f, 700, 850, 40, "CSS", "b") +
-            mid(x0 + 850 * f, 30, "first paint 850", "r") + seg(x0 + 850 * f, 36, x0 + 850 * f, 72, "r", "", 2) +
-            note(18, 133, "streaming", "g") + bar(x0, f, 30, 80, 116, "head", "g") + bar(x0, f, 80, 230, 116, "CSS", "b") +
-            mid(x0 + 230 * f, 106, "header painted 230", "g") + seg(x0 + 230 * f, 112, x0 + 230 * f, 146, "g", "", 2) +
-            bar(x0, f, 0, 600, 154, "same database work 600 ms", "p") + bar(x0, f, 600, 700, 154, "content", "g") +
-            mid(x0 + 700 * f, 198, "content 700", "g") + axis(x0, f, 210, [0, 200, 400, 600, 800], " ms") +
-            mid(360, 240, "TTFB: at once 600 ms, streaming 30 ms (example values)", "");
+    "stream-timeline": diagram("Streaming shows the header while the database still works", 310, () => {
+        const x0 = 100, f = 0.7;
+        return note(18, 57, "at once", "r") + bar(x0, f, 0, 600, 40, "database work 600 ms", "p") + bar(x0, f, 600, 640, 40, "", "b") + bar(x0, f, 640, 790, 40, "CSS", "b") +
+            mid(x0 + 620 * f, 30, "HTML", "b") + mid(x0 + 790 * f, 30, "first paint 790", "r") + seg(x0 + 790 * f, 36, x0 + 790 * f, 72, "r", "", 2) +
+            note(18, 133, "streaming", "g") + bar(x0, f, 10, 30, 116, "", "g") + bar(x0, f, 30, 180, 116, "CSS", "b") +
+            mid(x0 + 20 * f, 106, "head", "g") + mid(x0 + 180 * f + 80, 133, "header painted 180", "g") + seg(x0 + 180 * f, 100, x0 + 180 * f, 146, "g", "", 2) +
+            bar(x0, f, 0, 600, 154, "same database work 600 ms", "p") + bar(x0, f, 600, 640, 154, "", "g") +
+            mid(x0 + 640 * f, 198, "rest of HTML: content at 640", "g") + axis(x0, f, 210, [0, 200, 400, 600, 800], " ms") +
+            mid(360, 244, "TTFB: at once 600 ms, streaming 10 ms (example values)", "");
     }, "The server is not faster. The visitor just waits less for the first thing.", "g"),
 
         "round-trips": diagram("First Visit — Four Round Trips Before the First Byte", 372, () => {
@@ -648,7 +648,7 @@
             arr(255, 68, 255, 100, "a") + note(265, 88, "yes", "a") +
             q(104, "2. needed now?", "no", "load it later", "editor, charts: 430 -> 190") +
             arr(255, 148, 255, 180, "a") + note(265, 168, "yes", "a") +
-            q(184, "3. can it be smaller?", "yes", "make it faster", "compression: 190 -> 150");
+            q(184, "3. can it be smaller?", "yes", "make it faster", "better compression: 190 -> 150");
     }, "In this order, each step leaves less work for the next one", "g"),
     };
 

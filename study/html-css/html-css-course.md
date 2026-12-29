@@ -9425,7 +9425,7 @@ For twenty-five years, CSS forced designers into cylindrical sRGB **`hsl()`** �
 3. **`color-scheme: light dark` & `light-dark(lightVal, darkVal)`:**
    - Setting `color-scheme: light dark` on `:root` adapts native browser scrollbars, form controls, and system canvas colors automatically, and unlocks **`color: light-dark(#0f172a, #f8fafc)`** — resolving to the first color in light mode and the second color in dark mode (even inside a nested `[data-theme="light"] { color-scheme: light; }` subtree without writing `@media (prefers-color-scheme: dark)`!).
 
-> **Diagram:** `hsl-vs-oklch-contrast` — Same HSL Lightness, Very Different Contrast; OKLCH Stays Even. On `#0f172a`: HSL yellow 16.6:1 and blue 2.08:1 → OKLCH 0.76 amber 8.81, emerald 8.25, blue 8.25, violet 7.92, all above 4.5:1.
+> **Diagram:** `hsl-vs-oklch-contrast` — Same HSL Lightness, Very Different Contrast; OKLCH Stays Even. On `#0f172a`: HSL yellow 16.6:1 and blue 2.08:1 → OKLCH 0.76 amber 8.25, emerald 8.81, blue 8.25, violet 7.92, all above 4.5:1.
 
 > **Analogy** 🎛️
 >

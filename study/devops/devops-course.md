@@ -311,7 +311,7 @@ git push origin --delete hotfix/2026-12-08
 
 "It works on my machine" is almost always a dependency drift problem. Manifest files (`package.json`, `pyproject.toml`, `requirements.txt`) express *ranges* like `^2.1.0` or `>=1.4`. When two developers or CI install from a range on different days, they get different transitive packages. A **lockfile** (`package-lock.json`, `uv.lock`, `poetry.lock`, `go.sum`) records the exact resolved version and cryptographic hash of every direct and transitive dependency so every machine installs the exact same dependency tree.
 
-> **Diagram:** `lockfile-same-tree` — `^1.3.0` installs a different version each day; the lockfile installs one. Left, only `package.json`: Monday `1.3.0` → Thursday `1.3.1` → Friday `1.3.2`. Right, with `package-lock.json` and `npm ci`: `1.3.0` on every machine, hash checked.
+> **Diagram:** `lockfile-same-tree` — `^1.3.0` can install a different version each day; the lockfile installs one. Left, only `package.json`: Monday `1.3.0` → Thursday `1.3.1` → Friday `1.3.2`. Right, with `package-lock.json` and `npm ci`: `1.3.0` on every machine, hash checked.
 
 > **Analogy** 🧾
 >

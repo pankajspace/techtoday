@@ -274,21 +274,22 @@
         "shop-trust-boundaries": diagram("The Price From the Browser Stops at the Boundary", 290, () => {
             let s = panel(14, 12, 224, 218, "ATTACKER CAN CHANGE", "r");
             s += pill(28, 52, 196, 28, "HTML, JavaScript", "s") + pill(28, 86, 196, 28, "cookies, form fields", "s") + pill(28, 120, 196, 28, "URL, headers, body", "s");
-            s += card2(28, 164, 196, 52, "qty 2, price 0.01", "sent by the browser", "a");
+            s += card2(28, 164, 196, 52, "2 lamps, price 0.01", "sent by the browser", "a");
             s += seg(272, 36, 272, 230, "r", "6 5", 2) + mid(272, 24, "boundary 1", "r") + arr(228, 190, 328, 134, "a");
-            s += card2(332, 98, 156, 64, "server: check", "2 x 45 = 90", "g") + card2(560, 40, 146, 52, "database", "stores total 90", "b") + card2(560, 166, 146, 52, "payment company", "replies are input", "r");
-            s += arr(490, 112, 556, 70, "g") + arr(474, 166, 556, 182, "s") + arr(556, 206, 456, 168, "r", "5 4");
+            s += card2(332, 98, 156, 64, "server: check", "lamp: 2 x 45 = 90", "g") + card2(560, 40, 146, 52, "database", "stores total 90", "b") + card2(560, 166, 146, 52, "payment company", "replies are input", "r");
+            s += arr(490, 112, 556, 70, "g") + arr(474, 166, 556, 182, "b") + arr(556, 206, 456, 168, "r", "5 4");
             return s + seg(522, 162, 522, 230, "r", "6 5", 2) + mid(466, 224, "boundary 2", "r") + mid(410, 30, "YOU CONTROL", "g", 10.6);
         }, "Check data each time it changes owner. The server looks the price up itself", "g"),
 
-        "proxy-app-path-gap": diagram("Proxy and App Read One Path Differently", 254, () => {
+        "proxy-app-path-gap": diagram("Proxy and App Read One Path Differently", 278, () => {
             const row = (y, req, proxy, pk, app, ak, out, ok) => card(14, y, 128, 40, req, "a", 11) + card(186, y, 160, 40, proxy, pk, 10.8) +
                 card(390, y, 160, 40, app, ak, 10.8) + card(594, y, 112, 40, out, ok, 11) +
                 arr(144, y + 20, 182, y + 20, "a") + arr(348, y + 20, 386, y + 20, ak === "s" ? "s" : "a", ak === "s" ? "4 4" : "") + arr(552, y + 20, 590, y + 20, ak === "s" ? "s" : ok, ak === "s" ? "4 4" : "");
             return mid(266, 22, "proxy blocks /admin", "p") + mid(470, 22, "app ignores upper case", "p") +
                 row(34, "GET /admin", "match: stop here", "g", "not reached", "s", "403", "g") +
                 row(90, "GET /ADMIN", "no match: pass", "r", "same as /admin", "r", "admin page", "r") +
-                row(146, "GET /ADMIN", "no match: pass", "s", "app checks user", "g", "403", "g");
+                mid(360, 155, "the fix: the app checks the permission itself", "g") +
+                row(168, "GET /ADMIN", "no match: pass", "s", "app checks user", "g", "403", "g");
         }, "Put the permission check into the app, behind all the parsers", "g"),
 
         "headers-safe-default": diagram("With a Safe Default, a Forgotten Route Is Still Safe", 260, () => {

@@ -1943,7 +1943,7 @@ In §2 you split calls into synchronous vs asynchronous ones. Under the hood, "c
 >
 > A phone call couples you in time and space (both must answer now, and you need the number). A PO box breaks temporal coupling (drop mail anytime) while keeping spatial coupling (you know the box). A newspaper classified breaks both — publishers and readers never meet, but they still share a **schema** (language and format).
 
-> **Diagram:** `coupling-axes` — A Broker Removes Three Couplings, but Schema Stays. Direct HTTP call: temporal, spatial, failure and schema coupling. Broker event: only the topic name, later backlog, and the shared schema remain.
+> **Diagram:** `coupling-axes` — A Broker Loosens Three Couplings, but Schema Stays. Direct HTTP call: temporal, spatial, failure and schema coupling. Broker event: only the topic name, later backlog, and the shared schema remain.
 
 ```python
 # Classify coupling dimensions for a direct RPC vs a brokered event.

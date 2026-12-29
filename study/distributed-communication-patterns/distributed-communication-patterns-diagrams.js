@@ -462,7 +462,7 @@
         }, "A 500 on the status URL means the status page broke, not the job", "a"),
 
         /* 43. four axes of coupling */
-        "coupling-axes": diagram("A Broker Removes Three Couplings, but Schema Stays", 300, () => {
+        "coupling-axes": diagram("A Broker Loosens Three Couplings, but Schema Stays", 300, () => {
             const axes = (x, list) => list.map(([label, k], i) => pill(x + 24 + (i % 2) * 150, 142 + Math.floor(i / 2) * 40, 138, 30, label, k)).join("");
             let s = panel(14, 12, 336, 224, "DIRECT HTTP CALL", "r") + panel(370, 12, 336, 224, "BROKER EVENT", "g");
             s += card(38, 66, 96, 36, "checkout") + card(230, 66, 96, 36, "orders") + arr(138, 84, 226, 84, "a") + mid(182, 75, "POST", "a") + mid(182, 124, "caller waits for the reply");
@@ -537,7 +537,7 @@
             const X = (i) => 80 + i * 66, Y = (n) => 212 - (n - 8) * 9;
             let s = note(20, 24, "concurrency limit, one step per check", "w") + seg(56, 218, 700, 218, "s") + seg(56, 34, 56, 218, "s");
             s += v.slice(1).map((n, i) => seg(X(i), Y(v[i]), X(i + 1), Y(n), n < v[i] ? "r" : "g", "", 2.2)).join("");
-            s += v.map((n, i) => `<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="${P[i === 5 ? "r" : "g"][0]}"/>` + mid(X(i), Y(n) - 10, n, i === 5 ? "r" : "w")).join("");
+            s += v.map((n, i) => `<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="${P[i === 5 ? "r" : "g"][0]}"/>` + mid(X(i), Y(n) + (i === 5 ? 18 : -10), n, i === 5 ? "r" : "w")).join("");
             return s + note(X(4) + 20, 74, "latency rises: halve, send 503", "r") + mid(X(2), 190, "latency near baseline: +1", "g") + mid(X(8), 190, "+1 again", "g");
         }, "The limit finds the capacity by itself and follows it when it changes", "p"),
 
@@ -563,8 +563,8 @@
         /* 53. backpressure */
         "backpressure-signals": diagram("A Slow Receiver Tells the Sender to Stop", 300, () => {
             let s = panel(14, 12, 336, 232, "TCP: THE KERNEL DOES IT", "b") + panel(370, 12, 336, 232, "CREDITS: THE APP ASKS", "g");
-            s += card(92, 52, 180, 32, "server stops read()", "r") + arr(182, 88, 182, 104, "a") + card(92, 108, 180, 32, "receive buffer full", "a") +
-                arr(182, 144, 182, 160, "a") + card(92, 164, 180, 32, "advertises rwnd = 0", "p") + arr(182, 200, 182, 208, "a") + pill(92, 210, 180, 26, "sender's write() blocks", "r");
+            s += card(92, 50, 180, 32, "server stops read()", "r") + arr(182, 84, 182, 98, "a") + card(92, 102, 180, 32, "receive buffer full", "a") +
+                arr(182, 136, 182, 150, "a") + card(92, 154, 180, 32, "advertises rwnd = 0", "p") + arr(182, 188, 182, 204, "a") + pill(92, 208, 180, 28, "sender's write() blocks", "r");
             s += card(390, 52, 100, 30, "consumer") + card(586, 52, 100, 30, "producer") + seg(440, 86, 440, 228, "s", "3 5", 1.2) + seg(636, 86, 636, 228, "s", "3 5", 1.2);
             s += msg(440, 636, 112, "request(3)", "p") + msg(636, 440, 142, "item 1, 2, 3", "g") + mid(538, 168, "producer must wait", "r") + msg(440, 636, 200, "request(2)", "p") + msg(636, 440, 228, "item 4, 5", "g");
             return s;

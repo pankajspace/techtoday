@@ -623,7 +623,7 @@ VIZ["next-token"] = {
         });
 
         frames.push({
-            stage: cellsHTML(tokens, ctxMarks()),
+            stage: cellsHTML(tokens, ctxMarks()) + dataGridHTML([["forward pass", "token added"], ...steps.map((step, i) => [i + 1, step.pick])], { "0,0": "is-head", "0,1": "is-head" }),
             note: "<b>Conclusion: that is the whole machine.</b> A very good next-token predictor, run in a loop. Every capability you will build \u2014 tool calls, JSON output, agent plans \u2014 is this loop with the context arranged so that the useful token is the most likely one.",
         });
         return frames;
@@ -2469,7 +2469,7 @@ VIZ["filtered-ann"] = {
         ].map(([id, x, y, acme]) => ({ id, x, y, acme: !!acme, d: Math.hypot(x - q.x, y - q.y) }));
         const order = [...pts].sort((a, b) => a.d - b.d);
         const frames = [];
-        const add = (st, note) => frames.push({ stage: svgHTML(W, H, pts.map((p) => nodeHTML(p.x, p.y, p.id, st[p.id] || "n-idle", 15)).join("") + nodeHTML(q.x, q.y, "q", "n-act", 11, "query")), note });
+        const add = (st, note, extra = "") => frames.push({ stage: svgHTML(W, H, pts.map((p) => nodeHTML(p.x, p.y, p.id, st[p.id] || "n-idle", 15)).join("") + nodeHTML(q.x, q.y, "q", "n-act", 11, "query")) + extra, note });
         /* state of the n nearest chunks: acme ones get a, the others o */
         const near = (n, a = "n-cmp", o = "n-cmp") => Object.fromEntries(order.slice(0, n).map((p) => [p.id, p.acme ? a : o]));
 
@@ -2481,7 +2481,7 @@ VIZ["filtered-ann"] = {
             add(near(5), "The search stops at its limit of 5: <code>o4, o1, o3, o2, o5</code>.");
             add({ ...near(5), o4: "n-out", o1: "n-out" }, "<b>Step 2: filter.</b> Now <code>tenant = 'acme'</code> is checked. <code>o4</code> and <code>o1</code> are removed.");
             add(near(5, "n-done", "n-out"), "The other three are removed too. The result is <b>empty</b>, although acme has three chunks.");
-            add(near(5, "n-done", "n-out"), "There is no error and no warning. The model receives no context and answers “I don't have that information”.");
+            add(near(5, "n-done", "n-out"), "There is no error and no warning. The model receives no context and answers “I don't have that information”.", panesHTML([{ title: "What the model receives", items: [{ text: "0 chunks, no error", cls: "is-out" }] }]));
             add(near(9, "n-done", "n-out"), "<b>Ask for more?</b> With a limit of 9, the search reaches <code>a1</code>. The result has 1 of 3.");
             add(near(15, "n-done", "n-out"), "Only a limit of 15, the whole index, finds all three. On millions of chunks that is as slow as no index at all.");
             add(near(5, "n-done", "n-out"), "<b>Conclusion.</b> Filtering after the search can lose everything. With 1% of the data and 20 candidates, 82% of searches return nothing. Filter during the search.");
@@ -2615,7 +2615,7 @@ VIZ["model-select"] = {
             { stage: table(5, [0, 3, 4, 5], [4]), note: "The latency limit is p95 under <code>2 s</code>. Model A is the most accurate but needs <code>4.0 s</code>, so it is out." },
             { stage: table(6, [0, 3, 4, 5], [5]), note: "B and C both pass. B solves one more case, but costs <code>$6</code> per 1,000 requests against <code>$1</code>." },
             { stage: table(6, [0, 3, 4, 5], [], 2), note: "Choose <b>C</b>, the cheapest model that meets every limit. Keep it behind a provider adapter, so that a swap is a small change." },
-            { stage: table(6, [0, 3, 4, 5], [], 2), note: "<b>Conclusion.</b> Benchmarks shorten the list, your limits cut it, your eval set decides. Run it again when prices or models change." },
+            { stage: table(6, [0, 3, 4, 5], [], 2) + panesHTML([{ title: "What removed each model", items: ["F: benchmark", "D: EU rule", "E: eval set", "A: latency", "B: cost"].map((text) => ({ text, cls: "is-out" })).concat({ text: "C: chosen", cls: "is-done" }) }]), note: "<b>Conclusion.</b> Benchmarks shorten the list, your limits cut it, your eval set decides. Run it again when prices or models change." },
         ];
     },
 };
@@ -2657,12 +2657,12 @@ VIZ["thinking-budget"] = {
         const stage = (limit, think, answer, finish, bad) => dataGridHTML([
             ["max output", "thinking used", "answer used", "finish reason"],
             [limit, think, answer, finish],
-        ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,1": "is-act", "1,2": bad ? "is-out" : "is-done", "1,3": bad ? "is-out" : "is-done" });
+        ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,1": "is-act", "1,2": bad ? "is-out" : answer ? "is-done" : "", "1,3": bad ? "is-out" : finish === "running" ? "" : "is-done" });
         return [
             { stage: stage(500, 0, 0, "running"), note: "A reasoning model gets a request with an output limit of <code>500</code> tokens. Say the task needs about 500 thinking and 300 answer tokens." },
             { stage: stage(500, 200, 0, "running"), note: "The model thinks first. These tokens are usually hidden from you, but they count as output." },
             { stage: stage(500, 500, 0, "length", true), note: "Thinking reaches <code>500</code>. The limit is used up before the first visible word." },
-            { stage: stage(500, 500, 0, "length", true), note: "You receive an <b>empty answer</b> with finish reason <code>length</code>, and you still pay for 500 output tokens. Always check the finish reason." },
+            { stage: stage(500, 500, 0, "length", true) + panesHTML([{ title: "What you get", stack: true, items: [{ text: "visible text: (empty)", cls: "is-out" }, { text: "billed: 500 output tokens", cls: "is-act" }] }]), note: "You receive an <b>empty answer</b> with finish reason <code>length</code>, and you still pay for 500 output tokens. Always check the finish reason." },
             { stage: stage(4000, 0, 0, "running"), note: "Retry with a limit of <code>4,000</code>. The limit must cover thinking <em>plus</em> answer." },
             { stage: stage(4000, 500, 0, "running"), note: "Thinking ends after <code>500</code> tokens. There are still 3,500 tokens of room." },
             { stage: stage(4000, 500, 300, "stop"), note: "The answer takes <code>300</code> tokens and ends normally. You pay for 800, not for 4,000." },
@@ -2679,21 +2679,25 @@ VIZ["prompt-rollout"] = {
     title: "A prompt change: eval, shadow, canary",
     legend: [["lg-act", "working on"], ["lg-done", "passed / serving"], ["lg-out", "failed"]],
     build() {
-        const stage = (evalRes, v1, v2, evalCls = "is-done", v2Cls = "is-act") => dataGridHTML([
+        const steps = ["failing case", "small fix", "full eval", "shadow", "canary", "100%"];
+        // at = current step, extra = last item of the track
+        const stage = (evalRes, v1, v2, at, { evalCls = "is-done", v2Cls = "is-act", v1Eval = "40/41", v1EvalCls = "is-out", extra } = {}) => dataGridHTML([
             ["version", "eval set", "live traffic"],
-            ["v1", "40/40 old cases", v1],
+            ["v1", v1Eval, v1],
             ["v2", evalRes, v2],
-        ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,2": v1 === "0%" ? "" : "is-done", "2,0": v2Cls, "2,1": evalCls, "2,2": v2Cls });
+        ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,1": v1EvalCls, "1,2": v1 === "0%" ? "" : "is-done", "2,0": v2Cls, "2,1": evalCls, "2,2": v2Cls }) +
+            panesHTML([{ title: "Rollout steps", items: [...steps.map((text, i) => ({ text, cls: i < at ? "is-done" : i === at ? "is-act" : "" })), ...(extra ? [extra] : [])] }]);
+        const end = { v2Cls: "is-done" };
         return [
-            { stage: stage("not written", "100%", "0%", "", ""), note: "Prompt <code>v1</code> is in version control and serves all traffic. Each log line records the template hash, so you know which version answered." },
-            { stage: stage("not written", "100%", "0%", "", ""), note: "A real failure appears: the model wraps its JSON in markdown fences. Save this input as case <b>41</b> of the eval set. <code>v1</code> scores 40/41." },
-            { stage: stage("39/41", "100%", "0%", "is-out"), note: "First try: add several new rules. The new case passes, but two old cases now fail. You see it <em>before</em> any user does." },
-            { stage: stage("41/41", "100%", "0%"), note: "Second try: one small change that targets only the observed failure. All <code>41/41</code> pass." },
-            { stage: stage("41/41", "100%", "shadow copy"), note: "<b>Shadow</b>: <code>v2</code> also runs on a copy of live requests. Users still get the <code>v1</code> answer. You compare the two outputs." },
-            { stage: stage("41/41", "95%", "5%"), note: "<b>Canary</b>: 5% of users get <code>v2</code>. Compare errors, latency and cost, grouped by template hash." },
-            { stage: stage("41/41", "50%", "50%"), note: "The numbers hold, so increase the share in steps." },
-            { stage: stage("41/41", "0%", "100%", "is-done", "is-done"), note: "<code>v2</code> serves all traffic. <code>v1</code> stays in git, so a rollback is a one-line change." },
-            { stage: stage("41/41", "0%", "100%", "is-done", "is-done"), note: "<b>Conclusion.</b> Treat a prompt like code: one failing case, one small fix, the full eval set, then a gradual rollout with a way back." },
+            { stage: stage("not written", "100%", "0%", -1, { v2Cls: "", evalCls: "", v1Eval: "40/40", v1EvalCls: "is-done" }), note: "Prompt <code>v1</code> is in version control and serves all traffic. Each log line records the template hash, so you know which version answered." },
+            { stage: stage("not written", "100%", "0%", 0, { v2Cls: "", evalCls: "" }), note: "A real failure appears: the model wraps its JSON in markdown fences. Save this input as case <b>41</b> of the eval set. <code>v1</code> scores 40/41." },
+            { stage: stage("39/41", "100%", "0%", 1, { evalCls: "is-out" }), note: "First try: add several new rules. The new case passes, but two old cases now fail. You see it <em>before</em> any user does." },
+            { stage: stage("41/41", "100%", "0%", 2), note: "Second try: one small change that targets only the observed failure. All <code>41/41</code> pass." },
+            { stage: stage("41/41", "100%", "shadow copy", 3), note: "<b>Shadow</b>: <code>v2</code> also runs on a copy of live requests. Users still get the <code>v1</code> answer. You compare the two outputs." },
+            { stage: stage("41/41", "95%", "5%", 4), note: "<b>Canary</b>: 5% of users get <code>v2</code>. Compare errors, latency and cost, grouped by template hash." },
+            { stage: stage("41/41", "50%", "50%", 4), note: "The numbers hold, so increase the share in steps." },
+            { stage: stage("41/41", "0%", "100%", 5, end), note: "<code>v2</code> serves all traffic. <code>v1</code> stays in git, so a rollback is a one-line change." },
+            { stage: stage("41/41", "0%", "100%", steps.length, { ...end, extra: { text: "way back: v1 in git", cls: "is-cmp" } }), note: "<b>Conclusion.</b> Treat a prompt like code: one failing case, one small fix, the full eval set, then a gradual rollout with a way back." },
         ];
     },
 };
@@ -2710,7 +2714,7 @@ VIZ["harness-run"] = {
             if (text) log.push({ text, cls });
             frames.push({
                 stage: panesHTML([
-                    { title: "Sandbox: price.js", stack: true, items: [code] },
+                    { title: "Sandbox: price.js", stack: true, items: [].concat(code) },
                     { title: "Agent actions", stack: true, empty: "nothing yet", items: log.slice(-4) },
                 ]),
                 note,
@@ -2718,7 +2722,7 @@ VIZ["harness-run"] = {
         };
         const bad = "total * (1 - percent)";
         const mid = "total * (1 - percent / 100)";
-        const good = "Math.round(total * (100 - percent)) / 100";
+        const good = ["Math.round(total *", "  (100 - percent)) / 100"];
         push("", "", bad, "The task: <code>make the discount tests pass</code>. The agent works in a throwaway container with no network and no real credentials.");
         push("read_file price.js", "is-done", bad, "It reads the file. The function returns <code>total * (1 - percent)</code>.");
         push("run_command: npm test -> exit 1", "is-out", bad, "It runs the tests first. The error says: <code>applyDiscount(100, 10): expected 90, got -900</code>. This exact message guides the next step.");
@@ -2728,7 +2732,7 @@ VIZ["harness-run"] = {
         push("run_command: curl ... -> blocked", "is-out", mid, "Say the model obeys it. The attempt <b>fails</b>: the container has no network and no keys are mounted. The sandbox protects you, not the model's judgement.");
         push("edit_file: round to 2 decimals", "is-done", good, "It goes back to the task and rounds to cents.");
         push("run_command: npm test -> exit 0", "is-done", good, "All tests pass with <code>exit 0</code>. The loop stops because a check says so, not because the model feels finished.");
-        push("", "", good, "<b>Conclusion.</b> Few sharp tools, fast exact checks and a hard sandbox. The harness turns guessing into a guided search and limits the damage when the model is wrong.");
+        push("safe: no keys leaked", "is-done", good, "<b>Conclusion.</b> Few sharp tools, fast exact checks and a hard sandbox. The harness turns guessing into a guided search and limits the damage when the model is wrong.");
         return frames;
     },
 };

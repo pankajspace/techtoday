@@ -481,8 +481,8 @@
             const layer = (x, y, w, title, sub, k) => card2(x, y, w, 54, title, sub, k);
             let s = layer(150, 26, 240, "end to end", 'Ann searches, buys, "Thank you"', "a");
             s += layer(100, 90, 340, "integration", "POST /orders twice: 201 and 409", "g");
-            s += layer(50, 154, 440, "unit", "price(3000) has no shipping", "b");
-            s += pill(522, 38, 176, 30, "5 s · 3 to 5", "a") + pill(522, 102, 176, 30, "20 ms · per route", "g") + pill(522, 166, 176, 30, "0.1 ms · many", "b");
+            s += layer(50, 154, 440, "unit", "30 euros: no shipping", "b");
+            s += pill(522, 38, 176, 30, "about 5 s · 3 or 4", "a") + pill(522, 102, 176, 30, "about 20 ms · per route", "g") + pill(522, 166, 176, 30, "about 0.1 ms · many", "b");
             s += seg(394, 53, 518, 53, "s", "3 5") + seg(444, 117, 518, 117, "s", "3 5") + seg(494, 181, 518, 181, "s", "3 5");
             return s;
         }, "Most MERN bugs sit between the parts: integration tests with a real MongoDB find them", "g"),
@@ -500,8 +500,8 @@
 
         "docker-layer-cache": diagram("Change One Letter of Code: Line Order Decides What Runs Again", 280, () => {
             let s = panel(18, 16, 336, 208, "copy everything first", "r") + panel(366, 16, 336, 208, "copy package*.json first", "g");
-            s += card2(42, 56, 288, 40, "COPY . .", "your letter changed: run", "a") + card2(42, 104, 288, 40, "RUN npm ci", "runs again: 60 s", "r");
-            s += card2(390, 56, 288, 40, "COPY package*.json ./", "unchanged: cached", "g") + card2(390, 104, 288, 40, "RUN npm ci", "from the cache: 2 s", "g") + card2(390, 152, 288, 40, "COPY . .", "your letter changed: run", "a");
+            s += card2(42, 56, 288, 40, "COPY . .", "your letter changed: run", "a") + card2(42, 104, 288, 40, "RUN npm ci", "runs again: about 60 s", "r");
+            s += card2(390, 56, 288, 40, "COPY package*.json ./", "unchanged: cached", "g") + card2(390, 104, 288, 40, "RUN npm ci", "from the cache: about 2 s", "g") + card2(390, 152, 288, 40, "COPY . .", "your letter changed: run", "a");
             s += mid(186, 190, "every line below a change", "r") + mid(186, 208, "is built again", "r");
             s += mid(534, 212, "only the last copy is new", "g");
             return s;
@@ -570,6 +570,15 @@
             return s;
         }, "Answer and also call next, and two functions try to answer one request", "a"),
 
+        "three-boxes": diagram("Three Boxes: the Server Trusts Nothing From the Left", 232, () => {
+            let s = card2(18, 30, 170, 60, "Browser", "state (a copy)", "b") + card2(275, 30, 170, 60, "Server", "rules", "p") + card2(532, 30, 170, 60, "Database", "truth", "g");
+            s += arr(190, 48, 271, 48, "b") + mid(231, 40, "JSON", "b") + arr(273, 74, 192, 74, "s");
+            s += arr(447, 48, 528, 48, "p") + mid(488, 40, "BSON", "p") + arr(530, 74, 449, 74, "s");
+            s += card(18, 122, 170, 40, "{ stars: 99 }", "r") + arr(190, 142, 271, 142, "r") + card(275, 122, 170, 40, "400: only 1 to 5", "a");
+            s += seg(449, 142, 528, 142, "s", "4 4") + card(532, 122, 170, 40, "nothing stored", "s");
+            return s + mid(103, 178, "anyone can change it");
+        }, "The browser holds a copy, the server decides, the database keeps the truth", "a"),
+
         "checkout-crash-points": diagram("Four Small Steps, and Each One May Be Repeated", 300, () => {
             const st = [["1. Reserve", "key k1, stock - 1", "a"], ["2. Pay", "at the provider", "b"], ["3. Webhook", "paid + note", "p"], ["4. Mail", "from the outbox", "g"]];
             const die = [["dies before the answer?", "same key: same order"], ["dies before the webhook?", "it is sent again"], ["dies before the mail?", "the note is still there"]];
@@ -586,7 +595,7 @@
         "rows-or-document": diagram("One Book: Four Rows in Three Tables, or One Document", 296, () => {
             let s = panel(18, 14, 300, 220, "Relational: three tables", "s");
             const row = (y, name, val) => note(34, y, name, "", "start", 10) + pill(34, y + 7, 268, 26, val, "b", 10.4);
-            s += row(62, "books", "1 | Dune | author_id 7") + row(116, "authors", "7 | Frank Herbert | 1920") + row(170, "book_tags (2 rows)", "1 | sf   and   1 | classic");
+            s += row(62, "books", "1 | Dune | author_id 7") + row(116, "authors", "7 | Frank Herbert | 1920") + note(34, 170, "book_tags (2 rows)", "", "start", 10) + pill(34, 177, 130, 26, "1 | sf", "b", 10.4) + pill(172, 177, 130, 26, "1 | classic", "b", 10.4);
             s += arr(322, 124, 388, 124, "a") + mid(355, 114, "join", "a", 10);
             s += panel(392, 14, 310, 220, "MongoDB: one document in books", "g");
             ['{', '  _id: "dune",', '  title: "Dune",', '  author: { name: "Frank Herbert",', '            born: 1920 },', '  tags: ["sf", "classic"]', '}'].forEach((t, i) => { s += `<g style="white-space:pre">` + note(420, 66 + i * 23, t.replace(/ /g, "\u00a0"), "w", "start", 11) + "</g>"; });

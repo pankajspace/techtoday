@@ -666,7 +666,7 @@ When a page table entry says `valid = 0`, the hardware traps to the kernel. Begi
 5. **mmap'd files** — File contents appear as memory. Reads fault the data in; the page cache and your address space are the same pages.
 6. **And the error case** — No mapping at all → `SIGSEGV`. Same mechanism, different verdict.
 
-> **Diagram:** `page-fault-outcomes` — One trap, four verdicts: what a page fault can mean. Page fault (`valid = 0`) → first touch after `malloc` → hand out a zeroed frame → resume; page is still on disk → read it in (~100 µs) → resume; write to a shared page → copy 4 KB (copy-on-write) → resume; no mapping at all → nothing to load → `SIGSEGV`.
+> **Diagram:** `page-fault-four-verdicts` — One trap, four verdicts: what a page fault can mean. Page fault (`valid = 0`) → first touch after `malloc` → hand out a zeroed frame → resume; page is still on disk → read it in (~100 µs) → resume; write to a shared page → copy 4 KB (copy-on-write) → resume; no mapping at all → nothing to load → `SIGSEGV`.
 
 > **Interactive animation:** `copy-on-write` — rendered by the page script in the HTML version.
 
@@ -1123,7 +1123,7 @@ A file is the OS's second great lie: a named, arbitrarily long, byte-addressable
 
 ### What a file descriptor really is
 
-> **Diagram:** `fd-open-file-inode` — Three levels: descriptor, open file entry, inode. `fd 3` and `fd 4 = dup(3)` → entry A (offset 100, shared); `fd 5` from a second `open()` → entry B (offset 0); both entries → inode 8421.
+> **Diagram:** `fd-dup-vs-second-open` — Three levels: descriptor, open file entry, inode. `fd 3` and `fd 4 = dup(3)` → entry A (offset 100, shared); `fd 5` from a second `open()` → entry B (offset 0); both entries → inode 8421.
 
 Three levels, and each one explains a behaviour. `dup2` makes two descriptors share an *open file entry*, so they share the offset. Two separate `open()` calls make two entries with independent offsets pointing at the same inode. And the inode's link count plus open-reference count decides when the blocks are freed.
 

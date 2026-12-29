@@ -249,7 +249,7 @@
                 card2(550, 209, 140, 42, "0x9ABC", "physical address", "g");
         }, "A page is 4096 = 2^12 bytes: the low 12 bits pass through, only the top bits are looked up", "p"),
 
-        "page-fault-outcomes": diagram("One Trap, Four Verdicts: What a Page Fault Can Mean", 282, () => {
+        "page-fault-four-verdicts": diagram("One Trap, Four Verdicts: What a Page Fault Can Mean", 282, () => {
             const rows = [
                 ["first touch after malloc", "b", "hand out a zeroed frame", "p", "resume", "g"],
                 ["page is still on disk", "b", "read it in (~100 µs)", "p", "resume", "g"],
@@ -273,7 +273,7 @@
                 ["CPU registers", "a few hundred bytes", "g", "under 1 ns", "scaled: 0.3 seconds"],
                 ["L1 cache", "about 32 KB per core", "g", "about 1 ns", "scaled: 1 second"],
                 ["L2 and L3 cache", "about 1 MB to 32 MB", "b", "about 4-20 ns", "scaled: 4-20 seconds"],
-                ["main memory (RAM)", "about 16 GB", "a", "about 100 ns", "scaled: 1.5 minutes"],
+                ["main memory (RAM)", "about 16 GB", "a", "about 100 ns", "scaled: about 2 minutes"],
                 ["NVMe SSD", "about 1 TB", "r", "about 100 µs", "scaled: 1 day"],
             ];
             return note(22, 30, "small, fast", "g") + note(22, 46, "at the top", "", "start", 9.4) +
@@ -281,7 +281,7 @@
                     const w = 170 + i * 70, y = 14 + i * 46;
                     return card2(290 - w / 2, y, w, 40, name, size, k) + note(535, y + 17, lat, k, "start", 11) + note(535, y + 32, human, "", "start", 9.4);
                 }).join("");
-        }, "Scaled so an L1 hit takes 1 second: RAM is 1.5 minutes away and the SSD a full day", "a"),
+        }, "Scaled so an L1 hit takes 1 second: RAM is about 2 minutes away and the SSD a full day", "a"),
 
         "row-vs-column-traversal": diagram("Row by Row Reads Neighbours; Column by Column Jumps Every Step", 272, () => {
             const grid = (x, order, hot) => {
@@ -415,7 +415,7 @@
         }, "After fork(), close every pipe end you do not use, or the reader waits for EOF forever", "a"),
 
         /* ---- 11. Files ---- */
-        "fd-open-file-inode": diagram("Three Levels: Descriptor, Open File Entry, Inode", 312, () =>
+        "fd-dup-vs-second-open": diagram("Three Levels: Descriptor, Open File Entry, Inode", 312, () =>
             panel(20, 14, 180, 238, "your process", "b") + panel(270, 14, 200, 238, "kernel: open files", "p") + panel(540, 14, 160, 238, "file system", "g") +
             card(44, 62, 132, 34, 'fd 3 = open()', "a", 10.6) +
             card(44, 120, 132, 34, "fd 4 = dup(3)", "a", 10.6) +
@@ -599,7 +599,7 @@
                 arr(180, 170, 180, 200, "g") + note(190, 189, "local, about 100 ns", "g") +
                 card2(100, 204, 160, 46, "DRAM 0", "task's pages live here", "a") +
                 card2(460, 204, 160, 46, "DRAM 1", "other node", "s") +
-                seg(264, 227, 456, 227, "s") + mid(360, 219, "interconnect") +
+                arr(606, 170, 606, 200, "b") + seg(264, 227, 456, 227, "s") + mid(360, 219, "interconnect") +
                 curve("M 420 170 C 390 204, 330 214, 266 214", "r", "5 4") + note(414, 189, "remote, about 150-200 ns", "r") +
                 mid(360, 268, "same-L3 move: cold L1 and L2 only • cross-socket move: all caches cold AND memory remote", "w");
         }, "Linux balances eagerly inside a scheduling domain, reluctantly across sockets", "a"),
@@ -650,7 +650,7 @@
                 mid(187, 248, "each holds one, waits for the next", "r") +
                 net(ring(532, ["a", "a", "a", "g", "s"]), [["P0", "P1", "a"], ["P1", "P2", "a"], ["P2", "P3", "a"], ["P4", "P0", "s"]], true) +
                 mid(532, 248, "P4 wants fork 0 first, so P3 eats", "g") +
-                note(620, 184, "eats", "g") + note(470, 90, "holds none", "s", "end");
+                note(532, 218, "eats", "g", "middle") + note(470, 90, "holds none", "s", "end");
         }, "Arrow = waits for. No cycle means no deadlock: always lock in one global order", "g"),
 
         /* ---- 28. Deadlock ---- */
@@ -872,7 +872,7 @@
                 note(22, 156, "sendfile: 0 CPU copies, 1 syscall", "g") +
                 stage(20, 168, "disk", "s") + stage(167, 168, "page cache", "g") + stage(592, 168, "NIC", "g") +
                 arr(128, 187, 163, 187) + mid(147, 224, "DMA") + arr(275, 187, 588, 187, "g") + mid(431, 178, "DMA straight out", "g") +
-                mid(431, 214, "your program never sees the bytes", "");
+                mid(461, 214, "you never see the bytes (needs a scatter-gather NIC)", "");
         }, "Zero-copy works only if nobody must change the bytes: user-space TLS brings copies back", "a"),
 
         /* ---- 42. SSDs and RAID ---- */
@@ -933,7 +933,7 @@
             card2(80, 114, 200, 46, "compute-bound", "it is running", "p") + card2(440, 114, 200, 46, "blocked", "it is waiting", "p") +
             arr(180, 160, 180, 186, "g") + arr(540, 160, 540, 186, "g") +
             card2(60, 190, 240, 52, "profile the code", "perf record, flame graph", "g") +
-            card2(420, 190, 240, 52, "find what it waits on", "off-CPU profile, strace", "g") +
+            card2(420, 190, 240, 52, "find what it waits on", "off-CPU profile, strace", "g"),
         "A CPU profiler shows nothing useful for a process that is asleep", "a"),
 
         /* ---- 47. Three moves ---- */

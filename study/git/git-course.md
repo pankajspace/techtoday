@@ -4118,7 +4118,7 @@ When you rebase your own PR branch (§10, §28), a normal `git push` is rejected
 >
 > `--force` is blindly overwriting a database row. `--force-with-lease` is `UPDATE ... WHERE version = 42`: if someone else updated it to version 43 behind your back, your write is rejected instead of clobbering their work.
 
-> **Diagram:** `force-push-checks` — Bob Pushed 216d1f7 and a Background Fetch Saw It. Bob pushed `216d1f7` and a background fetch moved `origin/feat/rate`. `--force` and `--force-with-lease` are accepted and lose his commit. Adding `--force-if-includes` rejects the push, because `216d1f7` is not in your reflog.
+> **Diagram:** `force-push-checks` — A background fetch fools --force-with-lease, not --force-if-includes. Bob pushed `216d1f7` and a background fetch moved `origin/feat/rate`. `--force` and `--force-with-lease` are accepted and lose his commit. Adding `--force-if-includes` rejects the push, because `216d1f7` is not in your reflog.
 
 ### Safe force-pushing after a rebase
 

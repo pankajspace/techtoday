@@ -1841,64 +1841,33 @@ VIZ["buddy"] = {
     title: "Buddy allocator: split on the way down, merge on the way up",
     legend: [["lg-act", "just changed"], ["lg-done", "allocated"], ["lg-idle", "free, labelled with its block size"]],
     build() {
-        const N = 16;
-        let blocks = [{ start: 0, size: N, owner: null }];
         const frames = [];
-        const snap = (note, changed = []) => {
+        /* blocks: [size, owner] from page 0 upwards; changed: start pages to highlight */
+        const snap = (blocks, changed, note) => {
             const cells = [], marks = {}, tags = {};
-            blocks.forEach((b) => {
-                for (let i = b.start; i < b.start + b.size; i++) {
-                    cells[i] = b.owner || b.size;
-                    marks[i] = changed.includes(b.start) ? "is-active" : b.owner ? "is-done" : "";
+            let start = 0;
+            blocks.forEach(([size, owner]) => {
+                for (let i = start; i < start + size; i++) {
+                    cells[i] = owner || size;
+                    marks[i] = changed.includes(start) ? "is-active" : owner ? "is-done" : "";
                 }
-                tags[b.start] = "&#x25BC;";
+                tags[start] = "&#x25BC;";
+                start += size;
             });
             frames.push({ stage: cellsHTML(cells, marks, tags), note });
         };
-        const alloc = (owner, pages) => {
-            const size = 2 ** Math.ceil(Math.log2(pages));
-            const free = blocks.filter((b) => !b.owner && b.size >= size).sort((a, b) => a.size - b.size || a.start - b.start);
-            let block = free[0];
-            snap(`<code>${owner}</code> asks for ${pages} page${pages > 1 ? "s" : ""}${size === pages ? "" : `, rounded up to <code>${size}</code>`}. The smallest free block that fits has <code>${block.size}</code> pages, starting at page ${block.start}.`, [block.start]);
-            while (block.size > size) {
-                const half = block.size / 2;
-                const right = { start: block.start + half, size: half, owner: null };
-                block.size = half;
-                blocks.splice(blocks.indexOf(block) + 1, 0, right);
-                snap(`Too big, so split it into two buddies of <code>${half}</code>: one at page ${block.start}, one at page ${right.start}.`, [block.start, right.start]);
-            }
-            block.owner = owner;
-            snap(size === pages
-                ? `An exact fit. <code>${owner}</code> gets page${size > 1 ? "s" : ""} ${block.start}${size > 1 ? `-${block.start + size - 1}` : ""}.`
-                : `<code>${owner}</code> gets pages ${block.start}-${block.start + size - 1} and wastes ${size - pages}. That is <strong>internal</strong> fragmentation, the price of powers of two.`, [block.start]);
-        };
-        const release = (owner) => {
-            let block = blocks.find((b) => b.owner === owner);
-            block.owner = null;
-            snap(`<code>${owner}</code> is freed. Now look for its buddy: <code>${block.start} XOR ${block.size} = ${block.start ^ block.size}</code>.`, [block.start]);
-            while (block.size < N) {
-                const at = block.start ^ block.size;
-                const buddy = blocks.find((b) => b.start === at);
-                if (buddy.owner || buddy.size !== block.size) {
-                    snap(`The buddy at page ${at} is not a free block of the same size, so merging stops here.`, [block.start]);
-                    return;
-                }
-                blocks = blocks.filter((b) => b !== buddy && b !== block);
-                block = { start: Math.min(at, block.start), size: block.size * 2, owner: null };
-                blocks.push(block);
-                blocks.sort((a, b) => a.start - b.start);
-                snap(`The buddy at page ${at} is free too. Merge them into one block of <code>${block.size}</code> starting at page ${block.start}.`, [block.start]);
-            }
-        };
-
-        snap("Sixteen free pages held as a single block. Every block has a power-of-two size, and the &#x25BC; marks where each one begins.");
-        alloc("A", 1);
-        alloc("B", 2);
-        alloc("C", 3);
-        release("A");
-        release("B");
-        release("C");
-        snap("<strong>Result:</strong> back to one block of 16. No list was ever searched for a neighbour — flipping one bit of the address finds it. That is why both operations take at most <code>log2(n)</code> steps.");
+        snap([[16]], [], "Sixteen free pages held as one block. Every block has a power-of-two size, and &#x25BC; marks where each one begins.");
+        snap([[4], [4], [8]], [0, 4], "<code>A</code> asks for 1 page. 16 is far too big, so split it into two buddies of <code>8</code>, then split the left one into two of <code>4</code>.");
+        snap([[1, "A"], [1], [2], [4], [8]], [0, 1, 2], "Keep splitting the left block: <code>4</code> into <code>2 + 2</code>, then <code>2</code> into <code>1 + 1</code>. <code>A</code> gets page 0.");
+        snap([[1, "A"], [1], [2, "B"], [4], [8]], [2], "<code>B</code> asks for 2 pages. A free block of exactly <code>2</code> is waiting at page 2, so no split is needed: <code>B</code> gets pages 2-3.");
+        snap([[1, "A"], [1], [2, "B"], [4, "C"], [8]], [4], "<code>C</code> asks for 3 pages, rounded up to <code>4</code>. It gets pages 4-7 and wastes 1: <strong>internal</strong> fragmentation, the price of powers of two.");
+        snap([[1], [1], [2, "B"], [4, "C"], [8]], [0], "<code>A</code> is freed. Its buddy is at <code>0 XOR 1 = 1</code>, and page 1 is free with the same size.");
+        snap([[2], [2, "B"], [4, "C"], [8]], [0], "Merge them into a block of <code>2</code> at page 0. Its buddy is at <code>0 XOR 2 = 2</code>, held by <code>B</code>, so merging stops.");
+        snap([[2], [2], [4, "C"], [8]], [2], "<code>B</code> is freed. Its buddy is at <code>2 XOR 2 = 0</code>: a free block of the same size.");
+        snap([[4], [4, "C"], [8]], [0], "Merge them into <code>4</code> pages at page 0. The next buddy, at <code>0 XOR 4 = 4</code>, is held by <code>C</code>, so merging stops.");
+        snap([[4], [4], [8]], [4], "<code>C</code> is freed. Its buddy is at <code>4 XOR 4 = 0</code>, which is free and also 4 pages.");
+        snap([[8], [8]], [0], "Merge into <code>8</code> pages at page 0. Its buddy at <code>0 XOR 8 = 8</code> has been free all along.");
+        snap([[16]], [0], "<b>Conclusion.</b> Back to one block of 16. No list was searched for a neighbour: flipping one bit of the start page finds the buddy, so a request or a free takes at most <code>log2(n)</code> splits or merges.");
         return frames;
     },
 };

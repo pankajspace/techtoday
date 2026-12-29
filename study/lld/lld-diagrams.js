@@ -459,9 +459,9 @@
                 card2(544, 36, 158, 44, "K-9 saved", "TX-1, amt 50", "g") +
                 arr(272, 100, 174, 100, "r", "5 4") + mid(224, 92, "reply lost", "r") +
                 card(20, 140, 150, 32, "retry K-9, 50", "a") + arr(174, 156, 272, 156, "a") +
-                card(276, 140, 168, 32, "K-9 seen: no charge", "p", 10.6) + arr(540, 156, 448, 156, "b") + mid(494, 148, "TX-1", "b") +
+                card(276, 140, 168, 32, "K-9 seen: no charge", "p", 10.6) + curve("M 680 84 L 680 156 L 448 156", "b") + mid(494, 148, "TX-1", "b") +
                 arr(360, 176, 360, 188, "g") + mid(360, 206, "returns the saved TX-1 to the client", "g") +
-                mid(622, 120, "written together with", "") + mid(622, 135, "the charge", "");
+                mid(596, 106, "written together with", "") + mid(596, 121, "the charge", "");
         }, "Same key, same payload: replay the result. Same key, new amount: reject with 409.", "g"),
 
         /* ---- Topic 19: deadlocks and backpressure */
@@ -528,7 +528,8 @@
             card2(18, 98, 112, 48, "get(\"u42\")", "the key", "a") + arr(134, 122, 166, 122, "a") +
             card2(170, 98, 138, 48, "hash(key) % 16", "say it gives 2", "p") + arr(312, 122, 344, 122, "a") +
             ["shard 0", "shard 1", "shard 2", "shard 15"].map((s, i) => card(348, 40 + i * 48, 88, 34, s, i === 2 ? "a" : "s")).join("") +
-            mid(380, 228, "own lock, store, policy") + arr(440, 153, 462, 153, "a") +
+            mid(380, 228, "own lock, store, policy") +
+            seg(440, 153, 453, 153, "a") + seg(453, 74, 453, 199, "a") + arr(453, 74, 463, 74, "a") + arr(453, 199, 463, 199, "a") +
             panel(466, 18, 236, 112, "IF POLICY = LRU", "b") +
             cells(["C", "B", "A"], 514, 58, 50, { hl: { 2: "r" } }) +
             mid(537, 108, "newest", "b") + mid(637, 108, "evict next", "r") +
@@ -600,7 +601,7 @@
             card2(596, 74, 106, 44, "publish", "appends at 4", "a") + arr(592, 96, 578, 96, "a") +
             card2(152, 160, 180, 46, "group billing", "next_offset = 1", "p") + arr(242, 156, 242, 120, "p") +
             card2(360, 160, 180, 46, "group email", "next_offset = 3", "g") + arr(434, 156, 434, 120, "g") +
-            curve("M 392 210 C 340 236, 140 250, 140 122", "r", "5 4") + mid(360, 250, "email: reset_offset 0 replays all", "r") +
+            curve("M 400 210 L 400 230 L 150 230 Q 140 230 140 220 L 140 122", "r", "5 4") + mid(360, 250, "email: reset_offset 0 replays all", "r") +
             mid(620, 178, "reading never") + mid(620, 194, "deletes a message"),
         "A slow group lags behind without blocking the publisher or the other groups", "b"),
 
@@ -803,8 +804,8 @@
                 card2(48, 60, 156, 46, "old callers", "charge(500)", "b") + arr(126, 110, 126, 166, "s") +
                 card2(48, 170, 156, 46, "charge(cents)", "the only method", "s") +
                 card2(266, 60, 88, 46, "old", "charge", "b") + card2(366, 60, 88, 46, "moved", "new API", "g") +
-                arr(310, 110, 310, 126, "a") + card2(266, 130, 188, 36, "charge(cents)", "logs deprecated", "a") +
-                arr(360, 170, 360, 188, "a") + arr(424, 110, 424, 188, "g") +
+                arr(310, 110, 310, 126, "a") + card2(266, 130, 136, 36, "charge(cents)", "logs deprecated", "a") +
+                arr(334, 170, 334, 188, "a") + arr(430, 110, 430, 188, "g") +
                 card2(266, 192, 188, 42, "charge_money", "one real logic", "g") +
                 card2(516, 60, 156, 46, "all callers", "Money(500)", "g") + arr(594, 110, 594, 166, "g") +
                 card2(516, 170, 156, 46, "charge_money", "old one removed", "g");
