@@ -3234,4 +3234,39 @@ VIZ["chaos-experiment"] = {
         ];
     },
 };
+
+/* ---- case study: one seat, one order, one charge ---- */
+
+VIZ["case-seat-order"] = {
+    title: "One ticket order survives a lost payment reply",
+    legend: [["lg-act", "current step"], ["lg-done", "settled"], ["lg-out", "lost or unknown"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, shop, queue, provider, buyer) => ({
+            note,
+            stage: panesHTML([
+                { title: "shop database", items: shop, empty: "no order" },
+                { title: "outbox and queue", items: queue, empty: "empty" },
+                { title: "payment provider", items: provider, empty: "no charge" },
+                { title: "buyer", items: buyer, empty: "waiting" },
+            ]),
+        });
+        const held = [it("seat A12: ord-1"), it("ord-1: PENDING")];
+        const job = it("OrderPlaced ord-1", "is-act");
+        const paid = it("ch_1: 4500");
+        return [
+            f("Ann buys seat <code>A12</code> for <code>4500</code> cents. Her app creates the key <code>k-ann</code>.", [it("seat A12: free")], [], [], [it("POST /orders k-ann", "is-act")]),
+            f("<b>One transaction</b> holds the seat, saves the order and writes the event.", [it("seat A12: ord-1", "is-act"), it("ord-1: PENDING", "is-act")], [job], [], [it("POST /orders k-ann")]),
+            f("The API answers <code>202 Accepted</code>. The buyer does not wait for the payment.", held, [job], [], [it("202 /orders/ord-1", "is-done")]),
+            f("The relay publishes the event, and a worker calls the provider with the key <code>charge:ord-1</code>.", held, [it("worker has ord-1", "is-act")], [it("charge:ord-1", "is-act")], [it("sees PENDING")]),
+            f("The provider takes the money, but the <b>reply is lost</b>. The worker sees only a timeout.", held, [it("worker: unknown", "is-out")], [paid], [it("sees PENDING")]),
+            f("The worker does <b>not</b> free the seat. It waits a random time and keeps the message unacknowledged.", held, [it("retry after wait", "is-act")], [paid], [it("sees PENDING")]),
+            f("It sends the <b>same key</b>. The provider finds the first charge and returns <code>ch_1</code>.", held, [it("retry: charge:ord-1", "is-act")], [it("ch_1: 4500 (same)", "is-done")], [it("sees PENDING")]),
+            f("In one transaction the order becomes <code>CONFIRMED</code> and a new event goes into the outbox.", [it("seat A12: ord-1"), it("ord-1: CONFIRMED", "is-done")], [it("OrderConfirmed", "is-act")], [paid], [it("sees CONFIRMED", "is-done")]),
+            f("The relay sends the event. The email consumer sends the ticket and saves the event id.", [it("seat A12: ord-1"), it("ord-1: CONFIRMED"), it("inbox: evt-7", "is-act")], [it("OrderConfirmed", "is-act")], [paid], [it("ticket email", "is-done")]),
+            f("The relay sends the same event again. The consumer finds <code>evt-7</code> and skips it.", [it("seat A12: ord-1"), it("ord-1: CONFIRMED"), it("inbox: evt-7", "is-done")], [it("evt-7 again: skip", "is-ghost")], [paid], [it("one ticket email", "is-done")]),
+            f("<b>Conclusion.</b> One seat, one order, one charge: a stable key for the call, an outbox for the event, and saved ids for repeats.", [it("seat A12: ord-1", "is-done"), it("ord-1: CONFIRMED", "is-done")], [], [it("ch_1: 4500", "is-done")], [it("one ticket email", "is-done")]),
+        ];
+    },
+};
 });

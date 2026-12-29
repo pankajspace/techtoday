@@ -66,10 +66,11 @@ The moment your code makes a call that leaves the process, everything you knew a
 41. [Time, Clocks & Causality](#41-time-clocks-causality)
 42. [Observability: Distributed Tracing, Context Propagation & RED](#42-observability-tracing)
 43. [Testing Distributed Communication: Contracts, Chaos & Fault Injection](#43-testing-contracts-chaos)
-44. [Cheat Sheet](#44-cheat-sheet)
-45. [Pattern-Recognition Playbook](#45-pattern-playbook)
-46. [Where to Go Next](#46-where-to-go-next)
-
+44. [Case Study: Selling the Last Concert Seats](#44-case-study)
+45. [How to Approach Different Kinds of Communication Problems](#45-how-to-approach)
+46. [Mental Models & Visualisation Guide](#46-mental-models)
+47. [Tips, Heuristics & Common Pitfalls](#47-tips-and-pitfalls)
+48. [Cheat Sheet, Templates & Where to Go Next](#48-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -5792,9 +5793,420 @@ for (const keyPerAttempt of [false, true]) {
 
 ---
 
-<a id="44-cheat-sheet"></a>
+<a id="44-case-study"></a>
 
-## 44. Cheat Sheet
+## 44. Case Study: Selling the Last Concert Seats
+
+### Theory
+
+- **Goal** `One seat, one charge` <!-- great -->
+- **Heart** `Saga plus outbox` <!-- good -->
+- **Timeout** `Means unknown` <!-- bad -->
+
+A ticket shop sells numbered seats. Payment runs at another company. Buyers click twice, replies get lost and workers crash. The question at every step is: **what if the process stops exactly here?**
+
+#### Requirements
+
+1. One seat must never be sold to two buyers.
+2. A double click or a resent request must not create a second order.
+3. A buyer must not pay twice for one order.
+4. A slow payment provider must not keep the buyer's request open.
+5. A paid order must always get its ticket email, even after a crash.
+
+> **Diagram:** `case-seat-saga` — A Timeout Leaves the Order PENDING, Never CANCELLED. PENDING → charge succeeds → CONFIRMED; PENDING → card declined → CANCELLED and seat freed; PENDING → timeout → stays PENDING and is checked again with the same key.
+
+#### Step 1: Accept the Order
+
+The buyer's app creates one idempotency key, a name for this one intent ([topic 7](#7-idempotency-keys)). One transaction holds the seat, saves the order as `PENDING` and writes an event into an outbox table ([topic 11](#11-dual-write-and-outbox)). The API answers `202 Accepted` with a status URL ([topic 14](#14-webhooks-and-async-request-reply)). This demo uses SQLite. A real service also scopes the key to the account and rejects a changed request body.
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:", isolation_level=None)
+db.executescript("""
+CREATE TABLE seats(id TEXT PRIMARY KEY, order_id TEXT);
+CREATE TABLE orders(id TEXT PRIMARY KEY, key TEXT UNIQUE, state TEXT);
+CREATE TABLE outbox(id INTEGER PRIMARY KEY, event TEXT, order_id TEXT);
+INSERT INTO seats VALUES ('A12', NULL);
+""")
+
+def place_order(key, order_id, seat):
+    db.execute("BEGIN IMMEDIATE")          # one transaction for all writes
+    old = db.execute("SELECT id, state FROM orders WHERE key=?", (key,)).fetchone()
+    if old:                                # same intent: same order
+        db.execute("COMMIT")
+        return 202, old
+    held = db.execute("UPDATE seats SET order_id=? WHERE id=? AND order_id IS NULL",
+                      (order_id, seat)).rowcount
+    if not held:
+        db.execute("ROLLBACK")
+        return 409, "seat taken"
+    db.execute("INSERT INTO orders VALUES (?,?, 'PENDING')", (order_id, key))
+    db.execute("INSERT INTO outbox(event, order_id) VALUES ('OrderPlaced', ?)", (order_id,))
+    db.execute("COMMIT")
+    return 202, (order_id, "PENDING")
+
+print(place_order("k-ann", "ord-1", "A12"))   # (202, ('ord-1', 'PENDING'))
+print(place_order("k-ann", "ord-9", "A12"))   # (202, ('ord-1', 'PENDING'))
+print(place_order("k-bob", "ord-2", "A12"))   # (409, 'seat taken')
+print(db.execute("SELECT * FROM outbox").fetchall())  # [(1, 'OrderPlaced', 'ord-1')]
+```
+
+#### Step 2: Charge the Card
+
+A relay publishes the outbox row. A payment worker picks it up. Its call has a timeout ([topic 5](#5-timeouts-and-deadlines)). It retries with a random wait that grows ([topic 6](#6-retries-and-backoff)). Every attempt sends the same key, so the provider can return the first charge. Here a plain dictionary plays the provider, and the sketch prints the wait instead of sleeping.
+
+```python
+import random
+
+charges = {}                               # the provider: key -> charge id
+replies_to_lose = 1
+
+def provider_charge(key, cents):
+    global replies_to_lose
+    charges.setdefault(key, f"ch_{len(charges) + 1}")   # same key: same charge
+    if replies_to_lose:
+        replies_to_lose -= 1
+        raise TimeoutError                 # charged, but the answer is lost
+    return charges[key]
+
+def charge(order_id, cents, attempts=3):
+    for n in range(attempts):
+        try:
+            return provider_charge(f"charge:{order_id}", cents)
+        except TimeoutError:
+            wait = random.uniform(0, 0.2 * 2 ** n)      # full jitter
+            print(f"attempt {n + 1}: unknown, wait up to {0.2 * 2 ** n} s")
+    return None                            # still unknown: stay PENDING
+
+print(charge("ord-1", 4500))   # attempt 1: unknown, wait up to 0.2 s
+                               # ch_1
+print(len(charges))            # 1
+```
+
+#### Step 3: Finish the Saga
+
+This is a saga: a chain of local steps, each with a way to undo it ([topic 12](#12-sagas)). The charge is the pivot, the step that decides between going back and going forward.
+
+1. **Declined:** free the seat and set the order to `CANCELLED`.
+2. **Charged:** set the order to `CONFIRMED` and write `OrderConfirmed` to the outbox, in one transaction.
+3. **After that:** retry the ticket email until it works. Do not undo the sale because email is down.
+
+> **Interactive animation:** `case-seat-order`
+
+#### When Something Fails Half-Way
+
+1. **The `202` is lost:** the app sends the same key and gets the same order.
+2. **The relay crashes after publishing:** it publishes again. Consumers ignore the repeat ([topic 10](#10-delivery-and-ordering)).
+3. **The worker crashes after the charge:** the message was not acknowledged, so it returns. The same key finds the charge.
+4. **The provider stays unreachable:** the order stays `PENDING`. A job asks the provider for the payment's status before it frees any seat.
+5. **One message always fails:** it goes to a dead letter queue, and somebody gets an alert.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A flow touches money and another company?** Accept fast, then work from a queue.
+2. **Write down the states first.** Each change must check the old state.
+3. **For each arrow, ask what a lost reply means.** Give that call one stable key.
+4. **Find the pivot.** Put steps you can undo before it.
+5. **Everything in one database and no outside call?** Use one transaction and skip all of this.
+
+> **Key idea**
+>
+> Save what you intend to do, then do it in steps that are safe to repeat. An unknown result stays unknown until you have asked.
+
+### Questions
+
+1. The payment call timed out
+
+The worker charged `4500` cents for `ord-1` and got no reply. What may it do with the order and the seat?
+
+#### 1. Cancel and Free the Seat **Money without a ticket**
+
+A timeout looks like a failure, so this code treats it as one. The buyer pays and the seat goes back on sale.
+
+```python
+charges, seat = [], {"A12": "ord-1"}
+
+def charge():
+    charges.append("ord-1: 4500")          # the money moves
+    raise TimeoutError                     # the answer does not arrive
+
+try:
+    charge()
+except TimeoutError:
+    seat["A12"] = None                     # "it failed", so free the seat
+print(seat, charges)   # {'A12': None} ['ord-1: 4500']
+```
+
+#### 2. Stay PENDING and Ask Again **One charge**
+
+Keep the seat. Run the same call later with the same key, or look the payment up. Check your provider's rules, because some replay a saved error for a key.
+
+```python
+charges, lose = {}, [True, True]           # two replies get lost
+
+def charge(key):
+    charges.setdefault(key, "ch_1")
+    if lose:
+        lose.pop()
+        raise TimeoutError
+    return charges[key]
+
+state, runs = "PENDING", 0
+while state == "PENDING":                  # a later delivery of the same job
+    runs += 1
+    try:
+        charge("charge:ord-1")
+        state = "CONFIRMED"
+    except TimeoutError:
+        print(f"run {runs}: still PENDING")
+print(state, len(charges))
+# run 1: still PENDING
+# run 2: still PENDING
+# CONFIRMED 1
+```
+
+2. The confirmation arrives twice
+
+Each `OrderConfirmed` event gives the buyer 45 loyalty points. The broker delivers at least once. How do you add the points once?
+
+#### 1. Just Add the Points **Counts twice**
+
+Adding changes the value by an amount, so a repeat changes it again.
+
+```python
+points = {"ann": 0}
+
+def on_confirmed(event):
+    points[event["buyer"]] += 45           # no memory of what was done
+
+event = {"id": "evt-7", "buyer": "ann"}
+on_confirmed(event)
+on_confirmed(event)                        # the relay sends it again
+print(points)   # {'ann': 90}
+```
+
+#### 2. Inbox Table in the Same Transaction **Counts once**
+
+Save the event id with a unique key, in the same transaction as the points ([topic 27](#27-idempotency-internals)). A repeat breaks the unique rule and changes nothing. An email sent by another company cannot join this transaction. Pass it the event id as a key if it supports one.
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE inbox(event_id TEXT PRIMARY KEY);
+CREATE TABLE points(buyer TEXT PRIMARY KEY, total INTEGER);
+INSERT INTO points VALUES ('ann', 0);
+""")
+
+def on_confirmed(event_id, buyer):
+    try:
+        with db:                           # one transaction: both or neither
+            db.execute("INSERT INTO inbox VALUES (?)", (event_id,))
+            db.execute("UPDATE points SET total = total + 45 WHERE buyer=?", (buyer,))
+        return "added"
+    except sqlite3.IntegrityError:
+        return "duplicate, ignored"
+
+print(on_confirmed("evt-7", "ann"))   # added
+print(on_confirmed("evt-7", "ann"))   # duplicate, ignored
+print(db.execute("SELECT * FROM points").fetchall())   # [('ann', 45)]
+```
+
+<a id="45-how-to-approach"></a>
+
+## 45. How to Approach Different Kinds of Communication Problems
+
+### Theory
+
+When you see a symptom in production or in a system-design interview, reach directly for the matching pattern:
+
+1. **When you see** *"a slow downstream service is making our healthy endpoints time out"* → **Reach for** per-dependency **Bulkheads**, strict **Timeouts**, a **Circuit Breaker**, and a **Fallback**.
+2. **When you see** *"autoscaling a gRPC service from 4 to 12 pods left the 8 new pods at 0% CPU"* → **Reach for** **L7 Load Balancing** (Envoy/mesh or client-side gRPC LB) plus `MAX_CONNECTION_AGE`.
+3. **When you see** *"a brief DB hiccup ended 20 minutes ago, yet the API is still pegged at 100% CPU"* → **Reach for** **Deadline Propagation**, **Retry Budgets (≤ 10%)**, **Adaptive Concurrency (AIMD)**, and **CoDel** queue shedding to break metastable overload.
+4. **When you see** *"customers are occasionally charged twice after network timeouts"* → **Reach for** **Client-Minted Idempotency Keys** enforced by a DB `UNIQUE` constraint and forwarded to the payment gateway.
+5. **When you see** *"orders exist in Postgres with no matching Kafka event"* → **Reach for** the **Transactional Outbox** (polling with `SKIP LOCKED` or Debezium WAL CDC) to eliminate the dual write.
+6. **When you see** *"one bad Kafka message froze an entire partition"* → **Reach for** error classification + **Dead Letter Topic** (and tiered retry topics for transient failures).
+7. **When you see** *"p50 is 15 ms but p99 across a 50-shard fan-out is 250 ms"* → **Reach for** **Hedged Requests** (at p95, under a hedge budget) and **Partial Results**.
+8. **When you see** *"cache expiry at midnight spikes Postgres CPU to 100%"* → **Reach for** **Singleflight Coalescing**, **TTL Jitter**, and **Stale-While-Revalidate**.
+9. **When you see** *"browsers need live order/AI updates with automatic resume"* → **Reach for** **Server-Sent Events (SSE)** over HTTP/2 with `Last-Event-ID` and `X-Accel-Buffering: no`.
+10. **When you see** *"a 3-minute export endpoint times out at the load balancer and runs twice"* → **Reach for** **Async Request-Reply** (`202 Accepted` + `Idempotency-Key` + `Location` status URL + `Retry-After`).
+11. **When you see** *"a compromised pod in the VPC can call the payments API"* → **Reach for** **mTLS + SPIFFE Workload Identity** with strict L7 RBAC allow-lists.
+12. **When you see** *"a Redis lock expired during a GC pause and two workers corrupted state"* → **Reach for** **Fencing Tokens** validated by the storage layer (or Raft/database-backed leases).
+
+13. **When you see** *"one tenant's partition is hours behind, the others are empty"* → **Reach for** a **finer partition key** (`order_id` instead of `tenant_id`) or a separate topic for that tenant.
+14. **When you see** *"about once a week a sync client misses one row"* → **Reach for** a cursor in **commit order** (log offset or `pg_snapshot_xmin`), not an auto-increment id.
+15. **When you see** *"random 502s at low traffic and nothing in the application log"* → **Reach for** the **keep-alive timeouts**: the server must keep idle connections longer than the load balancer.
+16. **When you see** *"after a deploy some browsers never update again"* → **Reach for** the closed `EventSource` state and **reconnect in your own code**.
+17. **When you see** *"every long job is processed several times"* → **Reach for** the **visibility timeout** and a heartbeat, plus an idempotent handler.
+18. **When you see** *"signature check fails for some webhooks only"* → **Reach for** the **raw request body**; somebody parses and rebuilds the JSON before hashing.
+19. **When you see** *"requests lose their order after we added partitions or relay workers"* → **Reach for** **per-key routing** and a **version** in each event.
+20. **When you see** *"old price in the cache although the key was deleted"* → **Reach for** **versioned cache writes** and a short TTL.
+
+<a id="pb-how-to-answer"></a>
+
+#### How to work through a design question
+
+1. **Draw the arrows.** Boxes are easy; the arrows are where things fail. Write on each arrow who waits for whom.
+2. **Ask "what does the user need to see before we answer?"** That part is synchronous, the rest can go to a queue ([topic 2](#2-sync-vs-async)).
+3. **Go over each arrow with the third outcome.** What if this reply is lost? You need a timeout, a rule for retries, and a key ([topic 1](#1-the-third-outcome), [topic 5](#5-timeouts-and-deadlines), [topic 6](#6-retries-and-backoff), [topic 7](#7-idempotency-keys)).
+4. **Mark every place with two writes.** Database plus broker, database plus cache, database plus provider. Each needs an outbox, an idempotency key or a reconciliation job ([topic 11](#11-dual-write-and-outbox), [topic 27](#27-idempotency-internals)).
+5. **Name the order you need**, per entity, and choose the partition key from it ([topic 10](#10-delivery-and-ordering)).
+6. **Put numbers on it.** Requests per second × time = work in progress ([topic 26](#26-retry-budgets-and-shedding)). Size pools, partitions and queues from that.
+7. **Say what happens when each box is down**: fail, wait, or show something older. Then say how you will notice it ([topic 42](#42-observability-tracing)).
+
+<a id="pb-common-mistakes"></a>
+
+#### Common mistakes
+
+1. **Treating a timeout as a failure** and starting again with a new key or a new order.
+2. **Retrying in three layers**, each of which looks reasonable alone.
+3. **A new idempotency key per attempt**, so that the key protects nothing.
+4. **Checking a dependency in the liveness probe**, so that one database problem restarts the whole fleet.
+5. **An unbounded queue** as an answer to overload. It turns a capacity problem into a memory problem.
+6. **"We use Kafka, so we have exactly-once."** Only between Kafka topics, not for mails, cards or other databases.
+7. **Publishing internal tables as events**, so that no column can ever be renamed.
+8. **A fallback nobody has tested**, often with a call to the same broken service inside.
+9. **Averages on dashboards.** The mean hides exactly the users who suffer.
+10. **Comparing timestamps from two machines** to decide which change is newer.
+
+<a id="pb-practice"></a>
+
+#### Practice tasks
+
+Each task is small enough for one evening. Do it in a language you know, and break it on purpose before you repair it.
+
+1. **Lost reply** — Build a payment endpoint and a proxy that drops every fifth *response*. Show the double charge, then remove it with an idempotency key.
+2. **Retry storm** — Chain three small services with 3 attempts each and stop the last one. Count the requests that arrive there. Then retry in one layer only and add a retry budget.
+3. **Outbox** — Write an order and an event into one SQLite or PostgreSQL transaction, and a relay that prints events. Kill the relay with `kill -9` at random and show that no event is lost and the consumer handles duplicates.
+4. **Hot pod** — Run two instances of a gRPC service behind an L4 balancer, add two more, and watch who gets the traffic. Fix it with client-side balancing or a maximum connection age.
+5. **SSE across a restart** — Stream numbered events, restart the server while a client is connected, and prove that the client saw every number exactly once.
+6. **Overload** — Send twice as many requests as a service can handle, with an unbounded queue. Draw the number of answers that arrive *in time*. Then bound the queue and draw it again.
+7. **Trace a queue** — Send a trace context through a message header and look at the time between "published" and "processed" in Jaeger or another trace viewer.
+
+---
+
+<a id="46-mental-models"></a>
+
+## 46. Mental Models & Visualisation Guide
+
+### Theory
+
+Draw before you choose a tool. Each picture below has one **invariant**: a sentence that must stay true. Where your design breaks it, you have found a bug.
+
+#### Picture 1: The Call with Four Endings
+
+Draw the request arrow and the reply arrow. Put a cross on the request, inside the server before the work, after the work, and on the reply. What stays true: silence never tells the caller whether the work happened ([topic 1](#1-the-third-outcome)).
+
+#### Picture 2: The Shrinking Budget
+
+Draw one bar for the caller's whole waiting time. Cut off a piece for each hop. What stays true: the time that is left only goes down, and no hop may wait longer than it.
+
+```text
+  |---------------- 500 ms ----------------|
+  | pricing 180 | inventory 290 | 30 left  |
+```
+
+#### Picture 3: The Gap Between Two Commits
+
+Draw each place that saves something as a box. Mark every commit. Then stop the process between two commits. What stays true: only writes in the same transaction happen together.
+
+> **Diagram:** `mm-commit-gap` — Each Pair of Commits Has a Gap to Repair. Consumer: commit the work → crash → acknowledgement is missing → the message comes again → the saved id stops a second run.
+
+#### Picture 4: Arrivals, Workers and the Pile
+
+Draw a queue with the arrival rate on the left and the total worker rate on the right. What stays true: the pile grows by arrivals minus completed work. Replace the numbers with your own.
+
+> **Diagram:** `mm-backlog-rates` — A Queue Grows by the Difference Between Two Rates. 100 messages per second arrive, 4 workers finish 80 per second, so 20 per second pile up: 1,200 after one minute. 6 workers finish 120 per second and clear it in one minute.
+
+#### Picture 5: The Lanes of a Log
+
+Draw one row per partition and put each event in the row of its key. What stays true: order holds inside one row only. A crowded row is a hot key.
+
+```text
+  P0:  [o7 paid] -> [o7 shipped]
+  P1:  [o4 paid] -> [o9 paid] -> [o4 shipped]
+```
+
+#### Picture 6: The Saga Line with a Pivot
+
+Draw the steps from left to right and mark the pivot. Under each earlier step, write its undo. What stays true: before the pivot you can go back, after it you go forward.
+
+```text
+  hold seat ---> CHARGE (pivot) ---> send ticket
+  free seat                          retry until done
+```
+
+#### Picture 7: The Chain That Multiplies
+
+Draw every service a request must wait for, and write its availability on it. What stays true: in a chain, latency adds and availability multiplies. Four services at 99.9% give about 99.6%.
+
+#### How a New Condition Changes the Picture
+
+1. **The caller does not need the answer now:** cut the arrow with a queue, and add a status the user can read.
+2. **A second consumer needs the same event:** the queue becomes a topic with one queue per service, or a log.
+3. **Events must stay in order:** draw partitions and choose the key.
+4. **The other side belongs to another company:** add a timeout, a key, a signature check and a long retry line.
+5. **Traffic is ten times higher:** write rates on every arrow and a limit on every box.
+
+<a id="47-tips-and-pitfalls"></a>
+
+## 47. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These are short rules. The linked topics explain them. Treat every number as a starting point and measure your own system.
+
+#### Rules of Thumb with Numbers
+
+1. **3 attempts at 3 layers** make 27 calls. Retry in one layer only ([topic 6](#6-retries-and-backoff)).
+2. **Retry budget:** about 10% of normal traffic ([topic 26](#26-retry-budgets-and-shedding)).
+3. **Work in progress:** arrival rate times time. 200 requests per second at 50 ms is 10 at once.
+4. **SQS visibility timeout:** 30 seconds by default. A longer job is handed out again.
+5. **Hedged read:** send the second copy after the p95 latency, for about 5% extra load.
+6. **WebSocket ping:** every 20 to 30 seconds.
+7. **Large payload?** Store the file and send a pointer. Kafka refuses a batch above about 1 MB by default.
+
+#### Classic Mistakes and Their Repair
+
+1. **A call with no timeout:** set connect and read timeouts.
+2. **A timeout stored as `FAILED`:** store it as unknown and check later.
+3. **A new idempotency key per attempt:** create one key per user intent.
+4. **`SELECT` then `INSERT` to claim a key:** use a unique constraint in one statement.
+5. **Retrying `400` or `404`:** retry only errors that can change.
+6. **Retries without jitter:** wait a random time inside a growing window.
+7. **Save, then publish:** write an outbox row in the same transaction.
+8. **Relay marks before it publishes:** publish first, then mark.
+9. **Acknowledge before the work:** acknowledge after it, and ignore repeats.
+10. **One shared queue for two services:** give each its own queue.
+11. **A dead letter queue nobody reads:** add an alert and a way to replay.
+12. **Liveness probe checks the database:** move that check to readiness.
+13. **Timestamps decide which write won:** use a version number.
+14. **User id as a metric label:** keep it in traces and logs.
+
+#### Debugging Shortcuts
+
+1. **Duplicate effect?** Compare the message id and the key of the two runs. Different keys point to the sender.
+2. **Slow request?** Follow one trace id, and look at the gaps between spans ([topic 42](#42-observability-tracing)).
+3. **Growing Kafka lag?** Run `kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group billing` and compare the partitions. One large lag suggests a hot key or a stuck record.
+4. **Lost event?** Check the chain in order: business row, outbox row, broker, consumer log, dead letter queue.
+5. **New gRPC pods stay idle?** Long-lived connections pin the calls. Balance per request.
+
+#### Edge Cases to Test Every Time
+
+1. The reply is lost after the work is done.
+2. The same request arrives twice at the same moment.
+3. The same key arrives with a different body.
+4. The process stops between a commit and the acknowledgement.
+5. An older event arrives after a newer one.
+6. The other service is slow, not down.
+7. A message can never be processed.
+8. Old and new message formats run side by side during a deploy.
+
+<a id="48-cheat-sheet"></a>
+
+## 48. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -5948,84 +6360,7 @@ What it leaves out on purpose: a circuit breaker and a retry budget ([topic 8](#
 
 ---
 
-<a id="45-pattern-playbook"></a>
-
-## 45. Pattern-Recognition Playbook
-
-### Theory
-
-When you see a symptom in production or in a system-design interview, reach directly for the matching pattern:
-
-1. **When you see** *"a slow downstream service is making our healthy endpoints time out"* → **Reach for** per-dependency **Bulkheads**, strict **Timeouts**, a **Circuit Breaker**, and a **Fallback**.
-2. **When you see** *"autoscaling a gRPC service from 4 to 12 pods left the 8 new pods at 0% CPU"* → **Reach for** **L7 Load Balancing** (Envoy/mesh or client-side gRPC LB) plus `MAX_CONNECTION_AGE`.
-3. **When you see** *"a brief DB hiccup ended 20 minutes ago, yet the API is still pegged at 100% CPU"* → **Reach for** **Deadline Propagation**, **Retry Budgets (≤ 10%)**, **Adaptive Concurrency (AIMD)**, and **CoDel** queue shedding to break metastable overload.
-4. **When you see** *"customers are occasionally charged twice after network timeouts"* → **Reach for** **Client-Minted Idempotency Keys** enforced by a DB `UNIQUE` constraint and forwarded to the payment gateway.
-5. **When you see** *"orders exist in Postgres with no matching Kafka event"* → **Reach for** the **Transactional Outbox** (polling with `SKIP LOCKED` or Debezium WAL CDC) to eliminate the dual write.
-6. **When you see** *"one bad Kafka message froze an entire partition"* → **Reach for** error classification + **Dead Letter Topic** (and tiered retry topics for transient failures).
-7. **When you see** *"p50 is 15 ms but p99 across a 50-shard fan-out is 250 ms"* → **Reach for** **Hedged Requests** (at p95, under a hedge budget) and **Partial Results**.
-8. **When you see** *"cache expiry at midnight spikes Postgres CPU to 100%"* → **Reach for** **Singleflight Coalescing**, **TTL Jitter**, and **Stale-While-Revalidate**.
-9. **When you see** *"browsers need live order/AI updates with automatic resume"* → **Reach for** **Server-Sent Events (SSE)** over HTTP/2 with `Last-Event-ID` and `X-Accel-Buffering: no`.
-10. **When you see** *"a 3-minute export endpoint times out at the load balancer and runs twice"* → **Reach for** **Async Request-Reply** (`202 Accepted` + `Idempotency-Key` + `Location` status URL + `Retry-After`).
-11. **When you see** *"a compromised pod in the VPC can call the payments API"* → **Reach for** **mTLS + SPIFFE Workload Identity** with strict L7 RBAC allow-lists.
-12. **When you see** *"a Redis lock expired during a GC pause and two workers corrupted state"* → **Reach for** **Fencing Tokens** validated by the storage layer (or Raft/database-backed leases).
-
-13. **When you see** *"one tenant's partition is hours behind, the others are empty"* → **Reach for** a **finer partition key** (`order_id` instead of `tenant_id`) or a separate topic for that tenant.
-14. **When you see** *"about once a week a sync client misses one row"* → **Reach for** a cursor in **commit order** (log offset or `pg_snapshot_xmin`), not an auto-increment id.
-15. **When you see** *"random 502s at low traffic and nothing in the application log"* → **Reach for** the **keep-alive timeouts**: the server must keep idle connections longer than the load balancer.
-16. **When you see** *"after a deploy some browsers never update again"* → **Reach for** the closed `EventSource` state and **reconnect in your own code**.
-17. **When you see** *"every long job is processed several times"* → **Reach for** the **visibility timeout** and a heartbeat, plus an idempotent handler.
-18. **When you see** *"signature check fails for some webhooks only"* → **Reach for** the **raw request body**; somebody parses and rebuilds the JSON before hashing.
-19. **When you see** *"requests lose their order after we added partitions or relay workers"* → **Reach for** **per-key routing** and a **version** in each event.
-20. **When you see** *"old price in the cache although the key was deleted"* → **Reach for** **versioned cache writes** and a short TTL.
-
-<a id="pb-how-to-answer"></a>
-
-#### How to work through a design question
-
-1. **Draw the arrows.** Boxes are easy; the arrows are where things fail. Write on each arrow who waits for whom.
-2. **Ask "what does the user need to see before we answer?"** That part is synchronous, the rest can go to a queue ([topic 2](#2-sync-vs-async)).
-3. **Go over each arrow with the third outcome.** What if this reply is lost? You need a timeout, a rule for retries, and a key ([topic 1](#1-the-third-outcome), [topic 5](#5-timeouts-and-deadlines), [topic 6](#6-retries-and-backoff), [topic 7](#7-idempotency-keys)).
-4. **Mark every place with two writes.** Database plus broker, database plus cache, database plus provider. Each needs an outbox, an idempotency key or a reconciliation job ([topic 11](#11-dual-write-and-outbox), [topic 27](#27-idempotency-internals)).
-5. **Name the order you need**, per entity, and choose the partition key from it ([topic 10](#10-delivery-and-ordering)).
-6. **Put numbers on it.** Requests per second × time = work in progress ([topic 26](#26-retry-budgets-and-shedding)). Size pools, partitions and queues from that.
-7. **Say what happens when each box is down**: fail, wait, or show something older. Then say how you will notice it ([topic 42](#42-observability-tracing)).
-
-<a id="pb-common-mistakes"></a>
-
-#### Common mistakes
-
-1. **Treating a timeout as a failure** and starting again with a new key or a new order.
-2. **Retrying in three layers**, each of which looks reasonable alone.
-3. **A new idempotency key per attempt**, so that the key protects nothing.
-4. **Checking a dependency in the liveness probe**, so that one database problem restarts the whole fleet.
-5. **An unbounded queue** as an answer to overload. It turns a capacity problem into a memory problem.
-6. **"We use Kafka, so we have exactly-once."** Only between Kafka topics, not for mails, cards or other databases.
-7. **Publishing internal tables as events**, so that no column can ever be renamed.
-8. **A fallback nobody has tested**, often with a call to the same broken service inside.
-9. **Averages on dashboards.** The mean hides exactly the users who suffer.
-10. **Comparing timestamps from two machines** to decide which change is newer.
-
-<a id="pb-practice"></a>
-
-#### Practice tasks
-
-Each task is small enough for one evening. Do it in a language you know, and break it on purpose before you repair it.
-
-1. **Lost reply** — Build a payment endpoint and a proxy that drops every fifth *response*. Show the double charge, then remove it with an idempotency key.
-2. **Retry storm** — Chain three small services with 3 attempts each and stop the last one. Count the requests that arrive there. Then retry in one layer only and add a retry budget.
-3. **Outbox** — Write an order and an event into one SQLite or PostgreSQL transaction, and a relay that prints events. Kill the relay with `kill -9` at random and show that no event is lost and the consumer handles duplicates.
-4. **Hot pod** — Run two instances of a gRPC service behind an L4 balancer, add two more, and watch who gets the traffic. Fix it with client-side balancing or a maximum connection age.
-5. **SSE across a restart** — Stream numbered events, restart the server while a client is connected, and prove that the client saw every number exactly once.
-6. **Overload** — Send twice as many requests as a service can handle, with an unbounded queue. Draw the number of answers that arrive *in time*. Then bound the queue and draw it again.
-7. **Trace a queue** — Send a trace context through a message header and look at the time between "published" and "processed" in Jaeger or another trace viewer.
-
----
-
-<a id="46-where-to-go-next"></a>
-
-## 46. Where to Go Next
-
-### Theory
+#### Where to Go Next
 
 1. **Course Catalog** — Return to [Distributed Communication Patterns Courses](distributed-communication-patterns-courses.html) or explore more system-design guides on [TechToday](../../index.html).
 2. **Designing Data-Intensive Applications, 2nd edition (Martin Kleppmann & Chris Riccomini, 2026)** — The standard book on replication, consensus, clocks, stream processing, and distributed consistency.
@@ -6035,3 +6370,4 @@ Each task is small enough for one evening. Do it in a language you know, and bre
 6. **[gRPC guides](https://grpc.io/docs/guides/)** — Short pages on deadlines, retries, hedging, keepalive and flow control.
 7. **[microservices.io patterns](https://microservices.io/patterns/)** — A catalogue of saga, outbox, API composition and related patterns by Chris Richardson.
 8. **[Raft](https://raft.github.io/)** — The paper and an interactive picture of leader election and log replication.
+

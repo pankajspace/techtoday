@@ -800,6 +800,35 @@
             });
             return s;
         }, "Name a pattern only after you know which change it has to absorb.", "a"),
+        /* ---- Case study: order notifications */
+        "case-notify-path": diagram("Save First, Send Later, and Keep Vendors at the Edge", 292, () => {
+            let s = panel(14, 14, 210, 212, "ONE TRANSACTION", "g");
+            s += card2(34, 62, 170, 48, "orders", "A-1 paid", "b") + card2(34, 140, 170, 48, "outbox", "evt-7 unsent", "a");
+            s += card2(266, 62, 170, 48, "relay", "reads unsent rows", "p") + curve("M204 164 C240 164 232 86 262 86", "a");
+            s += card2(266, 140, 170, 48, "route table", "paid → email", "p") + arr(351, 110, 351, 136, "p");
+            s += card2(500, 30, 200, 44, "Retry", "3 tries", "b") + card2(500, 90, 200, 44, "circuit breaker", "fail fast", "b") + card2(500, 150, 200, 44, "EmailAdapter", "key evt-7:email", "a");
+            s += curve("M436 164 C470 164 460 52 496 52", "a") + arr(600, 74, 600, 86, "a") + arr(600, 134, 600, 146, "a") + arr(600, 194, 600, 208, "g") + mid(600, 224, "vendor SDK", "g");
+            return s;
+        }, "A crash leaves the row unsent, so it is sent again with the same key.", "g"),
+
+        /* ---- Mental models */
+        "mm-one-door": diagram("Callers Know the Door, Never What Is Behind It", 260, () => {
+            let s = card(30, 50, 150, 40, "checkout", "b") + card(30, 140, 150, 40, "invoices", "b");
+            s += card2(272, 84, 176, 62, "Sender", "send(to, text, key)", "p");
+            s += arr(180, 70, 268, 104) + arr(180, 160, 268, 126);
+            s += card(540, 30, 160, 36, "EmailAdapter", "a") + card(540, 97, 160, 36, "SmsAdapter", "a") + card(540, 164, 160, 36, "FakeSender", "g");
+            s += arr(540, 48, 452, 100, "a", "4 3") + arr(540, 115, 452, 115, "a", "4 3") + arr(540, 182, 452, 132, "g", "4 3");
+            return s;
+        }, "A new vendor is a new box on the right. The left side does not change.", "g"),
+
+        "mm-rings": diagram("Same Interface at Every Ring, and the Order Matters", 310, () => {
+            let s = panel(80, 14, 620, 232, "Logging: one line per message", "b");
+            s += panel(120, 56, 540, 176, "Retry: network errors only", "a");
+            s += panel(170, 98, 440, 118, "CircuitBreaker: per attempt", "p");
+            s += card2(280, 146, 220, 52, "EmailAdapter", "send(to, text, key)", "g");
+            s += arr(20, 172, 276, 172, "g") + note(22, 190, "send()", "g");
+            return s;
+        }, "Logging outside retry logs once per message. Inside, once per attempt.", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

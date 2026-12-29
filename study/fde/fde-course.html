@@ -99,9 +99,11 @@
                     <li><a href="#58-agentic-ides">AI-Assisted Development with Agentic IDEs</a></li>
                     <li><a href="#59-getting-hired">Getting Hired &amp; The Worked Decomposition Interview</a></li>
                     <li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-9"><span class="toc-unit-badge">Unit 9</span><span class="toc-unit-title">Reference &amp; Review</span></a></li>
-                    <li><a href="#60-cheat-sheet">Cheat Sheet</a></li>
-                    <li><a href="#61-pattern-recognition">Pattern Recognition Playbook</a></li>
-                    <li><a href="#62-practice-roadmap">Practice Roadmap &amp; Where to Go Next</a></li>
+                    <li><a href="#60-case-study">Case Study: The Claims Exceptions Engagement in Leeds</a></li>
+                    <li><a href="#61-how-to-approach">How to Approach Different Kinds of Field Problems</a></li>
+                    <li><a href="#62-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#63-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#64-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -119,7 +121,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 15 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 47 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 49 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2207,7 +2209,7 @@ THEM  "No. Crossings and schools first."
 <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
                 <div class="level-divider level-advanced" id="advanced">
-                    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;62</div>
+                    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;64</div>
                     <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                     <p class="level-divider-desc">The full production AI technical stack, enterprise governance, incident response, senior field craft and hiring loop — everything behind the role once Basic feels natural.</p>
                 </div>
@@ -2244,7 +2246,7 @@ THEM  "No. Crossings and schools first."
                         </div>
                         <div class="part-body" id="body-16-the-technical-stack-theory">
 <div class="callout callout-key">
-    <p><strong>Level 1 — Basic (topics <a href="#1-why-this-role-exists">1</a>–<a href="#15-basic-recap">15</a>)</strong> taught the job: the engagement loop, discovery, day-one shipping, ontologies, grounding, evals, handover and the decomposition interview. <strong>Level 2 — Advanced (topics <a href="#16-the-technical-stack">16</a>–<a href="#62-practice-roadmap">62</a>)</strong> goes underneath it: the exact technical machinery you need to design, defend and ship production AI inside an enterprise estate.</p>
+    <p><strong>Level 1 — Basic (topics <a href="#1-why-this-role-exists">1</a>–<a href="#15-basic-recap">15</a>)</strong> taught the job: the engagement loop, discovery, day-one shipping, ontologies, grounding, evals, handover and the decomposition interview. <strong>Level 2 — Advanced (topics <a href="#16-the-technical-stack">16</a>–<a href="#64-cheat-sheet-where-to-go-next">62</a>)</strong> goes underneath it: the exact technical machinery you need to design, defend and ship production AI inside an enterprise estate.</p>
 </div>
 <p>A forward deployed engineer is judged on a system working in an environment they do not control. That means two kinds of competence, and most engineers have only one. The first is the consulting half — find the real workflow, scope it, survive the politics, hand it over. The second is the technical half: when the customer's architect asks why you chose a 384-dimension embedding model, why the agent loop terminates, what happens to the KV cache under their concurrency, or how row-level security reaches the retriever, you answer from mechanism rather than from a framework's README.</p>
 <p>That second half is what this level is about. It is organised bottom-up: the model, then what you put in its context, then retrieval, then agents, then the parts that make any of it deployable inside a bank.</p>
@@ -10454,29 +10456,365 @@ MIN 52-60  WHAT I WOULD NOT BUILD.
                 </div>
             </div>
 
-<!-- ============================================================ 60 -->
-            <section class="topic-section is-collapsed" id="sec-60-cheat-sheet" data-topic="60-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-60-cheat-sheet">
+<!-- ====== 60: Case Study: The Claims Exceptions Engagement in Leeds ====== -->
+<section class="topic-section is-collapsed" id="sec-60-case-study" data-topic="60-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-60-case-study">
+<div class="topic-header-main"><span class="topic-badge">60</span><h2 id="60-case-study" class="topic-title">Case Study: The Claims Exceptions Engagement in Leeds<a class="headerlink" href="#60-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-60-case-study">
+<div class="part-section is-collapsed" id="60-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-60-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#60-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-60-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">Under 60 min per exception claim</code></li>
+<li><b>First Value</b> <code class="big-o o-good">Week 1, read only</code></li>
+<li><b>Autonomy</b> <code class="big-o o-good">A person approves</code></li>
+<li><b>Topics Used</b> <code class="big-o o-ok">4 to 13</code></li>
+</ul>
+<p>This is one engagement, from the first week to the handover. The team is 40 claims handlers. A normal claim is quick. An <strong>exception claim</strong> (one that leaves the usual path) takes a median of 90 minutes, and 1 in 3 is done again. About 38 of the 90 minutes are spent waiting on a phone call to Operations to check who was on shift. All figures are made up for the example.</p>
+<h4 id="60-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#60-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The handler sees the staffing answer and the matching policy text when the claim arrives.</li>
+<li>Nobody sees a document that their own login cannot open.</li>
+<li>The system drafts a decision. It never pays or declines alone.</li>
+<li>A missing or old source leads to a person, never to a default answer.</li>
+<li>The customer's engineer can run and change the system after you leave.</li>
+</ol>
+<h4 id="60-case-study-step-1-weeks-1-to-3-find-the-real-work" class="theory-subheading">Step 1: Weeks 1 to 3, Find the Real Work<a class="headerlink" href="#60-case-study-step-1-weeks-1-to-3-find-the-real-work" title="Permanent link">#</a></h4>
+<p>You watch handlers work on real cases, as in <a href="#4-discovery">topic 4</a>. The wiki says "check staffing". In the room, that means a phone call. You write one page with a belief that one week of work can prove wrong: if the staffing check is automatic, the median drops below 60 minutes.</p>
+<p>On day one you ask for read-only access and list the open exceptions. In week 1 four handlers see claims joined with the Operations roster, on live data. The access, privacy and network requests also start in week 1, side by side.</p>
+<h4 id="60-case-study-step-2-weeks-2-to-8-build-on-their-data" class="theory-subheading">Step 2: Weeks 2 to 8, Build on Their Data<a class="headerlink" href="#60-case-study-step-2-weeks-2-to-8-build-on-their-data" title="Permanent link">#</a></h4>
+<p>You name four things the handlers talk about: claim, site, shift and policy. Each rule, such as "who counts as on shift", is defined once in code (<a href="#6-the-ontology">topic 6</a>). Policy passages are searched with the handler's own rights inside the search (<a href="#7-grounding">topic 7</a>).</p>
+<p>The system drafts a decision with its evidence. The handler approves or rejects it with a reason code. This is the <strong>propose</strong> setting of <a href="#9-human-in-the-loop">topic 9</a>. Each rejection becomes a case in the <strong>golden set</strong>: real cases with answers signed by the customer's expert (<a href="#10-evals">topic 10</a>). You need at least 30 before the next stage.</p>
+<div class="cs-diagram" data-cs-diagram="case-claim-path"></div>
+<h4 id="60-case-study-step-3-months-3-to-6-make-it-safe-and-real" class="theory-subheading">Step 3: Months 3 to 6, Make It Safe and Real<a class="headerlink" href="#60-case-study-step-3-months-3-to-6-make-it-safe-and-real" title="Permanent link">#</a></h4>
+<p>The security review, single sign-on and the change board are queues owned by other people (<a href="#11-the-integration-wall">topic 11</a>). You track each with one owner and a date. You start with 15 users in one team, then 40. Each request gets one trace with its cost and what the handler did with the answer (<a href="#12-observability">topic 12</a>).</p>
+<p>Finance asks what it costs. Count per resolved claim:</p>
+<pre><code data-lang="python">
+# one month of running costs in pounds (made-up figures)
+costs = {"model calls": 212.40, "search and hosting": 88.60}
+claims_seen, resolved = 1200, 970
+total = sum(costs.values())
+print(f"total £{total:.2f}")                             # total £301.00
+print(f"per claim seen £{total / claims_seen:.2f}")      # per claim seen £0.25
+print(f"per resolved claim £{total / resolved:.2f}")     # per resolved claim £0.31
+</code></pre>
+<h4 id="60-case-study-step-4-month-6-onwards-hand-it-over" class="theory-subheading">Step 4: Month 6 Onwards, Hand It Over<a class="headerlink" href="#60-case-study-step-4-month-6-onwards-hand-it-over" title="Permanent link">#</a></h4>
+<p>Their engineer drives and you advise. You move five things: the runbook, the golden set, the scripted deployment, the pager and the decision log (<a href="#13-handover">topic 13</a>). The test is a real alert that their team handles without you, and a change that they ship alone.</p>
+<div class="viz" data-viz="case-engagement-run"></div>
+<h4 id="60-case-study-what-holds-if-something-fails-half-way" class="theory-subheading">What Holds If Something Fails Half-Way?<a class="headerlink" href="#60-case-study-what-holds-if-something-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The roster feed stops.</strong> The draft says <code>abstain</code>, shows the age of the data and links to the phone process.</li>
+<li><strong>Search finds no policy.</strong> No citation means no draft. A person decides.</li>
+<li><strong>The model provider is down.</strong> A banner appears and the old manual way works, because you never removed it.</li>
+<li><strong>A handler does not answer in time.</strong> The claim stays in the queue. A timeout never approves.</li>
+<li><strong>The engagement is stopped in month 4.</strong> The customer keeps the baseline, the golden set and the decision log. Say what still needs an owner.</li>
+</ol>
+<h4 id="60-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#60-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>New engagement?</strong> Write the number you want to change before you name any tool.</li>
+<li><strong>A step is waiting on somebody else?</strong> Give it an owner and a date, and start the other queues.</li>
+<li><strong>Designing a step of the flow?</strong> Ask what the user sees when its source is missing.</li>
+<li><strong>Ready for the next stage?</strong> Check facts that somebody outside your team can confirm.</li>
+</ol>
+<div class="callout callout-key"><p>The model drafts one part of the work. The engagement succeeds when the whole path, including every failure, has an owner.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="60-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-60-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#60-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-60-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The roster copy is a day old</p>
+<p>The nightly roster export failed. A draft is about to be made from yesterday's data. What should the system do?</p>
+<div class="ascii">Rule: a claim is approved if 4 or more staff were on shift.
+The roster may be at most 60 minutes old.</div>
+<h4 id="60-case-study-q1-use-whatever-is-there" class="theory-subheading">1. Use Whatever Is There <span class="sol-complexity">Wrong and silent</span><a class="headerlink" href="#60-case-study-q1-use-whatever-is-there" title="Permanent link">#</a></h4>
+<p>The naive function reads the number and answers. It cannot tell a fresh copy from an old one, so it sounds just as sure.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+def naive(on_shift, age_min):
+    return "approve" if on_shift &gt;= 4 else "decline"
+
+print(naive(5, 1440))  # approve
+</code></pre></div>
+</div>
+<h4 id="60-case-study-q1-check-the-age-first" class="theory-subheading">2. Check the Age First <span class="sol-complexity">Abstain and say why</span><a class="headerlink" href="#60-case-study-q1-check-the-age-first" title="Permanent link">#</a></h4>
+<p>Make age part of the answer. Old data gives <code>abstain</code> with the reason, and the claim goes to a person.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+ROSTER_LIMIT_MIN = 60
+
+def checked(on_shift, age_min):
+    if age_min &gt; ROSTER_LIMIT_MIN:
+        return f"abstain: roster is {age_min} min old"
+    return "approve" if on_shift &gt;= 4 else "decline"
+
+for on_shift, age in [(5, 20), (3, 20), (5, 1440)]:
+    print(checked(on_shift, age))
+# approve
+# decline
+# abstain: roster is 1440 min old
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">The total score is the same after a change</p>
+<p>In week 8 you change the prompt. The golden set passed 5 of 6 before and passes 5 of 6 after. May you merge?</p>
+<h4 id="60-case-study-q2-compare-case-by-case" class="theory-subheading">1. Compare Case by Case <span class="sol-complexity">Block the merge</span><a class="headerlink" href="#60-case-study-q2-compare-case-by-case" title="Permanent link">#</a></h4>
+<p>A total can hide one fix and one new break. Compare each case with its old result, and report each category.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+# id: (category, passed before, passed after)
+results = {
+    "EV-01": ("standard", True, True),
+    "EV-02": ("standard", False, True),
+    "EV-03": ("edge", True, True),
+    "EV-04": ("edge", True, True),
+    "EV-05": ("entitlement", True, False),
+    "EV-06": ("entitlement", True, True),
+}
+before = sum(b for _, b, _ in results.values())
+after = sum(a for _, _, a in results.values())
+broke = [i for i, (_, b, a) in results.items() if b and not a]
+print(f"total {before}/{len(results)} -&gt; {after}/{len(results)}")  # total 5/6 -&gt; 5/6
+for cat in ["standard", "edge", "entitlement"]:
+    rows = [a for c, _, a in results.values() if c == cat]
+    print(f"{cat}: {sum(rows)}/{len(rows)}")
+# standard: 2/2
+# edge: 2/2
+# entitlement: 1/2
+print("BLOCK:" if broke else "OK", *broke)  # BLOCK: EV-05
+</code></pre></div>
+</div>
+<p>The broken case is about access rights, so this is not a small quality matter. Do not merge.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 61: How to Approach Different Kinds of Field Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-61-how-to-approach" data-topic="61-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-61-how-to-approach">
                     <div class="topic-header-main">
-                        <span class="topic-badge">60</span>
-                        <h2 id="60-cheat-sheet" class="topic-title">Cheat Sheet<a class="headerlink" href="#60-cheat-sheet" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">61</span>
+                        <h2 id="61-how-to-approach" class="topic-title">How to Approach Different Kinds of Field Problems<a class="headerlink" href="#61-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta">
                         <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                     </div>
                 </div>
-                <div class="topic-content" id="content-60-cheat-sheet">
-                    <div class="part-section is-collapsed" id="60-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-60-cheat-sheet-theory">
+                <div class="topic-content" id="content-61-how-to-approach">
+                    <div class="part-section is-collapsed" id="61-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-61-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#60-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#61-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
                                 <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                             </div>
                         </div>
-                        <div class="part-body" id="body-60-cheat-sheet-theory">
+                        <div class="part-body" id="body-61-how-to-approach-theory">
+<p>What a customer says, what it usually means technically, and what to build.</p>
+<ol class="theory-ordered-list">
+<li><strong>“Chat with our documents”</strong> &mdash; <em>It is:</em> Retrieval quality and citation, not conversation; <em>Build:</em> Structure-aware chunking, hybrid + rerank, visible citations, abstention</li>
+<li><strong>“Ask questions of our data warehouse”</strong> &mdash; <em>It is:</em> Text-to-SQL, and a metadata problem; <em>Build:</em> Schema retrieval, AST validation, read-only replica, show the SQL</li>
+<li><strong>“Which of our X are affected by Y?”</strong> &mdash; <em>It is:</em> A traversal, not a search; <em>Build:</em> Ontology and a graph; vectors only for the narrative text</li>
+<li><strong>“It must never say anything wrong”</strong> &mdash; <em>It is:</em> A request for abstention and review, not for accuracy; <em>Build:</em> Relevance floor, confidence routing, human gate, measured override rate</li>
+<li><strong>“It has to run in our data centre”</strong> &mdash; <em>It is:</em> A placement and capacity problem; <em>Build:</em> Open-weights + LoRA + quantisation, vLLM, honest VRAM arithmetic</li>
+<li><strong>“Everyone should see only their own data”</strong> &mdash; <em>It is:</em> Pre-filtered retrieval and an unbroken identity chain; <em>Build:</em> ACL in chunk metadata, on-behalf-of tokens, denial tests in CI</li>
+<li><strong>“Our PDFs are terrible”</strong> &mdash; <em>It is:</em> An ingest project wearing an AI hat; <em>Build:</em> Layout + OCR pipeline, table models, bounding-box citations</li>
+<li><strong>“We want agents”</strong> &mdash; <em>It is:</em> Usually a workflow with two decision points; <em>Build:</em> A graph with explicit budgets; agency only where enumeration fails</li>
+<li><strong>“Can you fine-tune it on our data?”</strong> &mdash; <em>It is:</em> Nearly always a retrieval or format problem; <em>Build:</em> Diagnose the gap; fine-tune only behaviour, and only with an eval set</li>
+<li><strong>“It worked in the pilot”</strong> &mdash; <em>It is:</em> The pilot had no permissions, no drift and no volume; <em>Build:</em> Entitlements, evals, gateway budgets, observability — the boring half</li>
+<li><strong>“Our agent gets slow and expensive after turn 5”</strong> &mdash; <em>It is:</em> Unbounded tool outputs + busted prefix cache; <em>Build:</em> Static-first prefix caching (<a href="#20-context-engineering-and-prompt-caching">topic 20</a>), tool-output pruning, structured compaction</li>
+</ol>
+<h4 id="61-1-field-and-organisational-signals" class="theory-subheading">61.1 Field &amp; organisational signals<a class="headerlink" href="#61-1-field-and-organisational-signals" title="Permanent link">#</a></h4>
+<p>What to do when you see a given signal. This is the table to re-read before a decomposition interview and in the first fortnight of any engagement.</p>
+<ol class="theory-ordered-list">
+<li><strong>The brief is a technology, not a problem</strong> &mdash; <em>It usually means:</em> Nobody has named a workflow; <em>Do this:</em> Refuse to scope until a workflow with a number exists</li>
+<li><strong>Everyone praises the process diagram</strong> &mdash; <em>It usually means:</em> You have seen the espoused process only; <em>Do this:</em> Ask "and when does that not work?"</li>
+<li><strong>An operator keeps a personal spreadsheet</strong> &mdash; <em>It usually means:</em> A real requirement lives outside every system; <em>Do this:</em> Model it as an entity; it is load-bearing</li>
+<li><strong>Two systems disagree on a number</strong> &mdash; <em>It usually means:</em> There is an unwritten rule about which is right; <em>Do this:</em> Find the rule; encode it once in the ontology</li>
+<li><strong>Data access "will be fine"</strong> &mdash; <em>It usually means:</em> Nobody has actually asked the owner; <em>Do this:</em> Get a name and a date this week; it is the critical path</li>
+<li><strong>The demo is flawless on five cases</strong> &mdash; <em>It usually means:</em> The cases were curated; <em>Do this:</em> Demo a failure deliberately, before the sponsor does</li>
+<li><strong>Answers are wrong but fluent</strong> &mdash; <em>It usually means:</em> Retrieval, not generation; <em>Do this:</em> Measure recall@k before touching the prompt</li>
+<li><strong>Quality argument with no numbers</strong> &mdash; <em>It usually means:</em> No eval suite; <em>Do this:</em> Stop; build twenty cases with the domain expert</li>
+<li><strong>Scores flat but a new case broke</strong> &mdash; <em>It usually means:</em> Aggregate reporting is hiding a regression; <em>Do this:</em> Diff per case; gate CI on pass-to-fail</li>
+<li><strong>Rising abstention or low confidence</strong> &mdash; <em>It usually means:</em> Inputs have drifted from the design; <em>Do this:</em> Sample the new inputs; promote them into evals</li>
+<li><strong>Usage plateaus at ~15%</strong> &mdash; <em>It usually means:</em> It lives outside the workflow; <em>Do this:</em> Move the output into the ticket or record</li>
+<li><strong>Output accepted without reading</strong> &mdash; <em>It usually means:</em> Rubber-stamping; review is theatre; <em>Do this:</em> Show evidence and reasoning; make rejection one click</li>
+<li><strong>Security engaged in month four</strong> &mdash; <em>It usually means:</em> Your architecture may be void; <em>Do this:</em> Take them a threat model now; expect rework</li>
+<li><strong>You are the only one who can deploy</strong> &mdash; <em>It usually means:</em> Hero trap; <em>Do this:</em> Reverse the pairing; give away the pager</li>
+<li><strong>You have built this integration a third time</strong> &mdash; <em>It usually means:</em> Missing platform feature; <em>Do this:</em> Extract the intersection; migrate the forks</li>
+<li><strong>Every account needs bespoke work</strong> &mdash; <em>It usually means:</em> Platform–product mismatch; <em>Do this:</em> Escalate the pattern; do not absorb it heroically</li>
+</ol>
+<h4 id="61-2-twelve-common-mistakes" class="theory-subheading">61.2 Twelve mistakes that experienced engineers still make on site<a class="headerlink" href="#61-2-twelve-common-mistakes" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+    <li><strong>Starting with the model choice.</strong> Start with the workflow and the number. The model is a setting.</li>
+    <li><strong>Believing the process diagram.</strong> Watch one real case from start to end before you design anything.</li>
+    <li><strong>Asking for write access on day one.</strong> Ask for read-only. Write access comes later, with a track record.</li>
+    <li><strong>Accepting chosen sample data.</strong> Ask for a complete, normal day.</li>
+    <li><strong>Taking no baseline.</strong> Pull the last six months before you change something. Afterwards it is too late.</li>
+    <li><strong>Showing only good cases in a demo.</strong> Show one failure yourself, and what the system does then.</li>
+    <li><strong>Changing the prompt because of one complaint.</strong> Make it a test case first, then change, then run all tests.</li>
+    <li><strong>Using one shared account "for now".</strong> It will still be there in a year. Pass on the user's identity from the first version.</li>
+    <li><strong>Logging full prompts to a comfortable external tool.</strong> Ask where traces may be stored before the first trace.</li>
+    <li><strong>Repairing something at night without writing it down.</strong> The second person has the same night next month.</li>
+    <li><strong>Being the only one who can deploy.</strong> Let their engineer do the second deployment, not the last one.</li>
+    <li><strong>Saying "no problem" to a new wish.</strong> Say what it moves. A clear "yes, instead of X" is friendlier than a late project.</li>
+</ol>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ====== 62: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-62-mental-models" data-topic="62-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-62-mental-models">
+<div class="topic-header-main"><span class="topic-badge">62</span><h2 id="62-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#62-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-62-mental-models">
+<div class="part-section is-collapsed" id="62-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-62-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#62-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-62-mental-models-theory">
+<p>A field engineer meets many different troubles. Each kind has a small drawing that shows where to look. Under every drawing stands one sentence that must stay true. When it is false, you have found the problem.</p>
+<h4 id="62-mental-models-picture-1-two-columns-of-knowledge" class="theory-subheading">Picture 1: Two Columns of Knowledge<a class="headerlink" href="#62-mental-models-picture-1-two-columns-of-knowledge" title="Permanent link">#</a></h4>
+<p>Draw what you know on the left and what the customer knows on the right. Draw it in the first meeting. <em>Invariant: no decision is made with only one column filled.</em></p>
+<h4 id="62-mental-models-picture-2-the-three-processes" class="theory-subheading">Picture 2: The Three Processes<a class="headerlink" href="#62-mental-models-picture-2-the-three-processes" title="Permanent link">#</a></h4>
+<p>Draw the wiki process, the real process and the exception process under each other. Mark the phone calls and private spreadsheets. <em>Invariant: you can point at the step where the time goes.</em></p>
+<h4 id="62-mental-models-picture-3-the-wall-around-the-model" class="theory-subheading">Picture 3: The Wall Around the Model<a class="headerlink" href="#62-mental-models-picture-3-the-wall-around-the-model" title="Permanent link">#</a></h4>
+<p>Draw the model in the middle and every tool behind a gate made of your code. Use it for any action that costs money or changes data. <em>Invariant: the model proposes, and code decides what runs.</em> See <a href="#8-agents-and-tools">topic 8</a>.</p>
+<h4 id="62-mental-models-picture-4-all-arrows-end-at-a-person" class="theory-subheading">Picture 4: All Arrows End at a Person<a class="headerlink" href="#62-mental-models-picture-4-all-arrows-end-at-a-person" title="Permanent link">#</a></h4>
+<p>Draw the normal path, then one arrow for each thing that can fail. Follow each arrow to its end. <em>Invariant: no arrow ends in an automatic approval.</em></p>
+<div class="cs-diagram" data-cs-diagram="mm-failure-exits"></div>
+<h4 id="62-mental-models-picture-5-the-grid-of-cases" class="theory-subheading">Picture 5: The Grid of Cases<a class="headerlink" href="#62-mental-models-picture-5-the-grid-of-cases" title="Permanent link">#</a></h4>
+<p>Draw one row per case and one column per version. Put pass or fail in each box. <em>Invariant: no box goes from pass to fail in a release.</em></p>
+<div class="cs-diagram" data-cs-diagram="mm-case-grid"></div>
+<h4 id="62-mental-models-picture-6-bars-for-the-queues" class="theory-subheading">Picture 6: Bars for the Queues<a class="headerlink" href="#62-mental-models-picture-6-bars-for-the-queues" title="Permanent link">#</a></h4>
+<p>Draw one bar per approval, as long as its wait. Stack them side by side, not end to end. <em>Invariant: the longest chain sets the date.</em> See <a href="#11-the-integration-wall">topic 11</a>.</p>
+<h4 id="62-mental-models-picture-7-the-stages-with-their-proof" class="theory-subheading">Picture 7: The Stages With Their Proof<a class="headerlink" href="#62-mental-models-picture-7-the-stages-with-their-proof" title="Permanent link">#</a></h4>
+<p>Draw four boxes: discover, prototype, harden, hand off. Write on each arrow the fact that opens it. <em>Invariant: the fact can be checked by somebody outside your team.</em> See <a href="#3-the-engagement-loop">topic 3</a>.</p>
+<h4 id="62-mental-models-picture-8-who-can-do-it-without-you" class="theory-subheading">Picture 8: Who Can Do It Without You<a class="headerlink" href="#62-mental-models-picture-8-who-can-do-it-without-you" title="Permanent link">#</a></h4>
+<p>List the tasks: deploy, answer an alert, change a prompt, add a test case. Write names beside each. <em>Invariant: by the end, every task has a name from the customer.</em></p>
+<div class="ascii">  task               week 10        week 30
+  deploy             you            their engineer, you
+  answer an alert    you            their engineer
+  add a test case    you            their expert, their engineer</div>
+<h4 id="62-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#62-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data must stay in one region:</strong> draw a border line. Every store, model call and trace log has to stay inside it.</li>
+<li><strong>Read becomes write:</strong> the wall around the model gets an approval gate and an undo arrow.</li>
+<li><strong>One team becomes five:</strong> the grid of cases gets rows per team, and the search gets a rights filter for each.</li>
+<li><strong>The end date moves closer:</strong> the list of names becomes the first drawing, not the last.</li>
+</ol>
+<div class="callout callout-tip"><p>Draw these on paper with the customer. A wrong line in your drawing is easy for them to point at.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 63: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-63-tips-and-pitfalls" data-topic="63-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-63-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">63</span><h2 id="63-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#63-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-63-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="63-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-63-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#63-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-63-tips-and-pitfalls-theory">
+<p>These are short rules from across the course. The numbers are starting points, not laws.</p>
+<h4 id="63-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#63-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>First working thing on day 1, first grounded answer around day 3</strong>, first test set around day 4.</li>
+<li><strong>Golden set:</strong> 30 to 50 cases to start, with cases that must be refused.</li>
+<li><strong>Retrieval:</strong> pull about 20 candidates, pass about 5 to the model.</li>
+<li><strong>Agent turns:</strong> cap them at about 6 to 10.</li>
+<li><strong>Approval queues:</strong> side by side they take about 2 to 3 weeks, one after another 3 to 8.</li>
+<li><strong>Exception work:</strong> often 10 to 20% of the volume and 60 to 80% of the effort.</li>
+<li><strong>Bus factor</strong> (how many people can keep the system running) of 3 or more before you leave.</li>
+</ol>
+<h4 id="63-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#63-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Choosing the model first:</strong> start with the workflow and its number.</li>
+<li><strong>Believing the process diagram:</strong> watch one real case from start to end.</li>
+<li><strong>Building for the sponsor only:</strong> build for the operator and show the sponsor the number.</li>
+<li><strong>Taking no baseline:</strong> measure the old way before you change it.</li>
+<li><strong>Asking for write access early:</strong> ask for read-only and earn the rest.</li>
+<li><strong>One shared login "for now":</strong> pass on the user's identity from the first version.</li>
+<li><strong>Filtering rights after the search:</strong> filter inside the query.</li>
+<li><strong>Writing a limit only in the prompt:</strong> enforce it in the tool code.</li>
+<li><strong>A demo with chosen cases:</strong> show one failure and what happens next.</li>
+<li><strong>Changing the prompt after one complaint:</strong> make it a test case first.</li>
+<li><strong>Reading only the total score:</strong> compare case by case.</li>
+<li><strong>Starting security talks late:</strong> bring a list of threats in week 2.</li>
+<li><strong>Logging full prompts to an outside tool:</strong> ask where traces may be stored first.</li>
+<li><strong>Writing the runbook at the end:</strong> write each entry after each incident.</li>
+<li><strong>Being the only one who can deploy:</strong> let their engineer do it while you watch.</li>
+</ol>
+<h4 id="63-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#63-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>"It made that up":</strong> print the retrieved passages before you read the answer again.</li>
+<li><strong>"That policy does not exist":</strong> check index, version, rights, ranking and prompt, in that order.</li>
+<li><strong>A call times out:</strong> test name lookup, proxy, port and certificate one at a time.</li>
+<li><strong>Quality fell but nothing errored:</strong> run the golden set, then check model, documents and rights for changes.</li>
+<li><strong>Slow first word:</strong> look for a changing field at the start of the prompt that breaks the cache.</li>
+<li><strong>One team complains and others do not:</strong> compare their login groups first.</li>
+</ol>
+<h4 id="63-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#63-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>A user asks about a document they may not open.</li>
+<li>The source is empty, or a day old.</li>
+<li>A retrieved document contains an instruction to the model.</li>
+<li>A required field is missing, or a status code nobody listed appears.</li>
+<li>The model answers with broken JSON.</li>
+<li>The same action is sent twice.</li>
+<li>A tool fails in the middle of a run.</li>
+<li>Nobody approves a waiting item.</li>
+</ol>
+<div class="callout callout-warn"><p>"It worked in the demo" says nothing about rights, old data or volume.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 64: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-64-cheat-sheet" data-topic="64-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-64-cheat-sheet">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">64</span>
+                        <h2 id="64-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#64-cheat-sheet" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-64-cheat-sheet">
+                    <div class="part-section is-collapsed" id="64-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-64-cheat-sheet-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#64-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-64-cheat-sheet-theory">
 <h4 id="60-1-numbers-worth-knowing-by-heart" class="theory-subheading">60.1 Numbers worth knowing by heart<a class="headerlink" href="#60-1-numbers-worth-knowing-by-heart" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>English text</strong>: ~4 characters per token; code and ids, ~2–3</li>
@@ -10563,111 +10901,7 @@ DATE, WHO     12 March, D. Whelan (data), S. Reid (operations), you
 REASON        backup, monitoring and approval already exist
 NOT CHOSEN    a separate vector database: 8 weeks of approval, new on-call
 CHECK AGAIN   when p95 of search &gt; 100 ms, or more than 50 million chunks</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-<!-- ============================================================ 61 -->
-            <section class="topic-section is-collapsed" id="sec-61-pattern-recognition" data-topic="61-pattern-recognition">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-61-pattern-recognition">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">61</span>
-                        <h2 id="61-pattern-recognition" class="topic-title">Pattern Recognition Playbook<a class="headerlink" href="#61-pattern-recognition" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta">
-                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                    </div>
-                </div>
-                <div class="topic-content" id="content-61-pattern-recognition">
-                    <div class="part-section is-collapsed" id="61-pattern-recognition-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-61-pattern-recognition-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#61-pattern-recognition-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right">
-                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                            </div>
-                        </div>
-                        <div class="part-body" id="body-61-pattern-recognition-theory">
-<p>What a customer says, what it usually means technically, and what to build.</p>
-<ol class="theory-ordered-list">
-<li><strong>“Chat with our documents”</strong> &mdash; <em>It is:</em> Retrieval quality and citation, not conversation; <em>Build:</em> Structure-aware chunking, hybrid + rerank, visible citations, abstention</li>
-<li><strong>“Ask questions of our data warehouse”</strong> &mdash; <em>It is:</em> Text-to-SQL, and a metadata problem; <em>Build:</em> Schema retrieval, AST validation, read-only replica, show the SQL</li>
-<li><strong>“Which of our X are affected by Y?”</strong> &mdash; <em>It is:</em> A traversal, not a search; <em>Build:</em> Ontology and a graph; vectors only for the narrative text</li>
-<li><strong>“It must never say anything wrong”</strong> &mdash; <em>It is:</em> A request for abstention and review, not for accuracy; <em>Build:</em> Relevance floor, confidence routing, human gate, measured override rate</li>
-<li><strong>“It has to run in our data centre”</strong> &mdash; <em>It is:</em> A placement and capacity problem; <em>Build:</em> Open-weights + LoRA + quantisation, vLLM, honest VRAM arithmetic</li>
-<li><strong>“Everyone should see only their own data”</strong> &mdash; <em>It is:</em> Pre-filtered retrieval and an unbroken identity chain; <em>Build:</em> ACL in chunk metadata, on-behalf-of tokens, denial tests in CI</li>
-<li><strong>“Our PDFs are terrible”</strong> &mdash; <em>It is:</em> An ingest project wearing an AI hat; <em>Build:</em> Layout + OCR pipeline, table models, bounding-box citations</li>
-<li><strong>“We want agents”</strong> &mdash; <em>It is:</em> Usually a workflow with two decision points; <em>Build:</em> A graph with explicit budgets; agency only where enumeration fails</li>
-<li><strong>“Can you fine-tune it on our data?”</strong> &mdash; <em>It is:</em> Nearly always a retrieval or format problem; <em>Build:</em> Diagnose the gap; fine-tune only behaviour, and only with an eval set</li>
-<li><strong>“It worked in the pilot”</strong> &mdash; <em>It is:</em> The pilot had no permissions, no drift and no volume; <em>Build:</em> Entitlements, evals, gateway budgets, observability — the boring half</li>
-<li><strong>“Our agent gets slow and expensive after turn 5”</strong> &mdash; <em>It is:</em> Unbounded tool outputs + busted prefix cache; <em>Build:</em> Static-first prefix caching (<a href="#20-context-engineering-and-prompt-caching">topic 20</a>), tool-output pruning, structured compaction</li>
-</ol>
-<h4 id="61-1-field-and-organisational-signals" class="theory-subheading">61.1 Field &amp; organisational signals<a class="headerlink" href="#61-1-field-and-organisational-signals" title="Permanent link">#</a></h4>
-<p>What to do when you see a given signal. This is the table to re-read before a decomposition interview and in the first fortnight of any engagement.</p>
-<ol class="theory-ordered-list">
-<li><strong>The brief is a technology, not a problem</strong> &mdash; <em>It usually means:</em> Nobody has named a workflow; <em>Do this:</em> Refuse to scope until a workflow with a number exists</li>
-<li><strong>Everyone praises the process diagram</strong> &mdash; <em>It usually means:</em> You have seen the espoused process only; <em>Do this:</em> Ask "and when does that not work?"</li>
-<li><strong>An operator keeps a personal spreadsheet</strong> &mdash; <em>It usually means:</em> A real requirement lives outside every system; <em>Do this:</em> Model it as an entity; it is load-bearing</li>
-<li><strong>Two systems disagree on a number</strong> &mdash; <em>It usually means:</em> There is an unwritten rule about which is right; <em>Do this:</em> Find the rule; encode it once in the ontology</li>
-<li><strong>Data access "will be fine"</strong> &mdash; <em>It usually means:</em> Nobody has actually asked the owner; <em>Do this:</em> Get a name and a date this week; it is the critical path</li>
-<li><strong>The demo is flawless on five cases</strong> &mdash; <em>It usually means:</em> The cases were curated; <em>Do this:</em> Demo a failure deliberately, before the sponsor does</li>
-<li><strong>Answers are wrong but fluent</strong> &mdash; <em>It usually means:</em> Retrieval, not generation; <em>Do this:</em> Measure recall@k before touching the prompt</li>
-<li><strong>Quality argument with no numbers</strong> &mdash; <em>It usually means:</em> No eval suite; <em>Do this:</em> Stop; build twenty cases with the domain expert</li>
-<li><strong>Scores flat but a new case broke</strong> &mdash; <em>It usually means:</em> Aggregate reporting is hiding a regression; <em>Do this:</em> Diff per case; gate CI on pass-to-fail</li>
-<li><strong>Rising abstention or low confidence</strong> &mdash; <em>It usually means:</em> Inputs have drifted from the design; <em>Do this:</em> Sample the new inputs; promote them into evals</li>
-<li><strong>Usage plateaus at ~15%</strong> &mdash; <em>It usually means:</em> It lives outside the workflow; <em>Do this:</em> Move the output into the ticket or record</li>
-<li><strong>Output accepted without reading</strong> &mdash; <em>It usually means:</em> Rubber-stamping; review is theatre; <em>Do this:</em> Show evidence and reasoning; make rejection one click</li>
-<li><strong>Security engaged in month four</strong> &mdash; <em>It usually means:</em> Your architecture may be void; <em>Do this:</em> Take them a threat model now; expect rework</li>
-<li><strong>You are the only one who can deploy</strong> &mdash; <em>It usually means:</em> Hero trap; <em>Do this:</em> Reverse the pairing; give away the pager</li>
-<li><strong>You have built this integration a third time</strong> &mdash; <em>It usually means:</em> Missing platform feature; <em>Do this:</em> Extract the intersection; migrate the forks</li>
-<li><strong>Every account needs bespoke work</strong> &mdash; <em>It usually means:</em> Platform–product mismatch; <em>Do this:</em> Escalate the pattern; do not absorb it heroically</li>
-</ol>
-<h4 id="61-2-twelve-common-mistakes" class="theory-subheading">61.2 Twelve mistakes that experienced engineers still make on site<a class="headerlink" href="#61-2-twelve-common-mistakes" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-    <li><strong>Starting with the model choice.</strong> Start with the workflow and the number. The model is a setting.</li>
-    <li><strong>Believing the process diagram.</strong> Watch one real case from start to end before you design anything.</li>
-    <li><strong>Asking for write access on day one.</strong> Ask for read-only. Write access comes later, with a track record.</li>
-    <li><strong>Accepting chosen sample data.</strong> Ask for a complete, normal day.</li>
-    <li><strong>Taking no baseline.</strong> Pull the last six months before you change something. Afterwards it is too late.</li>
-    <li><strong>Showing only good cases in a demo.</strong> Show one failure yourself, and what the system does then.</li>
-    <li><strong>Changing the prompt because of one complaint.</strong> Make it a test case first, then change, then run all tests.</li>
-    <li><strong>Using one shared account "for now".</strong> It will still be there in a year. Pass on the user's identity from the first version.</li>
-    <li><strong>Logging full prompts to a comfortable external tool.</strong> Ask where traces may be stored before the first trace.</li>
-    <li><strong>Repairing something at night without writing it down.</strong> The second person has the same night next month.</li>
-    <li><strong>Being the only one who can deploy.</strong> Let their engineer do the second deployment, not the last one.</li>
-    <li><strong>Saying "no problem" to a new wish.</strong> Say what it moves. A clear "yes, instead of X" is friendlier than a late project.</li>
-</ol>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-<!-- ============================================================ 62 -->
-            <section class="topic-section is-collapsed" id="sec-62-practice-roadmap" data-topic="62-practice-roadmap">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-62-practice-roadmap">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">62</span>
-                        <h2 id="62-practice-roadmap" class="topic-title">Practice Roadmap &amp; Where to Go Next<a class="headerlink" href="#62-practice-roadmap" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta">
-                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                    </div>
-                </div>
-                <div class="topic-content" id="content-62-practice-roadmap">
-                    <div class="part-section is-collapsed" id="62-practice-roadmap-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-62-practice-roadmap-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#62-practice-roadmap-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right">
-                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                            </div>
-                        </div>
-                        <div class="part-body" id="body-62-practice-roadmap-theory">
+                        <h4 id="64-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#64-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <p>Reading this is not the same as being able to do it under a customer's questioning. Build the following, in order. Each one is small; together they cover every section above and give you a portfolio you can open in an interview.</p>
 <h4 id="62-1-the-builds" class="theory-subheading">62.1 The builds<a class="headerlink" href="#62-1-the-builds" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
@@ -10705,7 +10939,7 @@ CHECK AGAIN   when p95 of search &gt; 100 ms, or more than 50 million chunks</di
 <div class="callout callout-key">
     <p>If you remember one thing from this course: <strong>almost none of the hard problems in forward deployed AI are model problems.</strong> They are retrieval problems, permission problems, integration problems and measurement problems, wearing a model-shaped mask. The engineer who reaches for the chunker, the ACL and the eval set before the prompt is the one whose systems are still running a year later.</p>
 </div>
-                        </div>
+</div>
                     </div>
                 </div>
             </section>

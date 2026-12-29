@@ -737,6 +737,37 @@
                 arr(272, 136, 272, 156, "a") + card(172, 160, 200, 40, "guess: filter too strict", "a", 10.8) +
                 arr(374, 180, 410, 180, "a") + card2(414, 160, 210, 40, "test: remove the filter", "results appear = guess right", "p");
         }, "Say the guess and the test out loud: a wrong guess that you tested is still a good sign", "a"),
+
+        /* ---- Case study */
+        "case-claim-path": diagram("Every Path That Lacks Evidence Ends With a Person", 300, () => {
+            const top = [["new claim", "exception", "b"], ["roster + policy", "with user's rights", "p"], ["draft", "with citations", "a"], ["handler", "approves", "g"]];
+            return top.map(([a, b, k], i) => card2(16 + i * 182, 30, 142, 52, a, b, k) + (i < 3 ? arr(160 + i * 182, 56, 194 + i * 182, 56, "b") : "")).join("") +
+                arr(269, 84, 269, 164, "r", "5 4") + note(279, 116, "roster old or", "r") + note(279, 132, "no passage", "r") +
+                arr(633, 84, 633, 164, "r", "5 4") + note(623, 126, "rejects", "r", "end") +
+                card2(194, 168, 511, 50, "manual way: phone Operations, a person decides", "the old process is still there", "r") +
+                note(16, 126, "approved:", "g") + note(16, 142, "recorded", "g") + note(16, 158, "with its trace", "g");
+        }, "Missing evidence never turns into a default answer", "g"),
+
+        /* ---- Mental models */
+        "mm-failure-exits": diagram("Follow Each Failure to Its End", 300, () => {
+            return ["no passage found", "data too old", "confidence 0.72", "no reviewer reply"].map((t, i) => {
+                const y = 16 + i * 50;
+                return card(16, y, 190, 36, t, "a") + arr(208, y + 18, 418, 116 + (i - 1.5) * 24, "a");
+            }).join("") +
+                card2(422, 90, 150, 52, "human queue", "a person decides", "g") +
+                card(610, 190, 94, 36, "approve", "s") + mid(657, 180, "no arrow in", "r");
+        }, "If any failure reaches approve by itself, the design is wrong", "r"),
+        "mm-case-grid": diagram("Read the Grid Across, Not the Total", 318, () => {
+            const rows = [["EV-01", 1, 1], ["EV-02", 0, 1], ["EV-03", 1, 1], ["EV-04", 1, 1], ["EV-05", 1, 0], ["EV-06", 1, 1]];
+            const cell = (x, y, ok) => card(x, y, 110, 26, ok ? "pass" : "FAIL", ok ? "g" : "r", 10.8);
+            return mid(225, 24, "v1", "w") + mid(355, 24, "v2", "w") +
+                rows.map(([id, a, b], i) => {
+                    const y = 34 + i * 33;
+                    return note(150, y + 17, id, "w", "end") + cell(170, y, a) + cell(300, y, b) +
+                        (a && !b ? note(424, y + 17, "← pass to fail: block", "r") : !a && b ? note(424, y + 17, "← fixed", "g") : "");
+                }).join("") +
+                note(150, 248, "total", "", "end") + mid(225, 248, "5/6", "w") + mid(355, 248, "5/6", "w");
+        }, "Same total, different failure: the change must not be merged", "r"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

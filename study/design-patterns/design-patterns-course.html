@@ -76,9 +76,11 @@
                     <li><a href="#36-refactoring-to-patterns">Refactoring Toward Patterns</a></li>
                     <li><a href="#37-patterns-and-testing">Patterns and Testability</a></li>
                     <li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-9"><span class="toc-unit-badge">Unit 9</span><span class="toc-unit-title">Reference &amp; Mastery</span></a></li>
-                    <li><a href="#38-cheat-sheet">Cheat Sheet</a></li>
-                    <li><a href="#39-pattern-playbook">Pattern-Recognition Playbook</a></li>
-                    <li><a href="#40-practice-roadmap">Practice Roadmap &amp; Where to Go Next</a></li>
+                    <li><a href="#38-case-study">Case Study: The Order Notification Service</a></li>
+                    <li><a href="#39-how-to-approach">How to Approach Different Kinds of Design Problems</a></li>
+                    <li><a href="#40-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#41-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#42-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -92,7 +94,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 15 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 25 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 27 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -5315,7 +5317,7 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
             <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
                 <div class="level-divider level-advanced" id="advanced">
-                    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;40</div>
+                    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;42</div>
                     <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                     <p class="level-divider-desc">Everything beyond the everyday patterns in full depth: UML class diagrams, the five SOLID principles, the remaining thirteen Gang of Four patterns (Abstract Factory through Interpreter), Repository and Unit of Work, functional alternatives, anti-patterns, safe refactoring, testability, a cheat sheet and a six-week practice roadmap.</p>
                 </div>
@@ -13212,117 +13214,388 @@ console.log("ok"); // ok
                         <p class="unit-divider-desc">One-page cheat sheet, pattern-recognition playbook, six-week practice roadmap and where to go next.</p>
                     </div>
                 </div>
-            <!-- ============================================================ 38 -->
-            <section class="topic-section is-collapsed" id="sec-38-cheat-sheet" data-topic="38-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-38-cheat-sheet">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">38</span>
-                        <h2 id="38-cheat-sheet" class="topic-title">Cheat Sheet<a class="headerlink" href="#38-cheat-sheet" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                </div>
-                <div class="topic-content" id="content-38-cheat-sheet">
-                    <div class="part-section is-collapsed" id="38-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-38-cheat-sheet-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#38-cheat-sheet-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                        </div>
-                        <div class="part-body" id="body-38-cheat-sheet-theory">
-<p>The whole course, compressed for revision. Every row links back to its section through the sidebar.</p>
-<h4 id="38-1-gof-patterns" class="theory-subheading">The 23 Gang of Four patterns<a class="headerlink" href="#38-1-gof-patterns" title="Permanent link">#</a></h4>
+            <!-- ====== 38: Case Study: The Order Notification Service ====== -->
+<section class="topic-section is-collapsed" id="sec-38-case-study" data-topic="38-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-38-case-study">
+<div class="topic-header-main"><span class="topic-badge">38</span><h2 id="38-case-study" class="topic-title">Case Study: The Order Notification Service<a class="headerlink" href="#38-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-38-case-study">
+<div class="part-section is-collapsed" id="38-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-38-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#38-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-38-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">No silently lost message</code></li>
+<li><b>Delivery</b> <code class="big-o o-ok">At least once</code></li>
+<li><b>Vendor names</b> <code class="big-o o-good">Only in adapters</code></li>
+<li><b>Main risk</b> <code class="big-o o-bad">A duplicate message</code></li>
+</ul>
+<p>A shop must tell customers that an order was paid or shipped. It looks like one function call. Then a vendor is slow, a process crashes, and marketing wants a new channel. No single pattern solves this, so we put several together.</p>
+<h4 id="38-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#38-case-study-requirements" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Factory Method</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> a subclass decides which product to create; <em>Idiomatic Python / TypeScript:</em> override a <code>create_x()</code> hook, or inject a factory function</li>
-<li><strong>Abstract Factory</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> create families of objects that must match; <em>Idiomatic Python / TypeScript:</em> one factory object or module per family</li>
-<li><strong>Builder</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> assemble step by step, validate once; <em>Idiomatic Python / TypeScript:</em> fluent builder; <code>dataclasses.replace</code> or spread for small cases</li>
-<li><strong>Prototype</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> make new objects by copying a configured one; <em>Idiomatic Python / TypeScript:</em> explicit <code>clone()</code>; <code>copy.deepcopy</code>; <code>structuredClone</code> for plain data</li>
-<li><strong>Singleton</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> one instance with global access; <em>Idiomatic Python / TypeScript:</em> a module-level object, passed in by injection</li>
-<li><strong>Adapter</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> make an existing class fit an interface you need; <em>Idiomatic Python / TypeScript:</em> a wrapper that translates calls, values, errors and units</li>
-<li><strong>Bridge</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> let an abstraction and its implementation vary independently; <em>Idiomatic Python / TypeScript:</em> the abstraction holds an implementor with primitive operations</li>
-<li><strong>Composite</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> treat leaves and groups the same way in a tree; <em>Idiomatic Python / TypeScript:</em> a recursive method on a shared interface; iterative for deep trees</li>
-<li><strong>Decorator</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> add behaviour and keep the interface; <em>Idiomatic Python / TypeScript:</em> a forwarding wrapper class; <code>@decorator</code> for functions</li>
-<li><strong>Facade</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> one simple entry point to a subsystem; <em>Idiomatic Python / TypeScript:</em> a use-case function or application service</li>
-<li><strong>Flyweight</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> share immutable state between many objects; <em>Idiomatic Python / TypeScript:</em> a cached factory; <code>sys.intern</code>; typed arrays for extrinsic state</li>
-<li><strong>Proxy</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> control access to the real object; <em>Idiomatic Python / TypeScript:</em> a wrapper class; <code>__getattr__</code>; JavaScript <code>Proxy</code></li>
-<li><strong>Chain of Responsibility</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> pass a request along handlers until one deals with it; <em>Idiomatic Python / TypeScript:</em> a middleware list; successor links</li>
-<li><strong>Command</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> turn a request into an object; <em>Idiomatic Python / TypeScript:</em> a closure in-process; data plus a handler registry across processes</li>
-<li><strong>Interpreter</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> evaluate sentences of a small language; <em>Idiomatic Python / TypeScript:</em> AST classes plus a recursive-descent parser</li>
-<li><strong>Iterator</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> sequential access without exposing the structure; <em>Idiomatic Python / TypeScript:</em> generators; <code>__iter__</code>; <code>[Symbol.iterator]</code></li>
-<li><strong>Mediator</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> peers coordinate through one hub; <em>Idiomatic Python / TypeScript:</em> a controller object or a rule table</li>
-<li><strong>Memento</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> an opaque snapshot to restore later; <em>Idiomatic Python / TypeScript:</em> a frozen dataclass; immutable, shared state</li>
-<li><strong>Observer</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> notify dependents when something changes; <em>Idiomatic Python / TypeScript:</em> a callback list; <code>EventTarget</code>; signals</li>
-<li><strong>State</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> behaviour changes with internal state; <em>Idiomatic Python / TypeScript:</em> state classes, or a transition table with guards</li>
-<li><strong>Strategy</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> interchangeable algorithms; <em>Idiomatic Python / TypeScript:</em> pass a function, or an object for configured strategies</li>
-<li><strong>Template Method</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> a fixed skeleton with overridable steps; <em>Idiomatic Python / TypeScript:</em> a base class with hooks, or the steps passed as functions</li>
-<li><strong>Visitor</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> add operations without changing element classes; <em>Idiomatic Python / TypeScript:</em> <code>match</code> or a discriminated union with an exhaustive <code>switch</code></li>
+<li>A paid order sends an email. A shipped order sends an email and a text message (SMS).</li>
+<li>A failing vendor must not stop the checkout.</li>
+<li>A crash must not lose a message.</li>
+<li>A customer should not get the same message twice.</li>
+<li>Tests run without a network.</li>
 </ol>
-<h4 id="38-2-beyond-gof" class="theory-subheading">Beyond the catalogue<a class="headerlink" href="#38-2-beyond-gof" title="Permanent link">#</a></h4>
+<div class="cs-diagram" data-cs-diagram="case-notify-path"></div>
+<h4 id="38-case-study-step-1-save-the-fact-not-the-message" class="theory-subheading">Step 1: Save the Fact, Not the Message<a class="headerlink" href="#38-case-study-step-1-save-the-fact-not-the-message" title="Permanent link">#</a></h4>
+<p>The checkout does not call a vendor. In one database transaction it saves the order and one row in an <code>outbox</code> table. This is the transactional outbox from <a href="#33-repository-and-unit-of-work">topic 33</a>. A separate <strong>relay</strong> (a small background loop) reads unsent rows and sends them.</p>
+<div class="ascii">orders:  A-1  paid
+outbox:  evt-7  order_paid  A-1  sent = no</div>
+<h4 id="38-case-study-step-2-one-interface-one-adapter-per-vendor" class="theory-subheading">Step 2: One Interface, One Adapter per Vendor<a class="headerlink" href="#38-case-study-step-2-one-interface-one-adapter-per-vendor" title="Permanent link">#</a></h4>
+<p>Our code wants <code>send(to, text, key)</code>. Each vendor offers something else. An adapter translates the call and turns vendor errors into our own <code>SendFailed</code> (<a href="#8-adapter">topic 8</a>). A route table says which channels each event uses. Each channel is a swappable strategy (<a href="#11-strategy">topic 11</a>).</p>
+<pre><code data-lang="python">
+ROUTES = {"paid": ["email"], "shipped": ["email", "sms"]}
+
+def plan(event):
+    return ROUTES.get(event, [])
+
+print(plan("shipped"), plan("lost"))  # ['email', 'sms'] []
+</code></pre>
+<p>A new channel means one new adapter and one new entry in a route. The relay stays as it is. An unknown event returns an empty list here, so the real relay should log it and leave the row unsent.</p>
+<h4 id="38-case-study-step-3-wrap-the-sender" class="theory-subheading">Step 3: Wrap the Sender<a class="headerlink" href="#38-case-study-step-3-wrap-the-sender" title="Permanent link">#</a></h4>
+<p>Retries and failure protection are not vendor logic. Put them in wrappers with the same <code>send</code> method, so no adapter changes.</p>
+<div class="ascii">relay -&gt; Retry -&gt; CircuitBreaker -&gt; EmailAdapter -&gt; vendor SDK</div>
 <ol class="theory-ordered-list">
-<li><strong>Dependency Injection</strong> &mdash; <em>Intent in one line:</em> collaborators are passed in, built once in a composition root; <em>Section:</em> 5</li>
-<li><strong>Null Object</strong> &mdash; <em>Intent in one line:</em> a do-nothing implementation instead of <code>None</code> checks; <em>Section:</em> 32</li>
-<li><strong>Value Object</strong> &mdash; <em>Intent in one line:</em> small, immutable, equal by value, valid by construction; <em>Section:</em> 32</li>
-<li><strong>Specification</strong> &mdash; <em>Intent in one line:</em> business rules as combinable predicate objects; <em>Section:</em> 32</li>
-<li><strong>Repository</strong> &mdash; <em>Intent in one line:</em> a collection-like interface over persistence, owned by the domain; <em>Section:</em> 33</li>
-<li><strong>Unit of Work</strong> &mdash; <em>Intent in one line:</em> track changes and commit them in one transaction; <em>Section:</em> 33</li>
-<li><strong>Functional core, imperative shell</strong> &mdash; <em>Intent in one line:</em> pure decisions inside, effects at the edge; <em>Section:</em> 34</li>
-<li><strong>Humble Object</strong> &mdash; <em>Intent in one line:</em> move logic out of hard-to-test boundaries; <em>Section:</em> 37</li>
-<li><strong>Object Pool</strong> &mdash; <em>Intent in one line:</em> lend expensive objects to one user at a time; <em>Section:</em> 23</li>
-<li><strong>Circuit Breaker</strong> &mdash; <em>Intent in one line:</em> stop calling a service that keeps failing; <em>Section:</em> 24</li>
-<li><strong>Transactional Outbox</strong> &mdash; <em>Intent in one line:</em> commit data and its event together; <em>Section:</em> 33</li>
-<li><strong>Strangler Fig</strong> &mdash; <em>Intent in one line:</em> replace a large system piece by piece; <em>Section:</em> 36</li>
+<li><strong>Retry</strong> is a decorator (<a href="#10-decorator">topic 10</a>). It tries a network error again, up to 3 times, with a growing pause.</li>
+<li><strong>The circuit breaker</strong> is a proxy (<a href="#24-proxy">topic 24</a>). After repeated failures it fails at once, without calling the vendor.</li>
+<li>Retry must not retry the breaker's <code>CircuitOpen</code> error. Question 2 shows why.</li>
+<li>Each channel has its own breaker. A dead SMS vendor must not stop email.</li>
 </ol>
-<h4 id="38-3-same-shape" class="theory-subheading">Same shape, different intent<a class="headerlink" href="#38-3-same-shape" title="Permanent link">#</a></h4>
-<div class="ascii">A wrapper with the SAME interface as what it wraps
-    adds behaviour around calls ......................... Decorator
-    controls access, creation or location ............... Proxy
+<h4 id="38-case-study-step-4-build-it-in-one-place" class="theory-subheading">Step 4: Build It in One Place<a class="headerlink" href="#38-case-study-step-4-build-it-in-one-place" title="Permanent link">#</a></h4>
+<p>Only the composition root, the start-up code, names concrete classes. Everything else receives its collaborators (<a href="#5-dependency-injection">topic 5</a>). A test passes in a sender that records messages in a list, so it needs no network (<a href="#37-patterns-and-testing">topic 37</a>). Run one contract test against every adapter: the same checks for each.</p>
+<h4 id="38-case-study-what-fails-half-way" class="theory-subheading">What Fails Half-Way<a class="headerlink" href="#38-case-study-what-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The transaction fails:</strong> no order and no row. Nothing is sent.</li>
+<li><strong>The vendor is down:</strong> the row stays unsent. A later run tries again.</li>
+<li><strong>The relay dies after sending, before marking:</strong> the row is sent again. Give each event and channel a fixed <strong>idempotency key</strong> (an ID that lets the receiver spot a repeat), as in <a href="#13-command">topic 13</a>.</li>
+<li><strong>Email works, SMS fails:</strong> keep one sent flag per channel, so the retry does not repeat the email.</li>
+<li><strong>A row fails every time:</strong> after a set number of runs, move it to a "failed" list that a person reads.</li>
+</ol>
+<div class="viz" data-viz="case-notify-relay"></div>
+<h4 id="38-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A slow or unreliable side effect?</strong> Save the fact first and send later.</li>
+<li><strong>A vendor type in your business code?</strong> Define the interface you want, then adapt.</li>
+<li><strong>The same retry code at many calls?</strong> Move it into one wrapper.</li>
+<li><strong>One channel and no second in sight?</strong> Write one plain function behind the outbox. Add the route table when the second channel arrives.</li>
+<li><strong>Crash question:</strong> at each arrow, ask what happens if the process dies right there.</li>
+</ol>
+<div class="callout callout-key"><p>Each pattern takes one worry: the adapter the vendor's shape, the wrappers the failures, the outbox the crash, the key the repeat.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="38-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-38-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#38-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-38-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">Stop a relay restart from sending the same email twice</p>
+<p>The relay sends, then marks the row as sent. It dies between the two. Show the duplicate, then remove it.</p>
+<h4 id="38-case-study-q1-send-and-mark" class="theory-subheading">1. Send and Mark <span class="sol-complexity">Sends twice</span><a class="headerlink" href="#38-case-study-q1-send-and-mark" title="Permanent link">#</a></h4>
+<p>The restarted relay sees an unsent row and cannot know that the provider already has the message. Marking first is no fix: a crash before the send then loses the message.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class Provider:
+    def __init__(self):
+        self.inbox, self.keys = [], set()
 
-A wrapper with a DIFFERENT interface
-    conforms to an interface that already exists ........ Adapter
-    invents a simpler interface over many parts ......... Facade
+    def send(self, text, key=None):
+        if key in self.keys:          # seen this key: do nothing
+            return
+        if key:
+            self.keys.add(key)
+        self.inbox.append(text)
 
-An object holding a swappable collaborator
-    one algorithm, chosen from outside .................. Strategy
-    swapped by the object itself as it changes .......... State
-    a whole second hierarchy, designed up front ......... Bridge
+def relay(rows, provider, crash=False):
+    for row in rows:
+        if not row["sent"]:
+            provider.send(row["text"])
+            if crash:
+                return                # dies before marking the row
+            row["sent"] = True
 
-A tree of objects behind one interface
-    leaves and groups answer the same calls ............. Composite
-    nodes of a small language, evaluated ................ Interpreter
-    operations kept outside the node classes ............ Visitor
+rows, provider = [{"id": "evt-7", "text": "A-1 paid", "sent": False}], Provider()
+relay(rows, provider, crash=True)
+relay(rows, provider)                 # the restart
+print(provider.inbox)                 # ['A-1 paid', 'A-1 paid']
+</code></pre></div>
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class Provider {
+  inbox = [];
+  keys = new Set();
 
-Requests flowing through objects
-    each handler may stop or pass it on ................. Chain of Responsibility
-    the request itself is a storable, undoable object ... Command
-    peers talk through one coordinator .................. Mediator
-    one subject broadcasts to many listeners ............ Observer</div>
-<h4 id="38-4-principles" class="theory-subheading">The principles underneath<a class="headerlink" href="#38-4-principles" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>Encapsulate what varies.</strong> Find the axis of change and put it behind a seam.</li><li><strong>Program to an interface, not an implementation.</strong> Depend on capabilities, not on vendors or concrete classes.</li><li><strong>Favour composition over inheritance.</strong> Inherit for a true is-a with designed hooks; compose for everything else.</li><li><strong>Single responsibility.</strong> One module answers to one actor.</li><li><strong>Open/closed.</strong> Make the <em>expected</em> changes by adding code, not by editing tested code.</li><li><strong>Liskov substitution.</strong> A subtype keeps every promise its parent made.</li><li><strong>Interface segregation.</strong> Clients depend only on the methods they use.</li><li><strong>Dependency inversion.</strong> Policy owns the interfaces, and details implement them.</li><li><strong>YAGNI and the rule of three.</strong> Add the abstraction when the second or third real case arrives, not before.</li></ol>
-<div class="callout callout-key"><p>Every row in these tables is a way to make one kind of change cheap, and every one of them costs some indirection. The skill isn't knowing all 23. It's recognising <strong>which kind of change your code actually faces</strong>, and picking the one pattern, or the plain function, that makes that change cheap.</p></div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 39 -->
-            <section class="topic-section is-collapsed" id="sec-39-pattern-playbook" data-topic="39-pattern-playbook">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-39-pattern-playbook">
+  send(text, key) {
+    if (this.keys.has(key)) return;   // seen this key: do nothing
+    if (key) this.keys.add(key);
+    this.inbox.push(text);
+  }
+}
+
+function relay(rows, provider, crash = false) {
+  for (const row of rows.filter((r) =&gt; !r.sent)) {
+    provider.send(row.text);
+    if (crash) return;                // dies before marking the row
+    row.sent = true;
+  }
+}
+
+const rows = [{ id: "evt-7", text: "A-1 paid", sent: false }];
+const provider = new Provider();
+relay(rows, provider, true);
+relay(rows, provider);                // the restart
+console.log(provider.inbox);          // [ 'A-1 paid', 'A-1 paid' ]
+</code></pre></div>
+</div>
+<h4 id="38-case-study-q1-send-with-the-event-id-as-key" class="theory-subheading">2. Send with the Event ID as Key <span class="sol-complexity">One email</span><a class="headerlink" href="#38-case-study-q1-send-with-the-event-id-as-key" title="Permanent link">#</a></h4>
+<p>Pass the row's ID with every attempt. The receiver remembers the keys and ignores a repeat. Many providers accept such a key, but check yours: some forget it after a while, and some have none. Then a rare duplicate stays possible.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class Provider:
+    def __init__(self):
+        self.inbox, self.keys = [], set()
+
+    def send(self, text, key=None):
+        if key in self.keys:          # seen this key: do nothing
+            return
+        if key:
+            self.keys.add(key)
+        self.inbox.append(text)
+
+def relay(rows, provider, crash=False):
+    for row in rows:
+        if not row["sent"]:
+            provider.send(row["text"], key=row["id"])
+            if crash:
+                return                # dies before marking the row
+            row["sent"] = True
+
+rows, provider = [{"id": "evt-7", "text": "A-1 paid", "sent": False}], Provider()
+relay(rows, provider, crash=True)
+relay(rows, provider)                 # the restart
+print(provider.inbox)                 # ['A-1 paid']
+</code></pre></div>
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class Provider {
+  inbox = [];
+  keys = new Set();
+
+  send(text, key) {
+    if (this.keys.has(key)) return;   // seen this key: do nothing
+    if (key) this.keys.add(key);
+    this.inbox.push(text);
+  }
+}
+
+function relay(rows, provider, crash = false) {
+  for (const row of rows.filter((r) =&gt; !r.sent)) {
+    provider.send(row.text, row.id);
+    if (crash) return;                // dies before marking the row
+    row.sent = true;
+  }
+}
+
+const rows = [{ id: "evt-7", text: "A-1 paid", sent: false }];
+const provider = new Provider();
+relay(rows, provider, true);
+relay(rows, provider);                // the restart
+console.log(provider.inbox);          // [ 'A-1 paid' ]
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">Retry around a circuit breaker without wasted attempts</p>
+<p>The SMS vendor is down. Four messages wait. The breaker opens after 2 failures. The retry allows 3 tries per message. This short breaker never closes again, and the pauses are left out.</p>
+<h4 id="38-case-study-q2-retry-every-error" class="theory-subheading">1. Retry Every Error <span class="sol-complexity">12 attempts</span><a class="headerlink" href="#38-case-study-q2-retry-every-error" title="Permanent link">#</a></h4>
+<p>The breaker protects the vendor: it gets only 2 calls. But the retry also retries <code>CircuitOpen</code>, which cannot succeed yet. With real pauses, the relay would wait for nothing.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class CircuitOpen(Exception):
+    pass
+
+calls = attempts = failures = 0
+
+def vendor():                         # the SMS service is down
+    global calls
+    calls += 1
+    raise ConnectionError("down")
+
+def breaker():                        # opens after 2 failures
+    global failures
+    if failures &gt;= 2:
+        raise CircuitOpen()
+    try:
+        vendor()
+    except ConnectionError:
+        failures += 1
+        raise
+
+def retry(send, retry_on, times=3):
+    global attempts
+    for n in range(times):
+        attempts += 1
+        try:
+            return send()
+        except retry_on:
+            if n == times - 1:
+                raise
+
+for message in range(4):
+    try:
+        retry(breaker, Exception)     # retries every error
+    except Exception:
+        pass                          # the row stays unsent
+print(calls, attempts)                # 2 12
+</code></pre></div>
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class CircuitOpen extends Error {}
+let calls = 0, attempts = 0, failures = 0;
+
+function vendor() {                   // the SMS service is down
+  calls++;
+  throw new TypeError("down");
+}
+
+function breaker() {                  // opens after 2 failures
+  if (failures &gt;= 2) throw new CircuitOpen();
+  try {
+    vendor();
+  } catch (err) {
+    failures++;
+    throw err;
+  }
+}
+
+function retry(send, retryOn, times = 3) {
+  for (let n = 1; ; n++) {
+    attempts++;
+    try {
+      return send();
+    } catch (err) {
+      if (n === times || !(err instanceof retryOn)) throw err;
+    }
+  }
+}
+
+for (let message = 0; message &lt; 4; message++) {
+  try {
+    retry(breaker, Error);            // retries every error
+  } catch {}                          // the row stays unsent
+}
+console.log(calls, attempts);         // 2 12
+</code></pre></div>
+</div>
+<h4 id="38-case-study-q2-retry-only-network-errors" class="theory-subheading">2. Retry Only Network Errors <span class="sol-complexity">6 attempts</span><a class="headerlink" href="#38-case-study-q2-retry-only-network-errors" title="Permanent link">#</a></h4>
+<p><code>CircuitOpen</code> now goes straight up. The first message takes 3 attempts and the other three take 1 each. Network errors are <code>ConnectionError</code> in the Python code, and <code>TypeError</code> in the JavaScript code, which is what <code>fetch</code> throws for them.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+class CircuitOpen(Exception):
+    pass
+
+calls = attempts = failures = 0
+
+def vendor():                         # the SMS service is down
+    global calls
+    calls += 1
+    raise ConnectionError("down")
+
+def breaker():                        # opens after 2 failures
+    global failures
+    if failures &gt;= 2:
+        raise CircuitOpen()
+    try:
+        vendor()
+    except ConnectionError:
+        failures += 1
+        raise
+
+def retry(send, retry_on, times=3):
+    global attempts
+    for n in range(times):
+        attempts += 1
+        try:
+            return send()
+        except retry_on:
+            if n == times - 1:
+                raise
+
+for message in range(4):
+    try:
+        retry(breaker, ConnectionError)  # only network errors
+    except Exception:
+        pass                          # the row stays unsent
+print(calls, attempts)                # 2 6
+</code></pre></div>
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+class CircuitOpen extends Error {}
+let calls = 0, attempts = 0, failures = 0;
+
+function vendor() {                   // the SMS service is down
+  calls++;
+  throw new TypeError("down");
+}
+
+function breaker() {                  // opens after 2 failures
+  if (failures &gt;= 2) throw new CircuitOpen();
+  try {
+    vendor();
+  } catch (err) {
+    failures++;
+    throw err;
+  }
+}
+
+function retry(send, retryOn, times = 3) {
+  for (let n = 1; ; n++) {
+    attempts++;
+    try {
+      return send();
+    } catch (err) {
+      if (n === times || !(err instanceof retryOn)) throw err;
+    }
+  }
+}
+
+for (let message = 0; message &lt; 4; message++) {
+  try {
+    retry(breaker, TypeError);        // only network errors
+  } catch {}                          // the row stays unsent
+}
+console.log(calls, attempts);         // 2 6
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 39: How to Approach Different Kinds of Design Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-39-how-to-approach" data-topic="39-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-39-how-to-approach">
                     <div class="topic-header-main">
                         <span class="topic-badge">39</span>
-                        <h2 id="39-pattern-playbook" class="topic-title">Pattern-Recognition Playbook<a class="headerlink" href="#39-pattern-playbook" title="Permanent link">#</a></h2>
+                        <h2 id="39-how-to-approach" class="topic-title">How to Approach Different Kinds of Design Problems<a class="headerlink" href="#39-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-39-pattern-playbook">
-                    <div class="part-section is-collapsed" id="39-pattern-playbook-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-pattern-playbook-theory">
+                <div class="topic-content" id="content-39-how-to-approach">
+                    <div class="part-section is-collapsed" id="39-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#39-pattern-playbook-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#39-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-39-pattern-playbook-theory">
+                        <div class="part-body" id="body-39-how-to-approach-theory">
 <p>Patterns are hard to recognise from their names and easy to recognise from their <strong>symptoms</strong>. This playbook starts from what you see in the code or the requirements, and works back to the pattern and the first safe step towards it.</p>
 <h4 id="39-1-symptoms" class="theory-subheading">From symptom to pattern<a class="headerlink" href="#39-1-symptoms" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
@@ -13411,7 +13684,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
     <li><strong>Command or Strategy?</strong> A command is <em>what</em> to do, and can be stored. A strategy is <em>how</em> to do it.</li>
     <li><strong>Memento or Command, for undo?</strong> Restore the old state, or run the opposite operation.</li>
 </ol>
-                            <h4 id="39-pattern-playbook-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-pattern-playbook-when-to-use" title="Permanent link">#</a></h4>
+                            <h4 id="39-how-to-approach-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-how-to-approach-when-to-use" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Stuck on which pattern fits?</strong> Start from the symptom: is it about creating, structure or behaviour?</li>
 <li><strong>In a design question,</strong> say what will change before you name any pattern.</li>
@@ -13420,23 +13693,23 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 </ol>
 </div>
                     </div>
-                        <div class="part-section is-collapsed" id="39-pattern-playbook-questions">
-                            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-pattern-playbook-questions">
+                        <div class="part-section is-collapsed" id="39-how-to-approach-questions">
+                            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-how-to-approach-questions">
                                 <div class="part-header-left">
                                     <span class="part-indicator ind-questions"></span>
-                                    <h3 class="part-heading">Questions<a class="headerlink" href="#39-pattern-playbook-questions" title="Permanent link">#</a></h3>
+                                    <h3 class="part-heading">Questions<a class="headerlink" href="#39-how-to-approach-questions" title="Permanent link">#</a></h3>
                                 </div>
                                 <div class="part-header-right">
                                     <span class="part-counter">5</span>
                                     <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                                 </div>
                             </div>
-                            <div class="part-body" id="body-39-pattern-playbook-questions">
+                            <div class="part-body" id="body-39-how-to-approach-questions">
 <div class="worked">
 <b>Q1</b>
 <p class="worked-q">Design a notification service with channels and retries</p>
 <p>Design a notification service: e-mail, SMS and push; users choose their channels; failed sends are retried; marketing can add new message types every week.</p>
-<h4 id="39-pattern-playbook-q1-separate-what-changes-when" class="theory-subheading">1. Separate What Changes When <span class="sol-complexity">Message types as data</span><a class="headerlink" href="#39-pattern-playbook-q1-separate-what-changes-when" title="Permanent link">#</a></h4>
+<h4 id="39-how-to-approach-q1-separate-what-changes-when" class="theory-subheading">1. Separate What Changes When <span class="sol-complexity">Message types as data</span><a class="headerlink" href="#39-how-to-approach-q1-separate-what-changes-when" title="Permanent link">#</a></h4>
 <p><strong>What changes?</strong> Message types change weekly, channels change yearly, and user preferences change all the time.</p>
 <ol>
     <li><strong>Channels</strong> are adapters behind one interface, <code>send(to, message)</code>, because each vendor's SDK is different.</li>
@@ -13450,7 +13723,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 <div class="worked">
 <b>Q2</b>
 <p class="worked-q">Design undo for a drawing app with shapes, groups, move, colour and delete.</p>
-<h4 id="39-pattern-playbook-q2-composite-plus-commands" class="theory-subheading">1. Composite Plus Commands <span class="sol-complexity">Two history stacks</span><a class="headerlink" href="#39-pattern-playbook-q2-composite-plus-commands" title="Permanent link">#</a></h4>
+<h4 id="39-how-to-approach-q2-composite-plus-commands" class="theory-subheading">1. Composite Plus Commands <span class="sol-complexity">Two history stacks</span><a class="headerlink" href="#39-how-to-approach-q2-composite-plus-commands" title="Permanent link">#</a></h4>
 <p><strong>What changes?</strong> New kinds of shapes and new kinds of edits.</p>
 <ol>
     <li><strong>Shapes and groups</strong> form a Composite, so moving a group moves everything inside it.</li>
@@ -13465,7 +13738,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 <b>Q3</b>
 <p class="worked-q">Design a client for a slow, rate-limited, flaky API</p>
 <p>Design a client for a third-party API that is slow, limited to 100 calls a minute, and sometimes down.</p>
-<h4 id="39-pattern-playbook-q3-wrap-layers-outwards" class="theory-subheading">1. Wrap Layers Outwards <span class="sol-complexity">100 calls a minute</span><a class="headerlink" href="#39-pattern-playbook-q3-wrap-layers-outwards" title="Permanent link">#</a></h4>
+<h4 id="39-how-to-approach-q3-wrap-layers-outwards" class="theory-subheading">1. Wrap Layers Outwards <span class="sol-complexity">100 calls a minute</span><a class="headerlink" href="#39-how-to-approach-q3-wrap-layers-outwards" title="Permanent link">#</a></h4>
 <p>Start from the inside and wrap outwards. Every layer has the same interface, so each can be tested alone:</p>
 <ol>
     <li><strong>Adapter:</strong> turns the vendor's JSON and error codes into your own types.</li>
@@ -13481,7 +13754,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 <b>Q4</b>
 <p class="worked-q">Design a plugin system for third-party export formats</p>
 <p>Design a plugin system: third parties add new export formats to your app without changing your code.</p>
-<h4 id="39-pattern-playbook-q4-small-versioned-contract" class="theory-subheading">1. Small Versioned Contract <span class="sol-complexity">No core code changes</span><a class="headerlink" href="#39-pattern-playbook-q4-small-versioned-contract" title="Permanent link">#</a></h4>
+<h4 id="39-how-to-approach-q4-small-versioned-contract" class="theory-subheading">1. Small Versioned Contract <span class="sol-complexity">No core code changes</span><a class="headerlink" href="#39-how-to-approach-q4-small-versioned-contract" title="Permanent link">#</a></h4>
 <ol>
     <li><strong>Contract:</strong> a small interface with a version number, such as <code>name</code>, <code>extensions</code> and <code>export(document) -&gt; bytes</code>. Keep it tiny, because you can never take anything away again.</li>
     <li><strong>Discovery:</strong> a registry (section 6). In Python, packages announce themselves through <em>entry points</em> in <code>pyproject.toml</code>. In Node, use a naming rule or a list in the config file.</li>
@@ -13495,32 +13768,227 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 <b>Q5</b>
 <p class="worked-q">Which pattern would you use on a 300-line function?</p>
 <p>You are shown a 300-line function in a review and asked, "Which pattern would you use here?" How do you answer?</p>
-<h4 id="39-pattern-playbook-q5-tests-first-then-extract" class="theory-subheading">1. Tests First, Then Extract <span class="sol-complexity">Pattern comes last</span><a class="headerlink" href="#39-pattern-playbook-q5-tests-first-then-extract" title="Permanent link">#</a></h4>
+<h4 id="39-how-to-approach-q5-tests-first-then-extract" class="theory-subheading">1. Tests First, Then Extract <span class="sol-complexity">Pattern comes last</span><a class="headerlink" href="#39-how-to-approach-q5-tests-first-then-extract" title="Permanent link">#</a></h4>
 <p>"I don't know yet" is a good start, followed by a plan. First find the <strong>tests</strong>, or write a few that record what it does today. Then <strong>extract functions</strong> and give each a name, which needs no pattern at all and often solves the whole problem. Only then look for what repeats. The same <code>if</code> on a type in several places suggests a Strategy or State. Calls to vendors in the middle of rules suggest an Adapter and a pure core. Nested clean-up suggests a context manager. Naming a pattern before reading the code is the mistake the question is testing for.</p>
 </div>
                             </div>
                         </div>
                 </div>
             </section>
-            <!-- ============================================================ 40 -->
-            <section class="topic-section is-collapsed" id="sec-40-practice-roadmap" data-topic="40-practice-roadmap">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-40-practice-roadmap">
+            <!-- ====== 40: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-40-mental-models" data-topic="40-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-40-mental-models">
+<div class="topic-header-main"><span class="topic-badge">40</span><h2 id="40-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#40-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-40-mental-models">
+<div class="part-section is-collapsed" id="40-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-40-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#40-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-40-mental-models-theory">
+<p>A pattern is easier to choose when you can draw it. For each kind of problem there is one picture and one sentence that must stay true: the <strong>invariant</strong>. When the code breaks that sentence, the design has a leak.</p>
+<h4 id="40-mental-models-picture-1-the-wall-with-one-door" class="theory-subheading">Picture 1: The Wall with One Door<a class="headerlink" href="#40-mental-models-picture-1-the-wall-with-one-door" title="Permanent link">#</a></h4>
+<p>Draw it when something is likely to change: a vendor, a format, a rule. Put the callers left, the changing parts right, and one interface between them. <em>Invariant: callers know only the door.</em> Adapter and Strategy both fit this picture.</p>
+<div class="cs-diagram" data-cs-diagram="mm-one-door"></div>
+<h4 id="40-mental-models-picture-2-the-rings-around-a-core" class="theory-subheading">Picture 2: The Rings Around a Core<a class="headerlink" href="#40-mental-models-picture-2-the-rings-around-a-core" title="Permanent link">#</a></h4>
+<p>Draw it for wrappers. A call goes in through each ring and the answer comes back out. <em>Invariant: every ring has the same interface.</em> The order of the rings changes the behaviour, so write it down.</p>
+<div class="cs-diagram" data-cs-diagram="mm-rings"></div>
+<h4 id="40-mental-models-picture-3-who-picks" class="theory-subheading">Picture 3: Who Picks?<a class="headerlink" href="#40-mental-models-picture-3-who-picks" title="Permanent link">#</a></h4>
+<p>Draw the object that holds the swappable part, and an arrow from whoever changes it. <em>Invariant: you can name who chooses.</em></p>
+<div class="ascii">Strategy:  caller or config ----picks----&gt; [context] ---&gt; [algorithm]
+State:     event ----&gt; [context] ---&gt; [state] --replaces itself--&gt; [next state]</div>
+<h4 id="40-mental-models-picture-4-circles-and-arrows" class="theory-subheading">Picture 4: Circles and Arrows<a class="headerlink" href="#40-mental-models-picture-4-circles-and-arrows" title="Permanent link">#</a></h4>
+<p>Draw it for orders, subscriptions and jobs. <em>Invariant: the object is in exactly one state, and only drawn arrows are allowed.</em></p>
+<div class="ascii">trialing --convert--&gt; active &lt;--paid / failed--&gt; past_due
+    \                   |                          /
+     +----------------&gt; cancelled &lt;---------------+</div>
+<h4 id="40-mental-models-picture-5-one-source-many-listeners" class="theory-subheading">Picture 5: One Source, Many Listeners<a class="headerlink" href="#40-mental-models-picture-5-one-source-many-listeners" title="Permanent link">#</a></h4>
+<p>Draw it when one change must reach several parts. <em>Invariant: the source knows only its list.</em> Draw the unsubscribe arrow too. A missing one means a memory leak.</p>
+<div class="ascii">price ---&gt; [ badge, log, chart ]   &lt;--- subscribe / unsubscribe</div>
+<h4 id="40-mental-models-picture-6-the-tree" class="theory-subheading">Picture 6: The Tree<a class="headerlink" href="#40-mental-models-picture-6-the-tree" title="Permanent link">#</a></h4>
+<p>Draw it for folders, menus and price rules. <em>Invariant: a leaf and a group answer the same call.</em></p>
+<div class="ascii">box.total()
+  +-- item.total()        leaf
+  +-- box.total()         group
+        +-- item.total()</div>
+<h4 id="40-mental-models-picture-7-two-stacks" class="theory-subheading">Picture 7: Two Stacks<a class="headerlink" href="#40-mental-models-picture-7-two-stacks" title="Permanent link">#</a></h4>
+<p>Draw it for undo and redo. <em>Invariant: a new command empties the redo stack.</em></p>
+<div class="ascii">undo: [ type A | type B ]        redo: [ ]
+press undo  -&gt;  undo: [ type A ]   redo: [ type B ]</div>
+<h4 id="40-mental-models-picture-8-the-timeline-with-a-crash" class="theory-subheading">Picture 8: The Timeline with a Crash<a class="headerlink" href="#40-mental-models-picture-8-the-timeline-with-a-crash" title="Permanent link">#</a></h4>
+<p>Draw the steps in a row and put a cross between two of them. <em>Invariant: after a restart, repeating a step does no harm.</em></p>
+<div class="ascii">save --X--&gt; send --X--&gt; mark sent</div>
+<h4 id="40-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#40-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A second vendor arrives:</strong> the direct arrow to the vendor becomes a door with two adapters.</li>
+<li><strong>The choice changes while the object lives:</strong> a strategy box becomes circles and arrows.</li>
+<li><strong>A side effect must survive a crash:</strong> the call becomes a row in an outbox, plus a relay.</li>
+<li><strong>The work crosses processes:</strong> the command object becomes plain data with an ID.</li>
+<li><strong>A second case never arrives:</strong> remove the door and draw one direct arrow again.</li>
+</ol>
+<div class="callout callout-tip"><p>Draw the change you expect in a different colour. If nothing is coloured, you may not need a pattern.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 41: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-41-tips-and-pitfalls" data-topic="41-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-41-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">41</span><h2 id="41-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#41-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-41-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="41-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#41-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-41-tips-and-pitfalls-theory">
+<p>These rules come from the topics of this course. Treat the numbers as signals to look, not as laws.</p>
+<h4 id="41-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#41-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>First case:</strong> write it. <strong>Second:</strong> copy it. <strong>Third:</strong> extract the shared part.</li>
+<li><strong>A constructor with 8 or more parameters?</strong> Think about a Builder or a parameter object.</li>
+<li><strong>A transition table with more than about 20 transitions?</strong> Consider a state machine library.</li>
+<li><strong>6 levels of inheritance to follow one method?</strong> Flatten them and compose.</li>
+<li><strong>An interface with one implementation and no test double?</strong> Delete it until it is needed.</li>
+<li><strong>Two candidate patterns?</strong> Compare who chooses and why, not the class diagram.</li>
+</ol>
+<h4 id="41-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#41-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Naming the pattern first:</strong> say what will change first.</li>
+<li><strong><code>get_instance()</code> inside methods:</strong> pass the object in through the constructor.</li>
+<li><strong>A lazy singleton without a lock:</strong> use a module-level object, or lock and check twice.</li>
+<li><strong>Trusting <code>functools.cache</code> to create only once:</strong> two threads can both run the function on the first call.</li>
+<li><strong>Inheriting to reuse code:</strong> hold the object and forward the calls.</li>
+<li><strong>A vendor error in business code:</strong> translate it in the adapter.</li>
+<li><strong>Business rules in a facade:</strong> move them into domain objects.</li>
+<li><strong>A decorator that forgets to forward a method:</strong> put forwarding in one base class.</li>
+<li><strong>A caching proxy outside a permission check:</strong> check permission first.</li>
+<li><strong>An observer that never unsubscribes:</strong> return an unsubscribe function.</li>
+<li><strong>A plain <code>weakref.ref</code> to a bound method:</strong> it is dead at once. Use <code>weakref.WeakMethod</code>.</li>
+<li><strong>Booleans such as <code>is_paid</code> and <code>is_cancelled</code>:</strong> use one state value.</li>
+<li><strong>Sending live objects to a queue:</strong> send data and an ID.</li>
+<li><strong>Publishing an event before the commit:</strong> use an outbox.</li>
+<li><strong>A Null Object for a real failure:</strong> raise an error instead.</li>
+<li><strong>A fake that drifts from the real class:</strong> run the same contract test on both.</li>
+</ol>
+<h4 id="41-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#41-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A test passes alone but fails in the suite:</strong> look for shared global state.</li>
+<li><strong>A handler runs twice:</strong> something subscribed twice.</li>
+<li><strong>The second loop over a generator is empty:</strong> it is used up. Create a new one.</li>
+<li><strong>Every callback in a Python loop sees the last value:</strong> bind it with <code>lambda i=i: i</code>.</li>
+<li><strong><code>this</code> is <code>undefined</code> in a JavaScript callback:</strong> you passed a method without its object. Use <code>bind</code> or an arrow function.</li>
+<li><strong>An observer is skipped:</strong> the list changed during the loop. Loop over a copy.</li>
+<li><strong>A change in a clone shows in the original:</strong> the copy was shallow.</li>
+</ol>
+<h4 id="41-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#41-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>No observers, no strategy found, an empty composite.</li>
+<li>An unknown key in a registry or route table.</li>
+<li>An event that the current state does not allow.</li>
+<li>The same command or message twice.</li>
+<li>A failure in the middle of a macro command, and in its undo.</li>
+<li>A listener that throws: do the others still run?</li>
+<li>Two threads or two requests on the first use of a lazy object.</li>
+</ol>
+<div class="callout callout-warn"><p>Every pattern adds a step to follow. If you cannot name the change it makes cheap, leave it out.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 42: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-42-cheat-sheet" data-topic="42-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-cheat-sheet">
                     <div class="topic-header-main">
-                        <span class="topic-badge">40</span>
-                        <h2 id="40-practice-roadmap" class="topic-title">Practice Roadmap &amp; Where to Go Next<a class="headerlink" href="#40-practice-roadmap" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">42</span>
+                        <h2 id="42-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#42-cheat-sheet" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-40-practice-roadmap">
-                    <div class="part-section is-collapsed" id="40-practice-roadmap-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-40-practice-roadmap-theory">
+                <div class="topic-content" id="content-42-cheat-sheet">
+                    <div class="part-section is-collapsed" id="42-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-cheat-sheet-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#40-practice-roadmap-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#42-cheat-sheet-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-40-practice-roadmap-theory">
+                        <div class="part-body" id="body-42-cheat-sheet-theory">
+<p>The whole course, compressed for revision. Every row links back to its section through the sidebar.</p>
+<h4 id="38-1-gof-patterns" class="theory-subheading">The 23 Gang of Four patterns<a class="headerlink" href="#38-1-gof-patterns" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Factory Method</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> a subclass decides which product to create; <em>Idiomatic Python / TypeScript:</em> override a <code>create_x()</code> hook, or inject a factory function</li>
+<li><strong>Abstract Factory</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> create families of objects that must match; <em>Idiomatic Python / TypeScript:</em> one factory object or module per family</li>
+<li><strong>Builder</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> assemble step by step, validate once; <em>Idiomatic Python / TypeScript:</em> fluent builder; <code>dataclasses.replace</code> or spread for small cases</li>
+<li><strong>Prototype</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> make new objects by copying a configured one; <em>Idiomatic Python / TypeScript:</em> explicit <code>clone()</code>; <code>copy.deepcopy</code>; <code>structuredClone</code> for plain data</li>
+<li><strong>Singleton</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> one instance with global access; <em>Idiomatic Python / TypeScript:</em> a module-level object, passed in by injection</li>
+<li><strong>Adapter</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> make an existing class fit an interface you need; <em>Idiomatic Python / TypeScript:</em> a wrapper that translates calls, values, errors and units</li>
+<li><strong>Bridge</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> let an abstraction and its implementation vary independently; <em>Idiomatic Python / TypeScript:</em> the abstraction holds an implementor with primitive operations</li>
+<li><strong>Composite</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> treat leaves and groups the same way in a tree; <em>Idiomatic Python / TypeScript:</em> a recursive method on a shared interface; iterative for deep trees</li>
+<li><strong>Decorator</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> add behaviour and keep the interface; <em>Idiomatic Python / TypeScript:</em> a forwarding wrapper class; <code>@decorator</code> for functions</li>
+<li><strong>Facade</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> one simple entry point to a subsystem; <em>Idiomatic Python / TypeScript:</em> a use-case function or application service</li>
+<li><strong>Flyweight</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> share immutable state between many objects; <em>Idiomatic Python / TypeScript:</em> a cached factory; <code>sys.intern</code>; typed arrays for extrinsic state</li>
+<li><strong>Proxy</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> control access to the real object; <em>Idiomatic Python / TypeScript:</em> a wrapper class; <code>__getattr__</code>; JavaScript <code>Proxy</code></li>
+<li><strong>Chain of Responsibility</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> pass a request along handlers until one deals with it; <em>Idiomatic Python / TypeScript:</em> a middleware list; successor links</li>
+<li><strong>Command</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> turn a request into an object; <em>Idiomatic Python / TypeScript:</em> a closure in-process; data plus a handler registry across processes</li>
+<li><strong>Interpreter</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> evaluate sentences of a small language; <em>Idiomatic Python / TypeScript:</em> AST classes plus a recursive-descent parser</li>
+<li><strong>Iterator</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> sequential access without exposing the structure; <em>Idiomatic Python / TypeScript:</em> generators; <code>__iter__</code>; <code>[Symbol.iterator]</code></li>
+<li><strong>Mediator</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> peers coordinate through one hub; <em>Idiomatic Python / TypeScript:</em> a controller object or a rule table</li>
+<li><strong>Memento</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> an opaque snapshot to restore later; <em>Idiomatic Python / TypeScript:</em> a frozen dataclass; immutable, shared state</li>
+<li><strong>Observer</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> notify dependents when something changes; <em>Idiomatic Python / TypeScript:</em> a callback list; <code>EventTarget</code>; signals</li>
+<li><strong>State</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> behaviour changes with internal state; <em>Idiomatic Python / TypeScript:</em> state classes, or a transition table with guards</li>
+<li><strong>Strategy</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> interchangeable algorithms; <em>Idiomatic Python / TypeScript:</em> pass a function, or an object for configured strategies</li>
+<li><strong>Template Method</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> a fixed skeleton with overridable steps; <em>Idiomatic Python / TypeScript:</em> a base class with hooks, or the steps passed as functions</li>
+<li><strong>Visitor</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> add operations without changing element classes; <em>Idiomatic Python / TypeScript:</em> <code>match</code> or a discriminated union with an exhaustive <code>switch</code></li>
+</ol>
+<h4 id="38-2-beyond-gof" class="theory-subheading">Beyond the catalogue<a class="headerlink" href="#38-2-beyond-gof" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Dependency Injection</strong> &mdash; <em>Intent in one line:</em> collaborators are passed in, built once in a composition root; <em>Section:</em> 5</li>
+<li><strong>Null Object</strong> &mdash; <em>Intent in one line:</em> a do-nothing implementation instead of <code>None</code> checks; <em>Section:</em> 32</li>
+<li><strong>Value Object</strong> &mdash; <em>Intent in one line:</em> small, immutable, equal by value, valid by construction; <em>Section:</em> 32</li>
+<li><strong>Specification</strong> &mdash; <em>Intent in one line:</em> business rules as combinable predicate objects; <em>Section:</em> 32</li>
+<li><strong>Repository</strong> &mdash; <em>Intent in one line:</em> a collection-like interface over persistence, owned by the domain; <em>Section:</em> 33</li>
+<li><strong>Unit of Work</strong> &mdash; <em>Intent in one line:</em> track changes and commit them in one transaction; <em>Section:</em> 33</li>
+<li><strong>Functional core, imperative shell</strong> &mdash; <em>Intent in one line:</em> pure decisions inside, effects at the edge; <em>Section:</em> 34</li>
+<li><strong>Humble Object</strong> &mdash; <em>Intent in one line:</em> move logic out of hard-to-test boundaries; <em>Section:</em> 37</li>
+<li><strong>Object Pool</strong> &mdash; <em>Intent in one line:</em> lend expensive objects to one user at a time; <em>Section:</em> 23</li>
+<li><strong>Circuit Breaker</strong> &mdash; <em>Intent in one line:</em> stop calling a service that keeps failing; <em>Section:</em> 24</li>
+<li><strong>Transactional Outbox</strong> &mdash; <em>Intent in one line:</em> commit data and its event together; <em>Section:</em> 33</li>
+<li><strong>Strangler Fig</strong> &mdash; <em>Intent in one line:</em> replace a large system piece by piece; <em>Section:</em> 36</li>
+</ol>
+<h4 id="38-3-same-shape" class="theory-subheading">Same shape, different intent<a class="headerlink" href="#38-3-same-shape" title="Permanent link">#</a></h4>
+<div class="ascii">A wrapper with the SAME interface as what it wraps
+    adds behaviour around calls ......................... Decorator
+    controls access, creation or location ............... Proxy
+
+A wrapper with a DIFFERENT interface
+    conforms to an interface that already exists ........ Adapter
+    invents a simpler interface over many parts ......... Facade
+
+An object holding a swappable collaborator
+    one algorithm, chosen from outside .................. Strategy
+    swapped by the object itself as it changes .......... State
+    a whole second hierarchy, designed up front ......... Bridge
+
+A tree of objects behind one interface
+    leaves and groups answer the same calls ............. Composite
+    nodes of a small language, evaluated ................ Interpreter
+    operations kept outside the node classes ............ Visitor
+
+Requests flowing through objects
+    each handler may stop or pass it on ................. Chain of Responsibility
+    the request itself is a storable, undoable object ... Command
+    peers talk through one coordinator .................. Mediator
+    one subject broadcasts to many listeners ............ Observer</div>
+<h4 id="38-4-principles" class="theory-subheading">The principles underneath<a class="headerlink" href="#38-4-principles" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list"><li><strong>Encapsulate what varies.</strong> Find the axis of change and put it behind a seam.</li><li><strong>Program to an interface, not an implementation.</strong> Depend on capabilities, not on vendors or concrete classes.</li><li><strong>Favour composition over inheritance.</strong> Inherit for a true is-a with designed hooks; compose for everything else.</li><li><strong>Single responsibility.</strong> One module answers to one actor.</li><li><strong>Open/closed.</strong> Make the <em>expected</em> changes by adding code, not by editing tested code.</li><li><strong>Liskov substitution.</strong> A subtype keeps every promise its parent made.</li><li><strong>Interface segregation.</strong> Clients depend only on the methods they use.</li><li><strong>Dependency inversion.</strong> Policy owns the interfaces, and details implement them.</li><li><strong>YAGNI and the rule of three.</strong> Add the abstraction when the second or third real case arrives, not before.</li></ol>
+<div class="callout callout-key"><p>Every row in these tables is a way to make one kind of change cheap, and every one of them costs some indirection. The skill isn't knowing all 23. It's recognising <strong>which kind of change your code actually faces</strong>, and picking the one pattern, or the plain function, that makes that change cheap.</p></div>
+                        <h4 id="42-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#42-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <p>Reading about patterns builds vocabulary. Judgement comes from <em>applying</em> them to real code and living with the consequences. This six-week plan alternates reading with deliberate practice, and each week ends with something you can show in a code review.</p>
 <h4 id="40-1-six-weeks" class="theory-subheading">Six weeks, one theme a week<a class="headerlink" href="#40-1-six-weeks" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Week 1 — Core Principles &amp; Formal Foundations (sections 1–3, 16–18).</strong> Take a large class from your own codebase. List the <em>actors</em> who request changes to it (SRP), find one flag argument (control coupling), and draw its class diagram. Exercise: split one class by actor, with tests passing before and after.</li><li><strong>Week 2 — Creational &amp; DI (sections 4–7, 19–20).</strong> Find one <code>get_instance()</code> or hidden <code>new</code> and replace it with constructor injection, using the three-step migration from section 4. Write a test data builder for your most-used domain object. Exercise: build the toy DI container from section 5 and make it detect a captive dependency.</li><li><strong>Week 3 — Structural (sections 8–10, 21–24).</strong> Wrap one vendor SDK behind an adapter you own, with contract tests that run against both a fake and the real service. Add retries as a decorator rather than inline code. Exercise: find and fix an N+1 query with eager loading.</li><li><strong>Week 4 — Everyday Behavioural (sections 11–14, 25–26).</strong> Refactor one type-code <code>switch</code> into strategies, following section 36's steps. Model one entity's lifecycle as a transition table with exhaustive pair tests. Exercise: write a middleware pipeline with an error lane.</li><li><strong>Week 5 — Deeper Behavioural (sections 27–31).</strong> Replace a hand-written pagination loop with a generator. Write the rule-language parser and interpreter from section 31, then add an <code>in</code> operator. Exercise: rewrite a Visitor as a discriminated union with an exhaustiveness check.</li><li><strong>Week 6 — Judgement (sections 32–37).</strong> Find one speculative abstraction in your codebase and delete it. Restructure one job into a functional core and an imperative shell. Exercise: the Gilded Rose kata below, using a golden master test first.</li></ol>
@@ -13531,7 +13999,7 @@ None of the above, or nothing varies yet? .................. no pattern: write t
 <h4 id="40-4-where-next" class="theory-subheading">Where to go next<a class="headerlink" href="#40-4-where-next" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li>📚 Browse the <a href="design-patterns-courses.html">Design Patterns Courses catalog</a>.</li><li>🧭 <a href="https://refactoring.guru/design-patterns">Refactoring.Guru — Design Patterns</a> — an illustrated reference for every GoF pattern, with code in many languages.</li><li>🐍 <a href="https://python-patterns.guide/">Brandon Rhodes — Python Design Patterns</a> — which patterns matter in Python, and which a language feature replaces.</li><li>🧠 <a href="https://norvig.com/design-patterns/">Peter Norvig — Design Patterns in Dynamic Languages</a> — the 1996 talk showing how 16 of the 23 patterns simplify with first-class functions.</li></ol>
 <blockquote><p><em>"Favor object composition over class inheritance."</em> — Gamma, Helm, Johnson &amp; Vlissides, <em>Design Patterns</em> (1994)</p></blockquote>
-                        </div>
+</div>
                     </div>
                 </div>
             </section>

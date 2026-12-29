@@ -2466,4 +2466,44 @@ VIZ["climb-the-layers"] = {
         ];
     },
 };
+
+/* ---- Case study: the far-away checkout ---- */
+
+VIZ["case-sydney-checkout"] = {
+    title: "A checkout from Sydney, with an edge in front",
+    legend: [["lg-act", "working now"], ["lg-done", "done"], ["lg-out", "lost"], ["lg-idle", "waiting"]],
+    build() {
+        const draw = ({ b = "n-idle", e = "n-idle", o = "n-idle", l = "", r = "", lb = false, rb = false, ls = "e-act", rs = "e-act", ms, info }) => {
+            let s = boxHTML(20, 40, 140, 48, "browser", b, "Sydney");
+            s += boxHTML(260, 40, 140, 48, "edge", e, "Sydney, 10 ms");
+            s += boxHTML(500, 40, 140, 48, "origin", o, "Frankfurt, 280 ms");
+            if (l) s += (lb ? arrowHTML(254, 64, 166, 64, ls) : arrowHTML(166, 64, 254, 64, ls)) + capHTML(210, 112, l);
+            if (r) s += (rb ? arrowHTML(494, 64, 406, 64, rs) : arrowHTML(406, 64, 494, 64, rs)) + capHTML(450, 112, r);
+            s += capHTML(330, 148, info) + capHTML(330, 172, "time waited: " + ms);
+            return svgHTML(660, 188, s);
+        };
+        return [
+            { stage: draw({ b: "n-act", ms: "0 ms", info: "Mia opens the checkout page" }),
+              note: "Mia is in Sydney. The shop's server, the <b>origin</b>, is in Frankfurt. One round trip there takes about <code>280 ms</code>. An <b>edge</b> server in Sydney is <code>10 ms</code> away." },
+            { stage: draw({ b: "n-act", e: "n-act", l: "TCP", ms: "10 ms", info: "the handshake ends at the edge" }),
+              note: "The browser opens a TCP connection to the edge. This costs one short round trip." },
+            { stage: draw({ b: "n-done", e: "n-act", l: "TLS 1.3", ms: "20 ms", info: "the edge holds the certificate" }),
+              note: "The TLS handshake also ends at the edge. One more round trip of <code>10 ms</code>." },
+            { stage: draw({ b: "n-done", e: "n-act", l: "page", lb: true, ms: "50 ms", info: "60 KB from the cache: 3 round trips" }),
+              note: "The page is in the edge cache. Slow start needs three round trips for <code>60 KB</code>. Without the edge this page took <code>1400 ms</code>." },
+            { stage: draw({ b: "n-act", e: "n-act", l: "POST /orders", ms: "55 ms", info: "key: cart-81" }),
+              note: "Mia presses <b>Buy</b>. The request carries an idempotency key, <code>cart-81</code>. It reaches the edge on the open connection." },
+            { stage: draw({ e: "n-done", o: "n-act", r: "POST /orders", ms: "195 ms", info: "warm connection: no new handshake" }),
+              note: "An order must not be cached. The edge passes it on over a connection to the origin that is already open." },
+            { stage: draw({ o: "n-out", e: "n-act", r: "reply lost", rb: true, rs: "e-idle", ms: "335 ms + timeout", info: "stored: order 1" }),
+              note: "The origin stores the order, but the connection breaks before the reply arrives. Nobody on this side knows whether the order exists." },
+            { stage: draw({ b: "n-act", e: "n-act", l: "POST again", r: "POST again", ms: "one more trip", info: "the same key: cart-81" }),
+              note: "The browser's code sends the request again with the <b>same</b> key. A new key would create a second order." },
+            { stage: draw({ e: "n-act", o: "n-act", r: "order 1", rb: true, ms: "about 290 ms more", info: "key cart-81 is known: nothing new is stored" }),
+              note: "The origin finds <code>cart-81</code> in its table. It returns the saved result and stores nothing new." },
+            { stage: draw({ b: "n-done", e: "n-done", o: "n-done", l: "order 1", lb: true, ls: "e-act", ms: "page 50 ms, order about 300 ms", info: "orders stored: 1" }),
+              note: "<b>Conclusion.</b> The edge shortens every round trip for what it can keep or pre-connect. The idempotency key makes the retry safe. They solve two different problems." },
+        ];
+    },
+};
 });

@@ -698,6 +698,41 @@
             s += card(14, 106, 196, 34, "Athena: ad hoc", "g") + card(14, 143, 196, 34, "Redshift: modelled", "g") + card(14, 180, 196, 34, "Quick Sight", "g");
             return s + mid(470, 214, "Lake Formation: permissions per column and row", "p", 10.6);
         }, "Keep the raw copy: a wrong transform can always be run again from it", "g"),
+
+        "case-seat-path": diagram("One Seat: Each Step Checks Before It Writes", 322, () => {
+            let s = card(14, 36, 96, 48, "buyer", "s") + arr(112, 60, 146, 60, "a");
+            s += card2(150, 36, 118, 48, "API Gateway", "POST /holds", "b") + arr(270, 60, 312, 60, "a");
+            s += card2(316, 36, 130, 48, "Lambda", "reserve", "b") + arr(448, 60, 500, 60, "a") + note(474, 52, "if free", "a", "middle", 9.8);
+            s += card2(14, 126, 116, 48, "payment", "provider", "s") + arr(132, 150, 146, 150, "g");
+            s += card2(150, 126, 118, 48, "API Gateway", "webhook", "b") + arr(270, 150, 312, 150, "g");
+            s += card2(316, 126, 130, 48, "Lambda", "pay", "b") + arr(448, 150, 500, 150, "g") + note(474, 142, "if held", "g", "middle", 9.8);
+            s += card2(504, 36, 202, 138, "DynamoDB", "seat A12: free → held → sold", "g");
+            s += arr(634, 176, 634, 208, "p") + note(626, 196, "stream", "p", "end", 9.8);
+            s += card2(560, 212, 146, 46, "Lambda", "publisher", "p") + arr(558, 235, 526, 235, "p");
+            s += card2(400, 212, 122, 46, "EventBridge", "SeatSold", "p") + arr(398, 235, 366, 235, "p");
+            s += card2(270, 212, 92, 46, "SQS", "mail jobs", "p") + arr(268, 235, 236, 235, "p");
+            s += card2(116, 212, 116, 46, "Lambda", "send mail", "b") + card2(14, 212, 82, 46, "DLQ", "alarm", "r");
+            return s + curve("M 316 212 L 316 196 L 55 196 L 55 208", "r", "5 4") + note(186, 191, "after 5 failed tries", "r", "middle", 9.8);
+        }, "The write itself checks the state, so a repeated or late step cannot sell twice", "g"),
+
+        "mm-arrow-fails": diagram("Every Arrow Between Two Services Can Fail in Four Ways", 300, () => {
+            let s = "";
+            [["request is lost", "retry with a timeout", "r"], ["answer is lost", "idempotency key", "a"], ["message arrives twice", "conditional write", "p"], ["message keeps failing", "DLQ and alarm", "r"]].forEach(([what, fix, k], i) => {
+                const y = 22 + i * 54;
+                s += card(14, y, 110, 40, "sender", "b") + arr(126, y + 20, 370, y + 20, k, i === 1 ? "5 4" : "") + mid(248, y + 13, what, k, 10.6);
+                s += card(374, y, 120, 40, "receiver", "b") + arr(496, y + 20, 530, y + 20, "g") + pill(534, y + 4, 172, 32, fix, "g");
+            });
+            return s;
+        }, "Draw the arrow, then ask all four. Each question has its own repair", "a"),
+
+        "mm-narrow-bridge": diagram("The Smallest Number on the Path Sets the Limit", 262, () => {
+            let s = note(16, 22, "requests per second the part can take (bars to scale)", "", "start", 10.6);
+            [["API Gateway", 10000, "10,000 by default", "b"], ["Lambda, 200 ms", 5000, "1,000 at once = 5,000", "b"], ["one DynamoDB key", 1000, "1,000 writes of 1 KB", "r"]].forEach(([n, v, t, k], i) => {
+                const y = 40 + i * 52, w = v / 25;
+                s += note(16, y + 21, n, k === "r" ? "r" : "w", "start", 11) + box(150, y, w, 32, k, 5) + note(150 + w + 8, y + 21, t, k, "start", 10);
+            });
+            return s + note(214, 196, "← narrowest: spread the writes over many keys", "r", "start", 10.4);
+        }, "Widening any other part changes nothing. Find the narrow one first", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

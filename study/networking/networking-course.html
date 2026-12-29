@@ -89,9 +89,11 @@
                     <li><a href="#47-cloud-networking">Cloud Networking</a></li>
                     <li><a href="#48-security">Network Security</a></li>
                     <li><a href="#49-performance-debugging">Performance Debugging Playbook</a></li>
-                    <li><a href="#50-cheat-sheet">Cheat Sheet</a></li>
-                    <li><a href="#51-pattern-playbook">Pattern-Recognition Playbook</a></li>
-                    <li><a href="#52-where-to-go-next">Where to Go Next</a></li>
+                    <li><a href="#50-case-study">Case Study: The Checkout That Is Slow in Sydney</a></li>
+                    <li><a href="#51-how-to-approach">How to Approach Different Kinds of Networking Problems</a></li>
+                    <li><a href="#52-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#53-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#54-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -109,7 +111,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 14 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 38 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 40 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -1679,7 +1681,7 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -&gt; and only here is it y
             <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
                 <div class="level-divider level-advanced" id="advanced">
-                    <div class="level-divider-badge">Level 2 &middot; Topics 15&ndash;52</div>
+                    <div class="level-divider-badge">Level 2 &middot; Topics 15&ndash;54</div>
                     <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                     <p class="level-divider-desc">Everything beneath the everyday abstractions in full depth: formal layering, bandwidth-delay math, Ethernet and VLANs, IPv6, OSPF and BGP, TCP internals and tuning, HTTP/1.1 through HTTP/3 and QUIC, PKI, socket programming, cloud networking, security and the production performance playbook.</p>
                 </div>
@@ -5071,29 +5073,386 @@ phases("https://example.com/").then(console.log);
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 50 -->
-            <section class="topic-section is-collapsed" id="sec-50-cheat-sheet" data-topic="50-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-50-cheat-sheet">
+            <!-- ====== 50: Case Study: The Checkout That Is Slow in Sydney ====== -->
+<section class="topic-section is-collapsed" id="sec-50-case-study" data-topic="50-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-50-case-study">
+<div class="topic-header-main"><span class="topic-badge">50</span><h2 id="50-case-study" class="topic-title">Case Study: The Checkout That Is Slow in Sydney<a class="headerlink" href="#50-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-50-case-study">
+<div class="part-section is-collapsed" id="50-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#50-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-50-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">A fast page, one order</code></li>
+<li><b>Round Trip</b> <code class="big-o o-bad">about 280 ms</code></li>
+<li><b>With an Edge</b> <code class="big-o o-good">about 10 ms</code></li>
+<li><b>Price</b> <code class="big-o o-ok">Retries need a key</code></li>
+</ul>
+<p>A shop runs on one server in Frankfurt. Mia in Sydney says the checkout takes seconds. One day she also got two parcels for one click. The figures here are example values in the ranges that <a href="#18-latency-and-bandwidth">topic 18</a> gives.</p>
+<h4 id="50-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#50-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The checkout page (60 KB) appears quickly in Sydney.</li>
+<li>One press of <strong>Buy</strong> creates at most one order, even when a reply is lost.</li>
+<li>Private data is never served to another customer from a cache.</li>
+<li>No request waits forever.</li>
+</ol>
+<h4 id="50-case-study-step-1-split-the-time" class="theory-subheading">Step 1: Split the Time<a class="headerlink" href="#50-case-study-step-1-split-the-time" title="Permanent link">#</a></h4>
+<p>Do not guess. Ask <code>curl</code> for the time of each phase, as in <a href="#49-performance-debugging">topic 49</a>. Run it from a machine near the customer.</p>
+<pre><code data-lang="bash">
+curl -sS -o /dev/null -w 'dns %{time_namelookup} tcp %{time_connect} tls %{time_appconnect} ttfb %{time_starttransfer} total %{time_total}\n' https://shop.example.com/checkout
+</code></pre>
+<p>The numbers count from the start, so subtract neighbours to get one phase. If TCP and TLS each take about one round trip, distance is a main cause. A faster server would not help.</p>
+<h4 id="50-case-study-step-2-count-the-round-trips" class="theory-subheading">Step 2: Count the Round Trips<a class="headerlink" href="#50-case-study-step-2-count-the-round-trips" title="Permanent link">#</a></h4>
+<p>A new connection needs one round trip for TCP and one for TLS 1.3. Then the reply starts small. <strong>Slow start</strong> means that TCP first sends about 14 KB and doubles that every round trip. So 60 KB needs three round trips. Together that is five, or 5 × 280 ms = 1400 ms.</p>
+<h4 id="50-case-study-step-3-move-the-first-hop-closer" class="theory-subheading">Step 3: Move the First Hop Closer<a class="headerlink" href="#50-case-study-step-3-move-the-first-hop-closer" title="Permanent link">#</a></h4>
+<p>Put a CDN in front (<a href="#46-cdns">topic 46</a>). Its <strong>edge</strong> is a server near the user. TCP and TLS now end there, about 10 ms away. The edge keeps the page, so all five round trips are short.</p>
+<div class="cs-diagram" data-cs-diagram="case-edge-round-trips"></div>
+<p>The order itself cannot be cached. It still has to reach Frankfurt. But the edge can keep a connection to the origin open, so only the request and reply cross the world. Mark private replies with <code>Cache-Control: private</code> or <code>no-store</code> (<a href="#40-http11">topic 40</a>).</p>
+<h4 id="50-case-study-step-4-make-the-retry-safe" class="theory-subheading">Step 4: Make the Retry Safe<a class="headerlink" href="#50-case-study-step-4-make-the-retry-safe" title="Permanent link">#</a></h4>
+<p>The browser code creates one <strong>idempotency key</strong> for this cart and sends it with every attempt. The server stores the key together with the order. A second request with a known key gets the saved answer. All attempts share one time budget (<a href="#44-network-code">topic 44</a>).</p>
+<div class="viz" data-viz="case-sydney-checkout"></div>
+<h4 id="50-case-study-what-happens-when-something-fails-half-way" class="theory-subheading">What Happens When Something Fails Half-Way<a class="headerlink" href="#50-case-study-what-happens-when-something-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The request never arrives.</strong> Nothing is stored. The retry creates the order.</li>
+<li><strong>The order is stored, the reply is lost.</strong> The retry carries the same key and gets the same order.</li>
+<li><strong>The server is slow and the client gives up.</strong> The work may still finish. Treat a timeout as "unknown", never as "failed".</li>
+<li><strong>The edge gets no answer from the origin in time.</strong> It returns <code>504</code>. Retry with the same key.</li>
+<li><strong>The origin is down.</strong> Stop after a few attempts and tell the customer. Endless retries make recovery harder.</li>
+</ol>
+<h4 id="50-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#50-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Slow far away but fast nearby?</strong> Count round trips before you change any code.</li>
+<li><strong>Same content for everyone?</strong> Cache it at the edge.</li>
+<li><strong>Personal or changing data?</strong> Do not cache it. Reuse connections and send fewer requests.</li>
+<li><strong>A request that changes something?</strong> Give it an idempotency key before you add a retry.</li>
+</ol>
+<div class="callout callout-key"><p>Distance is paid once per round trip, so make trips short or few. A lost reply looks like a lost request, so make repeating harmless.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="50-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#50-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-50-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">How long does the page take, with and without the edge?</p>
+<div class="ascii">Round trip: Frankfurt 280 ms, edge 10 ms. New connection, TLS 1.3, no loss.
+Initial window: 10 segments of 1460 bytes. Page: 14 KB or 60 KB.
+Server time and DNS are left out.</div>
+<h4 id="50-case-study-q1-add-up-the-round-trips" class="theory-subheading">1. Add Up the Round Trips <span class="sol-complexity">1400 ms against 50 ms</span><a class="headerlink" href="#50-case-study-q1-add-up-the-round-trips" title="Permanent link">#</a></h4>
+<p>Count one trip for TCP, one for TLS and then one per window of data. The window doubles each time. This is a simple model: real certificates, loss and tuning change it.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+def data_round_trips(size_bytes, window=10, mss=1460):
+    segments = -(-size_bytes // mss)          # round up
+    trips = 0
+    while segments &gt; 0:
+        segments -= window                    # one window per round trip
+        window *= 2                           # slow start doubles it
+        trips += 1
+    return trips
+
+def page_ms(size_bytes, rtt_ms):
+    trips = 1 + 1 + data_round_trips(size_bytes)   # TCP + TLS 1.3 + request and reply
+    return trips, trips * rtt_ms
+
+for size in (14_000, 60_000):
+    for name, rtt in (("Frankfurt", 280), ("edge", 10)):
+        trips, ms = page_ms(size, rtt)
+        print(f"{size // 1000} KB from {name}: {trips} round trips, {ms} ms")
+# 14 KB from Frankfurt: 3 round trips, 840 ms
+# 14 KB from edge: 3 round trips, 30 ms
+# 60 KB from Frankfurt: 5 round trips, 1400 ms
+# 60 KB from edge: 5 round trips, 50 ms
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">The reply is lost. How many orders are there?</p>
+<div class="ascii">The server stores the order, then the connection breaks. The client tries again.</div>
+<h4 id="50-case-study-q2-just-retry" class="theory-subheading">1. Just Retry <span class="sol-complexity">Two orders</span><a class="headerlink" href="#50-case-study-q2-just-retry" title="Permanent link">#</a></h4>
+<p>The client cannot see whether the first request arrived. A plain retry is a second order.</p>
+<h4 id="50-case-study-q2-send-an-idempotency-key" class="theory-subheading">2. Send an Idempotency Key <span class="sol-complexity">One order</span><a class="headerlink" href="#50-case-study-q2-send-an-idempotency-key" title="Permanent link">#</a></h4>
+<p>The server remembers which keys it has handled. The program below runs both cases on localhost. A real server stores the key and the order in one transaction, so two requests at once cannot both pass.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+const http = require("node:http");
+
+const orders = [];
+const seen = new Map();                        // idempotency key -&gt; order number
+let dropNextReply = false;
+
+const server = http.createServer((req, res) =&gt; {
+    const key = req.headers["idempotency-key"];
+    let id = seen.get(key);
+    if (id === undefined) {
+        id = orders.push("1 book");            // the order is stored
+        if (key) seen.set(key, id);
+    }
+    if (dropNextReply) {                       // the network fails after the work is done
+        dropNextReply = false;
+        return req.socket.destroy();
+    }
+    res.end(`order ${id}`);
+});
+
+async function buy(url, headers) {
+    for (let attempt = 1; attempt &lt;= 2; attempt++) {
+        try {
+            const res = await fetch(url, { method: "POST", headers, signal: AbortSignal.timeout(2000) });
+            return `${await res.text()} on attempt ${attempt}`;
+        } catch {
+            // no reply: we cannot know if the order was stored, so ask again
+        }
+    }
+    return "gave up";
+}
+
+server.listen(0, "127.0.0.1", async () =&gt; {
+    const url = `http://127.0.0.1:${server.address().port}/orders`;
+    for (const headers of [{}, { "Idempotency-Key": "cart-81" }]) {
+        orders.length = 0;
+        dropNextReply = true;
+        console.log(await buy(url, headers), "| orders stored:", orders.length);
+    }
+    server.close();
+});
+// order 2 on attempt 2 | orders stored: 2
+// order 1 on attempt 2 | orders stored: 1
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">Would an edge help a customer who already has an open connection to Frankfurt?</p>
+<h4 id="50-case-study-q3-compare-the-trips" class="theory-subheading">1. Compare the Trips <span class="sol-complexity">Hardly, for an uncached request</span><a class="headerlink" href="#50-case-study-q3-compare-the-trips" title="Permanent link">#</a></h4>
+<p>On an open connection a small order needs one round trip of 280 ms. Through the edge it needs 10 ms to the edge and about 280 ms on to Frankfurt. That is no faster. The edge wins on new connections and on cached content. So measure which of the two your users hit.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 51: How to Approach Different Kinds of Networking Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-51-how-to-approach" data-topic="51-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-51-how-to-approach">
                     <div class="topic-header-main">
-                        <span class="topic-badge">50</span>
-                        <h2 id="50-cheat-sheet" class="topic-title">Cheat Sheet<a class="headerlink" href="#50-cheat-sheet" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">51</span>
+                        <h2 id="51-how-to-approach" class="topic-title">How to Approach Different Kinds of Networking Problems<a class="headerlink" href="#51-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta">
                         <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                     </div>
                 </div>
-                <div class="topic-content" id="content-50-cheat-sheet">
-                    <div class="part-section is-collapsed" id="50-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-cheat-sheet-theory">
+                <div class="topic-content" id="content-51-how-to-approach">
+                    <div class="part-section is-collapsed" id="51-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#50-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#51-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
                                 <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                             </div>
                         </div>
-                        <div class="part-body" id="body-50-cheat-sheet-theory">
+                        <div class="part-body" id="body-51-how-to-approach-theory">
+<ol class="theory-ordered-list">
+<li><strong>Connection refused, instantly</strong> &mdash; <em>Almost always:</em> Nothing listening, or bound to 127.0.0.1; <em>Confirm with:</em> <code>ss -tulpn</code> on the target</li>
+<li><strong>Connection timed out</strong> &mdash; <em>Almost always:</em> Packets dropped — firewall, security group, wrong route; <em>Confirm with:</em> <code>tcpdump</code> at both ends: did it arrive?</li>
+<li><strong>Works by IP, fails by name</strong> &mdash; <em>Almost always:</em> DNS only; <em>Confirm with:</em> <code>dig</code> authoritative vs resolver</li>
+<li><strong>Handshake fine, big responses hang</strong> &mdash; <em>Almost always:</em> MTU black hole (tunnel + ICMP blocked); <em>Confirm with:</em> <code>ping -M do -s ...</code></li>
+<li><strong>p99 = 200 ms / 1 s / 3 s exactly</strong> &mdash; <em>Almost always:</em> TCP retransmission timeout and backoff; <em>Confirm with:</em> <code>ss -ti</code> retrans counters</li>
+<li><strong>Exactly 40 ms stalls</strong> &mdash; <em>Almost always:</em> Nagle + delayed ACK; <em>Confirm with:</em> Two writes per message in the code</li>
+<li><strong>Throughput capped, link idle</strong> &mdash; <em>Almost always:</em> Window &lt; bandwidth-delay product; <em>Confirm with:</em> Compute BDP; check window scaling</li>
+<li><strong>Idle connections die overnight</strong> &mdash; <em>Almost always:</em> NAT or load-balancer idle timeout; <em>Confirm with:</em> Enable keep-alives below the timeout</li>
+<li><strong>"Cannot assign requested address"</strong> &mdash; <em>Almost always:</em> Ephemeral port exhaustion from churn; <em>Confirm with:</em> <code>ss -tan | grep -c TIME-WAIT</code></li>
+<li><strong>Random resets under load</strong> &mdash; <em>Almost always:</em> Accept queue overflow; <em>Confirm with:</em> <code>ss -lnt</code>, <code>ListenOverflows</code></li>
+<li><strong>Cert works in browser, fails in code</strong> &mdash; <em>Almost always:</em> Missing intermediate in the served chain; <em>Confirm with:</em> <code>openssl s_client -showcerts</code></li>
+<li><strong>Establishes but no data returns</strong> &mdash; <em>Almost always:</em> Stateless NACL blocking the return ports; <em>Confirm with:</em> Check ephemeral range outbound</li>
+<li><strong>Fast download destroys call quality</strong> &mdash; <em>Almost always:</em> Bufferbloat on the uplink; <em>Confirm with:</em> Latency under load; fq_codel</li>
+<li><strong>Slow only for one region</strong> &mdash; <em>Almost always:</em> Distance / no local edge; <em>Confirm with:</em> Phase timings from that region</li>
+</ol>
+<h4 id="51-1-how-to-approach-an-unfamiliar-network-problem" class="theory-subheading">51.1 How to approach an unfamiliar network problem<a class="headerlink" href="#51-1-how-to-approach-an-unfamiliar-network-problem" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Say exactly what fails, and for whom.</strong> One user or everyone? One site or all? Always or sometimes? Each answer removes half the map.</li>
+<li><strong>Find something that works.</strong> The same request from another machine, over a cable, by IP, or with a small body. The difference between the working and the failing case <em>is</em> the clue.</li>
+<li><strong>Climb the layers.</strong> Link, address, gateway, name, port, TLS, HTTP. Stop at the first one that fails.</li>
+<li><strong>Capture at both ends.</strong> If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.</li>
+<li><strong>Ask what changed.</strong> A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.</li>
+</ol>
+<div class="cs-diagram" data-cs-diagram="capture-both-ends"></div>
+<div class="viz" data-viz="climb-the-layers"></div>
+<h4 id="51-2-what-to-draw-for-each-kind-of-problem" class="theory-subheading">51.2 What to draw for each kind of problem<a class="headerlink" href="#51-2-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Slow requests</strong> — a two-line sequence diagram, client and server, with an arrow for every crossing. Count the crossings and multiply by the RTT. <em>Invariant:</em> no answer arrives before one full round trip.</li>
+<li><strong>"Cannot connect"</strong> — boxes for every hop, including NAT, firewall and load balancer, with source and destination addresses written <em>on each arrow</em>. <em>Invariant:</em> the reply must retrace the translations in reverse.</li>
+<li><strong>Subnets</strong> — a number line cut into halves, then halves again. <em>Invariant:</em> a block starts at a multiple of its own size.</li>
+<li><strong>Throughput</strong> — a pipe: its length is the RTT, its width the bandwidth, and the area is what must be in flight. <em>Invariant:</em> throughput is the window divided by the RTT.</li>
+<li><strong>MTU</strong> — nested boxes, one per header, with the byte counts added up. <em>Invariant:</em> the outermost box is no larger than the smallest MTU on the path.</li>
+</ol>
+<h4 id="51-3-myths-worth-unlearning" class="theory-subheading">51.3 Myths worth unlearning<a class="headerlink" href="#51-3-myths-worth-unlearning" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>"More bandwidth makes pages faster."</strong> Beyond a few Mbit/s, page load is ruled by round trips.</li>
+<li><strong>"Ping works, so the network is fine."</strong> Ping tests small ICMP packets. It says nothing about the port, a firewall rule for TCP, or large packets.</li>
+<li><strong>"Ping fails, so the host is down."</strong> Many hosts simply drop ICMP.</li>
+<li><strong>"NAT is a firewall."</strong> It blocks unsolicited traffic by accident. It inspects nothing, and IPv6 does not have it.</li>
+<li><strong>"A server can hold only 65,535 connections."</strong> That limit is per client address and destination.</li>
+<li><strong>"UDP is faster than TCP."</strong> It skips the handshake and the waiting. The bits travel at the same speed.</li>
+<li><strong>"DNS changes propagate."</strong> Nothing spreads. Old copies expire, each on its own schedule.</li>
+<li><strong>"HTTPS hides which site I visit."</strong> Your DNS queries and the SNI field usually still reveal the name.</li>
+<li><strong>"The network is reliable enough to skip a timeout."</strong> Every call without one is a future hang.</li>
+</ol>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ====== 52: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-52-mental-models" data-topic="52-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-52-mental-models">
+<div class="topic-header-main"><span class="topic-badge">52</span><h2 id="52-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#52-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-52-mental-models">
+<div class="part-section is-collapsed" id="52-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#52-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-52-mental-models-theory">
+<p>Draw before you type commands. Each picture below has one thing that must stay true. Where reality breaks it, you have found the fault.</p>
+<h4 id="52-mental-models-picture-1-two-lines-and-the-crossings" class="theory-subheading">Picture 1: Two Lines and the Crossings<a class="headerlink" href="#52-mental-models-picture-1-two-lines-and-the-crossings" title="Permanent link">#</a></h4>
+<p>For a slow request, draw one line for the client and one for the server. Add an arrow for every message that crosses. <em>Invariant:</em> no answer arrives before one full round trip.</p>
+<div class="cs-diagram" data-cs-diagram="mm-count-crossings"></div>
+<h4 id="52-mental-models-picture-2-addresses-on-every-arrow" class="theory-subheading">Picture 2: Addresses on Every Arrow<a class="headerlink" href="#52-mental-models-picture-2-addresses-on-every-arrow" title="Permanent link">#</a></h4>
+<p>For "cannot connect", draw every hop: NAT, firewall, load balancer. Write source and destination on each arrow. <em>Invariant:</em> the reply must undo the translations in reverse order.</p>
+<div class="cs-diagram" data-cs-diagram="mm-address-on-arrows"></div>
+<h4 id="52-mental-models-picture-3-the-number-line" class="theory-subheading">Picture 3: The Number Line<a class="headerlink" href="#52-mental-models-picture-3-the-number-line" title="Permanent link">#</a></h4>
+<p>For subnets, draw the block as a line and cut it in half, then in half again. <em>Invariant:</em> a block starts at a multiple of its own size.</p>
+<div class="ascii">  192.168.1.0/24
+  |---------------- /25 ----------------|---------------- /25 ----------------|
+  0                                     128                                 255
+  |------ /26 ------|------ /26 ------|
+  0                 64                 128</div>
+<h4 id="52-mental-models-picture-4-the-pipe" class="theory-subheading">Picture 4: The Pipe<a class="headerlink" href="#52-mental-models-picture-4-the-pipe" title="Permanent link">#</a></h4>
+<p>For slow transfers, draw a pipe. Its length is the round-trip time and its width is the bandwidth. The area is the data that must be on the way. <em>Invariant:</em> throughput is at most window divided by round-trip time.</p>
+<h4 id="52-mental-models-picture-5-boxes-inside-boxes" class="theory-subheading">Picture 5: Boxes Inside Boxes<a class="headerlink" href="#52-mental-models-picture-5-boxes-inside-boxes" title="Permanent link">#</a></h4>
+<p>For size problems, draw one box per header around the data and add the bytes. <em>Invariant:</em> the IP packet must fit the smallest MTU on the path. A tunnel adds another box.</p>
+<h4 id="52-mental-models-picture-6-the-ladder" class="theory-subheading">Picture 6: The Ladder<a class="headerlink" href="#52-mental-models-picture-6-the-ladder" title="Permanent link">#</a></h4>
+<p>For "it does not work", write link, address, gateway, name, port, TLS, HTTP from bottom to top. Tick each step that you tested. <em>Invariant:</em> a higher step cannot work while a lower one fails.</p>
+<h4 id="52-mental-models-picture-7-the-timers-along-the-path" class="theory-subheading">Picture 7: The Timers Along the Path<a class="headerlink" href="#52-mental-models-picture-7-the-timers-along-the-path" title="Permanent link">#</a></h4>
+<p>For connections that die, draw each box on the path and write its idle timeout under it. <em>Invariant:</em> something must be sent more often than the shortest timeout.</p>
+<div class="ascii">  client ----- NAT ----- load balancer ----- server
+              ~350 s     (look it up)</div>
+<h4 id="52-mental-models-picture-8-the-copy-and-its-expiry" class="theory-subheading">Picture 8: The Copy and Its Expiry<a class="headerlink" href="#52-mental-models-picture-8-the-copy-and-its-expiry" title="Permanent link">#</a></h4>
+<p>For DNS and HTTP caches, draw the source and each copy with the time it expires. <em>Invariant:</em> an old copy may be used until it expires.</p>
+<h4 id="52-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#52-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The users are on another continent:</strong> the arrows in picture 1 get long. Count them again and add an edge.</li>
+<li><strong>A VPN or tunnel appears:</strong> picture 5 gets one more box, so less room is left for data.</li>
+<li><strong>A firewall keeps no state:</strong> picture 2 needs its own rule for the reply arrow.</li>
+<li><strong>Packets get lost:</strong> an arrow ends half-way. Add the wait for the resend beside it.</li>
+<li><strong>Retries are added:</strong> every arrow may appear twice. Ask what the second one does.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 53: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-53-tips-and-pitfalls" data-topic="53-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-53-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">53</span><h2 id="53-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#53-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-53-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="53-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-53-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#53-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-53-tips-and-pitfalls-theory">
+<p>These are short on purpose. Check figures against your own system before you rely on them.</p>
+<h4 id="53-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#53-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Fibre carries a signal about 200 km per millisecond.</strong> Distance is a floor on latency.</li>
+<li><strong>An Ethernet MTU is 1500 bytes,</strong> which leaves a TCP payload of about 1460.</li>
+<li><strong>The first flight is about 14 KB</strong> (10 segments).</li>
+<li><strong>Window divided by round-trip time</strong> caps throughput: 64 KB at 80 ms is about 6.5 Mbit/s.</li>
+<li><strong>Linux waits at least 200 ms</strong> before a timeout resend. Look for it in slow outliers.</li>
+<li><strong>Some cloud NATs drop idle connections after about 350 s.</strong> Send keep-alives sooner.</li>
+</ol>
+<h4 id="53-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#53-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A call without a timeout:</strong> set a connect timeout and a read timeout.</li>
+<li><strong>Expecting one read per send:</strong> frame messages with a length or a delimiter, and read in a loop.</li>
+<li><strong>Retrying a POST blindly:</strong> use an idempotency key.</li>
+<li><strong>Retries at every layer:</strong> retry at one layer, with a budget and random delays.</li>
+<li><strong>Bound to <code>127.0.0.1</code> but called from outside:</strong> bind to <code>0.0.0.0</code> or the right address, behind a firewall.</li>
+<li><strong>Blocking all ICMP:</strong> allow the "fragmentation needed" messages, or large transfers hang.</li>
+<li><strong>A new connection for every request:</strong> pool and reuse connections.</li>
+<li><strong>Resolving a name once at startup:</strong> give pooled connections a maximum lifetime.</li>
+<li><strong>Changing a DNS record with a long TTL:</strong> lower the TTL well before the move.</li>
+<li><strong>A stateless firewall with only an inbound rule:</strong> add the outbound rule for the client's temporary ports.</li>
+<li><strong>Trusting any <code>X-Forwarded-For</code>:</strong> accept it only from your own proxies.</li>
+<li><strong>Turning off certificate checks to fix an error:</strong> serve the full chain and trust the right authority.</li>
+<li><strong>A health check that depends on a shared database:</strong> one hiccup must not remove every backend.</li>
+<li><strong>Caching private replies:</strong> mark them <code>private</code> or <code>no-store</code>.</li>
+<li><strong>Buying bandwidth for a slow page:</strong> first count the round trips.</li>
+</ol>
+<h4 id="53-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#53-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Refused at once</strong> means something answered. Check what is listening with <code>ss -tulpn</code>.</li>
+<li><strong>Timed out</strong> means silence. Look at firewalls and routes.</li>
+<li><strong>Which route wins?</strong> <code>ip route get 1.1.1.1</code>.</li>
+<li><strong>Is it DNS?</strong> Compare <code>dig +short example.com</code> with <code>dig +trace example.com</code>.</li>
+<li><strong>Is the port open?</strong> <code>nc -vz host 443</code>.</li>
+<li><strong>Which certificate is served?</strong> <code>openssl s_client -connect host:443 -servername host</code>.</li>
+<li><strong>Do large packets pass?</strong> <code>ping -M do -s 1472 host</code>.</li>
+<li><strong>Still unsure?</strong> Capture at both ends with <code>tcpdump</code>.</li>
+</ol>
+<h4 id="53-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#53-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The reply is lost after the work is done.</li>
+<li>The other side is slow, not down.</li>
+<li>A connection was idle for a long time and is used again.</li>
+<li>The name now points to a new address.</li>
+<li>One of several backends stops.</li>
+<li>A message arrives in several pieces, or two arrive together.</li>
+<li>A large body goes through a VPN or tunnel.</li>
+<li>The client has only IPv6, or only IPv4.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 54: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-54-cheat-sheet" data-topic="54-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-54-cheat-sheet">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">54</span>
+                        <h2 id="54-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#54-cheat-sheet" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-54-cheat-sheet">
+                    <div class="part-section is-collapsed" id="54-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-54-cheat-sheet-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#54-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-54-cheat-sheet-theory">
 <ol class="theory-ordered-list">
 <li><strong>Speed in fibre</strong> &mdash; <em>Value:</em> ~200 km/ms; <em>Why it matters:</em> The floor on any latency budget</li>
 <li><strong>Ethernet MTU</strong> &mdash; <em>Value:</em> 1500 B (TCP MSS 1460); <em>Why it matters:</em> Tunnels reduce it; ICMP must not be blocked</li>
@@ -5154,106 +5513,7 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
 <li><strong>Unicast / broadcast / multicast / anycast</strong> — one / everyone on the segment / a group / the nearest of many.</li>
 <li><strong>Encryption / authentication</strong> — nobody else can read it / you know who sent it.</li>
 </ol>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 51 -->
-            <section class="topic-section is-collapsed" id="sec-51-pattern-playbook" data-topic="51-pattern-playbook">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-51-pattern-playbook">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">51</span>
-                        <h2 id="51-pattern-playbook" class="topic-title">Pattern-Recognition Playbook<a class="headerlink" href="#51-pattern-playbook" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta">
-                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                    </div>
-                </div>
-                <div class="topic-content" id="content-51-pattern-playbook">
-                    <div class="part-section is-collapsed" id="51-pattern-playbook-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-pattern-playbook-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#51-pattern-playbook-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right">
-                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                            </div>
-                        </div>
-                        <div class="part-body" id="body-51-pattern-playbook-theory">
-<ol class="theory-ordered-list">
-<li><strong>Connection refused, instantly</strong> &mdash; <em>Almost always:</em> Nothing listening, or bound to 127.0.0.1; <em>Confirm with:</em> <code>ss -tulpn</code> on the target</li>
-<li><strong>Connection timed out</strong> &mdash; <em>Almost always:</em> Packets dropped — firewall, security group, wrong route; <em>Confirm with:</em> <code>tcpdump</code> at both ends: did it arrive?</li>
-<li><strong>Works by IP, fails by name</strong> &mdash; <em>Almost always:</em> DNS only; <em>Confirm with:</em> <code>dig</code> authoritative vs resolver</li>
-<li><strong>Handshake fine, big responses hang</strong> &mdash; <em>Almost always:</em> MTU black hole (tunnel + ICMP blocked); <em>Confirm with:</em> <code>ping -M do -s ...</code></li>
-<li><strong>p99 = 200 ms / 1 s / 3 s exactly</strong> &mdash; <em>Almost always:</em> TCP retransmission timeout and backoff; <em>Confirm with:</em> <code>ss -ti</code> retrans counters</li>
-<li><strong>Exactly 40 ms stalls</strong> &mdash; <em>Almost always:</em> Nagle + delayed ACK; <em>Confirm with:</em> Two writes per message in the code</li>
-<li><strong>Throughput capped, link idle</strong> &mdash; <em>Almost always:</em> Window &lt; bandwidth-delay product; <em>Confirm with:</em> Compute BDP; check window scaling</li>
-<li><strong>Idle connections die overnight</strong> &mdash; <em>Almost always:</em> NAT or load-balancer idle timeout; <em>Confirm with:</em> Enable keep-alives below the timeout</li>
-<li><strong>"Cannot assign requested address"</strong> &mdash; <em>Almost always:</em> Ephemeral port exhaustion from churn; <em>Confirm with:</em> <code>ss -tan | grep -c TIME-WAIT</code></li>
-<li><strong>Random resets under load</strong> &mdash; <em>Almost always:</em> Accept queue overflow; <em>Confirm with:</em> <code>ss -lnt</code>, <code>ListenOverflows</code></li>
-<li><strong>Cert works in browser, fails in code</strong> &mdash; <em>Almost always:</em> Missing intermediate in the served chain; <em>Confirm with:</em> <code>openssl s_client -showcerts</code></li>
-<li><strong>Establishes but no data returns</strong> &mdash; <em>Almost always:</em> Stateless NACL blocking the return ports; <em>Confirm with:</em> Check ephemeral range outbound</li>
-<li><strong>Fast download destroys call quality</strong> &mdash; <em>Almost always:</em> Bufferbloat on the uplink; <em>Confirm with:</em> Latency under load; fq_codel</li>
-<li><strong>Slow only for one region</strong> &mdash; <em>Almost always:</em> Distance / no local edge; <em>Confirm with:</em> Phase timings from that region</li>
-</ol>
-<h4 id="51-1-how-to-approach-an-unfamiliar-network-problem" class="theory-subheading">51.1 How to approach an unfamiliar network problem<a class="headerlink" href="#51-1-how-to-approach-an-unfamiliar-network-problem" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Say exactly what fails, and for whom.</strong> One user or everyone? One site or all? Always or sometimes? Each answer removes half the map.</li>
-<li><strong>Find something that works.</strong> The same request from another machine, over a cable, by IP, or with a small body. The difference between the working and the failing case <em>is</em> the clue.</li>
-<li><strong>Climb the layers.</strong> Link, address, gateway, name, port, TLS, HTTP. Stop at the first one that fails.</li>
-<li><strong>Capture at both ends.</strong> If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.</li>
-<li><strong>Ask what changed.</strong> A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.</li>
-</ol>
-<div class="cs-diagram" data-cs-diagram="capture-both-ends"></div>
-<div class="viz" data-viz="climb-the-layers"></div>
-<h4 id="51-2-what-to-draw-for-each-kind-of-problem" class="theory-subheading">51.2 What to draw for each kind of problem<a class="headerlink" href="#51-2-what-to-draw-for-each-kind-of-problem" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Slow requests</strong> — a two-line sequence diagram, client and server, with an arrow for every crossing. Count the crossings and multiply by the RTT. <em>Invariant:</em> no answer arrives before one full round trip.</li>
-<li><strong>"Cannot connect"</strong> — boxes for every hop, including NAT, firewall and load balancer, with source and destination addresses written <em>on each arrow</em>. <em>Invariant:</em> the reply must retrace the translations in reverse.</li>
-<li><strong>Subnets</strong> — a number line cut into halves, then halves again. <em>Invariant:</em> a block starts at a multiple of its own size.</li>
-<li><strong>Throughput</strong> — a pipe: its length is the RTT, its width the bandwidth, and the area is what must be in flight. <em>Invariant:</em> throughput is the window divided by the RTT.</li>
-<li><strong>MTU</strong> — nested boxes, one per header, with the byte counts added up. <em>Invariant:</em> the outermost box is no larger than the smallest MTU on the path.</li>
-</ol>
-<h4 id="51-3-myths-worth-unlearning" class="theory-subheading">51.3 Myths worth unlearning<a class="headerlink" href="#51-3-myths-worth-unlearning" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>"More bandwidth makes pages faster."</strong> Beyond a few Mbit/s, page load is ruled by round trips.</li>
-<li><strong>"Ping works, so the network is fine."</strong> Ping tests small ICMP packets. It says nothing about the port, a firewall rule for TCP, or large packets.</li>
-<li><strong>"Ping fails, so the host is down."</strong> Many hosts simply drop ICMP.</li>
-<li><strong>"NAT is a firewall."</strong> It blocks unsolicited traffic by accident. It inspects nothing, and IPv6 does not have it.</li>
-<li><strong>"A server can hold only 65,535 connections."</strong> That limit is per client address and destination.</li>
-<li><strong>"UDP is faster than TCP."</strong> It skips the handshake and the waiting. The bits travel at the same speed.</li>
-<li><strong>"DNS changes propagate."</strong> Nothing spreads. Old copies expire, each on its own schedule.</li>
-<li><strong>"HTTPS hides which site I visit."</strong> Your DNS queries and the SNI field usually still reveal the name.</li>
-<li><strong>"The network is reliable enough to skip a timeout."</strong> Every call without one is a future hang.</li>
-</ol>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 52 -->
-            <section class="topic-section is-collapsed" id="sec-52-where-to-go-next" data-topic="52-where-to-go-next">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-52-where-to-go-next">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">52</span>
-                        <h2 id="52-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#52-where-to-go-next" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta">
-                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                    </div>
-                </div>
-                <div class="topic-content" id="content-52-where-to-go-next">
-                    <div class="part-section is-collapsed" id="52-where-to-go-next-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-where-to-go-next-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#52-where-to-go-next-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right">
-                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                            </div>
-                        </div>
-                        <div class="part-body" id="body-52-where-to-go-next-theory">
+                        <h4 id="54-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#54-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <p>Reading about networks does not build the intuition; watching your own packets does. In rough order of value:</p>
 <ol class="theory-ordered-list">
 <li><strong>Capture a page load.</strong> Run Wireshark, load a site, and find the DNS query, the TCP handshake, the TLS handshake and the first HTTP request. Twenty minutes here is worth a chapter.</li>
@@ -5272,7 +5532,7 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
 <li><a href="https://hpbn.co/" target="_blank" rel="noopener noreferrer"><em>High Performance Browser Networking</em></a> by Ilya Grigorik — free online, and the best single explanation of why latency beats bandwidth.</li>
 <li>Wireshark &amp; the IETF RFCs (RFC 9293 for TCP, RFC 9110/9113/9114 for HTTP, RFC 8446 for TLS 1.3) — the ground truth when documentation disagrees.</li>
 </ol>
-                        </div>
+</div>
                     </div>
                 </div>
             </section>

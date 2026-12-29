@@ -2501,4 +2501,32 @@ VIZ["guardrail-flow"] = {
         ];
     },
 };
+
+/* ---- Case study: one refund request ---- */
+
+VIZ["case-refund-run"] = {
+    title: "One refund request, from message to money",
+    legend: [["lg-act", "working on"], ["lg-done", "done"], ["lg-out", "failed or blocked"]],
+    build() {
+        const steps = ["retrieve policy", "model proposes", "code checks", "save request", "person approves", "pay with key"];
+        const stage = (at, items, cls = "is-act") => stackedPanesHTML([
+            { title: "Steps", stack: true, items: steps.map((text, i) => ({ text, cls: i < at ? "is-done" : i === at ? cls : "" })) },
+            { title: "What we know now", stack: true, items },
+        ]);
+        const m = (text, cls = "") => ({ text, cls });
+        return [
+            { stage: stage(-1, [m("Ana: headphones broken"), m("order A-4471, $82.10")]), note: "Ana asks for her money back. Nothing is trusted yet except her <b>login session</b>." },
+            { stage: stage(0, [m("chunk: damaged goods", "is-act"), m("chunk: warranty")]), note: "Keyword and vector search run, and the two lists are merged. The <b>damaged goods</b> rule ranks first." },
+            { stage: stage(1, [m("action: refund", "is-act"), m("source: damaged")]), note: "The model returns a typed object. It is only a <b>proposal</b>. No money has moved." },
+            { stage: stage(2, [m("owner is Ana: yes", "is-done"), m("source was retrieved: yes", "is-done"), m("amount from the order: 8210", "is-act")]), note: "Code checks the values. The amount is read from the <b>order record</b>, not from the model." },
+            { stage: stage(3, [m("key refund:A-4471:full", "is-act"), m("status: awaiting")]), note: "The request is saved with a stable key <b>before</b> any payment call." },
+            { stage: stage(3, [m("worker restarts", "is-out"), m("row is still there", "is-done")]), note: "The worker crashes. The row is in the database, so another worker continues from here." },
+            { stage: stage(4, [m("call: refund 8210 cents", "is-act"), m("evidence: order, photo, rule")]), note: "$82.10 is over the <code>$50</code> example limit. A person sees the exact call and the evidence." },
+            { stage: stage(5, [m("approved", "is-done"), m("provider called with key", "is-act")]), note: "The reviewer approves. Only now does the code call the provider." },
+            { stage: stage(5, [m("reply: timeout", "is-out"), m("did it pay? unknown", "is-out")], "is-out"), note: "The answer is lost. The provider may or may not have paid." },
+            { stage: stage(5, [m("retry, same key", "is-act"), m("first receipt returned", "is-done")]), note: "The retry sends the <b>same key</b>. The provider returns the first receipt and pays nothing new." },
+            { stage: stage(6, [m("one refund of $82.10", "is-done"), m("trace kept for evals", "is-done")]), note: "<b>Conclusion.</b> The model proposed once. Code, a saved state and one key made sure the money moved exactly once." },
+        ];
+    },
+};
 });

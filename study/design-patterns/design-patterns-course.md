@@ -61,10 +61,11 @@ A design pattern is a named, reusable answer to a design problem that keeps comi
 35. [Anti-Patterns & Over-Engineering](#35-anti-patterns)
 36. [Refactoring Toward Patterns](#36-refactoring-to-patterns)
 37. [Patterns and Testability](#37-patterns-and-testing)
-38. [Cheat Sheet](#38-cheat-sheet)
-39. [Pattern-Recognition Playbook](#39-pattern-playbook)
-40. [Practice Roadmap & Where to Go Next](#40-practice-roadmap)
-
+38. [Case Study: The Order Notification Service](#38-case-study)
+39. [How to Approach Different Kinds of Design Problems](#39-how-to-approach)
+40. [Mental Models & Visualisation Guide](#40-mental-models)
+41. [Tips, Heuristics & Common Pitfalls](#41-tips-and-pitfalls)
+42. [Cheat Sheet, Templates & Where to Go Next](#42-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -12553,110 +12554,381 @@ The general rule is to replace what is slow, random or outside your control, and
 
 One-page cheat sheet, pattern-recognition playbook, six-week practice roadmap and where to go next.
 
-<a id="38-cheat-sheet"></a>
+<a id="38-case-study"></a>
 
-## 38. Cheat Sheet
+## 38. Case Study: The Order Notification Service
 
 ### Theory
 
-The whole course, compressed for revision. Every row links back to its section through the sidebar.
+- **Goal** `No silently lost message` <!-- great -->
+- **Delivery** `At least once` <!-- ok -->
+- **Vendor names** `Only in adapters` <!-- good -->
+- **Main risk** `A duplicate message` <!-- bad -->
 
-<a id="38-1-gof-patterns"></a>
+A shop must tell customers that an order was paid or shipped. It looks like one function call. Then a vendor is slow, a process crashes, and marketing wants a new channel. No single pattern solves this, so we put several together.
 
-#### The 23 Gang of Four patterns
+#### Requirements
 
-1. **Factory Method** — *Kind:* creational; *Intent in one line:* a subclass decides which product to create; *Idiomatic Python / TypeScript:* override a `create_x()` hook, or inject a factory function
-2. **Abstract Factory** — *Kind:* creational; *Intent in one line:* create families of objects that must match; *Idiomatic Python / TypeScript:* one factory object or module per family
-3. **Builder** — *Kind:* creational; *Intent in one line:* assemble step by step, validate once; *Idiomatic Python / TypeScript:* fluent builder; `dataclasses.replace` or spread for small cases
-4. **Prototype** — *Kind:* creational; *Intent in one line:* make new objects by copying a configured one; *Idiomatic Python / TypeScript:* explicit `clone()`; `copy.deepcopy`; `structuredClone` for plain data
-5. **Singleton** — *Kind:* creational; *Intent in one line:* one instance with global access; *Idiomatic Python / TypeScript:* a module-level object, passed in by injection
-6. **Adapter** — *Kind:* structural; *Intent in one line:* make an existing class fit an interface you need; *Idiomatic Python / TypeScript:* a wrapper that translates calls, values, errors and units
-7. **Bridge** — *Kind:* structural; *Intent in one line:* let an abstraction and its implementation vary independently; *Idiomatic Python / TypeScript:* the abstraction holds an implementor with primitive operations
-8. **Composite** — *Kind:* structural; *Intent in one line:* treat leaves and groups the same way in a tree; *Idiomatic Python / TypeScript:* a recursive method on a shared interface; iterative for deep trees
-9. **Decorator** — *Kind:* structural; *Intent in one line:* add behaviour and keep the interface; *Idiomatic Python / TypeScript:* a forwarding wrapper class; `@decorator` for functions
-10. **Facade** — *Kind:* structural; *Intent in one line:* one simple entry point to a subsystem; *Idiomatic Python / TypeScript:* a use-case function or application service
-11. **Flyweight** — *Kind:* structural; *Intent in one line:* share immutable state between many objects; *Idiomatic Python / TypeScript:* a cached factory; `sys.intern`; typed arrays for extrinsic state
-12. **Proxy** — *Kind:* structural; *Intent in one line:* control access to the real object; *Idiomatic Python / TypeScript:* a wrapper class; `__getattr__`; JavaScript `Proxy`
-13. **Chain of Responsibility** — *Kind:* behavioural; *Intent in one line:* pass a request along handlers until one deals with it; *Idiomatic Python / TypeScript:* a middleware list; successor links
-14. **Command** — *Kind:* behavioural; *Intent in one line:* turn a request into an object; *Idiomatic Python / TypeScript:* a closure in-process; data plus a handler registry across processes
-15. **Interpreter** — *Kind:* behavioural; *Intent in one line:* evaluate sentences of a small language; *Idiomatic Python / TypeScript:* AST classes plus a recursive-descent parser
-16. **Iterator** — *Kind:* behavioural; *Intent in one line:* sequential access without exposing the structure; *Idiomatic Python / TypeScript:* generators; `__iter__`; `[Symbol.iterator]`
-17. **Mediator** — *Kind:* behavioural; *Intent in one line:* peers coordinate through one hub; *Idiomatic Python / TypeScript:* a controller object or a rule table
-18. **Memento** — *Kind:* behavioural; *Intent in one line:* an opaque snapshot to restore later; *Idiomatic Python / TypeScript:* a frozen dataclass; immutable, shared state
-19. **Observer** — *Kind:* behavioural; *Intent in one line:* notify dependents when something changes; *Idiomatic Python / TypeScript:* a callback list; `EventTarget`; signals
-20. **State** — *Kind:* behavioural; *Intent in one line:* behaviour changes with internal state; *Idiomatic Python / TypeScript:* state classes, or a transition table with guards
-21. **Strategy** — *Kind:* behavioural; *Intent in one line:* interchangeable algorithms; *Idiomatic Python / TypeScript:* pass a function, or an object for configured strategies
-22. **Template Method** — *Kind:* behavioural; *Intent in one line:* a fixed skeleton with overridable steps; *Idiomatic Python / TypeScript:* a base class with hooks, or the steps passed as functions
-23. **Visitor** — *Kind:* behavioural; *Intent in one line:* add operations without changing element classes; *Idiomatic Python / TypeScript:* `match` or a discriminated union with an exhaustive `switch`
+1. A paid order sends an email. A shipped order sends an email and a text message (SMS).
+2. A failing vendor must not stop the checkout.
+3. A crash must not lose a message.
+4. A customer should not get the same message twice.
+5. Tests run without a network.
 
-<a id="38-2-beyond-gof"></a>
+> **Diagram:** `case-notify-path` — Save First, Send Later, and Keep Vendors at the Edge. One transaction saves order and outbox row → relay reads the row → route table picks channels → retry and circuit breaker → adapter → vendor.
 
-#### Beyond the catalogue
+#### Step 1: Save the Fact, Not the Message
 
-1. **Dependency Injection** — *Intent in one line:* collaborators are passed in, built once in a composition root; *Section:* 5
-2. **Null Object** — *Intent in one line:* a do-nothing implementation instead of `None` checks; *Section:* 32
-3. **Value Object** — *Intent in one line:* small, immutable, equal by value, valid by construction; *Section:* 32
-4. **Specification** — *Intent in one line:* business rules as combinable predicate objects; *Section:* 32
-5. **Repository** — *Intent in one line:* a collection-like interface over persistence, owned by the domain; *Section:* 33
-6. **Unit of Work** — *Intent in one line:* track changes and commit them in one transaction; *Section:* 33
-7. **Functional core, imperative shell** — *Intent in one line:* pure decisions inside, effects at the edge; *Section:* 34
-8. **Humble Object** — *Intent in one line:* move logic out of hard-to-test boundaries; *Section:* 37
-9. **Object Pool** — *Intent in one line:* lend expensive objects to one user at a time; *Section:* 23
-10. **Circuit Breaker** — *Intent in one line:* stop calling a service that keeps failing; *Section:* 24
-11. **Transactional Outbox** — *Intent in one line:* commit data and its event together; *Section:* 33
-12. **Strangler Fig** — *Intent in one line:* replace a large system piece by piece; *Section:* 36
-
-<a id="38-3-same-shape"></a>
-
-#### Same shape, different intent
+The checkout does not call a vendor. In one database transaction it saves the order and one row in an `outbox` table. This is the transactional outbox from [topic 33](#33-repository-and-unit-of-work). A separate **relay** (a small background loop) reads unsent rows and sends them.
 
 ```text
-A wrapper with the SAME interface as what it wraps
-    adds behaviour around calls ......................... Decorator
-    controls access, creation or location ............... Proxy
-
-A wrapper with a DIFFERENT interface
-    conforms to an interface that already exists ........ Adapter
-    invents a simpler interface over many parts ......... Facade
-
-An object holding a swappable collaborator
-    one algorithm, chosen from outside .................. Strategy
-    swapped by the object itself as it changes .......... State
-    a whole second hierarchy, designed up front ......... Bridge
-
-A tree of objects behind one interface
-    leaves and groups answer the same calls ............. Composite
-    nodes of a small language, evaluated ................ Interpreter
-    operations kept outside the node classes ............ Visitor
-
-Requests flowing through objects
-    each handler may stop or pass it on ................. Chain of Responsibility
-    the request itself is a storable, undoable object ... Command
-    peers talk through one coordinator .................. Mediator
-    one subject broadcasts to many listeners ............ Observer
+orders:  A-1  paid
+outbox:  evt-7  order_paid  A-1  sent = no
 ```
 
-<a id="38-4-principles"></a>
+#### Step 2: One Interface, One Adapter per Vendor
 
-#### The principles underneath
+Our code wants `send(to, text, key)`. Each vendor offers something else. An adapter translates the call and turns vendor errors into our own `SendFailed` ([topic 8](#8-adapter)). A route table says which channels each event uses. Each channel is a swappable strategy ([topic 11](#11-strategy)).
 
-1. **Encapsulate what varies.** Find the axis of change and put it behind a seam.
-2. **Program to an interface, not an implementation.** Depend on capabilities, not on vendors or concrete classes.
-3. **Favour composition over inheritance.** Inherit for a true is-a with designed hooks; compose for everything else.
-4. **Single responsibility.** One module answers to one actor.
-5. **Open/closed.** Make the *expected* changes by adding code, not by editing tested code.
-6. **Liskov substitution.** A subtype keeps every promise its parent made.
-7. **Interface segregation.** Clients depend only on the methods they use.
-8. **Dependency inversion.** Policy owns the interfaces, and details implement them.
-9. **YAGNI and the rule of three.** Add the abstraction when the second or third real case arrives, not before.
+```python
+ROUTES = {"paid": ["email"], "shipped": ["email", "sms"]}
+
+def plan(event):
+    return ROUTES.get(event, [])
+
+print(plan("shipped"), plan("lost"))  # ['email', 'sms'] []
+```
+
+A new channel means one new adapter and one new entry in a route. The relay stays as it is. An unknown event returns an empty list here, so the real relay should log it and leave the row unsent.
+
+#### Step 3: Wrap the Sender
+
+Retries and failure protection are not vendor logic. Put them in wrappers with the same `send` method, so no adapter changes.
+
+```text
+relay -> Retry -> CircuitBreaker -> EmailAdapter -> vendor SDK
+```
+
+1. **Retry** is a decorator ([topic 10](#10-decorator)). It tries a network error again, up to 3 times, with a growing pause.
+2. **The circuit breaker** is a proxy ([topic 24](#24-proxy)). After repeated failures it fails at once, without calling the vendor.
+3. Retry must not retry the breaker's `CircuitOpen` error. Question 2 shows why.
+4. Each channel has its own breaker. A dead SMS vendor must not stop email.
+
+#### Step 4: Build It in One Place
+
+Only the composition root, the start-up code, names concrete classes. Everything else receives its collaborators ([topic 5](#5-dependency-injection)). A test passes in a sender that records messages in a list, so it needs no network ([topic 37](#37-patterns-and-testing)). Run one contract test against every adapter: the same checks for each.
+
+#### What Fails Half-Way
+
+1. **The transaction fails:** no order and no row. Nothing is sent.
+2. **The vendor is down:** the row stays unsent. A later run tries again.
+3. **The relay dies after sending, before marking:** the row is sent again. Give each event and channel a fixed **idempotency key** (an ID that lets the receiver spot a repeat), as in [topic 13](#13-command).
+4. **Email works, SMS fails:** keep one sent flag per channel, so the retry does not repeat the email.
+5. **A row fails every time:** after a set number of runs, move it to a "failed" list that a person reads.
+
+> **Interactive animation:** `case-notify-relay`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A slow or unreliable side effect?** Save the fact first and send later.
+2. **A vendor type in your business code?** Define the interface you want, then adapt.
+3. **The same retry code at many calls?** Move it into one wrapper.
+4. **One channel and no second in sight?** Write one plain function behind the outbox. Add the route table when the second channel arrives.
+5. **Crash question:** at each arrow, ask what happens if the process dies right there.
 
 > **Key idea**
 >
-> Every row in these tables is a way to make one kind of change cheap, and every one of them costs some indirection. The skill isn't knowing all 23. It's recognising **which kind of change your code actually faces**, and picking the one pattern, or the plain function, that makes that change cheap.
+> Each pattern takes one worry: the adapter the vendor's shape, the wrappers the failures, the outbox the crash, the key the repeat.
 
-<a id="39-pattern-playbook"></a>
+### Questions
 
-## 39. Pattern-Recognition Playbook
+1. Stop a relay restart from sending the same email twice
+
+The relay sends, then marks the row as sent. It dies between the two. Show the duplicate, then remove it.
+
+#### 1. Send and Mark **Sends twice**
+
+The restarted relay sees an unsent row and cannot know that the provider already has the message. Marking first is no fix: a crash before the send then loses the message.
+
+```python
+class Provider:
+    def __init__(self):
+        self.inbox, self.keys = [], set()
+
+    def send(self, text, key=None):
+        if key in self.keys:          # seen this key: do nothing
+            return
+        if key:
+            self.keys.add(key)
+        self.inbox.append(text)
+
+def relay(rows, provider, crash=False):
+    for row in rows:
+        if not row["sent"]:
+            provider.send(row["text"])
+            if crash:
+                return                # dies before marking the row
+            row["sent"] = True
+
+rows, provider = [{"id": "evt-7", "text": "A-1 paid", "sent": False}], Provider()
+relay(rows, provider, crash=True)
+relay(rows, provider)                 # the restart
+print(provider.inbox)                 # ['A-1 paid', 'A-1 paid']
+```
+
+```javascript
+class Provider {
+  inbox = [];
+  keys = new Set();
+
+  send(text, key) {
+    if (this.keys.has(key)) return;   // seen this key: do nothing
+    if (key) this.keys.add(key);
+    this.inbox.push(text);
+  }
+}
+
+function relay(rows, provider, crash = false) {
+  for (const row of rows.filter((r) => !r.sent)) {
+    provider.send(row.text);
+    if (crash) return;                // dies before marking the row
+    row.sent = true;
+  }
+}
+
+const rows = [{ id: "evt-7", text: "A-1 paid", sent: false }];
+const provider = new Provider();
+relay(rows, provider, true);
+relay(rows, provider);                // the restart
+console.log(provider.inbox);          // [ 'A-1 paid', 'A-1 paid' ]
+```
+
+#### 2. Send with the Event ID as Key **One email**
+
+Pass the row's ID with every attempt. The receiver remembers the keys and ignores a repeat. Many providers accept such a key, but check yours: some forget it after a while, and some have none. Then a rare duplicate stays possible.
+
+```python
+class Provider:
+    def __init__(self):
+        self.inbox, self.keys = [], set()
+
+    def send(self, text, key=None):
+        if key in self.keys:          # seen this key: do nothing
+            return
+        if key:
+            self.keys.add(key)
+        self.inbox.append(text)
+
+def relay(rows, provider, crash=False):
+    for row in rows:
+        if not row["sent"]:
+            provider.send(row["text"], key=row["id"])
+            if crash:
+                return                # dies before marking the row
+            row["sent"] = True
+
+rows, provider = [{"id": "evt-7", "text": "A-1 paid", "sent": False}], Provider()
+relay(rows, provider, crash=True)
+relay(rows, provider)                 # the restart
+print(provider.inbox)                 # ['A-1 paid']
+```
+
+```javascript
+class Provider {
+  inbox = [];
+  keys = new Set();
+
+  send(text, key) {
+    if (this.keys.has(key)) return;   // seen this key: do nothing
+    if (key) this.keys.add(key);
+    this.inbox.push(text);
+  }
+}
+
+function relay(rows, provider, crash = false) {
+  for (const row of rows.filter((r) => !r.sent)) {
+    provider.send(row.text, row.id);
+    if (crash) return;                // dies before marking the row
+    row.sent = true;
+  }
+}
+
+const rows = [{ id: "evt-7", text: "A-1 paid", sent: false }];
+const provider = new Provider();
+relay(rows, provider, true);
+relay(rows, provider);                // the restart
+console.log(provider.inbox);          // [ 'A-1 paid' ]
+```
+
+2. Retry around a circuit breaker without wasted attempts
+
+The SMS vendor is down. Four messages wait. The breaker opens after 2 failures. The retry allows 3 tries per message. This short breaker never closes again, and the pauses are left out.
+
+#### 1. Retry Every Error **12 attempts**
+
+The breaker protects the vendor: it gets only 2 calls. But the retry also retries `CircuitOpen`, which cannot succeed yet. With real pauses, the relay would wait for nothing.
+
+```python
+class CircuitOpen(Exception):
+    pass
+
+calls = attempts = failures = 0
+
+def vendor():                         # the SMS service is down
+    global calls
+    calls += 1
+    raise ConnectionError("down")
+
+def breaker():                        # opens after 2 failures
+    global failures
+    if failures >= 2:
+        raise CircuitOpen()
+    try:
+        vendor()
+    except ConnectionError:
+        failures += 1
+        raise
+
+def retry(send, retry_on, times=3):
+    global attempts
+    for n in range(times):
+        attempts += 1
+        try:
+            return send()
+        except retry_on:
+            if n == times - 1:
+                raise
+
+for message in range(4):
+    try:
+        retry(breaker, Exception)     # retries every error
+    except Exception:
+        pass                          # the row stays unsent
+print(calls, attempts)                # 2 12
+```
+
+```javascript
+class CircuitOpen extends Error {}
+let calls = 0, attempts = 0, failures = 0;
+
+function vendor() {                   // the SMS service is down
+  calls++;
+  throw new TypeError("down");
+}
+
+function breaker() {                  // opens after 2 failures
+  if (failures >= 2) throw new CircuitOpen();
+  try {
+    vendor();
+  } catch (err) {
+    failures++;
+    throw err;
+  }
+}
+
+function retry(send, retryOn, times = 3) {
+  for (let n = 1; ; n++) {
+    attempts++;
+    try {
+      return send();
+    } catch (err) {
+      if (n === times || !(err instanceof retryOn)) throw err;
+    }
+  }
+}
+
+for (let message = 0; message < 4; message++) {
+  try {
+    retry(breaker, Error);            // retries every error
+  } catch {}                          // the row stays unsent
+}
+console.log(calls, attempts);         // 2 12
+```
+
+#### 2. Retry Only Network Errors **6 attempts**
+
+`CircuitOpen` now goes straight up. The first message takes 3 attempts and the other three take 1 each. Network errors are `ConnectionError` in the Python code, and `TypeError` in the JavaScript code, which is what `fetch` throws for them.
+
+```python
+class CircuitOpen(Exception):
+    pass
+
+calls = attempts = failures = 0
+
+def vendor():                         # the SMS service is down
+    global calls
+    calls += 1
+    raise ConnectionError("down")
+
+def breaker():                        # opens after 2 failures
+    global failures
+    if failures >= 2:
+        raise CircuitOpen()
+    try:
+        vendor()
+    except ConnectionError:
+        failures += 1
+        raise
+
+def retry(send, retry_on, times=3):
+    global attempts
+    for n in range(times):
+        attempts += 1
+        try:
+            return send()
+        except retry_on:
+            if n == times - 1:
+                raise
+
+for message in range(4):
+    try:
+        retry(breaker, ConnectionError)  # only network errors
+    except Exception:
+        pass                          # the row stays unsent
+print(calls, attempts)                # 2 6
+```
+
+```javascript
+class CircuitOpen extends Error {}
+let calls = 0, attempts = 0, failures = 0;
+
+function vendor() {                   // the SMS service is down
+  calls++;
+  throw new TypeError("down");
+}
+
+function breaker() {                  // opens after 2 failures
+  if (failures >= 2) throw new CircuitOpen();
+  try {
+    vendor();
+  } catch (err) {
+    failures++;
+    throw err;
+  }
+}
+
+function retry(send, retryOn, times = 3) {
+  for (let n = 1; ; n++) {
+    attempts++;
+    try {
+      return send();
+    } catch (err) {
+      if (n === times || !(err instanceof retryOn)) throw err;
+    }
+  }
+}
+
+for (let message = 0; message < 4; message++) {
+  try {
+    retry(breaker, TypeError);        // only network errors
+  } catch {}                          // the row stays unsent
+}
+console.log(calls, attempts);         // 2 6
+```
+
+<a id="39-how-to-approach"></a>
+
+## 39. How to Approach Different Kinds of Design Problems
 
 ### Theory
 
@@ -12858,11 +13130,255 @@ You are shown a 300-line function in a review and asked, "Which pattern would yo
 
 "I don't know yet" is a good start, followed by a plan. First find the **tests**, or write a few that record what it does today. Then **extract functions** and give each a name, which needs no pattern at all and often solves the whole problem. Only then look for what repeats. The same `if` on a type in several places suggests a Strategy or State. Calls to vendors in the middle of rules suggest an Adapter and a pure core. Nested clean-up suggests a context manager. Naming a pattern before reading the code is the mistake the question is testing for.
 
-<a id="40-practice-roadmap"></a>
+<a id="40-mental-models"></a>
 
-## 40. Practice Roadmap & Where to Go Next
+## 40. Mental Models & Visualisation Guide
 
 ### Theory
+
+A pattern is easier to choose when you can draw it. For each kind of problem there is one picture and one sentence that must stay true: the **invariant**. When the code breaks that sentence, the design has a leak.
+
+#### Picture 1: The Wall with One Door
+
+Draw it when something is likely to change: a vendor, a format, a rule. Put the callers left, the changing parts right, and one interface between them. *Invariant: callers know only the door.* Adapter and Strategy both fit this picture.
+
+> **Diagram:** `mm-one-door` — Callers Know the Door, Never What Is Behind It. `checkout` and `invoices` → `Sender.send()` → `EmailAdapter`, `SmsAdapter` or `FakeSender`.
+
+#### Picture 2: The Rings Around a Core
+
+Draw it for wrappers. A call goes in through each ring and the answer comes back out. *Invariant: every ring has the same interface.* The order of the rings changes the behaviour, so write it down.
+
+> **Diagram:** `mm-rings` — Same Interface at Every Ring, and the Order Matters. `send()` → logging → retry → breaker → real sender.
+
+#### Picture 3: Who Picks?
+
+Draw the object that holds the swappable part, and an arrow from whoever changes it. *Invariant: you can name who chooses.*
+
+```text
+Strategy:  caller or config ----picks----> [context] ---> [algorithm]
+State:     event ----> [context] ---> [state] --replaces itself--> [next state]
+```
+
+#### Picture 4: Circles and Arrows
+
+Draw it for orders, subscriptions and jobs. *Invariant: the object is in exactly one state, and only drawn arrows are allowed.*
+
+```text
+trialing --convert--> active <--paid / failed--> past_due
+    \                   |                          /
+     +----------------> cancelled <---------------+
+```
+
+#### Picture 5: One Source, Many Listeners
+
+Draw it when one change must reach several parts. *Invariant: the source knows only its list.* Draw the unsubscribe arrow too. A missing one means a memory leak.
+
+```text
+price ---> [ badge, log, chart ]   <--- subscribe / unsubscribe
+```
+
+#### Picture 6: The Tree
+
+Draw it for folders, menus and price rules. *Invariant: a leaf and a group answer the same call.*
+
+```text
+box.total()
+  +-- item.total()        leaf
+  +-- box.total()         group
+        +-- item.total()
+```
+
+#### Picture 7: Two Stacks
+
+Draw it for undo and redo. *Invariant: a new command empties the redo stack.*
+
+```text
+undo: [ type A | type B ]        redo: [ ]
+press undo  ->  undo: [ type A ]   redo: [ type B ]
+```
+
+#### Picture 8: The Timeline with a Crash
+
+Draw the steps in a row and put a cross between two of them. *Invariant: after a restart, repeating a step does no harm.*
+
+```text
+save --X--> send --X--> mark sent
+```
+
+#### How a New Condition Changes the Picture
+
+1. **A second vendor arrives:** the direct arrow to the vendor becomes a door with two adapters.
+2. **The choice changes while the object lives:** a strategy box becomes circles and arrows.
+3. **A side effect must survive a crash:** the call becomes a row in an outbox, plus a relay.
+4. **The work crosses processes:** the command object becomes plain data with an ID.
+5. **A second case never arrives:** remove the door and draw one direct arrow again.
+
+> **Tip**
+>
+> Draw the change you expect in a different colour. If nothing is coloured, you may not need a pattern.
+
+<a id="41-tips-and-pitfalls"></a>
+
+## 41. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These rules come from the topics of this course. Treat the numbers as signals to look, not as laws.
+
+#### Rules of Thumb with Numbers
+
+1. **First case:** write it. **Second:** copy it. **Third:** extract the shared part.
+2. **A constructor with 8 or more parameters?** Think about a Builder or a parameter object.
+3. **A transition table with more than about 20 transitions?** Consider a state machine library.
+4. **6 levels of inheritance to follow one method?** Flatten them and compose.
+5. **An interface with one implementation and no test double?** Delete it until it is needed.
+6. **Two candidate patterns?** Compare who chooses and why, not the class diagram.
+
+#### Classic Mistakes and Their Repair
+
+1. **Naming the pattern first:** say what will change first.
+2. **`get_instance()` inside methods:** pass the object in through the constructor.
+3. **A lazy singleton without a lock:** use a module-level object, or lock and check twice.
+4. **Trusting `functools.cache` to create only once:** two threads can both run the function on the first call.
+5. **Inheriting to reuse code:** hold the object and forward the calls.
+6. **A vendor error in business code:** translate it in the adapter.
+7. **Business rules in a facade:** move them into domain objects.
+8. **A decorator that forgets to forward a method:** put forwarding in one base class.
+9. **A caching proxy outside a permission check:** check permission first.
+10. **An observer that never unsubscribes:** return an unsubscribe function.
+11. **A plain `weakref.ref` to a bound method:** it is dead at once. Use `weakref.WeakMethod`.
+12. **Booleans such as `is_paid` and `is_cancelled`:** use one state value.
+13. **Sending live objects to a queue:** send data and an ID.
+14. **Publishing an event before the commit:** use an outbox.
+15. **A Null Object for a real failure:** raise an error instead.
+16. **A fake that drifts from the real class:** run the same contract test on both.
+
+#### Debugging Shortcuts
+
+1. **A test passes alone but fails in the suite:** look for shared global state.
+2. **A handler runs twice:** something subscribed twice.
+3. **The second loop over a generator is empty:** it is used up. Create a new one.
+4. **Every callback in a Python loop sees the last value:** bind it with `lambda i=i: i`.
+5. **`this` is `undefined` in a JavaScript callback:** you passed a method without its object. Use `bind` or an arrow function.
+6. **An observer is skipped:** the list changed during the loop. Loop over a copy.
+7. **A change in a clone shows in the original:** the copy was shallow.
+
+#### Edge Cases to Test Every Time
+
+1. No observers, no strategy found, an empty composite.
+2. An unknown key in a registry or route table.
+3. An event that the current state does not allow.
+4. The same command or message twice.
+5. A failure in the middle of a macro command, and in its undo.
+6. A listener that throws: do the others still run?
+7. Two threads or two requests on the first use of a lazy object.
+
+> **Warning**
+>
+> Every pattern adds a step to follow. If you cannot name the change it makes cheap, leave it out.
+
+<a id="42-cheat-sheet"></a>
+
+## 42. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+The whole course, compressed for revision. Every row links back to its section through the sidebar.
+
+<a id="38-1-gof-patterns"></a>
+
+#### The 23 Gang of Four patterns
+
+1. **Factory Method** — *Kind:* creational; *Intent in one line:* a subclass decides which product to create; *Idiomatic Python / TypeScript:* override a `create_x()` hook, or inject a factory function
+2. **Abstract Factory** — *Kind:* creational; *Intent in one line:* create families of objects that must match; *Idiomatic Python / TypeScript:* one factory object or module per family
+3. **Builder** — *Kind:* creational; *Intent in one line:* assemble step by step, validate once; *Idiomatic Python / TypeScript:* fluent builder; `dataclasses.replace` or spread for small cases
+4. **Prototype** — *Kind:* creational; *Intent in one line:* make new objects by copying a configured one; *Idiomatic Python / TypeScript:* explicit `clone()`; `copy.deepcopy`; `structuredClone` for plain data
+5. **Singleton** — *Kind:* creational; *Intent in one line:* one instance with global access; *Idiomatic Python / TypeScript:* a module-level object, passed in by injection
+6. **Adapter** — *Kind:* structural; *Intent in one line:* make an existing class fit an interface you need; *Idiomatic Python / TypeScript:* a wrapper that translates calls, values, errors and units
+7. **Bridge** — *Kind:* structural; *Intent in one line:* let an abstraction and its implementation vary independently; *Idiomatic Python / TypeScript:* the abstraction holds an implementor with primitive operations
+8. **Composite** — *Kind:* structural; *Intent in one line:* treat leaves and groups the same way in a tree; *Idiomatic Python / TypeScript:* a recursive method on a shared interface; iterative for deep trees
+9. **Decorator** — *Kind:* structural; *Intent in one line:* add behaviour and keep the interface; *Idiomatic Python / TypeScript:* a forwarding wrapper class; `@decorator` for functions
+10. **Facade** — *Kind:* structural; *Intent in one line:* one simple entry point to a subsystem; *Idiomatic Python / TypeScript:* a use-case function or application service
+11. **Flyweight** — *Kind:* structural; *Intent in one line:* share immutable state between many objects; *Idiomatic Python / TypeScript:* a cached factory; `sys.intern`; typed arrays for extrinsic state
+12. **Proxy** — *Kind:* structural; *Intent in one line:* control access to the real object; *Idiomatic Python / TypeScript:* a wrapper class; `__getattr__`; JavaScript `Proxy`
+13. **Chain of Responsibility** — *Kind:* behavioural; *Intent in one line:* pass a request along handlers until one deals with it; *Idiomatic Python / TypeScript:* a middleware list; successor links
+14. **Command** — *Kind:* behavioural; *Intent in one line:* turn a request into an object; *Idiomatic Python / TypeScript:* a closure in-process; data plus a handler registry across processes
+15. **Interpreter** — *Kind:* behavioural; *Intent in one line:* evaluate sentences of a small language; *Idiomatic Python / TypeScript:* AST classes plus a recursive-descent parser
+16. **Iterator** — *Kind:* behavioural; *Intent in one line:* sequential access without exposing the structure; *Idiomatic Python / TypeScript:* generators; `__iter__`; `[Symbol.iterator]`
+17. **Mediator** — *Kind:* behavioural; *Intent in one line:* peers coordinate through one hub; *Idiomatic Python / TypeScript:* a controller object or a rule table
+18. **Memento** — *Kind:* behavioural; *Intent in one line:* an opaque snapshot to restore later; *Idiomatic Python / TypeScript:* a frozen dataclass; immutable, shared state
+19. **Observer** — *Kind:* behavioural; *Intent in one line:* notify dependents when something changes; *Idiomatic Python / TypeScript:* a callback list; `EventTarget`; signals
+20. **State** — *Kind:* behavioural; *Intent in one line:* behaviour changes with internal state; *Idiomatic Python / TypeScript:* state classes, or a transition table with guards
+21. **Strategy** — *Kind:* behavioural; *Intent in one line:* interchangeable algorithms; *Idiomatic Python / TypeScript:* pass a function, or an object for configured strategies
+22. **Template Method** — *Kind:* behavioural; *Intent in one line:* a fixed skeleton with overridable steps; *Idiomatic Python / TypeScript:* a base class with hooks, or the steps passed as functions
+23. **Visitor** — *Kind:* behavioural; *Intent in one line:* add operations without changing element classes; *Idiomatic Python / TypeScript:* `match` or a discriminated union with an exhaustive `switch`
+
+<a id="38-2-beyond-gof"></a>
+
+#### Beyond the catalogue
+
+1. **Dependency Injection** — *Intent in one line:* collaborators are passed in, built once in a composition root; *Section:* 5
+2. **Null Object** — *Intent in one line:* a do-nothing implementation instead of `None` checks; *Section:* 32
+3. **Value Object** — *Intent in one line:* small, immutable, equal by value, valid by construction; *Section:* 32
+4. **Specification** — *Intent in one line:* business rules as combinable predicate objects; *Section:* 32
+5. **Repository** — *Intent in one line:* a collection-like interface over persistence, owned by the domain; *Section:* 33
+6. **Unit of Work** — *Intent in one line:* track changes and commit them in one transaction; *Section:* 33
+7. **Functional core, imperative shell** — *Intent in one line:* pure decisions inside, effects at the edge; *Section:* 34
+8. **Humble Object** — *Intent in one line:* move logic out of hard-to-test boundaries; *Section:* 37
+9. **Object Pool** — *Intent in one line:* lend expensive objects to one user at a time; *Section:* 23
+10. **Circuit Breaker** — *Intent in one line:* stop calling a service that keeps failing; *Section:* 24
+11. **Transactional Outbox** — *Intent in one line:* commit data and its event together; *Section:* 33
+12. **Strangler Fig** — *Intent in one line:* replace a large system piece by piece; *Section:* 36
+
+<a id="38-3-same-shape"></a>
+
+#### Same shape, different intent
+
+```text
+A wrapper with the SAME interface as what it wraps
+    adds behaviour around calls ......................... Decorator
+    controls access, creation or location ............... Proxy
+
+A wrapper with a DIFFERENT interface
+    conforms to an interface that already exists ........ Adapter
+    invents a simpler interface over many parts ......... Facade
+
+An object holding a swappable collaborator
+    one algorithm, chosen from outside .................. Strategy
+    swapped by the object itself as it changes .......... State
+    a whole second hierarchy, designed up front ......... Bridge
+
+A tree of objects behind one interface
+    leaves and groups answer the same calls ............. Composite
+    nodes of a small language, evaluated ................ Interpreter
+    operations kept outside the node classes ............ Visitor
+
+Requests flowing through objects
+    each handler may stop or pass it on ................. Chain of Responsibility
+    the request itself is a storable, undoable object ... Command
+    peers talk through one coordinator .................. Mediator
+    one subject broadcasts to many listeners ............ Observer
+```
+
+<a id="38-4-principles"></a>
+
+#### The principles underneath
+
+1. **Encapsulate what varies.** Find the axis of change and put it behind a seam.
+2. **Program to an interface, not an implementation.** Depend on capabilities, not on vendors or concrete classes.
+3. **Favour composition over inheritance.** Inherit for a true is-a with designed hooks; compose for everything else.
+4. **Single responsibility.** One module answers to one actor.
+5. **Open/closed.** Make the *expected* changes by adding code, not by editing tested code.
+6. **Liskov substitution.** A subtype keeps every promise its parent made.
+7. **Interface segregation.** Clients depend only on the methods they use.
+8. **Dependency inversion.** Policy owns the interfaces, and details implement them.
+9. **YAGNI and the rule of three.** Add the abstraction when the second or third real case arrives, not before.
+
+> **Key idea**
+>
+> Every row in these tables is a way to make one kind of change cheap, and every one of them costs some indirection. The skill isn't knowing all 23. It's recognising **which kind of change your code actually faces**, and picking the one pattern, or the plain function, that makes that change cheap.
+
+#### Where to Go Next
 
 Reading about patterns builds vocabulary. Judgement comes from *applying* them to real code and living with the consequences. This six-week plan alternates reading with deliberate practice, and each week ends with something you can show in a code review.
 
@@ -12908,3 +13424,4 @@ Reading about patterns builds vocabulary. Judgement comes from *applying* them t
 4. 🧠 [Peter Norvig — Design Patterns in Dynamic Languages](https://norvig.com/design-patterns/) — the 1996 talk showing how 16 of the 23 patterns simplify with first-class functions.
 
 > *"Favor object composition over class inheritance."* — Gamma, Helm, Johnson & Vlissides, *Design Patterns* (1994)
+

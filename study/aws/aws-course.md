@@ -77,10 +77,11 @@ Start with **Basic** to master the fifteen everyday building blocks that carry 9
 47. [CI/CD on AWS — CodePipeline, CodeBuild & Deployment Safety](#47-cicd)
 48. [Cost Management & FinOps Optimisation](#48-cost)
 49. [The Well-Architected Framework](#49-well-architected)
-50. [Cheat Sheet](#50-cheat-sheet)
-51. [Pattern-Recognition Playbook](#51-playbook)
-52. [Where to Go Next](#52-where-to-go-next)
-
+50. [Case Study: The Concert Ticket Sale at Noon](#50-case-study)
+51. [How to Approach Different Kinds of AWS Problems](#51-how-to-approach)
+52. [Mental Models & Visualisation Guide](#52-mental-models)
+53. [Tips, Heuristics & Common Pitfalls](#53-tips-and-pitfalls)
+54. [Cheat Sheet, Templates & Where to Go Next](#54-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -7009,9 +7010,341 @@ console.log("tiered: $" + Math.round(tiered) + " per month");
 
 Then ask the question that saves the most: must *all* 2 TB be kept? Audit logs, yes. Debug lines and health checks, no.
 
-<a id="50-cheat-sheet"></a>
+<a id="50-case-study"></a>
 
-## 50. Cheat Sheet
+## 50. Case Study: The Concert Ticket Sale at Noon
+
+### Theory
+
+- **Goal** `No seat sold twice` <!-- great -->
+- **Heart** `A conditional write` <!-- great -->
+- **Slow Work** `Behind a queue` <!-- good -->
+- **Price** `More moving parts` <!-- ok -->
+
+A concert hall has 5,000 numbered seats. The sale opens at 12:00, and many people click in the same minute. This problem needs the database, Lambda, the API and messaging together. At every step we ask: **what if this happens twice, or stops half-way?**
+
+#### Requirements
+
+1. A buyer picks a seat and holds it for 10 minutes while paying.
+2. One seat is never sold to two people.
+3. A double click or a repeated payment message changes nothing.
+4. A seat that is not paid for becomes free again.
+5. The buyer gets a confirmation mail. A broken mail service must not stop the sale.
+
+The parts come from earlier topics. API Gateway receives the requests ([topic 34](#34-api-gateway)). Lambda runs the code ([topic 33](#33-lambda)). DynamoDB stores one item per seat ([topic 31](#31-dynamodb)). EventBridge and SQS carry the slow work ([topic 37](#37-messaging)).
+
+> **Diagram:** `case-seat-path` — One seat: each step checks before it writes. Buyer → API Gateway → reserve Lambda → DynamoDB (if free). Payment webhook → pay Lambda → DynamoDB (if held). Table stream → publisher → EventBridge → SQS → mail Lambda, with a dead-letter queue after 5 failed tries.
+
+#### Step 1: One Item per Seat
+
+Create the 5,000 items before the sale, each with the state `free`. The partition key names the seat, for example `SHOW#7#SEAT#A12`. The writes then spread over 5,000 keys.
+
+Do not keep one counter item called `seatsLeft`. One partition key takes about 1,000 writes per second, so a counter would be the hot spot of the whole sale.
+
+#### Step 2: Hold the Seat With One Write
+
+Reading the seat first and writing afterwards is a race: two buyers both read `free`. So the check goes **into** the write, as a `ConditionExpression`.
+
+```javascript
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+const table = DynamoDBDocumentClient.from(new DynamoDBClient({}));   // module scope: warm calls reuse it
+
+export async function hold(seatKey, holdId, now) {                   // now: seconds
+    await table.send(new UpdateCommand({
+        TableName: "seats",
+        Key: { pk: seatKey },
+        UpdateExpression: "SET #s = :held, holdId = :h, holdUntil = :until",
+        ConditionExpression: "#s = :free OR (#s = :held AND holdUntil < :now)",
+        ExpressionAttributeNames: { "#s": "state" },                 // "state" is a reserved word
+        ExpressionAttributeValues: { ":free": "free", ":held": "held", ":h": holdId, ":now": now, ":until": now + 600 },
+    }));                                                             // throws ConditionalCheckFailedException
+}
+```
+
+The second half of the condition frees unpaid seats. No clean-up job is needed: an expired hold can simply be taken. DynamoDB's TTL would be too slow for this, because it usually deletes within a few days.
+
+The browser creates the `holdId` once and sends it again on every retry. If the write is refused, read the item with a strongly consistent read. If it is `held` with your own `holdId`, answer success.
+
+#### Step 3: Sell Only What Is Held
+
+The browser saying "I paid" proves nothing. The payment provider calls your webhook, and you check its signature. Then one more conditional write sets `sold`, only if the state is `held` and the `holdId` matches. If it is refused, read the item:
+
+1. **Sold with the same `holdId`:** this is a repeated message. Answer 200.
+2. **Anything else:** somebody else has the seat. Start a refund, with the `holdId` as its idempotency key.
+
+#### Step 4: Do the Slow Work Later
+
+Turn on **DynamoDB Streams**, the ordered change log of the table. A Lambda function reads it and publishes a `SeatSold` event to EventBridge. A rule puts the event into an SQS queue, and a second function sends the mail.
+
+The write and its stream record belong together, so you cannot sell a seat and forget the event. Delivery is *at least once*: the mail function must cope with the same event twice. It records `MAIL#<holdId>` as `PENDING`, sends, then marks it `SENT`. A crash between the last two steps can send a second mail. That is rare, and better than no mail.
+
+> **Interactive animation:** `case-seat-sale`
+
+#### What Holds If It Fails Half-Way
+
+1. **The reserve function dies before the write:** nothing changed. The browser retries.
+2. **It dies after the write:** the retry finds its own hold and succeeds.
+3. **The buyer never pays:** after 10 minutes the next buyer can take the seat.
+4. **The webhook fails:** the provider sends it again. The condition makes repeats harmless.
+5. **The publisher keeps failing:** its stream shard is blocked. Set retry limits and an on-failure destination, and alarm on it.
+6. **The mail function keeps failing:** after `maxReceiveCount` tries the job moves to the dead-letter queue.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Find the thing that must not happen twice.** Here it is selling a seat. Guard it with one conditional write.
+2. **Choose a key that spreads the load.** Then check the busiest single key, not only the total.
+3. **Split the path.** The buyer waits only for the hold. Everything else goes behind a queue.
+4. **Give every step an id**, so a retry is recognised.
+5. **Use a workflow instead** when there are many steps, waits and undo actions ([topic 36](#36-step-functions)).
+
+> **Key idea**
+>
+> Put the check into the write, assume every message comes twice, and give every queue a place for failures. The design then survives retries and crashes without a lock.
+
+### Questions
+
+1. The payment arrives after the hold has expired
+
+Ann holds seat A12 at second 0 and pays late. The hold lasts 600 seconds. Bob clicks at second 601. What must happen to Ann's money, and what if Bob had not clicked?
+
+#### 1. Let the Condition Decide **The holder at write time wins**
+
+The pay step does not look at the clock. It only asks whether the seat is still held with Ann's `holdId`. If Bob has taken the seat, it is not, and Ann gets a refund. If nobody has taken it, the sale goes through, which is good for everyone.
+
+```javascript
+// The same rules as in DynamoDB, on one seat held in memory.
+const seat = { state: "free" };
+const reserve = (holdId, now) => {
+    const free = seat.state === "free" || (seat.state === "held" && seat.holdUntil < now);
+    if (free) Object.assign(seat, { state: "held", holdId, holdUntil: now + 600 });
+    return free || (seat.state === "held" && seat.holdId === holdId) ? "yours" : "taken";
+};
+const pay = (holdId) => {
+    if (seat.state === "held" && seat.holdId === holdId) { seat.state = "sold"; return "sold"; }
+    return seat.state === "sold" && seat.holdId === holdId ? "known already" : "refund";
+};
+
+console.log(reserve("ann", 0), reserve("bob", 1), reserve("ann", 2));  // yours taken yours
+console.log(reserve("bob", 601));                                       // yours
+console.log(pay("ann"), "|", pay("bob"), "|", pay("bob"));              // refund | sold | known already
+```
+
+2. Is the default Lambda limit enough?
+
+20,000 buyers try once each. One reserve call takes about 200 ms. The account limit is 1,000 concurrent executions. Compare a rush spread over 60 seconds with one of 5 seconds.
+
+#### 1. Concurrency Is Rate Times Duration **67 or 800**
+
+Calls running at the same time equal requests per second multiplied by seconds per request.
+
+```python
+buyers = 20_000
+seconds_per_request = 0.2
+for window in (60, 5):
+    rate = buyers / window
+    print(window, round(rate), round(rate * seconds_per_request))
+# 60 333 67
+# 5 4000 800
+```
+
+The 5-second rush needs about 800 of the 1,000, and the limit is **shared by every function** in the Region. So ask for a higher limit before the sale, and give the reserve function reserved concurrency. Also raise the warm throughput of the table. Failed conditional writes use write capacity too, so size it for all attempts, not for 5,000 sales.
+
+3. The mail service is down for two hours
+
+The mail function times out after 30 seconds. The queue's visibility timeout is 6 times that. `maxReceiveCount` is 5. What happens to the confirmations?
+
+#### 1. Wait in the Queue, Then Redrive **Nothing is lost**
+
+The visibility timeout is 180 seconds. A message that fails five times is in the dead-letter queue after about 15 minutes, long before the service returns. So most jobs of the outage end there.
+
+That is safe as long as somebody notices. Alarm on the dead-letter queue, repair the cause, then **redrive** the messages to the main queue. Give the dead-letter queue a long retention, up to 14 days. To avoid the detour during a known outage, switch off the event source mapping. The jobs then wait in the main queue without being received.
+
+<a id="51-how-to-approach"></a>
+
+## 51. How to Approach Different Kinds of AWS Problems
+
+### Theory
+
+Design interviews and real design meetings are both pattern-matching exercises. These are the mappings from a stated requirement to the service that answers it.
+
+> **Interactive animation:** `compute-choice` — rendered by the page script in the HTML version.
+
+1. **"Users upload large files"** — *Reach for:* Presigned URL + multipart to S3; *And say why:* Bytes never touch your server; bucket stays private
+2. **"Process a file after upload"** — *Reach for:* S3 event → SQS → Lambda; *And say why:* The queue absorbs bursts; the DLQ catches poison files
+3. **"Spiky, unpredictable traffic"** — *Reach for:* Lambda, or Fargate with target tracking; *And say why:* Pay per use; no capacity to guess
+4. **"Traffic spike overwhelms the database"** — *Reach for:* SQS in front, plus ElastiCache; *And say why:* Convert a spike into a backlog; remove read load
+5. **"Several services must react to one thing"** — *Reach for:* EventBridge → SQS per consumer; *And say why:* Independent retries and DLQs; publisher stays ignorant
+6. **"Multi-step process with retries"** — *Reach for:* Step Functions; *And say why:* Declarative retries, compensation, full execution history
+7. **"Global users complain about latency"** — *Reach for:* CloudFront, then latency-based Route 53; *And say why:* Edge TLS and backbone help even at 0% hit ratio
+8. **"Sessions break when we scale"** — *Reach for:* ElastiCache or a JWT; *And say why:* State must leave the instance for it to be disposable
+9. **"Reads are slow, writes are fine"** — *Reach for:* Index, then cache, then read replica; *And say why:* Cheapest and most reversible first
+10. **"Millions of writes per second"** — *Reach for:* DynamoDB (or Kinesis if it is a stream); *And say why:* Horizontal by key; no single writer
+11. **"We must never lose data on failover"** — *Reach for:* Multi-AZ or Aurora — synchronous replication; *And say why:* RPO of zero requires sync; asynchronous replicas cannot promise it
+12. **"Protect against deletion and ransomware"** — *Reach for:* Versioning + cross-account replication + Object Lock; *And say why:* The copy must be somewhere production cannot reach
+13. **"Query logs and files with SQL"** — *Reach for:* Athena over partitioned Parquet; *And say why:* No cluster; cost scales with bytes scanned
+14. **"Private access to an AWS service"** — *Reach for:* VPC endpoint / PrivateLink; *And say why:* Never traverses the internet; removes NAT cost
+15. **"Third party needs access to our account"** — *Reach for:* Cross-account role with `ExternalId`; *And say why:* No shared keys; revocable; confused-deputy safe
+16. **"Deploy without downtime and roll back fast"** — *Reach for:* Canary with alarms, or blue/green; *And say why:* And expand/migrate/contract for the schema
+17. **"Our bill jumped and nothing changed"** — *Reach for:* Cost Explorer grouped by usage type; *And say why:* It is almost always data transfer or an orphan
+18. **"Private Q&A over internal docs with no data leakage"** — *Reach for:* Bedrock Knowledge Bases + Guardrails + PrivateLink; *And say why:* Managed RAG over S3; data never trains base models
+19. **"Survive a full Region outage with < 1 min RPO"** — *Reach for:* Pilot Light or Warm Standby + Aurora Global DB + Route 53 ARC; *And say why:* Sub-second storage replication + control-plane-free failover
+
+> **Interview**
+>
+> **The four questions to ask before designing anything.** What is the scale — requests per second, data volume, growth? What is the **RTO and RPO**? What are the read and write access patterns? What are the constraints — budget, compliance, team size, existing systems? Candidates who ask these first design appropriately; candidates who do not tend to propose multi-Region Kubernetes for a service with forty users.
+
+<a id="51-1-more-patterns"></a>
+
+#### 51.1 More patterns from recent interviews
+
+1. **"One container, needs a URL, no platform team"** → ECS Express Mode. A normal ECS service underneath, so nothing is lost when it grows.
+2. **"Two writers must not overwrite each other in S3"** → conditional writes. No lock table.
+3. **"Wait days for a human"** → Step Functions callback, or a durable Lambda function. Never a loop with sleep.
+4. **"Active-active SQL without losing a write"** → Aurora DSQL, if transactions are short and the code retries conflicts.
+5. **"One tenant floods the queue"** → SQS fair queues, with the tenant ID as message group.
+6. **"The bill must have an upper limit"** → a CloudFront flat-rate plan for a public site, concurrency limits on functions, and a budget alert, which only informs.
+7. **"The agent must not do X"** → a policy or a check in the tool. Not a sentence in the prompt.
+8. **"Still available when the control plane is down"** → static stability: capacity that already runs, records that already exist.
+
+<a id="52-mental-models"></a>
+
+## 52. Mental Models & Visualisation Guide
+
+### Theory
+
+AWS has many services but only a few shapes of problem. For each shape there is one picture to draw and one sentence that stays true in it. Draw the picture first, and choose services afterwards.
+
+#### Picture 1: The Nested Boxes
+
+Draw Region, then Availability Zones, then subnets, and put each resource in its box. Cross out one box and see what is left ([topic 1](#1-regions-and-azs)). **What stays true:** everything inside a failed box fails together.
+
+```text
+  Region [  AZ a [ app-1, db primary ]   AZ b [ app-2, db standby ]  ]
+              X  <- cross it out: app-2 and the standby must carry on
+```
+
+#### Picture 2: The Gates
+
+For every "who may do this?" question, draw the request passing gates: organisation policies, identity policy, resource policy ([topic 18](#18-iam-policies)). **What stays true:** one explicit deny anywhere wins, and with no allow the answer is no.
+
+#### Picture 3: The Route of One Packet
+
+Write the source address and the target address, then follow them: security group, network ACL, route table, gateway. Then draw the way back ([topic 22](#22-firewalls)). **What stays true:** a security group remembers the connection, a network ACL does not.
+
+#### Picture 4: The Arrow That Can Fail
+
+Between any two services draw one arrow and write four failures on it. **What stays true:** the sender cannot tell a lost request from a lost answer.
+
+> **Diagram:** `mm-arrow-fails` — Every arrow can fail in four ways. Lost request → retry with a timeout. Lost answer → idempotency key. Message twice → conditional write. Message keeps failing → dead-letter queue and alarm.
+
+#### Picture 5: The Narrow Bridge
+
+Write the capacity under every part of the request path. **What stays true:** the smallest number decides.
+
+> **Diagram:** `mm-narrow-bridge` — The smallest number on the path sets the limit. API Gateway 10,000 requests per second → Lambda at 200 ms, 1,000 at once = 5,000 → one DynamoDB key, 1,000 writes per second, the narrowest part.
+
+#### Picture 6: The Pile and the Drain
+
+For anything asynchronous, draw a pile with an input rate and an output rate ([topic 10](#10-messaging)). **What stays true:** the pile grows by input minus output, so a queue absorbs a burst but never a lasting overload.
+
+```text
+  in 500/s  -->  [ queue ]  -->  out 200/s
+  after 60 s of this: (500 - 200) x 60 = 18,000 waiting
+```
+
+#### Picture 7: The Copy With an Age
+
+For every cache, replica and DNS answer, draw the original and the copy, and write how old the copy may be. **What stays true:** a copy is only as fresh as its last update.
+
+#### Picture 8: The Meter on Each Arrow
+
+Mark every line that crosses an AZ, a NAT Gateway or the edge of AWS with its price per GB ([topic 5](#5-cost)). **What stays true:** what runs, what is stored and what moves are billed, whether or not it is useful.
+
+#### How a New Condition Changes the Picture
+
+1. **"It must survive an AZ failure":** every box inside one AZ needs a twin in another.
+2. **"It must survive a Region failure":** draw a second Region, and put an age on the copied data.
+3. **"Traffic grows 100 times":** check every number under the bridge again.
+4. **"The user need not wait":** cut the arrow and put a pile in the middle.
+5. **"Data must stay private":** remove the route over the internet and add a VPC endpoint.
+6. **"A second team or company gets access":** add one more gate, and an account boundary.
+
+> **Tip**
+>
+> A rough drawing made in one minute is enough. If you cannot draw where the data rests and who may touch it, you are not ready to choose services.
+
+<a id="53-tips-and-pitfalls"></a>
+
+## 53. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These rules come from things that go wrong again and again. The topic link leads to the explanation.
+
+#### Rules of Thumb with Numbers
+
+1. **Queue feeding Lambda:** visibility timeout at least 6 times the function timeout.
+2. **Long polling:** set `WaitTimeSeconds` to 20.
+3. **Application behind an ALB:** keep-alive 65 seconds against the idle timeout of 60.
+4. **Hot key:** one DynamoDB partition gives about 3,000 read units and 1,000 write units per second.
+5. **Upload over about 100 MB:** use multipart.
+6. **Public IPv4 address:** about $3.60 a month, used or not.
+7. **NAT Gateway:** about $0.045 per hour and $0.045 per GB ([topic 21](#21-vpc-connectivity)).
+8. **Data to the internet:** about $0.09 per GB; across AZs about $0.01 per GB each way.
+
+#### Classic Mistakes and Their Repair
+
+1. **Using the root user for daily work:** turn on MFA for root and sign in through IAM Identity Center.
+2. **Long-lived access keys in code:** use roles; for pipelines use OIDC ([topic 19](#19-iam-roles)).
+3. **`"Action": "*"` to make an error go away:** read the denied action and allow that one.
+4. **One account for everything:** separate accounts for production and development ([topic 17](#17-accounts-and-organizations)).
+5. **Database in a public subnet:** put it in a private one and allow only the application's security group.
+6. **No route to AWS services from a private Lambda:** add a VPC endpoint or a NAT Gateway.
+7. **S3 traffic through NAT:** add the free gateway endpoint.
+8. **Log groups without retention:** set one, because the default keeps data for ever.
+9. **No dead-letter queue:** add one to every queue, with an alarm.
+10. **Handler throws for one bad record:** use `ReportBatchItemFailures`.
+11. **Read, then write:** use a condition in the write ([topic 31](#31-dynamodb)).
+12. **A client created inside the handler:** create it at module scope.
+13. **Thousands of functions against one database:** use RDS Proxy or limit concurrency ([topic 30](#30-rds-aurora)).
+14. **Treating a standby or replica as a backup:** keep backups and test a restore.
+15. **A call without a timeout:** set one, and retry with jitter at one layer only ([topic 14](#14-resilience)).
+16. **Changing resources by hand in the console:** change the template and deploy it ([topic 46](#46-iac)).
+17. **Failed multipart uploads left behind:** add a lifecycle rule that aborts them after 7 days.
+18. **Believing a budget stops spending:** it only informs. Limit concurrency and sizes as well.
+
+#### Debugging Shortcuts
+
+1. **`AccessDenied` although the role is admin:** look for an SCP, RCP, permissions boundary, resource policy or KMS key policy.
+2. **Which identity am I?** Run `aws sts get-caller-identity` before anything else.
+3. **Connection times out:** check security group, network ACL and route table, in both directions.
+4. **ALB answers 503:** no healthy target. **502:** the target closed the connection or sent a bad answer.
+5. **Lambda `Task timed out`:** look for a missing NAT or endpoint, or a slow call without a timeout.
+6. **`ProvisionedThroughputExceededException` at low average load:** look for a hot key.
+7. **Queue is deep:** check `ApproximateAgeOfOldestMessage` to see whether you are keeping up.
+8. **"Who changed this?":** search CloudTrail ([topic 44](#44-observability)).
+9. **Certificate not offered in CloudFront:** it must be in `us-east-1`.
+10. **Bill jumped:** open Cost Explorer and group by usage type.
+
+#### Edge Cases to Test Every Time
+
+1. The same request or event twice, one after the other and at the same moment.
+2. An empty input, a very large input, and a file of the wrong type.
+3. A dependency that is slow, and one that is down.
+4. A crash between two writes.
+5. One Availability Zone gone.
+6. A burst far above the normal rate.
+7. An expired credential, token or certificate.
+8. A deployment while requests are running, and a rollback.
+
+> **Warning**
+>
+> A recovery step that was never tried is only a hope. Restore a backup, fail over a database and redrive a queue while nothing is on fire.
+
+<a id="54-cheat-sheet"></a>
+
+## 54. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -7073,58 +7406,7 @@ Courses, exams and blog posts live longer than services. Check this list before 
 13. **"SQS messages are at most 256 KB"** → 1 MiB since August 2025.
 14. **"12 months free"** → credits and a 6-month free plan for accounts opened since July 2025.
 
-<a id="51-playbook"></a>
-
-## 51. Pattern-Recognition Playbook
-
-### Theory
-
-Design interviews and real design meetings are both pattern-matching exercises. These are the mappings from a stated requirement to the service that answers it.
-
-> **Interactive animation:** `compute-choice` — rendered by the page script in the HTML version.
-
-1. **"Users upload large files"** — *Reach for:* Presigned URL + multipart to S3; *And say why:* Bytes never touch your server; bucket stays private
-2. **"Process a file after upload"** — *Reach for:* S3 event → SQS → Lambda; *And say why:* The queue absorbs bursts; the DLQ catches poison files
-3. **"Spiky, unpredictable traffic"** — *Reach for:* Lambda, or Fargate with target tracking; *And say why:* Pay per use; no capacity to guess
-4. **"Traffic spike overwhelms the database"** — *Reach for:* SQS in front, plus ElastiCache; *And say why:* Convert a spike into a backlog; remove read load
-5. **"Several services must react to one thing"** — *Reach for:* EventBridge → SQS per consumer; *And say why:* Independent retries and DLQs; publisher stays ignorant
-6. **"Multi-step process with retries"** — *Reach for:* Step Functions; *And say why:* Declarative retries, compensation, full execution history
-7. **"Global users complain about latency"** — *Reach for:* CloudFront, then latency-based Route 53; *And say why:* Edge TLS and backbone help even at 0% hit ratio
-8. **"Sessions break when we scale"** — *Reach for:* ElastiCache or a JWT; *And say why:* State must leave the instance for it to be disposable
-9. **"Reads are slow, writes are fine"** — *Reach for:* Index, then cache, then read replica; *And say why:* Cheapest and most reversible first
-10. **"Millions of writes per second"** — *Reach for:* DynamoDB (or Kinesis if it is a stream); *And say why:* Horizontal by key; no single writer
-11. **"We must never lose data on failover"** — *Reach for:* Multi-AZ or Aurora — synchronous replication; *And say why:* RPO of zero requires sync; asynchronous replicas cannot promise it
-12. **"Protect against deletion and ransomware"** — *Reach for:* Versioning + cross-account replication + Object Lock; *And say why:* The copy must be somewhere production cannot reach
-13. **"Query logs and files with SQL"** — *Reach for:* Athena over partitioned Parquet; *And say why:* No cluster; cost scales with bytes scanned
-14. **"Private access to an AWS service"** — *Reach for:* VPC endpoint / PrivateLink; *And say why:* Never traverses the internet; removes NAT cost
-15. **"Third party needs access to our account"** — *Reach for:* Cross-account role with `ExternalId`; *And say why:* No shared keys; revocable; confused-deputy safe
-16. **"Deploy without downtime and roll back fast"** — *Reach for:* Canary with alarms, or blue/green; *And say why:* And expand/migrate/contract for the schema
-17. **"Our bill jumped and nothing changed"** — *Reach for:* Cost Explorer grouped by usage type; *And say why:* It is almost always data transfer or an orphan
-18. **"Private Q&A over internal docs with no data leakage"** — *Reach for:* Bedrock Knowledge Bases + Guardrails + PrivateLink; *And say why:* Managed RAG over S3; data never trains base models
-19. **"Survive a full Region outage with < 1 min RPO"** — *Reach for:* Pilot Light or Warm Standby + Aurora Global DB + Route 53 ARC; *And say why:* Sub-second storage replication + control-plane-free failover
-
-> **Interview**
->
-> **The four questions to ask before designing anything.** What is the scale — requests per second, data volume, growth? What is the **RTO and RPO**? What are the read and write access patterns? What are the constraints — budget, compliance, team size, existing systems? Candidates who ask these first design appropriately; candidates who do not tend to propose multi-Region Kubernetes for a service with forty users.
-
-<a id="51-1-more-patterns"></a>
-
-#### 51.1 More patterns from recent interviews
-
-1. **"One container, needs a URL, no platform team"** → ECS Express Mode. A normal ECS service underneath, so nothing is lost when it grows.
-2. **"Two writers must not overwrite each other in S3"** → conditional writes. No lock table.
-3. **"Wait days for a human"** → Step Functions callback, or a durable Lambda function. Never a loop with sleep.
-4. **"Active-active SQL without losing a write"** → Aurora DSQL, if transactions are short and the code retries conflicts.
-5. **"One tenant floods the queue"** → SQS fair queues, with the tenant ID as message group.
-6. **"The bill must have an upper limit"** → a CloudFront flat-rate plan for a public site, concurrency limits on functions, and a budget alert, which only informs.
-7. **"The agent must not do X"** → a policy or a check in the tool. Not a sentence in the prompt.
-8. **"Still available when the control plane is down"** → static stability: capacity that already runs, records that already exist.
-
-<a id="52-where-to-go-next"></a>
-
-## 52. Where to Go Next
-
-### Theory
+#### Where to Go Next
 
 Reading about AWS produces recognition; building on it produces knowledge. Each project below is deliberately small and adds exactly one new mechanism. Do them in order, in a personal account with a budget alarm set, and tear each one down afterwards.
 

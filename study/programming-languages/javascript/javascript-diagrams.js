@@ -783,6 +783,42 @@
                 cols.map(([x, when, tool, extra, k]) => card(x + 20, 92, 176, 32, when, k) + arr(x + 108, 124, x + 108, 152, k) +
                     card2(x, 156, 216, 50, tool, extra, "g")).join("");
         }, "Pick the kind of problem first, then the data structure, then make it faster", "g"),
+
+        /* ---- Case study: live search */
+        "case-search-path": diagram("Every Key Cancels Old Work; Only a Quiet, Unknown Query Is Sent", 300, () => {
+            return card(14, 24, 140, 40, "key: dune", "a") + arr(154, 44, 190, 44, "a") +
+                card2(194, 20, 160, 48, "abort old request", "restart timer", "p") + arr(354, 44, 390, 44, "a") +
+                card2(394, 20, 130, 48, "quiet pause", "about 300 ms", "p") + arr(524, 44, 560, 44, "a") +
+                card(564, 24, 140, 40, "in the cache?", "a") +
+                arr(600, 64, 500, 106, "g") + note(528, 80, "yes", "g") +
+                arr(644, 68, 644, 106, "a") + note(654, 90, "no", "a") +
+                card2(394, 110, 140, 48, "show saved", "no request", "g") +
+                card2(564, 110, 140, 48, "fetch(url)", "with a signal", "a") +
+                arr(580, 158, 520, 184, "a") +
+                card(394, 188, 140, 40, "res.ok?", "a") +
+                arr(394, 208, 358, 208, "g") + mid(374, 200, "yes", "g") +
+                arr(534, 208, 560, 208, "r") + mid(548, 200, "no", "r") +
+                card2(194, 184, 160, 48, "save in the Map", "then show", "g") +
+                card2(564, 184, 140, 48, "show message", "cache unchanged", "r");
+        }, "A newer key always wins, and only a good answer is saved", "a"),
+
+        /* ---- Mental models */
+        "mm-two-names-one-object": diagram("Two Arrows to One Object Share Every Change", 270, () => {
+            return mid(100, 26, "names", "w") + mid(500, 26, "objects in memory", "w") +
+                card(50, 44, 100, 34, "a", "a") + card(50, 96, 100, 34, "b", "a") + card(50, 160, 100, 34, "c", "b") +
+                card2(400, 62, 200, 50, "{ qty: 2 }", "one shared object", "a") +
+                card2(400, 154, 200, 50, "{ qty: 1 }", "copy made by { ...a }", "b") +
+                arr(150, 61, 396, 78, "a") + arr(150, 113, 396, 96, "a") + arr(150, 177, 396, 178, "b") +
+                note(200, 130, "b.qty = 2  ->  a.qty is 2, c.qty stays 1", "w");
+        }, "const b = a copies the arrow; { ...a } makes a new object, one level deep", "a"),
+        "mm-closure-boxes": diagram("A Name Is Looked Up Outwards, and the Outer Box Stays Alive", 290, () => {
+            return panel(20, 14, 680, 214, "global: const tick = makeCounter()", "s") +
+                panel(60, 56, 600, 156, "makeCounter() call: its box stays after the return", "p") +
+                card(90, 116, 150, 40, "count = 2", "g") +
+                panel(380, 98, 250, 98, "tick() call: count++", "a") +
+                card(430, 144, 150, 36, "no own count", "s") +
+                arr(376, 136, 244, 136, "a") + mid(310, 126, "looks outward", "a");
+        }, "tick keeps count alive; code outside makeCounter cannot reach it", "p"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

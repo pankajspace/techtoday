@@ -77,10 +77,11 @@ A network is a machine you can never see all of at once, which is why it is usua
 47. [Cloud Networking](#47-cloud-networking)
 48. [Network Security](#48-security)
 49. [Performance Debugging Playbook](#49-performance-debugging)
-50. [Cheat Sheet](#50-cheat-sheet)
-51. [Pattern-Recognition Playbook](#51-pattern-playbook)
-52. [Where to Go Next](#52-where-to-go-next)
-
+50. [Case Study: The Checkout That Is Slow in Sydney](#50-case-study)
+51. [How to Approach Different Kinds of Networking Problems](#51-how-to-approach)
+52. [Mental Models & Visualisation Guide](#52-mental-models)
+53. [Tips, Heuristics & Common Pitfalls](#53-tips-and-pitfalls)
+54. [Cheat Sheet, Templates & Where to Go Next](#54-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -4135,9 +4136,361 @@ Median latency is 20 ms, but the 99th percentile is 220 ms. CPU, memory and data
 
 The *gap* is the clue: 200 ms, the floor of TCP's retransmission margin on Linux. About one request in a hundred is losing a packet at the tail of a message. Averages hide it, and application metrics cannot see it. Compare `nstat TcpRetransSegs` with the total sent, look for `retrans` in `ss -ti`, and find out whether the slow requests share a host, a rack or a path. Learn the family: 40 ms suggests delayed ACK, 200 ms a retransmission, 1 s a lost SYN, 5 s a DNS timeout.
 
-<a id="50-cheat-sheet"></a>
+<a id="50-case-study"></a>
 
-## 50. Cheat Sheet
+## 50. Case Study: The Checkout That Is Slow in Sydney
+
+### Theory
+
+- **Goal** `A fast page, one order` <!-- great -->
+- **Round Trip** `about 280 ms` <!-- bad -->
+- **With an Edge** `about 10 ms` <!-- good -->
+- **Price** `Retries need a key` <!-- ok -->
+
+A shop runs on one server in Frankfurt. Mia in Sydney says the checkout takes seconds. One day she also got two parcels for one click. The figures here are example values in the ranges that [topic 18](#18-latency-and-bandwidth) gives.
+
+#### Requirements
+
+1. The checkout page (60 KB) appears quickly in Sydney.
+2. One press of **Buy** creates at most one order, even when a reply is lost.
+3. Private data is never served to another customer from a cache.
+4. No request waits forever.
+
+#### Step 1: Split the Time
+
+Do not guess. Ask `curl` for the time of each phase, as in [topic 49](#49-performance-debugging). Run it from a machine near the customer.
+
+```bash
+curl -sS -o /dev/null -w 'dns %{time_namelookup} tcp %{time_connect} tls %{time_appconnect} ttfb %{time_starttransfer} total %{time_total}\n' https://shop.example.com/checkout
+```
+
+The numbers count from the start, so subtract neighbours to get one phase. If TCP and TLS each take about one round trip, distance is a main cause. A faster server would not help.
+
+#### Step 2: Count the Round Trips
+
+A new connection needs one round trip for TCP and one for TLS 1.3. Then the reply starts small. **Slow start** means that TCP first sends about 14 KB and doubles that every round trip. So 60 KB needs three round trips. Together that is five, or 5 × 280 ms = 1400 ms.
+
+#### Step 3: Move the First Hop Closer
+
+Put a CDN in front ([topic 46](#46-cdns)). Its **edge** is a server near the user. TCP and TLS now end there, about 10 ms away. The edge keeps the page, so all five round trips are short.
+
+> **Diagram:** `case-edge-round-trips` — An Edge Nearby Turns Five Long Round Trips Into Five Short Ones. Straight to Frankfurt: TCP, TLS and three data trips of 280 ms. Via the edge: the same five trips of 10 ms.
+
+The order itself cannot be cached. It still has to reach Frankfurt. But the edge can keep a connection to the origin open, so only the request and reply cross the world. Mark private replies with `Cache-Control: private` or `no-store` ([topic 40](#40-http11)).
+
+#### Step 4: Make the Retry Safe
+
+The browser code creates one **idempotency key** for this cart and sends it with every attempt. The server stores the key together with the order. A second request with a known key gets the saved answer. All attempts share one time budget ([topic 44](#44-network-code)).
+
+> **Interactive animation:** `case-sydney-checkout`
+
+#### What Happens When Something Fails Half-Way
+
+1. **The request never arrives.** Nothing is stored. The retry creates the order.
+2. **The order is stored, the reply is lost.** The retry carries the same key and gets the same order.
+3. **The server is slow and the client gives up.** The work may still finish. Treat a timeout as "unknown", never as "failed".
+4. **The edge gets no answer from the origin in time.** It returns `504`. Retry with the same key.
+5. **The origin is down.** Stop after a few attempts and tell the customer. Endless retries make recovery harder.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Slow far away but fast nearby?** Count round trips before you change any code.
+2. **Same content for everyone?** Cache it at the edge.
+3. **Personal or changing data?** Do not cache it. Reuse connections and send fewer requests.
+4. **A request that changes something?** Give it an idempotency key before you add a retry.
+
+> **Key idea**
+>
+> Distance is paid once per round trip, so make trips short or few. A lost reply looks like a lost request, so make repeating harmless.
+
+### Questions
+
+1. How long does the page take, with and without the edge?
+
+```text
+Round trip: Frankfurt 280 ms, edge 10 ms. New connection, TLS 1.3, no loss.
+Initial window: 10 segments of 1460 bytes. Page: 14 KB or 60 KB.
+Server time and DNS are left out.
+```
+
+#### 1. Add Up the Round Trips **1400 ms against 50 ms**
+
+Count one trip for TCP, one for TLS and then one per window of data. The window doubles each time. This is a simple model: real certificates, loss and tuning change it.
+
+```python
+def data_round_trips(size_bytes, window=10, mss=1460):
+    segments = -(-size_bytes // mss)          # round up
+    trips = 0
+    while segments > 0:
+        segments -= window                    # one window per round trip
+        window *= 2                           # slow start doubles it
+        trips += 1
+    return trips
+
+def page_ms(size_bytes, rtt_ms):
+    trips = 1 + 1 + data_round_trips(size_bytes)   # TCP + TLS 1.3 + request and reply
+    return trips, trips * rtt_ms
+
+for size in (14_000, 60_000):
+    for name, rtt in (("Frankfurt", 280), ("edge", 10)):
+        trips, ms = page_ms(size, rtt)
+        print(f"{size // 1000} KB from {name}: {trips} round trips, {ms} ms")
+# 14 KB from Frankfurt: 3 round trips, 840 ms
+# 14 KB from edge: 3 round trips, 30 ms
+# 60 KB from Frankfurt: 5 round trips, 1400 ms
+# 60 KB from edge: 5 round trips, 50 ms
+```
+
+2. The reply is lost. How many orders are there?
+
+```text
+The server stores the order, then the connection breaks. The client tries again.
+```
+
+#### 1. Just Retry **Two orders**
+
+The client cannot see whether the first request arrived. A plain retry is a second order.
+
+#### 2. Send an Idempotency Key **One order**
+
+The server remembers which keys it has handled. The program below runs both cases on localhost. A real server stores the key and the order in one transaction, so two requests at once cannot both pass.
+
+```javascript
+const http = require("node:http");
+
+const orders = [];
+const seen = new Map();                        // idempotency key -> order number
+let dropNextReply = false;
+
+const server = http.createServer((req, res) => {
+    const key = req.headers["idempotency-key"];
+    let id = seen.get(key);
+    if (id === undefined) {
+        id = orders.push("1 book");            // the order is stored
+        if (key) seen.set(key, id);
+    }
+    if (dropNextReply) {                       // the network fails after the work is done
+        dropNextReply = false;
+        return req.socket.destroy();
+    }
+    res.end(`order ${id}`);
+});
+
+async function buy(url, headers) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            const res = await fetch(url, { method: "POST", headers, signal: AbortSignal.timeout(2000) });
+            return `${await res.text()} on attempt ${attempt}`;
+        } catch {
+            // no reply: we cannot know if the order was stored, so ask again
+        }
+    }
+    return "gave up";
+}
+
+server.listen(0, "127.0.0.1", async () => {
+    const url = `http://127.0.0.1:${server.address().port}/orders`;
+    for (const headers of [{}, { "Idempotency-Key": "cart-81" }]) {
+        orders.length = 0;
+        dropNextReply = true;
+        console.log(await buy(url, headers), "| orders stored:", orders.length);
+    }
+    server.close();
+});
+// order 2 on attempt 2 | orders stored: 2
+// order 1 on attempt 2 | orders stored: 1
+```
+
+3. Would an edge help a customer who already has an open connection to Frankfurt?
+
+#### 1. Compare the Trips **Hardly, for an uncached request**
+
+On an open connection a small order needs one round trip of 280 ms. Through the edge it needs 10 ms to the edge and about 280 ms on to Frankfurt. That is no faster. The edge wins on new connections and on cached content. So measure which of the two your users hit.
+
+<a id="51-how-to-approach"></a>
+
+## 51. How to Approach Different Kinds of Networking Problems
+
+### Theory
+
+1. **Connection refused, instantly** — *Almost always:* Nothing listening, or bound to 127.0.0.1; *Confirm with:* `ss -tulpn` on the target
+2. **Connection timed out** — *Almost always:* Packets dropped — firewall, security group, wrong route; *Confirm with:* `tcpdump` at both ends: did it arrive?
+3. **Works by IP, fails by name** — *Almost always:* DNS only; *Confirm with:* `dig` authoritative vs resolver
+4. **Handshake fine, big responses hang** — *Almost always:* MTU black hole (tunnel + ICMP blocked); *Confirm with:* `ping -M do -s ...`
+5. **p99 = 200 ms / 1 s / 3 s exactly** — *Almost always:* TCP retransmission timeout and backoff; *Confirm with:* `ss -ti` retrans counters
+6. **Exactly 40 ms stalls** — *Almost always:* Nagle + delayed ACK; *Confirm with:* Two writes per message in the code
+7. **Throughput capped, link idle** — *Almost always:* Window < bandwidth-delay product; *Confirm with:* Compute BDP; check window scaling
+8. **Idle connections die overnight** — *Almost always:* NAT or load-balancer idle timeout; *Confirm with:* Enable keep-alives below the timeout
+9. **"Cannot assign requested address"** — *Almost always:* Ephemeral port exhaustion from churn; *Confirm with:* `ss -tan | grep -c TIME-WAIT`
+10. **Random resets under load** — *Almost always:* Accept queue overflow; *Confirm with:* `ss -lnt`, `ListenOverflows`
+11. **Cert works in browser, fails in code** — *Almost always:* Missing intermediate in the served chain; *Confirm with:* `openssl s_client -showcerts`
+12. **Establishes but no data returns** — *Almost always:* Stateless NACL blocking the return ports; *Confirm with:* Check ephemeral range outbound
+13. **Fast download destroys call quality** — *Almost always:* Bufferbloat on the uplink; *Confirm with:* Latency under load; fq_codel
+14. **Slow only for one region** — *Almost always:* Distance / no local edge; *Confirm with:* Phase timings from that region
+
+<a id="51-1-how-to-approach-an-unfamiliar-network-problem"></a>
+
+#### 51.1 How to approach an unfamiliar network problem
+
+1. **Say exactly what fails, and for whom.** One user or everyone? One site or all? Always or sometimes? Each answer removes half the map.
+2. **Find something that works.** The same request from another machine, over a cable, by IP, or with a small body. The difference between the working and the failing case *is* the clue.
+3. **Climb the layers.** Link, address, gateway, name, port, TLS, HTTP. Stop at the first one that fails.
+4. **Capture at both ends.** If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.
+5. **Ask what changed.** A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.
+
+> **Diagram:** `capture-both-ends` — Capture at Both Ends — Three Questions Locate the Fault. Did it leave A? → did it reach B? → did B reply? The first "no" locates the fault; three times "yes" means the reply was lost on the way back.
+
+> **Interactive animation:** `climb-the-layers` — rendered by the page script in the HTML version.
+
+<a id="51-2-what-to-draw-for-each-kind-of-problem"></a>
+
+#### 51.2 What to draw for each kind of problem
+
+1. **Slow requests** — a two-line sequence diagram, client and server, with an arrow for every crossing. Count the crossings and multiply by the RTT. *Invariant:* no answer arrives before one full round trip.
+2. **"Cannot connect"** — boxes for every hop, including NAT, firewall and load balancer, with source and destination addresses written *on each arrow*. *Invariant:* the reply must retrace the translations in reverse.
+3. **Subnets** — a number line cut into halves, then halves again. *Invariant:* a block starts at a multiple of its own size.
+4. **Throughput** — a pipe: its length is the RTT, its width the bandwidth, and the area is what must be in flight. *Invariant:* throughput is the window divided by the RTT.
+5. **MTU** — nested boxes, one per header, with the byte counts added up. *Invariant:* the outermost box is no larger than the smallest MTU on the path.
+
+<a id="51-3-myths-worth-unlearning"></a>
+
+#### 51.3 Myths worth unlearning
+
+1. **"More bandwidth makes pages faster."** Beyond a few Mbit/s, page load is ruled by round trips.
+2. **"Ping works, so the network is fine."** Ping tests small ICMP packets. It says nothing about the port, a firewall rule for TCP, or large packets.
+3. **"Ping fails, so the host is down."** Many hosts simply drop ICMP.
+4. **"NAT is a firewall."** It blocks unsolicited traffic by accident. It inspects nothing, and IPv6 does not have it.
+5. **"A server can hold only 65,535 connections."** That limit is per client address and destination.
+6. **"UDP is faster than TCP."** It skips the handshake and the waiting. The bits travel at the same speed.
+7. **"DNS changes propagate."** Nothing spreads. Old copies expire, each on its own schedule.
+8. **"HTTPS hides which site I visit."** Your DNS queries and the SNI field usually still reveal the name.
+9. **"The network is reliable enough to skip a timeout."** Every call without one is a future hang.
+
+<a id="52-mental-models"></a>
+
+## 52. Mental Models & Visualisation Guide
+
+### Theory
+
+Draw before you type commands. Each picture below has one thing that must stay true. Where reality breaks it, you have found the fault.
+
+#### Picture 1: Two Lines and the Crossings
+
+For a slow request, draw one line for the client and one for the server. Add an arrow for every message that crosses. *Invariant:* no answer arrives before one full round trip.
+
+> **Diagram:** `mm-count-crossings` — Count the Crossings: Six Arrows Are Three Round Trips. SYN and SYN-ACK, then ClientHello and the certificate, then GET and the page.
+
+#### Picture 2: Addresses on Every Arrow
+
+For "cannot connect", draw every hop: NAT, firewall, load balancer. Write source and destination on each arrow. *Invariant:* the reply must undo the translations in reverse order.
+
+> **Diagram:** `mm-address-on-arrows` — Write the Addresses on Every Arrow — NAT Changes Them. Laptop → NAT router rewrites the source → server; the reply goes to the public address and is translated back.
+
+#### Picture 3: The Number Line
+
+For subnets, draw the block as a line and cut it in half, then in half again. *Invariant:* a block starts at a multiple of its own size.
+
+```text
+  192.168.1.0/24
+  |---------------- /25 ----------------|---------------- /25 ----------------|
+  0                                     128                                 255
+  |------ /26 ------|------ /26 ------|
+  0                 64                 128
+```
+
+#### Picture 4: The Pipe
+
+For slow transfers, draw a pipe. Its length is the round-trip time and its width is the bandwidth. The area is the data that must be on the way. *Invariant:* throughput is at most window divided by round-trip time.
+
+#### Picture 5: Boxes Inside Boxes
+
+For size problems, draw one box per header around the data and add the bytes. *Invariant:* the IP packet must fit the smallest MTU on the path. A tunnel adds another box.
+
+#### Picture 6: The Ladder
+
+For "it does not work", write link, address, gateway, name, port, TLS, HTTP from bottom to top. Tick each step that you tested. *Invariant:* a higher step cannot work while a lower one fails.
+
+#### Picture 7: The Timers Along the Path
+
+For connections that die, draw each box on the path and write its idle timeout under it. *Invariant:* something must be sent more often than the shortest timeout.
+
+```text
+  client ----- NAT ----- load balancer ----- server
+              ~350 s     (look it up)
+```
+
+#### Picture 8: The Copy and Its Expiry
+
+For DNS and HTTP caches, draw the source and each copy with the time it expires. *Invariant:* an old copy may be used until it expires.
+
+#### How a New Condition Changes the Picture
+
+1. **The users are on another continent:** the arrows in picture 1 get long. Count them again and add an edge.
+2. **A VPN or tunnel appears:** picture 5 gets one more box, so less room is left for data.
+3. **A firewall keeps no state:** picture 2 needs its own rule for the reply arrow.
+4. **Packets get lost:** an arrow ends half-way. Add the wait for the resend beside it.
+5. **Retries are added:** every arrow may appear twice. Ask what the second one does.
+
+<a id="53-tips-and-pitfalls"></a>
+
+## 53. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These are short on purpose. Check figures against your own system before you rely on them.
+
+#### Rules of Thumb with Numbers
+
+1. **Fibre carries a signal about 200 km per millisecond.** Distance is a floor on latency.
+2. **An Ethernet MTU is 1500 bytes,** which leaves a TCP payload of about 1460.
+3. **The first flight is about 14 KB** (10 segments).
+4. **Window divided by round-trip time** caps throughput: 64 KB at 80 ms is about 6.5 Mbit/s.
+5. **Linux waits at least 200 ms** before a timeout resend. Look for it in slow outliers.
+6. **Some cloud NATs drop idle connections after about 350 s.** Send keep-alives sooner.
+
+#### Classic Mistakes and Their Repair
+
+1. **A call without a timeout:** set a connect timeout and a read timeout.
+2. **Expecting one read per send:** frame messages with a length or a delimiter, and read in a loop.
+3. **Retrying a POST blindly:** use an idempotency key.
+4. **Retries at every layer:** retry at one layer, with a budget and random delays.
+5. **Bound to `127.0.0.1` but called from outside:** bind to `0.0.0.0` or the right address, behind a firewall.
+6. **Blocking all ICMP:** allow the "fragmentation needed" messages, or large transfers hang.
+7. **A new connection for every request:** pool and reuse connections.
+8. **Resolving a name once at startup:** give pooled connections a maximum lifetime.
+9. **Changing a DNS record with a long TTL:** lower the TTL well before the move.
+10. **A stateless firewall with only an inbound rule:** add the outbound rule for the client's temporary ports.
+11. **Trusting any `X-Forwarded-For`:** accept it only from your own proxies.
+12. **Turning off certificate checks to fix an error:** serve the full chain and trust the right authority.
+13. **A health check that depends on a shared database:** one hiccup must not remove every backend.
+14. **Caching private replies:** mark them `private` or `no-store`.
+15. **Buying bandwidth for a slow page:** first count the round trips.
+
+#### Debugging Shortcuts
+
+1. **Refused at once** means something answered. Check what is listening with `ss -tulpn`.
+2. **Timed out** means silence. Look at firewalls and routes.
+3. **Which route wins?** `ip route get 1.1.1.1`.
+4. **Is it DNS?** Compare `dig +short example.com` with `dig +trace example.com`.
+5. **Is the port open?** `nc -vz host 443`.
+6. **Which certificate is served?** `openssl s_client -connect host:443 -servername host`.
+7. **Do large packets pass?** `ping -M do -s 1472 host`.
+8. **Still unsure?** Capture at both ends with `tcpdump`.
+
+#### Edge Cases to Test Every Time
+
+1. The reply is lost after the work is done.
+2. The other side is slow, not down.
+3. A connection was idle for a long time and is used again.
+4. The name now points to a new address.
+5. One of several backends stops.
+6. A message arrives in several pieces, or two arrive together.
+7. A large body goes through a VPN or tunnel.
+8. The client has only IPv6, or only IPv4.
+
+<a id="54-cheat-sheet"></a>
+
+## 54. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -4207,70 +4560,7 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
 9. **Unicast / broadcast / multicast / anycast** — one / everyone on the segment / a group / the nearest of many.
 10. **Encryption / authentication** — nobody else can read it / you know who sent it.
 
-<a id="51-pattern-playbook"></a>
-
-## 51. Pattern-Recognition Playbook
-
-### Theory
-
-1. **Connection refused, instantly** — *Almost always:* Nothing listening, or bound to 127.0.0.1; *Confirm with:* `ss -tulpn` on the target
-2. **Connection timed out** — *Almost always:* Packets dropped — firewall, security group, wrong route; *Confirm with:* `tcpdump` at both ends: did it arrive?
-3. **Works by IP, fails by name** — *Almost always:* DNS only; *Confirm with:* `dig` authoritative vs resolver
-4. **Handshake fine, big responses hang** — *Almost always:* MTU black hole (tunnel + ICMP blocked); *Confirm with:* `ping -M do -s ...`
-5. **p99 = 200 ms / 1 s / 3 s exactly** — *Almost always:* TCP retransmission timeout and backoff; *Confirm with:* `ss -ti` retrans counters
-6. **Exactly 40 ms stalls** — *Almost always:* Nagle + delayed ACK; *Confirm with:* Two writes per message in the code
-7. **Throughput capped, link idle** — *Almost always:* Window < bandwidth-delay product; *Confirm with:* Compute BDP; check window scaling
-8. **Idle connections die overnight** — *Almost always:* NAT or load-balancer idle timeout; *Confirm with:* Enable keep-alives below the timeout
-9. **"Cannot assign requested address"** — *Almost always:* Ephemeral port exhaustion from churn; *Confirm with:* `ss -tan | grep -c TIME-WAIT`
-10. **Random resets under load** — *Almost always:* Accept queue overflow; *Confirm with:* `ss -lnt`, `ListenOverflows`
-11. **Cert works in browser, fails in code** — *Almost always:* Missing intermediate in the served chain; *Confirm with:* `openssl s_client -showcerts`
-12. **Establishes but no data returns** — *Almost always:* Stateless NACL blocking the return ports; *Confirm with:* Check ephemeral range outbound
-13. **Fast download destroys call quality** — *Almost always:* Bufferbloat on the uplink; *Confirm with:* Latency under load; fq_codel
-14. **Slow only for one region** — *Almost always:* Distance / no local edge; *Confirm with:* Phase timings from that region
-
-<a id="51-1-how-to-approach-an-unfamiliar-network-problem"></a>
-
-#### 51.1 How to approach an unfamiliar network problem
-
-1. **Say exactly what fails, and for whom.** One user or everyone? One site or all? Always or sometimes? Each answer removes half the map.
-2. **Find something that works.** The same request from another machine, over a cable, by IP, or with a small body. The difference between the working and the failing case *is* the clue.
-3. **Climb the layers.** Link, address, gateway, name, port, TLS, HTTP. Stop at the first one that fails.
-4. **Capture at both ends.** If the packet left A and never reached B, the problem is between them. If it arrived and B did not answer, the problem is on B. No amount of discussion replaces this step.
-5. **Ask what changed.** A deployment, a certificate, a route, a firewall rule. Networks rarely break on their own.
-
-> **Diagram:** `capture-both-ends` — Capture at Both Ends — Three Questions Locate the Fault. Did it leave A? → did it reach B? → did B reply? The first "no" locates the fault; three times "yes" means the reply was lost on the way back.
-
-> **Interactive animation:** `climb-the-layers` — rendered by the page script in the HTML version.
-
-<a id="51-2-what-to-draw-for-each-kind-of-problem"></a>
-
-#### 51.2 What to draw for each kind of problem
-
-1. **Slow requests** — a two-line sequence diagram, client and server, with an arrow for every crossing. Count the crossings and multiply by the RTT. *Invariant:* no answer arrives before one full round trip.
-2. **"Cannot connect"** — boxes for every hop, including NAT, firewall and load balancer, with source and destination addresses written *on each arrow*. *Invariant:* the reply must retrace the translations in reverse.
-3. **Subnets** — a number line cut into halves, then halves again. *Invariant:* a block starts at a multiple of its own size.
-4. **Throughput** — a pipe: its length is the RTT, its width the bandwidth, and the area is what must be in flight. *Invariant:* throughput is the window divided by the RTT.
-5. **MTU** — nested boxes, one per header, with the byte counts added up. *Invariant:* the outermost box is no larger than the smallest MTU on the path.
-
-<a id="51-3-myths-worth-unlearning"></a>
-
-#### 51.3 Myths worth unlearning
-
-1. **"More bandwidth makes pages faster."** Beyond a few Mbit/s, page load is ruled by round trips.
-2. **"Ping works, so the network is fine."** Ping tests small ICMP packets. It says nothing about the port, a firewall rule for TCP, or large packets.
-3. **"Ping fails, so the host is down."** Many hosts simply drop ICMP.
-4. **"NAT is a firewall."** It blocks unsolicited traffic by accident. It inspects nothing, and IPv6 does not have it.
-5. **"A server can hold only 65,535 connections."** That limit is per client address and destination.
-6. **"UDP is faster than TCP."** It skips the handshake and the waiting. The bits travel at the same speed.
-7. **"DNS changes propagate."** Nothing spreads. Old copies expire, each on its own schedule.
-8. **"HTTPS hides which site I visit."** Your DNS queries and the SNI field usually still reveal the name.
-9. **"The network is reliable enough to skip a timeout."** Every call without one is a future hang.
-
-<a id="52-where-to-go-next"></a>
-
-## 52. Where to Go Next
-
-### Theory
+#### Where to Go Next
 
 Reading about networks does not build the intuition; watching your own packets does. In rough order of value:
 

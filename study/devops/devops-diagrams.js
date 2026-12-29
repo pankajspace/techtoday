@@ -558,6 +558,36 @@
             s += span(0, 4, 158, "time to detect (MTTD): 4 min", "a") + span(0, 19, 184, "time to mitigate (MTTR): 19 min", "r");
             return s + mid(X(33), 156, "roll back first,", "g") + mid(X(33), 171, "then debug calmly", "g");
         }, "Shorten detection with better alerts and mitigation with one-command rollback", "g"),
+
+        "case-express-layers": diagram("Every Step of the Launch Has Its Own Way Back", 300, () => {
+            let s = mid(150, 24, "step") + mid(360, 24, "what changes") + mid(580, 24, "way back");
+            [["1. expand", "new nullable column", "leave it: old code ignores it", "b", "g"],
+                ["2. deploy dark", "new image, flag off", "stable traffic, git revert", "p", "g"],
+                ["3. release", "flag 1 → 100%", "flag off", "a", "g"],
+                ["4. orders made", "express rows exist", "no undo: handle them", "r", "r"]].forEach(([step, what, back, k, bk], i) => {
+                const y = 36 + i * 52;
+                s += card(50, y, 180, 36, step, k) + arr(232, y + 18, 258, y + 18, k) + card(262, y, 196, 36, what, k, 10.6) + arr(460, y + 18, 486, y + 18, bk) + card(490, y, 200, 36, back, bk, 10.6);
+            });
+            return s;
+        }, "Code and flags can go back in minutes; rows that customers created stay", "a"),
+
+        "mm-desired-actual": diagram("A Controller Keeps Closing the Gap Between Wanted and Real", 260, () => {
+            let s = card2(20, 62, 130, 54, "Git", "replicas: 6", "g") + arr(152, 89, 196, 89, "g") + card2(200, 62, 130, 54, "Argo CD", "copies Git", "p") + arr(332, 89, 376, 89, "p");
+            s += card2(380, 62, 130, 54, "spec", "wanted: 6", "b") + card2(570, 62, 130, 54, "status", "ready: 5", "r");
+            s += card2(474, 150, 134, 48, "controller", "start 1 Pod", "a");
+            s += curve("M 445 118 Q 445 174 470 174", "b") + curve("M 610 174 Q 635 174 635 120", "a");
+            s += mid(541, 134, "compare, then act", "a") + mid(200, 160, "one owner for each field", "g", 11.4) + mid(200, 180, "the loop never ends");
+            return s;
+        }, "A second writer of replicas, such as an HPA, makes the value flap", "p"),
+
+        "mm-overlap-window": diagram("Old and New Code Share One Database During a Rollout", 270, () => {
+            let s = box(280, 34, 200, 152, "a", 8, 1.2) + mid(380, 24, "overlap: both versions", "a");
+            s += note(20, 71, "v1 Pods", "w") + box(110, 52, 370, 30, "b", 4) + mid(195, 71, "old code", "w");
+            s += note(20, 123, "v2 Pods", "w") + box(280, 104, 400, 30, "g", 4) + mid(580, 123, "new code", "w");
+            s += note(20, 175, "database", "w") + box(110, 156, 570, 30, "p", 4) + mid(380, 175, "schema must fit v1 and v2", "w");
+            s += arr(110, 214, 680, 214, "s") + mid(280, 204, "rollout starts") + mid(480, 204, "rollout ends");
+            return s;
+        }, "Change the schema so that every running version still works, also after a rollback", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

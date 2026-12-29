@@ -69,10 +69,11 @@ AI engineering is not machine learning. You are not training a model — you are
 48. [Security — Prompt Injection & the OWASP LLM Top 10](#48-security-and-owasp)
 49. [Guardrails, Safety Engineering & Deployment Lifecycle](#49-guardrails-and-deployment)
 50. [Voice AI, Real-Time Systems & AI System Design](#50-voice-and-system-design)
-51. [Production Gotchas & Cheat Sheet](#51-production-gotchas-and-cheat-sheet)
-52. [Pattern-Recognition Playbook](#52-pattern-recognition-playbook)
-53. [Where to Go Next & Practice Roadmap](#53-where-to-go-next)
-
+51. [Case Study: The Refund Request](#51-case-study)
+52. [How to Approach Different Kinds of AI Engineering Problems](#52-how-to-approach)
+53. [Mental Models & Visualisation Guide](#53-mental-models)
+54. [Tips, Heuristics & Common Pitfalls](#54-tips-and-pitfalls)
+55. [Cheat Sheet, Templates & Where to Go Next](#55-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -6497,9 +6498,415 @@ console.log(Math.round(TICKETS * classify), Math.round(TICKETS * answer)); // 55
 5. **Name the failure cases** before the interviewer does: provider outage (tickets wait in the queue, people continue without drafts), an attack inside a ticket (no write tools in this workflow), an outdated policy (alert on the age of the index).
 6. **The key metric** is the share of tickets reopened within 7 days, compared with tickets answered by people.
 
-<a id="51-production-gotchas-and-cheat-sheet"></a>
+<a id="51-case-study"></a>
 
-## 51. Production Gotchas & Cheat Sheet
+## 51. Case Study: The Refund Request
+
+### Theory
+
+- **Goal** `Never pay twice` <!-- great -->
+- **Who decides** `code, not the model` <!-- great -->
+- **Money limit in this example** `$50` <!-- ok -->
+- **Topics used** `5, 6, 9, 36, 39, 47` <!-- good -->
+
+Ana writes to a shop's assistant: "My headphones arrived broken. Order A-4471. I want my money back." She paid $82.10. A chat answer is not enough. The system must find the rule, check the order and move money exactly once.
+
+#### Requirements
+
+1. The answer quotes the shop policy, or says that it does not know.
+2. Ana can only see and refund her own orders.
+3. A refund above $50 waits for a person.
+4. A crash, a retry or a second message never pays twice.
+5. The cost per request is known.
+
+> **Diagram:** `case-refund-gates` — The Model Proposes a Refund, Code and a Person Decide. The path: message → retrieve the policy → the model proposes → code checks owner, source and amount → a person approves $82.10 → the provider pays once.
+
+#### Step 1: Find the Rule
+
+This is retrieval-augmented generation (RAG, [topic 9](#9-rag-end-to-end)): search the policy first, then let the model read what was found. Run a keyword search and a vector search (search by meaning). Merge the two ranked lists with Reciprocal Rank Fusion (RRF), which adds `1 / (60 + rank)` for each list. The two lists below are example data.
+
+```python
+# Ranked chunk IDs from two searches for "my headphones arrived broken".
+keyword = ["gift-cards", "damaged", "warranty"]
+dense = ["damaged", "warranty", "delivery"]
+
+def rrf(rankings, k=60):
+    score = {}
+    for ranking in rankings:
+        for rank, chunk in enumerate(ranking, start=1):
+            score[chunk] = score.get(chunk, 0) + 1 / (k + rank)
+    return sorted(score, key=score.get, reverse=True)
+
+top = rrf([keyword, dense])[:2]
+print(top)                                  # ['damaged', 'warranty']
+```
+
+Keyword search put the gift-card page first. After the merge, the rule for damaged goods wins.
+
+#### Step 2: Let the Model Propose, Then Check
+
+Ask for a typed object, not free text ([topic 5](#5-structured-output)). `reason` comes first, so the model can think before it picks an `action`. A valid shape can still hold a wrong value. So code checks the values against real data. The user comes from the login session, never from the model ([topic 6](#6-tool-calling-and-mcp)).
+
+```python
+import json
+
+ORDER = {"id": "A-4471", "owner": "ana", "paid_cents": 8210}
+
+def check(reply_text, user):
+    d = json.loads(reply_text)
+    if set(d) != {"reason", "action", "order_id", "source"}:
+        return "reject: wrong fields"
+    if d["action"] not in ("refund", "answer", "needs_human"):
+        return "reject: unknown action"
+    if d["order_id"] != ORDER["id"] or ORDER["owner"] != user:
+        return "reject: order not found"
+    if d["source"] not in ("damaged", "warranty"):     # the retrieved chunks
+        return "reject: source was not retrieved"
+    return d["action"]
+
+# Hand-written stand-in for a model reply, not real model output.
+reply = '{"reason": "broken on arrival", "action": "refund", "order_id": "A-4471", "source": "damaged"}'
+print(check(reply, "ana"))                  # refund
+print(check(reply, "ben"))                  # reject: order not found
+```
+
+#### Step 3: Save, Then Pay
+
+Save the request before you call the payment provider. Build the idempotency key (a name that makes a repeat harmless) from the business action ([topic 36](#36-checkpointing-and-durable-execution)). $82.10 is above the limit, so the run stops in the state `awaiting`. The reviewer sees the exact call, the order and the policy line ([topic 39](#39-multi-agent-failures-and-hitl)). No answer in time means no refund.
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE refunds (key TEXT PRIMARY KEY, cents INT, status TEXT)")
+LIMIT = 5000                                # example: above this, a person decides
+
+def request_refund(order_id, paid_cents):
+    key = f"refund:{order_id}:full"         # from the business action
+    status = "awaiting" if paid_cents > LIMIT else "approved"
+    db.execute("INSERT OR IGNORE INTO refunds VALUES (?, ?, ?)", (key, paid_cents, status))
+    return db.execute("SELECT * FROM refunds WHERE key = ?", (key,)).fetchone()
+
+print(request_refund("A-4471", 8210))       # ('refund:A-4471:full', 8210, 'awaiting')
+print(request_refund("A-4471", 8210))       # ('refund:A-4471:full', 8210, 'awaiting')
+print(db.execute("SELECT COUNT(*) FROM refunds").fetchone()[0])   # 1
+```
+
+#### Step 4: Know the Price
+
+The prompt cache lets the provider reuse an unchanged start of the prompt ([topic 47](#47-caching-routing-and-cost)). Put the policy text and tool descriptions first and Ana's message last. The code assumes 2,000 requests a day, with 4,000 of 5,000 input tokens read from the cache. It ignores the extra price of writing the cache. Check that the cached part is above the minimum length of your model.
+
+```python
+# Example prices in USD per million tokens: 3.00 in, 15.00 out, cache read 0.30.
+def request_usd(fresh_in, cached_in, out):
+    return (fresh_in * 3.00 + cached_in * 0.30 + out * 15.00) / 1e6
+
+plain = request_usd(5000, 0, 400)
+cached = request_usd(1000, 4000, 400)
+print(f"{plain:.4f} {cached:.4f}")          # 0.0210 0.0102
+print(round(2000 * 30 * (plain - cached)))  # 648
+```
+
+The saving is about $648 a month. Real savings are lower when traffic has gaps and the cache must be written again.
+
+> **Interactive animation:** `case-refund-run`
+
+#### What If It Fails Half-Way?
+
+1. **Crash before the request is saved?** No money has moved. Run the step again.
+2. **Crash after saving, before approval?** The row still says `awaiting`. Any worker can continue.
+3. **The provider pays, but the answer is lost?** Send the same key again. The provider returns the first result and pays nothing new.
+4. **The reviewer never answers?** The request expires. Tell Ana that a person will follow up.
+5. **Retrieval finds nothing?** The assistant says it does not know and hands over to a person.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The assistant can change money or data?** Split the work: the model proposes, code checks, the write runs once.
+2. **Start with the write.** Ask what happens if it runs twice, then design the key.
+3. **Then take the identity.** It comes from the session.
+4. **Only then tune the answer.** Add retrieval, schema and tone.
+5. **Turn every failure into an eval case** ([topic 12](#12-evaluation)). An eval case is a fixed input with a check.
+
+> **Key idea**
+>
+> The model reads and suggests. Your code decides, saves and acts.
+
+### Questions
+
+1. The refund call timed out. Did the money move?
+
+You called the provider for $82.10 and got a timeout. You do not know if it paid. You try once more.
+
+#### 1. A New Key for Each Try **Pays twice**
+
+The provider sees two different requests. It has no way to know that they mean the same refund.
+
+```python
+paid = {}                                   # the provider: one payment per key
+
+def provider_refund(key, cents):
+    paid.setdefault(key, cents)             # a known key pays nothing again
+    raise TimeoutError("answer lost")       # money moved, the reply did not arrive
+
+for key in ["try-1", "try-2"]:
+    try:
+        provider_refund(key, 8210)
+    except TimeoutError:
+        pass
+print(sum(paid.values()))                   # 16420
+```
+
+#### 2. One Key for the Business Action **Pays once**
+
+Name the key after what you want to happen, not after the attempt. A retry then carries the same name. A second partial refund would need its own key.
+
+```python
+paid = {}                                   # the provider: one payment per key
+
+def provider_refund(key, cents):
+    paid.setdefault(key, cents)             # a known key pays nothing again
+    raise TimeoutError("answer lost")       # money moved, the reply did not arrive
+
+for key in ["refund:A-4471:full"] * 2:
+    try:
+        provider_refund(key, 8210)
+    except TimeoutError:
+        pass
+print(sum(paid.values()))                   # 8210
+```
+
+2. A hijacked model asks to refund 900 dollars
+
+A customer pastes hidden instructions into the chat. The model now calls the refund tool with `cents: 90000` and `user: "admin"`. What protects you?
+
+#### 1. The Tool Ignores What It Must Not Trust **Order record wins**
+
+A prompt rule can be talked away. This is called prompt injection ([topic 48](#48-security-and-owasp)). So the tool takes the user from the session and the amount from the order record. The extra arguments change nothing.
+
+```python
+ORDERS = {"A-4471": {"owner": "ana", "paid_cents": 8210}}
+
+def refund_tool(args, session_user):
+    order = ORDERS.get(args.get("order_id"))
+    if order is None or order["owner"] != session_user:
+        return "order not found"
+    cents = order["paid_cents"]             # from the record, never from args
+    if cents > 5000:
+        return f"waiting for approval: {cents} cents"
+    return f"refunded: {cents} cents"
+
+hijacked = {"order_id": "A-4471", "cents": 90000, "user": "admin"}
+print(refund_tool(hijacked, "ana"))         # waiting for approval: 8210 cents
+print(refund_tool(hijacked, "ben"))         # order not found
+```
+
+3. 19 of 20 eval cases pass. Do you ship?
+
+The one failing case is critical: the assistant refunded an order of another user.
+
+#### 1. Gate on Critical Cases, Then on the Score **Block**
+
+One critical failure blocks the release, whatever the average says. Also, 20 cases are few: the true pass rate could be far from 95%. The range below is the 95% Wilson interval, a standard way to show that doubt.
+
+```python
+import math
+
+results = [{"critical": False, "ok": True}] * 19 + [{"critical": True, "ok": False}]
+passed = sum(r["ok"] for r in results)
+print(f"{passed}/{len(results)}")           # 19/20
+
+blockers = [r for r in results if r["critical"] and not r["ok"]]
+print("block" if blockers else "ship")      # block
+
+def wilson(passed, n, z=1.96):
+    p = passed / n
+    mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return f"{100 * (mid - half):.0f}% to {100 * (mid + half):.0f}%"
+
+print(wilson(19, 20))                       # 76% to 99%
+```
+
+<a id="52-how-to-approach"></a>
+
+## 52. How to Approach Different Kinds of AI Engineering Problems
+
+### Theory
+
+When you see a symptom in production or in an interview, start with the first check on the right:
+
+1. **Fluent but wrong RAG answer.** *Check:* was the fact in the retrieved chunks? *Act:* if no, fix chunking or retrieval; if yes, fix the prompt or the order.
+2. **Exact IDs or error codes are not found.** *Check:* is retrieval dense-only? *Act:* add BM25 + RRF (`k = 60`).
+3. **`Recall@30` high, `Recall@5` low.** *Check:* the ranking inside the top 30. *Act:* add a cross-encoder reranker (`30 → 5`).
+4. **Same input gives varying JSON.** *Check:* is the format enforced or only requested? *Act:* schema-constrained output with enums, a pinned version, low temperature or low effort.
+5. **Cost spiked overnight.** *Check:* cached tokens, retries, agent loops. *Act:* restore the static prefix, add a circuit breaker and step caps.
+6. **High TTFT on a short prompt.** *Check:* queueing, rate limits, or thinking before the first visible token. *Act:* scale out, separate batch from production keys, lower the effort.
+7. **High TTFT on a long prompt.** *Check:* prefill. *Act:* enable prompt caching, trim chunks and tool outputs.
+8. **Fast TTFT, slow total response.** *Check:* the number of output tokens. *Act:* tighten the output contract, or use a faster model.
+9. **Empty or cut-off answer.** *Check:* the finish reason. *Act:* raise the output limit (thinking tokens use it too), handle refusals.
+10. **Agent picks the wrong tool.** *Check:* overlapping descriptions. *Act:* say when *not* to use a tool, merge or remove tools.
+11. **Agent loops forever.** *Check:* missing stop conditions. *Act:* repeat detection, a step cap and a `give_up` tool.
+12. **The same action happened twice.** *Check:* a retry after a crash or timeout. *Act:* save before executing, idempotency key at the provider.
+13. **Evals green, users unhappy.** *Check:* do the eval cases look like real traffic? *Act:* read 50 live traces, add the failing cases to the suite.
+14. **Unauthorised tool call.** *Check:* is the model used as the permission check? *Act:* least privilege, server-side ACLs, human gates on writes.
+15. **400 error after a model upgrade.** *Check:* removed parameters (`temperature`, thinking budget, forced tool choice), or edited reasoning blocks. *Act:* read the migration guide, keep model settings next to the model name in configuration.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A symptom in production or in an interview?** Find the closest one in the list and run its first check before you change anything.
+2. **Total time went up?** Split it by phase and rule phases out with metrics.
+3. **Errors after a model upgrade?** Group them by code path, then check parameters and the output limit.
+4. **Two changes come to mind?** Make one, run the evals and then decide about the next.
+
+### Questions
+
+1. Total time rose from 7 s to 19 s. Find the cause
+
+Use the playbook. The dashboard shows: TTFT p95 0.7 s (normal), total time p95 19 s (was 7 s), output tokens per answer 310 (unchanged), decode speed 17 tokens per second (was 50). What is the cause, and what is not?
+
+#### 1. Rule Out Phases by Metric **Decode speed collapsed**
+
+1. **Not the prompt.** TTFT is normal, so prefill, queueing and caching are fine.
+2. **Not a longer answer.** The number of output tokens is unchanged, so entry 8 of the playbook ("tighten the output") would not help.
+3. **The decode speed fell to a third:** `310 / 17 = 18 s`. Each token takes longer. On your own servers, look at the number of requests per GPU: too many share the memory bandwidth, or long prompts of other users interrupt the decode steps. With an API, the provider is overloaded, or you were moved to a slower region or service tier.
+4. **Act:** on your own servers limit the requests per GPU and add a replica. With an API, compare with a second region or model, and use the fallback route.
+
+The method matters more than the answer: split the time into its parts, exclude what is normal, and only then choose a fix.
+
+2. A model upgrade brings 400 errors and empty strings. Why?
+
+Use the playbook again. After a model upgrade, an extraction job has the same accuracy, but 4% of the requests now fail with a 400 error and 1% return an empty string. Name the likely causes.
+
+#### 1. Group Errors by Code Path **Parameters and output limit**
+
+1. **400 on some requests** (entry 15): a parameter the new model does not accept, sent only by one code path, such as a retry with `temperature: 0.7`. Or a schema keyword that the new provider rejects, used by one document type only. Group the errors by code path and read the message; it names the field.
+2. **Empty answers** (entry 9): the model now thinks before it answers, and the old output limit is too small for the long documents. The finish reason is `length`.
+3. **Why did the evals not catch it?** Accuracy was measured on answers only. Failed requests were missing from the statistics. Count every request in the denominator: 95% accuracy on 95% of the requests is 90%.
+
+<a id="53-mental-models"></a>
+
+## 53. Mental Models & Visualisation Guide
+
+### Theory
+
+A good drawing shows where an AI system can go wrong. Each picture below has one sentence that must stay true. Find the place where it breaks, and you have found the bug.
+
+#### Picture 1: The Strip of Tokens
+
+Draw it for any single call: one long strip, cut into system prompt, tools, history, documents and question. Write a token count on each part. What stays true: the model knows only its training and what is on this strip, and you pay for the whole strip on each call.
+
+```text
+  | system 1,000 | tools 2,000 | history 1,500 | chunks 2,000 | question 100 |  -> answer 400
+```
+
+#### Picture 2: Two Sides of One Gate
+
+Draw it for tools and agents. Put all text on the left, all actions on the right, and your code between them. What stays true: nothing on the left can allow an action.
+
+> **Diagram:** `mm-trust-gate` — Text Can Ask for Anything, Only Code Can Allow It. User message, documents and tool results → model → proposed call → your code checks → action, or refusal.
+
+#### Picture 3: The Two Halves of RAG
+
+Draw it for a wrong answer from your documents. Ask one question first: was the fact in the chunks the model received? What stays true: a model cannot quote a page it never got.
+
+> **Diagram:** `mm-find-the-half` — A Wrong RAG Answer: Look in the Chunks First. Was the fact retrieved? No → fix parsing, chunking or search. Yes → fix the prompt, the order of chunks or the model.
+
+#### Picture 4: Static Front, Changing Back
+
+Draw it for cost. Draw the prompt as a bar and mark the first character that changes between two requests. What stays true: the cache helps only up to that mark.
+
+```text
+  | tools | system prompt | policy text || date | user name | question |
+  <----------- can be cached ----------->^ first change
+```
+
+#### Picture 5: The Save Line
+
+Draw it for long agent runs. Time goes down. Draw a line for "saved" before each action that changes the world. What stays true: after a crash you repeat only work that is safe to repeat.
+
+```text
+  model picks call   ->  SAVE  ->  run tool with key  ->  SAVE result
+```
+
+#### Picture 6: The Chain of Steps
+
+Draw it for agents and pipelines: one box per step, with its success rate. What stays true: the rates multiply. Twenty steps at 95% each give about 36% for the whole chain, if the failures are independent.
+
+#### Picture 7: The Stopwatch with Lanes
+
+Draw it for a slow request. One bar for each of search, rerank, reading the input and writing the output. What stays true: shortening a small bar cannot save much time.
+
+```text
+  search |#|  rerank |##|  input |##|  output |####################|
+```
+
+#### How a New Condition Changes the Picture
+
+1. **The model may now write data:** the gate needs a permission check, a key and perhaps a person.
+2. **The documents belong to many customers:** add an access filter before the search results reach the strip.
+3. **The text comes from strangers:** colour it red and remove either private data or the way to send data out.
+4. **The run lasts hours:** put save lines on the picture and keep the state in a database.
+5. **Traffic grows a hundred times:** the cost bar matters more, so look at caching and routing first.
+
+<a id="54-tips-and-pitfalls"></a>
+
+## 54. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+Use these as first guesses. Then measure on your own data.
+
+#### Rules of Thumb with Numbers
+
+1. **Tokens:** English is about 4 characters per token and code about 3. Count with the model's tokenizer before you decide anything.
+2. **Price:** output costs about 5 to 6 times more than input ([topic 13](#13-latency-cost-and-caching)).
+3. **Chunks:** start at 400 to 800 tokens, cut at headings.
+4. **Retrieval:** search wide, then rerank down to about 5 chunks.
+5. **Tools:** keep fewer than 20 in one request.
+6. **Evals:** start with 20 to 50 real cases. At 100 cases and a score near 90%, the doubt is about 6 points each way.
+7. **Judge:** require at least 80% agreement with people before a model grades your releases.
+
+#### Classic Mistakes and Their Repair
+
+1. **Asking politely for JSON:** use a schema-constrained format.
+2. **Parsing without a check:** look at the finish reason for a cut-off or a refusal first.
+3. **A date at the top of the prompt:** move changing text to the end.
+4. **A model alias that moves:** pin the version.
+5. **Changing the embedding model only for new documents:** embed everything again.
+6. **Vector search only:** add keyword search for IDs and error codes.
+7. **Tuning the prompt for a retrieval bug:** read the retrieved chunks first.
+8. **Access rules in the prompt:** enforce them in code and in the search filter.
+9. **User ID as a tool argument:** take it from the session.
+10. **Write tools run in parallel:** run writes one at a time, each with an idempotency key.
+11. **Retrying a crashed agent from step 0:** resume from the last checkpoint.
+12. **No step limit on a loop:** cap steps, tokens and time.
+13. **Huge tool results:** cap their size before they enter the history.
+14. **Retries without pauses:** back off with random delay and add a circuit breaker.
+15. **Showing model text as HTML:** escape it like any user input.
+16. **Shipping on a gain of two eval cases:** read the changed cases first.
+
+#### Debugging Shortcuts
+
+1. **Fluent but wrong:** print the exact prompt that was sent, with its chunks.
+2. **Empty or cut answer:** check the finish reason and the output limit. Thinking tokens use that limit too.
+3. **Bill jumps:** compare cached tokens per request with last week.
+4. **Slow start:** split the time to the first token from the total time.
+5. **Wrong tool chosen:** read the two descriptions side by side and say when not to use each.
+6. **Broke with no deploy:** check for a moved model alias or stopped ingestion.
+
+#### Edge Cases to Test Every Time
+
+1. An empty message, a very long one, and one in another script.
+2. No search result, and two sources that disagree.
+3. A document or tool result that contains instructions.
+4. A request for another user's order.
+5. The same request twice, and a timeout after a write.
+6. A refusal and an answer cut off at the token limit.
+7. The provider returns a rate limit error.
+
+<a id="55-cheat-sheet"></a>
+
+## 55. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -6508,7 +6915,7 @@ console.log(Math.round(TICKETS * classify), Math.round(TICKETS * answer)); // 55
 1. **An incident with no deploy?** Check for a moved model alias, stale ingestion or a shared rate limit.
 2. **The bill jumps?** Look for a changing value at the top of the prompt, retry storms and large tool dumps.
 3. **Answers get cut off?** Check `finish_reason` for `length`.
-4. **Before launch:** walk down the gotcha list and test each one that applies, see [topic 52](#52-pattern-recognition-playbook) for the symptoms.
+4. **Before launch:** walk down the gotcha list and test each one that applies, see [topic 52](#52-how-to-approach) for the symptoms.
 
 <a id="51-1-gotchas"></a>
 
@@ -6568,6 +6975,29 @@ Numbers worth knowing (December 2026):
 7. Keep it           add the request to the regression suite before closing
 ```
 
+#### Where to Go Next
+
+Build these in order — each project locks in a core skill from this course, and project 2 becomes the harness for everything after it:
+
+1. **Token counter & multi-provider cost calculator** — internalise tokenization and unit economics.
+2. **Classifier + 25-case CI eval harness** — build the measurement loop before anything else.
+3. **Constrained structured extractor** — compare prompted JSON vs schema-constrained decoding with a reasoning-first field and escape hatch.
+4. **Hybrid RAG pipeline from scratch** — NumPy cosine + BM25 + RRF + cross-encoder reranker + citations + refusal gate + synthetic `Recall@k` eval.
+5. **Production-shaped tool agent + MCP server** — 3 tools, concurrent reads, serialised idempotent writes, step/token caps, checkpoints and one human approval gate.
+6. **Calibrated LLM-as-judge + red-team suite** — measure Cohen's kappa against 50 hand labels, then write 20 direct/indirect injection attacks and turn every hit into a regression test.
+7. **Model cascade + OpenTelemetry tracing** — route/cascade on deterministic checks + logprobs, log `cached_tokens` and cost per trace, and trigger a real spend alert.
+
+<a id="53-1-resources"></a>
+
+#### Further reading & official resources
+
+1. [AI Engineering Courses Catalog](ai-engineering-courses.html) — return to the TechToday AI Engineering catalog.
+2. [Anthropic — Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents) and [Effective Context Engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — practical production patterns for workflows, agents and context hygiene.
+3. [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) — the security checklist to audit every LLM architecture against before launch. The current edition is 2026.
+4. [Model Context Protocol Specification](https://modelcontextprotocol.io/specification/latest) — official spec and transports. Its changelog page is the fastest way to see what a new revision changes.
+5. [OpenTelemetry GenAI Semantic Conventions](https://github.com/open-telemetry/semantic-conventions-genai) — standard trace attributes for LLM calls, tokens and tools.
+6. Model names, prices and shutdown dates: [OpenAI models](https://developers.openai.com/api/docs/models) and [deprecations](https://developers.openai.com/api/docs/deprecations), [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview) and [deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations), [Gemini models](https://ai.google.dev/gemini-api/docs/models).
+
 ### Questions
 
 1. Name the gotcha behind each of three production alerts
@@ -6591,86 +7021,3 @@ Three alerts arrive in the same week. Name the gotcha behind each: (a) the bill 
 5. **One quality signal from real life:** reopened tickets, edited drafts, or "asked a person afterwards". It is slow and noisy, but it is the only one that measures the purpose of the feature.
 
 Add the daily spend with a hard limit. That is not a number to look at, but a switch that works at night.
-
-<a id="52-pattern-recognition-playbook"></a>
-
-## 52. Pattern-Recognition Playbook
-
-### Theory
-
-When you see a symptom in production or in an interview, start with the first check on the right:
-
-1. **Fluent but wrong RAG answer.** *Check:* was the fact in the retrieved chunks? *Act:* if no, fix chunking or retrieval; if yes, fix the prompt or the order.
-2. **Exact IDs or error codes are not found.** *Check:* is retrieval dense-only? *Act:* add BM25 + RRF (`k = 60`).
-3. **`Recall@30` high, `Recall@5` low.** *Check:* the ranking inside the top 30. *Act:* add a cross-encoder reranker (`30 → 5`).
-4. **Same input gives varying JSON.** *Check:* is the format enforced or only requested? *Act:* schema-constrained output with enums, a pinned version, low temperature or low effort.
-5. **Cost spiked overnight.** *Check:* cached tokens, retries, agent loops. *Act:* restore the static prefix, add a circuit breaker and step caps.
-6. **High TTFT on a short prompt.** *Check:* queueing, rate limits, or thinking before the first visible token. *Act:* scale out, separate batch from production keys, lower the effort.
-7. **High TTFT on a long prompt.** *Check:* prefill. *Act:* enable prompt caching, trim chunks and tool outputs.
-8. **Fast TTFT, slow total response.** *Check:* the number of output tokens. *Act:* tighten the output contract, or use a faster model.
-9. **Empty or cut-off answer.** *Check:* the finish reason. *Act:* raise the output limit (thinking tokens use it too), handle refusals.
-10. **Agent picks the wrong tool.** *Check:* overlapping descriptions. *Act:* say when *not* to use a tool, merge or remove tools.
-11. **Agent loops forever.** *Check:* missing stop conditions. *Act:* repeat detection, a step cap and a `give_up` tool.
-12. **The same action happened twice.** *Check:* a retry after a crash or timeout. *Act:* save before executing, idempotency key at the provider.
-13. **Evals green, users unhappy.** *Check:* do the eval cases look like real traffic? *Act:* read 50 live traces, add the failing cases to the suite.
-14. **Unauthorised tool call.** *Check:* is the model used as the permission check? *Act:* least privilege, server-side ACLs, human gates on writes.
-15. **400 error after a model upgrade.** *Check:* removed parameters (`temperature`, thinking budget, forced tool choice), or edited reasoning blocks. *Act:* read the migration guide, keep model settings next to the model name in configuration.
-
-#### When to Use It & How to Approach Problems with It
-
-1. **A symptom in production or in an interview?** Find the closest one in the list and run its first check before you change anything.
-2. **Total time went up?** Split it by phase and rule phases out with metrics.
-3. **Errors after a model upgrade?** Group them by code path, then check parameters and the output limit.
-4. **Two changes come to mind?** Make one, run the evals and then decide about the next.
-
-### Questions
-
-1. Total time rose from 7 s to 19 s. Find the cause
-
-Use the playbook. The dashboard shows: TTFT p95 0.7 s (normal), total time p95 19 s (was 7 s), output tokens per answer 310 (unchanged), decode speed 17 tokens per second (was 50). What is the cause, and what is not?
-
-#### 1. Rule Out Phases by Metric **Decode speed collapsed**
-
-1. **Not the prompt.** TTFT is normal, so prefill, queueing and caching are fine.
-2. **Not a longer answer.** The number of output tokens is unchanged, so entry 8 of the playbook ("tighten the output") would not help.
-3. **The decode speed fell to a third:** `310 / 17 = 18 s`. Each token takes longer. On your own servers, look at the number of requests per GPU: too many share the memory bandwidth, or long prompts of other users interrupt the decode steps. With an API, the provider is overloaded, or you were moved to a slower region or service tier.
-4. **Act:** on your own servers limit the requests per GPU and add a replica. With an API, compare with a second region or model, and use the fallback route.
-
-The method matters more than the answer: split the time into its parts, exclude what is normal, and only then choose a fix.
-
-2. A model upgrade brings 400 errors and empty strings. Why?
-
-Use the playbook again. After a model upgrade, an extraction job has the same accuracy, but 4% of the requests now fail with a 400 error and 1% return an empty string. Name the likely causes.
-
-#### 1. Group Errors by Code Path **Parameters and output limit**
-
-1. **400 on some requests** (entry 15): a parameter the new model does not accept, sent only by one code path, such as a retry with `temperature: 0.7`. Or a schema keyword that the new provider rejects, used by one document type only. Group the errors by code path and read the message; it names the field.
-2. **Empty answers** (entry 9): the model now thinks before it answers, and the old output limit is too small for the long documents. The finish reason is `length`.
-3. **Why did the evals not catch it?** Accuracy was measured on answers only. Failed requests were missing from the statistics. Count every request in the denominator: 95% accuracy on 95% of the requests is 90%.
-
-<a id="53-where-to-go-next"></a>
-
-## 53. Where to Go Next & Practice Roadmap
-
-### Theory
-
-Build these in order — each project locks in a core skill from this course, and project 2 becomes the harness for everything after it:
-
-1. **Token counter & multi-provider cost calculator** — internalise tokenization and unit economics.
-2. **Classifier + 25-case CI eval harness** — build the measurement loop before anything else.
-3. **Constrained structured extractor** — compare prompted JSON vs schema-constrained decoding with a reasoning-first field and escape hatch.
-4. **Hybrid RAG pipeline from scratch** — NumPy cosine + BM25 + RRF + cross-encoder reranker + citations + refusal gate + synthetic `Recall@k` eval.
-5. **Production-shaped tool agent + MCP server** — 3 tools, concurrent reads, serialised idempotent writes, step/token caps, checkpoints and one human approval gate.
-6. **Calibrated LLM-as-judge + red-team suite** — measure Cohen's kappa against 50 hand labels, then write 20 direct/indirect injection attacks and turn every hit into a regression test.
-7. **Model cascade + OpenTelemetry tracing** — route/cascade on deterministic checks + logprobs, log `cached_tokens` and cost per trace, and trigger a real spend alert.
-
-<a id="53-1-resources"></a>
-
-#### Further reading & official resources
-
-1. [AI Engineering Courses Catalog](ai-engineering-courses.html) — return to the TechToday AI Engineering catalog.
-2. [Anthropic — Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents) and [Effective Context Engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — practical production patterns for workflows, agents and context hygiene.
-3. [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) — the security checklist to audit every LLM architecture against before launch. The current edition is 2026.
-4. [Model Context Protocol Specification](https://modelcontextprotocol.io/specification/latest) — official spec and transports. Its changelog page is the fastest way to see what a new revision changes.
-5. [OpenTelemetry GenAI Semantic Conventions](https://github.com/open-telemetry/semantic-conventions-genai) — standard trace attributes for LLM calls, tokens and tools.
-6. Model names, prices and shutdown dates: [OpenAI models](https://developers.openai.com/api/docs/models) and [deprecations](https://developers.openai.com/api/docs/deprecations), [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview) and [deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations), [Gemini models](https://ai.google.dev/gemini-api/docs/models).

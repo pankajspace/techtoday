@@ -2410,4 +2410,40 @@ VIZ["test-run-mock"] = {
         return f;
     },
 };
+
+/* ---- Case study: the live book search ---- */
+VIZ["case-book-search"] = {
+    title: "Live search: typing, cancel, cache and timeout",
+    legend: [["lg-act", "working now"], ["lg-done", "saved or shown"], ["lg-out", "cancelled or failed"], ["lg-cmp", "waiting"]],
+    build() {
+        const i = (text, cls = "") => ({ text, cls });
+        const f = [];
+        const step = (box, timer, request, cache, screen, note) =>
+            f.push({
+                stage: panesHTML([
+                    { title: "Search box", items: box ? [i(box)] : [], empty: "empty" },
+                    { title: "Timer", items: timer, empty: "off" },
+                    { title: "Request", items: request, empty: "none" },
+                    { title: "Cache", items: cache, empty: "empty" },
+                    { title: "Screen", items: screen, empty: "nothing" },
+                ]),
+                note,
+            });
+        const du = i("du", "is-done"), dune = i("dune", "is-done");
+        const list = i("dune book", "is-done");
+        step("du", [i("waits for a pause", "is-cmp")], [], [], [], "The user types <code>du</code>. Nothing is sent yet. A timer starts.");
+        step("du", [], [i("du: running", "is-act")], [], [], "The user pauses, so the timer ends and the request for <code>du</code> starts.");
+        step("dune", [i("waits for a pause", "is-cmp")], [i("du: aborted", "is-out")], [], [], "The user types on. <code>controller.abort()</code> stops <code>du</code> at once, and the timer starts again.");
+        step("dune", [], [i("dune: running", "is-act")], [], [], "After the next pause, <code>dune</code> is sent. Only this answer can reach the screen.");
+        step("dune", [], [i("dune: 200 OK", "is-done")], [dune], [list], "The answer is good. It goes into the <code>Map</code> and onto the screen.");
+        step("dune", [i("waits for a pause", "is-cmp")], [], [dune], [list], "The same text is searched again, for example after a typo and a correction.");
+        step("dune", [], [], [dune], [list], "The <code>Map</code> has <code>dune</code>. The saved list is used, with <b>no request</b>.");
+        step("bad", [], [i("bad: 500", "is-out")], [dune], [i("Request failed with 500", "is-out")], "A broken query gets status 500. The <code>res.ok</code> check throws, and the cache does not change.");
+        step("slow", [], [i("slow: running", "is-act")], [dune], [i("Request failed with 500", "is-out")], "The next query is slow. The request carries a time limit in its signal.");
+        step("slow", [], [i("slow: TimeoutError", "is-out")], [dune], [i("too slow, try again", "is-out")], "The limit passes. The signal aborts the request, and the user gets a message.");
+        step("", [], [], [dune], [], "The user clears the box. The timer and any request are stopped, and the list is emptied.");
+        step("dune", [], [], [dune], [list], "<b>Conclusion.</b> Each key cancels old work. Only good answers are saved, so <code>dune</code> comes back at once.");
+        return f;
+    },
+};
 });

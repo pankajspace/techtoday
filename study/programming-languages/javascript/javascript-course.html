@@ -81,9 +81,11 @@
                     <li><a href="#41-nodejs-essentials">Node.js Essentials</a></li>
                     <li><a href="#42-tooling-testing-debugging">Tooling, Testing &amp; Debugging</a></li>
                     <li><a href="#43-performance-patterns">Performance Patterns &amp; Pitfalls</a></li>
-                    <li><a href="#44-cheat-sheet">JavaScript Cheat Sheet</a></li>
-                    <li><a href="#45-decision-playbook">Pattern-Recognition &amp; Decision Playbook</a></li>
-                    <li><a href="#46-where-to-go-next">Where to Go Next</a></li>
+                    <li><a href="#44-case-study">Case Study: The Live Book Search</a></li>
+                    <li><a href="#45-how-to-approach">How to Approach Different Kinds of JavaScript Problems</a></li>
+                    <li><a href="#46-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#47-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#48-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -97,7 +99,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 16 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 30 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 32 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2404,7 +2406,7 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {&quot;a&quot
             <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
             <div class="level-divider level-advanced" id="advanced">
-                <div class="level-divider-badge">Level 2 &middot; Topics 17&ndash;46</div>
+                <div class="level-divider-badge">Level 2 &middot; Topics 17&ndash;48</div>
                 <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                 <p class="level-divider-desc">Everything beneath the surface: engine execution contexts, closures, <code>this</code>, prototypes, <code>Proxy</code> &amp; <code>Reflect</code>, generators, the event loop, Web Workers, garbage collection, Node.js internals, testing, and production performance.</p>
             </div>
@@ -6228,66 +6230,283 @@ console.log(Object.fromEntries(items.map((x) =&gt; [x.id, x.n])));   // { a: 1, 
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 44 -->
-            <section class="topic-section is-collapsed" id="sec-44-cheat-sheet" data-topic="44-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-cheat-sheet">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">44</span>
-                        <h2 id="44-cheat-sheet" class="topic-title">JavaScript Cheat Sheet<a class="headerlink" href="#44-cheat-sheet" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                </div>
-                <div class="topic-content" id="content-44-cheat-sheet">
-                    <div class="part-section is-collapsed" id="44-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-cheat-sheet-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#44-cheat-sheet-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                        </div>
-                        <div class="part-body" id="body-44-cheat-sheet-theory">
-<p>A one-screen reference for the rules you reach for every week:</p>
-
+            <!-- ====== 44: Case Study: The Live Book Search ====== -->
+<section class="topic-section is-collapsed" id="sec-44-case-study" data-topic="44-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-case-study">
+<div class="topic-header-main"><span class="topic-badge">44</span><h2 id="44-case-study" class="topic-title">Case Study: The Live Book Search<a class="headerlink" href="#44-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-44-case-study">
+<div class="part-section is-collapsed" id="44-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#44-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-44-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">List matches the box</code></li>
+<li><b>Requests</b> <code class="big-o o-great">1 per typing pause</code></li>
+<li><b>Repeat query</b> <code class="big-o o-good">0 requests</code></li>
+<li><b>Topics used</b> <code class="big-o o-ok">11, 15, 36, 43</code></li>
+</ul>
+<p>A shop has a search box. The list under it changes while the customer types. It looks like a ten-line job. But typing is fast, the network is slow, and answers can fail or arrive in the wrong order. The question at each step is: <strong>what if the user types again right now?</strong></p>
+<h4 id="44-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#44-case-study-requirements" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-    <li><strong>Declarations:</strong> <code>const</code> by default; <code>let</code> when reassigning; never <code>var</code>. Both <code>const</code> and <code>let</code> are block-scoped with a TDZ.</li>
-    <li><strong>Types &amp; Checks:</strong> 7 primitives (<code>string</code>, <code>number</code>, <code>bigint</code>, <code>boolean</code>, <code>undefined</code>, <code>symbol</code>, <code>null</code>) + <code>object</code>. Check <code>x === null</code>, <code>Array.isArray(x)</code>, <code>Number.isNaN(x)</code>, and <code>Object.hasOwn(obj, key)</code>.</li>
-    <li><strong>Equality &amp; Coercion:</strong> Always use <code>===</code> (except <code>x == null</code> to match <code>null | undefined</code>). <code>Object.is(NaN, NaN)</code> is <code>true</code> and <code>Object.is(+0, -0)</code> is <code>false</code>. Only 8 falsy values: <code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>&quot;&quot;</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>.</li>
-    <li><strong>Safe Operators:</strong> <code>a ?? b</code> (fallback only on <code>null</code>/<code>undefined</code>); <code>obj?.a?.b</code> (safe optional chain); <code>a ||= b</code> / <code>a ??= b</code> (logical assignment).</li>
-    <li><strong>Non-Mutating Arrays:</strong> <code>.map()</code>, <code>.filter()</code>, <code>.reduce()</code>, <code>.flatMap()</code>, <code>.find()</code>, <code>.some()</code>, <code>.every()</code>, <code>.toSorted((a, b) =&gt; a - b)</code>, <code>.toReversed()</code>, <code>.toSpliced()</code>, <code>.with(i, v)</code>, <code>Object.groupBy(arr, fn)</code>.</li>
-    <li><strong><code>this</code> Precedence:</strong> Arrow function (lexical <code>this</code>) → <code>new</code> → <code>call</code>/<code>apply</code>/<code>bind</code> → <code>obj.fn()</code> → default (<code>undefined</code> in strict mode).</li>
-    <li><strong>Copying:</strong> Shallow: <code>{ ...obj }</code>, <code>[...arr]</code>. Deep: <code>structuredClone(obj)</code>.</li>
-    <li><strong>Event Loop Order:</strong> Synchronous Call Stack → <strong>all</strong> Microtasks (<code>Promise.then</code>, <code>await</code> resume, <code>queueMicrotask</code>) → next Macrotask (<code>setTimeout</code>, I/O, UI events) + Render.</li>
-    <li><strong>Promise Combinators:</strong> <code>Promise.all</code> (all succeed, fail-fast), <code>Promise.allSettled</code> (wait for all statuses), <code>Promise.race</code> (first settled), <code>Promise.any</code> (first fulfilled), <code>Promise.withResolvers()</code> (external resolve/reject).</li>
-    <li><strong>Cancellation &amp; Streams:</strong> <code>new AbortController()</code>, <code>AbortSignal.timeout(ms)</code>, <code>for await (const chunk of stream)</code>.</li>
-    <li><strong>Collections:</strong> <code>Map</code> (dynamic key-value), <code>Set</code> (unique values + <code>.union</code>/<code>.intersection</code>/<code>.difference</code>), <code>WeakMap</code> (object metadata without leaks).</li>
-    <li><strong>Modules:</strong> Static <code>import { a } from &quot;./mod.js&quot;</code> / <code>export function a() {}</code>; lazy <code>await import(&quot;./heavy.js&quot;)</code>.</li>
-    <li><strong>Lazy Iterators (ES2025):</strong> <code>iterator.filter(fn).map(fn).take(n).toArray()</code> works on generators, <code>map.entries()</code> and <code>set.values()</code>.</li>
-    <li><strong>Newest Additions:</strong> <code>RegExp.escape(text)</code>, <code>Promise.try(fn)</code> (ES2025); <code>map.getOrInsert(key, value)</code>, <code>Error.isError(x)</code> (ES2026); <code>Temporal</code> and <code>using</code> (ES2027).</li>
+<li>Send a request only after the user pauses, not for every key.</li>
+<li>The list always belongs to the text in the box.</li>
+<li>A query that was answered before asks the server no second time.</li>
+<li>A slow or broken server gives a message. The next try still works.</li>
+<li>Book titles appear as text, never as HTML.</li>
 </ol>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 45 -->
-            <section class="topic-section is-collapsed" id="sec-45-decision-playbook" data-topic="45-decision-playbook">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-45-decision-playbook">
+<div class="cs-diagram" data-cs-diagram="case-search-path"></div>
+<h4 id="44-case-study-step-1-one-safe-request" class="theory-subheading">Step 1: One Safe Request<a class="headerlink" href="#44-case-study-step-1-one-safe-request" title="Permanent link">#</a></h4>
+<p>Start with a single request, before any typing. <code>URL</code> escapes the user's text, and <code>res.ok</code> turns a bad status into an error (<a href="#15-fetch-and-json">topic 15</a>). The function takes <code>fetch</code> as a parameter, so a test can pass in a fake one.</p>
+<pre><code data-lang="javascript">
+class HttpError extends Error {
+  constructor(status) {
+    super(`Request failed with ${status}`);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
+async function getBooks(query, { fetchFn = fetch, signal } = {}) {
+  const url = new URL("https://shop.example.com/books");
+  url.searchParams.set("q", query);
+  const res = await fetchFn(url, { signal });
+  if (!res.ok) throw new HttpError(res.status);        // a 500 does not reject on its own
+  return res.json();
+}
+
+const ok = async (url) =&gt; {
+  console.log(url.search);
+  return new Response('["Tea &amp; Cake"]');
+};
+const broken = async () =&gt; new Response("oops", { status: 500 });
+
+console.log(await getBooks("tea &amp; cake", { fetchFn: ok }));
+// ?q=tea+%26+cake
+// [ 'Tea &amp; Cake' ]
+console.log(await getBooks("tea", { fetchFn: broken }).catch((e) =&gt; e.message));
+// Request failed with 500
+</code></pre>
+<h4 id="44-case-study-step-2-wait-for-a-pause" class="theory-subheading">Step 2: Wait for a Pause<a class="headerlink" href="#44-case-study-step-2-wait-for-a-pause" title="Permanent link">#</a></h4>
+<p><strong>Debounce</strong> means: restart a timer on every event, and run only when the timer is allowed to end (<a href="#43-performance-patterns">topic 43</a>). Four keys, five milliseconds apart, give one search.</p>
+<pre><code data-lang="javascript">
+function debounce(fn, ms) {
+  let timer;
+  return (...args) =&gt; {
+    clearTimeout(timer);
+    timer = setTimeout(() =&gt; fn(...args), ms);
+  };
+}
+
+const search = debounce((q) =&gt; console.log("search:", q), 30);
+["d", "du", "dun", "dune"].forEach((text, i) =&gt; setTimeout(() =&gt; search(text), i * 5));
+// search: dune
+</code></pre>
+<h4 id="44-case-study-step-3-cancel-old-work-and-remember-answers" class="theory-subheading">Step 3: Cancel Old Work and Remember Answers<a class="headerlink" href="#44-case-study-step-3-cancel-old-work-and-remember-answers" title="Permanent link">#</a></h4>
+<p>Now join the parts. Every key stops the timer and aborts the running request with an <code>AbortController</code> (<a href="#36-concurrency-and-cancellation">topic 36</a>). A <code>Map</code> keeps the answers by query (<a href="#26-map-set-weak-collections">topic 26</a>). A time limit comes from <code>AbortSignal.timeout</code>. The waits here are short so that the script ends quickly. In a shop, use about 300 ms for the pause and a few seconds for the limit.</p>
+<pre><code data-lang="javascript">
+// A fake server: each query has its own delay and status
+const delays = { du: 60, dune: 10, slow: 500, bad: 10 };
+let requests = 0;
+const fetchFn = (url, { signal }) =&gt; new Promise((resolve, reject) =&gt; {
+  const q = url.searchParams.get("q");
+  requests++;
+  const timer = setTimeout(() =&gt; resolve(new Response(JSON.stringify([`${q} book`]), { status: q === "bad" ? 500 : 200 })), delays[q]);
+  signal.addEventListener("abort", () =&gt; { clearTimeout(timer); reject(signal.reason); });
+});
+
+function createSearch({ show, wait = 20, limit = 100 }) {
+  const cache = new Map();                                   // query -&gt; books
+  let timer, controller;
+
+  async function run(query) {
+    if (cache.has(query)) return show(query, cache.get(query));
+    controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(limit)]);
+    try {
+      const url = new URL("https://shop.example.com/books");
+      url.searchParams.set("q", query);
+      const res = await fetchFn(url, { signal });
+      if (!res.ok) throw new Error(`Request failed with ${res.status}`);
+      const books = await res.json();
+      cache.set(query, books);                               // only good answers are saved
+      show(query, books);
+    } catch (err) {
+      if (err.name === "AbortError") return;                 // we cancelled it ourselves
+      show(query, err.name === "TimeoutError" ? "too slow, try again" : err.message);
+    }
+  }
+
+  return function type(text) {
+    clearTimeout(timer);
+    controller?.abort();                                     // the old answer is not wanted any more
+    const query = text.trim().toLowerCase();
+    if (!query) return show("", []);
+    timer = setTimeout(() =&gt; run(query), wait);
+  };
+}
+
+const sleep = (ms) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+const type = createSearch({ show: (q, result) =&gt; console.log(q || "(empty)", "-&gt;", result) });
+
+type("du");   await sleep(40);    // the request for "du" is now running
+type("dune"); await sleep(80);    // "du" is cancelled, "dune" answers
+// dune -&gt; [ 'dune book' ]
+type("dune"); await sleep(40);    // from the cache
+// dune -&gt; [ 'dune book' ]
+type("bad");  await sleep(60);
+// bad -&gt; Request failed with 500
+type("slow"); await sleep(160);
+// slow -&gt; too slow, try again
+type("   ");
+// (empty) -&gt; []
+console.log("requests:", requests);
+// requests: 4
+</code></pre>
+<div class="viz" data-viz="case-book-search"></div>
+<h4 id="44-case-study-step-4-show-the-result-safely" class="theory-subheading">Step 4: Show the Result Safely<a class="headerlink" href="#44-case-study-step-4-show-the-result-safely" title="Permanent link">#</a></h4>
+<p>In the browser, <code>show</code> builds list items with <code>textContent</code>, so a title such as <code>&lt;img onerror=...&gt;</code> stays plain text (<a href="#14-dom-and-events-basics">topic 14</a>).</p>
+<pre><code data-lang="javascript">
+// Browser code
+const list = document.querySelector("#results");
+
+function show(query, result) {
+  const lines = Array.isArray(result) ? result : [result];    // an error message is one line
+  list.replaceChildren(...lines.map((text) =&gt; {
+    const li = document.createElement("li");
+    li.textContent = text;
+    return li;
+  }));
+}
+
+document.querySelector("#search").addEventListener("input", (e) =&gt; type(e.target.value));
+</code></pre>
+<h4 id="44-case-study-what-happens-when-something-fails-half-way" class="theory-subheading">What Happens When Something Fails Half-Way?<a class="headerlink" href="#44-case-study-what-happens-when-something-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The user types while a request runs.</strong> It is aborted. The <code>catch</code> sees <code>AbortError</code> and stays silent.</li>
+<li><strong>The server is too slow.</strong> The signal aborts with <code>TimeoutError</code>. The user sees a message.</li>
+<li><strong>The server answers 500.</strong> <code>fetch</code> does not reject, so your <code>res.ok</code> check throws (<a href="#11-errors-and-exceptions">topic 11</a>).</li>
+<li><strong>The network is down.</strong> <code>fetch</code> rejects with a <code>TypeError</code>. The same <code>catch</code> shows its message.</li>
+<li><strong>After any failure.</strong> Nothing went into the cache, so typing the query again asks the server again.</li>
+</ol>
+<p>A real <code>fetch</code> also uses the signal while the body is being read. So an abort between the headers and <code>res.json()</code> still ends in the same <code>catch</code>.</p>
+<h4 id="44-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#44-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Input fires faster than you can answer?</strong> Debounce it.</li>
+<li><strong>A newer request makes the older one useless?</strong> Abort the older one. Do this for reads. Aborting a request that saves data does not undo it on the server.</li>
+<li><strong>The same question comes back often?</strong> Cache good answers only, and give the cache a size limit.</li>
+<li><strong>Something shows the wrong data now and then?</strong> Draw the requests on a timeline and look for answers in a different order.</li>
+<li><strong>Hard to test?</strong> Pass <code>fetch</code> and the delays in as parameters.</li>
+</ol>
+<div class="callout callout-key"><p>Treat every answer as possibly too old, too slow or broken. Decide what happens in each case before you write the happy path.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="44-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#44-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-44-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The cached answer is overwritten. Find the bug.</p>
+<p>The user types "teapot", then deletes back to "tea", which is already in the cache. The list first shows the results for "tea" and then jumps to "teapot". In this version the timer is left out: <code>run</code> is called at once.</p>
+<h4 id="44-case-study-q1-abort-just-before-fetch" class="theory-subheading">1. Abort Just Before fetch <span class="sol-complexity">Wrong: a cache hit skips it</span><a class="headerlink" href="#44-case-study-q1-abort-just-before-fetch" title="Permanent link">#</a></h4>
+<p>The function returns early for a cached query. The line with <code>abort()</code> is never reached, so the slow request stays alive and writes last.</p>
+<h4 id="44-case-study-q1-abort-before-anything-returns" class="theory-subheading">2. Abort Before Anything Returns <span class="sol-complexity">Correct</span><a class="headerlink" href="#44-case-study-q1-abort-before-anything-returns" title="Permanent link">#</a></h4>
+<p>A new query makes the old request useless, even when the new one needs no request. So cancel first. The script runs both orders.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+const sleep = (ms) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+const answer = (q, ms, signal) =&gt; new Promise((resolve, reject) =&gt; {
+  const timer = setTimeout(() =&gt; resolve(`results for ${q}`), ms);
+  signal.addEventListener("abort", () =&gt; { clearTimeout(timer); reject(signal.reason); });
+});
+
+async function demo(abortFirst) {
+  const cache = new Map([["tea", "results for tea"]]);
+  let controller, screen;
+  async function run(q) {
+    if (abortFirst) controller?.abort();
+    if (cache.has(q)) return (screen = cache.get(q));
+    if (!abortFirst) controller?.abort();                 // too late for a cached query
+    controller = new AbortController();
+    try { screen = await answer(q, 20, controller.signal); }
+    catch (err) { if (err.name !== "AbortError") throw err; }
+  }
+  run("teapot");                                          // slow request starts
+  run("tea");                                             // the user deletes "pot"
+  await sleep(50);
+  return screen;
+}
+
+console.log(await demo(false));   // results for teapot
+console.log(await demo(true));    // results for tea
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">Stop the cache from growing for ever</p>
+<p>A customer types thousands of different queries. Keep only the most recently used answers.</p>
+<h4 id="44-case-study-q2-delete-the-oldest-key-in-a-map" class="theory-subheading">1. Delete the Oldest Key in a Map <span class="sol-complexity">Least recently used</span><a class="headerlink" href="#44-case-study-q2-delete-the-oldest-key-in-a-map" title="Permanent link">#</a></h4>
+<p>A <code>Map</code> lists its keys in the order they were added. On every use, delete the key and add it again. Then the first key is always the one that was not used for the longest time.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+function createCache(max) {
+  const map = new Map();                       // a Map keeps the order of insertion
+  return {
+    get(key) {
+      if (!map.has(key)) return undefined;
+      const value = map.get(key);
+      map.delete(key);                         // move to the newest end
+      map.set(key, value);
+      return value;
+    },
+    set(key, value) {
+      map.delete(key);
+      map.set(key, value);
+      if (map.size &gt; max) map.delete(map.keys().next().value);   // the oldest key
+    },
+    keys: () =&gt; [...map.keys()],
+  };
+}
+
+const cache = createCache(2);
+cache.set("tea", 1);
+cache.set("jam", 2);
+cache.get("tea");                              // "tea" was used, so "jam" is now the oldest
+cache.set("pie", 3);
+console.log(cache.keys());                     // [ 'tea', 'pie' ]
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 45: How to Approach Different Kinds of JavaScript Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-45-how-to-approach" data-topic="45-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-45-how-to-approach">
                     <div class="topic-header-main">
                         <span class="topic-badge">45</span>
-                        <h2 id="45-decision-playbook" class="topic-title">Pattern-Recognition &amp; Decision Playbook<a class="headerlink" href="#45-decision-playbook" title="Permanent link">#</a></h2>
+                        <h2 id="45-how-to-approach" class="topic-title">How to Approach Different Kinds of JavaScript Problems<a class="headerlink" href="#45-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-45-decision-playbook">
-                    <div class="part-section is-collapsed" id="45-decision-playbook-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-decision-playbook-theory">
+                <div class="topic-content" id="content-45-how-to-approach">
+                    <div class="part-section is-collapsed" id="45-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#45-decision-playbook-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#45-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-45-decision-playbook-theory">
+                        <div class="part-body" id="body-45-how-to-approach-theory">
 <p>When you hit a recurring design problem, reach for the matching tool:</p>
 
 <ol class="theory-ordered-list">
@@ -6356,32 +6575,177 @@ console.log(Object.fromEntries(items.map((x) =&gt; [x.id, x.n])));   // { a: 1, 
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 46 -->
-            <section class="topic-section is-collapsed" id="sec-46-where-to-go-next" data-topic="46-where-to-go-next">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-where-to-go-next">
+            <!-- ====== 46: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-46-mental-models" data-topic="46-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-mental-models">
+<div class="topic-header-main"><span class="topic-badge">46</span><h2 id="46-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#46-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-46-mental-models">
+<div class="part-section is-collapsed" id="46-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#46-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-46-mental-models-theory">
+<p>Most JavaScript surprises come from a wrong picture in your head. For each kind of problem, draw one small picture and keep one sentence true. Where the sentence stops being true, you have found the bug.</p>
+<h4 id="46-mental-models-picture-1-names-and-objects" class="theory-subheading">Picture 1: Names and Objects<a class="headerlink" href="#46-mental-models-picture-1-names-and-objects" title="Permanent link">#</a></h4>
+<p>Draw variables on the left, objects on the right, and an arrow from each name to its value. It stays true that assigning or passing an object copies the arrow, not the object (<a href="#7-objects-and-references">topic 7</a>).</p>
+<div class="cs-diagram" data-cs-diagram="mm-two-names-one-object"></div>
+<h4 id="46-mental-models-picture-2-boxes-inside-boxes" class="theory-subheading">Picture 2: Boxes Inside Boxes<a class="headerlink" href="#46-mental-models-picture-2-boxes-inside-boxes" title="Permanent link">#</a></h4>
+<p>Draw one box for each scope, around the code that is written inside it. A name is searched from the inner box outwards, never inwards. A function keeps the boxes around its place of birth, and that is a closure (<a href="#19-scope-chain-and-closures">topic 19</a>).</p>
+<div class="cs-diagram" data-cs-diagram="mm-closure-boxes"></div>
+<h4 id="46-mental-models-picture-3-the-dot-before-the-call" class="theory-subheading">Picture 3: The Dot Before the Call<a class="headerlink" href="#46-mental-models-picture-3-the-dot-before-the-call" title="Permanent link">#</a></h4>
+<p>For <code>this</code>, circle the call, not the function. In <code>cart.total()</code>, the thing before the dot is <code>this</code>. It stays true that an ordinary function gets <code>this</code> when it is called, and an arrow function takes it from the code around it (<a href="#20-this-binding">topic 20</a>).</p>
+<div class="ascii">  cart.total()                 this = cart
+  const f = cart.total; f()    no dot: undefined in strict code
+  new Cart()                   this = the new object
+  f.call(other)                this = other</div>
+<h4 id="46-mental-models-picture-4-the-chain-of-links" class="theory-subheading">Picture 4: The Chain of Links<a class="headerlink" href="#46-mental-models-picture-4-the-chain-of-links" title="Permanent link">#</a></h4>
+<p>Draw the object, then its prototype, then the next one, down to <code>null</code>. A read walks down the chain until it finds the name. A normal write stays on the object you write to, unless a setter or a read-only property further down takes over (<a href="#22-prototypes-and-chain">topic 22</a>).</p>
+<div class="ascii">  dog { name } --&gt; Dog.prototype { bark } --&gt; Animal.prototype { eat }
+                                          --&gt; Object.prototype --&gt; null</div>
+<h4 id="46-mental-models-picture-5-stack-and-two-queues" class="theory-subheading">Picture 5: Stack and Two Queues<a class="headerlink" href="#46-mental-models-picture-5-stack-and-two-queues" title="Permanent link">#</a></h4>
+<p>Draw three columns: stack, microtasks, tasks. Run the stack until it is empty, then all microtasks, then one task. Running code is never interrupted (<a href="#32-event-loop">topic 32</a>).</p>
+<div class="ascii">  stack            microtasks        tasks
+  log("A")         then -&gt; "C"       timeout -&gt; "D"
+  log("B")
+  output:  A  B  C  D</div>
+<h4 id="46-mental-models-picture-6-one-bar-per-request" class="theory-subheading">Picture 6: One Bar per Request<a class="headerlink" href="#46-mental-models-picture-6-one-bar-per-request" title="Permanent link">#</a></h4>
+<p>For async work, draw time from left to right and one bar per request. Mark where each <code>await</code> waits. It stays true that the order you start in says nothing about the order you finish in (<a href="#36-concurrency-and-cancellation">topic 36</a>).</p>
+<div class="ascii">  "ja"    |=====================|   answers last, and overwrites
+  "java"       |========|           answers first</div>
+<h4 id="46-mental-models-picture-7-the-conveyor-belt" class="theory-subheading">Picture 7: The Conveyor Belt<a class="headerlink" href="#46-mental-models-picture-7-the-conveyor-belt" title="Permanent link">#</a></h4>
+<p>For array work, draw the list before and after each step. <code>filter</code> keeps or drops items, <code>map</code> keeps the count and changes each item, and <code>reduce</code> folds them into one value (<a href="#8-arrays-and-methods">topic 8</a>).</p>
+<div class="ascii">  [5, 12, 8] --filter(n &gt; 6)--&gt; [12, 8] --map(n * 2)--&gt; [24, 16] --reduce(+)--&gt; 40</div>
+<h4 id="46-mental-models-picture-8-the-rope-from-a-root" class="theory-subheading">Picture 8: The Rope from a Root<a class="headerlink" href="#46-mental-models-picture-8-the-rope-from-a-root" title="Permanent link">#</a></h4>
+<p>For memory, start at the roots and follow the references. What you can reach stays. To fix a leak, cut the rope: remove the listener, clear the timer or delete the cache entry (<a href="#39-memory-and-gc">topic 39</a>).</p>
+<div class="ascii">  root --&gt; cache Map --&gt; entry --&gt; big array     kept
+           entry deleted:          big array     can be freed</div>
+<h4 id="46-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#46-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The data comes from the network:</strong> one value becomes a bar on a timeline, with a failed state next to it.</li>
+<li><strong>The user can act twice:</strong> draw a second bar and ask which answer wins.</li>
+<li><strong>The function is passed around:</strong> check the dot before the call again, because <code>this</code> can be lost.</li>
+<li><strong>The object is nested and you copy it:</strong> draw the inner arrows too. A spread copies only the first level.</li>
+<li><strong>The list grows to millions:</strong> replace the search through a list with a <code>Map</code>, and move heavy work to a worker.</li>
+</ol>
+<div class="callout callout-tip"><p>Draw by hand, with real values. Then run the code and compare. The first difference is where your picture was wrong.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 47: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-47-tips-and-pitfalls" data-topic="47-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-47-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">47</span><h2 id="47-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#47-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-47-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="47-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-47-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#47-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-47-tips-and-pitfalls-theory">
+<p>These habits prevent the bugs that come back most often. The topic links lead to the full explanation.</p>
+<h4 id="47-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#47-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A task longer than 50 ms</strong> counts as a long task in the browser. Split it or use a worker (<a href="#37-web-workers">topic 37</a>).</li>
+<li><strong>Pause for search typing:</strong> about 300 ms of debounce.</li>
+<li><strong>Every <code>fetch</code>:</strong> give it a time limit, for example <code>AbortSignal.timeout(5000)</code>.</li>
+<li><strong>Many requests:</strong> run about 5 to 10 at once, not all of them.</li>
+<li><strong>Integers are exact</strong> up to <code>Number.MAX_SAFE_INTEGER</code>, about 9 × 10^15. Above that, use <code>BigInt</code> (<a href="#29-numbers-bigint-typedarrays">topic 29</a>).</li>
+<li><strong>Money:</strong> keep whole cents, not fractions.</li>
+</ol>
+<h4 id="47-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#47-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>||</code> as a default:</strong> it replaces <code>0</code> and <code>""</code> too. Use <code>??</code>.</li>
+<li><strong><code>==</code>:</strong> it converts types. Use <code>===</code>.</li>
+<li><strong><code>[10, 1, 2].sort()</code> gives <code>[1, 10, 2]</code>:</strong> pass <code>(a, b) =&gt; a - b</code>.</li>
+<li><strong><code>sort</code> changes the original array:</strong> use <code>toSorted</code>.</li>
+<li><strong><code>["1", "2", "3"].map(parseInt)</code> gives <code>[1, NaN, NaN]</code>:</strong> use <code>map(Number)</code>.</li>
+<li><strong><code>x === NaN</code> is always false:</strong> use <code>Number.isNaN(x)</code>.</li>
+<li><strong><code>Number("")</code> is <code>0</code>:</strong> check for empty text before you convert.</li>
+<li><strong><code>{ ...obj }</code> treated as a full copy:</strong> use <code>structuredClone</code> for nested data.</li>
+<li><strong><code>await</code> missing:</strong> you get a promise instead of the value.</li>
+<li><strong><code>forEach</code> with an <code>async</code> callback:</strong> it does not wait. Use <code>for...of</code>, or <code>Promise.all</code> with <code>map</code>.</li>
+<li><strong><code>fetch</code> without <code>res.ok</code>:</strong> a 404 looks like success. Check it.</li>
+<li><strong>A method passed as a callback loses <code>this</code>:</strong> wrap it in an arrow function, or use <code>bind</code>.</li>
+<li><strong><code>{</code> on the line after <code>return</code>:</strong> the function returns <code>undefined</code>. Keep the brace on the same line.</li>
+<li><strong><code>innerHTML</code> with user text:</strong> use <code>textContent</code>.</li>
+<li><strong>Listeners and intervals never removed:</strong> plan the removal when you add them.</li>
+<li><strong><code>catch {}</code> that does nothing:</strong> handle the expected error and throw the rest again.</li>
+</ol>
+<h4 id="47-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#47-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>See nested objects in Node.js:</strong> <code>console.dir(value, { depth: null })</code>.</li>
+<li><strong>See a list of objects:</strong> <code>console.table(rows)</code>.</li>
+<li><strong>Who called this function?</strong> <code>console.trace()</code>.</li>
+<li><strong>Stop and look around:</strong> write <code>debugger;</code> and open the developer tools, or start <code>node --inspect-brk app.js</code>.</li>
+<li><strong>The log shows a later state:</strong> the console may read an object only when you open it. Log <code>structuredClone(obj)</code>.</li>
+<li><strong><code>[object Object]</code> in the output:</strong> you joined an object to a string. Log it as a separate argument.</li>
+<li><strong>Order looks wrong:</strong> number your logs, then compare with the stack and queue picture.</li>
+</ol>
+<h4 id="47-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#47-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>An empty array, one item, and very many items.</li>
+<li><code>null</code>, <code>undefined</code>, <code>0</code>, <code>""</code>, <code>NaN</code> and <code>false</code>.</li>
+<li>Text with spaces around it, <code>&amp;</code>, quotes and emoji. <code>"👍".length</code> is 2.</li>
+<li>Fractions: <code>0.1 + 0.2</code> is <code>0.30000000000000004</code>.</li>
+<li>The end of a month: adding one month to 31 January 2026 with <code>setMonth</code> gives 3 March.</li>
+<li>A double click, a slow answer, a failed answer and answers in the wrong order.</li>
+</ol>
+<div class="callout callout-warn"><p><code>[].every(...)</code> is <code>true</code> for an empty list, and <code>Math.max()</code> with no numbers is <code>-Infinity</code>. Decide what an empty input means before you call them.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 48: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-48-cheat-sheet" data-topic="48-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-48-cheat-sheet">
                     <div class="topic-header-main">
-                        <span class="topic-badge">46</span>
-                        <h2 id="46-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#46-where-to-go-next" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">48</span>
+                        <h2 id="48-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#48-cheat-sheet" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-46-where-to-go-next">
-                    <div class="part-section is-collapsed" id="46-where-to-go-next-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-where-to-go-next-theory">
+                <div class="topic-content" id="content-48-cheat-sheet">
+                    <div class="part-section is-collapsed" id="48-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-48-cheat-sheet-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#46-where-to-go-next-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#48-cheat-sheet-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-46-where-to-go-next-theory">
+                        <div class="part-body" id="body-48-cheat-sheet-theory">
+<p>A one-screen reference for the rules you reach for every week:</p>
+
+<ol class="theory-ordered-list">
+    <li><strong>Declarations:</strong> <code>const</code> by default; <code>let</code> when reassigning; never <code>var</code>. Both <code>const</code> and <code>let</code> are block-scoped with a TDZ.</li>
+    <li><strong>Types &amp; Checks:</strong> 7 primitives (<code>string</code>, <code>number</code>, <code>bigint</code>, <code>boolean</code>, <code>undefined</code>, <code>symbol</code>, <code>null</code>) + <code>object</code>. Check <code>x === null</code>, <code>Array.isArray(x)</code>, <code>Number.isNaN(x)</code>, and <code>Object.hasOwn(obj, key)</code>.</li>
+    <li><strong>Equality &amp; Coercion:</strong> Always use <code>===</code> (except <code>x == null</code> to match <code>null | undefined</code>). <code>Object.is(NaN, NaN)</code> is <code>true</code> and <code>Object.is(+0, -0)</code> is <code>false</code>. Only 8 falsy values: <code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>&quot;&quot;</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>.</li>
+    <li><strong>Safe Operators:</strong> <code>a ?? b</code> (fallback only on <code>null</code>/<code>undefined</code>); <code>obj?.a?.b</code> (safe optional chain); <code>a ||= b</code> / <code>a ??= b</code> (logical assignment).</li>
+    <li><strong>Non-Mutating Arrays:</strong> <code>.map()</code>, <code>.filter()</code>, <code>.reduce()</code>, <code>.flatMap()</code>, <code>.find()</code>, <code>.some()</code>, <code>.every()</code>, <code>.toSorted((a, b) =&gt; a - b)</code>, <code>.toReversed()</code>, <code>.toSpliced()</code>, <code>.with(i, v)</code>, <code>Object.groupBy(arr, fn)</code>.</li>
+    <li><strong><code>this</code> Precedence:</strong> Arrow function (lexical <code>this</code>) → <code>new</code> → <code>call</code>/<code>apply</code>/<code>bind</code> → <code>obj.fn()</code> → default (<code>undefined</code> in strict mode).</li>
+    <li><strong>Copying:</strong> Shallow: <code>{ ...obj }</code>, <code>[...arr]</code>. Deep: <code>structuredClone(obj)</code>.</li>
+    <li><strong>Event Loop Order:</strong> Synchronous Call Stack → <strong>all</strong> Microtasks (<code>Promise.then</code>, <code>await</code> resume, <code>queueMicrotask</code>) → next Macrotask (<code>setTimeout</code>, I/O, UI events) + Render.</li>
+    <li><strong>Promise Combinators:</strong> <code>Promise.all</code> (all succeed, fail-fast), <code>Promise.allSettled</code> (wait for all statuses), <code>Promise.race</code> (first settled), <code>Promise.any</code> (first fulfilled), <code>Promise.withResolvers()</code> (external resolve/reject).</li>
+    <li><strong>Cancellation &amp; Streams:</strong> <code>new AbortController()</code>, <code>AbortSignal.timeout(ms)</code>, <code>for await (const chunk of stream)</code>.</li>
+    <li><strong>Collections:</strong> <code>Map</code> (dynamic key-value), <code>Set</code> (unique values + <code>.union</code>/<code>.intersection</code>/<code>.difference</code>), <code>WeakMap</code> (object metadata without leaks).</li>
+    <li><strong>Modules:</strong> Static <code>import { a } from &quot;./mod.js&quot;</code> / <code>export function a() {}</code>; lazy <code>await import(&quot;./heavy.js&quot;)</code>.</li>
+    <li><strong>Lazy Iterators (ES2025):</strong> <code>iterator.filter(fn).map(fn).take(n).toArray()</code> works on generators, <code>map.entries()</code> and <code>set.values()</code>.</li>
+    <li><strong>Newest Additions:</strong> <code>RegExp.escape(text)</code>, <code>Promise.try(fn)</code> (ES2025); <code>map.getOrInsert(key, value)</code>, <code>Error.isError(x)</code> (ES2026); <code>Temporal</code> and <code>using</code> (ES2027).</li>
+</ol>
+                        <h4 id="48-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#48-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
     <li><a href="../programming-languages.html">Programming Languages Catalog</a> — return to the TechToday Programming Languages hub for the Python courses.</li>
     <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript">MDN Web Docs — JavaScript</a> — the authoritative reference for every built-in method, Web API, and compatibility table.</li>
     <li><a href="https://javascript.info/">The Modern JavaScript Tutorial (javascript.info)</a> — deep, well-tested explanations and interactive exercises across the language and browser APIs.</li>
     <li><a href="https://tc39.es/">TC39 ECMAScript Specification &amp; Proposals</a> — follow upcoming JavaScript features moving from Stage 1 to Stage 4 (<code>Temporal</code> and explicit resource management with <code>using</code> are already finished and planned for ES2027).</li>
 </ol>
-                        </div>
+</div>
                     </div>
                 </div>
             </section>

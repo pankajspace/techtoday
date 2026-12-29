@@ -662,6 +662,32 @@
             s += arr(416, 114, 474, 58, "g") + arr(416, 140, 474, 196, "r");
             return s + mid(589, 100, "change A: a new field", "g") + mid(589, 156, "change B: new type", "r");
         }, "The contract lists only what the consumer really uses, so other fields may change", "g"),
+
+        /* case study: ticket order states */
+        "case-seat-saga": diagram("A Timeout Leaves the Order PENDING, Never CANCELLED", 310, () => {
+            let s = card2(40, 104, 170, 54, "PENDING", "seat A12 held", "a");
+            s += card2(480, 20, 200, 54, "CONFIRMED", "send the ticket", "g") + card2(480, 190, 200, 54, "CANCELLED", "seat A12 freed", "r");
+            s += arr(214, 116, 476, 50, "g") + note(266, 70, "charge succeeds", "g");
+            s += arr(214, 146, 476, 214, "r") + note(330, 166, "card declined", "r");
+            s += seg(80, 162, 80, 216, "p") + seg(80, 216, 170, 216, "p") + arr(170, 216, 170, 162, "p");
+            return s + mid(125, 236, "timeout: ask again, same key", "p");
+        }, "Only a known answer moves the order; silence is not an answer", "a"),
+
+        /* mental model: gap between commit and acknowledgement */
+        "mm-commit-gap": diagram("Each Pair of Commits Has a Gap to Repair", 300, () => {
+            let s = panel(14, 12, 336, 224, "FIRST DELIVERY OF evt-7", "a") + panel(370, 12, 336, 224, "SECOND DELIVERY OF evt-7", "g");
+            s += card2(84, 58, 196, 46, "commit: points + id", "database", "g") + arr(182, 108, 182, 128, "r") + pill(112, 132, 140, 28, "process stops", "r") + arr(182, 164, 182, 182, "s", "4 4") + card2(84, 186, 196, 40, "no acknowledgement", "broker keeps it", "r");
+            s += card2(440, 58, 196, 46, "insert id evt-7", "already there", "a") + arr(538, 108, 538, 128, "g") + pill(468, 132, 140, 28, "skip the work", "g") + arr(538, 164, 538, 182, "g") + card2(440, 186, 196, 40, "acknowledge", "message is gone", "g");
+            return s;
+        }, "The saved id turns a repeated delivery into one effect", "g"),
+
+        /* mental model: queue rates */
+        "mm-backlog-rates": diagram("A Queue Grows by the Difference Between Two Rates", 310, () => {
+            const row = (y, workers, rate, result, k) => card2(20, y, 150, 50, "arrivals", "100 per second", "b") + card2(285, y, 150, 50, "queue", result, k) +
+                card2(550, y, 150, 50, workers, rate, k) + arr(174, y + 25, 281, y + 25, "b") + arr(439, y + 25, 546, y + 25, k);
+            return row(30, "4 workers", "80 per second", "+20 per second", "r") + mid(360, 104, "after 60 s: 1,200 messages wait", "r") +
+                row(150, "6 workers", "120 per second", "-20 per second", "g") + mid(360, 224, "another 60 s: the 1,200 are gone", "g");
+        }, "Example rates, 20 per second per worker: spare capacity is what drains a backlog", "b"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -64,10 +64,11 @@ This course runs from everyday JavaScript fundamentals to engine internals and p
 41. [Node.js Essentials](#41-nodejs-essentials)
 42. [Tooling, Testing & Debugging](#42-tooling-testing-debugging)
 43. [Performance Patterns & Pitfalls](#43-performance-patterns)
-44. [JavaScript Cheat Sheet](#44-cheat-sheet)
-45. [Pattern-Recognition & Decision Playbook](#45-decision-playbook)
-46. [Where to Go Next](#46-where-to-go-next)
-
+44. [Case Study: The Live Book Search](#44-case-study)
+45. [How to Approach Different Kinds of JavaScript Problems](#45-how-to-approach)
+46. [Mental Models & Visualisation Guide](#46-mental-models)
+47. [Tips, Heuristics & Common Pitfalls](#47-tips-and-pitfalls)
+48. [Cheat Sheet, Templates & Where to Go Next](#48-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -4900,32 +4901,270 @@ const items = [{ id: "a", n: 1 }, { id: "b", n: 2 }];
 console.log(Object.fromEntries(items.map((x) => [x.id, x.n])));   // { a: 1, b: 2 }
 ```
 
-<a id="44-cheat-sheet"></a>
+<a id="44-case-study"></a>
 
-## 44. JavaScript Cheat Sheet
+## 44. Case Study: The Live Book Search
 
 ### Theory
 
-A one-screen reference for the rules you reach for every week:
+- **Goal** `List matches the box` <!-- great -->
+- **Requests** `1 per typing pause` <!-- great -->
+- **Repeat query** `0 requests` <!-- good -->
+- **Topics used** `11, 15, 36, 43` <!-- ok -->
 
-1. **Declarations:** `const` by default; `let` when reassigning; never `var`. Both `const` and `let` are block-scoped with a TDZ.
-2. **Types & Checks:** 7 primitives (`string`, `number`, `bigint`, `boolean`, `undefined`, `symbol`, `null`) + `object`. Check `x === null`, `Array.isArray(x)`, `Number.isNaN(x)`, and `Object.hasOwn(obj, key)`.
-3. **Equality & Coercion:** Always use `===` (except `x == null` to match `null | undefined`). `Object.is(NaN, NaN)` is `true` and `Object.is(+0, -0)` is `false`. Only 8 falsy values: `false`, `0`, `-0`, `0n`, `""`, `null`, `undefined`, `NaN`.
-4. **Safe Operators:** `a ?? b` (fallback only on `null`/`undefined`); `obj?.a?.b` (safe optional chain); `a ||= b` / `a ??= b` (logical assignment).
-5. **Non-Mutating Arrays:** `.map()`, `.filter()`, `.reduce()`, `.flatMap()`, `.find()`, `.some()`, `.every()`, `.toSorted((a, b) => a - b)`, `.toReversed()`, `.toSpliced()`, `.with(i, v)`, `Object.groupBy(arr, fn)`.
-6. **`this` Precedence:** Arrow function (lexical `this`) → `new` → `call`/`apply`/`bind` → `obj.fn()` → default (`undefined` in strict mode).
-7. **Copying:** Shallow: `{ ...obj }`, `[...arr]`. Deep: `structuredClone(obj)`.
-8. **Event Loop Order:** Synchronous Call Stack → **all** Microtasks (`Promise.then`, `await` resume, `queueMicrotask`) → next Macrotask (`setTimeout`, I/O, UI events) + Render.
-9. **Promise Combinators:** `Promise.all` (all succeed, fail-fast), `Promise.allSettled` (wait for all statuses), `Promise.race` (first settled), `Promise.any` (first fulfilled), `Promise.withResolvers()` (external resolve/reject).
-10. **Cancellation & Streams:** `new AbortController()`, `AbortSignal.timeout(ms)`, `for await (const chunk of stream)`.
-11. **Collections:** `Map` (dynamic key-value), `Set` (unique values + `.union`/`.intersection`/`.difference`), `WeakMap` (object metadata without leaks).
-12. **Modules:** Static `import { a } from "./mod.js"` / `export function a() {}`; lazy `await import("./heavy.js")`.
-13. **Lazy Iterators (ES2025):** `iterator.filter(fn).map(fn).take(n).toArray()` works on generators, `map.entries()` and `set.values()`.
-14. **Newest Additions:** `RegExp.escape(text)`, `Promise.try(fn)` (ES2025); `map.getOrInsert(key, value)`, `Error.isError(x)` (ES2026); `Temporal` and `using` (ES2027).
+A shop has a search box. The list under it changes while the customer types. It looks like a ten-line job. But typing is fast, the network is slow, and answers can fail or arrive in the wrong order. The question at each step is: **what if the user types again right now?**
 
-<a id="45-decision-playbook"></a>
+#### Requirements
 
-## 45. Pattern-Recognition & Decision Playbook
+1. Send a request only after the user pauses, not for every key.
+2. The list always belongs to the text in the box.
+3. A query that was answered before asks the server no second time.
+4. A slow or broken server gives a message. The next try still works.
+5. Book titles appear as text, never as HTML.
+
+> **Diagram:** `case-search-path` — Every key cancels old work, and only a quiet, unknown query reaches the server. key → abort and restart the timer → pause → in the cache? yes: show it → no: fetch with a signal → `res.ok`? yes: save and show, no: show a message.
+
+#### Step 1: One Safe Request
+
+Start with a single request, before any typing. `URL` escapes the user's text, and `res.ok` turns a bad status into an error ([topic 15](#15-fetch-and-json)). The function takes `fetch` as a parameter, so a test can pass in a fake one.
+
+```javascript
+class HttpError extends Error {
+  constructor(status) {
+    super(`Request failed with ${status}`);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
+async function getBooks(query, { fetchFn = fetch, signal } = {}) {
+  const url = new URL("https://shop.example.com/books");
+  url.searchParams.set("q", query);
+  const res = await fetchFn(url, { signal });
+  if (!res.ok) throw new HttpError(res.status);        // a 500 does not reject on its own
+  return res.json();
+}
+
+const ok = async (url) => {
+  console.log(url.search);
+  return new Response('["Tea & Cake"]');
+};
+const broken = async () => new Response("oops", { status: 500 });
+
+console.log(await getBooks("tea & cake", { fetchFn: ok }));
+// ?q=tea+%26+cake
+// [ 'Tea & Cake' ]
+console.log(await getBooks("tea", { fetchFn: broken }).catch((e) => e.message));
+// Request failed with 500
+```
+
+#### Step 2: Wait for a Pause
+
+**Debounce** means: restart a timer on every event, and run only when the timer is allowed to end ([topic 43](#43-performance-patterns)). Four keys, five milliseconds apart, give one search.
+
+```javascript
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+
+const search = debounce((q) => console.log("search:", q), 30);
+["d", "du", "dun", "dune"].forEach((text, i) => setTimeout(() => search(text), i * 5));
+// search: dune
+```
+
+#### Step 3: Cancel Old Work and Remember Answers
+
+Now join the parts. Every key stops the timer and aborts the running request with an `AbortController` ([topic 36](#36-concurrency-and-cancellation)). A `Map` keeps the answers by query ([topic 26](#26-map-set-weak-collections)). A time limit comes from `AbortSignal.timeout`. The waits here are short so that the script ends quickly. In a shop, use about 300 ms for the pause and a few seconds for the limit.
+
+```javascript
+// A fake server: each query has its own delay and status
+const delays = { du: 60, dune: 10, slow: 500, bad: 10 };
+let requests = 0;
+const fetchFn = (url, { signal }) => new Promise((resolve, reject) => {
+  const q = url.searchParams.get("q");
+  requests++;
+  const timer = setTimeout(() => resolve(new Response(JSON.stringify([`${q} book`]), { status: q === "bad" ? 500 : 200 })), delays[q]);
+  signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); });
+});
+
+function createSearch({ show, wait = 20, limit = 100 }) {
+  const cache = new Map();                                   // query -> books
+  let timer, controller;
+
+  async function run(query) {
+    if (cache.has(query)) return show(query, cache.get(query));
+    controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(limit)]);
+    try {
+      const url = new URL("https://shop.example.com/books");
+      url.searchParams.set("q", query);
+      const res = await fetchFn(url, { signal });
+      if (!res.ok) throw new Error(`Request failed with ${res.status}`);
+      const books = await res.json();
+      cache.set(query, books);                               // only good answers are saved
+      show(query, books);
+    } catch (err) {
+      if (err.name === "AbortError") return;                 // we cancelled it ourselves
+      show(query, err.name === "TimeoutError" ? "too slow, try again" : err.message);
+    }
+  }
+
+  return function type(text) {
+    clearTimeout(timer);
+    controller?.abort();                                     // the old answer is not wanted any more
+    const query = text.trim().toLowerCase();
+    if (!query) return show("", []);
+    timer = setTimeout(() => run(query), wait);
+  };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const type = createSearch({ show: (q, result) => console.log(q || "(empty)", "->", result) });
+
+type("du");   await sleep(40);    // the request for "du" is now running
+type("dune"); await sleep(80);    // "du" is cancelled, "dune" answers
+// dune -> [ 'dune book' ]
+type("dune"); await sleep(40);    // from the cache
+// dune -> [ 'dune book' ]
+type("bad");  await sleep(60);
+// bad -> Request failed with 500
+type("slow"); await sleep(160);
+// slow -> too slow, try again
+type("   ");
+// (empty) -> []
+console.log("requests:", requests);
+// requests: 4
+```
+
+> **Interactive animation:** `case-book-search`
+
+#### Step 4: Show the Result Safely
+
+In the browser, `show` builds list items with `textContent`, so a title such as `<img onerror=...>` stays plain text ([topic 14](#14-dom-and-events-basics)).
+
+```javascript
+// Browser code
+const list = document.querySelector("#results");
+
+function show(query, result) {
+  const lines = Array.isArray(result) ? result : [result];    // an error message is one line
+  list.replaceChildren(...lines.map((text) => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    return li;
+  }));
+}
+
+document.querySelector("#search").addEventListener("input", (e) => type(e.target.value));
+```
+
+#### What Happens When Something Fails Half-Way?
+
+1. **The user types while a request runs.** It is aborted. The `catch` sees `AbortError` and stays silent.
+2. **The server is too slow.** The signal aborts with `TimeoutError`. The user sees a message.
+3. **The server answers 500.** `fetch` does not reject, so your `res.ok` check throws ([topic 11](#11-errors-and-exceptions)).
+4. **The network is down.** `fetch` rejects with a `TypeError`. The same `catch` shows its message.
+5. **After any failure.** Nothing went into the cache, so typing the query again asks the server again.
+
+A real `fetch` also uses the signal while the body is being read. So an abort between the headers and `res.json()` still ends in the same `catch`.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Input fires faster than you can answer?** Debounce it.
+2. **A newer request makes the older one useless?** Abort the older one. Do this for reads. Aborting a request that saves data does not undo it on the server.
+3. **The same question comes back often?** Cache good answers only, and give the cache a size limit.
+4. **Something shows the wrong data now and then?** Draw the requests on a timeline and look for answers in a different order.
+5. **Hard to test?** Pass `fetch` and the delays in as parameters.
+
+> **Key idea**
+>
+> Treat every answer as possibly too old, too slow or broken. Decide what happens in each case before you write the happy path.
+
+### Questions
+
+1. The cached answer is overwritten. Find the bug.
+
+The user types "teapot", then deletes back to "tea", which is already in the cache. The list first shows the results for "tea" and then jumps to "teapot". In this version the timer is left out: `run` is called at once.
+
+#### 1. Abort Just Before fetch **Wrong: a cache hit skips it**
+
+The function returns early for a cached query. The line with `abort()` is never reached, so the slow request stays alive and writes last.
+
+#### 2. Abort Before Anything Returns **Correct**
+
+A new query makes the old request useless, even when the new one needs no request. So cancel first. The script runs both orders.
+
+```javascript
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const answer = (q, ms, signal) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => resolve(`results for ${q}`), ms);
+  signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); });
+});
+
+async function demo(abortFirst) {
+  const cache = new Map([["tea", "results for tea"]]);
+  let controller, screen;
+  async function run(q) {
+    if (abortFirst) controller?.abort();
+    if (cache.has(q)) return (screen = cache.get(q));
+    if (!abortFirst) controller?.abort();                 // too late for a cached query
+    controller = new AbortController();
+    try { screen = await answer(q, 20, controller.signal); }
+    catch (err) { if (err.name !== "AbortError") throw err; }
+  }
+  run("teapot");                                          // slow request starts
+  run("tea");                                             // the user deletes "pot"
+  await sleep(50);
+  return screen;
+}
+
+console.log(await demo(false));   // results for teapot
+console.log(await demo(true));    // results for tea
+```
+
+2. Stop the cache from growing for ever
+
+A customer types thousands of different queries. Keep only the most recently used answers.
+
+#### 1. Delete the Oldest Key in a Map **Least recently used**
+
+A `Map` lists its keys in the order they were added. On every use, delete the key and add it again. Then the first key is always the one that was not used for the longest time.
+
+```javascript
+function createCache(max) {
+  const map = new Map();                       // a Map keeps the order of insertion
+  return {
+    get(key) {
+      if (!map.has(key)) return undefined;
+      const value = map.get(key);
+      map.delete(key);                         // move to the newest end
+      map.set(key, value);
+      return value;
+    },
+    set(key, value) {
+      map.delete(key);
+      map.set(key, value);
+      if (map.size > max) map.delete(map.keys().next().value);   // the oldest key
+    },
+    keys: () => [...map.keys()],
+  };
+}
+
+const cache = createCache(2);
+cache.set("tea", 1);
+cache.set("jam", 2);
+cache.get("tea");                              // "tea" was used, so "jam" is now the oldest
+cache.set("pie", 3);
+console.log(cache.keys());                     // [ 'tea', 'pie' ]
+```
+
+<a id="45-how-to-approach"></a>
+
+## 45. How to Approach Different Kinds of JavaScript Problems
 
 ### Theory
 
@@ -4984,13 +5223,181 @@ When you hit a recurring design problem, reach for the matching tool:
 5. **"`for` loops are always faster, so avoid `map`."** The difference rarely matters. Choose the clearer one and measure hot code.
 6. **"Classes are a new object system."** They are built on prototypes ([topic 23](#23-classes-and-private-fields)).
 
-<a id="46-where-to-go-next"></a>
+<a id="46-mental-models"></a>
 
-## 46. Where to Go Next
+## 46. Mental Models & Visualisation Guide
 
 ### Theory
+
+Most JavaScript surprises come from a wrong picture in your head. For each kind of problem, draw one small picture and keep one sentence true. Where the sentence stops being true, you have found the bug.
+
+#### Picture 1: Names and Objects
+
+Draw variables on the left, objects on the right, and an arrow from each name to its value. It stays true that assigning or passing an object copies the arrow, not the object ([topic 7](#7-objects-and-references)).
+
+> **Diagram:** `mm-two-names-one-object` — Two arrows to one object share every change. `a` and `b` point to one object, `c` is a spread copy → `b.qty = 2` → `a.qty` is 2, `c.qty` stays 1.
+
+#### Picture 2: Boxes Inside Boxes
+
+Draw one box for each scope, around the code that is written inside it. A name is searched from the inner box outwards, never inwards. A function keeps the boxes around its place of birth, and that is a closure ([topic 19](#19-scope-chain-and-closures)).
+
+> **Diagram:** `mm-closure-boxes` — A name is looked up outwards, and the outer box stays alive. `tick()` needs `count` → not in its own box → found in the box of `makeCounter()`, which still holds `count = 2`.
+
+#### Picture 3: The Dot Before the Call
+
+For `this`, circle the call, not the function. In `cart.total()`, the thing before the dot is `this`. It stays true that an ordinary function gets `this` when it is called, and an arrow function takes it from the code around it ([topic 20](#20-this-binding)).
+
+```text
+  cart.total()                 this = cart
+  const f = cart.total; f()    no dot: undefined in strict code
+  new Cart()                   this = the new object
+  f.call(other)                this = other
+```
+
+#### Picture 4: The Chain of Links
+
+Draw the object, then its prototype, then the next one, down to `null`. A read walks down the chain until it finds the name. A normal write stays on the object you write to, unless a setter or a read-only property further down takes over ([topic 22](#22-prototypes-and-chain)).
+
+```text
+  dog { name } --> Dog.prototype { bark } --> Animal.prototype { eat }
+                                          --> Object.prototype --> null
+```
+
+#### Picture 5: Stack and Two Queues
+
+Draw three columns: stack, microtasks, tasks. Run the stack until it is empty, then all microtasks, then one task. Running code is never interrupted ([topic 32](#32-event-loop)).
+
+```text
+  stack            microtasks        tasks
+  log("A")         then -> "C"       timeout -> "D"
+  log("B")
+  output:  A  B  C  D
+```
+
+#### Picture 6: One Bar per Request
+
+For async work, draw time from left to right and one bar per request. Mark where each `await` waits. It stays true that the order you start in says nothing about the order you finish in ([topic 36](#36-concurrency-and-cancellation)).
+
+```text
+  "ja"    |=====================|   answers last, and overwrites
+  "java"       |========|           answers first
+```
+
+#### Picture 7: The Conveyor Belt
+
+For array work, draw the list before and after each step. `filter` keeps or drops items, `map` keeps the count and changes each item, and `reduce` folds them into one value ([topic 8](#8-arrays-and-methods)).
+
+```text
+  [5, 12, 8] --filter(n > 6)--> [12, 8] --map(n * 2)--> [24, 16] --reduce(+)--> 40
+```
+
+#### Picture 8: The Rope from a Root
+
+For memory, start at the roots and follow the references. What you can reach stays. To fix a leak, cut the rope: remove the listener, clear the timer or delete the cache entry ([topic 39](#39-memory-and-gc)).
+
+```text
+  root --> cache Map --> entry --> big array     kept
+           entry deleted:          big array     can be freed
+```
+
+#### How a New Condition Changes the Picture
+
+1. **The data comes from the network:** one value becomes a bar on a timeline, with a failed state next to it.
+2. **The user can act twice:** draw a second bar and ask which answer wins.
+3. **The function is passed around:** check the dot before the call again, because `this` can be lost.
+4. **The object is nested and you copy it:** draw the inner arrows too. A spread copies only the first level.
+5. **The list grows to millions:** replace the search through a list with a `Map`, and move heavy work to a worker.
+
+> **Tip**
+>
+> Draw by hand, with real values. Then run the code and compare. The first difference is where your picture was wrong.
+
+<a id="47-tips-and-pitfalls"></a>
+
+## 47. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These habits prevent the bugs that come back most often. The topic links lead to the full explanation.
+
+#### Rules of Thumb with Numbers
+
+1. **A task longer than 50 ms** counts as a long task in the browser. Split it or use a worker ([topic 37](#37-web-workers)).
+2. **Pause for search typing:** about 300 ms of debounce.
+3. **Every `fetch`:** give it a time limit, for example `AbortSignal.timeout(5000)`.
+4. **Many requests:** run about 5 to 10 at once, not all of them.
+5. **Integers are exact** up to `Number.MAX_SAFE_INTEGER`, about 9 × 10^15. Above that, use `BigInt` ([topic 29](#29-numbers-bigint-typedarrays)).
+6. **Money:** keep whole cents, not fractions.
+
+#### Classic Mistakes and Their Repair
+
+1. **`||` as a default:** it replaces `0` and `""` too. Use `??`.
+2. **`==`:** it converts types. Use `===`.
+3. **`[10, 1, 2].sort()` gives `[1, 10, 2]`:** pass `(a, b) => a - b`.
+4. **`sort` changes the original array:** use `toSorted`.
+5. **`["1", "2", "3"].map(parseInt)` gives `[1, NaN, NaN]`:** use `map(Number)`.
+6. **`x === NaN` is always false:** use `Number.isNaN(x)`.
+7. **`Number("")` is `0`:** check for empty text before you convert.
+8. **`{ ...obj }` treated as a full copy:** use `structuredClone` for nested data.
+9. **`await` missing:** you get a promise instead of the value.
+10. **`forEach` with an `async` callback:** it does not wait. Use `for...of`, or `Promise.all` with `map`.
+11. **`fetch` without `res.ok`:** a 404 looks like success. Check it.
+12. **A method passed as a callback loses `this`:** wrap it in an arrow function, or use `bind`.
+13. **`{` on the line after `return`:** the function returns `undefined`. Keep the brace on the same line.
+14. **`innerHTML` with user text:** use `textContent`.
+15. **Listeners and intervals never removed:** plan the removal when you add them.
+16. **`catch {}` that does nothing:** handle the expected error and throw the rest again.
+
+#### Debugging Shortcuts
+
+1. **See nested objects in Node.js:** `console.dir(value, { depth: null })`.
+2. **See a list of objects:** `console.table(rows)`.
+3. **Who called this function?** `console.trace()`.
+4. **Stop and look around:** write `debugger;` and open the developer tools, or start `node --inspect-brk app.js`.
+5. **The log shows a later state:** the console may read an object only when you open it. Log `structuredClone(obj)`.
+6. **`[object Object]` in the output:** you joined an object to a string. Log it as a separate argument.
+7. **Order looks wrong:** number your logs, then compare with the stack and queue picture.
+
+#### Edge Cases to Test Every Time
+
+1. An empty array, one item, and very many items.
+2. `null`, `undefined`, `0`, `""`, `NaN` and `false`.
+3. Text with spaces around it, `&`, quotes and emoji. `"👍".length` is 2.
+4. Fractions: `0.1 + 0.2` is `0.30000000000000004`.
+5. The end of a month: adding one month to 31 January 2026 with `setMonth` gives 3 March.
+6. A double click, a slow answer, a failed answer and answers in the wrong order.
+
+> **Warning**
+>
+> `[].every(...)` is `true` for an empty list, and `Math.max()` with no numbers is `-Infinity`. Decide what an empty input means before you call them.
+
+<a id="48-cheat-sheet"></a>
+
+## 48. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+A one-screen reference for the rules you reach for every week:
+
+1. **Declarations:** `const` by default; `let` when reassigning; never `var`. Both `const` and `let` are block-scoped with a TDZ.
+2. **Types & Checks:** 7 primitives (`string`, `number`, `bigint`, `boolean`, `undefined`, `symbol`, `null`) + `object`. Check `x === null`, `Array.isArray(x)`, `Number.isNaN(x)`, and `Object.hasOwn(obj, key)`.
+3. **Equality & Coercion:** Always use `===` (except `x == null` to match `null | undefined`). `Object.is(NaN, NaN)` is `true` and `Object.is(+0, -0)` is `false`. Only 8 falsy values: `false`, `0`, `-0`, `0n`, `""`, `null`, `undefined`, `NaN`.
+4. **Safe Operators:** `a ?? b` (fallback only on `null`/`undefined`); `obj?.a?.b` (safe optional chain); `a ||= b` / `a ??= b` (logical assignment).
+5. **Non-Mutating Arrays:** `.map()`, `.filter()`, `.reduce()`, `.flatMap()`, `.find()`, `.some()`, `.every()`, `.toSorted((a, b) => a - b)`, `.toReversed()`, `.toSpliced()`, `.with(i, v)`, `Object.groupBy(arr, fn)`.
+6. **`this` Precedence:** Arrow function (lexical `this`) → `new` → `call`/`apply`/`bind` → `obj.fn()` → default (`undefined` in strict mode).
+7. **Copying:** Shallow: `{ ...obj }`, `[...arr]`. Deep: `structuredClone(obj)`.
+8. **Event Loop Order:** Synchronous Call Stack → **all** Microtasks (`Promise.then`, `await` resume, `queueMicrotask`) → next Macrotask (`setTimeout`, I/O, UI events) + Render.
+9. **Promise Combinators:** `Promise.all` (all succeed, fail-fast), `Promise.allSettled` (wait for all statuses), `Promise.race` (first settled), `Promise.any` (first fulfilled), `Promise.withResolvers()` (external resolve/reject).
+10. **Cancellation & Streams:** `new AbortController()`, `AbortSignal.timeout(ms)`, `for await (const chunk of stream)`.
+11. **Collections:** `Map` (dynamic key-value), `Set` (unique values + `.union`/`.intersection`/`.difference`), `WeakMap` (object metadata without leaks).
+12. **Modules:** Static `import { a } from "./mod.js"` / `export function a() {}`; lazy `await import("./heavy.js")`.
+13. **Lazy Iterators (ES2025):** `iterator.filter(fn).map(fn).take(n).toArray()` works on generators, `map.entries()` and `set.values()`.
+14. **Newest Additions:** `RegExp.escape(text)`, `Promise.try(fn)` (ES2025); `map.getOrInsert(key, value)`, `Error.isError(x)` (ES2026); `Temporal` and `using` (ES2027).
+
+#### Where to Go Next
 
 1. [Programming Languages Catalog](../programming-languages.html) — return to the TechToday Programming Languages hub for the Python courses.
 2. [MDN Web Docs — JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript) — the authoritative reference for every built-in method, Web API, and compatibility table.
 3. [The Modern JavaScript Tutorial (javascript.info)](https://javascript.info/) — deep, well-tested explanations and interactive exercises across the language and browser APIs.
 4. [TC39 ECMAScript Specification & Proposals](https://tc39.es/) — follow upcoming JavaScript features moving from Stage 1 to Stage 4 (`Temporal` and explicit resource management with `using` are already finished and planned for ES2027).
+

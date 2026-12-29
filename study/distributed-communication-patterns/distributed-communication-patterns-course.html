@@ -83,9 +83,11 @@
                     <li><a href="#41-time-clocks-causality">Time, Clocks &amp; Causality</a></li>
                     <li><a href="#42-observability-tracing">Observability: Distributed Tracing, Context Propagation &amp; RED</a></li>
                     <li><a href="#43-testing-contracts-chaos">Testing Distributed Communication: Contracts, Chaos &amp; Fault Injection</a></li>
-                    <li><a href="#44-cheat-sheet">Cheat Sheet</a></li>
-                    <li><a href="#45-pattern-playbook">Pattern-Recognition Playbook</a></li>
-                    <li><a href="#46-where-to-go-next">Where to Go Next</a></li>
+                    <li><a href="#44-case-study">Case Study: Selling the Last Concert Seats</a></li>
+                    <li><a href="#45-how-to-approach">How to Approach Different Kinds of Communication Problems</a></li>
+                    <li><a href="#46-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#47-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#48-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -103,7 +105,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 15 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 31 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 33 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2261,7 +2263,7 @@ console.log(checkStatus(jobs[&quot;req-9&quot;]));       // [ 303, { Location: &
 <!-- ==== ADVANCED -->
 <div class="level-group level-advanced">
     <div class="level-divider level-advanced" id="advanced">
-        <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;46</div>
+        <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;48</div>
         <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
         <p class="level-divider-desc">Wire internals, production failure modes, zero-trust service security, streaming logs, consensus, and observability — building directly on Basic without repeating it.</p>
     </div>
@@ -6175,25 +6177,443 @@ for (const keyPerAttempt of [false, true]) {
         </div>
     </div>
 </section>
-<!-- ============================================================ 44 -->
-<section class="topic-section is-collapsed" id="sec-44-cheat-sheet" data-topic="44-cheat-sheet">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-cheat-sheet">
+<!-- ====== 44: Case Study: Selling the Last Concert Seats ====== -->
+<section class="topic-section is-collapsed" id="sec-44-case-study" data-topic="44-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-case-study">
+<div class="topic-header-main"><span class="topic-badge">44</span><h2 id="44-case-study" class="topic-title">Case Study: Selling the Last Concert Seats<a class="headerlink" href="#44-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-44-case-study">
+<div class="part-section is-collapsed" id="44-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#44-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-44-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">One seat, one charge</code></li>
+<li><b>Heart</b> <code class="big-o o-good">Saga plus outbox</code></li>
+<li><b>Timeout</b> <code class="big-o o-bad">Means unknown</code></li>
+</ul>
+<p>A ticket shop sells numbered seats. Payment runs at another company. Buyers click twice, replies get lost and workers crash. The question at every step is: <strong>what if the process stops exactly here?</strong></p>
+<h4 id="44-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#44-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>One seat must never be sold to two buyers.</li>
+<li>A double click or a resent request must not create a second order.</li>
+<li>A buyer must not pay twice for one order.</li>
+<li>A slow payment provider must not keep the buyer's request open.</li>
+<li>A paid order must always get its ticket email, even after a crash.</li>
+</ol>
+<div class="cs-diagram" data-cs-diagram="case-seat-saga"></div>
+<h4 id="44-case-study-step-1-accept-the-order" class="theory-subheading">Step 1: Accept the Order<a class="headerlink" href="#44-case-study-step-1-accept-the-order" title="Permanent link">#</a></h4>
+<p>The buyer's app creates one idempotency key, a name for this one intent (<a href="#7-idempotency-keys">topic 7</a>). One transaction holds the seat, saves the order as <code>PENDING</code> and writes an event into an outbox table (<a href="#11-dual-write-and-outbox">topic 11</a>). The API answers <code>202 Accepted</code> with a status URL (<a href="#14-webhooks-and-async-request-reply">topic 14</a>). This demo uses SQLite. A real service also scopes the key to the account and rejects a changed request body.</p>
+<pre><code data-lang="python">
+import sqlite3
+
+db = sqlite3.connect(":memory:", isolation_level=None)
+db.executescript("""
+CREATE TABLE seats(id TEXT PRIMARY KEY, order_id TEXT);
+CREATE TABLE orders(id TEXT PRIMARY KEY, key TEXT UNIQUE, state TEXT);
+CREATE TABLE outbox(id INTEGER PRIMARY KEY, event TEXT, order_id TEXT);
+INSERT INTO seats VALUES ('A12', NULL);
+""")
+
+def place_order(key, order_id, seat):
+    db.execute("BEGIN IMMEDIATE")          # one transaction for all writes
+    old = db.execute("SELECT id, state FROM orders WHERE key=?", (key,)).fetchone()
+    if old:                                # same intent: same order
+        db.execute("COMMIT")
+        return 202, old
+    held = db.execute("UPDATE seats SET order_id=? WHERE id=? AND order_id IS NULL",
+                      (order_id, seat)).rowcount
+    if not held:
+        db.execute("ROLLBACK")
+        return 409, "seat taken"
+    db.execute("INSERT INTO orders VALUES (?,?, 'PENDING')", (order_id, key))
+    db.execute("INSERT INTO outbox(event, order_id) VALUES ('OrderPlaced', ?)", (order_id,))
+    db.execute("COMMIT")
+    return 202, (order_id, "PENDING")
+
+print(place_order("k-ann", "ord-1", "A12"))   # (202, ('ord-1', 'PENDING'))
+print(place_order("k-ann", "ord-9", "A12"))   # (202, ('ord-1', 'PENDING'))
+print(place_order("k-bob", "ord-2", "A12"))   # (409, 'seat taken')
+print(db.execute("SELECT * FROM outbox").fetchall())  # [(1, 'OrderPlaced', 'ord-1')]
+</code></pre>
+<h4 id="44-case-study-step-2-charge-the-card" class="theory-subheading">Step 2: Charge the Card<a class="headerlink" href="#44-case-study-step-2-charge-the-card" title="Permanent link">#</a></h4>
+<p>A relay publishes the outbox row. A payment worker picks it up. Its call has a timeout (<a href="#5-timeouts-and-deadlines">topic 5</a>). It retries with a random wait that grows (<a href="#6-retries-and-backoff">topic 6</a>). Every attempt sends the same key, so the provider can return the first charge. Here a plain dictionary plays the provider, and the sketch prints the wait instead of sleeping.</p>
+<pre><code data-lang="python">
+import random
+
+charges = {}                               # the provider: key -&gt; charge id
+replies_to_lose = 1
+
+def provider_charge(key, cents):
+    global replies_to_lose
+    charges.setdefault(key, f"ch_{len(charges) + 1}")   # same key: same charge
+    if replies_to_lose:
+        replies_to_lose -= 1
+        raise TimeoutError                 # charged, but the answer is lost
+    return charges[key]
+
+def charge(order_id, cents, attempts=3):
+    for n in range(attempts):
+        try:
+            return provider_charge(f"charge:{order_id}", cents)
+        except TimeoutError:
+            wait = random.uniform(0, 0.2 * 2 ** n)      # full jitter
+            print(f"attempt {n + 1}: unknown, wait up to {0.2 * 2 ** n} s")
+    return None                            # still unknown: stay PENDING
+
+print(charge("ord-1", 4500))   # attempt 1: unknown, wait up to 0.2 s
+                               # ch_1
+print(len(charges))            # 1
+</code></pre>
+<h4 id="44-case-study-step-3-finish-the-saga" class="theory-subheading">Step 3: Finish the Saga<a class="headerlink" href="#44-case-study-step-3-finish-the-saga" title="Permanent link">#</a></h4>
+<p>This is a saga: a chain of local steps, each with a way to undo it (<a href="#12-sagas">topic 12</a>). The charge is the pivot, the step that decides between going back and going forward.</p>
+<ol class="theory-ordered-list">
+<li><strong>Declined:</strong> free the seat and set the order to <code>CANCELLED</code>.</li>
+<li><strong>Charged:</strong> set the order to <code>CONFIRMED</code> and write <code>OrderConfirmed</code> to the outbox, in one transaction.</li>
+<li><strong>After that:</strong> retry the ticket email until it works. Do not undo the sale because email is down.</li>
+</ol>
+<div class="viz" data-viz="case-seat-order"></div>
+<h4 id="44-case-study-when-something-fails-half-way" class="theory-subheading">When Something Fails Half-Way<a class="headerlink" href="#44-case-study-when-something-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The <code>202</code> is lost:</strong> the app sends the same key and gets the same order.</li>
+<li><strong>The relay crashes after publishing:</strong> it publishes again. Consumers ignore the repeat (<a href="#10-delivery-and-ordering">topic 10</a>).</li>
+<li><strong>The worker crashes after the charge:</strong> the message was not acknowledged, so it returns. The same key finds the charge.</li>
+<li><strong>The provider stays unreachable:</strong> the order stays <code>PENDING</code>. A job asks the provider for the payment's status before it frees any seat.</li>
+<li><strong>One message always fails:</strong> it goes to a dead letter queue, and somebody gets an alert.</li>
+</ol>
+<h4 id="44-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#44-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A flow touches money and another company?</strong> Accept fast, then work from a queue.</li>
+<li><strong>Write down the states first.</strong> Each change must check the old state.</li>
+<li><strong>For each arrow, ask what a lost reply means.</strong> Give that call one stable key.</li>
+<li><strong>Find the pivot.</strong> Put steps you can undo before it.</li>
+<li><strong>Everything in one database and no outside call?</strong> Use one transaction and skip all of this.</li>
+</ol>
+<div class="callout callout-key"><p>Save what you intend to do, then do it in steps that are safe to repeat. An unknown result stays unknown until you have asked.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="44-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#44-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-44-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The payment call timed out</p>
+<p>The worker charged <code>4500</code> cents for <code>ord-1</code> and got no reply. What may it do with the order and the seat?</p>
+<h4 id="44-case-study-q1-cancel-and-free-the-seat" class="theory-subheading">1. Cancel and Free the Seat <span class="sol-complexity">Money without a ticket</span><a class="headerlink" href="#44-case-study-q1-cancel-and-free-the-seat" title="Permanent link">#</a></h4>
+<p>A timeout looks like a failure, so this code treats it as one. The buyer pays and the seat goes back on sale.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+charges, seat = [], {"A12": "ord-1"}
+
+def charge():
+    charges.append("ord-1: 4500")          # the money moves
+    raise TimeoutError                     # the answer does not arrive
+
+try:
+    charge()
+except TimeoutError:
+    seat["A12"] = None                     # "it failed", so free the seat
+print(seat, charges)   # {'A12': None} ['ord-1: 4500']
+</code></pre></div>
+</div>
+<h4 id="44-case-study-q1-stay-pending-and-ask-again" class="theory-subheading">2. Stay PENDING and Ask Again <span class="sol-complexity">One charge</span><a class="headerlink" href="#44-case-study-q1-stay-pending-and-ask-again" title="Permanent link">#</a></h4>
+<p>Keep the seat. Run the same call later with the same key, or look the payment up. Check your provider's rules, because some replay a saved error for a key.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+charges, lose = {}, [True, True]           # two replies get lost
+
+def charge(key):
+    charges.setdefault(key, "ch_1")
+    if lose:
+        lose.pop()
+        raise TimeoutError
+    return charges[key]
+
+state, runs = "PENDING", 0
+while state == "PENDING":                  # a later delivery of the same job
+    runs += 1
+    try:
+        charge("charge:ord-1")
+        state = "CONFIRMED"
+    except TimeoutError:
+        print(f"run {runs}: still PENDING")
+print(state, len(charges))
+# run 1: still PENDING
+# run 2: still PENDING
+# CONFIRMED 1
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">The confirmation arrives twice</p>
+<p>Each <code>OrderConfirmed</code> event gives the buyer 45 loyalty points. The broker delivers at least once. How do you add the points once?</p>
+<h4 id="44-case-study-q2-just-add-the-points" class="theory-subheading">1. Just Add the Points <span class="sol-complexity">Counts twice</span><a class="headerlink" href="#44-case-study-q2-just-add-the-points" title="Permanent link">#</a></h4>
+<p>Adding changes the value by an amount, so a repeat changes it again.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+points = {"ann": 0}
+
+def on_confirmed(event):
+    points[event["buyer"]] += 45           # no memory of what was done
+
+event = {"id": "evt-7", "buyer": "ann"}
+on_confirmed(event)
+on_confirmed(event)                        # the relay sends it again
+print(points)   # {'ann': 90}
+</code></pre></div>
+</div>
+<h4 id="44-case-study-q2-inbox-table-in-the-same-transaction" class="theory-subheading">2. Inbox Table in the Same Transaction <span class="sol-complexity">Counts once</span><a class="headerlink" href="#44-case-study-q2-inbox-table-in-the-same-transaction" title="Permanent link">#</a></h4>
+<p>Save the event id with a unique key, in the same transaction as the points (<a href="#27-idempotency-internals">topic 27</a>). A repeat breaks the unique rule and changes nothing. An email sent by another company cannot join this transaction. Pass it the event id as a key if it supports one.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE inbox(event_id TEXT PRIMARY KEY);
+CREATE TABLE points(buyer TEXT PRIMARY KEY, total INTEGER);
+INSERT INTO points VALUES ('ann', 0);
+""")
+
+def on_confirmed(event_id, buyer):
+    try:
+        with db:                           # one transaction: both or neither
+            db.execute("INSERT INTO inbox VALUES (?)", (event_id,))
+            db.execute("UPDATE points SET total = total + 45 WHERE buyer=?", (buyer,))
+        return "added"
+    except sqlite3.IntegrityError:
+        return "duplicate, ignored"
+
+print(on_confirmed("evt-7", "ann"))   # added
+print(on_confirmed("evt-7", "ann"))   # duplicate, ignored
+print(db.execute("SELECT * FROM points").fetchall())   # [('ann', 45)]
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 45: How to Approach Different Kinds of Communication Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-45-how-to-approach" data-topic="45-how-to-approach">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-45-how-to-approach">
         <div class="topic-header-main">
-            <span class="topic-badge">44</span>
-            <h2 id="44-cheat-sheet" class="topic-title">Cheat Sheet<a class="headerlink" href="#44-cheat-sheet" title="Permanent link">#</a></h2>
+            <span class="topic-badge">45</span>
+            <h2 id="45-how-to-approach" class="topic-title">How to Approach Different Kinds of Communication Problems<a class="headerlink" href="#45-how-to-approach" title="Permanent link">#</a></h2>
         </div>
         <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
     </div>
-    <div class="topic-content" id="content-44-cheat-sheet">
-        <div class="part-section is-collapsed" id="44-cheat-sheet-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-cheat-sheet-theory">
+    <div class="topic-content" id="content-45-how-to-approach">
+        <div class="part-section is-collapsed" id="45-how-to-approach-theory">
+            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-how-to-approach-theory">
                 <div class="part-header-left">
                     <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#44-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                    <h3 class="part-heading">Theory<a class="headerlink" href="#45-how-to-approach-theory" title="Permanent link">#</a></h3>
                 </div>
                 <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
             </div>
-            <div class="part-body" id="body-44-cheat-sheet-theory">
+            <div class="part-body" id="body-45-how-to-approach-theory">
+<p>When you see a symptom in production or in a system-design interview, reach directly for the matching pattern:</p>
+<ol class="theory-ordered-list">
+<li><strong>When you see</strong> <em>&quot;a slow downstream service is making our healthy endpoints time out&quot;</em> → <strong>Reach for</strong> per-dependency <strong>Bulkheads</strong>, strict <strong>Timeouts</strong>, a <strong>Circuit Breaker</strong>, and a <strong>Fallback</strong>.</li>
+<li><strong>When you see</strong> <em>&quot;autoscaling a gRPC service from 4 to 12 pods left the 8 new pods at 0% CPU&quot;</em> → <strong>Reach for</strong> <strong>L7 Load Balancing</strong> (Envoy/mesh or client-side gRPC LB) plus <code>MAX_CONNECTION_AGE</code>.</li>
+<li><strong>When you see</strong> <em>&quot;a brief DB hiccup ended 20 minutes ago, yet the API is still pegged at 100% CPU&quot;</em> → <strong>Reach for</strong> <strong>Deadline Propagation</strong>, <strong>Retry Budgets (≤ 10%)</strong>, <strong>Adaptive Concurrency (AIMD)</strong>, and <strong>CoDel</strong> queue shedding to break metastable overload.</li>
+<li><strong>When you see</strong> <em>&quot;customers are occasionally charged twice after network timeouts&quot;</em> → <strong>Reach for</strong> <strong>Client-Minted Idempotency Keys</strong> enforced by a DB <code>UNIQUE</code> constraint and forwarded to the payment gateway.</li>
+<li><strong>When you see</strong> <em>&quot;orders exist in Postgres with no matching Kafka event&quot;</em> → <strong>Reach for</strong> the <strong>Transactional Outbox</strong> (polling with <code>SKIP LOCKED</code> or Debezium WAL CDC) to eliminate the dual write.</li>
+<li><strong>When you see</strong> <em>&quot;one bad Kafka message froze an entire partition&quot;</em> → <strong>Reach for</strong> error classification + <strong>Dead Letter Topic</strong> (and tiered retry topics for transient failures).</li>
+<li><strong>When you see</strong> <em>&quot;p50 is 15 ms but p99 across a 50-shard fan-out is 250 ms&quot;</em> → <strong>Reach for</strong> <strong>Hedged Requests</strong> (at p95, under a hedge budget) and <strong>Partial Results</strong>.</li>
+<li><strong>When you see</strong> <em>&quot;cache expiry at midnight spikes Postgres CPU to 100%&quot;</em> → <strong>Reach for</strong> <strong>Singleflight Coalescing</strong>, <strong>TTL Jitter</strong>, and <strong>Stale-While-Revalidate</strong>.</li>
+<li><strong>When you see</strong> <em>&quot;browsers need live order/AI updates with automatic resume&quot;</em> → <strong>Reach for</strong> <strong>Server-Sent Events (SSE)</strong> over HTTP/2 with <code>Last-Event-ID</code> and <code>X-Accel-Buffering: no</code>.</li>
+<li><strong>When you see</strong> <em>&quot;a 3-minute export endpoint times out at the load balancer and runs twice&quot;</em> → <strong>Reach for</strong> <strong>Async Request-Reply</strong> (<code>202 Accepted</code> + <code>Idempotency-Key</code> + <code>Location</code> status URL + <code>Retry-After</code>).</li>
+<li><strong>When you see</strong> <em>&quot;a compromised pod in the VPC can call the payments API&quot;</em> → <strong>Reach for</strong> <strong>mTLS + SPIFFE Workload Identity</strong> with strict L7 RBAC allow-lists.</li>
+<li><strong>When you see</strong> <em>&quot;a Redis lock expired during a GC pause and two workers corrupted state&quot;</em> → <strong>Reach for</strong> <strong>Fencing Tokens</strong> validated by the storage layer (or Raft/database-backed leases).</li>
+</ol>
+<ol class="theory-ordered-list" start="13">
+<li><strong>When you see</strong> <em>&quot;one tenant&#x27;s partition is hours behind, the others are empty&quot;</em> → <strong>Reach for</strong> a <strong>finer partition key</strong> (<code>order_id</code> instead of <code>tenant_id</code>) or a separate topic for that tenant.</li>
+<li><strong>When you see</strong> <em>&quot;about once a week a sync client misses one row&quot;</em> → <strong>Reach for</strong> a cursor in <strong>commit order</strong> (log offset or <code>pg_snapshot_xmin</code>), not an auto-increment id.</li>
+<li><strong>When you see</strong> <em>&quot;random 502s at low traffic and nothing in the application log&quot;</em> → <strong>Reach for</strong> the <strong>keep-alive timeouts</strong>: the server must keep idle connections longer than the load balancer.</li>
+<li><strong>When you see</strong> <em>&quot;after a deploy some browsers never update again&quot;</em> → <strong>Reach for</strong> the closed <code>EventSource</code> state and <strong>reconnect in your own code</strong>.</li>
+<li><strong>When you see</strong> <em>&quot;every long job is processed several times&quot;</em> → <strong>Reach for</strong> the <strong>visibility timeout</strong> and a heartbeat, plus an idempotent handler.</li>
+<li><strong>When you see</strong> <em>&quot;signature check fails for some webhooks only&quot;</em> → <strong>Reach for</strong> the <strong>raw request body</strong>; somebody parses and rebuilds the JSON before hashing.</li>
+<li><strong>When you see</strong> <em>&quot;requests lose their order after we added partitions or relay workers&quot;</em> → <strong>Reach for</strong> <strong>per-key routing</strong> and a <strong>version</strong> in each event.</li>
+<li><strong>When you see</strong> <em>&quot;old price in the cache although the key was deleted&quot;</em> → <strong>Reach for</strong> <strong>versioned cache writes</strong> and a short TTL.</li>
+</ol>
+<h4 id="pb-how-to-answer" class="theory-subheading">How to work through a design question<a class="headerlink" href="#pb-how-to-answer" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Draw the arrows.</strong> Boxes are easy; the arrows are where things fail. Write on each arrow who waits for whom.</li>
+<li><strong>Ask &quot;what does the user need to see before we answer?&quot;</strong> That part is synchronous, the rest can go to a queue (<a href="#2-sync-vs-async">topic 2</a>).</li>
+<li><strong>Go over each arrow with the third outcome.</strong> What if this reply is lost? You need a timeout, a rule for retries, and a key (<a href="#1-the-third-outcome">topic 1</a>, <a href="#5-timeouts-and-deadlines">topic 5</a>, <a href="#6-retries-and-backoff">topic 6</a>, <a href="#7-idempotency-keys">topic 7</a>).</li>
+<li><strong>Mark every place with two writes.</strong> Database plus broker, database plus cache, database plus provider. Each needs an outbox, an idempotency key or a reconciliation job (<a href="#11-dual-write-and-outbox">topic 11</a>, <a href="#27-idempotency-internals">topic 27</a>).</li>
+<li><strong>Name the order you need</strong>, per entity, and choose the partition key from it (<a href="#10-delivery-and-ordering">topic 10</a>).</li>
+<li><strong>Put numbers on it.</strong> Requests per second × time = work in progress (<a href="#26-retry-budgets-and-shedding">topic 26</a>). Size pools, partitions and queues from that.</li>
+<li><strong>Say what happens when each box is down</strong>: fail, wait, or show something older. Then say how you will notice it (<a href="#42-observability-tracing">topic 42</a>).</li>
+</ol>
+<h4 id="pb-common-mistakes" class="theory-subheading">Common mistakes<a class="headerlink" href="#pb-common-mistakes" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Treating a timeout as a failure</strong> and starting again with a new key or a new order.</li>
+<li><strong>Retrying in three layers</strong>, each of which looks reasonable alone.</li>
+<li><strong>A new idempotency key per attempt</strong>, so that the key protects nothing.</li>
+<li><strong>Checking a dependency in the liveness probe</strong>, so that one database problem restarts the whole fleet.</li>
+<li><strong>An unbounded queue</strong> as an answer to overload. It turns a capacity problem into a memory problem.</li>
+<li><strong>&quot;We use Kafka, so we have exactly-once.&quot;</strong> Only between Kafka topics, not for mails, cards or other databases.</li>
+<li><strong>Publishing internal tables as events</strong>, so that no column can ever be renamed.</li>
+<li><strong>A fallback nobody has tested</strong>, often with a call to the same broken service inside.</li>
+<li><strong>Averages on dashboards.</strong> The mean hides exactly the users who suffer.</li>
+<li><strong>Comparing timestamps from two machines</strong> to decide which change is newer.</li>
+</ol>
+<h4 id="pb-practice" class="theory-subheading">Practice tasks<a class="headerlink" href="#pb-practice" title="Permanent link">#</a></h4>
+<p>Each task is small enough for one evening. Do it in a language you know, and break it on purpose before you repair it.</p>
+<ol class="theory-ordered-list">
+<li><strong>Lost reply</strong> — Build a payment endpoint and a proxy that drops every fifth <em>response</em>. Show the double charge, then remove it with an idempotency key.</li>
+<li><strong>Retry storm</strong> — Chain three small services with 3 attempts each and stop the last one. Count the requests that arrive there. Then retry in one layer only and add a retry budget.</li>
+<li><strong>Outbox</strong> — Write an order and an event into one SQLite or PostgreSQL transaction, and a relay that prints events. Kill the relay with <code>kill -9</code> at random and show that no event is lost and the consumer handles duplicates.</li>
+<li><strong>Hot pod</strong> — Run two instances of a gRPC service behind an L4 balancer, add two more, and watch who gets the traffic. Fix it with client-side balancing or a maximum connection age.</li>
+<li><strong>SSE across a restart</strong> — Stream numbered events, restart the server while a client is connected, and prove that the client saw every number exactly once.</li>
+<li><strong>Overload</strong> — Send twice as many requests as a service can handle, with an unbounded queue. Draw the number of answers that arrive <em>in time</em>. Then bound the queue and draw it again.</li>
+<li><strong>Trace a queue</strong> — Send a trace context through a message header and look at the time between &quot;published&quot; and &quot;processed&quot; in Jaeger or another trace viewer.</li>
+</ol>
+            </div>
+        </div>
+    </div>
+</section>
+<!-- ====== 46: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-46-mental-models" data-topic="46-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-mental-models">
+<div class="topic-header-main"><span class="topic-badge">46</span><h2 id="46-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#46-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-46-mental-models">
+<div class="part-section is-collapsed" id="46-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#46-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-46-mental-models-theory">
+<p>Draw before you choose a tool. Each picture below has one <strong>invariant</strong>: a sentence that must stay true. Where your design breaks it, you have found a bug.</p>
+<h4 id="46-mental-models-picture-1-the-call-with-four-endings" class="theory-subheading">Picture 1: The Call with Four Endings<a class="headerlink" href="#46-mental-models-picture-1-the-call-with-four-endings" title="Permanent link">#</a></h4>
+<p>Draw the request arrow and the reply arrow. Put a cross on the request, inside the server before the work, after the work, and on the reply. What stays true: silence never tells the caller whether the work happened (<a href="#1-the-third-outcome">topic 1</a>).</p>
+<h4 id="46-mental-models-picture-2-the-shrinking-budget" class="theory-subheading">Picture 2: The Shrinking Budget<a class="headerlink" href="#46-mental-models-picture-2-the-shrinking-budget" title="Permanent link">#</a></h4>
+<p>Draw one bar for the caller's whole waiting time. Cut off a piece for each hop. What stays true: the time that is left only goes down, and no hop may wait longer than it.</p>
+<div class="ascii">  |---------------- 500 ms ----------------|
+  | pricing 180 | inventory 290 | 30 left  |</div>
+<h4 id="46-mental-models-picture-3-the-gap-between-two-commits" class="theory-subheading">Picture 3: The Gap Between Two Commits<a class="headerlink" href="#46-mental-models-picture-3-the-gap-between-two-commits" title="Permanent link">#</a></h4>
+<p>Draw each place that saves something as a box. Mark every commit. Then stop the process between two commits. What stays true: only writes in the same transaction happen together.</p>
+<div class="cs-diagram" data-cs-diagram="mm-commit-gap"></div>
+<h4 id="46-mental-models-picture-4-arrivals-workers-and-the-pile" class="theory-subheading">Picture 4: Arrivals, Workers and the Pile<a class="headerlink" href="#46-mental-models-picture-4-arrivals-workers-and-the-pile" title="Permanent link">#</a></h4>
+<p>Draw a queue with the arrival rate on the left and the total worker rate on the right. What stays true: the pile grows by arrivals minus completed work. Replace the numbers with your own.</p>
+<div class="cs-diagram" data-cs-diagram="mm-backlog-rates"></div>
+<h4 id="46-mental-models-picture-5-the-lanes-of-a-log" class="theory-subheading">Picture 5: The Lanes of a Log<a class="headerlink" href="#46-mental-models-picture-5-the-lanes-of-a-log" title="Permanent link">#</a></h4>
+<p>Draw one row per partition and put each event in the row of its key. What stays true: order holds inside one row only. A crowded row is a hot key.</p>
+<div class="ascii">  P0:  [o7 paid] -&gt; [o7 shipped]
+  P1:  [o4 paid] -&gt; [o9 paid] -&gt; [o4 shipped]</div>
+<h4 id="46-mental-models-picture-6-the-saga-line-with-a-pivot" class="theory-subheading">Picture 6: The Saga Line with a Pivot<a class="headerlink" href="#46-mental-models-picture-6-the-saga-line-with-a-pivot" title="Permanent link">#</a></h4>
+<p>Draw the steps from left to right and mark the pivot. Under each earlier step, write its undo. What stays true: before the pivot you can go back, after it you go forward.</p>
+<div class="ascii">  hold seat ---&gt; CHARGE (pivot) ---&gt; send ticket
+  free seat                          retry until done</div>
+<h4 id="46-mental-models-picture-7-the-chain-that-multiplies" class="theory-subheading">Picture 7: The Chain That Multiplies<a class="headerlink" href="#46-mental-models-picture-7-the-chain-that-multiplies" title="Permanent link">#</a></h4>
+<p>Draw every service a request must wait for, and write its availability on it. What stays true: in a chain, latency adds and availability multiplies. Four services at 99.9% give about 99.6%.</p>
+<h4 id="46-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#46-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The caller does not need the answer now:</strong> cut the arrow with a queue, and add a status the user can read.</li>
+<li><strong>A second consumer needs the same event:</strong> the queue becomes a topic with one queue per service, or a log.</li>
+<li><strong>Events must stay in order:</strong> draw partitions and choose the key.</li>
+<li><strong>The other side belongs to another company:</strong> add a timeout, a key, a signature check and a long retry line.</li>
+<li><strong>Traffic is ten times higher:</strong> write rates on every arrow and a limit on every box.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 47: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-47-tips-and-pitfalls" data-topic="47-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-47-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">47</span><h2 id="47-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#47-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-47-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="47-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-47-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#47-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-47-tips-and-pitfalls-theory">
+<p>These are short rules. The linked topics explain them. Treat every number as a starting point and measure your own system.</p>
+<h4 id="47-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#47-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>3 attempts at 3 layers</strong> make 27 calls. Retry in one layer only (<a href="#6-retries-and-backoff">topic 6</a>).</li>
+<li><strong>Retry budget:</strong> about 10% of normal traffic (<a href="#26-retry-budgets-and-shedding">topic 26</a>).</li>
+<li><strong>Work in progress:</strong> arrival rate times time. 200 requests per second at 50 ms is 10 at once.</li>
+<li><strong>SQS visibility timeout:</strong> 30 seconds by default. A longer job is handed out again.</li>
+<li><strong>Hedged read:</strong> send the second copy after the p95 latency, for about 5% extra load.</li>
+<li><strong>WebSocket ping:</strong> every 20 to 30 seconds.</li>
+<li><strong>Large payload?</strong> Store the file and send a pointer. Kafka refuses a batch above about 1 MB by default.</li>
+</ol>
+<h4 id="47-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#47-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A call with no timeout:</strong> set connect and read timeouts.</li>
+<li><strong>A timeout stored as <code>FAILED</code>:</strong> store it as unknown and check later.</li>
+<li><strong>A new idempotency key per attempt:</strong> create one key per user intent.</li>
+<li><strong><code>SELECT</code> then <code>INSERT</code> to claim a key:</strong> use a unique constraint in one statement.</li>
+<li><strong>Retrying <code>400</code> or <code>404</code>:</strong> retry only errors that can change.</li>
+<li><strong>Retries without jitter:</strong> wait a random time inside a growing window.</li>
+<li><strong>Save, then publish:</strong> write an outbox row in the same transaction.</li>
+<li><strong>Relay marks before it publishes:</strong> publish first, then mark.</li>
+<li><strong>Acknowledge before the work:</strong> acknowledge after it, and ignore repeats.</li>
+<li><strong>One shared queue for two services:</strong> give each its own queue.</li>
+<li><strong>A dead letter queue nobody reads:</strong> add an alert and a way to replay.</li>
+<li><strong>Liveness probe checks the database:</strong> move that check to readiness.</li>
+<li><strong>Timestamps decide which write won:</strong> use a version number.</li>
+<li><strong>User id as a metric label:</strong> keep it in traces and logs.</li>
+</ol>
+<h4 id="47-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#47-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Duplicate effect?</strong> Compare the message id and the key of the two runs. Different keys point to the sender.</li>
+<li><strong>Slow request?</strong> Follow one trace id, and look at the gaps between spans (<a href="#42-observability-tracing">topic 42</a>).</li>
+<li><strong>Growing Kafka lag?</strong> Run <code>kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group billing</code> and compare the partitions. One large lag suggests a hot key or a stuck record.</li>
+<li><strong>Lost event?</strong> Check the chain in order: business row, outbox row, broker, consumer log, dead letter queue.</li>
+<li><strong>New gRPC pods stay idle?</strong> Long-lived connections pin the calls. Balance per request.</li>
+</ol>
+<h4 id="47-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#47-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The reply is lost after the work is done.</li>
+<li>The same request arrives twice at the same moment.</li>
+<li>The same key arrives with a different body.</li>
+<li>The process stops between a commit and the acknowledgement.</li>
+<li>An older event arrives after a newer one.</li>
+<li>The other service is slow, not down.</li>
+<li>A message can never be processed.</li>
+<li>Old and new message formats run side by side during a deploy.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 48: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-48-cheat-sheet" data-topic="48-cheat-sheet">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-48-cheat-sheet">
+        <div class="topic-header-main">
+            <span class="topic-badge">48</span>
+            <h2 id="48-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#48-cheat-sheet" title="Permanent link">#</a></h2>
+        </div>
+        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+    </div>
+    <div class="topic-content" id="content-48-cheat-sheet">
+        <div class="part-section is-collapsed" id="48-cheat-sheet-theory">
+            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-48-cheat-sheet-theory">
+                <div class="part-header-left">
+                    <span class="part-indicator ind-theory"></span>
+                    <h3 class="part-heading">Theory<a class="headerlink" href="#48-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                </div>
+                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+            </div>
+            <div class="part-body" id="body-48-cheat-sheet-theory">
 <p>One-page reference of every core protocol, resilience knob, and failure guardrail across the course.</p>
 <h4 id="cs-protocols" class="theory-subheading">Protocols &amp; Wire Formats<a class="headerlink" href="#cs-protocols" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
@@ -6314,111 +6734,7 @@ server.closeAllConnections();
 server.close();
 </code></pre>
 <p>What it leaves out on purpose: a circuit breaker and a retry budget (<a href="#8-circuit-breakers-and-bulkheads">topic 8</a>, <a href="#26-retry-budgets-and-shedding">topic 26</a>), because both need shared state for all calls to one dependency, and tracing (<a href="#42-observability-tracing">topic 42</a>), which a library should add.</p>
-            </div>
-        </div>
-    </div>
-</section>
-<!-- ============================================================ 45 -->
-<section class="topic-section is-collapsed" id="sec-45-pattern-playbook" data-topic="45-pattern-playbook">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-45-pattern-playbook">
-        <div class="topic-header-main">
-            <span class="topic-badge">45</span>
-            <h2 id="45-pattern-playbook" class="topic-title">Pattern-Recognition Playbook<a class="headerlink" href="#45-pattern-playbook" title="Permanent link">#</a></h2>
-        </div>
-        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-45-pattern-playbook">
-        <div class="part-section is-collapsed" id="45-pattern-playbook-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-pattern-playbook-theory">
-                <div class="part-header-left">
-                    <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#45-pattern-playbook-theory" title="Permanent link">#</a></h3>
-                </div>
-                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-            </div>
-            <div class="part-body" id="body-45-pattern-playbook-theory">
-<p>When you see a symptom in production or in a system-design interview, reach directly for the matching pattern:</p>
-<ol class="theory-ordered-list">
-<li><strong>When you see</strong> <em>&quot;a slow downstream service is making our healthy endpoints time out&quot;</em> → <strong>Reach for</strong> per-dependency <strong>Bulkheads</strong>, strict <strong>Timeouts</strong>, a <strong>Circuit Breaker</strong>, and a <strong>Fallback</strong>.</li>
-<li><strong>When you see</strong> <em>&quot;autoscaling a gRPC service from 4 to 12 pods left the 8 new pods at 0% CPU&quot;</em> → <strong>Reach for</strong> <strong>L7 Load Balancing</strong> (Envoy/mesh or client-side gRPC LB) plus <code>MAX_CONNECTION_AGE</code>.</li>
-<li><strong>When you see</strong> <em>&quot;a brief DB hiccup ended 20 minutes ago, yet the API is still pegged at 100% CPU&quot;</em> → <strong>Reach for</strong> <strong>Deadline Propagation</strong>, <strong>Retry Budgets (≤ 10%)</strong>, <strong>Adaptive Concurrency (AIMD)</strong>, and <strong>CoDel</strong> queue shedding to break metastable overload.</li>
-<li><strong>When you see</strong> <em>&quot;customers are occasionally charged twice after network timeouts&quot;</em> → <strong>Reach for</strong> <strong>Client-Minted Idempotency Keys</strong> enforced by a DB <code>UNIQUE</code> constraint and forwarded to the payment gateway.</li>
-<li><strong>When you see</strong> <em>&quot;orders exist in Postgres with no matching Kafka event&quot;</em> → <strong>Reach for</strong> the <strong>Transactional Outbox</strong> (polling with <code>SKIP LOCKED</code> or Debezium WAL CDC) to eliminate the dual write.</li>
-<li><strong>When you see</strong> <em>&quot;one bad Kafka message froze an entire partition&quot;</em> → <strong>Reach for</strong> error classification + <strong>Dead Letter Topic</strong> (and tiered retry topics for transient failures).</li>
-<li><strong>When you see</strong> <em>&quot;p50 is 15 ms but p99 across a 50-shard fan-out is 250 ms&quot;</em> → <strong>Reach for</strong> <strong>Hedged Requests</strong> (at p95, under a hedge budget) and <strong>Partial Results</strong>.</li>
-<li><strong>When you see</strong> <em>&quot;cache expiry at midnight spikes Postgres CPU to 100%&quot;</em> → <strong>Reach for</strong> <strong>Singleflight Coalescing</strong>, <strong>TTL Jitter</strong>, and <strong>Stale-While-Revalidate</strong>.</li>
-<li><strong>When you see</strong> <em>&quot;browsers need live order/AI updates with automatic resume&quot;</em> → <strong>Reach for</strong> <strong>Server-Sent Events (SSE)</strong> over HTTP/2 with <code>Last-Event-ID</code> and <code>X-Accel-Buffering: no</code>.</li>
-<li><strong>When you see</strong> <em>&quot;a 3-minute export endpoint times out at the load balancer and runs twice&quot;</em> → <strong>Reach for</strong> <strong>Async Request-Reply</strong> (<code>202 Accepted</code> + <code>Idempotency-Key</code> + <code>Location</code> status URL + <code>Retry-After</code>).</li>
-<li><strong>When you see</strong> <em>&quot;a compromised pod in the VPC can call the payments API&quot;</em> → <strong>Reach for</strong> <strong>mTLS + SPIFFE Workload Identity</strong> with strict L7 RBAC allow-lists.</li>
-<li><strong>When you see</strong> <em>&quot;a Redis lock expired during a GC pause and two workers corrupted state&quot;</em> → <strong>Reach for</strong> <strong>Fencing Tokens</strong> validated by the storage layer (or Raft/database-backed leases).</li>
-</ol>
-<ol class="theory-ordered-list" start="13">
-<li><strong>When you see</strong> <em>&quot;one tenant&#x27;s partition is hours behind, the others are empty&quot;</em> → <strong>Reach for</strong> a <strong>finer partition key</strong> (<code>order_id</code> instead of <code>tenant_id</code>) or a separate topic for that tenant.</li>
-<li><strong>When you see</strong> <em>&quot;about once a week a sync client misses one row&quot;</em> → <strong>Reach for</strong> a cursor in <strong>commit order</strong> (log offset or <code>pg_snapshot_xmin</code>), not an auto-increment id.</li>
-<li><strong>When you see</strong> <em>&quot;random 502s at low traffic and nothing in the application log&quot;</em> → <strong>Reach for</strong> the <strong>keep-alive timeouts</strong>: the server must keep idle connections longer than the load balancer.</li>
-<li><strong>When you see</strong> <em>&quot;after a deploy some browsers never update again&quot;</em> → <strong>Reach for</strong> the closed <code>EventSource</code> state and <strong>reconnect in your own code</strong>.</li>
-<li><strong>When you see</strong> <em>&quot;every long job is processed several times&quot;</em> → <strong>Reach for</strong> the <strong>visibility timeout</strong> and a heartbeat, plus an idempotent handler.</li>
-<li><strong>When you see</strong> <em>&quot;signature check fails for some webhooks only&quot;</em> → <strong>Reach for</strong> the <strong>raw request body</strong>; somebody parses and rebuilds the JSON before hashing.</li>
-<li><strong>When you see</strong> <em>&quot;requests lose their order after we added partitions or relay workers&quot;</em> → <strong>Reach for</strong> <strong>per-key routing</strong> and a <strong>version</strong> in each event.</li>
-<li><strong>When you see</strong> <em>&quot;old price in the cache although the key was deleted&quot;</em> → <strong>Reach for</strong> <strong>versioned cache writes</strong> and a short TTL.</li>
-</ol>
-<h4 id="pb-how-to-answer" class="theory-subheading">How to work through a design question<a class="headerlink" href="#pb-how-to-answer" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Draw the arrows.</strong> Boxes are easy; the arrows are where things fail. Write on each arrow who waits for whom.</li>
-<li><strong>Ask &quot;what does the user need to see before we answer?&quot;</strong> That part is synchronous, the rest can go to a queue (<a href="#2-sync-vs-async">topic 2</a>).</li>
-<li><strong>Go over each arrow with the third outcome.</strong> What if this reply is lost? You need a timeout, a rule for retries, and a key (<a href="#1-the-third-outcome">topic 1</a>, <a href="#5-timeouts-and-deadlines">topic 5</a>, <a href="#6-retries-and-backoff">topic 6</a>, <a href="#7-idempotency-keys">topic 7</a>).</li>
-<li><strong>Mark every place with two writes.</strong> Database plus broker, database plus cache, database plus provider. Each needs an outbox, an idempotency key or a reconciliation job (<a href="#11-dual-write-and-outbox">topic 11</a>, <a href="#27-idempotency-internals">topic 27</a>).</li>
-<li><strong>Name the order you need</strong>, per entity, and choose the partition key from it (<a href="#10-delivery-and-ordering">topic 10</a>).</li>
-<li><strong>Put numbers on it.</strong> Requests per second × time = work in progress (<a href="#26-retry-budgets-and-shedding">topic 26</a>). Size pools, partitions and queues from that.</li>
-<li><strong>Say what happens when each box is down</strong>: fail, wait, or show something older. Then say how you will notice it (<a href="#42-observability-tracing">topic 42</a>).</li>
-</ol>
-<h4 id="pb-common-mistakes" class="theory-subheading">Common mistakes<a class="headerlink" href="#pb-common-mistakes" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Treating a timeout as a failure</strong> and starting again with a new key or a new order.</li>
-<li><strong>Retrying in three layers</strong>, each of which looks reasonable alone.</li>
-<li><strong>A new idempotency key per attempt</strong>, so that the key protects nothing.</li>
-<li><strong>Checking a dependency in the liveness probe</strong>, so that one database problem restarts the whole fleet.</li>
-<li><strong>An unbounded queue</strong> as an answer to overload. It turns a capacity problem into a memory problem.</li>
-<li><strong>&quot;We use Kafka, so we have exactly-once.&quot;</strong> Only between Kafka topics, not for mails, cards or other databases.</li>
-<li><strong>Publishing internal tables as events</strong>, so that no column can ever be renamed.</li>
-<li><strong>A fallback nobody has tested</strong>, often with a call to the same broken service inside.</li>
-<li><strong>Averages on dashboards.</strong> The mean hides exactly the users who suffer.</li>
-<li><strong>Comparing timestamps from two machines</strong> to decide which change is newer.</li>
-</ol>
-<h4 id="pb-practice" class="theory-subheading">Practice tasks<a class="headerlink" href="#pb-practice" title="Permanent link">#</a></h4>
-<p>Each task is small enough for one evening. Do it in a language you know, and break it on purpose before you repair it.</p>
-<ol class="theory-ordered-list">
-<li><strong>Lost reply</strong> — Build a payment endpoint and a proxy that drops every fifth <em>response</em>. Show the double charge, then remove it with an idempotency key.</li>
-<li><strong>Retry storm</strong> — Chain three small services with 3 attempts each and stop the last one. Count the requests that arrive there. Then retry in one layer only and add a retry budget.</li>
-<li><strong>Outbox</strong> — Write an order and an event into one SQLite or PostgreSQL transaction, and a relay that prints events. Kill the relay with <code>kill -9</code> at random and show that no event is lost and the consumer handles duplicates.</li>
-<li><strong>Hot pod</strong> — Run two instances of a gRPC service behind an L4 balancer, add two more, and watch who gets the traffic. Fix it with client-side balancing or a maximum connection age.</li>
-<li><strong>SSE across a restart</strong> — Stream numbered events, restart the server while a client is connected, and prove that the client saw every number exactly once.</li>
-<li><strong>Overload</strong> — Send twice as many requests as a service can handle, with an unbounded queue. Draw the number of answers that arrive <em>in time</em>. Then bound the queue and draw it again.</li>
-<li><strong>Trace a queue</strong> — Send a trace context through a message header and look at the time between &quot;published&quot; and &quot;processed&quot; in Jaeger or another trace viewer.</li>
-</ol>
-            </div>
-        </div>
-    </div>
-</section>
-<!-- ============================================================ 46 -->
-<section class="topic-section is-collapsed" id="sec-46-where-to-go-next" data-topic="46-where-to-go-next">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-where-to-go-next">
-        <div class="topic-header-main">
-            <span class="topic-badge">46</span>
-            <h2 id="46-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#46-where-to-go-next" title="Permanent link">#</a></h2>
-        </div>
-        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-46-where-to-go-next">
-        <div class="part-section is-collapsed" id="46-where-to-go-next-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-where-to-go-next-theory">
-                <div class="part-header-left">
-                    <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#46-where-to-go-next-theory" title="Permanent link">#</a></h3>
-                </div>
-                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-            </div>
-            <div class="part-body" id="body-46-where-to-go-next-theory">
+            <h4 id="48-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#48-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Course Catalog</strong> — Return to <a href="distributed-communication-patterns-courses.html">Distributed Communication Patterns Courses</a> or explore more system-design guides on <a href="../../index.html">TechToday</a>.</li>
 <li><strong>Designing Data-Intensive Applications, 2nd edition (Martin Kleppmann &amp; Chris Riccomini, 2026)</strong> — The standard book on replication, consensus, clocks, stream processing, and distributed consistency.</li>
@@ -6429,7 +6745,7 @@ server.close();
 <li><strong><a href="https://microservices.io/patterns/">microservices.io patterns</a></strong> — A catalogue of saga, outbox, API composition and related patterns by Chris Richardson.</li>
 <li><strong><a href="https://raft.github.io/">Raft</a></strong> — The paper and an interactive picture of leader election and log replication.</li>
 </ol>
-            </div>
+</div>
         </div>
     </div>
 </section>

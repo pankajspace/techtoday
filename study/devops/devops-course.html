@@ -38,7 +38,11 @@
 <li><a href="#22-k8s-architecture">Kubernetes Control Plane &amp; Pod Lifecycle</a></li><li><a href="#23-k8s-workloads">Beyond Deployments: Jobs, CronJobs, StatefulSets &amp; DaemonSets</a></li><li><a href="#24-k8s-networking-deep">Kubernetes Networking, CoreDNS, kube-proxy &amp; NetworkPolicies</a></li><li><a href="#25-k8s-storage-scheduling">Storage, Scheduling, Affinity, Taints &amp; PDBs</a></li><li><a href="#26-k8s-microservices">Microservices in Kubernetes &amp; Cascading Failures</a></li><li><a href="#27-k8s-scaling">Autoscaling (HPA, VPA, KEDA) &amp; Cost Awareness</a></li><li><a href="#28-helm-kustomize">Helm, Kustomize &amp; Manifest Management</a></li><li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-7"><span class="toc-unit-badge">Unit 7</span><span class="toc-unit-title">CI/CD, IaC &amp; Safe Delivery</span></a></li>
 <li><a href="#29-ci-architecture">CI Pipeline Architecture &amp; Test Strategy</a></li><li><a href="#30-github-actions-deep">Pipelines as Code: GitHub Actions in Depth</a></li><li><a href="#31-iac-terraform">Infrastructure as Code &amp; Terraform for Developers</a></li><li><a href="#32-deploy-strategies">Deployment Strategies: Rolling, Blue-Green &amp; Canary</a></li><li><a href="#33-gitops">GitOps &amp; Pull-Based Delivery</a></li><li><a href="#34-feature-flags">Deploy Is Not Release: Feature Flags &amp; Progressive Delivery</a></li><li><a href="#35-zero-downtime-migrations">Zero-Downtime Database Migrations</a></li><li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-8"><span class="toc-unit-badge">Unit 8</span><span class="toc-unit-title">Observability, Reliability &amp; Security</span></a></li>
 <li><a href="#36-secrets-config">Production Configuration, Secrets &amp; Rotation</a></li><li><a href="#37-logs-metrics">Observability I: Structured Logging &amp; RED/USE Metrics</a></li><li><a href="#38-tracing-otel">Observability II: Distributed Tracing &amp; OpenTelemetry</a></li><li><a href="#39-slos-alerting">SLIs, SLOs, Error Budgets &amp; Burn-Rate Alerting</a></li><li><a href="#40-incidents-postmortems">Incident Response, Runbooks &amp; Blameless Postmortems</a></li><li><a href="#41-supply-chain-security">DevSecOps &amp; Supply-Chain Security</a></li><li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-9"><span class="toc-unit-badge">Unit 9</span><span class="toc-unit-title">Reference &amp; Playbook</span></a></li>
-<li><a href="#42-cheat-sheet">DevOps, Docker &amp; Kubernetes Cheat Sheet</a></li><li><a href="#43-decision-playbook">Pattern-Recognition &amp; Troubleshooting Playbook</a></li><li><a href="#44-where-to-go-next">Where to Go Next</a></li>
+<li><a href="#42-case-study">Case Study: Launching Express Delivery in the Checkout</a></li>
+                    <li><a href="#43-how-to-approach">How to Approach Different Kinds of DevOps Problems</a></li>
+                    <li><a href="#44-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#45-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#46-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -56,7 +60,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 16 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 28 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 30 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2508,7 +2512,7 @@ groups:
 <!-- ==== ADVANCED -->
 <div class="level-group level-advanced">
     <div class="level-divider level-advanced" id="advanced">
-        <div class="level-divider-badge">Level 2 &middot; Topics 17&ndash;44</div>
+        <div class="level-divider-badge">Level 2 &middot; Topics 17&ndash;46</div>
         <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
         <p class="level-divider-desc">Everything a senior or staff developer needs to own production services end-to-end: Linux and container internals, deep Kubernetes networking and scaling, Terraform, GitOps, zero-downtime database migrations, OpenTelemetry, SLOs, incident response, and supply-chain security.</p>
     </div>
@@ -6529,26 +6533,360 @@ scan:
             <p class="unit-divider-desc">A one-screen developer cheat sheet, a symptom-to-solution troubleshooting playbook, and official references for going deeper.</p>
         </div>
     </div>
-<!-- ============================================================ 42 -->
-<section class="topic-section is-collapsed" id="sec-42-cheat-sheet" data-topic="42-cheat-sheet">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-cheat-sheet">
+<!-- ====== 42: Case Study: Launching Express Delivery in the Checkout ====== -->
+<section class="topic-section is-collapsed" id="sec-42-case-study" data-topic="42-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-42-case-study">
+<div class="topic-header-main"><span class="topic-badge">42</span><h2 id="42-case-study" class="topic-title">Case Study: Launching Express Delivery in the Checkout<a class="headerlink" href="#42-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-42-case-study">
+<div class="part-section is-collapsed" id="42-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#42-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-42-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">No downtime, no lost order</code></li>
+<li><b>Database</b> <code class="big-o o-great">Add first, then deploy</code></li>
+<li><b>Exposure</b> <code class="big-o o-good">Canary for code, flag for feature</code></li>
+<li><b>Hard Part</b> <code class="big-o o-bad">Data does not roll back</code></li>
+</ul>
+<p>A shop wants to offer express delivery. The service <code>checkout-api</code> runs 10 Pods, keeps orders in Postgres, and has an SLO of 99.9% over 30 days. An SLO is the reliability target. The change needs a new column, new code and a new button. The question at every step is: <strong>how do we undo this?</strong></p>
+<h4 id="42-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#42-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>A customer can choose express delivery at checkout.</li>
+<li>No downtime. Old and new code use the same database for a while.</li>
+<li>A bug must reach only a few customers.</li>
+<li>Every step has its own way back, and that way takes minutes.</li>
+<li>Orders that customers already placed are never lost.</li>
+</ol>
+<div class="cs-diagram" data-cs-diagram="case-express-layers"></div>
+<h4 id="42-case-study-step-1-expand-the-database" class="theory-subheading">Step 1: Expand the Database<a class="headerlink" href="#42-case-study-step-1-expand-the-database" title="Permanent link">#</a></h4>
+<p>First add the column, and nothing else. It is nullable, so old code can still insert orders without it. This is the "expand" part of <a href="#35-zero-downtime-migrations">topic 35</a>. The lock timeout makes the change give up instead of blocking other queries.</p>
+<pre><code data-lang="bash">
+psql "$DATABASE_URL" -c "SET lock_timeout = '2s';
+  ALTER TABLE orders ADD COLUMN delivery_option text;"
+</code></pre>
+<p>An empty value means standard delivery. No column is renamed or dropped.</p>
+<h4 id="42-case-study-step-2-ship-the-code-dark" class="theory-subheading">Step 2: Ship the Code Dark<a class="headerlink" href="#42-case-study-step-2-ship-the-code-dark" title="Permanent link">#</a></h4>
+<p>CI builds one image. A pull request puts its digest into the production overlay, and Argo CD applies it (<a href="#33-gitops">topic 33</a>). A digest is the fingerprint of the exact image. The new code sits behind the flag <code>express-delivery</code>, which is off. If the flag service is down, the code also treats it as off.</p>
+<h4 id="42-case-study-step-3-let-a-canary-judge-the-deploy" class="theory-subheading">Step 3: Let a Canary Judge the Deploy<a class="headerlink" href="#42-case-study-step-3-let-a-canary-judge-the-deploy" title="Permanent link">#</a></h4>
+<p>A canary is a small share of live traffic on the new version. Argo Rollouts sends 5%, then 25%, then 100%, as in <a href="#32-deploy-strategies">topic 32</a>. It compares the canary's own error ratio with a limit of 1%. With the flag still off, this step asks one thing: does the new code break the old checkout?</p>
+<h4 id="42-case-study-step-4-release-with-the-flag" class="theory-subheading">Step 4: Release with the Flag<a class="headerlink" href="#42-case-study-step-4-release-with-the-flag" title="Permanent link">#</a></h4>
+<p>Now raise the flag: 1%, 10%, 50%, 100% of users (<a href="#34-feature-flags">topic 34</a>). A hash of the flag name and the user ID gives each user a fixed bucket from 0 to 99. So a customer does not see the button come and go.</p>
+<pre><code data-lang="python">
+import hashlib
+
+def bucket(user):
+    return int(hashlib.sha256(f"express-delivery:{user}".encode()).hexdigest()[:8], 16) % 100
+
+users = [f"user_{i}" for i in range(10_000)]
+for percent in (1, 10, 50, 100):
+    print(percent, sum(bucket(u) &lt; percent for u in users))
+# 1 109
+# 10 1021
+# 50 5009
+# 100 10000
+</code></pre>
+<div class="viz" data-viz="case-express-launch"></div>
+<h4 id="42-case-study-what-holds-if-something-fails-half-way" class="theory-subheading">What Holds If Something Fails Half-Way?<a class="headerlink" href="#42-case-study-what-holds-if-something-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The migration hits the lock timeout?</strong> Nothing changed. Run it again at a quieter time.</li>
+<li><strong>The canary fails?</strong> All traffic returns to the stable version. Then revert the digest in Git, so Git matches what runs.</li>
+<li><strong>Express fails while the flag rises?</strong> Turn the flag off. How fast this works depends on how the flag SDK gets updates.</li>
+<li><strong>Express orders already exist?</strong> They stay in the database. No rollback removes them, so somebody must handle them.</li>
+</ol>
+<h4 id="42-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#42-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>List the layers of the change.</strong> Database, code, configuration, feature and data each need their own way back.</li>
+<li><strong>Order the steps</strong> so each one works with the step before and after it.</li>
+<li><strong>Separate deploy from release.</strong> The canary judges the code. The flag controls who sees the feature.</li>
+<li><strong>Decide the stop rule before you start</strong>: which number, how high, and who acts.</li>
+<li><strong>Ask what stays behind</strong> after an undo: rows, messages, emails, payments.</li>
+</ol>
+<div class="callout callout-key"><p>A safe launch is a chain of small steps, and each has a rehearsed way back. Code can go back; data that customers created cannot.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="42-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#42-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-42-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The flag is at 10% and checkout errors jump. Which lever do you pull?</p>
+<div class="ascii">Without express: 0.05% of requests fail.
+Users with the flag on: 20% of requests fail.
+The new code has been at 100% of the Pods since yesterday.</div>
+<h4 id="42-case-study-q1-roll-back-the-deploy" class="theory-subheading">1. Roll Back the Deploy <span class="sol-complexity">Too slow, too wide</span><a class="headerlink" href="#42-case-study-q1-roll-back-the-deploy" title="Permanent link">#</a></h4>
+<p>The last deploy is a day old, so it is not the newest change. The flag is. A rollback also removes every other change in that image. With GitOps it must go through <code>git revert</code>, because Argo CD with <code>selfHeal</code> undoes a manual change.</p>
+<h4 id="42-case-study-q1-turn-the-flag-off" class="theory-subheading">2. Turn the Flag Off <span class="sol-complexity">Smallest undo</span><a class="headerlink" href="#42-case-study-q1-turn-the-flag-off" title="Permanent link">#</a></h4>
+<p>Turn off the newest change first. The numbers show why you must not wait. A burn rate of 1 uses the error budget in exactly 30 days.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+allowed = 0.001                      # SLO 99.9%
+normal, broken = 0.0005, 0.20        # error ratio without and with express
+share = 0.10                         # flag at 10%
+
+overall = (1 - share) * normal + share * broken
+burn = overall / allowed
+print(f"errors {overall:.2%}, burn {burn:.1f}x")    # errors 2.05%, burn 20.5x
+print(f"30-day budget lasts {30 * 24 / burn:.0f} hours")  # 30-day budget lasts 35 hours
+</code></pre></div>
+</div>
+<p>Then check that the error ratio falls, and only after that look for the bug (<a href="#40-incidents-postmortems">topic 40</a>).</p>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">The canary fails 8% of its requests. Why does the SLO alert stay silent?</p>
+<div class="ascii">Canary weight 5%. Stable error ratio 0.05%, canary error ratio 8%.
+The paging alerts start at a burn rate of 6 and of 14.4.</div>
+<h4 id="42-case-study-q2-watch-only-all-traffic" class="theory-subheading">1. Watch Only All Traffic <span class="sol-complexity">Hidden in the average</span><a class="headerlink" href="#42-case-study-q2-watch-only-all-traffic" title="Permanent link">#</a></h4>
+<p>The canary gets 5% of the requests, so the healthy 95% dilute its errors. The total burn rate is below both paging limits. These alerts protect the SLO (<a href="#39-slos-alerting">topic 39</a>). They are not a release gate.</p>
+<h4 id="42-case-study-q2-gate-on-the-canary-alone" class="theory-subheading">2. Gate on the Canary Alone <span class="sol-complexity">Fails clearly</span><a class="headerlink" href="#42-case-study-q2-gate-on-the-canary-alone" title="Permanent link">#</a></h4>
+<p>Measure the canary's requests separately and compare that ratio with its own limit.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+allowed = 0.001                                  # SLO 99.9%
+stable, canary, weight = 0.0005, 0.08, 0.05      # error ratios, canary share
+
+overall = (1 - weight) * stable + weight * canary
+print(f"all traffic: {overall:.2%} -&gt; burn {overall / allowed:.1f}x, pages: {overall / allowed &gt;= 6}")
+# all traffic: 0.45% -&gt; burn 4.5x, pages: False
+print(f"canary only: {canary:.0%} -&gt; over the 1% gate: {canary &gt;= 0.01}")
+# canary only: 8% -&gt; over the 1% gate: True
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">The flag is off, but express orders are in the database. What now?</p>
+<div class="ascii">101 paid -          102 paid express
+103 shipped express 104 paid express
+The warehouse screen of the old version ignores delivery_option.</div>
+<h4 id="42-case-study-q3-find-the-open-orders-and-decide" class="theory-subheading">1. Find the Open Orders and Decide <span class="sol-complexity">Data needs its own plan</span><a class="headerlink" href="#42-case-study-q3-find-the-open-orders-and-decide" title="Permanent link">#</a></h4>
+<p>Turning the flag off stops new express orders. It does not change old rows. Do not clear the column: it records what the customer paid for. List the paid orders that are not shipped, give the list to the warehouse, and tell the customers if delivery will be late.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE orders (id INTEGER, state TEXT, delivery_option TEXT)")
+db.executemany("INSERT INTO orders VALUES (?, ?, ?)", [
+    (101, "paid", None),          # written by v1, or standard
+    (102, "paid", "express"),
+    (103, "shipped", "express"),
+    (104, "paid", "express"),
+])
+
+open_express = db.execute(
+    "SELECT id FROM orders WHERE delivery_option = 'express' AND state = 'paid'"
+).fetchall()
+print([row[0] for row in open_express])  # [102, 104]
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 43: How to Approach Different Kinds of DevOps Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-43-how-to-approach" data-topic="43-how-to-approach">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-43-how-to-approach">
         <div class="topic-header-main">
-            <span class="topic-badge">42</span>
-            <h2 id="42-cheat-sheet" class="topic-title">DevOps, Docker &amp; Kubernetes Cheat Sheet<a class="headerlink" href="#42-cheat-sheet" title="Permanent link">#</a></h2>
+            <span class="topic-badge">43</span>
+            <h2 id="43-how-to-approach" class="topic-title">How to Approach Different Kinds of DevOps Problems<a class="headerlink" href="#43-how-to-approach" title="Permanent link">#</a></h2>
         </div>
         <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
     </div>
-    <div class="topic-content" id="content-42-cheat-sheet">
-        <div class="part-section is-collapsed" id="42-cheat-sheet-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-cheat-sheet-theory">
+    <div class="topic-content" id="content-43-how-to-approach">
+        <div class="part-section is-collapsed" id="43-how-to-approach-theory">
+            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-43-how-to-approach-theory">
                 <div class="part-header-left">
                     <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#42-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                    <h3 class="part-heading">Theory<a class="headerlink" href="#43-how-to-approach-theory" title="Permanent link">#</a></h3>
                 </div>
                 <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
             </div>
-            <div class="part-body" id="body-42-cheat-sheet-theory">
-<h4 id="42-cheat-sheet-sub-1" class="theory-subheading">Everyday Docker commands<a class="headerlink" href="#42-cheat-sheet-sub-1" title="Permanent link">#</a></h4>
+            <div class="part-body" id="body-43-how-to-approach-theory">
+<p>When you see a symptom or design question, reach for the matching mechanism:</p>
+<ol class="theory-ordered-list">
+<li><strong>Docker rebuild takes minutes after editing 1 line of app code</strong> → You put <code>COPY . .</code> before <code>RUN pip install</code> / <code>npm ci</code> (<a href="#5-images-dockerfile">topic 5</a>). Copy lockfiles first, install, then copy source, and add <code>.dockerignore</code>.</li>
+<li><strong>Container starts fine locally, but <code>curl localhost:8000</code> resets or hangs</strong> → App bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code> inside the container (<a href="#7-ports-volumes-compose">topic 7</a>).</li>
+<li><strong><code>docker stop</code> hangs 10s / K8s deploys drop requests with 502s</strong> → No <code>SIGTERM</code> handler (PID 1 ignores the signal without one), a shell as PID 1 that does not pass it on, or a missing 5s <code>preStop</code> pause (<a href="#8-docker-debugging">topic 8</a>, <a href="#22-k8s-architecture">topic 22</a>).</li>
+<li><strong>Pod stuck in <code>Pending</code></strong> → Run <code>kubectl describe pod</code>: usually oversized <code>resources.requests</code>, single-AZ <code>PVC</code> affinity conflict, or taint/affinity mismatch (<a href="#14-kubectl-debugging">topic 14</a>, <a href="#25-k8s-storage-scheduling">topic 25</a>).</li>
+<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>137</code></strong> → Check <code>OOMKilled: true</code> in <code>kubectl describe pod</code>; profile memory leak or raise <code>limits.memory</code> (<a href="#11-probes-resources">topic 11</a>, <a href="#17-linux-foundations">topic 17</a>).</li>
+<li><strong>Pod <code>Running</code> (<code>0/1 Ready</code>) and Ingress returns <code>503</code></strong> → <code>readinessProbe</code> is failing or <code>Service</code> selector labels don&#x27;t match Pod labels (the EndpointSlice is empty) (<a href="#11-probes-resources">topic 11</a>, <a href="#12-k8s-config-networking">topic 12</a>, <a href="#14-kubectl-debugging">topic 14</a>).</li>
+<li><strong>p99 latency spikes even though average CPU is 25%</strong> → Tight Kubernetes <code>limits.cpu</code> causing Linux CFS 100 ms quota throttling on multi-threaded bursts (<a href="#18-container-internals">topic 18</a>).</li>
+<li><strong>gRPC backend scaled to 10 Pods but 100% of traffic hits 1 Pod</strong> → Kubernetes <code>ClusterIP</code> balances L4 TCP connections, not L7 HTTP/2 streams (<a href="#24-k8s-networking-deep">topic 24</a>). Use L7 load balancing or client-side balancing on a headless Service.</li>
+<li><strong>Need to rename or drop a production database column with zero downtime</strong> → Never <code>RENAME</code>/<code>DROP</code> in one deploy; use <strong>Expand → Write both → Backfill → Read new → Contract</strong>, always with <code>SET lock_timeout = &#x27;2s&#x27;</code> (<a href="#35-zero-downtime-migrations">topic 35</a>).</li>
+<li><strong>Need to ship incomplete feature code safely every day</strong> → Merge to <code>main</code> behind a deterministic <strong>feature flag</strong> instead of holding a 3-week branch (<a href="#2-git-workflow">topic 2</a>, <a href="#34-feature-flags">topic 34</a>).</li>
+<li><strong>Need to rotate a production API key or DB password without errors</strong> → Dual-active rotation: issue v2 alongside v1 → roll Pods to v2 → confirm zero v1 traffic → revoke v1 (<a href="#36-secrets-config">topic 36</a>).</li>
+<li><strong>Metrics bill exploded after adding a new endpoint</strong> → High-cardinality label (<code>user_id</code>, raw UUID URL path) attached to a Prometheus/Datadog metric (<a href="#37-logs-metrics">topic 37</a>). Normalize routes and move IDs to logs/traces.</li>
+<li><strong>Pod in <code>CreateContainerConfigError</code></strong> → A ConfigMap, a Secret, or one key in it does not exist in this namespace; or <code>runAsNonRoot</code> is set and the image names its user instead of giving a number (<a href="#14-kubectl-debugging">topic 14</a>, <a href="#21-production-containers">topic 21</a>).</li>
+<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>0</code></strong> → The process finished normally. Use a Job, or start the server in the foreground (<a href="#14-kubectl-debugging">topic 14</a>).</li>
+<li><strong><code>ImagePullBackOff</code> with <code>429 Too Many Requests</code> on new nodes</strong> → Docker Hub&#x27;s anonymous pull limit, shared by all nodes behind one IP address. Log in or use a mirror (<a href="#19-registries-digests">topic 19</a>).</li>
+<li><strong><code>exec format error</code>, Exit <code>255</code></strong> → The image was built for another CPU architecture. Build for <code>linux/amd64,linux/arm64</code> (<a href="#19-registries-digests">topic 19</a>).</li>
+<li><strong><code>no such file or directory</code> for a binary that is clearly there</strong> → It was built for glibc and runs on Alpine (musl). Build on the same base or link statically (<a href="#6-multi-stage-builds">topic 6</a>).</li>
+<li><strong><code>kubectl drain</code> hangs</strong> → The PodDisruptionBudget allows 0 disruptions. Add a replica or use <code>maxUnavailable: 1</code> (<a href="#25-k8s-storage-scheduling">topic 25</a>).</li>
+<li><strong>A Job never completes although its work is done</strong> → A helper container is still running. Make it a native sidecar (<a href="#23-k8s-workloads">topic 23</a>).</li>
+<li><strong>Replica count jumps up and down every few seconds</strong> → An HPA and GitOps both set <code>replicas</code>. Remove the field from Git (<a href="#33-gitops">topic 33</a>).</li>
+<li><strong>Config changed, behaviour changed only on some Pods</strong> → Environment variables are read at start. Put a config hash into the Pod template (<a href="#12-k8s-config-networking">topic 12</a>, <a href="#28-helm-kustomize">topic 28</a>).</li>
+<li><strong>HPA scaled up and everything got slower</strong> → The new Pods overload the next component, usually database connections. Limit <code>maxReplicas</code>, add a pooler (<a href="#27-k8s-scaling">topic 27</a>).</li>
+<li><strong><code>df</code> says full, <code>du</code> finds nothing</strong> → A deleted file is still open in some process (<a href="#17-linux-foundations">topic 17</a>).</li>
+<li><strong>Rollback did not help</strong> → Check what really runs; then migrations, flags, configuration, and other changes at the same time (<a href="#40-incidents-postmortems">topic 40</a>).</li>
+</ol>
+<h4 id="43-how-to-approach-sub-1" class="theory-subheading">Ten mistakes that cause real outages<a class="headerlink" href="#43-how-to-approach-sub-1" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Liveness probe that checks the database.</strong> One slow query restarts the whole fleet (<a href="#11-probes-resources">topic 11</a>).</li>
+<li><strong>No timeout on an outgoing call.</strong> One slow service stops all others (<a href="#26-k8s-microservices">topic 26</a>).</li>
+<li><strong>Deploying a tag instead of a digest.</strong> Two Pods with the same tag can run different code (<a href="#19-registries-digests">topic 19</a>).</li>
+<li><strong>A backward-incompatible schema change in the same release as the code</strong> (<a href="#35-zero-downtime-migrations">topic 35</a>).</li>
+<li><strong>No memory request.</strong> The Pod is the first one to be evicted when the node is full (<a href="#11-probes-resources">topic 11</a>).</li>
+<li><strong>Retries on several layers.</strong> Three layers with three retries make 64 calls from one (<a href="#26-k8s-microservices">topic 26</a>).</li>
+<li><strong>Rotating a secret by overwriting it.</strong> Old and new value must be valid at the same time (<a href="#36-secrets-config">topic 36</a>).</li>
+<li><strong><code>terraform apply</code> without reading the last line of the plan</strong> (<a href="#31-iac-terraform">topic 31</a>).</li>
+<li><strong>An alert without a runbook and without an owner.</strong> People learn to ignore it (<a href="#39-slos-alerting">topic 39</a>, <a href="#40-incidents-postmortems">topic 40</a>).</li>
+<li><strong>A backup that nobody has ever restored.</strong> Test the restore every quarter and measure how long it takes. Until then you have files, not a backup.</li>
+</ol>
+            </div>
+        </div>
+
+    </div>
+</section>
+<!-- ====== 44: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-44-mental-models" data-topic="44-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-mental-models">
+<div class="topic-header-main"><span class="topic-badge">44</span><h2 id="44-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#44-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-44-mental-models">
+<div class="part-section is-collapsed" id="44-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#44-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-44-mental-models-theory">
+<p>Most delivery problems become clear once you draw them. Each picture below fits one kind of problem. Each has one sentence that must stay true: the <strong>invariant</strong>. Where the sentence is false, you have found the bug.</p>
+<h4 id="44-mental-models-picture-1-wanted-and-real" class="theory-subheading">Picture 1: Wanted and Real<a class="headerlink" href="#44-mental-models-picture-1-wanted-and-real" title="Permanent link">#</a></h4>
+<p>Draw two boxes for Kubernetes, GitOps and Terraform: what you asked for, and what exists. Put the controller between them. <em>Invariant: each field of the wanted state has exactly one owner.</em> Two owners, such as Git and an autoscaler on <code>replicas</code>, fight forever.</p>
+<div class="cs-diagram" data-cs-diagram="mm-desired-actual"></div>
+<h4 id="44-mental-models-picture-2-the-overlap-window" class="theory-subheading">Picture 2: The Overlap Window<a class="headerlink" href="#44-mental-models-picture-2-the-overlap-window" title="Permanent link">#</a></h4>
+<p>Draw a time line for every rollout, with old Pods, new Pods and the database on separate lines. Mark where both versions run. <em>Invariant: the data fits every version that is running.</em> This picture finds broken migrations and broken message formats.</p>
+<div class="cs-diagram" data-cs-diagram="mm-overlap-window"></div>
+<h4 id="44-mental-models-picture-3-the-stack-of-layers" class="theory-subheading">Picture 3: The Stack of Layers<a class="headerlink" href="#44-mental-models-picture-3-the-stack-of-layers" title="Permanent link">#</a></h4>
+<p>Draw a Dockerfile as a stack, stable lines at the bottom and changing lines at the top. <em>Invariant: a change rebuilds its own layer and everything above it.</em> Your source code belongs above the installed packages.</p>
+<h4 id="44-mental-models-picture-4-the-path-of-one-request" class="theory-subheading">Picture 4: The Path of One Request<a class="headerlink" href="#44-mental-models-picture-4-the-path-of-one-request" title="Permanent link">#</a></h4>
+<p>Draw client, Ingress, Service, Pod, container and database in a row. Test the path hop by hop. <em>Invariant: each hop has an address, a port and someone listening.</em> A <code>503</code> with no endpoints points at labels or readiness.</p>
+<h4 id="44-mental-models-picture-5-the-dial-and-the-blast-radius" class="theory-subheading">Picture 5: The Dial and the Blast Radius<a class="headerlink" href="#44-mental-models-picture-5-the-dial-and-the-blast-radius" title="Permanent link">#</a></h4>
+<p>Draw a release as a dial from 0% to 100%, and write the gate number at each stop. <em>Invariant: nobody turns the dial up without a measurement.</em> The share of users on the new code is the most that a bug can reach.</p>
+<h4 id="44-mental-models-picture-6-the-shrinking-time-budget" class="theory-subheading">Picture 6: The Shrinking Time Budget<a class="headerlink" href="#44-mental-models-picture-6-the-shrinking-time-budget" title="Permanent link">#</a></h4>
+<p>Draw a chain of calls as nested bars. The outer bar is the caller's timeout. <em>Invariant: each inner timeout, with its retries, fits inside the one outside.</em> If it does not, work goes on after the caller has given up.</p>
+<h4 id="44-mental-models-picture-7-the-shutdown-time-line" class="theory-subheading">Picture 7: The Shutdown Time Line<a class="headerlink" href="#44-mental-models-picture-7-the-shutdown-time-line" title="Permanent link">#</a></h4>
+<p>Draw <code>preStop</code>, then <code>SIGTERM</code>, then <code>SIGKILL</code> on one line with seconds. <em>Invariant: the last request ends before <code>SIGKILL</code>.</em> The Kubernetes grace period is 30 seconds by default, and the <code>preStop</code> pause is part of it.</p>
+<h4 id="44-mental-models-picture-8-the-chain-of-proof" class="theory-subheading">Picture 8: The Chain of Proof<a class="headerlink" href="#44-mental-models-picture-8-the-chain-of-proof" title="Permanent link">#</a></h4>
+<p>Draw commit, build, digest, signature and running Pod as links. <em>Invariant: what runs is exactly what was tested.</em> A rebuild, or a tag that moved, breaks a link.</p>
+<h4 id="44-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#44-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>"Zero downtime" is added:</strong> the single switch becomes an overlap window, and the schema change splits into steps.</li>
+<li><strong>A second region or cluster appears:</strong> "what is running" needs one box per place, and Git needs one folder per place.</li>
+<li><strong>A queue replaces a direct call:</strong> the time budget bar ends at the queue, and you watch queue length and message age.</li>
+<li><strong>An autoscaler is added:</strong> <code>replicas</code> gets a new owner, so remove it from Git.</li>
+<li><strong>The feature writes data:</strong> add a box for rows that stay after a rollback.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 45: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-45-tips-and-pitfalls" data-topic="45-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-45-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">45</span><h2 id="45-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#45-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-45-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="45-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#45-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-45-tips-and-pitfalls-theory">
+<p>These are short rules for daily work. Treat the numbers as good starting points, then adjust them with your own measurements.</p>
+<h4 id="45-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#45-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>CI takes longer than 10 minutes?</strong> Cache, run jobs in parallel, and move slow tests later.</li>
+<li><strong>A branch is older than 1 or 2 days?</strong> Split the work and merge the first part.</li>
+<li><strong>A stop takes 10 seconds in Docker and ends with code 137?</strong> <code>SIGTERM</code> is not handled.</li>
+<li><strong>An SLO of 99.9%</strong> allows about 43.2 minutes of full outage in 30 days.</li>
+<li><strong>A burn rate of 14.4</strong> uses 2% of the monthly budget in one hour. Page somebody.</li>
+<li><strong>HPA target for CPU:</strong> 60% to 70%, because new Pods need time to start.</li>
+<li><strong>Backfill:</strong> batches of about 1,000 rows, with pauses.</li>
+<li><strong>A release flag</strong> is deleted two weeks after it reached 100%.</li>
+</ol>
+<h4 id="45-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#45-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Building again for production:</strong> build once and promote the digest.</li>
+<li><strong><code>npm install</code> in CI:</strong> use <code>npm ci</code> and commit the lockfile.</li>
+<li><strong>A token in <code>ARG</code> or <code>ENV</code>:</strong> use a build secret mount, and revoke a leaked token.</li>
+<li><strong><code>COPY . .</code> before installing packages:</strong> copy the manifest and lockfile first.</li>
+<li><strong>Shell form <code>CMD</code>:</strong> use exec form and handle <code>SIGTERM</code>.</li>
+<li><strong>Listening on <code>127.0.0.1</code> in a container:</strong> listen on <code>0.0.0.0</code>.</li>
+<li><strong>A liveness probe that checks the database:</strong> check only the process itself.</li>
+<li><strong>No memory request:</strong> set requests, and a memory limit.</li>
+<li><strong><code>kubectl edit</code> in a GitOps cluster:</strong> change Git.</li>
+<li><strong>A column renamed in one release:</strong> expand, migrate, contract.</li>
+<li><strong>A secret overwritten in place:</strong> keep old and new valid at the same time.</li>
+<li><strong>No timeout on an outgoing call:</strong> set one smaller than the caller's budget.</li>
+<li><strong><code>user_id</code> as a metric label:</strong> put it in logs and traces.</li>
+<li><strong>Reading only the top of a Terraform plan:</strong> look for every <code>-/+</code> and <code>destroy</code>.</li>
+</ol>
+<h4 id="45-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#45-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Start with</strong> <code>kubectl get pods</code>, then <code>kubectl describe pod</code>, then <code>kubectl logs --previous</code>.</li>
+<li><strong>Exit 137:</strong> check for <code>OOMKilled</code> first, then for a missed <code>SIGTERM</code>.</li>
+<li><strong>Ready Pods but no traffic:</strong> look at the Service's EndpointSlices and the <code>targetPort</code>.</li>
+<li><strong>Something broke at a known time:</strong> list all changes around it, including flags, configuration and certificates.</li>
+<li><strong>A rollback did not help:</strong> check which image really runs.</li>
+<li><strong>The image has no shell:</strong> use <code>kubectl debug</code> with <code>--target</code>.</li>
+</ol>
+<h4 id="45-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#45-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>Old code against the new schema, and new code against the old schema.</li>
+<li>A rollout while long requests are running.</li>
+<li>A dependency that is slow, not down.</li>
+<li>A missing Secret or ConfigMap key.</li>
+<li>The flag service being unreachable.</li>
+<li>The same message or request arriving twice.</li>
+<li>A full disk and a reached connection limit.</li>
+<li>A restore from backup, not only the backup.</li>
+</ol>
+<div class="callout callout-tip"><p>After each incident, add one line to your own list: the symptom, the cause, and what would have found it earlier.</p></div>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 46: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-46-cheat-sheet" data-topic="46-cheat-sheet">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-cheat-sheet">
+        <div class="topic-header-main">
+            <span class="topic-badge">46</span>
+            <h2 id="46-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#46-cheat-sheet" title="Permanent link">#</a></h2>
+        </div>
+        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+    </div>
+    <div class="topic-content" id="content-46-cheat-sheet">
+        <div class="part-section is-collapsed" id="46-cheat-sheet-theory">
+            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-cheat-sheet-theory">
+                <div class="part-header-left">
+                    <span class="part-indicator ind-theory"></span>
+                    <h3 class="part-heading">Theory<a class="headerlink" href="#46-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                </div>
+                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+            </div>
+            <div class="part-body" id="body-46-cheat-sheet-theory">
+<h4 id="46-cheat-sheet-sub-1" class="theory-subheading">Everyday Docker commands<a class="headerlink" href="#46-cheat-sheet-sub-1" title="Permanent link">#</a></h4>
 <pre><code data-lang="bash">
 # Build cleanly with multi-stage target and BuildKit secret
 docker build --secret id=npmrc,src=$HOME/.npmrc -t acme/api:dev .
@@ -6565,7 +6903,7 @@ docker compose down          # keeps named volumes; add -v to wipe DB
 docker inspect api --format &#x27;exit={{.State.ExitCode}} oom={{.State.OOMKilled}}&#x27;
 # exit=137 oom=true
 </code></pre>
-<h4 id="42-cheat-sheet-sub-2" class="theory-subheading">Everyday <code>kubectl</code> commands<a class="headerlink" href="#42-cheat-sheet-sub-2" title="Permanent link">#</a></h4>
+<h4 id="46-cheat-sheet-sub-2" class="theory-subheading">Everyday <code>kubectl</code> commands<a class="headerlink" href="#46-cheat-sheet-sub-2" title="Permanent link">#</a></h4>
 <pre><code data-lang="bash">
 # 1. Check pod health, restarts, and readiness
 kubectl get pods -n prod -o wide
@@ -6599,7 +6937,7 @@ kubectl diff -f deployment.yaml
 # 10. May I do this? (RBAC)
 kubectl auth can-i delete pods -n prod
 </code></pre>
-<h4 id="42-cheat-sheet-sub-3" class="theory-subheading">Exit codes &amp; production defaults to memorise<a class="headerlink" href="#42-cheat-sheet-sub-3" title="Permanent link">#</a></h4>
+<h4 id="46-cheat-sheet-sub-3" class="theory-subheading">Exit codes &amp; production defaults to memorise<a class="headerlink" href="#46-cheat-sheet-sub-3" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Exit <code>0</code></strong>: Clean shutdown (app handled <code>SIGTERM</code> and exited gracefully).</li>
 <li><strong>Exit <code>1</code></strong>: Application startup or runtime crash — read <code>kubectl logs --previous</code>.</li>
@@ -6609,7 +6947,7 @@ kubectl auth can-i delete pods -n prod
 <li><strong>Exit <code>255</code></strong> with <code>exec format error</code>: image built for another CPU type.</li>
 <li><strong>Production Pod defaults</strong>: Always set <code>runAsNonRoot: true</code>, <code>readOnlyRootFilesystem: true</code> (plus <code>/tmp</code> <code>emptyDir</code>), <code>capabilities.drop: [&quot;ALL&quot;]</code>, separate <code>/healthz</code> and <code>/readyz</code> probes, CPU <code>requests</code> (often without tight CPU <code>limits</code>), memory <code>requests</code> + <code>limits</code>, a 5s <code>preStop</code> hook, a <code>PodDisruptionBudget</code>, and <code>@sha256:...</code> pinned image digests.</li>
 </ol>
-<h4 id="42-cheat-sheet-sub-4" class="theory-subheading">A production-ready Deployment to copy<a class="headerlink" href="#42-cheat-sheet-sub-4" title="Permanent link">#</a></h4>
+<h4 id="46-cheat-sheet-sub-4" class="theory-subheading">A production-ready Deployment to copy<a class="headerlink" href="#46-cheat-sheet-sub-4" title="Permanent link">#</a></h4>
 <p>Every line here was explained in one of the topics. Replace the name, the digest, and the numbers.</p>
 <pre><code data-lang="yaml">
 apiVersion: apps/v1
@@ -6684,7 +7022,7 @@ spec:
   selector:
     matchLabels: { app: orders-api }
 </code></pre>
-<h4 id="42-cheat-sheet-sub-5" class="theory-subheading">Pull request checklist for delivery changes<a class="headerlink" href="#42-cheat-sheet-sub-5" title="Permanent link">#</a></h4>
+<h4 id="46-cheat-sheet-sub-5" class="theory-subheading">Pull request checklist for delivery changes<a class="headerlink" href="#46-cheat-sheet-sub-5" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Dockerfile</strong>: dependencies copied before source; exec-form <code>CMD</code>; numeric <code>USER</code>; no secret in <code>ARG</code> or <code>ENV</code>; <code>.dockerignore</code> present.</li>
 <li><strong>Manifest</strong>: image by digest; requests set; memory limit set; readiness probe is not the liveness probe; liveness checks nothing outside the process.</li>
@@ -6693,107 +7031,20 @@ spec:
 <li><strong>Migration</strong>: works with the previous release; <code>lock_timeout</code> set; no rename or drop in the same release as the code change.</li>
 <li><strong>Operations</strong>: how do we see that it works, and how do we undo it?</li>
 </ol>
-            </div>
-        </div>
-
-    </div>
-</section>
-<!-- ============================================================ 43 -->
-<section class="topic-section is-collapsed" id="sec-43-decision-playbook" data-topic="43-decision-playbook">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-43-decision-playbook">
-        <div class="topic-header-main">
-            <span class="topic-badge">43</span>
-            <h2 id="43-decision-playbook" class="topic-title">Pattern-Recognition &amp; Troubleshooting Playbook<a class="headerlink" href="#43-decision-playbook" title="Permanent link">#</a></h2>
-        </div>
-        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-43-decision-playbook">
-        <div class="part-section is-collapsed" id="43-decision-playbook-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-43-decision-playbook-theory">
-                <div class="part-header-left">
-                    <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#43-decision-playbook-theory" title="Permanent link">#</a></h3>
-                </div>
-                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-            </div>
-            <div class="part-body" id="body-43-decision-playbook-theory">
-<p>When you see a symptom or design question, reach for the matching mechanism:</p>
-<ol class="theory-ordered-list">
-<li><strong>Docker rebuild takes minutes after editing 1 line of app code</strong> → You put <code>COPY . .</code> before <code>RUN pip install</code> / <code>npm ci</code> (<a href="#5-images-dockerfile">topic 5</a>). Copy lockfiles first, install, then copy source, and add <code>.dockerignore</code>.</li>
-<li><strong>Container starts fine locally, but <code>curl localhost:8000</code> resets or hangs</strong> → App bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code> inside the container (<a href="#7-ports-volumes-compose">topic 7</a>).</li>
-<li><strong><code>docker stop</code> hangs 10s / K8s deploys drop requests with 502s</strong> → No <code>SIGTERM</code> handler (PID 1 ignores the signal without one), a shell as PID 1 that does not pass it on, or a missing 5s <code>preStop</code> pause (<a href="#8-docker-debugging">topic 8</a>, <a href="#22-k8s-architecture">topic 22</a>).</li>
-<li><strong>Pod stuck in <code>Pending</code></strong> → Run <code>kubectl describe pod</code>: usually oversized <code>resources.requests</code>, single-AZ <code>PVC</code> affinity conflict, or taint/affinity mismatch (<a href="#14-kubectl-debugging">topic 14</a>, <a href="#25-k8s-storage-scheduling">topic 25</a>).</li>
-<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>137</code></strong> → Check <code>OOMKilled: true</code> in <code>kubectl describe pod</code>; profile memory leak or raise <code>limits.memory</code> (<a href="#11-probes-resources">topic 11</a>, <a href="#17-linux-foundations">topic 17</a>).</li>
-<li><strong>Pod <code>Running</code> (<code>0/1 Ready</code>) and Ingress returns <code>503</code></strong> → <code>readinessProbe</code> is failing or <code>Service</code> selector labels don&#x27;t match Pod labels (the EndpointSlice is empty) (<a href="#11-probes-resources">topic 11</a>, <a href="#12-k8s-config-networking">topic 12</a>, <a href="#14-kubectl-debugging">topic 14</a>).</li>
-<li><strong>p99 latency spikes even though average CPU is 25%</strong> → Tight Kubernetes <code>limits.cpu</code> causing Linux CFS 100 ms quota throttling on multi-threaded bursts (<a href="#18-container-internals">topic 18</a>).</li>
-<li><strong>gRPC backend scaled to 10 Pods but 100% of traffic hits 1 Pod</strong> → Kubernetes <code>ClusterIP</code> balances L4 TCP connections, not L7 HTTP/2 streams (<a href="#24-k8s-networking-deep">topic 24</a>). Use L7 load balancing or client-side balancing on a headless Service.</li>
-<li><strong>Need to rename or drop a production database column with zero downtime</strong> → Never <code>RENAME</code>/<code>DROP</code> in one deploy; use <strong>Expand → Write both → Backfill → Read new → Contract</strong>, always with <code>SET lock_timeout = &#x27;2s&#x27;</code> (<a href="#35-zero-downtime-migrations">topic 35</a>).</li>
-<li><strong>Need to ship incomplete feature code safely every day</strong> → Merge to <code>main</code> behind a deterministic <strong>feature flag</strong> instead of holding a 3-week branch (<a href="#2-git-workflow">topic 2</a>, <a href="#34-feature-flags">topic 34</a>).</li>
-<li><strong>Need to rotate a production API key or DB password without errors</strong> → Dual-active rotation: issue v2 alongside v1 → roll Pods to v2 → confirm zero v1 traffic → revoke v1 (<a href="#36-secrets-config">topic 36</a>).</li>
-<li><strong>Metrics bill exploded after adding a new endpoint</strong> → High-cardinality label (<code>user_id</code>, raw UUID URL path) attached to a Prometheus/Datadog metric (<a href="#37-logs-metrics">topic 37</a>). Normalize routes and move IDs to logs/traces.</li>
-<li><strong>Pod in <code>CreateContainerConfigError</code></strong> → A ConfigMap, a Secret, or one key in it does not exist in this namespace; or <code>runAsNonRoot</code> is set and the image names its user instead of giving a number (<a href="#14-kubectl-debugging">topic 14</a>, <a href="#21-production-containers">topic 21</a>).</li>
-<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>0</code></strong> → The process finished normally. Use a Job, or start the server in the foreground (<a href="#14-kubectl-debugging">topic 14</a>).</li>
-<li><strong><code>ImagePullBackOff</code> with <code>429 Too Many Requests</code> on new nodes</strong> → Docker Hub&#x27;s anonymous pull limit, shared by all nodes behind one IP address. Log in or use a mirror (<a href="#19-registries-digests">topic 19</a>).</li>
-<li><strong><code>exec format error</code>, Exit <code>255</code></strong> → The image was built for another CPU architecture. Build for <code>linux/amd64,linux/arm64</code> (<a href="#19-registries-digests">topic 19</a>).</li>
-<li><strong><code>no such file or directory</code> for a binary that is clearly there</strong> → It was built for glibc and runs on Alpine (musl). Build on the same base or link statically (<a href="#6-multi-stage-builds">topic 6</a>).</li>
-<li><strong><code>kubectl drain</code> hangs</strong> → The PodDisruptionBudget allows 0 disruptions. Add a replica or use <code>maxUnavailable: 1</code> (<a href="#25-k8s-storage-scheduling">topic 25</a>).</li>
-<li><strong>A Job never completes although its work is done</strong> → A helper container is still running. Make it a native sidecar (<a href="#23-k8s-workloads">topic 23</a>).</li>
-<li><strong>Replica count jumps up and down every few seconds</strong> → An HPA and GitOps both set <code>replicas</code>. Remove the field from Git (<a href="#33-gitops">topic 33</a>).</li>
-<li><strong>Config changed, behaviour changed only on some Pods</strong> → Environment variables are read at start. Put a config hash into the Pod template (<a href="#12-k8s-config-networking">topic 12</a>, <a href="#28-helm-kustomize">topic 28</a>).</li>
-<li><strong>HPA scaled up and everything got slower</strong> → The new Pods overload the next component, usually database connections. Limit <code>maxReplicas</code>, add a pooler (<a href="#27-k8s-scaling">topic 27</a>).</li>
-<li><strong><code>df</code> says full, <code>du</code> finds nothing</strong> → A deleted file is still open in some process (<a href="#17-linux-foundations">topic 17</a>).</li>
-<li><strong>Rollback did not help</strong> → Check what really runs; then migrations, flags, configuration, and other changes at the same time (<a href="#40-incidents-postmortems">topic 40</a>).</li>
-</ol>
-<h4 id="43-decision-playbook-sub-1" class="theory-subheading">Ten mistakes that cause real outages<a class="headerlink" href="#43-decision-playbook-sub-1" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Liveness probe that checks the database.</strong> One slow query restarts the whole fleet (<a href="#11-probes-resources">topic 11</a>).</li>
-<li><strong>No timeout on an outgoing call.</strong> One slow service stops all others (<a href="#26-k8s-microservices">topic 26</a>).</li>
-<li><strong>Deploying a tag instead of a digest.</strong> Two Pods with the same tag can run different code (<a href="#19-registries-digests">topic 19</a>).</li>
-<li><strong>A backward-incompatible schema change in the same release as the code</strong> (<a href="#35-zero-downtime-migrations">topic 35</a>).</li>
-<li><strong>No memory request.</strong> The Pod is the first one to be evicted when the node is full (<a href="#11-probes-resources">topic 11</a>).</li>
-<li><strong>Retries on several layers.</strong> Three layers with three retries make 64 calls from one (<a href="#26-k8s-microservices">topic 26</a>).</li>
-<li><strong>Rotating a secret by overwriting it.</strong> Old and new value must be valid at the same time (<a href="#36-secrets-config">topic 36</a>).</li>
-<li><strong><code>terraform apply</code> without reading the last line of the plan</strong> (<a href="#31-iac-terraform">topic 31</a>).</li>
-<li><strong>An alert without a runbook and without an owner.</strong> People learn to ignore it (<a href="#39-slos-alerting">topic 39</a>, <a href="#40-incidents-postmortems">topic 40</a>).</li>
-<li><strong>A backup that nobody has ever restored.</strong> Test the restore every quarter and measure how long it takes. Until then you have files, not a backup.</li>
-</ol>
-            </div>
-        </div>
-
-    </div>
-</section>
-<!-- ============================================================ 44 -->
-<section class="topic-section is-collapsed" id="sec-44-where-to-go-next" data-topic="44-where-to-go-next">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-44-where-to-go-next">
-        <div class="topic-header-main">
-            <span class="topic-badge">44</span>
-            <h2 id="44-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#44-where-to-go-next" title="Permanent link">#</a></h2>
-        </div>
-        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-44-where-to-go-next">
-        <div class="part-section is-collapsed" id="44-where-to-go-next-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-where-to-go-next-theory">
-                <div class="part-header-left">
-                    <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#44-where-to-go-next-theory" title="Permanent link">#</a></h3>
-                </div>
-                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-            </div>
-            <div class="part-body" id="body-44-where-to-go-next-theory">
-<h4 id="44-where-to-go-next-sub-1" class="theory-subheading">Practice: one small service, all the way<a class="headerlink" href="#44-where-to-go-next-sub-1" title="Permanent link">#</a></h4>
+            <h4 id="46-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#46-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
+<h4 id="46-cheat-sheet-next-sub-1" class="theory-subheading">Practice: one small service, all the way<a class="headerlink" href="#46-cheat-sheet-next-sub-1" title="Permanent link">#</a></h4>
 <p>Take any small HTTP service you have written and do these steps in order. Each step has a test that tells you when you are done.</p>
 <ol class="theory-ordered-list">
 <li><strong>Image</strong> (<a href="#5-images-dockerfile">topic 5</a>, <a href="#6-multi-stage-builds">topic 6</a>): multi-stage build, non-root. <em>Test:</em> a change in the source rebuilds in a few seconds; <code>docker run --rm --entrypoint id &lt;image&gt;</code> does not print <code>uid=0</code>.</li>
 <li><strong>Clean stop</strong> (<a href="#8-docker-debugging">topic 8</a>): <em>Test:</em> run a request that takes three seconds, stop the container during it, and the client still gets its answer. The exit code is 0.</li>
 <li><strong>Local stack</strong> (<a href="#7-ports-volumes-compose">topic 7</a>, <a href="#20-local-microservices">topic 20</a>): Compose with a real database and health checks. <em>Test:</em> a colleague starts it with one command on a fresh clone.</li>
 <li><strong>Pipeline</strong> (<a href="#13-ci-pipelines">topic 13</a>, <a href="#30-github-actions-deep">topic 30</a>): lint, test, build once, push by digest, minimal <code>permissions</code>. <em>Test:</em> <code>actionlint</code> and <code>zizmor</code> report nothing.</li>
-<li><strong>Cluster</strong> (topics <a href="#10-pods-deployments">10</a>–<a href="#12-k8s-config-networking">12</a>): install <code>kind</code> or <code>k3d</code>, deploy with the template from <a href="#42-cheat-sheet">topic 42</a>. <em>Test:</em> send a request every 50 ms during ten rollouts; not one fails.</li>
+<li><strong>Cluster</strong> (topics <a href="#10-pods-deployments">10</a>–<a href="#12-k8s-config-networking">12</a>): install <code>kind</code> or <code>k3d</code>, deploy with the template from <a href="#46-cheat-sheet">topic 42</a>. <em>Test:</em> send a request every 50 ms during ten rollouts; not one fails.</li>
 <li><strong>Break it</strong> (<a href="#14-kubectl-debugging">topic 14</a>): use a wrong image tag, a missing Secret, a wrong <code>targetPort</code>, a memory limit that is too low, a failing readiness probe. <em>Test:</em> you name each cause from <code>kubectl</code> output alone, in under two minutes.</li>
 <li><strong>Migration</strong> (<a href="#35-zero-downtime-migrations">topic 35</a>): rename a column while a script reads and writes all the time. <em>Test:</em> zero errors in the script.</li>
 <li><strong>Observe</strong> (topics <a href="#37-logs-metrics">37</a>–<a href="#39-slos-alerting">39</a>): RED metrics, one trace across two services, one SLO with an alert. <em>Test:</em> add 300 ms of delay in one place and let a colleague find it using only the dashboards.</li>
 </ol>
-<h4 id="44-where-to-go-next-sub-2" class="theory-subheading">Sources worth your time<a class="headerlink" href="#44-where-to-go-next-sub-2" title="Permanent link">#</a></h4>
+<h4 id="46-cheat-sheet-next-sub-2" class="theory-subheading">Sources worth your time<a class="headerlink" href="#46-cheat-sheet-next-sub-2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><a href="devops-courses.html">DevOps Course Catalog</a> — return to the TechToday DevOps hub.</li>
 <li><a href="https://kubernetes.io/docs/concepts/" rel="noopener noreferrer">Kubernetes Official Documentation</a> — authoritative reference for workloads, networking, probes, and security contexts.</li>
@@ -6805,7 +7056,7 @@ spec:
 <li><a href="https://docs.github.com/en/actions/reference/security/secure-use" rel="noopener noreferrer">GitHub Actions — secure use reference</a> — the rules from <a href="#30-github-actions-deep">topic 30</a>, maintained by GitHub.</li>
 <li><a href="https://slsa.dev/spec/" rel="noopener noreferrer">SLSA specification</a> — levels for build and source integrity.</li>
 </ol>
-            </div>
+</div>
         </div>
 
     </div>

@@ -2139,4 +2139,41 @@ VIZ["design-walkthrough"] = {
         return frames;
     },
 };
+/* ---- Case study: the relay crashes and repeats ---- */
+
+VIZ["case-notify-relay"] = {
+    title: "The relay dies after sending, and the repeat does no harm",
+    legend: [["lg-act", "running now"], ["lg-done", "done"], ["lg-out", "crash or ignored"], ["lg-idle", "waiting"]],
+    build() {
+        const frames = [];
+        const c = (t, k = "") => ({ t, c: k });
+        const push = (order, outbox, relay, provider, inbox, note) =>
+            frames.push({
+                stage: stackHTML(
+                    rowHTML("orders", [order]),
+                    rowHTML("outbox", [outbox]),
+                    rowHTML("relay", [relay]),
+                    rowHTML("provider keys", [provider]),
+                    rowHTML("inbox", inbox)
+                ),
+                note,
+            });
+        const none = c("empty");
+        const mail = c("A-1 paid", "is-done");
+        const key = c("evt-7:email", "is-done");
+        push(c("A-1 new"), none, c("idle"), none, [none], "Start. Order <code>A-1</code> is not paid yet, and there is nothing to send.");
+        push(c("A-1 paid", "is-act"), c("evt-7 unsent", "is-act"), c("idle"), none, [none], "One transaction marks the order as paid <b>and</b> adds the row <code>evt-7</code>. Both happen or neither does.");
+        push(c("A-1 paid"), c("evt-7 unsent", "is-act"), c("reads evt-7", "is-act"), none, [none], "The relay picks up the unsent row. The checkout has already answered the customer.");
+        push(c("A-1 paid"), c("evt-7 unsent"), c("send, key evt-7:email", "is-act"), c("evt-7:email", "is-act"), [none], "The relay sends with the key <code>evt-7:email</code>. The provider has not seen it before.");
+        push(c("A-1 paid"), c("evt-7 unsent"), c("waits for the answer"), key, [mail], "The provider stores the key and delivers one email.");
+        push(c("A-1 paid"), c("evt-7 unsent", "is-out"), c("CRASH", "is-out"), key, [mail], "The relay dies <b>before</b> it marks the row. The database still says unsent.");
+        push(c("A-1 paid"), c("evt-7 unsent", "is-act"), c("restarted", "is-act"), key, [mail], "After the restart, the relay finds the same row. It cannot know whether the email left.");
+        push(c("A-1 paid"), c("evt-7 unsent"), c("send, key evt-7:email", "is-act"), c("evt-7:email seen", "is-act"), [mail], "It sends again with the <b>same</b> key. A new random key here would break the protection.");
+        push(c("A-1 paid"), c("evt-7 unsent"), c("gets OK"), c("repeat ignored", "is-out"), [mail], "The provider knows the key, so it answers OK and delivers nothing. The inbox still holds one email.");
+        push(c("A-1 paid"), c("evt-7 sent", "is-done"), c("marks the row", "is-done"), key, [mail], "Now the relay marks the row as sent. Later runs skip it.");
+        push(c("A-1 paid", "is-done"), c("evt-7 sent", "is-done"), c("idle"), key, [c("exactly 1 email", "is-done")],
+            "<b>Conclusion.</b> The outbox sends <b>at least once</b>. A stable idempotency key, honoured by the receiver, turns the repeat into nothing.");
+        return frames;
+    },
+};
 });

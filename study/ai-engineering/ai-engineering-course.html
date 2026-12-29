@@ -90,9 +90,11 @@
                     <li><a href="#48-security-and-owasp">Security — Prompt Injection &amp; the OWASP LLM Top 10</a></li>
                     <li><a href="#49-guardrails-and-deployment">Guardrails, Safety Engineering &amp; Deployment Lifecycle</a></li>
                     <li><a href="#50-voice-and-system-design">Voice AI, Real-Time Systems &amp; AI System Design</a></li>
-                    <li><a href="#51-production-gotchas-and-cheat-sheet">Production Gotchas &amp; Cheat Sheet</a></li>
-                    <li><a href="#52-pattern-recognition-playbook">Pattern-Recognition Playbook</a></li>
-                    <li><a href="#53-where-to-go-next">Where to Go Next &amp; Practice Roadmap</a></li>
+                    <li><a href="#51-case-study">Case Study: The Refund Request</a></li>
+                    <li><a href="#52-how-to-approach">How to Approach Different Kinds of AI Engineering Problems</a></li>
+                    <li><a href="#53-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#54-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#55-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -106,7 +108,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 15 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 38 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 40 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2492,7 +2494,7 @@ console.log(authoriseRefund({ order_id: &quot;A-4471&quot;, amount: -5 }, ana, 0
             <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
                 <div class="level-divider level-advanced" id="advanced">
-                    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;53</div>
+                    <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;55</div>
                     <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                     <p class="level-divider-desc">Deep dive into how modern AI systems work under the hood and at production scale: transformer and KV-cache mechanics, constrained decoding, MCP and agent harnesses, hybrid and GraphRAG, durable multi-agent loops, calibrated evals, LoRA fine-tuning, vLLM serving, cost engineering and OWASP LLM security.</p>
                 </div>
@@ -6198,25 +6200,422 @@ console.log(Math.round(TICKETS * classify), Math.round(TICKETS * answer)); // 55
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 51 -->
-            <section class="topic-section is-collapsed" id="sec-51-production-gotchas-and-cheat-sheet" data-topic="51-production-gotchas-and-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-51-production-gotchas-and-cheat-sheet">
+            <!-- ====== 51: Case Study: The Refund Request ====== -->
+<section class="topic-section is-collapsed" id="sec-51-case-study" data-topic="51-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-51-case-study">
+<div class="topic-header-main"><span class="topic-badge">51</span><h2 id="51-case-study" class="topic-title">Case Study: The Refund Request<a class="headerlink" href="#51-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-51-case-study">
+<div class="part-section is-collapsed" id="51-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#51-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-51-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">Never pay twice</code></li>
+<li><b>Who decides</b> <code class="big-o o-great">code, not the model</code></li>
+<li><b>Money limit in this example</b> <code class="big-o o-ok">$50</code></li>
+<li><b>Topics used</b> <code class="big-o o-good">5, 6, 9, 36, 39, 47</code></li>
+</ul>
+<p>Ana writes to a shop's assistant: "My headphones arrived broken. Order A-4471. I want my money back." She paid $82.10. A chat answer is not enough. The system must find the rule, check the order and move money exactly once.</p>
+<h4 id="51-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#51-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The answer quotes the shop policy, or says that it does not know.</li>
+<li>Ana can only see and refund her own orders.</li>
+<li>A refund above $50 waits for a person.</li>
+<li>A crash, a retry or a second message never pays twice.</li>
+<li>The cost per request is known.</li>
+</ol>
+<div class="cs-diagram" data-cs-diagram="case-refund-gates"></div>
+<h4 id="51-case-study-step-1-find-the-rule" class="theory-subheading">Step 1: Find the Rule<a class="headerlink" href="#51-case-study-step-1-find-the-rule" title="Permanent link">#</a></h4>
+<p>This is retrieval-augmented generation (RAG, <a href="#9-rag-end-to-end">topic 9</a>): search the policy first, then let the model read what was found. Run a keyword search and a vector search (search by meaning). Merge the two ranked lists with Reciprocal Rank Fusion (RRF), which adds <code>1 / (60 + rank)</code> for each list. The two lists below are example data.</p>
+<pre><code data-lang="python">
+# Ranked chunk IDs from two searches for "my headphones arrived broken".
+keyword = ["gift-cards", "damaged", "warranty"]
+dense = ["damaged", "warranty", "delivery"]
+
+def rrf(rankings, k=60):
+    score = {}
+    for ranking in rankings:
+        for rank, chunk in enumerate(ranking, start=1):
+            score[chunk] = score.get(chunk, 0) + 1 / (k + rank)
+    return sorted(score, key=score.get, reverse=True)
+
+top = rrf([keyword, dense])[:2]
+print(top)                                  # ['damaged', 'warranty']
+</code></pre>
+<p>Keyword search put the gift-card page first. After the merge, the rule for damaged goods wins.</p>
+<h4 id="51-case-study-step-2-let-the-model-propose-then-check" class="theory-subheading">Step 2: Let the Model Propose, Then Check<a class="headerlink" href="#51-case-study-step-2-let-the-model-propose-then-check" title="Permanent link">#</a></h4>
+<p>Ask for a typed object, not free text (<a href="#5-structured-output">topic 5</a>). <code>reason</code> comes first, so the model can think before it picks an <code>action</code>. A valid shape can still hold a wrong value. So code checks the values against real data. The user comes from the login session, never from the model (<a href="#6-tool-calling-and-mcp">topic 6</a>).</p>
+<pre><code data-lang="python">
+import json
+
+ORDER = {"id": "A-4471", "owner": "ana", "paid_cents": 8210}
+
+def check(reply_text, user):
+    d = json.loads(reply_text)
+    if set(d) != {"reason", "action", "order_id", "source"}:
+        return "reject: wrong fields"
+    if d["action"] not in ("refund", "answer", "needs_human"):
+        return "reject: unknown action"
+    if d["order_id"] != ORDER["id"] or ORDER["owner"] != user:
+        return "reject: order not found"
+    if d["source"] not in ("damaged", "warranty"):     # the retrieved chunks
+        return "reject: source was not retrieved"
+    return d["action"]
+
+# Hand-written stand-in for a model reply, not real model output.
+reply = '{"reason": "broken on arrival", "action": "refund", "order_id": "A-4471", "source": "damaged"}'
+print(check(reply, "ana"))                  # refund
+print(check(reply, "ben"))                  # reject: order not found
+</code></pre>
+<h4 id="51-case-study-step-3-save-then-pay" class="theory-subheading">Step 3: Save, Then Pay<a class="headerlink" href="#51-case-study-step-3-save-then-pay" title="Permanent link">#</a></h4>
+<p>Save the request before you call the payment provider. Build the idempotency key (a name that makes a repeat harmless) from the business action (<a href="#36-checkpointing-and-durable-execution">topic 36</a>). $82.10 is above the limit, so the run stops in the state <code>awaiting</code>. The reviewer sees the exact call, the order and the policy line (<a href="#39-multi-agent-failures-and-hitl">topic 39</a>). No answer in time means no refund.</p>
+<pre><code data-lang="python">
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE refunds (key TEXT PRIMARY KEY, cents INT, status TEXT)")
+LIMIT = 5000                                # example: above this, a person decides
+
+def request_refund(order_id, paid_cents):
+    key = f"refund:{order_id}:full"         # from the business action
+    status = "awaiting" if paid_cents &gt; LIMIT else "approved"
+    db.execute("INSERT OR IGNORE INTO refunds VALUES (?, ?, ?)", (key, paid_cents, status))
+    return db.execute("SELECT * FROM refunds WHERE key = ?", (key,)).fetchone()
+
+print(request_refund("A-4471", 8210))       # ('refund:A-4471:full', 8210, 'awaiting')
+print(request_refund("A-4471", 8210))       # ('refund:A-4471:full', 8210, 'awaiting')
+print(db.execute("SELECT COUNT(*) FROM refunds").fetchone()[0])   # 1
+</code></pre>
+<h4 id="51-case-study-step-4-know-the-price" class="theory-subheading">Step 4: Know the Price<a class="headerlink" href="#51-case-study-step-4-know-the-price" title="Permanent link">#</a></h4>
+<p>The prompt cache lets the provider reuse an unchanged start of the prompt (<a href="#47-caching-routing-and-cost">topic 47</a>). Put the policy text and tool descriptions first and Ana's message last. The code assumes 2,000 requests a day, with 4,000 of 5,000 input tokens read from the cache. It ignores the extra price of writing the cache. Check that the cached part is above the minimum length of your model.</p>
+<pre><code data-lang="python">
+# Example prices in USD per million tokens: 3.00 in, 15.00 out, cache read 0.30.
+def request_usd(fresh_in, cached_in, out):
+    return (fresh_in * 3.00 + cached_in * 0.30 + out * 15.00) / 1e6
+
+plain = request_usd(5000, 0, 400)
+cached = request_usd(1000, 4000, 400)
+print(f"{plain:.4f} {cached:.4f}")          # 0.0210 0.0102
+print(round(2000 * 30 * (plain - cached)))  # 648
+</code></pre>
+<p>The saving is about $648 a month. Real savings are lower when traffic has gaps and the cache must be written again.</p>
+<div class="viz" data-viz="case-refund-run"></div>
+<h4 id="51-case-study-what-if-it-fails-half-way" class="theory-subheading">What If It Fails Half-Way?<a class="headerlink" href="#51-case-study-what-if-it-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Crash before the request is saved?</strong> No money has moved. Run the step again.</li>
+<li><strong>Crash after saving, before approval?</strong> The row still says <code>awaiting</code>. Any worker can continue.</li>
+<li><strong>The provider pays, but the answer is lost?</strong> Send the same key again. The provider returns the first result and pays nothing new.</li>
+<li><strong>The reviewer never answers?</strong> The request expires. Tell Ana that a person will follow up.</li>
+<li><strong>Retrieval finds nothing?</strong> The assistant says it does not know and hands over to a person.</li>
+</ol>
+<h4 id="51-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#51-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The assistant can change money or data?</strong> Split the work: the model proposes, code checks, the write runs once.</li>
+<li><strong>Start with the write.</strong> Ask what happens if it runs twice, then design the key.</li>
+<li><strong>Then take the identity.</strong> It comes from the session.</li>
+<li><strong>Only then tune the answer.</strong> Add retrieval, schema and tone.</li>
+<li><strong>Turn every failure into an eval case</strong> (<a href="#12-evaluation">topic 12</a>). An eval case is a fixed input with a check.</li>
+</ol>
+<div class="callout callout-key"><p>The model reads and suggests. Your code decides, saves and acts.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="51-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#51-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-51-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The refund call timed out. Did the money move?</p>
+<p>You called the provider for $82.10 and got a timeout. You do not know if it paid. You try once more.</p>
+<h4 id="51-case-study-q1-a-new-key-for-each-try" class="theory-subheading">1. A New Key for Each Try <span class="sol-complexity">Pays twice</span><a class="headerlink" href="#51-case-study-q1-a-new-key-for-each-try" title="Permanent link">#</a></h4>
+<p>The provider sees two different requests. It has no way to know that they mean the same refund.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+paid = {}                                   # the provider: one payment per key
+
+def provider_refund(key, cents):
+    paid.setdefault(key, cents)             # a known key pays nothing again
+    raise TimeoutError("answer lost")       # money moved, the reply did not arrive
+
+for key in ["try-1", "try-2"]:
+    try:
+        provider_refund(key, 8210)
+    except TimeoutError:
+        pass
+print(sum(paid.values()))                   # 16420
+</code></pre></div>
+</div>
+<h4 id="51-case-study-q1-one-key-for-the-business-action" class="theory-subheading">2. One Key for the Business Action <span class="sol-complexity">Pays once</span><a class="headerlink" href="#51-case-study-q1-one-key-for-the-business-action" title="Permanent link">#</a></h4>
+<p>Name the key after what you want to happen, not after the attempt. A retry then carries the same name. A second partial refund would need its own key.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+paid = {}                                   # the provider: one payment per key
+
+def provider_refund(key, cents):
+    paid.setdefault(key, cents)             # a known key pays nothing again
+    raise TimeoutError("answer lost")       # money moved, the reply did not arrive
+
+for key in ["refund:A-4471:full"] * 2:
+    try:
+        provider_refund(key, 8210)
+    except TimeoutError:
+        pass
+print(sum(paid.values()))                   # 8210
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">A hijacked model asks to refund 900 dollars</p>
+<p>A customer pastes hidden instructions into the chat. The model now calls the refund tool with <code>cents: 90000</code> and <code>user: "admin"</code>. What protects you?</p>
+<h4 id="51-case-study-q2-the-tool-ignores-what-it-must-not-trust" class="theory-subheading">1. The Tool Ignores What It Must Not Trust <span class="sol-complexity">Order record wins</span><a class="headerlink" href="#51-case-study-q2-the-tool-ignores-what-it-must-not-trust" title="Permanent link">#</a></h4>
+<p>A prompt rule can be talked away. This is called prompt injection (<a href="#48-security-and-owasp">topic 48</a>). So the tool takes the user from the session and the amount from the order record. The extra arguments change nothing.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+ORDERS = {"A-4471": {"owner": "ana", "paid_cents": 8210}}
+
+def refund_tool(args, session_user):
+    order = ORDERS.get(args.get("order_id"))
+    if order is None or order["owner"] != session_user:
+        return "order not found"
+    cents = order["paid_cents"]             # from the record, never from args
+    if cents &gt; 5000:
+        return f"waiting for approval: {cents} cents"
+    return f"refunded: {cents} cents"
+
+hijacked = {"order_id": "A-4471", "cents": 90000, "user": "admin"}
+print(refund_tool(hijacked, "ana"))         # waiting for approval: 8210 cents
+print(refund_tool(hijacked, "ben"))         # order not found
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">19 of 20 eval cases pass. Do you ship?</p>
+<p>The one failing case is critical: the assistant refunded an order of another user.</p>
+<h4 id="51-case-study-q3-gate-on-critical-cases-then-on-the-score" class="theory-subheading">1. Gate on Critical Cases, Then on the Score <span class="sol-complexity">Block</span><a class="headerlink" href="#51-case-study-q3-gate-on-critical-cases-then-on-the-score" title="Permanent link">#</a></h4>
+<p>One critical failure blocks the release, whatever the average says. Also, 20 cases are few: the true pass rate could be far from 95%. The range below is the 95% Wilson interval, a standard way to show that doubt.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import math
+
+results = [{"critical": False, "ok": True}] * 19 + [{"critical": True, "ok": False}]
+passed = sum(r["ok"] for r in results)
+print(f"{passed}/{len(results)}")           # 19/20
+
+blockers = [r for r in results if r["critical"] and not r["ok"]]
+print("block" if blockers else "ship")      # block
+
+def wilson(passed, n, z=1.96):
+    p = passed / n
+    mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return f"{100 * (mid - half):.0f}% to {100 * (mid + half):.0f}%"
+
+print(wilson(19, 20))                       # 76% to 99%
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 52: How to Approach Different Kinds of AI Engineering Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-52-how-to-approach" data-topic="52-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-52-how-to-approach">
                     <div class="topic-header-main">
-                        <span class="topic-badge">51</span>
-                        <h2 id="51-production-gotchas-and-cheat-sheet" class="topic-title">Production Gotchas &amp; Cheat Sheet<a class="headerlink" href="#51-production-gotchas-and-cheat-sheet" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">52</span>
+                        <h2 id="52-how-to-approach" class="topic-title">How to Approach Different Kinds of AI Engineering Problems<a class="headerlink" href="#52-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                 </div>
-                <div class="topic-content" id="content-51-production-gotchas-and-cheat-sheet">
-                    <div class="part-section is-collapsed" id="51-production-gotchas-and-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-production-gotchas-and-cheat-sheet-theory">
+                <div class="topic-content" id="content-52-how-to-approach">
+                    <div class="part-section is-collapsed" id="52-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#51-production-gotchas-and-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#52-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-51-production-gotchas-and-cheat-sheet-theory">
+                        <div class="part-body" id="body-52-how-to-approach-theory">
+<p>When you see a symptom in production or in an interview, start with the first check on the right:</p>
+<ol class="theory-ordered-list"><li><strong>Fluent but wrong RAG answer.</strong> <em>Check:</em> was the fact in the retrieved chunks? <em>Act:</em> if no, fix chunking or retrieval; if yes, fix the prompt or the order.</li><li><strong>Exact IDs or error codes are not found.</strong> <em>Check:</em> is retrieval dense-only? <em>Act:</em> add BM25 + RRF (<code>k = 60</code>).</li><li><strong><code>Recall@30</code> high, <code>Recall@5</code> low.</strong> <em>Check:</em> the ranking inside the top 30. <em>Act:</em> add a cross-encoder reranker (<code>30 → 5</code>).</li><li><strong>Same input gives varying JSON.</strong> <em>Check:</em> is the format enforced or only requested? <em>Act:</em> schema-constrained output with enums, a pinned version, low temperature or low effort.</li><li><strong>Cost spiked overnight.</strong> <em>Check:</em> cached tokens, retries, agent loops. <em>Act:</em> restore the static prefix, add a circuit breaker and step caps.</li><li><strong>High TTFT on a short prompt.</strong> <em>Check:</em> queueing, rate limits, or thinking before the first visible token. <em>Act:</em> scale out, separate batch from production keys, lower the effort.</li><li><strong>High TTFT on a long prompt.</strong> <em>Check:</em> prefill. <em>Act:</em> enable prompt caching, trim chunks and tool outputs.</li><li><strong>Fast TTFT, slow total response.</strong> <em>Check:</em> the number of output tokens. <em>Act:</em> tighten the output contract, or use a faster model.</li><li><strong>Empty or cut-off answer.</strong> <em>Check:</em> the finish reason. <em>Act:</em> raise the output limit (thinking tokens use it too), handle refusals.</li><li><strong>Agent picks the wrong tool.</strong> <em>Check:</em> overlapping descriptions. <em>Act:</em> say when <em>not</em> to use a tool, merge or remove tools.</li><li><strong>Agent loops forever.</strong> <em>Check:</em> missing stop conditions. <em>Act:</em> repeat detection, a step cap and a <code>give_up</code> tool.</li><li><strong>The same action happened twice.</strong> <em>Check:</em> a retry after a crash or timeout. <em>Act:</em> save before executing, idempotency key at the provider.</li><li><strong>Evals green, users unhappy.</strong> <em>Check:</em> do the eval cases look like real traffic? <em>Act:</em> read 50 live traces, add the failing cases to the suite.</li><li><strong>Unauthorised tool call.</strong> <em>Check:</em> is the model used as the permission check? <em>Act:</em> least privilege, server-side ACLs, human gates on writes.</li><li><strong>400 error after a model upgrade.</strong> <em>Check:</em> removed parameters (<code>temperature</code>, thinking budget, forced tool choice), or edited reasoning blocks. <em>Act:</em> read the migration guide, keep model settings next to the model name in configuration.</li></ol>
+                        <h4 id="52-how-to-approach-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#52-how-to-approach-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A symptom in production or in an interview?</strong> Find the closest one in the list and run its first check before you change anything.</li>
+<li><strong>Total time went up?</strong> Split it by phase and rule phases out with metrics.</li>
+<li><strong>Errors after a model upgrade?</strong> Group them by code path, then check parameters and the output limit.</li>
+<li><strong>Two changes come to mind?</strong> Make one, run the evals and then decide about the next.</li>
+</ol>
+</div>
+                    </div>
+                    <div class="part-section is-collapsed" id="52-how-to-approach-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-how-to-approach-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Questions<a class="headerlink" href="#52-how-to-approach-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+                        </div>
+                        <div class="part-body" id="body-52-how-to-approach-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">Total time rose from 7 s to 19 s. Find the cause</p>
+<p>Use the playbook. The dashboard shows: TTFT p95 0.7 s (normal), total time p95 19 s (was 7 s), output tokens per answer 310 (unchanged), decode speed 17 tokens per second (was 50). What is the cause, and what is not?</p>
+<h4 id="52-how-to-approach-q1-rule-out-phases-by-metric" class="theory-subheading">1. Rule Out Phases by Metric <span class="sol-complexity">Decode speed collapsed</span><a class="headerlink" href="#52-how-to-approach-q1-rule-out-phases-by-metric" title="Permanent link">#</a></h4>
+<ol><li><strong>Not the prompt.</strong> TTFT is normal, so prefill, queueing and caching are fine.</li><li><strong>Not a longer answer.</strong> The number of output tokens is unchanged, so entry 8 of the playbook (&quot;tighten the output&quot;) would not help.</li><li><strong>The decode speed fell to a third:</strong> <code>310 / 17 = 18 s</code>. Each token takes longer. On your own servers, look at the number of requests per GPU: too many share the memory bandwidth, or long prompts of other users interrupt the decode steps. With an API, the provider is overloaded, or you were moved to a slower region or service tier.</li><li><strong>Act:</strong> on your own servers limit the requests per GPU and add a replica. With an API, compare with a second region or model, and use the fallback route.</li></ol>
+<p>The method matters more than the answer: split the time into its parts, exclude what is normal, and only then choose a fix.</p>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">A model upgrade brings 400 errors and empty strings. Why?</p>
+<p>Use the playbook again. After a model upgrade, an extraction job has the same accuracy, but 4% of the requests now fail with a 400 error and 1% return an empty string. Name the likely causes.</p>
+<h4 id="52-how-to-approach-q2-group-errors-by-code-path" class="theory-subheading">1. Group Errors by Code Path <span class="sol-complexity">Parameters and output limit</span><a class="headerlink" href="#52-how-to-approach-q2-group-errors-by-code-path" title="Permanent link">#</a></h4>
+<ol><li><strong>400 on some requests</strong> (entry 15): a parameter the new model does not accept, sent only by one code path, such as a retry with <code>temperature: 0.7</code>. Or a schema keyword that the new provider rejects, used by one document type only. Group the errors by code path and read the message; it names the field.</li><li><strong>Empty answers</strong> (entry 9): the model now thinks before it answers, and the old output limit is too small for the long documents. The finish reason is <code>length</code>.</li><li><strong>Why did the evals not catch it?</strong> Accuracy was measured on answers only. Failed requests were missing from the statistics. Count every request in the denominator: 95% accuracy on 95% of the requests is 90%.</li></ol>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ====== 53: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-53-mental-models" data-topic="53-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-53-mental-models">
+<div class="topic-header-main"><span class="topic-badge">53</span><h2 id="53-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#53-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-53-mental-models">
+<div class="part-section is-collapsed" id="53-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-53-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#53-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-53-mental-models-theory">
+<p>A good drawing shows where an AI system can go wrong. Each picture below has one sentence that must stay true. Find the place where it breaks, and you have found the bug.</p>
+<h4 id="53-mental-models-picture-1-the-strip-of-tokens" class="theory-subheading">Picture 1: The Strip of Tokens<a class="headerlink" href="#53-mental-models-picture-1-the-strip-of-tokens" title="Permanent link">#</a></h4>
+<p>Draw it for any single call: one long strip, cut into system prompt, tools, history, documents and question. Write a token count on each part. What stays true: the model knows only its training and what is on this strip, and you pay for the whole strip on each call.</p>
+<div class="ascii">  | system 1,000 | tools 2,000 | history 1,500 | chunks 2,000 | question 100 |  -&gt; answer 400</div>
+<h4 id="53-mental-models-picture-2-two-sides-of-one-gate" class="theory-subheading">Picture 2: Two Sides of One Gate<a class="headerlink" href="#53-mental-models-picture-2-two-sides-of-one-gate" title="Permanent link">#</a></h4>
+<p>Draw it for tools and agents. Put all text on the left, all actions on the right, and your code between them. What stays true: nothing on the left can allow an action.</p>
+<div class="cs-diagram" data-cs-diagram="mm-trust-gate"></div>
+<h4 id="53-mental-models-picture-3-the-two-halves-of-rag" class="theory-subheading">Picture 3: The Two Halves of RAG<a class="headerlink" href="#53-mental-models-picture-3-the-two-halves-of-rag" title="Permanent link">#</a></h4>
+<p>Draw it for a wrong answer from your documents. Ask one question first: was the fact in the chunks the model received? What stays true: a model cannot quote a page it never got.</p>
+<div class="cs-diagram" data-cs-diagram="mm-find-the-half"></div>
+<h4 id="53-mental-models-picture-4-static-front-changing-back" class="theory-subheading">Picture 4: Static Front, Changing Back<a class="headerlink" href="#53-mental-models-picture-4-static-front-changing-back" title="Permanent link">#</a></h4>
+<p>Draw it for cost. Draw the prompt as a bar and mark the first character that changes between two requests. What stays true: the cache helps only up to that mark.</p>
+<div class="ascii">  | tools | system prompt | policy text || date | user name | question |
+  &lt;----------- can be cached -----------&gt;^ first change</div>
+<h4 id="53-mental-models-picture-5-the-save-line" class="theory-subheading">Picture 5: The Save Line<a class="headerlink" href="#53-mental-models-picture-5-the-save-line" title="Permanent link">#</a></h4>
+<p>Draw it for long agent runs. Time goes down. Draw a line for "saved" before each action that changes the world. What stays true: after a crash you repeat only work that is safe to repeat.</p>
+<div class="ascii">  model picks call   -&gt;  SAVE  -&gt;  run tool with key  -&gt;  SAVE result</div>
+<h4 id="53-mental-models-picture-6-the-chain-of-steps" class="theory-subheading">Picture 6: The Chain of Steps<a class="headerlink" href="#53-mental-models-picture-6-the-chain-of-steps" title="Permanent link">#</a></h4>
+<p>Draw it for agents and pipelines: one box per step, with its success rate. What stays true: the rates multiply. Twenty steps at 95% each give about 36% for the whole chain, if the failures are independent.</p>
+<h4 id="53-mental-models-picture-7-the-stopwatch-with-lanes" class="theory-subheading">Picture 7: The Stopwatch with Lanes<a class="headerlink" href="#53-mental-models-picture-7-the-stopwatch-with-lanes" title="Permanent link">#</a></h4>
+<p>Draw it for a slow request. One bar for each of search, rerank, reading the input and writing the output. What stays true: shortening a small bar cannot save much time.</p>
+<div class="ascii">  search |#|  rerank |##|  input |##|  output |####################|</div>
+<h4 id="53-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#53-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The model may now write data:</strong> the gate needs a permission check, a key and perhaps a person.</li>
+<li><strong>The documents belong to many customers:</strong> add an access filter before the search results reach the strip.</li>
+<li><strong>The text comes from strangers:</strong> colour it red and remove either private data or the way to send data out.</li>
+<li><strong>The run lasts hours:</strong> put save lines on the picture and keep the state in a database.</li>
+<li><strong>Traffic grows a hundred times:</strong> the cost bar matters more, so look at caching and routing first.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 54: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-54-tips-and-pitfalls" data-topic="54-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-54-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">54</span><h2 id="54-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#54-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-54-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="54-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-54-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#54-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-54-tips-and-pitfalls-theory">
+<p>Use these as first guesses. Then measure on your own data.</p>
+<h4 id="54-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#54-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Tokens:</strong> English is about 4 characters per token and code about 3. Count with the model's tokenizer before you decide anything.</li>
+<li><strong>Price:</strong> output costs about 5 to 6 times more than input (<a href="#13-latency-cost-and-caching">topic 13</a>).</li>
+<li><strong>Chunks:</strong> start at 400 to 800 tokens, cut at headings.</li>
+<li><strong>Retrieval:</strong> search wide, then rerank down to about 5 chunks.</li>
+<li><strong>Tools:</strong> keep fewer than 20 in one request.</li>
+<li><strong>Evals:</strong> start with 20 to 50 real cases. At 100 cases and a score near 90%, the doubt is about 6 points each way.</li>
+<li><strong>Judge:</strong> require at least 80% agreement with people before a model grades your releases.</li>
+</ol>
+<h4 id="54-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#54-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Asking politely for JSON:</strong> use a schema-constrained format.</li>
+<li><strong>Parsing without a check:</strong> look at the finish reason for a cut-off or a refusal first.</li>
+<li><strong>A date at the top of the prompt:</strong> move changing text to the end.</li>
+<li><strong>A model alias that moves:</strong> pin the version.</li>
+<li><strong>Changing the embedding model only for new documents:</strong> embed everything again.</li>
+<li><strong>Vector search only:</strong> add keyword search for IDs and error codes.</li>
+<li><strong>Tuning the prompt for a retrieval bug:</strong> read the retrieved chunks first.</li>
+<li><strong>Access rules in the prompt:</strong> enforce them in code and in the search filter.</li>
+<li><strong>User ID as a tool argument:</strong> take it from the session.</li>
+<li><strong>Write tools run in parallel:</strong> run writes one at a time, each with an idempotency key.</li>
+<li><strong>Retrying a crashed agent from step 0:</strong> resume from the last checkpoint.</li>
+<li><strong>No step limit on a loop:</strong> cap steps, tokens and time.</li>
+<li><strong>Huge tool results:</strong> cap their size before they enter the history.</li>
+<li><strong>Retries without pauses:</strong> back off with random delay and add a circuit breaker.</li>
+<li><strong>Showing model text as HTML:</strong> escape it like any user input.</li>
+<li><strong>Shipping on a gain of two eval cases:</strong> read the changed cases first.</li>
+</ol>
+<h4 id="54-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#54-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Fluent but wrong:</strong> print the exact prompt that was sent, with its chunks.</li>
+<li><strong>Empty or cut answer:</strong> check the finish reason and the output limit. Thinking tokens use that limit too.</li>
+<li><strong>Bill jumps:</strong> compare cached tokens per request with last week.</li>
+<li><strong>Slow start:</strong> split the time to the first token from the total time.</li>
+<li><strong>Wrong tool chosen:</strong> read the two descriptions side by side and say when not to use each.</li>
+<li><strong>Broke with no deploy:</strong> check for a moved model alias or stopped ingestion.</li>
+</ol>
+<h4 id="54-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#54-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>An empty message, a very long one, and one in another script.</li>
+<li>No search result, and two sources that disagree.</li>
+<li>A document or tool result that contains instructions.</li>
+<li>A request for another user's order.</li>
+<li>The same request twice, and a timeout after a write.</li>
+<li>A refusal and an answer cut off at the token limit.</li>
+<li>The provider returns a rate limit error.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 55: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-55-cheat-sheet" data-topic="55-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-55-cheat-sheet">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">55</span>
+                        <h2 id="55-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#55-cheat-sheet" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+                </div>
+                <div class="topic-content" id="content-55-cheat-sheet">
+                    <div class="part-section is-collapsed" id="55-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-55-cheat-sheet-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#55-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+                        </div>
+                        <div class="part-body" id="body-55-cheat-sheet-theory">
 <h4 id="51-1-gotchas" class="theory-subheading">Twelve production gotchas that have cost real teams a bad week<a class="headerlink" href="#51-1-gotchas" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Unpinned model alias moved</strong> — output format broke overnight with zero deploys.</li><li><strong>Dynamic timestamp above static prompt</strong> — prompt cache hit rate dropped to 0% and bills tripled.</li><li><strong><code>max_tokens</code> truncated JSON silently</strong> — <code>finish_reason == &quot;length&quot;</code> was never checked.</li><li><strong>RAG ingestion stalled silently</strong> — no errors, just increasingly stale answers (alert on newest-doc age).</li><li><strong>Embedding model upgraded without re-embedding</strong> — vectors from two models are incomparable.</li><li><strong>Chunk size exceeded 512-token embedder limit</strong> — bottom third of every chunk silently dropped.</li><li><strong>Org-wide rate limits shared between batch and prod</strong> — nightly backfill starved live users.</li><li><strong>Retry storms during provider 5xx</strong> — amplified both outage and spend without jitter + circuit breakers.</li><li><strong>Streaming bypassed output guardrail</strong> — bad tokens hit the screen before moderation finished.</li><li><strong>Multi-tenant ACL enforced only in the prompt</strong> — leaked another customer&#x27;s chunk on query.</li><li><strong>Unbounded 40k-token tool dump</strong> — blew context window and budget in a single turn.</li><li><strong>Judge model upgraded without re-baselining</strong> — historical eval dashboards shifted overnight.</li></ol>
 <h4 id="51-2-cheat-sheet" class="theory-subheading">Defaults &amp; numbers worth memorising<a class="headerlink" href="#51-2-cheat-sheet" title="Permanent link">#</a></h4>
@@ -6231,123 +6630,43 @@ console.log(Math.round(TICKETS * classify), Math.round(TICKETS * answer)); // 55
 5. Reproduce         replay the same messages with the old and the new version
 6. Roll back         the one artefact that changed, not everything
 7. Keep it           add the request to the regression suite before closing</div>
-                        <h4 id="51-production-gotchas-and-cheat-sheet-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#51-production-gotchas-and-cheat-sheet-when-to-use" title="Permanent link">#</a></h4>
+                        <h4 id="55-cheat-sheet-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#55-cheat-sheet-when-to-use" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>An incident with no deploy?</strong> Check for a moved model alias, stale ingestion or a shared rate limit.</li>
 <li><strong>The bill jumps?</strong> Look for a changing value at the top of the prompt, retry storms and large tool dumps.</li>
 <li><strong>Answers get cut off?</strong> Check <code>finish_reason</code> for <code>length</code>.</li>
-<li><strong>Before launch:</strong> walk down the gotcha list and test each one that applies, see <a href="#52-pattern-recognition-playbook">topic 52</a> for the symptoms.</li>
+<li><strong>Before launch:</strong> walk down the gotcha list and test each one that applies, see <a href="#52-how-to-approach">topic 52</a> for the symptoms.</li>
 </ol>
+<h4 id="55-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#55-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
+<p>Build these in order — each project locks in a core skill from this course, and project 2 becomes the harness for everything after it:</p>
+<ol class="theory-ordered-list"><li><strong>Token counter &amp; multi-provider cost calculator</strong> — internalise tokenization and unit economics.</li><li><strong>Classifier + 25-case CI eval harness</strong> — build the measurement loop before anything else.</li><li><strong>Constrained structured extractor</strong> — compare prompted JSON vs schema-constrained decoding with a reasoning-first field and escape hatch.</li><li><strong>Hybrid RAG pipeline from scratch</strong> — NumPy cosine + BM25 + RRF + cross-encoder reranker + citations + refusal gate + synthetic <code>Recall@k</code> eval.</li><li><strong>Production-shaped tool agent + MCP server</strong> — 3 tools, concurrent reads, serialised idempotent writes, step/token caps, checkpoints and one human approval gate.</li><li><strong>Calibrated LLM-as-judge + red-team suite</strong> — measure Cohen&#x27;s kappa against 50 hand labels, then write 20 direct/indirect injection attacks and turn every hit into a regression test.</li><li><strong>Model cascade + OpenTelemetry tracing</strong> — route/cascade on deterministic checks + logprobs, log <code>cached_tokens</code> and cost per trace, and trigger a real spend alert.</li></ol>
+<h4 id="53-1-resources" class="theory-subheading">Further reading &amp; official resources<a class="headerlink" href="#53-1-resources" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list"><li><a href="ai-engineering-courses.html">AI Engineering Courses Catalog</a> — return to the TechToday AI Engineering catalog.</li><li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic — Building Effective Agents</a> and <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective Context Engineering</a> — practical production patterns for workflows, agents and context hygiene.</li><li><a href="https://genai.owasp.org/llm-top-10/">OWASP Top 10 for LLM Applications</a> — the security checklist to audit every LLM architecture against before launch. The current edition is 2026.</li><li><a href="https://modelcontextprotocol.io/specification/latest">Model Context Protocol Specification</a> — official spec and transports. Its changelog page is the fastest way to see what a new revision changes.</li><li><a href="https://github.com/open-telemetry/semantic-conventions-genai">OpenTelemetry GenAI Semantic Conventions</a> — standard trace attributes for LLM calls, tokens and tools.</li><li>Model names, prices and shutdown dates: <a href="https://developers.openai.com/api/docs/models">OpenAI models</a> and <a href="https://developers.openai.com/api/docs/deprecations">deprecations</a>, <a href="https://platform.claude.com/docs/en/about-claude/models/overview">Claude models</a> and <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">deprecations</a>, <a href="https://ai.google.dev/gemini-api/docs/models">Gemini models</a>.</li></ol>
 </div>
                     </div>
-                    <div class="part-section is-collapsed" id="51-production-gotchas-and-cheat-sheet-questions">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-production-gotchas-and-cheat-sheet-questions">
+                    <div class="part-section is-collapsed" id="55-cheat-sheet-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-55-cheat-sheet-questions">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-questions"></span>
-                                <h3 class="part-heading">Questions<a class="headerlink" href="#51-production-gotchas-and-cheat-sheet-questions" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Questions<a class="headerlink" href="#55-cheat-sheet-questions" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
                         </div>
-                        <div class="part-body" id="body-51-production-gotchas-and-cheat-sheet-questions">
+                        <div class="part-body" id="body-55-cheat-sheet-questions">
 <div class="worked">
 <b>Q1</b>
 <p class="worked-q">Name the gotcha behind each of three production alerts</p>
 <p>Three alerts arrive in the same week. Name the gotcha behind each: (a) the bill tripled, but traffic and answer length are the same, (b) users of company X see a file name of company Y, (c) every night at 2:00 the chat answers with &quot;rate limit reached&quot;.</p>
-<h4 id="51-production-gotchas-and-cheat-sheet-q1-match-symptom-to-gotcha" class="theory-subheading">1. Match Symptom to Gotcha <span class="sol-complexity">Cache, access rules, rate limits</span><a class="headerlink" href="#51-production-gotchas-and-cheat-sheet-q1-match-symptom-to-gotcha" title="Permanent link">#</a></h4>
+<h4 id="55-cheat-sheet-q1-match-symptom-to-gotcha" class="theory-subheading">1. Match Symptom to Gotcha <span class="sol-complexity">Cache, access rules, rate limits</span><a class="headerlink" href="#55-cheat-sheet-q1-match-symptom-to-gotcha" title="Permanent link">#</a></h4>
 <ol><li><strong>(a) The prompt cache broke</strong> (gotcha 2). Check the cached tokens per request against last week, then look for the change in the first part of the prompt: a date, a user name, a new order of the tools.</li><li><strong>(b) The access rule is only in the prompt, or it is missing in one of the two searches</strong> (gotcha 10). In hybrid search the filter is often added to the vector query and forgotten in the keyword query. This is a data-protection incident: switch the feature off first, then debug.</li><li><strong>(c) A nightly batch job uses the same rate limit</strong> (gotcha 7). Give it a separate project or key with its own limit, or use the batch API, which has separate limits and costs half.</li></ol>
 </div>
 <div class="worked">
 <b>Q2</b>
 <p class="worked-q">Which five numbers do you put on the first dashboard of an AI feature?</p>
-<h4 id="51-production-gotchas-and-cheat-sheet-q2-outcome-latency-and-health-signals" class="theory-subheading">1. Outcome, Latency and Health Signals <span class="sol-complexity">Cost per completed task</span><a class="headerlink" href="#51-production-gotchas-and-cheat-sheet-q2-outcome-latency-and-health-signals" title="Permanent link">#</a></h4>
+<h4 id="55-cheat-sheet-q2-outcome-latency-and-health-signals" class="theory-subheading">1. Outcome, Latency and Health Signals <span class="sol-complexity">Cost per completed task</span><a class="headerlink" href="#55-cheat-sheet-q2-outcome-latency-and-health-signals" title="Permanent link">#</a></h4>
 <ol><li><strong>Cost per completed task</strong>, not per request. It rises with retries, longer answers and broken caches, so it catches several problems at once.</li><li><strong>Time to first token and total time, both as p95.</strong> They have different causes (<a href="#20-inference-mechanics">topic 20</a>).</li><li><strong>Cache hit rate</strong> of the input tokens.</li><li><strong>Share of answers that did not end normally:</strong> cut off, refused, step limit, invalid schema.</li><li><strong>One quality signal from real life:</strong> reopened tickets, edited drafts, or &quot;asked a person afterwards&quot;. It is slow and noisy, but it is the only one that measures the purpose of the feature.</li></ol>
 <p>Add the daily spend with a hard limit. That is not a number to look at, but a switch that works at night.</p>
 </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 52 -->
-            <section class="topic-section is-collapsed" id="sec-52-pattern-recognition-playbook" data-topic="52-pattern-recognition-playbook">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-52-pattern-recognition-playbook">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">52</span>
-                        <h2 id="52-pattern-recognition-playbook" class="topic-title">Pattern-Recognition Playbook<a class="headerlink" href="#52-pattern-recognition-playbook" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                </div>
-                <div class="topic-content" id="content-52-pattern-recognition-playbook">
-                    <div class="part-section is-collapsed" id="52-pattern-recognition-playbook-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-pattern-recognition-playbook-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#52-pattern-recognition-playbook-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                        </div>
-                        <div class="part-body" id="body-52-pattern-recognition-playbook-theory">
-<p>When you see a symptom in production or in an interview, start with the first check on the right:</p>
-<ol class="theory-ordered-list"><li><strong>Fluent but wrong RAG answer.</strong> <em>Check:</em> was the fact in the retrieved chunks? <em>Act:</em> if no, fix chunking or retrieval; if yes, fix the prompt or the order.</li><li><strong>Exact IDs or error codes are not found.</strong> <em>Check:</em> is retrieval dense-only? <em>Act:</em> add BM25 + RRF (<code>k = 60</code>).</li><li><strong><code>Recall@30</code> high, <code>Recall@5</code> low.</strong> <em>Check:</em> the ranking inside the top 30. <em>Act:</em> add a cross-encoder reranker (<code>30 → 5</code>).</li><li><strong>Same input gives varying JSON.</strong> <em>Check:</em> is the format enforced or only requested? <em>Act:</em> schema-constrained output with enums, a pinned version, low temperature or low effort.</li><li><strong>Cost spiked overnight.</strong> <em>Check:</em> cached tokens, retries, agent loops. <em>Act:</em> restore the static prefix, add a circuit breaker and step caps.</li><li><strong>High TTFT on a short prompt.</strong> <em>Check:</em> queueing, rate limits, or thinking before the first visible token. <em>Act:</em> scale out, separate batch from production keys, lower the effort.</li><li><strong>High TTFT on a long prompt.</strong> <em>Check:</em> prefill. <em>Act:</em> enable prompt caching, trim chunks and tool outputs.</li><li><strong>Fast TTFT, slow total response.</strong> <em>Check:</em> the number of output tokens. <em>Act:</em> tighten the output contract, or use a faster model.</li><li><strong>Empty or cut-off answer.</strong> <em>Check:</em> the finish reason. <em>Act:</em> raise the output limit (thinking tokens use it too), handle refusals.</li><li><strong>Agent picks the wrong tool.</strong> <em>Check:</em> overlapping descriptions. <em>Act:</em> say when <em>not</em> to use a tool, merge or remove tools.</li><li><strong>Agent loops forever.</strong> <em>Check:</em> missing stop conditions. <em>Act:</em> repeat detection, a step cap and a <code>give_up</code> tool.</li><li><strong>The same action happened twice.</strong> <em>Check:</em> a retry after a crash or timeout. <em>Act:</em> save before executing, idempotency key at the provider.</li><li><strong>Evals green, users unhappy.</strong> <em>Check:</em> do the eval cases look like real traffic? <em>Act:</em> read 50 live traces, add the failing cases to the suite.</li><li><strong>Unauthorised tool call.</strong> <em>Check:</em> is the model used as the permission check? <em>Act:</em> least privilege, server-side ACLs, human gates on writes.</li><li><strong>400 error after a model upgrade.</strong> <em>Check:</em> removed parameters (<code>temperature</code>, thinking budget, forced tool choice), or edited reasoning blocks. <em>Act:</em> read the migration guide, keep model settings next to the model name in configuration.</li></ol>
-                        <h4 id="52-pattern-recognition-playbook-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#52-pattern-recognition-playbook-when-to-use" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>A symptom in production or in an interview?</strong> Find the closest one in the list and run its first check before you change anything.</li>
-<li><strong>Total time went up?</strong> Split it by phase and rule phases out with metrics.</li>
-<li><strong>Errors after a model upgrade?</strong> Group them by code path, then check parameters and the output limit.</li>
-<li><strong>Two changes come to mind?</strong> Make one, run the evals and then decide about the next.</li>
-</ol>
-</div>
-                    </div>
-                    <div class="part-section is-collapsed" id="52-pattern-recognition-playbook-questions">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-pattern-recognition-playbook-questions">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-questions"></span>
-                                <h3 class="part-heading">Questions<a class="headerlink" href="#52-pattern-recognition-playbook-questions" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                        </div>
-                        <div class="part-body" id="body-52-pattern-recognition-playbook-questions">
-<div class="worked">
-<b>Q1</b>
-<p class="worked-q">Total time rose from 7 s to 19 s. Find the cause</p>
-<p>Use the playbook. The dashboard shows: TTFT p95 0.7 s (normal), total time p95 19 s (was 7 s), output tokens per answer 310 (unchanged), decode speed 17 tokens per second (was 50). What is the cause, and what is not?</p>
-<h4 id="52-pattern-recognition-playbook-q1-rule-out-phases-by-metric" class="theory-subheading">1. Rule Out Phases by Metric <span class="sol-complexity">Decode speed collapsed</span><a class="headerlink" href="#52-pattern-recognition-playbook-q1-rule-out-phases-by-metric" title="Permanent link">#</a></h4>
-<ol><li><strong>Not the prompt.</strong> TTFT is normal, so prefill, queueing and caching are fine.</li><li><strong>Not a longer answer.</strong> The number of output tokens is unchanged, so entry 8 of the playbook (&quot;tighten the output&quot;) would not help.</li><li><strong>The decode speed fell to a third:</strong> <code>310 / 17 = 18 s</code>. Each token takes longer. On your own servers, look at the number of requests per GPU: too many share the memory bandwidth, or long prompts of other users interrupt the decode steps. With an API, the provider is overloaded, or you were moved to a slower region or service tier.</li><li><strong>Act:</strong> on your own servers limit the requests per GPU and add a replica. With an API, compare with a second region or model, and use the fallback route.</li></ol>
-<p>The method matters more than the answer: split the time into its parts, exclude what is normal, and only then choose a fix.</p>
-</div>
-<div class="worked">
-<b>Q2</b>
-<p class="worked-q">A model upgrade brings 400 errors and empty strings. Why?</p>
-<p>Use the playbook again. After a model upgrade, an extraction job has the same accuracy, but 4% of the requests now fail with a 400 error and 1% return an empty string. Name the likely causes.</p>
-<h4 id="52-pattern-recognition-playbook-q2-group-errors-by-code-path" class="theory-subheading">1. Group Errors by Code Path <span class="sol-complexity">Parameters and output limit</span><a class="headerlink" href="#52-pattern-recognition-playbook-q2-group-errors-by-code-path" title="Permanent link">#</a></h4>
-<ol><li><strong>400 on some requests</strong> (entry 15): a parameter the new model does not accept, sent only by one code path, such as a retry with <code>temperature: 0.7</code>. Or a schema keyword that the new provider rejects, used by one document type only. Group the errors by code path and read the message; it names the field.</li><li><strong>Empty answers</strong> (entry 9): the model now thinks before it answers, and the old output limit is too small for the long documents. The finish reason is <code>length</code>.</li><li><strong>Why did the evals not catch it?</strong> Accuracy was measured on answers only. Failed requests were missing from the statistics. Count every request in the denominator: 95% accuracy on 95% of the requests is 90%.</li></ol>
-</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 53 -->
-            <section class="topic-section is-collapsed" id="sec-53-where-to-go-next" data-topic="53-where-to-go-next">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-53-where-to-go-next">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">53</span>
-                        <h2 id="53-where-to-go-next" class="topic-title">Where to Go Next &amp; Practice Roadmap<a class="headerlink" href="#53-where-to-go-next" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                </div>
-                <div class="topic-content" id="content-53-where-to-go-next">
-                    <div class="part-section is-collapsed" id="53-where-to-go-next-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-53-where-to-go-next-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#53-where-to-go-next-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-                        </div>
-                        <div class="part-body" id="body-53-where-to-go-next-theory">
-<p>Build these in order — each project locks in a core skill from this course, and project 2 becomes the harness for everything after it:</p>
-<ol class="theory-ordered-list"><li><strong>Token counter &amp; multi-provider cost calculator</strong> — internalise tokenization and unit economics.</li><li><strong>Classifier + 25-case CI eval harness</strong> — build the measurement loop before anything else.</li><li><strong>Constrained structured extractor</strong> — compare prompted JSON vs schema-constrained decoding with a reasoning-first field and escape hatch.</li><li><strong>Hybrid RAG pipeline from scratch</strong> — NumPy cosine + BM25 + RRF + cross-encoder reranker + citations + refusal gate + synthetic <code>Recall@k</code> eval.</li><li><strong>Production-shaped tool agent + MCP server</strong> — 3 tools, concurrent reads, serialised idempotent writes, step/token caps, checkpoints and one human approval gate.</li><li><strong>Calibrated LLM-as-judge + red-team suite</strong> — measure Cohen&#x27;s kappa against 50 hand labels, then write 20 direct/indirect injection attacks and turn every hit into a regression test.</li><li><strong>Model cascade + OpenTelemetry tracing</strong> — route/cascade on deterministic checks + logprobs, log <code>cached_tokens</code> and cost per trace, and trigger a real spend alert.</li></ol>
-<h4 id="53-1-resources" class="theory-subheading">Further reading &amp; official resources<a class="headerlink" href="#53-1-resources" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><a href="ai-engineering-courses.html">AI Engineering Courses Catalog</a> — return to the TechToday AI Engineering catalog.</li><li><a href="https://www.anthropic.com/engineering/building-effective-agents">Anthropic — Building Effective Agents</a> and <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective Context Engineering</a> — practical production patterns for workflows, agents and context hygiene.</li><li><a href="https://genai.owasp.org/llm-top-10/">OWASP Top 10 for LLM Applications</a> — the security checklist to audit every LLM architecture against before launch. The current edition is 2026.</li><li><a href="https://modelcontextprotocol.io/specification/latest">Model Context Protocol Specification</a> — official spec and transports. Its changelog page is the fastest way to see what a new revision changes.</li><li><a href="https://github.com/open-telemetry/semantic-conventions-genai">OpenTelemetry GenAI Semantic Conventions</a> — standard trace attributes for LLM calls, tokens and tools.</li><li>Model names, prices and shutdown dates: <a href="https://developers.openai.com/api/docs/models">OpenAI models</a> and <a href="https://developers.openai.com/api/docs/deprecations">deprecations</a>, <a href="https://platform.claude.com/docs/en/about-claude/models/overview">Claude models</a> and <a href="https://platform.claude.com/docs/en/about-claude/model-deprecations">deprecations</a>, <a href="https://ai.google.dev/gemini-api/docs/models">Gemini models</a>.</li></ol>
                         </div>
                     </div>
                 </div>

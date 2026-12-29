@@ -580,7 +580,46 @@
             s += row(56, x, 0, 3, "s") + row(94, 412, 0, 16, "s") + row(132, 412, 0, 16, "s");
             s += mid(538, 180, "13 blocks held, 35 free for new requests", "g") + mid(538, 200, "waste: only each request's last block");
             return s + mid(538, 220, "under 4%", "g");
-        }, "Same memory, more requests in one batch  •  Like virtual memory pages", "p")
+        }, "Same memory, more requests in one batch  •  Like virtual memory pages", "p"),
+
+        "case-refund-gates": diagram("The Model Proposes a Refund — Code and a Person Decide", 292, () => {
+            const top = [["message", "money back, A-4471", "b"], ["retrieve policy", "damaged goods rule", "b"], ["model proposes", "action: refund", "p"]];
+            const low = [["code checks", "owner, source, amount", "a"], ["person approves", "$82.10 is over $50", "a"], ["provider pays", "once per key", "g"]];
+            let s = "";
+            top.forEach(([l, sub, k], i) => {
+                const x = 24 + i * 244;
+                s += card2(x, 30, 184, 56, l, sub, k);
+                if (i < 2) s += arr(x + 186, 58, x + 240, 58, "s");
+            });
+            s += curve("M 604 88 L 604 116 L 116 116 L 116 146", "p");
+            low.forEach(([l, sub, k], i) => {
+                const x = 24 + i * 244;
+                s += card2(x, 150, 184, 56, l, sub, k);
+                if (i < 2) s += arr(x + 186, 178, x + 240, 178, k);
+            });
+            return s + mid(360, 228, "any failed check ends here: no money moves", "r");
+        }, "Save before paying  •  The same key on every retry pays only once", "g"),
+
+        "mm-trust-gate": diagram("Text Can Ask for Anything — Only Code Can Allow It", 290, () => {
+            let s = "";
+            [["user message", 30], ["documents", 96], ["tool results", 162]].forEach(([l, y]) => {
+                s += card(24, y, 140, 42, l, "r") + arr(166, y + 21, 210, 117, "s");
+            });
+            s += card2(214, 90, 110, 54, "model", "reads all of it", "p") + arr(326, 117, 372, 117, "p");
+            s += card2(376, 90, 150, 54, "your code", "user? limit? key?", "a");
+            s += arr(528, 108, 564, 62, "g") + card2(568, 34, 130, 54, "action", "allowed", "g");
+            s += arr(528, 126, 564, 176, "r") + card2(568, 152, 130, 54, "refusal", "not allowed", "r");
+            return s + mid(94, 228, "untrusted", "r") + mid(451, 228, "the gate", "a");
+        }, "A prompt rule is a request to the model  •  A check in code is a rule", "a"),
+
+        "mm-find-the-half": diagram("A Wrong RAG Answer: Look in the Chunks First", 300, () => {
+            let s = card2(250, 20, 220, 56, "wrong answer", "not what the policy says", "r") + arr(360, 78, 360, 100, "s");
+            s += card(220, 104, 280, 40, "was the fact in the chunks?", "a");
+            s += arr(218, 124, 166, 166, "r") + mid(166, 130, "no", "r") + arr(502, 124, 554, 166, "g") + mid(554, 130, "yes", "g");
+            s += card2(40, 170, 250, 58, "retrieval bug", "parsing, chunking, search", "r");
+            s += card2(430, 170, 250, 58, "generation bug", "prompt, chunk order, model", "p");
+            return s;
+        }, "One look at the retrieved chunks halves the search for the bug", "b")
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

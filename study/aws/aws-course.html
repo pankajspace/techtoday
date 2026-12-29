@@ -38,7 +38,11 @@
 <li><a href="#24-ec2">EC2 — Instances, EBS, Instance Store &amp; Purchase Options</a></li><li><a href="#25-auto-scaling">Auto Scaling &amp; Launch Templates</a></li><li><a href="#26-load-balancing">Elastic Load Balancing — ALB, NLB &amp; GWLB</a></li><li><a href="#27-s3-in-depth">Amazon S3 in Depth — Consistency, Multipart &amp; Performance</a></li><li><a href="#28-s3-data-management">S3 Security, Versioning, Lifecycle &amp; Replication</a></li><li><a href="#29-file-storage">File Storage — EFS, FSx &amp; Storage Gateway</a></li><li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-7"><span class="toc-unit-badge">Unit 7</span><span class="toc-unit-title">Databases &amp; Caching</span></a></li>
 <li><a href="#30-rds-aurora">RDS &amp; Aurora Internals</a></li><li><a href="#31-dynamodb">DynamoDB — Single-Table Modelling, Capacity &amp; Indexes</a></li><li><a href="#32-caching">Caching — ElastiCache &amp; DAX</a></li><li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-8"><span class="toc-unit-badge">Unit 8</span><span class="toc-unit-title">Serverless, Containers, Data &amp; AI</span></a></li>
 <li><a href="#33-lambda">Lambda in Depth — Execution Model, Concurrency &amp; SnapStart</a></li><li><a href="#34-api-gateway">API Gateway — REST vs HTTP APIs, Auth &amp; Throttling</a></li><li><a href="#35-containers">Containers — ECR, ECS, Fargate &amp; EKS</a></li><li><a href="#36-step-functions">Step Functions &amp; Workflow Orchestration</a></li><li><a href="#37-messaging">Messaging Internals — SQS, SNS &amp; EventBridge</a></li><li><a href="#38-streaming">Streaming — Kinesis, Firehose &amp; MSK</a></li><li><a href="#39-analytics">Analytics — Athena, Glue, Redshift &amp; OpenSearch</a></li><li><a href="#40-bedrock-genai">Generative AI on AWS — Amazon Bedrock &amp; SageMaker</a></li><li class="toc-unit-heading"><a class="toc-unit-link" href="#unit-9"><span class="toc-unit-badge">Unit 9</span><span class="toc-unit-title">Edge, Resilience &amp; Operating at Scale</span></a></li>
-<li><a href="#41-route53">Route 53 &amp; DNS Routing</a></li><li><a href="#42-cloudfront">CloudFront &amp; Edge Compute</a></li><li><a href="#43-multi-region-dr">Multi-Region Architectures &amp; Disaster Recovery</a></li><li><a href="#44-observability">Observability at Scale — CloudWatch, X-Ray &amp; CloudTrail</a></li><li><a href="#45-security-services">Security Services — KMS, Secrets Manager, GuardDuty &amp; WAF</a></li><li><a href="#46-iac">Infrastructure as Code — CloudFormation, CDK &amp; Terraform</a></li><li><a href="#47-cicd">CI/CD on AWS — CodePipeline, CodeBuild &amp; Deployment Safety</a></li><li><a href="#48-cost">Cost Management &amp; FinOps Optimisation</a></li><li><a href="#49-well-architected">The Well-Architected Framework</a></li><li><a href="#50-cheat-sheet">Cheat Sheet</a></li><li><a href="#51-playbook">Pattern-Recognition Playbook</a></li><li><a href="#52-where-to-go-next">Where to Go Next</a></li>
+<li><a href="#41-route53">Route 53 &amp; DNS Routing</a></li><li><a href="#42-cloudfront">CloudFront &amp; Edge Compute</a></li><li><a href="#43-multi-region-dr">Multi-Region Architectures &amp; Disaster Recovery</a></li><li><a href="#44-observability">Observability at Scale — CloudWatch, X-Ray &amp; CloudTrail</a></li><li><a href="#45-security-services">Security Services — KMS, Secrets Manager, GuardDuty &amp; WAF</a></li><li><a href="#46-iac">Infrastructure as Code — CloudFormation, CDK &amp; Terraform</a></li><li><a href="#47-cicd">CI/CD on AWS — CodePipeline, CodeBuild &amp; Deployment Safety</a></li><li><a href="#48-cost">Cost Management &amp; FinOps Optimisation</a></li><li><a href="#49-well-architected">The Well-Architected Framework</a></li><li><a href="#50-case-study">Case Study: The Concert Ticket Sale at Noon</a></li>
+                    <li><a href="#51-how-to-approach">How to Approach Different Kinds of AWS Problems</a></li>
+                    <li><a href="#52-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#53-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#54-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -56,7 +60,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 15 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 37 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 39 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -2213,7 +2217,7 @@ Sustainability         → Right-sized, Graviton, and turned off out of hours?</
 </section></div><!-- /level-group --><!-- ==== ADVANCED -->
 <div class="level-group level-advanced">
     <div class="level-divider level-advanced" id="advanced">
-        <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;52</div>
+        <div class="level-divider-badge">Level 2 &middot; Topics 16&ndash;54</div>
         <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
         <p class="level-divider-desc">Internals, edge cases, multi-account governance, networking, storage, data, generative AI, multi-Region disaster recovery, and operating AWS at production scale.</p>
     </div>    <div class="unit-divider" id="unit-4">
@@ -6530,25 +6534,346 @@ console.log("tiered: $" + Math.round(tiered) + " per month");
             </div>
         </div>
     </div>
-</section><!-- ============================================================ 50 -->
-<section class="topic-section is-collapsed" id="sec-50-cheat-sheet" data-topic="50-cheat-sheet">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-50-cheat-sheet">
+</section><!-- ====== 50: Case Study: The Concert Ticket Sale at Noon ====== -->
+<section class="topic-section is-collapsed" id="sec-50-case-study" data-topic="50-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-50-case-study">
+<div class="topic-header-main"><span class="topic-badge">50</span><h2 id="50-case-study" class="topic-title">Case Study: The Concert Ticket Sale at Noon<a class="headerlink" href="#50-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-50-case-study">
+<div class="part-section is-collapsed" id="50-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#50-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-50-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">No seat sold twice</code></li>
+<li><b>Heart</b> <code class="big-o o-great">A conditional write</code></li>
+<li><b>Slow Work</b> <code class="big-o o-good">Behind a queue</code></li>
+<li><b>Price</b> <code class="big-o o-ok">More moving parts</code></li>
+</ul>
+<p>A concert hall has 5,000 numbered seats. The sale opens at 12:00, and many people click in the same minute. This problem needs the database, Lambda, the API and messaging together. At every step we ask: <strong>what if this happens twice, or stops half-way?</strong></p>
+<h4 id="50-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#50-case-study-requirements" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>A buyer picks a seat and holds it for 10 minutes while paying.</li>
+<li>One seat is never sold to two people.</li>
+<li>A double click or a repeated payment message changes nothing.</li>
+<li>A seat that is not paid for becomes free again.</li>
+<li>The buyer gets a confirmation mail. A broken mail service must not stop the sale.</li>
+</ol>
+<p>The parts come from earlier topics. API Gateway receives the requests (<a href="#34-api-gateway">topic 34</a>). Lambda runs the code (<a href="#33-lambda">topic 33</a>). DynamoDB stores one item per seat (<a href="#31-dynamodb">topic 31</a>). EventBridge and SQS carry the slow work (<a href="#37-messaging">topic 37</a>).</p>
+<div class="cs-diagram" data-cs-diagram="case-seat-path"></div>
+<h4 id="50-case-study-step-1-one-item-per-seat" class="theory-subheading">Step 1: One Item per Seat<a class="headerlink" href="#50-case-study-step-1-one-item-per-seat" title="Permanent link">#</a></h4>
+<p>Create the 5,000 items before the sale, each with the state <code>free</code>. The partition key names the seat, for example <code>SHOW#7#SEAT#A12</code>. The writes then spread over 5,000 keys.</p>
+<p>Do not keep one counter item called <code>seatsLeft</code>. One partition key takes about 1,000 writes per second, so a counter would be the hot spot of the whole sale.</p>
+<h4 id="50-case-study-step-2-hold-the-seat-with-one-write" class="theory-subheading">Step 2: Hold the Seat With One Write<a class="headerlink" href="#50-case-study-step-2-hold-the-seat-with-one-write" title="Permanent link">#</a></h4>
+<p>Reading the seat first and writing afterwards is a race: two buyers both read <code>free</code>. So the check goes <strong>into</strong> the write, as a <code>ConditionExpression</code>.</p>
+<pre><code data-lang="javascript">
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+const table = DynamoDBDocumentClient.from(new DynamoDBClient({}));   // module scope: warm calls reuse it
+
+export async function hold(seatKey, holdId, now) {                   // now: seconds
+    await table.send(new UpdateCommand({
+        TableName: "seats",
+        Key: { pk: seatKey },
+        UpdateExpression: "SET #s = :held, holdId = :h, holdUntil = :until",
+        ConditionExpression: "#s = :free OR (#s = :held AND holdUntil &lt; :now)",
+        ExpressionAttributeNames: { "#s": "state" },                 // "state" is a reserved word
+        ExpressionAttributeValues: { ":free": "free", ":held": "held", ":h": holdId, ":now": now, ":until": now + 600 },
+    }));                                                             // throws ConditionalCheckFailedException
+}
+</code></pre>
+<p>The second half of the condition frees unpaid seats. No clean-up job is needed: an expired hold can simply be taken. DynamoDB's TTL would be too slow for this, because it usually deletes within a few days.</p>
+<p>The browser creates the <code>holdId</code> once and sends it again on every retry. If the write is refused, read the item with a strongly consistent read. If it is <code>held</code> with your own <code>holdId</code>, answer success.</p>
+<h4 id="50-case-study-step-3-sell-only-what-is-held" class="theory-subheading">Step 3: Sell Only What Is Held<a class="headerlink" href="#50-case-study-step-3-sell-only-what-is-held" title="Permanent link">#</a></h4>
+<p>The browser saying "I paid" proves nothing. The payment provider calls your webhook, and you check its signature. Then one more conditional write sets <code>sold</code>, only if the state is <code>held</code> and the <code>holdId</code> matches. If it is refused, read the item:</p>
+<ol class="theory-ordered-list">
+<li><strong>Sold with the same <code>holdId</code>:</strong> this is a repeated message. Answer 200.</li>
+<li><strong>Anything else:</strong> somebody else has the seat. Start a refund, with the <code>holdId</code> as its idempotency key.</li>
+</ol>
+<h4 id="50-case-study-step-4-do-the-slow-work-later" class="theory-subheading">Step 4: Do the Slow Work Later<a class="headerlink" href="#50-case-study-step-4-do-the-slow-work-later" title="Permanent link">#</a></h4>
+<p>Turn on <strong>DynamoDB Streams</strong>, the ordered change log of the table. A Lambda function reads it and publishes a <code>SeatSold</code> event to EventBridge. A rule puts the event into an SQS queue, and a second function sends the mail.</p>
+<p>The write and its stream record belong together, so you cannot sell a seat and forget the event. Delivery is <em>at least once</em>: the mail function must cope with the same event twice. It records <code>MAIL#&lt;holdId&gt;</code> as <code>PENDING</code>, sends, then marks it <code>SENT</code>. A crash between the last two steps can send a second mail. That is rare, and better than no mail.</p>
+<div class="viz" data-viz="case-seat-sale"></div>
+<h4 id="50-case-study-what-holds-if-it-fails-half-way" class="theory-subheading">What Holds If It Fails Half-Way<a class="headerlink" href="#50-case-study-what-holds-if-it-fails-half-way" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The reserve function dies before the write:</strong> nothing changed. The browser retries.</li>
+<li><strong>It dies after the write:</strong> the retry finds its own hold and succeeds.</li>
+<li><strong>The buyer never pays:</strong> after 10 minutes the next buyer can take the seat.</li>
+<li><strong>The webhook fails:</strong> the provider sends it again. The condition makes repeats harmless.</li>
+<li><strong>The publisher keeps failing:</strong> its stream shard is blocked. Set retry limits and an on-failure destination, and alarm on it.</li>
+<li><strong>The mail function keeps failing:</strong> after <code>maxReceiveCount</code> tries the job moves to the dead-letter queue.</li>
+</ol>
+<h4 id="50-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#50-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Find the thing that must not happen twice.</strong> Here it is selling a seat. Guard it with one conditional write.</li>
+<li><strong>Choose a key that spreads the load.</strong> Then check the busiest single key, not only the total.</li>
+<li><strong>Split the path.</strong> The buyer waits only for the hold. Everything else goes behind a queue.</li>
+<li><strong>Give every step an id</strong>, so a retry is recognised.</li>
+<li><strong>Use a workflow instead</strong> when there are many steps, waits and undo actions (<a href="#36-step-functions">topic 36</a>).</li>
+</ol>
+<div class="callout callout-key"><p>Put the check into the write, assume every message comes twice, and give every queue a place for failures. The design then survives retries and crashes without a lock.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="50-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#50-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">3</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-50-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">The payment arrives after the hold has expired</p>
+<p>Ann holds seat A12 at second 0 and pays late. The hold lasts 600 seconds. Bob clicks at second 601. What must happen to Ann's money, and what if Bob had not clicked?</p>
+<h4 id="50-case-study-q1-let-the-condition-decide" class="theory-subheading">1. Let the Condition Decide <span class="sol-complexity">The holder at write time wins</span><a class="headerlink" href="#50-case-study-q1-let-the-condition-decide" title="Permanent link">#</a></h4>
+<p>The pay step does not look at the clock. It only asks whether the seat is still held with Ann's <code>holdId</code>. If Bob has taken the seat, it is not, and Ann gets a refund. If nobody has taken it, the sale goes through, which is good for everyone.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
+// The same rules as in DynamoDB, on one seat held in memory.
+const seat = { state: "free" };
+const reserve = (holdId, now) =&gt; {
+    const free = seat.state === "free" || (seat.state === "held" &amp;&amp; seat.holdUntil &lt; now);
+    if (free) Object.assign(seat, { state: "held", holdId, holdUntil: now + 600 });
+    return free || (seat.state === "held" &amp;&amp; seat.holdId === holdId) ? "yours" : "taken";
+};
+const pay = (holdId) =&gt; {
+    if (seat.state === "held" &amp;&amp; seat.holdId === holdId) { seat.state = "sold"; return "sold"; }
+    return seat.state === "sold" &amp;&amp; seat.holdId === holdId ? "known already" : "refund";
+};
+
+console.log(reserve("ann", 0), reserve("bob", 1), reserve("ann", 2));  // yours taken yours
+console.log(reserve("bob", 601));                                       // yours
+console.log(pay("ann"), "|", pay("bob"), "|", pay("bob"));              // refund | sold | known already
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">Is the default Lambda limit enough?</p>
+<p>20,000 buyers try once each. One reserve call takes about 200 ms. The account limit is 1,000 concurrent executions. Compare a rush spread over 60 seconds with one of 5 seconds.</p>
+<h4 id="50-case-study-q2-concurrency-is-rate-times-duration" class="theory-subheading">1. Concurrency Is Rate Times Duration <span class="sol-complexity">67 or 800</span><a class="headerlink" href="#50-case-study-q2-concurrency-is-rate-times-duration" title="Permanent link">#</a></h4>
+<p>Calls running at the same time equal requests per second multiplied by seconds per request.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+buyers = 20_000
+seconds_per_request = 0.2
+for window in (60, 5):
+    rate = buyers / window
+    print(window, round(rate), round(rate * seconds_per_request))
+# 60 333 67
+# 5 4000 800
+</code></pre></div>
+</div>
+<p>The 5-second rush needs about 800 of the 1,000, and the limit is <strong>shared by every function</strong> in the Region. So ask for a higher limit before the sale, and give the reserve function reserved concurrency. Also raise the warm throughput of the table. Failed conditional writes use write capacity too, so size it for all attempts, not for 5,000 sales.</p>
+</div>
+<div class="worked">
+<b>Q3</b>
+<p class="worked-q">The mail service is down for two hours</p>
+<p>The mail function times out after 30 seconds. The queue's visibility timeout is 6 times that. <code>maxReceiveCount</code> is 5. What happens to the confirmations?</p>
+<h4 id="50-case-study-q3-wait-in-the-queue-then-redrive" class="theory-subheading">1. Wait in the Queue, Then Redrive <span class="sol-complexity">Nothing is lost</span><a class="headerlink" href="#50-case-study-q3-wait-in-the-queue-then-redrive" title="Permanent link">#</a></h4>
+<p>The visibility timeout is 180 seconds. A message that fails five times is in the dead-letter queue after about 15 minutes, long before the service returns. So most jobs of the outage end there.</p>
+<p>That is safe as long as somebody notices. Alarm on the dead-letter queue, repair the cause, then <strong>redrive</strong> the messages to the main queue. Give the dead-letter queue a long retention, up to 14 days. To avoid the detour during a known outage, switch off the event source mapping. The jobs then wait in the main queue without being received.</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 51: How to Approach Different Kinds of AWS Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-51-how-to-approach" data-topic="51-how-to-approach">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-51-how-to-approach">
         <div class="topic-header-main">
-            <span class="topic-badge">50</span>
-            <h2 id="50-cheat-sheet" class="topic-title">Cheat Sheet<a class="headerlink" href="#50-cheat-sheet" title="Permanent link">#</a></h2>
+            <span class="topic-badge">51</span>
+            <h2 id="51-how-to-approach" class="topic-title">How to Approach Different Kinds of AWS Problems<a class="headerlink" href="#51-how-to-approach" title="Permanent link">#</a></h2>
         </div>
         <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
     </div>
-    <div class="topic-content" id="content-50-cheat-sheet">
-        <div class="part-section is-collapsed" id="50-cheat-sheet-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-cheat-sheet-theory">
+    <div class="topic-content" id="content-51-how-to-approach">
+        <div class="part-section is-collapsed" id="51-how-to-approach-theory">
+            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-how-to-approach-theory">
                 <div class="part-header-left">
                     <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#50-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                    <h3 class="part-heading">Theory<a class="headerlink" href="#51-how-to-approach-theory" title="Permanent link">#</a></h3>
                 </div>
                 <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
             </div>
-            <div class="part-body" id="body-50-cheat-sheet-theory">
+            <div class="part-body" id="body-51-how-to-approach-theory">
+<p>Design interviews and real design meetings are both pattern-matching exercises. These are the mappings from a stated requirement to the service that answers it.</p>
+<div class="viz" data-viz="compute-choice"></div>
+<ol class="theory-ordered-list">
+<li><strong>"Users upload large files"</strong> &mdash; <em>Reach for:</em> Presigned URL + multipart to S3; <em>And say why:</em> Bytes never touch your server; bucket stays private</li>
+<li><strong>"Process a file after upload"</strong> &mdash; <em>Reach for:</em> S3 event → SQS → Lambda; <em>And say why:</em> The queue absorbs bursts; the DLQ catches poison files</li>
+<li><strong>"Spiky, unpredictable traffic"</strong> &mdash; <em>Reach for:</em> Lambda, or Fargate with target tracking; <em>And say why:</em> Pay per use; no capacity to guess</li>
+<li><strong>"Traffic spike overwhelms the database"</strong> &mdash; <em>Reach for:</em> SQS in front, plus ElastiCache; <em>And say why:</em> Convert a spike into a backlog; remove read load</li>
+<li><strong>"Several services must react to one thing"</strong> &mdash; <em>Reach for:</em> EventBridge → SQS per consumer; <em>And say why:</em> Independent retries and DLQs; publisher stays ignorant</li>
+<li><strong>"Multi-step process with retries"</strong> &mdash; <em>Reach for:</em> Step Functions; <em>And say why:</em> Declarative retries, compensation, full execution history</li>
+<li><strong>"Global users complain about latency"</strong> &mdash; <em>Reach for:</em> CloudFront, then latency-based Route 53; <em>And say why:</em> Edge TLS and backbone help even at 0% hit ratio</li>
+<li><strong>"Sessions break when we scale"</strong> &mdash; <em>Reach for:</em> ElastiCache or a JWT; <em>And say why:</em> State must leave the instance for it to be disposable</li>
+<li><strong>"Reads are slow, writes are fine"</strong> &mdash; <em>Reach for:</em> Index, then cache, then read replica; <em>And say why:</em> Cheapest and most reversible first</li>
+<li><strong>"Millions of writes per second"</strong> &mdash; <em>Reach for:</em> DynamoDB (or Kinesis if it is a stream); <em>And say why:</em> Horizontal by key; no single writer</li>
+<li><strong>"We must never lose data on failover"</strong> &mdash; <em>Reach for:</em> Multi-AZ or Aurora — synchronous replication; <em>And say why:</em> RPO of zero requires sync; asynchronous replicas cannot promise it</li>
+<li><strong>"Protect against deletion and ransomware"</strong> &mdash; <em>Reach for:</em> Versioning + cross-account replication + Object Lock; <em>And say why:</em> The copy must be somewhere production cannot reach</li>
+<li><strong>"Query logs and files with SQL"</strong> &mdash; <em>Reach for:</em> Athena over partitioned Parquet; <em>And say why:</em> No cluster; cost scales with bytes scanned</li>
+<li><strong>"Private access to an AWS service"</strong> &mdash; <em>Reach for:</em> VPC endpoint / PrivateLink; <em>And say why:</em> Never traverses the internet; removes NAT cost</li>
+<li><strong>"Third party needs access to our account"</strong> &mdash; <em>Reach for:</em> Cross-account role with <code>ExternalId</code>; <em>And say why:</em> No shared keys; revocable; confused-deputy safe</li>
+<li><strong>"Deploy without downtime and roll back fast"</strong> &mdash; <em>Reach for:</em> Canary with alarms, or blue/green; <em>And say why:</em> And expand/migrate/contract for the schema</li>
+<li><strong>"Our bill jumped and nothing changed"</strong> &mdash; <em>Reach for:</em> Cost Explorer grouped by usage type; <em>And say why:</em> It is almost always data transfer or an orphan</li>
+<li><strong>"Private Q&amp;A over internal docs with no data leakage"</strong> &mdash; <em>Reach for:</em> Bedrock Knowledge Bases + Guardrails + PrivateLink; <em>And say why:</em> Managed RAG over S3; data never trains base models</li>
+<li><strong>"Survive a full Region outage with &lt; 1 min RPO"</strong> &mdash; <em>Reach for:</em> Pilot Light or Warm Standby + Aurora Global DB + Route 53 ARC; <em>And say why:</em> Sub-second storage replication + control-plane-free failover</li>
+</ol>
+<div class="callout callout-interview"><p><strong>The four questions to ask before designing anything.</strong> What is the scale — requests per second, data volume, growth? What is the <strong>RTO and RPO</strong>? What are the read and write access patterns? What are the constraints — budget, compliance, team size, existing systems? Candidates who ask these first design appropriately; candidates who do not tend to propose multi-Region Kubernetes for a service with forty users.</p></div>
+<h4 id="51-1-more-patterns" class="theory-subheading">51.1 More patterns from recent interviews<a class="headerlink" href="#51-1-more-patterns" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list"><li><strong>"One container, needs a URL, no platform team"</strong> → ECS Express Mode. A normal ECS service underneath, so nothing is lost when it grows.</li><li><strong>"Two writers must not overwrite each other in S3"</strong> → conditional writes. No lock table.</li><li><strong>"Wait days for a human"</strong> → Step Functions callback, or a durable Lambda function. Never a loop with sleep.</li><li><strong>"Active-active SQL without losing a write"</strong> → Aurora DSQL, if transactions are short and the code retries conflicts.</li><li><strong>"One tenant floods the queue"</strong> → SQS fair queues, with the tenant ID as message group.</li><li><strong>"The bill must have an upper limit"</strong> → a CloudFront flat-rate plan for a public site, concurrency limits on functions, and a budget alert, which only informs.</li><li><strong>"The agent must not do X"</strong> → a policy or a check in the tool. Not a sentence in the prompt.</li><li><strong>"Still available when the control plane is down"</strong> → static stability: capacity that already runs, records that already exist.</li></ol>
+            </div>
+        </div>
+
+    </div>
+</section>
+<!-- ====== 52: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-52-mental-models" data-topic="52-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-52-mental-models">
+<div class="topic-header-main"><span class="topic-badge">52</span><h2 id="52-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#52-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-52-mental-models">
+<div class="part-section is-collapsed" id="52-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#52-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-52-mental-models-theory">
+<p>AWS has many services but only a few shapes of problem. For each shape there is one picture to draw and one sentence that stays true in it. Draw the picture first, and choose services afterwards.</p>
+<h4 id="52-mental-models-picture-1-the-nested-boxes" class="theory-subheading">Picture 1: The Nested Boxes<a class="headerlink" href="#52-mental-models-picture-1-the-nested-boxes" title="Permanent link">#</a></h4>
+<p>Draw Region, then Availability Zones, then subnets, and put each resource in its box. Cross out one box and see what is left (<a href="#1-regions-and-azs">topic 1</a>). <strong>What stays true:</strong> everything inside a failed box fails together.</p>
+<div class="ascii">  Region [  AZ a [ app-1, db primary ]   AZ b [ app-2, db standby ]  ]
+              X  &lt;- cross it out: app-2 and the standby must carry on</div>
+<h4 id="52-mental-models-picture-2-the-gates" class="theory-subheading">Picture 2: The Gates<a class="headerlink" href="#52-mental-models-picture-2-the-gates" title="Permanent link">#</a></h4>
+<p>For every "who may do this?" question, draw the request passing gates: organisation policies, identity policy, resource policy (<a href="#18-iam-policies">topic 18</a>). <strong>What stays true:</strong> one explicit deny anywhere wins, and with no allow the answer is no.</p>
+<h4 id="52-mental-models-picture-3-the-route-of-one-packet" class="theory-subheading">Picture 3: The Route of One Packet<a class="headerlink" href="#52-mental-models-picture-3-the-route-of-one-packet" title="Permanent link">#</a></h4>
+<p>Write the source address and the target address, then follow them: security group, network ACL, route table, gateway. Then draw the way back (<a href="#22-firewalls">topic 22</a>). <strong>What stays true:</strong> a security group remembers the connection, a network ACL does not.</p>
+<h4 id="52-mental-models-picture-4-the-arrow-that-can-fail" class="theory-subheading">Picture 4: The Arrow That Can Fail<a class="headerlink" href="#52-mental-models-picture-4-the-arrow-that-can-fail" title="Permanent link">#</a></h4>
+<p>Between any two services draw one arrow and write four failures on it. <strong>What stays true:</strong> the sender cannot tell a lost request from a lost answer.</p>
+<div class="cs-diagram" data-cs-diagram="mm-arrow-fails"></div>
+<h4 id="52-mental-models-picture-5-the-narrow-bridge" class="theory-subheading">Picture 5: The Narrow Bridge<a class="headerlink" href="#52-mental-models-picture-5-the-narrow-bridge" title="Permanent link">#</a></h4>
+<p>Write the capacity under every part of the request path. <strong>What stays true:</strong> the smallest number decides.</p>
+<div class="cs-diagram" data-cs-diagram="mm-narrow-bridge"></div>
+<h4 id="52-mental-models-picture-6-the-pile-and-the-drain" class="theory-subheading">Picture 6: The Pile and the Drain<a class="headerlink" href="#52-mental-models-picture-6-the-pile-and-the-drain" title="Permanent link">#</a></h4>
+<p>For anything asynchronous, draw a pile with an input rate and an output rate (<a href="#10-messaging">topic 10</a>). <strong>What stays true:</strong> the pile grows by input minus output, so a queue absorbs a burst but never a lasting overload.</p>
+<div class="ascii">  in 500/s  --&gt;  [ queue ]  --&gt;  out 200/s
+  after 60 s of this: (500 - 200) x 60 = 18,000 waiting</div>
+<h4 id="52-mental-models-picture-7-the-copy-with-an-age" class="theory-subheading">Picture 7: The Copy With an Age<a class="headerlink" href="#52-mental-models-picture-7-the-copy-with-an-age" title="Permanent link">#</a></h4>
+<p>For every cache, replica and DNS answer, draw the original and the copy, and write how old the copy may be. <strong>What stays true:</strong> a copy is only as fresh as its last update.</p>
+<h4 id="52-mental-models-picture-8-the-meter-on-each-arrow" class="theory-subheading">Picture 8: The Meter on Each Arrow<a class="headerlink" href="#52-mental-models-picture-8-the-meter-on-each-arrow" title="Permanent link">#</a></h4>
+<p>Mark every line that crosses an AZ, a NAT Gateway or the edge of AWS with its price per GB (<a href="#5-cost">topic 5</a>). <strong>What stays true:</strong> what runs, what is stored and what moves are billed, whether or not it is useful.</p>
+<h4 id="52-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#52-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>"It must survive an AZ failure":</strong> every box inside one AZ needs a twin in another.</li>
+<li><strong>"It must survive a Region failure":</strong> draw a second Region, and put an age on the copied data.</li>
+<li><strong>"Traffic grows 100 times":</strong> check every number under the bridge again.</li>
+<li><strong>"The user need not wait":</strong> cut the arrow and put a pile in the middle.</li>
+<li><strong>"Data must stay private":</strong> remove the route over the internet and add a VPC endpoint.</li>
+<li><strong>"A second team or company gets access":</strong> add one more gate, and an account boundary.</li>
+</ol>
+<div class="callout callout-tip"><p>A rough drawing made in one minute is enough. If you cannot draw where the data rests and who may touch it, you are not ready to choose services.</p></div>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 53: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-53-tips-and-pitfalls" data-topic="53-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-53-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">53</span><h2 id="53-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#53-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-53-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="53-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-53-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#53-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-53-tips-and-pitfalls-theory">
+<p>These rules come from things that go wrong again and again. The topic link leads to the explanation.</p>
+<h4 id="53-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#53-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Queue feeding Lambda:</strong> visibility timeout at least 6 times the function timeout.</li>
+<li><strong>Long polling:</strong> set <code>WaitTimeSeconds</code> to 20.</li>
+<li><strong>Application behind an ALB:</strong> keep-alive 65 seconds against the idle timeout of 60.</li>
+<li><strong>Hot key:</strong> one DynamoDB partition gives about 3,000 read units and 1,000 write units per second.</li>
+<li><strong>Upload over about 100 MB:</strong> use multipart.</li>
+<li><strong>Public IPv4 address:</strong> about $3.60 a month, used or not.</li>
+<li><strong>NAT Gateway:</strong> about $0.045 per hour and $0.045 per GB (<a href="#21-vpc-connectivity">topic 21</a>).</li>
+<li><strong>Data to the internet:</strong> about $0.09 per GB; across AZs about $0.01 per GB each way.</li>
+</ol>
+<h4 id="53-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#53-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Using the root user for daily work:</strong> turn on MFA for root and sign in through IAM Identity Center.</li>
+<li><strong>Long-lived access keys in code:</strong> use roles; for pipelines use OIDC (<a href="#19-iam-roles">topic 19</a>).</li>
+<li><strong><code>"Action": "*"</code> to make an error go away:</strong> read the denied action and allow that one.</li>
+<li><strong>One account for everything:</strong> separate accounts for production and development (<a href="#17-accounts-and-organizations">topic 17</a>).</li>
+<li><strong>Database in a public subnet:</strong> put it in a private one and allow only the application's security group.</li>
+<li><strong>No route to AWS services from a private Lambda:</strong> add a VPC endpoint or a NAT Gateway.</li>
+<li><strong>S3 traffic through NAT:</strong> add the free gateway endpoint.</li>
+<li><strong>Log groups without retention:</strong> set one, because the default keeps data for ever.</li>
+<li><strong>No dead-letter queue:</strong> add one to every queue, with an alarm.</li>
+<li><strong>Handler throws for one bad record:</strong> use <code>ReportBatchItemFailures</code>.</li>
+<li><strong>Read, then write:</strong> use a condition in the write (<a href="#31-dynamodb">topic 31</a>).</li>
+<li><strong>A client created inside the handler:</strong> create it at module scope.</li>
+<li><strong>Thousands of functions against one database:</strong> use RDS Proxy or limit concurrency (<a href="#30-rds-aurora">topic 30</a>).</li>
+<li><strong>Treating a standby or replica as a backup:</strong> keep backups and test a restore.</li>
+<li><strong>A call without a timeout:</strong> set one, and retry with jitter at one layer only (<a href="#14-resilience">topic 14</a>).</li>
+<li><strong>Changing resources by hand in the console:</strong> change the template and deploy it (<a href="#46-iac">topic 46</a>).</li>
+<li><strong>Failed multipart uploads left behind:</strong> add a lifecycle rule that aborts them after 7 days.</li>
+<li><strong>Believing a budget stops spending:</strong> it only informs. Limit concurrency and sizes as well.</li>
+</ol>
+<h4 id="53-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#53-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>AccessDenied</code> although the role is admin:</strong> look for an SCP, RCP, permissions boundary, resource policy or KMS key policy.</li>
+<li><strong>Which identity am I?</strong> Run <code>aws sts get-caller-identity</code> before anything else.</li>
+<li><strong>Connection times out:</strong> check security group, network ACL and route table, in both directions.</li>
+<li><strong>ALB answers 503:</strong> no healthy target. <strong>502:</strong> the target closed the connection or sent a bad answer.</li>
+<li><strong>Lambda <code>Task timed out</code>:</strong> look for a missing NAT or endpoint, or a slow call without a timeout.</li>
+<li><strong><code>ProvisionedThroughputExceededException</code> at low average load:</strong> look for a hot key.</li>
+<li><strong>Queue is deep:</strong> check <code>ApproximateAgeOfOldestMessage</code> to see whether you are keeping up.</li>
+<li><strong>"Who changed this?":</strong> search CloudTrail (<a href="#44-observability">topic 44</a>).</li>
+<li><strong>Certificate not offered in CloudFront:</strong> it must be in <code>us-east-1</code>.</li>
+<li><strong>Bill jumped:</strong> open Cost Explorer and group by usage type.</li>
+</ol>
+<h4 id="53-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#53-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The same request or event twice, one after the other and at the same moment.</li>
+<li>An empty input, a very large input, and a file of the wrong type.</li>
+<li>A dependency that is slow, and one that is down.</li>
+<li>A crash between two writes.</li>
+<li>One Availability Zone gone.</li>
+<li>A burst far above the normal rate.</li>
+<li>An expired credential, token or certificate.</li>
+<li>A deployment while requests are running, and a rollback.</li>
+</ol>
+<div class="callout callout-warn"><p>A recovery step that was never tried is only a hope. Restore a backup, fail over a database and redrive a queue while nothing is on fire.</p></div>
+</div>
+</div>
+</div>
+</section>
+<!-- ====== 54: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-54-cheat-sheet" data-topic="54-cheat-sheet">
+    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-54-cheat-sheet">
+        <div class="topic-header-main">
+            <span class="topic-badge">54</span>
+            <h2 id="54-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#54-cheat-sheet" title="Permanent link">#</a></h2>
+        </div>
+        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+    </div>
+    <div class="topic-content" id="content-54-cheat-sheet">
+        <div class="part-section is-collapsed" id="54-cheat-sheet-theory">
+            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-54-cheat-sheet-theory">
+                <div class="part-header-left">
+                    <span class="part-indicator ind-theory"></span>
+                    <h3 class="part-heading">Theory<a class="headerlink" href="#54-cheat-sheet-theory" title="Permanent link">#</a></h3>
+                </div>
+                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+            </div>
+            <div class="part-body" id="body-54-cheat-sheet-theory">
 <h4 id="50-1-numbers" class="theory-subheading">50.1 Numbers worth knowing<a class="headerlink" href="#50-1-numbers" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>S3 object size</strong>: 50 TB (5 GB per single PUT, 10,000 parts)</li>
@@ -6585,78 +6910,7 @@ console.log("tiered: $" + Math.round(tiered) + " per month");
 <h4 id="50-3-closed" class="theory-subheading">50.3 Old answers that are no longer right<a class="headerlink" href="#50-3-closed" title="Permanent link">#</a></h4>
 <p>Courses, exams and blog posts live longer than services. Check this list before you repeat an answer. "Closed" means closed to <em>new</em> customers; existing ones may go on.</p>
 <ol class="theory-ordered-list"><li><strong>App Runner</strong> → closed since spring 2026. Use ECS Express Mode.</li><li><strong>S3 Select</strong> and <strong>S3 Object Lambda</strong> → closed. Use Athena, or a function behind CloudFront.</li><li><strong>CloudTrail Lake</strong> → closed since May 2026. Use a trail to S3 with Athena, or CloudWatch Logs.</li><li><strong>Bedrock Agents (Classic)</strong> → closed since July 2026. Use Bedrock AgentCore.</li><li><strong>Timestream for LiveAnalytics</strong> → closed. Use Timestream for InfluxDB.</li><li><strong>Cloud9</strong> → closed. Use CloudShell, or your editor with a remote connection.</li><li><strong>Performance Insights console</strong> → replaced by CloudWatch Database Insights in mid-2026.</li><li><strong>X-Ray SDK and daemon</strong> → security fixes only, end of support February 2027. Use OpenTelemetry.</li><li><strong>App Mesh</strong> → shut down in September 2026. Use ECS Service Connect or VPC Lattice.</li><li><strong>CodeCommit</strong> → the other way round: it was closed in 2024 and opened again in November 2025.</li><li><strong>"Lambda stops after 15 minutes"</strong> → 30 minutes since November 2026.</li><li><strong>"S3 objects are at most 5 TB"</strong> → 50 TB since December 2025.</li><li><strong>"SQS messages are at most 256 KB"</strong> → 1 MiB since August 2025.</li><li><strong>"12 months free"</strong> → credits and a 6-month free plan for accounts opened since July 2025.</li></ol>
-            </div>
-        </div>
-
-    </div>
-</section><!-- ============================================================ 51 -->
-<section class="topic-section is-collapsed" id="sec-51-playbook" data-topic="51-playbook">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-51-playbook">
-        <div class="topic-header-main">
-            <span class="topic-badge">51</span>
-            <h2 id="51-playbook" class="topic-title">Pattern-Recognition Playbook<a class="headerlink" href="#51-playbook" title="Permanent link">#</a></h2>
-        </div>
-        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-51-playbook">
-        <div class="part-section is-collapsed" id="51-playbook-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-51-playbook-theory">
-                <div class="part-header-left">
-                    <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#51-playbook-theory" title="Permanent link">#</a></h3>
-                </div>
-                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-            </div>
-            <div class="part-body" id="body-51-playbook-theory">
-<p>Design interviews and real design meetings are both pattern-matching exercises. These are the mappings from a stated requirement to the service that answers it.</p>
-<div class="viz" data-viz="compute-choice"></div>
-<ol class="theory-ordered-list">
-<li><strong>"Users upload large files"</strong> &mdash; <em>Reach for:</em> Presigned URL + multipart to S3; <em>And say why:</em> Bytes never touch your server; bucket stays private</li>
-<li><strong>"Process a file after upload"</strong> &mdash; <em>Reach for:</em> S3 event → SQS → Lambda; <em>And say why:</em> The queue absorbs bursts; the DLQ catches poison files</li>
-<li><strong>"Spiky, unpredictable traffic"</strong> &mdash; <em>Reach for:</em> Lambda, or Fargate with target tracking; <em>And say why:</em> Pay per use; no capacity to guess</li>
-<li><strong>"Traffic spike overwhelms the database"</strong> &mdash; <em>Reach for:</em> SQS in front, plus ElastiCache; <em>And say why:</em> Convert a spike into a backlog; remove read load</li>
-<li><strong>"Several services must react to one thing"</strong> &mdash; <em>Reach for:</em> EventBridge → SQS per consumer; <em>And say why:</em> Independent retries and DLQs; publisher stays ignorant</li>
-<li><strong>"Multi-step process with retries"</strong> &mdash; <em>Reach for:</em> Step Functions; <em>And say why:</em> Declarative retries, compensation, full execution history</li>
-<li><strong>"Global users complain about latency"</strong> &mdash; <em>Reach for:</em> CloudFront, then latency-based Route 53; <em>And say why:</em> Edge TLS and backbone help even at 0% hit ratio</li>
-<li><strong>"Sessions break when we scale"</strong> &mdash; <em>Reach for:</em> ElastiCache or a JWT; <em>And say why:</em> State must leave the instance for it to be disposable</li>
-<li><strong>"Reads are slow, writes are fine"</strong> &mdash; <em>Reach for:</em> Index, then cache, then read replica; <em>And say why:</em> Cheapest and most reversible first</li>
-<li><strong>"Millions of writes per second"</strong> &mdash; <em>Reach for:</em> DynamoDB (or Kinesis if it is a stream); <em>And say why:</em> Horizontal by key; no single writer</li>
-<li><strong>"We must never lose data on failover"</strong> &mdash; <em>Reach for:</em> Multi-AZ or Aurora — synchronous replication; <em>And say why:</em> RPO of zero requires sync; asynchronous replicas cannot promise it</li>
-<li><strong>"Protect against deletion and ransomware"</strong> &mdash; <em>Reach for:</em> Versioning + cross-account replication + Object Lock; <em>And say why:</em> The copy must be somewhere production cannot reach</li>
-<li><strong>"Query logs and files with SQL"</strong> &mdash; <em>Reach for:</em> Athena over partitioned Parquet; <em>And say why:</em> No cluster; cost scales with bytes scanned</li>
-<li><strong>"Private access to an AWS service"</strong> &mdash; <em>Reach for:</em> VPC endpoint / PrivateLink; <em>And say why:</em> Never traverses the internet; removes NAT cost</li>
-<li><strong>"Third party needs access to our account"</strong> &mdash; <em>Reach for:</em> Cross-account role with <code>ExternalId</code>; <em>And say why:</em> No shared keys; revocable; confused-deputy safe</li>
-<li><strong>"Deploy without downtime and roll back fast"</strong> &mdash; <em>Reach for:</em> Canary with alarms, or blue/green; <em>And say why:</em> And expand/migrate/contract for the schema</li>
-<li><strong>"Our bill jumped and nothing changed"</strong> &mdash; <em>Reach for:</em> Cost Explorer grouped by usage type; <em>And say why:</em> It is almost always data transfer or an orphan</li>
-<li><strong>"Private Q&amp;A over internal docs with no data leakage"</strong> &mdash; <em>Reach for:</em> Bedrock Knowledge Bases + Guardrails + PrivateLink; <em>And say why:</em> Managed RAG over S3; data never trains base models</li>
-<li><strong>"Survive a full Region outage with &lt; 1 min RPO"</strong> &mdash; <em>Reach for:</em> Pilot Light or Warm Standby + Aurora Global DB + Route 53 ARC; <em>And say why:</em> Sub-second storage replication + control-plane-free failover</li>
-</ol>
-<div class="callout callout-interview"><p><strong>The four questions to ask before designing anything.</strong> What is the scale — requests per second, data volume, growth? What is the <strong>RTO and RPO</strong>? What are the read and write access patterns? What are the constraints — budget, compliance, team size, existing systems? Candidates who ask these first design appropriately; candidates who do not tend to propose multi-Region Kubernetes for a service with forty users.</p></div>
-<h4 id="51-1-more-patterns" class="theory-subheading">51.1 More patterns from recent interviews<a class="headerlink" href="#51-1-more-patterns" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list"><li><strong>"One container, needs a URL, no platform team"</strong> → ECS Express Mode. A normal ECS service underneath, so nothing is lost when it grows.</li><li><strong>"Two writers must not overwrite each other in S3"</strong> → conditional writes. No lock table.</li><li><strong>"Wait days for a human"</strong> → Step Functions callback, or a durable Lambda function. Never a loop with sleep.</li><li><strong>"Active-active SQL without losing a write"</strong> → Aurora DSQL, if transactions are short and the code retries conflicts.</li><li><strong>"One tenant floods the queue"</strong> → SQS fair queues, with the tenant ID as message group.</li><li><strong>"The bill must have an upper limit"</strong> → a CloudFront flat-rate plan for a public site, concurrency limits on functions, and a budget alert, which only informs.</li><li><strong>"The agent must not do X"</strong> → a policy or a check in the tool. Not a sentence in the prompt.</li><li><strong>"Still available when the control plane is down"</strong> → static stability: capacity that already runs, records that already exist.</li></ol>
-            </div>
-        </div>
-
-    </div>
-</section><!-- ============================================================ 52 -->
-<section class="topic-section is-collapsed" id="sec-52-where-to-go-next" data-topic="52-where-to-go-next">
-    <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-52-where-to-go-next">
-        <div class="topic-header-main">
-            <span class="topic-badge">52</span>
-            <h2 id="52-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#52-where-to-go-next" title="Permanent link">#</a></h2>
-        </div>
-        <div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-    </div>
-    <div class="topic-content" id="content-52-where-to-go-next">
-        <div class="part-section is-collapsed" id="52-where-to-go-next-theory">
-            <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-52-where-to-go-next-theory">
-                <div class="part-header-left">
-                    <span class="part-indicator ind-theory"></span>
-                    <h3 class="part-heading">Theory<a class="headerlink" href="#52-where-to-go-next-theory" title="Permanent link">#</a></h3>
-                </div>
-                <div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
-            </div>
-            <div class="part-body" id="body-52-where-to-go-next-theory">
+            <h4 id="54-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#54-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <p>Reading about AWS produces recognition; building on it produces knowledge. Each project below is deliberately small and adds exactly one new mechanism. Do them in order, in a personal account with a budget alarm set, and tear each one down afterwards.</p>
 <ol class="theory-ordered-list"><li><strong>Secure the account.</strong> Root MFA, no root keys, an IAM Identity Center user for yourself, a budget alert at $10, Cost Anomaly Detection on, CloudTrail on. (Accounts opened since July 2025 start with up to $200 of credits and a free plan that ends after 6 months or when the credits are gone.) Half an hour, and it is the habit that matters.</li><li><strong>Static site.</strong> S3 + CloudFront with OAC, an ACM certificate in <code>us-east-1</code>, a Route 53 alias record. Deploy with hashed filenames and confirm you never need an invalidation.</li><li><strong>Build the VPC by hand once.</strong> Three AZs, public and private subnets, IGW, one NAT, route tables, security groups. Then delete it and write it as CloudFormation. The second time teaches more than the first.</li><li><strong>Serverless CRUD API.</strong> API Gateway + Lambda + DynamoDB with SAM. Add a GSI for a second access pattern and notice what it costs you to add it late.</li><li><strong>Break IAM on purpose.</strong> Create a role with a deliberately narrow policy, watch it fail, and fix it using <code>simulate-principal-policy</code>. Then add a bucket policy that denies, and confirm that admin does not help.</li><li><strong>Containerise something.</strong> Push an image to ECR, run it on ECS Fargate behind an ALB across three AZs, turn on the deployment circuit breaker, and deliberately deploy a broken image to watch it roll back.</li><li><strong>Add asynchrony.</strong> S3 upload → EventBridge → SQS → Lambda → DynamoDB, with a DLQ and an alarm. Kill the consumer mid-message and watch the visibility timeout return it.</li><li><strong>Add a database.</strong> RDS PostgreSQL Multi-AZ in private subnets, reached through Session Manager port forwarding. Trigger a failover from the console and time it.</li><li><strong>Observe it.</strong> Structured JSON logs, a Logs Insights query for p99 by route, an alarm on p99 with <code>treatMissingData: breaching</code>, and X-Ray across the whole chain.</li><li><strong>Optimise it.</strong> Add an S3 gateway endpoint and watch the NAT charge fall. Move a Lambda to <code>arm64</code>. Set log retention. Add S3 lifecycle rules.</li><li><strong>Automate the deployment.</strong> GitHub Actions with OIDC — no stored credentials — building once and promoting the same image digest through two environments.</li><li><strong>Break it deliberately.</strong> Terminate an instance, stop a task, revoke a security group rule, fill a disk. Write down what you saw, what alerted, and how long it took to notice. That document is worth more than another tutorial.</li></ol>
 <h4 id="52-1-certifications" class="theory-subheading">52.1 Official Resources &amp; Next Steps<a class="headerlink" href="#52-1-certifications" title="Permanent link">#</a></h4>
@@ -6664,7 +6918,7 @@ console.log("tiered: $" + Math.round(tiered) + " per month");
 <h4 id="52-2-certifications" class="theory-subheading">52.2 Certifications, if you want them<a class="headerlink" href="#52-2-certifications" title="Permanent link">#</a></h4>
 <p>Certifications are a reasonable syllabus and a poor substitute for building. <strong>Solutions Architect Associate</strong> is the broadest and most useful; <strong>Developer Associate</strong> goes deeper on Lambda, DynamoDB and deployment; <strong>CloudOps Engineer Associate</strong> (called SysOps Administrator until 2025) on operations and monitoring. Newer AI exams run from <strong>AI Practitioner</strong> to <strong>Generative AI Developer Professional</strong>. The Professional and Specialty exams are genuinely difficult and assume real experience. If you do take one, build each service before you revise it — the questions are scenario-based, and recognition from having actually done it beats memorisation every time.</p>
 <div class="callout callout-key"><p><strong>The habit that compounds fastest.</strong> Every time something on AWS surprises you, write down the mechanism that explains it. "The bucket policy denied it even though I was admin" → explicit deny beats allow. "The response timed out but the request arrived" → NACLs are stateless. "It only fails during deploys" → keep-alive versus idle timeout. Two dozen of those notes and AWS stops surprising you, because you have stopped learning services and started learning the small number of rules underneath them.</p></div>
-            </div>
+</div>
         </div>
 
     </div>

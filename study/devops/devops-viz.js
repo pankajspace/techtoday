@@ -3770,4 +3770,70 @@ VIZ["kustomize-build"] = {
         return f;
     },
 };
+
+/* ---- Case study: launching express delivery ---- */
+
+VIZ["case-express-launch"] = {
+    title: "Express delivery launch: what changes, and how to undo it",
+    legend: [["lg-act", "changing now"], ["lg-done", "in place"], ["lg-out", "failing"], ["lg-idle", "not yet"]],
+    build() {
+        const draw = ([db, dbs], [v1, v1s], [v2, v2s], [flag, fs], undo) => {
+            let s = capHTML(100, 18, "database") + capHTML(370, 18, "traffic on the Pods") + capHTML(640, 18, "flag");
+            s += boxHTML(15, 30, 170, 46, db, dbs);
+            s += boxHTML(250, 30, 115, 46, v1, v1s) + boxHTML(375, 30, 115, 46, v2, v2s);
+            s += boxHTML(555, 30, 170, 46, flag, fs);
+            s += capHTML(380, 116, "way back: " + undo);
+            return svgHTML(760, 132, s);
+        };
+        const oldDb = ["no column", "n-idle"], newDb = ["delivery_option", "n-done"];
+        const off = ["express: off", "n-idle"], v2off = ["v2: 0%", "n-idle"];
+        const all2 = ["v2: 100%", "n-done"], gone1 = ["v1: 0%", "n-idle"];
+        const f = [];
+        f.push({
+            stage: draw(oldDb, ["v1: 100%", "n-done"], v2off, off, "nothing to undo"),
+            note: "The start: all traffic on <code>v1</code>, no column, no flag. Each step below changes <b>one</b> thing.",
+        });
+        f.push({
+            stage: draw(["delivery_option", "n-act"], ["v1: 100%", "n-done"], v2off, off, "leave the column"),
+            note: "<b>Expand.</b> Add a nullable column with a <code>lock_timeout</code>. Old code does not use it and keeps working.",
+        });
+        f.push({
+            stage: draw(newDb, ["v1: 95%", "n-done"], ["v2: 5%", "n-act"], off, "abort, then git revert"),
+            note: "<b>Canary 5%.</b> The new image runs with the flag off. Its error ratio is compared with the 1% limit.",
+        });
+        f.push({
+            stage: draw(newDb, ["v1: 75%", "n-done"], ["v2: 25%", "n-act"], off, "abort, then git revert"),
+            note: "<b>Canary 25%.</b> The gate passed, so more traffic moves. Both versions use the same database.",
+        });
+        f.push({
+            stage: draw(newDb, gone1, ["v2: 100%", "n-act"], off, "git revert"),
+            note: "<b>Deploy finished.</b> The new code is everywhere, but no customer sees express delivery yet.",
+        });
+        f.push({
+            stage: draw(newDb, gone1, all2, ["express: 1%", "n-act"], "flag off"),
+            note: "<b>Release starts.</b> About 1% of users get the button. The same user always gets the same answer.",
+        });
+        f.push({
+            stage: draw(newDb, gone1, all2, ["express: 10%", "n-out"], "flag off"),
+            note: "At 10% the express requests fail. All other requests still work, but the error budget burns fast.",
+        });
+        f.push({
+            stage: draw(newDb, gone1, all2, ["express: off", "n-act"], "already taken"),
+            note: "<b>Kill switch.</b> The flag goes off and the image stays. No redeploy is needed.",
+        });
+        f.push({
+            stage: draw(["express rows stay", "n-out"], gone1, all2, off, "no undo for data"),
+            note: "Orders placed with express are still in the database. The team lists the unshipped ones and handles them.",
+        });
+        f.push({
+            stage: draw(newDb, gone1, all2, ["express: 10%", "n-act"], "flag off"),
+            note: "The fix is deployed the same careful way. Then the flag rises again: 1%, then 10%.",
+        });
+        f.push({
+            stage: draw(newDb, gone1, all2, ["express: 100%", "n-done"], "flag off"),
+            note: "<b>Conclusion.</b> Schema, code and feature moved one at a time, and each had its own way back. Delete the flag about two weeks later.",
+        });
+        return f;
+    },
+};
 });

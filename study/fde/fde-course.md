@@ -84,10 +84,11 @@ A forward deployed engineer is a software engineer who sits with the customer un
 57. [Model Foundations You Must Be Able to Explain](#57-model-foundations)
 58. [AI-Assisted Development with Agentic IDEs](#58-agentic-ides)
 59. [Getting Hired & The Worked Decomposition Interview](#59-getting-hired)
-60. [Cheat Sheet](#60-cheat-sheet)
-61. [Pattern Recognition Playbook](#61-pattern-recognition)
-62. [Practice Roadmap & Where to Go Next](#62-practice-roadmap)
-
+60. [Case Study: The Claims Exceptions Engagement in Leeds](#60-case-study)
+61. [How to Approach Different Kinds of Field Problems](#61-how-to-approach)
+62. [Mental Models & Visualisation Guide](#62-mental-models)
+63. [Tips, Heuristics & Common Pitfalls](#63-tips-and-pitfalls)
+64. [Cheat Sheet, Templates & Where to Go Next](#64-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -1844,7 +1845,7 @@ Transformer internals, reasoning models, token economics, context engineering an
 
 > **Key idea**
 >
-> **Level 1 — Basic (topics [1](#1-why-this-role-exists)–[15](#15-basic-recap))** taught the job: the engagement loop, discovery, day-one shipping, ontologies, grounding, evals, handover and the decomposition interview. **Level 2 — Advanced (topics [16](#16-the-technical-stack)–[62](#62-practice-roadmap))** goes underneath it: the exact technical machinery you need to design, defend and ship production AI inside an enterprise estate.
+> **Level 1 — Basic (topics [1](#1-why-this-role-exists)–[15](#15-basic-recap))** taught the job: the engagement loop, discovery, day-one shipping, ontologies, grounding, evals, handover and the decomposition interview. **Level 2 — Advanced (topics [16](#16-the-technical-stack)–[62](#64-cheat-sheet-where-to-go-next))** goes underneath it: the exact technical machinery you need to design, defend and ship production AI inside an enterprise estate.
 
 A forward deployed engineer is judged on a system working in an environment they do not control. That means two kinds of competence, and most engineers have only one. The first is the consulting half — find the real workflow, scope it, survive the politics, hand it over. The second is the technical half: when the customer's architect asks why you chose a 384-dimension embedding model, why the agent loop terminates, what happens to the KV cache under their concurrency, or how row-level security reaches the retriever, you answer from mechanism rather than from a framework's README.
 
@@ -9545,9 +9546,341 @@ The question tests if you can disagree without winning at the customer's expense
 
 One-page technical and engagement cheat sheet, customer-and-field pattern recognition playbook, and a concrete practice roadmap.
 
-<a id="60-cheat-sheet"></a>
+<a id="60-case-study"></a>
 
-## 60. Cheat Sheet
+## 60. Case Study: The Claims Exceptions Engagement in Leeds
+
+### Theory
+
+- **Goal** `Under 60 min per exception claim` <!-- great -->
+- **First Value** `Week 1, read only` <!-- good -->
+- **Autonomy** `A person approves` <!-- good -->
+- **Topics Used** `4 to 13` <!-- ok -->
+
+This is one engagement, from the first week to the handover. The team is 40 claims handlers. A normal claim is quick. An **exception claim** (one that leaves the usual path) takes a median of 90 minutes, and 1 in 3 is done again. About 38 of the 90 minutes are spent waiting on a phone call to Operations to check who was on shift. All figures are made up for the example.
+
+#### Requirements
+
+1. The handler sees the staffing answer and the matching policy text when the claim arrives.
+2. Nobody sees a document that their own login cannot open.
+3. The system drafts a decision. It never pays or declines alone.
+4. A missing or old source leads to a person, never to a default answer.
+5. The customer's engineer can run and change the system after you leave.
+
+#### Step 1: Weeks 1 to 3, Find the Real Work
+
+You watch handlers work on real cases, as in [topic 4](#4-discovery). The wiki says "check staffing". In the room, that means a phone call. You write one page with a belief that one week of work can prove wrong: if the staffing check is automatic, the median drops below 60 minutes.
+
+On day one you ask for read-only access and list the open exceptions. In week 1 four handlers see claims joined with the Operations roster, on live data. The access, privacy and network requests also start in week 1, side by side.
+
+#### Step 2: Weeks 2 to 8, Build on Their Data
+
+You name four things the handlers talk about: claim, site, shift and policy. Each rule, such as "who counts as on shift", is defined once in code ([topic 6](#6-the-ontology)). Policy passages are searched with the handler's own rights inside the search ([topic 7](#7-grounding)).
+
+The system drafts a decision with its evidence. The handler approves or rejects it with a reason code. This is the **propose** setting of [topic 9](#9-human-in-the-loop). Each rejection becomes a case in the **golden set**: real cases with answers signed by the customer's expert ([topic 10](#10-evals)). You need at least 30 before the next stage.
+
+> **Diagram:** `case-claim-path` — Every path that lacks evidence ends with a person. New claim → staffing check and policy search → draft with citations → handler approves → recorded; an old roster, no passage or a rejection goes to the manual way.
+
+#### Step 3: Months 3 to 6, Make It Safe and Real
+
+The security review, single sign-on and the change board are queues owned by other people ([topic 11](#11-the-integration-wall)). You track each with one owner and a date. You start with 15 users in one team, then 40. Each request gets one trace with its cost and what the handler did with the answer ([topic 12](#12-observability)).
+
+Finance asks what it costs. Count per resolved claim:
+
+```python
+# one month of running costs in pounds (made-up figures)
+costs = {"model calls": 212.40, "search and hosting": 88.60}
+claims_seen, resolved = 1200, 970
+total = sum(costs.values())
+print(f"total £{total:.2f}")                             # total £301.00
+print(f"per claim seen £{total / claims_seen:.2f}")      # per claim seen £0.25
+print(f"per resolved claim £{total / resolved:.2f}")     # per resolved claim £0.31
+```
+
+#### Step 4: Month 6 Onwards, Hand It Over
+
+Their engineer drives and you advise. You move five things: the runbook, the golden set, the scripted deployment, the pager and the decision log ([topic 13](#13-handover)). The test is a real alert that their team handles without you, and a change that they ship alone.
+
+> **Interactive animation:** `case-engagement-run`
+
+#### What Holds If Something Fails Half-Way?
+
+1. **The roster feed stops.** The draft says `abstain`, shows the age of the data and links to the phone process.
+2. **Search finds no policy.** No citation means no draft. A person decides.
+3. **The model provider is down.** A banner appears and the old manual way works, because you never removed it.
+4. **A handler does not answer in time.** The claim stays in the queue. A timeout never approves.
+5. **The engagement is stopped in month 4.** The customer keeps the baseline, the golden set and the decision log. Say what still needs an owner.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **New engagement?** Write the number you want to change before you name any tool.
+2. **A step is waiting on somebody else?** Give it an owner and a date, and start the other queues.
+3. **Designing a step of the flow?** Ask what the user sees when its source is missing.
+4. **Ready for the next stage?** Check facts that somebody outside your team can confirm.
+
+> **Key idea**
+>
+> The model drafts one part of the work. The engagement succeeds when the whole path, including every failure, has an owner.
+
+### Questions
+
+1. The roster copy is a day old
+
+The nightly roster export failed. A draft is about to be made from yesterday's data. What should the system do?
+
+```text
+Rule: a claim is approved if 4 or more staff were on shift.
+The roster may be at most 60 minutes old.
+```
+
+#### 1. Use Whatever Is There **Wrong and silent**
+
+The naive function reads the number and answers. It cannot tell a fresh copy from an old one, so it sounds just as sure.
+
+```python
+def naive(on_shift, age_min):
+    return "approve" if on_shift >= 4 else "decline"
+
+print(naive(5, 1440))  # approve
+```
+
+#### 2. Check the Age First **Abstain and say why**
+
+Make age part of the answer. Old data gives `abstain` with the reason, and the claim goes to a person.
+
+```python
+ROSTER_LIMIT_MIN = 60
+
+def checked(on_shift, age_min):
+    if age_min > ROSTER_LIMIT_MIN:
+        return f"abstain: roster is {age_min} min old"
+    return "approve" if on_shift >= 4 else "decline"
+
+for on_shift, age in [(5, 20), (3, 20), (5, 1440)]:
+    print(checked(on_shift, age))
+# approve
+# decline
+# abstain: roster is 1440 min old
+```
+
+2. The total score is the same after a change
+
+In week 8 you change the prompt. The golden set passed 5 of 6 before and passes 5 of 6 after. May you merge?
+
+#### 1. Compare Case by Case **Block the merge**
+
+A total can hide one fix and one new break. Compare each case with its old result, and report each category.
+
+```python
+# id: (category, passed before, passed after)
+results = {
+    "EV-01": ("standard", True, True),
+    "EV-02": ("standard", False, True),
+    "EV-03": ("edge", True, True),
+    "EV-04": ("edge", True, True),
+    "EV-05": ("entitlement", True, False),
+    "EV-06": ("entitlement", True, True),
+}
+before = sum(b for _, b, _ in results.values())
+after = sum(a for _, _, a in results.values())
+broke = [i for i, (_, b, a) in results.items() if b and not a]
+print(f"total {before}/{len(results)} -> {after}/{len(results)}")  # total 5/6 -> 5/6
+for cat in ["standard", "edge", "entitlement"]:
+    rows = [a for c, _, a in results.values() if c == cat]
+    print(f"{cat}: {sum(rows)}/{len(rows)}")
+# standard: 2/2
+# edge: 2/2
+# entitlement: 1/2
+print("BLOCK:" if broke else "OK", *broke)  # BLOCK: EV-05
+```
+
+The broken case is about access rights, so this is not a small quality matter. Do not merge.
+
+<a id="61-how-to-approach"></a>
+
+## 61. How to Approach Different Kinds of Field Problems
+
+### Theory
+
+What a customer says, what it usually means technically, and what to build.
+
+1. **“Chat with our documents”** — *It is:* Retrieval quality and citation, not conversation; *Build:* Structure-aware chunking, hybrid + rerank, visible citations, abstention
+2. **“Ask questions of our data warehouse”** — *It is:* Text-to-SQL, and a metadata problem; *Build:* Schema retrieval, AST validation, read-only replica, show the SQL
+3. **“Which of our X are affected by Y?”** — *It is:* A traversal, not a search; *Build:* Ontology and a graph; vectors only for the narrative text
+4. **“It must never say anything wrong”** — *It is:* A request for abstention and review, not for accuracy; *Build:* Relevance floor, confidence routing, human gate, measured override rate
+5. **“It has to run in our data centre”** — *It is:* A placement and capacity problem; *Build:* Open-weights + LoRA + quantisation, vLLM, honest VRAM arithmetic
+6. **“Everyone should see only their own data”** — *It is:* Pre-filtered retrieval and an unbroken identity chain; *Build:* ACL in chunk metadata, on-behalf-of tokens, denial tests in CI
+7. **“Our PDFs are terrible”** — *It is:* An ingest project wearing an AI hat; *Build:* Layout + OCR pipeline, table models, bounding-box citations
+8. **“We want agents”** — *It is:* Usually a workflow with two decision points; *Build:* A graph with explicit budgets; agency only where enumeration fails
+9. **“Can you fine-tune it on our data?”** — *It is:* Nearly always a retrieval or format problem; *Build:* Diagnose the gap; fine-tune only behaviour, and only with an eval set
+10. **“It worked in the pilot”** — *It is:* The pilot had no permissions, no drift and no volume; *Build:* Entitlements, evals, gateway budgets, observability — the boring half
+11. **“Our agent gets slow and expensive after turn 5”** — *It is:* Unbounded tool outputs + busted prefix cache; *Build:* Static-first prefix caching ([topic 20](#20-context-engineering-and-prompt-caching)), tool-output pruning, structured compaction
+
+<a id="61-1-field-and-organisational-signals"></a>
+
+#### 61.1 Field & organisational signals
+
+What to do when you see a given signal. This is the table to re-read before a decomposition interview and in the first fortnight of any engagement.
+
+1. **The brief is a technology, not a problem** — *It usually means:* Nobody has named a workflow; *Do this:* Refuse to scope until a workflow with a number exists
+2. **Everyone praises the process diagram** — *It usually means:* You have seen the espoused process only; *Do this:* Ask "and when does that not work?"
+3. **An operator keeps a personal spreadsheet** — *It usually means:* A real requirement lives outside every system; *Do this:* Model it as an entity; it is load-bearing
+4. **Two systems disagree on a number** — *It usually means:* There is an unwritten rule about which is right; *Do this:* Find the rule; encode it once in the ontology
+5. **Data access "will be fine"** — *It usually means:* Nobody has actually asked the owner; *Do this:* Get a name and a date this week; it is the critical path
+6. **The demo is flawless on five cases** — *It usually means:* The cases were curated; *Do this:* Demo a failure deliberately, before the sponsor does
+7. **Answers are wrong but fluent** — *It usually means:* Retrieval, not generation; *Do this:* Measure recall@k before touching the prompt
+8. **Quality argument with no numbers** — *It usually means:* No eval suite; *Do this:* Stop; build twenty cases with the domain expert
+9. **Scores flat but a new case broke** — *It usually means:* Aggregate reporting is hiding a regression; *Do this:* Diff per case; gate CI on pass-to-fail
+10. **Rising abstention or low confidence** — *It usually means:* Inputs have drifted from the design; *Do this:* Sample the new inputs; promote them into evals
+11. **Usage plateaus at ~15%** — *It usually means:* It lives outside the workflow; *Do this:* Move the output into the ticket or record
+12. **Output accepted without reading** — *It usually means:* Rubber-stamping; review is theatre; *Do this:* Show evidence and reasoning; make rejection one click
+13. **Security engaged in month four** — *It usually means:* Your architecture may be void; *Do this:* Take them a threat model now; expect rework
+14. **You are the only one who can deploy** — *It usually means:* Hero trap; *Do this:* Reverse the pairing; give away the pager
+15. **You have built this integration a third time** — *It usually means:* Missing platform feature; *Do this:* Extract the intersection; migrate the forks
+16. **Every account needs bespoke work** — *It usually means:* Platform–product mismatch; *Do this:* Escalate the pattern; do not absorb it heroically
+
+<a id="61-2-twelve-common-mistakes"></a>
+
+#### 61.2 Twelve mistakes that experienced engineers still make on site
+
+1. **Starting with the model choice.** Start with the workflow and the number. The model is a setting.
+2. **Believing the process diagram.** Watch one real case from start to end before you design anything.
+3. **Asking for write access on day one.** Ask for read-only. Write access comes later, with a track record.
+4. **Accepting chosen sample data.** Ask for a complete, normal day.
+5. **Taking no baseline.** Pull the last six months before you change something. Afterwards it is too late.
+6. **Showing only good cases in a demo.** Show one failure yourself, and what the system does then.
+7. **Changing the prompt because of one complaint.** Make it a test case first, then change, then run all tests.
+8. **Using one shared account "for now".** It will still be there in a year. Pass on the user's identity from the first version.
+9. **Logging full prompts to a comfortable external tool.** Ask where traces may be stored before the first trace.
+10. **Repairing something at night without writing it down.** The second person has the same night next month.
+11. **Being the only one who can deploy.** Let their engineer do the second deployment, not the last one.
+12. **Saying "no problem" to a new wish.** Say what it moves. A clear "yes, instead of X" is friendlier than a late project.
+
+<a id="62-mental-models"></a>
+
+## 62. Mental Models & Visualisation Guide
+
+### Theory
+
+A field engineer meets many different troubles. Each kind has a small drawing that shows where to look. Under every drawing stands one sentence that must stay true. When it is false, you have found the problem.
+
+#### Picture 1: Two Columns of Knowledge
+
+Draw what you know on the left and what the customer knows on the right. Draw it in the first meeting. *Invariant: no decision is made with only one column filled.*
+
+#### Picture 2: The Three Processes
+
+Draw the wiki process, the real process and the exception process under each other. Mark the phone calls and private spreadsheets. *Invariant: you can point at the step where the time goes.*
+
+#### Picture 3: The Wall Around the Model
+
+Draw the model in the middle and every tool behind a gate made of your code. Use it for any action that costs money or changes data. *Invariant: the model proposes, and code decides what runs.* See [topic 8](#8-agents-and-tools).
+
+#### Picture 4: All Arrows End at a Person
+
+Draw the normal path, then one arrow for each thing that can fail. Follow each arrow to its end. *Invariant: no arrow ends in an automatic approval.*
+
+> **Diagram:** `mm-failure-exits` — Draw each failure and follow it to the end. No passage, old data, low confidence and timeout each lead to the human queue; none leads to approve.
+
+#### Picture 5: The Grid of Cases
+
+Draw one row per case and one column per version. Put pass or fail in each box. *Invariant: no box goes from pass to fail in a release.*
+
+> **Diagram:** `mm-case-grid` — Read the grid across, not the total at the bottom. v1 and v2 both pass 5 of 6, but EV-05 went from pass to fail.
+
+#### Picture 6: Bars for the Queues
+
+Draw one bar per approval, as long as its wait. Stack them side by side, not end to end. *Invariant: the longest chain sets the date.* See [topic 11](#11-the-integration-wall).
+
+#### Picture 7: The Stages With Their Proof
+
+Draw four boxes: discover, prototype, harden, hand off. Write on each arrow the fact that opens it. *Invariant: the fact can be checked by somebody outside your team.* See [topic 3](#3-the-engagement-loop).
+
+#### Picture 8: Who Can Do It Without You
+
+List the tasks: deploy, answer an alert, change a prompt, add a test case. Write names beside each. *Invariant: by the end, every task has a name from the customer.*
+
+```text
+  task               week 10        week 30
+  deploy             you            their engineer, you
+  answer an alert    you            their engineer
+  add a test case    you            their expert, their engineer
+```
+
+#### How a New Condition Changes the Picture
+
+1. **Data must stay in one region:** draw a border line. Every store, model call and trace log has to stay inside it.
+2. **Read becomes write:** the wall around the model gets an approval gate and an undo arrow.
+3. **One team becomes five:** the grid of cases gets rows per team, and the search gets a rights filter for each.
+4. **The end date moves closer:** the list of names becomes the first drawing, not the last.
+
+> **Tip**
+>
+> Draw these on paper with the customer. A wrong line in your drawing is easy for them to point at.
+
+<a id="63-tips-and-pitfalls"></a>
+
+## 63. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These are short rules from across the course. The numbers are starting points, not laws.
+
+#### Rules of Thumb with Numbers
+
+1. **First working thing on day 1, first grounded answer around day 3**, first test set around day 4.
+2. **Golden set:** 30 to 50 cases to start, with cases that must be refused.
+3. **Retrieval:** pull about 20 candidates, pass about 5 to the model.
+4. **Agent turns:** cap them at about 6 to 10.
+5. **Approval queues:** side by side they take about 2 to 3 weeks, one after another 3 to 8.
+6. **Exception work:** often 10 to 20% of the volume and 60 to 80% of the effort.
+7. **Bus factor** (how many people can keep the system running) of 3 or more before you leave.
+
+#### Classic Mistakes and Their Repair
+
+1. **Choosing the model first:** start with the workflow and its number.
+2. **Believing the process diagram:** watch one real case from start to end.
+3. **Building for the sponsor only:** build for the operator and show the sponsor the number.
+4. **Taking no baseline:** measure the old way before you change it.
+5. **Asking for write access early:** ask for read-only and earn the rest.
+6. **One shared login "for now":** pass on the user's identity from the first version.
+7. **Filtering rights after the search:** filter inside the query.
+8. **Writing a limit only in the prompt:** enforce it in the tool code.
+9. **A demo with chosen cases:** show one failure and what happens next.
+10. **Changing the prompt after one complaint:** make it a test case first.
+11. **Reading only the total score:** compare case by case.
+12. **Starting security talks late:** bring a list of threats in week 2.
+13. **Logging full prompts to an outside tool:** ask where traces may be stored first.
+14. **Writing the runbook at the end:** write each entry after each incident.
+15. **Being the only one who can deploy:** let their engineer do it while you watch.
+
+#### Debugging Shortcuts
+
+1. **"It made that up":** print the retrieved passages before you read the answer again.
+2. **"That policy does not exist":** check index, version, rights, ranking and prompt, in that order.
+3. **A call times out:** test name lookup, proxy, port and certificate one at a time.
+4. **Quality fell but nothing errored:** run the golden set, then check model, documents and rights for changes.
+5. **Slow first word:** look for a changing field at the start of the prompt that breaks the cache.
+6. **One team complains and others do not:** compare their login groups first.
+
+#### Edge Cases to Test Every Time
+
+1. A user asks about a document they may not open.
+2. The source is empty, or a day old.
+3. A retrieved document contains an instruction to the model.
+4. A required field is missing, or a status code nobody listed appears.
+5. The model answers with broken JSON.
+6. The same action is sent twice.
+7. A tool fails in the middle of a run.
+8. Nobody approves a waiting item.
+
+> **Warning**
+>
+> "It worked in the demo" says nothing about rights, old data or volume.
+
+<a id="64-cheat-sheet"></a>
+
+## 64. Cheat Sheet, Templates & Where to Go Next
 
 ### Theory
 
@@ -9664,71 +9997,7 @@ NOT CHOSEN    a separate vector database: 8 weeks of approval, new on-call
 CHECK AGAIN   when p95 of search > 100 ms, or more than 50 million chunks
 ```
 
-<a id="61-pattern-recognition"></a>
-
-## 61. Pattern Recognition Playbook
-
-### Theory
-
-What a customer says, what it usually means technically, and what to build.
-
-1. **“Chat with our documents”** — *It is:* Retrieval quality and citation, not conversation; *Build:* Structure-aware chunking, hybrid + rerank, visible citations, abstention
-2. **“Ask questions of our data warehouse”** — *It is:* Text-to-SQL, and a metadata problem; *Build:* Schema retrieval, AST validation, read-only replica, show the SQL
-3. **“Which of our X are affected by Y?”** — *It is:* A traversal, not a search; *Build:* Ontology and a graph; vectors only for the narrative text
-4. **“It must never say anything wrong”** — *It is:* A request for abstention and review, not for accuracy; *Build:* Relevance floor, confidence routing, human gate, measured override rate
-5. **“It has to run in our data centre”** — *It is:* A placement and capacity problem; *Build:* Open-weights + LoRA + quantisation, vLLM, honest VRAM arithmetic
-6. **“Everyone should see only their own data”** — *It is:* Pre-filtered retrieval and an unbroken identity chain; *Build:* ACL in chunk metadata, on-behalf-of tokens, denial tests in CI
-7. **“Our PDFs are terrible”** — *It is:* An ingest project wearing an AI hat; *Build:* Layout + OCR pipeline, table models, bounding-box citations
-8. **“We want agents”** — *It is:* Usually a workflow with two decision points; *Build:* A graph with explicit budgets; agency only where enumeration fails
-9. **“Can you fine-tune it on our data?”** — *It is:* Nearly always a retrieval or format problem; *Build:* Diagnose the gap; fine-tune only behaviour, and only with an eval set
-10. **“It worked in the pilot”** — *It is:* The pilot had no permissions, no drift and no volume; *Build:* Entitlements, evals, gateway budgets, observability — the boring half
-11. **“Our agent gets slow and expensive after turn 5”** — *It is:* Unbounded tool outputs + busted prefix cache; *Build:* Static-first prefix caching ([topic 20](#20-context-engineering-and-prompt-caching)), tool-output pruning, structured compaction
-
-<a id="61-1-field-and-organisational-signals"></a>
-
-#### 61.1 Field & organisational signals
-
-What to do when you see a given signal. This is the table to re-read before a decomposition interview and in the first fortnight of any engagement.
-
-1. **The brief is a technology, not a problem** — *It usually means:* Nobody has named a workflow; *Do this:* Refuse to scope until a workflow with a number exists
-2. **Everyone praises the process diagram** — *It usually means:* You have seen the espoused process only; *Do this:* Ask "and when does that not work?"
-3. **An operator keeps a personal spreadsheet** — *It usually means:* A real requirement lives outside every system; *Do this:* Model it as an entity; it is load-bearing
-4. **Two systems disagree on a number** — *It usually means:* There is an unwritten rule about which is right; *Do this:* Find the rule; encode it once in the ontology
-5. **Data access "will be fine"** — *It usually means:* Nobody has actually asked the owner; *Do this:* Get a name and a date this week; it is the critical path
-6. **The demo is flawless on five cases** — *It usually means:* The cases were curated; *Do this:* Demo a failure deliberately, before the sponsor does
-7. **Answers are wrong but fluent** — *It usually means:* Retrieval, not generation; *Do this:* Measure recall@k before touching the prompt
-8. **Quality argument with no numbers** — *It usually means:* No eval suite; *Do this:* Stop; build twenty cases with the domain expert
-9. **Scores flat but a new case broke** — *It usually means:* Aggregate reporting is hiding a regression; *Do this:* Diff per case; gate CI on pass-to-fail
-10. **Rising abstention or low confidence** — *It usually means:* Inputs have drifted from the design; *Do this:* Sample the new inputs; promote them into evals
-11. **Usage plateaus at ~15%** — *It usually means:* It lives outside the workflow; *Do this:* Move the output into the ticket or record
-12. **Output accepted without reading** — *It usually means:* Rubber-stamping; review is theatre; *Do this:* Show evidence and reasoning; make rejection one click
-13. **Security engaged in month four** — *It usually means:* Your architecture may be void; *Do this:* Take them a threat model now; expect rework
-14. **You are the only one who can deploy** — *It usually means:* Hero trap; *Do this:* Reverse the pairing; give away the pager
-15. **You have built this integration a third time** — *It usually means:* Missing platform feature; *Do this:* Extract the intersection; migrate the forks
-16. **Every account needs bespoke work** — *It usually means:* Platform–product mismatch; *Do this:* Escalate the pattern; do not absorb it heroically
-
-<a id="61-2-twelve-common-mistakes"></a>
-
-#### 61.2 Twelve mistakes that experienced engineers still make on site
-
-1. **Starting with the model choice.** Start with the workflow and the number. The model is a setting.
-2. **Believing the process diagram.** Watch one real case from start to end before you design anything.
-3. **Asking for write access on day one.** Ask for read-only. Write access comes later, with a track record.
-4. **Accepting chosen sample data.** Ask for a complete, normal day.
-5. **Taking no baseline.** Pull the last six months before you change something. Afterwards it is too late.
-6. **Showing only good cases in a demo.** Show one failure yourself, and what the system does then.
-7. **Changing the prompt because of one complaint.** Make it a test case first, then change, then run all tests.
-8. **Using one shared account "for now".** It will still be there in a year. Pass on the user's identity from the first version.
-9. **Logging full prompts to a comfortable external tool.** Ask where traces may be stored before the first trace.
-10. **Repairing something at night without writing it down.** The second person has the same night next month.
-11. **Being the only one who can deploy.** Let their engineer do the second deployment, not the last one.
-12. **Saying "no problem" to a new wish.** Say what it moves. A clear "yes, instead of X" is friendlier than a late project.
-
-<a id="62-practice-roadmap"></a>
-
-## 62. Practice Roadmap & Where to Go Next
-
-### Theory
+#### Where to Go Next
 
 Reading this is not the same as being able to do it under a customer's questioning. Build the following, in order. Each one is small; together they cover every section above and give you a portfolio you can open in an interview.
 

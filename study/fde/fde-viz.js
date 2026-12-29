@@ -2287,4 +2287,34 @@ VIZ["agent-guarded-run"] = {
         return frames;
     },
 };
+
+/* ---- Case study. One engagement, week by week ---- */
+
+VIZ["case-engagement-run"] = {
+    title: "The claims engagement, from week 1 to handover",
+    legend: [["lg-act", "current stage"], ["lg-done", "finished"], ["lg-out", "blocked or failed"], ["lg-idle", "not yet"]],
+    build() {
+        const frames = [];
+        const a = "n-act", d = "n-done", o = "n-out", i = "n-idle";
+        const snap = (when, stages, event, state, users, note) => {
+            let body = boxHTML(20, 10, 600, 38, when, "n-cmp");
+            body += laneHTML(["discover", "prototype", "harden", "hand off"].map((label, k) => ({ label, state: stages[k] || i })), 66, 44);
+            body += boxHTML(20, 132, 600, 40, event, state);
+            frames.push({ stage: svgHTML(640, 180, body) + captionHTML(users), note });
+        };
+
+        snap("week 1", [a], "handlers watched: a phone call hides in the process", a, "users: 0", "The median exception claim takes 90 minutes, and about 38 of them are waiting on a call to Operations.");
+        snap("end of week 1", [a, a], "read-only view: claims joined with the roster", d, "users: 4", "Four handlers see live data. Their corrections show what the roster really means.");
+        snap("week 3", [d, a], "one page with a belief: under 60 minutes", d, "users: 4", "The operator has corrected the page. The baseline comes from <code>6</code> months of history.");
+        snap("week 5", [d, a], "the draft shows a policy the user may not open", o, "users: 4", "The rights filter ran after the search. You move it <b>inside</b> the query and add a test case that must be refused.");
+        snap("week 8", [d, a], "30 signed cases, one owner per gate", d, "users: 4, five days of real work", "The facts that open the next stage are true: real use and <code>30</code> signed cases.");
+        snap("month 3", [d, d, a], "security review and sign-on still open", o, "users: 4", "The queues started in week 1, so only these two approvals are still open.");
+        snap("month 4", [d, d, a], "approvals in: one team starts", d, "users: 15", "A small group with the same rights as before. Each request now leaves a trace with its cost and outcome.");
+        snap("month 5", [d, d, a], "roster feed stops: drafts abstain", o, "users: 40", "No wrong approval happens. A banner shows the age of the data and handlers phone as before.");
+        snap("month 6", [d, d, d, a], "their engineer deploys and answers an alert", a, "users: 40", "You advise and do not type. The runbook gets a new entry from this incident.");
+        snap("handover", [d, d, d, d], "they ship a change with the golden set green", d, "users: 40, you: 0", "<b>Conclusion.</b> Each stage ended on a fact, and the system now changes without you.");
+
+        return frames;
+    },
+};
 });

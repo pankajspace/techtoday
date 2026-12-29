@@ -2312,4 +2312,49 @@ VIZ["savings-commit-hours"] = {
         return f;
     },
 };
+
+/* ---- 38. Case study: one concert seat, from free to sold ---- */
+
+VIZ["case-seat-sale"] = {
+    title: "One seat, two buyers, and the things that go wrong",
+    legend: [["lg-act", "acting"], ["lg-done", "succeeded"], ["lg-out", "refused or failed"], ["lg-idle", "waiting"]],
+    build() {
+        const f = [];
+        const add = (o, note) => {
+            f.push({
+                stage: topoHTML(
+                    260,
+                    [
+                        [10, 20, 130, 46, "Ann", o.ann || "n-idle", o.annSub || "not clicked"],
+                        [10, 150, 130, 46, "Bob", o.bob || "n-idle", o.bobSub || "not clicked"],
+                        [240, 80, 180, 60, "seat A12", o.seat || "n-idle", o.seatSub || "free"],
+                        [510, 20, 140, 46, "payment", o.pay || "n-idle", o.paySub || "no money yet"],
+                        [510, 150, 140, 46, "mail", o.mail || "n-idle", o.mailSub || "nothing to send"],
+                    ],
+                    [
+                        [140, 45, 240, 95, o.e1 || "e-idle"],
+                        [140, 170, 240, 125, o.e2 || "e-idle"],
+                        [510, 45, 420, 95, o.e3 || "e-idle"],
+                        [420, 125, 510, 170, o.e4 || "e-idle"],
+                    ],
+                    [[330, 232, o.foot || ""]]
+                ),
+                note,
+            });
+        };
+        const annHeld = { ann: "n-done", annSub: "hold h1", seat: "n-act", seatSub: "held by h1" };
+        add({}, "The sale opens. Seat A12 is one item in a DynamoDB table with the state <code>free</code>.");
+        add({ ann: "n-act", annSub: "click, hold h1", e1: "e-act", seatSub: "free?", foot: "write only if free" }, "Ann clicks. The function sends one conditional write: set <code>held</code> <b>only if</b> the seat is free or its hold has expired.");
+        add({ ...annHeld, e1: "e-done", foot: "hold lasts 10 minutes" }, "The condition is true, so the seat is <code>held</code> by <code>h1</code> for 10 minutes.");
+        add({ ...annHeld, bob: "n-out", bobSub: "seat taken", e2: "e-act", foot: "condition false: nothing is written" }, "Bob clicks a moment later. His condition is false, so DynamoDB refuses the write. No lock was needed.");
+        add({ ...annHeld, ann: "n-act", annSub: "clicks again", e1: "e-act", foot: "same hold id: same answer" }, "Ann's answer was slow and she clicks again with the same <code>h1</code>. The write is refused, the function reads the item, sees its own hold and answers success.");
+        add({ ...annHeld, pay: "n-act", paySub: "Ann paid", e3: "e-act", foot: "webhook: sold only if held by h1" }, "The payment provider calls the webhook. The second conditional write demands state <code>held</code> and hold <code>h1</code>.");
+        add({ ann: "n-done", annSub: "owns A12", seat: "n-done", seatSub: "sold to h1", pay: "n-done", paySub: "accepted", e3: "e-done", e4: "e-act", mail: "n-act", mailSub: "queued", foot: "the stream reports the change" }, "The seat is <code>sold</code>. The table's stream carries this change on, so the mail job cannot be forgotten.");
+        add({ ann: "n-done", annSub: "owns A12", seat: "n-done", seatSub: "sold to h1", pay: "n-done", paySub: "accepted", mail: "n-out", mailSub: "service down", e4: "e-act", foot: "the job waits in the queue" }, "The mail service is down. The sale is not affected. The job stays in SQS and is tried again.");
+        add({ ann: "n-done", annSub: "has her mail", seat: "n-done", seatSub: "sold to h1", pay: "n-done", paySub: "accepted", mail: "n-done", mailSub: "sent", e4: "e-done" }, "The service is back and the mail goes out. A job that had moved to the dead-letter queue would be sent back with a redrive.");
+        add({ ann: "n-done", annSub: "has her mail", seat: "n-done", seatSub: "sold to h1", pay: "n-cmp", paySub: "webhook again", e3: "e-act", mail: "n-done", mailSub: "sent once", foot: "already sold to h1: answer 200" }, "The webhook arrives a second time. The write is refused, the item shows <code>sold</code> to <code>h1</code>, so the function answers 200 and does nothing else.");
+        add({ ann: "n-done", annSub: "has her mail", seat: "n-done", seatSub: "sold to h1", pay: "n-done", paySub: "accepted", mail: "n-done", mailSub: "sent once", bob: "n-idle", bobSub: "picks another" }, "<b>Conclusion.</b> Put the check into the write, give each attempt an id, and let a queue carry the slow work. Then repeats and failures are harmless.");
+        return f;
+    },
+};
 });

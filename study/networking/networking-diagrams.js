@@ -875,6 +875,40 @@
             });
             return s + card(70, 206, 270, 36, "reply lost on the way back", "a") + note(354, 228, "between them, B → A", "a");
         }, "A is the sender, B the receiver. A capture at each end beats any amount of discussion.", "a"),
+
+        /* ---- Case study: the far-away shop */
+        "case-edge-round-trips": diagram("An Edge Nearby Turns Five Long Round Trips Into Five Short Ones", 246, () => {
+            const names = ["TCP", "TLS", "data 1", "data 2", "data 3"];
+            let s = note(18, 24, "60 KB checkout page, new connection, from Sydney", "w", "start", 11);
+            s += note(18, 56, "straight to Frankfurt: 5 × 280 ms = 1400 ms", "r");
+            names.forEach((n, i) => (s += card(18 + i * 112, 66, 106, 34, n, i < 2 ? "p" : "r", 11)));
+            s += note(18, 134, "from an edge in Sydney: 5 × 10 ms = 50 ms", "g");
+            s += box(18, 144, 20, 34, "g", 4) + note(48, 165, "same five round trips, drawn to the same scale", "g");
+            return s;
+        }, "The edge does not remove round trips. It makes each one short.", "g"),
+
+        /* ---- Mental models */
+        "mm-count-crossings": diagram("Count the Crossings: Six Arrows Are Three Round Trips", 372, () => {
+            let s = card(90, 12, 120, 30, "client", "b") + card(510, 12, 120, 30, "server", "g");
+            s += seg(150, 46, 150, 312, "s", "4 4") + seg(570, 46, 570, 312, "s", "4 4");
+            const rows = [["SYN", "a"], ["SYN-ACK", "a"], ["ACK + ClientHello", "p"], ["certificate + Finished", "p"], ["Finished + GET /", "b"], ["200 OK + page", "g"]];
+            rows.forEach(([label, k], i) => {
+                const y = 56 + i * 44, right = i % 2 === 0;
+                s += arr(right ? 154 : 566, y, right ? 566 : 154, y + 30, k) + mid(360, y + 8, label, k);
+            });
+            ["TCP", "TLS 1.3", "HTTP"].forEach((n, i) => (s += note(584, 90 + i * 88, "RTT " + (i + 1), "w") + note(584, 105 + i * 88, n)));
+            return s;
+        }, "At 280 ms per round trip, this first small request takes about 840 ms.", "a"),
+
+        "mm-address-on-arrows": diagram("Write the Addresses on Every Arrow — NAT Changes Them", 250, () => {
+            let s = card2(18, 80, 134, 56, "laptop", "192.168.1.10", "b") + card2(293, 80, 134, 56, "NAT router", "203.0.113.5", "a") + card2(568, 80, 134, 56, "server", "93.184.216.34", "g");
+            s += arr(156, 92, 289, 92, "b") + arr(431, 92, 564, 92, "a");
+            s += arr(564, 126, 431, 126, "g") + arr(289, 126, 156, 126, "g");
+            const lab = (x, y, from, to, k) => mid(x, y, "from " + from, k, 9.4) + mid(x, y + 13, "to " + to, k, 9.4);
+            s += lab(222, 54, "…1.10:51514", "…216.34:443", "b") + lab(497, 54, "…113.5:40001", "…216.34:443", "a");
+            s += lab(497, 150, "…216.34:443", "…113.5:40001", "g") + lab(222, 150, "…216.34:443", "…1.10:51514", "g");
+            return s + mid(360, 190, "router table: 192.168.1.10:51514 ↔ 203.0.113.5:40001", "a");
+        }, "The reply must undo the change in reverse. No table entry means no way back.", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */
