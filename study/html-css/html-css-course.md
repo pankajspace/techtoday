@@ -116,6 +116,8 @@ When a browser receives an HTML response over the network, it does not "draw tag
 5. **Paint (Rasterization Setup):** Boxes are converted into display lists of drawing instructions (backgrounds, text glyphs, borders, shadows) in strict stacking order, then rasterized into bitmap tiles.
 6. **Composite:** Separate layers (created by fixed headers, video elements, 3D transforms, or `will-change`) are uploaded to the GPU and blended together at 60–120 frames per second.
 
+> **Diagram:** `render-tree-filter` — `display: none` never enters the render tree, `visibility: hidden` does. `h1.banner` → `padding: 16px` → box; `p.secret` → `display: none` → no box, left out; `span.ghost` → `visibility: hidden` → box kept, not painted. 3 DOM nodes → 2 render tree boxes.
+
 #### Pipeline Invalidation Levels
 
 1. **Full Pipeline (`Style → Layout → Paint → Composite`):** Mutating geometric properties (`width`, `height`, `margin`, `padding`, `top`, `left`, `font-size`) invalidates box sizes and forces neighboring or descendant boxes to reflow.
@@ -123,23 +125,6 @@ When a browser receives an HTML response over the network, it does not "draw tag
 3. **Compositor-Only (`Style → Composite`):** Mutating `transform` or `opacity` on a promoted layer skips **both** Layout and Paint, running directly on the compositor thread even if the main JavaScript thread is busy.
 
 > **Diagram:** `pipeline-cost` — What You Change Decides Which Stages Run Again. `width` runs Style, Layout, Paint and Composite; `color` skips Layout; `transform` skips Layout and Paint.
-
-```text
-Example 1: Critical Rendering Path & What Enters the Render Tree
-
-HTML Stream:                      CSS Stream:
-  <body>                            .banner { padding: 16px; }
-    <h1 class="banner">Hi</h1>      .secret { display: none; }
-    <p class="secret">Key</p>       .ghost  { visibility: hidden; }
-    <span class="ghost">...</span>
-  </body>
-
-DOM Tree (all 3 children)  +  CSSOM  ==>  Render Tree:
-  body                                      body
-  ├── h1.banner                             ├── h1.banner  (included: 16px padding)
-  ├── p.secret                              └── span.ghost (included: reserves box, skips glyph paint)
-  └── span.ghost                            [p.secret omitted because display: none generates 0 boxes]
-```
 
 > **Analogy** 🎬
 >
@@ -344,6 +329,8 @@ Every HTML page begins with a small set of machine-facing declarations inside `<
 3. **`<meta charset="UTF-8">` Must Appear Within the First 1024 Bytes:** Placing it right after `<head>` prevents the parser from re-decoding the stream or falling prey to UTF-7 charset-sniffing attacks.
 4. **`<meta name="viewport" content="width=device-width, initial-scale=1">`:** Tells mobile browsers to match `1` CSS pixel at `100%` zoom to the device's ideal CSS viewport width (e.g., `390px` on an iPhone) rather than rendering onto a fake `980px` desktop canvas and zooming out. Never add `maximum-scale=1` or `user-scalable=no`, which block pinch-to-zoom for low-vision users and fail WCAG 1.4.4.
 
+> **Diagram:** `viewport-meta` — Without the viewport tag a 390px phone draws a 980px page and shrinks it. No tag: layout 980px → zoom 390 / 980 = 0.4 → 16px text looks about 6px. With `width=device-width, initial-scale=1`: layout 390px → zoom 1 → 16px text stays 16px.
+
 #### Script & Resource Loading Strategies
 
 1. **Plain `<script src="app.js">` (Parser-Blocking):** Halts HTML parsing immediately, downloads the script, executes it, and only then resumes building the DOM.
@@ -351,13 +338,7 @@ Every HTML page begins with a small set of machine-facing declarations inside `<
 3. **`<script async src="analytics.js">` (Parallel Fetch, Execute-As-Soon-As-Ready):** Downloads in parallel and interrupts HTML parsing the instant bytes arrive — great for independent analytics, unsafe when scripts depend on DOM nodes or each other's load order.
 4. **Resource Hints (`preconnect`, `preload`):** `<link rel="preconnect" href="https://cdn.example.com">` completes DNS + TCP + TLS handshakes early; `<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>` fetches critical late-discovered assets immediately without blocking parsing.
 
-```text
-Example 1: Timeline of <script>, <script async>, and <script defer>
-
-Plain <script>:  [HTML Parse]----(PAUSE)[Fetch JS][Run JS]----[Resume HTML Parse]
-<script async>:  [HTML Parse + Fetch JS]--(PAUSE)[Run JS]-----[Resume HTML Parse]  (order = fastest download wins!)
-<script defer>:  [HTML Parse + Fetch JS in parallel..........][Run defer 1][Run defer 2][DOMContentLoaded]
-```
+> **Diagram:** `script-loading-timelines` — A plain script stops the parser, `async` interrupts it, `defer` waits. Plain: parse → parser waits (fetch, run) → parse the rest. `async`: parse and fetch together → short pause to run on arrival → parse. `defer`: parse everything while fetching → run → `DOMContentLoaded`.
 
 > **Analogy** 📦
 >
@@ -656,20 +637,7 @@ body {
 2. **`<strong>` vs `<b>` and `<em>` vs `<i>`:** `<strong>` marks serious urgency or importance; `<em>` marks vocal stress emphasis that changes sentence meaning. `<b>` (keywords) and `<i>` (taxonomy terms, foreign phrases) are purely stylistic offsets without semantic importance.
 3. **Domain-Specific Inline Tags:** `<time datetime="2026-12-11">Dec 11</time>` gives machines an ISO-8601 timestamp; `<code>`, `<kbd>`, and `<samp>` mark code, keyboard shortcuts, and program output; `<mark>` highlights search matches.
 
-```text
-Example 1: Landmark & Heading Tree Exposed to Assistive Technology
-
-<body>
-├── <header>                   --> Landmark: banner
-│   └── <nav aria-label="Main"> --> Landmark: navigation ("Main")
-├── <main id="main-content">   --> Landmark: main
-│   ├── <h1>Release Notes</h1> --> Heading L1
-│   ├── <article>              --> Role: article
-│   │   ├── <h2>v2.4 Grid</h2> --> Heading L2
-│   │   └── <time datetime="2026-12-11">Dec 11</time>
-│   └── <aside aria-label="TOC"> --> Landmark: complementary ("TOC")
-└── <footer>                   --> Landmark: contentinfo
-```
+> **Diagram:** `landmark-tree` — Semantic tags become landmarks a screen reader can jump to. `<body>` → `<header>` (banner) → `<nav>` (navigation "Main"); `<main>` (main) → `<h1>` (heading 1), `<article>` → `<h2>` (heading 2), `<aside>` (complementary); `<footer>` (contentinfo) → `<div>` (no role, skipped). 5 landmarks and 2 headings.
 
 > **Analogy** 🗺️
 >
@@ -701,6 +669,8 @@ console.log(JSON.stringify(findHeadingSkips([1, 2, 3, 2, 3]))); // []
 > **Interview**
 >
 > Interviewers frequently ask: *"When should you use `<article>`, `<section>`, or `<div>`?"* Answer with the **RSS Syndication Test**: if you lifted the block out onto a blank page or feed reader and it still made complete standalone sense, it is an `<article>`; if it is a titled chapter of the current page, it is a `<section>`; if it exists solely for styling or Grid/Flex tracks, it is a `<div>`.
+
+> **Diagram:** `article-section-div` — `article`, `section` or `div`? Two questions decide. Makes sense on its own in a feed? yes → `<article>`; no → a chapter of this page with its own heading? yes → `<section>`; no → `<div>`, only a wrapper for styling or layout.
 
 #### Smaller Semantic Elements Worth Knowing
 
@@ -893,6 +863,8 @@ Rich documents weave together hypertext links, structured lists, genuine two-dim
    - **Art Direction & Next-Gen Format Fallback (`<picture>`):** Multiple `<source>` tags let you swap crops across breakpoints (`media="(min-width: 768px)"`) or serve AVIF → WebP → JPEG fallback deterministically.
 5. **Preventing Cumulative Layout Shift (CLS) & Optimizing LCP:** Always set intrinsic `width` and `height` attributes on `<img>` and `<video>` so the browser computes the exact aspect ratio immediately and reserves layout space before bytes arrive. Add `loading="lazy"` and `decoding="async"` to **off-screen** images, while keeping your above-the-fold hero image **eager** with `fetchpriority="high"`.
 
+> **Diagram:** `srcset-pick` — `srcset`: slot width × pixel ratio picks the smallest file that is big enough. Phone 360px wide, 2x → `sizes`: 100vw = 360px slot → 360 × 2 = 720px needed → `hero-400` too small, `hero-800` picked, `hero-1600` not needed.
+
 ```text
 Example 1: How Browser Selects From `srcset` Using `sizes` and `devicePixelRatio` (DPR)
 
@@ -910,6 +882,8 @@ Case B — Retina laptop: viewport = 1440px CSS, DPR = 2x
   2. Multiply by DPR: 720 * 2 = 1440 physical pixels needed
   3. Pick smallest candidate >= 1440w -> downloads `hero-1600.avif`
 ```
+
+> **Diagram:** `img-size-reserve` — `width` and `height` reserve the image box before the file arrives. Without them: img is 0px high → the file arrives → the text is pushed down 202px. With `width="1600" height="900"`: a 360 × 202 box is reserved → the file arrives → the text moves 0px.
 
 > **Analogy** 🖼️
 >
@@ -1171,6 +1145,8 @@ Forms are how users send structured state back to your application. Every native
 3. **Group Related Radios & Checkboxes with `<fieldset>` + `<legend>`:** When a user tabs into a radio button `"Monthly"`, `<fieldset>` + `<legend>Billing Cycle</legend>` makes screen readers announce *"Billing Cycle, group — Monthly, radio button, 1 of 2"*.
 4. **`disabled` vs `readonly`:** A `disabled` input cannot be focused, skips validation, and is **excluded** from form submission. A `readonly` text input **can** be focused and copied, is also skipped by constraint validation (so `required` has no effect on it), and **is included** in form submission.
 5. **Semantic Input Types Unlock Mobile Keyboards & Built-In Validation:** `type="email"`, `type="url"`, `type="tel"`, `type="number"` (`min`, `max`, `step`), `type="date"`, and `pattern="..."` + `required` validate natively before `submit` fires, while `inputmode="numeric"` summons a digit keypad for credit cards or OTP codes (`type="text" inputmode="numeric"`) without adding unwanted number-spinner arrows.
+
+> **Diagram:** `formdata-gate` — Only named, enabled, checked controls reach the server. `name="email"` → `email=ada%40example.com`; `id="note"` → stopped: no name; `name="plan" disabled` → stopped: disabled; `name="org" readonly` → `org=Acme`; `name="tos" checked` → `tos=on`; `name="promo"` unchecked → stopped: not checked.
 
 ```text
 Example 1: Form Control Serialization & State Rules
@@ -1437,6 +1413,8 @@ Selector                                  IDs (A)   Classes/Attrs/Pseudo-C (B)  
 5. nav#top .link[aria-current="page"]     1         2                            1                   (1, 2, 1)
 ```
 
+> **Diagram:** `specificity-compare` — Specificity is compared column by column, never as one number. `(1, 0, 0)` vs `(0, 12, 0)` → A: 1 > 0, decided; `(0, 2, 0)` vs `(0, 1, 1)` → A ties → B: 2 > 1, decided; `(0, 1, 1)` vs `(0, 1, 1)` → all tie → the later rule wins.
+
 > **Analogy** 🏅
 >
 > **Picture it — Olympic medal table**
@@ -1674,16 +1652,7 @@ Every element in the Render Tree is a rectangular box composed of four concentri
 
 > **Diagram:** `box-sizing` — width: 300px Means Two Different Things. `content-box`: 300 + 40 + 4 = 344px. `border-box`: 300px outside, 256px for the content.
 
-```text
-Example 1: `content-box` vs `border-box` for `width: 300px; padding: 20px; border: 2px solid`
-
-A. content-box (outer border-box = 344px):
-  |<-- 2px -->|<-- 20px -->|<------ 300px content ------>|<-- 20px -->|<-- 2px -->|  ==> 344px total!
-
-B. border-box (outer border-box = 300px):
-  |<---------------------------- 300px declared width --------------------------->|
-  |<-- 2px -->|<-- 20px -->|<------ 256px content ------>|<-- 20px -->|<-- 2px -->|  ==> 300px total!
-```
+> **Diagram:** `margin-collapse` — Touching vertical margins do not add up: 24px and 40px give 40px. Siblings: `<p>` margin-bottom 24px + `<h2>` margin-top 40px → gap = max(24, 40) = 40px, not 64px. First child: `<h1>` margin-top 32px → leaks above `section.hero` → fix with `display: flow-root` on the parent.
 
 > **Analogy** 📦
 >

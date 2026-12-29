@@ -97,6 +97,15 @@
             return s;
         }, "Local mistakes may be rewritten  •  Shared mistakes get a new, opposite commit", "g"),
 
+        "merge-ff-or-three-way": diagram("git merge Chooses by One Question — Did main Move?", 310, () => {
+            let s = card(250, 14, 220, 34, "git merge feat/health", "b", 11.2) + arr(360, 52, 360, 68, "s");
+            s += card2(215, 72, 290, 48, "has main moved since the branch started?", "no = the merge base is the tip of main", "a");
+            s += seg(360, 124, 360, 140, "s") + seg(170, 140, 550, 140, "s") + arr(170, 140, 170, 164, "g") + arr(550, 140, 550, 164, "a");
+            s += note(180, 157, "no", "g") + note(560, 157, "yes: both moved", "a");
+            s += card2(40, 168, 260, 50, "fast-forward", "main slides 6ee98bc → 9dc5fe9", "g") + card2(420, 168, 260, 50, "three-way merge", "one new commit with two parents", "g");
+            return s + mid(170, 240, "--no-ff: make a merge commit anyway", "p") + mid(550, 240, "--ff-only: stops here, merges nothing", "r");
+        }, "git merge --ff-only never surprises you: it fast-forwards or it fails", "p"),
+
         "merge-shapes": diagram("One Branch, Three Ways to Bring It into main", 300, () => {
             const base = (x0, title, k) => panel(x0, 12, 220, 228, title, k);
             let s = base(14, "FAST-FORWARD", "b") + base(250, "MERGE COMMIT", "g") + base(486, "SQUASH", "a");
@@ -287,6 +296,15 @@
             [["the tree (snapshot)", "s"], ["the parent hashes", "a"], ["author and date", "s"], ["committer and date", "s"], ["the message", "a"]].forEach(([t, k], i) => { s += pill(506, 52 + i * 36, 180, 26, t, k); });
             return s;
         }, "A rewrite never edits a commit: it makes new commits and leaves the old ones behind", "a"),
+
+        "branch-is-a-file": diagram("A Branch Is One Small File That Holds One Commit ID", 304, () => {
+            let s = mid(113, 84, "names a branch", "a") + card2(18, 94, 190, 50, ".git/HEAD", "ref: refs/heads/feat/login", "a");
+            s += mid(365, 28, "unchanged") + card2(260, 38, 210, 50, ".git/refs/heads/main", "9aa7c2f…  (41 bytes)", "b");
+            s += card2(260, 150, 210, 50, ".git/refs/heads/feat/login", "9aa7c2f…  (41 bytes)", "g") + mid(365, 218, "new: git switch -c feat/login", "g") + mid(365, 234, "Git wrote this one file, nothing else");
+            s += arr(212, 128, 256, 160, "a") + arr(474, 66, 526, 102, "b") + arr(474, 172, 526, 136, "g");
+            s += card2(530, 94, 172, 50, "commit 9aa7c2f", "your whole project", "b") + arr(616, 148, 616, 172, "s") + pill(561, 176, 110, 24, "older commits", "s");
+            return s + mid(616, 218, "two names, one commit") + mid(616, 234, "no file was copied", "w");
+        }, "git commit writes the new commit's ID into the branch file that HEAD names", "a"),
 
         "head-attached-vs-detached": diagram("HEAD Names a Branch — or, When Detached, a Commit", 312, () => {
             const side = (x0, title, k) => panel(x0, 12, 336, 240, title, k) + link(x0 + 126, 176, x0 + 56, 176) + link(x0 + 196, 176, x0 + 126, 176) + commits([[x0 + 56, 176, "a"], [x0 + 126, 176, "b"], [x0 + 196, 176, "c"]]);

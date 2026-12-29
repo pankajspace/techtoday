@@ -92,6 +92,140 @@
             return s + pill(268, 170, 184, 24, "no direct way: refused", "r", 10);
         }, "Whatever must not be broken is checked on the server, never only in the browser", "p"),
 
+        "one-click-path": diagram("One Click: the Server Checks the Review Before It Is Saved", 322, () => {
+            const [b, sv, d] = [100, 360, 620];
+            let s = lanes([[b, "Browser"], [sv, "Server", "p"], [d, "Database", "a"]], 264);
+            s += msg(b, sv, 72, "POST /api/books/dune/reviews {stars: 5}", "b");
+            s += solid(272, 84, 176, 24, "1. who are you?", "p") + solid(272, 112, 176, 24, "2. is 5 a valid number?", "p");
+            s += msg(sv, d, 162, 'insertOne({book: "dune", stars: 5})', "a") + msg(d, sv, 190, "3. saved", "g");
+            s += msg(sv, b, 218, '201 Created {stars: 5, book: "dune"}', "g");
+            return s + solid(12, 232, 176, 24, "React adds the review", "b");
+        }, "Step 3 never happens if step 1 or 2 says no: the checks stand before the write", "p"),
+
+        "three-ports": diagram("Two Folders, Three Programs, Three Ports", 306, () => {
+            let s = panel(14, 12, 290, 170, "bookshop/   ONE FOLDER", "b");
+            s += card2(30, 52, 258, 46, "client/", "package.json: react, vite", "b") + card2(30, 124, 258, 46, "server/", "package.json: express, mongoose", "p");
+            s += mid(159, 212, "MongoDB is a program, not a package", "a") + mid(159, 230, "npm install mongodb = only the driver", "", 9.8);
+            s += card2(400, 52, 152, 46, "Vite", "port 5173", "b") + card2(400, 124, 152, 46, "Node + Express", "port 3000", "p") + card2(400, 196, 152, 46, "MongoDB", "port 27017", "a");
+            s += arr(306, 75, 396, 75, "b") + mid(351, 67, "npm run dev", "b", 9.6) + arr(306, 147, 396, 147, "p") + mid(351, 139, "node --watch", "p", 9.6);
+            s += arr(476, 100, 476, 120, "a") + note(486, 114, "/api", "a", "start", 9.8) + arr(476, 172, 476, 192, "a") + note(486, 186, "queries", "a", "start", 9.8);
+            s += card2(606, 52, 100, 46, "Browser", "you open :5173", "b") + arr(602, 75, 556, 75, "b");
+            return s + note(566, 216, "runs in Docker,", "", "start", 9.8) + note(566, 231, "not in the folder", "", "start", 9.8);
+        }, "ECONNREFUSED 127.0.0.1:27017 means the database program is not running. Your code is fine", "a"),
+
+        "two-drivers": diagram("Two Drivers in One Project: Mongoose Refuses the Other ObjectId", 300, () => {
+            const side = (x, title, k, ver, end, foot) => {
+                let s = panel(x, 12, 336, 232, title, k);
+                s += card2(x + 18, 54, 138, 46, "your import", "mongodb " + ver, k) + card2(x + 180, 54, 138, 46, "Mongoose 9", "its own mongodb 7", "b");
+                s += arr(x + 87, 102, x + 87, 122, "a") + pill(x + 18, 126, 138, 28, "new ObjectId()", "a") + arr(x + 158, 140, x + 176, 140, "a") + card(x + 180, 124, 138, 32, "Order.create()", "b", 10.6);
+                s += arr(x + 249, 102, x + 249, 120, "b") + arr(x + 249, 158, x + 249, 174, k);
+                return s + pill(x + 18, 178, 300, 28, end, k, 10.4) + mid(x + 168, 228, foot, "", 9.8);
+            };
+            return side(14, "npm install mongodb   (NEWEST: 8)", "r", "8", "BSONVersionError: must be bson 7.x.x", "each works alone, together they clash") +
+                side(370, "npm install mongodb@7", "g", "7", "saved: both speak version 7", "or use mongoose.Types.ObjectId");
+        }, "Look with npm ls mongodb: every line should show the same major version", "p"),
+
+        "module-cache": diagram("Two Imports, One Run: Both Files Get the Same Pool", 296, () => {
+            let s = card2(20, 30, 144, 50, "books.js", "imports first", "b") + arr(166, 55, 216, 55, "a") + mid(191, 47, "1st", "a", 9.8);
+            s += card2(220, 30, 172, 50, "db.js runs", "openPool()", "a");
+            s += card2(20, 158, 144, 50, "orders.js", "imports second", "b") + arr(166, 183, 216, 183, "g", "5 4") + mid(191, 175, "2nd", "g", 9.8);
+            s += card2(220, 158, 172, 50, "module cache", "db.js is known", "p");
+            s += arr(306, 82, 306, 154, "p") + note(316, 114, "stored", "p", "start", 9.8) + note(316, 129, "after the run", "p", "start", 9.8);
+            s += card2(528, 90, 172, 58, "pool #1", "one object for both", "g");
+            s += arr(394, 55, 524, 102, "a") + mid(478, 58, "creates", "a", 9.8) + arr(394, 183, 524, 136, "g") + mid(478, 186, "hands out", "g", 9.8);
+            return s + mid(306, 228, "no second run", "g", 9.8);
+        }, "Good for a connection pool. Dangerous for the data of one user: it is shared too", "a"),
+
+        "semver-caret": diagram('What "^5.3.0" Allows: Fixes and Features, but Not 6.0.0', 232, () => {
+            let s = card2(24, 40, 86, 52, "5", "major", "r") + card2(124, 40, 86, 52, "3", "minor", "a") + card2(224, 40, 86, 52, "0", "patch", "g");
+            s += txt(117, 72, ".", C.text, 14) + txt(217, 72, ".", C.text, 14);
+            s += mid(67, 112, "something", "r", 9.6) + mid(67, 126, "may break", "r", 9.6) + mid(167, 112, "new features,", "a", 9.6) + mid(167, 126, "old code works", "a", 9.6) + mid(267, 119, "fixes only", "g", 9.6);
+            const cols = [["5.3.1", "a fix", "g"], ["5.9.0", "a feature", "a"], ["6.0.0", "a break", "r"]];
+            cols.forEach(([v, what, k], j) => { s += mid(531 + j * 72, 34, v, k, 10.6) + mid(531 + j * 72, 48, what, "", 9.2); });
+            [['"^5.3.0"', "the default", [1, 1, 0]], ['"~5.3.0"', "only fixes", [1, 0, 0]], ['"5.3.0"', "exactly this", [0, 0, 0]]].forEach(([range, what, yes], i) => {
+                const y = 58 + i * 36;
+                s += note(346, y + 18, range, "w", "start", 11) + note(418, y + 18, what, "", "start", 9.4);
+                yes.forEach((ok, j) => { s += card(500 + j * 72, y, 62, 26, ok ? "yes" : "no", ok ? "g" : "s", 10.6); });
+            });
+            return s + seg(328, 30, 328, 160, "s", "2 5", 1);
+        }, "npm install may move inside the range. npm ci takes exactly the lock file: use it on servers", "p"),
+
+        "env-is-text": diagram('DEBUG=false Arrives as the Text "false", and Text Counts as True', 282, () => {
+            let s = card2(20, 78, 130, 54, ".env", "DEBUG=false", "b") + arr(152, 105, 192, 105, "a") + card2(196, 78, 172, 54, "process.env.DEBUG", '"false"   5 letters', "a");
+            s += card2(424, 24, 152, 54, 'if ("false")', "used as it is", "p") + card2(424, 132, 152, 54, "Config.parse()", "z.stringbool()", "p");
+            s += arr(370, 94, 420, 60, "a") + arr(370, 116, 420, 150, "a") + arr(578, 51, 604, 51, "r") + arr(578, 159, 604, 159, "g");
+            s += card2(608, 24, 98, 54, "true", "debug is ON", "r") + card2(608, 132, 98, 54, "false", "debug is off", "g");
+            s += mid(565, 98, "any text that is not empty is true", "r", 9.6);
+            return s + mid(360, 214, 'the same schema turns PORT "8080" into the number 8080, and stops if MONGO_URL is missing', "", 9.6);
+        }, "Everything in process.env is a string. Read it in one place, convert it, then compare", "p"),
+
+        "promise-states": diagram("A Promise Is a Receipt: Pending, Then One of Two Ends", 288, () => {
+            let s = card2(20, 92, 150, 54, "loadBook(id)", "returns at once", "b") + arr(172, 119, 226, 119, "a");
+            s += card2(230, 92, 150, 54, "pending", "the receipt", "a");
+            s += card2(484, 28, 216, 54, "fulfilled", "{ id: 'dune', title: 'Dune' }", "g") + card2(484, 156, 216, 54, "rejected", 'Error("not found")', "r");
+            s += arr(382, 108, 480, 62, "g") + note(392, 62, 'id = "dune"', "g", "start", 9.8) + arr(382, 130, 480, 176, "r") + note(392, 182, 'id = "none"', "r", "start", 9.8);
+            s += mid(592, 100, "await gives you this value", "g", 9.8) + mid(592, 228, "await throws it: try / catch works", "r", 9.8);
+            return s + mid(200, 196, "forgot await? you hold only the receipt:", "", 9.8) + mid(200, 212, "Promise { <pending> }", "a", 9.8);
+        }, "It settles once and never changes again. await pauses this one function, not the server", "a"),
+
+        "sequential-or-parallel": diagram("Three Calls of 100 ms: In a Row 300 ms, Together 100 ms", 262, () => {
+            const X = (t) => 230 + t * 1.5;
+            let s = "";
+            [0, 100, 200, 300].forEach((t) => { s += seg(X(t), 38, X(t), 198, "s", "2 5", 1) + mid(X(t), 28, t + " ms", "", 9.8); });
+            const bar = (y, a, b, label, k) => patch(X(a) + 2, y, X(b) - X(a) - 4, 24) + box(X(a) + 2, y, X(b) - X(a) - 4, 24, k, 6) + txt((X(a) + X(b)) / 2, y + 16, label, P[k][0], 10.4);
+            s += note(18, 60, "await a; await b; await c;", "r", "start", 10.2) + note(18, 76, "each waits for the last", "", "start", 9.6);
+            s += bar(48, 0, 100, "a", "b") + bar(48, 100, 200, "b", "b") + bar(48, 200, 300, "c", "r") + patch(564, 78, 118, 16) + note(674, 90, "done at 300 ms", "r", "end", 9.8);
+            s += note(18, 142, "await Promise.all([a, b, c])", "g", "start", 10.2) + note(18, 158, "all start at once", "", "start", 9.6);
+            s += bar(108, 0, 100, "a", "b") + bar(138, 0, 100, "b", "b") + bar(168, 0, 100, "c", "g");
+            return s + patch(X(100) + 8, 140, 190, 16) + note(X(100) + 14, 152, "done at 100 ms, 200 ms saved", "g", "start", 9.8);
+        }, "Calls that do not need each other start together. The longest one decides, not the sum", "g"),
+
+        "status-who-must-act": diagram("The Status Code: First Who Must Act, Then What Exactly", 276, () => {
+            let s = card(39, 14, 160, 30, "Did it work?", "p") + card(289, 14, 160, 30, "Who must act?", "p");
+            s += arr(201, 29, 285, 29, "s") + mid(243, 21, "no", "", 9.8) + arr(119, 46, 119, 62, "g") + note(128, 58, "yes", "g", "start", 9.8);
+            s += arr(369, 46, 369, 62, "a") + note(378, 58, "the client", "a", "start", 9.8);
+            s += curve("M 451 29 L 615 29 L 615 62", "r") + mid(533, 21, "the server", "r", 9.8);
+            s += panel(24, 66, 190, 142, "2xx   IT WORKED", "g") + panel(234, 66, 270, 142, "4xx   CHANGE THE REQUEST", "a") + panel(524, 66, 182, 142, "5xx   NOT YOUR FAULT", "r");
+            ["200 OK", "201 Created", "204 no body"].forEach((t, i) => { s += pill(40, 106 + i * 32, 158, 25, t, "g", 10.2); });
+            [["400 wrong input", "404 not found"], ["401 who are you?", "409 conflict"], ["403 not allowed", "429 slow down"]].forEach(([l, r], i) => {
+                s += pill(246, 106 + i * 32, 120, 25, l, "a", 9.8) + pill(374, 106 + i * 32, 118, 25, r, "a", 9.8);
+            });
+            ["500 a bug", "503 not right now"].forEach((t, i) => { s += pill(538, 106 + i * 32, 154, 25, t, "r", 10.2); });
+            return s + mid(615, 187, "try again later", "", 9.6);
+        }, "Programs read the status first, so it must be honest: never send an error with 200", "p"),
+
+        "repeat-twice": diagram("The Answer Got Lost: May the Client Send It Again?", 268, () => {
+            let s = mid(322, 30, "after the 1st", "", 9.8) + mid(462, 30, "after the 2nd", "", 9.8) + note(546, 30, "send again?", "", "start", 9.8);
+            [["GET /books/dune", "price 9.5", "b", "price 9.5", "b", "yes: nothing changes", "g"],
+                ["PUT /books/dune {price: 9}", "price 9", "a", "price 9", "g", "yes: still 9", "g"],
+                ["DELETE /books/dune", "gone", "a", "still gone", "g", "yes: the same end", "g"],
+                ["POST /orders", "1 order", "a", "2 orders", "r", "no: a second order", "r"]].forEach(([req, one, k1, two, k2, verdict, kv], i) => {
+                const y = 42 + i * 40;
+                s += note(18, y + 19, req, kv === "r" ? "r" : "w", "start", 10.4) + card(262, y, 120, 30, one, k1, 10.8) + arr(384, y + 15, 398, y + 15, "s") + card(402, y, 120, 30, two, k2, 10.8);
+                s += note(546, y + 19, verdict, kv, "start", 10.4);
+            });
+            return s;
+        }, "GET is safe. PUT and DELETE are idempotent. POST is neither: topic 35 shows the fix", "a"),
+
+        "three-inputs": diagram("One Request, Three Places Where the Input Arrives", 284, () => {
+            let s = note(24, 30, 'app.post("/books/:id/reviews", handler)', "", "start", 10) + note(496, 30, "the JSON body", "", "start", 10);
+            s += pill(24, 42, 52, 30, "POST", "s", 11) + pill(80, 42, 66, 30, "/books/", "s", 11) + pill(150, 42, 54, 30, "dune", "a", 11) + pill(208, 42, 78, 30, "/reviews", "s", 11) + pill(290, 42, 96, 30, "?notify=1", "p", 11);
+            s += pill(496, 42, 200, 30, '{ "stars": 5 }', "b", 11);
+            s += arr(172, 76, 140, 132, "a") + arr(340, 76, 354, 132, "p") + arr(596, 76, 596, 132, "b");
+            s += card2(24, 136, 200, 54, "req.params.id", '"dune"', "a") + card2(260, 136, 200, 54, "req.query.notify", '"1"   text, not a number', "p") + card2(496, 136, 200, 54, "req.body.stars", "5   a real number", "b");
+            return s + mid(124, 210, "the part named by :id", "", 9.8) + mid(360, 210, "everything after the ?", "", 9.8) + mid(596, 210, "only with express.json()", "", 9.8);
+        }, "Everything from the URL is text. Convert it and check it before you use it", "p"),
+
+        "router-tree": diagram("A Router Hangs Under a Path, and Its Routes Start from There", 300, () => {
+            let s = card2(20, 88, 104, 50, "app", "app.js", "b");
+            s += card2(196, 34, 176, 50, "books router", "mounted at /api/books", "p") + card2(196, 142, 176, 50, "orders router", "mounted at /api/orders", "s");
+            s += arr(126, 104, 192, 68, "p") + arr(126, 122, 192, 158, "s", "4 4");
+            s += card2(444, 12, 258, 44, 'books.get("/")', "answers GET /api/books", "g") + card2(444, 64, 258, 44, 'books.get("/:id/reviews")', "answers GET /api/books/dune/reviews", "g");
+            s += card2(444, 145, 258, 44, 'orders.get("/")', "answers GET /api/orders", "s");
+            s += arr(374, 52, 440, 36, "g") + arr(374, 66, 440, 84, "g") + arr(374, 167, 440, 167, "s", "4 4");
+            return s + mid(360, 226, '"/api/books"  +  "/:id/reviews"  =  /api/books/:id/reviews', "p", 10.4);
+        }, "One router per noun, one file per router: app.js stays a short list of mounts", "p"),
+
         "middleware-line": diagram("One Line of Functions, and Each One Answers or Calls next()", 262, () => {
             const names = [["json()", "reads the body"], ["findUser", "fills req.user"], ["requireAdmin", "the guard"], ["handler", "deletes book 7"]];
             const row = (y, who, stop) => {
@@ -106,6 +240,37 @@
             s += row(120, "Bob, customer", 2) + arr(438, 168, 438, 184, "r") + pill(396, 186, 84, 24, "403", "r", 11.5);
             return s + note(494, 202, "answered, so the line ends here", "r", "start", 9.8);
         }, "Order is security: a route above the guard is open to everybody", "a"),
+
+        "role-gate": diagram('requireRole("admin"): Two Questions, Three Answers', 274, () => {
+            let s = card2(18, 40, 132, 50, "DELETE", "/books/dune", "b") + arr(152, 65, 190, 65, "a");
+            s += card2(194, 40, 150, 50, "req.user?", "is somebody logged in", "p") + arr(346, 65, 384, 65, "a") + mid(365, 57, "yes", "a", 9.8);
+            s += card2(388, 40, 160, 50, 'role === "admin"?', "may this one do it", "p") + arr(550, 65, 588, 65, "g") + mid(569, 57, "yes", "g", 9.8);
+            s += card2(592, 40, 110, 50, "next()", "handler: 204", "g") + mid(647, 108, "an admin", "", 9.8);
+            s += arr(269, 92, 269, 130, "r") + note(278, 115, "no", "r", "start", 9.8) + card2(194, 134, 150, 50, "401", "Please log in", "r") + mid(269, 202, "nobody is logged in", "", 9.8);
+            s += arr(468, 92, 468, 130, "r") + note(477, 115, "no", "r", "start", 9.8) + card2(388, 134, 160, 50, "403", "Only for admin", "r") + mid(468, 202, "a customer", "", 9.8);
+            return s + note(18, 150, "same check,", "", "start", 9.8) + note(18, 165, "another value:", "", "start", 9.8) + note(18, 182, 'requireRole("editor")', "p", "start", 9.8);
+        }, "401: I do not know you. 403: I know you, and the answer is no. Otherwise: next()", "a"),
+
+        "validate-at-the-door": diagram("The Schema at the Door: What Comes In, and What Gets Through", 282, () => {
+            let s = mid(170, 30, "sent by the visitor", "", 9.8) + mid(380, 30, "NewBook schema", "p", 9.8) + mid(600, 30, "req.body after the check", "g", 9.8);
+            [["title", '"  Dune "', "b", "trim, at least 1 letter", '"Dune"', "g"], ["price", "9.5", "b", "a number above 0", "9.5", "g"],
+                ["role", '"admin"', "r", "not in the schema", "removed", "s"], ["tags", "not sent", "s", "default: []", "[]", "g"]].forEach(([field, inp, ki, rule, out, ko], i) => {
+                const y = 42 + i * 38;
+                s += note(18, y + 18, field, "w", "start", 10.6) + card(90, y, 160, 28, inp, ki, 10.8) + arr(252, y + 14, 286, y + 14, "s") + pill(290, y, 180, 28, rule, "p", 10);
+                s += arr(472, y + 14, 506, y + 14, ko === "s" ? "s" : "g", ko === "s" ? "4 4" : "") + card(510, y, 180, 28, out, ko, 10.8);
+            });
+            return s + mid(360, 212, '{ title: "", price: -1 }  stops at the door: 400 + the list of wrong fields', "r", 10);
+        }, "Check once, at the border. After the check, the rest of the code can rely on the data", "p"),
+
+        "error-two-kinds": diagram("Every Thrown Error Lands in One Place, Which Sorts It in Two", 288, () => {
+            let s = card2(18, 38, 162, 48, "handler throws", "HttpError(404)", "a") + card2(18, 144, 162, 48, "handler throws", "a bug: null.title", "r");
+            s += arr(182, 62, 296, 62, "a") + arr(182, 168, 296, 168, "r") + mid(239, 110, "normal middleware", "", 9.6) + mid(239, 124, "is skipped", "", 9.6);
+            s += box(300, 22, 150, 194, "p", 10) + txt(375, 114, "errorHandler", C.text, 11.6) + mid(375, 130, "(err, req, res, next)", "p", 9.4);
+            s += pill(312, 50, 126, 24, "status 404", "a", 10) + pill(312, 156, 126, 24, "no status", "r", 10);
+            s += arr(452, 62, 536, 62, "a") + mid(494, 54, "expected", "a", 9.8) + arr(452, 162, 536, 158, "r") + mid(494, 150, "unexpected", "r", 9.8) + arr(452, 180, 536, 200, "b");
+            s += card2(540, 38, 162, 48, "404", "Book not found", "g") + mid(621, 104, "the message goes", "", 9.6) + mid(621, 118, "to the visitor", "", 9.6);
+            return s + card2(540, 134, 162, 46, "500", "Something went wrong", "r") + pill(540, 190, 162, 26, "log: all the details", "b", 10);
+        }, "Decide the status where you throw. Never send the details of a bug to the visitor", "a"),
 
         "embed-or-reference": diagram("One Order Page, Two Ways to Store What It Shows", 282, () => {
             let s = panel(14, 12, 336, 214, "EMBED: LIVES AND DIES WITH THE ORDER", "g");

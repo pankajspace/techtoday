@@ -147,6 +147,18 @@
                 mid(535, 174, "pid 4021") + mid(535, 204, "to share data: pass a pointer", "g");
         }, "Threads: sharing costs one pointer, but they fail together. Processes: copies, but fail alone", "a"),
 
+        "threads-help-when-work-overlaps": diagram("Four 1-Second Tasks: Threads Cut the Wait Only When Work Can Overlap", 300, () => {
+            const X = (t) => 236 + t * 96;
+            const seqRow = (y, k) => [0, 1, 2, 3].map((i) => card(X(i), y, 92, 36, `task ${i + 1}`, k, 11)).join("");
+            const overlapRow = (y, why) => [0, 1, 2, 3].map((i) => box(X(0), y + i * 9.5, 92, 7.5, "g", 3, 1.2)).join("") + note(X(1) + 12, y + 22, why, "g");
+            const label = (y, name, sub) => note(22, y + 16, name, "w", "start", 11.5) + note(22, y + 31, sub, "", "start", 9.4);
+            return [0, 1, 2, 3, 4].map((t) => mid(X(t) - (t ? 2 : 0), 24, `${t} s`, "", 9.4)).join("") +
+                label(34, "1 thread", "one task after another") + seqRow(34, "b") + pill(634, 36, 68, 32, "4 s", "s") +
+                label(84, "4 threads, 4 cores", "CPU-bound work") + overlapRow(84, "all four run at the same time") + pill(634, 86, 68, 32, "1 s", "g") +
+                label(134, "4 threads, 1 core", "each task waits on I/O") + overlapRow(134, "the four waits overlap") + pill(634, 136, 68, 32, "about 1 s", "g", 10) +
+                label(184, "4 threads, a chain", "each needs the last result") + seqRow(184, "r") + pill(634, 186, 68, 32, "still 4 s", "r", 10);
+        }, "Threads shrink the constant factor, not the complexity class: fix a slow algorithm first", "a"),
+
         /* ---- 4. CPU scheduling ---- */
         "fcfs-vs-sjf-gantt": diagram("Same Three Jobs: FCFS Waits 6 on Average, SJF Waits 2", 298, () => {
             const X = (t) => 150 + t * 40;
@@ -164,6 +176,23 @@
             return row(54, "FCFS", "arrival order", [["A", 8], ["B", 2], ["C", 2]], 6, "r", "long job first: (0 + 8 + 10) / 3 = 6") +
                 row(158, "SJF", "shortest first", [["B", 2], ["C", 2], ["A", 8]], 2, "g", "short jobs first: (0 + 2 + 4) / 3 = 2");
         }, "A long job at the front makes every short job queue behind it: the convoy effect", "a"),
+
+        "round-robin-quantum": diagram("Round Robin, Quantum 2: Every Job Gets Its First Turn Within 4 Ticks", 290, () => {
+            const X = (t) => 150 + t * 36;
+            const run = (y, from, to, label, k) => card(X(from), y, (to - from) * 36 - 4, 34, label, k, 11);
+            const name = (y, id, need) => note(22, y + 15, `${id}: needs ${need}`, "w", "start", 11.5);
+            return [0, 2, 4, 6, 8, 10, 12].map((t) => mid(X(t) - (t ? 2 : 0), 24, t, "", 9.4)).join("") +
+                mid(651, 24, "first turn", "g", 9.8) +
+                [2, 4, 6].map((t) => seg(X(t) - 2, 30, X(t) - 2, 176, "p", "3 4", 1.2) + mid(X(t) - 2, 190, "switch", "p", 9.6)).join("") +
+                name(34, "A", 8) + note(22, 63, "waits 4 in total", "a", "start", 9.4) +
+                run(34, 0, 2, "runs 2", "a") + run(34, 2, 6, "back of the queue", "s") + run(34, 6, 12, "runs its last 6 alone", "a") +
+                name(82, "B", 2) + note(22, 111, "waits 2", "b", "start", 9.4) +
+                run(82, 0, 2, "waits", "s") + run(82, 2, 4, "runs 2", "b") + note(X(4) + 8, 103, "done at 4", "g") +
+                name(130, "C", 2) + note(22, 159, "waits 4", "b", "start", 9.4) +
+                run(130, 0, 4, "waits", "s") + run(130, 4, 6, "runs 2", "b") + note(X(6) + 8, 151, "done at 6", "g") +
+                pill(608, 36, 86, 30, "t = 0", "g") + pill(608, 84, 86, 30, "t = 2", "g") + pill(608, 132, 86, 30, "t = 4", "g") +
+                mid(360, 216, "average wait (4 + 2 + 4) / 3 = 3.3: between SJF's 2 and FCFS's 6. Under FCFS, C first ran at t = 10", "", 9.8);
+        }, "Quantum too large: you are back to FCFS. Too small: all switching and no work", "p"),
 
         /* ---- 5. The address space ---- */
         "address-space-layout": diagram("One Address Space: the Stack Grows Down, the Heap Grows Up", 330, () => {
@@ -188,6 +217,20 @@
             });
             return s + note(206, 32, "high addresses", "", "end") + note(206, 234, "0x400000", "p", "end") + note(206, 262, "0x0", "r", "end") + note(206, 276, "low addresses", "", "end", 9.4);
         }, "Two processes can both use address 0x400000 and still see different bytes", "b"),
+
+        "contiguous-holes-vs-pages": diagram("8 MB Is Free, Yet a 5 MB Slab Does Not Fit; Five Pages Do", 276, () => {
+            const X = (u) => 166 + u * 33;
+            const slab = (from, n, label, k) => card(X(from), 42, n * 33 - 4, 36, label, k, 11);
+            const frames = ["A", "A", "A", "D", "D", "D", "B", "B", "B", "D", "D", "C", "C", "free", "free", "free"];
+            return note(X(0), 30, "ONE SLAB PER PROCESS: each needs one unbroken block of RAM", "b", "start", 10) +
+                slab(0, 3, "A: 3 MB", "b") + slab(3, 3, "free 3", "s") + slab(6, 3, "B: 3 MB", "b") + slab(9, 2, "free 2", "s") + slab(11, 2, "C: 2", "b") + slab(13, 3, "free 3", "s") +
+                note(X(0), 98, "free: 3 + 2 + 3 = 8 MB, but the biggest hole is 3 MB: D fails", "r") +
+                card2(18, 100, 122, 46, "D needs 5 MB", "a new process", "a") +
+                arr(126, 96, 160, 66, "r") + arr(126, 150, 160, 180, "g") +
+                note(X(0), 150, "FIXED-SIZE PAGES: any free frame will do (drawn as 1 MB each)", "g", "start", 10) +
+                frames.map((v, i) => card(X(i), 162, 29, 36, v, v === "D" ? "g" : v === "free" ? "s" : "b", v === "free" ? 9.2 : 11.5)).join("") +
+                note(X(0), 218, "D's 5 pages land in scattered frames: 3 here, 2 there. D fits", "g");
+        }, "External fragmentation: enough free memory in total, but no single hole is big enough", "a"),
 
         /* ---- 6. Virtual memory and paging ---- */
         "vaddr-to-paddr-path": diagram("Only the Page Number Is Translated: 0x3ABC Becomes 0x9ABC", 308, () => {
@@ -353,6 +396,23 @@
             arr(184, 175, 276, 175, "g") + arr(536, 175, 444, 175, "g") +
             mid(360, 134, "shared memory: 0 copies", "g") + mid(360, 214, "no ordering: you add the lock", "r"),
         "Pay for copies and get ordering for free, or take the speed and own the locking yourself", "a"),
+
+        "pipe-eof-needs-all-writers-closed": diagram("read() Returns EOF Only When No Process Holds the Write End Open", 300, () => {
+            const rows = [
+                ["1  after fork()", "both inherited w", "open", "b", "open", "b", "2", "b", "wc has not started", "s"],
+                ["2  child: close(w)", "then exec wc -l", "open", "b", "closed", "a", "1", "a", "read() blocks: pipe empty", "s"],
+                ["3  parent: write", "2 lines, 4 bytes", "open", "b", "closed", "s", "1", "b", "read() returns 4 bytes", "a"],
+                ["4  parent: close(w)", "nothing more to send", "closed", "a", "closed", "s", "0", "g", "read() returns 0: EOF", "g"],
+            ];
+            return mid(238, 24, "parent's w") + mid(346, 24, "child's copy") + mid(450, 24, "write ends open") + mid(606, 24, "wc -l in the child") +
+                rows.map(([step, sub, pw, pk, cw, ck, n, nk, rd, rk], i) => {
+                    const y = 34 + i * 44;
+                    return note(18, y + 15, step, "w", "start", 11) + note(36, y + 29, sub, "", "start", 9.4) +
+                        card(190, y, 96, 34, pw, pk, 11) + card(298, y, 96, 34, cw, ck, 11) + pill(416, y + 2, 68, 30, n, nk, 12) +
+                        arr(484, y + 17, 506, y + 17, rk === "s" ? "s" : rk) + card(510, y, 192, 34, rd, rk, 10.6);
+                }).join("") +
+                mid(360, 228, "skip step 4: the count stays at 1, wc -l never sees EOF, and the pipeline hangs", "r");
+        }, "After fork(), close every pipe end you do not use, or the reader waits for EOF forever", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

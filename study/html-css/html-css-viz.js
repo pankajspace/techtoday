@@ -71,6 +71,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             note: st.note,
         }));
 
+    /* Helper: like rowHTML, but a chip marked "is-bad" is red without the strike-through of .chip.is-out.
+       Struck text suits an item that was removed, not a sentence that states a problem. */
+    const factRow = (label, items) =>
+        rowHTML(
+            label,
+            `<div class="chips">${items
+                .map((it) =>
+                    it.c === "is-bad"
+                        ? `<span class="pane-item is-out">${esc(it.t)}</span>`
+                        : `<span class="chip${it.c ? ` ${it.c}` : ""}">${esc(it.t)}</span>`
+                )
+                .join("")}</div>`
+        );
+
     /* ======================================================================
        UNIT 1 — BASIC: DOCUMENT ARCHITECTURE & SEMANTIC HTML (Topics 1–5)
        ====================================================================== */
@@ -84,91 +98,152 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "initial") {
             const stages = ["1. DOM", "2. CSSOM", "3. Render Tree", "4. Layout", "5. Paint", "6. Composite"];
+            /* Stages before `i` are done, stage `i` is active */
+            const upTo = (i, extra = {}) => {
+                const st = {};
+                for (let j = 0; j < i; j++) st[j] = "n-done";
+                if (i < stages.length) st[i] = "n-act";
+                return Object.assign(st, extra);
+            };
             if (opt === "compositor") {
+                const skip = { 3: "skipped: 0 ms", 4: "skipped: 0 ms" };
                 return buildTraceFrames([
                     {
-                        stage: pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done", 5: "n-done" }, { 5: "GPU layer ready" }),
-                        note: "Initial scene: first paint completed and <code>.drawer</code> is uploaded as a promoted GPU compositor texture.",
-                    },
-                    {
                         stage: stackHTML(
-                            pipelineSVG(stages, { 0: "n-done", 1: "n-act", 2: "n-done", 3: "n-idle", 4: "n-idle", 5: "n-idle" }, { 1: "1.8 ms recalc" }),
-                            rowHTML("class toggle", [{ t: ".drawer.is-open { transform: translateX(0) }", c: "is-act" }])
+                            pipelineSVG(stages, upTo(6), { 5: "drawer layer ready" }),
+                            layoutStageSVG(760, 100, "Screen: the closed drawer waits on its own GPU layer", [
+                                { x: 40, y: 34, w: 200, h: 46, label: ".drawer translateX(-100%)", state: "n-idle" },
+                                { x: 260, y: 34, w: 460, h: 46, label: "<main> (already painted)", state: "n-done" },
+                            ])
                         ),
-                        note: "Step 1: Toggling <code>.is-open</code> recalculates computed style for <code>transform</code> (<code>1.8 ms</code>).",
-                    },
-                    {
-                        stage: pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-out", 4: "n-idle", 5: "n-idle" }, { 3: "0 ms SKIPPED" }),
-                        note: "Step 2: Because <code>transform</code> never alters box width, height, or flow offsets, <b>Layout</b> is completely skipped (<code>0 ms</code>)!",
-                    },
-                    {
-                        stage: pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-out", 4: "n-out", 5: "n-idle" }, { 3: "0 ms SKIPPED", 4: "0 ms SKIPPED" }),
-                        note: "Step 3: Because glyphs, colors, and borders inside the drawer did not change, <b>Paint</b> is also skipped (<code>0 ms</code>)!",
+                        note: "The page is already painted. The closed <code>.drawer</code> has its own GPU layer and is moved off-screen with <code>transform: translateX(-100%)</code>.",
                     },
                     {
                         stage: stackHTML(
-                            pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-out", 4: "n-out", 5: "n-act" }, { 3: "skipped", 4: "skipped", 5: "0.9 ms GPU" }),
-                            layoutStageSVG(760, 100, "GPU Compositor Thread Slides Layer Directly", [
-                                { x: 40, y: 34, w: 200, h: 46, label: ".drawer (translateX: 0)", state: "n-act" },
+                            pipelineSVG(stages, { 0: "n-done", 1: "n-done" }),
+                            factRow("click", [{ t: ".drawer.is-open { transform: translateX(0) }", c: "is-act" }])
+                        ),
+                        note: "The user opens the menu and JavaScript adds the class <code>is-open</code>. Only one property changes: <code>transform</code>. Which stages must run again?",
+                    },
+                    {
+                        stage: stackHTML(
+                            pipelineSVG(stages, upTo(2), { 2: "style: 1.8 ms" }),
+                            factRow("click", [{ t: "transform: translateX(-100%)", c: "is-ghost" }, { t: "transform: translateX(0)", c: "is-act" }])
+                        ),
+                        note: "Style. The DOM and the CSSOM did not change. The browser only works out the new computed value of <code>transform</code> for the drawer: <code>1.8 ms</code>.",
+                    },
+                    {
+                        stage: pipelineSVG(stages, upTo(2, { 2: "n-done", 3: "n-out" }), { 2: "1.8 ms", 3: skip[3] }),
+                        note: "Layout? <code>transform</code> does not change the width, the height or the place of the box in the flow, and no neighbour moves. Layout is skipped: <code>0 ms</code>.",
+                    },
+                    {
+                        stage: pipelineSVG(stages, upTo(2, { 2: "n-done", 3: "n-out", 4: "n-out" }), { 2: "1.8 ms", ...skip }),
+                        note: "Paint? The pixels inside the drawer are the same as before, and its layer already holds them as a bitmap. Paint is skipped too: <code>0 ms</code>.",
+                    },
+                    {
+                        stage: stackHTML(
+                            pipelineSVG(stages, upTo(2, { 2: "n-done", 3: "n-out", 4: "n-out", 5: "n-act" }), { 2: "1.8 ms", ...skip, 5: "GPU: 0.9 ms" }),
+                            layoutStageSVG(760, 100, "Screen: the GPU slides the finished bitmap into view", [
+                                { x: 40, y: 34, w: 200, h: 46, label: ".drawer translateX(0)", state: "n-act" },
                                 { x: 260, y: 34, w: 460, h: 46, label: "<main> (0 pixels repainted)", state: "n-done" },
                             ])
                         ),
-                        note: "Step 4: The GPU compositor shifts the existing layer matrix in <code>0.9 ms</code> (total <code>2.7 ms &lt;&lt; 8.33 ms</code> 120 Hz budget).",
+                        note: "Composite. The GPU moves the existing drawer bitmap to its new place: <code>0.9 ms</code>. This happens on the compositor thread, so it stays smooth even when JavaScript is busy.",
                     },
                     {
-                        stage: pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-out", 4: "n-out", 5: "n-done" }, { 3: "skipped", 4: "skipped", 5: "locked 120 fps" }),
-                        note: "<b>Conclusion.</b> Animating <code>transform</code> and <code>opacity</code> bypasses main-thread Layout and Paint, staying smooth even while JS is busy.",
+                        stage: stackHTML(
+                            factRow("transform", [{ t: "style 1.8", c: "is-done" }, { t: "composite 0.9", c: "is-done" }, { t: "= 2.7 ms", c: "is-done" }]),
+                            factRow("left", [{ t: "style 1.8", c: "is-cmp" }, { t: "layout 4.6", c: "is-bad" }, { t: "paint 3.4", c: "is-bad" }, { t: "composite 0.9", c: "is-cmp" }, { t: "= 10.7 ms", c: "is-bad" }]),
+                            factRow("120 Hz budget", [{ t: "8.33 ms per frame", c: "is-act" }])
+                        ),
+                        note: "One frame costs <code>1.8 + 0.9 = 2.7 ms</code>, well inside the <code>8.33 ms</code> of a 120 Hz screen. Animating <code>left</code> would add Layout and Paint: <code>10.7 ms</code>, too slow.",
+                    },
+                    {
+                        stage: pipelineSVG(stages, upTo(6, { 3: "n-out", 4: "n-out" }), { ...skip, 5: "2.7 ms per frame" }),
+                        note: "<b>Conclusion.</b> Animate <code>transform</code> and <code>opacity</code>: Layout and Paint are skipped, and only Style and Composite run in each frame.",
                     },
                 ]);
             }
+            const dom = (a, b, c) => ({ title: "DOM Tree", items: [{ text: "h1.banner", cls: a }, { text: "p.secret (display: none)", cls: b }, { text: "span.ghost (visibility: hidden)", cls: c }] });
             return buildTraceFrames([
                 {
                     stage: stackHTML(
-                        pipelineSVG(stages, { 0: "n-act" }, { 0: "UTF-8 -> Nodes" }),
+                        pipelineSVG(stages, {}),
                         panesHTML([
-                            { title: "DOM Tree", items: [{ text: "h1.banner", cls: "is-act" }, { text: "p.secret (display:none)", cls: "is-act" }, { text: "span.ghost (visibility:hidden)", cls: "is-act" }] },
-                            { title: "Render Tree", items: [], empty: "waiting on CSSOM..." },
+                            { title: "HTML bytes", items: ["<h1 class=\"banner\">Hi</h1>", "<p class=\"secret\">Key</p>", "<span class=\"ghost\">...</span>"] },
+                            { title: "CSS bytes", items: [".banner { padding: 16px }", ".secret { display: none }", ".ghost { visibility: hidden }"] },
                         ])
                     ),
-                    note: "Stage 1: Streaming HTML bytes tokenize into tags and construct all three child nodes inside the <code>DOM</code>.",
+                    note: "The server sends HTML with three elements inside <code>&lt;body&gt;</code> and a stylesheet with three rules. The screen is still empty: six stages must run first.",
                 },
                 {
                     stage: stackHTML(
-                        pipelineSVG(stages, { 0: "n-done", 1: "n-act" }, { 1: "render-blocking" }),
+                        pipelineSVG(stages, upTo(0), { 0: "bytes to nodes" }),
+                        panesHTML([dom("is-act", "is-act", "is-act"), { title: "Render Tree", items: [], empty: "needs the CSSOM first" }])
+                    ),
+                    note: "Stage 1, DOM. The parser reads the HTML and creates one node per tag: <code>h1.banner</code>, <code>p.secret</code> and <code>span.ghost</code>. All three are in the DOM, whatever the CSS says.",
+                },
+                {
+                    stage: stackHTML(
+                        pipelineSVG(stages, upTo(1), { 1: "render-blocking" }),
                         panesHTML([
                             { title: "CSSOM Rules", items: [{ text: ".banner { padding: 16px }", cls: "is-act" }, { text: ".secret { display: none }", cls: "is-act" }, { text: ".ghost { visibility: hidden }", cls: "is-act" }] },
-                            { title: "Render Tree", items: [], empty: "blocked until CSSOM ready" },
+                            { title: "Screen", items: [], empty: "blank until the CSSOM is ready" },
                         ])
                     ),
-                    note: "Stage 2: External CSS builds the <code>CSSOM</code>. The browser blocks rendering until CSSOM completes so raw unstyled HTML never flashes.",
+                    note: "Stage 2, CSSOM. The stylesheet is parsed into rules. CSS is render-blocking: nothing is painted before the CSSOM is complete, so the user never sees unstyled HTML.",
                 },
                 {
                     stage: stackHTML(
-                        pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-act" }, { 2: "drops display:none" }),
-                        panesHTML([
-                            { title: "DOM Nodes", items: [{ text: "h1.banner", cls: "is-done" }, { text: "p.secret (display:none)", cls: "is-out" }, { text: "span.ghost (visibility:hidden)", cls: "is-cmp" }] },
-                            { title: "Render Tree", items: [{ text: "Box(h1.banner)", cls: "is-done" }, { text: "Box(span.ghost) [reserves space]", cls: "is-cmp" }] },
-                        ])
+                        pipelineSVG(stages, upTo(2), { 2: "box or no box?" }),
+                        panesHTML([dom("is-act", "", ""), { title: "Render Tree", items: [{ text: "Box(h1.banner)", cls: "is-done" }] }])
                     ),
-                    note: "Stage 3: <code>Render Tree</code> excludes <code>display: none</code> nodes (<code>p.secret</code>), while keeping <code>visibility: hidden</code> boxes.",
+                    note: "Stage 3, Render Tree. The browser walks the DOM and asks for each node: does it make a box? <code>h1.banner</code> is visible and has <code>padding: 16px</code>, so it gets a box.",
                 },
                 {
                     stage: stackHTML(
-                        pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-act" }, { 3: "solves x,y,w,h" }),
-                        layoutStageSVG(760, 116, "Viewport Geometry Pass (760px Wide)", [
-                            { x: 34, y: 34, w: 692, h: 36, label: "h1.banner (0, 0, 760x56)", state: "n-act" },
-                            { x: 34, y: 76, w: 190, h: 26, label: "span.ghost (0, 56, 96x24)", state: "n-cmp" },
+                        pipelineSVG(stages, upTo(2), { 2: "box or no box?" }),
+                        panesHTML([dom("is-done", "is-out", ""), { title: "Render Tree", items: [{ text: "Box(h1.banner)", cls: "is-done" }, { text: "p.secret: no box, left out", cls: "is-ghost" }] }])
+                    ),
+                    note: "<code>p.secret</code> has <code>display: none</code>. It makes no box at all, so it is left out of the Render Tree. It still exists in the DOM.",
+                },
+                {
+                    stage: stackHTML(
+                        pipelineSVG(stages, upTo(2), { 2: "box or no box?" }),
+                        panesHTML([dom("is-done", "is-out", "is-cmp"), { title: "Render Tree", items: [{ text: "Box(h1.banner)", cls: "is-done" }, { text: "Box(span.ghost): keeps its space", cls: "is-cmp" }] }])
+                    ),
+                    note: "<code>span.ghost</code> has <code>visibility: hidden</code>. It is invisible but still takes space, so it stays in the Render Tree. Result: 3 DOM nodes, 2 boxes.",
+                },
+                {
+                    stage: stackHTML(
+                        pipelineSVG(stages, upTo(3), { 3: "x, y, w, h" }),
+                        layoutStageSVG(760, 116, "Viewport, 760px wide", [
+                            { x: 34, y: 34, w: 692, h: 36, label: "h1.banner (0, 0, 760 x 56)", state: "n-act" },
+                            { x: 34, y: 76, w: 250, h: 26, label: "span.ghost (0, 56, 96 x 24)", state: "n-cmp" },
                         ])
                     ),
-                    note: "Stage 4: <code>Layout</code> computes exact <code>(x, y, width, height)</code> pixel boxes starting from the viewport root.",
+                    note: "Stage 4, Layout. Starting from the <code>760px</code> wide viewport, every box gets a position and a size: <code>h1.banner</code> at <code>(0, 0)</code> is <code>760 × 56</code>, <code>span.ghost</code> at <code>(0, 56)</code> is <code>96 × 24</code>.",
                 },
                 {
-                    stage: pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-act" }, { 4: "display list -> tiles" }),
-                    note: "Stage 5: <code>Paint</code> records backgrounds, borders, shadows, and glyphs in stacking order and rasterizes bitmap tiles.",
+                    stage: stackHTML(
+                        pipelineSVG(stages, upTo(4), { 4: "draw commands" }),
+                        factRow("display list", [{ t: "1. h1 background", c: "is-act" }, { t: "2. text \"Hi\"", c: "is-act" }, { t: "span.ghost: nothing to draw", c: "is-ghost" }])
+                    ),
+                    note: "Stage 5, Paint. The boxes become a list of drawing commands in stacking order, and the commands become bitmap tiles. The hidden <code>span.ghost</code> has a box, but nothing is drawn for it.",
                 },
                 {
-                    stage: pipelineSVG(stages, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done", 5: "n-done" }, { 5: "60-120 Hz GPU" }),
-                    note: "<b>Conclusion.</b> HTML builds DOM, CSS blocks render to build CSSOM, Render Tree prunes <code>display: none</code>, and Layout → Paint → Composite draws pixels.",
+                    stage: stackHTML(
+                        pipelineSVG(stages, upTo(5), { 5: "GPU layers" }),
+                        factRow("GPU", [{ t: "painted tiles", c: "is-cmp" }, { t: "layers put together", c: "is-act" }, { t: "screen, 60 to 120 times per second", c: "is-act" }])
+                    ),
+                    note: "Stage 6, Composite. The painted tiles are uploaded to the GPU as layers and put together on the screen. Only now do the first pixels appear.",
+                },
+                {
+                    stage: stackHTML(
+                        pipelineSVG(stages, upTo(6)),
+                        factRow("result", [{ t: "DOM: 3 nodes", c: "is-cmp" }, { t: "Render Tree: 2 boxes", c: "is-done" }, { t: "visible: h1.banner", c: "is-done" }])
+                    ),
+                    note: "<b>Conclusion.</b> HTML becomes the DOM, CSS becomes the CSSOM and blocks rendering, the Render Tree keeps only nodes with a box, and then Layout, Paint and Composite produce the pixels.",
                 },
             ]);
         },
@@ -176,119 +251,214 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["q01-drawer-pipeline"] = {
         title: "Off-Canvas Drawer Transition: left vs transform: translateX()",
-        legend: [["lg-act", "active stage"], ["lg-out", "expensive reflow/repaint"], ["lg-done", "skipped / 120fps"]],
+        legend: [["lg-act", "stage running now"], ["lg-out", "extra work: layout / paint"], ["lg-done", "finished in time"], ["lg-cmp", "skipped"]],
         options: [
             { value: "transform", label: "Optimal: transform: translateX() (Compositor)" },
             { value: "left", label: "Baseline: left: -280px -> 0 (Main-Thread Jank)" },
         ],
         build(opt = "transform") {
             const stages = ["Style", "Layout", "Paint", "Composite"];
-            const offsets = [-280, -180, -80, 0];
-            const frames = offsets.map((x, idx) => {
-                if (opt === "left") {
-                    return {
-                        stage: stackHTML(
-                            pipelineSVG(stages, { 0: "n-act", 1: "n-out", 2: "n-out", 3: "n-act" }, { 0: "1.8ms", 1: "4.6ms REFLOW", 2: "3.4ms PAINT", 3: "0.9ms" }),
-                            layoutStageSVG(760, 110, `Step ${idx + 1}: left: ${x}px -> 10.7 ms (> 8.33 ms 120Hz budget!)`, [
-                                { x: Math.max(22, 132 + Math.round(x * 0.38)), y: 36, w: 180, h: 52, label: `Drawer (left: ${x}px)`, state: "n-out" },
-                                { x: 340, y: 36, w: 380, h: 52, label: "Document Layout Re-Validated", state: "n-cmp" },
-                            ])
-                        ),
-                        note: `Frame ${idx + 1}: Mutating physical <code>left: ${x}px</code> dirties geometry, forcing synchronous Layout + Paint (<code>10.7 ms</code>).`,
-                    };
-                }
-                const pct = Math.round((x / 280) * 100);
-                return {
-                    stage: stackHTML(
-                        pipelineSVG(stages, { 0: "n-act", 1: "n-done", 2: "n-done", 3: "n-act" }, { 0: "1.8ms", 1: "0ms SKIPPED", 2: "0ms SKIPPED", 3: "0.9ms GPU" }),
-                        layoutStageSVG(760, 110, `Step ${idx + 1}: translateX(${pct}%) -> 2.7 ms (<= 8.33 ms 120Hz budget!)`, [
-                            { x: Math.max(22, 132 + Math.round(x * 0.38)), y: 36, w: 180, h: 52, label: `GPU Layer (${pct}%)`, state: idx === 3 ? "n-done" : "n-act" },
-                            { x: 340, y: 36, w: 380, h: 52, label: "Main View (0 reflows, 0 repaints)", state: "n-idle" },
-                        ])
-                    ),
-                    note: `Frame ${idx + 1}: <code>transform: translateX(${pct}%)</code> slides the existing GPU bitmap without touching Layout or Paint.`,
-                };
-            });
-            frames.push({
-                stage: rowHTML("Frame Budget Verdict", [
+            const slow = opt === "left";
+            const pos = (x) => (slow ? `left: ${x}px` : `translateX(${Math.round((x / 280) * 100)}%)`);
+            const screen = (x, title, state, page = "page content", pageState = "n-idle") =>
+                layoutStageSVG(760, 110, title, [
+                    { x: 132 + Math.round(x * 0.38), y: 36, w: 180, h: 52, label: `drawer (${pos(x)})`, state },
+                    { x: 340, y: 36, w: 380, h: 52, label: page, state: pageState },
+                ]);
+            if (slow) {
+                const cost = { 0: "1.8 ms", 1: "4.6 ms", 2: "3.4 ms", 3: "0.9 ms" };
+                return buildTraceFrames([
                     {
-                        t: opt === "left" ? "left: 10.7ms/frame -> drops frames on 120Hz mobile" : "transform: 2.7ms/frame -> 4x faster, locked 120fps",
-                        c: opt === "left" ? "is-out" : "is-done",
+                        stage: stackHTML(
+                            factRow("css", [{ t: ".drawer { left: -280px; transition: left 240ms }", c: "is-cmp" }, { t: ".is-open { left: 0 }", c: "is-act" }]),
+                            screen(-280, "Closed drawer. 120 Hz screen: 8.33 ms per frame", "n-idle")
+                        ),
+                        note: "The drawer is closed at <code>left: -280px</code>. A click adds <code>is-open</code>, and the transition changes <code>left</code> a little in every frame. On a 120 Hz phone each frame has <code>8.33 ms</code>.",
                     },
-                ]),
-                note: "<b>Conclusion.</b> Anchor fixed drawers once at <code>inset: 0 auto 0 0</code> and animate <code>transform: translateX(-100% -> 0)</code> on the GPU compositor.",
-            });
-            return frames;
+                    {
+                        stage: stackHTML(pipelineSVG(stages, { 0: "n-act" }, { 0: cost[0] }), screen(-180, "Frame 1: left goes from -280px to -180px", "n-act")),
+                        note: "Frame 1, Style. The new value <code>left: -180px</code> is computed: <code>1.8 ms</code>.",
+                    },
+                    {
+                        stage: stackHTML(pipelineSVG(stages, { 0: "n-done", 1: "n-out" }, { 0: cost[0], 1: cost[1] }), screen(-180, "Frame 1: the box moved, so positions are solved again", "n-out", "page content (checked again)", "n-cmp")),
+                        note: "Layout. <code>left</code> is a geometry property. The position of the box is solved again, and the page is checked for boxes that depend on it: <code>4.6 ms</code>.",
+                    },
+                    {
+                        stage: stackHTML(pipelineSVG(stages, { 0: "n-done", 1: "n-out", 2: "n-out" }, { 0: cost[0], 1: cost[1], 2: cost[2] }), screen(-180, "Frame 1: the drawer and the strip beside it are painted again", "n-out", "page content (strip repainted)", "n-out")),
+                        note: "Paint. The drawer is drawn again at the new place, and the strip of page next to it is repainted: <code>3.4 ms</code>.",
+                    },
+                    {
+                        stage: stackHTML(
+                            pipelineSVG(stages, { 0: "n-done", 1: "n-out", 2: "n-out", 3: "n-act" }, cost),
+                            factRow("frame 1", [{ t: "1.8 + 4.6 + 3.4 + 0.9 = 10.7 ms", c: "is-bad" }, { t: "budget 8.33 ms: missed", c: "is-bad" }])
+                        ),
+                        note: "Composite: <code>0.9 ms</code>. The whole frame took <code>10.7 ms</code>, more than <code>8.33 ms</code>. The screen refreshes without a new picture: one frame is dropped.",
+                    },
+                    {
+                        stage: stackHTML(pipelineSVG(stages, { 0: "n-done", 1: "n-out", 2: "n-out", 3: "n-done" }, cost), screen(-80, "Frame 2: left: -80px, all four stages run again", "n-out")),
+                        note: "Frame 2 moves to <code>left: -80px</code> and pays the full <code>10.7 ms</code> again. Nothing can be reused, because the geometry changed again.",
+                    },
+                    {
+                        stage: stackHTML(
+                            screen(0, "left: 0, the drawer is open", "n-cmp"),
+                            factRow("240 ms", [{ t: "29 screen refreshes", c: "is-cmp" }, { t: "only about 14 new pictures", c: "is-bad" }])
+                        ),
+                        note: "The drawer arrives at <code>left: 0</code>. In <code>240 ms</code> the screen refreshed 29 times, but a new picture was ready only every second time. The user sees a stutter.",
+                    },
+                    {
+                        stage: factRow("verdict", [{ t: "left: 10.7 ms per frame", c: "is-bad" }, { t: "budget: 8.33 ms", c: "is-cmp" }, { t: "frames are dropped", c: "is-bad" }]),
+                        note: "<b>Conclusion.</b> Animating <code>left</code> runs Layout and Paint in every frame. <code>10.7 ms</code> of work cannot fit into <code>8.33 ms</code>.",
+                    },
+                ]);
+            }
+            const cost = { 0: "1.8 ms", 1: "skipped: 0 ms", 2: "skipped: 0 ms", 3: "GPU: 0.9 ms" };
+            return buildTraceFrames([
+                {
+                    stage: stackHTML(
+                        factRow("css", [{ t: ".drawer { inset: 0 auto 0 0; transform: translateX(-100%) }", c: "is-cmp" }, { t: ".is-open { transform: translateX(0) }", c: "is-act" }]),
+                        screen(-280, "Closed drawer. 120 Hz screen: 8.33 ms per frame", "n-idle")
+                    ),
+                    note: "The drawer is placed once at the left edge and pushed off-screen with <code>transform: translateX(-100%)</code>. A click adds <code>is-open</code>, and only <code>transform</code> changes.",
+                },
+                {
+                    stage: stackHTML(pipelineSVG(stages, { 0: "n-act" }, { 0: cost[0] }), screen(-180, "Frame 1: translateX goes from -100% to -64%", "n-act")),
+                    note: "Frame 1, Style. The new value <code>translateX(-64%)</code> is computed: <code>1.8 ms</code>.",
+                },
+                {
+                    stage: stackHTML(pipelineSVG(stages, { 0: "n-done", 1: "n-cmp" }, { 0: cost[0], 1: cost[1] }), screen(-180, "Frame 1: the layout box did not move", "n-act", "page content (not touched)")),
+                    note: "Layout is skipped. The box of the drawer keeps its place and its size; <code>transform</code> only changes where its picture is shown: <code>0 ms</code>.",
+                },
+                {
+                    stage: stackHTML(pipelineSVG(stages, { 0: "n-done", 1: "n-cmp", 2: "n-cmp" }, { 0: cost[0], 1: cost[1], 2: cost[2] }), screen(-180, "Frame 1: the drawer bitmap is reused", "n-done", "page content (0 pixels repainted)")),
+                    note: "Paint is skipped. The drawer was painted once into its own layer, and that bitmap is still correct: <code>0 ms</code>.",
+                },
+                {
+                    stage: stackHTML(
+                        pipelineSVG(stages, { 0: "n-done", 1: "n-cmp", 2: "n-cmp", 3: "n-act" }, cost),
+                        factRow("frame 1", [{ t: "1.8 + 0.9 = 2.7 ms", c: "is-done" }, { t: "budget 8.33 ms: in time", c: "is-done" }])
+                    ),
+                    note: "Composite. The GPU moves the finished bitmap: <code>0.9 ms</code>. The whole frame took <code>2.7 ms</code>, far below <code>8.33 ms</code>.",
+                },
+                {
+                    stage: stackHTML(pipelineSVG(stages, { 0: "n-done", 1: "n-cmp", 2: "n-cmp", 3: "n-done" }, cost), screen(-80, "Frame 2: translateX(-29%), again only Style and Composite", "n-act")),
+                    note: "Frame 2 moves to <code>translateX(-29%)</code> and costs <code>2.7 ms</code> again. Every frame is this cheap.",
+                },
+                {
+                    stage: stackHTML(
+                        screen(0, "translateX(0), the drawer is open", "n-done"),
+                        factRow("240 ms", [{ t: "29 screen refreshes", c: "is-cmp" }, { t: "29 new pictures", c: "is-done" }, { t: "visibility: visible", c: "is-act" }])
+                    ),
+                    note: "The drawer arrives at <code>translateX(0)</code>. All 29 frames were ready in time. <code>visibility: visible</code> puts its links back into the Tab order; the closed drawer has <code>visibility: hidden</code>.",
+                },
+                {
+                    stage: factRow("verdict", [{ t: "transform: 2.7 ms per frame", c: "is-done" }, { t: "left: 10.7 ms per frame", c: "is-bad" }, { t: "about 4 times cheaper", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Place the drawer once and animate <code>transform</code>. Each frame needs only Style and Composite: <code>2.7 ms</code> instead of <code>10.7 ms</code>.",
+                },
+            ]);
         },
     };
 
     VIZ["q01-hiding-modes"] = {
         title: "Tree Participation: display: none vs visibility: hidden vs opacity: 0",
-        legend: [["lg-done", "safe / intended"], ["lg-out", "ghost focus/click bug"], ["lg-cmp", "reserves box only"]],
+        legend: [["lg-done", "safe / intended"], ["lg-out", "ghost focus/click bug"], ["lg-cmp", "reserves box only"], ["lg-act", "current step"]],
         options: [
             { value: "optimal", label: "Optimal: Match Property to Tree Contract" },
             { value: "opacity-bug", label: "Baseline Bug: Bare opacity: 0 on Hidden Action" },
         ],
         build(opt = "optimal") {
+            const head = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "0,4": "is-head" };
             if (opt === "opacity-bug") {
+                const toolbar = (a, b) => factRow("toolbar", [{ t: "[Delete Tenant] opacity: 0", c: a }, { t: "[Save Changes]", c: b }]);
                 return buildTraceFrames([
+                    {
+                        stage: stackHTML(toolbar("is-ghost", ""), factRow("user sees", [{ t: "(empty gap)", c: "is-ghost" }, { t: "[Save Changes]", c: "" }])),
+                        note: "The developer hides the <code>Delete Tenant</code> button with <code>opacity: 0</code> and nothing else. On the screen only <code>Save Changes</code> is visible.",
+                    },
+                    {
+                        stage: stackHTML(toolbar("is-cmp", ""), factRow("render tree", [{ t: "box of Delete Tenant: still there", c: "is-cmp" }, { t: "box of Save Changes", c: "" }])),
+                        note: "<code>opacity: 0</code> only makes the pixels transparent. The button keeps its box in the Render Tree, so it still takes its width and leaves an empty gap in the toolbar.",
+                    },
+                    {
+                        stage: stackHTML(toolbar("is-bad", ""), factRow("Tab key", [{ t: "focus is on the invisible button", c: "is-bad" }])),
+                        note: "A keyboard user presses <code>Tab</code> once. The focus goes to the invisible button, so the focus ring seems to disappear from the page.",
+                    },
+                    {
+                        stage: stackHTML(toolbar("is-bad", ""), factRow("Enter key", [{ t: "click handler runs: tenant deleted", c: "is-bad" }])),
+                        note: "The user presses <code>Enter</code> to see what happens. The focused button is activated, and the delete handler runs.",
+                    },
+                    {
+                        stage: stackHTML(toolbar("is-bad", ""), factRow("screen reader", [{ t: "\"Delete Tenant, button\"", c: "is-bad" }])),
+                        note: "The button is also still in the Accessibility Tree. A screen reader announces <code>Delete Tenant, button</code> to a user who should not know it exists.",
+                    },
+                    {
+                        stage: stackHTML(toolbar("is-bad", ""), factRow("mouse", [{ t: "click in the empty gap hits the button", c: "is-bad" }])),
+                        note: "A mouse click in the empty gap still lands on the transparent button, because hit-testing ignores <code>opacity</code>.",
+                    },
                     {
                         stage: dataGridHTML(
                             [
-                                ["Control", "CSS Rule", "Render Box", "Tab Focus", "Pointer Click"],
-                                ["Delete Tenant", "opacity: 0", "YES (takes width)", "YES!", "YES!"],
-                                ["Save Changes", "visible", "YES", "YES", "YES"],
+                                ["CSS on the button", "Box", "Tab focus", "Screen reader", "Click"],
+                                ["opacity: 0", "yes", "yes", "yes", "yes"],
+                                ["opacity: 0 + visibility: hidden", "yes", "no", "no", "no"],
+                                ["hidden / display: none", "no", "no", "no", "no"],
                             ],
-                            { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "0,4": "is-head", "1,3": "is-act", "1,4": "is-act" }
+                            { ...head, "1,2": "is-out", "1,3": "is-out", "1,4": "is-out", "2,2": "is-done", "2,3": "is-done", "2,4": "is-done", "3,1": "is-done", "3,2": "is-done", "3,3": "is-done", "3,4": "is-done" }
                         ),
-                        note: "Initial scene: Developer hides the <code>[Delete Tenant]</code> button with <code>opacity: 0</code> alone.",
+                        note: "Compare the three ways to hide. Only <code>opacity: 0</code> alone leaves focus, the screen reader and clicks active. For this button the last row is right: it must not take space either.",
                     },
                     {
-                        stage: rowHTML("Keyboard Tab #1", [{ t: "Focus lands on INVISIBLE [Delete Tenant]!", c: "is-out" }, { t: "[Save Changes]", c: "" }]),
-                        note: "Step 1: Sighted keyboard user presses <code>Tab</code> — focus disappears onto the transparent destructive button!",
-                    },
-                    {
-                        stage: rowHTML("Screen Reader", [{ t: "VoiceOver announces: 'Delete Tenant, button' to non-admin!", c: "is-out" }]),
-                        note: "Step 2: Because <code>opacity: 0</code> stays in the Accessibility Tree, assistive tech still reads the hidden control aloud.",
-                    },
-                    {
-                        stage: rowHTML("Mouse Hit-Test", [{ t: "Click at (24, 18) triggers Delete Tenant handler!", c: "is-out" }]),
-                        note: "Step 3: Accidental clicks in the blank left toolbar gap fire the destructive action.",
-                    },
-                    {
-                        stage: rowHTML("fix", [{ t: "Use [hidden] / display:none, visibility:hidden, or opacity + visibility + inert", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> Bare <code>opacity: 0</code> only hides painted pixels; pair it with <code>visibility: hidden</code> or <code>inert</code> to disable focus and clicks.",
+                        stage: factRow("fix", [{ t: "<button hidden>Delete Tenant</button>", c: "is-done" }, { t: "0 ghost Tab stops", c: "is-done" }, { t: "0 ghost clicks", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> <code>opacity: 0</code> hides only the pixels. Use <code>hidden</code> or <code>display: none</code> to remove a control, or add <code>visibility: hidden</code> when the box must stay.",
                     },
                 ]);
             }
+            const toolbar = (a, b, c) => factRow("toolbar", [{ t: "Delete Tenant", c: a }, { t: "status badge (96px)", c: b }, { t: "tooltip", c: c }, { t: "Save Changes", c: "" }]);
             return buildTraceFrames([
+                {
+                    stage: stackHTML(
+                        toolbar("is-act", "is-act", "is-act"),
+                        dataGridHTML(
+                            [["Element", "What it needs while hidden"], ["Delete Tenant", "no box, no focus, no space"], ["status badge", "keep the 96px slot, show nothing"], ["tooltip", "fade out in 150ms, then no clicks"]],
+                            { "0,0": "is-head", "0,1": "is-head" }
+                        )
+                    ),
+                    note: "Three elements must be hidden, and each one needs something different. One CSS property cannot serve all three.",
+                },
+                {
+                    stage: stackHTML(toolbar("is-ghost", "", ""), factRow("case 1", [{ t: "<button hidden>", c: "is-act" }, { t: "display: none", c: "is-act" }, { t: "box: 0px", c: "is-done" }])),
+                    note: "Case 1, <code>Delete Tenant</code>. The <code>hidden</code> attribute gives <code>display: none</code>. The button makes no box, so it takes no space in the toolbar.",
+                },
+                {
+                    stage: stackHTML(toolbar("is-ghost", "", ""), factRow("check", [{ t: "Tab: skips it", c: "is-done" }, { t: "screen reader: silent", c: "is-done" }, { t: "click: nothing to hit", c: "is-done" }])),
+                    note: "Without a box the button is also out of the Tab order and the Accessibility Tree. Note: <code>hidden</code> is not access control. A user without permission should not receive the button at all.",
+                },
+                {
+                    stage: stackHTML(toolbar("is-ghost", "is-cmp", ""), factRow("case 2", [{ t: ".status-slot.is-muted { visibility: hidden }", c: "is-act" }, { t: "box: 96px kept", c: "is-cmp" }])),
+                    note: "Case 2, the status badge. <code>visibility: hidden</code> hides the text but keeps the <code>96px</code> box, so the buttons next to it stay where they are.",
+                },
+                {
+                    stage: stackHTML(toolbar("is-ghost", "is-done", ""), factRow("check", [{ t: "badge shows \"Synced\" again", c: "is-done" }, { t: "neighbours moved 0px", c: "is-done" }, { t: "no focus while hidden", c: "is-done" }])),
+                    note: "When the badge text comes back, nothing shifts: the slot was reserved all the time. While hidden, the badge cannot be focused and is not read aloud.",
+                },
+                {
+                    stage: stackHTML(toolbar("is-ghost", "is-done", "is-cmp"), factRow("case 3", [{ t: "opacity: 0", c: "is-act" }, { t: "visibility: hidden", c: "is-act" }, { t: "pointer-events: none", c: "is-act" }])),
+                    note: "Case 3, the closed tooltip. <code>opacity: 0</code> makes it transparent, and <code>visibility: hidden</code> with <code>pointer-events: none</code> removes focus and clicks.",
+                },
+                {
+                    stage: stackHTML(toolbar("is-ghost", "is-done", "is-act"), factRow("fade", [{ t: "0ms: visibility flips to visible", c: "is-cmp" }, { t: "0 to 150ms: opacity 0 to 1", c: "is-act" }, { t: "closing: visibility flips at 150ms", c: "is-cmp" }])),
+                    note: "Adding <code>.is-visible</code> fades <code>opacity</code> from 0 to 1 in <code>150ms</code>. <code>visibility</code> cannot fade: it flips at the start when opening and at the end when closing, so the fade is always seen.",
+                },
                 {
                     stage: dataGridHTML(
                         [
-                            ["Property", "Render Box", "A11y Tree", "Tab / Clicks", "Fade Transition?"],
-                            ["display: none / [hidden]", "NO (0 px)", "NO", "NO", "With allow-discrete"],
-                            ["visibility: hidden", "YES (keeps slot)", "NO", "NO", "Flips after fade"],
-                            ["opacity:0 + visibility:hidden", "YES", "NO", "NO", "YES (150ms fade)"],
+                            ["Property", "Box", "A11y Tree", "Tab / Clicks", "Use it for"],
+                            ["display: none / [hidden]", "no (0px)", "no", "no", "full removal"],
+                            ["visibility: hidden", "yes (keeps slot)", "no", "no", "reserved space"],
+                            ["opacity: 0 + visibility: hidden", "yes", "no", "no", "fades"],
                         ],
-                        { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "0,4": "is-head", "1,1": "is-done", "2,1": "is-cmp", "3,4": "is-done" }
+                        { ...head, "1,4": "is-done", "2,4": "is-done", "3,4": "is-done", "1,1": "is-done", "2,1": "is-cmp", "3,1": "is-cmp" }
                     ),
-                    note: "Initial overview: each hiding property removes a distinct set of browser capabilities.",
-                },
-                {
-                    stage: rowHTML("1. Admin Action", [{ t: "<button hidden> -> display: none (0px box, skipped by Tab & VoiceOver)", c: "is-done" }]),
-                    note: "Case 1: <code>hidden</code> / <code>display: none</code> strips the node from Render Tree, Layout, Tab order, and Accessibility Tree.",
-                },
-                {
-                    stage: rowHTML("2. Status Badge Slot", [{ t: ".status-slot.is-muted { visibility: hidden } (96px box held -> 0.00 CLS!)", c: "is-cmp" }]),
-                    note: "Case 2: <code>visibility: hidden</code> preserves the <code>96px</code> box so sibling toolbar buttons never shift horizontally.",
-                },
-                {
-                    stage: rowHTML("3. Fading Tooltip", [{ t: "Closed: opacity: 0; visibility: hidden; pointer-events: none", c: "is-act" }]),
-                    note: "Case 3: Combining <code>opacity</code> + <code>visibility</code> transitions smoothly on open/close while blocking ghost interactions when closed.",
-                },
-                {
-                    stage: rowHTML("All 3 Verified", [{ t: "0 ghost Tab stops", c: "is-done" }, { t: "0.00 CLS", c: "is-done" }, { t: "120fps tooltip fade", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Match <code>display: none</code> to full removal, <code>visibility: hidden</code> to layout reservation, and <code>opacity + visibility</code> to fades.",
+                    note: "<b>Conclusion.</b> Use <code>display: none</code> for full removal, <code>visibility: hidden</code> to keep the space, and <code>opacity</code> together with <code>visibility</code> for a fade.",
                 },
             ]);
         },
@@ -296,110 +466,164 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t02-script-loading"] = {
         title: "HTML Parser Timeline: Plain <script> vs async vs defer",
-        legend: [["lg-done", "HTML parsing"], ["lg-act", "JS fetch / execute"], ["lg-out", "parser blocked / race"]],
+        legend: [["lg-done", "finished"], ["lg-act", "happening now"], ["lg-cmp", "ready, waiting"], ["lg-out", "parser stopped / wrong order"]],
         options: [
             { value: "defer", label: "<script defer> (Parallel + Ordered Post-DOM)" },
             { value: "blocking", label: "Plain <script> (Parser-Blocking Stall)" },
             { value: "async", label: "<script async> (Network-Race Interrupt)" },
         ],
         build(opt = "defer") {
-            const ticks = [{ at: 0, label: "0ms" }, { at: 0.35, label: "40ms" }, { at: 0.7, label: "90ms" }, { at: 1, label: "130ms" }];
+            const T = opt === "blocking" ? 180 : 130;
+            const bar = (from, to, label, state) => ({ at: from / T, width: (to - from) / T, label, state });
+            const ticks = (opt === "blocking" ? [0, 60, 120, 180] : [0, 40, 80, 120]).map((ms) => ({ at: ms / T, label: `${ms}ms` }));
+            const time = (now, lanes) => timelineHTML(760, lanes.map(([label, marks]) => ({ label, marks })), ticks, now === null ? undefined : now / T);
             if (opt === "blocking") {
+                const head = bar(0, 20, "<head>", "n-done");
                 return buildTraceFrames([
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.25, label: "Parse <head>", state: "n-done" }] },
-                            { label: "app.js", marks: [] },
-                        ], ticks, 0.25),
-                        note: "t = 25ms: Parser reaches synchronous <code>&lt;script src=\"app.js\"&gt;</code> inside <code>&lt;head&gt;</code>.",
+                        stage: stackHTML(
+                            codeHTML(["<head>", "  <script src=\"app.js\"></script>", "</head>", "<body>", "  <main id=\"app\">Dashboard</main>", "</body>"], { 1: "is-act" }),
+                            factRow("app.js", [{ t: "download: 45 ms", c: "is-cmp" }, { t: "run: 15 ms", c: "is-cmp" }, { t: "reads #app", c: "is-act" }])
+                        ),
+                        note: "A plain <code>&lt;script src=\"app.js\"&gt;</code> sits in <code>&lt;head&gt;</code>. The file needs <code>45 ms</code> to download, and its first line reads <code>#app</code> from the page.",
                     },
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.25, label: "Parse <head>", state: "n-done" }, { at: 0.25, width: 0.3, label: "BLOCKED ON NETWORK!", state: "n-out" }] },
-                            { label: "app.js", marks: [{ at: 0.25, width: 0.3, label: "Fetch app.js", state: "n-act" }] },
-                        ], ticks, 0.55),
-                        note: "t = 25..70ms: HTML parsing freezes completely while waiting on the network round trip for <code>app.js</code>.",
+                        stage: time(20, [["HTML parser", [bar(0, 20, "<head>", "n-act")]], ["app.js", []]]),
+                        note: "<code>t = 20 ms</code>. The parser reaches the script tag. A plain script may change the HTML that follows, so the parser must stop here until the script has run.",
                     },
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.25, label: "Parse <head>", state: "n-done" }, { at: 0.25, width: 0.45, label: "STILL PAUSED!", state: "n-out" }] },
-                            { label: "app.js", marks: [{ at: 0.25, width: 0.3, label: "Fetch", state: "n-done" }, { at: 0.55, width: 0.15, label: "Exec (#app = null!)", state: "n-out" }] },
-                        ], ticks, 0.7),
-                        note: "t = 70..90ms: <code>app.js</code> runs before <code>&lt;body&gt;</code> is parsed — <code>document.querySelector(\"#app\")</code> returns <code>null</code>!",
+                        stage: time(45, [["HTML parser", [head, bar(20, 45, "stopped", "n-out")]], ["app.js", [bar(20, 45, "fetch", "n-act")]]]),
+                        note: "<code>t = 45 ms</code>. The file is on its way. The parser does nothing in this time: not one tag of <code>&lt;body&gt;</code> is read.",
                     },
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.25, label: "<head>", state: "n-done" }, { at: 0.25, width: 0.45, label: "Stall", state: "n-out" }, { at: 0.7, width: 0.3, label: "Parse <body> late", state: "n-done" }] },
-                            { label: "app.js", marks: [{ at: 0.25, width: 0.3, label: "Fetch", state: "n-done" }, { at: 0.55, width: 0.15, label: "Crashed", state: "n-out" }] },
-                        ], ticks, 1.0),
-                        note: "<b>Conclusion.</b> Plain <code>&lt;script&gt;</code> in <code>&lt;head&gt;</code> stalls First Contentful Paint and executes before body DOM nodes exist.",
+                        stage: time(65, [["HTML parser", [head, bar(20, 65, "stopped", "n-out")]], ["app.js", [bar(20, 65, "fetched", "n-done")]]]),
+                        note: "<code>t = 65 ms</code>. The download is complete after <code>45 ms</code>. The script must still run before the parser may continue.",
+                    },
+                    {
+                        stage: stackHTML(
+                            time(65, [["HTML parser", [head, bar(20, 65, "stopped", "n-out")]], ["app.js", [bar(20, 65, "fetched", "n-done"), bar(65, 80, "run", "n-act")]]]),
+                            factRow("app.js", [{ t: "document.querySelector(\"#app\")", c: "is-act" }, { t: "null", c: "is-bad" }, { t: "the next line throws", c: "is-bad" }])
+                        ),
+                        note: "The script runs while the parser still stands in <code>&lt;head&gt;</code>. <code>&lt;main id=\"app\"&gt;</code> has not been parsed yet, so <code>querySelector(\"#app\")</code> returns <code>null</code>.",
+                    },
+                    {
+                        stage: time(80, [["HTML parser", [head, bar(20, 80, "stopped for 60 ms", "n-out")]], ["app.js", [bar(20, 65, "fetched", "n-done"), bar(65, 80, "run", "n-out")]]]),
+                        note: "<code>t = 80 ms</code>. The script has ended (with an error). Only now may the parser go on. It lost <code>45 + 15 = 60 ms</code>.",
+                    },
+                    {
+                        stage: time(160, [["HTML parser", [head, bar(20, 80, "stopped for 60 ms", "n-out"), bar(80, 160, "parse <body>", "n-done")]], ["app.js", [bar(20, 65, "fetched", "n-done"), bar(65, 80, "run", "n-out")]]]),
+                        note: "<code>t = 160 ms</code>. The DOM is complete. The HTML itself needs only <code>100 ms</code> of parsing; the plain script added <code>60 ms</code> before any content of <code>&lt;body&gt;</code> could appear.",
+                    },
+                    {
+                        stage: stackHTML(
+                            factRow("plain script", [{ t: "DOM ready at 160 ms", c: "is-bad" }, { t: "#app is null", c: "is-bad" }]),
+                            factRow("defer", [{ t: "DOM ready at 100 ms", c: "is-done" }, { t: "#app is found", c: "is-done" }])
+                        ),
+                        note: "<b>Conclusion.</b> A plain script in <code>&lt;head&gt;</code> stops the parser for its whole download and run time, and it runs before the elements of <code>&lt;body&gt;</code> exist.",
                     },
                 ]);
             }
             if (opt === "async") {
+                const p1 = bar(0, 30, "parsed", "n-done");
+                const stop1 = bar(30, 42, "pause", "n-out");
+                const appDone = [bar(5, 30, "fetched", "n-done"), bar(30, 42, "run #1", "n-out")];
                 return buildTraceFrames([
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.35, label: "Streaming HTML", state: "n-done" }] },
-                            { label: "vendor.js (async)", marks: [{ at: 0.08, width: 0.27, label: "Fetching (90ms total)...", state: "n-cmp" }] },
-                            { label: "app.js (async)", marks: [{ at: 0.08, width: 0.27, label: "Fast 25ms fetch done!", state: "n-act" }] },
-                        ], ticks, 0.35),
-                        note: "t = 35ms: Both <code>async</code> scripts download in parallel, and smaller <code>app.js</code> finishes downloading BEFORE <code>vendor.js</code>!",
+                        stage: stackHTML(
+                            codeHTML(["<script async src=\"vendor.js\"></script>", "<script async src=\"app.js\"></script>", "<main id=\"app\">Dashboard</main>"], { 0: "is-act", 1: "is-act" }),
+                            factRow("download", [{ t: "vendor.js: 90 ms", c: "is-cmp" }, { t: "app.js: 25 ms", c: "is-cmp" }, { t: "app.js uses vendor.js", c: "is-act" }])
+                        ),
+                        note: "Two <code>async</code> scripts. <code>vendor.js</code> is first in the HTML but large (<code>90 ms</code>); <code>app.js</code> is small (<code>25 ms</code>) and calls code from <code>vendor.js</code>.",
                     },
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.35, label: "HTML", state: "n-done" }, { at: 0.35, width: 0.12, label: "PAUSE", state: "n-out" }] },
-                            { label: "vendor.js (async)", marks: [{ at: 0.08, width: 0.39, label: "Still downloading...", state: "n-cmp" }] },
-                            { label: "app.js (async)", marks: [{ at: 0.08, width: 0.27, label: "Fetched", state: "n-done" }, { at: 0.35, width: 0.12, label: "Runs 1st!", state: "n-out" }] },
-                        ], ticks, 0.47),
-                        note: "t = 35..50ms: <code>app.js</code> interrupts HTML parsing and executes immediately — crashing if it calls <code>vendor.js</code>!",
+                        stage: time(15, [["HTML parser", [bar(0, 15, "parse", "n-act")]], ["vendor.js", [bar(5, 15, "fetch", "n-act")]], ["app.js", [bar(5, 15, "fetch", "n-act")]]]),
+                        note: "<code>t = 5 ms</code>. The parser meets both tags. Both downloads start at once, and the parser continues without a pause.",
                     },
                     {
-                        stage: timelineHTML(760, [
-                            { label: "HTML Parser", marks: [{ at: 0, width: 0.35, label: "HTML", state: "n-done" }, { at: 0.35, width: 0.12, label: "Pause", state: "n-out" }, { at: 0.47, width: 0.23, label: "HTML", state: "n-done" }, { at: 0.7, width: 0.12, label: "Pause", state: "n-out" }] },
-                            { label: "vendor.js (async)", marks: [{ at: 0.08, width: 0.62, label: "Fetched", state: "n-done" }, { at: 0.7, width: 0.12, label: "Runs 2nd!", state: "n-cmp" }] },
-                            { label: "app.js (async)", marks: [{ at: 0.08, width: 0.27, label: "Fetched", state: "n-done" }, { at: 0.35, width: 0.12, label: "Ran out-of-order", state: "n-out" }] },
-                        ], ticks, 0.82),
-                        note: "t = 90ms: <code>vendor.js</code> arrives later and executes second (network-race order, not document order!).",
+                        stage: time(30, [["HTML parser", [bar(0, 30, "parsing", "n-act")]], ["vendor.js", [bar(5, 30, "fetching", "n-act")]], ["app.js", [bar(5, 30, "fetched", "n-done")]]]),
+                        note: "<code>t = 30 ms</code>. <code>app.js</code> arrives first, because it is smaller. <code>vendor.js</code> still needs <code>65 ms</code>.",
                     },
                     {
-                        stage: rowHTML("best fit", [{ t: "Use <script async> ONLY for standalone analytics / telemetry with 0 dependencies", c: "is-done" }]),
-                        note: "<b>Conclusion.</b> <code>async</code> optimizes independent scripts that neither depend on full DOM readiness nor on sibling script ordering.",
+                        stage: stackHTML(
+                            time(36, [["HTML parser", [p1, bar(30, 36, "", "n-out")]], ["vendor.js", [bar(5, 36, "fetching", "n-act")]], ["app.js", [bar(5, 30, "fetched", "n-done"), bar(30, 42, "run #1", "n-out")]]]),
+                            factRow("app.js", [{ t: "calls vendor code", c: "is-act" }, { t: "ReferenceError: vendor is not defined", c: "is-bad" }])
+                        ),
+                        note: "An <code>async</code> script runs as soon as it arrives. The parser pauses and <code>app.js</code> runs first, although it is second in the HTML. The code of <code>vendor.js</code> is not there yet: error.",
+                    },
+                    {
+                        stage: time(60, [["HTML parser", [p1, stop1, bar(42, 60, "parsing", "n-act")]], ["vendor.js", [bar(5, 60, "fetching", "n-act")]], ["app.js", appDone]]),
+                        note: "<code>t = 42 ms</code>. After a pause of <code>12 ms</code> the parser continues. <code>vendor.js</code> is still on the network.",
+                    },
+                    {
+                        stage: time(95, [["HTML parser", [p1, stop1, bar(42, 95, "parsing", "n-act")]], ["vendor.js", [bar(5, 95, "fetched", "n-done")]], ["app.js", appDone]]),
+                        note: "<code>t = 95 ms</code>. <code>vendor.js</code> arrives at last. It will also run at once, whatever the parser is doing.",
+                    },
+                    {
+                        stage: time(107, [["HTML parser", [p1, stop1, bar(42, 95, "parsed", "n-done"), bar(95, 107, "pause", "n-out")]], ["vendor.js", [bar(5, 95, "fetched", "n-done"), bar(95, 107, "run #2", "n-act")]], ["app.js", appDone]]),
+                        note: "The parser pauses a second time and <code>vendor.js</code> runs. Run order: <code>app.js</code>, then <code>vendor.js</code>. That is the order of arrival, not the order in the HTML.",
+                    },
+                    {
+                        stage: time(124, [["HTML parser", [p1, stop1, bar(42, 95, "parsed", "n-done"), bar(95, 107, "pause", "n-out"), bar(107, 124, "parsed", "n-done")]], ["vendor.js", [bar(5, 95, "fetched", "n-done"), bar(95, 107, "run #2", "n-done")]], ["app.js", appDone]]),
+                        note: "<code>t = 124 ms</code>. Parsing ends after two pauses of <code>12 ms</code>. The page is there, but <code>app.js</code> has already failed.",
+                    },
+                    {
+                        stage: stackHTML(
+                            factRow("first visit", [{ t: "app.js, then vendor.js", c: "is-cmp" }, { t: "error", c: "is-bad" }]),
+                            factRow("from cache", [{ t: "vendor.js, then app.js", c: "is-cmp" }, { t: "works", c: "is-done" }])
+                        ),
+                        note: "On the next visit both files may come from the cache in the other order, and the page works. The bug appears only sometimes, which makes it hard to find.",
+                    },
+                    {
+                        stage: factRow("use async for", [{ t: "analytics.js", c: "is-done" }, { t: "needs no other script", c: "is-done" }, { t: "needs no finished DOM", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> <code>async</code> downloads in parallel but runs in the order of arrival. Use it only for independent scripts such as analytics.",
                     },
                 ]);
             }
+            const appWait = (to) => [bar(5, 30, "fetched", "n-done"), bar(30, to, to > 60 ? "ready, waits its turn" : "waits", "n-cmp")];
+            const vendorDone = bar(5, 95, "fetched", "n-done");
+            const dom = bar(0, 100, "whole DOM built, no pause", "n-done");
             return buildTraceFrames([
                 {
-                    stage: timelineHTML(760, [
-                        { label: "HTML Parser", marks: [{ at: 0, width: 0.35, label: "Uninterrupted HTML Parse...", state: "n-act" }] },
-                        { label: "vendor.js (defer)", marks: [{ at: 0.05, width: 0.3, label: "Fetching (90ms)...", state: "n-act" }] },
-                        { label: "app.js (defer)", marks: [{ at: 0.05, width: 0.24, label: "Fetched in 25ms (waits!)", state: "n-cmp" }] },
-                    ], ticks, 0.35),
-                    note: "t = 35ms: Both <code>defer</code> scripts fetch in parallel while HTML parses at full speed. <code>app.js</code> finishes early and waits patiently.",
+                    stage: stackHTML(
+                        codeHTML(["<script defer src=\"vendor.js\"></script>", "<script defer src=\"app.js\"></script>", "<main id=\"app\">Dashboard</main>"], { 0: "is-act", 1: "is-act" }),
+                        factRow("download", [{ t: "vendor.js: 90 ms", c: "is-cmp" }, { t: "app.js: 25 ms", c: "is-cmp" }, { t: "app.js uses vendor.js", c: "is-act" }])
+                    ),
+                    note: "Two <code>defer</code> scripts in <code>&lt;head&gt;</code>. <code>vendor.js</code> is first in the HTML but large (<code>90 ms</code>); <code>app.js</code> is small (<code>25 ms</code>), calls code from <code>vendor.js</code> and reads <code>#app</code>.",
                 },
                 {
-                    stage: timelineHTML(760, [
-                        { label: "HTML Parser", marks: [{ at: 0, width: 0.68, label: "Full DOM Tree Complete!", state: "n-done" }] },
-                        { label: "vendor.js (defer)", marks: [{ at: 0.05, width: 0.58, label: "Fetched", state: "n-done" }] },
-                        { label: "app.js (defer)", marks: [{ at: 0.05, width: 0.24, label: "Fetched (queued #2)", state: "n-done" }] },
-                    ], ticks, 0.68),
-                    note: "t = 88ms: HTML parsing finishes with zero parser stalls — every element in <code>&lt;body&gt;</code> now exists in the DOM.",
+                    stage: time(15, [["HTML parser", [bar(0, 15, "parse", "n-act")]], ["vendor.js", [bar(5, 15, "fetch", "n-act")]], ["app.js", [bar(5, 15, "fetch", "n-act")]]]),
+                    note: "<code>t = 5 ms</code>. The parser meets both tags. Both downloads start at once, and the parser continues without a pause.",
                 },
                 {
-                    stage: timelineHTML(760, [
-                        { label: "HTML Parser", marks: [{ at: 0, width: 0.68, label: "Full DOM Complete", state: "n-done" }] },
-                        { label: "vendor.js (defer)", marks: [{ at: 0.68, width: 0.14, label: "1. Runs 1st", state: "n-act" }] },
-                        { label: "app.js (defer)", marks: [{ at: 0.82, width: 0.14, label: "2. Runs 2nd", state: "n-cmp" }] },
-                    ], ticks, 0.84),
-                    note: "t = 88..120ms: Deferred scripts execute in strict document order: <code>vendor.js</code> first, then <code>app.js</code>.",
+                    stage: time(30, [["HTML parser", [bar(0, 30, "parsing", "n-act")]], ["vendor.js", [bar(5, 30, "fetching", "n-act")]], ["app.js", [bar(5, 30, "fetched", "n-done")]]]),
+                    note: "<code>t = 30 ms</code>. <code>app.js</code> arrives first. With <code>async</code> it would run now. With <code>defer</code> it waits: the DOM is not complete, and <code>vendor.js</code> comes before it in the HTML.",
                 },
                 {
-                    stage: timelineHTML(760, [
-                        { label: "HTML Parser", marks: [{ at: 0, width: 0.68, label: "Full DOM Complete", state: "n-done" }, { at: 0.96, label: "DCL", state: "n-done" }] },
-                        { label: "vendor.js (defer)", marks: [{ at: 0.68, width: 0.14, label: "Done", state: "n-done" }] },
-                        { label: "app.js (defer)", marks: [{ at: 0.82, width: 0.14, label: "Done", state: "n-done" }] },
-                    ], ticks, 0.96),
-                    note: "<b>Conclusion.</b> <code>&lt;script defer&gt;</code> and <code>&lt;script type=\"module\"&gt;</code> combine parallel downloads, full DOM availability, and preserved order right before <code>DOMContentLoaded</code>.",
+                    stage: time(60, [["HTML parser", [bar(0, 60, "parsing <body>", "n-act")]], ["vendor.js", [bar(5, 60, "fetching", "n-act")]], ["app.js", appWait(60)]]),
+                    note: "<code>t = 60 ms</code>. The parser is inside <code>&lt;body&gt;</code> and creates <code>&lt;main id=\"app\"&gt;</code>. <code>app.js</code> waits, <code>vendor.js</code> is still downloading.",
+                },
+                {
+                    stage: time(95, [["HTML parser", [bar(0, 95, "parsing <body>", "n-act")]], ["vendor.js", [vendorDone]], ["app.js", appWait(95)]]),
+                    note: "<code>t = 95 ms</code>. <code>vendor.js</code> has arrived too. Both files are ready, but the parser still has <code>5 ms</code> of HTML to read, so nothing runs.",
+                },
+                {
+                    stage: time(100, [["HTML parser", [dom]], ["vendor.js", [vendorDone]], ["app.js", appWait(100)]]),
+                    note: "<code>t = 100 ms</code>. Parsing is finished and was never stopped. Every element, <code>#app</code> included, is in the DOM. Now the deferred scripts may run.",
+                },
+                {
+                    stage: time(112, [["HTML parser", [dom]], ["vendor.js", [vendorDone, bar(100, 112, "run #1", "n-act")]], ["app.js", appWait(112)]]),
+                    note: "<code>vendor.js</code> runs first, because it is first in the HTML. The download time does not matter for the order.",
+                },
+                {
+                    stage: stackHTML(
+                        time(124, [["HTML parser", [dom]], ["vendor.js", [vendorDone, bar(100, 112, "run #1", "n-done")]], ["app.js", [bar(5, 30, "fetched", "n-done"), bar(30, 112, "ready, waits its turn", "n-cmp"), bar(112, 124, "run #2", "n-act")]]]),
+                        factRow("app.js", [{ t: "vendor code: defined", c: "is-done" }, { t: "querySelector(\"#app\"): <main>", c: "is-done" }])
+                    ),
+                    note: "<code>app.js</code> runs second. The code of <code>vendor.js</code> is already there, and <code>querySelector(\"#app\")</code> finds the element.",
+                },
+                {
+                    stage: time(null, [["HTML parser", [dom, { at: 124 / T, label: "DCL", state: "n-done" }]], ["vendor.js", [vendorDone, bar(100, 112, "run #1", "n-done")]], ["app.js", [bar(5, 30, "fetched", "n-done"), bar(30, 112, "ready, waited", "n-done"), bar(112, 124, "run #2", "n-done")]]]),
+                    note: "<b>Conclusion.</b> <code>defer</code> (and <code>type=\"module\"</code>) downloads in parallel, never stops the parser, and runs the scripts in document order just before <code>DOMContentLoaded</code> (DCL).",
                 },
             ]);
         },
@@ -407,48 +631,99 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["q02-head-audit"] = {
         title: "Document <head> Audit: Fixing 4 Production Startup Defects",
-        legend: [["lg-out", "defect active"], ["lg-done", "verified clean"], ["lg-act", "applying fix"]],
+        legend: [["lg-out", "defect"], ["lg-done", "fixed and checked"], ["lg-act", "line being read"]],
         options: [
             { value: "fixed", label: "Optimal: Standards Mode + crossorigin + module" },
             { value: "broken", label: "Baseline: 4-Defect Legacy <head>" },
         ],
         build(opt = "fixed") {
+            const L = {
+                html0: "<html>",
+                doctype: "<!DOCTYPE html>",
+                html1: "<html lang=\"en\">",
+                head: "<head>",
+                charset: "  <meta charset=\"UTF-8\">",
+                vp0: "  <meta name=\"viewport\" content=\"..., user-scalable=no\">",
+                vp1: "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+                pre0: "  <link rel=\"preload\" as=\"font\" href=\"/fonts/geist.woff2\">",
+                pre1: "  <link rel=\"preload\" as=\"font\" href=\"/fonts/geist.woff2\" crossorigin>",
+                css: "  <link rel=\"stylesheet\" href=\"/styles.css\">",
+                js0: "  <script src=\"/app.js\"></script>",
+                js1: "  <script type=\"module\" src=\"/app.js\"></script>",
+                end: "</head>",
+                body: "<body><main id=\"app\">Dashboard</main></body>",
+            };
+            const broken = [L.html0, L.head, L.vp0, L.pre0, L.css, L.js0, L.end, L.body];
             if (opt === "broken") {
+                const view = (marks, ...rows) => stackHTML(codeHTML(broken, marks), ...rows);
                 return buildTraceFrames([
                     {
-                        stage: rowHTML("Defect 1: Missing Doctype", [{ t: "document.compatMode === 'BackCompat' (1999 Quirks Mode!)", c: "is-out" }]),
-                        note: "Omitting <code>&lt;!DOCTYPE html&gt;</code> activates legacy Quirks Mode, altering table font inheritance and inline box heights.",
+                        stage: view({}),
+                        note: "This document looks harmless, and the page loads. But four lines are wrong. Read it from the top, as the browser does.",
                     },
                     {
-                        stage: rowHTML("Defect 2: Locked Viewport", [{ t: "user-scalable=no -> fails WCAG 1.4.4 200% zoom for low-vision users!", c: "is-out" }]),
-                        note: "Disabling pinch-to-zoom blocks visually impaired mobile users from enlarging small text.",
+                        stage: view({ 0: "is-out" }, factRow("compatMode", [{ t: "\"BackCompat\"", c: "is-bad" }, { t: "Quirks Mode", c: "is-bad" }, { t: "no lang", c: "is-bad" }])),
+                        note: "Line 1. There is no <code>&lt;!DOCTYPE html&gt;</code>, so the browser switches to Quirks Mode and follows layout rules from the 1990s. <code>&lt;html&gt;</code> has no <code>lang</code> either, so a screen reader must guess the language.",
                     },
                     {
-                        stage: rowHTML("Defect 3: Double Font Fetch", [{ t: "1. preload (no-cors) DISCARDED", c: "is-out" }, { t: "2. @font-face (anonymous CORS) RE-DOWNLOADED!", c: "is-out" }]),
-                        note: "Omitting <code>crossorigin</code> on <code>&lt;link rel=\"preload\" as=\"font\"&gt;</code> mismatches CORS mode and downloads the WOFF2 twice!",
+                        stage: view({ 0: "is-out", 2: "is-out" }, factRow("pinch to zoom", [{ t: "blocked", c: "is-bad" }, { t: "fails WCAG 1.4.4", c: "is-bad" }])),
+                        note: "Line 3. <code>user-scalable=no</code> turns off pinch-to-zoom. A user with low vision cannot make small text larger.",
                     },
                     {
-                        stage: rowHTML("Defect 4: Blocking <script>", [{ t: "Runs before <body> -> querySelector('#app') === null!", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Four tiny omissions in <code>&lt;head&gt;</code> trigger Quirks Mode, WCAG failure, wasted font bytes, and a null DOM crash.",
+                        stage: view({ 0: "is-out", 2: "is-out", 3: "is-act" }, factRow("network", [{ t: "1. preload geist.woff2 (no CORS)", c: "is-act" }])),
+                        note: "Line 4. The preload starts the font download early, which is good. But without <code>crossorigin</code> the request is made in no-CORS mode.",
+                    },
+                    {
+                        stage: view({ 0: "is-out", 2: "is-out", 3: "is-out" }, factRow("network", [{ t: "1. preload geist.woff2 (no CORS)", c: "is-ghost" }, { t: "2. @font-face geist.woff2 (CORS)", c: "is-bad" }])),
+                        note: "Later the <code>@font-face</code> rule asks for the same file in CORS mode. The two requests do not match, so the preloaded copy cannot be used: the font is downloaded twice.",
+                    },
+                    {
+                        stage: view({ 0: "is-out", 2: "is-out", 3: "is-out", 5: "is-act" }, factRow("parser", [{ t: "stops at line 6", c: "is-act" }, { t: "line 8 is not read yet", c: "is-cmp" }])),
+                        note: "Line 6. A plain script stops the parser. <code>app.js</code> is fetched and run while <code>&lt;body&gt;</code> on line 8 has not been read.",
+                    },
+                    {
+                        stage: view({ 0: "is-out", 2: "is-out", 3: "is-out", 5: "is-out", 7: "is-done" }, factRow("app.js", [{ t: "querySelector(\"#app\")", c: "is-act" }, { t: "null", c: "is-bad" }, { t: "TypeError", c: "is-bad" }])),
+                        note: "<code>app.js</code> asks for <code>#app</code>. The element does not exist yet, so the answer is <code>null</code> and the script crashes on the next line.",
+                    },
+                    {
+                        stage: view({ 0: "is-out", 2: "is-out", 3: "is-out", 5: "is-out" }, factRow("result", [{ t: "Quirks Mode", c: "is-bad" }, { t: "no zoom", c: "is-bad" }, { t: "font fetched 2 times", c: "is-bad" }, { t: "#app is null", c: "is-bad" }])),
+                        note: "<b>Conclusion.</b> Four small mistakes in <code>&lt;head&gt;</code> give Quirks Mode, a WCAG failure, a wasted font download and a crash at startup.",
                     },
                 ]);
             }
+            const view = (lines, marks, ...rows) => stackHTML(codeHTML(lines, marks), ...rows);
             return buildTraceFrames([
                 {
-                    stage: rowHTML("Fix 1: Doctype + Lang + UTF-8", [{ t: "<!DOCTYPE html> -> CSS1Compat", c: "is-done" }, { t: "<html lang='en'> + <meta charset='UTF-8'>", c: "is-done" }]),
-                    note: "Step 1: Lock Standards Mode on line 1, set <code>lang=\"en\"</code> for screen readers, and declare UTF-8 within the first 1024 bytes.",
+                    stage: view(broken, { 0: "is-out", 2: "is-out", 3: "is-out", 5: "is-out" }),
+                    note: "The audit marked four lines. Fix them from the top, one line at a time.",
                 },
                 {
-                    stage: rowHTML("Fix 2: Accessible Viewport", [{ t: "<meta name='viewport' content='width=device-width, initial-scale=1'>", c: "is-done" }]),
-                    note: "Step 2: Match mobile device CSS pixels while preserving full user pinch-to-zoom accessibility.",
+                    stage: view([L.doctype, L.html0, L.head, L.vp0, L.pre0, L.css, L.js0, L.end, L.body], { 0: "is-act", 3: "is-out", 4: "is-out", 6: "is-out" }, factRow("compatMode", [{ t: "\"CSS1Compat\"", c: "is-done" }, { t: "Standards Mode", c: "is-done" }])),
+                    note: "Fix 1. <code>&lt;!DOCTYPE html&gt;</code> becomes line 1. <code>document.compatMode</code> is now <code>\"CSS1Compat\"</code>: the browser follows the current CSS rules.",
                 },
                 {
-                    stage: rowHTML("Fix 3: Single Font Preload", [{ t: "<link rel='preload' href='/fonts/geist.woff2' as='font' type='font/woff2' crossorigin>", c: "is-done" }]),
-                    note: "Step 3: Including <code>crossorigin</code> matches <code>@font-face</code>'s anonymous CORS credential mode — <code>1</code> single WOFF2 download!",
+                    stage: view([L.doctype, L.html1, L.head, L.charset, L.vp0, L.pre0, L.css, L.js0, L.end, L.body], { 0: "is-cmp", 1: "is-act", 3: "is-act", 4: "is-out", 5: "is-out", 7: "is-out" }),
+                    note: "<code>lang=\"en\"</code> tells screen readers which voice to use. <code>&lt;meta charset=\"UTF-8\"&gt;</code> goes first in <code>&lt;head&gt;</code>, inside the first 1024 bytes of the file.",
                 },
                 {
-                    stage: rowHTML("Fix 4: Non-Blocking Module", [{ t: "<script type='module' src='/app.js'> -> executes after #app exists", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Standards doctype, zoom-safe viewport, <code>crossorigin</code> font preload, and <code>type=\"module\"</code> form a rock-solid document skeleton.",
+                    stage: view([L.doctype, L.html1, L.head, L.charset, L.vp1, L.pre0, L.css, L.js0, L.end, L.body], { 0: "is-cmp", 1: "is-cmp", 3: "is-cmp", 4: "is-act", 5: "is-out", 7: "is-out" }, factRow("pinch to zoom", [{ t: "works", c: "is-done" }, { t: "WCAG 1.4.4 passes", c: "is-done" }])),
+                    note: "Fix 2. The viewport keeps <code>width=device-width, initial-scale=1</code> and loses <code>user-scalable=no</code>. The page fits the phone, and the user can zoom.",
+                },
+                {
+                    stage: view([L.doctype, L.html1, L.head, L.charset, L.vp1, L.pre1, L.css, L.js0, L.end, L.body], { 0: "is-cmp", 1: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-act", 7: "is-out" }, factRow("network", [{ t: "1. preload geist.woff2 (CORS)", c: "is-done" }, { t: "@font-face reuses it", c: "is-done" }])),
+                    note: "Fix 3. With <code>crossorigin</code> the preload uses the same CORS mode as <code>@font-face</code>. The requests match, and the font is downloaded once.",
+                },
+                {
+                    stage: view([L.doctype, L.html1, L.head, L.charset, L.vp1, L.pre1, L.css, L.js1, L.end, L.body], { 0: "is-cmp", 1: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp", 7: "is-act" }, factRow("parser", [{ t: "does not stop at line 8", c: "is-done" }, { t: "app.js downloads in parallel", c: "is-cmp" }])),
+                    note: "Fix 4. <code>type=\"module\"</code> makes the script deferred. The parser goes straight on to <code>&lt;body&gt;</code> while <code>app.js</code> downloads.",
+                },
+                {
+                    stage: view([L.doctype, L.html1, L.head, L.charset, L.vp1, L.pre1, L.css, L.js1, L.end, L.body], { 0: "is-cmp", 1: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp", 7: "is-cmp", 9: "is-act" }, factRow("app.js", [{ t: "runs after line 10 is parsed", c: "is-cmp" }, { t: "querySelector(\"#app\"): <main>", c: "is-done" }])),
+                    note: "The module runs after the whole document is parsed. <code>&lt;main id=\"app\"&gt;</code> on line 10 exists, so <code>querySelector(\"#app\")</code> finds it.",
+                },
+                {
+                    stage: factRow("result", [{ t: "Standards Mode", c: "is-done" }, { t: "zoom works", c: "is-done" }, { t: "font fetched 1 time", c: "is-done" }, { t: "#app is found", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> A doctype, <code>lang</code>, an early <code>charset</code>, a viewport that allows zoom, <code>crossorigin</code> on the font preload and a module script: six short changes remove all four defects.",
                 },
             ]);
         },
@@ -456,42 +731,83 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t03-landmarks-tree"] = {
         title: "DOM Landmarks & Sequential Heading Outline in the Accessibility Rotor",
-        legend: [["lg-done", "exposed landmark"], ["lg-act", "rotor jump target"], ["lg-idle", "pending scan"]],
+        legend: [["lg-done", "added to a rotor list"], ["lg-act", "element being read"], ["lg-cmp", "not a landmark"], ["lg-idle", "not read yet"]],
         build() {
             const W = 820, H = 240;
             const nodes = {
                 body: { x: 330, y: 12, w: 160, h: 36, label: "<body>" },
-                hdr: { x: 24, y: 88, w: 170, h: 42, label: "<header>", sub: "role: banner" },
-                main: { x: 226, y: 88, w: 180, h: 42, label: "<main>", sub: "role: main (1 visible)" },
-                aside: { x: 438, y: 88, w: 170, h: 42, label: "<aside>", sub: "complementary" },
-                ftr: { x: 636, y: 88, w: 160, h: 42, label: "<footer>", sub: "contentinfo" },
-                nav: { x: 24, y: 174, w: 170, h: 40, label: "<nav Primary>", sub: "navigation" },
-                art: { x: 226, y: 174, w: 180, h: 40, label: "<article> h1->h2", sub: "article" },
+                hdr: { x: 24, y: 88, w: 170, h: 42, label: "<header>" },
+                main: { x: 226, y: 88, w: 180, h: 42, label: "<main>" },
+                aside: { x: 438, y: 88, w: 170, h: 42, label: "<aside>" },
+                ftr: { x: 636, y: 88, w: 160, h: 42, label: "<footer>" },
+                nav: { x: 24, y: 174, w: 170, h: 40, label: "<nav Primary>" },
+                art: { x: 226, y: 174, w: 180, h: 40, label: "<article> h1, h2" },
             };
             const edges = [
                 { a: "body", b: "hdr" }, { a: "body", b: "main" }, { a: "body", b: "aside" }, { a: "body", b: "ftr" },
                 { a: "hdr", b: "nav" }, { a: "main", b: "art" },
             ];
+            const roles = { hdr: "role: banner", nav: "role: navigation", main: "role: main", art: "role: article", aside: "role: complementary", ftr: "role: contentinfo" };
+            const order = ["hdr", "nav", "main", "art", "aside", "ftr"];
+            const names = { hdr: "banner", nav: "navigation \"Primary\"", main: "main", aside: "complementary", ftr: "contentinfo" };
+            /* k = how many elements of `order` have been read; the last one is the active element */
+            const view = (k, headings = [], jump = "") => {
+                const n = { body: k ? "n-done" : "n-act" }, e = {}, sub = {}, label = {};
+                order.slice(0, k).forEach((id, i) => {
+                    n[id] = jump ? (id === jump ? "n-act" : "n-done") : i === k - 1 ? "n-act" : id === "art" ? "n-cmp" : "n-done";
+                    /* header and main have a child below them, so their role goes into the label, not under the box */
+                    if (id === "hdr" || id === "main") label[id] = `${nodes[id].label}: ${names[id]}`;
+                    else sub[id] = roles[id];
+                });
+                if (k && !jump) e[edges.map((x) => `${x.a}>${x.b}`).find((key) => key.endsWith(`>${order[k - 1]}`))] = "e-act";
+                if (jump) e["body>main"] = "e-act";
+                const marks = order.slice(0, k).filter((id) => names[id]).map((id) => ({ t: names[id], c: jump ? (id === jump ? "is-act" : "is-ghost") : id === order[k - 1] ? "is-act" : "is-done" }));
+                return stackHTML(
+                    scene(W, H, nodes, edges, { n, e, sub, label }),
+                    factRow("landmarks", marks.length ? marks : [{ t: "empty", c: "is-ghost" }]),
+                    factRow("headings", headings.length ? headings.map((t, i) => ({ t, c: k === 4 && !jump ? "is-act" : "is-done" })) : [{ t: "empty", c: "is-ghost" }])
+                );
+            };
+            const hs = ["level 1: Release Notes", "level 2: v2.4 Grid"];
             return buildTraceFrames([
                 {
-                    stage: scene(W, H, nodes, edges, { n: { body: "n-act" } }),
-                    note: "Initial scene: Screen readers walk the DOM to populate the user's quick-jump <b>Landmark &amp; Heading Rotor</b>.",
+                    stage: view(0),
+                    note: "A screen reader user rarely reads a page from top to bottom. The screen reader builds two jump lists from the DOM, <b>landmarks</b> and <b>headings</b>, and it starts at <code>&lt;body&gt;</code>.",
                 },
                 {
-                    stage: scene(W, H, nodes, edges, { n: { body: "n-done", hdr: "n-act", nav: "n-act" }, e: { "body>hdr": "e-act", "hdr>nav": "e-act" } }),
-                    note: "Step 1: Top-level <code>&lt;header&gt;</code> becomes <code>banner</code>; <code>&lt;nav aria-label=\"Primary\"&gt;</code> becomes a uniquely named <code>navigation</code> landmark.",
+                    stage: view(1),
+                    note: "<code>&lt;header&gt;</code> directly inside <code>&lt;body&gt;</code> gets the role <code>banner</code>. First entry in the landmark list.",
                 },
                 {
-                    stage: scene(W, H, nodes, edges, { n: { body: "n-done", hdr: "n-done", nav: "n-done", main: "n-act", art: "n-act" }, e: { "body>main": "e-act", "main>art": "e-act" } }),
-                    note: "Step 2: Pressing the <code>main</code> shortcut skips header chrome straight to <code>&lt;main&gt;</code> and its standalone <code>&lt;article&gt;</code>.",
+                    stage: view(2),
+                    note: "<code>&lt;nav aria-label=\"Primary\"&gt;</code> gets the role <code>navigation</code>. The label makes its name unique: <code>navigation \"Primary\"</code>.",
                 },
                 {
-                    stage: scene(W, H, nodes, edges, { n: { body: "n-done", hdr: "n-done", nav: "n-done", main: "n-done", art: "n-done", aside: "n-act", ftr: "n-act" }, e: { "body>aside": "e-act", "body>ftr": "e-act" } }),
-                    note: "Step 3: <code>&lt;aside&gt;</code> exposes <code>complementary</code> (TOC/callouts) and top-level <code>&lt;footer&gt;</code> exposes <code>contentinfo</code>.",
+                    stage: view(3),
+                    note: "<code>&lt;main&gt;</code> gets the role <code>main</code>. A page has only one visible <code>&lt;main&gt;</code>, so this entry always means: the content starts here.",
                 },
                 {
-                    stage: scene(W, H, nodes, edges, { n: { body: "n-done", hdr: "n-done", nav: "n-done", main: "n-done", art: "n-done", aside: "n-done", ftr: "n-done" } }),
-                    note: "<b>Conclusion.</b> Native semantic elements give keyboard, reader-mode, and screen-reader users instant structural navigation with zero JavaScript.",
+                    stage: view(4, hs),
+                    note: "<code>&lt;article&gt;</code> has the role <code>article</code>, which is not a landmark. But its <code>&lt;h1&gt;</code> and <code>&lt;h2&gt;</code> go into the heading list, in order and with their level.",
+                },
+                {
+                    stage: view(5, hs),
+                    note: "<code>&lt;aside&gt;</code> gets the role <code>complementary</code>: content beside the main content, such as a table of contents.",
+                },
+                {
+                    stage: view(6, hs),
+                    note: "<code>&lt;footer&gt;</code> directly inside <code>&lt;body&gt;</code> gets the role <code>contentinfo</code>. The whole DOM is read: 5 landmarks, 2 headings.",
+                },
+                {
+                    stage: view(6, hs, "main"),
+                    note: "Now the user opens the landmark list and picks <code>main</code>. The focus jumps over the header and all its links, straight to the content.",
+                },
+                {
+                    stage: stackHTML(
+                        factRow("semantic tags", [{ t: "5 landmarks", c: "is-done" }, { t: "2 headings", c: "is-done" }, { t: "1 key press to reach the content", c: "is-done" }]),
+                        factRow("only <div>", [{ t: "0 landmarks", c: "is-bad" }, { t: "0 headings", c: "is-bad" }, { t: "Tab through every link", c: "is-bad" }])
+                    ),
+                    note: "<b>Conclusion.</b> Each semantic tag adds an entry to a jump list without any JavaScript. A page made only of <code>&lt;div&gt;</code> gives both lists nothing.",
                 },
             ]);
         },
@@ -499,54 +815,116 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["q03-div-soup-refactor"] = {
         title: "Screen Reader Rotor: Div-Soup + h1->h4 Skip vs Semantic Landmarks",
-        legend: [["lg-out", "0 landmarks / rank skip"], ["lg-done", "clean landmark & outline"], ["lg-act", "refactoring"]],
+        legend: [["lg-out", "no role / wrong level"], ["lg-done", "landmark or heading in the list"], ["lg-act", "line being read"]],
         options: [
             { value: "semantic", label: "Optimal: Landmarks + CSS Eyebrow + h1->h2" },
             { value: "divsoup", label: "Baseline: Div-Soup + <h4> Used for Small Font" },
         ],
         build(opt = "semantic") {
+            const none = [{ t: "empty", c: "is-ghost" }];
             if (opt === "divsoup") {
+                const lines = [
+                    "<div class=\"top-bar\"><div class=\"nav\">...</div></div>",
+                    "<div class=\"main\">",
+                    "  <h4>ARCHITECTURE GUIDE</h4>",
+                    "  <h1>Event-Driven Billing</h1>",
+                    "  <h4>1. Idempotency Keys</h4>",
+                    "</div>",
+                    "<div class=\"sidebar\">On this page...</div>",
+                ];
+                const view = (marks, land, heads) => stackHTML(codeHTML(lines, marks), factRow("landmarks", land), factRow("headings", heads));
+                const h4a = "level 4: ARCHITECTURE GUIDE", h1 = "level 1: Event-Driven Billing", h4b = "level 4: 1. Idempotency Keys";
                 return buildTraceFrames([
                     {
-                        stage: panesHTML([
-                            { title: "Author Div-Soup", items: [{ text: "<div class='top-bar'>", cls: "is-out" }, { text: "<div class='main'>", cls: "is-out" }, { text: "<div class='sidebar'>", cls: "is-out" }] },
-                            { title: "VoiceOver Landmarks Rotor", items: [], empty: "0 landmarks exposed!" },
-                        ]),
-                        note: "Step 1: Sighted users see styled boxes, while VoiceOver's Landmarks Rotor opens completely empty (<code>role=\"generic\"</code> everywhere).",
+                        stage: view({}, none, none),
+                        note: "On screen this page looks fine: a top bar, an article, a sidebar. Now read the markup the way a screen reader does and fill its two jump lists.",
                     },
                     {
-                        stage: rowHTML("Eyebrow Abuse", [{ t: "<h4>ARCHITECTURE GUIDE</h4> placed ABOVE <h1>Event-Driven Billing</h1>!", c: "is-out" }]),
-                        note: "Step 2: Using <code>&lt;h4&gt;</code> because its default font looks small opens the document outline at Level 4 before Level 1!",
+                        stage: view({ 0: "is-act" }, [{ t: "div.top-bar: no role", c: "is-bad" }, { t: "div.nav: no role", c: "is-bad" }], none),
+                        note: "Line 1. A <code>&lt;div&gt;</code> has the role <code>generic</code>, whatever its class name says. Neither <code>.top-bar</code> nor <code>.nav</code> becomes a landmark.",
                     },
                     {
-                        stage: rowHTML("Section Skip", [{ t: "<h1>Event-Driven Billing</h1> -> <h4>1. Idempotency Keys</h4> (skips h2 & h3!)", c: "is-out" }]),
-                        note: "Step 3: Jumping <code>h1 → h4</code> makes screen-reader users suspect two parent sections were hidden or failed to load.",
+                        stage: view({ 0: "is-out", 1: "is-act", 6: "is-act" }, [{ t: "0 landmarks", c: "is-bad" }], none),
+                        note: "Lines 2 and 7. <code>div.main</code> and <code>div.sidebar</code> are generic too. The landmark list stays empty, so the user must press Tab through every link to reach the content.",
                     },
                     {
-                        stage: rowHTML("audit", [{ t: "0 landmarks + 2 heading-hierarchy violations flagged in axe-core", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Never pick HTML tags for visual font size — tags declare document structure, CSS controls visual presentation.",
+                        stage: view({ 0: "is-out", 1: "is-out", 6: "is-out", 2: "is-act" }, [{ t: "0 landmarks", c: "is-bad" }], [{ t: h4a, c: "is-bad" }]),
+                        note: "Line 3. The small label above the title is an <code>&lt;h4&gt;</code>, chosen because it looks small. The heading list now starts at level 4.",
+                    },
+                    {
+                        stage: view({ 0: "is-out", 1: "is-out", 6: "is-out", 2: "is-out", 3: "is-act" }, [{ t: "0 landmarks", c: "is-bad" }], [{ t: h4a, c: "is-bad" }, { t: h1, c: "is-cmp" }]),
+                        note: "Line 4. The real title is an <code>&lt;h1&gt;</code>, but it comes second. In the list the page title looks like something below the label.",
+                    },
+                    {
+                        stage: view({ 0: "is-out", 1: "is-out", 6: "is-out", 2: "is-out", 4: "is-act" }, [{ t: "0 landmarks", c: "is-bad" }], [{ t: h4a, c: "is-bad" }, { t: h1, c: "is-cmp" }, { t: h4b, c: "is-bad" }]),
+                        note: "Line 5. The first section is an <code>&lt;h4&gt;</code> again. From level 1 the list jumps to level 4: the reader asks where levels 2 and 3 are.",
+                    },
+                    {
+                        stage: stackHTML(
+                            factRow("landmarks", [{ t: "0 of 6", c: "is-bad" }]),
+                            factRow("headings", [{ t: "h4 before h1", c: "is-bad" }, { t: "h1 to h4: skips h2 and h3", c: "is-bad" }]),
+                            factRow("audit tool", [{ t: "3 problems reported", c: "is-bad" }])
+                        ),
+                        note: "The result of the walk: no landmark at all, and two heading problems. An audit tool such as axe-core reports all of them.",
+                    },
+                    {
+                        stage: factRow("rule", [{ t: "tag = meaning", c: "is-done" }, { t: "CSS = size and look", c: "is-done" }]),
+                        note: "<b>Conclusion.</b> Never choose a tag for its default look. Tags tell what the content is; CSS decides how big it is drawn.",
                     },
                 ]);
             }
+            const lines = [
+                "<header><nav aria-label=\"Primary\">...</nav></header>",
+                "<main>",
+                "  <article>",
+                "    <p class=\"eyebrow\">Architecture Guide</p>",
+                "    <h1>Event-Driven Billing</h1>",
+                "    <h2>1. Idempotency Keys</h2>",
+                "  </article>",
+                "</main>",
+                "<aside aria-label=\"Table of contents\"><nav aria-label=\"On this page\">",
+                "<footer>...</footer>",
+            ];
+            const view = (marks, land, heads) => stackHTML(codeHTML(lines, marks), factRow("landmarks", land), factRow("headings", heads));
+            const L = (list, last) => list.map((t, i) => ({ t, c: i >= list.length - last ? "is-act" : "is-done" }));
+            const l1 = ["banner", "navigation \"Primary\""], l2 = [...l1, "main"], l3 = [...l2, "complementary", "navigation \"On this page\"", "contentinfo"];
+            const h1 = "level 1: Event-Driven Billing", h2 = "level 2: 1. Idempotency Keys";
             return buildTraceFrames([
                 {
-                    stage: rowHTML("Step 1: Outer Landmarks", [{ t: "<header> + <nav aria-label='Primary'> + <main> + <aside> + <footer>", c: "is-act" }]),
-                    note: "Step 1: Replace structural wrapper <code>&lt;div&gt;</code>s with native HTML5 landmark tags and distinct <code>aria-label</code> names on multiple <code>&lt;nav&gt;</code> blocks.",
+                    stage: view({}, none, none),
+                    note: "The same page with semantic tags. It looks the same on screen. Read it line by line and watch the two jump lists fill.",
                 },
                 {
-                    stage: rowHTML("Step 2: Decouple Eyebrow", [{ t: "<p class='eyebrow'>Architecture Guide</p> (0.75rem uppercase in CSS)", c: "is-done" }]),
-                    note: "Step 2: Style the small uppercase kicker via <code>p.eyebrow</code> so <code>&lt;h1&gt;</code> cleanly anchors the top of the heading hierarchy.",
+                    stage: view({ 0: "is-act" }, L(l1, 2), none),
+                    note: "Line 1. <code>&lt;header&gt;</code> becomes <code>banner</code>, and <code>&lt;nav aria-label=\"Primary\"&gt;</code> becomes a navigation landmark with its own name.",
                 },
                 {
-                    stage: rowHTML("Step 3: Sequential Outline", [{ t: "<h1>Event-Driven Billing</h1> -> <h2>1. Idempotency Keys</h2>", c: "is-done" }]),
-                    note: "Step 3: Step sequentially from <code>&lt;h1&gt;</code> to <code>&lt;h2&gt;</code> (<code>0</code> rank skips) and control <code>h2</code> pixel size in CSS.",
+                    stage: view({ 0: "is-cmp", 1: "is-act", 2: "is-act" }, L(l2, 1), none),
+                    note: "Lines 2 and 3. <code>&lt;main&gt;</code> becomes the <code>main</code> landmark. <code>&lt;article&gt;</code> marks a text that makes sense on its own; it is not a landmark.",
                 },
                 {
-                    stage: panesHTML([
-                        { title: "Landmarks Rotor (6)", items: [{ text: "banner / Primary navigation", cls: "is-done" }, { text: "main / article", cls: "is-done" }, { text: "Table of contents complementary", cls: "is-done" }] },
-                        { title: "Headings Rotor", items: [{ text: "L1: Event-Driven Billing", cls: "is-done" }, { text: "L2: 1. Idempotency Keys", cls: "is-done" }] },
-                    ]),
-                    note: "<b>Conclusion.</b> Both sighted readers and assistive-tech rotors get an identical, crystal-clear mental map of the page.",
+                    stage: view({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-act" }, L(l2, 0), [{ t: "p.eyebrow: not a heading", c: "is-ghost" }]),
+                    note: "Line 4. The small label is a <code>&lt;p class=\"eyebrow\"&gt;</code>. CSS makes it <code>0.75rem</code> and uppercase. It adds nothing to the heading list.",
+                },
+                {
+                    stage: view({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-act" }, L(l2, 0), [{ t: h1, c: "is-act" }]),
+                    note: "Line 5. The title is the first heading, and it has level 1. The list starts where it should.",
+                },
+                {
+                    stage: view({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-act" }, L(l2, 0), [{ t: h1, c: "is-done" }, { t: h2, c: "is-act" }]),
+                    note: "Line 6. The first section is an <code>&lt;h2&gt;</code>: level 1, then level 2, no level skipped. If the <code>&lt;h2&gt;</code> looks too big, its <code>font-size</code> is changed in CSS.",
+                },
+                {
+                    stage: view({ 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp", 8: "is-act", 9: "is-act" }, L(l3, 3), [{ t: h1, c: "is-done" }, { t: h2, c: "is-done" }]),
+                    note: "Lines 9 and 10. <code>&lt;aside&gt;</code> becomes <code>complementary</code>, its inner <code>&lt;nav&gt;</code> a second navigation with another name, and <code>&lt;footer&gt;</code> becomes <code>contentinfo</code>.",
+                },
+                {
+                    stage: stackHTML(
+                        factRow("landmarks", [{ t: "6 of 6", c: "is-done" }]),
+                        factRow("headings", [{ t: "h1, then h2", c: "is-done" }, { t: "0 levels skipped", c: "is-done" }]),
+                        factRow("audit tool", [{ t: "0 problems", c: "is-done" }])
+                    ),
+                    note: "<b>Conclusion.</b> Six landmarks and a clean heading outline. Sighted users and screen reader users now get the same map of the page.",
                 },
             ]);
         },
@@ -554,104 +932,198 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t04-responsive-media"] = {
         title: "Browser srcset + sizes Candidate Picker Across Mobile & Retina Laptop",
-        legend: [["lg-act", "evaluating"], ["lg-done", "selected optimal file"], ["lg-out", "too small / skipped"]],
+        legend: [["lg-act", "being checked"], ["lg-done", "chosen file"], ["lg-out", "too small"], ["lg-cmp", "known value"]],
         options: [
             { value: "mobile-2x", label: "Mobile Phone (360px CSS, 2x DPR -> 800w)" },
             { value: "desktop-2x", label: "Retina Laptop (1440px CSS, 2x DPR -> 1600w)" },
         ],
         build(opt = "mobile-2x") {
-            const vp = opt === "mobile-2x" ? 360 : 1440;
+            const mobile = opt === "mobile-2x";
+            const vp = mobile ? 360 : 1440;
             const slot = vp >= 960 ? 720 : vp;
             const needed = slot * 2;
-            return buildTraceFrames([
+            const boxH = Math.floor((slot * 900) / 1600);
+            const files = ["hero-400.avif (22KB)", "hero-800.avif (48KB)", "hero-1600.avif (165KB)"];
+            const widths = [400, 800, 1600];
+            const pick = widths.findIndex((w) => w >= needed);
+            const device = factRow("device", [{ t: `viewport: ${vp}px`, c: "is-cmp" }, { t: "pixel ratio: 2", c: "is-cmp" }]);
+            const need = factRow("needs", [{ t: `${slot} x 2 = ${needed} pixels wide`, c: "is-cmp" }]);
+            const code = (marks) => codeHTML(["<img srcset=\"hero-400.avif 400w, hero-800.avif 800w, hero-1600.avif 1600w\"", "     sizes=\"(min-width: 960px) 720px, 100vw\"", "     width=\"1600\" height=\"900\" alt=\"...\">"], marks);
+            /* Candidate i is being checked: earlier rows keep their verdict, later rows are still empty */
+            const cand = (i) => {
+                const rows = [["file", "width", `>= ${needed}?`, "verdict"]];
+                const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" };
+                files.forEach((f, j) => {
+                    const seen = j <= i;
+                    rows.push([f, `${widths[j]}`, seen ? (widths[j] >= needed ? "yes" : "no") : "", seen ? (j < pick ? "too small" : j === pick ? "picked" : "not needed") : ""]);
+                    if (j === i) marks[`${j + 1},0`] = marks[`${j + 1},1`] = "is-act";
+                    if (seen) marks[`${j + 1},3`] = j < pick ? "is-out" : j === pick ? "is-done" : "is-cmp";
+                });
+                return stackHTML(need, dataGridHTML(rows, marks));
+            };
+            const candNote = (i) =>
+                i < pick
+                    ? `<code>${files[i].split(" ")[0]}</code> is <code>${widths[i]}</code> pixels wide. <code>${widths[i]} &lt; ${needed}</code>: too small, it would look blurry on this screen.`
+                    : i === pick
+                        ? `<code>${files[i].split(" ")[0]}</code> is <code>${widths[i]}</code> pixels wide. <code>${widths[i]} &gt;= ${needed}</code>: it is the smallest file that is big enough, so the browser picks it.`
+                        : `<code>${files[i].split(" ")[0]}</code> would also be sharp, but it is bigger than needed: <code>165 KB</code> instead of <code>48 KB</code>. The phone saves <code>117 KB</code>.`;
+            const frames = [
+                {
+                    stage: stackHTML(code({}), device),
+                    note: `The browser must choose one of three files very early, before the CSS has arrived. It knows only two things: the viewport is <code>${vp}px</code> wide, and one CSS pixel is <code>2</code> screen pixels.`,
+                },
+                {
+                    stage: stackHTML(code({ 1: "is-act" }), device, factRow("sizes, part 1", [{ t: "(min-width: 960px)", c: "is-act" }, mobile ? { t: "360 >= 960: no", c: "is-bad" } : { t: "1440 >= 960: yes", c: "is-done" }])),
+                    note: mobile
+                        ? "<code>sizes</code> is read from left to right. First condition: <code>(min-width: 960px)</code>. The viewport is <code>360px</code>, so it does not match."
+                        : "<code>sizes</code> is read from left to right. First condition: <code>(min-width: 960px)</code>. The viewport is <code>1440px</code>, so it matches.",
+                },
+                {
+                    stage: stackHTML(code({ 1: "is-act" }), device, factRow("slot width", [mobile ? { t: "100vw = 360 CSS px", c: "is-done" } : { t: "720 CSS px", c: "is-done" }])),
+                    note: mobile
+                        ? "No condition matched, so the last value without a condition is used: <code>100vw</code>. The image slot will be <code>360</code> CSS pixels wide."
+                        : "The value after the matching condition is used: the image slot will be <code>720</code> CSS pixels wide. The rest of <code>sizes</code> is ignored.",
+                },
+                {
+                    stage: stackHTML(device, factRow("slot width", [{ t: `${slot} CSS px`, c: "is-cmp" }]), factRow("needs", [{ t: `${slot} x 2 = ${needed} pixels wide`, c: "is-act" }])),
+                    note: `The slot width is multiplied by the pixel ratio: <code>${slot} × 2 = ${needed}</code>. A sharp picture needs a file that is at least <code>${needed}</code> pixels wide.`,
+                },
+            ];
+            for (let i = 0; i <= Math.min(2, pick + 1); i++) frames.push({ stage: cand(i), note: candNote(i) });
+            frames.push(
                 {
                     stage: stackHTML(
-                        rowHTML("Device Metrics", [{ t: `Viewport = ${vp} CSS px`, c: "is-act" }, { t: "devicePixelRatio = 2x", c: "is-act" }]),
-                        rowHTML("HTML sizes", [{ t: "sizes='(min-width: 960px) 720px, 100vw'", c: "is-cmp" }])
+                        code({ 2: "is-act" }),
+                        factRow("reserved box", [{ t: "1600 / 900 = 16:9", c: "is-cmp" }, { t: `${slot} x ${boxH} CSS px`, c: "is-done" }, { t: "layout shift: 0", c: "is-done" }])
                     ),
-                    note: `Step 1: HTML Preload Scanner inspects <code>sizes</code> at <code>t = 0ms</code> before external stylesheets finish downloading.`,
+                    note: `While <code>${files[pick].split(" ")[0]}</code> downloads, <code>width="1600" height="900"</code> gives the ratio 16:9. The browser reserves a box of <code>${slot} × ${boxH}</code>, so nothing moves when the picture arrives.`,
                 },
                 {
                     stage: stackHTML(
-                        rowHTML("Slot Match", [{ t: vp >= 960 ? "1440px >= 960px -> slot = 720 CSS px" : "360px < 960px -> slot = 100vw = 360 CSS px", c: "is-done" }]),
-                        rowHTML("Target Pixels", [{ t: `${slot} CSS px * 2x DPR = ${needed} physical px`, c: "is-act" }])
+                        factRow("srcset + sizes", [{ t: `${files[pick]}`, c: "is-done" }, { t: "chosen before CSS", c: "is-done" }]),
+                        factRow("width + height", [{ t: `box ${slot} x ${boxH} reserved`, c: "is-done" }, { t: "CLS 0.00", c: "is-done" }])
                     ),
-                    note: `Step 2: Matching <code>sizes</code> yields a <code>${slot}px</code> CSS slot; multiplying by <code>2x</code> DPR requires <code>${needed}</code> physical pixels.`,
-                },
-                {
-                    stage: cellsHTML(
-                        ["hero-400.avif (22KB)", "hero-800.avif (48KB)", "hero-1600.avif (165KB)"],
-                        opt === "mobile-2x" ? { 0: "is-out", 1: "is-done", 2: "is-dim" } : { 0: "is-out", 1: "is-out", 2: "is-done" },
-                        opt === "mobile-2x" ? { 0: "400 < 720", 1: "PICKED!", 2: "saved 117KB" } : { 0: "400 < 1440", 1: "800 < 1440", 2: "PICKED!" }
-                    ),
-                    note: opt === "mobile-2x"
-                        ? "Step 3: Browser selects smallest candidate <code>&gt;= 720w</code> → downloads <code>hero-800.avif</code> (<code>48 KB</code>), saving <code>71%</code> mobile data!"
-                        : "Step 3: Browser selects smallest candidate <code>&gt;= 1440w</code> → downloads <code>hero-1600.avif</code> for razor-sharp Retina display.",
-                },
-                {
-                    stage: rowHTML("Aspect Reservation", [{ t: "width='1600' height='900' + CSS block-size: auto -> 0.00 CLS", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Accurate <code>srcset</code> + <code>sizes</code> picks optimal image bytes early while intrinsic <code>width</code>/<code>height</code> eliminates layout shift.",
-                },
-            ]);
+                    note: `<b>Conclusion.</b> Slot width from <code>sizes</code> times pixel ratio gives the needed width (<code>${needed}</code>), and the smallest file that reaches it wins. <code>width</code> and <code>height</code> keep the layout still.`,
+                }
+            );
+            return frames;
         },
     };
 
     VIZ["q04-cls-hero-fix"] = {
         title: "Above-the-Fold Hero LCP & CLS: Unsized Lazy PNG vs Eager <picture>",
-        legend: [["lg-out", "layout shift / LCP stall"], ["lg-done", "0.00 CLS + fast LCP"], ["lg-act", "fetching"]],
+        legend: [["lg-out", "layout shift / late image"], ["lg-done", "stable and fast"], ["lg-act", "happening now"], ["lg-cmp", "reserved or waiting"]],
         options: [
             { value: "optimal", label: "Optimal: width/height + fetchpriority='high' AVIF" },
             { value: "baseline", label: "Baseline: Unsized loading='lazy' PNG (0.28 CLS)" },
         ],
         build(opt = "optimal") {
+            const phone = (title, boxes) => layoutStageSVG(760, 166, title, boxes);
             if (opt === "baseline") {
                 return buildTraceFrames([
                     {
-                        stage: rowHTML("t = 0ms (HTML Parse)", [{ t: "loading='lazy' BLOCKS Preload Scanner from queueing hero.png!", c: "is-out" }]),
-                        note: "Step 1: Putting <code>loading=\"lazy\"</code> on an above-the-fold hero forces the browser to wait for CSSOM + first Layout before even starting the fetch!",
+                        stage: stackHTML(
+                            codeHTML(["<section class=\"hero\">", "  <img src=\"hero.png\" loading=\"lazy\" alt=\"...\">", "</section>", "<p>Article lead paragraph ...</p>"], { 1: "is-act" }),
+                            factRow("hero.png", [{ t: "2.4 MB", c: "is-bad" }, { t: "no width, no height", c: "is-bad" }, { t: "loading=\"lazy\"", c: "is-bad" }])
+                        ),
+                        note: "The hero image is the largest thing at the top of the page. It is one <code>2.4 MB</code> PNG, has no <code>width</code> and <code>height</code>, and is marked <code>loading=\"lazy\"</code>. The phone is <code>360px</code> wide.",
                     },
                     {
-                        stage: layoutStageSVG(760, 130, "t = 180ms: First Paint (Missing width/height -> img height = 0px!)", [
-                            { x: 40, y: 34, w: 680, h: 14, label: "<img> (0px collapsed height)", state: "n-out" },
-                            { x: 40, y: 56, w: 680, h: 48, label: "Article Lead Paragraph (painted at y = 56px)", state: "n-act" },
+                        stage: factRow("t = 0 ms", [{ t: "HTML arrives", c: "is-cmp" }, { t: "lazy: request is not started", c: "is-bad" }]),
+                        note: "<code>t = 0 ms</code>. Normally the browser starts image downloads as soon as it sees the tag. A lazy image is different: it waits until layout shows that the image is near the screen.",
+                    },
+                    {
+                        stage: phone("t = 180 ms: first paint", [
+                            { x: 40, y: 34, w: 680, h: 14, label: "<img>: 0px high", state: "n-out" },
+                            { x: 40, y: 56, w: 680, h: 48, label: "lead paragraph at y = 56px", state: "n-act" },
                         ]),
-                        note: "Step 2: With no <code>width</code>/<code>height</code> attributes, <code>&lt;img&gt;</code> collapses to <code>0px</code> tall while the user begins reading.",
+                        note: "<code>t = 180 ms</code>. First paint. Without <code>width</code> and <code>height</code> the empty image is <code>0px</code> high, so the paragraph sits at the top, at <code>y = 56px</code>. The user starts to read.",
                     },
                     {
-                        stage: layoutStageSVG(760, 166, "t = 4100ms: 2.4MB PNG Arrives -> Shoves Text Down 202px Mid-Sentence!", [
-                            { x: 40, y: 32, w: 680, h: 72, label: "2.4MB PNG Decoded (LCP = 4.1s!)", state: "n-out" },
-                            { x: 40, y: 112, w: 680, h: 38, label: "Paragraph Jumped to y = 258px! (CLS = 0.28)", state: "n-out" },
+                        stage: stackHTML(
+                            factRow("t = 180 ms", [{ t: "layout: image is on screen", c: "is-cmp" }, { t: "request starts now", c: "is-act" }]),
+                            factRow("lost", [{ t: "180 ms before the first byte is asked for", c: "is-bad" }])
+                        ),
+                        note: "Only now does the browser know that the image is on screen, and it sends the request. <code>180 ms</code> were lost before the download even began.",
+                    },
+                    {
+                        stage: phone("t = 2000 ms: still downloading 2.4 MB", [
+                            { x: 40, y: 34, w: 680, h: 14, label: "<img>: 0px high", state: "n-out" },
+                            { x: 40, y: 56, w: 680, h: 48, label: "the user is reading this paragraph", state: "n-done" },
                         ]),
-                        note: "Step 3: Decoding the oversized PNG violently shifts the entire page downward.",
+                        note: "<code>t = 2000 ms</code>. The PNG is still downloading on the mobile network. The page looks finished, and the user is in the middle of a sentence.",
                     },
                     {
-                        stage: rowHTML("Core Web Vitals", [{ t: "LCP = 4.1s (FAIL > 2.5s)", c: "is-out" }, { t: "CLS = 0.28 (FAIL > 0.10)", c: "is-out" }]),
-                        note: "<b>Conclusion.</b> Lazy-loading an unsized hero image simultaneously wrecks both LCP and CLS.",
+                        stage: phone("t = 4100 ms: the image appears and pushes the text down", [
+                            { x: 40, y: 32, w: 680, h: 72, label: "hero.png, 360 x 202", state: "n-out" },
+                            { x: 40, y: 112, w: 680, h: 38, label: "paragraph jumps to y = 258px", state: "n-out" },
+                        ]),
+                        note: "<code>t = 4100 ms</code>. The image arrives. At 16:9 it is <code>202px</code> high on this phone, so the paragraph jumps from <code>y = 56px</code> to <code>y = 258px</code> while the user reads it.",
+                    },
+                    {
+                        stage: stackHTML(
+                            factRow("LCP", [{ t: "4.1 s", c: "is-bad" }, { t: "good is 2.5 s or less", c: "is-cmp" }]),
+                            factRow("CLS", [{ t: "0.28", c: "is-bad" }, { t: "good is 0.10 or less", c: "is-cmp" }])
+                        ),
+                        note: "The two Core Web Vitals both fail. LCP, the time until the largest element is painted, is <code>4.1 s</code>. CLS, the amount of unexpected movement, is <code>0.28</code>.",
+                    },
+                    {
+                        stage: factRow("causes", [{ t: "lazy on the hero: late start", c: "is-bad" }, { t: "2.4 MB PNG: slow", c: "is-bad" }, { t: "no size: jump of 202px", c: "is-bad" }]),
+                        note: "<b>Conclusion.</b> A lazy, unsized, oversized hero image hurts twice: it arrives late (LCP) and it moves the page when it arrives (CLS).",
                     },
                 ]);
             }
             return buildTraceFrames([
                 {
-                    stage: rowHTML("t = 0ms (Preload Scanner)", [{ t: "Eager <picture> + fetchpriority='high' queues 48KB AVIF immediately!", c: "is-act" }]),
-                    note: "Step 1: Keeping the hero eager with <code>fetchpriority=\"high\"</code> starts downloading <code>hero-800.avif</code> in parallel with CSS.",
+                    stage: stackHTML(
+                        codeHTML(["<picture>", "  <source type=\"image/avif\" srcset=\"hero-400.avif 400w, hero-800.avif 800w, ...\"", "          sizes=\"(min-width: 960px) 720px, 100vw\">", "  <img src=\"hero-800.jpg\" width=\"1600\" height=\"900\"", "       fetchpriority=\"high\" alt=\"...\">", "</picture>"], { 3: "is-act", 4: "is-act" }),
+                        factRow("changes", [{ t: "AVIF in 3 widths", c: "is-done" }, { t: "width + height", c: "is-done" }, { t: "not lazy, high priority", c: "is-done" }])
+                    ),
+                    note: "The same hero as a <code>&lt;picture&gt;</code>: AVIF files in three widths, <code>width</code> and <code>height</code> on the <code>&lt;img&gt;</code>, no <code>loading=\"lazy\"</code>, and <code>fetchpriority=\"high\"</code>.",
                 },
                 {
-                    stage: layoutStageSVG(760, 166, "t = 140ms: First Layout Reserves Exact 16:9 Frame (width=1600 height=900)", [
-                        { x: 40, y: 32, w: 680, h: 72, label: "16:9 Empty Aspect Box Reserved (202px tall on 360px phone)", state: "n-act" },
-                        { x: 40, y: 112, w: 680, h: 38, label: "Article Lead Paragraph Already at Final y = 258px!", state: "n-done" },
+                    stage: factRow("t = 0 ms", [{ t: "HTML arrives", c: "is-cmp" }, { t: "image request starts at once", c: "is-act" }, { t: "high priority", c: "is-act" }]),
+                    note: "<code>t = 0 ms</code>. The image is not lazy, so the browser starts the download as soon as it sees the tag, at the same time as the CSS. <code>fetchpriority=\"high\"</code> moves it to the front of the queue.",
+                },
+                {
+                    stage: stackHTML(
+                        factRow("format", [{ t: "AVIF is supported", c: "is-done" }]),
+                        factRow("width", [{ t: "slot 360 x 2 = 720", c: "is-cmp" }, { t: "hero-800.avif, 48 KB", c: "is-done" }])
+                    ),
+                    note: "Which file? The browser supports AVIF, so the first <code>&lt;source&gt;</code> is used. The slot is <code>360px</code> wide and the pixel ratio is 2, so <code>720</code> pixels are needed: <code>hero-800.avif</code>, only <code>48 KB</code>.",
+                },
+                {
+                    stage: phone("t = 140 ms: first layout reserves the box", [
+                        { x: 40, y: 32, w: 680, h: 72, label: "empty box, 360 x 202 (16:9)", state: "n-cmp" },
+                        { x: 40, y: 112, w: 680, h: 38, label: "lead paragraph at y = 258px", state: "n-act" },
                     ]),
-                    note: "Step 2: User-Agent CSS maps <code>width=\"1600\" height=\"900\"</code> to <code>aspect-ratio: 1600 / 900</code> before image bytes arrive.",
+                    note: "<code>t = 140 ms</code>. First layout. From <code>width=\"1600\" height=\"900\"</code> the browser knows the ratio 16:9 and reserves <code>360 × 202</code>. The paragraph starts at its final place, <code>y = 258px</code>.",
                 },
                 {
-                    stage: layoutStageSVG(760, 166, "t = 820ms: 48KB AVIF Decodes Into Reserved Slot -> 0.00px Shift!", [
-                        { x: 40, y: 32, w: 680, h: 72, label: "hero-800.avif Painted (LCP = 0.82s)", state: "n-done" },
-                        { x: 40, y: 112, w: 680, h: 38, label: "Paragraph Unmoved (0.00px shift!)", state: "n-done" },
+                    stage: phone("t = 500 ms: the file is still on its way", [
+                        { x: 40, y: 32, w: 680, h: 72, label: "empty box, still reserved", state: "n-cmp" },
+                        { x: 40, y: 112, w: 680, h: 38, label: "the user is reading this paragraph", state: "n-done" },
                     ]),
-                    note: "Step 3: Decoded AVIF pixels fill the pre-sized box with zero reflow of surrounding elements.",
+                    note: "<code>t = 500 ms</code>. The file is still downloading. The user already reads the paragraph, below an empty box that keeps the space.",
                 },
                 {
-                    stage: rowHTML("Core Web Vitals", [{ t: "LCP = 0.82s (GOOD)", c: "is-done" }, { t: "CLS = 0.00 (PERFECT)", c: "is-done" }]),
-                    note: "<b>Conclusion.</b> Intrinsic <code>width</code>/<code>height</code>, AVIF/WebP <code>&lt;picture&gt;</code>, and <code>fetchpriority=\"high\"</code> eliminate image CLS and slash LCP.",
+                    stage: phone("t = 820 ms: the image fills the reserved box", [
+                        { x: 40, y: 32, w: 680, h: 72, label: "hero-800.avif painted", state: "n-done" },
+                        { x: 40, y: 112, w: 680, h: 38, label: "paragraph moved 0px", state: "n-done" },
+                    ]),
+                    note: "<code>t = 820 ms</code>. The AVIF arrives and is painted into the reserved box. The paragraph does not move at all.",
+                },
+                {
+                    stage: stackHTML(
+                        factRow("LCP", [{ t: "0.82 s", c: "is-done" }, { t: "before: 4.1 s", c: "is-ghost" }]),
+                        factRow("CLS", [{ t: "0.00", c: "is-done" }, { t: "before: 0.28", c: "is-ghost" }]),
+                        factRow("bytes", [{ t: "48 KB", c: "is-done" }, { t: "before: 2.4 MB", c: "is-ghost" }])
+                    ),
+                    note: "Both Core Web Vitals are good now: LCP <code>0.82 s</code> instead of <code>4.1 s</code>, CLS <code>0.00</code> instead of <code>0.28</code>, and the phone downloads <code>48 KB</code> instead of <code>2.4 MB</code>.",
+                },
+                {
+                    stage: factRow("rules", [{ t: "hero: eager + fetchpriority=high", c: "is-done" }, { t: "always width + height", c: "is-done" }, { t: "lazy only below the fold", c: "is-done" }]),
+                    note: "<b>Conclusion.</b> Start the hero download early, serve a small modern format, and give every image its <code>width</code> and <code>height</code>. Keep <code>loading=\"lazy\"</code> for images further down the page.",
                 },
             ]);
         },

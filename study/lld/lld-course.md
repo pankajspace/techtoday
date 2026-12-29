@@ -516,6 +516,8 @@ The single highest-leverage habit in Low Level Design — both in production RFC
 2. **Convert every "never" statement into an enforceable invariant.** "Never double-book a room" → interval-overlap invariant inside the `RoomSchedule` aggregate.
 3. **Write a one-page mini-spec before coding** (Bloch's rule): 5 bullets for requirements, 3 invariants, 4 interfaces.
 
+> **Diagram:** `auction-three-checks-timeline` — Every bid meets the same three checks; only one gets through. Auction starts at `1000`, `end_ts = 100`: `now = 50` buyer-1 bids `1200` → accepted (`1200 > 1000`), highest becomes `1200` → `now = 60` seller-1 bids `1500` → rejected (seller cannot bid) → `now = 80` buyer-2 bids `1100` → rejected (`1100 <= 1200`) → `now = 100` buyer-2 bids `1300` → rejected (`100 >= end_ts`). After every rejected bid the highest bid is still `1200`.
+
 ```python
 # Encoding explicit invariants directly in a minimal Auction aggregate
 class Auction:
@@ -846,6 +848,8 @@ A common mistake among engineers learning LLD is **classitis** — slicing a sim
 2. **Check constructor parameter counts.** If callers must wire 4 helper objects just to read a config file (classic Java `FileInputStream` → `BufferedInputStream` → `ObjectInputStream`), provide a deep default facade or factory that absorbs the common case.
 3. **Prefer sensible defaults over configuration explosion.** Expose tuning knobs only when callers truly need them; pull smart defaults inside the module.
 
+> **Diagram:** `config-one-call-four-hidden-steps` — One call on top, four jobs hidden below: `get_int("port")` returns `8080`. The caller writes `cfg.get_int("port", 3000)` → inside `ConfigStore`: strip the `#` comment from `"port = 8080 # web"` → split on `=` (key `port`, value `"8080"`) → apply overrides (none for `port`, skipped) → `int("8080") = 8080` → the caller gets `8080`. With no `timeout` line, `get_int("timeout", 30)` returns the default `30`.
+
 ```python
 # Deep module: one method hides parsing, comment stripping, env overrides & type coercion
 class ConfigStore:
@@ -1149,6 +1153,8 @@ Beginners often understand OOP syntax (`class`, `extends`, `private`) yet still 
 4. **GRASP — Creator.** Give class `B` responsibility to create `A` when `B` contains/aggregates `A`, closely uses `A`, or already holds the initialization data for `A` (e.g., `Order.add_item(sku, qty, unit_price)` creates `LineItem`).
 5. **GRASP — Protected Variations & Polymorphism.** Identify points of predicted variation (tax rules, payment gateways, eviction policies) and wrap them in a stable interface with polymorphic implementations so callers never write `if type == ...` ladders.
 6. **GRASP — Pure Fabrication & Indirection.** When assigning a responsibility to a domain class would ruin its cohesion (e.g., making `Order` know SQL or SMTP), invent a *Pure Fabrication* (`OrderRepository`, `EmailNotifier`) to keep domain objects pure and loosely coupled.
+
+> **Diagram:** `subclasses-double-parts-add-one` — Three optional features: 8 truck subclasses, or 1 truck plus 3 parts. Classes you write as features are added: `Truck` only → 1 subclass vs 1 part; + Electric → 2 vs 2; + Autonomous → 4 vs 3; + Discounted → 8 vs 4. `ElectricAutonomousDiscountedTruck` is one of the 8 subclasses. Subclasses multiply (1, 2, 4, 8); composed parts add (1, 2, 3, 4).
 
 #### Quick GRASP Decision Map
 
@@ -1956,6 +1962,8 @@ Most real-world LLD failures happen not because someone picked the wrong design 
 3. **Aggregates define transactional consistency boundaries.** An **Aggregate** is a cluster of Entities and Value Objects treated as one atomic unit of change, guarded by a single entry point called the **Aggregate Root** (e.g., `Order` is the root owning `OrderLine` items).
 4. **External code may ONLY hold references to Aggregate Roots and mutate via root commands.** Nobody outside `Order` may directly mutate `order.lines.append(...)` or `order.status = "PAID"`. Instead, callers invoke intent-revealing commands (`order.add_line(...)`, `order.mark_paid(receipt)`) that enforce every cross-field invariant atomically.
 5. **Reference other Aggregates by ID, not direct object graphs.** Keeping Aggregates small (e.g., `Order` stores `customer_id`, not the entire mutable `Customer` object) prevents giant object graphs, avoids lock contention across unrelated entities, and maps cleanly to databases.
+
+> **Diagram:** `entity-vs-value-object` — Entity: same ID, same thing. Value object: same values, equal. Entity (compared by id): `User u-7` with `alice@old.com` == `User u-7` with `alice@new.com` (email changed, id kept: the same user); `User u-7` named Alice != `User u-9` named Alice (a different user). Value object (compared by value): `Money(500, "USD")` == `Money(500, "USD")` (swap one for the other); `Money(500, "USD")` != `Money(500, "EUR")`. A value never changes: `add()` returns a new one.
 
 #### Rich Aggregate vs Anemic Domain Model
 

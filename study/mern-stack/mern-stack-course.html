@@ -154,17 +154,7 @@
 <ol class="theory-ordered-list"><li><strong>Three separate programs.</strong> The browser, the server and the database are three programs, often on three computers. They share nothing. They can only send each other messages.</li><li><strong>The browser never talks to the database.</strong> Every request goes through your Express server. That is where you check who is asking and what they may do.</li><li><strong>JSON is the common language.</strong> The browser and the server exchange text in JSON format. MongoDB stores documents that look almost the same.</li><li><strong>The server is the only place you can trust.</strong> Anyone can change the code in their own browser. Rules that matter must be checked on the server.</li><li><strong>The parts are replaceable.</strong> You can swap React or MongoDB for something else and keep the rest. The idea of client, API and database stays.</li></ol>
 <div class="cs-diagram" data-cs-diagram="three-programs"></div>
 <h4 id="1-what-mern-is-the-path-of-one-click" class="theory-subheading">The Path of One Click<a class="headerlink" href="#1-what-mern-is-the-path-of-one-click" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: A visitor clicks "Add review"
-
-  Browser (React)      POST /api/books/dune/reviews  { "stars": 5 }
-        |                        |
-  Server (Express)     1. who are you?   2. is 5 a valid number of stars?
-        |              3. save it
-  Database (MongoDB)   insertOne({ book: "dune", stars: 5 })
-        |
-  Server               201 Created  { "stars": 5, "book": "dune" }
-        |
-  Browser              React adds the review to the page</div>
+<div class="cs-diagram" data-cs-diagram="one-click-path"></div>
 <h4 id="1-what-mern-is-the-project-of-this-course" class="theory-subheading">The Project of This Course<a class="headerlink" href="#1-what-mern-is-the-project-of-this-course" title="Permanent link">#</a></h4>
 <p>All examples belong to one app: an <strong>online bookshop</strong>. It has books, reviews, customers, a cart and orders. It starts as a list of books in Basic. In Advanced it gets indexes, transactions, login, live updates and a checkout that survives failures (<a href="#52-case-study">topic 52</a>).</p>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a restaurant</b><p>The menu and the table are React: what the guest sees. The waiter is Express: takes the order, checks it and brings the food. The storeroom is MongoDB. Guests never walk into the storeroom themselves. Node.js is the building in which the waiter works.</p></div></div>
@@ -281,6 +271,7 @@ console.log(suspect({ status: 200, body: [{ title: "Dune" }] }));
 <ul class="meta-strip"><li><b>Folders</b> <code class="big-o o-great">client/ + server/</code></li><li><b>Client</b> <code class="big-o o-good">Vite on port 5173</code></li><li><b>Server</b> <code class="big-o o-good">Express on port 3000</code></li><li><b>Database</b> <code class="big-o o-good">MongoDB on port 27017</code></li></ul>
 <p>A MERN project is <strong>two small projects in one folder</strong>: <code>client</code> is a React app, and <code>server</code> is a Node app. The database runs beside them. During development you start all three on your computer, and each one listens on its own port.</p>
 <ol class="theory-ordered-list"><li><strong>Each side has its own <code>package.json</code>.</strong> React does not belong on the server, and the MongoDB driver does not belong in the browser.</li><li><strong>MongoDB is a program, not a package.</strong> <code>npm install mongodb</code> gives you only the driver, which is the code that talks to it. The database itself runs in Docker, as a local installation, or in the cloud (MongoDB Atlas).</li><li><strong>Use ES modules.</strong> With <code>"type": "module"</code> in <code>package.json</code> you write <code>import</code> and <code>export</code> on the server, just like in React.</li><li><strong><code>node --watch</code> restarts the server</strong> when you save a file. You no longer need <code>nodemon</code>.</li><li><strong>Settings live in the environment.</strong> The database address differs between your computer and production, so it goes into <code>.env</code> and never into the code.</li></ol>
+<div class="cs-diagram" data-cs-diagram="three-ports"></div>
 <pre><code data-lang="bash">
 mkdir bookshop &amp;&amp; cd bookshop
 
@@ -343,6 +334,7 @@ app.listen(PORT, (error) =&gt; {
 
   BSONVersionError: Unsupported BSON version, bson types must be from bson 7.x.x</div>
 <ol class="theory-ordered-list"><li><strong>Look with <code>npm ls mongodb</code>.</strong> Every line should show the same major version.</li><li><strong>Install the version that Mongoose uses,</strong> as in the commands above: <code>mongodb@7</code>.</li><li><strong>Or install no second driver at all.</strong> Mongoose hands out its own: <code>mongoose.Types.ObjectId</code> and <code>mongoose.mongo.MongoClient</code>.</li></ol>
+<div class="cs-diagram" data-cs-diagram="two-drivers"></div>
 <h4 id="2-setup-running-the-examples-of-this-course" class="theory-subheading">Running the Examples of This Course<a class="headerlink" href="#2-setup-running-the-examples-of-this-course" title="Permanent link">#</a></h4>
 <p>Every example prints its result, and the comments show the real output. To run them yourself, put these two files into the <code>server</code> folder and start an example with <code>node run.js example.js</code>. The helper gives you an empty database and a way to call an Express app without a browser.</p>
 <pre><code data-lang="javascript">
@@ -530,6 +522,7 @@ for (const [key, value] of published) {
 <ul class="meta-strip"><li><b>What It Is</b> <code class="big-o o-great">JavaScript outside the browser</code></li><li><b>Modules</b> <code class="big-o o-good">import / export</code></li><li><b>Settings</b> <code class="big-o o-good">process.env</code></li><li><b>Missing</b> <code class="big-o o-ok">window, document</code></li></ul>
 <p><strong>Node.js</strong> runs JavaScript without a browser. It uses the same engine as Chrome (V8). There is no page, so <code>document</code> and <code>window</code> do not exist. Instead, Node can open files, listen for network requests and start other programs.</p>
 <ol class="theory-ordered-list"><li><strong>A module is a file.</strong> What it exports can be imported elsewhere. Everything else stays private.</li><li><strong>Three kinds of import.</strong> <code>node:fs</code> is built in, <code>express</code> comes from <code>node_modules</code>, and <code>./db.js</code> is your own file. For your own files, the ending <code>.js</code> is required.</li><li><strong>A module runs once.</strong> The second import gets the same result. That is why one shared database connection in <code>db.js</code> works.</li><li><strong><code>package.json</code> is the contract.</strong> It lists the packages. <code>package-lock.json</code> fixes the exact versions, so commit both.</li><li><strong><code>process</code> is your window to the outside.</strong> <code>process.env</code> has the settings, <code>process.argv</code> the arguments, and <code>process.exit(1)</code> stops with an error.</li></ol>
+<div class="cs-diagram" data-cs-diagram="module-cache"></div>
 <pre><code data-lang="javascript">
 import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -544,19 +537,11 @@ console.log(typeof window, typeof process);  // undefined object
 await rm(file);
 </code></pre>
 <h4 id="3-node-essentials-versions-in-package-json" class="theory-subheading">Versions in package.json<a class="headerlink" href="#3-node-essentials-versions-in-package-json" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: What does "^5.3.0" allow?
-
-  5.3.0   =  major . minor . patch
-             |       |       fixes only
-             |       new features, old code keeps working
-             something may break
-
-  "^5.3.0"   5.3.1 yes    5.9.0 yes    6.0.0 no      (the default)
-  "~5.3.0"   5.3.1 yes    5.4.0 no     6.0.0 no
-  "5.3.0"    exactly this version</div>
+<div class="cs-diagram" data-cs-diagram="semver-caret"></div>
 <ul class="theory-list"><li><code>npm install</code> may change the lock file. <code>npm ci</code> installs exactly what it says, so use <code>npm ci</code> on servers.</li><li>Packages that you only need while developing go into <code>devDependencies</code> with <code>npm install -D</code>.</li></ul>
 <h4 id="3-node-essentials-reading-settings-safely" class="theory-subheading">Reading Settings Safely<a class="headerlink" href="#3-node-essentials-reading-settings-safely" title="Permanent link">#</a></h4>
 <p>Everything in <code>process.env</code> is a <strong>string</strong>. <code>"false"</code> is a string with five letters, and so it counts as true. Read all settings in one place, convert them, and stop at the start if one is missing.</p>
+<div class="cs-diagram" data-cs-diagram="env-is-text"></div>
 <pre><code data-lang="javascript">
 // config.js - read and check once, at the start
 import { z } from "zod";
@@ -673,6 +658,7 @@ try {
 <ul class="meta-strip"><li><b>Threads for Your Code</b> <code class="big-o o-ok">1</code></li><li><b>Waiting</b> <code class="big-o o-great">Costs almost nothing</code></li><li><b>Calculating</b> <code class="big-o o-bad">Blocks everybody</code></li><li><b>Tool</b> <code class="big-o o-great">async / await</code></li></ul>
 <p>A server spends most of its time <strong>waiting</strong>: for the database, for files, for other services. Node does not stand still during that time. It starts the job, serves other requests, and comes back when the answer is there. In code you write this with <strong>promises</strong> and <code>async</code>/<code>await</code>.</p>
 <ol class="theory-ordered-list"><li><strong>A promise is a receipt.</strong> It stands for a result that comes later. It is <em>pending</em>, then either <em>fulfilled</em> with a value or <em>rejected</em> with an error.</li><li><strong><code>await</code> pauses one function, not the server.</strong> Other requests go on.</li><li><strong>An <code>async</code> function always returns a promise.</strong> Forgetting <code>await</code> gives you the receipt instead of the food.</li><li><strong>Errors travel like in normal code.</strong> A rejected promise makes <code>await</code> throw, so <code>try</code>/<code>catch</code> works.</li><li><strong>There is only one thread for your JavaScript.</strong> A long calculation cannot be paused. While it runs, every visitor waits (<a href="#19-event-loop">topic 19</a>).</li></ol>
+<div class="cs-diagram" data-cs-diagram="promise-states"></div>
 <pre><code data-lang="javascript">
 import { sleep } from "./lab.js";
 
@@ -694,15 +680,7 @@ try {
 // caught: not found
 </code></pre>
 <h4 id="4-async-one-after-the-other-or-all-at-once" class="theory-subheading">One After the Other, or All at Once<a class="headerlink" href="#4-async-one-after-the-other-or-all-at-once" title="Permanent link">#</a></h4>
-<div class="ascii">Example 1: Three calls of 100 ms each
-
-  await a; await b; await c;            300 ms
-  |---- a ----|---- b ----|---- c ----|
-
-  await Promise.all([a, b, c])          100 ms
-  |---- a ----|
-  |---- b ----|
-  |---- c ----|</div>
+<div class="cs-diagram" data-cs-diagram="sequential-or-parallel"></div>
 <ol class="theory-ordered-list"><li><strong><code>Promise.all</code></strong>: everything must succeed. The first error ends the wait.</li><li><strong><code>Promise.allSettled</code></strong>: wait for all and look at each result, even if some fail.</li><li><strong><code>Promise.race</code></strong> and <strong><code>AbortSignal.timeout(ms)</code></strong>: stop waiting after a time limit.</li></ol>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a waiter with many tables</b><p>One waiter can serve twenty tables, because the kitchen does the cooking. The waiter brings the order and walks on. But if the waiter starts to peel potatoes at one table, all other tables wait. Peeling potatoes is a long calculation in your JavaScript.</p></div></div>
 <div class="viz" data-viz="mern-one-waiter"></div>
@@ -828,6 +806,7 @@ console.log({ sent, peak });  // { sent: 100, peak: 5 }
 <ol class="theory-ordered-list"><li><strong>The URL is a noun.</strong> <code>/books</code> is the collection, <code>/books/dune</code> is one book. Do not write <code>/getBook</code> or <code>/deleteBook</code>.</li><li><strong>The method is the verb.</strong> <code>GET</code> reads, <code>POST</code> creates, <code>PATCH</code> changes some fields, <code>PUT</code> replaces the whole thing, and <code>DELETE</code> removes it.</li><li><strong>The status code is the result in one number.</strong> Programs read it first, so it must be honest. An error with status 200 confuses every client.</li><li><strong>Headers are the notes on the envelope.</strong> They say what format the body has, who is asking, and how long an answer may be cached.</li><li><strong>HTTP is stateless.</strong> The server does not remember the last request. That is why each request must bring its own proof of who is asking, usually a cookie.</li></ol>
 <h4 id="5-http-rest-the-status-codes-you-need" class="theory-subheading">The Status Codes You Need<a class="headerlink" href="#5-http-rest-the-status-codes-you-need" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>200 OK</strong> and <strong>201 Created</strong> (after <code>POST</code>). <strong>204 No Content</strong> means success without a body.</li><li><strong>400 Bad Request</strong>: the input is wrong. Some APIs use <strong>422</strong> for well-formed but invalid data. Choose one and stay with it.</li><li><strong>401 Unauthorized</strong>: I do not know who you are. <strong>403 Forbidden</strong>: I know you, and you may not do this.</li><li><strong>404 Not Found</strong> and <strong>409 Conflict</strong> (for example, the email is already taken).</li><li><strong>429 Too Many Requests</strong>: slow down.</li><li><strong>500 Internal Server Error</strong>: a bug on the server. <strong>503</strong>: temporarily unavailable.</li></ol>
+<div class="cs-diagram" data-cs-diagram="status-who-must-act"></div>
 <div class="ascii">Example 1: One request and its response, as text
 
   POST /api/books HTTP/1.1              HTTP/1.1 201 Created
@@ -839,6 +818,7 @@ console.log({ sent, peak });  // { sent: 100, peak: 5 }
 <h4 id="5-http-rest-safe-and-idempotent" class="theory-subheading">Safe and Idempotent<a class="headerlink" href="#5-http-rest-safe-and-idempotent" title="Permanent link">#</a></h4>
 <p>A method is <strong>safe</strong> if it changes nothing on the server. It is <strong>idempotent</strong> if doing it twice has the same effect as doing it once. This matters because networks fail. If the answer gets lost, the client does not know whether the request arrived, so it wants to try again.</p>
 <ul class="theory-list"><li><code>GET</code> is safe. Repeat it as often as you like.</li><li><code>PUT</code> and <code>DELETE</code> are idempotent. "The price is 9" said twice is still 9.</li><li><code>POST</code> is neither. Repeating it may create a second order. <a href="#35-api-design">topic 35</a> shows how to fix this.</li></ul>
+<div class="cs-diagram" data-cs-diagram="repeat-twice"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; letters</b><p>The method and the URL are the address and the reason for writing. Headers are the notes on the envelope, and the body is the letter. Each letter must be complete, because the clerk who answers has never heard of you.</p></div></div>
 <div class="viz" data-viz="mern-http-exchange"></div>
 <h4 id="5-http-rest-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-http-rest-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -968,6 +948,7 @@ for (const [name, code] of Object.entries(cases)) console.log(name, code, answer
 <ul class="meta-strip"><li><b>Package</b> <code class="big-o o-great">express 5</code></li><li><b>Route</b> <code class="big-o o-great">app.get(path, handler)</code></li><li><b>Input</b> <code class="big-o o-good">params, query, body</code></li><li><b>Output</b> <code class="big-o o-good">res.status().json()</code></li></ul>
 <p><strong>Express</strong> is a small library that connects a method and a path with a function. That function is called a <strong>handler</strong>. It gets two objects: <code>req</code> is what came in, and <code>res</code> is how you answer.</p>
 <ol class="theory-ordered-list"><li><strong>The first matching route wins.</strong> Express checks routes from top to bottom, so put <code>/books/new</code> above <code>/books/:id</code>.</li><li><strong>Three places for input.</strong> <code>req.params</code> holds parts of the path, <code>req.query</code> the part after <code>?</code>, and <code>req.body</code> the JSON body.</li><li><strong><code>express.json()</code> fills <code>req.body</code>.</strong> Without that line, <code>req.body</code> is <code>undefined</code>.</li><li><strong>Everything from the URL is text.</strong> <code>?page=2</code> gives the string <code>"2"</code>.</li><li><strong>Answer exactly once.</strong> Without an answer the browser waits for ever. A second answer throws "Cannot set headers after they are sent".</li></ol>
+<div class="cs-diagram" data-cs-diagram="three-inputs"></div>
 <pre><code data-lang="javascript">
 import express from "express";
 import { call } from "./lab.js";
@@ -999,6 +980,7 @@ console.log(await call(app, "POST /books", { title: "Emma", price: 7 }));
 </code></pre>
 <h4 id="6-express-routes-routers-keep-files-small" class="theory-subheading">Routers Keep Files Small<a class="headerlink" href="#6-express-routes-routers-keep-files-small" title="Permanent link">#</a></h4>
 <p>A <strong>router</strong> is a small app for one topic. You build it in its own file and hang it under a path. Inside, the paths start from there.</p>
+<div class="cs-diagram" data-cs-diagram="router-tree"></div>
 <pre><code data-lang="javascript">
 import express, { Router } from "express";
 import { call } from "./lab.js";
@@ -1187,6 +1169,7 @@ console.log((await call(app, "DELETE /books/dune", null, { "X-Demo-Role": "custo
 // 403
 console.log((await call(app, "DELETE /books/dune", null, { "X-Demo-Role": "admin" })).status);  // 204
 </code></pre>
+<div class="cs-diagram" data-cs-diagram="role-gate"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; airport security</b><p>Every passenger goes through the same stations in the same order: ticket, passport, bag check, gate. Each station either waves you through (<code>next()</code>) or sends you away (a response). If one station forgets to do either, the queue stands still.</p></div></div>
 <div class="viz" data-viz="mern-middleware-chain"></div>
 <h4 id="7-middleware-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-middleware-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -1324,6 +1307,7 @@ console.log((await call(app, "GET /api/admin/stats", null, { Cookie: "sid=1" }))
 <ul class="meta-strip"><li><b>Rule</b> <code class="big-o o-great">Never trust input</code></li><li><b>Check</b> <code class="big-o o-great">A Zod schema</code></li><li><b>Bad Input</b> <code class="big-o o-good">400 + list of fields</code></li><li><b>Bugs</b> <code class="big-o o-good">500 + log, no details</code></li></ul>
 <p>Two things go wrong in an API: <strong>the input is bad</strong>, or <strong>something breaks</strong>. Both need a plan. Bad input is normal, so check it at the door with a schema and answer 400 with a list of the wrong fields. Everything unexpected goes to one <strong>error handler</strong> at the end, which logs the details and tells the visitor only "something went wrong".</p>
 <ol class="theory-ordered-list"><li><strong>Check at the border, once.</strong> After the check, the rest of your code can rely on the data.</li><li><strong>A schema describes the allowed shape.</strong> <a href="https://zod.dev/">Zod</a> checks the types, converts text to numbers and returns a clean object.</li><li><strong>Unknown fields are removed.</strong> If someone sends <code>"role": "admin"</code> in a sign-up form, it must not reach the database.</li><li><strong>Two kinds of errors.</strong> <em>Expected</em> ones (not found, already taken) have a clear message for the user. <em>Unexpected</em> ones are bugs, and their details belong only in the log.</li><li><strong>Express 5 collects errors for you.</strong> Whatever is thrown in a handler, also after an <code>await</code>, goes to the error handler.</li></ol>
+<div class="cs-diagram" data-cs-diagram="validate-at-the-door"></div>
 <pre><code data-lang="javascript">
 import express from "express";
 import { z } from "zod";
@@ -1395,13 +1379,7 @@ console.log(await call(app, "GET /books/bug"));
 // { status: 500, body: { error: 'Something went wrong' } }
 console.log(serverLog);  // [ "Cannot read properties of null (reading 'title')" ]
 </code></pre>
-<div class="ascii">Example 1: The path of an error
-
-  handler  --throw--&gt;  (all normal middleware is skipped)  --&gt;  errorHandler
-                                                                   |
-                       expected (has status 4xx)  &lt;----------------+-------&gt; unexpected
-                       message goes to the visitor                 log everything,
-                                                                   send "Something went wrong"</div>
+<div class="cs-diagram" data-cs-diagram="error-two-kinds"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it &mdash; a nightclub door</b><p>The doorman checks everybody once, at the entrance. Inside, nobody asks for a ticket again. The error handler is the emergency exit: one place, always at the end, and it leads outside safely.</p></div></div>
 <div class="viz" data-viz="mern-error-path"></div>
 <h4 id="8-validation-errors-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-validation-errors-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>

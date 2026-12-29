@@ -763,7 +763,7 @@ VIZ["feedback-loop"] = {
                 { title: "Throughput — how much gets through", items: [{ text: "Change lead time", cls: "is-act" }, { text: "Deployment frequency", cls: "is-act" }, { text: "Failed deployment recovery time", cls: "is-act" }] },
                 { title: "Instability — how often it goes wrong", items: [{ text: "Change fail rate", cls: "is-out" }, { text: "Deployment rework rate", cls: "is-out" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> These are the five DORA metrics, and the finding that made them famous is that speed and safety are <em>not</em> a trade-off: teams that deliver often tend to be the ones that break production less often. That is only possible because both come from the same cause — small changes, verified automatically, released reversibly. Every section of this course is one of those three words.",
+            note: "<b>Conclusion.</b> These are the five DORA metrics, and the finding that made them famous is that speed and safety are <em>not</em> a trade-off: teams that deliver often tend to be the ones that break production less often. That is only possible because both come from the same cause — small changes, verified automatically, released reversibly. Every section of this course is one of those three words.",
         });
         return f;
     },
@@ -812,12 +812,24 @@ VIZ["branching"] = {
                 note: "A developer branches off <code>main</code> to write a change. The branch is real — you still get review and CI on a pull request — but it is measured in <em>hours</em>, not weeks.",
             });
             f.push({
+                stage: draw(3, runOf(3), { from: 2, states: ["n-cmp"], labels: ["a1"] }, capHTML(400, 228, "pull request open: CI runs a1 on top of commit 2, green after 6 minutes")),
+                note: "The pull request is opened. CI builds and tests <code>a1</code> <em>together with the current <code>main</code></em>, and a teammate reviews forty lines instead of four thousand. A small change gets a real review, because the reviewer can hold all of it in their head.",
+            });
+            f.push({
                 stage: draw(4, [...runOf(3), "n-act"], null),
                 note: "Merged the same day. Because the branch was one commit old, the merge is trivial: nothing else moved underneath it.",
             });
             f.push({
                 stage: draw(7, [...runOf(4), "n-act", "n-act", "n-act"], null),
                 note: "Repeat. Three developers, three small merges, all in one day. Each merge is a small, reviewable, revertible unit — and each one triggers the full pipeline, so <code>main</code> is <em>proven</em> releasable, not assumed to be.",
+            });
+            f.push({
+                stage: draw(7, [...runOf(5), "n-out", "n-done"], null, capHTML(370, 160, "commit 5 breaks checkout: the pipeline on main is red 6 minutes later")),
+                note: "<b>The failure case.</b> One of today's merges is bad. The pipeline runs on every merge, so <code>main</code> goes red within minutes, and there is exactly one small change to suspect: commit <code>5</code>.",
+            });
+            f.push({
+                stage: draw(8, [...runOf(5), "n-out", "n-done", "n-act"], null, capHTML(400, 160, "commit 7 is the git revert of commit 5: main is green again")),
+                note: "<b>The repair is one command.</b> <code>git revert</code> adds commit <code>7</code>, which undoes commit <code>5</code> and nothing else. Commit <code>6</code> from a teammate stays. On the long-lived branch the only possible revert was three weeks of work.",
             });
             f.push({
                 stage: codeHTML([
@@ -833,7 +845,7 @@ VIZ["branching"] = {
                     { title: "You get", items: [{ text: "merges that take seconds", cls: "is-done" }, { text: "CI on the real integrated state", cls: "is-done" }, { text: "revert = one small commit", cls: "is-done" }, { text: "bisect actually works", cls: "is-done" }] },
                     { title: "You must have", items: [{ text: "a fast, trusted test suite", cls: "is-act" }, { text: "feature flags", cls: "is-act" }, { text: "backward-compatible DB changes", cls: "is-act" }, { text: "review within hours", cls: "is-act" }] },
                 ]),
-                note: "<b>The conclusion.</b> Trunk-based development is not \"skip the process\". It is moving the process from <em>after</em> integration to <em>before</em> it, which is only possible if the automated checks are fast enough to run on every commit. The branching strategy is a symptom; the test suite is the cause.",
+                note: "<b>Conclusion.</b> Trunk-based development is not \"skip the process\". It is moving the process from <em>after</em> integration to <em>before</em> it, which is only possible if the automated checks are fast enough to run on every commit. The branching strategy is a symptom; the test suite is the cause.",
             });
             return f;
         }
@@ -855,15 +867,37 @@ VIZ["branching"] = {
             note: "Week three. Divergence is now measured in dozens of commits on both sides. Notice what is <em>not</em> happening: no test run anywhere in the world is exercising this branch together with the current <code>main</code>. The integration risk is accumulating invisibly.",
         });
         f.push({
+            stage: panesHTML([
+                { title: "CI on main — green", items: [{ text: "tests main as it is today", cls: "is-done" }, { text: "has never seen the feature", cls: "is-out" }] },
+                { title: "CI on the feature branch — green", items: [{ text: "tests the feature on a 3-week-old main", cls: "is-done" }, { text: "has never seen commits 3, 4 and 5", cls: "is-out" }] },
+            ]),
+            note: "<b>Both pipelines are green, and that is the trap.</b> Each side is tested alone. The feature branch still sits on commit <code>2</code>, while <code>main</code> has moved on to commit <code>5</code>. No test anywhere has run the two together.",
+        });
+        f.push({
             stage: draw(8, [...runOf(6), "n-act", "n-act"], { from: 2, states: ["n-cmp", "n-cmp", "n-cmp", "n-cmp", "n-cmp", "n-out"] }),
             note: "<b>Merge day.</b> The conflicts are not really textual — Git can usually resolve those. The dangerous ones are <em>semantic</em>: a function someone renamed, a schema someone changed, an assumption someone inverted. Git merges them cleanly and the behaviour is wrong.",
+        });
+        f.push({
+            stage: codeHTML([
+                "# main, week 2: prices are now stored in cents",
+                "def total(cart):",
+                "    return sum(item.price_cents for item in cart)",
+                "",
+                "# feature branch, week 1: written when total() returned euros",
+                "charge(card, amount_cents=total(cart) * 100)",
+            ], { 2: "is-act", 5: "is-out" }),
+            note: "<b>A semantic conflict, concretely.</b> The two edits are in different files, so Git merges them without a word. Together they charge every customer <code>100&times;</code> too much. A textual merge compares lines; it cannot know that the meaning of <code>total()</code> changed.",
+        });
+        f.push({
+            stage: draw(9, [...runOf(8), "n-out"], null, capHTML(360, 160, "main after the merge: 6 feature commits arrive as one change, the pipeline is red")),
+            note: "<b>The day after.</b> <code>main</code> is broken and the only suspect is one merge that holds three weeks of work. You cannot take back a small piece of it: the revert is all or nothing, and everybody who pulled <code>main</code> is blocked until it is fixed.",
         });
         f.push({
             stage: panesHTML([
                 { title: "What went wrong", items: [{ text: "risk grew with branch age", cls: "is-out" }, { text: "one huge review", cls: "is-out" }, { text: "revert = revert everything", cls: "is-out" }, { text: "failure could be any of 60 commits", cls: "is-out" }] },
                 { title: "The rule that fixes it", items: [{ text: "branch life < 1 day", cls: "is-done" }, { text: "merge to main continuously", cls: "is-done" }, { text: "hide incomplete work with flags", cls: "is-done" }, { text: "small PRs get real review", cls: "is-done" }] },
             ]),
-            note: "<b>The conclusion.</b> Merge pain is a function of <em>time</em>, not of tooling — it grows with how long two histories have been apart. The \"continuous\" in continuous integration means integrating into the shared trunk at least daily. Every branching strategy that keeps work apart for weeks is trading a small, known cost today for a large, unpredictable one later.",
+            note: "<b>Conclusion.</b> Merge pain is a function of <em>time</em>, not of tooling — it grows with how long two histories have been apart. The \"continuous\" in continuous integration means integrating into the shared trunk at least daily. Every branching strategy that keeps work apart for weeks is trading a small, known cost today for a large, unpredictable one later.",
         });
         return f;
     },
@@ -883,14 +917,15 @@ VIZ["build-promote"] = {
         const H = 250;
         const draw = (src, builds, envs, extra = "") => {
             let s = boxHTML(30, 96, 120, 44, "git 9f2c1ab", src);
+            const single = builds.length === 1;
             builds.forEach((b, i) => {
-                s += boxHTML(200, 40 + i * 76, 130, 44, b.label, b.state);
+                s += boxHTML(196, single ? 96 : 40 + i * 76, 150, 44, b.label, b.state);
             });
             envs.forEach((e, i) => {
-                s += boxHTML(430, 40 + i * 76, 130, 44, e.label, e.state, e.sub || "");
-                s += arrowHTML(345, 62 + i * 76, 424, 62 + i * 76, e.arrow || "e-idle");
+                s += boxHTML(440, 40 + i * 76, 130, 44, e.label, e.state, e.sub || "");
+                s += arrowHTML(351, single ? 118 : 62 + i * 76, 434, 62 + i * 76, e.arrow || "e-idle");
             });
-            s += arrowHTML(155, 118, 194, 118, src === "n-idle" ? "e-idle" : "e-done");
+            s += arrowHTML(155, 118, 190, 118, src === "n-idle" ? "e-idle" : "e-done");
             return svgHTML(W, H, s + extra);
         };
         const f = [];
@@ -905,8 +940,19 @@ VIZ["build-promote"] = {
                 note: "Monday: the dev build runs. <code>pip install</code> resolves a transitive dependency to <code>1.4.2</code>, the base image tag <code>python:3.14-slim</code> points at last week's rebuild. Digest <code>aa11…</code>. Tests pass.",
             });
             f.push({
+                stage: panesHTML([
+                    { title: "Your repository, Monday to Wednesday", items: [{ text: "commit 9f2c1ab — unchanged", cls: "is-done" }] },
+                    { title: "The world outside it", items: [{ text: "python:3.14-slim was rebuilt: new base layers", cls: "is-out" }, { text: "a transitive dependency: 1.4.2 → 1.4.3", cls: "is-out" }] },
+                ]),
+                note: "<b>Tuesday: nothing happens in your repository.</b> But the tag <code>python:3.14-slim</code> now points at a newer base image, and a dependency of a dependency has published <code>1.4.3</code>. A build reads both from the network.",
+            });
+            f.push({
                 stage: draw("n-done", [{ label: "build for dev", state: "n-done" }, { label: "build for staging", state: "n-act" }, { label: "build for prod", state: "n-idle" }], [{ label: "dev", state: "n-done", sub: "sha256:aa11…", arrow: "e-done" }, { label: "staging", state: "n-done", sub: "sha256:bb22…", arrow: "e-done" }, { label: "prod", state: "n-idle" }]),
                 note: "Wednesday: staging builds from the same commit. The base image tag has moved, and so has one dependency. Digest <code>bb22…</code>. <b>Same source, different bytes</b> — and the QA sign-off you are about to collect applies to bytes nobody will ever run again.",
+            });
+            f.push({
+                stage: draw("n-done", [{ label: "build for dev", state: "n-done" }, { label: "build for staging", state: "n-done" }, { label: "build for prod", state: "n-idle" }], [{ label: "dev", state: "n-done", sub: "sha256:aa11…", arrow: "e-done" }, { label: "staging", state: "n-cmp", sub: "QA signs off bb22…", arrow: "e-done" }, { label: "prod", state: "n-idle" }]),
+                note: "Thursday: QA tests staging for a day and signs off. Be exact about what was approved: the bytes <code>bb22&hellip;</code>. Not the commit, and not whatever the production job will build tomorrow.",
             });
             f.push({
                 stage: draw("n-done", [{ label: "build for dev", state: "n-done" }, { label: "build for staging", state: "n-done" }, { label: "build for prod", state: "n-act" }], [{ label: "dev", state: "n-done", sub: "sha256:aa11…", arrow: "e-done" }, { label: "staging", state: "n-done", sub: "sha256:bb22…", arrow: "e-done" }, { label: "prod", state: "n-out", sub: "sha256:cc33…", arrow: "e-act" }]),
@@ -914,10 +960,17 @@ VIZ["build-promote"] = {
             });
             f.push({
                 stage: panesHTML([
+                    { title: "Friday night: the incident", items: [{ text: "prod runs cc33… and crashes on start", cls: "is-out" }, { text: "staging runs bb22… and is fine", cls: "is-done" }, { text: "dev runs aa11… and is fine", cls: "is-done" }] },
+                    { title: "What you can say for sure", items: [{ text: "the same commit in all three", cls: "is-cmp" }, { text: "three different programs", cls: "is-out" }, { text: "the bug cannot be reproduced below prod", cls: "is-out" }] },
+                ]),
+                note: "<b>Now try to debug it.</b> The crash does not happen in staging, because staging runs different bytes. Every environment below production has stopped being evidence, and the only place left to test a fix is production itself.",
+            });
+            f.push({
+                stage: panesHTML([
                     { title: "What varies between builds", items: [{ text: "floating base image tags", cls: "is-out" }, { text: "unpinned transitive deps", cls: "is-out" }, { text: "build-time network fetches", cls: "is-out" }, { text: "timestamps and build IDs", cls: "is-out" }, { text: "the builder's own toolchain", cls: "is-out" }] },
                     { title: "What makes it stop varying", items: [{ text: "one build job, one artifact", cls: "is-done" }, { text: "reference images by digest", cls: "is-done" }, { text: "commit the lockfile", cls: "is-done" }, { text: "config from env, not from build", cls: "is-done" }] },
                 ]),
-                note: "<b>The conclusion.</b> \"Same commit\" is not the same as \"same artifact\". A build is a function of the source <em>and</em> everything the network happened to hand you at that moment. Rebuilding per environment turns your test results into an opinion about a different program.",
+                note: "<b>Conclusion.</b> \"Same commit\" is not the same as \"same artifact\". A build is a function of the source <em>and</em> everything the network happened to hand you at that moment. Rebuilding per environment turns your test results into an opinion about a different program.",
             });
             return f;
         }
@@ -929,6 +982,13 @@ VIZ["build-promote"] = {
         f.push({
             stage: draw("n-done", [{ label: "build", state: "n-act" }], [{ label: "dev", state: "n-idle" }, { label: "staging", state: "n-idle" }, { label: "prod", state: "n-idle" }]),
             note: "The build produces an image and pushes it. What identifies it is not the tag <code>v1.8.0</code> — tags can be moved — but the content digest <code>sha256:aa11…</code>, which cannot.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "Tag — a name that can move", items: [{ text: "api:v1.8.0 → sha256:aa11… today", cls: "is-cmp" }, { text: "a later push can point it at other bytes", cls: "is-out" }] },
+                { title: "Digest — a fingerprint of the content", items: [{ text: "sha256:aa11…", cls: "is-done" }, { text: "change one byte and the digest changes", cls: "is-done" }] },
+            ]),
+            note: "The image is pushed to the registry <b>once</b>. From now on the pipeline hands the digest <code>sha256:aa11&hellip;</code> from stage to stage, never the tag. A tag is a label for humans; the digest <em>is</em> the artifact.",
         });
         f.push({
             stage: draw("n-done", [{ label: "sha256:aa11…", state: "n-done" }], [{ label: "dev", state: "n-done", arrow: "e-done", sub: "smoke tests pass" }, { label: "staging", state: "n-idle" }, { label: "prod", state: "n-idle" }]),
@@ -943,12 +1003,86 @@ VIZ["build-promote"] = {
             note: "<b>Promote to production.</b> Nothing new is compiled at the riskiest moment of the process. The change between staging and production is exactly one thing — the environment's configuration — which is also the only thing left to blame if it breaks.",
         });
         f.push({
+            stage: draw("n-done", [{ label: "sha256:aa11…", state: "n-done" }], [{ label: "dev", state: "n-done", arrow: "e-done" }, { label: "staging", state: "n-done", arrow: "e-done" }, { label: "prod", state: "n-cmp", arrow: "e-idle", sub: "rolled back to sha256:9e77…" }]),
+            note: "<b>The failure case.</b> An hour later errors rise in production. The rollback is not a build either: point production at the previous digest, <code>sha256:9e77&hellip;</code>, which already ran there last week. It takes seconds, and you know exactly what you get.",
+        });
+        f.push({
             stage: panesHTML([
                 { title: "Immutable — belongs in the artifact", items: [{ text: "application code", cls: "is-done" }, { text: "pinned dependencies", cls: "is-done" }, { text: "runtime and base image", cls: "is-done" }] },
                 { title: "Per environment — inject at run time", items: [{ text: "database URL", cls: "is-act" }, { text: "credentials and tokens", cls: "is-act" }, { text: "feature flag defaults", cls: "is-act" }, { text: "replica count, limits", cls: "is-act" }] },
                 { title: "Never", items: [{ text: "env-specific code branches", cls: "is-out" }, { text: "config baked into the image", cls: "is-out" }, { text: "a \"prod\" build flag", cls: "is-out" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Draw the line at the artifact boundary: <em>code is built, configuration is injected</em>. Once you hold that line, a rollback becomes \"deploy the previous digest\", a hotfix becomes \"promote a new digest\", and \"it worked in staging\" becomes a statement about the same program rather than a hopeful analogy.",
+            note: "<b>Conclusion.</b> Draw the line at the artifact boundary: <em>code is built, configuration is injected</em>. Once you hold that line, a rollback becomes \"deploy the previous digest\", a hotfix becomes \"promote a new digest\", and \"it worked in staging\" becomes a statement about the same program rather than a hopeful analogy.",
+        });
+        return f;
+    },
+};
+
+/* ---- 3b. Lockfiles ---- */
+
+VIZ["lockfile-install"] = {
+    title: "One package.json, two different installs — until a lockfile pins it",
+    legend: [["lg-act", "happening now"], ["lg-done", "same as before"], ["lg-out", "different or refused"], ["lg-cmp", "what the files say"]],
+    build() {
+        const NONE = [{ t: "not committed" }];
+        const LOCK = [{ t: "left-pad 1.3.0", c: "is-cmp" }, { t: "integrity: sha512-…", c: "is-cmp" }];
+        /* Each argument is a list of up to two cells { t: text, c: state }. */
+        const view = (registry, lock, laptop, ci, npmrc) => {
+            const rows = [["package.json", [{ t: "left-pad: ^1.3.0", c: "is-cmp" }]], ["registry has", registry], ["package-lock.json", lock], ["your laptop", laptop], ["CI runner", ci]];
+            if (npmrc) rows.push([".npmrc", npmrc]);
+            const marks = {};
+            const grid = rows.map(([label, cells], r) => {
+                marks[`${r},0`] = "is-head";
+                cells.forEach((cell, c) => { if (cell.c) marks[`${r},${c + 1}`] = cell.c; });
+                return [label, cells[0] ? cells[0].t : "", cells[1] ? cells[1].t : ""];
+            });
+            return dataGridHTML(grid, marks);
+        };
+        const idle = [{ t: "nothing installed" }];
+        const f = [];
+        f.push({
+            stage: view([{ t: "1.3.0" }], NONE, idle, idle),
+            note: "<code>package.json</code> asks for <code>left-pad ^1.3.0</code>. That is a <b>range</b>: any version from <code>1.3.0</code> up to, but not including, <code>2.0.0</code>. Today the registry has exactly one such version. There is no lockfile yet.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0", c: "is-act" }], NONE, [{ t: "npm install → 1.3.0", c: "is-act" }], idle),
+            note: "<b>Monday, your laptop.</b> <code>npm install</code> picks the newest version that fits the range. That is <code>1.3.0</code>. You write your code against it and the tests pass.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0" }, { t: "1.3.1  new", c: "is-act" }], NONE, [{ t: "1.3.0", c: "is-done" }], idle),
+            note: "<b>Wednesday.</b> The maintainer publishes <code>1.3.1</code>. Nothing changes in your repository: same commit, same <code>package.json</code>. But the range <code>^1.3.0</code> now matches two versions.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0" }, { t: "1.3.1", c: "is-act" }], NONE, [{ t: "1.3.0", c: "is-done" }], [{ t: "npm install → 1.3.1", c: "is-out" }]),
+            note: "<b>Thursday, CI.</b> The same commit is installed on a fresh runner, and the newest match is now <code>1.3.1</code>. Your laptop runs <code>1.3.0</code>, CI runs <code>1.3.1</code>. If the two behave differently, you get &quot;it works on my machine&quot; without a single changed line.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0" }, { t: "1.3.1" }], [{ t: "left-pad 1.3.0", c: "is-act" }, { t: "integrity: sha512-…", c: "is-act" }], [{ t: "1.3.0", c: "is-done" }], idle),
+            note: "<b>Now the same week with a lockfile.</b> Monday's <code>npm install</code> also wrote <code>package-lock.json</code>: the exact version <code>1.3.0</code> and a <code>sha512</code> hash of the downloaded file. You commit it together with the code.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0", c: "is-act" }, { t: "1.3.1  ignored" }], LOCK, [{ t: "1.3.0", c: "is-done" }], [{ t: "npm ci → asks for exactly 1.3.0", c: "is-act" }]),
+            note: "<b>Thursday, CI runs <code>npm ci</code>.</b> It does not look at the range at all. It reads the lockfile and asks the registry for exactly <code>1.3.0</code>. The newer <code>1.3.1</code> is ignored.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0" }, { t: "1.3.1  ignored" }], LOCK, [{ t: "1.3.0", c: "is-done" }], [{ t: "1.3.0", c: "is-done" }, { t: "sha512 matches the lockfile", c: "is-done" }]),
+            note: "Before it installs, <code>npm ci</code> hashes the downloaded file and compares the result with the <code>integrity</code> value in the lockfile. They match, so the package is installed. Laptop and CI now run the same version <em>and</em> the same bytes.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0  bytes replaced", c: "is-out" }, { t: "1.3.1  ignored" }], LOCK, [{ t: "1.3.0", c: "is-done" }], [{ t: "sha512 differs", c: "is-out" }, { t: "EINTEGRITY: nothing installed", c: "is-out" }]),
+            note: "<b>The failure case.</b> Somebody replaces the file behind <code>1.3.0</code> on a mirror. The version number is the same, the bytes are not. The hash no longer matches, and <code>npm ci</code> stops with <code>EINTEGRITY</code> instead of installing code that nobody reviewed.",
+        });
+        f.push({
+            stage: view([{ t: "1.3.0", c: "is-done" }, { t: "1.3.1  2 hours old, malicious", c: "is-out" }], LOCK, [{ t: "1.3.0", c: "is-done" }], [{ t: "1.3.0", c: "is-done" }],
+                [{ t: "min-release-age=7", c: "is-act" }, { t: "1.3.1 is too young: not offered", c: "is-done" }]),
+            note: "<b>What a lockfile cannot do.</b> If an update PR moves the lockfile to a version that was malicious from the start, the lockfile records it faithfully. The defence is time: with <code>min-release-age=7</code> npm does not offer versions younger than 7 days, and most bad versions are removed within hours.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "A committed lockfile + npm ci gives you", items: [{ text: "the same versions on every machine", cls: "is-done" }, { text: "the same bytes: hash checked", cls: "is-done" }, { text: "upgrades only in a reviewed PR", cls: "is-done" }] },
+                { title: "It does not tell you", items: [{ text: "whether the pinned version is safe", cls: "is-out" }, { text: "→ wait before you upgrade (cool-down)", cls: "is-act" }, { text: "→ no install scripts, no secrets at install", cls: "is-act" }] },
+            ]),
+            note: "<b>Conclusion.</b> A range decides at install time; a lockfile decided once, at review time. Commit the lockfile and use <code>npm ci</code> in CI, so that a build depends only on your repository and not on the day it runs. Then add a cool-down, because the lockfile pins bad versions as faithfully as good ones.",
         });
         return f;
     },
@@ -1003,11 +1137,23 @@ VIZ["image-layers"] = {
                 note: "Only now does the source arrive, and only the last two thin layers are rebuilt. Same image contents as before, a fraction of the time — and a fraction of the bytes pushed to the registry, because the shared layers already exist there.",
             });
             f.push({
+                stage: codeHTML(GOOD, { 0: "is-done", 1: "is-done", 2: "is-out", 3: "is-act", 4: "is-act", 5: "is-act" }),
+                note: "<b>The other case: you add a package.</b> Now <code>requirements.txt</code> itself has changed, so line 3 is invalidated and <code>pip install</code> runs again. That is correct, and it is the <em>only</em> situation in which it should run.",
+            });
+            f.push({
+                stage: dataGridHTML([
+                    ["what you changed", "COPY . . first", "dependencies first"],
+                    ["app.py", "4 min", "4 s"],
+                    ["requirements.txt", "4 min", "4 min"],
+                ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,1": "is-out", "1,2": "is-done", "2,1": "is-act", "2,2": "is-act" }),
+                note: "Side by side. Source code changes many times a day; the dependency list changes perhaps once a week. The new order makes the frequent case fast and leaves the rare case exactly as it was.",
+            });
+            f.push({
                 stage: panesHTML([
                     { title: "Order layers by rate of change", items: [{ text: "1. base image (monthly)", cls: "is-done" }, { text: "2. system packages (monthly)", cls: "is-done" }, { text: "3. dependency manifest (weekly)", cls: "is-cmp" }, { text: "4. install dependencies (weekly)", cls: "is-cmp" }, { text: "5. application source (hourly)", cls: "is-act" }] },
                     { title: "Also worth doing", items: [{ text: "multi-stage: build fat, ship thin", cls: "is-done" }, { text: ".dockerignore excludes .git, node_modules", cls: "is-done" }, { text: "one RUN for apt-get update && install", cls: "is-done" }, { text: "pin the base image by digest", cls: "is-done" }] },
                 ]),
-                note: "<b>The conclusion — the rule that generalises.</b> A Dockerfile is a cache key expressed as a list. Put what changes least at the top and what changes most at the bottom, because <em>invalidating a layer invalidates everything below it</em>. That one sentence explains almost every Dockerfile optimisation you will ever read.",
+                note: "<b>Conclusion.</b> A Dockerfile is a cache key expressed as a list. Put what changes least at the top and what changes most at the bottom, because <em>invalidating a layer invalidates everything below it</em>. That one sentence explains almost every Dockerfile optimisation you will ever read.",
             });
             return f;
         }
@@ -1023,6 +1169,10 @@ VIZ["image-layers"] = {
             note: "An image is a stack of read-only layers, each one the filesystem diff produced by a single instruction. The container adds a thin writable layer on top at run time. Each layer's cache key is the instruction text plus the digest of everything beneath it.",
         });
         f.push({
+            stage: codeHTML(BAD, { 0: "is-act", 1: "is-act", 2: "is-act", 3: "is-act", 4: "is-act" }),
+            note: "<b>The first build.</b> Nothing is cached, so every line runs. Almost all of the four minutes is line 4: <code>pip install</code> downloads and builds 312 MB of packages. Each finished line is saved as a layer together with its cache key.",
+        });
+        f.push({
             stage: codeHTML(BAD, { 0: "is-done", 1: "is-done" }),
             note: "You fix a typo in <code>app.py</code> and rebuild. The base image and <code>WORKDIR</code> are untouched: two cache hits, instant.",
         });
@@ -1035,8 +1185,15 @@ VIZ["image-layers"] = {
             note: "And because layers are a chain, <b>everything below an invalidated layer is invalidated too</b>. <code>pip install</code> re-runs: the network is hit, wheels are rebuilt, 312 MB is regenerated — all because a comment changed in a Python file.",
         });
         f.push({
+            stage: panesHTML([
+                { title: "Pushed to the registry again", items: [{ text: "COPY . . — 8 MB, new", cls: "is-out" }, { text: "RUN pip install — 312 MB, new", cls: "is-out" }] },
+                { title: "Already there, skipped", items: [{ text: "FROM python:3.14-slim — 130 MB", cls: "is-done" }] },
+            ]),
+            note: "The cost does not end with the build. A rebuilt layer is a <em>new</em> layer, so <code>docker push</code> uploads 320 MB again, and every server that deploys the image downloads 320 MB again &mdash; for a one-line change.",
+        });
+        f.push({
             stage: codeHTML(BAD, { 0: "is-done", 1: "is-done", 2: "is-out", 3: "is-out", 4: "is-out" }),
-            note: "<b>The conclusion.</b> Four minutes, on every commit, on every CI run, for every developer. Multiply by a team and this single line ordering is one of the largest, cheapest wins available in most pipelines. Switch the picker to see the fix.",
+            note: "<b>Conclusion.</b> Four minutes, on every commit, on every CI run, for every developer. Multiply by a team and this single line ordering is one of the largest, cheapest wins available in most pipelines. Switch the picker to see the fix.",
         });
         return f;
     },
@@ -1064,9 +1221,23 @@ VIZ["container-isolation"] = {
         });
         f.push({
             stage: panesHTML([
+                { title: "Host — ls /", items: [{ text: "bin  etc  home  usr  var" }, { text: "/home/dev/projects" }, { text: "/var/lib/docker  (image layers)" }] },
+                { title: "Container — ls /", items: [{ text: "app  bin  etc  usr  var", cls: "is-done" }, { text: "/app/app.py", cls: "is-done" }, { text: "/home/dev — does not exist", cls: "is-out" }] },
+            ]),
+            note: "<b>The mount namespace.</b> The process gets its own root folder <code>/</code>, and that root is the unpacked image. It sees <code>/app/app.py</code> from the image and nothing of the host's <code>/home</code>. This is why the image must contain every file the program needs.",
+        });
+        f.push({
+            stage: panesHTML([
                 { title: "Namespaces — what it can see", items: [{ text: "pid — only its own processes", cls: "is-done" }, { text: "mnt — its own filesystem tree", cls: "is-done" }, { text: "net — its own interfaces and ports", cls: "is-done" }, { text: "uts — its own hostname", cls: "is-done" }, { text: "ipc — its own shared memory", cls: "is-done" }, { text: "user — its own uid mapping", cls: "is-done" }] },
             ]),
             note: "There are several namespaces and each one virtualises a different global resource. The <code>net</code> namespace is the one that explains ports: a container listening on <code>:5000</code> is not on the host's <code>:5000</code> at all, which is why <code>-p 8080:5000</code> has to exist.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "Host — listening ports", items: [{ text: ":22    sshd" }, { text: ":5432  postgres" }, { text: ":5000  nobody: connection refused", cls: "is-out" }] },
+                { title: "Container — listening ports", items: [{ text: ":5000  python app.py", cls: "is-act" }, { text: "its own address: 172.17.0.2", cls: "is-done" }] },
+            ]),
+            note: "<b>The net namespace in action.</b> The app listens on <code>:5000</code>, but inside its own network stack. On the host, <code>curl localhost:5000</code> is refused, because the host's port 5000 is a different port in a different namespace. Publishing with <code>-p</code> is what connects the two.",
         });
         f.push({
             stage: panesHTML([
@@ -1074,6 +1245,13 @@ VIZ["container-isolation"] = {
                 { title: "Enforcement", items: [{ text: "CPU over limit → throttled", cls: "is-cmp" }, { text: "memory over limit → OOM-killed", cls: "is-out" }] },
             ]),
             note: "<b>cgroups</b> are the second half. Namespaces limit what a process can <em>see</em>; cgroups limit what it can <em>consume</em>. Note the asymmetry that bites people: exceeding the CPU limit slows you down, exceeding the memory limit kills you — instantly, with exit code 137 and no stack trace.",
+        });
+        f.push({
+            stage: stackHTML(
+                barsHTML([180, 290, 410, 505, 512], { 0: "is-done", 1: "is-done", 2: "is-act", 3: "is-act", 4: "is-out" }),
+                dataGridHTML([["memory used, MiB", "limit: memory.max = 512", "above the limit: killed, exit 137"]], { "0,0": "is-head", "0,1": "is-cmp", "0,2": "is-out" }),
+            ),
+            note: "<b>A limit in action.</b> The app leaks memory: <code>180</code>, <code>290</code>, <code>410</code>, <code>505</code> MiB. Nothing happens and nobody is warned. When it needs more than <code>512 MiB</code> the kernel kills the process at once: exit code <code>137</code>, and no last log line from your code.",
         });
         f.push({
             stage: panesHTML([
@@ -1087,7 +1265,7 @@ VIZ["container-isolation"] = {
                 { title: "Image — build time, immutable", items: [{ text: "read-only layers", cls: "is-done" }, { text: "identified by digest", cls: "is-done" }, { text: "shared between containers", cls: "is-done" }] },
                 { title: "Container — run time, disposable", items: [{ text: "one writable layer", cls: "is-act" }, { text: "namespaces + cgroups", cls: "is-act" }, { text: "dies with its process", cls: "is-act" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Image is to container as class is to object, and the writable layer is where the confusion lives: anything written there disappears when the container is replaced. Data you intend to keep goes in a <b>volume</b>; everything else should be treated as gone at every deploy. Containers make you honest about state.",
+            note: "<b>Conclusion.</b> Image is to container as class is to object, and the writable layer is where the confusion lives: anything written there disappears when the container is replaced. Data you intend to keep goes in a <b>volume</b>; everything else should be treated as gone at every deploy. Containers make you honest about state.",
         });
         return f;
     },
@@ -1170,7 +1348,7 @@ VIZ["k8s-reconcile"] = {
                 { title: "You declare", items: [{ text: "Deployment: 3 × api:v1.9.0", cls: "is-cmp" }, { text: "Service: route to app=api", cls: "is-cmp" }, { text: "HPA: 3–20 pods at 70% CPU", cls: "is-cmp" }, { text: "Ingress: /api → svc api", cls: "is-cmp" }] },
                 { title: "A controller reconciles it", items: [{ text: "ReplicaSet controller", cls: "is-act" }, { text: "endpoints controller", cls: "is-act" }, { text: "HPA controller", cls: "is-act" }, { text: "ingress controller", cls: "is-act" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Every Kubernetes object works this way, including ones you write yourself with an operator. Learn the loop once and the API stops being a hundred unrelated resources — it becomes one pattern with a hundred instances. It also tells you how to debug: compare <code>spec</code> (desired) with <code>status</code> (actual), and read the events in between.",
+            note: "<b>Conclusion.</b> Every Kubernetes object works this way, including ones you write yourself with an operator. Learn the loop once and the API stops being a hundred unrelated resources — it becomes one pattern with a hundred instances. It also tells you how to debug: compare <code>spec</code> (desired) with <code>status</code> (actual), and read the events in between.",
         });
         return f;
     },
@@ -2250,6 +2428,22 @@ VIZ["multi-stage"] = {
     title: "Build fat, ship thin",
     legend: [["lg-act", "build only"], ["lg-done", "shipped"], ["lg-out", "removed"], ["lg-idle", "not yet"]],
     build() {
+        const TWO = [
+            "FROM node:26 AS build",
+            "WORKDIR /app",
+            "COPY package*.json ./",
+            "RUN npm ci",
+            "COPY . .",
+            "RUN npm run build",
+            "",
+            "FROM node:26-alpine AS runtime",
+            "WORKDIR /app",
+            "COPY package*.json ./",
+            "RUN npm ci --omit=dev",
+            "COPY --from=build /app/dist ./dist",
+            "USER node",
+            "CMD [\"node\", \"dist/server.js\"]",
+        ];
         const f = [];
         f.push({
             stage: codeHTML([
@@ -2270,23 +2464,20 @@ VIZ["multi-stage"] = {
             note: "About five megabytes that the application needs, inside 1.85 gigabytes of image (measured for a small Express service). Everything marked in red runs in production and is never used there &mdash; it is slow to pull, and every package in it is a line in your vulnerability report.",
         });
         f.push({
-            stage: codeHTML([
-                "FROM node:26 AS build",
-                "WORKDIR /app",
-                "COPY package*.json ./",
-                "RUN npm ci",
-                "COPY . .",
-                "RUN npm run build",
-                "",
-                "FROM node:26-alpine AS runtime",
-                "WORKDIR /app",
-                "COPY package*.json ./",
-                "RUN npm ci --omit=dev",
-                "COPY --from=build /app/dist ./dist",
-                "USER node",
-                "CMD [\"node\", \"dist/server.js\"]",
-            ], { 0: "is-act", 7: "is-done" }),
+            stage: codeHTML(TWO, { 0: "is-act", 7: "is-done" }),
             note: "<b>Two stages in one file.</b> The <code>build</code> stage compiles; the <code>runtime</code> stage starts from a clean base and copies <em>only</em> the output across with <code>COPY --from=build</code>. Everything else in the build stage is discarded.",
+        });
+        f.push({
+            stage: codeHTML(TWO, { 0: "is-act", 1: "is-act", 2: "is-act", 3: "is-act", 4: "is-act", 5: "is-act" }),
+            note: "<b>Stage 1 runs.</b> Exactly like the single-stage build: the full <code>node:26</code> image, all devDependencies, then the compile. At the end <code>/app/dist</code> exists &mdash; inside the build stage, next to 1.8 GB of tools.",
+        });
+        f.push({
+            stage: codeHTML(TWO, { 7: "is-act", 8: "is-act", 9: "is-act", 10: "is-act" }),
+            note: "<b>A second <code>FROM</code> starts from zero.</b> The runtime stage is a fresh <code>node:26-alpine</code> filesystem. Nothing from stage 1 is in it: no compiler, no source, and no <code>dist/</code> yet. <code>npm ci --omit=dev</code> installs only the 5 MB of production dependencies.",
+        });
+        f.push({
+            stage: codeHTML(TWO, { 5: "is-cmp", 7: "is-done", 8: "is-done", 9: "is-done", 10: "is-done", 11: "is-act" }),
+            note: "<b>The one bridge between the stages.</b> <code>COPY --from=build /app/dist ./dist</code> reaches back into stage 1 and takes a single folder: the 0.1 MB of compiled JavaScript that line 6 produced. Nothing else can cross.",
         });
         f.push({
             stage: panesHTML([
@@ -2297,10 +2488,17 @@ VIZ["multi-stage"] = {
         });
         f.push({
             stage: panesHTML([
+                { title: "Token as ARG — stays visible", items: [{ text: "ARG NPM_TOKEN", cls: "is-out" }, { text: "RUN npm ci", cls: "is-cmp" }, { text: "docker history: NPM_TOKEN=… in clear text", cls: "is-out" }] },
+                { title: "Token as secret mount — no trace", items: [{ text: "RUN --mount=type=secret,id=npmrc npm ci", cls: "is-done" }, { text: "the file exists only during this RUN", cls: "is-done" }, { text: "docker history: no token", cls: "is-done" }] },
+            ]),
+            note: "<b>Build secrets follow the same idea.</b> A token for a private registry is needed only while <code>npm ci</code> runs. As an <code>ARG</code> it is written into the image history, readable by everyone who can pull the image. As a BuildKit secret mount it is a file that exists during one <code>RUN</code> step and is never stored in a layer.",
+        });
+        f.push({
+            stage: panesHTML([
                 { title: "The security half, often missed", items: [{ text: "no compiler in production", cls: "is-done" }, { text: "no npm, no package manager", cls: "is-done" }, { text: "no source, no .git", cls: "is-done" }, { text: "build-time files stay in the build stage", cls: "is-done" }] },
                 { title: "Runtime bases, size on disk", items: [{ text: "node:26 — 1.8 GB", cls: "is-out" }, { text: "node:26-slim — 360 MB", cls: "is-cmp" }, { text: "node:26-alpine — 253 MB", cls: "is-act" }, { text: "distroless Node — 248 MB, no shell", cls: "is-done" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Multi-stage is not only an optimisation &mdash; it is the cleanest way to guarantee that build-time material never reaches production. Note the trade at the bottom: distroless has the fewest foreign packages, and it has no shell, so <code>docker exec &hellip; sh</code> stops working. In Kubernetes, <code>kubectl debug</code> gives you a shell next to it.",
+            note: "<b>Conclusion.</b> Multi-stage is not only an optimisation &mdash; it is the cleanest way to guarantee that build-time material never reaches production. Note the trade at the bottom: distroless has the fewest foreign packages, and it has no shell, so <code>docker exec &hellip; sh</code> stops working. In Kubernetes, <code>kubectl debug</code> gives you a shell next to it.",
         });
         return f;
     },
@@ -2314,30 +2512,46 @@ VIZ["port-mapping"] = {
     build() {
         const W = 720;
         const H = 260;
-        const draw = (arrow, states, caption) => {
+        const draw = (arrow, states, caption, labels = {}) => {
             const S = (k) => states[k] || "n-idle";
             let s = bandHTML(20, 20, 680, 210, "host machine");
             s += boxHTML(50, 100, 130, 46, "browser", S("client"));
-            s += boxHTML(240, 100, 150, 46, "host :8080", S("host"), "published port");
+            s += boxHTML(240, 100, 150, 46, labels.host || "host :8080", S("host"), labels.hostSub || "published port");
             s += bandHTML(430, 60, 250, 140, "container — its own net namespace");
-            s += boxHTML(460, 100, 190, 46, "app :5000", S("app"));
+            s += boxHTML(460, 100, 190, 46, labels.app || "app :5000", S("app"), labels.appSub || "");
             s += arrowHTML(185, 122, 234, 122, arrow >= 1 ? "e-act" : "e-idle");
-            s += arrowHTML(395, 122, 454, 122, arrow >= 2 ? "e-act" : "e-idle", "NAT");
+            s += arrowHTML(395, 122, 454, 122, arrow >= 2 ? "e-act" : "e-idle", arrow >= 0 && !labels.noNat ? "NAT" : "");
             if (caption) s += capHTML(W / 2, 246, caption);
             return svgHTML(W, H, s);
         };
         const f = [];
         f.push({
-            stage: draw(0, { app: "n-done" }, "docker run myapp   — no -p flag"),
+            stage: draw(0, { app: "n-done" }, "docker run myapp   — no -p flag", { host: "host :5000", hostSub: "nothing listens here", noNat: true }),
             note: "Your application is listening on port 5000 <em>inside its own network namespace</em>. That namespace has its own interfaces and its own port space, entirely separate from the host's.",
         });
         f.push({
-            stage: draw(1, { client: "n-act", host: "n-out", app: "n-done" }, "connection refused"),
+            stage: draw(1, { client: "n-act", host: "n-out", app: "n-done" }, "curl localhost:5000 → connection refused", { host: "host :5000", hostSub: "nothing listens here", noNat: true }),
             note: "<b>So <code>localhost:5000</code> on your machine finds nothing.</b> The port is genuinely in use &mdash; just not on the host. This is the single most common first-day Docker confusion, and it is a namespace boundary, not a bug.",
         });
         f.push({
-            stage: draw(2, { client: "n-done", host: "n-done", app: "n-act" }, "docker run -p 8080:5000 myapp"),
-            note: "<code>-p 8080:5000</code> publishes the port: the runtime adds a NAT rule forwarding the <b>host's</b> 8080 to the <b>container's</b> 5000. Read it left to right as <em>outside:inside</em> &mdash; getting the order backwards is the second most common confusion.",
+            stage: draw(0, { host: "n-cmp", app: "n-done" }, "docker run -p 8080:5000 myapp"),
+            note: "<code>-p 8080:5000</code> publishes the port: Docker now listens on the <b>host's</b> port 8080 and adds a NAT rule that forwards to the <b>container's</b> port 5000. Read it left to right as <em>outside:inside</em> &mdash; getting the order backwards is the second most common confusion.",
+        });
+        f.push({
+            stage: draw(1, { client: "n-act", host: "n-act", app: "n-done" }, "GET http://localhost:8080/"),
+            note: "The browser asks for <code>localhost:8080</code>. This time something is listening on the host: the published port accepts the connection.",
+        });
+        f.push({
+            stage: draw(2, { client: "n-done", host: "n-done", app: "n-act" }, "forwarded to 172.17.0.2:5000 — 200 OK", { appSub: "eth0 172.17.0.2" }),
+            note: "The NAT rule rewrites the destination to the container's own address, <code>172.17.0.2:5000</code>, and the packet enters the container through its network interface <code>eth0</code>. The app answers, and the reply takes the same path back.",
+        });
+        f.push({
+            stage: draw(2, { client: "n-done", host: "n-done", app: "n-out" }, "forwarded to 172.17.0.2:5000 — connection reset", { app: "app 127.0.0.1:5000", appSub: "listens on loopback only" }),
+            note: "<b>The trap that remains.</b> Many dev servers listen on <code>127.0.0.1</code> by default. Inside a container that is the container's <em>own</em> loopback. The forwarded request arrives on <code>eth0</code>, where nobody listens: connection reset, although the port is published and the app is running.",
+        });
+        f.push({
+            stage: draw(2, { client: "n-done", host: "n-done", app: "n-done" }, "the same request — 200 OK", { app: "app 0.0.0.0:5000", appSub: "listens on every interface" }),
+            note: "The fix is in the app, not in Docker: bind to <code>0.0.0.0</code>, which means every interface of the container, <code>eth0</code> included. The same request now gets its answer.",
         });
         f.push({
             stage: panesHTML([
@@ -2351,7 +2565,7 @@ VIZ["port-mapping"] = {
                 { title: "Two containers, same network", items: [{ text: "api  → http://db:5432", cls: "is-done" }, { text: "resolved by the embedded DNS", cls: "is-done" }, { text: "no -p flag needed at all", cls: "is-done" }] },
                 { title: "Default bridge — avoid", items: [{ text: "no DNS between containers", cls: "is-out" }, { text: "IPs only, and they change", cls: "is-out" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Publishing ports is only for traffic entering from <em>outside</em>. Containers on the same user-defined network reach each other by name on the real port, with nothing published &mdash; which is why a Compose file exposes one port for the browser and none for the database.",
+            note: "<b>Conclusion.</b> Publishing ports is only for traffic entering from <em>outside</em>. Containers on the same user-defined network reach each other by name on the real port, with nothing published &mdash; which is why a Compose file exposes one port for the browser and none for the database.",
         });
         return f;
     },
@@ -2372,48 +2586,101 @@ VIZ["volumes"] = {
         if (option === "bind") {
             f.push({
                 stage: panesHTML([
-                    { title: "Host  ./src", items: [{ text: "app.py", cls: "is-done" }, { text: "routes.py", cls: "is-done" }] },
-                    { title: "Container  /app", items: [{ text: "app.py", cls: "is-act" }, { text: "routes.py", cls: "is-act" }] },
+                    { title: "Host  ./  (your project)", items: [{ text: "server.js", cls: "is-done" }, { text: "routes.js", cls: "is-done" }] },
+                    { title: "Container  /app", items: [{ text: "server.js", cls: "is-act" }, { text: "routes.js", cls: "is-act" }] },
                 ]),
-                note: "<code>-v ./src:/app</code> mounts a host directory straight into the container. The same files, one copy, visible from both sides &mdash; which is what makes edit-and-reload development work inside a container.",
+                note: "<code>-v .:/app</code> mounts your project folder straight into the container. It is not a copy: both sides look at the same files on the host's disk &mdash; which is what makes edit-and-reload development work inside a container.",
             });
             f.push({
                 stage: panesHTML([
-                    { title: "Host  ./src", items: [{ text: "app.py  (edited)", cls: "is-act" }, { text: "routes.py", cls: "is-done" }] },
-                    { title: "Container  /app", items: [{ text: "app.py  (edited)", cls: "is-act" }, { text: "routes.py", cls: "is-done" }] },
+                    { title: "Host  ./  (your project)", items: [{ text: "server.js  (edited)", cls: "is-act" }, { text: "routes.js", cls: "is-done" }] },
+                    { title: "Container  /app", items: [{ text: "server.js  (edited)", cls: "is-act" }, { text: "routes.js", cls: "is-done" }] },
                 ]),
                 note: "You edit on the host; the running process sees it immediately. No rebuild, no restart if your framework reloads. This is the main reason to use Compose in development.",
             });
             f.push({
                 stage: panesHTML([
-                    { title: "The trap", items: [{ text: "host node_modules — macOS build", cls: "is-out" }, { text: "mounted over the image's Linux build", cls: "is-out" }, { text: "native modules fail at import", cls: "is-out" }] },
-                    { title: "The fix", items: [{ text: "-v ./src:/app", cls: "is-done" }, { text: "-v /app/node_modules", cls: "is-done" }, { text: "an anonymous volume masks the host dir", cls: "is-done" }] },
+                    { title: "Host  ./  (your project)", items: [{ text: "server.js", cls: "is-done" }, { text: "routes.js", cls: "is-done" }, { text: "uploads/a.png  appears, owner root", cls: "is-cmp" }] },
+                    { title: "Container  /app", items: [{ text: "server.js", cls: "is-done" }, { text: "routes.js", cls: "is-done" }, { text: "uploads/a.png  written by the app", cls: "is-act" }] },
                 ]),
-                note: "<b>A bind mount hides whatever was at that path in the image.</b> Mounting your project over <code>/app</code> also replaces the dependencies installed during the build with the ones on your laptop &mdash; compiled for the wrong platform. Mask the dependency directory with an anonymous volume.",
+                note: "<b>It works in both directions.</b> The app saves <code>uploads/a.png</code> and the file appears in your project folder. On Linux it belongs to <code>root</code>, because the container process ran as root. A bind mount gives the container real write access to your disk.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "What the image has at /app", items: [{ text: "server.js", cls: "is-ghost" }, { text: "routes.js", cls: "is-ghost" }, { text: "node_modules  (built for Linux): hidden", cls: "is-out" }] },
+                    { title: "What the mount puts there", items: [{ text: "server.js", cls: "is-done" }, { text: "routes.js", cls: "is-done" }, { text: "node_modules  (built for macOS)", cls: "is-act" }] },
+                ]),
+                note: "<b>A bind mount hides whatever the image had at that path.</b> The image installed its dependencies into <code>/app/node_modules</code> during the build, compiled for Linux. The mount lays your project folder over <code>/app</code>, and with it the <code>node_modules</code> from your laptop.",
+            });
+            f.push({
+                stage: codeHTML([
+                    "$ docker run --name api -v .:/app myapp",
+                    "Error: /app/node_modules/bcrypt/lib/binding/bcrypt_lib.node:",
+                    "       invalid ELF header",
+                    "$ docker ps -a --format '{{.Names}}  {{.Status}}'",
+                    "api  Exited (1) 3 seconds ago",
+                ], { 1: "is-out", 2: "is-out", 4: "is-out" }),
+                note: "The app crashes at its first native module: a file compiled for macOS cannot be loaded by a Linux process. Packages written in pure JavaScript would have worked, which is why this bug shows up with some dependencies and not with others.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "The fix: two mounts", items: [{ text: "-v .:/app", cls: "is-done" }, { text: "-v /app/node_modules", cls: "is-act" }] },
+                    { title: "What the container sees now", items: [{ text: "server.js, routes.js  from the host", cls: "is-done" }, { text: "node_modules  from the image, Linux", cls: "is-done" }] },
+                ]),
+                note: "<b>Mask the dependency folder.</b> A second, anonymous volume at <code>/app/node_modules</code> sits on top of the bind mount. Docker fills it from the image on first use, so the container sees your live source code together with the image's own Linux dependencies.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "Your laptop", items: [{ text: "docker run -v .:/app myapp", cls: "is-act" }, { text: "/app = your project folder", cls: "is-done" }] },
+                    { title: "A server", items: [{ text: "docker run myapp", cls: "is-act" }, { text: "/app = what COPY put into the image", cls: "is-done" }, { text: "there is no project folder to mount", cls: "is-out" }] },
+                ]),
+                note: "<b>On a server there is nothing to mount.</b> The image must run on its own, with the code that <code>COPY</code> put into it. If the app only works with the bind mount, the image is broken, and you find out at the first deploy.",
             });
             f.push({
                 stage: panesHTML([
                     { title: "Bind mounts are for", items: [{ text: "source code in development", cls: "is-done" }, { text: "a config file you edit", cls: "is-done" }] },
                     { title: "Not for", items: [{ text: "production data", cls: "is-out" }, { text: "anything on a remote host", cls: "is-out" }, { text: "database files (slow on macOS)", cls: "is-out" }] },
                 ]),
-                note: "<b>The conclusion.</b> Bind mounts are a development convenience tied to one machine's filesystem layout. Production containers should have nothing bind-mounted, which is also why the image must be able to run without one.",
+                note: "<b>Conclusion.</b> Bind mounts are a development convenience tied to one machine's filesystem layout. Production containers should have nothing bind-mounted, which is also why the image must be able to run without one.",
             });
             return f;
         }
         if (option === "named") {
             f.push({
                 stage: panesHTML([
+                    { title: "Container", items: [], empty: "not started yet" },
+                    { title: "Volume  pgdata (managed by Docker)", items: [], empty: "created, still empty" },
+                ]),
+                note: "<code>docker volume create pgdata</code>, or a <code>volumes:</code> entry in Compose, creates a <b>named volume</b>: a folder that Docker manages under <code>/var/lib/docker/volumes/</code>. It exists on its own, before and after any container.",
+            });
+            f.push({
+                stage: panesHTML([
                     { title: "Container  /var/lib/postgresql", items: [{ text: "base/", cls: "is-act" }, { text: "pg_wal/", cls: "is-act" }] },
                     { title: "Volume  pgdata (managed by Docker)", items: [{ text: "base/", cls: "is-done" }, { text: "pg_wal/", cls: "is-done" }] },
                 ]),
-                note: "<code>-v pgdata:/var/lib/postgresql</code> mounts a volume that Docker manages. The path inside the container is normal; the bytes live outside the container's lifecycle.",
+                note: "<code>-v pgdata:/var/lib/postgresql</code> mounts the volume into the container. On its first start Postgres creates its data directory there. The path inside the container is normal; the bytes live outside the container's lifecycle.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "Container  /var/lib/postgresql", items: [{ text: "base/  10 000 rows", cls: "is-act" }, { text: "pg_wal/", cls: "is-act" }] },
+                    { title: "Volume  pgdata (managed by Docker)", items: [{ text: "base/  10 000 rows", cls: "is-done" }, { text: "pg_wal/", cls: "is-done" }] },
+                    { title: "Container writable layer", items: [], empty: "no database files" },
+                ]),
+                note: "The app inserts <code>10 000</code> rows. Postgres writes them to <code>/var/lib/postgresql</code>, an ordinary path from its point of view. Every byte lands in the volume; the container's own writable layer stays empty.",
             });
             f.push({
                 stage: panesHTML([
                     { title: "docker rm the container", items: [], empty: "container gone" },
-                    { title: "Volume  pgdata", items: [{ text: "base/", cls: "is-done" }, { text: "pg_wal/", cls: "is-done" }] },
+                    { title: "Volume  pgdata", items: [{ text: "base/  10 000 rows", cls: "is-done" }, { text: "pg_wal/", cls: "is-done" }] },
                 ]),
-                note: "Delete the container, upgrade the image, recreate it &mdash; the volume is untouched and the new container picks up the same data. <b>This is the only correct way to hold state in a container.</b>",
+                note: "Delete the container. Its writable layer goes with it, and nothing of value was in there. The volume is untouched. <b>This is the only correct way to hold state in a container.</b>",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "New container, newer image", items: [{ text: "base/  10 000 rows", cls: "is-act" }, { text: "pg_wal/", cls: "is-act" }] },
+                    { title: "Volume  pgdata", items: [{ text: "base/  10 000 rows", cls: "is-done" }, { text: "pg_wal/", cls: "is-done" }] },
+                ]),
+                note: "Start a new container from an updated image with the same <code>-v pgdata:/var/lib/postgresql</code>. Postgres finds an existing data directory, skips the initialisation and serves all <code>10 000</code> rows. The container was replaced; the data never moved.",
             });
             f.push({
                 stage: panesHTML([
@@ -2424,9 +2691,16 @@ VIZ["volumes"] = {
             });
             f.push({
                 stage: panesHTML([
+                    { title: "A named volume survives", items: [{ text: "docker rm", cls: "is-done" }, { text: "an image upgrade", cls: "is-done" }, { text: "docker compose down", cls: "is-done" }, { text: "a reboot of the host", cls: "is-done" }] },
+                    { title: "It does not survive", items: [{ text: "docker compose down -v", cls: "is-out" }, { text: "docker volume rm pgdata", cls: "is-out" }, { text: "a dead disk: it lives on one host", cls: "is-out" }] },
+                ]),
+                note: "<b>A volume is not a backup.</b> It is one folder on one disk of one machine. Back it up like any other data, for example with <code>pg_dump</code>, or by archiving the volume from a small helper container.",
+            });
+            f.push({
+                stage: panesHTML([
                     { title: "Named volume", items: [{ text: "Docker manages the location", cls: "is-done" }, { text: "survives container replacement", cls: "is-done" }, { text: "fast on every platform", cls: "is-done" }, { text: "backed up with docker run --rm -v", cls: "is-cmp" }] },
                 ]),
-                note: "<b>The conclusion.</b> Named volumes are the default for anything stateful in local development. In production the equivalent is a managed database or a persistent volume claim &mdash; but the mental model is identical: the data outlives the container by design.",
+                note: "<b>Conclusion.</b> Named volumes are the default for anything stateful in local development. In production the equivalent is a managed database or a persistent volume claim &mdash; but the mental model is identical: the data outlives the container by design.",
             });
             return f;
         }
@@ -2437,17 +2711,53 @@ VIZ["volumes"] = {
             note: "No volume. An app with a SQLite file writes into the container's own writable layer, and everything works perfectly &mdash; for as long as this exact container exists.",
         });
         f.push({
+            stage: codeHTML([
+                "$ docker diff shop",
+                "C /app",
+                "A /app/data",
+                "A /app/data/shop.db",
+            ], { 2: "is-act", 3: "is-act" }),
+            note: "<code>docker diff</code> lists what a container has changed compared with its image: <code>A</code> means added, <code>C</code> means changed. The database file is not in the image and not on your disk as a normal file. It exists only in the writable layer of the container named <code>shop</code>.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "docker stop shop, then docker start shop", items: [{ text: "the same container", cls: "is-done" }, { text: "the same writable layer", cls: "is-done" }, { text: "10 000 rows still there", cls: "is-done" }] },
+            ]),
+            note: "<b>Why nobody notices at first.</b> Stopping and starting keeps the container, and with it the writable layer. The data survives every restart and even a reboot of your laptop, so it looks perfectly safe.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "Old container  shop", items: [{ text: "/app/data/shop.db", cls: "is-cmp" }, { text: "10 000 rows", cls: "is-cmp" }] },
+                { title: "docker compose up --build", items: [{ text: "new image built", cls: "is-act" }, { text: "the old container must be replaced", cls: "is-out" }] },
+            ]),
+            note: "Then you change one line of code and run <code>docker compose up --build</code>. A container is created from one image and cannot switch to another. A new image therefore means a new container.",
+        });
+        f.push({
             stage: panesHTML([
                 { title: "docker compose up --build", items: [{ text: "new image", cls: "is-done" }, { text: "new container", cls: "is-done" }, { text: "new empty writable layer", cls: "is-act" }] },
-                { title: "Old container", items: [{ text: "10 000 rows", cls: "is-out" }] },
+                { title: "Old container", items: [{ text: "removed, with its 10 000 rows", cls: "is-out" }] },
             ]),
-            note: "<b>Then you rebuild.</b> A new container means a new writable layer, and the old one is removed with the rows in it. Nothing failed and nothing warned you &mdash; a container was replaced, which is the normal thing for containers to do.",
+            note: "<b>The old container is removed, and the rows go with it.</b> Nothing failed and nothing warned you &mdash; a container was replaced, which is the normal thing for containers to do.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "New container writable layer", items: [{ text: "/app/data/shop.db  created again", cls: "is-act" }, { text: "0 rows", cls: "is-out" }] },
+                { title: "What the app does", items: [{ text: "finds no database file", cls: "is-cmp" }, { text: "runs every migration again", cls: "is-cmp" }, { text: "starts with empty tables", cls: "is-cmp" }] },
+            ]),
+            note: "The new container starts, finds no database file and creates a fresh one with <code>0</code> rows. No error is logged anywhere: from the app's point of view this is simply a first start.",
         });
         f.push({
             stage: panesHTML([
                 { title: "Symptoms you will recognise", items: [{ text: "\"my local data keeps disappearing\"", cls: "is-out" }, { text: "\"it works until I rebuild\"", cls: "is-out" }, { text: "\"the migration re-runs every time\"", cls: "is-out" }] },
             ]),
-            note: "<b>The conclusion.</b> All three have the same cause: state in the writable layer. Switch the picker to see the fix &mdash; and note that this is not only a local inconvenience, it is exactly what happens to a production container on every deploy.",
+            note: "<b>Three complaints, one cause:</b> state in the writable layer. And this is not only a local inconvenience &mdash; it is exactly what happens to a production container on every deploy.",
+        });
+        f.push({
+            stage: panesHTML([
+                { title: "Dies with the container", items: [{ text: "the writable layer", cls: "is-out" }, { text: "everything the app wrote into it", cls: "is-out" }] },
+                { title: "Outlives the container", items: [{ text: "a named volume", cls: "is-done" }, { text: "-v shopdata:/app/data", cls: "is-done" }] },
+            ]),
+            note: "<b>Conclusion.</b> The writable layer belongs to one container and is deleted with it, and replacing containers is routine: every rebuild and every deploy does it. Anything that must survive has to live outside, in a volume. Switch the picker to see the fix.",
         });
         return f;
     },
@@ -2468,19 +2778,43 @@ VIZ["compose-up"] = {
         const draw = (db, api, arrow, caption) => {
             let s = boxHTML(60, 70, 200, 50, "db  postgres:18", db.state, db.sub);
             s += boxHTML(420, 70, 200, 50, "api", api.state, api.sub);
-            s += arrowHTML(265, 95, 414, 95, arrow, "connect");
+            s += arrowHTML(414, 95, 268, 95, arrow, "connect");
             if (caption) s += capHTML(W / 2, 180, caption);
             return svgHTML(W, H, s);
         };
         const f = [];
         if (option === "healthcheck") {
             f.push({
-                stage: draw({ state: "n-act", sub: "starting" }, { state: "n-idle", sub: "waiting" }, "e-idle", "condition: service_healthy"),
+                stage: codeHTML([
+                    "services:",
+                    "  api:",
+                    "    depends_on:",
+                    "      db:",
+                    "        condition: service_healthy",
+                    "  db:",
+                    "    image: postgres:18-alpine",
+                    "    healthcheck:",
+                    "      test: [\"CMD-SHELL\", \"pg_isready -U app -d appdb\"]",
+                    "      interval: 3s",
+                    "      retries: 10",
+                ], { 4: "is-act", 7: "is-act", 8: "is-act", 9: "is-act", 10: "is-act" }),
                 note: "Same file with two additions: a <code>healthcheck</code> on the database and <code>condition: service_healthy</code> on the dependency. Compose now waits for a <em>signal from inside</em> the container.",
             });
             f.push({
-                stage: draw({ state: "n-act", sub: "pg_isready → not ready" }, { state: "n-idle", sub: "waiting" }, "e-idle", "probe every 2s"),
-                note: "The healthcheck runs <code>pg_isready</code> inside the database container on a short interval. Until it succeeds, the database is <em>starting</em>, not <em>healthy</em>, and the API is not launched at all.",
+                stage: draw({ state: "n-act", sub: "health: starting" }, { state: "n-idle", sub: "not created yet" }, "e-idle", "docker compose up"),
+                note: "<code>docker compose up</code>. The database container starts and its health status is <code>starting</code>. The API container is not even created: Compose holds it back until the database reports healthy.",
+            });
+            f.push({
+                stage: draw({ state: "n-act", sub: "pg_isready → no response" }, { state: "n-idle", sub: "waiting" }, "e-idle", "probe 1, after 3 s: not ready"),
+                note: "The healthcheck runs <code>pg_isready</code> inside the database container every 3 seconds. Postgres is still initialising, so the first probe fails. The database stays <em>starting</em>, not <em>healthy</em>, and the API is still not launched.",
+            });
+            f.push({
+                stage: timelineHTML(700, [
+                    { label: "db", marks: [{ at: 0, width: 0.5, label: "initdb, about 4 s", state: "n-act" }, { at: 0.5, width: 0.5, label: "accepting connections", state: "n-done" }] },
+                    { label: "probe", marks: [{ at: 0.375, label: "1", state: "n-out" }, { at: 0.75, label: "2", state: "n-done" }] },
+                    { label: "api", marks: [{ at: 0.76, width: 0.12, label: "boot", state: "n-act" }, { at: 0.885, width: 0.115, label: "ok", state: "n-done" }] },
+                ], [{ at: 0, label: "0 s" }, { at: 0.25, label: "2 s" }, { at: 0.5, label: "4 s" }, { at: 0.75, label: "6 s" }, { at: 1, label: "8 s" }]),
+                note: "The same start on a time axis. Probe <code>1</code> at 3 s fails, because Postgres needs about 4 s. Probe <code>2</code> at 6 s succeeds. Only then is the API created, so its first connection attempt cannot come too early.",
             });
             f.push({
                 stage: draw({ state: "n-done", sub: "pg_isready → accepting" }, { state: "n-act", sub: "starting" }, "e-idle", "healthy → dependents start"),
@@ -2491,11 +2825,15 @@ VIZ["compose-up"] = {
                 note: "It connects on the first attempt. <b>Note what this cost:</b> four lines of YAML, and it removes a class of \"it works on the second try\" that otherwise follows you into CI.",
             });
             f.push({
+                stage: draw({ state: "n-out", sub: "unhealthy after 10 probes" }, { state: "n-idle", sub: "never started" }, "e-idle", "dependency failed to start: container app-db-1 is unhealthy"),
+                note: "<b>The failure case is now readable.</b> If the database never becomes healthy, because it hangs during start-up or because the probe command is wrong, the probe fails <code>10</code> times. Compose then stops with a message that names the database, and the API is never started. You debug one container, not a chain of them.",
+            });
+            f.push({
                 stage: panesHTML([
                     { title: "Still do this as well", items: [{ text: "retry with backoff at start-up", cls: "is-done" }, { text: "fail readiness until connected", cls: "is-done" }, { text: "reconnect if the DB restarts", cls: "is-done" }] },
                     { title: "Because", items: [{ text: "orchestrators have no depends_on", cls: "is-out" }, { text: "dependencies restart mid-life", cls: "is-out" }, { text: "networks blip", cls: "is-out" }] },
                 ]),
-                note: "<b>The conclusion worth memorising.</b> Ordering start-up is a convenience; <em>tolerating an unavailable dependency</em> is a requirement. Kubernetes has no equivalent of <code>depends_on</code> at all, so an application that only works when started in the right order will not survive a real deployment.",
+                note: "<b>Conclusion.</b> Ordering start-up is a convenience; <em>tolerating an unavailable dependency</em> is a requirement. Kubernetes has no equivalent of <code>depends_on</code> at all, so an application that only works when started in the right order will not survive a real deployment.",
             });
             return f;
         }
@@ -2508,15 +2846,34 @@ VIZ["compose-up"] = {
             note: "<b>What it actually means is \"start it first\".</b> Compose creates the database container, and as soon as the <em>container</em> is running it starts the API &mdash; roughly a hundred milliseconds later.",
         });
         f.push({
+            stage: draw({ state: "n-act", sub: "initdb running, port 5432 closed" }, { state: "n-act", sub: "booting" }, "e-idle", "docker compose ps: db is \"running\""),
+            note: "<b>Running is not ready.</b> <code>docker compose ps</code> lists the database container as running, and that is true: the process exists. But Postgres is still creating its data directory and has not opened port <code>5432</code> yet.",
+        });
+        f.push({
             stage: draw({ state: "n-act", sub: "initdb, ~4 s to accept" }, { state: "n-out", sub: "ECONNREFUSED" }, "e-act"),
-            note: "But Postgres needs several seconds to initialise and open its socket. The API connects, is refused, and exits. <b>The container was running; the service was not ready</b> &mdash; and those are different things at every layer of this stack.",
+            note: "The API finishes booting and connects. Nobody listens on the port, so the connection is refused and the API exits. <b>The container was running; the service was not ready</b> &mdash; and those are different things at every layer of this stack.",
+        });
+        f.push({
+            stage: timelineHTML(700, [
+                { label: "db", marks: [{ at: 0, width: 0.8, label: "initdb: port closed for about 4 s", state: "n-act" }, { at: 0.8, width: 0.2, label: "ready", state: "n-done" }] },
+                { label: "api", marks: [{ at: 0.02, width: 0.1, label: "boot", state: "n-act" }, { at: 0.125, width: 0.3, label: "ECONNREFUSED, exit 1", state: "n-out" }] },
+            ], [{ at: 0, label: "0 s" }, { at: 0.2, label: "1 s" }, { at: 0.4, label: "2 s" }, { at: 0.6, label: "3 s" }, { at: 0.8, label: "4 s" }, { at: 1, label: "5 s" }], 0.125),
+            note: "The whole race on one time axis. The API needs about half a second to boot and then connects. Postgres needs about four seconds. The API asks three and a half seconds too early, gets <code>ECONNREFUSED</code> and exits with code <code>1</code>.",
+        });
+        f.push({
+            stage: draw({ state: "n-done", sub: "ready after 4 s" }, { state: "n-out", sub: "exited (1), nobody restarts it" }, "e-idle", "the database is fine, the stack is not"),
+            note: "Four seconds in, the database is ready and waits for clients. The API is gone. Compose does not start it again unless you set a <code>restart:</code> policy, so the stack stays half up.",
+        });
+        f.push({
+            stage: draw({ state: "n-done", sub: "data exists: ready in 0.3 s" }, { state: "n-done", sub: "connected" }, "e-done", "docker compose up, second try"),
+            note: "<b>Why it works on the second try.</b> The data directory already exists, so Postgres skips <code>initdb</code> and opens its port in a fraction of a second. This time the API is the slower one, and the connection succeeds. A fresh CI runner has no data directory, so there it fails every time.",
         });
         f.push({
             stage: panesHTML([
                 { title: "What you will see", items: [{ text: "api exited with code 1", cls: "is-out" }, { text: "works on the second up", cls: "is-out" }, { text: "flaky in CI, fine locally", cls: "is-out" }] },
-                { title: "Cause", items: [{ text: "\"running\" ≠ \"ready\"", cls: "is-act" }] },
+                { title: "Cause", items: [{ text: "\"running\" ≠ \"ready\"", cls: "is-act" }, { text: "depends_on orders the start only", cls: "is-act" }] },
             ]),
-            note: "<b>The conclusion.</b> The failure is timing-dependent, so it passes on a warm machine and fails on a cold CI runner &mdash; which is the most annoying kind of failure to diagnose. Switch the picker for the fix.",
+            note: "<b>Conclusion.</b> <code>depends_on: [db]</code> orders the <em>start</em> of containers; it knows nothing about the service inside. The failure depends on timing, so it passes on a warm machine and fails on a cold CI runner &mdash; the most annoying kind to diagnose. Switch the picker for the fix.",
         });
         return f;
     },
@@ -2534,14 +2891,16 @@ VIZ["signals-pid1"] = {
     build(option = "shell") {
         const W = 700;
         const H = 230;
+        /* The parent-to-child arrow runs down the left edge, clear of the labels under the boxes. */
         const draw = (sh, app, sig, caption) => {
-            let s = boxHTML(60, 60, 240, 50, "PID 1  /bin/sh -c", sh.state, sh.sub);
-            s += boxHTML(60, 140, 240, 50, "PID 7  python app.py", app.state, app.sub);
-            s += arrowHTML(180, 115, 180, 135, sh.state === "n-idle" ? "e-idle" : "e-done");
-            s += boxHTML(430, 95, 220, 50, sig.label, sig.state);
-            s += arrowHTML(425, 120, 310, 90, sig.arrow || "e-idle");
-            if (caption) s += capHTML(W / 2, 216, caption);
-            return svgHTML(W, H, s);
+            let s = boxHTML(60, 36, 240, 50, sh.label || "PID 1  /bin/sh -c", sh.state, sh.sub);
+            s += boxHTML(60, 144, 240, 50, app.label || "PID 7  python app.py", app.state, app.sub);
+            s += arrowHTML(84, 90, 84, 140, sh.state === "n-idle" ? "e-idle" : "e-done");
+            s += capHTML(94, 120, "child", "start");
+            s += boxHTML(430, 90, 220, 50, sig.label, sig.state);
+            s += arrowHTML(425, 108, 308, 66, sig.arrow || "e-idle");
+            if (caption) s += capHTML(W / 2, 244, caption);
+            return svgHTML(W, 258, s);
         };
         const f = [];
         if (option === "exec") {
@@ -2557,19 +2916,45 @@ VIZ["signals-pid1"] = {
                 note: "<b>Exec form.</b> <code>CMD [\"python\", \"app.py\"]</code> runs your process directly &mdash; no shell in between, so your application is PID 1.",
             });
             f.push({
-                stage: drawExec({ state: "n-act", sub: "SIGTERM received" }, { label: "SIGTERM", state: "n-act", arrow: "e-act" }, "handler runs"),
-                note: "<code>docker stop</code> sends <code>SIGTERM</code> and it arrives at your code. Your handler stops accepting new work, finishes in-flight requests and closes the database pool.",
+                stage: drawExec({ state: "n-out", sub: "no handler: signal dropped" }, { label: "SIGTERM", state: "n-act", arrow: "e-act" }, "exec form alone: still 10.2 s, then SIGKILL, exit 137"),
+                note: "<b>Exec form is only half the fix.</b> The signal now reaches your process. But your process is PID 1 and has no handler, and for PID 1 the kernel drops every signal without a handler. The measured result is the same as before: <code>10.2 s</code>, then <code>SIGKILL</code>, exit code <code>137</code>.",
             });
             f.push({
-                stage: drawExec({ state: "n-done", sub: "exit 0 after 1.2 s" }, { label: "clean exit", state: "n-done", arrow: "e-done" }),
-                note: "The process exits on its own in a second or so. No dropped requests, no ten-second wait, exit code 0 rather than 143 &mdash; and the same handler is what makes rolling deploys invisible to users later.",
+                stage: codeHTML([
+                    "import signal",
+                    "",
+                    "shutting_down = False",
+                    "",
+                    "def handle_sigterm(signum, frame):",
+                    "    global shutting_down",
+                    "    shutting_down = True      # the server loop stops taking new requests",
+                    "",
+                    "signal.signal(signal.SIGTERM, handle_sigterm)",
+                ], { 4: "is-cmp", 5: "is-cmp", 6: "is-cmp", 8: "is-act" }),
+                note: "<b>The second half: a handler in your code.</b> The last line registers it. From now on the kernel delivers <code>SIGTERM</code> to PID 1, because there is a handler to deliver it to. The handler itself only sets a flag; the server loop does the rest.",
+            });
+            f.push({
+                stage: drawExec({ state: "n-act", sub: "SIGTERM received" }, { label: "SIGTERM", state: "n-act", arrow: "e-act" }, "handler runs"),
+                note: "<code>docker stop</code> sends <code>SIGTERM</code> and it arrives at your code. The handler runs within milliseconds and marks the server as shutting down.",
+            });
+            f.push({
+                stage: drawExec({ state: "n-cmp", sub: "2 open requests are finishing" }, { label: "no new connections", state: "n-cmp" }, "draining"),
+                note: "<b>Draining.</b> The server stops accepting new connections, so new requests go to another instance. The two requests that are already running get their complete answers. Then the database pool is closed.",
+            });
+            f.push({
+                stage: drawExec({ state: "n-done", sub: "exit 0 after 0.2 s" }, { label: "clean exit", state: "n-done", arrow: "e-done" }),
+                note: "The process exits on its own after a fraction of a second. No dropped requests, no ten-second wait, exit code 0 &mdash; and the same handler is what makes rolling deploys invisible to users later.",
+            });
+            f.push({
+                stage: draw({ label: "PID 1  docker-init", state: "n-act", sub: "passes SIGTERM on" }, { state: "n-out", sub: "no handler: dies at once, exit 143" }, { label: "SIGTERM", state: "n-act", arrow: "e-act" }, "docker run --init: fast, but not graceful"),
+                note: "<b>A shortcut that is not a fix.</b> <code>docker run --init</code> puts a tiny init process in front as PID 1. It passes the signal on, and your app is no longer PID 1, so the default action applies and it dies at once: <code>0.2 s</code>, exit code <code>143</code> (128 + 15), open requests lost. Use <code>--init</code> to reap child processes, not in place of a handler.",
             });
             f.push({
                 stage: panesHTML([
                     { title: "If you need a shell wrapper", items: [{ text: "#!/bin/sh", cls: "is-cmp" }, { text: "run_migrations", cls: "is-cmp" }, { text: "exec python app.py", cls: "is-done" }] },
                     { title: "Why exec matters there", items: [{ text: "exec REPLACES the shell", cls: "is-done" }, { text: "same PID, signals arrive", cls: "is-done" }, { text: "without it, back to square one", cls: "is-out" }] },
                 ]),
-                note: "<b>The conclusion worth memorising.</b> Use exec form for <code>CMD</code> and <code>ENTRYPOINT</code>, and if you must wrap in a script, end it with <code>exec</code>. If your process spawns children, add an init (<code>--init</code>, or <code>tini</code>) so orphaned processes are reaped &mdash; PID 1 has no default handlers and no reaper.",
+                note: "<b>Conclusion.</b> Use exec form for <code>CMD</code> and <code>ENTRYPOINT</code>, install a <code>SIGTERM</code> handler, and if you must wrap in a script, end it with <code>exec</code>. If your process spawns children, add an init (<code>--init</code>, or <code>tini</code>) so orphaned processes are reaped &mdash; PID 1 has no default handlers and no reaper.",
             });
             return f;
         }
@@ -2582,19 +2967,44 @@ VIZ["signals-pid1"] = {
             note: "<code>docker stop</code> sends <code>SIGTERM</code> to <b>PID 1</b> &mdash; the shell. A plain <code>sh</code> running a single command does not forward signals to its child, so your application never learns that it is being asked to stop.",
         });
         f.push({
+            stage: draw({ state: "n-out", sub: "no handler: signal dropped" }, { state: "n-done", sub: "still serving" }, { label: "SIGTERM", state: "n-idle" }, "for PID 1 the kernel drops signals that have no handler"),
+            note: "<b>PID 1 is special.</b> For any other process, <code>SIGTERM</code> without a handler means \"terminate\". For PID 1 of a container the kernel drops it. The shell has no handler, so it does not even exit itself. After the signal, the container looks exactly as it did before.",
+        });
+        f.push({
             stage: draw({ state: "n-out", sub: "waiting" }, { state: "n-act", sub: "still serving" }, { label: "10 s grace period", state: "n-act", arrow: "e-idle" }, "nothing happens for ten seconds"),
-            note: "Your handler never runs. The runtime waits out the grace period while the application carries on as though nothing happened.",
+            note: "Your handler never runs. The runtime waits out the grace period while the application carries on as though nothing happened, and it even accepts new requests.",
         });
         f.push({
             stage: draw({ state: "n-out", sub: "killed" }, { state: "n-out", sub: "killed mid-request" }, { label: "SIGKILL", state: "n-out", arrow: "e-act" }, "exit code 137"),
             note: "<b>Then <code>SIGKILL</code>, which cannot be caught.</b> In-flight requests are dropped, connections are not closed, buffers are not flushed. Every stop takes ten seconds and every deploy costs a few errors that nobody can explain.",
         });
         f.push({
+            stage: timelineHTML(700, [
+                { label: "docker", marks: [{ at: 0, width: 0.16, label: "SIGTERM", state: "n-act" }, { at: 0.84, width: 0.16, label: "SIGKILL", state: "n-out" }] },
+                { label: "sh, PID 1", marks: [{ at: 0, width: 1, label: "drops the signal, waits for its child", state: "n-cmp" }] },
+                { label: "app, PID 7", marks: [{ at: 0, width: 1, label: "serves requests as if nothing happened", state: "n-done" }] },
+            ], [{ at: 0, label: "0 s" }, { at: 0.5, label: "5 s" }, { at: 1, label: "10 s" }], 1),
+            note: "The whole stop on one time axis. Ten seconds pass between the two signals, and during all of them the application keeps taking <em>new</em> requests. The more traffic you have, the more requests are cut off at second ten.",
+        });
+        f.push({
+            stage: codeHTML([
+                "$ docker exec web ps -o pid,args",
+                "PID   COMMAND",
+                "    1 /bin/sh -c python app.py",
+                "    7 python app.py",
+                "$ time docker stop web",
+                "real    0m10.2s",
+                "$ docker inspect web --format '{{.State.ExitCode}}'",
+                "137",
+            ], { 2: "is-out", 5: "is-out", 7: "is-out" }),
+            note: "<b>How to check your own container.</b> A shell as PID 1, a <code>docker stop</code> that always takes ten seconds, and exit code <code>137</code> (128 + 9, killed by <code>SIGKILL</code>): three signs of the same problem. (On Alpine the shell replaces itself for a simple command, so there you may see your app as PID 1.)",
+        });
+        f.push({
             stage: panesHTML([
                 { title: "Symptoms", items: [{ text: "docker stop always takes 10 s", cls: "is-out" }, { text: "exit code 137 on every stop", cls: "is-out" }, { text: "error spike at each deploy", cls: "is-out" }] },
                 { title: "Cause", items: [{ text: "PID 1 is /bin/sh", cls: "is-act" }] },
             ]),
-            note: "<b>The conclusion.</b> Check it with <code>docker exec &lt;c&gt; ps -o pid,args</code>: if PID 1 is a shell, this is you. (On Alpine the shell replaces itself for a simple command, so there you may see your app as PID 1.) Switch the picker for the first half of the fix; the second half is a handler in your code.",
+            note: "<b>Conclusion.</b> In shell form the signal ends at <code>/bin/sh</code>, so your application never gets the chance to shut down cleanly. Switch the picker for the first half of the fix; the second half is a handler in your code.",
         });
         return f;
     },
@@ -2704,7 +3114,7 @@ VIZ["debug-container"] = {
                 { title: "Inspect without running", items: [{ text: "docker run --rm -it --entrypoint sh img", cls: "is-done" }, { text: "docker history --no-trunc img", cls: "is-done" }, { text: "docker inspect img | jq .[0].Config", cls: "is-done" }] },
                 { title: "Inspect while running", items: [{ text: "docker exec -it <c> sh", cls: "is-act" }, { text: "docker stats <c>", cls: "is-act" }, { text: "docker top <c>", cls: "is-act" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Almost every container failure is one of: exit code says OOM, exit code says command-not-found, the app logged a real error, or the entrypoint never ran. Work down that list before you change a single line of the Dockerfile.",
+            note: "<b>Conclusion.</b> Almost every container failure is one of: exit code says OOM, exit code says command-not-found, the app logged a real error, or the entrypoint never ran. Work down that list before you change a single line of the Dockerfile.",
         });
         return f;
     },

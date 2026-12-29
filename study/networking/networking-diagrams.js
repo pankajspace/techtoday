@@ -220,6 +220,21 @@
             return s + mid(418, 214, "stuck here: your app never called close()", "r", 9.6);
         }, "SYN_SENT piling up: firewall. CLOSE_WAIT: missing close(). TIME_WAIT: too many short connections.", "a"),
 
+        "keepalive-one-handshake": diagram("Keep-Alive Pays the Handshake Once — a New Connection Pays It Every Time", 264, () => {
+            const X = 196, bar = (i, y, label, k) => card(X + i * 80, y, 76, 30, label, k, 10.6);
+            let s = note(X, 24, "3 requests, drawn to scale: handshake = 1 round trip = 80 ms, each GET = 80 ms");
+            s += note(18, 58, "new connection", "w") + note(18, 72, "for every request", "", "start", 9.6);
+            [0, 1, 2].forEach((i) => { s += bar(i * 2, 42, "handshake", "a") + bar(i * 2 + 1, 42, `GET ${i + 1}`, "b"); });
+            s += note(X, 90, "480 ms, 3 handshakes, 3 sockets left in TIME_WAIT for ~60 s", "r");
+            s += note(18, 132, "keep-alive", "w") + note(18, 146, "one connection reused", "", "start", 9.6);
+            s += bar(0, 116, "handshake", "a") + [1, 2, 3].map((i) => bar(i, 116, `GET ${i}`, "b")).join("");
+            s += card(X + 320, 116, 156, 30, "160 ms saved", "g", 10.6);
+            s += note(X, 164, "320 ms, 1 handshake, 1 socket that closes once at the end", "g");
+            s += seg(X, 182, X + 480, 182, "s");
+            for (let t = 0; t <= 480; t += 80) s += seg(X + t, 178, X + t, 186, "s") + mid(X + t, 200, t === 480 ? "480 ms" : t, "", 9.6);
+            return s;
+        }, "Reuse the connection: one handshake for many requests, and no pile of sockets in TIME_WAIT.", "g"),
+
         /* ---- 7. Reliability */
         "cumulative-ack-hole": diagram("One Lost Segment Pins the ACK — Three Duplicates Trigger the Resend", 256, () => {
             const rows = [

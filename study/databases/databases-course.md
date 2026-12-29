@@ -118,6 +118,8 @@ Beginners often picture a database as a fancy spreadsheet file sitting on disk. 
 5. **Stage 4 — Buffer Pool & Storage Manager:** If a requested `8 KB` page is already in RAM (**buffer hit**), access takes ~`100 ns`. On a **buffer miss**, the manager evicts a cold unpinned frame and fetches the page from SSD (~`80 µs` — nearly **1,000× slower**).
 6. **Stage 5 — Transaction Manager & Write-Ahead Log (WAL):** When a row changes, the engine modifies the page in RAM (marking it **dirty**) and appends a compact redo record to the sequential WAL on disk. At `COMMIT`, only the sequential WAL tail must be `fsync`-ed; dirty data pages flush asynchronously later in the background.
 
+> **Diagram:** `engine-five-stages` — One UPDATE passes five stages, and only the last waits for disk. `UPDATE accounts SET balance = 8200 WHERE id = 2` → parser + binder (syntax tree) → optimizer (primary-key index plan) → executor → buffer pool (heap page 19 changed in RAM, found through index page 4) → WAL record LSN 9042 + `fsync` → COMMIT OK.
+
 > **Diagram:** `engine-write-path` — A COMMIT waits for the log, not for the data page. `UPDATE balance` → change page 19 in RAM (dirty) → append the change to the WAL → `fsync` → COMMIT OK. The data file is written later by the checkpointer.
 
 #### Read Path vs Write Path Latency
@@ -126,21 +128,7 @@ Beginners often picture a database as a fancy spreadsheet file sitting on disk. 
 2. **Cold-Cache Random Read:** Each uncached page triggers an SSD I/O (`50–100 µs`). Touching 5,000 scattered uncached pages costs `~400 ms`.
 3. **Durable Transactional Write:** Appends ~100–300 bytes to the sequential WAL and calls `fsync` once at `COMMIT`, turning expensive random disk writes into one fast sequential append.
 
-```text
-Example 1: Life of a Write (`UPDATE accounts SET balance = 8200 WHERE id = 2`)
-
-Client SQL ──► [1. Parser & Binder] ──► [2. Cost Optimizer] ──► [3. Executor]
-                                                                      │
-                  ┌───────────────────────────────────────────────────┘
-                  ▼
-        [4. RAM Buffer Pool (8 KB frames)]
-          ├── Index Page #4  (hit: id=2 -> Heap Page #19, Slot 3)
-          └── Heap Page #19  (mutated in RAM, marked DIRTY, LSN=9042)
-                  │
-                  ├──► [5a. Sequential WAL File] ──► fsync(LSN 9042) ──► "COMMIT OK!"
-                  │
-                  └──► [5b. Background Checkpointer] ──► flushes Heap Page #19 to SSD later
-```
+> **Diagram:** `buffer-hit-vs-miss` — A page in RAM costs 100 ns, the same page on SSD 800 times more (80 µs). Hot read: root → inner → leaf → heap page, `4 × 100 ns = 400 ns`. Cold read: 5,000 scattered pages, `5,000 × 80 µs = 400 ms`. One miss costs as much as 800 hits.
 
 > **Analogy** 📚
 >
@@ -342,6 +330,8 @@ Edgar Codd's 1970 **Relational Model** decoupled logical data structure from phy
 4. **Money & Exact Numbers:** Never store currency in binary IEEE-754 floating point (`REAL` / `FLOAT`, where `0.1 + 0.2 != 0.3`). Store minor units as exact integers (`amount_cents BIGINT`) or fixed-radix decimals (`NUMERIC(12, 2)`).
 5. **Three-Valued Logic (`TRUE`, `FALSE`, `UNKNOWN`):** `NULL` does not mean zero or empty string; it means *missing or unknown value*. Any standard comparison involving `NULL` (`NULL = NULL`, `NULL != 'VIP'`, `price > NULL`) evaluates to **`UNKNOWN`**, and `WHERE` keeps **only** rows where the predicate is strictly `TRUE`!
 
+> **Diagram:** `fk-rejects-orphan` — A foreign key must point to a real parent row. Order 101 → customer 1 (exists) and order 102 → customer 2 (exists) are stored; the new order 103 → customer 999 → no such row → `FOREIGN KEY constraint failed`, nothing is stored.
+
 #### Three-Valued Logic (`3VL`) Rules You Hit Every Week
 
 1. **Equality Trap:** `WHERE col = NULL` and `WHERE col != 'VIP'` both evaluate to `UNKNOWN` on `NULL` rows and silently exclude them. Always write `IS NULL`, `IS NOT NULL`, or `IS DISTINCT FROM 'VIP'` (`IS NOT 'VIP'` in SQLite).
@@ -349,17 +339,7 @@ Edgar Codd's 1970 **Relational Model** decoupled logical data structure from phy
 3. **`OR` with `UNKNOWN`:** `TRUE OR UNKNOWN` is `TRUE` (short-circuits), whereas `FALSE OR UNKNOWN` is `UNKNOWN`.
 4. **`NOT UNKNOWN`:** Negating `UNKNOWN` is still `UNKNOWN`! That single identity explains why `WHERE NOT (coupon = 'VIP')` still drops `NULL` rows.
 
-```text
-Example 1: Why `WHERE coupon_code != 'VIP'` Silently Drops Customers With No Coupon
-
-customers table:
-  id=1 | email='ada@db.io' | coupon_code='VIP'     --> 'VIP' != 'VIP'    ==> FALSE   (excluded)
-  id=2 | email='bob@db.io' | coupon_code='SAVE10'  --> 'SAVE10' != 'VIP' ==> TRUE    (kept)
-  id=3 | email='cat@db.io' | coupon_code=NULL      --> NULL != 'VIP'     ==> UNKNOWN (excluded!)
-
-Fix with NULL-aware operator (`IS DISTINCT FROM` in Postgres / `IS NOT` in SQLite):
-  id=3 | coupon_code IS NOT 'VIP'                                        ==> TRUE    (kept!)
-```
+> **Diagram:** `null-three-valued-filter` — WHERE keeps only TRUE, and `NULL != 'VIP'` is UNKNOWN. Ada `'VIP' != 'VIP'` → FALSE → dropped; Bob `'SAVE10' != 'VIP'` → TRUE → kept; Cat `NULL != 'VIP'` → UNKNOWN → dropped (the bug). The fix: Cat `NULL IS DISTINCT FROM 'VIP'` (`IS NOT 'VIP'` in SQLite) → TRUE → kept.
 
 > **Analogy** 🛂
 >
@@ -644,6 +624,8 @@ SQL reads like English prose starting with `SELECT`, which tricks developers int
 7. **Step 7 — `ORDER BY`:** Sort the projected rows (`SELECT` aliases *are* visible here because Step 5 already ran!). Without `ORDER BY`, row order in a relation is undefined and can change after `VACUUM` or parallel scans.
 8. **Step 8 — `LIMIT` / `OFFSET` (`FETCH FIRST`):** Slice the final sorted stream.
 9. **Modern Single-Trip DML (`ON CONFLICT` & `RETURNING`):** `INSERT ... ON CONFLICT (key) DO UPDATE SET ... RETURNING ...` performs an atomic **Upsert** and sends back the changed row in **one** network round-trip, with no race in the application. This syntax comes from PostgreSQL and SQLite; it is not standard SQL. MySQL writes it as `INSERT ... ON DUPLICATE KEY UPDATE` and has no `RETURNING`. The standard statement is `MERGE` (covered below).
+
+> **Diagram:** `sql-logical-order` — SELECT is written first but runs fifth. As written: SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT. As run: 1 FROM → 2 WHERE → 3 GROUP BY → 4 HAVING → 5 SELECT (the alias `rev_cents` is created) → 6 DISTINCT → 7 ORDER BY (the alias works) → 8 LIMIT.
 
 ```text
 Example 1: Logical Evaluation Pipeline of a Revenue Query
@@ -972,6 +954,8 @@ Normalized schemas store each fact in one table; **joins** reassemble related fa
 3. **`ON` vs `WHERE` Placement Rule on Outer Joins:** Putting a right-table filter like `WHERE p.created_date >= '2026-04-01'` *after* a `LEFT JOIN` destroys the outer join! Unmatched left rows have `p.created_date = NULL`, so `WHERE` evaluates `UNKNOWN` and discards them — silently turning your `LEFT JOIN` into an `INNER JOIN`. Right-side filters that should preserve unmatched left rows belong inside `ON`.
 4. **Semi-Join (`EXISTS`) & Anti-Join (`NOT EXISTS`):** Unlike `INNER JOIN`, `EXISTS` never duplicates left rows even if 1,000 right rows match, and stops probing the inner index on the **first** match. Unlike `NOT IN`, `NOT EXISTS` uses boolean existence (`TRUE` / `FALSE`) and is completely immune to `NULL` values in the subquery.
 5. **Set Operations (`UNION ALL` vs `UNION`, `INTERSECT`, `EXCEPT`):** `UNION` sorts or hashes the entire combined result to remove duplicates (`O(N log N)` or `O(N)` memory). Reach for **`UNION ALL`** by default (`O(N)` streaming concatenation with zero sort overhead) unless you specifically require cross-branch deduplication.
+
+> **Diagram:** `join-types-same-tables` — INNER drops Bob and Cleo, LEFT keeps them, EXISTS lists Ada once. Users Ada, Bob, Cleo; purchases #10 and #11 both belong to Ada. INNER JOIN → `Ada | #10`, `Ada | #11` (2 rows). LEFT JOIN → the same 2 rows plus `Bob | NULL`, `Cleo | NULL` (4 rows). EXISTS → Ada, once. NOT EXISTS → Bob, Cleo.
 
 > **Diagram:** `join-fan-out` — Joining two child tables multiplies the rows. Ada has 2 orders (`100`, `50`) and 3 tickets → the join has 2 × 3 = 6 rows → `SUM(orders)` says 450. Aggregate each child first → 150.
 
@@ -1362,15 +1346,9 @@ ORDER BY u.id`).all()));
    3. `DENSE_RANK()` assigns tied peers the same rank with zero gaps: `1, 2, 2, 3`.
 5. **The Default `RANGE` Frame Trap:** Whenever you add `ORDER BY` inside `OVER (...)` without specifying a frame, SQL silently defaults to `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` — which includes **all tied peers** sharing the current row's `ORDER BY` value! For true row-by-row running totals or `N`-row moving averages, always write `ROWS BETWEEN ...` explicitly.
 
-```text
-Example 1: `GROUP BY dept` vs `AVG(salary) OVER (PARTITION BY dept)`
+> **Diagram:** `groupby-vs-window` — GROUP BY collapses 4 rows into 1, a window keeps all 4. Core salaries Ada 190, Bob 175, Cleo 175, Dan 140. `GROUP BY dept` → one row `Core | 170.0`, the names are gone. `AVG(salary) OVER (PARTITION BY dept)` → 4 rows, each with `170.0` beside it, so `salary - 170.0` gives +20, +5, +5, -30.
 
-Input (`employees`):
-  Ada  | Core  | 190      ──► GROUP BY dept collapses 4 Core rows into 1 summary row: (Core, 170.0)
-  Bob  | Core  | 175
-  Cleo | Core  | 175      ──► OVER (PARTITION BY dept) keeps ALL 4 rows and attaches dept_avg=170.0
-  Dan  | Core  | 140          so each row can compute `salary - 170.0` (+20, +5, +5, -30) in 1 pass!
-```
+> **Diagram:** `ranking-ties` — Two rows tie at 175: what each ranking function returns. Salaries `190, 175, 175, 140` → `ROW_NUMBER()` 1, 2, 3, 4 (always unique) → `RANK()` 1, 2, 2, 4 (a gap after the tie) → `DENSE_RANK()` 1, 2, 2, 3 (no gap).
 
 > **Analogy** 🏃
 >
@@ -1709,19 +1687,9 @@ print(row)  # (3, 1, 1)
    3. **`1:1` (One-to-One):** Either keep columns on the same table, or place a `UNIQUE` foreign key (or shared primary key) on the optional extension table.
 6. **When Denormalization Is Actually Right:** Never normalize away **historical point-in-time facts**! `order_items.unit_price_at_purchase_cents` *must* copy the price at checkout time so raising `products.current_price_cents` next month never alters last month's paid invoices.
 
-```text
-Example 1: Decomposing a Denormalized Table Into `3NF`
+> **Diagram:** `mega-table-to-3nf` — Store 'GOLD = 10%' once, not on every order. One wide table: orders 900 and 901 say `GOLD | 10%`, order 902 says `GOLD | 15%` after one missed update. 3NF: `orders` (900 → c1, 901 → c1, 902 → c2) → `customers` (c1 Ada GOLD, c2 Rex GOLD) → `tiers` (`GOLD | 10%`, the only copy). Changing GOLD to 15% updates 1 row.
 
-Bad Mega-Table:
-  orders_mega(order_id PK, customer_id, customer_email, tier_code, tier_discount_pct)
-              ├── transitive dependency: order_id -> customer_id -> customer_email, tier_code
-              └── transitive dependency: customer_id -> tier_code -> tier_discount_pct
-
-Clean `3NF` Schema:
-  tiers(tier_code PK, discount_pct)
-  customers(id PK, email UNIQUE, tier_code FK -> tiers)
-  orders(id PK, customer_id FK -> customers, created_at)
-```
+> **Diagram:** `fk-by-relationship` — Where the foreign key goes. 1:N → the FK column sits on the 'many' side (`orders.customer_id` → `customers.id`). M:N → a junction table `post_tags(tag, post_id)` with one row per pair (`sql | post 1`, `postgres | post 1`, `nosql | post 2`, `redis | post 2`). 1:1 → a `UNIQUE` FK on the extension table (`profiles.user_id` → `users.id`).
 
 > **Analogy** 📇
 >
@@ -2048,18 +2016,10 @@ Without an index, rows sit unsorted inside a **heap file**, forcing the executor
 5. **Partial (Filtered) Indexes:** `CREATE INDEX ... ON jobs(created_at) WHERE status = 'pending'` indexes only the tiny `1%` active working queue instead of the `99%` archived history, shrinking index size and write overhead 100×.
 6. **The Write-Amplification Trade-off:** Indexes are never free. Every `INSERT`, `DELETE`, and indexed-column `UPDATE` must locate and mutate every affected index B-Tree plus emit WAL records. Five unused indexes multiply write I/O up to 6×.
 
+> **Diagram:** `btree-fanout-seek` — Fan-out 300: four page reads find one row among billions. `WHERE id = 4217` → root page (1 page, in RAM) → one of 300 inner pages (in RAM) → one of 90,000 inner pages → one of 27,000,000 leaf pages → heap page 19, slot 3. `300 × 300 × 300 × 300 = 8.1 billion` entries in 4 levels; a binary tree over 100,000,000 rows needs 27.
+
 > **Diagram:** `composite-index-order` — An index on (tenant, status, day) keeps matching rows together. Sorted entries: `7 open 02`, `42 closed 01`, `42 open 01`, `42 open 03`, `42 open 05`, `99 open 02`. The query `tenant = 42 AND status = 'open'` reads one block of 3 neighbours. A search on `day` alone finds matches in different places.
 
-```text
-Example 1: Composite Index `(tenant_id, status, created_at)` Sorted Leaf Order
-
-Leaf Entries (sorted lexicographically by tenant_id -> status -> created_at):
-  (42, 'closed', '2026-04-01')
-  (42, 'open',   '2026-04-01')  ◄── Seek lands right here for:
-  (42, 'open',   '2026-04-02')      WHERE tenant_id = 42 AND status = 'open' AND created_at >= '2026-04-01'
-  (42, 'open',   '2026-04-05')  ◄── Range scan stops right here! (Zero rows from tenant 99 touched)
-  (99, 'open',   '2026-04-03')
-```
 
 > **Analogy** 📖
 >

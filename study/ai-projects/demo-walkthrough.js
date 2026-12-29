@@ -23,9 +23,12 @@
      node      name, sub   (kind is kept in the data but no longer shown)
      scenario  label, chipLabel, options[], fields[], metrics[], output, steps[]
      step      title, uiState, nodeStates[], nodeSubs{}, payload, buttonText,
-               statusText, partialOutput, fieldOverrides, metrics, output
+               partialOutput, fieldOverrides, metrics, output
+               (statusText is kept in older data but no longer shown: the
+               busy button already says that the app is working)
                what        (optional)  "What happens"    -> else narrative
-               why         (optional)  "Why it matters"  -> else desc
+               why         (optional)  "Why it matters"  -> else desc, shown
+                                       under the heading "In more detail"
                dataCaption (optional)  caption of the data -> else meta
    ========================================================================== */
 
@@ -39,6 +42,11 @@
         String(s ?? "").replace(/[&<>"]/g, (c) => (
             { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]
         ));
+
+    // Text between two backticks (`like this`) is shown as a short piece of
+    // code. The input must already be HTML (escaped text, or text from the
+    // data that uses <code> and <strong>).
+    const ticksToCode = (html) => String(html ?? "").replace(/`([^`<>\n]+)`/g, "<code>$1</code>");
 
     const PY_KW = new Set(
         ("False None True and as assert async await break class continue def del elif else except " +
@@ -128,13 +136,27 @@
 
     const demoSummary = (demo) => demo.summary || demo.concept || "";
     const stepWhat = (step) => step.what || step.narrative || step.desc || "";
-    const stepWhy = (step) => step.why || (step.what || step.narrative ? step.desc : "") || "";
+    // The second paragraph of a step. New data gives the reason ("why"). Older
+    // data only has a second description ("desc"), which is not always a
+    // reason, so it gets a neutral heading. Nothing is shown twice: if "desc"
+    // already served as "What happens", there is no second paragraph.
+    const stepSecond = (step) => {
+        if (step.why) return { label: "Why it matters", text: step.why };
+        if (step.desc && (step.what || step.narrative)) return { label: "In more detail", text: step.desc };
+        return { label: "", text: "" };
+    };
     const stepDataCaption = (step) => step.dataCaption || step.meta || "";
 
     // What the app's screen looks like at a step. The data normally says so;
     // if not: first step = typing, last step = finished, in between = working.
     const stepUiState = (step, idx, total) =>
         step.uiState || (idx === 0 ? "input" : idx === total - 1 ? "complete" : "processing");
+
+    // Step titles up to this many characters fit under the step bar at the
+    // normal size; longer ones switch the bar to its smaller "wordy" style.
+    const STEP_TITLE_COMFORT = 26;
+    // Step titles longer than this are printed a little smaller as a heading.
+    const STEP_HEADING_COMFORT = 32;
 
     // How long one step stays on screen while Play is running (milliseconds).
     const SPEEDS = [
@@ -210,7 +232,25 @@
         `;
 
         const mainEl = root.querySelector("#dw-main");
+        const headerEl = root.querySelector(".dw-site-header");
+        const sideEl = root.querySelector(".dw-side");
         const pickerBtns = Array.from(root.querySelectorAll(".dw-picker-btn"));
+
+        // The side column stays in view while the page scrolls. If it is
+        // taller than the window (a long list of demos) it scrolls away with
+        // the page instead, so that no demo is hidden below the window's edge.
+        const fitSide = () => {
+            sideEl.classList.remove("is-tall");
+            sideEl.classList.toggle("is-tall", sideEl.scrollHeight > sideEl.clientHeight + 1);
+        };
+        fitSide();
+        window.addEventListener("resize", fitSide);
+
+        // On a narrow screen the two halves sit one under the other. There the
+        // explanation comes first, right under the step bar, because it is the
+        // part that changes with every step.
+        const narrow = window.matchMedia("(max-width: 860px)");
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
         if (!demos.length) {
             mainEl.innerHTML = `<p class="dw-empty">This project has no demos yet.</p>`;
@@ -231,6 +271,15 @@
             return list[scenarioIdx] || list[0] || { steps: [] };
         };
         const currentSteps = () => currentScenario().steps || [];
+
+        // A short fade that tells the eye "this part just changed". The class
+        // is taken off again when the fade ends (see "animationend" below).
+        const fade = (node) => {
+            node.classList.remove("is-fresh");
+            void node.offsetWidth;
+            node.classList.add("is-fresh");
+        };
+        let shownKey = ""; // demo / example / step that the explanation shows
 
         const stopTimer = () => {
             if (timer) {
@@ -289,7 +338,7 @@
                 ? `<section class="dw-remember">
                        <h3 class="dw-section-title">Key things to remember</h3>
                        <ol class="dw-remember-list">
-                           ${takeaways.map((t) => `<li>${t}</li>`).join("")}
+                           ${takeaways.map((t) => `<li>${ticksToCode(t)}</li>`).join("")}
                        </ol>
                    </section>`
                 : "";
@@ -320,6 +369,14 @@
                 ? `<p class="dw-more"><a class="dw-link" href="${esc(demo.explainerHref)}">Read the full explanation of this demo <span aria-hidden="true">&rarr;</span></a></p>`
                 : "";
 
+            // Where to go when this demo is finished.
+            const nextDemo = demos[demoIdx + 1];
+            const onwardHTML = nextDemo
+                ? `<p class="dw-more"><button type="button" class="dw-link dw-link-btn" data-goto-demo="${demoIdx + 1}">Next demo: ${esc(nextDemo.title)} <span aria-hidden="true">&rarr;</span></button></p>`
+                : demos.length > 1
+                  ? `<p class="dw-more dw-more-end">That was the last demo of this project. <a class="dw-link" href="../ai-projects.html">Back to all AI demos <span aria-hidden="true">&rarr;</span></a></p>`
+                  : "";
+
             mainEl.innerHTML = `
                 <article class="dw-demo" id="demo-${esc(demo.id)}">
                     <header class="dw-intro">
@@ -334,8 +391,8 @@
                             <div class="dw-transport">
                                 <button type="button" class="dw-btn dw-btn-primary" data-action="play"></button>
                                 <button type="button" class="dw-btn" data-action="prev" title="Previous step (Left arrow key)"><span aria-hidden="true">&larr;</span> Back</button>
+                                <span class="dw-transport-count" data-role="transport-count" aria-hidden="true"></span>
                                 <button type="button" class="dw-btn" data-action="next" title="Next step (Right arrow key)">Next <span aria-hidden="true">&rarr;</span></button>
-                                <button type="button" class="dw-btn dw-btn-quiet" data-action="reset" title="Go back to step 1" aria-label="Start over"><span aria-hidden="true">&#8634;</span> <span class="dw-btn-text">Start over</span></button>
                                 <label class="dw-speed">
                                     <span>Speed</span>
                                     <select data-role="speed" aria-label="Play speed">
@@ -372,7 +429,7 @@
                                 </h3>
                                 <div class="dw-explain" data-role="explain" aria-live="polite"></div>
                                 <div class="dw-where">
-                                    <p class="dw-label">Where we are</p>
+                                    <p class="dw-label">Where it happens</p>
                                     <ol class="dw-pipe" data-role="pipe"></ol>
                                     <div class="dw-pipe-detail" data-role="pipe-detail"></div>
                                 </div>
@@ -395,6 +452,7 @@
                         ${takeawaysHTML}
                         ${codeHTML}
                         ${explainerHTML}
+                        ${onwardHTML}
                     </div>
                 </article>
             `;
@@ -402,6 +460,11 @@
             const q = (sel) => mainEl.querySelector(sel);
             el = {
                 article: q(".dw-demo"),
+                player: q(".dw-player"),
+                transport: q(".dw-transport"),
+                stage: q(".dw-stage"),
+                screen: q(".dw-screen"),
+                behind: q(".dw-behind"),
                 howto: q('[data-role="howto"]'),
                 play: q('[data-action="play"]'),
                 prev: q('[data-action="prev"]'),
@@ -414,6 +477,7 @@
                 output: q('[data-role="output"]'),
                 numbers: q('[data-role="numbers"]'),
                 count: q('[data-role="count"]'),
+                transportCount: q('[data-role="transport-count"]'),
                 explain: q('[data-role="explain"]'),
                 pipe: q('[data-role="pipe"]'),
                 pipeDetail: q('[data-role="pipe-detail"]'),
@@ -422,8 +486,52 @@
                 action,
             };
 
+            orderHalves();
             mountStepBar();
             update();
+        };
+
+        const orderHalves = () => {
+            if (!el.stage) return;
+            const first = narrow.matches ? el.behind : el.screen;
+            if (el.stage.firstElementChild !== first) el.stage.prepend(first);
+        };
+        narrow.addEventListener("change", orderHalves);
+
+        /* -----------------------------------------------------------------
+           Keeping the explanation in view. After Play, Back, Next or an
+           arrow key the page scrolls to the walkthrough if the explanation
+           of the step is not fully on screen and scrolling can fix that.
+           ----------------------------------------------------------------- */
+        const viewEdges = () => {
+            const barFixed = window.getComputedStyle(el.transport).position === "fixed";
+            return {
+                barFixed,
+                top: headerEl.getBoundingClientRect().bottom,
+                bottom: window.innerHeight - (barFixed ? el.transport.offsetHeight : 0),
+            };
+        };
+
+        const explanationStarted = () => {
+            const { top, bottom } = viewEdges();
+            const r = el.explain.getBoundingClientRect();
+            return r.top < bottom - 60 && r.bottom > top;
+        };
+
+        const showExplanation = () => {
+            const { barFixed, top, bottom } = viewEdges();
+            const gap = 16;
+            const r = el.explain.getBoundingClientRect();
+            // Buttons fixed to the screen's edge (phone): the step bar goes to
+            // the top. Otherwise the whole player, buttons included.
+            const target = (barFixed ? el.stepbar : el.player).getBoundingClientRect();
+            const startHidden = r.top < top;
+            const endHidden = r.bottom > bottom && target.top > top + gap + 1;
+            if (!startHidden && !endHidden) return;
+            window.scrollTo({
+                top: window.scrollY + target.top - top - gap,
+                behavior: reduceMotion.matches ? "auto" : "smooth",
+            });
         };
 
         /* -----------------------------------------------------------------
@@ -434,6 +542,11 @@
         const mountStepBar = () => {
             const steps = currentSteps();
             el.stepbar.style.setProperty("--dw-steps", String(steps.length || 1));
+            // Titles that were not shortened yet get a smaller, tighter style.
+            el.stepbar.classList.toggle(
+                "is-wordy",
+                steps.some((st) => String(st.title || "").length > STEP_TITLE_COMFORT)
+            );
             el.stepbar.innerHTML = steps
                 .map(
                     (st, i) => `
@@ -525,15 +638,20 @@
             }
             el.appBtn.title = done ? "Play the demo again" : "Play the demo";
 
+            // The result box. While the app is busy it stays quiet: the button
+            // above it already shows that the app is working, and the other
+            // half of the page says what the app is doing.
+            const wasReady = el.output.classList.contains("is-ready");
             if (done) {
                 el.output.className = "dw-output is-ready";
-                el.output.textContent = step.output || sc.output || "";
+                el.output.innerHTML = ticksToCode(esc(step.output || sc.output || ""));
+                if (!wasReady) fade(el.output);
             } else if (step.partialOutput) {
                 el.output.className = "dw-output";
-                el.output.textContent = step.partialOutput;
+                el.output.innerHTML = ticksToCode(esc(step.partialOutput));
             } else if (busy) {
                 el.output.className = "dw-output is-waiting";
-                el.output.innerHTML = `<span class="dw-spinner" aria-hidden="true"></span><span>${esc(step.statusText || `Step ${stepIdx + 1}: ${step.title}…`)}</span>`;
+                el.output.innerHTML = `<span>The result appears here at the last step.</span>`;
             } else {
                 el.output.className = "dw-output is-waiting";
                 el.output.innerHTML = `<span>Nothing yet. Press <strong>${esc(el.action)}</strong> or <strong>Play</strong> to start.</span>`;
@@ -542,6 +660,7 @@
             // The numbers of the finished run, shown once the demo is done.
             const metrics = step.metrics || sc.metrics || [];
             if (done && metrics.length) {
+                if (el.numbers.hidden) fade(el.numbers);
                 el.numbers.hidden = false;
                 el.numbers.innerHTML = `
                     <p class="dw-label">This run in numbers</p>
@@ -555,16 +674,17 @@
 
             // 3. Right half: the explanation of this step
             el.count.textContent = `step ${stepIdx + 1} of ${steps.length}`;
+            el.transportCount.textContent = `${stepIdx + 1} / ${steps.length}`;
+            const title = String(step.title || "");
             const what = stepWhat(step);
-            const why = stepWhy(step);
+            const second = stepSecond(step);
             el.explain.innerHTML = `
-                <h4 class="dw-step-heading">${esc(step.title)}</h4>
-                ${what ? `<p class="dw-label">What happens</p><p class="dw-explain-text">${what}</p>` : ""}
-                ${why ? `<p class="dw-label">Why it matters</p><p class="dw-explain-text">${why}</p>` : ""}`;
-            // Restart the short fade so the eye notices that the text changed.
-            el.explain.classList.remove("is-fresh");
-            void el.explain.offsetWidth;
-            el.explain.classList.add("is-fresh");
+                <h4 class="dw-step-heading${title.length > STEP_HEADING_COMFORT ? " is-long" : ""}">${esc(title)}</h4>
+                ${what ? `<p class="dw-label">What happens</p><p class="dw-explain-text">${ticksToCode(what)}</p>` : ""}
+                ${second.text ? `<p class="dw-label">${second.label}</p><p class="dw-explain-text">${ticksToCode(second.text)}</p>` : ""}`;
+            const key = `${demoIdx}/${scenarioIdx}/${stepIdx}`;
+            if (key !== shownKey) fade(el.explain);
+            shownKey = key;
 
             // 4. The strip that shows which part of the system is working
             const nodes = demo.nodes || [];
@@ -581,17 +701,17 @@
                 })
                 .join("");
 
-            // Detail only for the part that is working in this step. A part
-            // marked "take note" gets its line only when nothing else is working.
+            // One line of detail, only for the parts that matter in this step:
+            // the highlighted one (it is working now), and any that is marked
+            // "take note".
             const detailOf = (label) => (i) =>
-                `<p class="dw-pipe-line"><span class="dw-pipe-tag">${label}</span> <strong>${esc(nodes[i].name)}</strong>${
+                `<p class="dw-pipe-line">${label ? `<span class="dw-pipe-tag">${label}</span> ` : ""}<strong>${esc(nodes[i].name)}</strong>${
                     subs[i] || nodes[i].sub ? ` &mdash; ${esc(subs[i] || nodes[i].sub)}` : ""
                 }</p>`;
-            const indexesOf = (wanted) => nodes.map((_, i) => i).filter((i) => states[i] === wanted);
+            const indexesOf = (...wanted) => nodes.map((_, i) => i).filter((i) => wanted.includes(states[i]));
             let detailHTML =
-                indexesOf("active").map(detailOf("Working now:")).join("") +
-                indexesOf("tool").map(detailOf("Tool running:")).join("");
-            if (!detailHTML) detailHTML = indexesOf("warn").map(detailOf("Take note:")).join("");
+                indexesOf("active", "tool").map(detailOf("")).join("") +
+                indexesOf("warn").map(detailOf("Take note:")).join("");
             if (!detailHTML && nodes.length && nodes.every((_, i) => states[i] === "done")) {
                 detailHTML = `<p class="dw-pipe-line">Every part has finished its work.</p>`;
             }
@@ -626,12 +746,14 @@
         const play = () => {
             const last = currentSteps().length - 1;
             if (last < 1) return;
-            // From the end, start again. From step 1 (already on screen and
-            // read), move on at once so the click has a visible effect.
+            // From the end, start again. From step 1, if its explanation is on
+            // screen (so it was read), move on at once so the click has a
+            // visible effect; if not, show step 1 first.
             if (stepIdx >= last) stepIdx = 0;
-            else if (stepIdx === 0) stepIdx = 1;
+            else if (stepIdx === 0 && explanationStarted()) stepIdx = 1;
             if (stepIdx < last) startTimer();
             update();
+            showExplanation();
         };
 
         const pause = () => {
@@ -643,7 +765,12 @@
            Choosing a demo (side list, or #demo-<id> in the address)
            ----------------------------------------------------------------- */
         const selectDemo = (idx, opts = {}) => {
-            if (idx < 0 || idx >= demos.length || idx === demoIdx) return;
+            if (idx < 0 || idx >= demos.length) return;
+            // Put the demo in the address, so the page can be shared or reloaded.
+            if (opts.setHash && window.history?.replaceState) {
+                window.history.replaceState(null, "", `#demo-${demos[idx].id}`);
+            }
+            if (idx === demoIdx) return;
             stopTimer();
             demoIdx = idx;
             scenarioIdx = 0;
@@ -655,13 +782,14 @@
             });
             mountDemo();
 
-            if (opts.setHash && window.history?.replaceState) {
-                window.history.replaceState(null, "", `#demo-${demos[idx].id}`);
-            }
             if (opts.fromUser) {
                 // Keep the chosen demo's name visible in the list (it scrolls
                 // sideways on small screens) and start reading from the top.
-                pickerBtns[idx]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+                const btn = pickerBtns[idx];
+                const list = btn?.closest(".dw-picker-list");
+                if (list && list.scrollWidth > list.clientWidth) {
+                    list.scrollLeft += btn.getBoundingClientRect().left - list.getBoundingClientRect().left - 12;
+                }
                 if (mainEl.getBoundingClientRect().top < 0) mainEl.scrollIntoView({ block: "start" });
             }
         };
@@ -675,9 +803,10 @@
            Clicks and keys
            ----------------------------------------------------------------- */
         root.addEventListener("click", async (e) => {
-            const demoBtn = e.target.closest("[data-demo]");
+            const demoBtn = e.target.closest("[data-demo], [data-goto-demo]");
             if (demoBtn) {
-                selectDemo(parseInt(demoBtn.dataset.demo, 10) || 0, { setHash: true, fromUser: true });
+                const idx = parseInt(demoBtn.dataset.demo ?? demoBtn.dataset.gotoDemo, 10) || 0;
+                selectDemo(idx, { setHash: true, fromUser: true });
                 return;
             }
 
@@ -705,10 +834,10 @@
                 else play();
             } else if (act === "prev") {
                 goToStep(stepIdx - 1);
+                showExplanation();
             } else if (act === "next") {
                 goToStep(stepIdx + 1);
-            } else if (act === "reset") {
-                goToStep(0);
+                showExplanation();
             } else if (act === "copy-code") {
                 try {
                     await copyToClipboard((currentDemo().code || "").trim());
@@ -720,6 +849,10 @@
                     actEl.textContent = "Copy";
                 }, 1400);
             }
+        });
+
+        root.addEventListener("animationend", (e) => {
+            e.target.classList.remove("is-fresh");
         });
 
         root.addEventListener("change", (e) => {
@@ -740,6 +873,7 @@
             const last = currentSteps().length - 1;
             if (e.key === "ArrowRight" && stepIdx < last) goToStep(stepIdx + 1);
             if (e.key === "ArrowLeft" && stepIdx > 0) goToStep(stepIdx - 1);
+            showExplanation();
         });
 
         window.addEventListener("hashchange", () => {

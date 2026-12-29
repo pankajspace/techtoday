@@ -234,7 +234,9 @@
         /* ---- Topic 6: stateless services */
         "more-servers-more-connections": diagram("More App Servers Move the Pressure: 16 x 50 Connections Hit a 500 Limit", 266, () => {
             const x0 = 190, u = 0.4;
-            let s = note(x0, 30, "connections asked of the database", "w") + seg(x0 + 500 * u, 40, x0 + 500 * u, 204, "r", "5 4") + note(x0 + 500 * u + 8, 50, "limit: 500", "r");
+            /* The limit line is drawn only beside the bars, so it never runs through the notes under them */
+            let s = note(x0, 30, "connections asked of the database", "w") + note(x0 + 500 * u + 8, 50, "limit: 500", "r") +
+                [0, 1, 2].map((i) => seg(x0 + 500 * u, (i ? 58 : 40) + i * 50, x0 + 500 * u, 92 + i * 50, "r", "5 4")).join("");
             [["8 servers x 50", 400, "a", "400: accepted", "pool of 50 on every server"], ["16 servers x 50", 800, "r", "800: 300 refused", "twice the servers, twice the connections"],
                 ["16 servers x 6", 96, "g", "96: healthy", "small pools, or one shared proxy such as PgBouncer"]].forEach(([label, n, k, verdict, why], i) => {
                 const y = 62 + i * 50;

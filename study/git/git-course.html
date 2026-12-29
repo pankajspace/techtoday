@@ -430,6 +430,7 @@ git rev-parse HEAD~1:cart.js HEAD:basket.js
 </ul>
 <p>A branch in Git is not a copy of your project folder and not a container of commits. It is a tiny 41-byte file inside <code>.git/refs/heads/</code> containing a single 40-character commit hash plus a newline. (That is the classic layout with SHA-1. A SHA-256 repository stores 64 characters, and the newer <code>reftable</code> format keeps all refs in one binary store, §20. The idea is the same: a name and one commit id.) <strong>HEAD</strong> is another tiny file, <code>.git/HEAD</code>, that normally holds a symbolic reference like <code>ref: refs/heads/main</code> &mdash; meaning &quot;whichever commit <code>main</code> points to&quot;. When you make a new commit, Git simply writes the new commit&#x27;s hash into the branch file that <code>HEAD</code> names.</p>
 <div class="analogy"><span class="analogy-icon">🔖</span><div class="analogy-body"><b>Picture it &mdash; sticky-note bookmarks in a ledger</b><p>The commits are pages glued into a permanent book. A branch is a sticky note stuck onto the edge of a page. Creating a branch is sticking a second note on the same page; committing advances only the note you are currently holding (<code>HEAD</code>); deleting a branch is peeling off the sticky note &mdash; the pages themselves are still there.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="branch-is-a-file"></div>
 <div class="viz" data-viz="branch-pointers"></div>
 <p>When <code>HEAD</code> points directly to a commit hash instead of a branch name (for example after <code>git checkout 9aa7c2f</code> or checking out a tag), you are in <strong>detached HEAD</strong> state. You can inspect, run tests, and even commit, but if you switch back to <code>main</code> without creating a branch first, those new commits have no branch pointing to them. (In §20 you will see refs, <code>packed-refs</code>, and detached HEAD internals in full.)</p>
 <div class="cs-diagram" data-cs-diagram="head-attached-vs-detached"></div>
@@ -644,6 +645,7 @@ git config list --show-scope --show-origin | grep user.email
 <li>A pattern with a slash at the end (<code>dist/</code>) matches a folder. After that, Git does not look inside, so <code>!dist/README.md</code> has no effect. Write <code>dist/*</code> when you need an exception (§21).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="ignore-file-choice"></div>
+<div class="viz" data-viz="untrack-ignored-file"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git check-ignore -v</code> removes all guesswork</b> Instead of staring at three nested <code>.gitignore</code> files wondering why a file refuses to show up in <code>git status</code>, <code>check-ignore -v &lt;path&gt;</code> prints the exact file and line number that matched.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>.gitignore</code> never ignores already-tracked files</b> If someone accidentally committed <code>.env</code> earlier, adding <code>.env</code> to <code>.gitignore</code> does nothing until you remove it from the index.</li>
@@ -748,6 +750,7 @@ git add .env.example      # allowed by the second line
 <p><code>git add .</code> is fast, and it is also how debug prints, stray formatting changes, and unrelated fixes sneak into commits. Deliberate staging means using <code>git add -p</code> (patch mode) to review each changed hunk (a block of neighbouring changed lines) and choose <code>y</code> (stage), <code>n</code> (skip), <code>s</code> (split into smaller hunks), or <code>e</code> (edit the hunk by hand, when lines that touch each other cannot be split). Paired with a clear commit message &mdash; a 50-character imperative subject line explaining <em>what</em> changed, followed by a blank line and a body explaining <em>why</em> &mdash; your commit history becomes searchable documentation.</p>
 <div class="analogy"><span class="analogy-icon">✂️</span><div class="analogy-body"><b>Picture it &mdash; a chef plating one dish at a time</b><p><code>git add .</code> scrapes the entire cutting board into one bowl. <code>git add -p</code> picks up each ingredient deliberately so every plate (commit) makes sense on its own.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="add-p-hunks"></div>
+<div class="viz" data-viz="add-p-staging"></div>
 <div class="ascii">Anatomy of a good commit message:
 
   fix(auth): reject expired refresh tokens          ← ≤50 chars, imperative mood
@@ -1197,6 +1200,7 @@ git cat-file -p 8a1218a1 &gt; recovered.js
 </ul>
 <p>When a feature branch is ready, <code>git merge &lt;branch&gt;</code> integrates its commits into your current branch. Git automatically picks between two mechanisms based on the graph shape: if <code>main</code> has not moved since you branched off, Git performs a <strong>fast-forward merge</strong> by simply sliding the <code>main</code> pointer forward &mdash; no new commit is created. If both branches have new commits (they diverged), Git finds their common ancestor (the <strong>merge base</strong>) and creates a <strong>three-way merge commit</strong> with two parents.</p>
 <div class="analogy"><span class="analogy-icon">🛤️</span><div class="analogy-body"><b>Picture it &mdash; a railway siding rejoining the main track</b><p>If no train moved on the main track while you built an extension on the siding, the main track simply extends forward (fast-forward). If both tracks moved ahead independently, you weld a Y-junction switch connecting both tracks back into one line (three-way merge commit).</p></div></div>
+<div class="cs-diagram" data-cs-diagram="merge-ff-or-three-way"></div>
 <div class="viz" data-viz="merge-types"></div>
 <pre><code data-lang="bash">
 # Create a feature branch, commit, and merge back (fast-forward)

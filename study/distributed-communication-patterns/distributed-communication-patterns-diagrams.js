@@ -86,6 +86,86 @@
             return s + pill(578, 216, 116, 28, "1 charge", "r");
         }, "The client sees the same thing twice, so it must ask again or repeat with the same key", "a"),
 
+        /* 2. who waits: bars drawn to scale, 1 ms = 0.62 px */
+        "sync-vs-async-wait": diagram("A Queue Cuts the User's Wait from 770 ms to 125 ms", 262, () => {
+            const X = 150, u = 0.62;
+            const bar = (t0, ms, y, label, k) => box(X + t0 * u, y, ms * u, 32, k) + mid(X + (t0 + ms / 2) * u, y + 20, label, k === "s" ? "" : "w");
+            let s = note(X, 24, "the user waits for all three", "a") + note(20, 58, "synchronous", "w") + bar(0, 120, 38, "charge 120", "a") + bar(120, 400, 38, "email 400", "a") + bar(520, 250, 38, "analytics 250", "a") + note(X + 770 * u + 8, 58, "770 ms", "r");
+            s += note(20, 122, "with a queue", "w") + bar(0, 120, 102, "charge 120", "a") + box(X + 120 * u, 102, 4, 32, "p", 2) + note(X + 125 * u + 12, 116, "+ enqueue 5 ms", "p") + note(X + 125 * u + 12, 131, "202 Accepted: the user is free at 125 ms", "g");
+            s += seg(X + 125 * u + 1, 92, X + 125 * u + 1, 198, "g", "4 3");
+            s += note(20, 176, "workers, later", "w") + note(20, 190, "nobody waits") + bar(127, 400, 160, "email 400", "s") + bar(527, 250, 160, "analytics 250", "s") + note(X + 777 * u + 8, 180, "650 ms");
+            return s;
+        }, "The work is still 770 ms. The queue only changes who has to wait for it", "a"),
+
+        /* 2.1 non-blocking code is not asynchronous communication */
+        "await-vs-queue-outage": diagram("Payments Is Down: await fetch Fails, queue.send Still Works", 278, () => {
+            let s = panel(14, 12, 336, 208, 'await fetch("/charge")', "r") + panel(370, 12, 336, 208, 'queue.send("charge", order)', "g");
+            s += card(34, 66, 104, 40, "order API", "b", 11) + seg(140, 86, 192, 86, "a", "", 1.8) + cross(202, 86) + card2(222, 60, 108, 52, "payments", "down", "r");
+            s += mid(182, 140, "the thread is free, the caller still waits") + pill(62, 164, 240, 34, "the request fails", "r", 11);
+            s += card(386, 66, 96, 40, "order API", "b", 11) + arr(484, 86, 506, 86, "a") + card2(510, 60, 88, 52, "queue", "keeps it", "p") + arr(600, 86, 616, 86, "s", "4 3") + card2(620, 60, 74, 52, "payments", "down", "s");
+            s += mid(538, 140, "payments reads it when it is back") + pill(418, 164, 240, 34, "the request succeeds", "g", 11);
+            return s;
+        }, "await frees a thread. Only a queue removes the other service from your availability", "g"),
+
+        /* 3. three styles, one order */
+        "api-style-shapes": diagram("The Server, the .proto File or the Client Decides the Shape", 254, () => {
+            const rows = [["REST", "GET /orders/A-4471", "whole order as JSON", "5 fixed keys", "the server"], ["gRPC", "GetOrder(\"A-4471\")", "Order message", "4 typed fields, binary", "the .proto file"], ["GraphQL", "{ order { status totalMinor } }", "status, totalMinor", "only what was asked", "the client"]];
+            let s = mid(236, 26, "the client asks") + mid(478, 26, "the reply holds") + mid(639, 26, "shape decided by", "a");
+            rows.forEach(([n, q, a, sub, who], i) => {
+                const y = 38 + i * 54;
+                s += note(20, y + 25, n, "w", "start", 11.4) + card(110, y, 252, 42, q, "b", 10.6) + arr(364, y + 21, 392, y + 21, "s") + card2(396, y, 164, 42, a, sub, "b") + pill(576, y + 4, 126, 34, who, "a", 10.4);
+            });
+            return s;
+        }, "REST at the public edge, gRPC between your own services, GraphQL for many different screens", "b"),
+
+        /* 3. one field on the wire, 1 byte = 28 px. Tag byte: (3 << 3) | 0 = 0x18. 8210 = 64 * 128 + 18 -> 92 40 */
+        "json-name-vs-proto-tag": diagram("JSON Sends the Name total_minor, Protobuf Sends the Number 3", 262, () => {
+            const X = 96, u = 28;
+            let s = note(20, 54, "JSON", "w", "start", 11.4) + box(X, 34, 13 * u, 32, "r") + mid(X + 6.5 * u, 54, "\"total_minor\"", "w", 11.4) + box(X + 13 * u, 34, u, 32, "s") + mid(X + 13.5 * u, 54, ":", "w") + box(X + 14 * u, 34, 4 * u, 32, "b") + mid(X + 16 * u, 54, "8210", "w", 11.4) + note(X + 18 * u + 10, 54, "18 bytes", "r");
+            s += mid(X + 6.5 * u, 84, "13 bytes of name, sent again in every message", "r") + mid(X + 16 * u, 84, "4 digits", "b");
+            s += note(20, 152, "Protobuf", "w", "start", 11.4) + box(X, 132, u, 32, "p", 5) + mid(X + u / 2, 152, "18", "w") + box(X + u, 132, 2 * u, 32, "b") + mid(X + 2 * u, 152, "92 40", "w") + note(X + 3 * u + 10, 152, "3 bytes", "g");
+            s += note(X, 184, "18    = field number 3", "p") + note(X, 199, "92 40 = the value 8210", "b");
+            s += card(436, 128, 250, 40, "int64 total_minor = 3;", "p", 11) + mid(561, 184, "the name stays in the .proto file,", "p") + mid(561, 199, "on both sides", "p");
+            return s + curve(`M 561 126 C 561 100, ${X + u / 2} 100, ${X + u / 2} 127`, "p", "4 3");
+        }, "18 bytes become 3. The price: without the .proto, a reader cannot tell what field 3 is", "g"),
+
+        /* 4. freshness window: 1 s = 22 px */
+        "discovery-stale-window": diagram("A Dead Instance Still Gets Traffic for 20 Seconds", 270, () => {
+            const X = 150, at = (t) => X + t * 22;
+            let s = note(20, 44, "10.0.2.9", "w") + cross(at(0), 40) + box(at(0) + 14, 24, 24 * 22 - 14, 32, "r") + mid(at(12) + 7, 44, "crashed at 0 s, cannot sign off by itself", "w");
+            s += note(20, 100, "registry", "w") + [5, 10, 15].map((t, i) => card(at(t) - 32, 82, 64, 28, `fail ${i + 1}`, i === 2 ? "r" : "s", 10.4)).join("") + note(at(15) + 40, 100, "3 fails: removed", "r");
+            s += note(20, 152, "callers", "w") + box(at(0), 132, 15 * 22, 32, "r") + mid(at(7.5), 152, "requests are lost", "w") + box(at(15), 132, 5 * 22, 32, "a") + mid(at(17.5), 152, "cached list", "w") + box(at(20), 132, 4 * 22, 32, "g") + mid(at(22), 152, "healthy only", "w");
+            s += mid(at(7.5), 180, "3 probes × 5 s = 15 s", "r") + mid(at(17.5), 180, "cache TTL 5 s", "a");
+            s += seg(X, 192, at(24), 192, "s") + [0, 5, 10, 15, 20].map((t) => seg(at(t), 188, at(t), 196, "s") + mid(at(t), 210, `${t} s`)).join("");
+            return s + seg(at(15), 114, at(15), 188, "r", "4 3", 1.2) + seg(at(20), 122, at(20), 188, "a", "4 3", 1.2);
+        }, "Window = probe interval × failure threshold + cache TTL. Here: 5 s × 3 + 5 s = 20 s", "r"),
+
+        /* 4. same 30 requests, two pickers: 1 request = 11 px */
+        "rr-vs-least-conn": diagram("Round Robin Counts Turns, Least Connections Counts Work", 300, () => {
+            const side = (x, title, k, rows, verdict) => {
+                let s = panel(x, 38, 336, 202, title, k);
+                rows.forEach(([n, v, c, l], i) => {
+                    const y = 82 + i * 38;
+                    s += note(x + 16, y + 19, n, i === 1 ? "r" : "w") + box(x + 104, y, v * 11, 28, c, v < 2 ? 3 : 7) + note(x + 112 + v * 11, y + 19, l, c);
+                });
+                return s + mid(x + 168, 222, verdict, k);
+            };
+            return mid(360, 24, "30 requests in 3 seconds. Server 2 is sick: 3 s per request, the others need 40 ms.", "w") +
+                side(14, "ROUND ROBIN", "r", [["server 1", 10, "b", "10"], ["server 2", 10, "r", "10, all stuck"], ["server 3", 10, "b", "10"]], "1 of 3 users waits 3 seconds") +
+                side(370, "LEAST CONNECTIONS", "g", [["server 1", 15, "g", "15"], ["server 2", 1, "r", "1 stuck"], ["server 3", 14, "g", "14"]], "1 of 30 users waits 3 seconds");
+        }, "A slow server keeps its requests longer, so its count stays high and it gets fewer new ones", "g"),
+
+        /* 4.1 where the choice is made */
+        "who-picks-the-instance": diagram("A Balancer in the Middle Adds a Hop, a Client That Picks Needs a Library", 282, () => {
+            const inst = (x) => [58, 97, 136].map((y, i) => card(x + 254, y, 68, 26, `orders ${i + 1}`, "b", 10.4)).join("");
+            let s = panel(14, 12, 336, 212, "A BALANCER IN THE MIDDLE", "b") + panel(370, 12, 336, 212, "THE CLIENT PICKS", "p");
+            s += card(28, 92, 86, 36, "checkout", "s", 11) + arr(116, 110, 138, 110, "a") + card2(142, 84, 96, 52, "balancer", "knows all 3", "a") + arr(240, 100, 264, 76, "a") + arr(240, 110, 264, 110, "s") + arr(240, 120, 264, 144, "s") + inst(14);
+            s += mid(182, 188, "any client works", "g") + mid(182, 206, "one more hop to keep alive", "r");
+            s += card(384, 50, 100, 28, "registry", "s", 10.6) + arr(434, 80, 434, 98, "s", "4 3") + note(442, 93, "list of 3") + card2(384, 102, 100, 52, "checkout", "picks itself", "a") + arr(486, 118, 620, 76, "a") + arr(486, 128, 620, 112, "s") + arr(486, 138, 620, 146, "s") + inst(370);
+            s += mid(538, 188, "no extra hop", "g") + mid(538, 206, "every language needs a good library", "r");
+            return s;
+        }, "A Kubernetes Service picks per TCP connection: a long gRPC connection stays on one pod", "b"),
+
         /* 5. deadlines: bars drawn to scale, 500 ms = 460 px */
         "deadline-budget": diagram("One 500 ms Budget Shrinks at Every Hop", 262, () => {
             const X = 176, u = 0.92;
@@ -111,6 +191,33 @@
             return s + card2(576, 24, 126, 52, "Wait, retry", "random(0, window)", "g");
         }, "Any \"no\" ends it. Most retry storms skip the first or the last question", "p"),
 
+        /* 6. full jitter, values from the code beside it: 1 s = 250 px */
+        "full-jitter-windows": diagram("The Window Doubles, the Wait Is a Random Point Inside It", 248, () => {
+            const X = 112, u = 250;
+            return [[0.2, 0.128, "0.13"], [0.4, 0.012, "0.01"], [0.8, 0.216, "0.22"], [1.6, 0.352, "0.35"]].map(([w, d, l], i) => {
+                const y = 24 + i * 42, xe = X + w * u;
+                return note(20, y + 18, `attempt ${i}`, "w") + box(X, y, w * u, 28, "p", 6, 1.4) + box(X, y, Math.max(d * u, 3), 28, "a", d * u < 14 ? 2 : 6, 1.4) + seg(X + d * u, y - 5, X + d * u, y + 33, "a", "", 2.2) +
+                    note(xe + 12, y + 12, `window 0 to ${w} s`, "p", "start", 9.8) + note(xe + 12, y + 25, `sleep about ${l} s`, "a", "start", 9.8);
+            }).join("");
+        }, "Random waits spread the clients out, so their retries do not arrive together as one wave", "a"),
+
+        /* 6. retries multiply: 3 x 3 x 3 */
+        "retry-amplification-tree": diagram("3 Attempts at 3 Layers Become 27 Calls", 258, () => {
+            const lx = (i) => 169 + i * 19.6;
+            let s = note(20, 32, "the user", "w") + card(lx(13) - 52, 14, 104, 28, "1 request", "b", 11);
+            for (let a = 0; a < 3; a += 1) {
+                const ax = lx(a * 9 + 4);
+                s += seg(lx(13), 44, ax, 68, "s", "", 1.2) + card(ax - 32, 70, 64, 26, `try ${a + 1}`, "a", 10.6);
+                for (let b = 0; b < 3; b += 1) {
+                    const bx = lx(a * 9 + b * 3 + 1);
+                    s += seg(ax, 98, bx, 124, "s", "", 1.2) + box(bx - 17, 126, 34, 20, "a", 5, 1.4);
+                    for (let c = 0; c < 3; c += 1) s += seg(bx, 148, lx(a * 9 + b * 3 + c), 174, "s", "", 1) + box(lx(a * 9 + b * 3 + c) - 7, 176, 14, 18, "r", 3, 1.4);
+                }
+            }
+            s += note(20, 80, "gateway", "w") + note(20, 94, "3 calls reach A", "a", "start", 9.8) + note(20, 134, "Service A", "w") + note(20, 148, "9 calls reach B", "a", "start", 9.8);
+            return s + note(20, 184, "Service B", "w") + note(20, 198, "27 reach the leaf", "r", "start", 9.8);
+        }, "Retry in one layer only. \"3 retries\" means 4 attempts, and then it is 4 × 4 × 4 = 64", "r"),
+
         /* 7. idempotency */
         "idempotency-retry": diagram("The Second Request Finds the First One's Answer", 330, () => {
             let s = lane(90, "client", 268) + lane(350, "server", 268) + lane(610, "database", 268, "p");
@@ -128,6 +235,30 @@
             s += arr(542, 126, 442, 126, "r") + mid(491, 146, "trial fails", "r");
             return s + curve("M 621 142 C 621 214, 99 214, 99 146", "g") + mid(360, 214, "trial calls work", "g");
         }, "While OPEN, the sick service gets no traffic and your threads stay free", "r"),
+
+        /* 8. bulkhead: the same 10 workers, shared or split 3 + 4 + 3 */
+        "bulkhead-pools": diagram("A Stuck Dependency Fills the Shared Pool, but Only Its Own Compartment", 284, () => {
+            let s = panel(14, 12, 336, 214, "ONE SHARED POOL OF 10", "r") + panel(370, 12, 336, 214, "ONE POOL PER DEPENDENCY", "g");
+            s += cells(Array(5).fill("rec"), 37, 56, 58, { k: "r", h: 30 }) + cells(Array(5).fill("rec"), 37, 94, 58, { k: "r", h: 30 });
+            s += mid(182, 150, "all 10 workers wait for recommendations", "r") + pill(52, 172, 260, 34, "checkout: no worker left", "r", 11);
+            [["recs", 3, "r", "rec"], ["reviews", 4, "b", "rev"], ["checkout", 3, "g", "chk"]].forEach(([n, c, k, l], i) => {
+                const y = 54 + i * 38;
+                s += note(386, y + 19, n, "w") + cells(Array(c).fill(l), 462, y, 58, { k, h: 28 });
+            });
+            return s + note(640, 73, "full", "r") + note(640, 149, "free", "g") + pill(408, 172, 260, 34, "checkout: 3 free workers", "g", 11);
+        }, "The limit is set per dependency, in advance: recommendations can never take more than 3", "g"),
+
+        /* 8.1 token bucket, the run of the code beside it: TokenBucket(3, 1) */
+        "token-bucket-steps": diagram("A Bucket of 3 Allows a Burst of 3, Then 1 Request per Second", 268, () => {
+            const tok = (x, y, on) => `<circle cx="${x}" cy="${y}" r="11" fill="${on ? P.g[1] : C.bg}" stroke="${on ? P.g[0] : P.s[0]}" stroke-width="1.8"${on ? "" : " stroke-dasharray=\"3 3\""}/>` + (on ? `<circle cx="${x}" cy="${y}" r="4" fill="${P.g[0]}"/>` : "");
+            let s = mid(268, 16, "bucket") + mid(420, 16, "answer");
+            [["0 s", "start", 3], ["0 s", "requests 1, 2, 3", 0], ["0 s", "request 4", 0], ["2 s", "refill", 2], ["2 s", "request 5", 1]].forEach(([t, e, n], i) => {
+                const y = 38 + i * 40;
+                s += note(20, y + 4, t) + note(64, y + 4, e, "w") + [0, 1, 2].map((j) => tok(236 + j * 32, y, j < n)).join("") + ([1, 2, 4].includes(i) ? arr(320, y, 342, y, "s") : "");
+            });
+            s += note(348, 42, "full: 3 tokens", "g") + [0, 1, 2].map((j) => pill(348 + j * 58, 64, 50, 28, "200", "g")).join("") + pill(348, 104, 176, 28, "429 Retry-After: 1", "r");
+            return s + note(348, 162, "+2 tokens = 2 s × 1 per second", "p") + pill(348, 184, 50, 28, "200", "g") + note(408, 202, "1 token left", "g");
+        }, "Capacity sets the burst, the refill rate sets the long-run speed. No timer is needed", "p"),
 
         /* 9. three shapes */
         "queue-topic-log": diagram("One Event, Three Delivery Shapes", 296, () => {

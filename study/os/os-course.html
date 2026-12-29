@@ -438,6 +438,7 @@ int main(void) {
 <li class="is-bad"><b>Weakness &mdash; no protection</b> One wild pointer in one thread corrupts the others and kills the whole process. Processes fail alone; threads fail together.</li>
 </ul>
 <div class="callout callout-warn"><p><strong>Threads are not a way to make slow code fast.</strong> They help when the work is genuinely parallel (multiple cores, CPU-bound) or genuinely blocking (waiting on I/O). They do not help a single-core, single-dependency chain, and they never help an algorithm that is <code>O(n²)</code> when it could be <code>O(n log n)</code>. Fix the algorithm first; concurrency multiplies constant factors, not complexity classes.</p></div>
+<div class="cs-diagram" data-cs-diagram="threads-help-when-work-overlaps"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="3-threads-questions">
@@ -565,6 +566,7 @@ int main(void) {
 <p>There are more runnable things than cores, so somebody must choose. The scheduler runs whenever a process blocks, exits, wakes, or has held the CPU too long, and answers one question: <em>who next?</em></p>
 <div class="analogy"><span class="analogy-icon">☕</span><div class="analogy-body"><b>Picture it — one barista, a queue, and a rule</b><p>Serve strictly in arrival order and the person ordering forty coffees blocks everyone behind them. Serve the quickest order first and the average wait drops — but the big order may never be served at all. Give everyone thirty seconds and pass the rest on, and nobody is stuck, but every switch costs you a moment of fumbling. Those three rules are FCFS, SJF and round robin, and the fumbling is the context switch.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="fcfs-vs-sjf-gantt"></div>
+<div class="cs-diagram" data-cs-diagram="round-robin-quantum"></div>
 <p>Change the picker and nothing else, and the same four jobs finish in a completely different order with completely different average waits. Try each policy below.</p>
 <div class="viz" data-viz="scheduling"></div>
 <table>
@@ -690,7 +692,9 @@ vmstat 1 2
 <p>Every process sees the same layout: code at the bottom, then initialised data, then a heap that grows upward, then a huge unmapped gap, then a stack that grows downward from the top. Two processes can both hold a pointer to <code>0x400000</code> and be looking at entirely different bytes.</p>
 <div class="analogy"><span class="analogy-icon">📓</span><div class="analogy-body"><b>Picture it — identical blank notebooks</b><p>Every student gets a notebook numbered from page 1 to page 1,000,000. Everyone writes their table of contents at the front (<code>.text</code>, <code>.data</code>), their growing notes forward from the front (<code>heap</code>), and their scratch work backward from the back (<code>stack</code>). Page 42 in Alice&#x27;s notebook has nothing to do with page 42 in Bob&#x27;s notebook.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="address-space-layout"></div>
+<div class="viz" data-viz="stack-heap-growth"></div>
 <p>Why not just hand each process a real, contiguous slab of physical RAM? People tried. The result is <strong>external fragmentation</strong>: free memory exists, but in holes too small for the next request. Instead, the OS chops everything into fixed-size pages so contiguity is never required (we revisit segmentation and fragmentation in detail in <a href="#29-segmentation-and-fragmentation">§29</a>).</p>
+<div class="cs-diagram" data-cs-diagram="contiguous-holes-vs-pages"></div>
 <pre><code data-lang="python">
 # Read our own address space from /proc and check the picture above (Linux)
 import struct
@@ -1225,6 +1229,7 @@ print(acquire_both(a, b))         # acquired both
 <p>Isolation is the point of a process, so any communication has to be deliberate and has to go through the kernel. The mechanisms differ mostly in <em>how many copies</em> the data makes.</p>
 <div class="analogy"><span class="analogy-icon">📮</span><div class="analogy-body"><b>Picture it — passing notes vs sharing a whiteboard</b><p>Pipes and sockets are like slipping a note through a mail slot: the kernel carries it safely from one room to the other, in order, so nobody overwrites anyone else&#x27;s handwriting. Shared memory is knocking a hole in the wall and sharing one whiteboard: instant, zero copying, but now you need a rule for who holds the marker.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="pipe-vs-shared-memory"></div>
+<div class="viz" data-viz="pipe-backpressure"></div>
 <table>
 <thead><tr><th>Mechanism</th><th>Shape</th><th>Copies</th><th>Reach for it when</th></tr></thead>
 <tbody><tr><td><strong>Pipe</strong></td><td>byte stream, one direction</td><td>2</td><td>parent to child; shell pipelines</td></tr><tr><td><strong>Named pipe (FIFO)</strong></td><td>byte stream, via a path</td><td>2</td><td>unrelated processes on one machine</td></tr><tr><td><strong>Unix domain socket</strong></td><td>stream or datagram, bidirectional</td><td>2</td><td>the default for local IPC — can pass file descriptors</td></tr><tr><td><strong>TCP socket</strong></td><td>stream over a network</td><td>2+</td><td>the processes may be on different machines</td></tr><tr><td><strong>Shared memory</strong></td><td>a shared page mapping</td><td>0</td><td>bulk data, lowest possible latency — you supply the locking</td></tr><tr><td><strong>Signal</strong></td><td>one integer, asynchronous</td><td>—</td><td>notification only; not for data</td></tr></tbody>
@@ -1244,6 +1249,7 @@ os.close(r)
 <li class="is-bad"><b>Weakness &mdash; forgotten open ends cause hangs</b> A reader only sees EOF when the <em>last</em> process holding the write end closes it.</li>
 </ul>
 <div class="callout callout-warn"><p><strong>Always close unused pipe ends after <code>fork()</code>.</strong> If the parent keeps the write end open, a child running <code>wc -l</code> will wait for EOF forever and hang the pipeline.</p></div>
+<div class="cs-diagram" data-cs-diagram="pipe-eof-needs-all-writers-closed"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="10-ipc-basics-questions">

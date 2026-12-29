@@ -123,19 +123,7 @@ What each letter of MERN does, how a click travels through all of them, and the 
 
 #### The Path of One Click
 
-```text
-Example 1: A visitor clicks "Add review"
-
-  Browser (React)      POST /api/books/dune/reviews  { "stars": 5 }
-        |                        |
-  Server (Express)     1. who are you?   2. is 5 a valid number of stars?
-        |              3. save it
-  Database (MongoDB)   insertOne({ book: "dune", stars: 5 })
-        |
-  Server               201 Created  { "stars": 5, "book": "dune" }
-        |
-  Browser              React adds the review to the page
-```
+> **Diagram:** `one-click-path` — One click: the server checks the review before it is saved. A visitor clicks "Add review": browser → `POST /api/books/dune/reviews { "stars": 5 }` → server: 1. who are you? 2. is 5 a valid number of stars? → `insertOne({ book: "dune", stars: 5 })` → 3. saved → `201 Created { "stars": 5, "book": "dune" }` → React adds the review to the page.
 
 #### The Project of This Course
 
@@ -279,6 +267,8 @@ A MERN project is **two small projects in one folder**: `client` is a React app,
 4. **`node --watch` restarts the server** when you save a file. You no longer need `nodemon`.
 5. **Settings live in the environment.** The database address differs between your computer and production, so it goes into `.env` and never into the code.
 
+> **Diagram:** `three-ports` — Two folders, three programs, three ports. `client/` (package.json: react, vite) → `npm run dev` → Vite on port 5173, which the browser opens. `server/` (package.json: express, mongoose) → `node --watch` → Node + Express on port 3000. Vite passes `/api` on to Express, and Express queries MongoDB on port 27017, a program that runs in Docker and not in the folder.
+
 ```bash
 mkdir bookshop && cd bookshop
 
@@ -355,6 +345,8 @@ Example 2: The error when both versions meet
 1. **Look with `npm ls mongodb`.** Every line should show the same major version.
 2. **Install the version that Mongoose uses,** as in the commands above: `mongodb@7`.
 3. **Or install no second driver at all.** Mongoose hands out its own: `mongoose.Types.ObjectId` and `mongoose.mongo.MongoClient`.
+
+> **Diagram:** `two-drivers` — Two drivers in one project: Mongoose refuses the other ObjectId. With `npm install mongodb` (newest: 8): your import (mongodb 8) → `new ObjectId()` → `Order.create()` of Mongoose 9 (its own mongodb 7) → `BSONVersionError`. With `npm install mongodb@7`: the same path → saved, because both speak version 7.
 
 #### Running the Examples of This Course
 
@@ -570,6 +562,8 @@ for (const [key, value] of published) {
 4. **`package.json` is the contract.** It lists the packages. `package-lock.json` fixes the exact versions, so commit both.
 5. **`process` is your window to the outside.** `process.env` has the settings, `process.argv` the arguments, and `process.exit(1)` stops with an error.
 
+> **Diagram:** `module-cache` — Two imports, one run: both files get the same pool. `books.js` imports first → `db.js` runs `openPool()` → pool #1, stored in the module cache. `orders.js` imports second → module cache (db.js is known, no second run) → the same pool #1.
+
 ```javascript
 import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -586,18 +580,7 @@ await rm(file);
 
 #### Versions in package.json
 
-```text
-Example 1: What does "^5.3.0" allow?
-
-  5.3.0   =  major . minor . patch
-             |       |       fixes only
-             |       new features, old code keeps working
-             something may break
-
-  "^5.3.0"   5.3.1 yes    5.9.0 yes    6.0.0 no      (the default)
-  "~5.3.0"   5.3.1 yes    5.4.0 no     6.0.0 no
-  "5.3.0"    exactly this version
-```
+> **Diagram:** `semver-caret` — What `"^5.3.0"` allows: fixes and features, but not 6.0.0. `5.3.0` = major (something may break) . minor (new features, old code keeps working) . patch (fixes only). `"^5.3.0"`, the default: 5.3.1 yes, 5.9.0 yes, 6.0.0 no. `"~5.3.0"`: 5.3.1 yes, 5.9.0 no, 6.0.0 no. `"5.3.0"`: exactly this version.
 
 - `npm install` may change the lock file. `npm ci` installs exactly what it says, so use `npm ci` on servers.
 - Packages that you only need while developing go into `devDependencies` with `npm install -D`.
@@ -605,6 +588,8 @@ Example 1: What does "^5.3.0" allow?
 #### Reading Settings Safely
 
 Everything in `process.env` is a **string**. `"false"` is a string with five letters, and so it counts as true. Read all settings in one place, convert them, and stop at the start if one is missing.
+
+> **Diagram:** `env-is-text` — `DEBUG=false` arrives as the text `"false"`, and text counts as true. `.env` (DEBUG=false) → `process.env.DEBUG = "false"`, five letters → used as it is in `if ("false")` → true, debug is ON. The same text through `Config.parse()` with `z.stringbool()` → false, debug is off.
 
 ```javascript
 // config.js - read and check once, at the start
@@ -748,6 +733,8 @@ A server spends most of its time **waiting**: for the database, for files, for o
 4. **Errors travel like in normal code.** A rejected promise makes `await` throw, so `try`/`catch` works.
 5. **There is only one thread for your JavaScript.** A long calculation cannot be paused. While it runs, every visitor waits ([topic 19](#19-event-loop)).
 
+> **Diagram:** `promise-states` — A promise is a receipt: pending, then one of two ends. `loadBook(id)` returns at once → pending (the receipt) → with `id = "dune"`: fulfilled with `{ id: 'dune', title: 'Dune' }`, and `await` gives you this value; with `id = "none"`: rejected with `Error("not found")`, and `await` throws it, so `try`/`catch` works.
+
 ```javascript
 import { sleep } from "./lab.js";
 
@@ -771,17 +758,7 @@ try {
 
 #### One After the Other, or All at Once
 
-```text
-Example 1: Three calls of 100 ms each
-
-  await a; await b; await c;            300 ms
-  |---- a ----|---- b ----|---- c ----|
-
-  await Promise.all([a, b, c])          100 ms
-  |---- a ----|
-  |---- b ----|
-  |---- c ----|
-```
+> **Diagram:** `sequential-or-parallel` — Three calls of 100 ms: in a row 300 ms, together 100 ms. `await a; await b; await c;` → a (0 to 100 ms) → b (100 to 200 ms) → c (200 to 300 ms) → done at 300 ms. `await Promise.all([a, b, c])` → a, b and c all run from 0 to 100 ms → done at 100 ms.
 
 1. **`Promise.all`**: everything must succeed. The first error ends the wait.
 2. **`Promise.allSettled`**: wait for all and look at each result, even if some fail.
@@ -941,6 +918,8 @@ How browser and server talk, and how to build an API that is predictable, checks
 5. **429 Too Many Requests**: slow down.
 6. **500 Internal Server Error**: a bug on the server. **503**: temporarily unavailable.
 
+> **Diagram:** `status-who-must-act` — The status code: first who must act, then what exactly. Did it work? yes → 2xx (200 OK, 201 Created, 204 no body). No → who must act? The client → 4xx (400 wrong input, 401 who are you?, 403 not allowed, 404 not found, 409 conflict, 429 slow down). The server → 5xx (500 a bug, 503 not right now).
+
 ```text
 Example 1: One request and its response, as text
 
@@ -959,6 +938,8 @@ A method is **safe** if it changes nothing on the server. It is **idempotent** i
 - `GET` is safe. Repeat it as often as you like.
 - `PUT` and `DELETE` are idempotent. "The price is 9" said twice is still 9.
 - `POST` is neither. Repeating it may create a second order. [topic 35](#35-api-design) shows how to fix this.
+
+> **Diagram:** `repeat-twice` — The answer got lost: may the client send it again? `GET /books/dune` twice → price 9.5, price 9.5: yes, nothing changes. `PUT /books/dune {price: 9}` twice → price 9, price 9: yes, still 9. `DELETE /books/dune` twice → gone, still gone: yes, the same end. `POST /orders` twice → 1 order, 2 orders: no, a second order.
 
 > **Analogy** 🎬
 >
@@ -1109,6 +1090,8 @@ for (const [name, code] of Object.entries(cases)) console.log(name, code, answer
 4. **Everything from the URL is text.** `?page=2` gives the string `"2"`.
 5. **Answer exactly once.** Without an answer the browser waits for ever. A second answer throws "Cannot set headers after they are sent".
 
+> **Diagram:** `three-inputs` — One request, three places where the input arrives. `POST /books/dune/reviews?notify=1` with the body `{ "stars": 5 }` on the route `/books/:id/reviews`: `dune` → `req.params.id = "dune"`; `?notify=1` → `req.query.notify = "1"` (text, not a number); the JSON body → `req.body.stars = 5` (a real number, only with `express.json()`).
+
 ```javascript
 import express from "express";
 import { call } from "./lab.js";
@@ -1142,6 +1125,8 @@ console.log(await call(app, "POST /books", { title: "Emma", price: 7 }));
 #### Routers Keep Files Small
 
 A **router** is a small app for one topic. You build it in its own file and hang it under a path. Inside, the paths start from there.
+
+> **Diagram:** `router-tree` — A router hangs under a path, and its routes start from there. `app` → books router, mounted at `/api/books` → `books.get("/")` answers `GET /api/books`, and `books.get("/:id/reviews")` answers `GET /api/books/dune/reviews`. A second router for orders hangs under `/api/orders` in the same way.
 
 ```javascript
 import express, { Router } from "express";
@@ -1368,6 +1353,8 @@ console.log((await call(app, "DELETE /books/dune", null, { "X-Demo-Role": "custo
 console.log((await call(app, "DELETE /books/dune", null, { "X-Demo-Role": "admin" })).status);  // 204
 ```
 
+> **Diagram:** `role-gate` — `requireRole("admin")`: two questions, three answers. `DELETE /books/dune` → `req.user`? no → 401 "Please log in". Yes → `role === "admin"`? no → 403 "Only for admin". Yes → `next()` → the handler answers 204.
+
 > **Analogy** 🎬
 >
 > **Picture it — airport security**
@@ -1526,6 +1513,8 @@ Two things go wrong in an API: **the input is bad**, or **something breaks**. Bo
 4. **Two kinds of errors.** *Expected* ones (not found, already taken) have a clear message for the user. *Unexpected* ones are bugs, and their details belong only in the log.
 5. **Express 5 collects errors for you.** Whatever is thrown in a handler, also after an `await`, goes to the error handler.
 
+> **Diagram:** `validate-at-the-door` — The schema at the door: what comes in, and what gets through. title `"  Dune "` → trim, at least 1 letter → `"Dune"`. price `9.5` → a number above 0 → `9.5`. role `"admin"` → not in the schema → removed. tags, not sent → default → `[]`. `{ title: "", price: -1 }` stops at the door: 400 and the list of wrong fields.
+
 ```javascript
 import express from "express";
 import { z } from "zod";
@@ -1600,15 +1589,7 @@ console.log(await call(app, "GET /books/bug"));
 console.log(serverLog);  // [ "Cannot read properties of null (reading 'title')" ]
 ```
 
-```text
-Example 1: The path of an error
-
-  handler  --throw-->  (all normal middleware is skipped)  -->  errorHandler
-                                                                   |
-                       expected (has status 4xx)  <----------------+-------> unexpected
-                       message goes to the visitor                 log everything,
-                                                                   send "Something went wrong"
-```
+> **Diagram:** `error-two-kinds` — Every thrown error lands in one place, which sorts it in two. The handler throws → all normal middleware is skipped → `errorHandler`. Expected (has a 4xx status, here `HttpError(404)`): the message goes to the visitor, 404 "Book not found". Unexpected (no status, a bug such as `null.title`): log all the details, and send 500 "Something went wrong".
 
 > **Analogy** 🎬
 >

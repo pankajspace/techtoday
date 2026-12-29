@@ -1379,6 +1379,10 @@ VIZ["destructuring"] = {
             stage: codeHTML(["let a = 1, b = 2;", "[a, b] = [b, a];        // swap, no temp", "", "for (const [key, value] of Object.entries(obj)) { … }"], { 1: "is-done", 3: "is-done" }),
             note: "Two idioms worth keeping: the temp-free swap, and destructuring the <code>[key, value]</code> pairs that <code>Object.entries</code> and <code>Map</code> iteration hand you.",
         });
+        f.push({
+            stage: view(src, val, [{ text: "id = 7", cls: "is-done" }, { text: "name = 'anon'", cls: "is-cmp" }, { text: "rest = { role, team }", cls: "is-done" }], { 0: "is-done" }) + panesHTML([{ title: "{ } pattern", items: [{ text: "by key", cls: "is-done" }] }, { title: "[ ] pattern", items: [{ text: "by position", cls: "is-done" }] }, { title: "= default", items: [{ text: "if undefined", cls: "is-cmp" }] }]),
+            note: "<b>Conclusion.</b> One line turned <code>user</code> into <code>id = 7</code>, <code>name = 'anon'</code> and <code>rest</code>. Objects match by key, arrays by position, and a default fills in only when the value is <code>undefined</code>.",
+        });
         return f;
     },
 };
@@ -2069,7 +2073,7 @@ VIZ["float-sum"] = {
             note: "Fix 2, for money: store <b>whole cents</b>. Integers up to <code>2^53 - 1</code> each have their own slot, so <code>10 + 20 === 30</code> is exact.",
         });
         f.push({
-            stage: panesHTML([{ title: "Why", items: [{ text: "0.1, 0.2, 0.3 do not fit in binary", cls: "is-out" }] }, { title: "Never", items: [{ text: "compare decimals with ===", cls: "is-out" }] }, { title: "Do", items: [{ text: "round for display", cls: "is-done" }, { text: "keep money in cents", cls: "is-done" }] }]),
+            stage: panesHTML([{ title: "Why", items: [{ text: "0.1 has no exact slot", cls: "is-out" }] }, { title: "Never", items: [{ text: "compare decimals with ===", cls: "is-out" }] }, { title: "Do", items: [{ text: "round for display", cls: "is-done" }, { text: "keep money in cents", cls: "is-done" }] }]),
             note: "<b>Conclusion.</b> A float holds the nearest value it can, not always the value you wrote. That is binary arithmetic, not a JavaScript bug: round for display and keep money in whole cents.",
         });
         return f;

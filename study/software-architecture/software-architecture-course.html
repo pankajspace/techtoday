@@ -167,12 +167,7 @@
 <ol class="theory-ordered-list"><li><strong>Structure</strong> is how the system is divided and how the parts are connected: one deployable or ten, layers or business modules, calls or events.</li><li><strong>Characteristics</strong> are the qualities the system must have beyond its features: availability, security, ease of change. They decide which structure fits.</li><li><strong>Decisions</strong> are rules people must follow: "only the billing module may write invoices".</li><li><strong>Principles</strong> are guidelines with room for judgement: "prefer asynchronous messages between services".</li><li><strong>Architecture and design sit on one scale.</strong> The more parts a decision touches and the more it costs to undo, the more architectural it is. There is no sharp line.</li></ol>
 <h4 id="1-what-architecture-is-is-this-decision-architectural" class="theory-subheading">Is This Decision Architectural?<a class="headerlink" href="#1-what-architecture-is-is-this-decision-architectural" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Scope:</strong> does it affect one class, one module, or many teams?</li><li><strong>Cost to reverse:</strong> an hour, a sprint, or a year?</li><li><strong>Trade-off weight:</strong> does it give up one important quality to gain another?</li></ul>
-<div class="ascii">Example 1: Placing decisions on the scale
-
-  design &lt;-----------------------------------------------&gt; architecture
-  rename a    choose a     add a      split one      change who
-  method      sort order   cache      service in 2   owns the data
-  (minutes)   (minutes)    (days)     (weeks)        (months)</div>
+<div class="cs-diagram" data-cs-diagram="decision-undo-scale"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — a city plan and the furniture</b><p>Moving a sofa takes a minute. Moving a wall takes a week. Moving a railway line takes ten years, because hundreds of buildings were placed around it. Architects care about railways and leave the sofas to the people in the room.</p></div></div>
 <div class="viz" data-viz="sa-reversal-cost"></div>
 <h4 id="1-what-architecture-is-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-what-architecture-is-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -407,6 +402,7 @@ for (const [name, f] of Object.entries(facts).sort((a, b) =&gt; weight(b[1]) - w
 
   Adding consumers often?  -&gt; topic
   Sensitive data, few consumers? -&gt; queues</div>
+<div class="cs-diagram" data-cs-diagram="topic-vs-queues-tradeoff"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — packing one suitcase</b><p>Every item you add leaves less room and more weight. Nobody asks for "the best suitcase contents". They ask where you are going and for how long. An architect who recommends a technology before asking about the trip is packing for someone else.</p></div></div>
 <div class="viz" data-viz="sa-tradeoff-slider"></div>
 <h4 id="2-trade-offs-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-trade-offs-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -450,6 +446,7 @@ console.log("medical records :", best({ extensibility: 1, privacy: 5, monitoring
 // medical records : queues 39, topic 16
 </code></pre></div>
 </div>
+<div class="cs-diagram" data-cs-diagram="same-options-two-winners"></div>
 <ul class="card-grid"><li class="is-good"><b>Strength — Honest decisions.</b> Costs you named in advance do not surprise anybody in production.</li><li class="is-good"><b>Strength — Faster agreement.</b> People stop defending tools and start discussing priorities.</li><li class="is-bad"><b>Weakness — Analysis can stall.</b> For cheap, reversible choices, a trade-off study costs more than a wrong pick.</li><li class="is-bad"><b>Weakness — Scores look exact.</b> A weighted total is a way to structure a talk, not a measurement.</li></ul>
 <div class="callout callout-warn"><p>Beware of evaluating options out of context. "Shared libraries are bad" and "shared services are bad" are both true somewhere. Test options against your own scenario, not against a blog post's.</p></div>
 <div class="callout callout-tip"><p>Phrase every recommendation as "We choose X over Y because Z matters more than W here". If you cannot fill in all four letters, you are not ready to recommend.</p></div>
@@ -703,6 +700,7 @@ console.log("in 4 years:", argue({ changesAcross: 0.1, developers: 80, teams: 12
   characteristics elasticity (10:00 spike), consistency (no double sale),
                   security (cards)
   NOT a driver    "modern stack", "maybe go global one day"</div>
+<div class="cs-diagram" data-cs-diagram="sentence-to-drivers"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — briefing a builder</b><p>"I want a kitchen" does not shape a house. "Wheelchair access, on this narrow plot, for this budget" does. The first is a feature; the others are drivers. A builder who only hears "kitchen" will build a nice one on the second floor.</p></div></div>
 <div class="viz" data-viz="sa-drivers-funnel"></div>
 <h4 id="3-drivers-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-drivers-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
@@ -915,6 +913,7 @@ console.log("extra checks per customer and day:", extra.toFixed(2));  // extra c
 <ol class="theory-ordered-list"><li><strong>Source:</strong> who or what causes it? A user, a developer, a failed disk.</li><li><strong>Stimulus:</strong> what happens? A request, a crash, a change request.</li><li><strong>Environment:</strong> in which situation? Normal load, peak, during a deploy.</li><li><strong>Artifact:</strong> which part is affected? The checkout service, the whole system.</li><li><strong>Response:</strong> what should the system do?</li><li><strong>Response measure:</strong> how do we know it worked? Always a number with a unit.</li></ol>
 <h4 id="4-quality-scenarios-three-scenarios-worth-copying" class="theory-subheading">Three Scenarios Worth Copying<a class="headerlink" href="#4-quality-scenarios-three-scenarios-worth-copying" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Availability:</strong> a server (<em>source</em>) crashes (<em>stimulus</em>) at peak load (<em>environment</em>); checkout (<em>artifact</em>) keeps accepting orders (<em>response</em>) with fewer than 0.1% failed requests and full recovery in 30 seconds (<em>measure</em>).</li><li><strong>Modifiability:</strong> a developer adds a new payment method during normal work; only the payment module changes; it is live within three days.</li><li><strong>Performance:</strong> 2,000 users search at the same time on sale day; the search page answers with p95 under 400 ms.</li></ul>
+<div class="cs-diagram" data-cs-diagram="scenario-six-parts"></div>
 <div class="ascii">Example 1: Sharpening a wish
 
   "It must be scalable."
@@ -1141,9 +1140,11 @@ console.log(`slow requests: ${missed.toFixed(0)} thousand of ${total * 0.05} all
 <ul class="meta-strip"><li><b>Aim</b> <code class="big-o o-great">High cohesion, low coupling</code></li><li><b>Test</b> <code class="big-o o-great">How far does a change travel?</code></li><li><b>Connascence</b> <code class="big-o o-ok">Must change together</code></li><li><b>Smell</b> <code class="big-o o-bad">Shotgun edits</code></li></ul>
 <p><strong>Coupling</strong> is how much one part depends on another. <strong>Cohesion</strong> is how well the things inside one part belong together. Good structure puts things that change together in the same place and keeps everything else apart, so that a change travels as short a distance as possible.</p>
 <ol class="theory-ordered-list"><li><strong>Coupling is not evil; it is a cost.</strong> Parts that never depend on each other do not form a system. Aim for few, stable and obvious dependencies.</li><li><strong>Low cohesion causes high coupling.</strong> If half of "invoicing" lives in the orders module, the two must talk all the time.</li><li><strong>Afferent coupling (Ca)</strong> counts who depends on <em>you</em>. A high number means: be careful, be stable.</li><li><strong>Efferent coupling (Ce)</strong> counts whom <em>you</em> depend on. A high number means: many things can break you.</li><li><strong>Hidden coupling hurts most.</strong> Two modules that never call each other but share a database table are strongly coupled, and no import statement shows it.</li></ol>
+<div class="cs-diagram" data-cs-diagram="coupling-in-and-out"></div>
 <h4 id="5-coupling-cohesion-connascence-naming-the-kind-of-coupling" class="theory-subheading">Connascence: Naming the Kind of Coupling<a class="headerlink" href="#5-coupling-cohesion-connascence-naming-the-kind-of-coupling" title="Permanent link">#</a></h4>
 <p>Two parts are <strong>connascent</strong> if changing one forces a change in the other to keep the system correct. Naming the kind shows how bad it is and how to weaken it.</p>
 <ul class="theory-list"><li><strong>Name</strong> (weakest): both use the name <code>calculate_tax</code>. A rename tool fixes it.</li><li><strong>Type:</strong> both agree that an amount is an integer in cents.</li><li><strong>Meaning:</strong> both know that <code>status = 3</code> means "shipped". Fix it with a named constant.</li><li><strong>Position:</strong> the order of arguments matters. Fix it with named fields.</li><li><strong>Algorithm:</strong> both must hash a password in the same way. Move it to one place.</li><li><strong>Timing and values</strong> (strongest): things must happen in a given order, or two records must change together.</li></ul>
+<div class="cs-diagram" data-cs-diagram="connascence-ladder"></div>
 <div class="ascii">Example 1: Three rules for connascence
 
   strength:  turn a strong kind into a weaker one
@@ -1419,17 +1420,7 @@ console.log("fee in orders and returns: ", verdict("orders.fee", "returns.fee"))
 <ol class="theory-ordered-list"><li><strong>The top-level cut decides most later costs.</strong> It shapes teams, repositories and how far a change travels.</li><li><strong>Technical partitioning</strong> fits when most changes are technical (new database, new user interface) or when the application is very small.</li><li><strong>Domain partitioning</strong> fits when most changes are business changes, which is the usual case.</li><li><strong>Components are found, not guessed.</strong> Start from what users do, assign each action to a component, then adjust.</li><li><strong>Expect to be wrong at first.</strong> Component design is a loop: identify, assign requirements, check qualities, restructure.</li></ol>
 <h4 id="6-components-partitioning-finding-components" class="theory-subheading">Finding Components<a class="headerlink" href="#6-components-partitioning-finding-components" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Workflow approach:</strong> follow a customer's main journeys step by step and note which part does each step.</li><li><strong>Actor and action approach:</strong> list who uses the system and what they do. Works well with several kinds of users.</li><li><strong>Trap:</strong> a component per database table (<code>Customer Manager</code>, <code>Order Manager</code>). Those are just tables with extra steps, and every real action needs several of them.</li></ul>
-<div class="ascii">Example 1: The same shop, cut in two ways
-
-  Technical cut                Domain cut
-  +--------------------+       +--------+ +--------+ +--------+
-  | web pages          |       | orders | | stock  | | billing|
-  +--------------------+       |  page  | |  page  | |  page  |
-  | business logic     |       |  logic | |  logic | |  logic |
-  +--------------------+       |  data  | |  data  | |  data  |
-  | data access        |       +--------+ +--------+ +--------+
-  +--------------------+
-  "add gift cards": 3 layers   "add gift cards": mostly billing</div>
+<div class="cs-diagram" data-cs-diagram="technical-vs-domain-cut"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — a supermarket</b><p>You could sort by packaging: all cans in one aisle, all bottles in another. Workers who stack shelves would love it. Customers who cook dinner would walk through every aisle. Real shops sort by what you are trying to do: breakfast, baking, cleaning.</p></div></div>
 <div class="viz" data-viz="sa-component-discovery"></div>
 <h4 id="6-components-partitioning-vertical-slices-the-domain-cut-in-small" class="theory-subheading">Vertical Slices: The Domain Cut in Small<a class="headerlink" href="#6-components-partitioning-vertical-slices-the-domain-cut-in-small" title="Permanent link">#</a></h4>
@@ -1681,14 +1672,7 @@ console.log("largest share after the cut:", Math.round((Math.max(...Object.value
 <ol class="theory-ordered-list"><li><strong>Business rules must not import technology.</strong> The pricing rule should not know whether prices come from PostgreSQL or a spreadsheet.</li><li><strong>A port is an interface the centre defines</strong> in its own words: "give me the price of this item".</li><li><strong>An adapter lives at the edge and implements the port</strong> with real technology.</li><li><strong>Calls and dependencies can point in opposite directions.</strong> At run time the rule calls the database; in the source code the database adapter depends on the rule's interface. This trick is <strong>dependency inversion</strong>.</li><li><strong>One place wires everything together</strong> at start-up (the <em>composition root</em>). Only that place knows all the concrete parts.</li></ol>
 <h4 id="7-dependency-direction-driving-and-driven-sides" class="theory-subheading">Driving and Driven Sides<a class="headerlink" href="#7-dependency-direction-driving-and-driven-sides" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Driving side</strong> (left): things that call you, such as a web request, a scheduled job, a test.</li><li><strong>Driven side</strong> (right): things you call, such as a database, an email service, the clock.</li><li>Both sides connect through ports, so both sides can be replaced in a test.</li></ul>
-<div class="ascii">Example 1: Who knows whom
-
-  Layered, arrows down              Ports and adapters, arrows inward
-
-  web -&gt; rules -&gt; database          web ---&gt; [ rules ] &lt;--- database adapter
-         rules know the DB                  rules know nobody
-
-  Replace the DB: edit the rules    Replace the DB: write a new adapter</div>
+<div class="cs-diagram" data-cs-diagram="swap-database-two-directions"></div>
 <figure class="figure" data-arch="hexagonal"><figcaption>Everything points to the rules in the middle. Web, database and vendors can be replaced one by one, because the rules know none of them.</figcaption></figure>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — a wall socket</b><p>Your lamp does not know which power station produces the electricity. The socket's shape was fixed first, and power stations and lamps adapt to it. The business rules define the socket; databases and vendors bring the plug.</p></div></div>
 <div class="viz" data-viz="sa-dependency-inversion"></div>
@@ -1950,25 +1934,13 @@ console.log("production:", discount("ann", new SqlCustomers()), "| test:", disco
 <ol class="theory-ordered-list"><li><strong>A subdomain is part of the business problem;</strong> a bounded context is part of your solution. In a good design they often line up.</li><li><strong>Core subdomains</strong> make the company special. Put your best people there and build it yourself.</li><li><strong>Supporting subdomains</strong> are needed but not special. Keep them simple.</li><li><strong>Generic subdomains</strong> are the same in every company: login, payments, email. Buy them.</li><li><strong>When the meaning of a word changes, you have crossed a boundary.</strong> Listen for sentences like "what we call an order is not what the warehouse calls an order".</li></ol>
 <h4 id="8-bounded-contexts-how-contexts-talk-to-each-other" class="theory-subheading">How Contexts Talk to Each Other<a class="headerlink" href="#8-bounded-contexts-how-contexts-talk-to-each-other" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Customer and supplier:</strong> the downstream team's needs influence the upstream team's plan.</li><li><strong>Conformist:</strong> you accept the other model as it is, because you have no influence.</li><li><strong>Anti-corruption layer:</strong> you translate at the border, so a foreign or legacy model does not leak into yours.</li><li><strong>Published language:</strong> a documented, shared format such as a public event or interface.</li><li><strong>Shared kernel:</strong> two contexts share a small piece of code. Handy, but every change needs both teams.</li></ul>
-<div class="ascii">Example 1: One word, three meanings
-
-              +------------- "Product" --------------+
-  Catalog     | name, photos, description            |
-  Warehouse   | weight, shelf, quantity              |
-  Accounting  | tax class, purchase cost             |
-              +--------------------------------------+
-  Shared between them: only the product ID</div>
+<div class="cs-diagram" data-cs-diagram="product-three-meanings"></div>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — the word "table"</b><p>A carpenter, a database administrator and a statistician all use tables every day. Nobody suggests that they agree on one common definition. They only need to know who is speaking. A bounded context tells you who is speaking.</p></div></div>
 <div class="viz" data-viz="sa-one-word"></div>
 <h4 id="8-bounded-contexts-finding-borders-in-one-morning-event-storming" class="theory-subheading">Finding Borders in One Morning: Event Storming<a class="headerlink" href="#8-bounded-contexts-finding-borders-in-one-morning-event-storming" title="Permanent link">#</a></h4>
 <p>You need a long wall, sticky notes and the people who know the business. No laptops.</p>
 <ol class="theory-ordered-list"><li><strong>Collect events (30 minutes).</strong> Everyone writes facts in the past tense, one per note: "order placed", "parcel lost". No order, no discussion.</li><li><strong>Put them in time order (20 minutes).</strong> Doubts and quarrels get a note in a special colour. They are the most valuable result of the day.</li><li><strong>Add what causes each event (20 minutes):</strong> a person, a rule ("whenever paid, then ship") or another system.</li><li><strong>Look for borders (30 minutes).</strong> Mark where the vocabulary changes, where another group of people takes over, and where one event ends a phase.</li><li><strong>Name the areas and draw a context map:</strong> which area needs something from which, and who adapts to whom.</li></ol>
-<div class="ascii">Example 2: A context map for a shop
-
-  [Catalog] --published language (ProductChanged)--&gt; [Search]
-  [Ordering] --customer/supplier--&gt; [Billing]
-  [Shipping] --anti-corruption layer--&gt; [Parcel partner]
-  [Ordering] --conformist--&gt; [Card provider]   (you accept their model)</div>
+<div class="cs-diagram" data-cs-diagram="shop-context-map"></div>
 <div class="viz" data-viz="sa-event-storming"></div>
 <h4 id="8-bounded-contexts-when-to-use-it-how-to-approach-problems-with-it" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-bounded-contexts-when-to-use-it-how-to-approach-problems-with-it" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>A class has forty fields and every team adds more?</strong> Several contexts are living in one model. Split by who uses which fields.</li><li><strong>Starting a big system?</strong> Gather experts, list the business events in order ("order placed", "parcel sent") and mark where the vocabulary changes. This workshop is called <em>event storming</em>.</li><li><strong>Deciding build or buy?</strong> Classify the subdomain first: core means build, generic means buy.</li></ol>
@@ -2213,19 +2185,7 @@ for (const [name, facts] of Object.entries(parts)) console.log(`${name}: ${class
 <ol class="theory-ordered-list"><li><strong>Each layer hides the one below it.</strong> The page does not know about SQL; the logic does not know about HTML.</li><li><strong>A closed layer must not be skipped.</strong> Requests pass through it. This keeps changes isolated: swap the persistence layer and only one neighbour notices.</li><li><strong>An open layer may be skipped.</strong> Useful for shared helpers, but every open layer adds coupling. Document which layers are open.</li><li><strong>Layer is not the same as tier.</strong> Layers are a code structure. Tiers are separate machines. A three-layer application can run in one process.</li><li><strong>Watch the sinkhole.</strong> If most requests just pass through every layer without any logic being added, the layers cost more than they give.</li></ol>
 <h4 id="9-layered-characteristics-at-a-glance" class="theory-subheading">Characteristics at a Glance<a class="headerlink" href="#9-layered-characteristics-at-a-glance" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Good:</strong> simplicity, cost, speed of the first version, easy hiring because everybody knows it.</li><li><strong>Weak:</strong> deployability (a small change redeploys everything), scalability (you copy the whole application), fault isolation (one memory leak stops all).</li></ul>
-<div class="ascii">Example 1: Closed and open layers
-
-  Presentation      closed
-       |
-  Business logic    closed
-       |
-  Shared services   OPEN    &lt;- business logic may go around it
-       |
-  Persistence       closed
-       |
-  Database
-
-  Presentation -&gt; Persistence is not allowed: it skips a closed layer.</div>
+<div class="cs-diagram" data-cs-diagram="closed-and-open-layers"></div>
 <figure class="figure" data-arch="layered"><figcaption>One deployable, three layers. A request passes through all of them, and so does nearly every new feature.</figcaption></figure>
 <div class="analogy"><span class="analogy-icon">🎬</span><div class="analogy-body"><b>Picture it — a restaurant</b><p>The waiter talks to the cook, the cook talks to the storeroom. Guests never walk into the storeroom. That protects the kitchen's order. But if a guest wants only a bottle of water, and it still has to go through the cook, you have found a sinkhole.</p></div></div>
 <div class="viz" data-viz="sa-layered-request"></div>
@@ -2443,6 +2403,7 @@ console.log("deployments before and after: 1");  // deployments before and after
 <ol class="theory-ordered-list"><li><strong>"Monolith" describes deployment, not quality.</strong> One unit can be clean, and twenty services can be mud.</li><li><strong>A module owns its data.</strong> No other module reads its tables, even though they are in the same database. Use one schema per module.</li><li><strong>The public interface is small.</strong> Everything else is private and can change freely.</li><li><strong>Borders must be enforced by a tool.</strong> The compiler, a lint rule or a test. In one codebase a shortcut is only one import away.</li><li><strong>It keeps options open.</strong> A clean module can become a service later. A tangled one cannot.</li></ol>
 <h4 id="10-modular-monolith-two-ways-for-modules-to-talk" class="theory-subheading">Two Ways for Modules to Talk<a class="headerlink" href="#10-modular-monolith-two-ways-for-modules-to-talk" title="Permanent link">#</a></h4>
 <ul class="theory-list"><li><strong>Direct call</strong> to the other module's public interface: simple, immediate, but the caller depends on it.</li><li><strong>In-process event:</strong> "order placed" is announced and interested modules react. The caller does not know who listens. In one process this can even share the same transaction.</li></ul>
+<div class="cs-diagram" data-cs-diagram="module-call-vs-event"></div>
 <div class="ascii">Example 1: What a module looks like
 
   shop/

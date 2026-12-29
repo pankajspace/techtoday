@@ -186,6 +186,23 @@
             return s;
         }, "A subclass depends on how the parent calls itself. A wrapper depends only on public methods.", "g"),
 
+        "mro-super-next-in-line": diagram("super() Means the Next Class in the MRO — Not \"My Parent\"", 316, () => {
+            const rows = [["Invoice", "no save() of its own", "b"], ["Validated", "adds \"validate\"", "a"], ["Audited", "adds \"audit\"", "a"], ["Model", "adds \"write row\"", "a"]];
+            const back = [["back to the caller", 150], ["[\"validate\", \"audit\", \"write row\"]", 246], ["[\"audit\", \"write row\"]", 172], ["[\"write row\"]", 112]];
+            const hop = ["first save() in the MRO", "super().save()", "super().save()"];
+            let s = pill(200, 10, 300, 26, "class Invoice(Validated, Audited, Model)", "p") + note(510, 27, "this order is the MRO");
+            rows.forEach(([name, sub, k], i) => {
+                const y = 50 + i * 58;
+                s += card2(200, y, 160, 34, name, sub, k) + pill(400, y + 4, back[i][1], 26, back[i][0], "g", 10.2);
+                if (i < 3) s += arr(232, y + 37, 232, y + 54, "a") + note(244, y + 50, hop[i], "a", "start", 9.8);
+                if (i > 0) s += arr(364, y + 17, 396, y + 17, "g") + arr(430, y + 2, 430, y - 24, "g");
+            });
+            s += pill(30, 54, 130, 26, "Invoice().save()", "a") + arr(164, 67, 196, 67, "a");
+            s += card(40, 176, 110, 34, "object", "s") + arr(196, 136, 126, 172, "s", "4 4");
+            s += mid(95, 230, "Validated's only parent,") + mid(95, 244, "yet super() skips it");
+            return s;
+        }, "super() follows Invoice.__mro__: the first mixin in the class header is the outermost layer.", "p"),
+
         /* ---- 4. Singleton */
         "double-checked-lock": diagram("Double-Checked Locking — The Second Check Stops Thread B Building Another Settings", 298, () => {
             const A = 43, B = 487, w = 190;
@@ -280,6 +297,20 @@
             s += pill(28, 196, 200, 26, "str: Markdown", "g") + pill(492, 196, 200, 26, "str: HTML, escaped", "g");
             return s;
         }, "Swap the builder: the same four calls give a different document. The director never changes.", "g"),
+
+        "fluent-builder-build-gate": diagram("Fluent Builder — Steps Set One Field Each, build() Checks Them Together", 320, () => {
+            const steps = (y, list) => list.map((step, i) => pill(18, y + i * 26, 204, 22, step, "a", 10.2)).join("");
+            let s = panel(262, 12, 196, 252, "build() SEES EVERY FIELD", "p");
+            ["url is present", "GET has no body", "timeout > 0"].forEach((rule, i) => (s += pill(276, 58 + i * 36, 168, 26, rule, "p")));
+            s += mid(360, 196, "rules that span fields") + mid(360, 210, "are checked here, once");
+            s += note(18, 28, "POST with a body", "w") + steps(38, [".method(\"post\")", ".url(\"/orders\")", ".json({\"sku\": \"A-17\"})", ".timeout(5)"]);
+            s += arr(226, 88, 258, 88, "a") + arr(462, 88, 498, 88, "g");
+            s += card2(502, 66, 200, 44, "Request (frozen)", "all 3 rules pass", "g") + mid(602, 128, "a separate, read-only object");
+            s += note(18, 166, "GET with a body", "w") + steps(176, [".url(\"/orders\")", ".json({\"sku\": \"A-17\"})", ".method(\"get\")"]);
+            s += arr(226, 213, 258, 213, "a") + arr(462, 213, 498, 213, "r");
+            s += card2(502, 191, 200, 44, "ValueError", "GET requests cannot have a body", "r") + mid(602, 253, "no half-valid Request escapes", "r");
+            return s;
+        }, "A step sees one field. Only build() sees them all, so cross-field rules live there.", "g"),
 
         /* ---- 8. Adapter */
         "adapter-translates-charge": diagram("Adapter — charge(4250, \"USD\") Becomes make_payment(42.5, \"usd\"), and Back", 254, () => {

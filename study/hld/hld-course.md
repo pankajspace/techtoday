@@ -1608,11 +1608,15 @@ A service is **stateless** when any copy can handle any request, because nothing
 4. **Adding servers moves the bottleneck.** Twice the app servers means twice the database connections. Work out where the pressure goes next.
 5. **Auto-scaling is slow.** Detecting load, starting machines and warming up takes minutes. It follows daily curves well and does not save you from a sudden spike. Keep headroom for that.
 
+> **Diagram:** `more-servers-more-connections` — More app servers move the pressure: 16 x 50 connections hit a 500 limit. `8 servers x 50` → 400 connections, accepted; `16 servers x 50` → 800, so 300 refused; `16 servers x 6` → 96, healthy (small pools, or one shared proxy such as PgBouncer).
+
 #### Where Session State Can Live
 
 - **In server memory with sticky sessions:** simple, but a dead server loses its users' sessions and load gets uneven.
 - **In a shared store such as Redis:** any server can serve anyone, and you can revoke a session at once. It costs one fast lookup per request.
 - **In a signed token on the client:** no lookup at all. The price is that you cannot easily revoke it before it expires, so keep lifetimes short.
+
+> **Diagram:** `three-homes-for-session` — Three homes for a session: only server memory ties a user to one machine. In server memory (sticky): user 7 must return to Server B, and a restart loses the session. In a shared store: Server A or B → Redis → session of user 7. In a signed token: the client carries it, any server checks the signature, hard to revoke before expiry.
 
 ```text
 Example 1: Finding hidden state
@@ -1932,6 +1936,8 @@ The **API** is the contract between your system and everyone who uses it, and th
 4. **Never trust identity from the body.** Take the user from the verified token, not from a `userId` field that anyone can change.
 5. **Bound every response.** Any list can grow, so every list endpoint needs a page size limit.
 
+> **Diagram:** `requirement-endpoint-table` — Each feature gets one endpoint, each noun gets one table. "Users can post" → `POST /v1/posts` (Idempotency-Key header) → posts table; "Users can see a feed" → `GET /v1/feed` (cursor + limit=20) → index `(author_id, created_at desc)`; "Users can follow" → `PUT /v1/following/{id}` (safe to repeat) → follows table, PK `(follower_id, followee_id)`.
+
 #### REST, gRPC, GraphQL
 
 - **REST:** the default for public APIs. Cacheable, easy to debug, understood everywhere.
@@ -1955,6 +1961,8 @@ Example 1: From requirements to API and data
 >
 > Guests order from the menu, not by walking into the kitchen. You can change ovens, chefs and suppliers without reprinting it. Change the menu itself and every regular notices, so think before you print.
 
+> **Diagram:** `call-twice-safe-or-not` — The response was lost: which calls are safe to send twice? `GET /v1/feed`, `PUT /v1/following/42` and `DELETE /v1/posts/9` give the same result once or twice → safe. `POST /v1/posts` sent twice → 2 posts → unsafe. `POST` + `Idempotency-Key k1` sent twice → 1 post and the saved reply → safe.
+
 > **Interactive animation:** `hld-api-idempotency`
 
 #### How the Server Reaches the Client
@@ -1966,6 +1974,8 @@ HTTP starts with the client. When the *server* has news, you need one of five pa
 3. **Server-sent events (SSE):** one long HTTP response that the server keeps writing to. One direction only. The browser reconnects by itself and says which event it saw last. Good for feeds, progress bars and streamed LLM answers.
 4. **WebSocket:** an open connection in both directions. Needed for chat, games and shared editing. You must build reconnecting, catching up and routing to the right server yourself.
 5. **Webhook:** for server to server. You call a URL that the customer registered. Sign the body, retry with backoff, and expect duplicates.
+
+> **Diagram:** `push-pattern-decision` — The server has news: take the first pattern that is good enough. Is the receiver another server? yes → Webhook. No → is a few seconds late fine? yes → Polling. No → does only the server send? yes → SSE (long polling through old proxies). No, both sides must send → WebSocket.
 
 ```text
 Example 2: 100,000 clients, one update per client per minute
@@ -2264,6 +2274,8 @@ Choosing a datastore means listing the exact reads and writes the system perform
 4. **Keep one source of truth.** Search indexes, caches and analytics copies are *derived*: you must be able to rebuild them from the source.
 5. **Count the operating cost.** Every extra store needs backups, upgrades, monitoring and someone who understands it at 3 a.m.
 
+> **Diagram:** `source-of-truth-and-derived` — One source of truth: every other copy can be rebuilt from it. App → write → PostgreSQL (source of truth) → change events → search index, cache and columnar copy (derived: lose one, rebuild it).
+
 #### The Families in One Line Each
 
 1. **Relational** (PostgreSQL, MySQL): related records, transactions, unknown future queries.
@@ -2274,14 +2286,7 @@ Choosing a datastore means listing the exact reads and writes the system perform
 6. **Columnar** (ClickHouse, BigQuery): scan billions of rows for a few columns. Analytics, not user requests.
 7. **Object storage** (S3): files and large blobs.
 
-```text
-Example 1: Reading a sentence as a schema
-
-  "last 50 messages of a conversation"
-        |                |
-     sort key       partition key
-  -> PRIMARY KEY ((conversation_id), message_time DESC)
-```
+> **Diagram:** `sentence-to-primary-key` — Read the query as a schema: "of" names the partition key, "last" the sort key. "Get the last 50 messages of a conversation, 30,000 / s": `last` → sort key `message_time DESC`; `of a conversation` → partition key `conversation_id` → `PRIMARY KEY ((conversation_id), message_time DESC)`.
 
 > **Analogy** 🎬
 >
@@ -2300,6 +2305,8 @@ Most databases keep data on disk in one of two ways. Knowing which one explains 
 3. **The LSM price comes later.** A key may be in several files, so a read may check several of them. Bloom filters skip most files. A background job, **compaction**, merges files and needs disk and CPU of its own.
 4. **Deletes in an LSM-tree are writes.** They add a marker called a *tombstone*. Reading a range full of tombstones is slow, so do not use such a store as a queue.
 5. **Rule of thumb:** mostly reads and transactions: B-tree. A constant stream of inserts: LSM-tree.
+
+> **Diagram:** `btree-vs-lsm-write` — Same write `k = 5`: a B-tree finds the page first, an LSM-tree just appends. B-tree: root `a-m | n-z` → page `g-m` → load it → change it. LSM-tree: append to the log and to the sorted memory table → when full, written as one sorted file that never changes.
 
 ```text
 Example 2: What an index costs and gives (100 million rows, B-tree)
@@ -2617,6 +2624,8 @@ A **cache** keeps copies of expensive answers somewhere faster. It works because
 4. **Decide the allowed staleness per item.** Prices: seconds. Profile pictures: hours. Account balance: do not cache.
 5. **Plan for the cache being empty or gone.** If the database cannot survive a cold cache, the cache is no longer an optimisation. It is a critical dependency.
 
+> **Diagram:** `cache-misses-set-db-load` — Judge a cache by its misses: 90% to 99% hits cuts database load ten times. Of 10,000 reads / s: `0% hits` → 10,000 / s reach the database (21 ms average); `90% hits` → 1,000 / s (3 ms); `99% hits` → 100 / s (1.2 ms).
+
 #### Where Caches Sit
 
 1. **Browser:** free and closest, but you cannot reach in to clear it. Use versioned file names.
@@ -2625,11 +2634,15 @@ A **cache** keeps copies of expensive answers somewhere faster. It works because
 4. **Shared cache (Redis, Memcached):** one copy for all servers, one network hop away.
 5. **Inside the database:** its own memory pool, already working for you.
 
+> **Diagram:** `cache-layers-path` — Five places to cache, from the user down to the data: browser (one user) → CDN edge (everyone in a region) → in-process memory (one server) → shared cache such as Redis (all servers) → database memory. A hit early in the path saves every stop behind it.
+
 #### Write Strategies
 
 - **Cache-aside with delete:** simple and robust. The next read pays for the miss.
 - **Write-through:** update cache and database together. Reads are always warm, writes are slower.
 - **Write-back:** acknowledge from the cache and save later. Fastest writes, and a crash can lose them.
+
+> **Diagram:** `cache-write-strategies` — Three write strategies: what is updated before the app hears OK. Cache-aside + delete: 1 write the database → 2 delete the cached key. Write-through: 1 write the cache → 2 write the database. Write-back: 1 write the cache → the database is written later, so a crash can lose it.
 
 ```text
 Example 1: Average read time with a 1 ms cache and a 20 ms database

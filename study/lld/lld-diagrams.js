@@ -109,6 +109,24 @@
                 }).join("");
         }, "Write the invariants before any class: they decide where the checks and locks go", "p"),
 
+        "auction-three-checks-timeline": diagram("Every Bid Meets the Same Three Checks; Only One Gets Through", 268, () => {
+            const bids = [
+                ["now = 50", "buyer-1", "bids 1200", "accepted", "1200 > 1000", "g", "highest 1200"],
+                ["now = 60", "seller-1", "bids 1500", "rejected", "seller cannot bid", "r", "still 1200"],
+                ["now = 80", "buyer-2", "bids 1100", "rejected", "1100 <= 1200", "r", "still 1200"],
+                ["now = 100", "buyer-2", "bids 1300", "rejected", "100 >= end_ts", "r", "still 1200"],
+            ];
+            return mid(66, 70, "the bid") + mid(66, 132, "the check") + mid(66, 146, "that decides") +
+                card(22, 176, 88, 32, "start 1000", "s", 10.6) +
+                seg(551, 24, 551, 162, "r", "4 4") + mid(551, 18, "end_ts = 100", "r", 9.6) +
+                bids.map(([t, who, bid, verdict, why, k, after], i) => {
+                    const cx = 196 + i * 142;
+                    return mid(cx, 34, t) + card2(cx - 64, 44, 128, 44, who, bid, "b") + arr(cx, 92, cx, 108, k) +
+                        card2(cx - 64, 112, 128, 44, verdict, why, k) + (i === 0 ? arr(cx, 160, cx, 172, "g") : "") +
+                        card(cx - 64, 176, 128, 32, after, i === 0 ? "g" : "s", 10.6);
+                }).join("");
+        }, "An invariant is a check every command must pass; a rejected bid leaves the auction untouched", "p"),
+
         /* ---- Topic 3: deep modules */
         "deep-vs-shallow-module": diagram("Deep Module: Four Calls on Top, All the Hard Work Hidden Below", 310, () => {
             const hidden = ["disk blocks", "page cache", "permissions", "journaling"];
@@ -124,6 +142,24 @@
                     (i < 3 ? arr(534, 82 + i * 44, 534, 92 + i * 44, "r") : "")).join("") +
                 mid(534, 236, "same signature 4 times, nothing hidden", "r");
         }, "Depth = work hidden ÷ interface to learn. Merge layers that hide nothing.", "g"),
+
+        "config-one-call-four-hidden-steps": diagram("One Call on Top, Four Jobs Hidden Below: get_int(\"port\") Returns 8080", 268, () => {
+            const steps = [
+                ["strip # comment", "\"port = 8080\"", "p"],
+                ["split on =", "key port, value \"8080\"", "p"],
+                ["apply overrides", "none for port: skipped", "s"],
+                ["int() or default", "int(\"8080\") = 8080", "p"],
+            ];
+            return card2(18, 18, 214, 46, "cfg.get_int(\"port\", 3000)", "all the caller writes", "a") +
+                mid(385, 45, "the caller sees only this row") +
+                card2(538, 18, 164, 46, "8080", "an int, ready to use", "g") +
+                box(18, 84, 684, 128, "p", 10) + mid(360, 105, "HIDDEN INSIDE ConfigStore", "p", 10.6) +
+                arr(104, 68, 104, 120, "a") + arr(614, 120, 614, 70, "g") +
+                steps.map(([label, sub, k], i) => card2(34 + i * 170, 124, 140, 46, label, sub, k) +
+                    (i < 3 ? arr(178 + i * 170, 147, 200 + i * 170, 147, "a") : "")).join("") +
+                note(34, 196, "stored line: \"port = 8080 # web\"") +
+                note(684, 196, "no \"timeout\" line: get_int(\"timeout\", 30) = 30", "", "end");
+        }, "A deep module: one small method to learn, four jobs done for you. Callers never parse a line.", "g"),
 
         /* ---- Topic 4: OOP and GRASP */
         "grasp-decision-ladder": diagram("Where Does This Method Go? Ask Five Questions in Order", 322, () => {
@@ -142,6 +178,21 @@
                     (i < 4 ? arr(60, y + 38, 60, y + 50, "s") + note(70, y + 49, "no", "", "start", 9.4) : "");
             }).join("");
         }, "Start with who holds the data; add a new class only when a domain class would get polluted", "p"),
+
+        "subclasses-double-parts-add-one": diagram("Three Optional Features: 8 Truck Subclasses, or 1 Truck Plus 3 Parts", 294, () => {
+            const steps = [["Truck only", 1, 1], ["+ Electric", 2, 2], ["+ Autonomous", 4, 3], ["+ Discounted", 8, 4]];
+            const base = 206, u = 19;
+            const bar = (x, n, k) => box(x, base - n * u, 42, n * u, k, 5) + mid(x + 21, base - n * u - 7, n, k, 11.5);
+            return box(22, 58, 14, 14, "r", 3) + note(44, 70, "subclasses", "r") + note(44, 85, "one per combination", "", "start", 9.6) +
+                box(22, 112, 14, 14, "g", 3) + note(44, 124, "composed parts", "g") + note(44, 139, "one per feature", "", "start", 9.6) +
+                note(22, 180, "classes you write") + note(22, 194, "(bars to scale)", "", "start", 9.6) +
+                seg(176, base, 700, base, "s") +
+                steps.map(([label, sub, parts], i) => {
+                    const cx = 236 + i * 130;
+                    return bar(cx - 46, sub, "r") + bar(cx + 4, parts, "g") + mid(cx, base + 18, label, i === 0 ? "" : "w");
+                }).join("") +
+                note(574, 40, "ElectricAutonomousDiscountedTruck", "r", "end", 9.6) + note(574, 54, "is one of these 8", "", "end", 9.6);
+        }, "Subclasses multiply: 1, 2, 4, 8. Composed parts add: 1, 2, 3, 4. Keep inheritance for true is-a.", "g"),
 
         /* ---- Topic 5: UML in practice */
         "parking-lot-class-view": diagram("Class View: Who Owns What, and Who Depends on the Interface", 262, () =>
@@ -196,6 +247,22 @@
                 .map(([cmd, rule], i) => mid(592, 104 + i * 54, cmd, "w", 10.4) + mid(592, 121 + i * 54, rule, "p", 9.6) +
                     (i < 2 ? seg(510, 136 + i * 54, 674, 136 + i * 54, "g", "2 4", 1) : "")).join(""),
             "Outside code holds only the root and calls its commands, so no caller can skip a rule", "g"),
+
+        "entity-vs-value-object": diagram("Entity: Same ID, Same Thing. Value Object: Same Values, Equal.", 306, () => {
+            const pair = (x, y, a, b, sign, k, kc) => card2(x, y, 126, 46, a[0], a[1], kc) + txt(x + 153, y + 28, sign, P[k][0], 15) + card2(x + 180, y, 126, 46, b[0], b[1], kc);
+            return panel(18, 14, 336, 236, "ENTITY: COMPARED BY ID", "b") +
+                pair(33, 50, ["User u-7", "alice@old.com"], ["User u-7", "alice@new.com"], "==", "g", "b") +
+                mid(186, 116, "email changed, id kept: the same user", "g") +
+                pair(33, 138, ["User u-7", "name: Alice"], ["User u-9", "name: Alice"], "!=", "r", "b") +
+                mid(186, 204, "same name, other id: a different user", "r") +
+                mid(186, 232, "an entity may change over time", "", 9.6) +
+                panel(366, 14, 336, 236, "VALUE OBJECT: COMPARED BY VALUE", "p") +
+                pair(381, 50, ["Money", "500 \"USD\""], ["Money", "500 \"USD\""], "==", "g", "p") +
+                mid(534, 116, "same values: equal, swap one for the other", "g") +
+                pair(381, 138, ["Money", "500 \"USD\""], ["Money", "500 \"EUR\""], "!=", "r", "p") +
+                mid(534, 204, "one value differs: not equal", "r") +
+                mid(534, 232, "a value never changes: add() returns a new one", "", 9.6);
+        }, "Track an entity by its id. Compare a value object field by field, and never change it in place.", "p"),
 
         /* ---- Topic 7: type-driven design */
         "payment-flags-vs-tagged-types": diagram("Tagged Types: a Failed Payment Has No Slot for a Receipt", 304, () => {

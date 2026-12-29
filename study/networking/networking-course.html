@@ -625,7 +625,7 @@ ss -tino state established '( dport = :5432 )'
 <div class="callout callout-key"><p>A connection is identified by the <strong>four-tuple</strong> <code>(src ip, src port, dst ip, dst port)</code>. Only one of the four must differ for two connections to be distinct. So a server is <em>not</em> limited to 65535 connections on port 443 — but a client connecting repeatedly to <strong>the same</strong> destination is limited by its ephemeral port range, which is where "cannot assign requested address" under load comes from.</p></div>
 <p>On top of ports sit exactly two transports worth knowing. They differ in one decision — <em>who is responsible for loss</em> — and everything else follows from it.</p>
 <div class="cs-diagram" data-cs-diagram="udp-vs-tcp-one-loss"></div>
-<div class="viz" data-viz="udp-vs-tcp" data-option="udp"></div>
+<div class="viz" data-viz="udp-vs-tcp"></div>
 <table>
 <thead><tr><th></th><th>UDP</th><th>TCP</th></tr></thead>
 <tbody><tr><td>Unit</td><td>datagram — boundaries preserved</td><td>byte stream — boundaries lost</td></tr><tr><td>Setup cost</td><td>none, first packet is data</td><td>one round trip before any data</td></tr><tr><td>On loss</td><td>gone, silently</td><td>retransmitted automatically</td></tr><tr><td>On reorder</td><td>delivered out of order</td><td>buffered and reordered</td></tr><tr><td>Congestion</td><td>none — you can flood a link</td><td>backs off automatically</td></tr><tr><td>Natural fit</td><td>DNS, voice, video, games, QUIC</td><td>HTTP, databases, SSH, anything transactional</td></tr></tbody>
@@ -769,6 +769,7 @@ const server = net.createServer((socket) =&gt; {
 <li><strong>The real fix — keep-alive</strong> — Reuse the connection. One handshake amortised over a thousand requests removes the handshake latency, the TIME_WAIT, and the slow start.</li>
 <li><strong>The wrong fix</strong> — <code>SO_REUSEADDR</code> on the client, or aggressively recycling TIME_WAIT, papers over the problem and can resurrect exactly the bug the state prevents.</li>
 </ul>
+<div class="cs-diagram" data-cs-diagram="keepalive-one-handshake"></div>
                         </div>
                     </div>
                     <div class="part-section is-collapsed" id="6-the-tcp-connection-questions">
@@ -861,7 +862,7 @@ sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 <p>IP loses packets — routinely, by design, whenever a queue is full. TCP's reliability is built from three cheap ingredients: <strong>number every byte, acknowledge what you have, and resend what was never acknowledged</strong>. Everything else is a refinement of how quickly loss is noticed.</p>
 <div class="analogy"><span class="analogy-icon">📄</span><div class="analogy-body"><b>Picture it — numbered pages by fax</b><p>You fax a 200-page document. The other side calls back: "I have everything up to page 47." That is a cumulative ACK — one short message covering all of it. If they keep repeating "still up to 47" while pages 48 onward keep arriving, you know precisely which page to resend, and you know it without waiting for any clock.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="cumulative-ack-hole"></div>
-<div class="viz" data-viz="tcp-retransmission" data-option="fast"></div>
+<div class="viz" data-viz="tcp-retransmission"></div>
 <div class="callout callout-key"><p>The two recovery paths have wildly different costs, and knowing which one you are hitting is most of TCP debugging. <strong>Fast retransmit</strong> is triggered by three duplicate ACKs and costs about one round trip. <strong>An RTO timeout</strong> costs at least 200 ms — often a full second after backoff — and resets the congestion window to one segment. A p50 of 5 ms with a p99 of almost exactly 200 ms or 1 s is a retransmission timeout, not slow code.</p></div>
 <div class="cs-diagram" data-cs-diagram="fast-retransmit-vs-rto-cost"></div>
 <ul>
@@ -1144,7 +1145,7 @@ for _ in range(3):
 </ul>
 <p>HTTP itself is simple: a request line, headers, a blank line, a body. What changed across three versions is not the semantics — a <code>GET</code> is still a <code>GET</code> — but <strong>how many conversations can share one connection, and what blocks what</strong>.</p>
 <div class="cs-diagram" data-cs-diagram="hol-blocking-moves-down"></div>
-<div class="viz" data-viz="http-versions" data-option="h1"></div>
+<div class="viz" data-viz="http-versions"></div>
 <div class="callout callout-key"><p>Follow head-of-line blocking as it moves down the stack, because that is the entire story. <strong>HTTP/1.1</strong> blocks at the HTTP layer — one request per connection, so browsers open six. <strong>HTTP/2</strong> fixes that with binary framing and streams, but all streams share one TCP connection, so a single lost packet stalls every stream — blocking moved into TCP. <strong>HTTP/3</strong> replaces TCP with QUIC, which tracks loss per stream, so it is finally gone.</p></div>
 <ul>
 <li><strong>Keep-alive is free money</strong> — Reusing a connection removes a TCP handshake, a TLS handshake and a slow start per request. It is almost always the largest single client-side win.</li>

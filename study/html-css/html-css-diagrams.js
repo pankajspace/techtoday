@@ -102,6 +102,121 @@
             return side(14, "content-box (default)", "r", 344, 300, "300 + 40 + 4 = 344px on screen") + side(370, "border-box", "g", 300, 256, "300px on screen, content shrinks");
         }, "border-box: the number you write is the size you see", "g"),
 
+        /* ---- Topics 1-7: document, semantics, media, forms, cascade, box model */
+        "render-tree-filter": diagram("display: none Never Enters the Render Tree, visibility: hidden Does", 270, () => {
+            const rows = [["h1.banner", ".banner { padding: 16px }", "box, 16px padding"], ["p.secret", ".secret { display: none }", ""], ["span.ghost", ".ghost { visibility: hidden }", "box kept, not painted"]];
+            let s = mid(132, 24, "DOM: all 3 nodes", "w", 11.5) + mid(348, 24, "CSSOM rule", "w", 11.5) + mid(560, 24, "Render tree: 2 boxes", "w", 11.5);
+            s += card(24, 36, 70, 28, "body", "b") + seg(40, 64, 40, 196, "b") + card(630, 36, 70, 28, "body", "g") + seg(684, 64, 684, 196, "g");
+            rows.forEach(([node, rule, out], i) => {
+                const y = 84 + i * 48;
+                s += seg(40, y + 16, 60, y + 16, "b") + card(62, y, 140, 32, node, "b") + arr(204, y + 16, 244, y + 16, "s") + pill(248, y, 200, 32, rule, "p");
+                s += out ? arr(450, y + 16, 494, y + 16, "g") + card(498, y, 164, 32, out, "g", 11) + seg(664, y + 16, 684, y + 16, "g")
+                    : arr(450, y + 16, 494, y + 16, "r", "5 4") + note(504, y + 20, "no box: left out", "r");
+            });
+            return s;
+        }, "3 nodes in the DOM, 2 boxes in the render tree. A hidden box still takes its space", "p"),
+
+        "viewport-meta": diagram("Without the Viewport Tag a 390px Phone Draws a 980px Page and Shrinks It", 298, () => {
+            const phone = (x, title, k, tiny, msg) => {
+                let s = panel(x, 12, 336, 230, title, k) + box(x + 24, 54, 110, 172, "s", 12, 2);
+                if (tiny) {
+                    s += box(x + 32, 66, 94, 8, "b", 2, 1.2) + [0, 1, 2].map((i) => box(x + 32 + i * 33, 80, 28, 30, "b", 2, 1.2)).join("");
+                    s += [118, 124, 130].map((y) => seg(x + 32, y, x + 126, y, "s", "", 1.2)).join("") + mid(x + 79, 160, "whole desktop", "", 9.6) + mid(x + 79, 174, "page, tiny", "", 9.6);
+                } else {
+                    s += card(x + 32, 66, 94, 26, "Menu", "b", 10.6) + box(x + 32, 98, 94, 56, "b", 4) + mid(x + 79, 122, "16px text,", "w", 10) + mid(x + 79, 137, "one column", "w", 10) + box(x + 32, 160, 94, 56, "b", 4) + mid(x + 79, 192, "next card", "", 10);
+                }
+                return s + msg.map((m, i) => note(x + 150, 92 + i * 26, m, i === 3 ? k : "")).join("");
+            };
+            return phone(14, "no viewport tag", "r", true, ["layout: 980px wide", "zoom: 390 / 980 = 0.4", "16px text looks 6px", "pinch and scroll to read"]) +
+                phone(370, "width=device-width, initial-scale=1", "g", false, ["layout: 390px wide", "zoom: 1", "16px text stays 16px", "readable at once"]);
+        }, "Never add user-scalable=no: people with low vision must be able to zoom", "g"),
+
+        "script-loading-timelines": diagram("A Plain Script Stops the Parser, async Interrupts It, defer Waits", 268, () => {
+            const bar = (x1, x2, y, label, k) => box(x1, y, x2 - x1 - 2, 22, k, 4, 1.4) + mid((x1 + x2) / 2 - 1, y + 15, label, k === "s" ? "" : k, 9.8);
+            const row = (y, title, sub, k, parser, script, end) => note(20, y + 15, title, "w", "start", 11) + note(20, y + 41, sub, k) +
+                parser.map((p) => bar(p[0], p[1], y, p[2], p[3])).join("") + script.map((p) => bar(p[0], p[1], y + 26, p[2], "s")).join("") + end;
+            return note(150, 20, "time →") +
+                row(30, "<script>", "parser stops", "r", [[150, 230, "parse", "b"], [230, 430, "parser waits", "r"], [430, 670, "parse the rest", "b"]], [[230, 370, "fetch"]], bar(370, 430, 56, "run", "a") + note(440, 71, "body is not parsed yet", "r")) +
+                row(96, "<script async>", "pause on arrival", "a", [[150, 370, "parse", "b"], [370, 430, "waits", "r"], [430, 530, "parse", "b"]], [[230, 370, "fetch"]], bar(370, 430, 122, "run", "a") + note(440, 137, "order = who arrives first", "a")) +
+                row(162, "<script defer>", "parser never stops", "g", [[150, 470, "parse everything", "b"]], [[230, 370, "fetch"]], mid(420, 203, "waits") + bar(470, 530, 188, "run", "a") + pill(538, 188, 132, 22, "DOMContentLoaded", "g", 9.8));
+        }, "defer: no pause, scripts run in document order, and the whole DOM already exists", "g"),
+
+        "landmark-tree": diagram("Semantic Tags Become Landmarks a Screen Reader Can Jump To", 292, () => {
+            const n = { header: [48, 60, 140, "<header>", "banner", "g"], main: [290, 60, 140, "<main>", "main", "g"], footer: [532, 60, 140, "<footer>", "contentinfo", "g"],
+                nav: [48, 128, 140, "<nav>", "navigation \"Main\"", "g"], h1: [206, 128, 116, "<h1>", "heading 1", "p"], article: [334, 128, 116, "<article>", "article", "b"], aside: [462, 128, 116, "<aside>", "complementary", "g"], div: [590, 128, 100, "<div>", "no role", "s"],
+                h2: [334, 196, 116, "<h2>", "heading 2", "p"] };
+            const link = (a, b) => { const [ax, ay, aw] = a ? n[a] : [320, 0, 80], [bx, by, bw] = n[b]; return seg(ax + aw / 2, ay + (a ? 42 : 40), bx + bw / 2, by - 2, "s"); };
+            let s = card(320, 12, 80, 26, "<body>", "b") + [[0, "header"], [0, "main"], [0, "footer"], ["header", "nav"], ["main", "h1"], ["main", "article"], ["main", "aside"], ["footer", "div"], ["article", "h2"]].map(([a, b]) => link(a, b)).join("");
+            s += Object.values(n).map(([x, y, w, label, sub, k]) => card2(x, y, w, 40, label, sub, k)).join("");
+            return s + note(48, 208, "green: landmark, a jump target", "g") + note(48, 226, "purple: heading in the outline", "p") + note(590, 186, "skipped by", "") + note(590, 202, "both lists", "");
+        }, "5 landmarks and 2 headings to jump to. A <div> appears in neither list", "g"),
+
+        "article-section-div": diagram("article, section or div? Two Questions Decide", 286, () => {
+            const q = (y, l1, l2) => box(30, y, 230, 46, "p", 9, 1.8) + mid(145, y + 20, l1, "w", 11) + mid(145, y + 35, l2, "w", 11);
+            const yes = (y, tag, sub) => arr(264, y + 23, 440, y + 23, "g") + mid(352, y + 16, "yes", "g") + card2(444, y, 236, 46, tag, sub, "g");
+            let s = q(24, "Makes sense on its own,", "in a feed or a share card?") + yes(24, "<article>", "blog post, comment, product card");
+            s += arr(145, 72, 145, 100, "s") + note(154, 90, "no") + q(104, "A chapter of this page", "with its own heading?") + yes(104, "<section>", "titled part of a larger document");
+            s += arr(145, 152, 145, 180, "s") + note(154, 170, "no") + card2(30, 184, 230, 46, "<div>", "only a wrapper for styling or layout", "b");
+            return s + note(276, 204, "no role and no meaning:") + note(276, 220, "correct for a layout wrapper");
+        }, "Choose the tag by meaning and set the size in CSS. Tags are never chosen for looks", "p"),
+
+        "srcset-pick": diagram("srcset: Slot Width × Pixel Ratio Picks the Smallest File That Is Big Enough", 262, () => {
+            let s = note(14, 28, "srcset=\"hero-400.avif 400w, hero-800.avif 800w, hero-1600.avif 1600w\"") + note(14, 46, "sizes=\"(min-width: 960px) 720px, 100vw\"");
+            s += card2(14, 98, 124, 46, "phone", "360px wide, 2x", "a") + arr(142, 121, 164, 121, "a") + mid(241, 86, "360 < 960, so 100vw") + card2(168, 98, 146, 46, "sizes: 100vw", "slot = 360px", "p");
+            s += arr(318, 121, 340, 121, "a") + card2(344, 98, 128, 46, "360 × 2", "needs 720px", "p") + arr(476, 121, 500, 121, "a");
+            [["hero-400", "400w", "s", "too small"], ["hero-800", "800w", "g", "← picked"], ["hero-1600", "1600w", "s", "not needed"]].forEach(([f, w, k, why], i) => {
+                s += card2(504, 36 + i * 64, 110, 42, f, w, k) + note(624, 61 + i * 64, why, k === "g" ? "g" : "");
+            });
+            return s;
+        }, "Laptop 1440px wide, 2x: slot 720px × 2 = 1440px needed, so hero-1600 is picked", "p"),
+
+        "img-size-reserve": diagram("width and height Reserve the Image Box Before the File Arrives", 282, () => {
+            const side = (x, title, k, sized) => {
+                const a = x + 22, b = x + 184;
+                let s = panel(x, 12, 336, 214, title, k) + box(a, 50, 130, 146, "s", 8) + box(b, 50, 130, 146, "s", 8) + arr(x + 156, 123, x + 180, 123, "s");
+                s += mid(a + 65, 212, "before the file") + mid(b + 65, 212, "after the file");
+                if (sized) {
+                    s += box(a + 8, 60, 114, 73, "s", 4) + mid(a + 65, 94, "reserved") + mid(a + 65, 109, "360 × 202") + card(a + 8, 137, 114, 28, "text", "b", 11) + mid(a + 65, 184, "box is known", "", 9.8);
+                    s += card(b + 8, 60, 114, 73, "image", "g") + card(b + 8, 137, 114, 28, "text", "b", 11) + mid(b + 65, 184, "text moved 0px", "g", 9.8);
+                } else {
+                    s += box(a + 8, 60, 114, 3, "r", 1, 1) + card(a + 8, 67, 114, 28, "text", "b", 11) + mid(a + 65, 114, "img is 0px high", "r", 9.8);
+                    s += card(b + 8, 60, 114, 73, "image", "b") + card(b + 8, 137, 114, 28, "text", "r", 11) + mid(b + 65, 184, "pushed down 202px", "r", 9.8);
+                }
+                return s;
+            };
+            return side(14, "<img> without width and height", "r", false) + side(370, "width=\"1600\" height=\"900\"", "g", true);
+        }, "1600 / 900 = 16:9, so a 360px wide slot is 202px high before any image byte arrives", "g"),
+
+        "formdata-gate": diagram("Only Named, Enabled, Checked Controls Reach the Server", 296, () => {
+            const rows = [["name=\"email\"", "email=ada%40example.com"], ["id=\"note\" (no name)", "", "no name"], ["name=\"plan\" disabled", "", "disabled"], ["name=\"org\" readonly", "org=Acme"], ["name=\"tos\" checked", "tos=on"], ["name=\"promo\" unchecked", "", "not checked"]];
+            let s = mid(125, 24, "control in the form", "w", 11.5) + mid(328, 24, "submit", "p", 11.5) + mid(535, 24, "sent to the server", "w", 11.5) + box(320, 34, 16, 206, "p", 5);
+            rows.forEach(([control, sent, why], i) => {
+                const y = 38 + i * 34;
+                s += card(20, y, 210, 28, control, "b", 11) + (sent ? arr(234, y + 14, 316, y + 14, "a") + arr(340, y + 14, 436, y + 14, "g") + card(440, y, 190, 28, sent, "g", 11)
+                    : arr(234, y + 14, 316, y + 14, "r", "5 4") + note(350, y + 18, `stopped: ${why}`, "r"));
+            });
+            return s;
+        }, "id only links the label. name is the key in the payload: email, org and tos", "p"),
+
+        "specificity-compare": diagram("Specificity Is Compared Column by Column, Never as One Number", 244, () => {
+            const block = (x, title, a, b, hlA, hlB, verdict, rest, k = "g") => {
+                let s = panel(x, 12, 224, 176, title, "p") + ["A", "B", "C"].map((c, i) => mid(x + 113 + i * 40, 56, c, "", 9.8)).join("");
+                s += note(x + 10, 84, a[0], "w") + cells(a.slice(1), x + 96, 64, 40, { hl: hlA, k: "s", h: 30 }) + note(x + 10, 122, b[0], "w") + cells(b.slice(1), x + 96, 102, 40, { hl: hlB, k: "s", h: 30 });
+                return s + note(x + 10, 154, verdict, k) + note(x + 10, 172, rest);
+            };
+            return block(14, "1 ID vs 12 classes", ["#nav", 1, 0, 0], ["12 classes", 0, 12, 0], { 0: "g" }, { 0: "r" }, "A: 1 > 0, first rule wins", "B and C are not checked") +
+                block(246, "tie in A, B decides", [".card.active", 0, 2, 0], ["[data-open] p", 0, 1, 1], { 0: "b", 1: "g" }, { 0: "b", 1: "r" }, "B: 2 > 1, first rule wins", "C is not checked") +
+                block(478, "all three columns tie", [".a p (first)", 0, 1, 1], [".b p (later)", 0, 1, 1], { 0: "b", 1: "b", 2: "b" }, { 0: "g", 1: "g", 2: "g" }, "tie: the later rule wins", "source order decides");
+        }, "(1, 0, 0) beats (0, 12, 0): one ID outweighs any number of classes", "p"),
+
+        "margin-collapse": diagram("Touching Vertical Margins Do Not Add Up: 24px and 40px Give 40px", 246, () => {
+            const L = 14, R = 370;
+            let s = panel(L, 12, 336, 178, "siblings: the margins overlap", "p") + card(L + 20, 50, 120, 30, "<p>", "b") + box(L + 20, 82, 58, 36, "a", 2) + mid(L + 49, 104, "24", "a") + box(L + 82, 82, 58, 60, "p", 2) + mid(L + 111, 116, "40", "p") + card(L + 20, 144, 120, 30, "<h2>", "b");
+            s += note(L + 156, 70, "margin-bottom: 24px", "a") + note(L + 156, 106, "gap = max(24, 40)", "g") + note(L + 156, 122, "= 40px, not 64px", "g") + note(L + 156, 164, "margin-top: 40px", "p");
+            s += panel(R, 12, 336, 178, "first child: the margin leaks out", "r") + box(R + 20, 50, 150, 48, "r", 2) + mid(R + 95, 78, "32px", "r") + box(R + 20, 100, 150, 74, "b", 6) + card(R + 28, 104, 134, 28, "<h1>", "a") + mid(R + 95, 158, "section.hero", "", 9.8);
+            return s + note(R + 186, 62, "gap above the parent", "r") + note(R + 186, 78, "comes from the child", "r") + note(R + 186, 122, "h1 margin-top: 32px", "a") + note(R + 186, 150, "fix on the parent:", "w") + note(R + 186, 166, "display: flow-root", "g");
+        }, "Only vertical margins in normal block flow collapse. Flex and grid items never do", "p"),
+
         "viewport-heights": diagram("100vh Ignores the Browser Bar, 100dvh Does Not", 336, () => {
             const phone = (x, title, k, fits, msg) => {
                 let s = panel(x, 12, 336, 268, title, k) + box(x + 24, 54, 130, 178, "s", 12, 2);

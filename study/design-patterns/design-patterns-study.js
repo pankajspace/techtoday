@@ -627,7 +627,9 @@ const scene = (W, H, nodes, edges, st = {}) => {
         const state = es[key] ?? e.state ?? "e-idle";
         if (state === "hide" || !shown(e.a) || !shown(e.b)) return;
         const label = st.elabel?.[key] ?? e.label ?? "";
-        s += linkHTML(nodes[e.a], nodes[e.b], state, label, e.off || 0, e.dash);
+        s += linkHTML(nodes[e.a], nodes[e.b], state, e.lpos ? "" : label, e.off || 0, e.dash);
+        // lpos: [x, y, anchor] pins a label away from a slanted line it would otherwise sit on.
+        if (e.lpos && label) s += capHTML(e.lpos[0], e.lpos[1], label, e.lpos[2] || "middle");
     });
     Object.entries(nodes).forEach(([id, n]) => {
         const state = ns[id] ?? n.state ?? "n-idle";
@@ -663,38 +665,51 @@ VIZ["change-ripple"] = {
         const nodes = {};
         callers.forEach((c, i) => (nodes[c] = { x: 30, y: 30 + i * 86, w: 190, h: 48, label: c }));
         const frames = [];
+        const touched = (text) => [[845, 22, `files touched: ${text}`, "end"]];
+        const each = (value) => Object.fromEntries(callers.map((c) => [c, value]));
 
         if (option === "interface") {
             nodes.Gateway = { x: 335, y: 150, w: 200, h: 58, label: "PaymentGateway", iface: true };
             nodes.Stripe = { x: 640, y: 60, w: 190, h: 48, label: "StripeGateway" };
+            nodes.Fake = { x: 640, y: 155, w: 190, h: 48, label: "FakeGateway" };
             nodes.Adyen = { x: 640, y: 250, w: 190, h: 48, label: "AdyenGateway" };
             nodes.Root = { x: 335, y: 290, w: 200, h: 48, label: "main()", sub: "composition root" };
             const edges = [
                 ...callers.map((c) => ({ a: c, b: "Gateway" })),
-                { a: "Stripe", b: "Gateway", id: "impl-s", dash: true, label: "implements" },
-                { a: "Adyen", b: "Gateway", id: "impl-a", dash: true, label: "implements" },
+                { a: "Stripe", b: "Gateway", id: "impl-s", dash: true, label: "implements", lpos: [632, 104, "end"] },
+                { a: "Fake", b: "Gateway", id: "impl-f", dash: true, label: "implements" },
+                { a: "Adyen", b: "Gateway", id: "impl-a", dash: true, label: "implements", lpos: [632, 262, "end"] },
+                { a: "Root", b: "Adyen", id: "wire", label: "now builds" },
             ];
-            const base = { n: { Adyen: "hide" } };
-            const push = (st, note) => frames.push({ stage: scene(W, H, nodes, edges, st), note });
-            push({ ...base, caps: [[845, 22, "files touched: 0", "end"]] },
+            const calls = Object.fromEntries(callers.map((c) => [`${c}>Gateway`, "e-act"]));
+            const push = (st, files, note) =>
+                frames.push({ stage: scene(W, H, nodes, edges, { ...st, n: { Fake: "hide", ...st.n }, e: { wire: "hide", ...st.e }, caps: touched(files) }), note });
+
+            push({ n: { Adyen: "hide" } }, "0",
                 "Four callers depend on <code>PaymentGateway</code>, an interface with one method, <code>charge()</code>. Only <code>StripeGateway</code> knows Stripe exists.");
-            push({ n: { Adyen: "hide", Stripe: "n-out" }, sub: { Stripe: "being retired" }, caps: [[845, 22, "files touched: 0", "end"]] },
+            push({ n: { Adyen: "hide" }, e: { ...calls }, sub: { ...each("knows only charge()"), Stripe: "knows the SDK, IDs, errors" } }, "0",
+                "Look at what each caller knows: one method name, <code>charge()</code>. Stripe's method names, ID formats and error types all stay inside <code>StripeGateway</code>.");
+            push({ n: { Adyen: "hide", Stripe: "n-out" }, sub: { Stripe: "being retired" } }, "0",
                 "The business decision: move from Stripe to Adyen. Exactly one class in the codebase knows the word <em>Stripe</em>.");
-            push({ n: { Stripe: "n-out", Adyen: "n-done" }, e: { "impl-a": "e-done" }, sub: { Stripe: "being retired", Adyen: "new file" }, caps: [[845, 22, "files touched: 1", "end"]] },
+            push({ n: { Stripe: "n-out", Adyen: "n-done" }, e: { "impl-a": "e-done" }, sub: { Stripe: "being retired", Adyen: "new file" } }, "1",
                 "Write one new class, <code>AdyenGateway</code>, that implements <code>charge()</code> using Adyen's SDK.");
-            push({ n: { Stripe: "n-out", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done" }, sub: { Stripe: "being retired", Adyen: "new file", Root: "one line edited" }, caps: [[845, 22, "files touched: 2", "end"]] },
+            push({ n: { Stripe: "n-out", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done", wire: "e-act" }, sub: { Stripe: "being retired", Adyen: "new file", Root: "one line edited" } }, "2",
                 "Edit one line in the composition root, so it builds <code>AdyenGateway</code> instead of <code>StripeGateway</code>.");
-            const done = {};
-            callers.forEach((c) => (done[c] = "n-done"));
-            push({ n: { ...done, Stripe: "n-ghost", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done", "impl-s": "hide" }, sub: { Adyen: "new file", Root: "one line edited", OrderService: "unchanged", Renewals: "unchanged" }, caps: [[845, 22, "files touched: 2", "end"]] },
-                "The four callers never notice. They still call <code>gateway.charge()</code>, and their tests still pass with the same fake.");
-            push({ n: { ...done, Stripe: "hide", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done" }, caps: [[845, 22, "files touched: 2", "end"]] },
+            push({ n: { OrderService: "n-act", Stripe: "n-ghost", Adyen: "n-act" }, e: { "OrderService>Gateway": "e-act", "impl-a": "e-act", "impl-s": "hide" }, sub: { OrderService: "charge(4250, \"USD\")", Adyen: "charge() runs here" } }, "2",
+                "Run a checkout. <code>OrderService</code> calls <code>gateway.charge(4250, \"USD\")</code> exactly as before. The object behind the interface is now an <code>AdyenGateway</code>, so the call lands there.");
+            push({ n: { ...each("n-done"), Stripe: "n-ghost", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done", "impl-s": "hide" }, sub: { ...each("unchanged"), Adyen: "new file", Root: "one line edited" } }, "2",
+                "The four callers never notice. Not one line in them was edited, because nothing they depend on has changed.");
+            push({ n: { ...each("n-done"), Stripe: "n-ghost", Fake: "n-done", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done", "impl-f": "e-done", "impl-s": "hide" }, sub: { Fake: "used by the callers' tests", Adyen: "new file", Root: "one line edited" } }, "2",
+                "Their tests don't change either. They never talked to Stripe: they pass in a small <code>FakeGateway</code>, a third class with the same <code>charge()</code>.");
+            push({ n: { ...each("n-done"), Stripe: "hide", Fake: "n-idle", Adyen: "n-done", Root: "n-act" }, e: { "impl-a": "e-done" }, sub: { Fake: "tests", Adyen: "new file", Root: "one line edited" } }, "2",
                 "<b>Conclusion.</b> One new file and one edited line. The interface acted as a <b>firewall for change</b>: the vendor decision stopped at the boundary instead of spreading through every caller.");
             return frames;
         }
 
         nodes.Stripe = { x: 600, y: 150, w: 230, h: 56, label: "StripeClient", sub: "vendor SDK" };
         const edges = callers.map((c) => ({ a: c, b: "Stripe" }));
+        const allEdges = Object.fromEntries(callers.map((c) => [`${c}>Stripe`, "e-act"]));
+        const knows = ["charges.create()", "Stripe refund IDs", "stripe.CardError", "Stripe retry rules"];
         const why = [
             "builds the client in its constructor and calls <code>charges.create()</code>",
             "parses Stripe's refund IDs, which look nothing like Adyen's",
@@ -705,13 +720,17 @@ VIZ["change-ripple"] = {
         const es = {};
         const subs = { Stripe: "vendor SDK" };
         frames.push({
-            stage: scene(W, H, nodes, edges, { caps: [[845, 22, "files touched: 0", "end"]] }),
+            stage: scene(W, H, nodes, edges, { caps: touched("0") }),
             note: "Four classes each create a <code>StripeClient</code> and call it directly, using Stripe's method names, IDs and error types.",
+        });
+        frames.push({
+            stage: scene(W, H, nodes, edges, { e: { ...allEdges }, sub: { ...subs, ...Object.fromEntries(callers.map((c, i) => [c, `knows ${knows[i]}`])) }, caps: touched("0") }),
+            note: "Look at what each caller knows about the vendor: a method name, an ID format, an error class, a retry rule. Four different Stripe details, spread over four files.",
         });
         ns.Stripe = "n-out";
         subs.Stripe = "now Adyen: new API";
         frames.push({
-            stage: scene(W, H, nodes, edges, { n: { ...ns }, sub: { ...subs }, label: { Stripe: "AdyenClient" }, caps: [[845, 22, "files touched: 0", "end"]] }),
+            stage: scene(W, H, nodes, edges, { n: { ...ns }, sub: { ...subs }, label: { Stripe: "AdyenClient" }, caps: touched("0") }),
             note: "The business decision: move to Adyen. Its SDK has different method names, different arguments and different errors.",
         });
         callers.forEach((c, i) => {
@@ -719,13 +738,17 @@ VIZ["change-ripple"] = {
             es[`${c}>Stripe`] = "e-act";
             subs[c] = "must be edited";
             frames.push({
-                stage: scene(W, H, nodes, edges, { n: { ...ns }, e: { ...es }, sub: { ...subs }, label: { Stripe: "AdyenClient" }, caps: [[845, 22, `files touched: ${i + 1}`, "end"]] }),
+                stage: scene(W, H, nodes, edges, { n: { ...ns }, e: { ...es }, sub: { ...subs }, label: { Stripe: "AdyenClient" }, caps: touched(String(i + 1)) }),
                 note: `<code>${c}</code> has to change: it ${why[i]}.`,
             });
             es[`${c}>Stripe`] = "e-idle";
         });
         frames.push({
-            stage: scene(W, H, nodes, edges, { n: { ...ns }, sub: { ...subs }, label: { Stripe: "AdyenClient" }, caps: [[845, 22, "files touched: 4 + their tests", "end"]] }),
+            stage: scene(W, H, nodes, edges, { n: { ...ns }, e: { ...allEdges }, sub: { ...subs, ...each("and its tests") }, label: { Stripe: "AdyenClient" }, caps: touched("4 + their tests") }),
+            note: "Their tests break too. Each one stubs <code>StripeClient</code> by name, so every stub has to be rewritten for Adyen's API before the suite is green again.",
+        });
+        frames.push({
+            stage: scene(W, H, nodes, edges, { n: { ...ns }, sub: { ...subs }, label: { Stripe: "AdyenClient" }, caps: touched("4 + their tests") }),
             note: "<b>Conclusion.</b> One decision forced edits to four classes and all their tests, and each edit is a chance for a bug. The vendor's details had <b>leaked into every caller</b>. That spread is what coupling means, and what patterns exist to stop.",
         });
         return frames;
@@ -736,80 +759,90 @@ VIZ["change-ripple"] = {
 
 VIZ["class-explosion"] = {
     title: "Two axes of change: multiply or add?",
-    legend: [["lg-act", "just added"], ["lg-cmp", "touched by one fix"], ["lg-done", "chosen"], ["lg-idle", "existing"]],
+    legend: [["lg-act", "just added"], ["lg-cmp", "same code needed"], ["lg-out", "edited for one fix"], ["lg-done", "chosen"], ["lg-idle", "existing"]],
     options: [
         { value: "inheritance", label: "A subclass per combination" },
         { value: "composition", label: "One collaborator per axis" },
     ],
     build(option = "inheritance") {
         const frames = [];
-        const count = (n, c) => rowHTML("classes", [{ t: String(n), c }]);
+        const count = (n, c, how) => rowHTML("classes", [{ t: String(n), c }, how]);
 
         if (option === "composition") {
-            const pane = (title, items, act = [], cmp = [], done = []) => ({
+            const pane = (title, items, marks = {}) => ({
                 title,
-                items: items.map((t) => ({ text: t, cls: act.includes(t) ? "is-act" : cmp.includes(t) ? "is-cmp" : done.includes(t) ? "is-done" : "" })),
+                items: items.map((t) => ({ text: t, cls: marks[t] || "" })),
                 empty: "none yet",
             });
+            const fresh = (list) => Object.fromEntries(list.map((t) => [t, "is-act"]));
             const F = ["PdfFormatter", "CsvFormatter"];
             const D = [];
-            const push = (n, panes, note, report = "Report(formatter, delivery)") =>
-                frames.push({ stage: stackHTML(count(n, n > 5 ? "is-cmp" : "is-done"), panesHTML([...panes, { title: "Report holds one of each", items: [{ text: report }] }])), note });
-            push(2, [pane("Formatters", F, F), pane("Deliveries", D)],
-                "Same requirements, different shape. Format is one small interface, <code>Formatter</code>, with one class per format.");
+            const held = (...names) => names.map((t) => ({ text: t, cls: "is-done" }));
+            const push = (n, how, fm, dm, note, report = ["any formatter", "any delivery"], call = "") =>
+                frames.push({
+                    stage: stackHTML(
+                        count(n, "is-done", how),
+                        panesHTML([pane("Formatters", F, fm), pane("Deliveries", D, dm), { title: "A Report holds", items: report }]),
+                        call ? rowHTML("send(rows)", [call]) : ""
+                    ),
+                    note,
+                });
+            push(2, "2 formatters", fresh(F), {},
+                "Same requirements, different shape. Format is one small interface, <code>Formatter</code>, with one class per format.", ["any formatter"]);
             D.push("EmailDelivery", "S3Delivery");
-            push(4, [pane("Formatters", F), pane("Deliveries", D, D)],
+            push(4, "2 + 2", {}, fresh(D),
                 "Delivery becomes a second interface. Two new classes, and no formatter is touched.");
+            push(4, "2 + 2", { PdfFormatter: "is-done" }, { EmailDelivery: "is-done" },
+                "<code>Report</code> formats nothing and sends nothing itself. <code>send(rows)</code> passes the rows to its formatter, then passes the result to its delivery. That forwarding is <b>delegation</b>.",
+                held("PdfFormatter", "EmailDelivery"), "delivery.send(formatter.render(rows))");
             F.push("ExcelFormatter");
-            push(5, [pane("Formatters", F, ["ExcelFormatter"]), pane("Deliveries", D)],
-                "Excel arrives: <b>one</b> new class. The inheritance version needed three here.");
+            push(5, "3 + 2", { ExcelFormatter: "is-act" }, {},
+                "Excel arrives: <b>one</b> new class. The inheritance version needed two here, one per delivery.");
             D.push("SlackDelivery");
-            push(6, [pane("Formatters", F), pane("Deliveries", D, ["SlackDelivery"])],
+            push(6, "3 + 3", {}, { SlackDelivery: "is-act" },
                 "Slack arrives: <b>one</b> new class, where inheritance needed three. 3 + 3 = 6, versus 3 &times; 3 = 9.");
-            push(6, [pane("Formatters", F, [], [], ["ExcelFormatter"]), pane("Deliveries", D, [], [], ["SlackDelivery"])],
+            push(6, "3 + 3", { ExcelFormatter: "is-done" }, { SlackDelivery: "is-done" },
                 "The combination is picked when the object is built, for example from a user's settings: <code>Report(ExcelFormatter(), SlackDelivery(channel))</code>.",
-                "Report(Excel, Slack)");
-            push(6, [pane("Formatters", F), pane("Deliveries", D, [], ["S3Delivery"])],
+                held("ExcelFormatter", "SlackDelivery"));
+            push(6, "3 + 3", { ExcelFormatter: "is-done" }, { EmailDelivery: "is-done" },
+                "The customer switches to email. Same <code>Report</code> class, same formatter, a different delivery passed in: <code>Report(ExcelFormatter(), EmailDelivery(address))</code>. No new class is needed for the pair.",
+                held("ExcelFormatter", "EmailDelivery"));
+            push(6, "3 + 3", {}, { S3Delivery: "is-out" },
                 "A bug in the S3 upload? It lives in <code>S3Delivery</code>, once. Fix it there and every report that uploads to S3 is fixed.");
-            push(6, [pane("Formatters", F), pane("Deliveries", D)],
+            push(6, "3 + 3", {}, {},
                 "<b>Conclusion.</b> Composition turns <b>M &times; N</b> into <b>M + N</b>, and lets you choose the combination at runtime. Each axis can grow without touching the other.");
             return frames;
         }
 
-        const grid = (formats, deliveries, fresh = [], cmpCol = -1) => {
+        const grid = (formats, deliveries, cellMarks = {}) => {
             const rows = [["", ...(deliveries.length ? deliveries : ["\u2014"])]];
             formats.forEach((f) => rows.push([f, ...(deliveries.length ? deliveries.map((d) => `${f}${d}Report`) : [`${f}Report`])]));
             const marks = {};
             rows[0].forEach((_, c) => (marks[`0,${c}`] = "is-head"));
             rows.forEach((_, r) => (marks[`${r},0`] = "is-head"));
-            fresh.forEach((k) => (marks[k] = "is-act"));
-            if (cmpCol > 0) rows.forEach((_, r) => r > 0 && (marks[`${r},${cmpCol}`] = "is-cmp"));
-            return dataGridHTML(rows, marks);
+            return dataGridHTML(rows, { ...marks, ...cellMarks });
         };
-        frames.push({
-            stage: stackHTML(count(2, "is-done"), grid(["Pdf", "Csv"], [])),
-            note: "One axis of variation, format, and two subclasses of <code>Report</code>. Inheritance is perfectly fine here."
-        });
-        frames.push({
-            stage: stackHTML(count(4, "is-cmp"), grid(["Pdf", "Csv"], ["Email", "S3"], ["1,1", "1,2", "2,1", "2,2"])),
-            note: "Product adds a <b>second, independent axis</b>: delivery by email or S3. A subclass hierarchy needs one class per <em>combination</em>."
-        });
-        frames.push({
-            stage: stackHTML(count(6, "is-out"), grid(["Pdf", "Csv", "Excel"], ["Email", "S3"], ["3,1", "3,2"])),
-            note: "Excel arrives. That's not one new class, it's one per delivery method: <b>two</b>."
-        });
-        frames.push({
-            stage: stackHTML(count(9, "is-out"), grid(["Pdf", "Csv", "Excel"], ["Email", "S3", "Slack"], ["1,3", "2,3", "3,3"])),
-            note: "Slack arrives: one per format, so <b>three</b> more. Nine classes, and the next value on either axis adds three more."
-        });
-        frames.push({
-            stage: stackHTML(count(9, "is-out"), grid(["Pdf", "Csv", "Excel"], ["Email", "S3", "Slack"], [], 2)),
-            note: "A bug in the S3 upload code. It's copied into three classes, or hidden in a shared parent that the PDF and CSV classes also inherit from. Either way, the fix touches every row."
-        });
-        frames.push({
-            stage: stackHTML(count(9, "is-out"), grid(["Pdf", "Csv", "Excel"], ["Email", "S3", "Slack"])),
-            note: "<b>Conclusion.</b> Inheritance <b>multiplies</b> independent axes: M formats &times; N deliveries = M &times; N classes, and the combination is fixed when the object is created. Switch to the other variant to see composition add them instead."
-        });
+        const mark = (keys, cls) => Object.fromEntries(keys.map((k) => [k, cls]));
+        const all = [["Pdf", "Csv", "Excel"], ["Email", "S3", "Slack"]];
+        const push = (n, c, how, g, note) => frames.push({ stage: stackHTML(count(n, c, how), g), note });
+        push(2, "is-done", "2 formats", grid(["Pdf", "Csv"], []),
+            "One axis of variation, format, and two subclasses of <code>Report</code>. Inheritance is perfectly fine here.");
+        push(4, "is-act", "2 formats \u00d7 2 deliveries", grid(["Pdf", "Csv"], ["Email", "S3"], mark(["1,1", "1,2", "2,1", "2,2"], "is-act")),
+            "Product adds a <b>second, independent axis</b>: delivery by email or S3. A subclass hierarchy needs one class per <em>combination</em>.");
+        push(6, "is-act", "3 formats \u00d7 2 deliveries", grid(["Pdf", "Csv", "Excel"], ["Email", "S3"], mark(["3,1", "3,2"], "is-act")),
+            "Excel arrives. That's not one new class, it's one per delivery method: <b>two</b>.");
+        push(9, "is-act", "3 formats \u00d7 3 deliveries", grid(...all, mark(["1,3", "2,3", "3,3"], "is-act")),
+            "Slack arrives: one per format, so <b>three</b> more. Nine classes, and the next value on either axis adds three more.");
+        push(9, "is-act", "3 formats \u00d7 3 deliveries", grid(...all, mark(["1,1", "1,2", "1,3"], "is-cmp")),
+            "Where does shared code live? The three classes in the <code>Pdf</code> row need the same PDF rendering code. A parent class, <code>PdfReport</code>, can hold it. One axis fits the hierarchy.");
+        push(9, "is-act", "3 formats \u00d7 3 deliveries", grid(...all, mark(["1,2", "2,2", "3,2"], "is-cmp")),
+            "The S3 upload code is needed down a <em>column</em>. Those three classes already have three different format parents, so the upload code gets copied into each one.");
+        push(9, "is-act", "3 formats \u00d7 3 deliveries", grid(...all, mark(["1,2", "2,2", "3,2"], "is-out")),
+            "A bug in the S3 upload code. One fix becomes <b>three edits</b>, one per format, and forgetting one leaves the bug alive in that class.");
+        push(9, "is-act", "3 formats \u00d7 3 deliveries", grid(...all, mark(["1,1"], "is-done")),
+            "A customer switches from email to Slack. Their object is a <code>PdfEmailReport</code> and stays one, because the delivery was chosen by picking the class. You must build a new object of a different class, <code>PdfSlackReport</code>.");
+        push(9, "is-act", "3 formats \u00d7 3 deliveries", grid(...all),
+            "<b>Conclusion.</b> Inheritance <b>multiplies</b> independent axes: M formats &times; N deliveries = M &times; N classes, and the combination is fixed when the object is created. Switch to the other variant to see composition add them instead.");
         return frames;
     },
 };
@@ -1031,8 +1064,8 @@ VIZ["singleton-vs-di"] = {
             };
             const edges = [
                 { a: "Root", b: "Db", label: "creates once" },
-                { a: "Db", b: "Rep", label: "passed in" },
-                { a: "Db", b: "Inv", label: "passed in" },
+                { a: "Db", b: "Rep", label: "passed in", lpos: [556, 112, "end"] },
+                { a: "Db", b: "Inv", label: "passed in", lpos: [556, 248, "end"] },
                 { a: "TestA", b: "FakeA", label: "builds" },
                 { a: "FakeA", b: "RepA", label: "passed in" },
                 { a: "TestB", b: "FakeB", label: "builds" },
@@ -1069,9 +1102,9 @@ VIZ["singleton-vs-di"] = {
         };
         const edges = [
             { a: "TestA", b: "SvcA", label: "builds" },
-            { a: "SvcA", b: "Db", label: "get_instance()" },
+            { a: "SvcA", b: "Db", label: "get_instance()", lpos: [560, 100, "start"] },
             { a: "TestB", b: "SvcB", label: "builds" },
-            { a: "SvcB", b: "Db", label: "get_instance()" },
+            { a: "SvcB", b: "Db", label: "get_instance()", lpos: [560, 254, "start"] },
         ];
         const push = (n, e, sub, note) => frames.push({ stage: scene(W, H, nodes, edges, { n, e, sub }), note });
         push({}, {}, { Db: "read_only=False" },
@@ -1085,7 +1118,9 @@ VIZ["singleton-vs-di"] = {
         push({ TestA: "n-done", TestB: "n-act", SvcB: "n-act", Db: "n-cmp" }, { "TestB>SvcB": "e-act", "SvcB>Db": "e-act" }, { Db: "read_only=True", TestA: "passes" },
             "<code>test_b</code> runs next. Its service grabs <b>the same instance</b>, with the flag still set.");
         push({ TestA: "n-done", TestB: "n-out", Db: "n-out" }, { "SvcB>Db": "e-act" }, { Db: "read_only=True", TestA: "passes", TestB: "fails" },
-            "<code>test_b</code> tries to write and gets <code>database is read-only</code>. Run it alone and it passes. Change the test order and the failure moves.");
+            "<code>test_b</code> tries to write and gets <code>database is read-only</code>. Nothing in <code>test_b</code> is wrong: the flag was left behind by <code>test_a</code>.");
+        push({ TestB: "n-done", SvcB: "n-act" }, { "TestB>SvcB": "e-act", "SvcB>Db": "e-act" }, { Db: "read_only=False", TestA: "not run", TestB: "passes alone" },
+            "Run <code>test_b</code> on its own. The process starts fresh, the instance has <code>read_only=False</code>, and the test passes. Whether it fails depends on which test ran before it.");
         push({ TestA: "n-done", TestB: "n-out", Db: "n-out" }, {}, { Db: "shared by everyone", TestA: "passes", TestB: "fails" },
             "<b>Conclusion.</b> The problem isn't <em>one instance</em>. It's <b>global access</b>. Hidden dependencies plus shared mutable state give you tests that depend on run order and code you can't reason about locally.");
         return frames;

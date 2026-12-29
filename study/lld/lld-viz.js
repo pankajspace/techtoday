@@ -35,10 +35,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     const sceneFrames = (W, H, nodes, edges, steps) =>
         steps.map(([st, note]) => ({ stage: scene(W, H, nodes, edges, st), note }));
 
+    /* Helper: labelled chip rows. rows = [[label, [chip, ...]], ...]; a chip is "text" or ["text", "is-act"] */
+    const rowsHTML = (rows) =>
+        stackHTML(...rows.map(([label, chips]) => rowHTML(label, chips.map((c) => (Array.isArray(c) ? { t: c[0], c: c[1] } : { t: c })))));
+    const rowFrames = (steps) => steps.map(([rows, note]) => ({ stage: rowsHTML(rows), note }));
+
     /* ---- 1. lld-complexity-decomp ---- */
     VIZ["lld-complexity-decomp"] = {
         title: "Temporal Decomposition vs Information Hiding (Parnas)",
-        legend: [["lg-act", "changed module"], ["lg-out", "blast radius"], ["lg-done", "isolated secret"]],
+        legend: [["lg-cmp", "knows the JSON key"], ["lg-out", "broken by the change"], ["lg-act", "being edited"], ["lg-done", "works again"]],
         options: [
             { value: "hiding", label: "Information Hiding (1 Module)" },
             { value: "temporal", label: "Temporal Decomposition (4 Modules)" },
@@ -46,42 +51,52 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         build(opt = "hiding") {
             if (opt === "temporal") {
                 const N = {
-                    chg: { x: 20, y: 80, w: 120, h: 44, label: "Schema Edit" },
-                    r: { x: 185, y: 18, w: 120, h: 38, label: "OrderReader" },
-                    v: { x: 185, y: 68, w: 120, h: 38, label: "OrderValidator" },
-                    p: { x: 185, y: 118, w: 120, h: 38, label: "OrderPricer" },
-                    w: { x: 185, y: 168, w: 120, h: 38, label: "OrderWriter" },
-                    all: { x: 365, y: 80, w: 145, h: 48, label: "4 Files Broken" },
+                    chg: { x: 181, y: 12, w: 210, h: 40, label: "rename: line_items → lines" },
+                    r: { x: 10, y: 122, w: 120, h: 40, label: "OrderReader", sub: "reads line_items" },
+                    v: { x: 154, y: 122, w: 120, h: 40, label: "OrderValidator", sub: "checks line_items" },
+                    p: { x: 298, y: 122, w: 120, h: 40, label: "OrderPricer", sub: "sums line_items" },
+                    w: { x: 442, y: 122, w: 120, h: 40, label: "OrderWriter", sub: "writes line_items" },
                 };
                 const E = [
+                    { a: "r", b: "v" }, { a: "v", b: "p" }, { a: "p", b: "w" },
                     { a: "chg", b: "r" }, { a: "chg", b: "v" }, { a: "chg", b: "p" }, { a: "chg", b: "w" },
-                    { a: "r", b: "all" }, { a: "v", b: "all" }, { a: "p", b: "all" }, { a: "w", b: "all" },
                 ];
-                return sceneFrames(530, 224, N, E, [
-                    [{ n: { chg: "n-act" } }, "Requirement arrives: rename <code>line_items</code> to include <code>tax_exempt</code> flag."],
-                    [{ n: { chg: "n-act", r: "n-out", v: "n-out" }, e: { "chg>r": "e-act", "chg>v": "e-act" } }, "<code>OrderReader</code> and <code>OrderValidator</code> both parsed the raw JSON keys directly."],
-                    [{ n: { chg: "n-act", r: "n-out", v: "n-out", p: "n-out", w: "n-out" }, e: { "chg>p": "e-act", "chg>w": "e-act" } }, "<code>OrderPricer</code> and <code>OrderWriter</code> ALSO know the raw structure — all 4 stages break!"],
-                    [{ n: { chg: "n-out", r: "n-out", v: "n-out", p: "n-out", w: "n-out", all: "n-out" }, e: { "r>all": "e-act", "v>all": "e-act", "p>all": "e-act", "w>all": "e-act" } }, "<b>Conclusion.</b> Splitting by execution timeline leaks data layout everywhere, causing severe change amplification."],
+                const hit = { "chg>r": "e-act", "chg>v": "e-act", "chg>p": "e-act", "chg>w": "e-act" };
+                const cap = (t) => [[286, 206, t]];
+                return sceneFrames(572, 224, N, E, [
+                    [{ label: { chg: "next: a change request" }, n: { chg: "n-ghost" }, caps: cap("split by run order: read, validate, price, write") }, "The order code is split by <b>when</b> each step runs. Four classes, one per step, and each one works on the raw JSON order."],
+                    [{ label: { chg: "next: a change request" }, n: { chg: "n-ghost", r: "n-cmp", v: "n-cmp", p: "n-cmp", w: "n-cmp" }, caps: cap("4 modules know the key line_items") }, "Look at what each step knows: all four use the raw key <code>line_items</code>. One fact about the data, written in four places."],
+                    [{ n: { chg: "n-act", r: "n-out", v: "n-out", p: "n-out", w: "n-out" }, e: hit, caps: cap("4 modules broken") }, "A small change arrives: the API renames <code>line_items</code> to <code>lines</code>. Every class that reads the old key now fails."],
+                    [{ n: { chg: "n-idle", r: "n-act", v: "n-out", p: "n-out", w: "n-out" }, sub: { r: "edit 1: reads lines" }, caps: cap("edits: 1") }, "<b>Edit 1.</b> <code>OrderReader</code> did <code>data[\"line_items\"]</code>. Change it to <code>data[\"lines\"]</code> and re-test it."],
+                    [{ n: { chg: "n-idle", r: "n-done", v: "n-act", p: "n-out", w: "n-out" }, sub: { r: "reads lines", v: "edit 2: checks lines" }, caps: cap("edits: 2") }, "<b>Edit 2.</b> <code>OrderValidator</code> loops over the same key to check each quantity. Same change, second file."],
+                    [{ n: { chg: "n-idle", r: "n-done", v: "n-done", p: "n-act", w: "n-out" }, sub: { r: "reads lines", v: "checks lines", p: "edit 3: sums lines" }, caps: cap("edits: 3") }, "<b>Edit 3.</b> <code>OrderPricer</code> sums <code>price * qty</code> over that list. Third file, third re-test."],
+                    [{ n: { chg: "n-idle", r: "n-done", v: "n-done", p: "n-done", w: "n-out" }, sub: { r: "reads lines", v: "checks lines", p: "sums lines", w: "old key: line_items" }, caps: cap("shipped with OrderWriter still broken") }, "Three files are fixed and their tests pass, so the change ships. Nothing in the code said there was a <b>fourth</b> copy of the key."],
+                    [{ n: { chg: "n-idle", r: "n-done", v: "n-done", p: "n-done", w: "n-act" }, sub: { r: "reads lines", v: "checks lines", p: "sums lines", w: "edit 4: writes lines" }, caps: cap("edits: 4") }, "<b>Edit 4.</b> Saving an order fails in production. Only now is <code>OrderWriter</code> found and fixed."],
+                    [{ n: { chg: "n-idle", r: "n-done", v: "n-done", p: "n-done", w: "n-done" }, sub: { r: "reads lines", v: "checks lines", p: "sums lines", w: "writes lines" }, caps: cap("1 rename = 4 edits + 4 re-tests + 1 missed file") }, "<b>Conclusion.</b> Splitting by run order copies the data layout into every step, so one rename costs <code>4</code> edits and one of them is easy to miss."],
                 ]);
             }
             const N = {
-                chg: { x: 20, y: 82, w: 125, h: 44, label: "Schema Edit" },
-                ser: { x: 200, y: 26, w: 145, h: 44, label: "OrderSerializer", sub: "hides wire format" },
-                ord: { x: 200, y: 88, w: 145, h: 44, label: "Order", sub: "hides line invariants" },
-                tax: { x: 200, y: 150, w: 145, h: 44, label: "TaxPolicy", sub: "hides tax math" },
-                ok: { x: 400, y: 82, w: 115, h: 48, label: "1 File Edit" },
+                chg: { x: 10, y: 12, w: 210, h: 40, label: "rename: line_items → lines" },
+                ser: { x: 40, y: 122, w: 150, h: 44, label: "OrderSerializer", sub: "secret: JSON key names" },
+                ord: { x: 250, y: 122, w: 110, h: 44, label: "Order", sub: "secret: line rules" },
+                tax: { x: 440, y: 122, w: 120, h: 44, label: "TaxPolicy", sub: "secret: tax rate" },
             };
             const E = [
-                { a: "chg", b: "ser", label: "edit" },
-                { a: "ser", b: "ord", label: "domain obj" },
+                { a: "chg", b: "ser" },
+                { a: "ser", b: "ord", label: "Order" },
                 { a: "ord", b: "tax", label: "subtotal" },
-                { a: "ser", b: "ok" },
             ];
-            return sceneFrames(535, 224, N, E, [
-                [{ n: { chg: "n-act" } }, "Same requirement: wire schema changes to add <code>tax_exempt</code>."],
-                [{ n: { chg: "n-act", ser: "n-act" }, e: { "chg>ser": "e-act" } }, "Only <code>OrderSerializer</code> knows JSON field names — the secret is strictly hidden here."],
-                [{ n: { ser: "n-done", ord: "n-idle", tax: "n-idle" }, e: { "ser>ord": "e-done" } }, "<code>Order</code> and <code>TaxPolicy</code> consume clean domain objects and require zero edits."],
-                [{ n: { ser: "n-done", ord: "n-done", tax: "n-done", ok: "n-done" }, e: { "ser>ok": "e-done" } }, "<b>Conclusion.</b> Decomposing by likely-to-change design decisions localizes each change to one module."],
+            const cap = (t) => [[300, 208, t]];
+            return sceneFrames(572, 226, N, E, [
+                [{ label: { chg: "next: a change request" }, n: { chg: "n-ghost" }, caps: cap("split by secret: one decision per module") }, "Same system, but split by <b>secret</b>. Each module hides one decision that may change later."],
+                [{ label: { chg: "next: a change request" }, n: { chg: "n-ghost", ser: "n-cmp" }, caps: cap("1 module knows the key line_items") }, "Only <code>OrderSerializer</code> knows the JSON key names. It turns raw JSON into an <code>Order</code> object."],
+                [{ label: { chg: "next: a change request" }, n: { chg: "n-ghost", ser: "n-cmp" }, e: { "ser>ord": "e-act", "ord>tax": "e-act" }, elabel: { "ord>tax": "3750" }, caps: cap("the others never see JSON") }, "<code>Order</code> receives a ready object. <code>TaxPolicy</code> receives only a number: subtotal <code>3750</code> gives tax <code>375</code> at rate <code>0.10</code>."],
+                [{ n: { chg: "n-act" }, caps: cap("the same change arrives") }, "The same change as before: the API renames <code>line_items</code> to <code>lines</code>."],
+                [{ n: { chg: "n-act", ser: "n-out" }, e: { "chg>ser": "e-act" }, caps: cap("1 module broken") }, "Only <code>OrderSerializer</code> reads that key, so only it breaks. The other two do not know the key exists."],
+                [{ n: { chg: "n-idle", ser: "n-act" }, sub: { ser: "edit 1: reads lines" }, caps: cap("edits: 1") }, "<b>Edit 1.</b> Change <code>data[\"line_items\"]</code> to <code>data[\"lines\"]</code> inside <code>OrderSerializer</code> and re-test that one class."],
+                [{ n: { chg: "n-idle", ser: "n-done", ord: "n-done" }, e: { "ser>ord": "e-done" }, sub: { ser: "reads lines" }, caps: cap("Order: 0 edits") }, "The serializer still hands out the same <code>Order</code> object, so <code>Order</code> needs no edit and no re-test."],
+                [{ n: { chg: "n-idle", ser: "n-done", ord: "n-done", tax: "n-done" }, e: { "ser>ord": "e-done", "ord>tax": "e-done" }, elabel: { "ord>tax": "3750" }, sub: { ser: "reads lines" }, caps: cap("TaxPolicy: 0 edits") }, "<code>TaxPolicy</code> still gets <code>3750</code> and still returns <code>375</code>. It never knew how the order was stored."],
+                [{ n: { chg: "n-done", ser: "n-done", ord: "n-done", tax: "n-done" }, e: { "chg>ser": "e-done", "ser>ord": "e-done", "ord>tax": "e-done" }, sub: { ser: "reads lines" }, caps: cap("1 rename = 1 edit + 1 re-test") }, "<b>Conclusion.</b> Split by what may change, not by run order. Then each change has one owner: <code>1</code> edit instead of <code>4</code>."],
             ]);
         },
     };
@@ -89,38 +104,66 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 2. q-checkout-decomp ---- */
     VIZ["q-checkout-decomp"] = {
         title: "Checkout Refactor: Monolithic Script vs Policy/Formatter Seams",
-        legend: [["lg-act", "active step"], ["lg-done", "localized"], ["lg-out", "coupled edit"]],
+        legend: [["lg-act", "running now"], ["lg-done", "new class, nothing else touched"], ["lg-out", "edit inside shared code"], ["lg-cmp", "running count"]],
         options: [
             { value: "modular", label: "Information-Hiding Modules" },
             { value: "mono", label: "Monolithic Script" },
         ],
         build(opt = "modular") {
             if (opt === "mono") {
+                const base = [
+                    "def checkout_script(order, tier, fmt):",
+                    "    subtotal = sum(price * qty for each item)",
+                    '    if tier == "VIP":',
+                    "        total = round(subtotal * 0.85)",
+                    "    else:",
+                    "        total = subtotal",
+                    '    if fmt == "csv":',
+                    '        return f"{id},{total}"',
+                    "    return json_line(id, total)",
+                ];
+                const withTier = [...base.slice(0, 4), '    elif tier == "HOLIDAY":', "        total = holiday_price(subtotal)", ...base.slice(4)];
+                const withBoth = [...withTier.slice(0, 10), '    elif fmt == "xml":', "        return xml_line(id, total)", withTier[10]];
+                const f = (lines, marks, vals, note) => ({ stage: stackHTML(codeHTML(lines, marks), rowsHTML([["state", vals]])), note });
                 return [
-                    { stage: stackHTML(rowHTML("checkout_script()", [{ t: "parse()", c: "is-act" }, { t: "if VIP", c: "is-cmp" }, { t: "if csv/json", c: "is-cmp" }])), note: "All three concerns sit inside one branching procedure." },
-                    { stage: stackHTML(rowHTML("Add HOLIDAY tier", [{ t: "edit checkout_script", c: "is-out" }]), rowHTML("Add XML sink", [{ t: "edit checkout_script", c: "is-out" }])), note: "Unrelated business and formatting changes collide in the same file." },
-                    { stage: stackHTML(rowHTML("Risk", [{ t: "re-test ALL paths", c: "is-out" }, { t: "merge conflicts", c: "is-out" }])), note: "Every tweak forces full regression testing of checkout." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "High Change Amplification", c: "is-out" }])), note: "<b>Conclusion.</b> Mixing volatile pricing and formatting rules inside one script creates constant churn." },
+                    f(base, { 0: "is-act" }, [['tier = "VIP"', "is-act"], ['fmt = "csv"', "is-act"], "items = [(1000, 2)]"], "One function does three jobs: add up the order, apply the discount, and format the output. Call it for order <code>ORD-1</code>."),
+                    f(base, { 1: "is-act" }, [["subtotal = 2000", "is-act"]], "Job 1, the sum: <code>1000 * 2 = 2000</code>."),
+                    f(base, { 2: "is-act", 3: "is-act" }, ["subtotal = 2000", ["total = 1700", "is-act"]], "Job 2, the discount: <code>tier</code> is <code>\"VIP\"</code>, so <code>round(2000 * 0.85) = 1700</code>."),
+                    f(base, { 6: "is-act", 7: "is-act" }, ["total = 1700", ['returns "ORD-1,1700"', "is-done"]], "Job 3, the format: <code>fmt</code> is <code>\"csv\"</code>, so it returns <code>ORD-1,1700</code>. It works."),
+                    f(withTier, { 4: "is-out", 5: "is-out" }, [["request 1: HOLIDAY tier", "is-act"], ["edits to checkout_script: 1", "is-cmp"]], "Request 1: a new discount tier. The only place to put it is <b>inside</b> the function, in the tier branch."),
+                    f(withBoth, { 4: "is-out", 5: "is-out", 10: "is-out", 11: "is-out" }, [["request 2: XML output", "is-act"], ["edits to checkout_script: 2", "is-cmp"]], "Request 2: a new output format. It goes into the <b>same</b> function, a few lines below the first edit."),
+                    f(withBoth, { 2: "is-out", 4: "is-out", 6: "is-out", 8: "is-out", 10: "is-out" }, [["3 tiers x 3 formats", "is-cmp"], ["9 paths to re-test", "is-cmp"]], "Both edits share one body. With <code>3</code> tiers (none, VIP, HOLIDAY) and <code>3</code> formats (csv, json, xml), there are <code>9</code> paths to test again."),
+                    f(withBoth, { 0: "is-out" }, [["dev A: pricing edit", "is-act"], ["dev B: format edit", "is-act"], ["same file, same function", "is-cmp"]], "Two people with unrelated tasks edit the same function. A slip in the format branch can now break pricing for every tier."),
+                    f(withBoth, {}, [["2 requests", "is-cmp"], ["2 edits in shared code", "is-cmp"], ["9 paths re-tested", "is-cmp"]], "<b>Conclusion.</b> When pricing and formatting live in one script, every new tier or format edits that script and re-tests all of it."),
                 ];
             }
             const N = {
-                svc: { x: 20, y: 74, w: 140, h: 44, label: "CheckoutService" },
-                disc: { x: 220, y: 24, w: 135, h: 44, label: "DiscountPolicy", iface: true },
-                fmt: { x: 220, y: 124, w: 135, h: 44, label: "AuditFormatter", iface: true },
-                vip: { x: 410, y: 24, w: 110, h: 42, label: "VipDiscount" },
-                jsn: { x: 410, y: 124, w: 110, h: 42, label: "JsonFormatter" },
+                svc: { x: 14, y: 100, w: 146, h: 44, label: "CheckoutService" },
+                disc: { x: 244, y: 52, w: 140, h: 46, label: "DiscountPolicy", iface: true },
+                fmt: { x: 244, y: 146, w: 140, h: 46, label: "AuditFormatter", iface: true },
+                vip: { x: 452, y: 14, w: 130, h: 36, label: "VipDiscount" },
+                hol: { x: 452, y: 62, w: 130, h: 36, label: "HolidayDiscount", state: "hide" },
+                jsn: { x: 452, y: 132, w: 130, h: 36, label: "JsonFormatter" },
+                xml: { x: 452, y: 180, w: 130, h: 36, label: "XmlFormatter", state: "hide" },
             };
             const E = [
                 { a: "svc", b: "disc", label: "apply()" },
                 { a: "svc", b: "fmt", label: "format()" },
                 { a: "vip", b: "disc", dash: true },
+                { a: "hol", b: "disc", dash: true },
                 { a: "jsn", b: "fmt", dash: true },
+                { a: "xml", b: "fmt", dash: true },
             ];
-            return sceneFrames(540, 196, N, E, [
-                [{ n: { svc: "n-act" } }, "<code>CheckoutService.process('ORD-1', [(1000, 2)])</code> computes <code>subtotal = 2000</code>."],
-                [{ n: { svc: "n-idle", disc: "n-act", vip: "n-act" }, e: { "svc>disc": "e-act", "vip>disc": "e-act" } }, "Delegates discount math to <code>VipDiscount</code>: <code>2000 * 0.85 = 1700</code>."],
-                [{ n: { fmt: "n-act", jsn: "n-act" }, e: { "svc>fmt": "e-act", "jsn>fmt": "e-act" } }, "Delegates serialization to <code>JsonFormatter</code>: <code>{\"id\":\"ORD-1\",\"total\":1700}</code>."],
-                [{ n: { svc: "n-done", disc: "n-done", fmt: "n-done", vip: "n-done", jsn: "n-done" }, e: { "svc>disc": "e-done", "svc>fmt": "e-done" } }, "<b>Conclusion.</b> Adding a new discount or formatter touches zero lines of <code>CheckoutService</code>."],
+            return sceneFrames(596, 236, N, E, [
+                [{}, "<code>CheckoutService</code> holds two small interfaces. It does not know which discount rule or which output format is plugged in."],
+                [{ n: { svc: "n-act" }, sub: { svc: "subtotal = 2000" } }, "<code>process(\"ORD-1\", [(1000, 2)])</code> starts with the one job the service keeps: <code>1000 * 2 = 2000</code>."],
+                [{ n: { svc: "n-idle", disc: "n-act", vip: "n-act" }, e: { "svc>disc": "e-act", "vip>disc": "e-act" }, sub: { svc: "subtotal = 2000", disc: "apply(2000)" } }, "The discount is not computed here. The service asks the policy: <code>apply(2000)</code>, and <code>VipDiscount</code> works out <code>round(2000 * 0.85) = 1700</code>."],
+                [{ n: { svc: "n-act", disc: "n-done", vip: "n-done" }, e: { "svc>disc": "e-done" }, sub: { svc: "total = 1700", disc: "returns 1700" } }, "<code>1700</code> comes back. The service never saw the <code>0.85</code>: that number is the secret of <code>VipDiscount</code>."],
+                [{ n: { svc: "n-idle", disc: "n-done", vip: "n-done", fmt: "n-act", jsn: "n-act" }, e: { "svc>fmt": "e-act", "jsn>fmt": "e-act" }, sub: { svc: "total = 1700", fmt: 'format("ORD-1", 1700)' } }, "The output shape is also someone else's secret: <code>JsonFormatter</code> returns <code>{\"id\":\"ORD-1\",\"total\":1700}</code>."],
+                [{ n: { hol: "n-done" }, e: { "hol>disc": "e-done" }, sub: { svc: "edits: 0" } }, "Request 1: a HOLIDAY discount. Add <b>one new class</b> that has an <code>apply()</code> method. No existing file is opened."],
+                [{ n: { hol: "n-done", xml: "n-done" }, e: { "hol>disc": "e-done", "xml>fmt": "e-done" }, sub: { svc: "edits: 0" } }, "Request 2: XML audit logs. Again one new class, <code>XmlFormatter</code>, with a <code>format()</code> method. The two tasks never touch the same file."],
+                [{ n: { svc: "n-act", disc: "n-act", hol: "n-act", fmt: "n-act", xml: "n-act" }, e: { "svc>disc": "e-act", "hol>disc": "e-act", "svc>fmt": "e-act", "xml>fmt": "e-act" }, sub: { svc: "same process() code" } }, "To use them, pass them in: <code>CheckoutService(HolidayDiscount(), XmlFormatter())</code>. The same <code>process()</code> code runs through the new parts."],
+                [{ n: { svc: "n-done", disc: "n-done", fmt: "n-done", vip: "n-done", hol: "n-done", jsn: "n-done", xml: "n-done" }, e: { "svc>disc": "e-done", "svc>fmt": "e-done" }, sub: { svc: "edits: 0" } }, "<b>Conclusion.</b> Two requests became two new classes and <code>0</code> edits to <code>CheckoutService</code>. Only the new class needs a test."],
             ]);
         },
     };
@@ -128,20 +171,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 3. lld-req-to-invariants ---- */
     VIZ["lld-req-to-invariants"] = {
         title: "Requirements -> Invariants -> Architecture Pipeline",
-        legend: [["lg-act", "active phase"], ["lg-done", "locked in"]],
+        legend: [["lg-act", "being written now"], ["lg-done", "written down"], ["lg-out", "the trap"]],
         build() {
-            const N = {
-                req: { x: 16, y: 66, w: 105, h: 46, label: "1. Verbs" },
-                inv: { x: 150, y: 66, w: 115, h: 46, label: "2. Invariants" },
-                hot: { x: 294, y: 66, w: 115, h: 46, label: "3. Hotspots" },
-                api: { x: 438, y: 66, w: 105, h: 46, label: "4. Classes" },
-            };
-            const E = [{ a: "req", b: "inv" }, { a: "inv", b: "hot" }, { a: "hot", b: "api" }];
-            return sceneFrames(560, 165, N, E, [
-                [{ n: { req: "n-act" } }, "Step 1: List actors & core verbs (<code>place_bid</code>, <code>close</code>) — skip boilerplate CRUD fields."],
-                [{ n: { req: "n-done", inv: "n-act" }, e: { "req>inv": "e-act" } }, "Step 2: Write unbreakable invariants: <code>bid &gt; highest</code>, <code>bidder != seller</code>, <code>now &lt; end_ts</code>."],
-                [{ n: { req: "n-done", inv: "n-done", hot: "n-act" }, e: { "inv>hot": "e-act" } }, "Step 3: Spot contention & time hotspots: final-second concurrent bids + injected <code>Clock</code>."],
-                [{ n: { req: "n-done", inv: "n-done", hot: "n-done", api: "n-done" }, e: { "req>inv": "e-done", "inv>hot": "e-done", "hot>api": "e-done" } }, "<b>Conclusion.</b> Extracting invariants first guarantees every class and lock exists for a concrete reason."],
+            const Q = [["?", "is-ghost"]];
+            const prompt = ['"Design an auction"'];
+            const actors = [["Seller", "is-done"], ["Bidder", "is-done"], ["Clock", "is-done"]];
+            const verbs = [["create_auction", "is-done"], ["place_bid", "is-done"], ["close_auction", "is-done"], ["get_highest_bid", "is-done"]];
+            const inv = [["bid > highest", "is-done"], ["bidder != seller", "is-done"], ["no bid once now >= end_ts", "is-done"]];
+            const hot = [["2 bids, same auction, last second", "is-done"], ["time decides the result", "is-done"]];
+            const non = [["payment: behind a port", "is-done"], ["UI", "is-done"]];
+            const act = (list, from = 0) => list.map((c, i) => (i >= from ? [c[0], "is-act"] : c));
+            const f = (a, v, i, h, n, c, note) => [[["prompt", prompt], ["1 actors", a], ["2 verbs", v], ["3 invariants", i], ["4 hotspots", h], ["5 non-goals", n], ["classes", c]], note];
+            return rowFrames([
+                f(Q, Q, Q, Q, Q, Q, "The prompt is three words. Before any class is named, five short lists must be filled in. The <code>classes</code> row stays empty until they are."),
+                f(Q, Q, Q, Q, Q, [["class User: id, name, email, phone", "is-out"]], "<b>The trap.</b> Starting with a <code>User</code> class and its fields feels like progress, but it says nothing about how an auction must behave. Erase it."),
+                f(act(actors), Q, Q, Q, Q, Q, "<b>Step 1, actors.</b> Who touches the system? A seller, a bidder, and the <code>Clock</code>: time ends the auction, so time is an actor too."),
+                f(actors, act(verbs), Q, Q, Q, Q, "<b>Step 2, core verbs.</b> What can they do? Four operations are enough for a first version."),
+                f(actors, verbs, act(inv.slice(0, 1)), Q, Q, Q, "<b>Step 3, invariants.</b> What must never become false? First rule: a new bid must be strictly higher than the current highest bid."),
+                f(actors, verbs, act(inv, 1), Q, Q, Q, "Two more rules: the seller cannot bid on their own auction, and no bid is accepted once <code>now &gt;= end_ts</code>."),
+                f(actors, verbs, inv, act(hot), Q, Q, "<b>Step 4, hotspots.</b> Where do callers collide? Two bids on one auction in the last second. And every rule about closing depends on the time."),
+                f(actors, verbs, inv, hot, act(non), Q, "<b>Step 5, non-goals.</b> Say what you will not build: payment sits behind a port, and there is no UI."),
+                f(actors, verbs, inv, hot, non, [["Auction (3 checks)", "is-act"], ["Clock (injected)", "is-act"], ["1 lock per auction", "is-act"]], "Now the classes fall out of the lists. <code>Auction</code> owns the three checks, a <code>Clock</code> is passed in so tests can set the time, and each auction gets one lock."),
+                f(actors, verbs, inv, hot, non, [["Auction (3 checks)", "is-done"], ["Clock (injected)", "is-done"], ["1 lock per auction", "is-done"]], "<b>Conclusion.</b> Write the invariants before the classes. Then every class, check and lock exists for a reason you can point to."),
             ]);
         },
     };
@@ -149,50 +200,80 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 4. q-auction-invariants ---- */
     VIZ["q-auction-invariants"] = {
         title: "Auction Invariant Guards with Injected Clock",
-        legend: [["lg-act", "evaluating"], ["lg-done", "accepted"], ["lg-out", "rejected"]],
+        legend: [["lg-act", "running now"], ["lg-done", "passed / accepted"], ["lg-out", "rejected or wrong value"], ["lg-cmp", "worth noticing"]],
         options: [
             { value: "guarded", label: "Guarded Aggregate + FakeClock" },
             { value: "adhoc", label: "Ad-Hoc Scattered Checks" },
         ],
         build(opt = "guarded") {
             if (opt === "adhoc") {
-                return [
-                    { stage: stackHTML(rowHTML("Auction", [{ t: "seller=s1" }, { t: "highest=500" }]), rowHTML("Call", [{ t: "bid(s1, 600)", c: "is-act" }])), note: "Seller <code>s1</code> submits a self-bid of 600 to artificially inflate the price." },
-                    { stage: stackHTML(rowHTML("Check 1", [{ t: "time.time() < end? OK", c: "is-cmp" }]), rowHTML("Check 2", [{ t: "600 > 500? OK", c: "is-cmp" }])), note: "Ad-hoc caller forgot the <code>bidder != seller</code> check!" },
-                    { stage: stackHTML(rowHTML("Auction", [{ t: "winner=s1 (CORRUPT!)", c: "is-out" }, { t: "highest=600", c: "is-out" }])), note: "Self-bid succeeded silently, and wall-clock time prevents deterministic expiry testing." },
-                    { stage: stackHTML(rowHTML("Result", [{ t: "Broken Invariant", c: "is-out" }])), note: "<b>Conclusion.</b> Scattered caller checks inevitably drop invariants." },
-                ];
+                const checks = (a, b, c) => [["1. now < end_ts", a], ["2. amount > highest", b], ["3. bidder != seller", c]];
+                const f = (call, ch, st, out, note) => [[["auction dict", st], ["call", call], ["caller checks", ch], ["result", out]], note];
+                const s0 = ["seller = s1", "highest = 500", "winner = None", "end_ts = now + 60"];
+                const s1 = ["seller = s1", ["highest = 600", "is-out"], ["winner = s1", "is-out"], "end_ts = now + 60"];
+                const none = [["-", "is-ghost"]];
+                const call = [['place_bid_adhoc(auc, "s1", 600)', "is-act"]];
+                return rowFrames([
+                    f(none, checks("", "", "is-ghost"), s0, none, "The auction is a plain dict. Its rules live outside it, in whatever function the caller writes."),
+                    f(none, checks("is-cmp", "is-cmp", "is-ghost"), s0, none, "This caller wrote two of the three rules. The third, <b>seller cannot bid</b>, was forgotten. Nothing in the dict complains."),
+                    f(call, checks("", "", "is-ghost"), s0, none, "The seller <code>s1</code> now bids <code>600</code> on their own auction."),
+                    f(call, checks("is-done", "", "is-ghost"), s0, none, "Check 1: <code>time.time() &gt;= end_ts</code>? No, there are <code>60</code> seconds left. Continue."),
+                    f(call, checks("is-done", "is-done", "is-ghost"), s0, none, "Check 2: <code>600 &gt; 500</code>? Yes. There is no check 3 to run."),
+                    f(call, checks("is-done", "is-done", "is-ghost"), s1, [["True", "is-out"]], "The dict is updated: <code>highest = 600</code>, <code>winner = s1</code>. The function returns <code>True</code>."),
+                    f(none, checks("", "", "is-ghost"), s1, [["prints: True s1"], ["no error raised", "is-cmp"]], "The seller is winning their own auction and has pushed the price from <code>500</code> to <code>600</code> with a fake bid. No error anywhere."),
+                    f([["test: bid after the end", "is-act"]], checks("is-cmp", "", "is-ghost"), s1, [["must wait 60 real seconds", "is-cmp"]], "A second problem: check 1 reads the real clock. To test \"bid after the end\" the test must wait <code>60</code> real seconds or patch <code>time.time</code>."),
+                    f(none, checks("is-cmp", "", "is-ghost"), s1, [["1 rule missing", "is-cmp"], ["1 rule slow to test", "is-cmp"]], "<b>Conclusion.</b> Rules that live in callers get forgotten by the next caller, and a hidden real clock makes the time rule slow to test."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Clock", [{ t: "now = 10", c: "is-act" }, { t: "end = 20" }]), rowHTML("Bid", [{ t: "b1 -> 650", c: "is-act" }])), note: "<code>place_bid('b1', 650)</code> at <code>now=10</code>: checks expiry, seller, and amount inside Aggregate." },
-                { stage: stackHTML(rowHTML("Guards", [{ t: "10 < 20 OK", c: "is-done" }, { t: "b1 != s1 OK", c: "is-done" }, { t: "650 > 500 OK", c: "is-done" }])), note: "All three invariants hold — winner becomes <code>b1</code> at <code>650</code>." },
-                { stage: stackHTML(rowHTML("Clock", [{ t: "advance(+15) -> now=25", c: "is-cmp" }]), rowHTML("Bid", [{ t: "b2 -> 700", c: "is-out" }])), note: "FakeClock jumps to <code>now=25</code> in 0ms; <code>b2</code> tries to bid <code>700</code>." },
-                { stage: stackHTML(rowHTML("Outcome", [{ t: "Rejected: Auction expired", c: "is-out" }, { t: "Winner locked: b1 @ 650", c: "is-done" }])), note: "<b>Conclusion.</b> Centralized invariant guards + injected <code>Clock</code> yield 100% deterministic, unbypassable rules." },
-            ];
+            const guards = (a, b, c) => [["1. now < end_ts", a], ["2. bidder != seller", b], ["3. amount > highest", c]];
+            const f = (clock, call, g, st, out, note) => [[["FakeClock", clock], ["call", call], ["guards", g], ["auction", st], ["output", out]], note];
+            const c10 = ["now = 10", "end_ts = 20"];
+            const c25 = (c = "") => [["now = 25", c], "end_ts = 20"];
+            const s0 = ["seller = s1", "highest = 500", "winner = None"];
+            const s1 = ["seller = s1", ["highest = 650", "is-done"], ["winner = b1", "is-done"]];
+            const none = [["-", "is-ghost"]];
+            const bid1 = [['place_bid("b1", 650)', "is-act"]];
+            const out1 = [["('b1', 650)", "is-done"]];
+            return rowFrames([
+                f(c10, none, guards("", "", ""), s0, none, "The auction holds its own three guards, and it reads the time from a clock that the test controls: <code>now = 10</code>, <code>end_ts = 20</code>."),
+                f(c10, bid1, guards("", "", ""), s0, none, "Buyer <code>b1</code> bids <code>650</code>. Every caller goes through the same method, so every caller meets the same three guards."),
+                f(c10, bid1, guards("is-act", "", ""), s0, none, "Guard 1: is the auction over? <code>10 &gt;= 20</code> is false, so it is still open."),
+                f(c10, bid1, guards("is-done", "is-act", ""), s0, none, "Guard 2: is the bidder the seller? <code>\"b1\" == \"s1\"</code> is false. Pass."),
+                f(c10, bid1, guards("is-done", "is-done", "is-act"), s0, none, "Guard 3: is the bid too low? <code>650 &lt;= 500</code> is false. Pass."),
+                f(c10, bid1, guards("is-done", "is-done", "is-done"), s1, out1, "All three passed, so the state changes: <code>highest = 650</code>, <code>winner = b1</code>. The call returns <code>('b1', 650)</code>."),
+                f(c25("is-act"), [["clock.advance(15)", "is-act"]], guards("", "", ""), s1, out1, "The test moves time forward: <code>10 + 15 = 25</code>. No sleeping, no waiting. The auction is now past <code>end_ts = 20</code>."),
+                f(c25(), [['place_bid("b2", 700)', "is-out"]], guards("is-out", "", ""), s1, [["('b1', 650)", "is-done"], ["ValueError: Auction expired", "is-cmp"]], "Buyer <code>b2</code> bids <code>700</code>. Guard 1: <code>25 &gt;= 20</code> is true, so it raises at once. Guards 2 and 3 never run."),
+                f(c25(), none, guards("", "", ""), s1, [["('b1', 650)", "is-done"], ["Auction expired", "is-done"]], "<b>Conclusion.</b> The late bid changed nothing: <code>b1</code> still wins at <code>650</code>. Guards inside the object cannot be skipped, and a passed-in clock makes the time rule testable in an instant."),
+            ]);
         },
     };
 
     /* ---- 5. lld-deep-vs-shallow ---- */
     VIZ["lld-deep-vs-shallow"] = {
         title: "Deep Modules vs Shallow Wrapper Chains (Ousterhout)",
-        legend: [["lg-act", "interface hop"], ["lg-done", "deep module"], ["lg-out", "shallow noise"]],
+        legend: [["lg-act", "call being made"], ["lg-out", "shallow: hides almost nothing"], ["lg-done", "deep: small top, lots hidden"]],
         build() {
             const N = {
-                call: { x: 18, y: 74, w: 96, h: 44, label: "Caller" },
-                w1: { x: 150, y: 20, w: 105, h: 36, label: "KeyEncoder" },
-                w2: { x: 280, y: 20, w: 105, h: 36, label: "ExpiryUtil" },
-                w3: { x: 410, y: 20, w: 105, h: 36, label: "RawStore" },
-                deep: { x: 210, y: 102, w: 230, h: 80, label: "NamespacedCache", sub: "2 methods hide keys + TTL + storage" },
+                call: { x: 12, y: 24, w: 96, h: 40, label: "Caller" },
+                w1: { x: 148, y: 24, w: 116, h: 40, label: "KeyEncoder", sub: "1. encode(ns, key)" },
+                w2: { x: 300, y: 24, w: 110, h: 40, label: "RawStore", sub: "2. get(full_key)" },
+                w3: { x: 446, y: 24, w: 116, h: 40, label: "ExpiryHelper", sub: "3. is_expired(...)" },
+                callB: { x: 12, y: 150, w: 96, h: 46, label: "Caller", state: "hide" },
+                deep: { x: 206, y: 150, w: 356, h: 46, label: "NamespacedCache", sub: "hides: key format + entry layout + expiry rule", state: "n-ghost" },
             };
-            const E = [
-                { a: "call", b: "w1" }, { a: "w1", b: "w2" }, { a: "w2", b: "w3" },
-                { a: "call", b: "deep", label: "get(ns, k)" },
-            ];
-            return sceneFrames(536, 208, N, E, [
-                [{ n: { call: "n-act", w1: "n-out", w2: "n-out", w3: "n-out", deep: "n-ghost" }, e: { "call>w1": "e-act", "w1>w2": "e-act", "w2>w3": "e-act" } }, "Shallow chain ('Classitis'): caller must orchestrate 3 tiny wrappers and know key delimiters."],
-                [{ n: { call: "n-act", w1: "n-out", w2: "n-out", w3: "n-out", deep: "n-idle" } }, "If any caller forgets <code>ExpiryUtil</code>, stale entries leak silently!"],
-                [{ n: { call: "n-act", w1: "n-ghost", w2: "n-ghost", w3: "n-ghost", deep: "n-act" }, e: { "call>deep": "e-act" } }, "Pull complexity downwards: absorb key safety, TTL checks, and eviction into one deep module."],
-                [{ n: { call: "n-done", w1: "n-ghost", w2: "n-ghost", w3: "n-ghost", deep: "n-done" }, e: { "call>deep": "e-done" } }, "<b>Conclusion.</b> A deep module minimizes caller cognitive load with a tiny interface hiding rich internals."],
+            const E = [{ a: "call", b: "w1" }, { a: "w1", b: "w2" }, { a: "w2", b: "w3" }, { a: "callB", b: "deep", label: "get(ns, key)" }];
+            const cap = (t) => [[286, 112, t]];
+            const gh = { call: "n-ghost", w1: "n-ghost", w2: "n-ghost", w3: "n-ghost" };
+            return sceneFrames(574, 226, N, E, [
+                [{ label: { deep: "could one module hide all of this?" }, sub: { deep: "" }, caps: cap("the caller wants the cached value for user 42") }, "The cache is split into three tiny classes. To read one value, the caller must call all three, in the right order."],
+                [{ n: { call: "n-act", w1: "n-act" }, e: { "call>w1": "e-act" }, label: { deep: "could one module hide all of this?" }, sub: { deep: "", w1: '"user:42"' }, caps: cap("caller must know: the key format") }, "Call 1: <code>encode(\"user\", \"42\")</code> returns <code>\"user:42\"</code>. The caller now knows the key format, a detail it should not care about."],
+                [{ n: { call: "n-act", w1: "n-idle", w2: "n-act" }, e: { "w1>w2": "e-act" }, label: { deep: "could one module hide all of this?" }, sub: { deep: "", w1: '"user:42"', w2: '("Alice", 100)' }, caps: cap("caller must know: key format, entry layout") }, "Call 2: <code>store.get(\"user:42\")</code> returns <code>(\"Alice\", 100)</code>. The caller must also know the entry is <code>(value, expires_at)</code>."],
+                [{ n: { call: "n-act", w2: "n-idle", w3: "n-act" }, e: { "w2>w3": "e-act" }, label: { deep: "could one module hide all of this?" }, sub: { deep: "", w1: '"user:42"', w2: '("Alice", 100)', w3: "100 vs now 50: fresh" }, caps: cap("caller must know: key format, entry layout, expiry rule") }, "Call 3: <code>is_expired(100, now=50)</code> is false, so the value is <code>\"Alice\"</code>. Correct, but only because the caller remembered the check."],
+                [{ label: { deep: "could one module hide all of this?" }, sub: { deep: "" }, n: { call: "n-idle", w1: "n-out", w2: "n-out", w3: "n-out" }, caps: cap("3 calls + 3 facts to learn, for one read") }, "Each class is a few lines and hides almost nothing. The interface the caller must learn is as big as the work done. That is a <b>shallow</b> module."],
+                [{ n: { call: "n-act", w1: "n-idle", w2: "n-out", w3: "n-ghost" }, e: { "call>w1": "e-act", "w1>w2": "e-act" }, label: { deep: "could one module hide all of this?" }, sub: { deep: "", w2: '("Alice", 100)', w3: "skipped" }, caps: cap("now = 120: expired at 100, still served") }, "Another caller forgets call 3. At <code>now = 120</code> it reads <code>(\"Alice\", 100)</code> and serves a value that expired at <code>100</code>. No error."],
+                [{ n: { ...gh, callB: "n-idle", deep: "n-act" }, caps: cap("pull the three secrets down into one module") }, "The fix is to <b>pull complexity downwards</b>: one module takes over the key format, the entry layout and the expiry check."],
+                [{ n: { ...gh, callB: "n-act", deep: "n-act" }, e: { "callB>deep": "e-act" }, sub: { deep: "now = 120: expired, returns the default" }, caps: cap("1 call, 0 facts to learn") }, "Now the caller writes one line: <code>cache.get(\"user\", \"42\")</code>. The expiry check runs inside every time, so nobody can forget it."],
+                [{ n: { ...gh, callB: "n-done", deep: "n-done" }, e: { "callB>deep": "e-done" }, caps: cap("3 calls + 3 facts  ->  1 call + 0 facts") }, "<b>Conclusion.</b> A deep module has a small interface and hides a lot. One implementer handles the hard part once, and every caller stays simple."],
             ]);
         },
     };
@@ -200,50 +281,78 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 6. q-deep-cache-refactor ---- */
     VIZ["q-deep-cache-refactor"] = {
         title: "NamespacedCache: Lazy TTL & Collision-Free Composite Keys",
-        legend: [["lg-act", "checking"], ["lg-done", "hit / clean"], ["lg-out", "expired / evicted"]],
+        legend: [["lg-act", "running now"], ["lg-done", "correct result"], ["lg-out", "expired, lost or stale"], ["lg-cmp", "worth noticing"]],
         options: [
             { value: "deep", label: "Deep NamespacedCache" },
             { value: "shallow", label: "Shallow String-Concat Wrappers" },
         ],
         build(opt = "deep") {
+            const none = [["-", "is-ghost"]];
             if (opt === "shallow") {
-                return [
-                    { stage: stackHTML(rowHTML("Key 1", [{ t: 'ns="a:b", key="c" -> "a:b:c"', c: "is-act" }]), rowHTML("Key 2", [{ t: 'ns="a", key="b:c" -> "a:b:c"', c: "is-out" }])), note: "String concatenation with <code>':'</code> causes silent namespace key collision!" },
-                    { stage: stackHTML(rowHTML("Caller B", [{ t: "RawStore.get('user:42')", c: "is-out" }, { t: "forgot ExpiryHelper!", c: "is-out" }])), note: "Another caller reads <code>RawStore</code> directly and serves expired data." },
-                    { stage: stackHTML(rowHTML("Impact", [{ t: "Silent Data Corruption", c: "is-out" }])), note: "Splitting secrets across shallow helpers leaks invariants to callers." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Shallow & Fragile", c: "is-out" }])), note: "<b>Conclusion.</b> Never expose raw key delimiters or force callers to enforce TTL manually." },
-                ];
+                const f = (now, steps, store, out, note) => [[["clock", now], ["caller writes", steps], ["RawStore", store], ["result", out]], note];
+                const steps = (a, b, c, d) => [["1. encode key", a], ["2. store.get", b], ["3. is_expired", c], ["4. pick value", d]];
+                const st = ['"user:42" -> ("Alice", 100)'];
+                return rowFrames([
+                    f(["now = 50"], steps("", "", "", ""), [["empty", "is-ghost"]], none, "Three small classes exist, but the caller still writes the four steps of every read by hand."),
+                    f(["now = 50"], [['enc.encode("user", "42")', "is-act"]], [["empty", "is-ghost"]], [['"user:42"', "is-act"]], "Writing first. The caller builds the key: <code>\"user\" + \":\" + \"42\"</code> gives <code>\"user:42\"</code>."),
+                    f(["now = 50"], [['store.put("user:42", ("Alice", 100))', "is-act"]], [[st[0], "is-act"]], none, "The caller also decides the entry layout: <code>(\"Alice\", 100)</code> means value <code>Alice</code>, expires at <code>100</code>."),
+                    f(["now = 50"], steps("is-done", "is-act", "", ""), st, [['("Alice", 100)', "is-act"]], "Reading back: encode the key again, then <code>store.get(\"user:42\")</code> returns the raw entry."),
+                    f(["now = 50"], steps("is-done", "is-done", "is-act", "is-act"), st, [['"Alice"', "is-done"]], "Steps 3 and 4: <code>is_expired(100, now=50)</code> is false, so the caller picks <code>entry[0]</code>. Right answer, four manual steps."),
+                    f(["now = 50"], [['encode("a:b", "c") = "a:b:c"', "is-act"], ['encode("a", "b:c") = "a:b:c"', "is-act"]], ['"user:42" -> ("Alice", 100)', ['"a:b:c" -> first value', "is-out"], ['"a:b:c" -> second value', "is-act"]], [["first value lost, no error", "is-cmp"]], "<b>Bug 1.</b> Two different pairs build the same string <code>\"a:b:c\"</code>. They share one slot, and the second write wipes the first."),
+                    f([["now = 120", "is-act"]], steps("is-done", "is-done", "is-ghost", "is-done"), st, [['"Alice" (expired at 100)', "is-out"]], "<b>Bug 2.</b> At <code>now = 120</code> another caller skips step 3 and returns <code>\"Alice\"</code>, which expired at <code>100</code>. Nothing stops it."),
+                    f([["now = 120"]], steps("is-cmp", "is-cmp", "is-cmp", "is-cmp"), st, [["3 classes", "is-cmp"], ["4 steps per read", "is-cmp"], ["2 silent bugs", "is-cmp"]], "<b>Conclusion.</b> Three classes, yet every caller still repeats four steps and must know the key format, the entry layout and the expiry rule. Shallow helpers hide nothing; the rules move to the callers, where they are forgotten."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("now=10", [{ t: "set('user','42','Alice', ttl=90)", c: "is-act" }]), rowHTML("Store", [{ t: "('user','42') -> (Alice, exp=100)", c: "is-done" }])), note: "Composite tuple key <code>('user', '42')</code> cannot collide with any delimiter." },
-                { stage: stackHTML(rowHTML("now=10", [{ t: "get('user','42')", c: "is-act" }]), rowHTML("TTL Check", [{ t: "10 < 100 -> HIT: Alice", c: "is-done" }])), note: "Expiry check happens automatically inside <code>get()</code>." },
-                { stage: stackHTML(rowHTML("now=100", [{ t: "get('user','42')", c: "is-cmp" }]), rowHTML("TTL Check", [{ t: "100 >= 100 -> EVICT + MISS", c: "is-out" }])), note: "At <code>now=100</code>, entry is lazily deleted and default <code>'MISS'</code> is returned." },
-                { stage: stackHTML(rowHTML("Store", [{ t: "empty (0 stale leaks)", c: "is-done" }])), note: "<b>Conclusion.</b> Two methods hide namespace safety, lazy expiration, and storage layout cleanly." },
-            ];
+            const f = (now, call, inside, store, out, note) => [[["clock", now], ["call", call], ["inside", inside], ["entries", store], ["returns", out]], note];
+            const empty = [["empty", "is-ghost"]];
+            const st = ['("user", "42") -> ("Alice", 100)'];
+            const get1 = [['get("user", "42")', "is-act"]];
+            const get2 = [['get("user", "42", default="MISS")', "is-act"]];
+            return rowFrames([
+                f(["now = 10"], none, none, empty, none, "One class, two methods: <code>set</code> and <code>get</code>. The key format, the entry layout and the expiry rule all stay inside it."),
+                f(["now = 10"], [['set("user", "42", "Alice", ttl_seconds=90)', "is-act"]], [["ttl 90 > 0: ok", "is-done"], ["expires_at = 10 + 90 = 100", "is-act"]], [[st[0], "is-act"]], none, "<code>set</code> checks the TTL is positive and works out the expiry itself: <code>10 + 90 = 100</code>. The caller never sees that number."),
+                f(["now = 10"], none, [['("a:b", "c")', "is-done"], ["is not", "is-ghost"], ['("a", "b:c")', "is-done"]], st, none, "The key is a tuple <code>(namespace, key)</code>, not a joined string. Two different pairs can never turn into the same key."),
+                f(["now = 10"], get1, [['look up ("user", "42")', "is-act"]], [[st[0], "is-cmp"]], none, "<code>get</code> builds the same tuple and looks it up. The entry is there: <code>(\"Alice\", 100)</code>."),
+                f(["now = 10"], get1, [['look up ("user", "42")', "is-done"], ["10 >= 100? no", "is-act"]], st, [['"Alice"', "is-done"]], "Before returning, <code>get</code> always checks the expiry: <code>10 &gt;= 100</code> is false, so the value is fresh. Returns <code>\"Alice\"</code>."),
+                f([["now = 100", "is-act"]], none, none, st, none, "Time moves to <code>now = 100</code>. Nothing runs in the background, so the old entry is still stored."),
+                f(["now = 100"], get2, [['look up ("user", "42")', "is-done"], ["100 >= 100? yes: expired", "is-act"]], [[st[0], "is-out"]], none, "The next <code>get</code> finds the entry and checks again: <code>100 &gt;= 100</code> is true. The entry has expired."),
+                f(["now = 100"], get2, [["delete the entry", "is-act"], ["return default", "is-act"]], empty, [['"MISS"', "is-done"]], "<b>Lazy expiry:</b> the entry is deleted the moment someone asks for it, and the caller gets its default, <code>\"MISS\"</code>."),
+                f(["now = 100"], none, [["key format", "is-done"], ["entry layout", "is-done"], ["expiry rule", "is-done"]], empty, [['"Alice"', "is-done"], ['"MISS"', "is-done"]], "<b>Conclusion.</b> Two methods hide three secrets. No caller can build a clashing key or read a stale value, because no caller does those steps."),
+            ]);
         },
     };
 
     /* ---- 7. lld-grasp-assignment ---- */
     VIZ["lld-grasp-assignment"] = {
         title: "GRASP Responsibility Assignment in Action (Cart & LineItem)",
-        legend: [["lg-act", "owner class"], ["lg-done", "cohesive"]],
+        legend: [["lg-act", "doing the work now"], ["lg-cmp", "holds the data"], ["lg-done", "settled"]],
         build() {
             const N = {
-                cart: { x: 24, y: 74, w: 135, h: 48, label: "Cart", sub: "Creator + Expert" },
-                line: { x: 215, y: 24, w: 145, h: 46, label: "LineItem", sub: "Information Expert" },
-                ship: { x: 215, y: 122, w: 145, h: 46, label: "ShippingPolicy", iface: true },
-                free: { x: 405, y: 122, w: 125, h: 46, label: "FreeOver$50" },
+                cart: { x: 14, y: 44, w: 128, h: 48, label: "Cart" },
+                li1: { x: 250, y: 14, w: 144, h: 38, label: "LineItem BOOK-1", state: "hide" },
+                li2: { x: 250, y: 84, w: 144, h: 38, label: "LineItem MUG-1", state: "hide" },
+                ship: { x: 250, y: 170, w: 144, h: 46, label: "ShippingPolicy", iface: true },
+                free: { x: 440, y: 170, w: 132, h: 46, label: "FreeOver5000" },
             };
             const E = [
-                { a: "cart", b: "line", label: "creates / sums" },
-                { a: "cart", b: "ship", label: "fee_cents()" },
+                { a: "cart", b: "li1", label: "creates" },
+                { a: "cart", b: "li2" },
+                { a: "cart", b: "ship" },
                 { a: "free", b: "ship", dash: true },
             ];
-            return sceneFrames(548, 200, N, E, [
-                [{ n: { cart: "n-act" } }, "<b>GRASP Creator:</b> <code>Cart.add_item()</code> owns and instantiates <code>LineItem</code>."],
-                [{ n: { cart: "n-idle", line: "n-act" }, e: { "cart>line": "e-act" } }, "<b>GRASP Information Expert:</b> <code>LineItem.subtotal_cents()</code> multiplies its own <code>unit * qty</code>."],
-                [{ n: { cart: "n-act", ship: "n-act", free: "n-act" }, e: { "cart>ship": "e-act", "free>ship": "e-act" } }, "<b>GRASP Protected Variations:</b> <code>ShippingPolicy</code> isolates volatile shipping rules behind an interface."],
-                [{ n: { cart: "n-done", line: "n-done", ship: "n-done", free: "n-done" }, e: { "cart>line": "e-done", "cart>ship": "e-done" } }, "<b>Conclusion.</b> Every method lives with the data it needs, and volatile policies stay cleanly pluggable."],
+            const s1 = { li1: "2000 x 2 = 4000" };
+            const s2 = { li1: "2000 x 2 = 4000", li2: "1500 x 1 = 1500" };
+            return sceneFrames(590, 244, N, E, [
+                [{ sub: { cart: "3 jobs need an owner" } }, "A cart has three jobs to hand out: create a line item, work out a line's subtotal, and decide the shipping fee. Which class gets each?"],
+                [{ n: { cart: "n-act", li1: "n-act" }, e: { "cart>li1": "e-act" }, sub: { cart: "adds BOOK-1", li1: "unit 2000, qty 2" } }, "<b>Creator.</b> <code>add_item(\"BOOK-1\", 2000, 2)</code>: the cart keeps the list of items, so the cart is the one that creates the <code>LineItem</code>."],
+                [{ n: { li1: "n-cmp" }, e: { "cart>li1": "e-done" }, sub: s1 }, "<b>Information Expert.</b> The line item holds <code>unit_cents</code> and <code>qty</code>, so the multiplication lives there: <code>2000 * 2 = 4000</code>."],
+                [{ n: { cart: "n-cmp", li1: "n-done" }, e: { "cart>li1": "e-act" }, elabel: { "cart>li1": "asks" }, sub: { cart: "subtotal = 4000", ...s1 } }, "<b>Information Expert again.</b> The cart holds all the items, so the cart adds up their subtotals. It asks each item; it does not reach into its fields."],
+                [{ n: { cart: "n-act", li1: "n-done", ship: "n-act" }, e: { "cart>ship": "e-act" }, sub: { cart: "subtotal = 4000", ship: "fee_cents(4000)", ...s1 } }, "<b>Protected Variations.</b> Shipping rules change often, so the cart does not contain them. It asks an interface: <code>fee_cents(4000)</code>."],
+                [{ n: { li1: "n-done", ship: "n-act", free: "n-act" }, e: { "free>ship": "e-act" }, sub: { cart: "subtotal = 4000", ship: "fee_cents(4000)", free: "4000 >= 5000? no: fee 500", ...s1 } }, "<b>Polymorphism.</b> The rule plugged in today is free shipping from <code>5000</code>, otherwise <code>500</code>. <code>4000 &gt;= 5000</code> is false, so the fee is <code>500</code>."],
+                [{ n: { cart: "n-done", li1: "n-done", ship: "n-done", free: "n-done" }, e: { "cart>ship": "e-done" }, sub: { cart: "4000 + 500 = 4500", ship: "returns 500", free: "fee 500", ...s1 } }, "<code>grand_total_cents()</code> returns <code>4000 + 500 = 4500</code>. Each number was produced by the class that owns the data for it."],
+                [{ n: { cart: "n-act", li1: "n-done", li2: "n-act" }, e: { "cart>li2": "e-act" }, elabel: { "cart>li2": "creates" }, sub: { cart: "adds MUG-1", ...s2 } }, "<code>add_item(\"MUG-1\", 1500, 1)</code>: a second item. The cart creates it, and the new <code>LineItem</code> knows its own subtotal: <code>1500 * 1 = 1500</code>."],
+                [{ n: { cart: "n-act", li1: "n-done", li2: "n-done", ship: "n-act", free: "n-act" }, e: { "cart>ship": "e-act", "free>ship": "e-act" }, sub: { cart: "subtotal = 5500", ship: "fee_cents(5500)", free: "5500 >= 5000? yes: fee 0", ...s2 } }, "The subtotal is now <code>4000 + 1500 = 5500</code>. Same policy, new answer: <code>5500 &gt;= 5000</code> is true, so shipping is free."],
+                [{ n: { cart: "n-done", li1: "n-done", li2: "n-done", ship: "n-done", free: "n-done" }, e: { "cart>li1": "e-done", "cart>li2": "e-done", "cart>ship": "e-done" }, sub: { cart: "5500 + 0 = 5500", ship: "returns 0", free: "fee 0", ...s2 } }, "<b>Conclusion.</b> The total is <code>5500</code>. Give each job to the class that holds the data for it, and put the rule that changes most behind an interface."],
             ]);
         },
     };
@@ -251,76 +360,159 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 8. q-composition-vs-inheritance ---- */
     VIZ["q-composition-vs-inheritance"] = {
         title: "Fare Rules: Subclass Explosion vs Composed Modifier Pipeline",
-        legend: [["lg-act", "active modifier"], ["lg-done", "final fare"], ["lg-out", "class explosion"]],
+        legend: [["lg-act", "added or running now"], ["lg-cmp", "feature switched on / count"], ["lg-done", "final fare"]],
         options: [
             { value: "compose", label: "Composed Modifiers O(M+N)" },
             { value: "inherit", label: "Inheritance Tree O(M×N)" },
         ],
         build(opt = "compose") {
+            const none = [["-", "is-ghost"]];
             if (opt === "inherit") {
-                return [
-                    { stage: stackHTML(rowHTML("Base", [{ t: "StandardRide" }]), rowHTML("Level 2", [{ t: "SurgeStandardRide", c: "is-cmp" }, { t: "AirportStandardRide", c: "is-cmp" }])), note: "Each orthogonal feature forks the class tree." },
-                    { stage: stackHTML(rowHTML("Level 3", [{ t: "SurgeAirportStandard", c: "is-out" }, { t: "SurgeAirportPremium", c: "is-out" }, { t: "+ 10 more...", c: "is-out" }])), note: "3 tiers × 2 surge × 2 airport = 12 concrete subclasses!" },
-                    { stage: stackHTML(rowHTML("Add Promo", [{ t: "24 subclasses needed!", c: "is-out" }])), note: "Adding one new boolean feature doubles the entire hierarchy." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Combinatorial Explosion", c: "is-out" }])), note: "<b>Conclusion.</b> Deep inheritance fails whenever features vary along independent axes." },
-                ];
+                const f = (feat, tree, fare, count, note) => [[["features", feat], ["classes", tree], ["fare(10)", fare], ["class count", count]], note];
+                const feats = (n) => [["3 tiers", "is-cmp"], ["surge", n > 0 ? "is-cmp" : "is-ghost"], ["airport", n > 1 ? "is-cmp" : "is-ghost"], ["promo", n > 2 ? "is-cmp" : "is-ghost"]];
+                const chain = (a, b, c) => [["StandardRide", a], ["SurgeStandardRide", b], ["SurgeAirportStandardRide", c]];
+                return rowFrames([
+                    f(feats(0), [["StandardRide", "is-act"], ["PremiumRide", "is-act"], ["PoolRide", "is-act"]], none, [["3", "is-act"]], "Start with three ride tiers, one class each. Every fare rule will be added by subclassing."),
+                    f(feats(1), [["SurgeStandardRide", "is-act"], ["SurgePremiumRide", "is-act"], ["SurgePoolRide", "is-act"]], none, ["3", ["3 x 2 = 6", "is-act"]], "Add surge pricing. Any tier can have surge, so every tier needs a surge twin: <code>3 * 2 = 6</code> classes."),
+                    f(feats(2), [["AirportStandardRide", "is-act"], ["SurgeAirportStandardRide", "is-act"], ["+ 4 more", "is-act"]], none, ["3", "6", ["6 x 2 = 12", "is-act"]], "Add an airport fee. Each of the <code>6</code> classes needs an airport twin: <code>6 * 2 = 12</code> classes for three simple rules."),
+                    f(feats(2), chain("is-act", "", ""), [["100 * 10 = 1000", "is-act"]], ["12"], "Trace one fare, <code>SurgeAirportStandardRide().fare(10)</code>. The call climbs to the top class first: <code>100 * 10 = 1000</code>."),
+                    f(feats(2), chain("is-done", "is-act", ""), ["1000", ["round(1000 * 1.5) = 1500", "is-act"]], ["12"], "Back down one level, <code>SurgeStandardRide</code> multiplies: <code>round(1000 * 1.5) = 1500</code>."),
+                    f(feats(2), chain("is-done", "is-done", "is-act"), ["1000", "1500", ["1500 + 500 = 2000", "is-done"]], ["12"], "The bottom class adds the airport fee: <code>1500 + 500 = 2000</code>. The answer is right, but the rule order is fixed by the class tree."),
+                    f(feats(2), [["+ 500 in AirportStandardRide", "is-act"], ["+ 500 in SurgeAirportStandardRide", "is-act"], ["+ 4 more copies", "is-act"]], none, ["12", ["6 copies of + 500", "is-cmp"]], "Half of the <code>12</code> classes are airport classes, and each one repeats <code>+ 500</code>. Changing the fee means <code>6</code> edits."),
+                    f(feats(3), [["Promo... x 12", "is-act"]], none, ["3", "6", "12", ["12 x 2 = 24", "is-act"]], "Add a promo code. Every one of the <code>12</code> classes needs a promo twin: <code>24</code> classes."),
+                    f(feats(3), [["each yes/no feature doubles the tree", "is-cmp"]], none, ["3", "6", "12", ["24", "is-act"]], "<b>Conclusion.</b> When features vary independently, inheritance multiplies: <code>3, 6, 12, 24</code>. Each rule is copied into many classes."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("Input", [{ t: "10 km", c: "is-act" }]), rowHTML("Pipeline", [{ t: "Base(100/km)", c: "is-act" }, { t: "Surge(1.5x)" }, { t: "Airport(+500)" }])), note: "Step 1: <code>BaseDistanceRate.compute(10)</code> produces <code>1000</code> cents." },
-                { stage: stackHTML(rowHTML("Running", [{ t: "1000 -> 1500", c: "is-act" }]), rowHTML("Pipeline", [{ t: "Base", c: "is-done" }, { t: "Surge(1.5x)", c: "is-act" }, { t: "Airport(+500)" }])), note: "Step 2: <code>SurgeMultiplier(1.5)</code> scales <code>1000 -&gt; 1500</code>." },
-                { stage: stackHTML(rowHTML("Running", [{ t: "1500 -> 2000", c: "is-act" }]), rowHTML("Pipeline", [{ t: "Base", c: "is-done" }, { t: "Surge", c: "is-done" }, { t: "Airport(+500)", c: "is-act" }])), note: "Step 3: <code>FlatSurcharge(500)</code> adds airport fee: <code>1500 -&gt; 2000</code>." },
-                { stage: stackHTML(rowHTML("Final Fare", [{ t: "2000 cents", c: "is-done" }, { t: "3 tiny composable parts", c: "is-done" }])), note: "<b>Conclusion.</b> Composition grows linearly <code>O(M+N+K)</code> and lets rules combine dynamically at runtime." },
-            ];
+            const f = (ride, mods, total, parts, note) => [[["ride", ride], ["pipeline", mods], ["total", total], ["classes", parts]], note];
+            const pipe = (a, b, c) => [["BaseDistanceRate(100)", a], ["SurgeMultiplier(1.5)", b], ["FlatSurcharge(500)", c]];
+            const parts = ["3 base rates", "SurgeMultiplier", "FlatSurcharge"];
+            return rowFrames([
+                f(["calculate(10)"], pipe("", "", ""), none, [...parts, ["= 5", "is-cmp"]], "A fare is one base rate plus a list of small modifiers. Three tiers, one surge rule and one airport rule make <code>3 + 1 + 1 = 5</code> classes."),
+                f([["10 km", "is-act"]], pipe("is-act", "", ""), [["100 * 10 = 1000", "is-act"]], parts, "The base rate goes first: <code>100 * 10 = 1000</code> cents."),
+                f(["10 km"], pipe("is-done", "is-act", ""), ["1000", ["round(1000 * 1.5) = 1500", "is-act"]], parts, "The loop hands the running total to the first modifier: <code>round(1000 * 1.5) = 1500</code>."),
+                f(["10 km"], pipe("is-done", "is-done", "is-act"), ["1000", "1500", ["1500 + 500 = 2000", "is-act"]], parts, "Then to the second modifier: <code>1500 + 500 = 2000</code>."),
+                f(["10 km"], pipe("is-done", "is-done", "is-done"), ["1000", "1500", ["2000", "is-done"]], parts, "The list is finished, so <code>calculate(10)</code> returns <code>2000</code>. Same fare as the subclass version, with no subclass."),
+                f([["10 km, airport only", "is-act"]], [["BaseDistanceRate(100)", "is-done"], ["FlatSurcharge(500)", "is-act"]], ["1000", ["1000 + 500 = 1500", "is-done"]], parts, "A ride with no surge needs no new class. Build the list without the surge modifier: <code>1000 + 500 = 1500</code>."),
+                f([["10 km, airport first", "is-act"]], [["BaseDistanceRate(100)", "is-done"], ["FlatSurcharge(500)", "is-act"], ["SurgeMultiplier(1.5)", "is-act"]], ["1000", "1500", ["round(1500 * 1.5) = 2250", "is-done"]], parts, "The order of the list is a business choice you can read in one place. Fee before surge gives <code>round(1500 * 1.5) = 2250</code>, not <code>2000</code>."),
+                f(["new rule: promo code"], [...pipe("", "", ""), ["PromoDiscount", "is-act"]], none, [...parts, ["+ 1 new class", "is-act"], ["= 6", "is-cmp"]], "A new rule is one new small class with an <code>adjust()</code> method. The count goes from <code>5</code> to <code>6</code>, not from <code>12</code> to <code>24</code>."),
+                f(["calculate(10)"], pipe("is-done", "is-done", "is-done"), [["2000", "is-done"]], [["5 classes, not 12", "is-done"], ["rule written once", "is-done"]], "<b>Conclusion.</b> Composed parts add up (<code>3 + 1 + 1</code>) where subclasses multiply (<code>3 * 2 * 2</code>), and each rule is written exactly once."),
+            ]);
         },
     };
 
     /* ---- 9. lld-uml-three-views ---- */
     VIZ["lld-uml-three-views"] = {
         title: "Three Essential UML Views: Structure, Time & State",
-        legend: [["lg-act", "active view"], ["lg-done", "verified"]],
+        legend: [["lg-act", "what this step looks at"], ["lg-done", "checked"], ["lg-out", "illegal move"]],
         build() {
-            const N = {
-                cls: { x: 18, y: 58, w: 150, h: 62, label: "1. Class Diagram", sub: "ownership & arrows" },
-                seq: { x: 196, y: 58, w: 155, h: 62, label: "2. Sequence", sub: "order & race windows" },
-                st: { x: 380, y: 58, w: 150, h: 62, label: "3. State Graph", sub: "legal transitions" },
+            const O = {
+                cls: { x: 16, y: 74, w: 160, h: 52, label: "1. Class view", sub: "what exists? who owns it?" },
+                seq: { x: 208, y: 74, w: 160, h: 52, label: "2. Sequence view", sub: "what happens, in what order?" },
+                st: { x: 400, y: 74, w: 160, h: 52, label: "3. State view", sub: "which moves are legal?" },
             };
-            const E = [{ a: "cls", b: "seq" }, { a: "seq", b: "st" }];
-            return sceneFrames(548, 170, N, E, [
-                [{ n: { cls: "n-act" } }, "<b>Class Diagram:</b> distinguishes Composition (<code>*──</code>) vs Aggregation (<code>o──</code>) and spots dependency cycles."],
-                [{ n: { cls: "n-done", seq: "n-act" }, e: { "cls>seq": "e-act" } }, "<b>Sequence Diagram:</b> reveals time-ordered calls, lock duration, and concurrent interleaving races."],
-                [{ n: { cls: "n-done", seq: "n-done", st: "n-act" }, e: { "seq>st": "e-act" } }, "<b>State Diagram:</b> locks down legal lifecycle moves (<code>AVAILABLE -&gt; LOCKED -&gt; BOOKED</code>)."],
-                [{ n: { cls: "n-done", seq: "n-done", st: "n-done" }, e: { "cls>seq": "e-done", "seq>st": "e-done" } }, "<b>Conclusion.</b> Together these three 2-minute sketches expose structural, temporal, and lifecycle bugs before coding."],
-            ]);
+            const OE = [{ a: "cls", b: "seq" }, { a: "seq", b: "st" }];
+            const CN = {
+                show: { x: 70, y: 40, w: 110, h: 42, label: "Show" },
+                seat: { x: 340, y: 40, w: 110, h: 42, label: "Seat" },
+                svc: { x: 14, y: 136, w: 150, h: 46, label: "BookingService" },
+                pay: { x: 222, y: 136, w: 150, h: 46, label: "PaymentGateway", iface: true },
+                stripe: { x: 430, y: 136, w: 132, h: 46, label: "StripeGateway" },
+            };
+            const CE = [
+                { a: "show", b: "seat", label: "owns (composition)" },
+                { a: "svc", b: "pay", label: "uses" },
+                { a: "stripe", b: "pay", dash: true },
+            ];
+            const lanes = (sub, state = "n-idle") => [
+                { x: 96, label: "Seat A1", sub, state },
+                { x: 280, label: "BookingService" },
+                { x: 464, label: "PaymentGateway" },
+            ];
+            const M = [
+                { from: 1, to: 0, y: 108, text: "1. hold(A1) -> LOCKED" },
+                { from: 1, to: 2, y: 150, text: "2. charge -> paid" },
+                { from: 1, to: 0, y: 192, text: "3. confirm -> BOOKED" },
+            ];
+            const msgs = (active) => M.slice(0, active + 1).map((m, i) => ({ ...m, state: i === active ? "e-act" : "e-done" }));
+            const SN = {
+                av: { x: 14, y: 76, w: 124, h: 44, label: "AVAILABLE" },
+                lk: { x: 230, y: 76, w: 110, h: 44, label: "LOCKED" },
+                bk: { x: 432, y: 76, w: 110, h: 44, label: "BOOKED" },
+                cn: { x: 432, y: 164, w: 110, h: 40, label: "CANCELLED" },
+            };
+            const SE = [
+                { a: "av", b: "lk", label: "hold", off: -9 },
+                { a: "lk", b: "av", label: "timeout", off: -9 },
+                { a: "lk", b: "bk", label: "confirm" },
+                { a: "bk", b: "cn", label: "cancel" },
+            ];
+            return [
+                { stage: scene(576, 216, O, OE, {}), note: "Two buyers want seat <code>A1</code>. Three small sketches each answer a different question about the booking design." },
+                { stage: scene(576, 216, CN, CE, { n: { show: "n-act", seat: "n-act" }, e: { "show>seat": "e-act" } }), note: "<b>Class view, ownership.</b> A <code>Show</code> owns its <code>Seat</code>s. This is composition: the seats are created inside the show and go away with it." },
+                { stage: scene(576, 216, CN, CE, { n: { show: "n-done", seat: "n-done", svc: "n-act", pay: "n-act", stripe: "n-cmp" }, e: { "show>seat": "e-done", "svc>pay": "e-act", "stripe>pay": "e-act" } }), note: "<b>Class view, dependencies.</b> <code>BookingService</code> points at the <code>PaymentGateway</code> interface, and <code>StripeGateway</code> implements it. Arrows aim at the interface, with no cycle." },
+                { stage: seqHTML(560, 216, lanes("LOCKED", "n-act"), msgs(0)), note: "The class view cannot show time. <b>Sequence view:</b> time runs downwards. The first call holds the seat, so it becomes <code>LOCKED</code>." },
+                { stage: seqHTML(560, 216, lanes("LOCKED", "n-act"), msgs(1)), note: "Second call: charge the card. Payment is slow, but the seat stays <code>LOCKED</code> the whole time, so a second buyer cannot slip in." },
+                { stage: seqHTML(560, 216, lanes("BOOKED", "n-done"), msgs(2)), note: "Third call: confirm. The seat becomes <code>BOOKED</code>. The sketch shows the order <b>lock, pay, confirm</b>, but not which other moves are forbidden." },
+                { stage: scene(576, 216, SN, SE, { n: { av: "n-done", lk: "n-done", bk: "n-done" }, e: { "av>lk": "e-done", "lk>bk": "e-done" }, caps: [[288, 28, "the path just walked: AVAILABLE -> LOCKED -> BOOKED"]] }), note: "<b>State view.</b> Each status is a box and each allowed move is an arrow. The booking above walked two of these arrows." },
+                { stage: scene(576, 216, SN, SE, { n: { lk: "n-act", av: "n-act", bk: "n-idle" }, e: { "lk>av": "e-act" }, caps: [[288, 28, "payment never arrives: the hold times out"]] }), note: "The state view also shows the paths the happy case skipped. If the buyer never pays, <code>LOCKED</code> goes back to <code>AVAILABLE</code>." },
+                { stage: scene(576, 216, SN, SE, { n: { av: "n-out", bk: "n-out" }, caps: [[288, 28, "AVAILABLE -> BOOKED: no arrow, so reject"]] }), note: "A missing arrow is a rule. There is no arrow from <code>AVAILABLE</code> straight to <code>BOOKED</code>, so the code must raise an error for it." },
+                { stage: scene(576, 216, O, OE, { n: { cls: "n-done", seq: "n-done", st: "n-done" }, e: { "cls>seq": "e-done", "seq>st": "e-done" }, sub: { cls: "ownership, arrow direction", seq: "lock, then pay, then confirm", st: "missing arrow = error" } }), note: "<b>Conclusion.</b> Class view shows structure, sequence view shows order over time, state view shows legal moves. Each one catches bugs the other two cannot show." },
+            ];
         },
     };
 
     /* ---- 10. q-seat-sequence-race ---- */
     VIZ["q-seat-sequence-race"] = {
         title: "Seat A1 Sequence: Check-Then-Act Race vs Atomic Hold",
-        legend: [["lg-act", "in-flight call"], ["lg-done", "safe commit"], ["lg-out", "conflict / double-book"]],
+        legend: [["lg-act", "call happening now"], ["lg-done", "safe result"], ["lg-out", "conflict / double-book"]],
         options: [
             { value: "safe", label: "Atomic LOCKED Hold" },
             { value: "race", label: "Naive Check-Then-Act" },
         ],
         build(opt = "safe") {
-            const lanes = [
-                { x: 92, label: "Alice" },
-                { x: 270, label: "Seat A1" },
-                { x: 448, label: "Bob" },
+            const lanes = (seatSub, seatState = "n-idle", a = {}, b = {}) => [
+                { x: 96, label: "Alice", ...a },
+                { x: 280, label: "Seat A1", sub: seatSub, state: seatState },
+                { x: 464, label: "Bob", ...b },
             ];
+            const live = (list, active) => list.slice(0, active + 1).map((m, i) => ({ ...m, state: i === active ? "e-act" : "e-idle" }));
+            const payA = { x: 106, y: 138, text: "paying...", anchor: "start" };
             if (opt === "race") {
+                const M = [
+                    { from: 0, to: 1, y: 106, text: "check() -> True" },
+                    { from: 2, to: 1, y: 150, text: "check() -> True" },
+                    { from: 0, to: 1, y: 206, text: "confirm(Alice)" },
+                    { from: 2, to: 1, y: 238, text: "confirm(Bob): overwrites" },
+                ];
+                const payB = { x: 454, y: 182, text: "paying...", anchor: "end" };
+                const S = (sub, st, n, marks, a, b) => seqHTML(560, 262, lanes(sub, st, a, b), n < 0 ? [] : live(M, n), marks);
                 return [
-                    { stage: seqHTML(540, 210, lanes, [{ from: 0, to: 1, y: 98, text: "check() -> AVAIL", state: "e-act" }]), note: "Alice checks <code>Seat A1</code>: sees <code>AVAILABLE</code> and starts payment." },
-                    { stage: seqHTML(540, 210, lanes, [{ from: 0, to: 1, y: 98, text: "check() -> AVAIL", state: "e-idle" }, { from: 2, to: 1, y: 126, text: "check() -> AVAIL", state: "e-act" }]), note: "Before Alice confirms, Bob also checks <code>Seat A1</code> and ALSO sees <code>AVAILABLE</code>!" },
-                    { stage: seqHTML(540, 210, lanes, [{ from: 0, to: 1, y: 98, text: "check() -> AVAIL", state: "e-idle" }, { from: 2, to: 1, y: 126, text: "check() -> AVAIL", state: "e-idle" }, { from: 0, to: 1, y: 154, text: "confirm(Alice)", state: "e-done" }, { from: 2, to: 1, y: 182, text: "confirm(Bob) OVERWRITE!", state: "e-act" }]), note: "Alice pays and books A1; Bob pays and silently overwrites A1!" },
-                    { stage: seqHTML(540, 210, [{ ...lanes[0] }, { ...lanes[1], state: "n-out", sub: "DOUBLE BOOKED!" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 154, text: "Alice paid", state: "e-act" }, { from: 2, to: 1, y: 182, text: "Bob owns A1", state: "e-act" }]), note: "<b>Conclusion.</b> Separating check and confirm without an intermediate <code>LOCKED</code> state causes double-booking." },
+                    { stage: S("AVAILABLE", "n-idle", -1, []), note: "Seat <code>A1</code> is <code>AVAILABLE</code>. Alice and Bob both press Book at almost the same moment." },
+                    { stage: S("AVAILABLE", "n-idle", 0, []), note: "Alice asks first: <code>check(\"A1\")</code> returns <code>True</code>. The seat itself is not changed by a check." },
+                    { stage: S("AVAILABLE", "n-idle", 0, [payA]), note: "Alice starts paying. That takes a while, and during all of it the seat still says <code>AVAILABLE</code>." },
+                    { stage: S("AVAILABLE", "n-cmp", 1, [payA]), note: "Bob asks while Alice is paying: <code>check(\"A1\")</code> also returns <code>True</code>. This gap between check and confirm is the race window." },
+                    { stage: S("AVAILABLE", "n-cmp", 1, [payA, payB]), note: "Now both buyers are paying for the same seat, and neither knows about the other." },
+                    { stage: S("BOOKED:Alice", "n-done", 2, [payB]), note: "Alice's payment finishes: <code>confirm(\"A1\", \"Alice\")</code> writes <code>BOOKED:Alice</code>." },
+                    { stage: S("BOOKED:Bob", "n-out", 3, []), note: "Bob's payment finishes: <code>confirm(\"A1\", \"Bob\")</code> writes <code>BOOKED:Bob</code> on top. <code>confirm</code> never looks at the current state." },
+                    { stage: seqHTML(560, 262, lanes("BOOKED:Bob", "n-out", { state: "n-out", sub: "paid, no seat" }, { sub: "paid, has the seat" }), M.map((m) => ({ ...m, state: "e-idle" })), []), note: "<b>Conclusion.</b> The program prints <code>True True BOOKED:Bob</code>. When the check and the write are two separate steps, both buyers pass the check and one booking is lost." },
                 ];
             }
+            const M = [
+                { from: 0, to: 1, y: 106, text: "try_hold(Alice) -> True" },
+                { from: 2, to: 1, y: 150, text: "try_hold(Bob) -> False" },
+                { from: 2, to: 1, y: 186, text: "confirm(Bob) -> ValueError" },
+                { from: 0, to: 1, y: 226, text: "confirm(Alice) -> BOOKED" },
+            ];
+            const S = (sub, st, n, marks, a, b) => seqHTML(560, 250, lanes(sub, st, a, b), n < 0 ? [] : live(M, n), marks);
             return [
-                { stage: seqHTML(540, 210, lanes, [{ from: 0, to: 1, y: 98, text: "try_hold(Alice) -> OK", state: "e-act" }]), note: "Alice atomically flips <code>A1: AVAILABLE -&gt; LOCKED(Alice)</code>." },
-                { stage: seqHTML(540, 210, [{ ...lanes[0] }, { ...lanes[1], state: "n-act", sub: "LOCKED: Alice" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 98, text: "try_hold(Alice) -> OK", state: "e-done" }, { from: 2, to: 1, y: 132, text: "try_hold(Bob) -> FALSE", state: "e-act" }]), note: "Bob arrives 5ms later: sees <code>LOCKED</code> and fails fast BEFORE touching payment." },
-                { stage: seqHTML(540, 210, [{ ...lanes[0] }, { ...lanes[1], state: "n-done", sub: "BOOKED: Alice" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 98, text: "try_hold(Alice)", state: "e-done" }, { from: 0, to: 1, y: 168, text: "confirm(Alice) -> BOOKED", state: "e-done" }]), note: "Alice finishes payment and transitions <code>LOCKED -&gt; BOOKED</code>." },
-                { stage: seqHTML(540, 210, [{ ...lanes[0], state: "n-done" }, { ...lanes[1], state: "n-done", sub: "BOOKED: Alice" }, { ...lanes[2] }], [{ from: 0, to: 1, y: 168, text: "Single owner guaranteed", state: "e-done" }]), note: "<b>Conclusion.</b> An atomic intermediate <code>LOCKED</code> state with owner verification eliminates double-booking." },
+                { stage: S("AVAILABLE, holder None", "n-idle", -1, []), note: "Same two buyers, but the seat now has a middle state, <code>LOCKED</code>, and remembers who holds it." },
+                { stage: S("LOCKED, holder Alice", "n-act", 0, []), note: "<code>try_hold(\"Alice\")</code> checks <b>and</b> writes in one step: the state is <code>AVAILABLE</code>, so it becomes <code>LOCKED</code> with holder <code>Alice</code>. Returns <code>True</code>." },
+                { stage: S("LOCKED, holder Alice", "n-act", 0, [payA]), note: "Alice starts paying. This time the slow payment happens while the seat already says <code>LOCKED</code>." },
+                { stage: S("LOCKED, holder Alice", "n-act", 1, [payA]), note: "Bob arrives: <code>try_hold(\"Bob\")</code> sees the state is not <code>AVAILABLE</code> and returns <code>False</code> at once." },
+                { stage: S("LOCKED, holder Alice", "n-act", 1, [payA], {}, { sub: "seat taken, not charged" }), note: "Bob is turned away <b>before</b> any payment starts. He is never charged for a seat he cannot have." },
+                { stage: S("LOCKED, holder Alice", "n-act", 2, [payA], {}, { sub: "seat taken, not charged" }), note: "Even if Bob's code skipped the hold and called <code>confirm(\"Bob\")</code>, the holder is <code>Alice</code>, so it raises <code>ValueError</code>." },
+                { stage: S("BOOKED, holder Alice", "n-done", 3, [], {}, { sub: "seat taken, not charged" }), note: "Alice's payment finishes: <code>confirm(\"Alice\")</code> sees <code>LOCKED</code> and the right holder, so the seat becomes <code>BOOKED</code>." },
+                { stage: seqHTML(560, 250, lanes("BOOKED, holder Alice", "n-done", { state: "n-done", sub: "paid, has the seat" }, { sub: "not charged" }), M.map((m, i) => ({ ...m, state: i === 0 || i === 3 ? "e-done" : "e-idle" })), []), note: "<b>Conclusion.</b> The program prints <code>True False</code> then <code>BOOKED Alice</code>. One step that checks and locks together leaves no gap for a second buyer." },
             ];
         },
     };
@@ -328,24 +520,32 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 11. lld-ddd-aggregate ---- */
     VIZ["lld-ddd-aggregate"] = {
         title: "DDD Aggregate Root Guarding Order & Money Invariants",
-        legend: [["lg-act", "root command"], ["lg-done", "valid state"], ["lg-out", "blocked bypass"]],
+        legend: [["lg-act", "command being checked"], ["lg-done", "valid state"], ["lg-out", "rejected / blocked"]],
         build() {
             const N = {
-                ext: { x: 18, y: 74, w: 105, h: 44, label: "Caller" },
-                root: { x: 175, y: 74, w: 145, h: 48, label: "Order (Root)", sub: "enforces invariants" },
-                line: { x: 380, y: 26, w: 140, h: 42, label: "OrderLine[]" },
-                money: { x: 380, y: 122, w: 140, h: 42, label: "Money (VO)", sub: "immutable cents" },
+                ext: { x: 16, y: 20, w: 104, h: 42, label: "Caller" },
+                root: { x: 186, y: 110, w: 160, h: 56, label: "Order (root)", sub: "status = DRAFT" },
+                line: { x: 424, y: 20, w: 124, h: 42, label: "OrderLine[]", sub: "empty" },
+                money: { x: 424, y: 150, w: 124, h: 42, label: "Money", sub: "immutable value" },
             };
             const E = [
-                { a: "ext", b: "root", label: "add_line()" },
+                { a: "ext", b: "root" },
                 { a: "root", b: "line", label: "owns" },
                 { a: "root", b: "money", label: "sums" },
+                { a: "ext", b: "line", id: "bypass", label: "order._lines.append(...)", state: "hide" },
             ];
-            return sceneFrames(540, 195, N, E, [
-                [{ n: { ext: "n-act", root: "n-act" }, e: { "ext>root": "e-act" } }, "External callers enter ONLY through Aggregate Root commands (never mutating <code>_lines</code> directly)."],
-                [{ n: { root: "n-act", line: "n-act" }, e: { "root>line": "e-act" } }, "<code>Order.add_line()</code> checks <code>status == DRAFT</code> and <code>qty &gt; 0</code> before appending."],
-                [{ n: { root: "n-act", money: "n-act" }, e: { "root>money": "e-act" } }, "<code>Money(5000, 'USD')</code> enforces integer minor units and matching currencies on <code>add()</code>."],
-                [{ n: { ext: "n-done", root: "n-done", line: "n-done", money: "n-done" }, e: { "ext>root": "e-done", "root>line": "e-done", "root>money": "e-done" } }, "<b>Conclusion.</b> Aggregate Roots + immutable Value Objects keep every business rule unbypassable."],
+            const one = "1 line: KB-1 x 2";
+            return sceneFrames(564, 222, N, E, [
+                [{ sub: { ext: "holds only the root" } }, "The caller holds only the root, <code>Order</code>. The lines and the money values live inside it. The only way in is a command on the root."],
+                [{ n: { ext: "n-act", root: "n-act" }, e: { "ext>root": "e-act" }, sub: { ext: "add_line, qty 2", root: "DRAFT? yes.  qty 2 > 0? yes" } }, "<code>add_line(\"KB-1\", Money(5000, \"USD\"), 2)</code>. The root checks its own rules first: status is <code>DRAFT</code> and <code>qty</code> is positive."],
+                [{ n: { root: "n-done", line: "n-act" }, e: { "root>line": "e-act" }, sub: { line: one } }, "Both checks passed, so the root itself appends the line. The caller never touched the list."],
+                [{ n: { ext: "n-act", root: "n-out" }, e: { "ext>root": "e-act" }, sub: { ext: "add_line, qty 0", root: "qty 0 > 0? no: ValueError", line: one } }, "A bad command: <code>add_line(\"KB-1\", Money(5000, \"USD\"), 0)</code>. The root raises <code>Quantity must be positive</code> and the list stays as it was."],
+                [{ n: { money: "n-out" }, sub: { line: one, money: "USD + EUR: ValueError" } }, "The value object guards itself too. <code>Money(5000, \"USD\").add(Money(100, \"EUR\"))</code> raises <code>Currency mismatch: USD vs EUR</code>."],
+                [{ n: { ext: "n-act", root: "n-act", money: "n-act" }, e: { "ext>root": "e-act", "root>money": "e-act" }, sub: { ext: "total()", line: one, money: "5000 x 2 = 10000 USD" } }, "<code>total()</code>: the root adds up its lines with <code>Money.add</code>. Each <code>add</code> returns a new <code>Money</code>: <code>0 + 5000 * 2 = 10000 USD</code>."],
+                [{ n: { ext: "n-act", root: "n-done" }, e: { "ext>root": "e-act" }, sub: { ext: "submit()", root: "has lines? yes: SUBMITTED", line: one } }, "<code>submit()</code>: the root checks that the order is not empty, then sets status to <code>SUBMITTED</code>."],
+                [{ n: { ext: "n-act", root: "n-out" }, e: { "ext>root": "e-act" }, sub: { ext: "add_line again", root: "DRAFT? no: ValueError", line: one } }, "After that, another <code>add_line(...)</code> is refused: <code>Cannot modify a submitted order</code>. The line list is frozen by the root's check."],
+                [{ n: { ext: "n-out", line: "n-out" }, e: { bypass: "e-act" }, sub: { ext: "skips the root", root: "status = SUBMITTED", line: "now 2 lines" } }, "The path the design forbids: outside code writing to the list directly. It skips every check, which is why the list is private to the root."],
+                [{ n: { ext: "n-done", root: "n-done", line: "n-done", money: "n-done" }, e: { "ext>root": "e-done", "root>line": "e-done", "root>money": "e-done" }, sub: { root: "status = SUBMITTED", line: one, money: "total 10000 USD" } }, "<b>Conclusion.</b> The program prints <code>10000 USD SUBMITTED</code>. One guarded door plus immutable values means no caller can leave the order in a broken state."],
             ]);
         },
     };
@@ -353,45 +553,78 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 12. q-aggregate-vs-anemic ---- */
     VIZ["q-aggregate-vs-anemic"] = {
         title: "Order Invariants: Anemic Data Bag vs Rich Aggregate Root",
-        legend: [["lg-act", "command"], ["lg-done", "protected"], ["lg-out", "corrupted"]],
+        legend: [["lg-act", "running now"], ["lg-done", "rule held"], ["lg-out", "rejected, failed check or wrong value"], ["lg-cmp", "outcome to notice"]],
         options: [
             { value: "rich", label: "Rich Aggregate Root" },
             { value: "anemic", label: "Anemic Data Bag" },
         ],
         build(opt = "rich") {
+            const none = [["-", "is-ghost"]];
             if (opt === "anemic") {
-                return [
-                    { stage: stackHTML(rowHTML("Order", [{ t: "status=CONFIRMED" }, { t: "items=[Mouse:2000]" }])), note: "Order is confirmed via external service function." },
-                    { stage: stackHTML(rowHTML("Rogue Edit", [{ t: "order.items.append(Sneaky:9999)", c: "is-out" }]), rowHTML("Rogue Edit 2", [{ t: "order.discount = 50000", c: "is-out" }])), note: "Public mutable fields let any caller edit a confirmed order and create negative net total." },
-                    { stage: stackHTML(rowHTML("Corrupt State", [{ t: "net = -38001", c: "is-out" }, { t: "2 items after confirm!", c: "is-out" }])), note: "All invariants violated silently with zero exceptions." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "Anemic = Bypassable", c: "is-out" }])), note: "<b>Conclusion.</b> Public setters and exposed lists cannot protect cross-field invariants." },
+                const f = (code, st, out, note) => [[["code", code], ["order fields", st], ["result", out]], note];
+                const st = (status, items, disc, net, bad = {}) => [
+                    [`status = ${status}`, bad.s || ""], [`items = ${items}`, bad.i || ""], [`discount = ${disc}`, bad.d || ""], [`net = ${net}`, bad.n || ""],
                 ];
+                return rowFrames([
+                    f([['AnemicOrder("O-9")', "is-act"]], st("DRAFT", "[]", 0, 0), none, "The order is a bag of public fields. The three rules of the task are written nowhere inside it."),
+                    f([['o.items.append(("Mouse", 2000))', "is-act"]], st("DRAFT", "[Mouse 2000]", 0, 2000, { i: "is-act" }), none, "A caller adds an item by writing to the list directly. Fine so far: net is <code>2000</code>."),
+                    f([["confirm_order(o)", "is-act"]], st("CONFIRMED", "[Mouse 2000]", 0, 2000, { s: "is-act" }), none, "An outside function sets <code>status = \"CONFIRMED\"</code>. From now on, rule 2 says no item may be added."),
+                    f([['o.items.append(("SneakyItem", 9999))', "is-out"]], st("CONFIRMED", "[Mouse 2000, SneakyItem 9999]", 0, 11999, { i: "is-out" }), [["no error raised", "is-cmp"]], "Another caller appends anyway. The list is public, so nothing stops it: a confirmed order now has <code>2</code> items worth <code>11999</code>."),
+                    f([["o.discount = 50000", "is-out"]], st("CONFIRMED", "[Mouse 2000, SneakyItem 9999]", 50000, -38001, { d: "is-out", n: "is-out" }), [["no error raised", "is-cmp"]], "A third caller sets a discount bigger than the subtotal. Rule 1 is broken: <code>11999 - 50000 = -38001</code>."),
+                    f([["print(...)", "is-act"]], st("CONFIRMED", "[Mouse 2000, SneakyItem 9999]", 50000, -38001, { n: "is-out" }), [["prints: CONFIRMED 2 -38001", "is-cmp"]], "The program prints <code>CONFIRMED 2 -38001</code>. Two rules are broken and not one exception was raised."),
+                    f([['confirm_order(AnemicOrder("O-10"))', "is-out"]], st("CONFIRMED", "[]", 0, 0, { s: "is-out", i: "is-out" }), [["empty order confirmed, no error", "is-cmp"]], "Rule 3 falls the same way. <code>confirm_order</code> never looks at the items, so a brand-new empty order can be confirmed."),
+                    f([["checkout service: checks", "is-done"], ["admin script: forgot", "is-out"], ["another service: forgot", "is-out"]], st("CONFIRMED", "[Mouse 2000, SneakyItem 9999]", 50000, -38001, { n: "is-out" }), [["3 rules x every caller", "is-cmp"]], "Could the callers check first? Yes, but then <b>every</b> service and script must repeat all three checks, and one that forgets is enough."),
+                    f(none, st("CONFIRMED", "[Mouse 2000, SneakyItem 9999]", 50000, -38001, { s: "is-out", i: "is-out", d: "is-out", n: "is-out" }), [["3 of 3 rules can be broken", "is-cmp"]], "<b>Conclusion.</b> Public fields cannot protect rules that span several fields. The rules must live where the data lives."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("DRAFT", [{ t: "add_item('Mouse', 2000)", c: "is-act" }]), rowHTML("State", [{ t: "subtotal=2000", c: "is-done" }])), note: "Command succeeds because status is <code>DRAFT</code> and price &gt; 0." },
-                { stage: stackHTML(rowHTML("DRAFT", [{ t: "apply_discount(500)", c: "is-act" }]), rowHTML("Invariant", [{ t: "500 <= 2000 OK", c: "is-done" }])), note: "Discount validated against current subtotal; net total is <code>1500</code>." },
-                { stage: stackHTML(rowHTML("CONFIRMED", [{ t: "add_item('Sneaky', 9999)", c: "is-out" }]), rowHTML("Guard", [{ t: "ValueError: Cannot edit confirmed", c: "is-out" }])), note: "Post-confirmation mutation is rejected immediately at the Aggregate Root door." },
-                { stage: stackHTML(rowHTML("Snapshot", [{ t: "tuple(items) immutable", c: "is-done" }, { t: "net=1500", c: "is-done" }])), note: "<b>Conclusion.</b> Private fields + root commands + defensive snapshots guarantee airtight invariants." },
+            const f = (cmd, g, st, out, note) => [[["command", cmd], ["root checks", g], ["order", st], ["result", out]], note];
+            const st = (status, items, disc, net, hl = {}) => [
+                [`status = ${status}`, hl.s || ""], [`items = ${items}`, hl.i || ""], [`discount = ${disc}`, hl.d || ""], [`net = ${net}`, hl.n || ""],
             ];
+            return rowFrames([
+                f([['RichOrder("O-9")', "is-act"]], none, st("DRAFT", "[]", 0, 0), none, "The fields are private. The only way to change the order is one of three commands, and each command checks the rules first."),
+                f([['add_item("Mouse", 2000)', "is-act"]], [["status is DRAFT", "is-done"], ["2000 > 0", "is-done"]], st("DRAFT", "[Mouse 2000]", 0, 2000, { i: "is-done", n: "is-done" }), none, "<code>add_item</code> checks the status and the price, then appends. Subtotal and net are both <code>2000</code>."),
+                f([["apply_discount(500)", "is-act"]], [["status is DRAFT", "is-done"], ["0 <= 500 <= 2000", "is-done"]], st("DRAFT", "[Mouse 2000]", 500, 1500, { d: "is-done", n: "is-done" }), none, "<code>apply_discount(500)</code> compares the discount with the current subtotal: <code>500</code> is not more than <code>2000</code>. Net is <code>1500</code>."),
+                f([["apply_discount(50000)", "is-out"]], [["status is DRAFT", "is-done"], ["50000 <= 2000", "is-out"]], st("DRAFT", "[Mouse 2000]", 500, 1500), [["ValueError: Discount exceeds subtotal", "is-cmp"]], "Try the discount that broke the data bag. Rule 1 is checked inside the command, so it raises and the order keeps its old discount of <code>500</code>."),
+                f([["confirm()", "is-act"]], [["items not empty", "is-done"]], st("CONFIRMED", "[Mouse 2000]", 500, 1500, { s: "is-done" }), none, "<code>confirm()</code> checks rule 3, that the order has at least one item, and only then sets <code>CONFIRMED</code>."),
+                f([['add_item("SneakyItem", 9999)', "is-out"]], [["status is DRAFT", "is-out"]], st("CONFIRMED", "[Mouse 2000]", 500, 1500), [["ValueError: Cannot edit confirmed order", "is-cmp"]], "Rule 2: after confirmation, <code>add_item</code> fails on its first check. The item list is unchanged."),
+                f([["items_snapshot()", "is-act"]], [["returns a tuple copy", "is-done"]], st("CONFIRMED", "[Mouse 2000]", 500, 1500), [['(("Mouse", 2000),)', "is-done"]], "Reading is safe too. The caller gets a tuple copy, which has no <code>append</code>, so the real list cannot be changed through it."),
+                f([["print(...)", "is-act"]], none, st("CONFIRMED", "[Mouse 2000]", 500, 1500, { s: "is-done", i: "is-done", n: "is-done" }), [["CONFIRMED 1 1500", "is-done"]], "The program prints <code>CONFIRMED 1 1500</code>: one item, a valid discount, and a status that matches the contents."),
+                f(none, [["rule 1", "is-done"], ["rule 2", "is-done"], ["rule 3", "is-done"]], st("CONFIRMED", "[Mouse 2000]", 500, 1500), [["0 of 3 rules can be broken", "is-done"]], "<b>Conclusion.</b> Private fields, commands that check first, and copies on read. Callers cannot break a rule because they never write a field."),
+            ]);
         },
     };
 
     /* ---- 13. lld-parse-dont-validate ---- */
     VIZ["lld-parse-dont-validate"] = {
         title: "Parse, Don't Validate: Boundary Parsing vs Shotgun Checks",
-        legend: [["lg-act", "parsing edge"], ["lg-done", "typed proof"], ["lg-out", "raw untrusted"]],
+        legend: [["lg-out", "raw, unproven text"], ["lg-act", "checking now"], ["lg-done", "typed proof"]],
         build() {
             const N = {
-                raw: { x: 18, y: 66, w: 120, h: 48, label: '" Alice@Ex.com "', sub: "untrusted str" },
-                edge: { x: 185, y: 66, w: 140, h: 48, label: "Email.parse()", sub: "boundary gate" },
-                core: { x: 375, y: 66, w: 150, h: 48, label: "Domain Core", sub: "accepts EmailAddress" },
+                raw: { x: 10, y: 20, w: 124, h: 42, label: "raw str" },
+                val: { x: 170, y: 20, w: 110, h: 42, label: "is_valid()" },
+                f1: { x: 316, y: 20, w: 104, h: 42, label: "signup()" },
+                f2: { x: 456, y: 20, w: 124, h: 42, label: "send_receipt()" },
+                rawB: { x: 10, y: 130, w: 124, h: 42, label: "raw str", state: "n-ghost" },
+                parse: { x: 170, y: 130, w: 170, h: 42, label: "EmailAddress.parse()", state: "n-ghost" },
+                core: { x: 440, y: 130, w: 140, h: 42, label: "send_receipt()", state: "n-ghost" },
             };
-            const E = [{ a: "raw", b: "edge", label: "parse once" }, { a: "edge", b: "core", label: "EmailAddress" }];
-            return sceneFrames(545, 165, N, E, [
-                [{ n: { raw: "n-out" } }, "Raw HTTP/CLI strings arrive untrusted with spaces, uppercase, or malformed syntax."],
-                [{ n: { raw: "n-out", edge: "n-act" }, e: { "raw>edge": "e-act" } }, "<code>EmailAddress.parse()</code> normalizes and checks once at the boundary, returning a typed Value Object."],
-                [{ n: { edge: "n-done", core: "n-act" }, e: { "edge>core": "e-act" } }, "Core methods like <code>send_receipt(email: EmailAddress)</code> never re-validate strings."],
-                [{ n: { raw: "n-idle", edge: "n-done", core: "n-done" }, e: { "raw>edge": "e-done", "edge>core": "e-done" } }, "<b>Conclusion.</b> Validation forgets; parsing preserves proof in the type system across the entire core."],
+            const E = [
+                { a: "raw", b: "val" }, { a: "val", b: "f1" }, { a: "f1", b: "f2" },
+                { a: "rawB", b: "parse" }, { a: "parse", b: "core", label: "EmailAddress" },
+            ];
+            const rawText = '"  Alice@Example.COM "';
+            const gh = { raw: "n-ghost", val: "n-ghost", f1: "n-ghost", f2: "n-ghost" };
+            return sceneFrames(590, 204, N, E, [
+                [{ n: { raw: "n-out" }, sub: { raw: rawText } }, "A raw string arrives from an HTTP form, with spaces and capital letters. Follow it through code that only <b>validates</b>."],
+                [{ n: { raw: "n-out", val: "n-act" }, e: { "raw>val": "e-act" }, sub: { raw: rawText, val: "True (value still raw)" } }, "<code>is_valid(raw)</code> finds an <code>@</code> and returns <code>True</code>. The answer is thrown away after the <code>if</code>; the value is still the same raw <code>str</code>."],
+                [{ n: { raw: "n-out", val: "n-idle", f1: "n-act" }, e: { "val>f1": "e-act" }, sub: { raw: rawText, f1: "str again: re-check" } }, "The next function receives a plain <code>str</code>. Was it checked? The type cannot say, so it checks again. This is shotgun validation."],
+                [{ n: { raw: "n-out", f1: "n-idle", f2: "n-out" }, e: { "f1>f2": "e-act" }, sub: { raw: rawText, f2: "no check: mails raw text" } }, "A third function forgets to check and uses the string as it is, spaces and capitals included. Nothing in the code warned about it."],
+                [{ n: { ...gh, rawB: "n-out", parse: "n-act" }, e: { "rawB>parse": "e-act" }, sub: { rawB: rawText, parse: 'strip + lower: "alice@example.com"' } }, "Now <b>parse</b> instead. At the edge of the system, <code>EmailAddress.parse()</code> first cleans the text: <code>strip()</code> and <code>lower()</code>."],
+                [{ n: { ...gh, rawB: "n-out", parse: "n-done" }, e: { "rawB>parse": "e-done" }, sub: { rawB: rawText, parse: '"@" found, "." after it: ok' } }, "Then it checks once: an <code>@</code>, and a dot after it. It does not return <code>True</code>. It returns a new value of type <code>EmailAddress</code>."],
+                [{ n: { ...gh, rawB: "n-idle", parse: "n-done", core: "n-done" }, e: { "rawB>parse": "e-done", "parse>core": "e-act" }, sub: { rawB: rawText, core: '"sent:alice@example.com"' } }, "The core function accepts only that type, so it needs no check of its own. It returns <code>sent:alice@example.com</code>."],
+                [{ n: { ...gh, rawB: "n-out", parse: "n-out", core: "n-ghost" }, e: { "rawB>parse": "e-act" }, elabel: { "parse>core": "nothing passed" }, sub: { rawB: '"bob"', parse: "ValueError: Invalid email: 'bob'", core: "never called" } }, "Bad input stops at the edge. <code>parse(\"bob\")</code> raises <code>ValueError</code>, no <code>EmailAddress</code> exists, and the core is never called."],
+                [{ n: { ...gh, rawB: "n-idle", parse: "n-done", core: "n-done" }, e: { "rawB>parse": "e-done", "parse>core": "e-done" }, sub: { rawB: "checked 1 time", parse: "the only check", core: "0 re-checks" } }, "<b>Conclusion.</b> Validation returns <code>True</code> and forgets. Parsing returns a new type that carries the proof, so the check is written once."],
             ]);
         },
     };
@@ -399,26 +632,41 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 14. q-illegal-states-adt ---- */
     VIZ["q-illegal-states-adt"] = {
         title: "Async Job State: Flag Soup vs Tagged State Variants",
-        legend: [["lg-act", "active state"], ["lg-done", "100% legal"], ["lg-out", "impossible state"]],
+        legend: [["lg-act", "current state"], ["lg-done", "legal state"], ["lg-out", "wrong or rejected"], ["lg-cmp", "worth noticing"]],
         options: [
             { value: "adt", label: "Tagged State Variants" },
             { value: "flags", label: "Nullable Flag Soup" },
         ],
         build(opt = "adt") {
+            const none = [["-", "is-ghost"]];
             if (opt === "flags") {
-                return [
-                    { stage: stackHTML(rowHTML("FlagJob", [{ t: "loading=True", c: "is-act" }, { t: "data=None" }, { t: "error=None" }])), note: "Starts loading cleanly." },
-                    { stage: stackHTML(rowHTML("Buggy Transition", [{ t: "loading=True", c: "is-out" }, { t: "data={tx:1}", c: "is-out" }, { t: "error='timeout'", c: "is-out" }])), note: "Forgot to reset <code>loading</code> and <code>data</code> when setting <code>error</code> — 3 contradictory states at once!" },
-                    { stage: stackHTML(rowHTML("UI / Service", [{ t: "Which field wins?", c: "is-out" }])), note: "Every consumer must invent ad-hoc precedence rules." },
-                    { stage: stackHTML(rowHTML("Verdict", [{ t: "12 of 16 combinations illegal", c: "is-out" }])), note: "<b>Conclusion.</b> Boolean + nullable flag combinations invite impossible runtime states." },
-                ];
+                const f = (code, fields, read, note) => [[["code", code], ["FlagJob", fields], ["readers see", read]], note];
+                const fl = (l, d, e, cl = {}) => [[`loading = ${l}`, cl.l || ""], [`data = ${d}`, cl.d || ""], [`error = ${e}`, cl.e || ""]];
+                const bad = { l: "is-out", d: "is-out", e: "is-out" };
+                return rowFrames([
+                    f([["FlagJob()", "is-act"]], fl("False", "None", "None"), [["idle", "is-done"]], "The job is three separate fields. Each one can be set on its own, so there are <code>2 * 2 * 2 = 8</code> possible combinations."),
+                    f([["job.loading = True", "is-act"]], fl("True", "None", "None", { l: "is-act" }), [["loading", "is-done"]], "The request starts: <code>loading = True</code>. This combination still means one clear thing."),
+                    f([['job.data = {"tx": 1}', "is-act"]], fl("True", '{"tx": 1}', "None", { l: "is-out", d: "is-act" }), [["loading AND has data?", "is-cmp"]], "A result arrives and the code stores it, but nobody set <code>loading</code> back to <code>False</code>. The object now says two things at once."),
+                    f([['job.error = "timeout"', "is-act"]], fl("True", '{"tx": 1}', '"timeout"', { l: "is-out", d: "is-out", e: "is-act" }), [["loading AND data AND error?", "is-cmp"]], "A late timeout sets <code>error</code> and clears nothing. The program prints <code>True True timeout</code>: all three at once."),
+                    f([["if job.loading: show spinner", "is-act"]], fl("True", '{"tx": 1}', '"timeout"', { l: "is-cmp" }), [["screen A: spinner, forever", "is-act"]], "One reader looks at <code>loading</code> first and shows a spinner that never ends."),
+                    f([["if job.data: show receipt", "is-act"], ["if job.error: show failure", "is-act"]], fl("True", '{"tx": 1}', '"timeout"', { d: "is-cmp", e: "is-cmp" }), [["screen A: spinner"], ["screen B: success", "is-act"], ["screen C: failure", "is-act"]], "Two other readers look at <code>data</code> or at <code>error</code> first. Three screens now disagree about the same job."),
+                    f([["8 combinations"]], [["legal: idle, loading, ok, failed", "is-done"], ["no meaning: the other 4", "is-out"]], [["this job is in one of those 4", "is-cmp"]], "Count them. Only <code>4</code> of the <code>8</code> combinations mean something. The type allows the other <code>4</code>, and one slip is enough to land in them."),
+                    f([["every write must also reset the other 2 fields", "is-cmp"]], fl("True", '{"tx": 1}', '"timeout"', bad), [["4 of 8 combinations should not exist", "is-cmp"]], "<b>Conclusion.</b> Separate flags and nullable fields let the object hold combinations that should not exist. The only defence is discipline in every writer, and every reader has to guess which field wins."),
+                ]);
             }
-            return [
-                { stage: stackHTML(rowHTML("State 1", [{ t: "Idle()", c: "is-act" }])), note: "<code>Idle</code> holds zero payload fields — impossible to carry stale data or error." },
-                { stage: stackHTML(rowHTML("State 2", [{ t: "InFlight(attempt=1)", c: "is-act" }])), note: "Replaces the whole immutable object with <code>InFlight(1)</code>." },
-                { stage: stackHTML(rowHTML("State 3", [{ t: "Succeeded(receipt='RX-77')", c: "is-done" }])), note: "<code>Succeeded</code> guarantees <code>receipt_id</code> exists and error cannot exist." },
-                { stage: stackHTML(rowHTML("State 4", [{ t: "Failed(reason='timeout')", c: "is-done" }])), note: "<b>Conclusion.</b> Tagged state variants make illegal combinations structurally unrepresentable." },
-            ];
+            const f = (types, cur, fields, out, note) => [[["4 types", types], ["state", cur], ["it carries", fields], ["describe()", out]], note];
+            const ty = (i, cls = "is-act") => ["Idle", "InFlight", "Succeeded", "Failed"].map((t, k) => (k === i ? [t, cls] : [t, "is-ghost"]));
+            return rowFrames([
+                f(ty(-1), none, none, none, "The job is modelled as four small types. A job is exactly one of them at any time, and each type has only the fields that make sense for it."),
+                f(ty(0), [["Idle()", "is-act"]], [["no fields", "is-ghost"]], [['"ready"', "is-done"]], "Start: <code>state = Idle()</code>. It has no fields at all, so it cannot carry stale data or an old error."),
+                f(ty(1), [["InFlight(attempt=1)", "is-act"]], ["attempt = 1"], [['"running#1"', "is-done"]], "The request starts. The code does not flip a flag. It <b>replaces</b> the whole object: <code>state = InFlight(1)</code>."),
+                f(ty(2), [['Succeeded("RX-77")', "is-act"]], ['receipt_id = "RX-77"'], [['"ok:RX-77"', "is-done"]], "The result arrives: <code>state = Succeeded(\"RX-77\")</code>. The <code>attempt</code> counter is gone with the old object. Nothing is left over."),
+                f(ty(2, "is-cmp"), [['Succeeded("RX-77", reason="timeout")', "is-out"], ["TypeError", "is-cmp"]], [["no field named reason", "is-cmp"]], none, "Try to build \"success with an error\". <code>Succeeded</code> has no <code>reason</code> field, so the constructor raises <code>TypeError</code>. The bad state cannot be created."),
+                f(ty(3), [['Failed("timeout")', "is-act"]], ['reason = "timeout"'], [['"err:timeout"', "is-done"]], "The other ending: <code>state = Failed(\"timeout\")</code>. It has a reason and no place for a receipt."),
+                f(ty(3, "is-cmp"), [['state.reason = "retry"', "is-out"], ["FrozenInstanceError", "is-cmp"]], [["frozen: fields cannot change", "is-cmp"]], none, "Each type is frozen. Assigning to a field raises <code>FrozenInstanceError</code>, so the only way to change state is to swap in a new object."),
+                f(ty(-1).map(([t]) => [t, "is-done"]), [["one branch per type", "is-cmp"]], [["4 types = 4 branches", "is-cmp"]], [['"ready"', "is-done"], ['"running#1"', "is-done"], ['"ok:RX-77"', "is-done"], ['"err:timeout"', "is-done"]], "<code>describe()</code> has one branch per type and never asks which field wins. For the four states it returns exactly these four strings."),
+                f(ty(-1).map(([t]) => [t, "is-done"]), none, [["only the fields of that state", "is-done"]], [["0 impossible states", "is-done"]], "<b>Conclusion.</b> Give each state its own type with only its own fields. The combinations that made no sense can no longer be written down."),
+            ]);
         },
     };
 

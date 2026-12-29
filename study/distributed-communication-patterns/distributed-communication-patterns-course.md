@@ -247,6 +247,8 @@ print("sync total ms:", sync_checkout({"charge": 120, "email": 400, "analytics":
 print("async (user_wait, bg_work):", async_checkout({"charge": 120, "enqueue": 5}, {"email": 400, "analytics": 250}))   # async (user_wait, bg_work): (125, 650)
 ```
 
+> **Diagram:** `sync-vs-async-wait` — A Queue Cuts the User's Wait from 770 ms to 125 ms. Synchronous: charge 120 ms → email 400 ms → analytics 250 ms, the user waits 770 ms. With a queue: charge 120 ms → enqueue 5 ms → `202 Accepted` at 125 ms; email and analytics (650 ms) run later in the workers and nobody waits for them.
+
 <a id="2-1-await-is-not-async-messaging"></a>
 
 ### `await` does not make communication asynchronous
@@ -260,6 +262,8 @@ The word "async" is used for two different things, and mixing them up is a commo
 await fetch("/charge")        thread free: yes    needs the other side up: yes    result now: yes
 queue.send("charge", order)   thread free: yes    needs the other side up: no     result now: no
 ```
+
+> **Diagram:** `await-vs-queue-outage` — Payments Is Down: await fetch Fails, queue.send Still Works. Left: order API → `await fetch("/charge")` → payments is down → the thread is free, but the request fails. Right: order API → `queue.send` → the queue keeps the message → payments reads it when it is back → the request succeeds.
 
 Non-blocking code raises the number of requests one server can hold. Only asynchronous communication removes the other service from your availability product.
 
@@ -338,9 +342,13 @@ Once you decide to make a synchronous call, you pick a style. All three run over
 >
 > *REST* is a printed menu of fixed dishes (`GET /orders/4471`). *gRPC* is a kitchen ticket in shorthand between waiters and chefs — compact, strict, and typed, not meant for guests to read directly. *GraphQL* is a build-your-own bowl where the guest lists the exact ingredients they want in one trip.
 
+> **Diagram:** `api-style-shapes` — The Server, the .proto File or the Client Decides the Shape. REST: `GET /orders/A-4471` → the whole order as JSON with 5 fixed keys, decided by the server. gRPC: `GetOrder("A-4471")` → an `Order` message with 4 typed fields, decided by the shared `.proto` file. GraphQL: `{ order { status totalMinor } }` → only `status` and `totalMinor`, decided by the client.
+
 > **Interactive animation:** `rpc-modes` — rendered by the page script in the HTML version.
 
 The wire encoding is where most of the internal performance gap lives: JSON repeats field names on every message, while Protobuf sends compact numeric tags and binary values.
+
+> **Diagram:** `json-name-vs-proto-tag` — JSON Sends the Name total_minor, Protobuf Sends the Number 3. JSON: `"total_minor"` (13 bytes) + `:` + `8210` (4 digits) = 18 bytes. Protobuf: `18` (field number 3) + `92 40` (the value 8210) = 3 bytes. The name stays in the `.proto` file on both sides.
 
 > **Interactive animation:** `wire-formats` — rendered by the page script in the HTML version.
 
@@ -496,7 +504,11 @@ The repair is a status code plus a machine-readable body: `400` invalid input, `
 >
 > Discovery is not a lookup problem; it is a **freshness** problem. The window between "an instance died" and "callers stop sending it traffic" is `probe interval × failure threshold` plus DNS/cache TTL. During that window, callers send requests into a black hole.
 
+> **Diagram:** `discovery-stale-window` — A Dead Instance Still Gets Traffic for 20 Seconds. Instance `10.0.2.9` crashes at 0 s → the registry's probes fail at 5 s, 10 s and 15 s → it is removed at 15 s → callers still use their cached list for 5 s more → only from 20 s on do all requests go to healthy instances.
+
 Once you have a list of instances, you pick one. Round robin is the default everyone inherits, and it breaks whenever one instance is slower than its peers:
+
+> **Diagram:** `rr-vs-least-conn` — Round Robin Counts Turns, Least Connections Counts Work. 30 requests in 3 seconds, server 2 needs 3 s per request, the others 40 ms. Round robin: 10 / 10 / 10, so 10 requests are stuck on server 2 and 1 of 3 users waits 3 seconds. Least connections: 15 / 1 / 14, because server 2 still holds its one request, so 1 of 30 users waits.
 
 > **Interactive animation:** `load-balancing` — rendered by the page script in the HTML version.
 
@@ -534,6 +546,8 @@ console.log("least-conn pick:", pickLeastConn(pool));   // least-conn pick: ord-
 2. **The client itself** — The client library gets the full list from discovery and picks. There is no extra hop, but every language needs a good library, and each client sees only its own traffic.
 3. **DNS** — The name resolves to several addresses and the client takes one. Simple, but slow to change: old answers stay in caches, and DNS does not know which instance is busy.
 4. **A Kubernetes Service** — You call `http://orders`. The name resolves to one virtual address, and rules on the node send each new *TCP connection* to a ready pod. This works well for short connections and badly for gRPC, which keeps one connection open for hours (§17).
+
+> **Diagram:** `who-picks-the-instance` — A Balancer in the Middle Adds a Hop, a Client That Picks Needs a Library. Left: checkout → balancer (knows all 3 instances) → orders 1; any client works, but there is one more hop. Right: registry → list of 3 → checkout picks itself → orders 1; no extra hop, but every language needs a good library.
 
 - **Strength — least-connections adapts to grey failure** — Because a slow server holds requests longer, its in-flight count rises and it automatically receives fewer new requests.
 - **Weakness — round robin is blind to latency** — It sends identical traffic to a healthy 5 ms box and a struggling 500 ms box, pulling up fleet-wide p99.
@@ -774,7 +788,11 @@ for (let attempt = 0; attempt < 4; attempt++) {
 // attempt 3: window=1.6s -> sleep=0.352s
 ```
 
+> **Diagram:** `full-jitter-windows` — The Window Doubles, the Wait Is a Random Point Inside It. Attempt 0: window 0 to 0.2 s, sleep about 0.13 s. Attempt 1: window 0.4 s, sleep about 0.01 s. Attempt 2: window 0.8 s, sleep about 0.22 s. Attempt 3: window 1.6 s, sleep about 0.35 s.
+
 Retries also **multiply across layers**. If your gateway, Service A and Service B each make up to 3 attempts, one failing request becomes `3 × 3 × 3 = 27` requests hitting the struggling leaf service. (Read the setting carefully: "3 retries" usually means 4 attempts, and then it is `4 × 4 × 4 = 64`.)
+
+> **Diagram:** `retry-amplification-tree` — 3 Attempts at 3 Layers Become 27 Calls. 1 request from the user → the gateway tries 3 times (3 calls reach Service A) → Service A tries each one 3 times (9 calls reach Service B) → Service B tries each one 3 times (27 calls reach the leaf service).
 
 > **Interactive animation:** `retry-storm` — rendered by the page script in the HTML version.
 
@@ -998,6 +1016,8 @@ Timeouts, retries, and idempotency protect a *single* call. Circuit breakers, bu
 
 > **Interactive animation:** `circuit-breaker` — rendered by the page script in the HTML version.
 
+> **Diagram:** `bulkhead-pools` — A Stuck Dependency Fills the Shared Pool, but Only Its Own Compartment. One shared pool of 10: all 10 workers wait for recommendations, checkout has no worker left. One pool per dependency (3 + 4 + 3): the 3 recommendation workers are stuck, reviews and checkout keep their own workers.
+
 > **Interactive animation:** `bulkhead` — rendered by the page script in the HTML version.
 
 > **Interactive animation:** `rate-limit` — rendered by the page script in the HTML version.
@@ -1105,6 +1125,8 @@ console.log(bucket.take(2), bucket.tokens);             // 200 1
 ```
 
 After the burst, two seconds bring two tokens, one is used, one is left. The client learns when to come back from `Retry-After`.
+
+> **Diagram:** `token-bucket-steps` — A Bucket of 3 Allows a Burst of 3, Then 1 Request per Second. 0 s: full, 3 tokens → requests 1, 2, 3 get `200`, bucket empty → request 4 gets `429 Retry-After: 1` → 2 s: refill +2 tokens → request 5 gets `200`, 1 token left.
 
 - **Strength — stops cascading failure** — Failing fast in 0.1 ms instead of waiting 5 seconds for a timeout frees threads immediately and gives the sick downstream service breathing room to recover.
 - **Weakness — misconfigured breakers cause self-inflicted outages** — Tripping on `4xx` client errors, or setting the threshold too low on low-traffic endpoints, can falsely cut off a healthy service.

@@ -511,7 +511,7 @@ On top of ports sit exactly two transports worth knowing. They differ in one dec
 
 > **Diagram:** `udp-vs-tcp-one-loss` — Same five messages, same lost packet, two different outcomes. Sent `1 2 3 4 5`, the network drops 4 and swaps 2 and 3 → UDP: the app reads `1 3 2 5`, nobody is told → TCP: 4 is resent, 5 waits for it, the app reads `1 2 3 4 5` after a pause.
 
-> **Interactive animation:** `udp-vs-tcp` (option=udp) — rendered by the page script in the HTML version.
+> **Interactive animation:** `udp-vs-tcp` — rendered by the page script in the HTML version.
 
 |   | UDP | TCP |
 | --- | --- | --- |
@@ -643,6 +643,8 @@ A TCP connection is not a thing in the network. It is **agreed state in two kern
 - **The real fix — keep-alive** — Reuse the connection. One handshake amortised over a thousand requests removes the handshake latency, the TIME_WAIT, and the slow start.
 - **The wrong fix** — `SO_REUSEADDR` on the client, or aggressively recycling TIME_WAIT, papers over the problem and can resurrect exactly the bug the state prevents.
 
+> **Diagram:** `keepalive-one-handshake` — Keep-alive pays the handshake once; a new connection pays it every time. Three requests on an 80 ms path. New connection per request: handshake → `GET 1` → handshake → `GET 2` → handshake → `GET 3` = 480 ms and 3 sockets left in `TIME_WAIT`. Keep-alive: handshake → `GET 1` → `GET 2` → `GET 3` = 320 ms, 160 ms saved, 1 socket.
+
 **Interview question**
 
 *Under load your service logs "cannot assign requested address" when calling an internal API. Nothing is wrong with the API. What is happening?*
@@ -708,7 +710,7 @@ IP loses packets — routinely, by design, whenever a queue is full. TCP's relia
 
 > **Diagram:** `cumulative-ack-hole` — One lost segment pins the ACK, three duplicates trigger the resend. `1000` arrives → `ACK 2000` → `2000` is lost, `3000`, `4000`, `5000` arrive but sit behind the hole → `ACK 2000` three more times → `2000` is resent → the hole is filled → `ACK 6000`.
 
-> **Interactive animation:** `tcp-retransmission` (option=fast) — rendered by the page script in the HTML version.
+> **Interactive animation:** `tcp-retransmission` — rendered by the page script in the HTML version.
 
 > **Key idea**
 >
@@ -925,7 +927,7 @@ HTTP itself is simple: a request line, headers, a blank line, a body. What chang
 
 > **Diagram:** `hol-blocking-moves-down` — Head-of-line blocking moves down the stack, then disappears. HTTP/1.1: one request at a time, blocked in HTTP (so browsers open 6 connections) → HTTP/2: many streams, but one ordered TCP stream, blocked in TCP (1 lost packet stalls all streams) → HTTP/3: many streams over QUIC with order per stream, not blocked.
 
-> **Interactive animation:** `http-versions` (option=h1) — rendered by the page script in the HTML version.
+> **Interactive animation:** `http-versions` — rendered by the page script in the HTML version.
 
 > **Key idea**
 >

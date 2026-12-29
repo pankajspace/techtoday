@@ -247,6 +247,188 @@
                 col(251, "BLUE / GREEN", "a", [["11111", "blue has all traffic"], ["22222", "green: tested, no users"], ["22222", "switch everybody at once"]], "double capacity for a while", "way back: switch, seconds") +
                 col(488, "CANARY", "g", [["11111", "start"], ["11112", "a few users, watch alarms"], ["22222", "alarms quiet: the rest"]], "needs traffic and good metrics", "way back: automatic, few hurt");
         }, "All three run two versions at once, so the database must fit both: expand, migrate, contract", "p"),
+
+        /* ---- Basic topics 1-10 ---- */
+
+        "region-az-nesting": diagram("One AZ Fails, the Region Keeps Serving", 292, () => {
+            let s = panel(14, 12, 452, 224, "REGION us-east-1", "b") + card(34, 50, 412, 28, "load balancer: only healthy AZs get traffic", "p", 10.8);
+            [["AZ a", "web-1", "power lost", "r"], ["AZ b", "web-2", "serving", "g"], ["AZ c", "web-3", "serving", "g"]].forEach(([az, name, st, k], i) => {
+                const x = 34 + i * 142;
+                s += arr(x + 64, 80, x + 64, 98, k, k === "r" ? "4 3" : "") + box(x, 102, 128, 96, k === "r" ? "r" : "s", 8) + note(x + 12, 121, az, k === "r" ? "r" : "") + card2(x + 12, 132, 104, 52, name, st, k);
+            });
+            s += mid(240, 220, "separate power and network, under 2 ms apart", "", 9.8);
+            s += panel(500, 12, 206, 224, "REGION eu-west-1", "s") + [0, 1, 2].map((i) => card(520 + i * 58, 102, 50, 44, "AZ", "s", 10.4)).join("");
+            s += mid(603, 70, "own endpoints, own prices", "", 9.6) + mid(603, 176, "nothing of yours is here", "w", 10) + mid(603, 194, "unless you put it here", "w", 10);
+            return s + seg(470, 124, 496, 124, "s", "3 4") + mid(483, 114, "no", "r", 9.4) + mid(483, 142, "copy", "r", 9.4);
+        }, "Three AZs is the normal way to run. A second Region is a decision, and costs far more", "g"),
+
+        "iam-statement-match": diagram("A Statement Counts Only When Every Part Matches the Request", 304, () => {
+            const rows = [["s3:GetObject", "Action: s3:GetObject"], ["acme-reports/2026/q1.csv", "Resource: acme-reports/2026/*"], ["sent over HTTPS", "SecureTransport: true"], ["caller tag team=analytics", "PrincipalTag/team: analytics"]];
+            let s = mid(116, 24, "THE REQUEST", "", 10) + mid(390, 24, "ONE STATEMENT IN THE POLICY", "", 10);
+            rows.forEach(([req, st], i) => {
+                const y = 34 + i * 38;
+                s += card(16, y, 200, 28, req, "b", 10.4) + arr(218, y + 14, 266, y + 14, "g") + mid(242, y + 8, "fits", "g", 9.4) + card(270, y, 240, 28, st, "p", 10.4) + seg(512, y + 14, 526, y + 14, "g");
+            });
+            s += seg(526, 48, 526, 162, "g") + arr(526, 105, 548, 105, "g") + card2(552, 80, 152, 50, "Effect: Allow", "all four fit", "g");
+            s += note(16, 202, "same caller, last year's file:", "", "start", 9.8);
+            s += card(16, 212, 200, 28, "acme-reports/2025/q4.csv", "r", 10.4) + arr(218, 226, 266, 226, "r", "4 3") + mid(242, 220, "no", "r", 9.4) + card(270, 212, 240, 28, "Resource: acme-reports/2026/*", "p", 10.4);
+            return s + arr(512, 226, 548, 226, "r", "4 3") + card2(552, 202, 152, 46, "statement ignored", "no Allow left: denied", "r");
+        }, "No statement fits = nobody said Allow = denied. Look for the one part that is slightly off", "p"),
+
+        "key-vs-role-session": diagram("A Stolen Key Works for Months, a Stolen Session for an Hour", 250, () => {
+            const X = [170, 300, 430, 560, 700], T = ["stolen", "1 hour", "1 day", "1 month", "months"];
+            let s = note(16, 50, "IAM user key", "w", "start", 11) + note(16, 66, "never expires", "r", "start", 9.6) + card(170, 36, 530, 34, "still works: nobody has noticed the leak yet", "r", 11);
+            s += note(16, 110, "role session", "w", "start", 11) + note(16, 126, "expires by itself", "g", "start", 9.6) + card(170, 96, 124, 34, "works", "a", 11) + card(306, 96, 394, 34, "expired: every call is refused", "s", 11);
+            s += seg(170, 156, 700, 156, "s", "", 2) + X.map((x, i) => seg(x, 151, x, 161, "s") + txt(x, 176, T[i], i ? C.muted : P.r[0], 10, i === 4 ? "end" : i ? "middle" : "start")).join("");
+            return s + seg(300, 88, 300, 150, "g", "3 4");
+        }, "You cannot stop every leak. A role makes the leaked credential worthless after an hour", "g"),
+
+        "credential-chain": diagram("The First Source With Credentials Wins, the Rest Are Never Read", 344, () => {
+            const rows = [["1. values passed in code", "s", "nothing here: try the next one", ""], ["2. environment variables", "a", "found: an old key. The search stops here", "a"],
+                ["3. ~/.aws config and credentials", "s", "never read", ""], ["4. SSO or aws login session", "s", "never read: your fresh SSO login is here", "r"],
+                ["5. web identity token", "s", "never read", ""], ["6. container credentials", "s", "never read", ""], ["7. EC2 instance metadata", "s", "never read", ""]];
+            return mid(160, 22, "THE SDK LOOKS IN THIS ORDER", "", 10) + mid(520, 22, "ON A LAPTOP WITH AN OLD EXPORTED KEY", "", 10) + rows.map(([t, k, st, sk], i) => {
+                const y = 32 + i * 38;
+                return card(20, y, 280, 26, t, k, 10.6) + (i === 0 ? arr(160, 60, 160, 66, "a") : "") + (i === 1 ? arr(302, y + 13, 334, y + 13, "a") : seg(302, y + 13, 334, y + 13, "s", "2 4")) + note(342, y + 17, st, sk, "start", 10.2);
+            }).join("");
+        }, "Wrong account? Run aws sts get-caller-identity first, then env | grep AWS_", "a"),
+
+        "retry-layers": diagram("Three Tries at Each of Five Layers Is 243 Calls", 262, () => {
+            const rows = [["only 1 layer retries", 3, "g"], ["2 layers retry", 9, "a"], ["3 layers retry", 27, "a"], ["4 layers retry", 81, "a"], ["all 5 layers retry", 243, "r"]];
+            return mid(110, 22, "WHO RETRIES 3 TIMES", "", 10) + mid(420, 22, "CALLS THAT REACH THE LAST SERVICE, FOR ONE USER REQUEST", "", 10) + rows.map(([t, n, k], i) => {
+                const y = 32 + i * 34, w = Math.max(6, Math.round(n * 1.7));
+                return note(20, y + 17, t, i === 0 ? "g" : "w", "start", 10.6) + box(200, y, w, 24, k, 4) +
+                    (n === 243 ? mid(200 + w / 2, y + 16, "243 calls hit a service that is already struggling", "w", 10) : note(200 + w + 10, y + 16, n + " calls", k, "start", 10.6));
+            }).join("") + note(450, 104, "every extra layer", "", "start", 10) + note(450, 120, "multiplies by 3", "p", "start", 10.6);
+        }, "Retry at one layer, with a total time budget. Every other layer fails fast and passes the error up", "r"),
+
+        "vpc-public-private": diagram("A Subnet Is Public Only Because Its Route Points at the Internet Gateway", 328, () => {
+            let s = card2(16, 100, 92, 48, "internet", "anyone", "s") + arr(110, 116, 132, 116, "g") + arr(132, 132, 112, 132, "g") + card2(136, 100, 110, 48, "IGW", "internet gateway", "b");
+            s += box(268, 12, 438, 258, "s", 10) + note(282, 32, "VPC  10.0.0.0/16", "w", "start", 10.6);
+            s += box(282, 42, 410, 102, "g") + note(296, 62, "PUBLIC SUBNET  10.0.1.0/24", "g") + card2(296, 76, 118, 48, "load balancer", "has a public IP", "b") + card2(430, 76, 118, 48, "NAT Gateway", "has a public IP", "b");
+            s += mid(623, 68, "its route table", "p", 9.4) + card2(566, 76, 114, 48, "0.0.0.0/0", "to the IGW", "p");
+            s += box(282, 156, 410, 102, "b") + note(296, 176, "PRIVATE SUBNET  10.0.11.0/24", "b") + card2(296, 190, 118, 48, "database", "private IP only", "b") + card2(430, 190, 118, 48, "app server", "private IP only", "b");
+            s += mid(623, 182, "its route table", "p", 9.4) + card2(566, 190, 114, 48, "0.0.0.0/0", "to the NAT", "p");
+            s += arr(248, 116, 292, 104, "g") + mid(190, 90, "in and out", "g", 9.8) + arr(489, 186, 489, 128, "a") + note(497, 176, "out only", "a", "start", 9.6);
+            return s + curve("M 62 152 L 62 214 L 276 214", "r", "5 4") + mid(170, 206, "no route in", "r", 10) + mid(170, 232, "cannot be reached", "r", 9.6) + mid(170, 246, "from the internet", "r", 9.6);
+        }, "There is no checkbox called public. Change one route and a public subnet is private", "p"),
+
+        "price-four-ways": diagram("The Same $100 Server at Four Prices, and What Each Discount Costs You", 262, () => {
+            const rows = [["On-Demand", 100, "$100", "b", "nothing: stop it any second"], ["Compute Savings Plan", 34, "from $34", "g", "a 1 or 3 year promise to spend"],
+                ["EC2 Instance Savings Plan", 28, "from $28", "g", "also: one family, one Region"], ["Spot", 10, "from $10", "a", "AWS can take it back in 2 min"]];
+            return mid(322, 22, "PRICE PER MONTH", "", 10) + mid(586, 22, "WHAT YOU GIVE UP", "", 10) + rows.map(([t, pct, price, k, lose], i) => {
+                const y = 34 + i * 42, w = pct * 2;
+                return note(16, y + 19, t, "w", "start", 10.6) + box(206, y, w, 28, k, 4) + note(206 + w + 8, y + 19, price, k, "start", 10.6) + note(476, y + 19, lose, i === 3 ? "r" : "", "start", 10.2);
+            }).join("") + seg(462, 32, 462, 192, "s", "2 4");
+        }, "Commit for the steady baseline, use Spot for work that can be interrupted, switch the rest off", "g"),
+
+        "data-transfer-prices": diagram("Bytes Come In Free, and Pay to Leave or to Cross an AZ", 300, () => {
+            let s = card2(16, 60, 100, 52, "internet", "your users", "s") + box(230, 12, 476, 230, "s", 10) + note(244, 32, "ONE REGION", "w", "start", 10.6);
+            s += box(244, 42, 448, 84, "b") + note(256, 60, "AZ a", "b") + card(310, 70, 130, 36, "web server", "b", 11) + card(520, 70, 130, 36, "app server", "b", 11);
+            s += box(244, 150, 448, 84, "b") + note(256, 168, "AZ b", "b") + card(520, 178, 130, 36, "database", "b", 11);
+            s += arr(118, 76, 306, 80, "g") + mid(174, 68, "in: free", "g", 10.4) + arr(306, 98, 120, 96, "r") + mid(174, 114, "out: $0.09/GB", "r", 10.4);
+            s += arr(442, 88, 516, 88, "g") + mid(479, 80, "free", "g", 10) + mid(479, 104, "same AZ", "g", 9.4) + arr(575, 108, 575, 174, "a") + arr(595, 176, 595, 110, "a") + note(563, 143, "$0.01/GB each way", "a", "end", 10.2);
+            s += note(16, 164, "also paid per GB:", "", "start", 10) + note(16, 182, "NAT Gateway  $0.045", "a", "start", 10.4) + note(16, 200, "Region to Region", "a", "start", 10.4);
+            return s;
+        }, "Before you tune instance sizes, group the bill by usage type and look for DataTransfer", "a"),
+
+        "s3-flat-keys": diagram("Folders Are Drawn by the Console: S3 Stores One Flat List of Keys", 294, () => {
+            let s = panel(14, 12, 290, 226, "WHAT THE CONSOLE SHOWS", "s") + panel(324, 12, 382, 226, "WHAT S3 STORES", "a");
+            s += card(34, 52, 110, 26, "reports/", "s", 10.6) + seg(52, 80, 52, 103, "s") + seg(52, 103, 68, 103, "s") + card(72, 90, 110, 26, "2026/", "s", 10.6);
+            s += seg(90, 118, 90, 175, "s") + seg(90, 141, 106, 141, "s") + seg(90, 175, 106, 175, "s") + card(110, 128, 110, 26, "q1.csv", "b", 10.6) + card(110, 162, 110, 26, "q2.csv", "b", 10.6);
+            s += mid(159, 212, "a view made from the slashes", "", 9.8) + mid(159, 226, "no folder exists anywhere", "r", 9.8);
+            s += mid(444, 56, "key: one string", "a", 9.8) + mid(636, 56, "object: one blob", "b", 9.8);
+            [["reports/2026/q1.csv", "48,291 bytes"], ["reports/2026/q2.csv", "51,044 bytes"], ["logs/app.log", "2 MB"]].forEach(([k, v], i) => {
+                const y = 66 + i * 38;
+                s += card(340, y, 208, 28, k, "a", 10.6) + arr(550, y + 14, 576, y + 14, "s") + card(580, y, 112, 28, v, "b", 10.4);
+            });
+            return s + note(340, 196, "prefix reports/2026/ = every key that starts so", "p", "start", 9.8) + note(340, 216, "a write replaces the whole blob, or does nothing", "w", "start", 9.8);
+        }, "No folders and no editing in place: list by prefix, and replace an object to change one byte", "a"),
+
+        "s3-class-stairs": diagram("Each Step Down Is Cheaper to Keep and Dearer to Read", 292, () => {
+            const steps = [["Standard", 0.023, "$0.023", "day 0", "read: free", "g", "b"], ["Standard-IA", 0.0125, "$0.0125", "day 30", "read: $0.01/GB", "a", "b"],
+                ["Glacier Instant", 0.004, "$0.004", "day 90", "read: $0.03/GB", "a", "b"], ["Deep Archive", 0.00099, "$0.00099", "day 180", "read: wait 12 hours", "r", "g"]];
+            let s = seg(40, 194, 700, 194, "s", "", 2);
+            steps.forEach(([name, price, label, day, read, rk, k], i) => {
+                const x = 56 + i * 160, h = Math.max(6, Math.round(price * 6000)), top = 194 - h;
+                s += box(x, top, 146, h, k, 4) + mid(x + 73, top - 22, name, "w", 11) + mid(x + 73, top - 8, label + (i ? "" : " per GB-month"), k, 10.4);
+                s += seg(x, 189, x, 199, "s") + note(x, 212, day, "", "start", 9.8) + mid(x + 73, 232, read, rk, 10);
+            });
+            s += seg(696, 189, 696, 199, "s") + note(700, 212, "day 365: deleted", "", "end", 9.8);
+            return s + note(392, 56, "a lifecycle rule moves the object", "p", "start", 10.2) + note(392, 74, "one step down at each age", "p", "start", 10.2) + note(392, 92, "bars are drawn to scale", "", "start", 9.6);
+        }, "Access pattern unknown? Intelligent-Tiering moves objects for you and never charges for reading", "p"),
+
+        "asg-control-loop": diagram("Auto Scaling Is a Loop: Measure, Compare, Act, Wait", 284, () => {
+            let s = card2(40, 22, 210, 52, "1. measure", "average CPU is 76%", "b") + card2(470, 22, 210, 52, "2. compare", "the target is 50%", "p");
+            s += card2(470, 172, 210, 52, "3. act", "launch 1 more instance", "a") + card2(40, 172, 210, 52, "4. wait", "boot + health check: 3 min", "s");
+            s += arr(252, 48, 466, 48, "a") + mid(359, 40, "76% is above 50%", "a", 10) + arr(640, 76, 640, 168, "a") + note(630, 126, "too hot: add one", "a", "end", 10);
+            s += arr(466, 198, 254, 198, "a") + mid(360, 190, "2 instances become 3", "a", 10) + arr(80, 168, 80, 78, "g") + note(90, 126, "measure again: 54%", "g", "start", 10);
+            return s + cells(["web-1", "web-2", "web-3"], 262, 96, 68, { hl: { 2: "a" }, h: 30 }) + mid(293, 144, "running", "", 9.6) + mid(429, 144, "new", "a", 9.6) + mid(360, 162, "min 2, max 8", "", 9.6);
+        }, "The loop is always one boot time late. Slow start-up or state on local disk makes it useless", "a"),
+
+        "db-choice-tree": diagram("Start With SQL; Take DynamoDB Only When You Can List Every Query", 338, () => {
+            let s = card(20, 16, 290, 36, "know every query in advance?", "p", 11) + card(215, 90, 290, 36, "all of them simple key lookups?", "p", 11) + card(410, 164, 296, 36, "more load than one writer takes?", "p", 11);
+            s += card2(470, 10, 236, 48, "RDS / Aurora PostgreSQL", "ask any question, later too", "g") + card2(410, 234, 296, 48, "DynamoDB", "fast at any size, fixed questions", "g");
+            s += arr(312, 34, 466, 34, "s") + mid(389, 26, "no", "", 10) + arr(488, 86, 488, 62, "s") + note(496, 78, "no", "", "start", 10) + arr(660, 160, 660, 62, "s") + note(668, 114, "no", "", "start", 10);
+            s += curve("M 165 54 L 165 108 L 211 108", "g") + note(173, 84, "yes", "g", "start", 10) + curve("M 360 128 L 360 182 L 406 182", "g") + note(368, 158, "yes", "g", "start", 10) + arr(558, 202, 558, 230, "g") + note(566, 220, "yes", "g", "start", 10);
+            return s + note(20, 196, "A new question arrives next year?", "w", "start", 10.4) + note(20, 216, "SQL: CREATE INDEX, one afternoon", "g", "start", 10.2) + note(20, 236, "DynamoDB: new index, backfill,", "r", "start", 10.2) + note(20, 252, "and often a new key design", "r", "start", 10.2);
+        }, "The default is a relational database. DynamoDB is for access patterns you can write down today", "g"),
+
+        "partition-key-spread": diagram("A Good Key Spreads the Writes, a Bad Key Piles Them on One Partition", 296, () => {
+            /* 1,000 writes a second = 200 px */
+            const side = (x, title, k, sub, loads, verdict) => {
+                let s = panel(x, 12, 336, 228, title, k) + mid(x + 168, 54, sub, "w", 9.8);
+                loads.forEach((n, i) => {
+                    const y = 66 + i * 38, w = n / 5;
+                    s += note(x + 20, y + 18, "ABC"[i], "w", "start", 11) + box(x + 44, y, 200, 26, "s", 4) + (n ? box(x + 44, y, w, 26, n > 1000 ? "r" : "g", 4) : "") +
+                        note(x + 44 + Math.max(w, 200) + 8, y + 18, n ? n.toLocaleString("en-US") : "0", n > 1000 ? "r" : n ? "g" : "", "start", 10.4);
+                });
+                return s + seg(x + 244, 60, x + 244, 184, "p", "4 3") + mid(x + 244, 198, "limit: 1,000 / s", "p", 9.4) + mid(x + 168, 224, verdict, k, 10.4);
+            };
+            return side(14, "PARTITION KEY = TODAY'S DATE", "r", "1,200 writes / s, all DATE#2026-02-11", [0, 1200, 0], "200 / s fail, two partitions idle") +
+                side(370, "PARTITION KEY = USER ID", "g", "1,200 writes / s, USER#12, USER#42 ...", [400, 400, 400], "every partition at 40%, none fail");
+        }, "The ceiling is per partition, so buying more capacity for the table does not cool a hot key", "p"),
+
+        "request-three-stops": diagram("Three Decisions on the Way In: Where, Whether, Which", 304, () => {
+            const X = [78, 222, 366, 510, 646], L = [["browser", "the user", "b"], ["Route 53", "where to go?", "p"], ["CloudFront", "already cached?", "p"], ["load balancer", "which target?", "p"], ["targets", "your code", "b"]];
+            let s = L.map(([t, sub, k], i) => card2(X[i] - 62, 10, 124, 46, t, sub, k) + seg(X[i], 58, X[i], 236, "s", "3 5", 1.2)).join("");
+            s += arr(82, 78, 214, 78, "a") + mid(150, 71, "shop.example.com?", "w", 9.6) + arr(218, 100, 86, 100, "g", "4 3") + mid(150, 114, "the nearest edge", "g", 9.6);
+            s += arr(82, 142, 358, 142, "a") + mid(294, 135, "GET /logo.png", "w", 9.6) + arr(362, 164, 86, 164, "g", "4 3") + mid(294, 178, "HIT: sent from here", "g", 9.6) + mid(578, 152, "not needed", "", 9.6) + mid(578, 166, "for this request", "", 9.6);
+            s += arr(82, 206, 358, 206, "a") + mid(294, 199, "GET /api/cart", "w", 9.6) + arr(370, 206, 502, 206, "a") + mid(438, 199, "MISS: forward", "a", 9.6) + arr(514, 206, 638, 206, "a") + mid(578, 199, "to target-2", "a", 9.6);
+            return s + mid(578, 224, "target-1 is unhealthy", "r", 9.4) + mid(150, 224, "time goes down", "", 9.4);
+        }, "DNS chooses where, the edge decides whether your servers are needed, the balancer picks which", "p"),
+
+        "who-routes-the-message": diagram("Three Services, One Difference: Who Decides Where a Message Goes", 292, () => {
+            const col = (x, title, top, midLabel, outs, who, how) => {
+                let s = panel(x, 12, 218, 224, title, "b") + card(x + 49, 42, 120, 26, top, "b", 10.4) + arr(x + 109, 70, x + 109, 84, "s") + card(x + 34, 88, 150, 28, midLabel, "p", 10.4);
+                const w = (186 - (outs.length - 1) * 6) / outs.length;
+                outs.forEach(([t, ok], i) => {
+                    const cx = x + 16 + i * (w + 6) + w / 2;
+                    s += arr(x + 109, 118, cx, 146, ok ? "g" : "s", ok ? "" : "3 4") + card(cx - w / 2, 150, w, 28, t, ok ? "g" : "s", 9.8);
+                });
+                return s + mid(x + 109, 200, who, "w", 10.4) + mid(x + 109, 218, how, "", 9.6);
+            };
+            return col(14, "SQS: A QUEUE", "producer", "queue: 3 waiting", [["worker 1", 1], ["worker 2", 0]], "the consumer decides", "one worker takes each message") +
+                col(251, "SNS: A TOPIC", "publisher", "topic", [["e-mail", 1], ["billing", 1], ["audit", 1]], "nobody decides", "every subscriber gets a copy") +
+                col(488, "EVENTBRIDGE: A BUS", "order, total 250", "rules read the event", [["warehouse", 1], ["fraud >1000", 0]], "the content decides", "only matching rules deliver");
+        }, "SQS: work waits for a worker. SNS: a copy for everyone. EventBridge: routed by what is inside", "b"),
+
+        "at-least-once-idempotent": diagram("The Same Message Arrives Twice; the Message ID Makes It Harmless", 268, () => {
+            let s = note(16, 58, "1st delivery", "w", "start", 10.6) + card2(118, 30, 130, 48, "message m-42", "from the queue", "a") + arr(250, 54, 270, 54, "a") + card2(274, 30, 190, 48, "charge the card", "and record: m-42 done", "g") + arr(466, 54, 486, 54, "r");
+            s += card2(490, 30, 214, 48, "worker crashes", "before it deletes m-42", "r");
+            s += curve("M 597 80 L 597 106 L 183 106 L 183 126", "p", "5 4") + mid(390, 99, "nobody deleted it, so the queue hands m-42 out again", "p", 9.8);
+            s += note(16, 158, "2nd delivery", "w", "start", 10.6) + card2(118, 130, 130, 48, "message m-42", "same ID again", "a") + arr(250, 154, 270, 154, "a") + card2(274, 130, 190, 48, "is m-42 done?", "a conditional write asks", "p") + arr(466, 154, 486, 154, "g");
+            s += mid(476, 146, "yes", "g", 9.4) + card2(490, 130, 214, 48, "skip the charge", "then delete the message", "g");
+            return s + mid(360, 204, "without the check, the customer is charged twice", "r", 10.4);
+        }, "Delivery is at least once. Key the work on the message ID and the second copy does nothing", "g"),
+
+        "lambda-sandbox-concurrency": diagram("One Sandbox Handles One Request at a Time", 270, () => {
+            const row = (y, name, x, req) => note(16, y + 19, name, "w", "start", 10.6) + card(x, y, 72, 30, "start", "a", 10.4) + card(x + 78, y, 150, 30, req, "g", 10.8);
+            let s = row(34, "sandbox 1", 110, "request 1") + mid(398, 53, "kept warm", "", 9.8) + card(456, 34, 150, 30, "request 4", "g", 10.8) + note(614, 53, "reused: no start", "g", "start", 9.6);
+            s += row(78, "sandbox 2", 214, "request 2") + row(122, "sandbox 3", 258, "request 3");
+            s += seg(110, 166, 704, 166, "s", "", 1.4) + note(704, 160, "time", "", "end", 9.6) + seg(214, 112, 214, 166, "p", "3 4", 1.2) + seg(258, 156, 258, 166, "p", "3 4", 1.2) + mid(214, 180, "2", "p", 9.6) + mid(258, 180, "3", "p", 9.6);
+            return s + note(290, 184, "requests 2 and 3 arrive while sandbox 1 is busy", "p", "start", 10) + note(290, 202, "each gets a new sandbox, and waits for its start", "a", "start", 10);
+        }, "Concurrency = sandboxes. A burst of 30 requests means 30 sandboxes and 30 cold starts", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

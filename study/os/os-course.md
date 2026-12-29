@@ -360,6 +360,8 @@ A process bundles two unrelated things: a container of resources, and a thing th
 >
 > **Threads are not a way to make slow code fast.** They help when the work is genuinely parallel (multiple cores, CPU-bound) or genuinely blocking (waiting on I/O). They do not help a single-core, single-dependency chain, and they never help an algorithm that is `O(n²)` when it could be `O(n log n)`. Fix the algorithm first; concurrency multiplies constant factors, not complexity classes.
 
+> **Diagram:** `threads-help-when-work-overlaps` — Four 1-second tasks: threads cut the wait only when work can overlap. 1 thread: task 1 → task 2 → task 3 → task 4 = 4 s. 4 threads on 4 cores, CPU-bound: all four run at the same time = 1 s. 4 threads on 1 core, each task waiting on I/O: the four waits overlap = about 1 s. 4 threads in a chain where each needs the last result: nothing overlaps = still 4 s. Threads shrink the constant factor, not the complexity class.
+
 **Interview question**
 
 *Two threads each increment a shared counter 100,000 times. What is the final value, and how do you guarantee 200,000?*
@@ -460,6 +462,8 @@ There are more runnable things than cores, so somebody must choose. The schedule
 > Serve strictly in arrival order and the person ordering forty coffees blocks everyone behind them. Serve the quickest order first and the average wait drops — but the big order may never be served at all. Give everyone thirty seconds and pass the rest on, and nobody is stuck, but every switch costs you a moment of fumbling. Those three rules are FCFS, SJF and round robin, and the fumbling is the context switch.
 
 > **Diagram:** `fcfs-vs-sjf-gantt` — Same three jobs: FCFS waits 6 on average, SJF waits 2. FCFS runs `A` (needs 8), then `B` (2), then `C` (2): waits 0, 8, 10 → average 6. SJF runs `B`, `C`, then `A`: waits 0, 2, 4 → average 2.
+
+> **Diagram:** `round-robin-quantum` — Round robin, quantum 2: every job gets its first turn within 4 ticks. Same jobs `A` (needs 8), `B` (2), `C` (2): `A` runs 0–2 → switch → `B` runs 2–4 (done at 4) → switch → `C` runs 4–6 (done at 6) → switch → `A` runs its last 6 alone, 6–12. First turns at t = 0, 2, 4 (under FCFS, `C` first ran at t = 10). Waits 4, 2, 4 → average 3.3, between SJF's 2 and FCFS's 6. Quantum too large: back to FCFS; too small: all switching and no work.
 
 Change the picker and nothing else, and the same four jobs finish in a completely different order with completely different average waits. Try each policy below.
 
@@ -569,7 +573,11 @@ Every process sees the same layout: code at the bottom, then initialised data, t
 
 > **Diagram:** `address-space-layout` — One address space: the stack grows down, the heap grows up. From high addresses to low: kernel (not yours, same in every process) → stack (locals, return addresses; grows down) → unmapped gap (touch it: `SIGSEGV`) → heap (`malloc` / `new`; grows up) → `.bss` (zeroed globals) → `.data` (initialised globals) → `.text` at `0x400000` (your code: read-only) → page 0 at `0x0`, unmapped so `*NULL` faults.
 
+> **Interactive animation:** `stack-heap-growth` — rendered by the page script in the HTML version.
+
 Why not just hand each process a real, contiguous slab of physical RAM? People tried. The result is **external fragmentation**: free memory exists, but in holes too small for the next request. Instead, the OS chops everything into fixed-size pages so contiguity is never required (we revisit segmentation and fragmentation in detail in [§29](#29-segmentation-and-fragmentation)).
+
+> **Diagram:** `contiguous-holes-vs-pages` — 8 MB is free, yet a 5 MB slab does not fit; five pages do. 16 MB of RAM with one slab per process: `A` 3 MB, free 3, `B` 3 MB, free 2, `C` 2 MB, free 3 → free is 3 + 2 + 3 = 8 MB, but the biggest hole is 3 MB, so `D` (needs 5 MB) fails. The same RAM cut into fixed-size pages (drawn as 1 MB each): `D`'s 5 pages land in scattered free frames, 3 here and 2 there → `D` fits. External fragmentation: enough free memory in total, but no single hole is big enough.
 
 ```python
 # Read our own address space from /proc and check the picture above (Linux)
@@ -1005,6 +1013,8 @@ Isolation is the point of a process, so any communication has to be deliberate a
 
 > **Diagram:** `pipe-vs-shared-memory` — A pipe copies the data twice; shared memory copies it zero times. Pipe: `write(w, "ping")` from A's buffer → copy 1 → kernel pipe buffer (64 KB, keeps the order) → copy 2 → `read(r, 64)` into B's buffer. Shared memory: A and B both map one physical page → 0 copies, but no ordering, so you add the lock.
 
+> **Interactive animation:** `pipe-backpressure` — rendered by the page script in the HTML version.
+
 | Mechanism | Shape | Copies | Reach for it when |
 | --- | --- | --- | --- |
 | **Pipe** | byte stream, one direction | 2 | parent to child; shell pipelines |
@@ -1034,6 +1044,8 @@ os.close(r)
 > **Warning**
 >
 > **Always close unused pipe ends after `fork()`.** If the parent keeps the write end open, a child running `wc -l` will wait for EOF forever and hang the pipeline.
+
+> **Diagram:** `pipe-eof-needs-all-writers-closed` — `read()` returns EOF only when no process holds the write end open. Step 1, after `fork()`: parent's `w` open, child's copy of `w` open → 2 write ends open. Step 2, child calls `close(w)` then execs `wc -l` → 1 open, `read()` blocks on the empty pipe. Step 3, parent writes 2 lines (4 bytes) → still 1 open, `read()` returns 4 bytes. Step 4, parent calls `close(w)` → 0 open, `read()` returns 0: EOF, and `wc -l` can print 2. Skip step 4 and the count stays at 1: `wc -l` never sees EOF and the pipeline hangs.
 
 **Interview question**
 

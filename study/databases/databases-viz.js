@@ -97,6 +97,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
             .replace(/`([^`]+)`/g, (_, code) => `<code>${code.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>`);
     const framesFrom = (arr) => arr.map((f) => ({ stage: f.stage, note: formatNote(f.note) }));
+    /* One pane of full-width items. Use it instead of rowHTML when an item is red: red chips are struck through */
+    const listHTML = (title, items) => panesHTML([{ title, items }]);
 
     /* ======================================================================
        BASIC: UNIT 1 — RELATIONAL FOUNDATIONS & CORE SQL (Topics 1–6)
@@ -111,21 +113,38 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "write") {
             const steps = ["1. SQL Parser", "2. Optimizer", "3. Executor", "4. Buffer Pool", "5. WAL / SSD"];
+            const D = "n-done";
             if (opt === "read") {
+                const pool = (a, b, c) => rowHTML("Buffer Pool (RAM)", [a, b, c]);
+                const i1 = "Idx Page #1 (root)", i4 = "Idx Page #4 (leaf)", h19 = "Heap Page #19";
                 return framesFrom([
-                    { stage: pipelineSVG(steps, { 0: "n-act" }, { 0: "AST + Catalog" }), note: "Step 1: Client sends <code>SELECT balance FROM accounts WHERE id = 2</code>; Parser &amp; Binder validate types." },
-                    { stage: pipelineSVG(steps, { 0: "n-done", 1: "n-act" }, { 1: "Picks B+Tree PK" }), note: "Step 2: Cost-Based Optimizer estimates 3 B+Tree page hops vs 50,000-page table scan and picks <code>IndexScan</code>." },
-                    { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-act", 3: "n-act" }, { 3: "Lookup Page #4" }), rowHTML("Buffer Pool", [{ t: "Idx Page #1 (HIT)", c: "is-done" }, { t: "Idx Page #4 (HIT)", c: "is-done" }, { t: "Heap Page #19 (MISS)", c: "is-cmp" }])), note: "Step 3: Executor probes RAM Buffer Pool: B+Tree pages hit in <code>~100 ns</code>, while cold <code>Heap Page #19</code> misses!" },
-                    { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-act", 4: "n-act" }, { 4: "80 us NVMe read" }), rowHTML("Buffer Pool", [{ t: "Idx Page #1", c: "is-done" }, { t: "Idx Page #4", c: "is-done" }, { t: "Heap Page #19 (Loaded 8 KB)", c: "is-act" }])), note: "Step 4: Storage manager fetches <code>8 KB</code> Page #19 from NVMe SSD (<code>~80 us</code> — 800x slower than RAM) into a free frame." },
-                    { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done" }, { 3: "99%+ Hit Target" }), rowHTML("Result Tuple", [{ t: "('Linus', 8200)", c: "is-done" }])), note: "<b>Conclusion.</b> Every query reads strictly through the RAM Buffer Pool; keeping your hot working set in RAM avoids the 800x SSD miss penalty." },
+                    { stage: stackHTML(pipelineSVG(steps), pool({ t: i1, c: "is-done" }, { t: i4, c: "is-done" }, { t: `${h19}: on SSD only`, c: "is-ghost" })), note: "Scene: the client sends `SELECT balance FROM accounts WHERE id = 2`. Both index pages are already in the RAM Buffer Pool; `Heap Page #19`, which holds the row, is only on the SSD." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: "n-act" }, { 0: "AST + Catalog" }), pool({ t: i1, c: "is-done" }, { t: i4, c: "is-done" }, { t: `${h19}: on SSD only`, c: "is-ghost" })), note: "Stage 1: the parser turns the text into a syntax tree, and the binder checks in the catalog that table `accounts` and column `balance` exist. No page has been read yet." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: "n-act" }, { 1: "Picks B+Tree PK" }), pool({ t: i1, c: "is-done" }, { t: i4, c: "is-done" }, { t: `${h19}: on SSD only`, c: "is-ghost" })), note: "Stage 2: the optimizer compares two plans: about `3` page hops through the primary-key B+Tree, or a scan of all `50,000` table pages. It picks `IndexScan`." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: "n-act", 3: "n-act" }, { 3: "Lookup Page #1" }), pool({ t: `${i1}: HIT, 100 ns`, c: "is-act" }, { t: i4, c: "is-done" }, { t: `${h19}: on SSD only`, c: "is-ghost" })), note: "Stage 3: the executor asks the Buffer Pool for the root, `Idx Page #1`. It is in RAM: a **buffer hit**, about `100 ns`. The root says: keys near `id = 2` are in `Idx Page #4`." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: "n-act", 3: "n-act" }, { 3: "Lookup Page #4" }), pool({ t: i1, c: "is-done" }, { t: `${i4}: HIT, 100 ns`, c: "is-act" }, { t: `${h19}: on SSD only`, c: "is-ghost" })), note: "`Idx Page #4` is also a hit (`100 ns`). Its entry for `id = 2` points to the row itself: `Heap Page #19`, slot 3." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: "n-act", 3: "n-cmp" }, { 3: "Page #19: MISS" }), pool({ t: i1, c: "is-done" }, { t: i4, c: "is-done" }, { t: `${h19}: MISS (not in RAM)`, c: "is-cmp" })), note: "The executor asks for `Heap Page #19`. It is not in RAM: a **buffer miss**. The query has to wait for the disk." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: D, 3: "n-act", 4: "n-act" }, { 4: "80 us NVMe read" }), pool({ t: i1, c: "is-done" }, { t: i4, c: "is-done" }, { t: `${h19}: loading 8 KB`, c: "is-act" })), note: "Stage 4: the storage manager takes a free frame (or evicts a cold page) and reads the `8 KB` page from the NVMe SSD: about `80 us`, which is `800x` slower than a hit." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: D, 3: D, 4: D }, { 3: "Page #19 cached" }), pool({ t: i1, c: "is-done" }, { t: i4, c: "is-done" }, { t: `${h19} (now in RAM)`, c: "is-done" }), rowHTML("Result Tuple", [{ t: "('Linus', 8200)", c: "is-done" }])), note: "The executor reads slot 3 and returns `('Linus', 8200)`. Page cost of this query: `100 ns + 100 ns + 80 us`. The one miss is almost the whole bill." },
+                    { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: D, 3: D }, { 3: "3 hits, 0 misses", 4: "not used" }), pool({ t: `${i1}: HIT`, c: "is-done" }, { t: `${i4}: HIT`, c: "is-done" }, { t: `${h19}: HIT`, c: "is-done" }), rowHTML("Same query again", [{ t: "3 x 100 ns = 300 ns", c: "is-done" }])), note: "<b>Conclusion.</b> Every query reads through the RAM Buffer Pool. The second run of the same query finds all three pages cached: `300 ns` instead of about `80 us`. Keep the hot pages in RAM." },
                 ]);
             }
+            const P = (ram, wal, data) => panesHTML([
+                { title: "RAM Buffer Pool", items: ram, empty: "nothing loaded" },
+                { title: "WAL (disk, sequential)", items: wal, empty: "nothing written yet" },
+                { title: "Data file (disk)", items: data },
+            ]);
+            const oldPage = "Page #19: id=2 bal=7900", wal = "LSN 9042: P19 id=2 -> 8200";
             return framesFrom([
-                { stage: pipelineSVG(steps, { 0: "n-act", 1: "n-act" }, { 0: "UPDATE id=2", 1: "PK Index Plan" }), note: "Step 1: <code>UPDATE accounts SET balance = 8200 WHERE id = 2</code> parses and plans an indexed lookup." },
-                { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-act", 3: "n-cmp" }, { 3: "Dirty Page #19" }), panesHTML([{ title: "RAM Buffer Pool", items: [{ text: "Page #19: bal=8200 (DIRTY, LSN=9042)", cls: "is-cmp" }] }, { title: "Sequential WAL Disk", items: [], empty: "not flushed yet" }])), note: "Step 2: Executor acquires row lock and mutates <code>Page #19</code> in RAM (marking it <code>DIRTY</code> with <code>LSN=9042</code>) — data file on disk is NOT touched yet!" },
-                { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-cmp", 4: "n-act" }, { 4: "fsync(LSN 9042)" }), panesHTML([{ title: "RAM Buffer Pool", items: [{ text: "Page #19: bal=8200 (DIRTY)", cls: "is-cmp" }] }, { title: "Sequential WAL Disk", items: [{ text: "LSN 9042: P19 id=2 -> 8200 [FSYNCED]", cls: "is-done" }] }])), note: "Step 3: At <code>COMMIT</code>, only the compact 120-byte redo record appends sequentially to the WAL and calls <code>fsync()</code>." },
-                { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-cmp", 4: "n-done" }, { 4: "COMMIT OK!" }), rowHTML("Client Ack", [{ t: "COMMIT OK returned (~0.8 ms)", c: "is-done" }])), note: "Step 4: Client receives <code>COMMIT OK</code> immediately; even if power fails right now, WAL LSN 9042 replays on reboot!" },
-                { stage: stackHTML(pipelineSVG(steps, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done" }, { 3: "Clean Page #19", 4: "Async Flush" }), panesHTML([{ title: "RAM Buffer Pool", items: [{ text: "Page #19: bal=8200 (CLEAN)", cls: "is-done" }] }, { title: "Heap Data File (SSD)", items: [{ text: "Page #19 written lazily in background", cls: "is-done" }] }])), note: "<b>Conclusion.</b> Modifying <code>8 KB</code> pages in RAM while sequentially <code>fsync</code>-ing compact WAL records delivers both nanosecond reads and crash-proof durability." },
+                { stage: stackHTML(pipelineSVG(steps), P([{ text: `${oldPage} (clean)` }], [], [oldPage])), note: "Scene: the client sends `UPDATE accounts SET balance = 8200 WHERE id = 2`. `Page #19` holds this row with the old balance `7900`, in RAM and in the data file." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: "n-act" }, { 0: "AST + Catalog" }), P([{ text: `${oldPage} (clean)` }], [], [oldPage])), note: "Stage 1: the parser builds a syntax tree from the text. The binder checks that table `accounts` and column `balance` exist and that the caller may write to them." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: "n-act" }, { 1: "PK Index Plan" }), P([{ text: `${oldPage} (clean)` }], [], [oldPage])), note: "Stage 2: the optimizer sees `WHERE id = 2` on the primary key and plans one index lookup instead of a scan of the whole table." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: "n-act", 3: "n-act" }, { 3: "Idx #4 -> Page #19" }), P([{ text: "Idx Page #4: id=2 -> Page #19, slot 3", cls: "is-act" }, { text: `${oldPage} (clean)`, cls: "is-act" }], [], [oldPage])), note: "Stage 3: the executor follows `Idx Page #4` to `Page #19`, slot 3. Both pages are buffer hits (about `100 ns` each). It locks the row." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: "n-act", 3: "n-cmp" }, { 3: "Dirty Page #19" }), P([{ text: "Page #19: id=2 bal=8200 (DIRTY)", cls: "is-cmp" }], [], [{ text: `${oldPage} (old)` }])), note: "Stage 4: the balance changes `7900 -> 8200` **in RAM only**. `Page #19` is now **dirty**: RAM and the data file disagree, and the data file is NOT touched." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: "n-act", 3: "n-cmp", 4: "n-act" }, { 3: "Dirty Page #19", 4: "append record" }), P([{ text: "Page #19: id=2 bal=8200 (DIRTY)", cls: "is-cmp" }], [{ text: `${wal} (not fsynced)`, cls: "is-act" }], [{ text: `${oldPage} (old)` }])), note: "Stage 5: the engine appends a small redo record, `LSN 9042`, to the end of the WAL: about `120` bytes instead of the whole `8 KB` page. It is not yet safe on disk." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: D, 3: "n-cmp", 4: "n-act" }, { 3: "Dirty Page #19", 4: "fsync(LSN 9042)" }), P([{ text: "Page #19: id=2 bal=8200 (DIRTY)", cls: "is-cmp" }], [{ text: `${wal} [FSYNCED]`, cls: "is-done" }], [{ text: `${oldPage} (old)` }])), note: "`COMMIT`: the engine calls `fsync()` on the WAL and waits until the disk confirms `LSN 9042`. This one short sequential write is the only disk wait of the transaction." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: D, 3: "n-cmp", 4: D }, { 3: "still dirty", 4: "COMMIT OK!" }), P([{ text: "Page #19: id=2 bal=8200 (DIRTY)", cls: "is-cmp" }], [{ text: `${wal} [FSYNCED]`, cls: "is-done" }], [{ text: `${oldPage} (old!)`, cls: "is-out" }]), rowHTML("Client", [{ t: "COMMIT OK (~0.8 ms)", c: "is-done" }])), note: "The client gets `COMMIT OK` after about `0.8 ms`, although the data file still says `7900`. If the power fails now, the engine replays `LSN 9042` at restart and the `8200` is back." },
+                { stage: stackHTML(pipelineSVG(steps, { 0: D, 1: D, 2: D, 3: D, 4: D }, { 3: "Clean Page #19", 4: "Async Flush" }), P([{ text: "Page #19: id=2 bal=8200 (clean)", cls: "is-done" }], [{ text: `${wal} [FSYNCED]`, cls: "is-done" }], [{ text: "Page #19: id=2 bal=8200", cls: "is-done" }])), note: "<b>Conclusion.</b> Later the background checkpointer writes `Page #19` to the data file. Change the page in RAM, make a small WAL record durable, write the big page later: this gives fast commits and crash safety together." },
             ]);
         },
     };
@@ -139,18 +158,30 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "acid") {
             if (opt === "file") {
+                const S = (file, a, b) => panesHTML([{ title: "wallet.json (disk)", items: [file] }, { title: "Worker A (debit $40)", items: [a] }, { title: "Worker B (debit $35)", items: [b] }]);
                 return framesFrom([
-                    { stage: panesHTML([{ title: "wallet.json", items: [{ text: '{"u1": 100}', cls: "is-done" }] }, { title: "Workers A (-40) & B (-35)", items: ["idle"] }]), note: "Initial state: <code>wallet.json</code> holds <code>$100</code>." },
-                    { stage: panesHTML([{ title: "wallet.json", items: ['{"u1": 100}'] }, { title: "Workers A & B", items: [{ text: "Worker A reads snapshot = 100", cls: "is-act" }, { text: "Worker B reads snapshot = 100", cls: "is-act" }] }]), note: "Both workers read <code>wallet.json</code> concurrently before either writes back." },
-                    { stage: panesHTML([{ title: "wallet.json", items: [{ text: '{"u1": 60} (A wrote 100-40)', cls: "is-cmp" }] }, { title: "Worker B", items: [{ text: "Computes 100 - 35 = 65 from stale read!", cls: "is-act" }] }]), note: "Worker A writes <code>$60</code>, while Worker B still holds stale <code>$100</code> in memory." },
-                    { stage: panesHTML([{ title: "wallet.json", items: [{ text: '{"u1": 65} (A\'s -$40 LOST!)', cls: "is-out" }] }, { title: "Audit", items: [{ text: "Expected $25, got $65!", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Uncoordinated file overwrites suffer <b>Lost Updates</b> (<code>$40</code> vanished) and torn files on mid-write crashes." },
+                    { stage: S({ text: '{"u1": 100}', cls: "is-done" }, "idle", "idle"), note: "Scene: `wallet.json` holds `$100` for user `u1`. Worker A must take `$40`, worker B `$35`. The correct end balance is `100 - 40 - 35 = 25`." },
+                    { stage: S('{"u1": 100}', { text: "read file -> 100", cls: "is-act" }, "idle"), note: "Worker A reads the whole file and keeps `100` in its own memory." },
+                    { stage: S('{"u1": 100}', "has 100 in memory", { text: "read file -> 100", cls: "is-act" }), note: "Worker B reads the file **before A has written anything**. It also sees `100`. Nothing in a plain file tells B that A is in the middle of a change." },
+                    { stage: S('{"u1": 100}', { text: "100 - 40 = 60", cls: "is-cmp" }, { text: "100 - 35 = 65", cls: "is-cmp" }), note: "Each worker computes its new balance from its private copy: A gets `60`, B gets `65`. Both numbers are based on the same old `100`." },
+                    { stage: S({ text: '{"u1": 60}  (written by A)', cls: "is-cmp" }, { text: "write file <- 60", cls: "is-act" }, "still holds 65"), note: "Worker A rewrites the file with `60`. So far the file is correct for A's debit alone." },
+                    { stage: S({ text: '{"u1": 65}  (written by B)', cls: "is-out" }, "done", { text: "write file <- 65", cls: "is-act" }), note: "Worker B rewrites the file with `65`. This overwrites A's `60`: the `$40` debit is gone. This is a **lost update**." },
+                    { stage: S({ text: '{"u1": 6', cls: "is-out" }, "done", { text: "crash in the middle of write", cls: "is-out" }), note: "A second problem, even with one worker: if the process dies in the middle of rewriting the file, half a file stays on disk (`{\"u1\": 6`). This is a **torn write**, and the JSON cannot be parsed any more." },
+                    { stage: panesHTML([{ title: "wallet.json", items: [{ text: '{"u1": 65}', cls: "is-out" }] }, { title: "Audit", items: [{ text: "expected 100 - 40 - 35 = 25", cls: "is-done" }, { text: "found 65: $40 was never taken", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Read, change in memory, write back: with a plain file two workers overwrite each other (`65` instead of `25`), and a crash can leave half a file. The file has no locks and no log." },
                 ]);
             }
+            const H = ["user_id", "balance", "row lock"];
+            const S = (bal, lock, mark, a, b) => stackHTML(tableHTML(H, [["u1", bal, lock]], { 0: mark }), rowHTML("Tx A (-40)", [a]), rowHTML("Tx B (-35)", [b]));
             return framesFrom([
-                { stage: tableHTML(["user_id", "balance", "row_lock"], [["u1", "100", "unlocked"]], { 0: "is-done" }), note: "Initial state: <code>wallets</code> row <code>u1</code> has <code>balance = 100</code> with <code>CHECK (balance &gt;= 0)</code>." },
-                { stage: tableHTML(["user_id", "balance", "row_lock"], [["u1", "60", "X-Lock (Tx A: -40)"]], { 0: "is-act" }), note: "Tx A acquires exclusive lock on <code>u1</code>, applies <code>balance = balance - 40 -> 60</code>; Tx B waits on the row lock." },
-                { stage: tableHTML(["user_id", "balance", "row_lock"], [["u1", "60", "Tx A COMMIT -> Wakes Tx B"]], { 0: "is-cmp" }), note: "Tx A flushes WAL and commits <code>60</code>, handing the lock cleanly to waiting Tx B." },
-                { stage: tableHTML(["user_id", "balance", "row_lock"], [["u1", "25", "Tx B COMMIT (-35 -> 25)"]], { 0: "is-done" }), note: "<b>Conclusion.</b> Engine row locking + relative <code>balance = balance - ?</code> serializes concurrent debits atomically to exact <code>$25</code>." },
+                { stage: S("100", "free", "is-done", "not started", "not started"), note: "Scene: table `wallets` has one row, `u1` with `balance = 100`, and the rule `CHECK (balance >= 0)`. Tx A will take `$40`, Tx B `$35`." },
+                { stage: S("100", "locked by Tx A", "is-act", { t: "UPDATE ... balance = balance - 40", c: "is-act" }, "not started"), note: "Tx A runs `UPDATE wallets SET balance = balance - 40 WHERE user_id = 'u1'`. The engine first puts an exclusive **row lock** on `u1` for Tx A." },
+                { stage: S("60 (not committed)", "locked by Tx A", "is-act", { t: "100 - 40 = 60", c: "is-cmp" }, "not started"), note: "The engine itself computes `100 - 40 = 60` on the locked row. The new value exists only inside Tx A so far." },
+                { stage: S("60 (not committed)", "locked by Tx A", "is-act", { t: "holds the lock", c: "is-cmp" }, { t: "UPDATE ... balance - 35: WAITING for the lock", c: "is-ghost" }), note: "Tx B sends its `UPDATE ... balance = balance - 35`. The row is locked, so Tx B **waits**. It has not read any balance, so it cannot work with an old `100`." },
+                { stage: S("60", "free", "is-done", { t: "COMMIT (WAL fsync)", c: "is-done" }, { t: "wakes up", c: "is-act" }), note: "Tx A commits: the WAL record is on disk, `60` is now the official balance, and the lock is released. Tx B wakes up." },
+                { stage: S("25 (not committed)", "locked by Tx B", "is-act", { t: "committed", c: "is-done" }, { t: "60 - 35 = 25", c: "is-cmp" }), note: "Tx B gets the lock and its `balance - 35` runs on the **current** row: `60 - 35 = 25`. The check `25 >= 0` passes." },
+                { stage: S("25", "free", "is-done", { t: "committed", c: "is-done" }, { t: "COMMIT", c: "is-done" }), note: "Tx B commits. Both debits are in the balance: `100 - 40 - 35 = 25`." },
+                { stage: stackHTML(tableHTML(H, [["u1", "25", "free"]], { 0: "is-done" }), listHTML("Tx C (-30)", [{ text: "25 - 30 = -5", cls: "is-out" }, { text: "CHECK (balance >= 0) failed: rolled back", cls: "is-out" }])), note: "Edge case: a third debit of `$30` would give `25 - 30 = -5`. The `CHECK` rejects the statement and the balance stays `25`. No application code had to test this." },
+                { stage: stackHTML(tableHTML(H, [["u1", "25", "free"]], { 0: "is-done" }), listHTML("Result", [{ text: "A: -40 kept", cls: "is-done" }, { text: "B: -35 kept", cls: "is-done" }, { text: "C: rejected", cls: "is-out" }])), note: "<b>Conclusion.</b> The row lock makes the two debits run one after the other, and `balance = balance - ?` is computed by the engine on the current row. The result is always `25`, never `65`." },
             ]);
         },
     };
@@ -160,12 +191,17 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-done", "TRUE (kept)"], ["lg-out", "FALSE / UNKNOWN (dropped)"], ["lg-act", "evaluating"]],
         build() {
             const hdr = ["id", "email (UNIQUE)", "coupon_code", "!= 'VIP'", "IS NOT 'VIP'"];
+            const T = (r1, r2, r3, rows = {}, cellsM = {}) => tableHTML(hdr, [["1", "ada@db.io", "'VIP'", ...r1], ["2", "bob@db.io", "'SAVE10'", ...r2], ["3", "cat@db.io", "NULL", ...r3]], rows, cellsM);
+            const q = ["?", "?"];
             return framesFrom([
-                { stage: tableHTML(hdr, [["1", "ada@db.io", "'VIP'", "?", "?"], ["2", "bob@db.io", "'SAVE10'", "?", "?"], ["3", "cat@db.io", "NULL", "?", "?"]]), note: "Three customer rows: Ada has <code>'VIP'</code>, Bob has <code>'SAVE10'</code>, and Cat has <code>NULL</code> (no coupon entered yet)." },
-                { stage: tableHTML(hdr, [["1", "ada@db.io", "'VIP'", "FALSE", "FALSE"], ["2", "bob@db.io", "'SAVE10'", "?", "?"], ["3", "cat@db.io", "NULL", "?", "?"]], { 0: "is-act" }), note: "Row 1 (Ada): <code>'VIP' != 'VIP'</code> is <code>FALSE</code> — correctly excluded from non-VIP promo." },
-                { stage: tableHTML(hdr, [["1", "ada@db.io", "'VIP'", "FALSE", "FALSE"], ["2", "bob@db.io", "'SAVE10'", "TRUE", "TRUE"], ["3", "cat@db.io", "NULL", "?", "?"]], { 1: "is-done" }), note: "Row 2 (Bob): <code>'SAVE10' != 'VIP'</code> is <code>TRUE</code> — kept by both predicates." },
-                { stage: tableHTML(hdr, [["1", "ada@db.io", "'VIP'", "FALSE", "FALSE"], ["2", "bob@db.io", "'SAVE10'", "TRUE", "TRUE"], ["3", "cat@db.io", "NULL", "UNKNOWN (Dropped!)", "TRUE (Kept!)"]], {}, { "3,3": "is-act", "3,4": "is-done" }), note: "Row 3 (Cat): <code>NULL != 'VIP'</code> evaluates to <b>UNKNOWN</b>, which <code>WHERE</code> silently discards! <code>IS NOT 'VIP'</code> (<code>IS DISTINCT FROM</code>) evaluates to <code>TRUE</code>!" },
-                { stage: tableHTML(hdr, [["2", "bob@db.io", "'SAVE10'", "TRUE", "TRUE"], ["3", "cat@db.io", "NULL", "dropped by !=", "TRUE (Kept!)"]], { 0: "is-done", 1: "is-done" }), note: "<b>Conclusion.</b> Standard <code>=</code> and <code>!=</code> return <code>UNKNOWN</code> on <code>NULL</code>; always use <code>IS NULL</code>, <code>IS NOT NULL</code>, or <code>IS DISTINCT FROM</code> on nullable columns." },
+                { stage: T(q, q, q), note: "Scene: marketing wants every customer who is **not** on the `'VIP'` coupon. Ada has `'VIP'`, Bob has `'SAVE10'`, and Cat has `NULL` (no coupon entered). Expected result: Bob and Cat." },
+                { stage: T(["FALSE", "FALSE"], q, q, { 0: "is-act" }), note: "Row 1 (Ada): `'VIP' != 'VIP'` is `FALSE`. Ada is on the VIP coupon, so leaving her out is correct. Both operators agree." },
+                { stage: T(["FALSE", "FALSE"], ["TRUE", "TRUE"], q, { 1: "is-act" }), note: "Row 2 (Bob): `'SAVE10' != 'VIP'` is `TRUE`. Bob is kept. Both operators agree again." },
+                { stage: T(["FALSE", "FALSE"], ["TRUE", "TRUE"], ["UNKNOWN", "?"], {}, { "3,2": "is-act", "3,3": "is-act" }), note: "Row 3 (Cat): `NULL != 'VIP'`. `NULL` means the value is missing, so the engine cannot say yes or no. The answer is the third value: **UNKNOWN**." },
+                { stage: T(["FALSE", "FALSE"], ["TRUE", "TRUE"], ["UNKNOWN (dropped)", "?"], { 0: "is-out", 1: "is-done" }, { "3,0": "is-out", "3,1": "is-out", "3,2": "is-out", "3,3": "is-out" }), note: "`WHERE` keeps a row only when the result is `TRUE`. `UNKNOWN` is not `TRUE`, so Cat is dropped without any error. The query returns only Bob: one customer is missing." },
+                { stage: stackHTML(T(["FALSE", "FALSE"], ["TRUE", "TRUE"], ["UNKNOWN (dropped)", "?"], {}, { "3,3": "is-out" }), listHTML("Try NOT (coupon_code = 'VIP')", [{ text: "NULL = 'VIP' -> UNKNOWN", cls: "is-cmp" }, { text: "NOT UNKNOWN -> UNKNOWN", cls: "is-out" }, { text: "Cat is still dropped", cls: "is-out" }])), note: "A common wrong fix: `WHERE NOT (coupon_code = 'VIP')`. `NULL = 'VIP'` is `UNKNOWN`, and `NOT UNKNOWN` is still `UNKNOWN`. Turning the test around does not help." },
+                { stage: T(["FALSE", "FALSE"], ["TRUE", "TRUE"], ["UNKNOWN (dropped)", "TRUE (kept)"], {}, { "3,3": "is-out", "3,4": "is-done" }), note: "The fix is an operator that treats `NULL` as a normal value: `coupon_code IS DISTINCT FROM 'VIP'` (written `IS NOT 'VIP'` in SQLite). For Cat it gives a plain `TRUE`." },
+                { stage: tableHTML(hdr, [["2", "bob@db.io", "'SAVE10'", "TRUE", "TRUE"], ["3", "cat@db.io", "NULL", "dropped by !=", "TRUE"]], { 0: "is-done", 1: "is-done" }, { "2,3": "is-out" }), note: "<b>Conclusion.</b> `=` and `!=` return `UNKNOWN` when one side is `NULL`, and `WHERE` drops `UNKNOWN`. On a column that can be `NULL`, use `IS NULL`, `IS NOT NULL` or `IS DISTINCT FROM`. Now the result is Bob and Cat." },
             ]);
         },
     };
@@ -179,18 +215,38 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "schema") {
             if (opt === "loose") {
+                const S = (p1, p2, cust, ord) => panesHTML([{ title: "App Pod 1", items: [p1] }, { title: "App Pod 2", items: [p2] }, { title: "customers_loose", items: cust, empty: "empty" }, { title: "orders_loose", items: ord, empty: "empty" }]);
+                const c1 = "(1, 'ada@db.io')", c2 = { text: "(2, 'ada@db.io') DUPLICATE", cls: "is-out" }, o1 = { text: "(101, cust=999, cents=-500)", cls: "is-out" };
                 return framesFrom([
-                    { stage: panesHTML([{ title: "App Pod 1 & Pod 2", items: [{ text: "Both SELECT email='ada@db.io' -> 0 rows", cls: "is-act" }] }, { title: "customers_loose", items: [], empty: "empty" }]), note: "Step 1: Two concurrent signup pods check <code>SELECT</code> at the same millisecond and both see <code>0</code> rows." },
-                    { stage: panesHTML([{ title: "customers_loose", items: [{ text: "(1, 'ada@db.io')", cls: "is-cmp" }, { text: "(2, 'ada@db.io') DUPLICATE!", cls: "is-out" }] }, { title: "orders_loose", items: [], empty: "empty" }]), note: "Step 2: Both pods run <code>INSERT</code> and create duplicate accounts for the same email!" },
-                    { stage: panesHTML([{ title: "customers_loose", items: ["(1, 'ada@db.io')", "(2, 'ada@db.io')"] }, { title: "orders_loose", items: [{ text: "(101, cust=999, cents=-500)", cls: "is-out" }] }]), note: "Step 3: Buggy checkout worker inserts non-existent <code>customer_id=999</code> and negative <code>-500</code> total without complaint." },
-                    { stage: rowHTML("Corrupted State", [{ t: "2 duplicate users + 1 orphan negative order committed!", c: "is-out" }]), note: "<b>Conclusion.</b> Application-only validation cannot stop TOCTOU races or buggy batch scripts from corrupting unguarded tables." },
+                    { stage: S("signup ada@db.io", "signup ada@db.io", [], []), note: "Scene: `customers_loose` and `orders_loose` have **no constraints**. Two app pods get a signup for `ada@db.io` in the same millisecond. Each pod checks first, then inserts." },
+                    { stage: S({ text: "SELECT email='ada@db.io' -> 0 rows", cls: "is-act" }, "signup ada@db.io", [], []), note: "Pod 1 asks: is there a customer with `email = 'ada@db.io'`? The answer is `0` rows, so pod 1 decides the email is free." },
+                    { stage: S({ text: "saw 0 rows", cls: "is-cmp" }, { text: "SELECT email='ada@db.io' -> 0 rows", cls: "is-act" }, [], []), note: "Pod 2 asks the same question **before pod 1 has inserted**. It also gets `0` rows. Both pods now believe the email is free." },
+                    { stage: S({ text: "INSERT (1, 'ada@db.io') -> OK", cls: "is-done" }, { text: "saw 0 rows", cls: "is-cmp" }, [{ text: c1, cls: "is-done" }], []), note: "Pod 1 inserts customer `1`. This is fine so far." },
+                    { stage: S("done", { text: "INSERT (2, 'ada@db.io') -> OK", cls: "is-out" }, [c1, c2], []), note: "Pod 2 inserts customer `2` with the same email. Its check is now out of date, and the table has no `UNIQUE` rule to stop it: two accounts for one email." },
+                    { stage: S("done", "done", [c1, c2], [o1]), note: "Next, a bug in the checkout worker runs `INSERT INTO orders_loose VALUES (101, 999, -500)`: customer `999` does not exist and the total is negative. The table accepts it." },
+                    { stage: panesHTML([{ title: "customers_loose", items: [c1, c2] }, { title: "orders_loose", items: [o1] }, { title: "What the app sees later", items: [{ text: "login ada@db.io -> 2 accounts", cls: "is-out" }, { text: "order 101 -> customer not found", cls: "is-out" }, { text: "revenue report: SUM = -500", cls: "is-out" }] }]), note: "The damage shows up later and far from its cause: a login finds `2` accounts, order `101` joins to no customer, and the revenue sum is `-500`." },
+                    { stage: listHTML("Committed state", [{ text: "2 customers, same email", cls: "is-out" }, { text: "1 order without a customer", cls: "is-out" }, { text: "total_cents = -500", cls: "is-out" }]), note: "<b>Conclusion.</b> A `SELECT` check in the application is out of date as soon as another writer acts between the check and the `INSERT`. And a bug in any other program skips the check completely." },
                 ]);
             }
+            const H = ["Statement", "Rule checked", "Outcome"];
+            const R = [
+                ["INSERT customer (1, 'ada@db.io')", "UNIQUE(email): not in the index", "COMMITTED"],
+                ["INSERT customer (2, 'ada@db.io')", "UNIQUE(email): already there", "ABORT: UNIQUE failed"],
+                ["INSERT order (101, cust=999, 1500)", "REFERENCES customers(id): no 999", "ABORT: FK failed"],
+                ["INSERT order (102, cust=1, -500)", "CHECK (total_cents > 0): -500", "ABORT: CHECK failed"],
+                ["INSERT order (101, cust=1, 4900)", "PK + FK + CHECK all pass", "COMMITTED"],
+                ["DELETE customer 1", "ON DELETE RESTRICT: order 101", "ABORT: FK failed"],
+            ];
+            const T = (n, last) => { const m = {}; for (let i = 0; i < n; i++) m[i] = R[i][2] === "COMMITTED" ? "is-done" : "is-out"; m[n - 1] = last || m[n - 1]; return tableHTML(H, R.slice(0, n), m); };
             return framesFrom([
-                { stage: tableHTML(["Attempted SQL", "Constraint Checked", "Outcome"], [["INSERT customer 'ada@db.io'", "UNIQUE(email)", "COMMITTED (id=1)"]], { 0: "is-done" }), note: "Step 1: First signup inserts <code>'ada@db.io'</code> into the unique B+Tree index cleanly." },
-                { stage: tableHTML(["Attempted SQL", "Constraint Checked", "Outcome"], [["INSERT customer 'ada@db.io'", "UNIQUE(email)", "COMMITTED (id=1)"], ["Concurrent INSERT 'ada@db.io'", "UNIQUE(email)", "ABORT: UNIQUE failed"]], { 0: "is-done", 1: "is-act" }), note: "Step 2: Rival pod hitting the same B+Tree leaf key is atomically rejected with <code>UNIQUE constraint failed</code>." },
-                { stage: tableHTML(["Attempted SQL", "Constraint Checked", "Outcome"], [["INSERT order (cust=999, 1500)", "REFERENCES customers(id)", "ABORT: FK failed"], ["INSERT order (cust=1, -500)", "CHECK (total_cents > 0)", "ABORT: CHECK failed"]], { 0: "is-act", 1: "is-act" }), note: "Step 3: Orphan <code>customer_id = 999</code> and negative <code>total_cents = -500</code> abort before touching disk." },
-                { stage: tableHTML(["Attempted SQL", "Constraint Checked", "Outcome"], [["INSERT order (cust=1, 4900)", "PK + FK + CHECK pass", "COMMITTED (order 101)"]], { 0: "is-done" }), note: "<b>Conclusion.</b> Declarative <code>UNIQUE</code>, <code>FOREIGN KEY</code>, and <code>CHECK</code> constraints enforce data integrity across all concurrent writers forever." },
+                { stage: panesHTML([{ title: "customers", items: ["id INTEGER PRIMARY KEY", "email TEXT NOT NULL UNIQUE"] }, { title: "orders", items: ["id INTEGER PRIMARY KEY", "customer_id NOT NULL REFERENCES customers(id) ON DELETE RESTRICT", "total_cents NOT NULL CHECK (total_cents > 0)"] }]), note: "Scene: the same two tables, but now the rules are written in the schema. Both tables are empty. Six statements arrive, and four of them are wrong." },
+                { stage: T(1, "is-act"), note: "First signup: `INSERT INTO customers VALUES (1, 'ada@db.io')`. The engine looks in the unique index on `email`, finds no entry, and commits the row." },
+                { stage: T(2), note: "The second pod inserts `(2, 'ada@db.io')`. The engine finds `'ada@db.io'` already in the unique index and aborts: `UNIQUE constraint failed: customers.email`. The check and the insert are one atomic step, so no race is possible." },
+                { stage: T(3), note: "The buggy worker inserts order `(101, 999, 1500)`. The engine looks up `customers.id = 999`, finds nothing, and aborts: `FOREIGN KEY constraint failed`. No order without a customer can exist." },
+                { stage: T(4), note: "It tries again with a real customer but a wrong amount: `(102, 1, -500)`. Customer `1` exists, but `-500 > 0` is false: `CHECK constraint failed`." },
+                { stage: T(5, "is-act"), note: "A correct order `(101, 1, 4900)`: the id is new, customer `1` exists, and `4900 > 0`. All three rules pass and the row is committed." },
+                { stage: T(6), note: "Edge case: someone deletes customer `1`. Order `101` still points to it, and the key says `ON DELETE RESTRICT`, so the delete is refused. The order cannot lose its customer later either." },
+                { stage: panesHTML([{ title: "customers", items: [{ text: "(1, 'ada@db.io')", cls: "is-done" }] }, { title: "orders", items: [{ text: "(101, cust=1, 4900)", cls: "is-done" }] }, { title: "Rejected", items: [{ text: "duplicate email", cls: "is-out" }, { text: "order for customer 999", cls: "is-out" }, { text: "total -500", cls: "is-out" }, { text: "delete of customer 1", cls: "is-out" }] }]), note: "<b>Conclusion.</b> `UNIQUE`, `FOREIGN KEY` and `CHECK` are tested by the engine inside every write, for every program and every concurrent writer. Two good rows are stored; four bad statements left no trace." },
             ]);
         },
     };
@@ -200,12 +256,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: [["lg-act", "executing step"], ["lg-done", "evaluated (aliases exist)"]],
         build() {
             const pipe = ["1. FROM/JOIN", "2. WHERE", "3. GROUP BY", "4. HAVING", "5. SELECT", "6. ORDER/LIMIT"];
+            const D = "n-done";
+            const H3 = ["region", "status", "cents"];
+            const all = [["EU", "paid", "8000"], ["EU", "paid", "5000"], ["EU", "void", "9000"], ["US", "paid", "4000"]];
+            const paid = [all[0], all[1], all[3]];
             return framesFrom([
-                { stage: stackHTML(pipelineSVG(pipe, { 0: "n-act" }, { 0: "Load 4 rows" }), tableHTML(["region", "status", "cents"], [["EU", "paid", "8000"], ["EU", "paid", "5000"], ["EU", "void", "9000"], ["US", "paid", "4000"]])), note: "Step 1 (<code>FROM</code>): Load base relation <code>invoices</code>. Notice <code>SELECT</code> has NOT run yet!" },
-                { stage: stackHTML(pipelineSVG(pipe, { 0: "n-done", 1: "n-act" }, { 1: "status='paid'" }), tableHTML(["region", "status", "cents"], [["EU", "paid", "8000"], ["EU", "paid", "5000"], ["US", "paid", "4000"]], { 0: "is-done", 1: "is-done", 2: "is-done" })), note: "Step 2 (<code>WHERE status = 'paid'</code>): Drops void row. Alias <code>rev_cents</code> does NOT exist yet, so <code>WHERE rev_cents &gt; 10000</code> is a scope error!" },
-                { stage: stackHTML(pipelineSVG(pipe, { 0: "n-done", 1: "n-done", 2: "n-act", 3: "n-act" }, { 2: "2 buckets", 3: "SUM >= 10000" }), tableHTML(["region", "SUM(cents)"], [["EU", "13000 (Kept >= 10000)"], ["US", "4000 (Dropped by HAVING)"]], { 0: "is-done", 1: "is-act" })), note: "Steps 3–4 (<code>GROUP BY</code> + <code>HAVING</code>): Collapses rows per region and filters aggregated groups." },
-                { stage: stackHTML(pipelineSVG(pipe, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-act" }, { 4: "Bind alias!" }), tableHTML(["region", "rev_cents (Alias Born!)"], [["EU", "13000"]], { 0: "is-act" })), note: "Step 5 (<code>SELECT region, SUM(cents) AS rev_cents</code>): Projects output columns and creates alias <code>rev_cents</code>." },
-                { stage: stackHTML(pipelineSVG(pipe, { 0: "n-done", 1: "n-done", 2: "n-done", 3: "n-done", 4: "n-done", 5: "n-done" }, { 5: "Sort by alias" }), tableHTML(["region", "rev_cents"], [["EU", "13000"]], { 0: "is-done" })), note: "<b>Conclusion.</b> Because <code>ORDER BY</code> runs after <code>SELECT</code>, aliases work in <code>ORDER BY</code> — while filtering computed aliases requires a CTE." },
+                { stage: stackHTML(pipelineSVG(pipe), codeHTML(["SELECT region, SUM(cents) AS rev_cents", "FROM invoices", "WHERE status = 'paid'", "GROUP BY region", "HAVING SUM(cents) >= 10000", "ORDER BY rev_cents DESC", "LIMIT 5;"], { 0: "is-cmp" })), note: "Scene: the query is **written** starting with `SELECT`, where the alias `rev_cents` is defined. The engine does **not** run it in this order. Watch where `SELECT` (line 1) comes in the pipeline." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: "n-act" }, { 0: "Load 4 rows" }), tableHTML(H3, all)), note: "Step 1 (`FROM invoices`): the engine loads the table: `4` rows. `SELECT` has not run, so no output column and no alias exists yet." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: "n-act" }, { 1: "status='paid'" }), tableHTML(H3, all, { 0: "is-done", 1: "is-done", 2: "is-out", 3: "is-done" })), note: "Step 2 (`WHERE status = 'paid'`): each row is tested alone. The `void` row with `9000` is dropped: `3` rows are left." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: "n-out" }, { 1: "rev_cents ???", 4: "alias is made here" }), tableHTML(H3, paid), listHTML("If you write", [{ text: "WHERE rev_cents >= 10000", cls: "is-out" }, { text: "error: column rev_cents does not exist", cls: "is-out" }])), note: "Edge case: `WHERE rev_cents >= 10000` fails. `rev_cents` is made in step 5, three steps **after** `WHERE`. For the same reason `WHERE` cannot use `SUM()`: the groups do not exist yet." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: D, 2: "n-act" }, { 2: "2 groups" }), tableHTML(["region", "rows in the group", "SUM(cents)"], [["EU", "8000, 5000", "13000"], ["US", "4000", "4000"]], { 0: "is-act", 1: "is-act" })), note: "Step 3 (`GROUP BY region`): the `3` rows collapse into `2` groups. `EU`: `8000 + 5000 = 13000`. `US`: `4000`." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: D, 2: D, 3: "n-act" }, { 3: "SUM >= 10000" }), tableHTML(["region", "SUM(cents)", "HAVING SUM(cents) >= 10000"], [["EU", "13000", "TRUE (kept)"], ["US", "4000", "FALSE (dropped)"]], { 0: "is-done", 1: "is-out" })), note: "Step 4 (`HAVING SUM(cents) >= 10000`): this filter runs on whole groups, after the sums exist. `EU` with `13000` stays, `US` with `4000` goes." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: D, 2: D, 3: D, 4: "n-act" }, { 4: "alias created" }), tableHTML(["region", "rev_cents (new name)"], [["EU", "13000"]], { 0: "is-act" })), note: "Step 5 (`SELECT region, SUM(cents) AS rev_cents`): only now are the output columns built, and the name `rev_cents` exists from here on." },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: D, 2: D, 3: D, 4: D, 5: "n-act" }, { 5: "sort by rev_cents" }), tableHTML(["region", "rev_cents"], [["EU", "13000"]], { 0: "is-act" }), rowHTML("ORDER BY rev_cents DESC", [{ t: "alias is visible: OK", c: "is-done" }])), note: "Step 7 (`ORDER BY rev_cents DESC`): sorting runs after `SELECT`, so the alias can be used here. (Step 6, `DISTINCT`, is not in this query.)" },
+                { stage: stackHTML(pipelineSVG(pipe, { 0: D, 1: D, 2: D, 3: D, 4: D, 5: D }, { 5: "LIMIT 5: 1 row out" }), tableHTML(["region", "rev_cents"], [["EU", "13000"]], { 0: "is-done" })), note: "<b>Conclusion.</b> Step 8 (`LIMIT 5`) cuts the sorted rows: here only `1` row exists. Run order: `FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY -> LIMIT`. An alias works in `ORDER BY`; to filter on it, put the query in a CTE and filter outside." },
             ]);
         },
     };
@@ -219,18 +283,31 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "upsert") {
             if (opt === "naive") {
+                const S = (a, b, inv) => panesHTML([{ title: "Scanner A (+12)", items: [a] }, { title: "Scanner B (+4)", items: [b] }, { title: "inventory", items: inv }]);
+                const base = "SSD-1TB: 10", none = { text: "NVME-2TB: no row", cls: "is-ghost" }, twelve = { text: "NVME-2TB: 12", cls: "is-done" };
                 return framesFrom([
-                    { stage: panesHTML([{ title: "Scanner A (+12)", items: ["Ready"] }, { title: "Scanner B (+4)", items: ["Ready"] }, { title: "inventory", items: [], empty: "NVME-2TB absent" }]), note: "Step 1: Two scanners scan brand-new SKU <code>NVME-2TB</code> simultaneously." },
-                    { stage: panesHTML([{ title: "Scanner A", items: [{ text: "RTT 1: SELECT -> None", cls: "is-act" }] }, { title: "Scanner B", items: [{ text: "RTT 1: SELECT -> None", cls: "is-act" }] }]), note: "Step 2: Both issue <code>SELECT qty WHERE sku = 'NVME-2TB'</code> and both receive <code>None</code>." },
-                    { stage: panesHTML([{ title: "Scanner A", items: [{ text: "RTT 2: INSERT 12 -> OK", cls: "is-done" }] }, { title: "Scanner B", items: [{ text: "Preparing INSERT 4...", cls: "is-cmp" }] }]), note: "Step 3: Scanner A's <code>INSERT</code> arrives slightly earlier and commits <code>qty = 12</code>." },
-                    { stage: panesHTML([{ title: "Scanner B", items: [{ text: "RTT 2: INSERT 4 -> IntegrityError: UNIQUE failed!", cls: "is-out" }] }]), note: "<b>Conclusion.</b> Two-step check-then-act pays 2 network round-trips and crashes on concurrent first-inserts." },
+                    { stage: S("scanned NVME-2TB", "scanned NVME-2TB", [base, none]), note: "Scene: two scanners register the new SKU `NVME-2TB` at the same moment: A counted `12` pieces, B counted `4`. The table has no row for it yet. The correct end value is `12 + 4 = 16`." },
+                    { stage: S({ text: "Trip 1: SELECT qty -> None", cls: "is-act" }, "scanned NVME-2TB", [base, none]), note: "Scanner A, round trip 1: `SELECT qty FROM inventory WHERE sku = 'NVME-2TB'` returns `None`." },
+                    { stage: S({ text: "got None", cls: "is-cmp" }, { text: "Trip 1: SELECT qty -> None", cls: "is-act" }, [base, none]), note: "Scanner B, round trip 1: the same `SELECT`, **before A has inserted**. It also returns `None`." },
+                    { stage: S({ text: "None -> plan: INSERT 12", cls: "is-cmp" }, { text: "None -> plan: INSERT 4", cls: "is-cmp" }, [base, none]), note: "Both programs take the same branch of their `if row is None`: insert a new row. Each decision is based on an answer that is about to become wrong." },
+                    { stage: S({ text: "Trip 2: INSERT 12 -> OK", cls: "is-done" }, { text: "plan: INSERT 4", cls: "is-cmp" }, [base, twelve]), note: "Scanner A, round trip 2: `INSERT INTO inventory VALUES ('NVME-2TB', 12)` arrives first and commits. The row now exists with `qty = 12`." },
+                    { stage: S("done", { text: "Trip 2: INSERT 4 -> IntegrityError", cls: "is-out" }, [base, twelve]), note: "Scanner B, round trip 2: its `INSERT` of the same primary key fails with `UNIQUE constraint failed: inventory.sku`. B wanted an `UPDATE`, but it chose the branch before the row existed." },
+                    { stage: S("done", { text: "+4 was not counted", cls: "is-out" }, [base, { text: "NVME-2TB: 12 (should be 16)", cls: "is-out" }]), note: "The stock says `12`, not `16`. To repair it the program must catch the error and send a third statement, an `UPDATE`, and that one needs retry code as well." },
+                    { stage: listHTML("Check-then-act", [{ text: "2 round trips per scan", cls: "is-cmp" }, { text: "race between SELECT and INSERT", cls: "is-out" }, { text: "B fails, +4 lost", cls: "is-out" }]), note: "<b>Conclusion.</b> `SELECT`, then decide in the application, then write: between the two trips another writer can change the answer. It costs `2` round trips and still fails on the first insert of a new key." },
                 ]);
             }
+            const H = ["sku (PK)", "qty"];
+            const sql = (q) => codeHTML([`INSERT INTO inventory (sku, qty) VALUES ('NVME-2TB', ${q})`, "ON CONFLICT(sku) DO UPDATE SET qty = inventory.qty + excluded.qty", "RETURNING sku, qty;"], {});
+            const sqlM = (q, m) => codeHTML([`INSERT INTO inventory (sku, qty) VALUES ('NVME-2TB', ${q})`, "ON CONFLICT(sku) DO UPDATE SET qty = inventory.qty + excluded.qty", "RETURNING sku, qty;"], m);
             return framesFrom([
-                { stage: tableHTML(["sku (PK)", "qty"], [["SSD-1TB", "10"]]), note: "Step 1: Initial table holds <code>('SSD-1TB', 10)</code>." },
-                { stage: stackHTML(rowHTML("Scanner A", [{ t: "INSERT ('NVME-2TB', 12) ON CONFLICT DO UPDATE RETURNING *", c: "is-act" }]), tableHTML(["sku (PK)", "qty"], [["SSD-1TB", "10"], ["NVME-2TB", "12"]], { 1: "is-done" })), note: "Step 2: Key <code>'NVME-2TB'</code> is absent -> inserts <code>12</code> and returns <code>('NVME-2TB', 12)</code> in 1 round-trip." },
-                { stage: stackHTML(rowHTML("Scanner B", [{ t: "INSERT ('NVME-2TB', 4) ON CONFLICT SET qty = qty + excluded.qty", c: "is-act" }]), tableHTML(["sku (PK)", "qty"], [["SSD-1TB", "10"], ["NVME-2TB", "16"]], { 1: "is-act" })), note: "Step 3: Scanner B hits the existing key in the B+Tree and atomically transitions to the <code>DO UPDATE</code> branch (<code>12 + 4 = 16</code>)." },
-                { stage: rowHTML("Returned Stream", [{ t: "A -> ('NVME-2TB', 12)", c: "is-done" }, { t: "B -> ('NVME-2TB', 16)", c: "is-done" }]), note: "<b>Conclusion.</b> <code>ON CONFLICT DO UPDATE RETURNING</code> resolves insert/update conflicts atomically in 1 statement." },
+                { stage: stackHTML(tableHTML(H, [["SSD-1TB", "10"]]), rowHTML("Waiting", [{ t: "Scanner A: +12 NVME-2TB" }, { t: "Scanner B: +4 NVME-2TB" }])), note: "Scene: the table holds only `('SSD-1TB', 10)`. Scanner A has `+12` and scanner B has `+4` for the new SKU `NVME-2TB`. Expected end value: `16`." },
+                { stage: stackHTML(rowHTML("Scanner A sends", sql(12)), tableHTML(H, [["SSD-1TB", "10"]])), note: "Scanner A sends **one** statement. It says what to do in both cases: insert the row, or, if the key is already there, add to it. The engine makes the choice, not the application." },
+                { stage: stackHTML(rowHTML("Scanner A", sqlM(12, { 0: "is-act" })), tableHTML(H, [["SSD-1TB", "10"], ["NVME-2TB", "12"]], { 1: "is-act" })), note: "The engine looks up `'NVME-2TB'` in the primary-key index: not there. No conflict, so the `INSERT` part runs: `qty = 12`." },
+                { stage: stackHTML(rowHTML("Scanner A", sqlM(12, { 0: "is-done", 2: "is-act" })), tableHTML(H, [["SSD-1TB", "10"], ["NVME-2TB", "12"]], { 1: "is-done" }), rowHTML("Returned to A", [{ t: "('NVME-2TB', 12)", c: "is-done" }])), note: "`RETURNING sku, qty` sends the stored row back in the same round trip: A gets `('NVME-2TB', 12)` without a second query." },
+                { stage: stackHTML(rowHTML("Scanner B", sqlM(4, { 0: "is-out" })), tableHTML(H, [["SSD-1TB", "10"], ["NVME-2TB", "12"]], { 1: "is-cmp" })), note: "Scanner B's statement arrives with `4`. The index lookup finds `'NVME-2TB'` already present: a **conflict** on `sku`. There is no error; the engine switches to the other branch." },
+                { stage: stackHTML(rowHTML("Scanner B", sqlM(4, { 1: "is-act" })), tableHTML(H, [["SSD-1TB", "10"], ["NVME-2TB", "16"]], { 1: "is-act" })), note: "`DO UPDATE SET qty = inventory.qty + excluded.qty`: `inventory.qty` is the stored `12`, `excluded.qty` is the `4` that could not be inserted. `12 + 4 = 16`." },
+                { stage: stackHTML(rowHTML("Scanner B", sqlM(4, { 1: "is-done", 2: "is-act" })), tableHTML(H, [["SSD-1TB", "10"], ["NVME-2TB", "16"]], { 1: "is-done" }), rowHTML("Returned to B", [{ t: "('NVME-2TB', 16)", c: "is-done" }])), note: "`RETURNING` gives B the new total `('NVME-2TB', 16)`. B also needed exactly one round trip." },
+                { stage: stackHTML(tableHTML(H, [["SSD-1TB", "10"], ["NVME-2TB", "16"]], { 1: "is-done" }), rowHTML("Returned", [{ t: "A -> ('NVME-2TB', 12)", c: "is-done" }, { t: "B -> ('NVME-2TB', 16)", c: "is-done" }]), rowHTML("If B had been first", [{ t: "B inserts 4, A updates to 4 + 12 = 16", c: "is-cmp" }])), note: "<b>Conclusion.</b> `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` checks and writes in one atomic statement. Whichever scanner arrives first, the end value is `16`, with `1` round trip each and no retry code." },
             ]);
         },
     };
@@ -243,19 +320,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "where", label: "Buggy: Date Filter in WHERE (Destroys Outer Join!)" },
         ],
         build(opt = "on") {
+            const tables = panesHTML([{ title: "users (left)", items: ["1: Ada", "2: Bob", "3: Cleo"] }, { title: "purchases (right)", items: ["10: user_id=1, 2026-03-01", "11: user_id=1, 2026-04-05"] }]);
             if (opt === "where") {
+                const H = ["u.name", "p.id", "p.created_date", "WHERE p.created_date >= '2026-04-01'"];
+                const J = (w, rows, cm = {}) => tableHTML(H, [["Ada", "10", "2026-03-01", w[0]], ["Ada", "11", "2026-04-05", w[1]], ["Bob", "NULL", "NULL", w[2]], ["Cleo", "NULL", "NULL", w[3]]], rows, cm);
                 return framesFrom([
-                    { stage: panesHTML([{ title: "users", items: ["1: Ada", "2: Bob", "3: Cleo"] }, { title: "purchases", items: ["10: uid=1, 2026-03-01", "11: uid=1, 2026-04-05"] }]), note: "Step 1: Base tables loaded; Bob and Cleo have zero purchases." },
-                    { stage: tableHTML(["u.name", "p.id", "p.created_date"], [["Ada", "10", "2026-03-01"], ["Ada", "11", "2026-04-05"], ["Bob", "NULL", "NULL"], ["Cleo", "NULL", "NULL"]], { 2: "is-cmp", 3: "is-cmp" }), note: "Step 2: <code>LEFT JOIN ON p.user_id = u.id</code> pads zero-order users Bob and Cleo with <code>NULL</code>." },
-                    { stage: tableHTML(["u.name", "p.created_date", "WHERE p.created_date >= '2026-04-01'"], [["Ada", "2026-03-01", "FALSE (dropped)"], ["Ada", "2026-04-05", "TRUE (kept)"], ["Bob", "NULL", "UNKNOWN (DROPPED!)"], ["Cleo", "NULL", "UNKNOWN (DROPPED!)"]], { 1: "is-done", 2: "is-act", 3: "is-act" }), note: "Step 3: Outer <code>WHERE p.created_date &gt;= '2026-04-01'</code> evaluates <code>NULL &gt;= ...</code> as <code>UNKNOWN</code> and discards Bob and Cleo!" },
-                    { stage: tableHTML(["u.name", "COUNT(p.id)"], [["Ada", "1"]], { 0: "is-act" }), note: "<b>Conclusion.</b> Filtering a right-table column in <code>WHERE</code> silently converts your <code>LEFT JOIN</code> into an <code>INNER JOIN</code>." },
+                    { stage: tables, note: "Scene: the report must show the April order count of **all 3** users, also `0` for Bob and Cleo, who never bought anything. Ada has one order in March and one in April." },
+                    { stage: stackHTML(rowHTML("Query", [{ t: "LEFT JOIN purchases p ON p.user_id = u.id", c: "is-act" }, { t: "WHERE p.created_date >= '2026-04-01'", c: "is-cmp" }]), tableHTML(["u.name", "p.id", "p.created_date"], [["Ada", "10", "2026-03-01"], ["Ada", "11", "2026-04-05"]], { 0: "is-act", 1: "is-act" })), note: "The join runs first, with only `p.user_id = u.id` in `ON`. Ada matches purchases `10` and `11`: `2` joined rows." },
+                    { stage: tableHTML(["u.name", "p.id", "p.created_date"], [["Ada", "10", "2026-03-01"], ["Ada", "11", "2026-04-05"], ["Bob", "NULL", "NULL"], ["Cleo", "NULL", "NULL"]], { 2: "is-cmp", 3: "is-cmp" }), note: "Bob and Cleo have no match. The `LEFT JOIN` still emits one row for each of them and fills the purchase columns with `NULL`. At this point the outer join has done its job: `4` rows, all users present." },
+                    { stage: J(["FALSE (dropped)", "?", "?", "?"], { 0: "is-out" }), note: "Now `WHERE` runs on the joined rows. Row 1: `'2026-03-01' >= '2026-04-01'` is `FALSE`. The March order is dropped, which is what we wanted." },
+                    { stage: J(["FALSE (dropped)", "TRUE (kept)", "?", "?"], { 0: "is-out", 1: "is-done" }), note: "Row 2: `'2026-04-05' >= '2026-04-01'` is `TRUE`. Ada's April order is kept." },
+                    { stage: J(["FALSE (dropped)", "TRUE (kept)", "UNKNOWN (dropped!)", "UNKNOWN (dropped!)"], { 0: "is-out", 1: "is-done", 2: "is-out", 3: "is-out" }), note: "Rows 3 and 4: `p.created_date` is `NULL` here, and `NULL >= '2026-04-01'` is `UNKNOWN`. `WHERE` keeps only `TRUE`, so the padded rows of Bob and Cleo are thrown away." },
+                    { stage: stackHTML(tableHTML(["u.name", "COUNT(p.id)"], [["Ada", "1"]], { 0: "is-act" }), listHTML("Missing from the report", [{ text: "Bob: expected 0", cls: "is-out" }, { text: "Cleo: expected 0", cls: "is-out" }])), note: "After `GROUP BY` only Ada is left with `1`. The report should have `3` lines; Bob and Cleo with `0` are missing, and there is no error message." },
+                    { stage: listHTML("Result", [{ text: "LEFT JOIN + WHERE on the right table", cls: "is-cmp" }, { text: "= INNER JOIN", cls: "is-out" }]), note: "<b>Conclusion.</b> A `WHERE` condition on a right-table column removes every `NULL`-padded row, so the `LEFT JOIN` behaves like an `INNER JOIN`. A filter that must not remove left rows belongs in `ON`." },
                 ]);
             }
+            const H = ["u.name", "purchase tested", "ON: same user AND date >= 04-01", "joined row"];
+            const rows = [["Ada", "10 (2026-03-01)", "FALSE: date too early", "-"], ["Ada", "11 (2026-04-05)", "TRUE", "Ada | 11"], ["Bob", "no purchase of Bob", "no match at all", "Bob | NULL"], ["Cleo", "no purchase of Cleo", "no match at all", "Cleo | NULL"]];
+            const T = (n, marks) => tableHTML(H, rows.slice(0, n), marks);
             return framesFrom([
-                { stage: panesHTML([{ title: "users (Left)", items: ["1: Ada", "2: Bob", "3: Cleo"] }, { title: "purchases (Right)", items: ["10: uid=1, 2026-03-01", "11: uid=1, 2026-04-05"] }]), note: "Step 1: Report April order counts for ALL 3 users (including <code>0</code> for Bob and Cleo)." },
-                { stage: rowHTML("Join Condition", [{ t: "LEFT JOIN purchases p ON p.user_id = u.id AND p.created_date >= '2026-04-01'", c: "is-act" }]), note: "Step 2: Placing the date filter inside <code>ON</code> scopes it strictly to right-row matching." },
-                { stage: tableHTML(["u.name", "ON Match", "p.id"], [["Ada", "Matches purchase #11", "11"], ["Bob", "0 matches -> NULL-padded", "NULL"], ["Cleo", "0 matches -> NULL-padded", "NULL"]], { 0: "is-done", 1: "is-cmp", 2: "is-cmp" }), note: "Step 3: March order #10 is ignored while Bob and Cleo still emit 1 NULL-padded outer row each!" },
-                { stage: tableHTML(["u.name", "COUNT(p.id) AS april_orders"], [["Ada", "1"], ["Bob", "0"], ["Cleo", "0"]], { 0: "is-done", 1: "is-done", 2: "is-done" }), note: "<b>Conclusion.</b> Putting optional right-side predicates in <code>ON</code> and counting <code>COUNT(p.id)</code> preserves every left entity cleanly." },
+                { stage: tables, note: "Scene: the report must show the April order count of **all 3** users, also `0` for Bob and Cleo, who never bought anything. Ada has one order in March and one in April." },
+                { stage: stackHTML(tables, rowHTML("Join condition", [{ t: "LEFT JOIN purchases p ON p.user_id = u.id AND p.created_date >= '2026-04-01'", c: "is-act" }])), note: "The date filter goes **inside `ON`**. There it only decides which purchases count as a match. It cannot remove a user." },
+                { stage: T(1, { 0: "is-out" }), note: "Left row Ada, purchase `10`: the user matches, but `'2026-03-01' >= '2026-04-01'` is `FALSE`. The whole `ON` is `FALSE`: purchase `10` is not a match." },
+                { stage: T(2, { 0: "is-out", 1: "is-done" }), note: "Left row Ada, purchase `11`: the user matches and `'2026-04-05' >= '2026-04-01'` is `TRUE`. One joined row: `Ada | 11`." },
+                { stage: T(3, { 0: "is-out", 1: "is-done", 2: "is-cmp" }), note: "Left row Bob: no purchase satisfies `ON`. A `LEFT JOIN` never drops a left row, so it emits Bob once, with `NULL` in the purchase columns." },
+                { stage: T(4, { 0: "is-out", 1: "is-done", 2: "is-cmp", 3: "is-cmp" }), note: "Left row Cleo: the same. No match, one `NULL`-padded row. No `WHERE` runs afterwards, so nothing removes these rows." },
+                { stage: tableHTML(["u.name", "p.id"], [["Ada", "11"], ["Bob", "NULL"], ["Cleo", "NULL"]], { 0: "is-done", 1: "is-cmp", 2: "is-cmp" }), note: "The join result has `3` rows, one per user. Now `GROUP BY u.name` counts them. Important: count `p.id`, not `*`." },
+                { stage: tableHTML(["u.name", "COUNT(p.id) AS april_orders", "COUNT(*) would say"], [["Ada", "1", "1"], ["Bob", "0", "1 (wrong)"], ["Cleo", "0", "1 (wrong)"]], { 0: "is-done", 1: "is-done", 2: "is-done" }, { "2,2": "is-out", "3,2": "is-out" }), note: "<b>Conclusion.</b> `COUNT(p.id)` skips `NULL`, so Bob and Cleo get `0`, while `COUNT(*)` would count their padded row as `1`. Filter on the right table in `ON`, and count a right-table column: every left row stays." },
             ]);
         },
     };
@@ -268,20 +359,36 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { value: "not-in", label: "Baseline: WHERE id NOT IN (1, NULL) -> Empty Set!" },
         ],
         build(opt = "not-exists") {
+            const users = { title: "users", items: ["1: Ada", "2: Bob", "3: Cleo"] };
             if (opt === "not-in") {
+                const H = ["User", "id != 1", "id != NULL", "AND of both", "WHERE"];
+                const R = [["1: Ada", "FALSE", "UNKNOWN", "FALSE", "dropped (correct)"], ["2: Bob", "TRUE", "UNKNOWN", "UNKNOWN", "dropped (bug)"], ["3: Cleo", "TRUE", "UNKNOWN", "UNKNOWN", "dropped (bug)"]];
+                const T = (n, m) => tableHTML(H, R.slice(0, n), m);
                 return framesFrom([
-                    { stage: panesHTML([{ title: "users", items: ["1: Ada", "2: Bob", "3: Cleo"] }, { title: "purchases.user_id", items: ["1 (Ada)", { text: "NULL (guest checkout!)", cls: "is-out" }] }]), note: "Step 1: Subquery <code>SELECT user_id FROM purchases</code> returns <code>[1, NULL]</code>." },
-                    { stage: rowHTML("Ada Check", [{ t: "1 NOT IN (1, NULL) -> (1 != 1) AND (1 != NULL) -> FALSE", c: "is-out" }]), note: "Step 2: Ada has an order, so <code>1 != 1</code> short-circuits to <code>FALSE</code>." },
-                    { stage: tableHTML(["User", "Expanded NOT IN Formula", "3VL Result"], [["2: Bob", "(2 != 1) AND (2 != NULL)", "TRUE AND UNKNOWN = UNKNOWN!"], ["3: Cleo", "(3 != 1) AND (3 != NULL)", "TRUE AND UNKNOWN = UNKNOWN!"]], { 0: "is-act", 1: "is-act" }), note: "Step 3: For Bob and Cleo, <code>TRUE AND UNKNOWN</code> simplifies to <b>UNKNOWN</b>, which <code>WHERE</code> drops!" },
-                    { stage: panesHTML([{ title: "Query Output", items: [], empty: "0 ROWS RETURNED! (Silent bug!)" }]), note: "<b>Conclusion.</b> A single <code>NULL</code> inside a <code>NOT IN</code> subquery causes the entire query to return zero rows." },
+                    { stage: panesHTML([users, { title: "purchases (id, user_id)", items: ["10: user_id = 1", { text: "12: user_id = NULL (guest checkout)", cls: "is-cmp" }] }]), note: "Scene: find the users who never bought anything. Only Ada (`1`) has a purchase, so the answer should be Bob and Cleo. One purchase is a guest checkout with `user_id = NULL`." },
+                    { stage: stackHTML(rowHTML("Query", [{ t: "WHERE id NOT IN (SELECT user_id FROM purchases)", c: "is-act" }]), listHTML("Subquery result", [{ text: "1", cls: "is-done" }, { text: "NULL", cls: "is-out" }])), note: "The subquery runs once and returns the list `(1, NULL)`. The `NULL` from the guest checkout is now inside the list." },
+                    { stage: listHTML("id NOT IN (1, NULL) means", [{ text: "id != 1", cls: "is-cmp" }, { text: "AND", cls: "" }, { text: "id != NULL", cls: "is-out" }]), note: "By the SQL standard, `id NOT IN (1, NULL)` is the same as `id != 1 AND id != NULL`. The second part compares with `NULL`, so it is `UNKNOWN` for **every** id." },
+                    { stage: T(1, { 0: "is-act" }), note: "Ada (`id = 1`): `1 != 1` is `FALSE`. `FALSE AND UNKNOWN` is `FALSE`. Ada is dropped, and that is correct: she has a purchase." },
+                    { stage: T(2, { 0: "is-out", 1: "is-act" }), note: "Bob (`id = 2`): `2 != 1` is `TRUE`, but `2 != NULL` is `UNKNOWN`. `TRUE AND UNKNOWN` is `UNKNOWN`: the engine cannot be sure that Bob is not the unknown buyer." },
+                    { stage: T(3, { 0: "is-out", 1: "is-out", 2: "is-act" }), note: "Cleo (`id = 3`): the same: `TRUE AND UNKNOWN = UNKNOWN`. No id can ever get a `TRUE` out of this list." },
+                    { stage: stackHTML(T(3, { 0: "is-out", 1: "is-out", 2: "is-out" }), panesHTML([{ title: "Query output", items: [], empty: "0 rows (no error, no warning)" }])), note: "`WHERE` keeps only `TRUE`. Nobody has `TRUE`, so the query returns `0` rows. It looks as if every user had bought something." },
+                    { stage: listHTML("NOT IN (subquery)", [{ text: "expected: Bob, Cleo", cls: "is-done" }, { text: "got: 0 rows", cls: "is-out" }, { text: "cause: one NULL in purchases.user_id", cls: "is-out" }]), note: "<b>Conclusion.</b> One `NULL` in the subquery makes `NOT IN` return nothing at all. The query worked until the first guest checkout was stored. Do not use `NOT IN` with a subquery on a column that can be `NULL`." },
                 ]);
             }
+            const idx = (a, b) => ({ title: "purchases, index on user_id", items: [a, b] });
+            const H = ["User", "Probe: p.user_id = u.id", "EXISTS", "NOT EXISTS"];
+            const R = [["1: Ada", "finds purchase 10, stops", "TRUE", "FALSE (dropped)"], ["2: Bob", "0 rows", "FALSE", "TRUE (kept)"], ["3: Cleo", "0 rows", "FALSE", "TRUE (kept)"]];
+            const T = (n, m) => tableHTML(H, R.slice(0, n), m);
             return framesFrom([
-                { stage: panesHTML([{ title: "users", items: ["1: Ada", "2: Bob", "3: Cleo"] }, { title: "purchases idx(user_id)", items: ["user_id = 1", "user_id = NULL"] }]), note: "Step 1: <code>NOT EXISTS (SELECT 1 FROM purchases p WHERE p.user_id = u.id)</code> probes the index per user." },
-                { stage: rowHTML("Probe u.id = 1 (Ada)", [{ t: "Index finds user_id=1 on 1st hop -> EXISTS=TRUE -> NOT EXISTS=FALSE", c: "is-cmp" }]), note: "Step 2: Ada short-circuits immediately on her first matching purchase." },
-                { stage: tableHTML(["User", "Index Probe p.user_id = u.id", "NOT EXISTS"], [["2: Bob", "0 rows (NULL never matches = 2)", "TRUE (kept!)"], ["3: Cleo", "0 rows (NULL never matches = 3)", "TRUE (kept!)"]], { 0: "is-done", 1: "is-done" }), note: "Step 3: Unrelated <code>NULL</code> rows never satisfy <code>p.user_id = u.id</code>, so <code>EXISTS</code> returns crisp boolean <code>FALSE</code>!" },
-                { stage: rowHTML("Returned Zero-Order Users", [{ t: "Bob", c: "is-done" }, { t: "Cleo", c: "is-done" }]), note: "<b>Conclusion.</b> <code>NOT EXISTS</code> is 100% immune to <code>NULL</code> values and short-circuits on the first index hit." },
-            ]);
+                { stage: panesHTML([users, idx("user_id = 1 (purchase 10)", { text: "user_id = NULL (purchase 12)", cls: "is-cmp" })]), note: "Scene: the same data. Find the users who never bought anything; the answer should be Bob and Cleo. The guest checkout with `user_id = NULL` is still in the table." },
+                { stage: rowHTML("Query", [{ t: "WHERE NOT EXISTS (SELECT 1 FROM purchases p WHERE p.user_id = u.id)", c: "is-act" }]), note: "`NOT EXISTS` does not build a list. For each user it asks one yes/no question: is there **at least one** purchase row with `p.user_id = u.id`?" },
+                { stage: stackHTML(panesHTML([{ title: "users", items: [{ text: "1: Ada", cls: "is-act" }, "2: Bob", "3: Cleo"] }, idx({ text: "user_id = 1 (purchase 10): match", cls: "is-act" }, "user_id = NULL (purchase 12)")]), T(1, { 0: "is-out" })), note: "Ada (`id = 1`): the index probe finds purchase `10` at once and stops looking. `EXISTS` is `TRUE`, so `NOT EXISTS` is `FALSE`: Ada is dropped, correctly." },
+                { stage: stackHTML(panesHTML([{ title: "users", items: ["1: Ada", { text: "2: Bob", cls: "is-act" }, "3: Cleo"] }, idx("user_id = 1: 1 = 2 is FALSE", { text: "user_id = NULL: NULL = 2 is UNKNOWN", cls: "is-cmp" })]), T(1, { 0: "is-out" })), note: "Bob (`id = 2`): the probe looks for `p.user_id = 2`. Row `1` does not match. For the guest row, `NULL = 2` is `UNKNOWN`, so this row is simply **not selected**. The subquery returns `0` rows." },
+                { stage: T(2, { 0: "is-out", 1: "is-done" }), note: "`EXISTS` only asks whether the subquery returned a row. `0` rows means a plain `FALSE`; there is no `UNKNOWN` here. `NOT EXISTS` is `TRUE`: Bob is kept." },
+                { stage: T(3, { 0: "is-out", 1: "is-done", 2: "is-act" }), note: "Cleo (`id = 3`): the same. The probe for `p.user_id = 3` returns `0` rows, `EXISTS` is `FALSE`, `NOT EXISTS` is `TRUE`: Cleo is kept." },
+                { stage: stackHTML(T(3, { 0: "is-out", 1: "is-done", 2: "is-done" }), rowHTML("Query output", [{ t: "Bob", c: "is-done" }, { t: "Cleo", c: "is-done" }])), note: "The query returns Bob and Cleo. The `NULL` row could not hurt, because it never matched any user." },
+                { stage: panesHTML([{ title: "NOT IN (1, NULL)", items: [{ text: "0 rows", cls: "is-out" }] }, { title: "NOT EXISTS", items: [{ text: "Bob", cls: "is-done" }, { text: "Cleo", cls: "is-done" }] }]), note: "<b>Conclusion.</b> `NOT EXISTS` works with \"a row was found\" or \"no row was found\", so a `NULL` in the data cannot turn the answer into `UNKNOWN`. With an index on `user_id` each probe also stops at the first match." },
+                ]);
         },
     };
 
@@ -289,11 +396,21 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "GROUP BY Row Collapse vs Window OVER (PARTITION BY dept)",
         legend: [["lg-act", "partition peer window"], ["lg-done", "detail row preserved"]],
         build() {
+            const E = [["Ada", "Core", "190"], ["Bob", "Core", "175"], ["Cleo", "Core", "175"], ["Dan", "Core", "140"], ["Eve", "Infra", "185"], ["Finn", "Infra", "160"]];
+            const H = ["name", "dept", "salary", "dept_avg", "vs_dept_avg", "DENSE_RANK"];
+            const avg = ["170.0", "170.0", "170.0", "170.0", "172.5", "172.5"], diff = ["+20.0", "+5.0", "+5.0", "-30.0", "+12.5", "-12.5"], rank = ["1", "2", "2", "3", "1", "2"];
+            /* a, d, r = how many rows already have dept_avg / vs_dept_avg / DENSE_RANK */
+            const T = (a, d, r, marks, cm = {}) => tableHTML(H, E.map((e, i) => [...e, i < a ? avg[i] : "", i < d ? diff[i] : "", i < r ? rank[i] : ""]), marks, cm);
+            const core = { 0: "is-act", 1: "is-act", 2: "is-act", 3: "is-act" };
             return framesFrom([
-                { stage: tableHTML(["name", "dept", "salary"], [["Ada", "Core", "190"], ["Bob", "Core", "175"], ["Cleo", "Core", "175"], ["Dan", "Core", "140"], ["Eve", "Infra", "185"], ["Finn", "Infra", "160"]]), note: "Input: 6 employees across two departments (<code>Core</code> avg = <code>170.0</code>, <code>Infra</code> avg = <code>172.5</code>)." },
-                { stage: panesHTML([{ title: "GROUP BY dept (Collapses to 2 rows)", items: ["Core | avg=170.0 (individual names lost!)", "Infra | avg=172.5"] }, { title: "OVER (PARTITION BY dept)", items: [{ text: "Keeps all 6 employee rows!", cls: "is-done" }] }]), note: "<code>GROUP BY</code> destroys individual rows; a Window Function computes peer aggregates alongside every detail row." },
-                { stage: tableHTML(["name", "dept", "salary", "DENSE_RANK", "vs_dept_avg"], [["Ada", "Core", "190", "1", "+20.0"], ["Bob", "Core", "175", "2", "+5.0"], ["Cleo", "Core", "175", "2", "+5.0"], ["Dan", "Core", "140", "3", "-30.0"]], { 0: "is-act", 1: "is-act", 2: "is-act", 3: "is-act" }), note: "Partition 1 (<code>Core</code>): <code>DENSE_RANK</code> gives tied <code>175</code> peers rank <code>2</code> (next is <code>3</code>) and subtracts <code>170.0</code> in one pass." },
-                { stage: tableHTML(["name", "dept", "salary", "DENSE_RANK", "vs_dept_avg"], [["Ada", "Core", "190", "1", "+20.0"], ["Bob", "Core", "175", "2", "+5.0"], ["Cleo", "Core", "175", "2", "+5.0"], ["Dan", "Core", "140", "3", "-30.0"], ["Eve", "Infra", "185", "1", "+12.5"], ["Finn", "Infra", "160", "2", "-12.5"]], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" }), note: "<b>Conclusion.</b> Window functions eliminate expensive self-joins when ranking or comparing rows against partition peers." },
+                { stage: tableHTML(["name", "dept", "salary"], E), note: "Scene: `6` employees in two departments. We want, for **each person**: how far the salary is from the department average, and the rank inside the department." },
+                { stage: stackHTML(rowHTML("Query", [{ t: "SELECT dept, AVG(salary) ... GROUP BY dept", c: "is-act" }]), tableHTML(["dept", "AVG(salary)"], [["Core", "170.0"], ["Infra", "172.5"]], { 0: "is-cmp", 1: "is-cmp" })), note: "First try, `GROUP BY dept`: the `6` rows collapse into `2` rows, `Core = 170.0` and `Infra = 172.5`. The names and single salaries are gone, so no person can be compared with the average." },
+                { stage: stackHTML(rowHTML("Query", [{ t: "AVG(salary) OVER (PARTITION BY dept)", c: "is-act" }]), T(0, 0, 0, core)), note: "A window function instead: `PARTITION BY dept` also makes one bucket per department, but **all rows stay**. The first partition is the `4` rows of `Core`." },
+                { stage: T(4, 0, 0, core, { "1,3": "is-done", "2,3": "is-done", "3,3": "is-done", "4,3": "is-done" }), note: "The average of the partition is computed once: `(190 + 175 + 175 + 140) / 4 = 170.0`. This value is written beside **each** of the 4 rows." },
+                { stage: T(4, 4, 0, core, { "1,4": "is-done", "2,4": "is-done", "3,4": "is-done", "4,4": "is-done" }), note: "Now every row can use its own salary and the group value together: `salary - 170.0` gives `+20.0`, `+5.0`, `+5.0`, `-30.0`. With `GROUP BY` this needs a second query and a join." },
+                { stage: T(4, 4, 4, core, { "1,5": "is-done", "2,5": "is-cmp", "3,5": "is-cmp", "4,5": "is-done" }), note: "`DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC)`: `190` is rank `1`. Bob and Cleo both have `175`, so both get rank `2`. Dan gets `3`: `DENSE_RANK` leaves no gap after a tie (`RANK` would give `4`)." },
+                { stage: T(6, 6, 6, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-act", 5: "is-act" }), note: "Next partition, `Infra`: everything starts again. Average `(185 + 160) / 2 = 172.5`, differences `+12.5` and `-12.5`, ranks `1` and `2`. Rows of `Core` have no effect here." },
+                { stage: stackHTML(T(6, 6, 6, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" }), rowHTML("Rows", [{ t: "GROUP BY: 6 in, 2 out", c: "is-cmp" }, { t: "OVER: 6 in, 6 out", c: "is-done" }])), note: "<b>Conclusion.</b> `GROUP BY` returns one row per group. A window function returns every row and adds values computed over its partition: here `6` rows in, `6` rows out, with average, difference and rank in one pass and no self-join." },
             ]);
         },
     };
@@ -307,18 +424,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "window") {
             if (opt === "corr") {
+                const H = ["dept", "name", "salary", "rows scanned", "peers ranked above", "count < 2 ?"];
+                const R = [["Core", "Ada", "190", "4", "0", "keep"], ["Core", "Bob", "175", "4", "1 (Ada)", "keep"], ["Core", "Cleo", "175", "4", "2 (Ada, Bob)", "drop"], ["Core", "Dan", "140", "4", "3", "drop"], ["Infra", "Eve", "185", "2", "0", "keep"], ["Infra", "Finn", "160", "2", "1 (Eve)", "keep"]];
+                const T = (n, act) => { const m = {}; for (let i = 0; i < n; i++) m[i] = i >= act ? "is-act" : R[i][5] === "keep" ? "is-done" : "is-out"; return tableHTML(H, R.slice(0, n), m); };
                 return framesFrom([
-                    { stage: rowHTML("Outer Row 1 (Ada)", [{ t: "Scans all 4 Core rows to count higher salaries -> 0 < 2", c: "is-act" }]), note: "Step 1: For Ada, inner subquery scans all Core peers." },
-                    { stage: rowHTML("Outer Row 2 & 3 (Bob, Cleo)", [{ t: "Re-scans all 4 Core rows AGAIN for Bob and AGAIN for Cleo!", c: "is-cmp" }]), note: "Step 2: Every employee triggers another full peer scan of their department." },
-                    { stage: barsHTML([4, 16, 64, 256], { 3: "is-out" }), note: "Step 3: Doubling department size quadruples peer comparisons (<code>O(N^2)</code>)." },
-                    { stage: rowHTML("Complexity", [{ t: "10,000 employees -> up to 100,000,000 peer checks!", c: "is-out" }]), note: "<b>Conclusion.</b> Correlated higher-salary counting scales quadratically without an ordered index." },
+                    { stage: tableHTML(["dept", "name", "salary"], R.map((r) => r.slice(0, 3))), note: "Scene: return the `2` best-paid employees of each department; a tie is decided by name. The baseline asks for every row: how many peers of the same department rank above me? Keep the row if that count is below `2`." },
+                    { stage: T(1, 0), note: "Ada: the inner query scans all `4` `Core` rows and finds nobody above `190`. Count `0 < 2`: keep." },
+                    { stage: T(2, 1), note: "Bob: the inner query scans the same `4` `Core` rows **again**. Only Ada is above him. Count `1 < 2`: keep." },
+                    { stage: T(3, 2), note: "Cleo: a third scan of the `4` rows. Ada is above her, and Bob too: same salary `175`, but `'Bob' < 'Cleo'` by name. Count `2` is not below `2`: drop." },
+                    { stage: T(4, 3), note: "Dan: a fourth scan. `3` peers are above `140`: drop. For the `4` rows of `Core` the engine has read `4 x 4 = 16` rows." },
+                    { stage: T(6, 4), note: "`Infra`: Eve scans `2` rows (count `0`, keep), Finn scans `2` rows (count `1`, keep). In total `16 + 4 = 20` row reads for only `6` employees. The result is correct." },
+                    { stage: stackHTML(barsHTML([16, 64, 256, 1024], { 0: "is-done", 3: "is-out" }), rowHTML("Row reads", [{ t: "4 people: 16", c: "is-done" }, { t: "8 people: 64" }, { t: "16 people: 256" }, { t: "32 people: 1,024", c: "is-cmp" }])), note: "The cost grows with the square of the department size: each of the `N` rows scans all `N` peers. Twice the people means `4x` the work." },
+                    { stage: listHTML("Complexity", [{ text: "N rows x N peers = O(N^2)", cls: "is-out" }, { text: "10,000 people in one dept: up to 100,000,000 peer checks", cls: "is-out" }]), note: "<b>Conclusion.</b> The correlated count gives the right answer, but it runs the inner scan once per outer row. Without a matching index this is quadratic and becomes too slow for large groups." },
                 ]);
             }
+            const H = ["dept", "name", "salary", "rn"];
+            const S = [["Core", "Ada", "190"], ["Core", "Bob", "175"], ["Core", "Cleo", "175"], ["Core", "Dan", "140"], ["Infra", "Eve", "185"], ["Infra", "Finn", "160"]];
+            const rn = ["1", "2", "3", "4", "1", "2"];
+            const T = (n, marks) => tableHTML(H, S.map((r, i) => [...r, i < n ? rn[i] : ""]), marks);
             return framesFrom([
-                { stage: tableHTML(["dept", "name", "salary"], [["Core", "Ada", "190"], ["Core", "Bob", "175"], ["Core", "Cleo", "175"], ["Core", "Dan", "140"], ["Infra", "Eve", "185"], ["Infra", "Finn", "160"]]), note: "Step 1: Single partition sort orders rows by <code>(dept, salary DESC, name ASC)</code>." },
-                { stage: tableHTML(["dept", "name", "salary", "rn"], [["Core", "Ada", "190", "1"], ["Core", "Bob", "175", "2"], ["Core", "Cleo", "175", "3"], ["Core", "Dan", "140", "4"]], { 0: "is-act", 1: "is-act" }), note: "Step 2: <code>ROW_NUMBER()</code> numbers <code>Core</code> linearly <code>1..4</code> (tie-broken alphabetically: Bob=2, Cleo=3)." },
-                { stage: tableHTML(["dept", "name", "salary", "rn"], [["Infra", "Eve", "185", "1"], ["Infra", "Finn", "160", "2"]], { 0: "is-act", 1: "is-act" }), note: "Step 3: Counter resets to <code>1</code> at the <code>Infra</code> partition boundary." },
-                { stage: tableHTML(["dept", "name", "salary", "rn"], [["Core", "Ada", "190", "1"], ["Core", "Bob", "175", "2"], ["Infra", "Eve", "185", "1"], ["Infra", "Finn", "160", "2"]], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }), note: "<b>Conclusion.</b> Outer CTE filter <code>WHERE rn &lt;= 2</code> extracts Top-N per category in a single <code>O(N log N)</code> pass." },
+                { stage: tableHTML(["dept", "name", "salary"], [["Core", "Dan", "140"], ["Infra", "Eve", "185"], ["Core", "Bob", "175"], ["Core", "Ada", "190"], ["Infra", "Finn", "160"], ["Core", "Cleo", "175"]]), note: "Scene: the `6` rows of `employees` in the order in which they are stored. Wanted: the `2` best-paid people of each department, ties decided by name." },
+                { stage: T(0, {}), note: "The window clause `PARTITION BY dept ORDER BY salary DESC, name ASC` needs **one** sort of the whole table by `(dept, salary DESC, name ASC)`. Each department is now a block, best paid first." },
+                { stage: T(1, { 0: "is-act" }), note: "`ROW_NUMBER()` walks down the sorted rows and counts. First row of `Core`: Ada with `190` gets `rn = 1`." },
+                { stage: T(3, { 0: "is-done", 1: "is-act", 2: "is-act" }), note: "Bob and Cleo both earn `175`. `ROW_NUMBER()` never gives the same number twice, so the second sort key `name ASC` decides: Bob `rn = 2`, Cleo `rn = 3`. Without this tie-breaker the order would be random." },
+                { stage: T(4, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act" }), note: "Dan with `140` gets `rn = 4`. The `Core` partition is finished after one walk over its `4` rows." },
+                { stage: T(6, { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-act", 5: "is-act" }), note: "The department changes to `Infra`, so the counter starts again at `1`: Eve `rn = 1`, Finn `rn = 2`." },
+                { stage: T(6, { 0: "is-done", 1: "is-done", 2: "is-out", 3: "is-out", 4: "is-done", 5: "is-done" }), note: "The outer query filters `WHERE rn <= 2`. Cleo (`3`) and Dan (`4`) are removed. This filter must be outside the CTE, because `WHERE` runs before window functions are computed." },
+                { stage: tableHTML(H, [["Core", "Ada", "190", "1"], ["Core", "Bob", "175", "2"], ["Infra", "Eve", "185", "1"], ["Infra", "Finn", "160", "2"]], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }), note: "<b>Conclusion.</b> One sort, one walk, one filter: `O(N log N)` instead of `O(N^2)`. Pattern for \"top N per group\": number the rows with `ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...)` in a CTE, then keep `rn <= N`." },
             ]);
         },
     };
@@ -327,11 +459,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "3NF Decomposition + Immutable Historical Invoice Price Snapshot",
         legend: [["lg-out", "update anomaly"], ["lg-done", "3NF single truth"], ["lg-cmp", "immutable snapshot"]],
         build() {
+            const H = ["order_id", "cust", "tier", "tier_disc_pct", "item_price"];
+            const base = [["900", "Ada", "GOLD", "10%", "10000"], ["901", "Ada", "GOLD", "10%", "10000"], ["902", "Rex", "GOLD", "10%", "10000"], ["903", "Kim", "SILVER", "5%", "8000"]];
+            const N = (tiers, cust, orders) => panesHTML([{ title: "tiers", items: tiers }, { title: "customers", items: cust }, { title: "orders", items: orders }]);
+            const cust = ["Ada -> GOLD", "Rex -> GOLD", "Kim -> SILVER"], orders = ["900 -> Ada", "901 -> Ada", "902 -> Rex", "903 -> Kim"];
             return framesFrom([
-                { stage: tableHTML(["order_id", "cust", "tier", "tier_disc_pct", "item_price"], [["900", "Ada", "GOLD", "10%", "10000"], ["901", "Ada", "GOLD", "10%", "10000"], ["902", "Rex", "GOLD", "15% (DRIFT!)", "10000"]], { 2: "is-act" }), note: "Step 1: Denormalized mega-table repeats <code>GOLD -> 10%</code> on every order; partial updates leave contradictory <code>10%</code> vs <code>15%</code>!" },
-                { stage: panesHTML([{ title: "tiers (3NF)", items: [{ text: "GOLD -> 10% (1 single row!)", cls: "is-done" }] }, { title: "customers (3NF)", items: ["1: Ada -> tier='GOLD'", "2: Rex -> tier='GOLD'"] }]), note: "Step 2: Move transitive dependency <code>tier_code -> discount_pct</code> into its own <code>tiers</code> table." },
-                { stage: panesHTML([{ title: "tiers (Updated Once)", items: [{ text: "GOLD -> 15% (Both Ada & Rex updated!)", cls: "is-done" }] }, { title: "products (Catalog Hike)", items: [{ text: "50: current_price = 12900", cls: "is-cmp" }] }]), note: "Step 3: Updating <code>tiers</code> touches 1 row with zero update anomaly, while catalog price rises from <code>10000 -> 12900</code>." },
-                { stage: tableHTML(["order_id", "product_id", "qty", "unit_price_at_purchase_cents"], [["900", "50", "2", "10000 (Frozen Snapshot -> $200 Forever)"]], { 0: "is-done" }), note: "<b>Conclusion.</b> Normalize mutable reference facts (<code>3NF</code>) while snapshotting point-in-time prices onto <code>order_items</code> so catalog hikes never rewrite past invoices." },
+                { stage: tableHTML(H, base, {}, { "1,3": "is-cmp", "2,3": "is-cmp", "3,3": "is-cmp" }), note: "Scene: one wide `orders` table. The fact \"`GOLD` gives `10%`\" is not about an order, but it is stored again on every order of a GOLD customer: `3` copies here, thousands in production." },
+                { stage: tableHTML(H, [base[0], base[1], ["902", "Rex", "GOLD", "15%", "10000"], base[3]], {}, { "1,3": "is-out", "2,3": "is-out", "3,3": "is-act" }), note: "**Update anomaly.** GOLD goes up to `15%`. A script updates only Rex's order `902`. Now the table says GOLD is `10%` and `15%` at the same time, and nobody can tell which is true." },
+                { stage: stackHTML(tableHTML(H, base), listHTML("INSERT", [{ text: "(order_id = NULL, PLATINUM, 20%)", cls: "is-out" }, { text: "rejected: an order row needs an order", cls: "is-out" }])), note: "**Insert anomaly.** A new tier `PLATINUM` with `20%` cannot be stored: this table can hold a tier only as part of an order, and nobody has ordered on PLATINUM yet." },
+                { stage: tableHTML(H, base, { 3: "is-out" }), note: "**Delete anomaly.** Kim's order `903` is the only row with `SILVER`. If this order is deleted, the fact \"`SILVER` gives `5%`\" is deleted with it." },
+                { stage: stackHTML(rowHTML("Dependency", [{ t: "order -> customer", c: "is-act" }, { t: "customer -> tier", c: "is-act" }, { t: "tier -> discount", c: "is-cmp" }]), N([{ text: "GOLD: 10%", cls: "is-done" }, { text: "SILVER: 5%", cls: "is-done" }], [], [])), note: "The cause: the discount depends on the **tier**, not on the order (a transitive dependency). Third normal form moves this fact into its own table `tiers`, with one row per tier." },
+                { stage: N(["GOLD: 10%", "SILVER: 5%"], cust.map((t) => ({ text: t, cls: "is-done" })), orders.map((t) => ({ text: t, cls: "is-done" }))), note: "`customers` stores which tier a customer has, and `orders` keeps only the customer id. Each fact is now in exactly one row. The discount of an order is found by following order -> customer -> tier." },
+                { stage: N([{ text: "GOLD: 15% (1 row updated)", cls: "is-done" }, "SILVER: 5% (still here)", { text: "PLATINUM: 20% (new, no orders)", cls: "is-done" }], cust, ["900 -> Ada", "901 -> Ada", "902 -> Rex", { text: "903 deleted", cls: "is-ghost" }]), note: "The three problems are gone: GOLD to `15%` is `1` updated row and is true for Ada and Rex at once; `PLATINUM` is stored without any order; deleting order `903` leaves `SILVER: 5%` in place." },
+                { stage: panesHTML([{ title: "products (changes over time)", items: [{ text: "50: current_price = 12900 (was 10000)", cls: "is-act" }] }, { title: "order_items (frozen copy)", items: [{ text: "order 900, product 50, qty 2", cls: "is-cmp" }, { text: "unit_price_at_purchase_cents = 10000", cls: "is-cmp" }] }]), note: "The opposite case: the product price rises from `10000` to `12900`. Order `900` was paid at `10000`. If it only pointed to the product, the old invoice would change to `25800`. So the price at checkout is **copied** on purpose: `2 x 10000 = 20000` forever." },
+                { stage: panesHTML([{ title: "Normalize (one copy)", items: [{ text: "tier -> discount", cls: "is-done" }, { text: "customer -> tier", cls: "is-done" }] }, { title: "Snapshot (copy on purpose)", items: [{ text: "price at purchase", cls: "is-cmp" }] }]), note: "<b>Conclusion.</b> Store a fact that can change in exactly one place, so one update is enough and no copy can disagree. Copy a value only when it must stay as it was at one moment, like the price on a paid invoice." },
             ]);
         },
     };
@@ -345,18 +486,29 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "junction") {
             if (opt === "csv") {
+                const H = ["id", "tags_csv", "LIKE '%sql%'"];
+                const T = (a, b, m) => tableHTML(H, [["1", "'sql,postgres'", a], ["2", "'nosql,redis'", b]], m);
                 return framesFrom([
-                    { stage: tableHTML(["id", "tags_csv"], [["1", "'sql,postgres'"], ["2", "'nosql,redis'"]]), note: "Step 1: Unnormalized column stuffs multiple tags into one string." },
-                    { stage: rowHTML("Scan Row 1", [{ t: "'sql,postgres' LIKE '%sql%' -> TRUE (Valid)", c: "is-done" }]), note: "Step 2: Leading wildcard <code>%sql%</code> cannot seek a B+Tree; scans Row 1." },
-                    { stage: rowHTML("Scan Row 2", [{ t: "'nosql,redis' LIKE '%sql%' -> TRUE (FALSE POSITIVE!)", c: "is-out" }]), note: "Step 3: Substring <code>'sql'</code> sits inside <code>'nosql'</code>, returning Post 2 by mistake!" },
-                    { stage: rowHTML("Outcome", [{ t: "Full O(N) table scan + corrupted search results [1, 2]", c: "is-out" }]), note: "<b>Conclusion.</b> Comma-separated lists violate <code>1NF</code>, disable B+Tree indexes, and cause substring false matches." },
+                    { stage: tableHTML(["id", "tags_csv"], [["1", "'sql,postgres'"], ["2", "'nosql,redis'"]]), note: "Scene: each post keeps all its tags in one text column. Post `1` has `'sql,postgres'`, post `2` has `'nosql,redis'`. Wanted: the posts with the tag `sql`. The right answer is `[1]`." },
+                    { stage: stackHTML(rowHTML("Query", [{ t: "SELECT id FROM posts WHERE tags_csv LIKE '%sql%'", c: "is-act" }]), T("?", "?", {})), note: "The only way to search inside the string is `LIKE '%sql%'`. The pattern starts with `%`, so an index cannot be used: the engine must read **every** row and search its text." },
+                    { stage: T("TRUE", "?", { 0: "is-done" }), note: "Row 1: `'sql,postgres'` contains the letters `sql`. `TRUE`, and correct: post `1` really has the tag `sql`." },
+                    { stage: T("TRUE", "TRUE (wrong!)", { 0: "is-done", 1: "is-out" }), note: "Row 2: `'nosql,redis'` also contains the letters `sql`, inside the word `nosql`. `LIKE` compares characters, not tags, so it answers `TRUE`." },
+                    { stage: stackHTML(T("TRUE", "TRUE (wrong!)", { 0: "is-done", 1: "is-out" }), listHTML("Result", [{ text: "returned [1, 2]", cls: "is-out" }, { text: "expected [1]", cls: "is-done" }])), note: "The query returns `[1, 2]`. Post `2` about Redis is shown under the tag `sql`: a false positive, with no error." },
+                    { stage: listHTML("Patch", [{ text: "',' || tags_csv || ',' LIKE '%,sql,%'", cls: "is-cmp" }, { text: "match is right now", cls: "is-done" }, { text: "still reads every row", cls: "is-out" }]), note: "A patch: add commas around the column and search for `',sql,'`. The match is correct now, but the query is harder to read and still cannot use an index." },
+                    { stage: listHTML("Still not possible", [{ text: "index on one tag", cls: "is-out" }, { text: "FOREIGN KEY per tag", cls: "is-out" }, { text: "UNIQUE: 'sql,sql' is accepted", cls: "is-out" }, { text: "1,000,000 posts = 1,000,000 strings scanned", cls: "is-out" }]), note: "And the list is still one opaque string for the engine: it cannot index a single tag, cannot check a tag against a `tags` table, and cannot stop `'sql,sql'`. Every search reads the whole table: `O(N)`." },
+                    { stage: listHTML("Outcome", [{ text: "wrong result [1, 2]", cls: "is-out" }, { text: "full table scan", cls: "is-out" }, { text: "no constraints", cls: "is-out" }]), note: "<b>Conclusion.</b> A comma-separated list in one column breaks `1NF`: the column holds several values, so the engine can only treat it as text. Substring search gives wrong matches and cannot use a B-Tree." },
                 ]);
             }
+            const L = ["nosql|2", "postgres|1", "redis|2", "sql|1"];
             return framesFrom([
-                { stage: tableHTML(["tag (PK col 1)", "post_id (PK col 2)"], [["nosql", "2"], ["postgres", "1"], ["redis", "2"], ["sql", "1"]]), note: "Step 1: <code>post_tags</code> stores atomic <code>(tag, post_id)</code> tuples sorted in a clustered B+Tree." },
-                { stage: cellsHTML(["nosql|2", "postgres|1", "redis|2", "sql|1"], { 1: "is-cmp" }, { 1: "mid" }), note: "Step 2: Binary search on B+Tree root compares <code>'sql' &gt; 'postgres'</code> and jumps right." },
-                { stage: cellsHTML(["nosql|2", "postgres|1", "redis|2", "sql|1"], { 3: "is-done" }, { 3: "HIT!" }), note: "Step 3: Lands directly on <code>('sql', 1)</code> without touching <code>'nosql'</code>!" },
-                { stage: rowHTML("EXPLAIN", [{ t: "SEARCH post_tags USING PRIMARY KEY (tag=?) -> [1]", c: "is-done" }]), note: "<b>Conclusion.</b> Atomic M:N junction tables turn slow buggy substring scans into exact <code>O(log N)</code> B+Tree seeks." },
+                { stage: stackHTML(rowHTML("Split the lists", [{ t: "'sql,postgres' of post 1", c: "is-cmp" }, { t: "'nosql,redis' of post 2", c: "is-cmp" }]), tableHTML(["tag", "post_id"], [["sql", "1"], ["postgres", "1"], ["nosql", "2"], ["redis", "2"]])), note: "Scene: the junction table `post_tags(tag, post_id)` stores **one row per (tag, post) pair**. The two strings become `4` rows, and each cell holds exactly one value." },
+                { stage: cellsHTML(L), note: "`PRIMARY KEY (tag, post_id)` keeps the rows sorted by tag in a B-Tree: `nosql`, `postgres`, `redis`, `sql`. Wanted again: the posts with the tag `sql`." },
+                { stage: stackHTML(rowHTML("Query", [{ t: "SELECT post_id FROM post_tags WHERE tag = 'sql'", c: "is-act" }]), cellsHTML(L, { 1: "is-cmp" }, { 1: "compare" })), note: "The engine does a binary search on the sorted keys. Compare with the middle entry `postgres`: `'sql' > 'postgres'`, so the answer can only be on the right. `nosql` is never looked at." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-cmp" }, { 2: "compare" }), note: "Next comparison, `redis`: `'sql' > 'redis'`. Go right again." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-done" }, { 3: "HIT" }), note: "`sql|1`: the whole tag is equal to `'sql'`. This is a match: `post_id = 1`. The comparison is on the complete value, so `nosql` can never count as `sql`." },
+                { stage: stackHTML(cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-done" }, { 3: "HIT" }), rowHTML("Next entry", [{ t: "end of the index: stop", c: "is-cmp" }]), rowHTML("Result", [{ t: "[1]", c: "is-done" }])), note: "The engine reads on to the right while the tag is still `sql`. There is no further entry, so it stops. Result `[1]`, after `3` comparisons instead of a scan of all rows." },
+                { stage: listHTML("The engine can now check", [{ text: "INSERT ('sql', 1) again -> PRIMARY KEY failed", cls: "is-out" }, { text: "INSERT ('sql', 99) -> FOREIGN KEY failed: no post 99", cls: "is-out" }]), note: "Because each value has its own cell, constraints work too: the same tag twice on one post is rejected by the primary key, and a tag for a post that does not exist is rejected by the foreign key." },
+                { stage: rowHTML("EXPLAIN", [{ t: "SEARCH post_tags USING PRIMARY KEY (tag=?)", c: "is-done" }, { t: "-> [1]", c: "is-done" }]), note: "<b>Conclusion.</b> One atomic value per cell (`1NF`) and one row per pair in a junction table: the search for a tag is an exact `O(log N)` B-Tree seek, with no false match on `nosql`." },
             ]);
         },
     };
@@ -369,58 +521,24 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "B+Tree 3-Level Seek & Composite ESR Prefix (tenant_id, status, created_at)",
         legend: [["lg-act", "active B+Tree hop"], ["lg-done", "matched leaf slice"], ["lg-out", "pruned subtrees"]],
         build() {
+            const ROOT = "42,open | 99,closed";
+            const M = ["10.. to 42,closed", "42,open,04-01..09", "99,closed..open"];
+            const L = ["10,open,04-02", "42,open,04-01", "42,open,04-03", "99,closed,04-02"], par = [0, 1, 1, 2];
+            /* r = root state, m / l = states of the 3 inner nodes / 4 leaves, e = edge states. A leaf may be [label, text below] */
+            const tree = (r, m = [], l = [], e = {}, ml = M, ll = L) => btreeSVG(ROOT, r,
+                ml.map((label, i) => ({ label, state: m[i] || "n-idle" })),
+                ll.map((x, i) => ({ label: Array.isArray(x) ? x[0] : x, sub: Array.isArray(x) ? x[1] : "", state: l[i] || "n-idle", parent: par[i] })), e);
+            const O = "n-out", A = "n-act", D = "n-done";
             return framesFrom([
-                {
-                    stage: btreeSVG("Root: [ (42,'open') | (99,'closed') ]", "n-act", [
-                        { label: "(10..) .. (42,'closed')", state: "n-idle" },
-                        { label: "(42,'open','04-01'..'04-09')", state: "n-idle" },
-                        { label: "(99,'closed'..'open')", state: "n-idle" },
-                    ], [
-                        { label: "(10,'open','04-02')", parent: 0 },
-                        { label: "(42,'open','04-01')", parent: 1 },
-                        { label: "(42,'open','04-03')", parent: 1 },
-                        { label: "(99,'closed','04-02')", parent: 2 },
-                    ]),
-                    note: "Step 1: Query <code>WHERE tenant_id = 42 AND status = 'open' AND created_at &gt;= '2026-04-01'</code> enters the RAM-pinned Root.",
-                },
-                {
-                    stage: btreeSVG("Root: [ (42,'open') | (99,'closed') ]", "n-done", [
-                        { label: "(10..) PRUNED", state: "n-out" },
-                        { label: "(42,'open', ..) HIT", state: "n-act" },
-                        { label: "(99..) PRUNED", state: "n-out" },
-                    ], [
-                        { label: "(10,'open','04-02')", state: "n-out", parent: 0 },
-                        { label: "(42,'open','04-01')", parent: 1 },
-                        { label: "(42,'open','04-03')", parent: 1 },
-                        { label: "(99,'closed','04-02')", state: "n-out", parent: 2 },
-                    ], { "r>1": "e-act" }),
-                    note: "Step 2: Equality prefix <code>(42, 'open')</code> prunes Tenants 10 and 99 immediately and descends to internal node #1.",
-                },
-                {
-                    stage: btreeSVG("Root: [ (42,'open') | (99,'closed') ]", "n-done", [
-                        { label: "Pruned", state: "n-out" },
-                        { label: "(42,'open', ..)", state: "n-done" },
-                        { label: "Pruned", state: "n-out" },
-                    ], [
-                        { label: "Pruned", state: "n-out", parent: 0 },
-                        { label: "(42,'open','04-01')", state: "n-act", parent: 1 },
-                        { label: "(42,'open','04-03')", state: "n-idle", parent: 1 },
-                        { label: "(99,'closed','04-02')", state: "n-out", parent: 2 },
-                    ], { "r>1": "e-done", "m1>l1": "e-act" }),
-                    note: "Step 3: Range bound <code>'2026-04-01'</code> lands at the first matching leaf and follows sibling links horizontally.",
-                },
-                {
-                    stage: btreeSVG("Root: [ (42,'open') | (99,'closed') ]", "n-done", [
-                        { label: "Pruned", state: "n-out" },
-                        { label: "(42,'open', ..)", state: "n-done" },
-                        { label: "Pruned", state: "n-out" },
-                    ], [
-                        { label: "Pruned", state: "n-out", parent: 0 },
-                        { label: "(42,'open','04-01')", state: "n-done", parent: 1 },
-                        { label: "(42,'open','04-03')", state: "n-done", parent: 1 },
-                        { label: "Stop != (42,'open')", state: "n-out", parent: 2 },
-                    ], { "r>1": "e-done", "m1>l1": "e-done", "m1>l2": "e-done", sib1: "e-done" }),
-                    note: "<b>Conclusion.</b> Placing <b>Equality</b> columns before the <b>Range/Sort</b> column clusters all matches into one contiguous leaf run!" },
+                { stage: tree("n-idle"), note: "Scene: an index on `(tenant_id, status, created_at)`. The entries are sorted by tenant first, then by status, then by date, like a phone book. The query: `WHERE tenant_id = 42 AND status = 'open' AND created_at >= '2026-04-01'`." },
+                { stage: tree(A), note: "Hop 1, the root (always in RAM). It holds two separator keys, `(42,'open')` and `(99,'closed')`, shown in the boxes without brackets and quotes. The search key is `(42,'open','04-01')`." },
+                { stage: tree(D, [O, A, O], [O, "n-idle", "n-idle", O], { "r>1": "e-act" }, ["pruned", M[1], "pruned"]), note: "`(42,'open','04-01')` is not below `(42,'open')` and is below `(99,'closed')`: take the **middle** child. The subtrees of tenant `10` and tenant `99` are never read. The two equality columns did this." },
+                { stage: tree(D, [O, A, O], [O, A, "n-idle", O], { "r>1": "e-done", "m1>l1": "e-act" }, ["pruned", M[1], "pruned"], ["pruned", L[1], L[2], L[3]]), note: "Hop 2, the inner node. All its entries start with `(42,'open')`, sorted by date. The third column decides now: the first leaf with `created_at >= '04-01'` is the left one." },
+                { stage: tree(D, [O, D, O], [O, D, "n-idle", O], { "r>1": "e-done", "m1>l1": "e-done" }, ["pruned", M[1], "pruned"], ["pruned", [L[1], "match"], L[2], L[3]]), note: "Hop 3, the leaf: `(42,'open','04-01')` fulfils all three conditions. Emit it. The seek is finished after `3` page reads; from here the engine only walks sideways." },
+                { stage: tree(D, [O, D, O], [O, D, A, O], { "r>1": "e-done", "m1>l1": "e-done", sib1: "e-act" }, ["pruned", M[1], "pruned"], ["pruned", [L[1], "match"], L[2], L[3]]), note: "The leaves are linked. Follow the link to the right: `(42,'open','04-03')` still starts with `(42,'open')` and its date is later. Emit it too, without going back to the root." },
+                { stage: tree(D, [O, D, O], [O, D, D, A], { "r>1": "e-done", "m1>l1": "e-done", sib1: "e-done", sib2: "e-act" }, ["pruned", M[1], "pruned"], ["pruned", [L[1], "match"], [L[2], "match"], L[3]]), note: "Next link: `(99,'closed','04-02')`. The prefix is no longer `(42,'open')`. Because the index is sorted, no later entry can match: **stop**." },
+                { stage: tree("n-cmp", ["n-cmp", "n-cmp", "n-cmp"], ["n-cmp", "n-cmp", "n-cmp", "n-cmp"], {}, ["open may be here", "open may be here", "open may be here"]), note: "Contrast: `WHERE status = 'open'` **without** `tenant_id`. Status is only sorted inside each tenant, so open rows are spread over every subtree. The root cannot rule anything out: all leaves must be read. This is the leftmost-prefix rule." },
+                { stage: tree(D, [O, D, O], [O, D, D, O], { "r>1": "e-done", "m1>l1": "e-done", sib1: "e-done" }, ["pruned", M[1], "pruned"], ["pruned", [L[1], "match"], [L[2], "match"], [L[3], "stop: prefix changed"]]), note: "<b>Conclusion.</b> Equality columns first, the range column last: all matches lie next to each other in the leaves. The query costs one seek of `3` pages plus a short walk, and the rows come out already sorted by `created_at`." },
             ]);
         },
     };
@@ -434,18 +552,28 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ],
         build(opt = "esr") {
             if (opt === "bad") {
+                const L = ["03-30|t42", "04-01|t9", "04-01|t42", "04-02|t7", "04-02|t88", "04-03|t42", "04-04|t15"];
                 return framesFrom([
-                    { stage: cellsHTML(["04-01|t9", "04-01|t42", "04-02|t7", "04-02|t88", "04-03|t42", "04-04|t15"], { 0: "is-active" }, { 0: "start" }), note: "Step 1: Index sorted by <code>created_at</code> first seeks to <code>'2026-04-01'</code>." },
-                    { stage: cellsHTML(["04-01|t9", "04-01|t42", "04-02|t7", "04-02|t88", "04-03|t42", "04-04|t15"], { 0: "is-out", 1: "is-done", 2: "is-out", 3: "is-out" }), note: "Step 2: Must linearly inspect and discard <code>t9</code>, <code>t7</code>, <code>t88</code> across every single day!" },
-                    { stage: cellsHTML(["04-01|t9", "04-01|t42", "04-02|t7", "04-02|t88", "04-03|t42", "04-04|t15"], { 0: "is-out", 1: "is-done", 2: "is-out", 3: "is-out", 4: "is-done", 5: "is-out" }), note: "Step 3: Cannot stop early until the very end of the entire table's date range." },
-                    { stage: rowHTML("EXPLAIN", [{ t: "SEARCH USING idx_bad_order (created_at>?) -> scans ALL tenants!", c: "is-out" }]), note: "<b>Conclusion.</b> Putting a range column first prevents B+Tree narrowing on trailing equality columns." },
+                    { stage: cellsHTML(L), note: "Scene: the index is `(created_at, tenant_id, status)`, so the entries are sorted by **date** first. The query: `tenant_id = 42 AND status = 'open' AND created_at >= '2026-04-01'`. Tenant `42` entries are spread over all days." },
+                    { stage: cellsHTML(L, { 0: "is-dim", 1: "is-active" }, { 1: "seek" }), note: "The range on the first column works: the engine seeks to the first entry with `created_at >= '04-01'` and skips `03-30`. This is all the index can do for this query." },
+                    { stage: cellsHTML(L, { 0: "is-dim", 1: "is-out" }, { 1: "t9: no" }), note: "From here every entry must be read and tested. `04-01|t9`: wrong tenant, discard." },
+                    { stage: cellsHTML(L, { 0: "is-dim", 1: "is-out", 2: "is-done" }, { 2: "keep" }), note: "`04-01|t42`: tenant `42`. Keep it. The engine cannot jump to the next `t42`: inside the range, tenants start again on each date." },
+                    { stage: cellsHTML(L, { 0: "is-dim", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-out" }, { 3: "t7: no", 4: "t88: no" }), note: "`04-02|t7` and `04-02|t88`: two more entries of other tenants, read and discarded." },
+                    { stage: cellsHTML(L, { 0: "is-dim", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-out", 5: "is-done", 6: "is-out" }, { 5: "keep", 6: "t15: no" }), note: "`04-03|t42`: keep. `04-04|t15`: discard. The scan cannot stop early: a `t42` entry could appear on any later date, so it runs to the **end** of the index." },
+                    { stage: stackHTML(cellsHTML(L, { 0: "is-dim", 1: "is-out", 2: "is-done", 3: "is-out", 4: "is-out", 5: "is-done", 6: "is-out" }), listHTML("Tally", [{ text: "read 6 entries", cls: "is-cmp" }, { text: "returned 2", cls: "is-done" }, { text: "4 read for nothing", cls: "is-out" }])), note: "`6` entries read for `2` results. With `1,000` tenants of the same size, about `999` of `1,000` entries read are thrown away, and the waste grows with every new tenant." },
+                    { stage: listHTML("EXPLAIN", [{ text: "SEARCH events USING INDEX idx_bad_order (created_at>?)", cls: "is-out" }, { text: "tenant_id and status are only filters", cls: "is-out" }]), note: "<b>Conclusion.</b> After a range on the first column, the columns behind it cannot narrow the search any more. `EXPLAIN` shows only `created_at>?` as the search condition: every tenant's rows since April are read." },
                 ]);
             }
+            const L = ["t7|open|04-02", "t42|closed|04-01", "t42|open|04-01", "t42|open|04-03", "t88|open|04-02"];
             return framesFrom([
-                { stage: cellsHTML(["t7|open|04-02", "t42|closed|04-01", "t42|open|04-01", "t42|open|04-03", "t88|open|04-02"]), note: "Step 1: Leaves sorted lexicographically by <code>(tenant_id, status, created_at)</code>." },
-                { stage: cellsHTML(["t7|open|04-02", "t42|closed|04-01", "t42|open|04-01", "t42|open|04-03", "t88|open|04-02"], { 3: "is-active" }, { 3: "DESC SEEK" }), note: "Step 2: Reverse scan for <code>ORDER BY created_at DESC</code> jumps directly to the newest <code>(42, 'open')</code> leaf!" },
-                { stage: cellsHTML(["t7|open|04-02", "t42|closed|04-01", "t42|open|04-01", "t42|open|04-03", "t88|open|04-02"], { 0: "is-dim", 1: "is-dim", 2: "is-done", 3: "is-done", 4: "is-dim" }, { 2: "STOP", 3: "START" }), note: "Step 3: Reads 2 contiguous entries and stops immediately when prefix leaves <code>(42, 'open')</code>." },
-                { stage: rowHTML("EXPLAIN", [{ t: "SEARCH USING idx_good_order (tenant_id=? AND status=? AND created_at>?)", c: "is-done" }]), note: "<b>Conclusion.</b> ESR column ordering binds all 3 predicates and delivers sorted results with zero temp sort." },
+                { stage: cellsHTML(L), note: "Scene: the index is `(tenant_id, status, created_at)`: sorted by tenant, then status, then date. The query: `tenant_id = 42 AND status = 'open' AND created_at >= '2026-04-01' ORDER BY created_at DESC`." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-dim" }), note: "Equality on the first column: all `t42` entries are neighbours (positions `1` to `3`). Tenants `t7` and `t88` are outside and will not be read." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-window", 3: "is-window", 4: "is-dim" }), note: "Equality on the second column: inside `t42` the entries are sorted by status, so `open` is again one block (positions `2` and `3`). `t42|closed` is outside." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-window", 3: "is-active", 4: "is-dim" }, { 3: "seek" }), note: "Inside `(t42, open)` the entries are sorted by `created_at`. For `ORDER BY created_at DESC` the engine seeks to the **right end** of the block, the newest entry `04-03`, and will walk to the left." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-window", 3: "is-done", 4: "is-dim" }, { 3: "emit 1st" }), note: "`t42|open|04-03`: the date is `>= 04-01`. Emit it as the first result row. Step one entry to the left." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-done", 3: "is-done", 4: "is-dim" }, { 2: "emit 2nd" }), note: "`t42|open|04-01`: the date is `>= 04-01`. Emit it as the second row. The rows come out newest first, so no sort step is needed." },
+                { stage: cellsHTML(L, { 0: "is-dim", 1: "is-cmp", 2: "is-done", 3: "is-done", 4: "is-dim" }, { 1: "STOP" }), note: "One more step left: `t42|closed|04-01`. The prefix is no longer `(t42, open)`, so the scan **stops**. `t7` and `t88` were never touched." },
+                { stage: stackHTML(cellsHTML(L, { 0: "is-dim", 1: "is-dim", 2: "is-done", 3: "is-done", 4: "is-dim" }), rowHTML("EXPLAIN", [{ t: "SEARCH events USING INDEX idx_good_order (tenant_id=? AND status=? AND created_at>?)", c: "is-done" }]), rowHTML("Tally", [{ t: "returned 2, read 1 extra to find the end", c: "is-done" }, { t: "no sort", c: "is-done" }])), note: "<b>Conclusion.</b> Equality columns first, then the sort or range column (ESR). `EXPLAIN` shows all `3` conditions used as the search key, the work depends only on the size of the result, and the order is free." },
             ]);
         },
     };

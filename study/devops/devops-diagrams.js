@@ -70,6 +70,58 @@
 
     /* ==== Diagrams, in course order. Every number here also appears in the text beside it. */
     const DIAGRAMS = {
+        "dora-five-deploys": diagram("Five Deploys, Five Numbers: How Each DORA Metric Is Counted", 300, () => {
+            const deploys = [["d1", "lead 35 min", "b"], ["d2 failed", "lead 50, repair 18", "r"], ["d3 hotfix", "lead 12, unplanned", "a"], ["d4", "lead 40 min", "b"], ["d5", "lead 30 min", "b"]];
+            let s = deploys.map(([l, sub, k], i) => card2(22 + i * 138, 14, 124, 48, l, sub, k)).join("");
+            s += panel(14, 78, 424, 166, "THROUGHPUT: HOW MUCH GETS THROUGH", "b") + panel(452, 78, 254, 166, "INSTABILITY: HOW OFTEN IT FAILS", "r");
+            [["change lead time", "median 35 min"], ["deploy frequency", "5 in this sample"], ["recovery time", "18 min, from d2"]].forEach(([l, sub], i) => { s += card2(26 + i * 136, 120, 128, 50, l, sub, "g"); });
+            s += card2(464, 120, 110, 50, "fail rate", "1 of 5 = 20%", "r") + card2(584, 120, 110, 50, "rework rate", "1 of 5 = 20%", "a");
+            s += mid(226, 198, "lead times sorted: 12, 30, 35, 40, 50") + mid(226, 216, "the middle one, 35, is the median", "g");
+            return s + mid(579, 198, "d2 needed a repair", "r") + mid(579, 216, "d3 exists only because of d2", "a");
+        }, "Read the five together: one number alone can improve while nothing real improves", "p"),
+
+        "branch-age": diagram("Merge Pain Grows With Branch Age: Three Weeks Apart vs One Day Apart", 280, () => {
+            const row = (x, ks) => Object.fromEntries(ks.map((k, i) => ["m" + i, [x + i * 52, 78, String(i + 1), k]]));
+            const chain = [0, 1, 2, 3, 4].map((i) => ["m" + i, "m" + (i + 1), "s"]);
+            let s = panel(14, 12, 336, 212, "ONE BRANCH, OPEN FOR 3 WEEKS", "r") + note(28, 50, "main") + note(28, 154, "feature") + mid(312, 50, "merge day", "r");
+            s += net({ ...row(52, ["b", "b", "b", "b", "b", "r"]), f0: [130, 150, "a", "a"], f1: [182, 150, "b", "a"], f2: [234, 150, "c", "a"], f3: [286, 150, "d", "a"] },
+                [...chain, ["m0", "f0", "a"], ["f0", "f1", "a"], ["f1", "f2", "a"], ["f2", "f3", "a"], ["f3", "m5", "r"]], true, 13);
+            s += mid(182, 192, "4 changes on each side, never run together", "r") + mid(182, 210, "the text merges, the behaviour can break");
+            s += panel(370, 12, 336, 212, "SMALL BRANCHES, MERGED WITHIN A DAY", "g") + note(384, 50, "main") + note(384, 142, "PR");
+            s += net({ ...row(408, ["b", "g", "b", "g", "b", "g"]), a: [434, 138, "a", "a"], b: [538, 138, "b", "a"], c: [642, 138, "c", "a"] },
+                [...chain, ["m0", "a", "a"], ["a", "m1", "g"], ["m2", "b", "a"], ["b", "m3", "g"], ["m4", "c", "a"], ["c", "m5", "g"]], true, 13);
+            return s + mid(538, 192, "each branch: 1 small change, merged that day", "g") + mid(538, 210, "CI tests the real, combined main each time");
+        }, "Merge small pull requests into main every day; hide unfinished work behind a feature flag", "g"),
+
+        "one-digest-promoted": diagram("One Image Digest Goes to Dev, Staging and Prod: Only the Config Differs", 284, () => {
+            let s = card2(14, 82, 108, 46, "commit", "9f4c2a1", "b") + arr(124, 105, 146, 105, "b") + card2(150, 82, 112, 46, "CI build", "runs once", "p") + arr(264, 105, 286, 105, "p") + card2(290, 82, 136, 46, "image", "sha256:7d3e…", "a");
+            s += arr(68, 130, 146, 180, "r", "5 4") + card2(150, 164, 152, 46, "rebuild for prod", "new, untested bytes", "r") + note(312, 184, "never do this", "r");
+            [["dev", "same digest", "b", "dev-db"], ["staging", "tested here", "b", "staging-db"], ["prod", "same bytes", "g", "prod-db"]].forEach(([l, sub, k, db], i) => {
+                const y = 38 + i * 62;
+                s += arr(428, 105, 474, y + 22, "a") + card2(478, y, 100, 44, l, sub, k) + arr(606, y + 22, 582, y + 22, "p") + pill(608, y + 7, 98, 30, db, "p", 10);
+            });
+            return s + mid(657, 26, "config, injected", "p", 9.4);
+        }, "Promote the digest, never rebuild: production runs the exact bytes that staging tested", "g"),
+
+        "lockfile-same-tree": diagram("^1.3.0 Installs a Different Version Each Day; the Lockfile Installs One", 280, () => {
+            const side = (x, title, k, cmd, rows, last) => panel(x, 12, 336, 212, title, k) + rows.map(([who, v, c], i) => {
+                const y = 50 + i * 44;
+                return note(x + 14, y + 20, who) + arr(x + 122, y + 16, x + 226, y + 16, c) + mid(x + 172, y + 9, cmd, c, 9.4) + card(x + 230, y, 92, 32, v, c);
+            }).join("") + mid(x + 168, 204, last, k);
+            return side(14, "ONLY package.json: left-pad ^1.3.0", "r", "npm install", [["Mon  laptop", "1.3.0", "b"], ["Thu  CI", "1.3.1", "r"], ["Fri  teammate", "1.3.2", "r"]], "three installs, three different trees") +
+                side(370, "WITH package-lock.json: 1.3.0 + HASH", "g", "npm ci", [["Mon  laptop", "1.3.0", "g"], ["Thu  CI", "1.3.0", "g"], ["Fri  teammate", "1.3.0", "g"]], "same version every time, hash checked");
+        }, "Commit the lockfile and install with npm ci: every machine gets the same dependency tree", "g"),
+
+        "cooldown-window": diagram("A 7-Day Cool-Down Never Installs a Version That Was Removed After Hours", 262, () => {
+            const X = (d) => 160 + d * 60;
+            let s = seg(X(0), 30, X(0), 186, "r", "4 4") + mid(X(0), 22, "1.3.1 published", "r") + seg(X(7), 30, X(7), 186, "g", "4 4") + mid(X(7), 22, "7 days old", "g");
+            s += note(148, 61, "registry", "", "end") + box(X(0), 44, 14, 26, "r", 3) + note(X(0) + 24, 61, "malicious, found and removed within hours", "r");
+            s += note(148, 107, "no cool-down", "", "end") + box(X(0), 90, 14, 26, "r", 3) + note(X(0) + 24, 107, "upgraded on day 0: tokens stolen", "r");
+            s += note(148, 153, "min-release-age=7", "", "end") + box(X(0), 136, X(7) - X(0), 26, "g", 3) + mid(X(3.5), 153, "too young: keeps installing 1.3.0", "g") + note(X(7) + 8, 153, "1.3.1 gone", "g");
+            [0, 1, 2, 3, 4, 5, 6, 7].forEach((d) => { s += mid(X(d), 202, "day " + d); });
+            return s;
+        }, "Waiting costs nothing: most bad versions are caught while you still use the old one", "g"),
+
         "vm-vs-container": diagram("A VM Brings Its Own Kernel, a Container Borrows the Host's", 300, () => {
             let s = panel(14, 12, 336, 232, "TWO VIRTUAL MACHINES", "a") + card(26, 208, 312, 26, "hardware", "s") + card(26, 174, 312, 26, "hypervisor", "p");
             [26, 188].forEach((x, i) => { s += card(x, 126, 150, 40, "guest kernel", "a") + card(x, 88, 150, 30, "libraries", "b") + card(x, 50, 150, 30, "app " + (i ? "B" : "A"), "g"); });
@@ -78,12 +130,50 @@
             return s;
         }, "VM: stronger wall, a kernel to boot  •  Container: starts in under a second, shares the kernel"),
 
+        "namespaces-vs-cgroups": diagram("One Process, Two Fences: Namespaces Limit What It Sees, cgroups What It Uses", 270, () => {
+            const list = (x, rows, k) => rows.map((t, i) => pill(x, 50 + i * 38, 226, 30, t, k)).join("");
+            return panel(14, 12, 250, 202, "NAMESPACES: WHAT IT SEES", "b") + list(26, ["pid: only itself, as PID 1", "mnt: its own root folder /", "net: its own IP and ports", "uts: its own hostname"], "b") +
+                card2(286, 84, 148, 56, "nginx", "a normal host process", "a") + arr(266, 112, 282, 112, "b") + arr(454, 112, 438, 112, "p") +
+                panel(456, 12, 250, 202, "CGROUPS: WHAT IT MAY USE", "p") + list(468, ["memory: at most 256 MiB", "cpu: a capped share", "pids: a capped number"], "p") +
+                mid(581, 180, "counted and enforced", "p") + mid(581, 195, "by the host kernel", "p");
+        }, "No second kernel: the host kernel hides things from this process and counts what it uses"),
+
         "layer-order": diagram("One Changed Source File: the Wrong Order Repeats the Install", 290, () => {
             const side = (x, title, k, rows) => panel(x, 12, 336, 222, title, k) + rows.map(([line, what, c], i) =>
                 card(x + 14, 50 + i * 36, 186, 28, line, c, 10.6) + note(x + 210, 68 + i * 36, what, c === "s" ? "" : c)).join("");
             return side(14, "SOURCE COPIED FIRST", "r", [["FROM node:26-alpine", "cached", "s"], ["COPY . .", "changed", "a"], ["RUN npm ci", "runs again", "r"], ["RUN npm run build", "runs again", "r"]]) +
                 side(370, "DEPENDENCIES COPIED FIRST", "g", [["FROM node:26-alpine", "cached", "s"], ["COPY package*.json ./", "cached", "s"], ["RUN npm ci", "cached", "g"], ["COPY src/ ./src/", "changed", "a"], ["RUN npm run build", "runs again", "a"]]);
         }, "The first changed line invalidates every line below it: what changes often goes last", "p"),
+
+        "shared-image-layers": diagram("docker rm Deletes One Thin Writable Layer; the Image Below Is Untouched", 246, () => {
+            let s = note(18, 42, "writable layer", "a") + note(18, 56, "one per container") + note(18, 126, "image layers", "b") + note(18, 140, "read-only");
+            s += card(160, 26, 194, 36, "A: removed by docker rm", "r", 11) + card(366, 26, 194, 36, "B: its own new files", "a", 11);
+            ["COPY src/ ./src/", "RUN pip install", "FROM python:3.14-slim"].forEach((t, i) => { s += card(160, 80 + i * 36, 400, 30, t, "b", 11); });
+            return s + note(574, 42, "private, dies with", "r") + note(574, 56, "its container", "r") + note(574, 126, "shared by A and B,", "g") + note(574, 140, "never modified", "g");
+        }, "Each COPY, ADD or RUN adds a read-only layer; a container adds one writable layer on top"),
+
+        "two-stage-copy": diagram("Only What COPY --from Carries Across Reaches the Final Image", 292, () => {
+            const rows = (x, list) => list.map(([t, k], i) => card(x, 50 + i * 36, 272, 28, t, k, 10.8)).join("");
+            let s = panel(14, 12, 300, 224, "STAGE builder: THROWN AWAY", "s") + rows(28, [["TypeScript compiler, devDependencies", "s"], ["src/, tsconfig.json", "s"], ["dist/", "a"], ["node_modules, pruned", "a"], ["package.json", "a"]]);
+            s += panel(406, 12, 300, 224, "STAGE runtime: SHIPPED, 258 MB", "g") + rows(420, [["node:26-alpine, a fresh base", "b"], ["USER node, no compiler, no token", "b"], ["dist/", "g"], ["node_modules", "g"], ["package.json", "g"]]);
+            [2, 3, 4].forEach((i) => { s += arr(304, 64 + i * 36, 416, 64 + i * 36, "a"); });
+            return s + mid(360, 62, "stays behind", "", 9.4) + mid(360, 106, "COPY", "a", 9.4) + mid(360, 118, "--from=builder", "a", 9.4);
+        }, "Build tools and sources stay in the builder stage: the final image never contains them", "g"),
+
+        "arg-vs-secret-mount": diagram("ARG NPM_TOKEN Stays in the Image History; a Secret Mount Leaves No Trace", 286, () => {
+            const side = (x, title, k, steps) => panel(x, 12, 336, 218, title, k) + steps.map(([l, sub, c], i) =>
+                card2(x + 18, 46 + i * 60, 300, 44, l, sub, c) + (i ? arr(x + 168, 32 + i * 60, x + 168, 42 + i * 60, c) : "")).join("");
+            return side(14, "TOKEN AS A BUILD ARGUMENT", "r", [["docker build --build-arg NPM_TOKEN=…", "the token becomes part of the build", "a"], ["RUN npm ci", "runs with NPM_TOKEN set", "p"], ["docker history --no-trunc", "prints NPM_TOKEN=… in clear text", "r"]]) +
+                side(370, "TOKEN AS A SECRET MOUNT", "g", [["docker build --secret id=npmrc", "the file stays on the build machine", "a"], ["RUN --mount=type=secret npm ci", "readable only during this one step", "p"], ["final image and its history", "no token anywhere", "g"]]);
+        }, "ARG and ENV are stored with the image. Only --mount=type=secret is gone after the step", "g"),
+
+        "runtime-base-sizes": diagram("Four Runtime Bases for Node 26: From 1.8 GB Down to 248 MB", 262, () => {
+            const rows = [["node:26", 1800, "1.8 GB: build stage only", "r"], ["node:26-slim", 360, "360 MB: Debian without build tools, the safe default", "a"], ["node:26-alpine", 253, "253 MB: small, but musl instead of glibc", "b"], ["distroless nodejs26", 248, "248 MB: no shell, fewest packages to patch", "g"]];
+            return note(18, 30, "last FROM line") + note(176, 30, "size on disk, drawn to scale") + rows.map(([l, mb, t, k], i) => {
+                const y = 44 + i * 40, w = mb * 0.15;
+                return note(18, y + 19, l, k) + box(176, y, w, 28, k, 5) + note(176 + w + 10, y + 18, t, k);
+            }).join("");
+        }, "Below slim the gain is fewer packages to patch, not megabytes. Pin the base by digest", "p"),
 
         "port-path": diagram("A Published Port Reaches eth0, Never the Container's Loopback", 270, () => {
             let s = card2(14, 92, 116, 46, "curl", "localhost:8080", "b") + arr(132, 115, 174, 115, "b");
@@ -94,6 +184,21 @@
             return s + note(424, 172, "connection", "r") + note(424, 186, "reset", "r");
         }, "-p 8080:8000 delivers to eth0: a server bound to 127.0.0.1 never sees the request"),
 
+        "volume-lifetimes": diagram("After docker rm, Only Data Outside the Writable Layer Is Still There", 240, () => {
+            const xs = [176, 358, 540];
+            const rows = [["writable layer", ["10,000 rows", "b"], ["deleted", "r"], ["starts empty", "r"]], ["named volume", ["10,000 rows", "b"], ["kept by Docker", "g"], ["10,000 rows", "g"]], ["bind mount", ["./src files", "b"], ["kept on the host", "g"], ["./src files", "g"]]];
+            return ["container runs", "docker rm", "new container"].map((h, i) => mid(xs[i] + 80, 30, h, i === 1 ? "a" : "")).join("") +
+                rows.map(([l, ...cs], r) => note(18, 65 + r * 46, l, "w") + cs.map(([t, k], i) => card(xs[i], 44 + r * 46, 160, 32, t, k, 11) + (i ? arr(xs[i] - 20, 60 + r * 46, xs[i] - 4, 60 + r * 46, "s") : "")).join("")).join("");
+        }, "Databases and uploads go in a named volume; a bind mount is for source code in development", "g"),
+
+        "compose-network": diagram("Compose: One Port Is Published, Everything Else Is Reached by Service Name", 280, () => {
+            let s = panel(200, 12, 506, 212, "ONE PRIVATE NETWORK WITH ITS OWN DNS", "s") + card2(14, 96, 124, 46, "browser", "localhost:8000", "b") + arr(140, 119, 214, 119, "a") + mid(169, 109, "8000:8000", "a", 9.4);
+            s += card2(218, 96, 124, 46, "api", "listens on :8000", "a") + mid(280, 162, "the only", "a", 9.4) + mid(280, 175, "published port", "a", 9.4);
+            s += arr(344, 108, 448, 74, "g") + mid(374, 76, "db:5432", "g") + card2(452, 50, 124, 46, "db", "postgres:18-alpine", "b") + arr(578, 73, 596, 73, "s") + card2(600, 50, 94, 46, "pgdata", "volume", "g");
+            s += arr(344, 130, 448, 166, "g") + mid(376, 172, "cache:6379", "g") + card2(452, 144, 124, 46, "cache", "redis:8-alpine", "b");
+            return s + note(592, 162, "not published,", "", "start", 9.4) + note(592, 175, "reached by name", "", "start", 9.4);
+        }, "Inside the network use the service name and the real port: db:5432, never localhost"),
+
         "stop-timeline": diagram("docker stop: 0.2 Seconds With a Handler, 10 Seconds Without", 262, () => {
             const X = (t) => 160 + t * 48;
             let s = seg(X(0), 30, X(0), 186, "a", "4 4") + mid(X(0), 22, "SIGTERM", "a") + seg(X(10), 30, X(10), 186, "r", "4 4") + mid(X(10), 22, "SIGKILL", "r");
@@ -103,6 +208,21 @@
             [0, 2, 4, 6, 8, 10].forEach((t) => { s += mid(X(t), 202, t + " s"); });
             return s;
         }, "For PID 1 the kernel drops signals without a handler: the handler makes the difference", "g"),
+
+        "pid1-shell-vs-exec": diagram("Shell Form Puts /bin/sh in Front of Your App, and SIGTERM Stops There", 280, () => {
+            const side = (x, title, k, pid1, sub1, k1) => panel(x, 12, 336, 212, title, k) + card(x + 14, 56, 106, 40, "docker stop", "b") + arr(x + 122, 76, x + 172, 76, "a") + mid(x + 147, 66, "SIGTERM", "a", 9.4) + card2(x + 176, 52, 146, 48, pid1, sub1, k1);
+            let s = side(14, "SHELL FORM: CMD node server.js", "r", "PID 1  /bin/sh -c", "does not pass it on", "r");
+            s += arr(263, 102, 263, 134, "s", "4 4") + card2(190, 138, 146, 48, "PID 7  node", "hears nothing", "s") + note(28, 158, "10 s later:", "r") + note(28, 173, "SIGKILL, exit 137", "r") + mid(182, 210, "open requests are cut off", "r");
+            s += side(370, 'EXEC FORM: CMD ["node","server.js"]', "g", "PID 1  node", "its handler runs", "a");
+            return s + arr(619, 102, 619, 134, "g") + card2(546, 138, 146, 48, "exit 0", "after 0.2 s", "g") + note(384, 158, "stops accepting,", "g") + note(384, 173, "finishes requests", "g") + mid(538, 210, "no request is lost", "g");
+        }, "Exec form makes your app PID 1; the SIGTERM handler in your code does the rest", "p"),
+
+        "reconcile-loop": diagram("A Controller Repeats One Comparison: spec Says 3, status Says 2, Create 1", 280, () => {
+            let s = card2(30, 40, 160, 50, "spec.replicas: 3", "what you wrote", "b") + mid(110, 108, "kubectl apply changes this", "b", 9.4) + arr(192, 65, 262, 65, "b");
+            s += card2(266, 40, 188, 50, "controller compares", "3 wanted - 2 ready = 1", "p") + arr(528, 65, 458, 65, "a") + card2(530, 40, 160, 50, "status: 2 ready", "what exists now", "a");
+            s += arr(360, 92, 360, 134, "p") + card2(266, 138, 188, 50, "creates 1 Pod", "closes the gap", "g") + curve("M456 163 Q610 163 610 96", "g") + note(476, 186, "status becomes 3 ready", "g");
+            return s + mid(360, 214, "next round: 3 wanted - 3 ready = 0, nothing to do") + note(30, 163, "watch, compare, act,") + note(30, 178, "write status: forever");
+        }, "Debug the way the controller works: compare spec with status, then read the events", "p"),
 
         "ownership-chain": diagram("One kubectl apply: Six Steps, and Each Has One Owner", 246, () => {
             const cols = [["Deployment", "3 replicas", "b", "you", "write it"], ["ReplicaSet", "wants 3 Pods", "b", "Deployment", "controller"], ["3 Pods", "no node yet", "a", "ReplicaSet", "controller"],

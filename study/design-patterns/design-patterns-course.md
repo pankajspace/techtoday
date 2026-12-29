@@ -613,6 +613,8 @@ console.log(fixed.added); // 3, whatever Collection.addAll does inside
 
 Python supports multiple inheritance and resolves method lookups using the **C3 linearisation**, which you can inspect as `Class.__mro__`. `super()` follows that order, not "the parent", which is what makes cooperative *mixins* work: small classes that each add one capability, like `JsonMixin` or `TimestampMixin`, combined into one class. TypeScript classes have single inheritance only. The usual mixin technique there is a function that takes a class and returns a subclass of it, `const Timestamped = <B extends Ctor>(Base: B) => class extends Base { ... }`. Mixins are still inheritance, so the fragile-base-class risk still applies. Keep them small, stateless where possible, and independent of each other.
 
+> **Diagram:** `mro-super-next-in-line` — super() means the next class in the MRO, not "my parent". `Invoice().save()` on `class Invoice(Validated, Audited, Model)` → first `save()` in the MRO is `Validated` → `super().save()` lands on `Audited` (not on `object`, Validated's only parent) → `super().save()` lands on `Model` → the lists come back as `["write row"]` → `["audit", "write row"]` → `["validate", "audit", "write row"]`.
+
 - **Strength — composition depends only on interfaces.** The wrapped class can change its internals freely, and the wrapper can't tell.
 - **Strength — composition works at runtime.** Delegates can be swapped per instance, and the same delegate can be shared by several wrappers.
 - **Weakness — delegation means forwarding code.** Every method you want to expose needs a one-line forwarder. In TypeScript there's no shortcut. In Python, `__getattr__` can forward automatically, with a catch (see below).
@@ -1926,6 +1928,8 @@ Builder is best known for its everyday job: building a complex object step by st
 > **Picture it — a sandwich counter**
 >
 > You don't say "sourdough, true, false, false, true, 2, mayo". You say "sourdough… add turkey… no onions… toast it". At the end, the person at the counter checks the order makes sense and hands you one finished sandwich. You never hold a half-made one.
+
+> **Diagram:** `fluent-builder-build-gate` — Fluent builder: steps set one field each, build() checks them together. `.method("post")` → `.json({"sku": "A-17"})` → `.timeout(5)` → `build()` runs its three rules → a frozen `Request`. `.json({"sku": "A-17"})` → `.method("get")` → `build()` → `ValueError: GET requests cannot have a body`, and nothing is built.
 
 > **Interactive animation:** `builder-steps` — rendered by the page script in the HTML version.
 

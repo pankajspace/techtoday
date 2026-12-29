@@ -245,31 +245,40 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         }, legend);
 
     time("wp-two-pages", "Two pages, both finished after 3 seconds", [
-        "Page_A: white=0-3000! | Page_B: white=0-600! :: Both visitors tap on a link at the same moment.",
-        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200* | ^now=600 :: After 0.6 s page B shows its header. The visitor knows: it works.",
-        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200* | ^now=1200 :: After 1.2 s page B shows photo and price. That is what the visitor came for.",
-        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200+ reviews=2200-3000* | ^now=2200 :: The rest fills in below, while the visitor is already reading.",
-        "Page_A: white=0-3000! all=3000-3200* | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200+ reviews=2200-3000+ ads=3000-3200* | ^now=3000 :: At 3 s both are finished. Many visitors of page A have already left.",
+        "Page_A: white=0-3000! | Page_B: white=0-600! | ^tap=0 :: Two visitors tap on the same link at the same moment. Both screens turn white.",
+        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200* | ^now=600 :: After `0.6 s` page B shows its header. The visitor knows: it works.",
+        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200+ | ^1_s_limit=1000 :: The `1 s` limit passes. The visitor of B reads the header and stays in the flow. The visitor of A sees white and starts to doubt the tap.",
+        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200* | ^now=1200 :: After `1.2 s` page B shows photo and price. That is what the visitor came for.",
+        "Page_A: white=0-3000! | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200+ reviews=2200-3000* | ^now=2200 :: The reviews fill in below, while the visitor of B is already reading. Page A has shown nothing for `2.2 s`.",
+        "Page_A: white=0-3000! all=3000-3200* | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200+ reviews=2200-3000+ ads=3000-3200* | ^now=3000 :: At `3 s` both are finished. Page A shows everything at once, page B adds the ads last. Many visitors of A have already left.",
+        "Page_A: white=0-3000! all=3000-3200* | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200* reviews=2200-3000+ ads=3000-3200+ | ^B_useful=1200 A_useful=3000 :: Compare the moment that matters. Photo and price were there after `1.2 s` on B and after `3 s` on A: `1.8 s` earlier.",
+        "Page_A: white=0-3000! all=3000-3200+ | Page_B: white=0-600! header=600-1200? photo+price=1200-2200* reviews=2200-3000? ads=3000-3200? :: Page B did not load faster files. It sent the same parts in a better order: the important one early, the ads last.",
         "Page_A: white=0-3000! all=3000-3200+ | Page_B: white=0-600! header=600-1200+ photo+price=1200-2200+ reviews=2200-3000+ ads=3000-3200+ :: !!The end time is equal, the feeling is not. Show the important part first.",
-    ], "appears now|visible|waiting");
+    ], "appears now|visible|waiting|less important");
 
     bars("q-speed-index", "Missing part of the screen, added up (ms)", [
-        "A=500* B=500* :: 0 to 0.5 s: both screens are empty. Each collects 500 ms of missing screen.",
-        "A=1000* B=800* :: 0.5 to 1 s: B shows 40%, so only 60% of 500 ms is added.",
-        "A=1500* B=950* :: 1 to 1.5 s: B shows 70% and adds 150 ms. A adds the full 500 ms.",
-        "A=2000* B=1025* :: B shows 85% and adds only 75 ms.",
-        "A=3000! B=1100+ :: At 3 s both are complete.",
-        "A=3000! B=1100+ :: !!Speed Index 3000 against 1100. A low value means that much of the screen was there early.",
-    ], "adding up|early|late", " ms");
+        "end_of_A=3000? end_of_B=3000? :: Approach 1 compares only the end: `3000 ms` and `3000 ms`. This number sees no difference.",
+        "A=0 B=0 :: Approach 2 looks at the way there. Every half second we add the part of the screen that is still missing.",
+        "A=500* B=500* :: 0 to 0.5 s: both screens are empty. Each collects the full `500 ms` of missing screen.",
+        "A=1000* B=800* :: 0.5 to 1 s: B shows 40%, so only 60% of 500 ms is added: `300`. A adds the full 500 again.",
+        "A=1500* B=950* :: 1 to 1.5 s: B shows 70% and adds `150`. A is still white and adds 500.",
+        "A=2000* B=1025* :: 1.5 to 2 s: B shows 85% and adds only `75`.",
+        "A=2500* B=1075* :: 2 to 2.5 s: B shows 90% and adds `50`. Its bar hardly grows any more.",
+        "A=3000* B=1100* :: 2.5 to 3 s: B shows 95% and adds `25`. A adds its sixth full 500.",
+        "A=3000! B=1100+ :: !!At 3 s both are complete and nothing is added any more. Speed Index `3000` against `1100`: a low value means that much of the screen was there early.",
+    ], "adding up|early|late|end time only", " ms");
 
     bars("q-average-hides", "Ten visits: where is the average?", [
-        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1 v9=5.6 v10=6 :: Ten visits, already sorted.",
-        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1 v9=5.6 v10=6 average=1.8* :: The average is 1.8 s. Nobody had 1.8 s.",
-        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8* v6=0.9 v7=0.9 v8=1 v9=5.6 v10=6 :: p50 is the fifth visit: 0.8 s. Half of the people are at least this fast.",
-        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1* v9=5.6 v10=6 :: p75 is the eighth visit: 1 s. Looks great.",
-        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1 v9=5.6! v10=6! :: p90 is the ninth visit: 5.6 s. Here are the unhappy ones.",
-        "fast_group=0.8+ slow_group=5.8! :: !!There are two groups, and the average describes neither. Look at percentiles and find out who is in the slow group.",
-    ], "picked|fast|slow", " s");
+        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1 v9=5.6 v10=6 :: Ten visits, already sorted from fast to slow.",
+        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1 v9=5.6 v10=6 average=1.8? :: Add them up: `18 s` for ten visits. The average is `1.8 s`, as the manager said.",
+        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1* v9=5.6* v10=6 average=1.8? :: Who is near 1.8 s? The two neighbours are `1 s` and `5.6 s`. Nobody had 1.8 s.",
+        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8* v6=0.9 v7=0.9 v8=1 v9=5.6 v10=6 :: Now percentiles. p50 is position 5 of 10: `0.8 s`. Half of the people are at least this fast.",
+        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1* v9=5.6 v10=6 :: p75 is position 8 (7.5, rounded up): `1 s`. Still looks great.",
+        "v1=0.6 v2=0.7 v3=0.7 v4=0.8 v5=0.8 v6=0.9 v7=0.9 v8=1 v9=5.6* v10=6 :: p90 is position 9: `5.6 s`. One step further, and the number jumps.",
+        "v1=0.6+ v2=0.7+ v3=0.7+ v4=0.8+ v5=0.8+ v6=0.9+ v7=0.9+ v8=1+ v9=5.6! v10=6! :: The jump shows two groups: eight visits up to 1 s, and two visits that wait almost 6 s.",
+        "fast_group=0.8+ slow_group=5.8! average=1.8? :: The eight fast visits are around `0.8 s`, the two slow ones around `5.8 s`. The average lies in the empty space between them.",
+        "p50=0.8+ p75=1+ p90=5.6! average=1.8? :: !!The average describes neither group. Report percentiles, and find out what the two slow visits have in common.",
+    ], "picked|fast|slow|the average", " s");
 
     time("wp-journey", "First visit, RTT 100 ms", [
         "Network: DNS=0-100* :: The browser asks: which address belongs to this name?",
@@ -284,17 +293,25 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     time("q-sydney", "Time to first byte from Frankfurt", {
         far: ["Sydney, server in Frankfurt", [
-            "Sydney: DNS=0-30* :: DNS is answered by a server nearby: 30 ms.",
-            "Sydney: DNS=0-30+ TCP=30-310* :: One round trip to Frankfurt: 280 ms.",
-            "Sydney: DNS=0-30+ TCP=30-310+ TLS=310-590* :: Another one for the encryption.",
-            "Sydney: DNS=0-30+ TCP=30-310+ TLS=310-590+ request=590-870* server=870-990* | ^TTFB=990 :: A third one for the request, plus 120 ms of work.",
-            "Sydney: DNS=0-30+ TCP=30-310! TLS=310-590! request=590-870! server=870-990+ | ^TTFB=990 :: !!840 of 990 ms are distance. A faster server cannot fix that.",
+            "Sydney: DNS=0-30* :: DNS is answered by a server near the visitor: `30 ms`.",
+            "Sydney: DNS=0-30+ TCP=30-310* :: Open the connection: one round trip to Frankfurt and back, `280 ms`.",
+            "Sydney: DNS=0-30+ TCP=30-310+ TLS=310-590* | ^now=590 :: Another round trip for the encryption. `590 ms` are gone, and the browser has not asked for anything yet.",
+            "Sydney: DNS=0-30+ TCP=30-310+ TLS=310-590+ request=590-870* :: The third round trip carries the request there and the first byte back.",
+            "Sydney: DNS=0-30+ TCP=30-310+ TLS=310-590+ request=590-870+ server=870-990* | ^TTFB=990 :: In between the server works for `120 ms`. TTFB = 30 + 3 x 280 + 120 = `990 ms`.",
+            "Sydney: DNS=0-30+ TCP=30-310! TLS=310-590! request=590-870! server=870-990+ | ^TTFB=990 :: Mark what depends on distance: three round trips, `840` of 990 ms.",
+            "Sydney: DNS=0-30+ TCP=30-310! TLS=310-590! request=590-870! server=870-930* | ^TTFB=930 :: Idea 1: make the server twice as fast. 60 ms instead of 120: TTFB `930 ms`. Hardly visible.",
+            "Sydney: DNS=0-30+ TCP=30-310! TLS=310-590! request=590-870! server=870-990+ | Munich: DNS=0-30* TCP=30-45* TLS=45-60* req=60-75* server=75-195* :: Compare with a visitor in Munich: the same server, but a round trip takes `15 ms`.",
+            "Sydney: DNS=0-30+ TCP=30-310! TLS=310-590! request=590-870! server=870-990+ | Munich: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75+ server=75-195+ | ^Munich_195=195 Sydney_990=990 :: !!The server is the same for both. 840 of 990 ms are distance, and a faster server cannot fix that.",
         ]],
         near: ["Sydney, copy nearby", [
-            "Sydney: DNS=0-30* | before:_TTFB=0-990~ :: The same visitor, but a copy of the page is in Sydney.",
-            "Sydney: DNS=0-30+ TCP=30-45* TLS=45-60* | before:_TTFB=0-990~ :: Each round trip now takes 15 ms.",
-            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75* server=75-195* | before:_TTFB=0-990~ :: Request and work.",
-            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75+ server=75-195+ | before:_TTFB=0-990~ | ^TTFB=195 :: !!195 instead of 990 ms, with the same server speed. Topic 12 shows how a CDN does this.",
+            "Sydney: DNS=0-30* | before:_TTFB=0-990~ :: The same visitor, but a copy of the page is in Sydney. DNS takes `30 ms`, as before.",
+            "Sydney: DNS=0-30+ TCP=30-45* | before:_TTFB=0-990~ :: The round trip now ends in Sydney: `15 ms` instead of 280.",
+            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60* | before:_TTFB=0-990~ | ^now=60 :: The encryption costs 15 ms too. The line is open after `60 ms`. Before it took 590.",
+            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75* | before:_TTFB=0-990~ :: The third round trip carries the request: 15 ms.",
+            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75+ server=75-195* | before:_TTFB=0-990~ :: The work is the same `120 ms` as before. Nothing about the server got faster.",
+            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75+ server=75-195+ | before:_TTFB=0-990~ | ^TTFB=195 :: TTFB = 30 + 3 x 15 + 120 = `195 ms`. The same number as for a visitor in Munich.",
+            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75+ server=75-195! | before:_TTFB=0-990~ | ^TTFB=195 :: Look again: now the server is the longest part, 120 of 195 ms. Only now is it worth tuning.",
+            "Sydney: DNS=0-30+ TCP=30-45+ TLS=45-60+ req=60-75+ server=75-195+ | before:_TTFB=0-990! | ^TTFB=195 before=990 :: !!195 instead of 990 ms, with the same server speed. Topic 12 shows how a CDN does this.",
         ]],
     }, "running|short|caused by distance");
 

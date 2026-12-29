@@ -113,6 +113,87 @@
             return s;
         }, "Setup and cleanup are a pair, like a light switch: at any time only one light is on"),
 
+        "ui-function-of-state": diagram("UI = f(state) — One Function, Two Values, Two Screens", 228, () => {
+            let s = mid(105, 26, "state: you change it") + mid(360, 26, "component: you write it") + mid(615, 26, "page: React updates it");
+            s += card2(40, 40, 130, 46, "count = 3", "now", "b") + card2(40, 122, 130, 46, "count = 12", "later", "a");
+            s += card2(266, 78, 188, 52, "CartBadge(count)", 'count > 9 ? "red" : "plain"', "p");
+            s += arr(172, 66, 262, 92, "b") + arr(172, 142, 262, 116, "a") + arr(456, 92, 536, 66, "b") + arr(456, 116, 536, 142, "a");
+            return s + card2(540, 40, 150, 46, "3 items", 'class "plain"', "g") + card2(540, 122, 150, 46, "12 items", 'class "red"', "g");
+        }, "You never touch the page. Change the state, and the same function gives the new picture", "p"),
+
+        "react-stack-layers": diagram("The Stack — React Draws the Screen, Other Tools Do the Rest", 272, () => {
+            const libs = [["React Router", "URL to page"], ["TanStack Query", "server data"], ["Zustand / Redux", "shared state"], ["Hook Form + Zod", "big forms"], ["CSS tools", "Tailwind, CSS Modules"]];
+            let s = note(18, 24, "libraries: each one is added when a real problem asks for it") + libs.map(([l, q], i) => card2(18 + i * 139, 32, 128, 44, l, q, "b")).join("");
+            s += card2(18, 92, 684, 50, "React 19.3 + React DOM", "describe the screen for the current state: topics 1 to 13 use only this", "a");
+            s += note(18, 164, "tools around it") + card2(18, 172, 220, 44, "Vite", "starts and builds the project", "p") + card2(250, 172, 220, 44, "Tests", "Vitest, Testing Library, Playwright", "p");
+            return s + card2(482, 172, 220, 44, "Next.js", "runs React on the server too", "p");
+        }, "React only does the UI. The rest is your choice, and you do not need all of it", "a"),
+
+        "jsx-values-on-page": diagram("What { } Puts on the Page — 0 Is Shown, false Is Not", 258, () => {
+            const rows = [['{"Buy"} or {3}', "Buy or 3", "g", "strings and numbers: shown"], ["{0}", "0", "a", "a number, so shown too"], ["{true} {false} {null}", "", "s", "nothing at all"], ['{["a", "b"]}', "ab", "g", "arrays: item by item"], ["{{ id: 7 }}", "error", "r", "a plain object: React stops"]];
+            return mid(175, 22, "in the braces") + mid(424, 22, "on the page") + rows.map(([v, out, k, why], i) => {
+                const y = 30 + i * 35;
+                return card(40, y, 270, 27, v, i === 1 ? "a" : "b", 10.8) + arr(312, y + 13.5, 370, y + 13.5, k) + card(374, y, 100, 27, out || "(empty)", k, 10.8) + note(486, y + 17, why, k);
+            }).join("");
+        }, "The trap: count && <p/> gives 0 when count is 0, and React shows it. Write count > 0 && <p/>", "a"),
+
+        "component-tree-props": diagram("A Screen Is a Tree — Data Goes Down, Requests Go Up", 290, () => {
+            let s = seg(270, 36, 110, 36, "b") + arr(110, 36, 110, 102, "b") + arr(360, 58, 360, 102, "b") + seg(450, 36, 610, 36, "s") + arr(610, 36, 610, 102, "s");
+            s += arr(335, 146, 290, 188, "b") + arr(385, 146, 430, 188, "b");
+            s += card2(270, 14, 180, 44, "ProductPage", "owns user and products", "b");
+            s += card2(40, 106, 140, 40, "Header", "user = Ada", "b") + card2(290, 106, 140, 40, "ProductList", "products = [p1, p2]", "b") + card2(540, 106, 140, 40, "Footer", "no props", "s");
+            s += card2(205, 192, 140, 40, "ProductCard", "product = p1", "b") + card2(375, 192, 140, 40, "ProductCard", "product = p2", "b");
+            s += curve("M 486 188 C 486 130, 440 120, 432 66", "a", "5 4");
+            return s + note(40, 190, "data goes down", "b") + note(40, 205, "as props", "b") + note(532, 190, "a request goes up:", "a") + note(532, 205, "call onAdd(p2)", "a");
+        }, "Follow the lines down to see who gets what. Follow a function call up to see who changed it", "a"),
+
+        "children-frame": diagram("children — Card Draws the Frame, the Caller Fills It", 272, () => {
+            const hole = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="none" stroke="${P.a[0]}" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+            let s = panel(14, 12, 320, 204, "the caller writes", "b") + panel(386, 12, 320, 204, "Card renders", "p");
+            s += note(30, 62, '<Card title="Notebook">', "b") + card(46, 72, 256, 30, "<PriceTag amount={9.5} sale />", "a", 10.4) + card(46, 108, 256, 30, "<button>Buy</button>", "a", 10.4) + note(30, 158, "</Card>", "b") + mid(174, 196, "between the tags = children", "a");
+            s += arr(338, 105, 382, 105, "a");
+            s += box(402, 50, 288, 124, "p", 9) + card(416, 60, 260, 28, "h3: Notebook", "p", 10.8) + hole(416, 96, 260, 68) + card(428, 106, 114, 30, "9.50 EUR", "a", 10.8) + card(550, 106, 114, 30, "Buy", "a", 10.8) + mid(546, 154, "{children}", "a", 9.6);
+            return s + mid(546, 196, "frame and title: Card  •  inside: the caller", "p");
+        }, "Card knows about borders and titles, not about prices. So it fits any content", "p"),
+
+        "variable-vs-state": diagram("A Variable Starts Again on Every Render. State Is Kept by React", 266, () => {
+            const X = [250, 410, 570];
+            let s = card(20, 14, 200, 30, "Counter() runs", "p", 10.8) + X.map((x, i) => card(x, 14, 120, 30, `call ${i + 1}`, "p", 10.8) + (i ? arr(x - 36, 29, x - 4, 29, "a") + mid(x - 21, 20, "click", "a", 9.4) : "")).join("");
+            s += card2(20, 64, 200, 44, "let n = 0", "gone when the call ends", "s") + card2(20, 124, 200, 44, "useState(0)", "0 is only the first value", "p");
+            X.forEach((x, i) => { s += card(x, 68, 120, 36, "n = 0", "s", 11.2) + card(x, 128, 120, 36, `count = ${i}`, "g", 11.2) + arr(x + 60, 182, x + 60, 168, "g"); });
+            return s + bar(250, 184, 440, "React keeps it between calls: 0, then 1, then 2", "g");
+        }, "The function runs from the top each time. Only what React keeps for it survives", "p"),
+
+        "snapshot-queue": diagram("One Photo, Three Calls — Values Repeat, Functions Add Up", 278, () => {
+            const side = (x, title, k, start, cellsTxt, why, result) => {
+                let s = panel(x, 12, 336, 210, title, k) + card(x + 16, 50, 304, 28, start, "b", 10.6);
+                cellsTxt.forEach((c, i) => {
+                    const cx = x + 16 + i * 108;
+                    s += card(cx, 108, 88, 32, c, "p", 11) + (k === "r" || !i ? arr(cx + 44, 80, cx + 44, 104, "b") : arr(cx - 18, 124, cx - 4, 124, "g"));
+                });
+                return s + mid(x + 168, 160, why, k) + card(x + 96, 172, 144, 32, result, k, 11.4);
+            };
+            return side(14, "setCount(count + 1), three times", "r", "photo of this render: count = 0", ["0 + 1", "0 + 1", "0 + 1"], "three times the same request: set to 1", "next count: 1")
+                + side(370, "setCount(c => c + 1), three times", "g", "state when the handler ends: 0", ["0 → 1", "1 → 2", "2 → 3"], "each gets the result of the one before", "next count: 3");
+        }, "Next value from the previous one? Hand over a function, not a number", "g"),
+
+        "derive-dont-store": diagram("One State, Everything Else Calculated — Nothing Can Disagree", 262, () => {
+            let s = card2(20, 14, 160, 44, 'query = "ap"', "the only state", "a") + card2(20, 130, 160, 44, "all (a prop)", "apple, grape, pear", "b");
+            s += arr(182, 34, 506, 34, "a") + mid(344, 26, "passed down as it is", "a", 9.6);
+            s += arr(182, 50, 246, 88, "a") + arr(182, 146, 246, 116, "b") + card2(250, 76, 190, 50, "filter while rendering", "visible = apple, grape", "p");
+            s += arr(442, 100, 506, 100, "p") + arr(442, 116, 506, 160, "p");
+            s += card2(510, 14, 190, 40, "Search", 'shows "ap"', "g") + card2(510, 80, 190, 40, "visible.length", "2 found", "g") + card2(510, 146, 190, 40, "Results", "apple, grape", "g");
+            return s + mid(360, 200, "visible and the count are not state: there is nothing to keep in sync");
+        }, "Before you write useState, ask: can I calculate this from what I already have?", "g"),
+
+        "lift-state-up": diagram("Lifting State — The Query Moves to the Parent Both Children Share", 282, () => {
+            let s = panel(14, 12, 336, 214, "before: Search keeps it", "r") + panel(370, 12, 336, 214, "after: Page owns it", "g");
+            s += seg(162, 90, 100, 146) + seg(202, 90, 264, 146) + card2(122, 48, 120, 42, "Page", "no state", "s") + card2(30, 148, 140, 42, "Search", 'query = "ap"', "a") + card2(194, 148, 140, 42, "Results", "which query?", "r") + mid(182, 212, "Results cannot reach the state of Search", "r");
+            s += arr(510, 90, 474, 144, "b") + curve("M 440 144 L 488 94", "a", "5 4") + arr(558, 90, 620, 144, "b");
+            s += card2(478, 48, 120, 42, "Page", 'query = "ap"', "g") + card2(386, 148, 140, 42, "Search", 'shows "ap"', "b") + card2(550, 148, 140, 42, "Results", "2 hits", "b");
+            return s + note(444, 114, "onQuery", "a", "end") + note(504, 132, "query", "b") + note(600, 114, "query", "b") + mid(538, 212, "one owner, two readers", "g");
+        }, "List every component that reads a value. It lives in their closest common parent, no higher", "g"),
+
         /* ---- How React works */
         "reconcile-trees": diagram("Reconciliation — Same Type: Keep. Other Type: Rebuild", 290, () => {
             const line = (x1, y1, x2, y2, k) => seg(x1, y1, x2, y2, k || "s");

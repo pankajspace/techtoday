@@ -109,6 +109,8 @@ The five numbers in the strip above are the **DORA metrics** (DORA is the DevOps
 
 The key insight is that speed and stability usually move *together*: smaller batches have fewer interacting bugs, faster reviews, and easy rollbacks. Two warnings about old slides: the famous "elite / high / medium / low" table is gone (the 2025 report describes seven team profiles instead), and the metrics compare one service with its own past, not team A with team B.
 
+> **Diagram:** `dora-five-deploys` — Five deploys, five numbers: how each DORA metric is counted. Deploys `d1`–`d5` (d2 failed and was repaired in 18 min, d3 was the unplanned hotfix) → throughput: median lead time 35 min, 5 deploys, recovery 18 min → instability: fail rate 1 of 5 = 20%, rework rate 1 of 5 = 20%.
+
 **Code — the DORA metrics from a list of deploys**
 
 ```javascript
@@ -231,7 +233,11 @@ Once a commit lands on `main`, CI builds **one immutable artifact** — typicall
 >
 > You pack and inspect the crate once at the factory, weld a tamper-proof seal onto it, and stamp its serial number on the manifest. At the warehouse (staging) and the storefront (production), you plug the same crate into local power (environment config) — you never unpack and re-assemble the goods at each stop.
 
+> **Diagram:** `branch-age` — Merge pain grows with branch age: three weeks apart vs one day apart. Left: one feature branch collects 4 changes while `main` gets 4 others → merge day → conflicts. Right: three one-change branches, each merged into `main` the same day and tested by CI.
+
 > **Interactive animation:** `branching` — rendered by the page script in the HTML version.
+
+> **Diagram:** `one-digest-promoted` — One image digest goes to dev, staging and prod: only the config differs. Commit `9f4c2a1` → CI build (runs once) → image `sha256:7d3e…` → dev, staging, prod, each with its own injected config. A rebuild for prod would produce new, untested bytes.
 
 > **Interactive animation:** `build-promote` — rendered by the page script in the HTML version.
 
@@ -305,11 +311,15 @@ git push origin --delete hotfix/2026-12-08
 
 "It works on my machine" is almost always a dependency drift problem. Manifest files (`package.json`, `pyproject.toml`, `requirements.txt`) express *ranges* like `^2.1.0` or `>=1.4`. When two developers or CI install from a range on different days, they get different transitive packages. A **lockfile** (`package-lock.json`, `uv.lock`, `poetry.lock`, `go.sum`) records the exact resolved version and cryptographic hash of every direct and transitive dependency so every machine installs the exact same dependency tree.
 
+> **Diagram:** `lockfile-same-tree` — `^1.3.0` installs a different version each day; the lockfile installs one. Left, only `package.json`: Monday `1.3.0` → Thursday `1.3.1` → Friday `1.3.2`. Right, with `package-lock.json` and `npm ci`: `1.3.0` on every machine, hash checked.
+
 > **Analogy** 🧾
 >
 > **Picture it — a recipe vs a dated grocery receipt**
 >
 > `package.json` is a recipe that says "add some sharp cheddar". `package-lock.json` is the exact grocery receipt listing the brand, batch number, and barcode of every ingredient you used when the dish actually worked.
+
+> **Interactive animation:** `lockfile-install` — rendered by the page script in the HTML version.
 
 ```bash
 # Bad in CI: updates dependencies and ignores lockfile mismatches
@@ -371,6 +381,8 @@ A lockfile stops *silent* changes. It does not help when you update to a version
 2. **Do not run install scripts by default**. A `postinstall` script runs with your user rights before you import anything. npm 12 blocks dependency scripts unless the project approves them; pnpm has done this since version 10.
 3. **Do not install where secrets are**. Run the install step in a CI job that has no deploy keys and no publish token.
 4. **Publish without a stored token**. If you publish packages, use trusted publishing (a short-lived identity from the CI run, §30) instead of a long-lived npm token that a worm can steal.
+
+> **Diagram:** `cooldown-window` — A 7-day cool-down never installs a version that was removed after hours. Day 0: malicious `1.3.1` is published and removed within hours. Without a cool-down: upgraded on day 0 → tokens stolen. With `min-release-age=7`: the version is too young → `1.3.0` stays → by day 7 `1.3.1` is gone.
 
 ```bash
 # .npmrc in the repository: ignore versions younger than 7 days
@@ -449,6 +461,8 @@ Because no kernel boots, containers start in milliseconds and carry only megabyt
 > **Picture it — a hotel room, not a house**
 >
 > A virtual machine is a detached house with its own foundation, plumbing, and roof. A container is a hotel room: you get your own locked door, furniture, and room number, but you share the building's plumbing and foundation (the host kernel) with every other room on the floor.
+
+> **Diagram:** `namespaces-vs-cgroups` — One process, two fences: namespaces limit what it sees, cgroups what it uses. Namespaces (pid, mnt, net, uts) → the `nginx` process ← cgroups (memory at most 256 MiB, cpu, pids), all enforced by the one host kernel.
 
 > **Interactive animation:** `container-isolation` — rendered by the page script in the HTML version.
 
@@ -535,6 +549,8 @@ console.log(workers({}));                         // 1
 - **Cache rule** `order stable → volatile` <!-- great -->
 
 An **image** is a stack of read-only filesystem layers. Each `COPY`, `ADD` or `RUN` instruction in your `Dockerfile` puts a new layer on top of the previous one; `ENV`, `CMD` or `USER` only change metadata. When you run a container, Docker mounts one thin **writable layer** on top. Deleting the container deletes that writable layer; the underlying image is untouched.
+
+> **Diagram:** `shared-image-layers` — `docker rm` deletes one thin writable layer; the image below is untouched. Read-only image layers (`FROM` → `RUN pip install` → `COPY src/`) are shared by containers A and B → each container adds its own writable layer → removing A deletes only A's layer.
 
 Understanding layer caching is the difference between a 4-second rebuild and a 4-minute rebuild. Docker caches each layer by its instruction and input file checksums. The moment one layer changes, **every layer after it is invalidated and rebuilt from scratch**. Therefore, always copy your dependency manifest (`package.json`, `requirements.txt`) and install packages *before* copying your application source code.
 
@@ -673,7 +689,11 @@ docker build --pull --no-cache -t acme/api:weekly .
 
 Your application needs compilers (`gcc`, `rustc`, `tsc`), build tools, and dev dependencies to *build*, but none of them to *run*. Shipping build tools in production bloats pull times, wastes memory, and hands an attacker `curl`, `bash`, and a C compiler if your app is ever compromised. A **multi-stage Dockerfile** uses one `FROM ... AS builder` stage to compile and install, then starts a clean runtime `FROM` stage and copies *only* the compiled output across.
 
+> **Diagram:** `two-stage-copy` — Only what `COPY --from` carries across reaches the final image. Stage `builder` (compiler, devDependencies, sources: thrown away) → `COPY --from=builder` moves `dist/`, `node_modules` and `package.json` → stage `runtime` on a fresh `node:26-alpine` base, shipped at 258 MB.
+
 When installing from a private registry during `docker build`, never pass tokens via `ARG` or `ENV`. An `ENV` value is stored in the image configuration, and an `ARG` value shows up in the build history (`docker history`) and in the build provenance that CI attaches to the image. Use BuildKit **secret mounts** (`--mount=type=secret`), which expose the secret only during that single `RUN` step and leave zero trace in the final image.
+
+> **Diagram:** `arg-vs-secret-mount` — `ARG NPM_TOKEN` stays in the image history; a secret mount leaves no trace. Left: `--build-arg NPM_TOKEN=…` → `RUN npm ci` → `docker history` prints the token. Right: `--secret id=npmrc` → `RUN --mount=type=secret npm ci` → no token in the final image or its history.
 
 > **Analogy** 🏗️
 >
@@ -733,6 +753,8 @@ The last `FROM` line decides how much foreign software you ship and must keep pa
 2. **Slim image** (`node:26-slim`, 360 MB; `python:3.14-slim`, 180 MB): Debian without the build tools. The safe default when a dependency ships prebuilt native code.
 3. **Alpine image** (`node:26-alpine`, 253 MB): small, but built on `musl` instead of `glibc`. A binary compiled for glibc fails with the confusing message `no such file or directory`, because the *loader* that the file asks for is missing.
 4. **Distroless or hardened image** (`gcr.io/distroless/nodejs26-debian13`, 248 MB; `gcr.io/distroless/static-debian13`, 7 MB): the runtime and nothing else, no shell and no package manager. The gain is not size but fewer packages, so fewer security findings. Docker also offers its Hardened Images free of charge since December 2025.
+
+> **Diagram:** `runtime-base-sizes` — Four runtime bases for Node 26, bars drawn to scale: `node:26` 1.8 GB (build stage only) → `node:26-slim` 360 MB (safe default) → `node:26-alpine` 253 MB (musl) → distroless 248 MB (no shell, fewest packages).
 
 Whichever you choose, pin it: `node:26-alpine` moves to a new build every few weeks. `FROM node:26-alpine@sha256:…` does not, and Renovate or Dependabot can propose the new digest as a reviewed PR.
 
@@ -811,7 +833,11 @@ Two surprises trip up every developer running their first container:
 
 > **Interactive animation:** `port-mapping` — rendered by the page script in the HTML version.
 
+> **Diagram:** `volume-lifetimes` — After `docker rm`, only data outside the writable layer is still there. Writable layer: 10,000 rows → deleted → starts empty. Named volume: 10,000 rows → kept by Docker → 10,000 rows. Bind mount: `./src` files → kept on the host → same files.
+
 > **Interactive animation:** `volumes` — rendered by the page script in the HTML version.
+
+> **Diagram:** `compose-network` — Compose: one port is published, everything else is reached by service name. Browser → `localhost:8000` → `api` (the only published port) → `db:5432` (data in the `pgdata` volume) and `cache:6379`, both on one private network with its own DNS.
 
 > **Interactive animation:** `compose-up` — rendered by the page script in the HTML version.
 
@@ -940,6 +966,8 @@ docker run --init …, no SIGTERM handler            0.2 s   exit 143  (128 + 15
 > **Picture it — closing a restaurant at 10 PM**
 >
 > `SIGTERM` is flipping the door sign to "Closed" so no new diners walk in, while letting seated guests finish their meal. `SIGKILL` is pulling the main breaker and kicking everyone out mid-bite.
+
+> **Diagram:** `pid1-shell-vs-exec` — Shell form puts `/bin/sh` in front of your app, and SIGTERM stops there. Left: `docker stop` → SIGTERM → PID 1 `/bin/sh -c` → PID 7 `node` hears nothing → SIGKILL after 10 s, exit 137. Right: `docker stop` → SIGTERM → PID 1 `node` → handler runs → exit 0 after 0.2 s.
 
 > **Interactive animation:** `signals-pid1` — rendered by the page script in the HTML version.
 
@@ -1089,6 +1117,8 @@ Everything in Kubernetes runs on one mechanism: the **reconciliation loop**. You
 > **Picture it — a thermostat, not a light switch**
 >
 > A light switch is imperative: you flip it on, and if someone turns it off, it stays off. A thermostat is declarative: you set it to 21°C, and it continuously measures the room and nudges the heater. Open a window (a node dies) and the thermostat does not panic — it simply works until the room is 21°C again.
+
+> **Diagram:** `reconcile-loop` — A controller repeats one comparison: spec says 3, status says 2, create 1. `spec.replicas: 3` → controller compares with `status: 2 ready` → 1 missing → creates 1 Pod → status becomes 3 ready → next round finds nothing to do.
 
 > **Interactive animation:** `k8s-reconcile` — rendered by the page script in the HTML version.
 

@@ -127,6 +127,7 @@
 <li><strong>Instability — how often a change goes wrong.</strong> <em>Change fail rate</em> (share of deployments that need a rollback or hotfix) and <em>deployment rework rate</em> (share of deployments that were unplanned and only happened because of a production incident; added in 2024).</li>
 </ol>
 <p>The key insight is that speed and stability usually move <em>together</em>: smaller batches have fewer interacting bugs, faster reviews, and easy rollbacks. Two warnings about old slides: the famous &quot;elite / high / medium / low&quot; table is gone (the 2025 report describes seven team profiles instead), and the metrics compare one service with its own past, not team A with team B.</p>
+<div class="cs-diagram" data-cs-diagram="dora-five-deploys"></div>
 <div class="code-tabs" data-label="Code — the DORA metrics from a list of deploys">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 const deploys = [
@@ -269,7 +270,9 @@ console.log(&quot;after:&quot;, split(after));     // after: { planned: 30, rewo
 <p>Long-lived feature branches feel safe because your changes stay isolated from teammates — until merge day, when weeks of parallel edits collide in subtle semantic bugs that Git&#x27;s textual merge never flags. <strong>Trunk-based development</strong> keeps <code>main</code> always releasable by merging small, focused pull requests every day (hiding unfinished user-facing work behind a feature flag when needed).</p>
 <p>Once a commit lands on <code>main</code>, CI builds <strong>one immutable artifact</strong> — typically a container image identified by its SHA-256 content digest — and promotes that exact same artifact through dev, staging, and production. You never rebuild per environment; if you rebuild for production, you are shipping bytes you never tested in staging.</p>
 <div class="analogy"><span class="analogy-icon">📦</span><div class="analogy-body"><b>Picture it — a sealed shipping crate</b><p>You pack and inspect the crate once at the factory, weld a tamper-proof seal onto it, and stamp its serial number on the manifest. At the warehouse (staging) and the storefront (production), you plug the same crate into local power (environment config) — you never unpack and re-assemble the goods at each stop.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="branch-age"></div>
 <div class="viz" data-viz="branching"></div>
+<div class="cs-diagram" data-cs-diagram="one-digest-promoted"></div>
 <div class="viz" data-viz="build-promote"></div>
 <pre><code data-lang="bash">
 # Build once and tag with the exact Git commit SHA (immutable identity)
@@ -369,7 +372,9 @@ git push origin --delete hotfix/2026-12-08
 <li><b>Base images</b> <code class="big-o o-good">pin minor + digest</code></li>
 </ul>
 <p>&quot;It works on my machine&quot; is almost always a dependency drift problem. Manifest files (<code>package.json</code>, <code>pyproject.toml</code>, <code>requirements.txt</code>) express <em>ranges</em> like <code>^2.1.0</code> or <code>&gt;=1.4</code>. When two developers or CI install from a range on different days, they get different transitive packages. A <strong>lockfile</strong> (<code>package-lock.json</code>, <code>uv.lock</code>, <code>poetry.lock</code>, <code>go.sum</code>) records the exact resolved version and cryptographic hash of every direct and transitive dependency so every machine installs the exact same dependency tree.</p>
+<div class="cs-diagram" data-cs-diagram="lockfile-same-tree"></div>
 <div class="analogy"><span class="analogy-icon">🧾</span><div class="analogy-body"><b>Picture it — a recipe vs a dated grocery receipt</b><p><code>package.json</code> is a recipe that says &quot;add some sharp cheddar&quot;. <code>package-lock.json</code> is the exact grocery receipt listing the brand, batch number, and barcode of every ingredient you used when the dish actually worked.</p></div></div>
+<div class="viz" data-viz="lockfile-install"></div>
 <pre><code data-lang="bash">
 # Bad in CI: updates dependencies and ignores lockfile mismatches
 # npm install
@@ -425,6 +430,7 @@ print(&quot;Short hash:&quot;, actual_sha256[:12])                 # Short hash:
 <li><strong>Do not install where secrets are</strong>. Run the install step in a CI job that has no deploy keys and no publish token.</li>
 <li><strong>Publish without a stored token</strong>. If you publish packages, use trusted publishing (a short-lived identity from the CI run, §30) instead of a long-lived npm token that a worm can steal.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="cooldown-window"></div>
 <pre><code data-lang="bash">
 # .npmrc in the repository: ignore versions younger than 7 days
 npm config set min-release-age=7 --location=project
@@ -527,6 +533,7 @@ console.log(&quot;7 days:&quot;, allowed(7));         // 7 days: 4.1.2
 <p>Because no kernel boots, containers start in milliseconds and carry only megabytes of overhead. On macOS or Windows, Docker Desktop runs a tiny hidden Linux VM so Linux containers have a Linux kernel to share.</p>
 <div class="cs-diagram" data-cs-diagram="vm-vs-container"></div>
 <div class="analogy"><span class="analogy-icon">🏨</span><div class="analogy-body"><b>Picture it — a hotel room, not a house</b><p>A virtual machine is a detached house with its own foundation, plumbing, and roof. A container is a hotel room: you get your own locked door, furniture, and room number, but you share the building&#x27;s plumbing and foundation (the host kernel) with every other room on the floor.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="namespaces-vs-cgroups"></div>
 <div class="viz" data-viz="container-isolation"></div>
 <pre><code data-lang="bash">
 # Start nginx in the background
@@ -638,6 +645,7 @@ console.log(workers({}));                         // 1
 <li><b>Cache rule</b> <code class="big-o o-great">order stable → volatile</code></li>
 </ul>
 <p>An <strong>image</strong> is a stack of read-only filesystem layers. Each <code>COPY</code>, <code>ADD</code> or <code>RUN</code> instruction in your <code>Dockerfile</code> puts a new layer on top of the previous one; <code>ENV</code>, <code>CMD</code> or <code>USER</code> only change metadata. When you run a container, Docker mounts one thin <strong>writable layer</strong> on top. Deleting the container deletes that writable layer; the underlying image is untouched.</p>
+<div class="cs-diagram" data-cs-diagram="shared-image-layers"></div>
 <p>Understanding layer caching is the difference between a 4-second rebuild and a 4-minute rebuild. Docker caches each layer by its instruction and input file checksums. The moment one layer changes, <strong>every layer after it is invalidated and rebuilt from scratch</strong>. Therefore, always copy your dependency manifest (<code>package.json</code>, <code>requirements.txt</code>) and install packages <em>before</em> copying your application source code.</p>
 <div class="analogy"><span class="analogy-icon">🍰</span><div class="analogy-body"><b>Picture it — a layer cake with a reusable base</b><p>You bake the sponge (base OS) and spread the jam (installed dependencies) once. When you change the lettering on top (your source code), you only redo the icing — unless you put the lettering <em>under</em> the jam, which forces you to re-bake from the bottom up.</p></div></div>
 <div class="viz" data-viz="image-layers"></div>
@@ -789,7 +797,9 @@ docker build --pull --no-cache -t acme/api:weekly .
 <li><b>Secrets</b> <code class="big-o o-great">--mount=type=secret</code></li>
 </ul>
 <p>Your application needs compilers (<code>gcc</code>, <code>rustc</code>, <code>tsc</code>), build tools, and dev dependencies to <em>build</em>, but none of them to <em>run</em>. Shipping build tools in production bloats pull times, wastes memory, and hands an attacker <code>curl</code>, <code>bash</code>, and a C compiler if your app is ever compromised. A <strong>multi-stage Dockerfile</strong> uses one <code>FROM ... AS builder</code> stage to compile and install, then starts a clean runtime <code>FROM</code> stage and copies <em>only</em> the compiled output across.</p>
+<div class="cs-diagram" data-cs-diagram="two-stage-copy"></div>
 <p>When installing from a private registry during <code>docker build</code>, never pass tokens via <code>ARG</code> or <code>ENV</code>. An <code>ENV</code> value is stored in the image configuration, and an <code>ARG</code> value shows up in the build history (<code>docker history</code>) and in the build provenance that CI attaches to the image. Use BuildKit <strong>secret mounts</strong> (<code>--mount=type=secret</code>), which expose the secret only during that single <code>RUN</code> step and leave zero trace in the final image.</p>
+<div class="cs-diagram" data-cs-diagram="arg-vs-secret-mount"></div>
 <div class="analogy"><span class="analogy-icon">🏗️</span><div class="analogy-body"><b>Picture it — scaffolding around a finished building</b><p>You need cranes, concrete mixers, and steel scaffolding to construct an apartment building. Once it is built, you remove all the heavy machinery before tenants move in. Multi-stage builds leave the scaffolding in the builder stage and ship only the finished rooms.</p></div></div>
 <div class="viz" data-viz="multi-stage"></div>
 <pre><code data-lang="dockerfile">
@@ -838,6 +848,7 @@ docker images --format &quot;{{.Repository}}:{{.Tag}} {{.Size}}&quot; acme/web
 <li><strong>Alpine image</strong> (<code>node:26-alpine</code>, 253 MB): small, but built on <code>musl</code> instead of <code>glibc</code>. A binary compiled for glibc fails with the confusing message <code>no such file or directory</code>, because the <em>loader</em> that the file asks for is missing.</li>
 <li><strong>Distroless or hardened image</strong> (<code>gcr.io/distroless/nodejs26-debian13</code>, 248 MB; <code>gcr.io/distroless/static-debian13</code>, 7 MB): the runtime and nothing else, no shell and no package manager. The gain is not size but fewer packages, so fewer security findings. Docker also offers its Hardened Images free of charge since December 2025.</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="runtime-base-sizes"></div>
 <p>Whichever you choose, pin it: <code>node:26-alpine</code> moves to a new build every few weeks. <code>FROM node:26-alpine@sha256:…</code> does not, and Renovate or Dependabot can propose the new digest as a reviewed PR.</p>
             </div>
         </div>
@@ -936,7 +947,9 @@ docker history --no-trunc argtest --format &#x27;{{.CreatedBy}}&#x27; | head -2
 <div class="analogy"><span class="analogy-icon">🔌</span><div class="analogy-body"><b>Picture it — a power strip with labelled sockets</b><p>Instead of running five fragile <code>docker run</code> commands from memory every morning, <code>compose.yaml</code> is a single wired power strip: flip one switch (<code>docker compose up</code>) and your app, database, and cache all power on, plug into the same private network, and mount their persistent drives automatically.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="port-path"></div>
 <div class="viz" data-viz="port-mapping"></div>
+<div class="cs-diagram" data-cs-diagram="volume-lifetimes"></div>
 <div class="viz" data-viz="volumes"></div>
+<div class="cs-diagram" data-cs-diagram="compose-network"></div>
 <div class="viz" data-viz="compose-up"></div>
 <pre><code data-lang="yaml">
 # compose.yaml — run your app + real Postgres + Redis with one command
@@ -1083,6 +1096,7 @@ docker volume rm app_pgdata
 CMD [&quot;node&quot;,&quot;graceful.js&quot;], handler installed      0.2 s   exit 0
 docker run --init …, no SIGTERM handler            0.2 s   exit 143  (128 + 15)</div>
 <div class="analogy"><span class="analogy-icon">🍽️</span><div class="analogy-body"><b>Picture it — closing a restaurant at 10 PM</b><p><code>SIGTERM</code> is flipping the door sign to &quot;Closed&quot; so no new diners walk in, while letting seated guests finish their meal. <code>SIGKILL</code> is pulling the main breaker and kicking everyone out mid-bite.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="pid1-shell-vs-exec"></div>
 <div class="viz" data-viz="signals-pid1"></div>
 <div class="cs-diagram" data-cs-diagram="stop-timeline"></div>
 <div class="viz" data-viz="debug-container"></div>
@@ -1250,6 +1264,7 @@ docker inspect api2 --format &#x27;{{.State.ExitCode}}&#x27;   # 143
 <p>Docker runs containers on <em>one</em> machine. Kubernetes solves what happens when you have many machines and multiple copies of your service: scheduling pods onto healthy nodes, replacing crashed containers automatically, routing traffic when IPs change, and rolling out new versions without downtime.</p>
 <p>Everything in Kubernetes runs on one mechanism: the <strong>reconciliation loop</strong>. You submit YAML declaring your <em>desired state</em> (<code>spec</code>) to the API server, which stores it in <code>etcd</code>. Independent <strong>controllers</strong> constantly watch the API server, compare <code>spec</code> (what you asked for) with what really exists, act to close the gap, and write the result into <code>status</code> — forever.</p>
 <div class="analogy"><span class="analogy-icon">🌡️</span><div class="analogy-body"><b>Picture it — a thermostat, not a light switch</b><p>A light switch is imperative: you flip it on, and if someone turns it off, it stays off. A thermostat is declarative: you set it to 21°C, and it continuously measures the room and nudges the heater. Open a window (a node dies) and the thermostat does not panic — it simply works until the room is 21°C again.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="reconcile-loop"></div>
 <div class="viz" data-viz="k8s-reconcile"></div>
 <div class="cs-diagram" data-cs-diagram="ownership-chain"></div>
 <pre><code data-lang="yaml">

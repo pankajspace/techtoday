@@ -316,6 +316,7 @@ def async_checkout(sync_ms, queued_ms):
 print(&quot;sync total ms:&quot;, sync_checkout({&quot;charge&quot;: 120, &quot;email&quot;: 400, &quot;analytics&quot;: 250}))   # sync total ms: 770
 print(&quot;async (user_wait, bg_work):&quot;, async_checkout({&quot;charge&quot;: 120, &quot;enqueue&quot;: 5}, {&quot;email&quot;: 400, &quot;analytics&quot;: 250}))   # async (user_wait, bg_work): (125, 650)
 </code></pre>
+<div class="cs-diagram" data-cs-diagram="sync-vs-async-wait"></div>
 <h3 id="2-1-await-is-not-async-messaging" class="theory-subheading"><code>await</code> does not make communication asynchronous<a class="headerlink" href="#2-1-await-is-not-async-messaging" title="Permanent link">#</a></h3>
 <p>The word &quot;async&quot; is used for two different things, and mixing them up is a common interview mistake:</p>
 <ol class="theory-ordered-list">
@@ -324,6 +325,7 @@ print(&quot;async (user_wait, bg_work):&quot;, async_checkout({&quot;charge&quot
 </ol>
 <div class="ascii">await fetch(&quot;/charge&quot;)        thread free: yes    needs the other side up: yes    result now: yes
 queue.send(&quot;charge&quot;, order)   thread free: yes    needs the other side up: no     result now: no</div>
+<div class="cs-diagram" data-cs-diagram="await-vs-queue-outage"></div>
 <p>Non-blocking code raises the number of requests one server can hold. Only asynchronous communication removes the other service from your availability product.</p>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — synchronous is simple when you need the answer</b>Prices, auth checks, seat holds, and login cannot proceed without the result. A queue only adds machinery around a wait you still have to do.</li>
@@ -417,8 +419,10 @@ console.log(&quot;queued events:&quot;, outbox.length);   // queued events: 1
 </ul>
 <p>Once you decide to make a synchronous call, you pick a style. All three run over HTTP; they differ in <em>who decides the shape of the response</em> and <em>how much the two ends must agree in advance</em>.</p>
 <div class="analogy"><span class="analogy-icon">🍽️</span><div class="analogy-body"><b>Picture it — three ways to order dinner</b><p><em>REST</em> is a printed menu of fixed dishes (<code>GET /orders/4471</code>). <em>gRPC</em> is a kitchen ticket in shorthand between waiters and chefs — compact, strict, and typed, not meant for guests to read directly. <em>GraphQL</em> is a build-your-own bowl where the guest lists the exact ingredients they want in one trip.</p></div></div>
+<div class="cs-diagram" data-cs-diagram="api-style-shapes"></div>
 <div class="viz" data-viz="rpc-modes"></div>
 <p>The wire encoding is where most of the internal performance gap lives: JSON repeats field names on every message, while Protobuf sends compact numeric tags and binary values.</p>
+<div class="cs-diagram" data-cs-diagram="json-name-vs-proto-tag"></div>
 <div class="viz" data-viz="wire-formats"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -579,7 +583,9 @@ query {
 <div class="analogy"><span class="analogy-icon">🚕</span><div class="analogy-body"><b>Picture it — a taxi rank vs a live dispatch app</b><p><em>Static config</em> is a phone number written on a sticky note — useless the day the driver changes numbers. <em>Service discovery</em> is the dispatch board showing which cars are on shift right now. <em>Round robin</em> hands fares to cars in strict order even if one driver is stuck in traffic; <em>least connections</em> hands the next fare to whoever has the fewest waiting passengers.</p></div></div>
 <div class="viz" data-viz="service-discovery"></div>
 <div class="callout callout-key"><p>Discovery is not a lookup problem; it is a <strong>freshness</strong> problem. The window between &quot;an instance died&quot; and &quot;callers stop sending it traffic&quot; is <code>probe interval × failure threshold</code> plus DNS/cache TTL. During that window, callers send requests into a black hole.</p></div>
+<div class="cs-diagram" data-cs-diagram="discovery-stale-window"></div>
 <p>Once you have a list of instances, you pick one. Round robin is the default everyone inherits, and it breaks whenever one instance is slower than its peers:</p>
+<div class="cs-diagram" data-cs-diagram="rr-vs-least-conn"></div>
 <div class="viz" data-viz="load-balancing"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -614,6 +620,7 @@ console.log(&quot;least-conn pick:&quot;, pickLeastConn(pool));   // least-conn 
 <li><strong>DNS</strong> — The name resolves to several addresses and the client takes one. Simple, but slow to change: old answers stay in caches, and DNS does not know which instance is busy.</li>
 <li><strong>A Kubernetes Service</strong> — You call <code>http://orders</code>. The name resolves to one virtual address, and rules on the node send each new <em>TCP connection</em> to a ready pod. This works well for short connections and badly for gRPC, which keeps one connection open for hours (§17).</li>
 </ol>
+<div class="cs-diagram" data-cs-diagram="who-picks-the-instance"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — least-connections adapts to grey failure</b>Because a slow server holds requests longer, its in-flight count rises and it automatically receives fewer new requests.</li>
 <li class="is-bad"><b>Weakness — round robin is blind to latency</b>It sends identical traffic to a healthy 5 ms box and a struggling 500 ms box, pulling up fleet-wide p99.</li>
@@ -880,7 +887,9 @@ for (let attempt = 0; attempt &lt; 4; attempt++) {
 // attempt 3: window=1.6s -&gt; sleep=0.352s
 </code></pre></div>
 </div>
+<div class="cs-diagram" data-cs-diagram="full-jitter-windows"></div>
 <p>Retries also <strong>multiply across layers</strong>. If your gateway, Service A and Service B each make up to 3 attempts, one failing request becomes <code>3 × 3 × 3 = 27</code> requests hitting the struggling leaf service. (Read the setting carefully: &quot;3 retries&quot; usually means 4 attempts, and then it is <code>4 × 4 × 4 = 64</code>.)</p>
+<div class="cs-diagram" data-cs-diagram="retry-amplification-tree"></div>
 <div class="viz" data-viz="retry-storm"></div>
 <h3 id="6-1-should-this-error-be-retried" class="theory-subheading">Should this error be retried?<a class="headerlink" href="#6-1-should-this-error-be-retried" title="Permanent link">#</a></h3>
 <p>Ask three questions, in this order:</p>
@@ -1122,6 +1131,7 @@ DELETE item 42                    gone            gone             yes: same fin
 <p>Timeouts, retries, and idempotency protect a <em>single</em> call. Circuit breakers, bulkheads, and rate limiters protect the <strong>whole service</strong> from being dragged down by one broken dependency or one noisy caller.</p>
 <div class="analogy"><span class="analogy-icon">⚡</span><div class="analogy-body"><b>Picture it — your home breaker box and ship watertight doors</b><p>A short circuit in the kitchen trips <em>one</em> breaker — the lights and router stay on. That is a <strong>circuit breaker</strong>: it stops calling a broken dependency and probes occasionally to see if it recovered. Watertight compartments on a ship (<strong>bulkheads</strong>) ensure a hole in one section cannot flood the whole hull. A bouncer at the door (<strong>rate limiter</strong>) caps how many guests enter per minute so the room never collapses.</p></div></div>
 <div class="viz" data-viz="circuit-breaker"></div>
+<div class="cs-diagram" data-cs-diagram="bulkhead-pools"></div>
 <div class="viz" data-viz="bulkhead"></div>
 <div class="viz" data-viz="rate-limit"></div>
 <div class="code-tabs">
@@ -1221,6 +1231,7 @@ console.log([0, 0, 0, 0].map((t) =&gt; bucket.take(t)));   // [ &#x27;200&#x27;,
 console.log(bucket.take(2), bucket.tokens);             // 200 1
 </code></pre>
 <p>After the burst, two seconds bring two tokens, one is used, one is left. The client learns when to come back from <code>Retry-After</code>.</p>
+<div class="cs-diagram" data-cs-diagram="token-bucket-steps"></div>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — stops cascading failure</b>Failing fast in 0.1 ms instead of waiting 5 seconds for a timeout frees threads immediately and gives the sick downstream service breathing room to recover.</li>
 <li class="is-bad"><b>Weakness — misconfigured breakers cause self-inflicted outages</b>Tripping on <code>4xx</code> client errors, or setting the threshold too low on low-traffic endpoints, can falsely cut off a healthy service.</li>

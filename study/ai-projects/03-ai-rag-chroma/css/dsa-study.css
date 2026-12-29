@@ -2222,3 +2222,645 @@ details.extra[open] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+
+/* === TIGHT BOX SPACING START === */
+/* Less margin and padding around every box, so the content itself gets the room. */
+@media (min-width: 961px) {
+    main.study-layout,
+    .study-layout.study-layout {
+        gap: 12px;
+        width: 98.4%;
+        max-width: 1760px;
+        padding: 6px 0 40px;
+    }
+
+    .study-layout.study-layout .study {
+        padding: 10px 0 0;
+    }
+
+    .study-layout.study-layout > .topic-menu {
+        padding: 10px 8px 14px 0;
+    }
+}
+
+.study .lede {
+    margin: 0 0 10px;
+}
+
+.study .course-toolbar {
+    margin: 6px 0 4px;
+    padding: 4px 8px;
+}
+
+.study .course-toolbar-actions {
+    margin: 0 0 6px;
+}
+
+.study .level-group {
+    margin: 8px 0 12px;
+    padding-left: 6px;
+}
+
+.study .level-divider {
+    margin: 0 0 6px;
+    padding: 8px 10px 7px;
+}
+
+.study .unit-divider {
+    margin: 8px 0 4px;
+    padding: 5px 8px;
+}
+
+.study .topic-section {
+    margin: 4px 0;
+}
+
+.study .topic-section > .topic-header {
+    padding: 6px 9px;
+}
+
+.study .topic-section > .topic-content {
+    padding: 2px 5px 5px;
+}
+
+.study .topic-content > .part-section {
+    margin: 3px 0;
+}
+
+.study .part-section > .part-header {
+    padding: 4px 8px;
+}
+
+.study .part-section > .part-body,
+.study .part-section:has(.ind-theory) > .part-body,
+.study .part-body[id$="-theory"] {
+    margin: 2px 0 2px 2px;
+    padding: 5px 2px 4px 7px;
+}
+
+.study .part-body > p,
+.study .theory-block-body > p,
+.study .solution-body > p {
+    margin: 0 0 8px;
+}
+
+/* Theory concept cards and their rows */
+.study .theory-block {
+    margin: 5px 0;
+}
+
+.study .theory-block-head,
+.study .theory-block > .theory-subheading {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.study .theory-block > .theory-block-body,
+.study .theory-block-body {
+    padding: 5px 6px;
+}
+
+.study .part-body ol.theory-ordered-list,
+.study .part-body[id$="-theory"] ol.theory-ordered-list,
+.study .part-body[id$="-theory"] > ol,
+.study .part-body[id$="-theory"] .theory-block-body > ol,
+.study .part-body ul.theory-list {
+    gap: 3px;
+    margin: 4px 0 6px;
+}
+
+.study .part-body[id$="-theory"] ol.theory-ordered-list > li,
+.study .part-body[id$="-theory"] > ol > li,
+.study .part-body[id$="-theory"] .theory-block-body > ol > li {
+    padding: 4px 8px 4px 34px;
+}
+
+.study .part-body[id$="-theory"] ol.theory-ordered-list > li::before,
+.study .part-body[id$="-theory"] > ol > li::before,
+.study .part-body[id$="-theory"] .theory-block-body > ol > li::before {
+    left: 6px;
+    top: 4px;
+}
+
+.study .part-body[id$="-theory"] ul.theory-list > li,
+.study .part-body[id$="-theory"] > ul:not(.meta-strip):not(.card-grid) > li,
+.study .part-body[id$="-theory"] .theory-block-body > ul:not(.meta-strip):not(.card-grid) > li {
+    padding: 4px 8px 4px 20px;
+}
+
+/* Callouts, analogies, examples and cards */
+.study .part-body .callout,
+.study .part-body .analogy,
+.study .part-body .ascii,
+.study .part-body .card-grid,
+.study .part-body figure {
+    margin-top: 5px;
+    margin-bottom: 5px;
+}
+
+.study .part-body .analogy,
+.study .part-body .ascii {
+    padding: 6px 8px;
+}
+
+.study .part-body .callout {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.study .part-body .card-grid > li {
+    padding: 5px 8px;
+}
+
+.study .part-body .meta-strip {
+    margin: 0 0 6px;
+}
+
+/* Worked questions and their solutions */
+.study .part-body > .worked,
+.study .worked {
+    margin: 4px 0;
+    padding: 5px 7px;
+}
+
+.study .worked .question-desc {
+    margin: 2px 0 5px;
+}
+
+.study .worked .solution-title-toggle {
+    margin-top: 4px;
+    padding: 3px 7px;
+}
+
+.study .worked .solution-body {
+    margin-bottom: 4px;
+    padding: 5px 6px 6px;
+}
+
+.study .part-body .code-tabs {
+    margin-top: 6px;
+}
+
+.study .part-body pre:not(.mermaid) {
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+
+.study .part-body .code-tabs pre:not(.mermaid),
+.study .part-body pre.is-collapsible-code {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.study .part-body pre:not(.mermaid):not(.is-collapsible-code) {
+    padding: 10px 12px;
+}
+
+/* Animations */
+.study .viz {
+    margin: 5px 0;
+    padding: 5px 6px;
+}
+
+.study .viz > .viz-head,
+.study .viz .viz-head {
+    margin-bottom: 7px;
+}
+
+.study .viz.is-collapsed > .viz-head,
+.study .viz.is-collapsed .viz-head {
+    margin-bottom: 0;
+}
+
+.study .viz .viz-controls {
+    margin: 0 0 6px;
+}
+
+.study .viz .viz-stage {
+    padding: 9px 4px;
+}
+
+.study .viz .viz-note {
+    margin-top: 6px;
+    padding: 6px 9px;
+}
+
+/* Whiteboard diagrams and architecture figures */
+.study .cs-diagram {
+    margin: 7px 0;
+    padding: 7px 7px 8px;
+}
+
+.study .cs-diagram-title {
+    margin: 0 0 6px;
+}
+
+.study .cs-diagram-stage {
+    padding: 8px 4px;
+}
+
+@media (max-width: 700px) {
+    .study .cs-diagram {
+        padding: 6px 5px 7px;
+    }
+
+    .study .cs-diagram-stage {
+        padding: 6px 2px;
+    }
+
+    .study .level-group {
+        padding-left: 4px;
+    }
+
+    .study .topic-section > .topic-content {
+        padding: 2px 3px 4px;
+    }
+
+    .study .part-section > .part-body,
+    .study .part-section:has(.ind-theory) > .part-body,
+    .study .part-body[id$="-theory"] {
+        margin-left: 1px;
+        padding: 4px 1px 4px 5px;
+    }
+
+    .study .part-body > .worked,
+    .study .worked {
+        padding: 5px 5px;
+    }
+
+    .study .viz {
+        padding: 5px 4px;
+    }
+}
+/* === TIGHT BOX SPACING END === */
+
+/* === TIGHT BOX SPACING · AI THEORY PAGES START === */
+/* The AI project theory pages load css/ai-projects.css and their own theory/<name>.css
+   after this file, and those set looser spacing under body.is-ai. The rules below repeat
+   the tight spacing with enough specificity to win, and cover the boxes that only the
+   AI theory pages have. Spacing only: no colours, fonts or sizes. */
+@media (min-width: 961px) {
+    body.is-ai main.study-layout {
+        gap: 12px;
+        width: 98.4%;
+        max-width: 1760px;
+        padding: 6px 0 40px;
+    }
+}
+
+@media (max-width: 960px) {
+    body.is-ai main.study-layout {
+        gap: 8px;
+        width: 96%;
+        padding: 8px 0 40px;
+    }
+
+    body.is-ai main.study-layout > .topic-menu {
+        margin: 0 -2.08% 6px;
+        padding: 0 2.08%;
+    }
+}
+
+/* Page intro */
+body.is-ai article.study > h1:first-child {
+    margin: 0 0 12px;
+}
+
+body.is-ai article.study > h1:first-child::before {
+    margin-bottom: 8px;
+}
+
+body.is-ai .study .lede {
+    margin: 0 0 10px;
+}
+
+body.is-ai .study .meta-strip {
+    gap: 6px;
+    margin: 4px 0 10px;
+}
+
+body.is-ai .study .course-toolbar {
+    margin: 6px 0 4px;
+    padding: 4px 8px;
+}
+
+body.is-ai .study .course-toolbar-actions {
+    margin: 0 0 6px;
+}
+
+/* Topic cards and the text inside a part */
+body.is-ai .study .topic-section {
+    margin: 4px 0;
+}
+
+body.is-ai .study .topic-content h3,
+body.is-ai .study .part-body h3 {
+    margin: 10px 0 5px;
+}
+
+body.is-ai .study .topic-content h4,
+body.is-ai .study .part-body h4 {
+    margin: 8px 0 4px;
+}
+
+body.is-ai .study .part-body > ul:not(.card-grid):not(.meta-strip) {
+    margin: 4px 0 8px;
+    padding-left: 20px;
+}
+
+body.is-ai .study .part-body > ol {
+    margin: 4px 0 8px;
+    padding-left: 30px;
+}
+
+body.is-ai .study .part-body > ul:not(.card-grid):not(.meta-strip) li,
+body.is-ai .study .part-body > ol li {
+    margin-bottom: 3px;
+}
+
+body.is-ai .study .code-tab-label {
+    margin: 8px 0 4px;
+}
+
+/* Callouts, quotes, analogies and card grids */
+body.is-ai .study .callout {
+    margin: 6px 0;
+    padding: 6px 12px 6px 38px;
+}
+
+body.is-ai .study > .callout {
+    margin: 8px 0;
+    padding: 8px 12px 8px 38px;
+}
+
+body.is-ai .study .callout::before {
+    top: 5px;
+    left: 11px;
+}
+
+body.is-ai .study > .callout::before {
+    top: 7px;
+}
+
+body.is-ai .study blockquote {
+    margin: 6px 0;
+    padding: 7px 12px;
+}
+
+body.is-ai .study .analogy {
+    gap: 10px;
+    margin: 6px 0;
+    padding: 6px 10px;
+}
+
+body.is-ai .study .card-grid {
+    gap: 8px;
+    margin: 6px 0;
+}
+
+body.is-ai .study .card-grid li {
+    padding: 6px 9px;
+}
+
+/* Text and lists nested inside a box */
+body.is-ai article.study > p {
+    margin: 0 0 10px;
+}
+
+body.is-ai .study .callout > p,
+body.is-ai .study blockquote > p,
+body.is-ai .study .analogy-body > p,
+body.is-ai .study .decode > p,
+body.is-ai .study .prompt > p,
+body.is-ai .study .viz-stage > p {
+    margin-bottom: 8px;
+}
+
+body.is-ai .study .callout ol,
+body.is-ai .study .analogy-body ol {
+    margin: 4px 0 8px;
+    padding-left: 30px;
+}
+
+body.is-ai .study .callout ul:not(.card-grid):not(.meta-strip),
+body.is-ai .study .analogy-body ul:not(.card-grid):not(.meta-strip) {
+    margin: 4px 0 8px;
+    padding-left: 20px;
+}
+
+body.is-ai .study .part-body > dl {
+    margin: 6px 0;
+}
+
+/* The last line inside a box must not add its own gap under it */
+body.is-ai .study .analogy-body > :last-child,
+body.is-ai .study blockquote > :last-child,
+body.is-ai .study .callout > :last-child,
+body.is-ai .study .decode > :last-child,
+body.is-ai .study .viz-stage > p:last-child,
+body.is-ai .study .casefile-body > p:last-child {
+    margin-bottom: 0;
+}
+
+/* Example panels (.viz) */
+body.is-ai .study .viz {
+    margin: 6px 0;
+    padding: 7px 9px;
+}
+
+body.is-ai .study .viz .viz-head {
+    margin-bottom: 6px;
+    padding-bottom: 5px;
+}
+
+body.is-ai .study .viz .viz-stage {
+    padding: 7px 9px;
+}
+
+body.is-ai .study .viz-stage ol {
+    margin: 4px 0;
+    padding-left: 30px;
+}
+
+body.is-ai .study .viz-stage ul:not(.card-grid):not(.meta-strip) {
+    margin: 4px 0;
+    padding-left: 20px;
+}
+
+body.is-ai .study .viz-stage ul.card-grid,
+body.is-ai .study .viz-stage ul.meta-strip {
+    padding-left: 0;
+}
+
+body.is-ai .study .viz .viz-label {
+    margin: 8px 0 4px;
+}
+
+body.is-ai .study .viz .viz-label:first-child {
+    margin-top: 0;
+}
+
+body.is-ai .study .msg {
+    margin: 5px 0;
+    padding: 6px 10px;
+}
+
+body.is-ai .study .bub:not(.note) {
+    padding: 6px 10px;
+}
+
+body.is-ai .study .chain-piece {
+    padding: 6px 11px;
+}
+
+body.is-ai .study .viz .viz-note {
+    margin-top: 6px;
+    padding: 6px 9px;
+}
+
+body.is-ai .study .qa-list {
+    padding-left: 30px;
+}
+
+body.is-ai .study .qa-list li {
+    margin: 0 0 8px;
+    padding-bottom: 8px;
+}
+
+body.is-ai .study .qa-list .answer {
+    margin: 4px 0 0;
+}
+
+/* Figures, data cards and tables */
+body.is-ai .study .figure {
+    margin: 6px 0;
+    padding: 8px 8px 6px;
+}
+
+body.is-ai .study .figure figcaption {
+    margin-top: 6px;
+}
+
+body.is-ai .study .data-cards {
+    gap: 8px;
+    margin: 6px 0;
+}
+
+body.is-ai .study .data-card-header {
+    padding: 6px 10px;
+}
+
+body.is-ai .study .data-card-body {
+    gap: 6px;
+    padding: 7px 10px;
+}
+
+body.is-ai .study .table-wrap {
+    margin: 6px 0;
+}
+
+body.is-ai .study .static-table th,
+body.is-ai .study .static-table td {
+    padding: 6px 10px !important;
+}
+
+/* Boxes used by single theory pages */
+body.is-ai .study .decode {
+    margin: 6px 0;
+    padding: 7px 10px;
+}
+
+body.is-ai .study .stage-card {
+    margin: 6px 0;
+    padding: 8px 10px;
+}
+
+body.is-ai .study .stage-title {
+    margin-bottom: 7px;
+}
+
+body.is-ai .study .stage-io {
+    gap: 7px;
+}
+
+body.is-ai .study .stage-io > div {
+    padding: 7px 9px;
+}
+
+body.is-ai .study .stage-note {
+    margin-top: 7px;
+}
+
+body.is-ai .study .casefile {
+    margin: 6px 0;
+}
+
+body.is-ai .study .casefile-head {
+    padding: 6px 10px;
+}
+
+body.is-ai .study .casefile-body {
+    padding: 8px 10px;
+}
+
+body.is-ai .study .tally {
+    gap: 5px;
+    margin: 6px 0;
+}
+
+body.is-ai .study .trow {
+    padding: 6px 10px;
+}
+
+body.is-ai .study .rr-cols,
+body.is-ai .study .hy-cols {
+    gap: 8px;
+}
+
+body.is-ai .study .rr-col,
+body.is-ai .study .hcol,
+body.is-ai .study .chain-slots {
+    padding: 8px;
+}
+
+body.is-ai .study .envelope,
+body.is-ai .study .envout {
+    padding: 7px 10px;
+}
+
+@media (max-width: 700px) {
+    body.is-ai .study .callout,
+    body.is-ai .study > .callout {
+        padding-right: 9px;
+        padding-left: 34px;
+    }
+
+    body.is-ai .study .callout::before {
+        left: 9px;
+    }
+
+    body.is-ai .study .viz {
+        padding: 6px 6px;
+    }
+
+    body.is-ai .study .viz .viz-stage {
+        padding: 6px 7px;
+    }
+
+    body.is-ai .study .figure {
+        padding: 6px 5px 5px;
+    }
+
+    body.is-ai .study .part-body > ol,
+    body.is-ai .study .viz-stage ol,
+    body.is-ai .study .qa-list {
+        padding-left: 28px;
+    }
+
+    body.is-ai .study .stage-card,
+    body.is-ai .study .casefile-body,
+    body.is-ai .study .decode {
+        padding: 7px 8px;
+    }
+}
+/* === TIGHT BOX SPACING · AI THEORY PAGES END === */

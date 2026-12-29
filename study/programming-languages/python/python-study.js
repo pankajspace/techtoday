@@ -681,32 +681,66 @@ const chipHTML = (item) => {
 const rowHTML = (label, items) =>
     `<div class="vrow"><span class="vrow-label">${esc(label)}</span><div class="chips">${items.map(chipHTML).join("")}</div></div>`;
 const stackHTML = (...parts) => `<div class="vstack">${parts.join("")}</div>`;
+/* A labelled row of array cells, so cells line up with the chip rows around them. */
+const cellRowHTML = (label, arr, marks = {}, tags = {}) =>
+    `<div class="vrow"${Object.keys(tags).length ? ' style="margin-top:10px"' : ""}><span class="vrow-label">${esc(label)}</span>${cellsHTML(arr, marks, tags)}</div>`;
 
 
 /* ---- 1. CPython execution pipeline ---- */
 VIZ["py-exec-pipeline"] = {
     title: "CPython execution pipeline: .py to running VM",
-    legend: [["lg-act", "current stage"], ["lg-done", "completed"], ["lg-idle", "waiting"]],
+    legend: [["lg-act", "current stage / instruction"], ["lg-done", "completed"], ["lg-idle", "waiting"]],
     build() {
         const nodes = {
-            src:  { x: 16,  y: 62, w: 120, h: 56, label: "app.py", sub: "source text" },
-            ast:  { x: 176, y: 62, w: 120, h: 56, label: "Lexer & AST", sub: "syntax tree" },
-            pyc:  { x: 336, y: 62, w: 128, h: 56, label: "Bytecode", sub: "__pycache__/*.pyc" },
-            vm:   { x: 504, y: 62, w: 120, h: 56, label: "CPython VM", sub: "eval loop" },
+            src:  { x: 10,  y: 30, w: 112, h: 52, label: "app.py", sub: "source text" },
+            ast:  { x: 170, y: 30, w: 116, h: 52, label: "Lexer & AST", sub: "syntax tree" },
+            pyc:  { x: 346, y: 30, w: 124, h: 52, label: "Bytecode", sub: "__pycache__/*.pyc" },
+            vm:   { x: 518, y: 30, w: 112, h: 52, label: "CPython VM", sub: "eval loop" },
         };
         const edges = [
             { a: "src", b: "ast", id: "e1", label: "parse" },
             { a: "ast", b: "pyc", id: "e2", label: "compile" },
             { a: "pyc", b: "vm",  id: "e3", label: "exec" },
         ];
-        const f = (st, note) => ({ stage: scene(640, 180, nodes, edges, st), note });
+        const forms = ["source: total = price * 2", "tokens: total, =, price, *, 2", "AST: Assign(total, BinOp *)", "bytecode: 4 instructions"];
+        const code = ["LOAD_NAME price", "LOAD_CONST 2", "BINARY_OP *", "STORE_NAME total"];
+        /* reached = how many forms of line 2 exist so far; pc = bytecode instruction
+           running now (-1 before the VM starts, 4 when all four are done). */
+        const f = (st, reached, pc, vm, note) => ({
+            stage:
+                scene(640, 116, nodes, edges, st) +
+                panesHTML([
+                    {
+                        title: "Line 2 at each stage",
+                        items: forms.map((text, i) => ({ text, cls: i >= reached ? "is-ghost" : i === reached - 1 && pc < 0 ? "is-act" : "is-done" })),
+                    },
+                    {
+                        title: "Bytecode for line 2",
+                        items: code.map((text, i) => ({ text, cls: reached < 4 ? "is-ghost" : pc < 0 || i === pc ? "is-act" : i < pc ? "is-done" : "" })),
+                    },
+                    { title: "VM: value stack and names", items: vm },
+                ]),
+            note,
+        });
+        const idleVM = [{ text: "stack: empty", cls: "is-ghost" }, { text: "price: not bound yet", cls: "is-ghost" }, { text: "total: not bound yet", cls: "is-ghost" }];
+        const vmAt = (stack, total) => [
+            { text: `stack: ${stack}`, cls: stack === "empty" ? "is-ghost" : "is-act" },
+            { text: "price = 10", cls: "is-done" },
+            total ? { text: "total = 20", cls: total } : { text: "total: not bound yet", cls: "is-ghost" },
+        ];
+        const D = "n-done";
+        const run = { n: { src: D, ast: D, pyc: D, vm: "n-act" }, e: { e1: "e-done", e2: "e-done", e3: "e-act" } };
         return [
-            f({}, "Running <code>python3 app.py</code> feeds your source file through four stages."),
-            f({ n: { src: "n-act" } }, "CPython reads <code>app.py</code> as UTF-8 text from disk."),
-            f({ n: { src: "n-done", ast: "n-act" }, e: { e1: "e-act" } }, "The tokenizer strips <code>#</code> comments and parses indentation into an <b>AST</b>."),
-            f({ n: { src: "n-done", ast: "n-done", pyc: "n-act" }, e: { e1: "e-done", e2: "e-act" } }, "The compiler turns the AST into compact <b>bytecode</b> instructions (cached in <code>.pyc</code> for imports)."),
-            f({ n: { src: "n-done", ast: "n-done", pyc: "n-done", vm: "n-act" }, e: { e1: "e-done", e2: "e-done", e3: "e-act" } }, "The CPython Virtual Machine executes bytecode top to bottom — <code>def</code> and <code>class</code> run here."),
-            f({ n: { src: "n-done", ast: "n-done", pyc: "n-done", vm: "n-done" }, e: { e1: "e-done", e2: "e-done", e3: "e-done" } }, "<b>Conclusion.</b> CPython compiles to bytecode automatically and interprets it in one step — instant iteration, with runtime type checking."),
+            f({}, 0, -1, idleVM, "Running <code>python3 app.py</code> sends the file through four stages. We follow line 2, <code>total = price * 2</code>. Line 1 is <code>price = 10</code>."),
+            f({ n: { src: "n-act" } }, 1, -1, idleVM, "CPython reads <code>app.py</code> from disk as UTF-8 text. So far it is only characters; nothing has run."),
+            f({ n: { src: D, ast: "n-act" }, e: { e1: "e-act" } }, 2, -1, idleVM, "The tokenizer cuts the line into tokens: <code>total</code>, <code>=</code>, <code>price</code>, <code>*</code>, <code>2</code>. Any <code>#</code> comment is dropped here."),
+            f({ n: { src: D, ast: "n-act" }, e: { e1: "e-done" } }, 3, -1, idleVM, "The parser builds a tree (the <b>AST</b>): an assignment to <code>total</code> whose value is <code>price * 2</code>. A syntax error anywhere in the file stops here, before line 1 runs."),
+            f({ n: { src: D, ast: D, pyc: "n-act" }, e: { e1: "e-done", e2: "e-act" } }, 4, -1, idleVM, "The compiler turns the tree into 4 <b>bytecode</b> instructions. For imported modules the bytecode is saved in <code>__pycache__/*.pyc</code>, so the next start skips these stages."),
+            f(run, 4, 0, vmAt("[10]"), "The VM runs bytecode from the top. Line 1 already bound <code>price = 10</code>. Now <code>LOAD_NAME price</code> looks the name up and pushes <code>10</code> on the value stack."),
+            f(run, 4, 1, vmAt("[10, 2]"), "<code>LOAD_CONST 2</code> pushes the constant <code>2</code>. The stack now holds <code>10</code> and <code>2</code>."),
+            f(run, 4, 2, vmAt("[20]"), "<code>BINARY_OP *</code> pops both values, checks their types now (at run time), multiplies them and pushes <code>20</code>."),
+            f(run, 4, 3, vmAt("empty", "is-act"), "<code>STORE_NAME total</code> pops <code>20</code> and binds the name <code>total</code> to it. Line 2 is done."),
+            f({ n: { src: D, ast: D, pyc: D, vm: D }, e: { e1: "e-done", e2: "e-done", e3: "e-done" } }, 4, 4, vmAt("empty", "is-done"), "<b>Conclusion.</b> Python compiles to bytecode for you, then the VM runs it one instruction at a time. A syntax error shows up before anything runs; a wrong name or type shows up only when its line runs."),
         ];
     },
 };
@@ -714,49 +748,62 @@ VIZ["py-exec-pipeline"] = {
 /* ---- 2. Name binding: mutable alias vs immutable rebind ---- */
 VIZ["name-binding"] = {
     title: "Variables are sticky labels pointing to heap objects",
-    legend: [["lg-act", "bound / updated"], ["lg-done", "shared / unchanged"], ["lg-out", "mutated in place"]],
+    legend: [["lg-act", "bound / updated"], ["lg-cmp", "being compared or read"], ["lg-done", "unchanged"], ["lg-out", "mutated in place"]],
     options: [
         { value: "mutable", label: "Mutable list (alias)" },
         { value: "immutable", label: "Immutable int (rebind)" },
     ],
     build(opt = "mutable") {
+        const caps = [[100, 14, "names (your frame)"], [400, 14, "objects (the heap)"]];
         if (opt === "immutable") {
             const nodes = {
-                x: { x: 40,  y: 34, w: 120, h: 46, label: "name: x", sub: "local frame" },
-                y: { x: 40,  y: 112, w: 120, h: 46, label: "name: y", sub: "local frame" },
-                o1: { x: 310, y: 34, w: 180, h: 46, label: "int(10)", sub: "immutable · refcnt=1" },
-                o2: { x: 310, y: 112, w: 180, h: 46, label: "int(11)", sub: "new object · refcnt=1" },
+                x:  { x: 40,  y: 36,  w: 120, h: 44, label: "name: x" },
+                y:  { x: 40,  y: 116, w: 120, h: 44, label: "name: y" },
+                o1: { x: 310, y: 36,  w: 180, h: 44, label: "int(10)", sub: "immutable · 1 name" },
+                o2: { x: 310, y: 116, w: 180, h: 44, label: "int(11)", sub: "new object · 1 name" },
             };
             const edges = [
                 { a: "x", b: "o1", id: "xo1", label: "binds" },
                 { a: "y", b: "o1", id: "yo1", label: "alias" },
                 { a: "y", b: "o2", id: "yo2", label: "rebinds" },
             ];
-            const f = (st, note) => ({ stage: scene(540, 190, nodes, edges, st), note });
+            const f = (st, note) => ({ stage: scene(540, 186, nodes, edges, { ...st, caps }), note });
+            const two = { o1: "immutable · 2 names" };
             return [
-                f({ n: { y: "n-ghost", o2: "hide" }, e: { yo1: "hide", yo2: "hide" } }, "Setup: local frame on the left, heap objects on the right."),
-                f({ n: { x: "n-act", o1: "n-act", y: "n-ghost", o2: "hide" }, e: { xo1: "e-act", yo1: "hide", yo2: "hide" } }, "<code>x = 10</code> allocates <code>int(10)</code> on the heap and attaches label <code>x</code>."),
-                f({ n: { x: "n-done", y: "n-act", o1: "n-done", o2: "hide" }, e: { xo1: "e-done", yo1: "e-act", yo2: "hide" }, sub: { o1: "immutable · refcnt=2" } }, "<code>y = x</code> does NOT copy 10 — it attaches label <code>y</code> to the same object."),
-                f({ n: { x: "n-done", y: "n-act", o1: "n-done", o2: "n-act" }, e: { xo1: "e-done", yo1: "hide", yo2: "e-act" }, sub: { o1: "immutable · refcnt=1" } }, "<code>y = y + 1</code> cannot change <code>int(10)</code>; it creates a new <code>int(11)</code> and moves label <code>y</code>."),
-                f({ n: { x: "n-done", y: "n-done", o1: "n-done", o2: "n-done" }, e: { xo1: "e-done", yo1: "hide", yo2: "e-done" } }, "<b>Conclusion.</b> Rebinding an immutable never affects aliases: <code>x</code> stays <code>10</code> while <code>y</code> is <code>11</code>."),
+                f({ n: { x: "n-ghost", y: "n-ghost", o1: "hide", o2: "hide" } }, "Setup: names live in your frame on the left, objects live on the heap on the right. No line has run yet."),
+                f({ n: { x: "n-act", o1: "n-act", y: "n-ghost", o2: "hide" }, e: { xo1: "e-act", yo1: "hide", yo2: "hide" } }, "<code>x = 10</code> creates the object <code>int(10)</code> and sticks the label <code>x</code> on it."),
+                f({ n: { x: "n-done", y: "n-act", o1: "n-done", o2: "hide" }, e: { xo1: "e-done", yo1: "e-act", yo2: "hide" }, sub: two }, "<code>y = x</code> does <b>not</b> copy <code>10</code>. It sticks a second label, <code>y</code>, on the same object."),
+                f({ n: { x: "n-cmp", y: "n-cmp", o1: "n-cmp", o2: "hide" }, e: { xo1: "e-act", yo1: "e-act", yo2: "hide" }, sub: two }, "<code>x is y</code> is <code>True</code>: both names lead to the very same object. So far this is exactly like the list case."),
+                f({ n: { x: "n-done", y: "n-act", o1: "n-done", o2: "n-act" }, e: { xo1: "e-done", yo1: "e-done", yo2: "hide" }, sub: { ...two, o2: "new object · no name yet" } }, "<code>y = y + 1</code> first computes <code>y + 1</code>. An <code>int</code> can never change, so Python builds a <b>new</b> object <code>int(11)</code>. <code>int(10)</code> is untouched."),
+                f({ n: { x: "n-done", y: "n-act", o1: "n-done", o2: "n-act" }, e: { xo1: "e-done", yo1: "hide", yo2: "e-act" } }, "Then the assignment moves the label <code>y</code> from <code>int(10)</code> to <code>int(11)</code>. This is called rebinding."),
+                f({ n: { x: "n-cmp", y: "n-done", o1: "n-cmp", o2: "n-done" }, e: { xo1: "e-act", yo1: "hide", yo2: "e-done" } }, "<code>print(x, y)</code> shows <code>10 11</code>. <code>x</code> still points at <code>int(10)</code>: moving the label <code>y</code> could not affect it."),
+                f({ n: { x: "n-done", y: "n-done", o1: "n-done", o2: "n-done" }, e: { xo1: "e-done", yo1: "hide", yo2: "e-done" } }, "<b>Conclusion.</b> Rebinding moves one label and never affects other names. Only an in-place change to a shared <b>mutable</b> object (see the list tab) is seen through every name."),
             ];
         }
         const nodes = {
-            a: { x: 40,  y: 34, w: 120, h: 46, label: "name: a", sub: "local frame" },
-            b: { x: 40,  y: 112, w: 120, h: 46, label: "name: b", sub: "local frame" },
-            lst: { x: 300, y: 70, w: 200, h: 56, label: "list [1, 2]", sub: "mutable · refcnt=1" },
+            a:  { x: 40,  y: 36,  w: 120, h: 42, label: "name: a" },
+            b:  { x: 40,  y: 104, w: 120, h: 42, label: "name: b" },
+            c:  { x: 40,  y: 172, w: 120, h: 42, label: "name: c" },
+            l1: { x: 300, y: 62,  w: 200, h: 50, label: "list [1, 2]", sub: "1 name points here" },
+            l2: { x: 300, y: 164, w: 200, h: 50, label: "list [1, 2, 3]", sub: "a second object (the copy)" },
         };
         const edges = [
-            { a: "a", b: "lst", id: "al", label: "binds" },
-            { a: "b", b: "lst", id: "bl", label: "alias" },
+            { a: "a", b: "l1", id: "al", label: "binds" },
+            { a: "b", b: "l1", id: "bl", label: "alias" },
+            { a: "c", b: "l2", id: "cl", label: "own copy" },
         ];
-        const f = (st, note) => ({ stage: scene(540, 190, nodes, edges, st), note });
+        const f = (st, note) => ({ stage: scene(540, 240, nodes, edges, { ...st, caps }), note });
+        const grown = { l1: "list [1, 2, 3]" };
         return [
-            f({ n: { b: "n-ghost" }, e: { bl: "hide" } }, "Setup: names live in your frame; objects live on the heap."),
-            f({ n: { a: "n-act", lst: "n-act", b: "n-ghost" }, e: { al: "e-act", bl: "hide" } }, "<code>a = [1, 2]</code> creates one list object and binds <code>a</code> to it."),
-            f({ n: { a: "n-done", b: "n-act", lst: "n-done" }, e: { al: "e-done", bl: "e-act" }, sub: { lst: "mutable · refcnt=2" } }, "<code>b = a</code> attaches a second sticky label to the <b>same</b> list object."),
-            f({ n: { a: "n-done", b: "n-act", lst: "n-out" }, e: { al: "e-done", bl: "e-act" }, label: { lst: "list [1, 2, 3]" }, sub: { lst: "mutated in place!" } }, "<code>b.append(3)</code> mutates the shared list in place — both <code>a</code> and <code>b</code> see <code>[1, 2, 3]</code>."),
-            f({ n: { a: "n-done", b: "n-done", lst: "n-out" }, e: { al: "e-done", bl: "e-done" }, label: { lst: "list [1, 2, 3]" }, sub: { lst: "shared by a and b" } }, "<b>Conclusion.</b> Assignment never copies. Call <code>a.copy()</code> when you need an independent list."),
+            f({ n: { a: "n-ghost", b: "n-ghost", c: "n-ghost", l1: "hide", l2: "hide" } }, "Setup: names live in your frame on the left, objects live on the heap on the right. No line has run yet."),
+            f({ n: { a: "n-act", b: "n-ghost", c: "n-ghost", l1: "n-act", l2: "hide" }, e: { al: "e-act", bl: "hide" } }, "<code>a = [1, 2]</code> creates one list object and sticks the label <code>a</code> on it."),
+            f({ n: { a: "n-done", b: "n-act", c: "n-ghost", l1: "n-done", l2: "hide" }, e: { al: "e-done", bl: "e-act" }, sub: { l1: "2 names point here" } }, "<code>b = a</code> copies nothing. It sticks a second label, <code>b</code>, on the <b>same</b> list."),
+            f({ n: { a: "n-cmp", b: "n-cmp", c: "n-ghost", l1: "n-cmp", l2: "hide" }, e: { al: "e-act", bl: "e-act" }, sub: { l1: "2 names point here" } }, "<code>a is b</code> is <code>True</code>: both names lead to the very same object. There is no second list."),
+            f({ n: { a: "n-done", b: "n-act", c: "n-ghost", l1: "n-out", l2: "hide" }, e: { al: "e-done", bl: "e-act" }, label: grown, sub: { l1: "changed in place" } }, "<code>b.append(3)</code> does not create anything new. It changes the one shared list in place to <code>[1, 2, 3]</code>."),
+            f({ n: { a: "n-cmp", b: "n-done", c: "n-ghost", l1: "n-out", l2: "hide" }, e: { al: "e-act", bl: "e-done" }, label: grown, sub: { l1: "changed in place" } }, "We never touched <code>a</code>, yet <code>print(a)</code> shows <code>[1, 2, 3]</code>: <code>a</code> reads the same object that <code>b</code> just changed."),
+            f({ n: { a: "n-done", b: "n-done", c: "n-act", l1: "n-done", l2: "n-act" }, e: { al: "e-done", bl: "e-done", cl: "e-act" }, label: grown, sub: { l1: "2 names point here" } }, "The fix: <code>c = a.copy()</code> builds a second list with the same items and sticks <code>c</code> on it. <code>c is a</code> is <code>False</code>."),
+            f({ n: { a: "n-done", b: "n-done", c: "n-act", l1: "n-done", l2: "n-out" }, e: { al: "e-done", bl: "e-done", cl: "e-act" }, label: { ...grown, l2: "list [1, 2, 3, 4]" }, sub: { l1: "untouched", l2: "only the copy changed" } }, "<code>c.append(4)</code> changes only the copy. <code>a</code> and <code>b</code> still show <code>[1, 2, 3]</code>."),
+            f({ n: { a: "n-done", b: "n-done", c: "n-done", l1: "n-done", l2: "n-done" }, e: { al: "e-done", bl: "e-done", cl: "e-done" }, label: { ...grown, l2: "list [1, 2, 3, 4]" }, sub: { l1: "shared by a and b", l2: "owned by c" } }, "<b>Conclusion.</b> Assignment never copies; it only adds a label. Call <code>a.copy()</code> when you need an independent list."),
         ];
     },
 };
@@ -764,45 +811,80 @@ VIZ["name-binding"] = {
 /* ---- 3. Short-circuit evaluation ---- */
 VIZ["short-circuit"] = {
     title: "Short-circuit evaluation returns the deciding operand",
-    legend: [["lg-cmp", "checking truthiness"], ["lg-done", "returned operand"], ["lg-out", "skipped"]],
+    legend: [["lg-cmp", "checking truthiness"], ["lg-done", "returned operand"], ["lg-out", "skipped, never runs"]],
     build() {
-        const nodes = {
-            e1: { x: 20,  y: 62, w: 120, h: 56, label: '""', sub: "username (falsy)" },
-            e2: { x: 185, y: 62, w: 120, h: 56, label: '"Guest"', sub: "fallback (truthy)" },
-            e3: { x: 350, y: 62, w: 130, h: 56, label: "expensive()", sub: "never called" },
-            out: { x: 520, y: 62, w: 105, h: 56, label: "Result", sub: "?" },
+        const X = [20, 180, 340];
+        const BW = 130;
+        const BH = 44;
+        const RX = 516;
+        const RW = 108;
+        /* One row = one expression: up to three operands, then the value that comes out.
+           res.from is the index of the operand that is handed back. */
+        const row = (y, title, ops, res) => {
+            let s = headlineHTML(20, y - 32, title, "start");
+            ops.forEach((o, i) => {
+                if (i > 0) s += arrowHTML(X[i - 1] + BW + 3, y + BH / 2, X[i] - 5, y + BH / 2, o.edge || "e-idle", o.op);
+                s += boxHTML(X[i], y, BW, BH, o.label, o.state || "n-idle", o.sub || "");
+            });
+            s += boxHTML(RX, y, RW, BH, res.label, res.state || "n-idle", "result");
+            if (res.from !== undefined) {
+                const fx = X[res.from] + BW / 2;
+                const tx = RX + RW / 2;
+                s += pathHTML(`M${fx} ${y - 3} L${fx} ${y - 15} L${tx} ${y - 15}`, "e-done");
+                s += arrowHTML(tx, y - 15, tx, y - 4, "e-done");
+            }
+            return s;
         };
-        const edges = [
-            { a: "e1", b: "e2", id: "s1", label: "or" },
-            { a: "e2", b: "e3", id: "s2", label: "or" },
-            { a: "e2", b: "out", id: "s3", label: "returns" },
-        ];
-        const f = (st, note) => ({ stage: scene(640, 180, nodes, edges, st), note });
+        const OR = 'display = "" or "Guest" or expensive()';
+        const AND = 'ready = "ok" and 0 and expensive()';
+        const f = (r1, r2, note) => ({ stage: svgHTML(640, 246, row(52, ...r1) + row(172, ...r2)), note });
+        const q = { label: "?" };
+        const or0 = [OR, [{ label: '""' }, { label: '"Guest"', op: "or" }, { label: "expensive()", op: "or" }], q];
+        const and0 = [AND, [{ label: '"ok"' }, { label: "0", op: "and" }, { label: "expensive()", op: "and" }], q];
+        const orEnd = [OR, [{ label: '""', sub: "falsy" }, { label: '"Guest"', op: "or", state: "n-done", sub: "truthy: decides", edge: "e-done" }, { label: "expensive()", op: "or", state: "n-out", sub: "never called" }], { label: '"Guest"', state: "n-done", from: 1 }];
+        const andEnd = [AND, [{ label: '"ok"', sub: "truthy" }, { label: "0", op: "and", state: "n-done", sub: "falsy: decides", edge: "e-done" }, { label: "expensive()", op: "and", state: "n-out", sub: "never called" }], { label: "0", state: "n-done", from: 1 }];
         return [
-            f({ e: { s3: "hide" } }, 'Evaluating <code>username or "Guest" or expensive()</code> left to right.'),
-            f({ n: { e1: "n-cmp" }, e: { s3: "hide" } }, 'Check operand 1: <code>""</code> is empty, so <code>bool("")</code> is <code>False</code>. Keep going.'),
-            f({ n: { e1: "n-idle", e2: "n-cmp" }, e: { s1: "e-act", s3: "hide" } }, 'Check operand 2: <code>"Guest"</code> is non-empty, so <code>bool("Guest")</code> is <code>True</code>!'),
-            f({ n: { e2: "n-done", e3: "n-out", out: "n-done" }, e: { s1: "e-done", s2: "hide", s3: "e-done" }, sub: { out: '"Guest"' } }, 'Short-circuit! <code>expensive()</code> is skipped completely and <code>"Guest"</code> is returned.'),
-            f({ n: { e2: "n-done", e3: "n-out", out: "n-done" }, e: { s1: "e-done", s2: "hide", s3: "e-done" }, sub: { out: '"Guest"' } }, "<b>Conclusion.</b> <code>or</code>/<code>and</code> stop at the first deciding value and return that value itself, saving work and guarding against errors."),
+            f(or0, and0, "Two expressions, each read left to right. <code>or</code> looks for the first truthy operand; <code>and</code> looks for the first falsy one."),
+            f([OR, [{ label: '""', state: "n-cmp", sub: "falsy" }, { label: '"Guest"', op: "or" }, { label: "expensive()", op: "or" }], q], and0, '<code>or</code>, operand 1: <code>""</code> is an empty string, so it is falsy. A falsy value cannot decide an <code>or</code>, so move right.'),
+            f([OR, [{ label: '""', sub: "falsy" }, { label: '"Guest"', op: "or", state: "n-cmp", sub: "truthy", edge: "e-act" }, { label: "expensive()", op: "or" }], q], and0, 'Operand 2: <code>"Guest"</code> is a non-empty string, so it is truthy. One truthy operand decides the whole <code>or</code>.'),
+            f(orEnd, and0, 'Stop. The result is the operand itself, <code>"Guest"</code>, not <code>True</code>. <code>expensive()</code> is never called.'),
+            f(orEnd, [AND, [{ label: '"ok"', state: "n-cmp", sub: "truthy" }, { label: "0", op: "and" }, { label: "expensive()", op: "and" }], q], '<code>and</code>, operand 1: <code>"ok"</code> is truthy. That cannot decide an <code>and</code>, because every operand must be truthy. Move right.'),
+            f(orEnd, [AND, [{ label: '"ok"', sub: "truthy" }, { label: "0", op: "and", state: "n-cmp", sub: "falsy", edge: "e-act" }, { label: "expensive()", op: "and" }], q], "Operand 2: <code>0</code> is falsy. One falsy operand decides the whole <code>and</code>."),
+            f(orEnd, andEnd, "Stop. The result is <code>0</code> itself, not <code>False</code>, and <code>expensive()</code> is skipped again."),
+            f(
+                ['x = "" or 0', [{ label: '""', sub: "falsy" }, { label: "0", op: "or", state: "n-done", sub: "falsy, but last", edge: "e-done" }], { label: "0", state: "n-done", from: 1 }],
+                ['y = "ok" and [1, 2]', [{ label: '"ok"', sub: "truthy" }, { label: "[1, 2]", op: "and", state: "n-done", sub: "truthy, and last", edge: "e-done" }], { label: "[1, 2]", state: "n-done", from: 1 }],
+                'If no operand decides early, you get the <b>last</b> one: <code>"" or 0</code> gives <code>0</code>, and <code>"ok" and [1, 2]</code> gives <code>[1, 2]</code>.'
+            ),
+            f(orEnd, andEnd, '<b>Conclusion.</b> <code>or</code> returns the first truthy operand, <code>and</code> the first falsy one, otherwise the last. Everything to the right of the deciding operand never runs, which is why <code>username or "Guest"</code> works as a default.'),
         ];
     },
 };
 
 /* ---- 4. String indexing & slicing ---- */
 VIZ["string-slicing"] = {
-    title: 'String slicing: word = "Python" -> word[1:5:2]',
-    legend: [["lg-cmp", "visiting index"], ["lg-done", "picked into slice"], ["lg-idle", "skipped"]],
+    title: 'String indexing and slicing: word = "Python"',
+    legend: [["lg-act", "character being taken"], ["lg-done", "taken into the result"], ["lg-out", "stop index: not taken"], ["lg-idle", "skipped"]],
     build() {
         const chars = ["P", "y", "t", "h", "o", "n"];
-        const tags = { 0: "0 / -6", 1: "1 / -5", 2: "2 / -4", 3: "3 / -3", 4: "4 / -2", 5: "5 / -1" };
-        const f = (marks, note) => ({ stage: cellsHTML(chars, marks, tags), note });
+        const tags = { 0: "-6", 1: "-5", 2: "-4", 3: "-3", 4: "-2", 5: "-1" };
+        const W = "is-window";
+        const f = (marks, expr, result, note) => ({
+            stage: stackHTML(cellRowHTML("word", chars, marks, tags), rowHTML("expression", expr), rowHTML("result", result)),
+            note,
+        });
+        const none = [{ t: "nothing yet", c: "is-ghost" }];
         return [
-            f({}, 'String <code>"Python"</code> has positive indices <code>0..5</code> and negative indices <code>-6..-1</code>.'),
-            f({ 1: "is-window", 2: "is-window", 3: "is-window", 4: "is-window" }, "Slice <code>[1:5:2]</code> selects the half-open window <code>[1, 5)</code> — index <code>5</code> is excluded."),
-            f({ 1: "is-active", 2: "is-window", 3: "is-window", 4: "is-window" }, "Start at index <code>1</code>: pick <code>'y'</code>."),
-            f({ 1: "is-done", 2: "is-dim", 3: "is-active", 4: "is-window" }, "Step by <code>+2</code> to index <code>3</code>: pick <code>'h'</code>."),
-            f({ 1: "is-done", 2: "is-dim", 3: "is-done", 4: "is-dim", 5: "is-out" }, "Next index <code>5</code> reaches stop bound — loop ends. New string <code>\"yh\"</code> returned."),
-            f({ 1: "is-done", 3: "is-done" }, "<b>Conclusion.</b> Slicing is always half-open <code>[start:stop:step]</code> and returns a new string without mutating the original."),
+            f({}, ['word = "Python"'], none, 'Each character of <code>"Python"</code> has two addresses: <code>0..5</code> counted from the left (below) and <code>-6..-1</code> counted from the right (above).'),
+            f({ 0: "is-active", 5: "is-active" }, [{ t: "word[0]", c: "is-act" }, { t: "word[-1]", c: "is-act" }], [{ t: "'P'", c: "is-done" }, { t: "'n'", c: "is-done" }], "A single index reads one character: <code>word[0]</code> is <code>'P'</code>, and <code>word[-1]</code> is the last one, <code>'n'</code>."),
+            f({ 1: W, 2: W, 3: W, 4: W, 5: "is-out" }, [{ t: "word[1:5:2]", c: "is-act" }, "start 1", "stop 5", "step 2"], none, "A slice <code>word[1:5:2]</code> means start <code>1</code>, stop <code>5</code>, step <code>2</code>. The stop index is never taken, so the window is indexes <code>1..4</code>."),
+            f({ 1: "is-active", 2: W, 3: W, 4: W, 5: "is-out" }, [{ t: "word[1:5:2]", c: "is-act" }, "index 1"], [{ t: "'y'", c: "is-act" }], "Start at index <code>1</code>: take <code>'y'</code>."),
+            f({ 1: "is-done", 2: "is-dim", 3: "is-active", 4: W, 5: "is-out" }, [{ t: "word[1:5:2]", c: "is-act" }, "index 1 + 2 = 3"], [{ t: "'y'", c: "is-done" }, { t: "'h'", c: "is-act" }], "Step <code>+2</code> lands on index <code>3</code>, jumping over <code>'t'</code>: take <code>'h'</code>."),
+            f({ 1: "is-done", 2: "is-dim", 3: "is-done", 4: "is-dim", 5: "is-out" }, [{ t: "word[1:5:2]", c: "is-act" }, "index 3 + 2 = 5: stop"], [{ t: '"yh"', c: "is-done" }], 'Step <code>+2</code> again lands on index <code>5</code>. That is the stop, so the slice ends. The result is the new string <code>"yh"</code>.'),
+            f({ 0: W, 1: W, 2: W, 3: W, 4: W, 5: "is-active" }, [{ t: "word[::-1]", c: "is-act" }, "step -1"], [{ t: "'n'", c: "is-act" }], "A negative step walks backwards. <code>word[::-1]</code> starts at the last index and takes <code>'n'</code> first."),
+            f({ 0: "is-active", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" }, [{ t: "word[::-1]", c: "is-act" }, "step -1"], [{ t: '"nohtyP"', c: "is-done" }], 'It keeps stepping <code>-1</code> until it has taken index <code>0</code>. The result is <code>"nohtyP"</code>, the reversed string.'),
+            f({ 0: "is-dim", 1: "is-dim", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" }, [{ t: "word[2:100]", c: "is-act" }, "word[100] raises IndexError"], [{ t: '"thon"', c: "is-done" }], 'A slice forgives a bound that is too large: <code>word[2:100]</code> simply stops at the end and gives <code>"thon"</code>. A single index does not: <code>word[100]</code> raises <code>IndexError</code>.'),
+            f({}, ["word"], [{ t: '"Python"', c: "is-done" }], '<b>Conclusion.</b> <code>s[start:stop:step]</code> takes <code>start</code>, leaves out <code>stop</code>, and always builds a new string. <code>word</code> itself is still <code>"Python"</code>.'),
         ];
     },
 };
@@ -810,10 +892,10 @@ VIZ["string-slicing"] = {
 /* ---- 5. Control flow branching ---- */
 VIZ["control-flow"] = {
     title: "if / elif / else: first matching branch wins",
-    legend: [["lg-cmp", "testing condition"], ["lg-done", "taken branch"], ["lg-out", "false / skipped"]],
+    legend: [["lg-act", "line running now"], ["lg-done", "test is True: branch taken"], ["lg-out", "test is False"]],
     build() {
         const lines = [
-            "def classify(status):   # status = 404",
+            "def classify_http(status):",
             "    if 200 <= status < 300:",
             '        return "success"',
             "    elif 400 <= status < 500:",
@@ -823,14 +905,30 @@ VIZ["control-flow"] = {
             "    else:",
             '        return "other"',
         ];
-        const f = (m, note) => ({ stage: codeHTML(lines, m), note });
+        const f = (m, call, returned, note) => ({
+            stage: stackHTML(
+                codeHTML(lines, m),
+                rowHTML("call", [{ t: call, c: "is-act" }]),
+                rowHTML("returned", returned.length ? returned : [{ t: "nothing yet", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const r404 = { t: '404 → "client_error"', c: "is-done" };
+        const r503 = { t: '503 → "server_error"', c: "is-done" };
+        const r302 = { t: '302 → "other"', c: "is-done" };
+        const c404 = "classify_http(404)";
+        const c503 = "classify_http(503)";
+        const c302 = "classify_http(302)";
         return [
-            f({ 0: "is-act" }, "Call <code>classify(404)</code>. Conditions are evaluated strictly top to bottom."),
-            f({ 1: "is-cmp" }, "Test <code>200 <= 404 < 300</code> → <code>False</code>. Skip its body."),
-            f({ 1: "is-out", 3: "is-cmp" }, "Test <code>400 <= 404 < 500</code> → <code>True</code>!"),
-            f({ 3: "is-done", 4: "is-act" }, 'Execute body and return <code>"client_error"</code>.'),
-            f({ 4: "is-done", 5: "is-out", 7: "is-out" }, "Remaining <code>elif</code>/<code>else</code> branches are never tested — zero fall-through."),
-            f({ 4: "is-done" }, "<b>Conclusion.</b> Order mutually exclusive branches from most specific (or most common) to general; use early returns to stay flat."),
+            f({ 0: "is-act" }, c404, [], "Call <code>classify_http(404)</code>. The tests are tried strictly top to bottom, and only the first one that is true gets to run its body."),
+            f({ 1: "is-out" }, c404, [], "Test 1: <code>200 &lt;= 404 &lt; 300</code> is <code>False</code>. Its body on line 3 is skipped."),
+            f({ 1: "is-out", 3: "is-cmp" }, c404, [], "Test 2: <code>400 &lt;= 404 &lt; 500</code> is <code>True</code>. This branch wins."),
+            f({ 1: "is-out", 3: "is-cmp", 4: "is-act" }, c404, [{ t: '404 → "client_error"', c: "is-act" }], 'Its body runs: <code>return "client_error"</code>.'),
+            f({ 1: "is-out", 3: "is-cmp", 5: "is-done", 6: "is-done", 7: "is-done", 8: "is-done" }, c404, [r404], "Lines 6 to 9 are never even tested. There is no fall-through: once one branch has run, the whole chain is finished."),
+            f({ 0: "is-act", 1: "is-out", 3: "is-out" }, c503, [r404], "A new call: <code>classify_http(503)</code>. Test 1 and test 2 are both <code>False</code> this time, so Python keeps going down the chain."),
+            f({ 1: "is-out", 3: "is-out", 5: "is-cmp", 6: "is-act", 7: "is-done", 8: "is-done" }, c503, [r404, { t: '503 → "server_error"', c: "is-act" }], 'Test 3: <code>503 &gt;= 500</code> is <code>True</code>, so <code>return "server_error"</code> runs. The <code>else</code> is skipped.'),
+            f({ 1: "is-out", 3: "is-out", 5: "is-out", 7: "is-cmp", 8: "is-act" }, c302, [r404, r503, { t: '302 → "other"', c: "is-act" }], 'Last call: <code>classify_http(302)</code>. All three tests are <code>False</code>. Only then does the <code>else</code> run: <code>return "other"</code>.'),
+            f({}, "three calls, three different branches", [r404, r503, r302], "<b>Conclusion.</b> One chain runs exactly one branch: the first true test wins, and <code>else</code> catches whatever is left. Order matters, because a later test never gets a chance once an earlier one matches."),
         ];
     },
 };
@@ -838,18 +936,41 @@ VIZ["control-flow"] = {
 /* ---- 6. Loop iteration with enumerate & else ---- */
 VIZ["loop-iteration"] = {
     title: "for / else loop: else runs only if break never triggers",
-    legend: [["lg-cmp", "checking element"], ["lg-done", "passed / else ran"], ["lg-out", "skipped"]],
+    legend: [["lg-act", "current item n"], ["lg-done", "checked: even"], ["lg-cmp", "odd: triggers break"], ["lg-idle", "never visited"]],
     build() {
-        const nums = [2, 4, 6, 8];
-        const tags = { 0: "i=0", 1: "i=1", 2: "i=2", 3: "i=3" };
-        const f = (m, note) => ({ stage: cellsHTML(nums, m, tags), note });
+        const lines = [
+            "for n in nums:",
+            "    if n % 2 != 0:",
+            '        print("Found odd:", n)',
+            "        break",
+            "else:",
+            '    print("All even")',
+        ];
+        const f = (nums, marks, m, out, note) => {
+            const cur = Object.keys(marks).find((i) => marks[i] === "is-active");
+            return {
+                stage: stackHTML(
+                    cellRowHTML("nums", nums, marks, cur === undefined ? { 0: " " } : { [cur]: "n" }),
+                    codeHTML(lines, m),
+                    rowHTML("output", out ? [{ t: out, c: "is-done" }] : [{ t: "nothing printed yet", c: "is-ghost" }])
+                ),
+                note,
+            };
+        };
+        const A = [2, 4, 6, 8];
+        const B = [2, 4, 5, 8];
+        const D = "is-done";
         return [
-            f({}, "Searching <code>[2, 4, 6, 8]</code> for an odd number using <code>for ... else</code>."),
-            f({ 0: "is-cmp" }, "<code>i=0, n=2</code>: <code>2 % 2 != 0</code> is <code>False</code>."),
-            f({ 0: "is-done", 1: "is-cmp" }, "<code>i=1, n=4</code>: <code>4 % 2 != 0</code> is <code>False</code>."),
-            f({ 0: "is-done", 1: "is-done", 2: "is-cmp" }, "<code>i=2, n=6</code>: <code>6 % 2 != 0</code> is <code>False</code>."),
-            f({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-cmp" }, "<code>i=3, n=8</code>: <code>8 % 2 != 0</code> is <code>False</code>."),
-            f({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done" }, '<b>Conclusion.</b> Loop exhausted without hitting <code>break</code> → <code>else:</code> runs and prints <code>"All even"</code>. Think of loop <code>else</code> as "no-break".'),
+            f(A, {}, { 0: "is-act" }, "", "Search <code>nums = [2, 4, 6, 8]</code> for an odd number. Note the <code>else</code> lines up with <code>for</code>: it belongs to the loop, not to the <code>if</code>."),
+            f(A, { 0: "is-active" }, { 0: "is-done", 1: "is-out" }, "", "<code>n = 2</code>: <code>2 % 2 != 0</code> is <code>False</code>, so no <code>break</code>. On to the next item."),
+            f(A, { 0: D, 1: "is-active" }, { 0: "is-done", 1: "is-out" }, "", "<code>n = 4</code>: <code>4 % 2 != 0</code> is <code>False</code>. Keep going."),
+            f(A, { 0: D, 1: D, 2: "is-active" }, { 0: "is-done", 1: "is-out" }, "", "<code>n = 6</code>: <code>6 % 2 != 0</code> is <code>False</code>. Keep going."),
+            f(A, { 0: D, 1: D, 2: D, 3: "is-active" }, { 0: "is-done", 1: "is-out" }, "", "<code>n = 8</code>: <code>8 % 2 != 0</code> is <code>False</code>. That was the last item."),
+            f(A, { 0: D, 1: D, 2: D, 3: D }, { 4: "is-cmp", 5: "is-act" }, "All even", "The loop ran out of items and <code>break</code> never ran, so the <code>else</code> block runs and prints <code>All even</code>."),
+            f(B, { 0: D, 1: "is-active" }, { 0: "is-done", 1: "is-out" }, "", "Now run the same loop on <code>[2, 4, 5, 8]</code>. <code>2</code> and <code>4</code> are even, exactly as before."),
+            f(B, { 0: D, 1: D, 2: "is-active" }, { 1: "is-cmp", 2: "is-act" }, "Found odd: 5", "<code>n = 5</code>: <code>5 % 2 != 0</code> is <code>True</code>. The body prints <code>Found odd: 5</code>."),
+            f(B, { 0: D, 1: D, 2: "is-cmp", 3: "is-dim" }, { 3: "is-act", 4: "is-done", 5: "is-done" }, "Found odd: 5", "<code>break</code> leaves the loop at once. <code>8</code> is never visited, and the <code>else</code> block is skipped."),
+            f(B, { 0: D, 1: D, 2: "is-cmp", 3: "is-dim" }, {}, "Found odd: 5", "<b>Conclusion.</b> Read a loop's <code>else</code> as “no break”: it runs only when the loop finishes every item without hitting <code>break</code>. It replaces a <code>found = False</code> flag variable."),
         ];
     },
 };
@@ -857,16 +978,30 @@ VIZ["loop-iteration"] = {
 /* ---- 7. List dynamic array resize ---- */
 VIZ["list-resize"] = {
     title: "List append() amortized O(1) via geometric overallocation",
-    legend: [["lg-act", "appending"], ["lg-done", "occupied slot"], ["lg-idle", "pre-allocated spare"]],
+    legend: [["lg-act", "slot being written"], ["lg-done", "occupied slot"], ["lg-cmp", "copied or shifted: the O(n) work"], ["lg-idle", "spare slot"]],
     build() {
-        const f = (arr, m, t, note) => ({ stage: cellsHTML(arr, m, t), note });
+        const D = "is-done";
+        const G = "is-ghost";
+        const f = (arr, marks, tags, state, note, extra) => ({
+            stage: stackHTML(
+                cellRowHTML("list block", arr, marks, { 0: " ", ...tags }),
+                rowHTML("len / capacity", state),
+                extra ? cellRowHTML("new block", extra[0], extra[1]) : ""
+            ),
+            note,
+        });
+        const four = ["10", "20", "30", "40"];
+        const eight = ["10", "20", "30", "40", "50", "60", "·", "·"];
         return [
-            f(["10", "20", "30", "·"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-ghost" }, { 3: "spare" }, "List of length 3 inside a backing C array of capacity 4 (1 spare slot)."),
-            f(["10", "20", "30", "40"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-active" }, { 3: "O(1)" }, "<code>append(40)</code> drops straight into the spare slot — instant <code>O(1)</code>."),
-            f(["10", "20", "30", "40"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp" }, {}, "Now capacity is full (4/4). Next <code>append(50)</code> triggers a resize!"),
-            f(["10", "20", "30", "40", "50", "·", "·", "·"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-active", 5: "is-ghost", 6: "is-ghost", 7: "is-ghost" }, { 4: "new", 7: "cap=8" }, "CPython allocates a larger array (cap 8), copies the 4 pointers, and writes <code>50</code>."),
-            f(["10", "20", "30", "40", "50", "60", "·", "·"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-active", 6: "is-ghost", 7: "is-ghost" }, { 5: "O(1)" }, "Subsequent appends are <code>O(1)</code> again until capacity 8 fills."),
-            f(["10", "20", "30", "40", "50", "60", "·", "·"], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-ghost", 7: "is-ghost" }, {}, "<b>Conclusion.</b> Overallocation spreads resize cost across many appends so <code>append()</code> is <code>O(1)</code> amortized, while <code>insert(0)</code> always shifts all elements in <code>O(n)</code>."),
+            f(["10", "20", "30", "·"], { 0: D, 1: D, 2: D, 3: G }, { 3: "spare" }, ["len 3", "capacity 4"], "A list of 3 items sits in a block with room for 4. The extra slot is spare room that CPython asked for in advance."),
+            f(four, { 0: D, 1: D, 2: D, 3: "is-active" }, { 3: "append" }, [{ t: "len 4", c: "is-act" }, "capacity 4"], "<code>append(40)</code> writes into the spare slot. One write and nothing moves: <code>O(1)</code>."),
+            f(four, { 0: D, 1: D, 2: D, 3: D }, {}, ["len 4", { t: "capacity 4: full", c: "is-cmp" }], "Now <code>len == capacity</code>: the block is full. The next call, <code>append(50)</code>, has nowhere to write."),
+            f(four, { 0: D, 1: D, 2: D, 3: D }, {}, ["len 4", { t: "capacity 4 → 8", c: "is-act" }], "So <code>append(50)</code> first asks for a bigger block. CPython grows the capacity from 4 to 8, more than it needs right now.", [["·", "·", "·", "·", "·", "·", "·", "·"], { 0: G, 1: G, 2: G, 3: G, 4: G, 5: G, 6: G, 7: G }]),
+            f(four, { 0: "is-dim", 1: "is-dim", 2: "is-dim", 3: "is-dim" }, {}, ["len 4", { t: "capacity 4 → 8", c: "is-act" }], "The 4 item references are copied into the new block. This is the costly part: <code>O(n)</code> work for <code>n</code> items.", [["10", "20", "30", "40", "·", "·", "·", "·"], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: G, 5: G, 6: G, 7: G }]),
+            f(["10", "20", "30", "40", "50", "·", "·", "·"], { 0: D, 1: D, 2: D, 3: D, 4: "is-active", 5: G, 6: G, 7: G }, { 4: "append" }, [{ t: "len 5", c: "is-act" }, "capacity 8"], "The old block is freed, the list now uses the new one, and <code>50</code> goes into slot 4. There are 3 spare slots again."),
+            f(eight, { 0: D, 1: D, 2: D, 3: D, 4: D, 5: "is-active", 6: G, 7: G }, { 5: "append" }, [{ t: "len 6", c: "is-act" }, "capacity 8"], "<code>append(60)</code> is cheap again: one write into a spare slot. The next costly copy only comes when all 8 slots are full."),
+            f(["5", "10", "20", "30", "40", "50", "60", "·"], { 0: "is-active", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp", 6: "is-cmp", 7: G }, { 0: "insert", 3: "each moved 1 →" }, [{ t: "len 7", c: "is-act" }, "capacity 8"], "Contrast: <code>insert(0, 5)</code> has a spare slot too, but all 6 items must first move one slot to the right. That is <code>O(n)</code> on every call."),
+            f(["5", "10", "20", "30", "40", "50", "60", "·"], { 0: D, 1: D, 2: D, 3: D, 4: D, 5: D, 6: D, 7: G }, { 7: "spare" }, ["len 7", "capacity 8"], "<b>Conclusion.</b> Because the block grows in big jumps, the rare <code>O(n)</code> copy is shared out over many cheap appends, so <code>append()</code> is <code>O(1)</code> on average (amortized). Adding at the front never gets that discount."),
         ];
     },
 };
@@ -874,51 +1009,86 @@ VIZ["list-resize"] = {
 /* ---- 8. Dict hash table lookup ---- */
 VIZ["dict-hash-lookup"] = {
     title: 'Dict O(1) lookup: user["role"]',
-    legend: [["lg-act", "hashing / probing"], ["lg-done", "key matched"], ["lg-idle", "other buckets"]],
+    legend: [["lg-act", "hashing / jumping"], ["lg-cmp", "comparing keys"], ["lg-done", "key matched"], ["lg-out", "no match / error"], ["lg-idle", "slot never looked at"]],
     build() {
         const nodes = {
-            key: { x: 20,  y: 72, w: 120, h: 50, label: '"role"', sub: "lookup key" },
-            hfn: { x: 185, y: 72, w: 130, h: 50, label: "hash(key) % 4", sub: "slot index" },
-            b0:  { x: 375, y: 12, w: 230, h: 36, label: '0: "name" -> "Ana"' },
-            b1:  { x: 375, y: 56, w: 230, h: 36, label: "1: <empty>" },
-            b2:  { x: 375, y: 100, w: 230, h: 36, label: '2: "role" -> "admin"' },
-            b3:  { x: 375, y: 144, w: 230, h: 36, label: "3: <empty>" },
+            key: { x: 16,  y: 70, w: 124, h: 48, label: '"role"', sub: "lookup key" },
+            hfn: { x: 190, y: 70, w: 136, h: 48, label: "hash(key) % 4", sub: "slot number" },
+            b0:  { x: 410, y: 14,  w: 240, h: 34, label: '0: "name" → "Ana"' },
+            b1:  { x: 410, y: 58,  w: 240, h: 34, label: "1: empty" },
+            b2:  { x: 410, y: 102, w: 240, h: 34, label: '2: "role" → "admin"' },
+            b3:  { x: 410, y: 146, w: 240, h: 34, label: "3: empty" },
         };
         const edges = [
             { a: "key", b: "hfn", id: "e1", label: "hash" },
-            { a: "hfn", b: "b2",  id: "e2", label: "slot 2" },
+            { a: "hfn", b: "b0", id: "s0" },
+            { a: "hfn", b: "b1", id: "s1" },
+            { a: "hfn", b: "b2", id: "s2" },
+            { a: "hfn", b: "b3", id: "s3" },
         ];
-        const f = (st, note) => ({ stage: scene(630, 194, nodes, edges, st), note });
+        const f = (st, cap, note) => {
+            const e = { s0: "hide", s1: "hide", s2: "hide", s3: "hide", ...(st.e || {}) };
+            return { stage: scene(666, 222, nodes, edges, { ...st, e, caps: [[333, 204, cap]] }), note };
+        };
+        const team = { b1: '1: "team" → "ops"' };
         return [
-            f({ e: { e2: "hide" } }, 'Looking up <code>user["role"]</code> without scanning every entry.'),
-            f({ n: { key: "n-act", hfn: "n-act" }, e: { e1: "e-act", e2: "hide" } }, 'CPython hashes <code>"role"</code> and masks the hash to table index <code>2</code>.'),
-            f({ n: { key: "n-done", hfn: "n-done", b2: "n-cmp" }, e: { e1: "e-done", e2: "e-act" } }, 'Jump directly to bucket <code>2</code> and verify key equality (<code>"role" == "role"</code>).'),
-            f({ n: { key: "n-done", hfn: "n-done", b2: "n-done" }, e: { e1: "e-done", e2: "e-done" } }, 'Match! Return <code>"admin"</code> in <code>O(1)</code> average time.'),
-            f({ n: { key: "n-done", hfn: "n-done", b2: "n-done" }, e: { e1: "e-done", e2: "e-done" } }, "<b>Conclusion.</b> Hashing turns key lookup into direct bucket indexing — which is why keys must be hashable (immutable)."),
+            f({}, 'user = {"name": "Ana", "role": "admin"}', 'The dict <code>user</code> keeps its two entries in a small table of 4 slots. Goal: find <code>user["role"]</code> without checking every entry.'),
+            f({ n: { key: "n-act", hfn: "n-act" }, e: { e1: "e-act" }, sub: { hfn: "a large integer" } }, 'user["role"] → ?', 'Step 1: Python calls <code>hash("role")</code>. It returns a large integer, and the same string always gives the same integer during one run of the program.'),
+            f({ n: { key: "n-done", hfn: "n-act" }, e: { e1: "e-done", s2: "e-act" }, sub: { hfn: "= 2 in this run" } }, 'user["role"] → ?', 'Step 2: the integer is cut down to a slot number. Here <code>hash("role") % 4</code> is <code>2</code>, so Python jumps straight to slot 2.'),
+            f({ n: { key: "n-done", hfn: "n-done", b2: "n-cmp" }, e: { e1: "e-done", s2: "e-done" }, sub: { hfn: "= 2 in this run" } }, 'user["role"] → ?', 'Step 3: compare the key stored in slot 2 with ours. <code>"role" == "role"</code> is <code>True</code>.'),
+            f({ n: { key: "n-done", hfn: "n-done", b2: "n-done" }, e: { e1: "e-done", s2: "e-done" }, sub: { hfn: "= 2 in this run" } }, 'user["role"] → "admin"', 'Match: the value <code>"admin"</code> is returned. Slots 0, 1 and 3 were never looked at, so the cost does not grow with the size of the dict: <code>O(1)</code> on average.'),
+            f({ n: { key: "n-act", hfn: "n-act", b1: "n-out" }, e: { e1: "e-act", s1: "e-act" }, label: { key: '"email"' }, sub: { hfn: "= 1 in this run" } }, 'user["email"] → KeyError  ·  user.get("email", "none") → "none"', 'A missing key is just as fast. Say <code>"email"</code> lands on slot 1: it is empty, so the key is not in the dict. <code>user["email"]</code> raises <code>KeyError</code>, while <code>user.get("email", "none")</code> returns <code>"none"</code>.'),
+            f({ n: { key: "n-act", hfn: "n-act", b0: "n-cmp", b1: "n-act" }, e: { e1: "e-act", s0: "e-act", s1: "e-act" }, label: { key: '"team"', ...team }, sub: { hfn: "= 0, taken: try another" } }, 'user["team"] = "ops"', 'Two keys can land on the same slot. Say the new key <code>"team"</code> lands on slot 0, which already holds <code>"name"</code>. The keys differ, so Python tries another slot and stores the entry there. Still only a couple of steps.'),
+            f({ n: { key: "n-out", hfn: "n-out" }, e: { e1: "e-idle" }, label: { key: "[1, 2]", ...team }, sub: { key: "a list can change", hfn: "cannot hash it" } }, "user[[1, 2]] → TypeError", "A <code>list</code> cannot be a key: <code>user[[1, 2]]</code> raises <code>TypeError</code> (unhashable type). If a key could change after it was stored, its hash would point at the wrong slot."),
+            f({ n: { key: "n-done", hfn: "n-done", b2: "n-done" }, e: { e1: "e-done", s2: "e-done" }, label: team, sub: { hfn: "= 2 in this run" } }, 'user["role"] → "admin"', "<b>Conclusion.</b> A dict turns the key into a slot number, so reading, adding and testing membership each take about one step, however large the dict is. The price: keys must be hashable (immutable), and the table keeps some slots empty."),
         ];
     },
 };
 
 /* ---- 9. Comprehension filter + transform pipeline ---- */
 VIZ["comprehension-pipeline"] = {
-    title: "Comprehension pipeline: [n * n for n in [1, 2, 3, 4] if n % 2 == 0]",
-    legend: [["lg-cmp", "testing filter"], ["lg-out", "filtered out"], ["lg-done", "appended to result"]],
+    title: "Comprehension pipeline: each item goes through the filter, then the expression",
+    legend: [["lg-act", "current item n"], ["lg-out", "filter is False: dropped"], ["lg-done", "filter is True: kept"]],
     build() {
-        const mk = (src, flt, out, note) => ({
-            stage: panesHTML([
-                { title: "Input", items: src },
-                { title: "if n % 2 == 0", items: flt },
-                { title: "Output (n * n)", items: out },
-            ]),
-            note,
-        });
+        const nums = [1, 2, 3, 4, 5, 6];
+        const lines = [
+            "even_squares = [n * n for n in nums if n % 2 == 0]",
+            "# the same work, written as a loop:",
+            "even_squares = []",
+            "for n in nums:",
+            "    if n % 2 == 0:",
+            "        even_squares.append(n * n)",
+        ];
+        /* upto = index of the item being handled now (6 when the source is used up). */
+        const f = (upto, m, out, note) => {
+            const marks = {};
+            nums.forEach((n, i) => {
+                if (i < upto) marks[i] = n % 2 === 0 ? "is-done" : "is-out";
+                else if (i === upto) marks[i] = "is-active";
+            });
+            return {
+                stage: stackHTML(
+                    cellRowHTML("nums", nums, marks, upto >= 0 && upto < 6 ? { [upto]: "n" } : { 0: " " }),
+                    codeHTML(lines, m),
+                    rowHTML("even_squares", out.length ? out : [{ t: "[ ]  empty", c: "is-ghost" }])
+                ),
+                note,
+            };
+        };
+        const drop = { 0: "is-done", 4: "is-out" };
+        const keep = { 0: "is-done", 4: "is-cmp", 5: "is-act" };
+        const d = (v) => ({ t: String(v), c: "is-done" });
+        const a = (v) => ({ t: String(v), c: "is-act" });
         return [
-            mk([{ text: "1" }, { text: "2" }, { text: "3" }, { text: "4" }], [], [], "Start with input <code>[1, 2, 3, 4]</code> and an empty result list."),
-            mk([{ text: "1", state: "is-cmp" }, { text: "2" }, { text: "3" }, { text: "4" }], [{ text: "1 % 2 == 0 -> False", state: "is-out" }], [], "<code>n = 1</code> fails the filter and is dropped."),
-            mk([{ text: "1", state: "is-ghost" }, { text: "2", state: "is-act" }, { text: "3" }, { text: "4" }], [{ text: "2 % 2 == 0 -> True", state: "is-done" }], [{ text: "4", state: "is-done" }], "<code>n = 2</code> passes! Transform <code>2 * 2 = 4</code> and append."),
-            mk([{ text: "1", state: "is-ghost" }, { text: "2", state: "is-ghost" }, { text: "3", state: "is-cmp" }, { text: "4" }], [{ text: "3 % 2 == 0 -> False", state: "is-out" }], [{ text: "4", state: "is-done" }], "<code>n = 3</code> fails the filter and is dropped."),
-            mk([{ text: "1", state: "is-ghost" }, { text: "2", state: "is-ghost" }, { text: "3", state: "is-ghost" }, { text: "4", state: "is-act" }], [{ text: "4 % 2 == 0 -> True", state: "is-done" }], [{ text: "4", state: "is-done" }, { text: "16", state: "is-done" }], "<code>n = 4</code> passes! Transform <code>4 * 2 -> 16</code> and append."),
-            mk([{ text: "done", state: "is-done" }], [], [{ text: "4", state: "is-done" }, { text: "16", state: "is-done" }], "<b>Conclusion.</b> A comprehension streams items through filter -> transform -> <code>LIST_APPEND</code> in one fast, readable expression."),
+            f(-1, { 0: "is-act", 2: "is-act" }, [], "The comprehension on line 1 does the same work as the loop below it. Start with <code>nums = [1, 2, 3, 4, 5, 6]</code> and an empty result."),
+            f(0, drop, [], "<code>n = 1</code>: the filter <code>1 % 2 == 0</code> is <code>False</code>. The item is dropped, and <code>n * n</code> is never computed for it."),
+            f(1, keep, [a(4)], "<code>n = 2</code>: <code>2 % 2 == 0</code> is <code>True</code>, so the expression runs: <code>2 * 2 = 4</code> goes into the result."),
+            f(2, drop, [d(4)], "<code>n = 3</code>: <code>3 % 2 == 0</code> is <code>False</code>. Dropped."),
+            f(3, keep, [d(4), a(16)], "<code>n = 4</code>: the filter is <code>True</code>, so <code>4 * 4 = 16</code> is added."),
+            f(4, drop, [d(4), d(16)], "<code>n = 5</code>: <code>5 % 2 == 0</code> is <code>False</code>. Dropped."),
+            f(5, keep, [d(4), d(16), a(36)], "<code>n = 6</code>: the filter is <code>True</code>, so <code>6 * 6 = 36</code> is added."),
+            f(6, { 0: "is-cmp" }, [d(4), d(16), d(36)], "<code>nums</code> has no items left. The comprehension hands back the finished list <code>[4, 16, 36]</code>: 6 items went in, 3 came out. <code>nums</code> itself is unchanged."),
+            f(6, {}, [d(4), d(16), d(36)], "<b>Conclusion.</b> Read a comprehension as source (<code>for</code>), then filter (<code>if</code>), then expression. Every item takes the same path as in the loop, but it is one expression and usually runs a little faster."),
         ];
     },
 };
@@ -926,40 +1096,65 @@ VIZ["comprehension-pipeline"] = {
 /* ---- 10. Mutable default argument bug vs fix ---- */
 VIZ["call-stack-defaults"] = {
     title: "Default arguments are evaluated once at def time",
-    legend: [["lg-act", "current call"], ["lg-out", "shared list mutated!"], ["lg-done", "fresh list"]],
+    legend: [["lg-act", "running now"], ["lg-out", "shared list changed"], ["lg-done", "safe / separate"]],
     options: [
-        { value: "bug", label: "Bug: items=[]" },
-        { value: "fix", label: "Fix: items=None" },
+        { value: "bug", label: "Bug: bucket=[]" },
+        { value: "fix", label: "Fix: bucket=None" },
     ],
     build(opt = "bug") {
-        if (opt === "fix") {
-            const mk = (c1, c2, heap, note) => ({
-                stage: panesHTML([
-                    { title: "Call 1: good(1)", items: c1 },
-                    { title: "Call 2: good(2)", items: c2 },
-                    { title: "Heap lists", items: heap },
+        const mk = (lines) => (m, stored, call, results, note) => ({
+            stage:
+                codeHTML(lines, m) +
+                panesHTML([
+                    { title: "Stored in add (built once)", items: stored },
+                    { title: "This call", items: call, empty: "no call is running" },
+                    { title: "Results", items: results, empty: "nothing returned yet" },
                 ]),
-                note,
-            });
-            return [
-                mk([], [], [{ text: "default = None", state: "is-done" }], "<code>def good(val, items=None):</code> stores immutable <code>None</code> as the default."),
-                mk([{ text: "items is None -> []", state: "is-act" }], [], [{ text: "list#1: [1]", state: "is-done" }], "Call 1 creates a brand-new <code>list#1</code> and appends <code>1</code>."),
-                mk([{ text: "returned [1]", state: "is-done" }], [{ text: "items is None -> []", state: "is-act" }], [{ text: "list#1: [1]", state: "is-done" }, { text: "list#2: [2]", state: "is-done" }], "Call 2 sees <code>None</code> again, allocates a fresh <code>list#2</code>, and appends <code>2</code>."),
-                mk([{ text: "[1]", state: "is-done" }], [{ text: "[2]", state: "is-done" }], [{ text: "list#1: [1]", state: "is-done" }, { text: "list#2: [2]", state: "is-done" }], "<b>Conclusion.</b> Always use <code>None</code> as the sentinel default and instantiate mutable containers inside the function body."),
-            ];
-        }
-        const mk = (fnObj, call, note) => ({
-            stage: panesHTML([
-                { title: "bad.__defaults__", items: fnObj },
-                { title: "Calls", items: call },
-            ]),
             note,
         });
+        if (opt === "fix") {
+            const f = mk([
+                "def add(item, bucket=None):",
+                "    if bucket is None:",
+                "        bucket = []",
+                "    bucket.append(item)",
+                "    return bucket",
+                "",
+                "r1 = add(1)",
+                "r2 = add(2)",
+            ]);
+            const none = [{ text: "default: None", cls: "is-done" }];
+            const r1 = { text: "r1 → list A: [1]", cls: "is-done" };
+            return [
+                f({ 0: "is-act" }, [{ text: "default: None", cls: "is-act" }], [], [], "The <code>def</code> line still runs only once, but the stored default is now <code>None</code>. <code>None</code> can never change, so nothing can leak from one call to the next."),
+                f({ 6: "is-act" }, none, [{ text: "item = 1" }, { text: "bucket = None", cls: "is-act" }], [], "<code>r1 = add(1)</code>: no <code>bucket</code> was passed, so <code>bucket</code> is <code>None</code>."),
+                f({ 1: "is-cmp", 2: "is-act" }, none, [{ text: "item = 1" }, { text: "bucket → list A: []", cls: "is-act" }], [], "<code>bucket is None</code> is <code>True</code>, so <code>bucket = []</code> runs <b>inside the call</b> and builds a brand-new list A."),
+                f({ 3: "is-act" }, none, [{ text: "item = 1" }, { text: "bucket → list A: [1]", cls: "is-act" }], [], "<code>bucket.append(1)</code> changes list A, which belongs to this call only."),
+                f({ 4: "is-act" }, none, [], [{ text: "r1 → list A: [1]", cls: "is-act" }], "<code>return bucket</code>: <code>r1</code> is <code>[1]</code>. The default stored in <code>add</code> is still <code>None</code>."),
+                f({ 7: "is-act" }, none, [{ text: "item = 2" }, { text: "bucket = None", cls: "is-act" }], [r1], "<code>r2 = add(2)</code>: the default is <code>None</code> again, exactly as at the start."),
+                f({ 1: "is-cmp", 2: "is-act", 3: "is-act" }, none, [{ text: "item = 2" }, { text: "bucket → list B: [2]", cls: "is-act" }], [r1], "The test is <code>True</code> again, so this call builds its own list B and appends <code>2</code> to it."),
+                f({ 4: "is-act" }, none, [], [r1, { text: "r2 → list B: [2]", cls: "is-done" }], "<code>r2</code> is <code>[2]</code> and <code>r1</code> is still <code>[1]</code>. Two calls, two separate lists: <code>r1 is r2</code> is <code>False</code>."),
+                f({}, none, [], [r1, { text: "r2 → list B: [2]", cls: "is-done" }], "<b>Conclusion.</b> Use <code>None</code> as the default and build the list inside the body, so every call gets a fresh one. A caller can still pass a list of their own, such as <code>add(3, r1)</code>, and then that list is used."),
+            ];
+        }
+        const f = mk([
+            "def add(item, bucket=[]):",
+            "    bucket.append(item)",
+            "    return bucket",
+            "",
+            "r1 = add(1)",
+            "r2 = add(2)",
+        ]);
+        const st = (v, cls) => [{ text: `list D: ${v}`, cls }];
         return [
-            mk([{ text: "list#0: []", state: "is-act" }], [], "When <code>def bad(val, items=[]):</code> runs, Python creates <b>one</b> list and saves it in <code>bad.__defaults__</code>."),
-            mk([{ text: "list#0: [1]", state: "is-out" }], [{ text: "bad(1) -> [1]", state: "is-act" }], "Call 1 mutates <code>list#0</code> in place to <code>[1]</code>."),
-            mk([{ text: "list#0: [1, 2]", state: "is-out" }], [{ text: "bad(1) -> [1]", state: "is-done" }, { text: "bad(2) -> [1, 2] !", state: "is-out" }], "Call 2 reuses the <b>exact same</b> <code>list#0</code> — leaking state from Call 1!"),
-            mk([{ text: "list#0: [1, 2]", state: "is-out" }], [{ text: "Switch to Fix tab ->", state: "is-done" }], "<b>Conclusion.</b> Never put <code>[]</code> or <code>{}</code> in a default parameter; switch to the <b>Fix</b> variant to see the safe pattern."),
+            f({ 0: "is-act" }, st("[]", "is-act"), [], [], "Python runs the <code>def</code> line <b>once</b>. At that moment it builds the default value, one empty list (call it list D), and stores it inside the function object."),
+            f({ 4: "is-act" }, st("[]", ""), [{ text: "item = 1" }, { text: "bucket → list D", cls: "is-act" }], [], "<code>r1 = add(1)</code>: no <code>bucket</code> was passed, so the parameter is bound to the stored default, list D. No new list is made."),
+            f({ 1: "is-act" }, st("[1]", "is-out"), [{ text: "item = 1" }, { text: "bucket → list D" }], [], "<code>bucket.append(1)</code> changes that list in place. The default stored in the function is now <code>[1]</code>."),
+            f({ 2: "is-act" }, st("[1]", "is-out"), [], [{ text: "r1 → list D: [1]", cls: "is-act" }], "<code>return bucket</code> hands back the default list itself. <code>r1</code> is <code>[1]</code>, which looks correct. The call is over, but the list lives on inside <code>add</code>."),
+            f({ 5: "is-act" }, st("[1]", "is-out"), [{ text: "item = 2" }, { text: "bucket → list D", cls: "is-act" }], [{ text: "r1 → list D: [1]" }], "<code>r2 = add(2)</code>: again no <code>bucket</code>, so the parameter gets the <b>same</b> stored list, which still holds the <code>1</code> from the first call."),
+            f({ 1: "is-act" }, st("[1, 2]", "is-out"), [{ text: "item = 2" }, { text: "bucket → list D" }], [{ text: "r1 → list D: [1, 2]", cls: "is-out" }], "<code>bucket.append(2)</code> adds to that same list again: it is now <code>[1, 2]</code>. <code>r1</code> points at it too, so <code>r1</code> has just changed."),
+            f({ 2: "is-act" }, st("[1, 2]", "is-out"), [], [{ text: "r1 → list D: [1, 2]", cls: "is-out" }, { text: "r2 → list D: [1, 2]", cls: "is-out" }], "<code>r2</code> is <code>[1, 2]</code>, not the <code>[2]</code> we expected. <code>r1</code> and <code>r2</code> are one and the same list: <code>r1 is r2</code> is <code>True</code>."),
+            f({}, st("[1, 2]", "is-out"), [], [{ text: "want [1] and [2]", cls: "is-ghost" }, { text: "got [1, 2] twice", cls: "is-out" }], "<b>Conclusion.</b> A default value is built once, when <code>def</code> runs, and every call that leaves the argument out shares it. With a mutable default such as <code>[]</code> or <code>{}</code>, one call's data leaks into the next. Open the <b>Fix</b> tab for the safe pattern."),
         ];
     },
 };
@@ -2141,10 +2336,10 @@ VIZ["lock-and-queue"] = {
 VIZ["set-operations"] = {
     title: "Sets: O(1) Hash Membership vs List Scan & Set Math (|, &, -, ^)",
     legend: [
-        ["lg-act", "checking / active"],
-        ["lg-cmp", "in both / hashed"],
-        ["lg-done", "matched / in result"],
-        ["lg-out", "excluded / missed"],
+        ["lg-act", "checking now"],
+        ["lg-cmp", "in both sets"],
+        ["lg-done", "in the result / found"],
+        ["lg-out", "left out / no match"],
     ],
     options: [
         { value: "ops", label: "Set Math: |  &  -  ^" },
@@ -2152,68 +2347,58 @@ VIZ["set-operations"] = {
     ],
     build(opt = "ops") {
         if (opt === "lookup") {
-            const arr = ["cat", "dog", "fox", "owl", "yak"];
-            const mk = (marks, tags, setPane, note) => ({
-                stage:
-                    cellsHTML(arr, marks, tags) +
-                    panesHTML([
-                        { title: "list lookup ('yak' in lst)", items: [{ text: "scans left-to-right: O(n)", cls: marks[4] === "is-done" ? "is-done" : "is-out" }] },
-                        { title: "set lookup ('yak' in s)", items: setPane },
-                    ]),
+            const lst = ["cat", "dog", "fox", "owl", "yak"];
+            const buckets = ["owl", "·", "cat", "·", "yak", "fox", "·", "dog"];
+            const empty = { 1: "is-ghost", 3: "is-ghost", 6: "is-ghost" };
+            const mk = (lm, lt, lwork, sm, st, swork, note) => ({
+                stage: stackHTML(
+                    cellRowHTML("list lst", lst, lm, { 0: " ", ...lt }),
+                    rowHTML("list work", lwork),
+                    cellRowHTML("set buckets", buckets, { ...empty, ...sm }, { 0: " ", ...st }),
+                    rowHTML("set work", swork)
+                ),
                 note,
             });
+            const O = "is-out";
+            const found = [{ t: "True after 1 look", c: "is-done" }];
+            const hit = { 4: "is-done" };
+            const hitTag = { 4: "found" };
             return [
-                mk({ 0: "is-active" }, { 0: "i=0" }, [{ text: "hash('yak') -> bucket 4", cls: "is-act" }], "<b>Step 1:</b> Searching for <code>'yak'</code>. The <code>list</code> checks index <code>0 ('cat')</code> while the <code>set</code> computes <code>hash('yak')</code> directly."),
-                mk({ 0: "is-out", 1: "is-active" }, { 1: "i=1" }, [{ text: "bucket[4] == 'yak' -> True!", cls: "is-done" }], "<b>Step 2:</b> The <code>set</code> ALREADY found <code>'yak'</code> in <b>1 step (O(1))</b>! Meanwhile, the <code>list</code> is still comparing index <code>1 ('dog')</code>."),
-                mk({ 0: "is-out", 1: "is-out", 2: "is-active" }, { 2: "i=2" }, [{ text: "Done in 1 probe (O(1))", cls: "is-done" }], "<b>Step 3:</b> The <code>list</code> checks index <code>2 ('fox')</code> — miss."),
-                mk({ 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-active" }, { 3: "i=3" }, [{ text: "Done in 1 probe (O(1))", cls: "is-done" }], "<b>Step 4:</b> The <code>list</code> checks index <code>3 ('owl')</code> — miss."),
-                mk({ 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-done" }, { 4: "hit!" }, [{ text: "1 step vs 5 steps!", cls: "is-done" }], "<b>Conclusion.</b> Convert a lookup collection to a <code>set</code> whenever you check <code>x in collection</code> repeatedly — <code>O(1)</code> hash jump beats <code>O(n)</code> linear scan."),
+                mk({}, {}, ["'yak' in lst ?"], {}, {}, ["'yak' in s ?"], "The same five words are stored twice: in a list (in order) and in a set (each word in the bucket its hash picks). Question: is <code>'yak'</code> in there?"),
+                mk({ 0: "is-active" }, { 0: "i=0" }, [{ t: "1 comparison", c: "is-act" }], {}, {}, [{ t: "hash('yak') → bucket 4", c: "is-act" }], "The list can only start at index 0: is <code>'cat'</code> equal to <code>'yak'</code>? No. The set looks at no word yet; it computes <code>hash('yak')</code>, which points at bucket 4 in this run."),
+                mk({ 0: O, 1: "is-active" }, { 1: "i=1" }, [{ t: "2 comparisons", c: "is-act" }], hit, hitTag, found, "The set looks only in bucket 4, finds <code>'yak'</code> and answers <code>True</code>. The list is still on index 1: <code>'dog'</code>, no."),
+                mk({ 0: O, 1: O, 2: "is-active" }, { 2: "i=2" }, [{ t: "3 comparisons", c: "is-act" }], hit, hitTag, found, "Index 2: <code>'fox'</code>, no. The list has no way to skip ahead; it must try the words one by one."),
+                mk({ 0: O, 1: O, 2: O, 3: "is-active" }, { 3: "i=3" }, [{ t: "4 comparisons", c: "is-act" }], hit, hitTag, found, "Index 3: <code>'owl'</code>, no."),
+                mk({ 0: O, 1: O, 2: O, 3: O, 4: "is-done" }, { 4: "found" }, [{ t: "True after 5 comparisons", c: "is-done" }], hit, hitTag, found, "Index 4: <code>'yak'</code>, found at last. Both answer <code>True</code>, but the list needed 5 comparisons and the set 1 look."),
+                mk({ 0: O, 1: O, 2: O, 3: O, 4: O }, { 2: "all 5 checked" }, ["'emu' in lst → False after 5 comparisons"], { 1: O }, { 1: "empty" }, [{ t: "'emu' in s → False after 1 look", c: "is-done" }], "A missing word is the worst case for the list: <code>'emu' in lst</code> must check all 5 words before it can say <code>False</code>. The set checks one bucket (say bucket 1), finds it empty and says <code>False</code> at once."),
+                mk({}, {}, ["1,000,000 words: up to 1,000,000 comparisons"], {}, {}, [{ t: "1,000,000 words: still about 1 look", c: "is-done" }], "Now imagine 1,000,000 words. One <code>in</code> test on the list may need 1,000,000 comparisons: <code>O(n)</code>. The set still needs about one look: <code>O(1)</code> on average."),
+                mk({}, {}, ["keeps order and duplicates", "x in lst is O(n)"], {}, {}, [{ t: "unique items, no order", c: "is-done" }, { t: "x in s is O(1)", c: "is-done" }], "<b>Conclusion.</b> Use a <code>set</code> when you ask <code>x in collection</code> again and again; keep a <code>list</code> when order or duplicates matter. Building the set costs one pass (<code>set(lst)</code>) and pays off on every lookup."),
             ];
         }
-        const mk = (aItems, bItems, resTitle, resItems, note) => ({
-            stage: panesHTML([
-                { title: "A = {'py', 'sql', 'git'}", items: aItems },
-                { title: "B = {'sql', 'git', 'go'}", items: bItems },
-                { title: resTitle, items: resItems },
-            ]),
+        const chips = (vals, states = {}) => vals.map((v) => ({ t: String(v), c: states[v] || "" }));
+        const mk = (aStates, bStates, expr, result, note, plain = false) => ({
+            stage: stackHTML(
+                rowHTML("a", chips([1, 2, 3], aStates)),
+                rowHTML("b", chips([3, 4, 5], bStates)),
+                rowHTML("expression", expr.map((t, i) => (i === 0 && !plain ? { t, c: "is-act" } : t))),
+                rowHTML("result", result)
+            ),
             note,
         });
+        const D = "is-done";
+        const O = "is-out";
+        const C = "is-cmp";
+        const res = (...vals) => vals.map((v) => ({ t: String(v), c: D }));
         return [
-            mk(
-                [{ text: "'py'" }, { text: "'sql'" }, { text: "'git'" }],
-                [{ text: "'sql'" }, { text: "'git'" }, { text: "'go'" }],
-                "Set Operations",
-                [{ text: "Pick: |  &  -  ^", cls: "is-ghost" }],
-                "Start with two unique-element sets: <code>A = {'py', 'sql', 'git'}</code> and <code>B = {'sql', 'git', 'go'}</code>."
-            ),
-            mk(
-                [{ text: "'py'", cls: "is-done" }, { text: "'sql'", cls: "is-done" }, { text: "'git'", cls: "is-done" }],
-                [{ text: "'sql'", cls: "is-done" }, { text: "'git'", cls: "is-done" }, { text: "'go'", cls: "is-done" }],
-                "Union: A | B",
-                [{ text: "'py'", cls: "is-done" }, { text: "'sql'", cls: "is-done" }, { text: "'git'", cls: "is-done" }, { text: "'go'", cls: "is-done" }],
-                "<b>Union (<code>A | B</code>):</b> Combines every element from either set, automatically deduplicating <code>'sql'</code> and <code>'git'</code>."
-            ),
-            mk(
-                [{ text: "'py'", cls: "is-out" }, { text: "'sql'", cls: "is-cmp" }, { text: "'git'", cls: "is-cmp" }],
-                [{ text: "'sql'", cls: "is-cmp" }, { text: "'git'", cls: "is-cmp" }, { text: "'go'", cls: "is-out" }],
-                "Intersection: A & B",
-                [{ text: "'sql'", cls: "is-done" }, { text: "'git'", cls: "is-done" }],
-                "<b>Intersection (<code>A &amp; B</code>):</b> Keeps only elements present in <b>both</b> sets → <code>{'sql', 'git'}</code>."
-            ),
-            mk(
-                [{ text: "'py'", cls: "is-done" }, { text: "'sql'", cls: "is-out" }, { text: "'git'", cls: "is-out" }],
-                [{ text: "'sql'", cls: "is-out" }, { text: "'git'", cls: "is-out" }, { text: "'go'", cls: "is-ghost" }],
-                "Difference: A - B",
-                [{ text: "'py'", cls: "is-done" }],
-                "<b>Difference (<code>A - B</code>):</b> Items in <code>A</code> that are NOT in <code>B</code> → <code>{'py'}</code> (note <code>B - A</code> would be <code>{'go'}</code>)."
-            ),
-            mk(
-                [{ text: "'py'", cls: "is-done" }, { text: "'sql'", cls: "is-out" }, { text: "'git'", cls: "is-out" }],
-                [{ text: "'sql'", cls: "is-out" }, { text: "'git'", cls: "is-out" }, { text: "'go'", cls: "is-done" }],
-                "Symmetric Diff: A ^ B",
-                [{ text: "'py'", cls: "is-done" }, { text: "'go'", cls: "is-done" }],
-                "<b>Conclusion.</b> <b>Symmetric difference (<code>A ^ B</code>)</b> keeps elements in exactly one set (<code>{'py', 'go'}</code>). Set operators express membership logic cleanly in one line."
-            ),
+            mk({ 3: C }, { 3: C }, ["a = {1, 2, 3}", "b = {3, 4, 5}"], [{ t: "nothing yet", c: "is-ghost" }], "Two sets: <code>a = {1, 2, 3}</code> and <code>b = {3, 4, 5}</code>. They share exactly one item, <code>3</code>.", true),
+            mk({ 3: "is-act" }, {}, ["a.add(3)", "3 is already in a"], [...res(1, 2, 3), "len(a) is still 3"], "A set keeps each item only once. <code>a.add(3)</code> changes nothing, because <code>3</code> is already there."),
+            mk({ 1: D, 2: D, 3: D }, { 3: C, 4: D, 5: D }, ["a | b", "in either set"], res(1, 2, 3, 4, 5), "Union, <code>a | b</code>: everything that is in either set. <code>3</code> is in both but appears only once: <code>{1, 2, 3, 4, 5}</code>."),
+            mk({ 1: O, 2: O, 3: D }, { 3: D, 4: O, 5: O }, ["a & b", "in both sets"], res(3), "Intersection, <code>a &amp; b</code>: only what is in both sets: <code>{3}</code>."),
+            mk({ 1: D, 2: D, 3: O }, { 3: C }, ["a - b", "in a, but not in b"], res(1, 2), "Difference, <code>a - b</code>: start from <code>a</code> and remove everything that is also in <code>b</code>. That leaves <code>{1, 2}</code>."),
+            mk({ 3: C }, { 3: O, 4: D, 5: D }, ["b - a", "in b, but not in a"], res(4, 5), "Order matters for <code>-</code>. <code>b - a</code> starts from <code>b</code> instead and leaves <code>{4, 5}</code>."),
+            mk({ 1: D, 2: D, 3: O }, { 3: O, 4: D, 5: D }, ["a ^ b", "in exactly one set"], res(1, 2, 4, 5), "Symmetric difference, <code>a ^ b</code>: what is in exactly one of the two sets. The shared <code>3</code> is dropped: <code>{1, 2, 4, 5}</code>."),
+            mk({ 1: "is-act", 2: "is-act" }, {}, ["{1, 2} <= a", "is every left item in a?"], [{ t: "True", c: D }], "Comparison operators test whole groups. <code>{1, 2} &lt;= a</code> asks “is every item of the left set also in <code>a</code>?” and gives <code>True</code>."),
+            mk({}, {}, ["| either", "& both", "- only the left", "^ exactly one"], [{ t: "a and b are unchanged", c: D }], "<b>Conclusion.</b> <code>|</code> either, <code>&amp;</code> both, <code>-</code> only in the left set, <code>^</code> in exactly one. Each operator returns a new set and leaves <code>a</code> and <code>b</code> as they were.", true),
         ];
     },
 };
@@ -2289,52 +2474,38 @@ VIZ["star-unpacking"] = {
 
 /* ---- 35. Python Sorting: key= function & Tuple Tie-Breaking ---- */
 VIZ["python-sorting"] = {
-    title: "sorted(users, key=lambda u: (u['score'], u['name'])) — Decorate-Sort-Undecorate",
+    title: "sorted() with a key: compare the keys, return the items",
     legend: [
-        ["lg-act", "computing key"],
-        ["lg-cmp", "comparing key tuples"],
-        ["lg-done", "sorted output (stable)"],
+        ["lg-act", "computing a key"],
+        ["lg-cmp", "comparing two keys"],
+        ["lg-done", "in final order"],
     ],
     build() {
-        const mk = (orig, keys, out, note) => ({
+        const mk = (orig, keys, out, note, keyTitle = "key(p) = (-age, name)") => ({
             stage: panesHTML([
-                { title: "Original List (untouched)", items: orig },
-                { title: "Key Projection: (score, name)", items: keys, empty: "not computed yet" },
-                { title: "sorted(...) Result", items: out, empty: "waiting..." },
+                { title: "people (never changed)", items: orig },
+                { title: keyTitle, items: keys, empty: "not computed yet" },
+                { title: "sorted(...) result", items: out, empty: "waiting for the keys" },
             ]),
             note,
         });
+        const P = ["('Ana', 30)", "('Bob', 25)", "('Cy', 30)"];
+        const people = (active) => P.map((text, i) => (i === active ? { text, cls: "is-act" } : { text }));
+        const ana = "(-30, 'Ana')";
+        const bob = "(-25, 'Bob')";
+        const cy = "(-30, 'Cy')";
+        const done = [{ text: "('Ana', 30)", cls: "is-done" }, { text: "('Cy', 30)", cls: "is-done" }, { text: "('Bob', 25)", cls: "is-done" }];
         return [
-            mk(
-                [{ text: "('Zoe', 90)" }, { text: "('Amy', 80)" }, { text: "('Bob', 90)" }, { text: "('Dan', 80)" }],
-                [],
-                [],
-                "<b>Step 1:</b> <code>sorted(users, key=lambda u: (u[1], u[0]))</code> never mutates the original list. First it computes the sort key <b>once per item</b>."
-            ),
-            mk(
-                [{ text: "('Zoe', 90)", cls: "is-act" }, { text: "('Amy', 80)", cls: "is-act" }, { text: "('Bob', 90)", cls: "is-act" }, { text: "('Dan', 80)", cls: "is-act" }],
-                [{ text: "(90, 'Zoe')", cls: "is-act" }, { text: "(80, 'Amy')", cls: "is-act" }, { text: "(90, 'Bob')", cls: "is-act" }, { text: "(80, 'Dan')", cls: "is-act" }],
-                [],
-                "<b>Step 2 (Decorate):</b> Python evaluates <code>key(item)</code> exactly <code>N</code> times (O(N)), building lightweight key tuples <code>(score, name)</code>."
-            ),
-            mk(
-                [{ text: "('Zoe', 90)" }, { text: "('Amy', 80)" }, { text: "('Bob', 90)" }, { text: "('Dan', 80)" }],
-                [{ text: "(80, 'Amy')  <  (80, 'Dan')", cls: "is-cmp" }, { text: "(90, 'Bob')  <  (90, 'Zoe')", cls: "is-cmp" }],
-                [],
-                "<b>Step 3 (Compare Tuples):</b> Timsort compares element 0 (<code>score</code>) first; on ties (<code>80 == 80</code> and <code>90 == 90</code>), it automatically compares element 1 (<code>name</code>)!"
-            ),
-            mk(
-                [{ text: "('Zoe', 90)" }, { text: "('Amy', 80)" }, { text: "('Bob', 90)" }, { text: "('Dan', 80)" }],
-                [{ text: "(80, 'Amy')", cls: "is-done" }, { text: "(80, 'Dan')", cls: "is-done" }, { text: "(90, 'Bob')", cls: "is-done" }, { text: "(90, 'Zoe')", cls: "is-done" }],
-                [{ text: "1. ('Amy', 80)", cls: "is-done" }, { text: "2. ('Dan', 80)", cls: "is-done" }, { text: "3. ('Bob', 90)", cls: "is-done" }, { text: "4. ('Zoe', 90)", cls: "is-done" }],
-                "<b>Step 4 (Undecorate):</b> Timsort returns a brand-new list of the original objects ordered by their keys — preserving relative order of equal keys (<b>stable sort</b>)."
-            ),
-            mk(
-                [{ text: "('Zoe', 90) — unchanged!", cls: "is-ghost" }, { text: "('Amy', 80) — unchanged!", cls: "is-ghost" }, { text: "('Bob', 90) — unchanged!", cls: "is-ghost" }, { text: "('Dan', 80) — unchanged!", cls: "is-ghost" }],
-                [{ text: "O(N log N) Timsort", cls: "is-done" }, { text: "key() called only N times", cls: "is-done" }],
-                [{ text: "('Amy', 80), ('Dan', 80),", cls: "is-done" }, { text: "('Bob', 90), ('Zoe', 90)", cls: "is-done" }],
-                "<b>Conclusion.</b> Use <code>sorted(iterable, key=...)</code> for a new sorted list (any iterable) or <code>lst.sort(key=...)</code> to sort a list in-place (returns <code>None</code>). Tuple keys make multi-criteria tie-breaking effortless."
-            ),
+            mk(people(-1), [], [], "<code>sorted(people, key=lambda p: (-p[1], p[0]))</code> should give the oldest first and, for equal ages, order by name. The sort never compares the items themselves."),
+            mk(people(0), [{ text: ana, cls: "is-act" }], [], "First the key function is called on each item. <code>key(('Ana', 30))</code> returns <code>(-30, 'Ana')</code>."),
+            mk(people(1), [{ text: ana }, { text: bob, cls: "is-act" }], [], "<code>key(('Bob', 25))</code> returns <code>(-25, 'Bob')</code>. Negating the age makes the oldest person the smallest key."),
+            mk(people(2), [{ text: ana }, { text: bob }, { text: cy, cls: "is-act" }], [], "<code>key(('Cy', 30))</code> returns <code>(-30, 'Cy')</code>. Three items, three calls: the key runs once per item and never again."),
+            mk(people(-1), [{ text: ana, cls: "is-cmp" }, { text: bob, cls: "is-cmp" }, { text: cy }], [], "From here on only keys are compared. <code>(-30, 'Ana') &lt; (-25, 'Bob')</code> because <code>-30 &lt; -25</code>, so Ana (30) stays ahead of Bob (25)."),
+            mk(people(-1), [{ text: ana }, { text: cy, cls: "is-cmp" }, { text: bob, cls: "is-cmp" }], [], "<code>(-30, 'Cy') &lt; (-25, 'Bob')</code> as well, so Cy's key moves ahead of Bob's."),
+            mk(people(-1), [{ text: ana, cls: "is-cmp" }, { text: cy, cls: "is-cmp" }, { text: bob, cls: "is-done" }], [], "A tie: both keys start with <code>-30</code>, so Python compares the next element of the tuples. <code>'Ana' &lt; 'Cy'</code>, so Ana stays first."),
+            mk(people(-1), [{ text: ana, cls: "is-done" }, { text: cy, cls: "is-done" }, { text: bob, cls: "is-done" }], done, "The keys are in order. <code>sorted</code> returns a <b>new</b> list holding the matching items, <code>[('Ana', 30), ('Cy', 30), ('Bob', 25)]</code>, and throws the keys away."),
+            mk(people(-1), [{ text: "-30   (Ana)", cls: "is-cmp" }, { text: "-30   (Cy)", cls: "is-cmp" }, { text: "-25   (Bob)", cls: "is-done" }], done, "What if the key is only <code>-p[1]</code>? Ana and Cy tie completely. Python's sort is <b>stable</b>: tied items keep their original order, so Ana still comes before Cy.", "key(p) = -age only"),
+            mk(P.map((text) => ({ text, cls: "is-ghost" })), [{ text: "1 key call per item", cls: "is-done" }, { text: "tuple = several fields", cls: "is-done" }, { text: "minus = reverse one field", cls: "is-done" }], done, "<b>Conclusion.</b> The key function runs once per item and the sort compares the keys. Return a tuple to sort by several fields, and negate a number to reverse only that field. <code>sorted()</code> returns a new list; <code>list.sort()</code> sorts in place and returns <code>None</code>."),
         ];
     },
 };

@@ -1970,6 +1970,172 @@ VIZ["journal"] = {
     },
 };
 
+/* ---- 22. Stack and heap growing toward each other ---- */
+
+VIZ["stack-heap-growth"] = {
+    title: "The stack grows down, the heap grows up",
+    legend: [["lg-act", "changed in this step"], ["lg-done", "live memory"], ["lg-out", "freed or crashed"], ["lg-idle", "fixed, or free to reuse"]],
+    build() {
+        const W = 690;
+        const H = 352;
+        const draw = (st) => {
+            const stack = st.stack || [];
+            const heap = st.heap || [];
+            const spY = 20 + 28 * stack.length;
+            const topY = 272 - 28 * heap.length;
+            let s = capHTML(230, 15, "high addresses");
+            s += capHTML(100, 40, "stack", "end") + capHTML(100, 54, "grows down", "end");
+            s += capHTML(100, 250, "heap", "end") + capHTML(100, 264, "grows up", "end");
+            stack.forEach(([label, state], i) => { s += boxHTML(110, 24 + i * 28, 240, 24, label, state); });
+            s += boxHTML(110, 166, 240, 18, "guard page", st.guard || "n-idle");
+            s += capHTML(230, 206, "unmapped gap - enormous on a 64-bit machine");
+            heap.forEach(([label, state], i) => { s += boxHTML(110, 244 - i * 28, 240, 24, label, state); });
+            s += boxHTML(110, 276, 240, 24, ".data / .bss - globals", "n-idle");
+            s += boxHTML(110, 304, 240, 24, ".text - your code", "n-idle");
+            s += capHTML(230, 344, "low addresses");
+            s += edgeHTML(356, spY, 400, spY, st.spEdge || "e-idle") + capHTML(406, spY + 4, "sp", "start");
+            s += edgeHTML(356, topY, 400, topY, st.topEdge || "e-idle") + capHTML(406, topY + 4, "heap top", "start");
+            s += boxHTML(476, 40, 200, 44, st.stmt, st.stmtState || "n-act", "the line that just ran");
+            s += boxHTML(476, 136, 200, 40, st.stackLabel || `stack: ${stack.length} ${stack.length === 1 ? "frame" : "frames"}`, st.stackBox || "n-idle");
+            s += boxHTML(476, 204, 200, 40, `heap: ${st.live || 0} bytes live`, st.heapBox || "n-idle");
+            s += capHTML(576, 300, st.caption || "");
+            return svgHTML(W, H, s);
+        };
+        const MAIN = ["main()", "n-done"];
+        const F = ["f(3)", "n-done"];
+        const P = ["p: 64 bytes", "n-done"];
+        const FREED = ["freed 4096 bytes: reusable", "n-idle"];
+
+        return [
+            {
+                stage: draw({ stack: [["main()", "n-act"]], stmt: "main() starts", caption: "one frame, an empty heap" }),
+                note: "The program has just been loaded. Code and globals sit at the bottom and never move. The stack holds <code>1</code> frame, for <code>main()</code>, near the top of the address space. The heap is empty: <code>0</code> bytes live.",
+            },
+            {
+                stage: draw({ stack: [MAIN, ["f(3)", "n-act"]], stmt: "main calls f(3)", spEdge: "e-act", stackBox: "n-act", caption: "a call pushes a frame" }),
+                note: "<code>main</code> calls <code>f(3)</code>. A new frame is pushed <em>below</em> the old one: it holds the argument <code>3</code>, the locals and the return address. The stack pointer <code>sp</code> moves down. No system call is needed.",
+            },
+            {
+                stage: draw({ stack: [MAIN, F, ["g()", "n-act"]], stmt: "f calls g()", spEdge: "e-act", stackBox: "n-act", caption: "3 nested calls = 3 frames" }),
+                note: "<code>f</code> calls <code>g()</code>. Three nested calls means <code>3</code> frames, each at a lower address than its caller. That is all \"the stack grows down\" means.",
+            },
+            {
+                stage: draw({ stack: [MAIN, F, ["g()", "n-done"]], heap: [["p: 64 bytes", "n-act"]], live: 64, stmt: "p = malloc(64)", topEdge: "e-act", heapBox: "n-act", caption: "the heap gets its first block" }),
+                note: "<code>g</code> runs <code>p = malloc(64)</code>. The 64 bytes come from the bottom of the heap. The pointer <code>p</code> itself is a local in <code>g</code>'s frame on the stack; the bytes it points to live in the heap.",
+            },
+            {
+                stage: draw({ stack: [MAIN, F, ["g()", "n-done"]], heap: [P, ["q: 4096 bytes", "n-act"]], live: 4160, stmt: "q = malloc(4096)", topEdge: "e-act", heapBox: "n-act", caption: "heap top moves up" }),
+                note: "<code>q = malloc(4096)</code> lands <em>above</em> the first block, so the heap top moves up: <code>64 + 4096 = 4160</code> bytes live. The stack and the heap now grow toward each other, with the huge gap in between.",
+            },
+            {
+                stage: draw({ stack: [MAIN, F, ["g()", "n-done"]], heap: [P, ["q: 4096 bytes freed", "n-out"]], live: 64, stmt: "free(q)", heapBox: "n-act", caption: "heap memory is freed by hand" }),
+                note: "<code>free(q)</code> gives the 4096 bytes back. Nothing does this for you: heap blocks live until you free them. Live bytes drop to <code>64</code>, but the heap top usually stays put, and the hole is kept for the next <code>malloc</code>.",
+            },
+            {
+                stage: draw({ stack: [MAIN, ["f(3)", "n-act"]], heap: [P, FREED], live: 64, stmt: "g returns p", spEdge: "e-act", stackBox: "n-act", caption: "the frame is gone, the block is not" }),
+                note: "<code>g</code> returns <code>p</code>. Its frame vanishes just by moving <code>sp</code> back up, so its locals are gone. The 64-byte block survives the function that made it. That is the reason the heap exists.",
+            },
+            {
+                stage: draw({ stack: [["main()", "n-act"]], heap: [P, FREED], live: 64, stmt: "f returns to main", spEdge: "e-act", stackBox: "n-act", caption: "stack back to 1 frame" }),
+                note: "<code>f</code> returns too. The stack is back to <code>1</code> frame, and stack memory was never \"freed\": it is simply reused by the next call. The heap still holds <code>64</code> live bytes.",
+            },
+            {
+                stage: draw({ stack: [MAIN, ["recurse(1)", "n-done"], ["recurse(2)", "n-done"], ["recurse(3)", "n-act"]], heap: [P, FREED], live: 64, stmt: "recurse() calls itself", spEdge: "e-act", stackBox: "n-act", caption: "a bug: no base case" }),
+                note: "Now a bug: <code>recurse()</code> calls itself with no base case. Every call pushes one more frame and nothing ever returns, so <code>sp</code> only moves down, toward the guard page.",
+            },
+            {
+                stage: draw({ stack: [MAIN, ["recurse(1)", "n-done"], ["recurse(2)", "n-done"], ["... many thousands more ...", "n-done"], ["recurse(n)", "n-out"]], stackLabel: "stack: 8 MB, the cap", heap: [P, FREED], live: 64, guard: "n-out", stmt: "SIGSEGV: stack overflow", stmtState: "n-out", stackBox: "n-out", caption: "the heap had room to spare" }),
+                note: "After many thousands of frames the stack reaches its <code>8 MB</code> limit and touches the unmapped <strong>guard page</strong>. The kernel sends <code>SIGSEGV</code> (Python stops earlier with <code>RecursionError</code>). The heap still has only <code>64</code> bytes live, and free RAM does not help.",
+            },
+            {
+                stage: draw({ stack: [MAIN], heap: [P, FREED], live: 64, stmt: "two regions, two rules", stmtState: "n-done", spEdge: "e-done", topEdge: "e-done", caption: "stack: automatic. heap: yours to free" }),
+                note: "<b>Conclusion.</b> The stack grows down one frame per call and shrinks by itself on return, but it is capped (8 MB by default). The heap grows up on <code>malloc</code> and keeps a block until you <code>free</code> it. Use the stack for short-lived locals and the heap for anything that must outlive the call.",
+            },
+        ];
+    },
+};
+
+/* ---- 23. A pipe: two copies, back-pressure and EOF ---- */
+
+VIZ["pipe-backpressure"] = {
+    title: "A pipe: copy in, copy out, and a writer that must wait",
+    legend: [["lg-act", "running this step"], ["lg-cmp", "data waiting in the kernel"], ["lg-out", "asleep (blocked)"], ["lg-done", "finished"]],
+    build() {
+        const W = 680;
+        const H = 300;
+        const draw = (st) => {
+            const fresh = st.fresh || 0;
+            let s = bandHTML(222, 20, 236, 128, "KERNEL: pipe buffer, 64 KB");
+            s += boxHTML(24, 60, 156, 48, "writer", st.writer || "n-idle", `sent ${st.sent} KB`);
+            s += boxHTML(500, 60, 156, 48, "reader", st.reader || "n-idle", `received ${st.got} KB`);
+            for (let i = 0; i < 4; i++) {
+                const filled = i < st.fill;
+                const state = !filled ? "n-idle" : i >= st.fill - fresh ? "n-act" : "n-cmp";
+                s += boxHTML(232 + i * 55, 60, 49, 48, filled ? "16K" : "", state);
+            }
+            s += capHTML(340, 136, `${st.fill * 16} KB of 64 KB used${st.fill === 4 ? " - FULL" : st.fill === 0 ? " - empty" : ""}`);
+            s += edgeHTML(180, 84, 228, 84, st.e1 || "e-idle") + capHTML(200, 50, "copy 1");
+            s += edgeHTML(452, 84, 496, 84, st.e2 || "e-idle") + capHTML(480, 50, "copy 2");
+            s += boxHTML(24, 186, 156, 44, st.wState, st.writer || "n-idle");
+            s += boxHTML(236, 186, 208, 44, `write ends open: ${st.ends}`, st.endsBox || "n-idle");
+            s += boxHTML(500, 186, 156, 44, st.rState, st.reader || "n-idle");
+            s += capHTML(W / 2, 274, st.caption || "");
+            return svgHTML(W, H, s);
+        };
+
+        return [
+            {
+                stage: draw({ fill: 0, sent: 0, got: 0, ends: 1, wState: "ready", rState: "ready", caption: "two processes, one kernel buffer between them" }),
+                note: "A writer and a reader are joined by a pipe. The pipe is a <code>64 KB</code> buffer inside the kernel, drawn here as four 16 KB slots. It is empty, and <code>1</code> process holds the write end open.",
+            },
+            {
+                stage: draw({ fill: 0, sent: 0, got: 0, ends: 1, reader: "n-out", wState: "ready", rState: "asleep: empty", caption: "read() on an empty pipe sleeps" }),
+                note: "The reader calls <code>read(r, 16 KB)</code> first. The pipe is empty but a writer still exists, so the kernel puts the reader to sleep. It burns no CPU while it waits.",
+            },
+            {
+                stage: draw({ fill: 1, fresh: 1, sent: 16, got: 0, ends: 1, writer: "n-act", reader: "n-out", e1: "e-act", wState: "write(w, 16 KB)", rState: "being woken", caption: "copy 1: writer's memory -> kernel buffer" }),
+                note: "The writer calls <code>write(w, 16 KB)</code>. <strong>Copy 1</strong>: the kernel copies the bytes from the writer's memory into the pipe buffer, now <code>16 KB</code> of 64 KB. Then it wakes the sleeping reader.",
+            },
+            {
+                stage: draw({ fill: 0, sent: 16, got: 16, ends: 1, reader: "n-act", e2: "e-act", wState: "ready", rState: "read() returns 16 KB", caption: "copy 2: kernel buffer -> reader's memory" }),
+                note: "The reader wakes and its <code>read()</code> returns. <strong>Copy 2</strong>: the kernel copies the same 16 KB into the reader's memory, in the order it was written. The buffer is back to <code>0 KB</code>. Two copies per byte is the price of a pipe.",
+            },
+            {
+                stage: draw({ fill: 2, fresh: 2, sent: 48, got: 16, ends: 1, writer: "n-act", e1: "e-act", wState: "2 more writes", rState: "busy with its data", caption: "the writer is faster than the reader" }),
+                note: "The reader is now busy processing what it got. The writer keeps going: two more 16 KB writes return at once, because the buffer has room. It holds <code>32 KB</code>; the writer has sent <code>48 KB</code> in total.",
+            },
+            {
+                stage: draw({ fill: 4, fresh: 2, sent: 80, got: 16, ends: 1, writer: "n-act", e1: "e-act", wState: "2 more writes", rState: "busy with its data", caption: "64 KB of 64 KB: no room left" }),
+                note: "Two more writes fill the last two slots: <code>64 KB</code> of 64 KB. The writer has sent <code>80 KB</code>, the reader has taken only <code>16 KB</code>, and the difference is sitting in the kernel.",
+            },
+            {
+                stage: draw({ fill: 4, sent: 80, got: 16, ends: 1, writer: "n-out", wState: "asleep: pipe full", rState: "busy with its data", caption: "back-pressure: a full pipe stops the writer" }),
+                note: "The writer calls <code>write(w, 16 KB)</code> again, but the pipe is full. The kernel does not drop data and does not grow the buffer: it puts the <em>writer</em> to sleep. This is <strong>back-pressure</strong>, and you get it for free.",
+            },
+            {
+                stage: draw({ fill: 3, sent: 80, got: 32, ends: 1, writer: "n-out", reader: "n-act", e2: "e-act", wState: "being woken", rState: "read() returns 16 KB", caption: "draining makes room and wakes the writer" }),
+                note: "The reader comes back and reads <code>16 KB</code>. The buffer drops to <code>48 KB</code>, so there is room again, and the kernel wakes the writer.",
+            },
+            {
+                stage: draw({ fill: 4, fresh: 1, sent: 96, got: 32, ends: 0, writer: "n-done", e1: "e-done", endsBox: "n-act", wState: "close(w), exit", rState: "busy with its data", caption: "last write lands, then the write end closes" }),
+                note: "The blocked <code>write</code> finishes: <code>96 KB</code> sent in total. The writer has nothing more to send, so it calls <code>close(w)</code>. The count of open write ends drops to <code>0</code>, but <code>64 KB</code> is still waiting in the buffer.",
+            },
+            {
+                stage: draw({ fill: 0, sent: 96, got: 96, ends: 0, writer: "n-done", reader: "n-act", e1: "e-done", e2: "e-act", wState: "exited", rState: "reads the last 64 KB", caption: "closing does not throw buffered data away" }),
+                note: "The reader keeps reading and gets the remaining <code>64 KB</code>, even though the writer is gone. Received <code>96 KB</code> = sent <code>96 KB</code>: nothing was lost and nothing arrived out of order.",
+            },
+            {
+                stage: draw({ fill: 0, sent: 96, got: 96, ends: 0, writer: "n-done", reader: "n-act", e1: "e-done", endsBox: "n-done", wState: "exited", rState: "read() returns 0", caption: "empty pipe + 0 write ends = EOF" }),
+                note: "One more <code>read()</code>. The pipe is empty <em>and</em> no write end is open, so this time the kernel does not put the reader to sleep: <code>read()</code> returns <code>0</code>, which means end of file. If any process still held <code>w</code> open, the reader would sleep forever.",
+            },
+            {
+                stage: draw({ fill: 0, sent: 96, got: 96, ends: 0, writer: "n-done", reader: "n-done", e1: "e-done", e2: "e-done", endsBox: "n-done", wState: "exited", rState: "saw EOF, exits", caption: "a queue with the kernel in the middle" }),
+                note: "<b>Conclusion.</b> A pipe is a small ordered queue inside the kernel. Every byte is copied twice, a full buffer puts the writer to sleep, an empty one puts the reader to sleep, and EOF arrives only when the buffer is empty and every write end is closed.",
+            },
+        ];
+    },
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {

@@ -3146,3 +3146,198 @@ details.extra[open] {
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
+
+/* === TIGHT BOX SPACING START === */
+/* Less margin and padding around every box, so the content itself gets the room. */
+@media (min-width: 961px) {
+    main.study-layout,
+    .study-layout.study-layout {
+        gap: 12px;
+        width: 98.4%;
+        max-width: 1760px;
+        padding: 6px 0 40px;
+    }
+
+    .study-layout.study-layout .study {
+        padding: 10px 0 0;
+    }
+
+    .study-layout.study-layout > .topic-menu {
+        padding: 10px 8px 14px 0;
+    }
+}
+
+/* On narrower screens the page keeps a slim gutter; the sticky topic menu
+   still reaches both screen edges. */
+@media (max-width: 960px) {
+    main.study-layout,
+    .study-layout.study-layout {
+        width: 94%;
+    }
+
+    .study-layout.study-layout > .topic-menu {
+        margin: 0 -3.2% 6px;
+        padding: 0 3.2%;
+    }
+}
+
+.study .lede {
+    margin: 0 0 10px;
+}
+
+.study .course-toolbar {
+    margin: 6px 0 4px;
+    padding: 4px 8px;
+}
+
+.study .course-toolbar-actions {
+    margin: 0 0 6px;
+}
+
+.study .unit-divider {
+    margin: 8px 0 4px;
+    padding: 5px 8px;
+}
+
+.study .topic-section {
+    margin: 4px 0;
+}
+
+.study .topic-section > .topic-header {
+    padding: 6px 9px;
+}
+
+.study .topic-section > .topic-content {
+    padding: 2px 5px 5px;
+}
+
+.study .topic-content > .part-section {
+    margin: 3px 0;
+}
+
+.study .part-section > .part-header {
+    padding: 4px 8px;
+}
+
+.study .part-section > .part-body {
+    padding: 5px 6px 4px;
+}
+
+/* Text inside a part: paragraphs, headings and lists */
+.study .part-body > p {
+    margin: 0 0 8px;
+}
+
+.study .topic-content h3,
+.study .part-body h3 {
+    margin: 12px 0 6px;
+}
+
+.study .topic-content h4,
+.study .part-body h4 {
+    margin: 9px 0 4px;
+}
+
+.study .part-body > ul:not(.card-grid):not(.meta-strip),
+.study .part-body > ol {
+    margin: 4px 0 6px;
+}
+
+.study .part-body > ul:not(.card-grid):not(.meta-strip) li,
+.study .part-body > ol li {
+    margin-bottom: 3px;
+}
+
+.study .part-body li + li {
+    margin-top: 3px;
+}
+
+.study .part-body li > p,
+.study .part-body li > ul,
+.study .part-body li > ol {
+    margin-bottom: 4px;
+}
+
+.study .part-body li > ul,
+.study .part-body li > ol {
+    padding-left: 26px;
+}
+
+.study .part-body hr {
+    margin: 20px 0;
+}
+
+/* Callouts, quotes, code and tables */
+.study .part-body .callout {
+    margin: 5px 0;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.study .part-body .callout::before {
+    top: 5px;
+}
+
+.study .part-body blockquote {
+    margin: 10px 0;
+    padding: 8px 11px;
+}
+
+.study .part-body pre:not(.mermaid) {
+    margin-top: 6px;
+    margin-bottom: 6px;
+    padding: 10px 12px;
+}
+
+.study .part-body .code-tabs pre:not(.mermaid) {
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.study .part-body .table-wrap {
+    margin: 10px 0;
+}
+
+.study .part-body th,
+.study .part-body td {
+    padding: 6px 9px;
+}
+
+/* Diagram frames */
+.study .study-diagram {
+    margin: 12px auto;
+    padding: 10px 12px;
+}
+
+.study .study-diagram-header {
+    gap: 12px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+}
+
+.study .study-diagram-svg-wrap {
+    padding: 10px;
+}
+
+.study .study-diagram-caption {
+    margin-top: 8px;
+}
+
+@media (max-width: 700px) {
+    .study .topic-section > .topic-content {
+        padding: 2px 3px 4px;
+    }
+
+    .study .part-section > .part-body {
+        padding: 4px 3px;
+    }
+
+    .study .study-diagram {
+        padding: 7px 6px;
+    }
+
+    .study .study-diagram-svg-wrap {
+        padding: 6px;
+    }
+}
+/* === TIGHT BOX SPACING END === */

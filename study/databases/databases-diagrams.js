@@ -78,6 +78,64 @@
             return s + note(20, 190, "Crash before step 3? The page is rebuilt from the WAL.", "w");
         }, "One small sequential write makes the change safe; the big random write can wait", "g"),
 
+        "engine-five-stages": diagram("One UPDATE Passes Five Stages, and Only the Last Waits for Disk", 344, () => {
+            const rows = [
+                ["1. Parser + binder", "syntax tree (AST)", "table accounts and column balance exist", "p"],
+                ["2. Optimizer", "plan: primary-key index lookup", "cheaper than reading the whole table", "p"],
+                ["3. Executor", "runs the plan", "asks the buffer pool for the pages", "p"],
+                ["4. Buffer pool", "heap page 19 changed in RAM", "found through index page 4, now dirty", "a"],
+                ["5. WAL", "record LSN 9042 + fsync", "then COMMIT OK goes to the client", "g"],
+            ];
+            let s = pill(20, 10, 504, 26, "UPDATE accounts SET balance = 8200 WHERE id = 2", "a");
+            rows.forEach(([stage, out, sub, k], i) => {
+                const y = 48 + i * 50;
+                s += arr(105, y - 11, 105, y - 4, i ? "s" : "a") + card(20, y, 170, 40, stage, "b") + arr(192, y + 20, 220, y + 20, k) + card2(224, y, 300, 40, out, sub, k);
+            });
+            s += seg(538, 50, 538, 186, "p") + note(548, 114, "CPU only:", "p") + note(548, 129, "no page read yet", "");
+            s += note(540, 214, "RAM: about", "a") + note(540, 229, "100 ns a page", "");
+            return s + note(540, 264, "disk: about 1 ms,", "g") + note(540, 279, "one short append", "");
+        }, "Stages 1 to 4 work in memory; the COMMIT waits only for the small WAL write"),
+
+        "buffer-hit-vs-miss": diagram("A Page in RAM Costs 100 ns, the Same Page on SSD 800 Times More", 254, () => {
+            let s = panel(14, 12, 336, 178, "HOT: 4 PAGES ALREADY IN RAM", "g") + panel(370, 12, 336, 178, "COLD: 5,000 PAGES ON THE SSD", "r");
+            ["root", "inner", "leaf", "heap 19"].forEach((l, i) => { s += card2(30 + i * 78, 54, 70, 42, l, "100 ns", "g"); });
+            s += card2(386, 54, 84, 42, "page 1", "80 µs", "r") + card2(478, 54, 84, 42, "page 2", "80 µs", "r") + mid(578, 79, "...", "") + card2(594, 54, 96, 42, "page 5,000", "80 µs", "r");
+            s += mid(182, 124, "4 × 100 ns", "") + mid(182, 146, "= 400 ns", "g", 13) + mid(182, 172, "an indexed read, even on a billion rows", "", 9.6);
+            return s + mid(538, 124, "5,000 × 80 µs", "") + mid(538, 146, "= 400 ms", "r", 13) + mid(538, 172, "scattered pages that were never cached", "", 9.6);
+        }, "One miss costs as much as 800 hits: give the hot pages enough RAM", "a"),
+
+        "fk-rejects-orphan": diagram("A Foreign Key Must Point to a Real Parent Row", 262, () => {
+            let s = note(30, 22, "orders (child table)", "b", "start", 11) + note(472, 22, "customers (parent table)", "b", "start", 11);
+            s += mid(58, 46, "id", "") + mid(142, 46, "total_cents", "") + mid(263, 46, "customer_id (FK)", "") + mid(502, 46, "id (PK)", "") + mid(614, 46, "email (UNIQUE)", "");
+            [["101", "4900", "1", "g", 56], ["102", "1500", "2", "g", 94], ["103", "1500", "999", "r", 150]].forEach(([id, c, fk, k, y]) => {
+                s += card(30, y, 56, 30, id, k === "r" ? "r" : "b") + card(92, y, 100, 30, c, k === "r" ? "r" : "b") + card(198, y, 130, 30, fk, k);
+                s += arr(332, y + 15, 466, y + 15, k, k === "r" ? "5 4" : "");
+            });
+            s += card(472, 56, 60, 30, "1", "b") + card(538, 56, 152, 30, "ada@db.io", "b") + card(472, 94, 60, 30, "2", "b") + card(538, 94, 152, 30, "bob@db.io", "b");
+            s += card(472, 150, 218, 30, "no row with id 999", "s") + note(30, 142, "new INSERT:", "r") + mid(400, 158, "no parent", "r");
+            return s + note(30, 200, "Order 103 is rejected: FOREIGN KEY constraint failed. Nothing is stored.", "r");
+        }, "And the other way round: ON DELETE RESTRICT keeps customer 1 while order 101 points to it", "p"),
+
+        "null-three-valued-filter": diagram("WHERE Keeps Only TRUE, and NULL != 'VIP' Is UNKNOWN", 262, () => {
+            const row = (y, who, expr, res, out, k) => card(20, y, 130, 30, who, "b") + arr(152, y + 15, 186, y + 15, k) + card(190, y, 226, 30, expr, "p", 11) +
+                arr(418, y + 15, 444, y + 15, k) + pill(448, y, 96, 30, res, k) + arr(546, y + 15, 572, y + 15, k) + note(580, y + 19, out, k);
+            let s = mid(85, 22, "coupon_code", "") + mid(303, 22, "the comparison", "") + mid(496, 22, "result", "") + note(580, 22, "in the output?", "");
+            s += row(32, "Ada: 'VIP'", "'VIP' != 'VIP'", "FALSE", "dropped", "s") + row(72, "Bob: 'SAVE10'", "'SAVE10' != 'VIP'", "TRUE", "kept", "g");
+            s += row(112, "Cat: NULL", "NULL != 'VIP'", "UNKNOWN", "dropped (bug)", "r");
+            return s + seg(20, 157, 700, 157, "s", "3 5", 1.2) + row(172, "Cat: NULL", "NULL IS DISTINCT FROM 'VIP'", "TRUE", "kept (the fix)", "g");
+        }, "A column that can be NULL: compare with IS NULL or IS DISTINCT FROM, never with = or !=", "a"),
+
+        "sql-logical-order": diagram("SELECT Is Written First but Runs Fifth", 306, () => {
+            const L = [["SELECT region, SUM(cents) AS rev_cents", 4], ["FROM invoices", 0], ["WHERE status = 'paid'", 1], ["GROUP BY region", 2], ["HAVING SUM(cents) >= 10000", 3], ["ORDER BY rev_cents DESC", 6], ["LIMIT 5", 7]];
+            const R = ["1  FROM", "2  WHERE", "3  GROUP BY", "4  HAVING", "5  SELECT", "6  DISTINCT", "7  ORDER BY", "8  LIMIT"];
+            const y = (i) => 32 + i * 28;
+            let s = mid(156, 20, "AS WRITTEN", "", 10.6) + mid(485, 20, "AS RUN", "", 10.6);
+            L.forEach(([l, j], i) => { s += arr(300, y(i) + 11, 404, y(j) + 11, i ? "s" : "a") + card(16, y(i), 280, 22, l, i ? "b" : "a", 10.4); });
+            R.forEach((l, j) => { s += card(408, y(j), 154, 22, l, j < 4 ? "b" : j === 4 ? "a" : j === 5 ? "s" : "g", 10.6); });
+            s += seg(570, 34, 570, 136, "r") + note(580, 76, "no alias yet:", "r") + note(580, 91, "WHERE rev_cents", "r") + note(580, 106, "is an error", "r");
+            return s + note(574, 159, "rev_cents is created", "a") + note(574, 187, "not in this query", "") + note(574, 215, "rev_cents works here", "g");
+        }, "A name made in SELECT exists for ORDER BY and LIMIT, but not yet for WHERE", "p"),
+
         "join-fan-out": diagram("Two Child Tables Multiply: 2 Orders × 3 Tickets = 6 Rows", 300, () => {
             let s = panel(14, 12, 208, 226, "TABLES", "b") + panel(236, 12, 230, 226, "JOIN BOTH, THEN SUM", "r") + panel(480, 12, 226, 226, "SUM EACH, THEN JOIN", "g");
             s += mid(118, 62, "Ada's orders", "") + pill(34, 70, 78, 28, "100", "b") + pill(124, 70, 78, 28, "50", "b");
@@ -91,6 +149,74 @@
             s += card2(500, 58, 186, 44, "orders per user", "Ada: 150", "b") + card2(500, 116, 186, 44, "tickets per user", "Ada: 3", "p") + arr(593, 162, 593, 180, "g") + card(500, 184, 186, 34, "Ada | 150 | 3", "g");
             return s;
         }, "Before joining a second child table: GROUP BY its parent id, so each side has one row", "g"),
+
+        "join-types-same-tables": diagram("INNER Drops Bob and Cleo, LEFT Keeps Them, EXISTS Lists Ada Once", 270, () => {
+            let s = panel(14, 12, 164, 200, "TABLES", "s") + panel(190, 12, 164, 200, "INNER JOIN", "b") + panel(366, 12, 164, 200, "LEFT JOIN", "g") + panel(542, 12, 164, 200, "EXISTS / NOT EXISTS", "p");
+            s += mid(96, 62, "users", "") + pill(23, 70, 46, 24, "Ada", "b") + pill(73, 70, 46, 24, "Bob", "b") + pill(123, 70, 46, 24, "Cleo", "b");
+            s += mid(96, 122, "purchases", "") + pill(23, 130, 71, 24, "#10 Ada", "p") + pill(98, 130, 71, 24, "#11 Ada", "p") + mid(96, 180, "Bob and Cleo:", "", 9.8) + mid(96, 196, "no purchase", "", 9.8);
+            s += pill(202, 52, 140, 24, "Ada | #10", "b") + pill(202, 80, 140, 24, "Ada | #11", "b") + pill(202, 108, 140, 24, "Bob: no match", "s") + pill(202, 136, 140, 24, "Cleo: no match", "s") + mid(272, 180, "2 rows", "w") + mid(272, 196, "Bob, Cleo are gone", "r", 9.8);
+            s += pill(378, 52, 140, 24, "Ada | #10", "b") + pill(378, 80, 140, 24, "Ada | #11", "b") + pill(378, 108, 140, 24, "Bob | NULL", "a") + pill(378, 136, 140, 24, "Cleo | NULL", "a");
+            s += mid(448, 180, "4 rows", "w") + mid(448, 196, "nobody is lost", "g", 9.8);
+            s += mid(624, 62, "EXISTS", "") + pill(554, 70, 140, 24, "Ada", "g") + mid(624, 110, "once, not twice", "", 9.8);
+            return s + mid(624, 130, "NOT EXISTS", "") + pill(554, 138, 67, 24, "Bob", "g") + pill(627, 138, 67, 24, "Cleo", "g") + mid(624, 188, "no duplicates", "g", 9.8);
+        }, "LEFT JOIN when every left row must appear; EXISTS when you only ask 'is there a match?'", "p"),
+
+        "groupby-vs-window": diagram("GROUP BY Collapses 4 Rows Into 1, a Window Keeps All 4", 258, () => {
+            const E = [["Ada 190", "+20"], ["Bob 175", "+5"], ["Cleo 175", "+5"], ["Dan 140", "-30"]];
+            let s = panel(14, 12, 336, 186, "GROUP BY dept", "a") + panel(370, 12, 336, 186, "AVG(salary) OVER (PARTITION BY dept)", "g");
+            E.forEach(([e, d], i) => {
+                const y = 52 + i * 30;
+                s += pill(28, y, 110, 24, e, "b") + arr(140, y + 12, 196, 107 + i * 6, "a");
+                s += pill(384, y, 110, 24, e, "b") + arr(496, y + 12, 516, y + 12, "g") + pill(520, y, 172, 24, "avg 170.0 | " + d, "g");
+            });
+            s += card(200, 98, 136, 36, "Core | 170.0", "a") + mid(268, 156, "1 row left", "w");
+            return s + mid(182, 188, "the names are gone", "r", 9.8) + mid(538, 188, "each row keeps its name and gets the average", "g", 9.8);
+        }, "A window function adds the group's value to every row; GROUP BY replaces the rows", "p"),
+
+        "ranking-ties": diagram("Two Rows Tie at 175: What Each Ranking Function Returns", 254, () => {
+            let s = note(20, 51, "salary, highest first", "") + cells(["190", "175", "175", "140"], 196, 30, 66, { hl: { 1: "a", 2: "a" } }) + note(470, 51, "two rows tie at 175", "a");
+            [["ROW_NUMBER()", [1, 2, 3, 4], "always unique: add a tie-breaker"], ["RANK()", [1, 2, 2, 4], "same rank, then a gap: no 3"], ["DENSE_RANK()", [1, 2, 2, 3], "same rank, no gap"]].forEach(([fn, v, n], i) => {
+                const y = 86 + i * 40;
+                s += note(20, y + 21, fn, "p", "start", 11) + cells(v, 196, y, 66, { hl: { 1: "a", 2: "a", 3: "p" } }) + note(470, y + 21, n, "");
+            });
+            return s;
+        }, "Top 2 rows per group: ROW_NUMBER.  Top 2 salary levels: DENSE_RANK", "g"),
+
+        "mega-table-to-3nf": diagram("Store 'GOLD = 10%' Once, Not on Every Order", 276, () => {
+            let s = panel(14, 12, 250, 206, "ONE WIDE TABLE: orders", "r") + panel(278, 12, 428, 206, "3NF: EACH FACT IN ONE TABLE", "g");
+            s += pill(26, 54, 226, 26, "900 | Ada | GOLD | 10%", "b") + pill(26, 86, 226, 26, "901 | Ada | GOLD | 10%", "b") + pill(26, 118, 226, 26, "902 | Rex | GOLD | 15%", "r");
+            s += mid(139, 168, "GOLD's discount is stored 3 times", "", 9.8) + mid(139, 186, "one missed UPDATE: 10% and 15%", "r", 9.8);
+            s += mid(344, 62, "orders", "") + mid(494, 62, "customers", "") + mid(642, 62, "tiers", "");
+            ["900 | c1", "901 | c1", "902 | c2"].forEach((l, i) => { s += pill(292, 70 + i * 32, 104, 26, l, "b"); });
+            s += pill(424, 70, 140, 26, "c1 | Ada | GOLD", "b") + pill(424, 102, 140, 26, "c2 | Rex | GOLD", "b") + pill(592, 70, 100, 26, "GOLD | 10%", "g");
+            s += arr(398, 83, 420, 83, "s") + arr(566, 83, 588, 83, "s") + mid(642, 116, "the only copy", "g", 9.8);
+            return s + mid(492, 182, "an order names a customer, a customer names a tier", "", 9.8) + mid(492, 200, "GOLD becomes 15%: update 1 row", "g");
+        }, "Normalize facts that change; copy facts that must stay frozen, like the price at purchase", "p"),
+
+        "fk-by-relationship": diagram("Where the Foreign Key Goes: Child Table, Junction Table, or UNIQUE", 270, () => {
+            let s = panel(14, 12, 220, 200, "1:N  ONE CUSTOMER, MANY ORDERS", "b") + panel(250, 12, 220, 200, "M:N  POSTS AND TAGS", "p") + panel(486, 12, 220, 200, "1:1  USER AND PROFILE", "g");
+            s += card2(44, 52, 160, 40, "customers", "id = 1", "b") + card2(24, 126, 96, 42, "orders 900", "customer_id 1", "a") + card2(128, 126, 96, 42, "orders 901", "customer_id 1", "a");
+            s += arr(78, 124, 104, 96, "a") + arr(170, 124, 144, 96, "a") + mid(124, 196, "FK column on the 'many' side", "", 9.8);
+            s += mid(360, 60, "post_tags(tag, post_id)", "");
+            ["sql | post 1", "postgres | post 1", "nosql | post 2", "redis | post 2"].forEach((l, i) => { s += pill(280, 68 + i * 28, 160, 24, l, i < 2 ? "a" : "b"); });
+            s += mid(360, 196, "one row per (tag, post) pair", "", 9.8);
+            s += card2(516, 52, 160, 40, "users", "id = 7", "b") + card2(516, 126, 160, 42, "profiles", "user_id 7, UNIQUE", "a") + arr(596, 124, 596, 96, "a");
+            return s + mid(596, 196, "UNIQUE FK: at most one profile", "", 9.8);
+        }, "Many-to-many never fits in one column: 'sql,postgres' in a text field breaks 1NF", "a"),
+
+        "btree-fanout-seek": diagram("Fan-out 300: Four Page Reads Find One Row Among Billions", 306, () => {
+            const X = [110, 270, 430], Y = [10, 64, 118, 172], name = ["root page", "inner page", "inner page", "leaf page"];
+            let s = pill(20, 11, 150, 26, "WHERE id = 4217", "a") + arr(172, 24, 206, 24, "a") + card(210, 10, 120, 28, "root page", "a", 11);
+            for (let l = 1; l < 4; l++) {
+                X.forEach((x, i) => {
+                    const hit = i === 1;
+                    s += arr(270 + (i - 1) * 30, Y[l - 1] + 30, x + (1 - i) * 20, Y[l] - 4, hit ? "a" : "s") + card(x - 60, Y[l], 120, 28, hit ? name[l] : "skipped", hit ? "a" : "s", 11);
+                });
+            }
+            ["1 page (in RAM)", "300 pages (in RAM)", "90,000 pages", "27,000,000 leaf pages"].forEach((t, l) => { s += note(520, Y[l] + 18, t, l < 2 ? "w" : ""); });
+            s += arr(270, 202, 270, 216, "g") + card(152, 220, 236, 26, "heap page 19, slot 3: the row", "g", 10.6);
+            return s + note(404, 230, "4 index pages + 1 heap page", "w") + note(404, 246, "binary tree, 100,000,000 rows: 27 levels", "r");
+        }, "300 children per page: 300 × 300 × 300 × 300 = 8.1 billion entries in only 4 levels", "g"),
 
         "composite-index-order": diagram("(tenant, status, day): Matching Entries Are Neighbours", 262, () => {
             const rows = [["7", "open", "02"], ["42", "closed", "01"], ["42", "open", "01"], ["42", "open", "03"], ["42", "open", "05"], ["99", "open", "02"]];

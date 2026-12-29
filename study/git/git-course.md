@@ -348,6 +348,8 @@ A branch in Git is not a copy of your project folder and not a container of comm
 >
 > The commits are pages glued into a permanent book. A branch is a sticky note stuck onto the edge of a page. Creating a branch is sticking a second note on the same page; committing advances only the note you are currently holding (`HEAD`); deleting a branch is peeling off the sticky note — the pages themselves are still there.
 
+> **Diagram:** `branch-is-a-file` — A branch is one small file that holds one commit ID. `.git/HEAD` (`ref: refs/heads/feat/login`) → `.git/refs/heads/feat/login` (`9aa7c2f…`, 41 bytes, written by `git switch -c feat/login`) → commit `9aa7c2f` ← `.git/refs/heads/main` (`9aa7c2f…`, unchanged). Two names, one commit; no file was copied.
+
 > **Interactive animation:** `branch-pointers` — rendered by the page script in the HTML version.
 
 When `HEAD` points directly to a commit hash instead of a branch name (for example after `git checkout 9aa7c2f` or checking out a tag), you are in **detached HEAD** state. You can inspect, run tests, and even commit, but if you switch back to `main` without creating a branch first, those new commits have no branch pointing to them. (In §20 you will see refs, `packed-refs`, and detached HEAD internals in full.)
@@ -560,6 +562,8 @@ git config list --show-scope --show-origin | grep user.email
 
 > **Diagram:** `ignore-file-choice` — Three ignore files, chosen by who produces the file. Already tracked? yes → `git rm --cached .env` (ignore files skip tracked files). No → every developer → `.gitignore`; only my computer → `~/.config/git/ignore`; only me, this repo → `.git/info/exclude`.
 
+> **Interactive animation:** `untrack-ignored-file` — rendered by the page script in the HTML version.
+
 - **Strength — `git check-ignore -v` removes all guesswork** Instead of staring at three nested `.gitignore` files wondering why a file refuses to show up in `git status`, `check-ignore -v <path>` prints the exact file and line number that matched.
 - **Weakness — `.gitignore` never ignores already-tracked files** If someone accidentally committed `.env` earlier, adding `.env` to `.gitignore` does nothing until you remove it from the index.
 
@@ -648,6 +652,8 @@ git add .env.example      # allowed by the second line
 > `git add .` scrapes the entire cutting board into one bowl. `git add -p` picks up each ingredient deliberately so every plate (commit) makes sense on its own.
 
 > **Diagram:** `add-p-hunks` — `git add -p` sends one hunk into the commit and leaves the other on disk. `app.py` has 2 hunks → hunk 1 `print("hello world")` → `y` → in the index; hunk 2 `print("DEBUG")` → `n` → not staged, stays on disk.
+
+> **Interactive animation:** `add-p-staging` — rendered by the page script in the HTML version.
 
 ```text
 Anatomy of a good commit message:
@@ -1068,6 +1074,8 @@ When a feature branch is ready, `git merge <branch>` integrates its commits into
 > **Picture it — a railway siding rejoining the main track**
 >
 > If no train moved on the main track while you built an extension on the siding, the main track simply extends forward (fast-forward). If both tracks moved ahead independently, you weld a Y-junction switch connecting both tracks back into one line (three-way merge commit).
+
+> **Diagram:** `merge-ff-or-three-way` — `git merge` chooses by one question: did `main` move? `git merge feat/health` → has `main` moved since the branch started? no (the merge base is the tip of `main`) → fast-forward, `main` slides `6ee98bc` → `9dc5fe9`; yes (both moved) → three-way merge, one new commit with two parents. `--no-ff` makes a merge commit anyway; `--ff-only` stops and merges nothing.
 
 > **Interactive animation:** `merge-types` — rendered by the page script in the HTML version.
 

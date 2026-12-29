@@ -521,7 +521,7 @@ const timelineHTML = (W, lanes, ticks, now) => {
     });
     lanes.forEach((lane, i) => {
         const y = 30 + i * 54;
-        s += capHTML(x0 - 10, y + 20, lane.label, "end");
+        s += capHTML(x0 - 18, y + 20, lane.label, "end");
         s += `<line x1="${x0}" y1="${y + 15}" x2="${x1}" y2="${y + 15}" class="e-idle" stroke-dasharray="3 6"/>`;
         (lane.marks || []).forEach((m) => {
             const w = m.width ? (x1 - x0) * m.width : 0;
@@ -603,7 +603,7 @@ VIZ["regions-az"] = {
                 { title: "Regional \u2014 AWS spreads it", items: [{ text: "S3 bucket", cls: "is-done" }, { text: "DynamoDB table", cls: "is-done" }, { text: "SQS queue", cls: "is-done" }, { text: "Lambda function", cls: "is-done" }] },
                 { title: "Global \u2014 one for the account", items: [{ text: "IAM", cls: "is-cmp" }, { text: "Route 53", cls: "is-cmp" }, { text: "CloudFront", cls: "is-cmp" }, { text: "Organizations", cls: "is-cmp" }] },
             ]),
-            note: "<b>The conclusion worth memorising.</b> Every service is zonal, regional or global, and that single fact tells you what can fail and what you must replicate. If it is zonal you must run more than one. If it is regional AWS already runs it in three AZs for you. If it is global it lives in <code>us-east-1</code> and you should notice that dependency.",
+            note: "<b>Conclusion.</b> Every service is zonal, regional or global, and that single fact tells you what can fail and what you must replicate. If it is zonal you must run more than one. If it is regional AWS already runs it in three AZs for you. If it is global it lives in <code>us-east-1</code> and you should notice that dependency.",
         });
         return f;
     },
@@ -658,19 +658,46 @@ VIZ["iam-evaluation"] = {
         });
 
         if (option === "explicit") {
+            const DENY = [
+                '{ "Effect": "Deny",',
+                '  "Action": "s3:*",',
+                '  "Resource": "arn:aws:s3:::reports/*",',
+                '  "Condition": {',
+                '    "StringNotEquals": { "aws:SourceVpce": "vpce-0abc123" }',
+                "  } }",
+            ];
             f.push({
-                stage: draw([...pass(1), "n-out"], { text: "DENIED", state: "n-out" }),
-                note: "Here a policy says <code>\"Effect\": \"Deny\"</code> on <code>s3:GetObject</code> unless the request came through a VPC endpoint. The sweep finds it and stops. <b>The identity policy granting <code>s3:*</code> is never even read.</b>",
+                stage: panesHTML([
+                    { title: "The request", items: [{ text: "action: s3:GetObject", cls: "is-act" }, { text: "object: reports/2026/q1.csv", cls: "is-act" }, { text: "sent from a laptop, over the internet", cls: "is-cmp" }] },
+                    { title: "Statements the sweep finds", items: [{ text: "role policy: Allow s3:*", cls: "is-done" }, { text: "bucket policy: Deny s3:* unless VPC endpoint", cls: "is-out" }] },
+                ]),
+                note: "Two statements mention this action. The role\u2019s own policy says <code>Allow s3:*</code>. The bucket policy says <code>Deny</code> unless the call comes through one VPC endpoint. The sweep looks only at the <code>Deny</code> for now.",
             });
             f.push({
-                stage: codeHTML([
-                    '{ "Effect": "Deny",',
-                    '  "Action": "s3:*",',
-                    '  "Resource": "arn:aws:s3:::reports/*",',
-                    '  "Condition": {',
-                    '    "StringNotEquals": { "aws:SourceVpce": "vpce-0abc123" }',
-                    "  } }",
-                ], { 0: "is-out", 4: "is-act" }),
+                stage: codeHTML(DENY, { 0: "is-cmp", 4: "is-act" }),
+                note: "Does the Deny apply to <em>this</em> request? Its condition asks: is <code>aws:SourceVpce</code> different from <code>vpce-0abc123</code>? The laptop used no VPC endpoint at all, so the answer is yes. The condition is true and the Deny matches.",
+            });
+            f.push({
+                stage: draw([...pass(1), "n-out"], { text: "DENIED", state: "n-out" }),
+                note: "The sweep finds a matching <code>Deny</code> and stops at gate 2. <b>The identity policy granting <code>s3:*</code> is never even read.</b> Gates 3 to 6 are not reached.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "What people try next", items: [{ text: "attach AdministratorAccess to the role", cls: "is-act" }, { text: "call GetObject again", cls: "is-act" }, { text: "AccessDenied, exactly as before", cls: "is-out" }] },
+                    { title: "Why it cannot work", items: [{ text: "an Allow is read at gates 4 and 5", cls: "is-ghost" }, { text: "this request dies at gate 2", cls: "is-out" }, { text: "no Allow outranks a Deny", cls: "is-out" }] },
+                ]),
+                note: "The usual next move is to add more permissions. It changes nothing: a bigger <code>Allow</code> is still an Allow, and the request never gets as far as the gates where Allows are read.",
+            });
+            f.push({
+                stage: draw(pass(6), { text: "ALLOWED via vpce-0abc123", state: "n-done" }),
+                note: "The real fix is to satisfy the condition. Send the same call from a server inside the VPC, through endpoint <code>vpce-0abc123</code>. Now the Deny does not match, gate 2 passes, and the old <code>Allow s3:*</code> at gate 5 is finally read.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "Implicit deny: nobody said Allow", items: [{ text: "fix: add the missing Allow", cls: "is-done" }] },
+                    { title: "Explicit Deny: somebody said no", items: [{ text: "adding Allows never helps", cls: "is-out" }, { text: "find the policy that holds the Deny", cls: "is-act" }, { text: "meet its condition, or change that policy", cls: "is-done" }] },
+                    { title: "Where a Deny can hide", items: [{ text: "SCP or RCP", cls: "is-cmp" }, { text: "bucket or KMS key policy", cls: "is-cmp" }, { text: "permissions boundary", cls: "is-cmp" }] },
+                ]),
                 note: "<b>Conclusion.</b> When an <code>AccessDenied</code> survives adding <code>AdministratorAccess</code>, the block is outside the role\u2019s own policy: an explicit Deny in an SCP, RCP or resource policy, a permissions boundary, or a KMS key policy. Adding permissions to the role cannot help.",
             });
             return f;
@@ -683,8 +710,26 @@ VIZ["iam-evaluation"] = {
 
         if (option === "scp") {
             f.push({
+                stage: panesHTML([
+                    { title: "The request", items: [{ text: "action: s3:GetObject", cls: "is-done" }, { text: "sent to Region us-east-1", cls: "is-cmp" }] },
+                    { title: "What the SCP on this OU permits", items: [{ text: "eu-west-1", cls: "is-done" }, { text: "eu-central-1", cls: "is-done" }, { text: "eu-north-1", cls: "is-done" }, { text: "every other Region: nothing", cls: "is-out" }] },
+                ]),
+                note: "Gate 3 compares the request with the ceiling. The SCP on this OU permits calls only in <code>eu-*</code> Regions. This call went to <code>us-east-1</code>, which is not on the list.",
+            });
+            f.push({
                 stage: draw([...pass(2), "n-out"], { text: "DENIED", state: "n-out" }),
-                note: "The SCP on this OU allows only <code>eu-*</code> Regions, and the call went to <code>us-east-1</code>. Account-level admin cannot override it \u2014 that is exactly the point of an SCP.",
+                note: "The SCP on this OU allows only <code>eu-*</code> Regions, and the call went to <code>us-east-1</code>. The request stops at gate 3. The role\u2019s own policy at gate 5 is never read.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "Tried inside the account", items: [{ text: "AdministratorAccess on the role", cls: "is-act" }, { text: "even the account\u2019s root user", cls: "is-act" }, { text: "still DENIED in us-east-1", cls: "is-out" }] },
+                    { title: "Who can change the ceiling", items: [{ text: "nobody in this account", cls: "is-out" }, { text: "only the organization\u2019s management account", cls: "is-done" }] },
+                ]),
+                note: "Account-level admin cannot override it \u2014 that is exactly the point of an SCP. It binds every role and user in the account, the root user included. Only the organization\u2019s management account can edit it.",
+            });
+            f.push({
+                stage: draw([...pass(3), "n-act"]),
+                note: "Send the same call to <code>eu-west-1</code> and gate 3 passes. Notice what did <em>not</em> happen: the SCP granted nothing. The request simply moves on, and still needs a real <code>Allow</code> at gate 4 or 5.",
             });
             f.push({
                 stage: panesHTML([
@@ -896,8 +941,10 @@ VIZ["sg-vs-nacl"] = {
             let s = boxHTML(20, 100, 110, 44, "client", o.client || "n-idle");
             s += boxHTML(210, 100, 150, 44, o.gate, o.gateState || "n-idle", o.gateSub || "");
             s += boxHTML(470, 100, 150, 44, "instance :443", o.inst || "n-idle");
+            /* arrow labels sit above the boxes: the gaps between boxes are too narrow for them */
             (o.arrows || []).forEach((a) => {
-                s += arrowHTML(a[0], a[1], a[2], a[3], a[4], a[5] || "");
+                s += arrowHTML(a[0], a[1], a[2], a[3], a[4]);
+                if (a[5]) s += capHTML((a[0] + a[2]) / 2, 86, a[5]);
             });
             if (o.cap) s += capHTML(330, 226, o.cap);
             return svgHTML(W, H, s);
@@ -915,8 +962,23 @@ VIZ["sg-vs-nacl"] = {
                 note: "A rule allows <code>tcp/443</code> from anywhere, so the packet passes \u2014 <b>and the connection is remembered</b>. That memory is what \u201cstateful\u201d means.",
             });
             f.push({
+                stage: dataGridHTML([
+                    ["Remembered connection", "From", "To", "Replies"],
+                    ["1", "203.0.113.9 : 51514", "instance : 443", "allowed, no rule check"],
+                ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,1": "is-act", "1,2": "is-act", "1,3": "is-done" }),
+                note: "This is the memory. The security group notes both ends of the connection: the client\u2019s address and its random port <code>51514</code>, and the instance\u2019s port <code>443</code>. Any packet that belongs to this connection is now let through.",
+            });
+            f.push({
                 stage: draw({ gate, gateState: "n-done", inst: "n-done", client: "n-done", arrows: [[465, 134, 365, 134, "e-done"], [205, 134, 130, 134, "e-done", "response \u2190 automatically allowed"]] }),
                 note: "The reply goes back out with <b>no outbound rule needed</b>. This is the single most useful thing to know about security groups: you almost never write outbound rules, because responses to allowed inbound traffic are free.",
+            });
+            f.push({
+                stage: draw({ gate, client: "n-act", gateState: "n-out", arrows: [[130, 122, 205, 122, "e-act", "SYN \u2192 :22"]], cap: "no allow rule for port 22: dropped, and no reply is sent" }),
+                note: "The same client now tries SSH on port <code>22</code>. No rule allows it, so the packet is dropped without an answer. The client does not get \u201crefused\u201d. It waits, and then times out.",
+            });
+            f.push({
+                stage: draw({ gate, client: "n-done", gateState: "n-done", inst: "n-act", arrows: [[465, 110, 365, 110, "e-act", "instance calls out \u2192 :443"], [205, 110, 130, 110, "e-act"], [130, 138, 205, 138, "e-done"], [365, 138, 465, 138, "e-done"]], cap: "the reply comes back in with no inbound rule for it" }),
+                note: "Memory works in the other direction too. The instance calls an outside API. The default outbound rule allows everything, the connection is remembered, and the answer comes back in although no <em>inbound</em> rule mentions it.",
             });
             f.push({
                 stage: panesHTML([
@@ -938,8 +1000,16 @@ VIZ["sg-vs-nacl"] = {
             note: "Inbound rule 100 allows it through. So far this looks exactly like a security group.",
         });
         f.push({
-            stage: draw({ gate, gateState: "n-out", inst: "n-done", arrows: [[465, 134, 365, 134, "e-done"], [355, 134, 300, 134, "e-idle", "outbound: no match \u2192 DROP"]], cap: "the reply is a brand-new packet to the NACL" }),
+            stage: draw({ gate, gateState: "n-out", inst: "n-done", arrows: [[465, 134, 365, 134, "e-done", "reply: no outbound rule matches \u2192 DROP"]], cap: "the reply is a brand-new packet to the NACL" }),
             note: "<b>And here is the difference.</b> The NACL has no memory of the inbound packet. The response is evaluated fresh against the <em>outbound</em> rules \u2014 and there is no rule for it, so it dies. The client sees a timeout, the instance saw the request and answered it, and nobody sees an error.",
+        });
+        f.push({
+            stage: dataGridHTML([
+                ["Packet", "From", "To port", "Rule that must allow it"],
+                ["request", "client : 51514", "443", "inbound 100: present"],
+                ["reply", "instance : 443", "51514", "outbound: missing"],
+            ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "1,3": "is-done", "2,2": "is-act", "2,3": "is-cmp" }),
+            note: "Look at the ports. The request went <em>to</em> port <code>443</code>. The reply goes to the port the client chose at random for itself, here <code>51514</code>. The NACL needs a rule for each of the two packets, and only one exists.",
         });
         f.push({
             stage: dataGridHTML([
@@ -949,6 +1019,19 @@ VIZ["sg-vs-nacl"] = {
                 ["*", "both", "all", "0.0.0.0/0", "DENY"],
             ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "0,4": "is-head", "2,2": "is-act", "3,4": "is-out" }),
             note: "The fix is an outbound rule for the <b>ephemeral port range</b> \u2014 the arbitrary high port the client picked as its source. Every stateless firewall needs this, and forgetting it is the classic NACL outage.",
+        });
+        f.push({
+            stage: draw({ gate, gateState: "n-done", inst: "n-done", client: "n-done", arrows: [[465, 134, 365, 134, "e-done"], [205, 134, 130, 134, "e-done", "outbound 100 ALLOW \u2192 :51514"]], cap: "both directions now have a rule" }),
+            note: "With outbound rule 100 in place the reply to port <code>51514</code> matches and leaves the subnet. The connection works, at the price of two rules where a security group needed one.",
+        });
+        f.push({
+            stage: dataGridHTML([
+                ["#", "Type", "Port range", "Source", "Allow/Deny"],
+                ["90", "inbound", "all", "198.51.100.0/24", "DENY"],
+                ["100", "inbound", "443", "0.0.0.0/0", "ALLOW"],
+                ["*", "inbound", "all", "0.0.0.0/0", "DENY"],
+            ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "0,4": "is-head", "1,0": "is-act", "1,3": "is-act", "1,4": "is-cmp" }),
+            note: "And here is the one thing only a NACL can do. Rule <code>90</code> is checked before rule <code>100</code>, so every packet from <code>198.51.100.0/24</code> is dropped at the subnet edge, for every instance inside. A security group has no deny rule to write.",
         });
         f.push({
             stage: panesHTML([
@@ -972,12 +1055,13 @@ VIZ["s3-durability"] = {
         const AZ = [110, 320, 530];
         const draw = (o) => {
             let s = boxHTML(20, 30, 130, 40, "your app", o.app || "n-idle");
-            s += bandHTML(20, 96, 620, 140, "Region \u2014 S3 stores every object in \u2265 3 Availability Zones");
+            /* the band label sits at the bottom, out of the way of the arrows */
+            s += `<rect x="20" y="96" width="620" height="140" rx="10" fill="none" stroke="#28303a" stroke-dasharray="5 5"/>` + capHTML(330, 224, "Region \u2014 S3 stores every object in \u2265 3 Availability Zones");
             AZ.forEach((x, i) => {
                 s += boxHTML(x - 70, 140, 140, 44, o.copy && o.copy[i] ? "q1.csv" : "\u2014", (o.copy && o.copy[i]) || "n-idle", `AZ ${"abc"[i]}`);
             });
             (o.arrows || []).forEach((a) => s += arrowHTML(a[0], a[1], a[2], a[3], a[4], a[5] || ""));
-            if (o.cap) s += capHTML(330, 90, o.cap);
+            if (o.cap) s += capHTML(400, 54, o.cap);
             return svgHTML(W, H, s);
         };
         const f = [];
@@ -991,8 +1075,24 @@ VIZ["s3-durability"] = {
             note: "Only now does the <code>200</code> come back, and the object is immediately readable by every client \u2014 <b>strong read-after-write consistency</b>, since 2020. Advice you may still find online about \u201ceventual consistency in S3\u201d is out of date.",
         });
         f.push({
+            stage: draw({ app: "n-act", copy: ["n-done", "n-act", "n-done"], arrows: [[320, 136, 150, 56, "e-act"]], cap: "GET /reports/q1.csv \u2192 200, the new bytes" }),
+            note: "Prove it: read the key one millisecond later, from any client. You get the object you just wrote, never an older one. S3 can answer from any healthy copy, and you never learn or choose which.",
+        });
+        f.push({
             stage: draw({ app: "n-done", copy: ["n-out", "n-done", "n-done"], cap: "AZ a is gone" }),
-            note: "An entire AZ fails. Your object is still served, and S3 quietly rebuilds the missing copy. This is the mechanism behind <b>eleven nines</b> of durability: 99.999999999%, which for 10 million objects is one expected loss every ten thousand years.",
+            note: "An entire AZ fails, and one of the three copies with it. Nothing you configured, nothing you can do. The other two copies sit in datacentres with their own power and network.",
+        });
+        f.push({
+            stage: draw({ app: "n-act", copy: ["n-out", "n-done", "n-act"], arrows: [[530, 136, 150, 56, "e-act"]], cap: "GET /reports/q1.csv \u2192 200, served from another AZ" }),
+            note: "A <code>GET</code> during the outage still returns <code>200</code>. Your code did not retry, fail over or change an endpoint. A bucket is a <em>regional</em> resource, so losing one AZ is S3\u2019s problem, not yours.",
+        });
+        f.push({
+            stage: draw({ app: "n-done", copy: ["n-act", "n-done", "n-done"], arrows: [[250, 162, 184, 162, "e-act"]], cap: "S3 rebuilds the missing copy by itself" }),
+            note: "S3 notices the missing copy and rebuilds it from the surviving ones. This constant checking and repairing is the mechanism behind <b>eleven nines</b> of durability: 99.999999999%, which for 10 million objects is one expected loss every ten thousand years.",
+        });
+        f.push({
+            stage: draw({ app: "n-act", copy: ["n-out", "n-out", "n-out"], arrows: [[150, 50, 110, 136, "e-act"], [150, 50, 320, 136, "e-act"], [150, 50, 530, 136, "e-act"]], cap: "DELETE /reports/q1.csv \u2192 204" }),
+            note: "Now the failure that eleven nines does not cover: <b>you</b>. A <code>DELETE</code>, or a bad deploy that overwrites the key, is carried out just as faithfully in all three AZs. Three perfect copies of a mistake are still a mistake.",
         });
         f.push({
             stage: panesHTML([
@@ -1088,7 +1188,7 @@ VIZ["autoscaling"] = {
                 { title: "Makes scaling work", items: [{ text: "stateless instances", cls: "is-done" }, { text: "fast-booting AMI", cls: "is-done" }, { text: "health check = real readiness", cls: "is-done" }, { text: "spread across 3 AZs", cls: "is-done" }] },
                 { title: "Breaks scaling", items: [{ text: "sessions on local disk", cls: "is-out" }, { text: "10-minute bootstrap", cls: "is-out" }, { text: "health check hits /", cls: "is-out" }, { text: "database is the bottleneck", cls: "is-out" }] },
             ]),
-            note: "<b>The conclusion.</b> Auto Scaling only helps if a new instance is interchangeable and arrives quickly. If your instances hold state or take ten minutes to bake, the group will still add capacity \u2014 just always five minutes after you needed it.",
+            note: "<b>Conclusion.</b> Auto Scaling only helps if a new instance is interchangeable and arrives quickly. If your instances hold state or take ten minutes to bake, the group will still add capacity \u2014 just always five minutes after you needed it.",
         });
         return f;
     },
@@ -1252,6 +1352,14 @@ VIZ["dynamodb-partition"] = {
         });
         f.push({
             stage: panesHTML([
+                { title: "Query: PK = USER#42", items: [{ text: "hash(USER#42) \u2192 partition A", cls: "is-act" }] },
+                { title: "partition A", items: [{ text: "ORDER#2026-01-04", cls: "is-done" }, { text: "ORDER#2026-02-11", cls: "is-done" }] },
+                { title: "partition B", items: [{ text: "USER#77 items: not read", cls: "is-ghost" }] },
+            ]),
+            note: "Watch a read. <code>Query PK = USER#42</code> hashes the key, goes to partition A and reads two neighbouring items. Partition B is never touched. The cost depends on what you asked for, not on how big the table is.",
+        });
+        f.push({
+            stage: panesHTML([
                 p([{ text: "USER#12", cls: "is-act" }, { text: "USER#31", cls: "is-act" }], "A"),
                 p([{ text: "USER#42", cls: "is-act" }, { text: "USER#58", cls: "is-act" }], "B"),
                 p([{ text: "USER#77", cls: "is-act" }, { text: "USER#91", cls: "is-act" }], "C"),
@@ -1264,7 +1372,17 @@ VIZ["dynamodb-partition"] = {
                 { title: "partition B", items: [{ text: "DATE#2026-02-11", cls: "is-cmp" }, { text: "\u2026 every write today", cls: "is-cmp" }, { text: "1,000 WCU ceiling", cls: "is-out" }] },
                 p([], "C"),
             ]),
-            note: "<b>Now the classic mistake.</b> Someone picks today's date as the partition key because the query is \u201call of today's orders\u201d. Every write in the system lands on one partition, hits the per-partition ceiling, and returns <code>ProvisionedThroughputExceededException</code> \u2014 while the table as a whole is 95% idle.",
+            note: "<b>Now the classic mistake.</b> Someone picks today's date as the partition key because the query is \u201call of today's orders\u201d. Every write in the system lands on one partition, hits the per-partition ceiling, and returns <code>ProvisionedThroughputExceededException</code> \u2014 while most of the table sits idle.",
+        });
+        f.push({
+            stage: dataGridHTML([
+                ["Partition", "Can take", "Writes arriving", "Result"],
+                ["A", "1,000 / s", "0", "idle"],
+                ["B", "1,000 / s", "1,200 / s", "200 / s throttled"],
+                ["C", "1,000 / s", "0", "idle"],
+                ["whole table", "3,000 / s", "1,200 / s", "40% used, and failing"],
+            ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", "2,2": "is-cmp", "2,3": "is-act", "4,3": "is-act" }),
+            note: "Put numbers on it. The table can take <code>3,000</code> writes a second and gets only <code>1,200</code>. But all of them go to partition B, which can take <code>1,000</code>. So <code>200</code> writes a second fail while two thirds of the table do nothing. Buying more capacity does not help: the ceiling is per partition.",
         });
         f.push({
             stage: panesHTML([
@@ -1449,7 +1567,7 @@ VIZ["cloudfront-cache"] = {
 
 VIZ["route53-routing"] = {
     title: "Route 53 answering the same question four ways",
-    legend: [["lg-act", "answer given"], ["lg-done", "healthy"], ["lg-out", "unhealthy"], ["lg-idle", "candidate"]],
+    legend: [["lg-act", "answer given"], ["lg-done", "healthy"], ["lg-out", "unhealthy"], ["lg-cmp", "in doubt"], ["lg-idle", "candidate"]],
     options: [
         { value: "simple", label: "Simple and weighted routing" },
         { value: "latency", label: "Latency-based routing" },
@@ -1460,21 +1578,38 @@ VIZ["route53-routing"] = {
         const W = 660;
         const H = 250;
         const draw = (o) => {
-            let s = boxHTML(16, 96, 110, 44, o.client || "user", o.clientState || "n-idle");
+            let s = boxHTML(6, 96, 124, 44, o.client || "user", o.clientState || "n-idle");
             s += boxHTML(196, 96, 150, 44, "Route 53", o.dns || "n-idle", "app.example.com");
             (o.ends || []).forEach((e, i) => {
                 s += boxHTML(456, 30 + i * 70, 180, 40, e.label, e.state || "n-idle", e.sub || "");
             });
-            (o.arrows || []).forEach((a) => s += arrowHTML(a[0], a[1], a[2], a[3], a[4], a[5] || ""));
+            (o.arrows || []).forEach(([a, label, x, y, anchor]) => {
+                s += arrowHTML(a[0], a[1], a[2], a[3], a[4]);
+                if (label) s += capHTML(x, y, label, anchor);
+            });
             return svgHTML(W, H, s);
         };
+        /* arrows, with each label in a fixed free spot so that no label touches a box */
+        const ASK = (state, label) => [[134, 118, 192, 118, state], label, 163, 84, "middle"];
+        const TO = (n, state, label) => [
+            [[346, 110, 452, 60, state], label, 444, 40, "end"],
+            [[346, 118, 452, 120, state], label, 399, 108, "middle"],
+            [[346, 126, 452, 190, state], label, 404, 190, "end"],
+        ][n];
+        const CACHED = (state, label) => [[134, 104, 452, 52, state], label, 289, 44, "middle"];
         const f = [];
+        const ask = ASK("e-act", "A?");
         if (option === "simple") {
+            const one = [{ label: "v1 fleet", sub: "the only record" }];
             const ends = [{ label: "v1 fleet", sub: "weight 90" }, { label: "v2 fleet", sub: "weight 10" }];
-            f.push({ stage: draw({ ends }), note: "<b>Simple routing</b> is one record, one answer \u2014 the DNS you already know. It cannot react to anything: if the target is down, Route 53 keeps handing out its address." });
-            f.push({ stage: draw({ ends, clientState: "n-act", dns: "n-act", arrows: [[126, 118, 192, 118, "e-act", "A? app.example.com"]] }), note: "<b>Weighted routing</b> is the first policy that does something interesting. Two records share a name and each carries a weight." });
-            f.push({ stage: draw({ ends: [{ ...ends[0], state: "n-act" }, ends[1]], dns: "n-done", arrows: [[346, 110, 452, 60, "e-act", "90% of answers"]] }), note: "Nine times out of ten the answer is the v1 fleet. Weights are relative, not percentages \u2014 <code>90</code> and <code>10</code> behave the same as <code>9</code> and <code>1</code>." });
-            f.push({ stage: draw({ ends: [ends[0], { ...ends[1], state: "n-act" }], dns: "n-done", arrows: [[346, 126, 452, 130, "e-act", "10% \u2014 the canary"]] }), note: "The tenth gets v2. <b>This is a canary release built out of DNS</b> \u2014 shift the weight to 50/50, then to 0/100, and roll back by editing a number." });
+            f.push({ stage: draw({ ends: one }), note: "<b>Simple routing</b> is one record, one answer \u2014 the DNS you already know. The name <code>app.example.com</code> points at one fleet and that is all Route 53 knows." });
+            f.push({ stage: draw({ ends: [{ ...one[0], state: "n-act" }], clientState: "n-act", dns: "n-done", arrows: [ASK("e-done", "A? app.example.com"), TO(0, "e-act", "always this one")] }), note: "A user asks for the address. Route 53 gives the only answer it has. Every user, every time, gets the v1 fleet." });
+            f.push({ stage: draw({ ends: [{ label: "v1 fleet", sub: "down", state: "n-out" }], clientState: "n-act", dns: "n-done", arrows: [ASK("e-done"), TO(0, "e-act", "still this one")] }), note: "Simple routing cannot react to anything. If the target is down, Route 53 keeps handing out its address, and users keep getting errors. There is no second record to fall back on." });
+            f.push({ stage: draw({ ends, clientState: "n-act", dns: "n-act", arrows: [ASK("e-act", "A? app.example.com")] }), note: "<b>Weighted routing</b> is the first policy that does something interesting. Two records share a name and each carries a weight: <code>90</code> for v1, <code>10</code> for the new v2." });
+            f.push({ stage: draw({ ends: [{ ...ends[0], state: "n-act" }, ends[1]], dns: "n-done", arrows: [TO(0, "e-act", "90% of answers")] }), note: "Nine times out of ten the answer is the v1 fleet. Weights are relative, not percentages \u2014 <code>90</code> and <code>10</code> behave the same as <code>9</code> and <code>1</code>." });
+            f.push({ stage: draw({ ends: [ends[0], { ...ends[1], state: "n-act" }], dns: "n-done", arrows: [TO(1, "e-act", "10% \u2014 the canary")] }), note: "The tenth gets v2. <b>This is a canary release built out of DNS</b>: a few real users try the new version while you watch its error rate." });
+            f.push({ stage: draw({ ends: [{ label: "v1 fleet", sub: "weight 0" }, { label: "v2 fleet", sub: "weight 100", state: "n-act" }], dns: "n-done", arrows: [TO(1, "e-act", "all new answers")] }), note: "v2 looks healthy, so you shift the weight: <code>50/50</code>, then <code>0/100</code>. The release is finished without touching a server. To roll back, you edit a number." });
+            f.push({ stage: draw({ ends: [{ label: "v1 fleet", sub: "weight 0", state: "n-cmp" }, { label: "v2 fleet", sub: "weight 100", state: "n-done" }], client: "old lookup", clientState: "n-act", dns: "n-idle", arrows: [CACHED("e-act", "cached answer: still v1, until the TTL ends")] }), note: "The limit of every DNS trick: resolvers keep an answer for its TTL and do not ask again. A user whose resolver cached v1 keeps going to v1 after your change, for as long as the TTL says." });
             f.push({
                 stage: panesHTML([
                     { title: "Why DNS canaries are coarse", items: [{ text: "resolvers cache for the TTL", cls: "is-out" }, { text: "rollback is not instant", cls: "is-out" }, { text: "no per-request control", cls: "is-out" }] },
@@ -1486,10 +1621,14 @@ VIZ["route53-routing"] = {
         }
         if (option === "latency") {
             const ends = [{ label: "eu-west-1", sub: "42 ms" }, { label: "us-east-1", sub: "118 ms" }, { label: "ap-south-1", sub: "160 ms" }];
+            const mumbai = [{ label: "eu-west-1", sub: "131 ms" }, { label: "us-east-1", sub: "198 ms" }, { label: "ap-south-1", sub: "12 ms", state: "n-act" }];
             f.push({ stage: draw({ client: "user in Paris", ends }), note: "Three Regions run the same stack. The question <b>latency-based routing</b> answers is not \u201cwhich is nearest on a map\u201d but \u201cwhich has historically been fastest from this resolver's network\u201d." });
-            f.push({ stage: draw({ client: "user in Paris", clientState: "n-act", dns: "n-act", ends, arrows: [[126, 118, 192, 118, "e-act", "A?"]] }), note: "Route 53 looks up the resolver's location in AWS's own measured latency dataset \u2014 real network measurements, continuously updated, not a geographic guess." });
-            f.push({ stage: draw({ client: "user in Paris", dns: "n-done", ends: [{ ...ends[0], state: "n-act" }, ends[1], ends[2]], arrows: [[346, 110, 452, 60, "e-act", "42 ms \u2014 wins"]] }), note: "Paris is routed to <code>eu-west-1</code>. A user in Sydney asking the same name gets a different answer a millisecond later, from the same record set." });
-            f.push({ stage: draw({ client: "user in Paris", dns: "n-done", ends: [{ ...ends[0], state: "n-out", sub: "health check failing" }, { ...ends[1], state: "n-act" }, ends[2]], arrows: [[346, 118, 452, 130, "e-act", "next-best latency"]] }), note: "<b>Attach health checks or the policy is a liability.</b> With them, a failing Region drops out and traffic moves to the next-best latency automatically \u2014 which is multi-Region failover for the price of some DNS records." });
+            f.push({ stage: draw({ client: "user in Paris", clientState: "n-act", dns: "n-act", ends, arrows: [ask] }), note: "A user in Paris asks for the address. Route 53 looks up the resolver's location in AWS's own measured latency dataset \u2014 real network measurements, continuously updated, not a geographic guess." });
+            f.push({ stage: draw({ client: "user in Paris", dns: "n-act", ends: ends.map((e) => ({ ...e, state: "n-cmp" })) }), note: "It compares the three candidates as seen from Paris: <code>42 ms</code>, <code>118 ms</code>, <code>160 ms</code>. The smallest number wins. Distance is not part of the rule." });
+            f.push({ stage: draw({ client: "user in Paris", dns: "n-done", ends: [{ ...ends[0], state: "n-act" }, ends[1], ends[2]], arrows: [TO(0, "e-act", "42 ms \u2014 wins")] }), note: "Paris is routed to <code>eu-west-1</code>. The user never sees the other two records." });
+            f.push({ stage: draw({ client: "user in Mumbai", clientState: "n-act", dns: "n-done", ends: mumbai, arrows: [ASK("e-done", "A?"), TO(2, "e-act", "12 ms \u2014 wins")] }), note: "A user in Mumbai asks for the same name a millisecond later. From there the numbers are different, and so is the answer: <code>ap-south-1</code>. One record set, a different result for each part of the world." });
+            f.push({ stage: draw({ client: "user in Paris", dns: "n-done", ends: [{ ...ends[0], state: "n-out", sub: "health check failing" }, { ...ends[1], state: "n-act" }, ends[2]], arrows: [TO(1, "e-act", "next best")] }), note: "<b>Attach health checks or the policy is a liability.</b> With them, a failing Region drops out and Paris moves to the next-best latency, <code>118 ms</code>, automatically \u2014 which is multi-Region failover for the price of some DNS records." });
+            f.push({ stage: draw({ client: "user in Paris", dns: "n-done", ends: [{ ...ends[0], state: "n-act", sub: "healthy again, 42 ms" }, { ...ends[1], state: "n-done" }, ends[2]], arrows: [TO(0, "e-act", "back to the fastest")] }), note: "When <code>eu-west-1</code> passes its health check again, new lookups from Paris return to it. Nobody edits a record in either direction." });
             f.push({
                 stage: panesHTML([
                     { title: "Latency-based", items: [{ text: "measured network latency", cls: "is-done" }, { text: "changes as the internet does", cls: "is-done" }, { text: "best for performance", cls: "is-done" }] },
@@ -1501,11 +1640,14 @@ VIZ["route53-routing"] = {
             return f;
         }
         if (option === "failover") {
-            const ends = [{ label: "primary \u2014 us-east-1", sub: "health check /healthz" }, { label: "secondary \u2014 static S3 site", sub: "always up" }];
+            const ends = [{ label: "primary \u2014 us-east-1", sub: "health check /healthz" }, { label: "secondary \u2014 S3 site", sub: "static page, always up" }];
             f.push({ stage: draw({ ends: [{ ...ends[0], state: "n-done" }, ends[1]] }), note: "<b>Failover routing</b> is two records: primary and secondary. Route 53 hands out the primary as long as its health check passes." });
-            f.push({ stage: draw({ clientState: "n-act", dns: "n-act", ends: [{ ...ends[0], state: "n-done" }, ends[1]], arrows: [[126, 118, 192, 118, "e-act"], [346, 110, 452, 60, "e-act", "primary"]] }), note: "Health checkers in multiple Regions probe the endpoint every 30 seconds. <b>They must be able to reach it from the public internet</b> \u2014 a health check pointed at a private endpoint fails permanently, which surprises people once." });
-            f.push({ stage: draw({ dns: "n-act", ends: [{ ...ends[0], state: "n-out", sub: "3 consecutive failures" }, { ...ends[1], state: "n-done" }] }), note: "Three failures and the primary is marked unhealthy. Notice the timing: 3 \u00d7 30 s of checking, plus the record's TTL of cached answers still in the wild." },);
-            f.push({ stage: draw({ clientState: "n-act", dns: "n-done", ends: [{ ...ends[0], state: "n-out" }, { ...ends[1], state: "n-act" }], arrows: [[126, 118, 192, 118, "e-act"], [346, 126, 452, 130, "e-act", "secondary"]] }), note: "New lookups get the secondary \u2014 here a static S3 site saying \u201cwe are working on it\u201d, which is infinitely better than a connection timeout and costs almost nothing to keep." });
+            f.push({ stage: draw({ clientState: "n-act", dns: "n-act", ends: [{ ...ends[0], state: "n-done" }, ends[1]], arrows: [ASK("e-act"), TO(0, "e-act", "primary")] }), note: "Health checkers in multiple Regions probe the endpoint every 30 seconds. <b>They must be able to reach it from the public internet</b> \u2014 a health check pointed at a private endpoint fails permanently, which surprises people once." });
+            f.push({ stage: draw({ clientState: "n-act", dns: "n-done", ends: [{ ...ends[0], state: "n-cmp", sub: "1 failed check, at 0 s" }, ends[1]], arrows: [ASK("e-done"), TO(0, "e-act", "still primary")] }), note: "The primary stops answering. One failed check proves little \u2014 it could be a lost packet \u2014 so Route 53 changes nothing yet. Users who ask now are still sent to the broken endpoint." });
+            f.push({ stage: draw({ dns: "n-act", ends: [{ ...ends[0], state: "n-out", sub: "3 consecutive failures" }, { ...ends[1], state: "n-done" }] }), note: "Three failures and the primary is marked unhealthy. Notice the timing: 3 \u00d7 30 s of checking, plus the record's TTL of cached answers still in the wild." });
+            f.push({ stage: draw({ clientState: "n-act", dns: "n-done", ends: [{ ...ends[0], state: "n-out" }, { ...ends[1], state: "n-act" }], arrows: [ASK("e-act"), TO(1, "e-act", "secondary")] }), note: "New lookups get the secondary \u2014 here a static S3 site saying \u201cwe are working on it\u201d, which is infinitely better than a connection timeout and costs almost nothing to keep." });
+            f.push({ stage: draw({ client: "old lookup", clientState: "n-out", dns: "n-idle", ends: [{ ...ends[0], state: "n-out", sub: "down" }, { ...ends[1], state: "n-done" }], arrows: [CACHED("e-act", "cached answer: the dead primary, up to 60 s more")] }), note: "But not everybody asks again at once. A resolver that got the primary\u2019s address just before the switch keeps using it until the TTL of <code>60 s</code> runs out. For those users the outage lasts a minute longer." });
+            f.push({ stage: draw({ clientState: "n-act", dns: "n-done", ends: [{ ...ends[0], state: "n-act", sub: "health check passing again" }, { ...ends[1], state: "n-idle" }], arrows: [ASK("e-done"), TO(0, "e-act", "primary again")] }), note: "The primary is repaired and its health check passes. Route 53 goes back to answering with the primary, automatically. The secondary returns to waiting." });
             f.push({
                 stage: dataGridHTML([
                     ["Knob", "Typical", "Effect on failover time"],
@@ -1520,9 +1662,20 @@ VIZ["route53-routing"] = {
         }
         const ends = [{ label: "eu-central-1", sub: "EU users \u2014 GDPR" }, { label: "us-east-1", sub: "everyone else" }, { label: "ap-south-1", sub: "IN users" }];
         f.push({ stage: draw({ client: "user in Munich", ends }), note: "<b>Geolocation routing</b> answers according to where the user is, full stop \u2014 continent, country, or US state. It is a compliance tool first and a performance tool second." });
-        f.push({ stage: draw({ client: "user in Munich", clientState: "n-act", dns: "n-act", ends, arrows: [[126, 118, 192, 118, "e-act", "A?"]] }), note: "Route 53 maps the resolver's IP to a location. That is a guess about the <em>resolver</em>, not the user \u2014 which is why a corporate VPN or a public DNS service can land someone in the wrong bucket." });
-        f.push({ stage: draw({ client: "user in Munich", dns: "n-done", ends: [{ ...ends[0], state: "n-act" }, ends[1], ends[2]], arrows: [[346, 110, 452, 60, "e-act", "EU \u2192 Frankfurt"]] }), note: "Germany matches the EU record, so the data stays in <code>eu-central-1</code>. Records can be as specific as a country and as broad as a continent, with the most specific match winning." });
-        f.push({ stage: draw({ client: "user in Chile", clientState: "n-act", dns: "n-done", ends: [ends[0], { ...ends[1], state: "n-act" }, ends[2]], arrows: [[126, 118, 192, 118, "e-act"], [346, 118, 452, 130, "e-act", "default record"]] }), note: "<b>Conclusion.</b> Geolocation is for rules about <em>where</em>, not for speed. <b>Always create a default record.</b> A location with no matching record gets an empty answer \u2014 not a fallback, not an error page, just a name that does not resolve for an entire country." });
+        f.push({ stage: draw({ client: "user in Munich", clientState: "n-act", dns: "n-act", ends, arrows: [ask] }), note: "Route 53 maps the resolver's IP to a location. That is a guess about the <em>resolver</em>, not the user \u2014 which is why a corporate VPN or a public DNS service can land someone in the wrong bucket." });
+        f.push({ stage: draw({ client: "user in Munich", dns: "n-done", ends: [{ ...ends[0], state: "n-act" }, ends[1], ends[2]], arrows: [TO(0, "e-act", "EU \u2192 Frankfurt")] }), note: "Germany matches the EU record, so the data stays in <code>eu-central-1</code>. Records can be as specific as a country and as broad as a continent, with the most specific match winning." });
+        f.push({ stage: draw({ client: "user in Mumbai", clientState: "n-act", dns: "n-done", ends: [ends[0], ends[1], { ...ends[2], state: "n-act" }], arrows: [ASK("e-done", "A?"), TO(2, "e-act", "IN \u2192 Mumbai")] }), note: "A user in Mumbai matches the record for India and is sent to <code>ap-south-1</code>. The rule is fixed: it does not matter which Region is faster or less busy today." });
+        f.push({ stage: draw({ client: "user in Chile", clientState: "n-act", dns: "n-done", ends: [ends[0], { ...ends[1], state: "n-act" }, ends[2]], arrows: [ASK("e-done", "A?"), TO(1, "e-act", "default record")] }), note: "Chile matches neither the EU record nor the India record. It falls through to the <b>default record</b> and is sent to <code>us-east-1</code>." });
+        f.push({ stage: draw({ client: "user in Chile", clientState: "n-out", dns: "n-out", ends: [ends[0], { label: "us-east-1", sub: "default record deleted", state: "n-out" }, ends[2]], arrows: [ASK("e-act", "A?")] }), note: "Remove the default record and ask again. A location with no matching record gets an empty answer \u2014 not a fallback, not an error page, just a name that does not resolve for an entire country." });
+        f.push({ stage: draw({ client: "Munich, US VPN", clientState: "n-cmp", dns: "n-done", ends: [{ ...ends[0], state: "n-idle" }, { ...ends[1], state: "n-cmp" }, ends[2]], arrows: [ASK("e-done", "A?"), TO(1, "e-act", "seen as US")] }), note: "The other weak spot. This user sits in Munich but resolves names through a VPN in the US. Route 53 sees a US resolver and answers with <code>us-east-1</code>. Geolocation is a strong hint, not proof of where a person is." });
+        f.push({
+            stage: panesHTML([
+                { title: "Geolocation decides by", items: [{ text: "where the user is", cls: "is-act" }, { text: "fixed rules you wrote", cls: "is-act" }, { text: "most specific record wins", cls: "is-act" }] },
+                { title: "Use it for", items: [{ text: "data that must stay in a country", cls: "is-done" }, { text: "language and licensed content", cls: "is-done" }] },
+                { title: "Remember", items: [{ text: "always add a default record", cls: "is-cmp" }, { text: "VPNs land in the wrong place", cls: "is-out" }, { text: "for speed, use latency routing", cls: "is-ghost" }] },
+            ]),
+            note: "<b>Conclusion.</b> Geolocation is for rules about <em>where</em>, not for speed. <b>Always create a default record</b>, or whole countries get no answer at all. And do not treat the result as proof of a person\u2019s location.",
+        });
         return f;
     },
 };
@@ -1619,24 +1772,34 @@ VIZ["cfn-deploy"] = {
 
 VIZ["rds-failover"] = {
     title: "Multi-AZ failover, and why it is not a read replica",
-    legend: [["lg-act", "serving"], ["lg-done", "healthy"], ["lg-out", "failed"], ["lg-idle", "standby"]],
+    legend: [["lg-act", "serving"], ["lg-done", "healthy"], ["lg-out", "failed"], ["lg-cmp", "being checked"], ["lg-idle", "standby"]],
     build() {
         const W = 660;
         const H = 250;
+        /* arrows, with their labels in three fixed free spots so no label touches a box */
+        const IN = (state, label) => [[140, 118, 196, 118, state], label, 168, 84, "middle"];
+        const UP = (state, label) => [[340, 108, 426, 60, state], label, 418, 44, "end"];
+        const DOWN = (state, label) => [[340, 128, 426, 168, state], label, 418, 196, "end"];
+        const COPY = (state, label) => [[520, 80, 520, 146, state], label, 510, 117, "end"];
         const draw = (o) => {
             let s = boxHTML(20, 96, 120, 44, "app", o.app || "n-idle");
             s += boxHTML(200, 96, 140, 30, "db.example \u2192", o.dns || "n-idle", "the CNAME endpoint");
             s += boxHTML(430, 30, 180, 46, "primary \u2014 AZ a", o.pri || "n-idle", o.priSub || "");
             s += boxHTML(430, 150, 180, 46, "standby \u2014 AZ b", o.std || "n-idle", o.stdSub || "");
-            (o.arrows || []).forEach((a) => s += arrowHTML(a[0], a[1], a[2], a[3], a[4], a[5] || ""));
+            (o.arrows || []).forEach(([a, label, x, y, anchor]) => {
+                s += arrowHTML(a[0], a[1], a[2], a[3], a[4]);
+                if (label) s += capHTML(x, y, label, anchor);
+            });
             return svgHTML(W, H, s);
         };
         const f = [];
-        f.push({ stage: draw({ app: "n-act", dns: "n-done", pri: "n-act", std: "n-idle", stdSub: "accepts no connections", arrows: [[140, 118, 196, 118, "e-act"], [340, 108, 426, 60, "e-act", "reads + writes"]] }), note: "Multi-AZ gives you two instances, and only one of them does anything. <b>The standby serves no traffic at all</b> \u2014 it is insurance, not capacity, and this is the single most misunderstood thing about it." });
-        f.push({ stage: draw({ app: "n-done", dns: "n-done", pri: "n-act", std: "n-done", stdSub: "synchronous replication", arrows: [[430, 76, 430, 146, "e-done", "every commit, both disks"]] }), note: "Replication is <b>synchronous</b>: a commit is not acknowledged until it is durable in both AZs. That costs you some write latency and buys you a zero-data-loss guarantee." });
-        f.push({ stage: draw({ app: "n-out", dns: "n-act", pri: "n-out", priSub: "AZ a fails", std: "n-done", arrows: [[140, 118, 196, 118, "e-idle", "connections error"]] }), note: "The AZ fails. In-flight connections drop and your application starts throwing errors \u2014 <b>failover is not invisible</b>, and the app must reconnect and retry." });
-        f.push({ stage: draw({ dns: "n-act", pri: "n-out", std: "n-act", stdSub: "promoted", arrows: [[340, 128, 426, 168, "e-act", "CNAME repointed"]] }), note: "RDS promotes the standby and repoints the DNS endpoint at it. <b>Your connection string never changes</b>, which is why you should always connect via the endpoint name and never cache the resolved IP." });
-        f.push({ stage: draw({ app: "n-act", dns: "n-done", std: "n-act", stdSub: "now the primary", pri: "n-idle", priSub: "rebuilt as the new standby", arrows: [[140, 118, 196, 118, "e-act"], [340, 128, 426, 168, "e-done", "60\u2013120 s later, healthy"]] }), note: "Sixty to a hundred and twenty seconds, and you are running again in the other AZ. AWS rebuilds a fresh standby behind the scenes." });
+        f.push({ stage: draw({ app: "n-act", dns: "n-done", pri: "n-act", std: "n-idle", stdSub: "accepts no connections", arrows: [IN("e-act"), UP("e-act", "reads + writes")] }), note: "Multi-AZ gives you two instances, and only one of them does anything. <b>The standby serves no traffic at all</b> \u2014 it is insurance, not capacity, and this is the single most misunderstood thing about it." });
+        f.push({ stage: draw({ app: "n-done", dns: "n-done", pri: "n-act", std: "n-done", stdSub: "synchronous replication", arrows: [COPY("e-done", "every commit, both disks")] }), note: "Replication is <b>synchronous</b>: a commit is not acknowledged until it is durable in both AZs. That costs you some write latency and buys you a zero-data-loss guarantee." });
+        f.push({ stage: draw({ app: "n-out", dns: "n-act", pri: "n-out", priSub: "AZ a fails", std: "n-done", arrows: [IN("e-idle", "connections error")] }), note: "The AZ fails. In-flight connections drop and your application starts throwing errors \u2014 <b>failover is not invisible</b>, and the app must reconnect and retry." });
+        f.push({ stage: draw({ app: "n-out", dns: "n-idle", pri: "n-out", priSub: "no answer", std: "n-cmp", stdSub: "has every committed row?  yes" }), note: "RDS itself notices that the primary has stopped answering. Before it promotes anything it needs one fact: is the standby complete? Because every commit was written to both disks, the answer is always yes. Nobody has to be woken up to decide." });
+        f.push({ stage: draw({ app: "n-out", dns: "n-act", pri: "n-out", std: "n-act", stdSub: "promoted", arrows: [DOWN("e-act", "CNAME repointed")] }), note: "RDS promotes the standby and repoints the DNS endpoint at it. <b>Your connection string never changes</b>, which is why you should always connect via the endpoint name and never cache the resolved IP." });
+        f.push({ stage: draw({ app: "n-act", dns: "n-done", pri: "n-out", std: "n-act", stdSub: "now the primary", arrows: [IN("e-act", "reconnect"), DOWN("e-act", "retry the failed query")] }), note: "Now it is the application\u2019s turn. Its old connections are dead, so it must open new ones to the <em>same</em> name and retry what failed. A connection pool that tests connections before use does this for you; a pool that holds dead ones forever keeps the outage going." });
+        f.push({ stage: draw({ app: "n-act", dns: "n-done", std: "n-act", stdSub: "now the primary", pri: "n-idle", priSub: "rebuilt as the new standby", arrows: [IN("e-done"), DOWN("e-done", "60\u2013120 s later, healthy")] }), note: "Sixty to a hundred and twenty seconds after the failure you are running again in the other AZ, with every committed row. AWS rebuilds a fresh standby behind the scenes, and replication now runs the other way." });
         f.push({
             stage: dataGridHTML([
                 ["", "Multi-AZ standby", "Read replica"],
@@ -1665,51 +1828,122 @@ VIZ["retry-backoff"] = {
     ],
     build(option = "immediate") {
         const TICKS = [{ at: 0, label: "0s" }, { at: 0.25, label: "1" }, { at: 0.5, label: "2" }, { at: 0.75, label: "3" }, { at: 1, label: "4" }];
-        const lanes = (rows) => rows.map((r) => ({ label: r.label, marks: r.marks }));
+        /* the "now" line sits just after the newest mark, so it never hides the label */
+        const line = (rows, now, ticks = TICKS) => timelineHTML(660, rows, ticks, Math.min(1, now + 0.03));
+        const dots = (ats, state, last) => ats.map((at, k) => ({ at, label: "", state: last && k === ats.length - 1 ? last : state }));
+        const NAMES = ["client A", "client B", "client C"];
         const f = [];
         if (option === "immediate") {
-            f.push({ stage: timelineHTML(660, lanes([{ label: "client A", marks: [{ at: 0, label: "call", state: "n-act" }] }]), TICKS, 0), note: "A client calls a throttled API and gets <code>ThrottlingException</code>. The obvious reaction \u2014 try again right now \u2014 is the wrong one." });
-            f.push({ stage: timelineHTML(660, lanes([{ label: "client A", marks: [0, 0.05, 0.1, 0.15, 0.2].map((at) => ({ at, label: "", state: "n-out" })) }]), TICKS, 0.2), note: "Five attempts in 200 ms, five throttles. <b>You have multiplied your load on a service that just told you it is overloaded.</b>" });
+            /* one attempt every 200 ms: 0.05 on a 4-second axis */
+            const five = [0, 0.05, 0.1, 0.15, 0.2];
+            const ten = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45];
+            f.push({ stage: line([{ label: "client A", marks: [{ at: 0, label: "", state: "n-act" }] }], 0), note: "Client A calls an API at <code>0 s</code>. The service is briefly overloaded: it can take far fewer calls than it is getting." });
+            f.push({ stage: line([{ label: "client A", marks: dots([0], "n-out") }], 0), note: "The answer is <code>ThrottlingException</code>. The service is saying \u201cslow down\u201d. The obvious reaction \u2014 try again right now \u2014 is the wrong one." });
+            f.push({ stage: line([{ label: "client A", marks: dots([0, 0.05], "n-out") }], 0.05), note: "The client retries after <code>200 ms</code>. Nothing has changed on the service in that time, so the second call is throttled too." });
+            f.push({ stage: line([{ label: "client A", marks: dots(five, "n-out") }], 0.2), note: "Five attempts in under a second, five throttles. <b>You have multiplied your load on a service that just told you it is overloaded.</b>" });
+            f.push({ stage: line(NAMES.map((label) => ({ label, marks: dots(five, "n-out") })), 0.2), note: "Client A is not alone. B and C were throttled at the same moment and run the same code. Where there were <code>3</code> calls there are now <code>15</code>, all in step." });
             f.push({
-                stage: timelineHTML(660, lanes([
-                    { label: "client A", marks: [0, 0.05, 0.1, 0.15, 0.2].map((at) => ({ at, label: "", state: "n-out" })) },
-                    { label: "client B", marks: [0, 0.05, 0.1, 0.15, 0.2].map((at) => ({ at, label: "", state: "n-out" })) },
-                    { label: "client C", marks: [0, 0.05, 0.1, 0.15, 0.2].map((at) => ({ at, label: "", state: "n-out" })) },
-                ]), TICKS, 0.2),
-                note: "<b>Conclusion.</b> Never retry immediately. <b>This is a retry storm.</b> Every client does the same thing at the same time, so the service never gets the quiet moment it needs to recover. This is how a brief blip becomes a sustained outage \u2014 the retries <em>are</em> the outage.",
+                stage: line([...NAMES.map((label) => ({ label, marks: dots(ten, "n-out") })), { label: "service", marks: [{ at: 0, width: 0.47, label: "overloaded the whole time", state: "n-out" }] }], 0.45),
+                note: "<b>This is a retry storm.</b> The clients keep the service overloaded, so it never gets the quiet moment it needs to recover. After <code>1.8 s</code> it has received <code>30</code> calls and served none.",
+            });
+            f.push({
+                stage: line([...NAMES.map((label) => ({ label, marks: dots(ten, "n-out") })), { label: "service", marks: [{ at: 0, width: 0.47, label: "overloaded the whole time", state: "n-out" }, { at: 0.52, width: 0.48, label: "gave up: users see errors", state: "n-out" }] }], 0.46),
+                note: "Each client gives up after its last attempt and shows an error to its user. The original problem may have lasted <code>200 ms</code>. The retries stretched it to seconds \u2014 the retries <em>are</em> the outage.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "Retrying at once", items: [{ text: "10 calls where 1 was needed", cls: "is-out" }, { text: "every client in step", cls: "is-out" }, { text: "a blip becomes an outage", cls: "is-out" }] },
+                    { title: "What is missing", items: [{ text: "a wait that grows: option 2", cls: "is-act" }, { text: "a random wait: option 3", cls: "is-done" }, { text: "a limit on attempts", cls: "is-act" }] },
+                ]),
+                note: "<b>Conclusion.</b> Never retry immediately. Every client does the same thing at the same time, so a brief blip becomes a sustained outage. The next two options add what is missing: a wait that grows, then a wait that is random.",
             });
             return f;
         }
         if (option === "exponential") {
-            f.push({ stage: timelineHTML(660, lanes([{ label: "client A", marks: [{ at: 0, label: "", state: "n-out" }] }]), TICKS, 0), note: "Same first failure. This time the client waits before trying again." });
-            f.push({ stage: timelineHTML(660, lanes([{ label: "client A", marks: [{ at: 0, state: "n-out" }, { at: 0.05, label: "1", state: "n-out" }, { at: 0.15, label: "2", state: "n-out" }] }]), TICKS, 0.15), note: "The delay <b>doubles</b> each time: 200 ms, 400 ms, 800 ms, 1.6 s. Load falls off exponentially, giving the service room to drain its queue." });
-            f.push({ stage: timelineHTML(660, lanes([{ label: "client A", marks: [{ at: 0, state: "n-out" }, { at: 0.05, state: "n-out" }, { at: 0.15, state: "n-out" }, { at: 0.35, label: "\u2713", state: "n-done" }] }]), TICKS, 0.35), note: "The fourth attempt succeeds. <b>Always cap the delay and cap the attempt count</b> \u2014 unbounded doubling turns a transient error into a request that hangs for an hour." });
+            /* waits of 200, 400, 800 ms: attempts at 0, 0.2, 0.6, 1.4 s */
+            const T = [0, 0.05, 0.15, 0.35];
+            f.push({ stage: line([{ label: "client A", marks: dots([0], "n-out") }], 0), note: "Same first failure at <code>0 s</code>. This time the client waits before trying again, and waits longer after each failure." });
+            f.push({ stage: line([{ label: "client A", marks: [{ at: 0, label: "", state: "n-out" }, { at: 0.05, label: "1", state: "n-out" }] }], 0.05), note: "Retry 1 comes after <code>200 ms</code>, at <code>0.2 s</code>. Still throttled. So far this looks like the first option." });
+            f.push({ stage: line([{ label: "client A", marks: [{ at: 0, label: "", state: "n-out" }, { at: 0.05, label: "1", state: "n-out" }, { at: 0.15, label: "2", state: "n-out" }] }], 0.15), note: "Now the delay <b>doubles</b>: <code>400 ms</code>, so retry 2 comes at <code>0.6 s</code>. Throttled again, but the service has had twice as long to drain its queue." });
+            f.push({ stage: line([{ label: "client A", marks: [{ at: 0, label: "", state: "n-out" }, { at: 0.05, label: "1", state: "n-out" }, { at: 0.15, label: "2", state: "n-out" }, { at: 0.35, label: "\u2713", state: "n-done" }] }], 0.35), note: "The delay doubles again to <code>800 ms</code>. Retry 3 at <code>1.4 s</code> succeeds. <b>Always cap the delay and cap the attempt count</b> \u2014 unbounded doubling turns a transient error into a request that hangs for an hour." });
             f.push({
-                stage: timelineHTML(660, lanes([
-                    { label: "client A", marks: [{ at: 0, state: "n-out" }, { at: 0.05, state: "n-out" }, { at: 0.15, state: "n-out" }, { at: 0.35, state: "n-out" }] },
-                    { label: "client B", marks: [{ at: 0, state: "n-out" }, { at: 0.05, state: "n-out" }, { at: 0.15, state: "n-out" }, { at: 0.35, state: "n-out" }] },
-                    { label: "client C", marks: [{ at: 0, state: "n-out" }, { at: 0.05, state: "n-out" }, { at: 0.15, state: "n-out" }, { at: 0.35, state: "n-out" }] },
-                ]), TICKS, 0.35),
-                note: "<b>Conclusion.</b> Backoff lowers the load, but it does not spread it. <b>Look at what three clients do.</b> They all failed at the same instant, so they all back off by the same amount and retry <em>in perfect lockstep</em>. The total load is lower, but it still arrives in synchronised spikes.",
+                stage: line([
+                    { label: "backoff", marks: [{ at: 0, label: "", state: "n-out" }, { at: 0.05, label: "", state: "n-out" }, { at: 0.15, label: "", state: "n-out" }, { at: 0.35, label: "\u2713", state: "n-done" }] },
+                    { label: "no wait", marks: dots([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35], "n-out") },
+                ], 0.35),
+                note: "Compare the two in the same <code>1.4 s</code>. With backoff the client made <code>4</code> calls. Retrying every 200 ms it would have made <code>8</code>. Half the load, and the gaps keep growing.",
+            });
+            f.push({ stage: line(NAMES.map((label) => ({ label, marks: dots([0], "n-out") })), 0), note: "<b>Now look at what three clients do.</b> A, B and C are all throttled at the same instant, <code>0 s</code>, and all run the same backoff code." });
+            f.push({ stage: line(NAMES.map((label) => ({ label, marks: dots(T.slice(0, 3), "n-out") })), 0.15), note: "They all wait exactly <code>200 ms</code>, then exactly <code>400 ms</code>. So they retry <em>in perfect lockstep</em>: three calls at <code>0.2 s</code>, three at <code>0.6 s</code>, and silence in between." });
+            f.push({
+                stage: line([...NAMES.map((label) => ({ label, marks: dots(T, "n-out") })), { label: "service", marks: T.map((at) => ({ at, label: "3", state: "n-out" })) }], 0.35),
+                note: "This is what the service sees: a spike of <code>3</code> calls, a quiet gap, another spike of <code>3</code>. With a thousand clients each spike is a thousand calls. The gaps are wasted and the spikes still hurt.",
+            });
+            f.push({
+                stage: panesHTML([
+                    { title: "Backoff gives you", items: [{ text: "fewer calls: 4 instead of 8", cls: "is-done" }, { text: "longer and longer quiet gaps", cls: "is-done" }] },
+                    { title: "Backoff does not give you", items: [{ text: "clients still retry together", cls: "is-out" }, { text: "load arrives in spikes", cls: "is-out" }] },
+                    { title: "Still needed", items: [{ text: "a random wait: option 3", cls: "is-act" }, { text: "a cap on delay and attempts", cls: "is-act" }] },
+                ]),
+                note: "<b>Conclusion.</b> Backoff lowers the load, but it does not spread it. Clients that failed together back off by the same amount and come back together. The total is lower, but it still arrives in synchronised spikes.",
             });
             return f;
         }
-        f.push({
-            stage: timelineHTML(660, lanes([
-                { label: "client A", marks: [{ at: 0, state: "n-out" }, { at: 0.09, state: "n-act" }, { at: 0.31, state: "n-act" }] },
-                { label: "client B", marks: [{ at: 0, state: "n-out" }, { at: 0.03, state: "n-act" }, { at: 0.22, state: "n-act" }] },
-                { label: "client C", marks: [{ at: 0, state: "n-out" }, { at: 0.14, state: "n-act" }, { at: 0.4, state: "n-act" }] },
-            ]), TICKS, 0.4),
-            note: "<b>Jitter</b> means picking the delay at random from <code>[0, cap]</code> rather than using the cap itself. The same three clients now spread their retries across the window instead of colliding.",
-        });
+        /* a 1-second axis. base 200 ms: retry 1 waits random(0, 200), retry 2 waits random(0, 400) */
+        const MS = [{ at: 0, label: "0" }, { at: 0.25, label: "250 ms" }, { at: 0.5, label: "500" }, { at: 0.75, label: "750" }, { at: 1, label: "1 s" }];
+        const fail = { at: 0, label: "", state: "n-out" };
+        f.push({ stage: line(NAMES.map((label) => ({ label, marks: [fail] })), 0, MS), note: "The same three clients, throttled at the same instant. Plain backoff would bring all three back together at exactly <code>200 ms</code>." });
         f.push({
             stage: codeHTML([
-                "delay = random(0, min(MAX, base * 2 ** attempt))",
+                "cap   = min(MAX, base * 2 ** attempt)   # 200 ms, 400 ms, 800 ms ...",
+                "delay = random(0, cap)                  # full jitter",
                 "",
-                "# full jitter - the AWS Architecture Blog's recommendation",
+                "# the AWS Architecture Blog's recommendation,",
                 "# and what every AWS SDK does for you by default",
-            ], { 0: "is-done" }),
-            note: "That one line is the entire technique. <b>Every AWS SDK already implements it</b> \u2014 <code>retries={\"mode\": \"standard\"}</code> in boto3, the standard retry strategy in the JavaScript SDK. The reason to know it is so you write it correctly in the code that calls <em>your own</em> services.",
+            ], { 0: "is-cmp", 1: "is-done" }),
+            note: "<b>Jitter</b> means picking the delay at random from <code>[0, cap]</code> rather than using the cap itself. The cap still doubles. These two lines are the entire technique.",
+        });
+        f.push({
+            stage: line([
+                { label: "client A", marks: [fail, { at: 0.13, label: "1", state: "n-act" }] },
+                { label: "client B", marks: [fail, { at: 0.06, label: "1", state: "n-act" }] },
+                { label: "client C", marks: [fail, { at: 0.19, label: "1", state: "n-act" }] },
+            ], 0.2, MS),
+            note: "Retry 1, cap <code>200 ms</code>. Each client rolls its own number: B waits <code>60 ms</code>, A waits <code>130 ms</code>, C waits <code>190 ms</code>. The same three retries, but no two arrive together.",
+        });
+        f.push({
+            stage: line([
+                { label: "client A", marks: [fail, { at: 0.13, label: "", state: "n-out" }] },
+                { label: "client B", marks: [fail, { at: 0.06, label: "\u2713", state: "n-done" }] },
+                { label: "client C", marks: [fail, { at: 0.19, label: "", state: "n-out" }] },
+            ], 0.2, MS),
+            note: "The service is still recovering. B came first and gets through. A and C are throttled again, so they go round once more with a cap of <code>400 ms</code>.",
+        });
+        f.push({
+            stage: line([
+                { label: "client A", marks: [fail, { at: 0.13, label: "", state: "n-out" }, { at: 0.43, label: "\u2713", state: "n-done" }] },
+                { label: "client B", marks: [fail, { at: 0.06, label: "\u2713", state: "n-done" }] },
+                { label: "client C", marks: [fail, { at: 0.19, label: "", state: "n-out" }, { at: 0.57, label: "\u2713", state: "n-done" }] },
+            ], 0.57, MS),
+            note: "Retry 2. A waits <code>300 ms</code> and succeeds at <code>430 ms</code>. C waits <code>380 ms</code> and succeeds at <code>570 ms</code>. Everybody is served in well under a second.",
+        });
+        f.push({
+            stage: line([
+                { label: "client A", marks: [fail, { at: 0.13, label: "", state: "n-out" }, { at: 0.43, label: "\u2713", state: "n-done" }] },
+                { label: "client B", marks: [fail, { at: 0.06, label: "\u2713", state: "n-done" }] },
+                { label: "client C", marks: [fail, { at: 0.19, label: "", state: "n-out" }, { at: 0.57, label: "\u2713", state: "n-done" }] },
+                { label: "service", marks: [{ at: 0, label: "3", state: "n-out" }, ...[0.06, 0.13, 0.19, 0.43, 0.57].map((at) => ({ at, label: "1", state: "n-act" }))] },
+            ], 0.57, MS),
+            note: "What the service sees after the first spike of <code>3</code>: five retries, <b>one at a time</b>, spread over half a second. No spike, no wasted gap. That is the whole benefit of jitter.",
+        });
+        f.push({
+            stage: dataGridHTML([
+                ["Strategy", "Calls from 3 clients", "How they arrive"],
+                ["retry at once", "15 in the first 0.8 s", "every 200 ms, all together"],
+                ["backoff", "12 in 1.4 s", "4 spikes of 3"],
+                ["backoff + jitter", "8 in 0.57 s", "1 spike, then one at a time"],
+            ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,1": "is-cmp", "3,1": "is-done", "3,2": "is-done" }),
+            note: "The three options side by side, for the same three clients. <b>Every AWS SDK already does the last one</b> \u2014 <code>retries={\"mode\": \"standard\"}</code> in boto3, the standard retry strategy in the JavaScript SDK. Know it so you write it correctly in the code that calls <em>your own</em> services.",
         });
         f.push({
             stage: panesHTML([
@@ -1727,28 +1961,38 @@ VIZ["retry-backoff"] = {
 
 VIZ["pricing-models"] = {
     title: "The same workload bought four different ways",
-    legend: [["lg-out", "most expensive"], ["lg-act", "committed"], ["lg-done", "cheapest"], ["lg-idle", "unused"]],
+    legend: [["lg-cmp", "On-Demand"], ["lg-done", "Savings Plan"], ["lg-act", "Spot"], ["lg-out", "taken back"]],
     build() {
         const f = [];
+        const cap = (t) => `<div class="viz-caption">${t}</div>`;
+        const all = (cls) => ({ 0: cls, 1: cls, 2: cls, 3: cls, 4: cls, 5: cls });
         f.push({
-            stage: barsHTML([100, 100, 100, 100, 100, 100], { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp" }) +
-                `<div class="viz-caption">On-Demand &middot; $100/mo baseline &middot; pay per second, walk away any time</div>`,
-            note: "<b>On-Demand</b> is the list price. No commitment, no planning, billed per second. It is the right choice for anything you cannot predict \u2014 and the wrong choice for the steady baseline every real system has.",
+            stage: barsHTML([100, 100, 100, 100, 100, 100], all("is-cmp")) + cap("6 instances, all On-Demand &middot; $100 each &middot; total $600 a month"),
+            note: "One workload: six instances at <code>$100</code> a month each. <b>On-Demand</b> is the list price. No commitment, no planning, billed per second. It is right for anything you cannot predict \u2014 and wrong for the steady baseline every real system has.",
         });
         f.push({
-            stage: barsHTML([100, 100, 100, 100, 100, 100], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp" }) +
-                `<div class="viz-caption">Savings Plan &middot; commit $60/mo for 1 year &rarr; ~$72 effective &middot; 28% off</div>`,
-            note: "A <b>Compute Savings Plan</b> is a commitment to spend $X per hour for one or three years, in exchange for a discount of up to 66%. It applies automatically across EC2, Fargate and Lambda, in any Region, any instance family \u2014 which makes it far more forgiving than the Reserved Instances it replaced.",
+            stage: barsHTML([100, 100, 100, 100, 100, 100], { 0: "is-aux", 1: "is-aux", 2: "is-aux", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp" }) + cap("left three: always on (the baseline) &middot; right three: only for the daytime peak"),
+            note: "First, look at the shape of the load, not the price. Three instances run all day, every day. The other three are needed only for the daytime peak. Each half is bought in a different way.",
         });
         f.push({
-            stage: barsHTML([100, 100, 100, 30, 28, 31], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act", 4: "is-act", 5: "is-act" }) +
-                `<div class="viz-caption">Spot for the burst &middot; up to 90% off &middot; 2-minute interruption notice</div>`,
-            note: "<b>Spot</b> sells you spare capacity at up to a 90% discount, and takes it back with two minutes of warning. For anything that can be interrupted \u2014 batch jobs, CI runners, stateless web tiers behind a load balancer, EMR \u2014 this is free money.",
+            stage: barsHTML([72, 72, 72, 100, 100, 100], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-cmp", 4: "is-cmp", 5: "is-cmp" }) + cap("Savings Plan on the baseline &middot; 1 year, about 28% off &middot; total $516"),
+            note: "A <b>Compute Savings Plan</b> is a promise to spend $X per hour for one or three years. A one-year plan takes each baseline instance from <code>$100</code> to about <code>$72</code>; three years paid up front reaches 66% off. It applies automatically across EC2, Fargate and Lambda, in any Region and family.",
         });
         f.push({
-            stage: barsHTML([100, 100, 100, 30, 28, 0], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act", 4: "is-act", 5: "is-out" }) +
-                `<div class="viz-caption">Turn it off &middot; the only 100% discount there is</div>`,
-            note: "And the option people forget: <b>switch it off</b>. Dev environments that sleep at night and at weekends cost 70% less, and no purchase option comes close to that.",
+            stage: barsHTML([72, 72, 72, 30, 28, 31], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act", 4: "is-act", 5: "is-act" }) + cap("Spot for the peak &middot; about 70% off today, up to 90% &middot; total $305"),
+            note: "<b>Spot</b> sells you spare capacity at up to a 90% discount. The price moves with demand, which is why the three bars differ: <code>$30</code>, <code>$28</code>, <code>$31</code>. For anything that can be interrupted \u2014 batch jobs, CI runners, stateless web tiers behind a load balancer \u2014 this is free money.",
+        });
+        f.push({
+            stage: barsHTML([72, 72, 72, 30, 28, 31], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act", 4: "is-out", 5: "is-act" }) + cap("AWS wants instance 5 back &middot; 2-minute notice &middot; the group starts a replacement"),
+            note: "The catch. AWS takes a Spot instance back with two minutes of warning. Here instance 5 is reclaimed, and the Auto Scaling group launches another. This is harmless only if no instance holds anything the others do not have.",
+        });
+        f.push({
+            stage: barsHTML([72, 72, 72, 9, 8, 9], { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act", 4: "is-act", 5: "is-act" }) + cap("peak instances off at night and at weekends &middot; 50 of 168 hours &middot; total $242"),
+            note: "And the option people forget: <b>switch it off</b>. The peak instances are needed about 50 hours a week out of 168, so running them only then cuts their cost by another 70%. No purchase option comes close to not running at all.",
+        });
+        f.push({
+            stage: barsHTML([600, 516, 305, 242], { 0: "is-cmp", 1: "is-done", 2: "is-act", 3: "is-aux" }) + cap("monthly bill after each step: On-Demand &rarr; + Savings Plan &rarr; + Spot &rarr; + off when idle"),
+            note: "The same six instances, the same work. The bill went from <code>$600</code> to <code>$516</code> to <code>$305</code> to <code>$242</code>: 60% less, and not one line of application code changed.",
         });
         f.push({
             stage: dataGridHTML([

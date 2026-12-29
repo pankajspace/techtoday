@@ -119,6 +119,8 @@ What React does for you, how a project is set up, and how a screen is described 
 4. **Data flows down.** A parent hands data to its children. Children ask for changes by calling functions that the parent gave them.
 5. **React only does the UI.** Routing, server data, forms, styling and builds come from other tools. Together they are called the *React stack*.
 
+> **Diagram:** `ui-function-of-state` — UI = f(state): One Function, Two Values, Two Screens. `count = 3` → `CartBadge(count)` → "3 items", class `plain`. `count = 12` → the same function → "12 items", class `red`.
+
 #### The Stack Used in This Course
 
 1. **React 19.3** renders components, and **React DOM** connects them to the browser.
@@ -131,6 +133,8 @@ What React does for you, how a project is set up, and how a screen is described 
 8. **Next.js** runs React on the server as well as in the browser.
 
 You do not need all of them. Topics 1 to 13 use React alone, and each tool is added when a real problem asks for it.
+
+> **Diagram:** `react-stack-layers` — The Stack: React Draws the Screen, Other Tools Do the Rest. Top layer, libraries added when needed: React Router, TanStack Query, Zustand / Redux, Hook Form + Zod, CSS tools → middle: React 19.3 + React DOM → around it: Vite, tests, Next.js.
 
 ```text
 Example 1: The same change, two ways of thinking
@@ -516,6 +520,8 @@ Example 1: From markup to object
 - Arrays are shown item by item.
 - A plain object is an error, because React does not know how to show it.
 
+> **Diagram:** `jsx-values-on-page` — What { } Puts on the Page: 0 Is Shown, false Is Not. `{"Buy"}` or `{3}` → shown. `{0}` → `0`, shown too. `{true}`, `{false}`, `{null}` → nothing. `{["a", "b"]}` → `ab`. `{{ id: 7 }}` → error.
+
 > **Analogy** 🎬
 >
 > **Picture it — an order form**
@@ -699,6 +705,8 @@ A **component** is a function that takes one object, called **props**, and retur
 5. **Components must be pure.** Same props in, same JSX out, and no changes to anything outside while rendering.
 6. **Define components at the top level.** Never define one inside another ([topic 20](#20-state-identity) shows the damage).
 
+> **Diagram:** `children-frame` — children: Card Draws the Frame, the Caller Fills It. The caller writes `<PriceTag />` and `<button>` between the `<Card>` tags → `Card` renders its frame and the title "Notebook" → the two pieces land in the `{children}` hole.
+
 #### Passing Props
 
 - `<Price amount={9.5} />` passes a number, and `<Price currency="EUR" />` passes a string.
@@ -706,18 +714,7 @@ A **component** is a function that takes one object, called **props**, and retur
 - `function Price({ amount, currency = "EUR" })` takes the props apart and sets a default.
 - `<Price {...item} />` passes every property of `item`. Handy, but the reader can no longer see what is passed.
 
-```text
-Example 1: A screen as a tree of components
-
-  <ProductPage>
-    |-- <Header user={user} />
-    |-- <ProductList products={products}>
-    |      |-- <ProductCard product={p1} />
-    |      `-- <ProductCard product={p2} />
-    `-- <Footer />
-
-  Data travels down the lines. Requests for change travel up as function calls.
-```
+> **Diagram:** `component-tree-props` — A Screen Is a Tree: Data Goes Down, Requests Go Up. `ProductPage` → `Header` (user), `ProductList` (products) → two `ProductCard` (p1, p2), and `Footer` (no props). A click in a card calls `onAdd(p2)`, and the call travels up to `ProductPage`.
 
 > **Analogy** 🎬
 >
@@ -1138,6 +1135,8 @@ A normal variable is forgotten when a function ends. **State** is a variable tha
 4. **Each copy has its own state.** Two `<Counter />` elements count separately.
 5. **Hooks go at the top level.** Not inside `if`, loops or nested functions, because React recognises hooks by their order ([topic 19](#19-mini-react)).
 
+> **Diagram:** `variable-vs-state` — A Variable Starts Again on Every Render. State Is Kept by React. Three calls of `Counter()`: `let n = 0` gives `0`, `0`, `0`. `useState(0)` gives `0` → `1` → `2`, because React keeps the value between the calls.
+
 #### Handling Events
 
 - Read the text of an input with `onChange={(event) => setName(event.target.value)}`.
@@ -1338,6 +1337,8 @@ State does not behave like a normal variable. During one render, its value is fi
 3. **Updater functions form a queue.** `setCount(c => c + 1)` means "take whatever is there and add one".
 4. **React compares with `Object.is`.** If you pass the same object again, React thinks nothing changed.
 5. **So copy.** `setUser({ ...user, name: "Bob" })` creates a new object with one difference.
+
+> **Diagram:** `snapshot-queue` — One Photo, Three Calls: Values Repeat, Functions Add Up. `setCount(count + 1)` three times: `0 + 1`, `0 + 1`, `0 + 1` → next count 1. `setCount(c => c + 1)` three times: `0 → 1` → `1 → 2` → `2 → 3` → next count 3.
 
 #### Copying Recipes
 
@@ -1546,12 +1547,16 @@ Most React bugs are not about hooks. They come from state in the wrong place or 
 4. **No duplicates.** Store `selectedId`, not a copy of the selected object.
 5. **Lift only as far as needed.** State at the very top makes everything below render again.
 
+> **Diagram:** `derive-dont-store` — One State, Everything Else Calculated: Nothing Can Disagree. `query = "ap"` and the prop `all` → filter while rendering → `visible` = apple, grape → "2 found" and the result list. The search box gets `query` as it is.
+
 #### How to Lift State
 
 1. Remove the state from the child.
 2. Add it to the closest common parent.
 3. Pass the value down as a prop.
 4. Pass a function down so that the child can ask for a change.
+
+> **Diagram:** `lift-state-up` — Lifting State: The Query Moves to the Parent Both Children Share. Before: `Search` holds `query`, and `Results` cannot reach it. After: `Page` holds `query` → `query` and `onQuery` go down to `Search`, `query` goes down to `Results`.
 
 ```text
 Example 1: Search box and result list

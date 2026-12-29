@@ -891,13 +891,13 @@ const seqHTML = (W, H, lanes, msgs, marks = []) => {
 
 VIZ["dhcp"] = {
     title: "DHCP - how a machine gets an address before it has one",
-    legend: [["lg-act", "this step"], ["lg-done", "completed"], ["lg-idle", "not yet"]],
+    legend: [["lg-act", "this step"], ["lg-done", "completed"], ["lg-out", "not answering"], ["lg-idle", "not yet"]],
     build() {
         const W = 660;
         const H = 300;
-        const lanes = (c, s) => [
-            { x: 130, label: "new laptop", sub: "0.0.0.0", state: c || "n-idle" },
-            { x: 530, label: "DHCP server", sub: "10.0.0.1", state: s || "n-idle" },
+        const lanes = (c, s, addr = "0.0.0.0", srv = "10.0.0.1") => [
+            { x: 130, label: "new laptop", sub: addr, state: c || "n-idle" },
+            { x: 530, label: "DHCP server", sub: srv, state: s || "n-idle" },
         ];
         const M = [
             { from: 0, to: 1, y: 120, text: "DISCOVER  (broadcast)" },
@@ -909,28 +909,51 @@ VIZ["dhcp"] = {
 
         return [
             {
-                stage: seqHTML(W, H, lanes("n-act"), [], [{ x: 130, y: 104, text: "I have no address at all" }]),
-                note: "A machine joining a network has a chicken-and-egg problem: it needs an IP address to talk, and it must talk to get one. DHCP solves it with <strong>broadcast</strong>.",
+                stage: seqHTML(W, H, lanes("n-act"), [], [{ x: 130, y: 104, text: "I have no address at all" }, { x: 530, y: 104, text: "owns a pool of free addresses" }]),
+                note: "A machine joining a network has a chicken-and-egg problem: it needs an IP address to talk, and it must talk to get one. Its address is <code>0.0.0.0</code> and it does not know where the server is. DHCP solves it with <strong>broadcast</strong>.",
             },
             {
                 stage: seqHTML(W, H, lanes("n-act"), upTo(1, 0), [{ x: 130, y: 104, text: "src 0.0.0.0  dst 255.255.255.255" }]),
-                note: "<strong>DISCOVER</strong> - sent from <code>0.0.0.0</code> to the broadcast address on UDP port 67, so every machine on the segment sees it. Only a DHCP server is listening.",
+                note: "<strong>DISCOVER</strong> - sent from <code>0.0.0.0</code> to the broadcast address <code>255.255.255.255</code> on UDP port 67, so every machine on the segment sees it. Only a DHCP server is listening on that port.",
             },
             {
-                stage: seqHTML(W, H, lanes("n-done", "n-act"), upTo(2, 1), [{ x: 530, y: 104, text: "picks a free lease" }]),
-                note: "<strong>OFFER</strong> - the server proposes an address plus everything else the client needs: subnet mask, default gateway, DNS servers, lease time. Most of what you think of as \"network settings\" arrives in this one message.",
+                stage: seqHTML(W, H, lanes("n-done", "n-act"), upTo(1, -1), [{ x: 530, y: 104, text: "10.0.0.42 is free: hold it" }]),
+                note: "The server looks in its pool, finds <code>10.0.0.42</code> free and <strong>holds it</strong> for this laptop's MAC address, so nobody else is offered the same address in the meantime.",
+            },
+            {
+                stage: seqHTML(W, H, lanes("n-done", "n-act"), upTo(2, 1), [{ x: 530, y: 104, text: "mask /24, gw 10.0.0.1, DNS, 24h" }]),
+                note: "<strong>OFFER</strong> - the server proposes <code>10.0.0.42</code> plus everything else the client needs: subnet mask, default gateway, DNS servers, lease time. Most of what you think of as \"network settings\" arrives in this one message.",
             },
             {
                 stage: seqHTML(W, H, lanes("n-act", "n-done"), upTo(3, 2), [{ x: 130, y: 104, text: "accepts one offer" }]),
                 note: "<strong>REQUEST</strong> - also broadcast, and deliberately so: it tells any <em>other</em> DHCP server that its offer was declined, so it can return that address to the pool.",
             },
             {
-                stage: seqHTML(W, H, lanes("n-done", "n-done"), upTo(4, 3), [{ x: 530, y: 104, text: "commits the lease" }]),
-                note: "<strong>ACK</strong> - the lease is committed. D-O-R-A. The address is <em>borrowed</em>, not owned: at 50% of the lease the client quietly renews with a unicast REQUEST.",
+                stage: seqHTML(W, H, lanes("n-done", "n-act"), upTo(4, 3), [{ x: 530, y: 104, text: "commits the lease" }]),
+                note: "<strong>ACK</strong> - the lease is committed for <code>24h</code>. Four messages: <strong>D-O-R-A</strong>. Only now may the laptop start using the address.",
             },
             {
-                stage: seqHTML(W, H, lanes("n-done", "n-done"), upTo(4, -1), [{ x: 130, y: 104, text: "10.0.0.42/24  gw 10.0.0.1" }, { x: 530, y: 104, text: "lease table updated" }]),
-                note: "Two practical consequences. First, an address can change between reboots - which is why servers get <strong>reservations</strong> or static addresses. Second, if you ever see a machine holding <code>169.254.x.x</code>, that is APIPA: <strong>nobody answered the DISCOVER</strong>, so the DHCP path is what you go and check.",
+                stage: seqHTML(W, H, lanes("n-done", "n-done", "10.0.0.42/24"), upTo(4, -1), [{ x: 130, y: 104, text: "gw 10.0.0.1, DNS set, lease 24h" }, { x: 530, y: 104, text: "lease table updated" }]),
+                note: "The laptop configures itself: address <code>10.0.0.42/24</code>, gateway <code>10.0.0.1</code>, DNS servers. The server records the lease against the laptop's MAC address. From here on the laptop can talk like any other host.",
+            },
+            {
+                stage: seqHTML(W, H, lanes("n-act", "n-done", "10.0.0.42/24"), [
+                    { from: 0, to: 1, y: 130, text: "REQUEST  renew 10.0.0.42  (unicast)", state: "e-act" },
+                    { from: 1, to: 0, y: 190, text: "ACK  lease 24h again", state: "e-act" },
+                ], [{ x: 330, y: 236, text: "12h later = 50% of the lease - no broadcast needed now" }]),
+                note: "The address is <em>borrowed</em>, not owned. At 50% of the lease (<code>12h</code> of <code>24h</code>) the laptop quietly renews: a <strong>unicast</strong> REQUEST straight to <code>10.0.0.1</code>, answered by a fresh ACK. If the laptop leaves and never renews, the address goes back to the pool.",
+            },
+            {
+                stage: seqHTML(W, H, lanes("n-act", "n-out", "169.254.17.9  (self-assigned)", "down or unreachable"), [
+                    { from: 0, to: 1, y: 120, text: "DISCOVER  ---  no answer", state: "e-idle" },
+                    { from: 0, to: 1, y: 170, text: "DISCOVER  ---  no answer", state: "e-idle" },
+                    { from: 0, to: 1, y: 220, text: "DISCOVER  ---  no answer", state: "e-idle" },
+                ], [{ x: 330, y: 262, text: "the laptop gives up and picks 169.254.x.x by itself" }]),
+                note: "The failure case. If <strong>nobody answers the DISCOVER</strong>, the laptop retries, then assigns itself a link-local address from <code>169.254.0.0/16</code> (APIPA). It has no gateway and no DNS, so it reaches nothing useful. Seeing <code>169.254.x.x</code> means: go and check the DHCP path.",
+            },
+            {
+                stage: seqHTML(W, H, lanes("n-done", "n-done", "10.0.0.42/24"), upTo(4, -1), [{ x: 130, y: 104, text: "borrowed 24h, renewed at 12h" }, { x: 530, y: 104, text: "servers get a reservation" }]),
+                note: "<b>Conclusion.</b> DHCP breaks the chicken-and-egg with broadcast: DISCOVER, OFFER, REQUEST, ACK, and the laptop has an address, mask, gateway and DNS. The address is a lease, so it can change between reboots - which is why servers get <strong>reservations</strong> or static addresses - and <code>169.254.x.x</code> always means the DHCP exchange failed.",
             },
         ];
     },
@@ -940,24 +963,22 @@ VIZ["dhcp"] = {
 
 VIZ["sockets"] = {
     title: "One port, many connections - the four-tuple",
-    legend: [["lg-act", "new connection"], ["lg-done", "established"], ["lg-idle", "listening"]],
+    legend: [["lg-act", "new or active"], ["lg-cmp", "row the kernel matches"], ["lg-done", "established"], ["lg-out", "refused"], ["lg-idle", "not yet"]],
     build() {
         const W = 660;
         const H = 268;
-        const draw = (n, act) => {
-            let s = boxHTML(252, 20, 156, 44, "server :443", n === 0 ? "n-act" : "n-done", "one listening socket");
+        /* n = clients already accepted, act = index drawn as active,
+           pend = index whose SYN has arrived but accept() has not returned yet */
+        const draw = (n, act, pend = -1) => {
+            let s = boxHTML(252, 20, 156, 44, "server :443", n === 0 && pend < 0 ? "n-act" : "n-done", "one listening socket");
             const ys = [110, 168, 226];
-            const clients = [
-                ["client A  1.2.3.4:51514", "e"],
-                ["client B  5.6.7.8:44120", "e"],
-                ["client A  1.2.3.4:51520", "e"],
-            ];
+            const clients = ["client A  1.2.3.4:51514", "client B  5.6.7.8:44120", "client A  1.2.3.4:51520"];
             clients.forEach((c, i) => {
                 const shown = i < n;
-                const st = !shown ? "n-idle" : i === act ? "n-act" : "n-done";
-                s += boxHTML(30, ys[i] - 20, 210, 40, c[0], st);
-                s += pathHTML(`M240 ${ys[i]} H330 V64`, !shown ? "e-idle" : i === act ? "e-act" : "e-done");
-                s += boxHTML(420, ys[i] - 20, 210, 40, shown ? `fd ${4 + i}` : "-", st, shown ? "ESTABLISHED" : "");
+                const live = i === act || i === pend;
+                s += boxHTML(30, ys[i] - 20, 210, 40, c, live ? "n-act" : shown ? "n-done" : "n-idle");
+                s += pathHTML(`M240 ${ys[i]} H330 V64`, live ? "e-act" : shown ? "e-done" : "e-idle");
+                s += boxHTML(420, ys[i] - 20, 210, 40, shown ? `fd ${4 + i}` : "-", !shown ? "n-idle" : i === act ? "n-act" : "n-done", shown ? "ESTABLISHED" : i === pend ? "handshake in the kernel" : "");
             });
             return svgHTML(W, H, s);
         };
@@ -971,31 +992,50 @@ VIZ["sockets"] = {
             ["", "9.9.9.9:443", "5.6.7.8:44120", "ESTABLISHED"],
             ["", "9.9.9.9:443", "1.2.3.4:51520", "ESTABLISHED"],
         ];
+        const refused = svgHTML(W, 112,
+            boxHTML(30, 26, 210, 40, "client C  7.7.7.7:40000", "n-act") +
+            arrowHTML(246, 38, 414, 38, "e-act", "SYN  to 9.9.9.9:8080") +
+            arrowHTML(414, 56, 246, 56, "e-idle") +
+            capHTML(330, 76, "RST  =  connection refused") +
+            boxHTML(420, 26, 210, 40, "9.9.9.9:8080", "n-out", "no socket in LISTEN here")
+        );
 
         return [
             {
                 stage: draw(0) + table([R[0]], lab(1)),
-                note: "A server calls <code>bind()</code> then <code>listen()</code> on port 443. That creates <strong>one</strong> socket, and it is not a connection - it is a queue for arriving handshakes.",
+                note: "A server calls <code>bind()</code> then <code>listen()</code> on port 443. That creates <strong>one</strong> socket, and it is not a connection - it is a queue for arriving handshakes. Its remote side is <code>*:*</code>: anyone.",
+            },
+            {
+                stage: draw(0, -1, 0) + table([R[0]], { ...lab(1), "1,1": "is-cmp", "1,2": "is-cmp", "1,3": "is-cmp" }),
+                note: "Client A sends a SYN from <code>1.2.3.4:51514</code>. The kernel looks for a socket with exactly that four-tuple and finds none, so it falls back to the <strong>LISTEN</strong> row, whose remote <code>*:*</code> matches anyone. The kernel completes the handshake by itself and puts the new connection in the queue.",
             },
             {
                 stage: draw(1, 0) + table([R[0], R[1]], { ...lab(2), "2,2": "is-act" }),
-                note: "The first client connects. <code>accept()</code> returns a <em>new</em> file descriptor. The listening socket is untouched and still on port 443 - two sockets now share that port number.",
+                note: "<code>accept()</code> takes the connection out of the queue and returns a <em>new</em> file descriptor, <code>fd 4</code>. The listening socket is untouched and still on port 443 - two sockets now share that port number.",
             },
             {
                 stage: draw(2, 1) + table([R[0], R[1], R[2]], { ...lab(3), "3,2": "is-act" }),
-                note: "A second client connects to the same port. No conflict: the kernel demultiplexes on the <strong>four-tuple</strong> <code>(src ip, src port, dst ip, dst port)</code>, and the remote address differs.",
+                note: "A second client connects to the same port and gets <code>fd 5</code>. No conflict: the kernel demultiplexes on the <strong>four-tuple</strong> <code>(src ip, src port, dst ip, dst port)</code>, and the remote address differs.",
             },
             {
                 stage: draw(3, 2) + table(R, { ...lab(4), "4,2": "is-act" }),
-                note: "Even the <em>same client</em> can open a second connection - it just picks a different ephemeral source port. Only one of the four fields has to differ for the tuple to be unique.",
+                note: "Even the <em>same client</em> can open a second connection - it just picks a different ephemeral source port, <code>51520</code> instead of <code>51514</code>. Only one of the four fields has to differ for the tuple to be unique.",
             },
             {
-                stage: draw(3, -1) + table(R, lab(4)),
-                note: "So \"how many connections can a server take on port 443?\" has nothing to do with ports: it is bounded by memory and file descriptors, not by 65535. <strong>The client is the one that runs out of ports</strong> - roughly 28,000 ephemeral ports per destination pair on Linux.",
+                stage: draw(3, 1) + table(R, { ...lab(4), "3,1": "is-cmp", "3,2": "is-cmp", "3,3": "is-cmp" }),
+                note: "Now a data packet arrives: source <code>5.6.7.8:44120</code>, destination <code>9.9.9.9:443</code>. The kernel looks up the full four-tuple, finds exactly one row, and puts the bytes in the buffer of <code>fd 5</code>. The other two sockets on port 443 never see them.",
             },
             {
-                stage: draw(3, -1) + table([["", "0.0.0.0:443", "*:*", "LISTEN"], ["", "9.9.9.9:443", "1.2.3.4:51514", "TIME_WAIT"], ["", "9.9.9.9:22", "*:*", "LISTEN"], ["", "0.0.0.0:53", "*:*", "UDP"]], lab(4)),
-                note: "This table is literally what <code>ss -tanp</code> prints (add <code>-l</code> to see only the listeners). When you debug \"connection refused\", you are asking one question of it: <strong>is anything in LISTEN on that address and port?</strong> Note <code>0.0.0.0</code> means every interface, while <code>127.0.0.1</code> would mean localhost only - the single most common container networking mistake.",
+                stage: draw(3, -1) + table(R, { ...lab(4), "2,1": "is-cmp", "3,1": "is-cmp", "4,1": "is-cmp" }),
+                note: "The same local <code>9.9.9.9:443</code> appears three times, and it could appear a million times. So \"how many connections can a server take on port 443?\" has nothing to do with ports: it is bounded by memory and file descriptors, not by 65535. <strong>The client is the one that runs out of ports</strong> - roughly 28,000 ephemeral ports per destination pair on Linux.",
+            },
+            {
+                stage: refused + table([["listen", "0.0.0.0:443", "*:*", "LISTEN"], ["listen", "127.0.0.1:8080", "*:*", "LISTEN"], ["", "9.9.9.9:443", "1.2.3.4:51514", "ESTABLISHED"]], { ...lab(3), "2,1": "is-act" }),
+                note: "The failure case. A SYN arrives for <code>9.9.9.9:8080</code>. The only listener on 8080 is bound to <code>127.0.0.1</code>, which means this machine only, so no row matches and the kernel answers with a reset: <strong>connection refused</strong>. <code>0.0.0.0</code> would have meant every interface. This is the single most common container networking mistake.",
+            },
+            {
+                stage: draw(3, -1) + table(R, { ...lab(4), "1,3": "is-done", "2,3": "is-done", "3,3": "is-done", "4,3": "is-done" }),
+                note: "<b>Conclusion.</b> A port is not a connection. The kernel finds the socket by the full four-tuple, so one listening port serves any number of clients; the limits are memory and file descriptors on the server and ephemeral ports on the client. This table is what <code>ss -tanp</code> prints, and \"connection refused\" asks one question of it: <strong>is anything in LISTEN on that address and port?</strong>",
             },
         ];
     },
@@ -1005,7 +1045,7 @@ VIZ["sockets"] = {
 
 VIZ["udp-vs-tcp"] = {
     title: "The same five messages, two transports",
-    legend: [["lg-act", "in flight"], ["lg-done", "delivered in order"], ["lg-out", "lost or discarded"], ["lg-idle", "not sent yet"]],
+    legend: [["lg-act", "in flight / just arrived"], ["lg-done", "delivered"], ["lg-cmp", "out of order"], ["lg-idle", "lost or not sent yet"]],
     options: [
         { value: "udp", label: "Five messages over UDP" },
         { value: "tcp", label: "Five messages over TCP" },
@@ -1023,84 +1063,102 @@ VIZ["udp-vs-tcp"] = {
 
         if (mode === "udp") {
             const head = { "0,0": "is-head" };
+            const ys = [108, 144, 180, 216, 252];
+            /* datagrams in ARRIVAL order: 2 and 3 swap on the way, 4 never arrives */
+            const order = ["datagram 1", "datagram 3", "datagram 2", "datagram 4  ---  lost", "datagram 5"];
+            const arrived = (n, act = []) => order.slice(0, n).map((text, i) => ({ from: 0, to: 1, y: ys[i], text, state: i === 3 ? "e-idle" : act.includes(i) ? "e-act" : "e-done" }));
 
             frames.push({
-                stage: seqHTML(W, H, lanes, [{ from: 0, to: 1, y: 110, text: "datagram 1", state: "e-act" }]) + app(["1"], { ...head, "0,1": "is-act" }),
-                note: "UDP has no setup. The first packet <em>is</em> the conversation: one <code>sendto()</code> becomes exactly one datagram on the wire, and it is delivered whole or not at all.",
+                stage: seqHTML(W, H, lanes, [], [{ x: 330, y: 140, text: "no handshake - there is nothing to set up" }, { x: 330, y: 166, text: "5 messages waiting to go:  1  2  3  4  5" }]) + app(["nothing yet"], head),
+                note: "The sender has five small messages. UDP has <strong>no setup</strong>: no handshake, no connection, no state on either side. The very first packet already carries data.",
+            });
+            frames.push({
+                stage: seqHTML(W, H, lanes, [{ from: 0, to: 1, y: ys[0], text: "datagram 1", state: "e-act" }]) + app(["1"], { ...head, "0,1": "is-act" }),
+                note: "One <code>sendto()</code> becomes exactly one datagram on the wire, and it is delivered <strong>whole or not at all</strong>. Message 1 arrives and one <code>recvfrom()</code> returns exactly message 1 - boundaries are kept.",
             });
             frames.push({
                 stage: seqHTML(W, H, lanes, [
-                    { from: 0, to: 1, y: 110, text: "datagram 1", state: "e-done" },
-                    { from: 0, to: 1, y: 150, text: "datagram 2", state: "e-act" },
-                    { from: 0, to: 1, y: 190, text: "datagram 3", state: "e-act" },
-                ]) + app(["1", "2", "3"], { ...head, "0,2": "is-act", "0,3": "is-act" }),
-                note: "The sender does not wait for anything. It can push datagrams as fast as the NIC accepts them - there is no window, no ACK, no round trip to pay for.",
+                    { from: 0, to: 1, y: ys[0], text: "datagram 1", state: "e-done" },
+                    { from: 0, to: 1, y: ys[1], text: "datagram 2", state: "e-act" },
+                    { from: 0, to: 1, y: ys[2], text: "datagram 3", state: "e-act" },
+                ], [{ x: 330, y: 222, text: "no ACK came back for 1 - and none is expected" }]) + app(["1"], { ...head, "0,1": "is-done" }),
+                note: "The sender does not wait for anything. It pushes 2 and 3 as fast as the NIC accepts them - there is no window, no ACK, no round trip to pay for. It also has no idea whether 1 arrived.",
             });
             frames.push({
-                stage: seqHTML(W, H, lanes, [
-                    { from: 0, to: 1, y: 110, text: "datagram 1", state: "e-done" },
-                    { from: 0, to: 1, y: 150, text: "datagram 2", state: "e-done" },
-                    { from: 0, to: 1, y: 190, text: "datagram 3", state: "e-done" },
-                ], [{ x: 330, y: 232, text: "datagram 4  ---  lost in a full router queue" }]) + app(["1", "2", "3", "-"], { ...head, "0,4": "is-empty" }),
+                stage: seqHTML(W, H, lanes, arrived(3, [1, 2]), [{ x: 330, y: 222, text: "2 and 3 took different routes - 3 got there first" }]) + app(["1", "3", "2"], { ...head, "0,1": "is-done", "0,2": "is-cmp", "0,3": "is-cmp" }),
+                note: "2 and 3 took different routes and arrive <strong>swapped</strong>. UDP hands them up in arrival order: the app reads <code>1, 3, 2</code>. If order matters to you, you must number the messages yourself.",
+            });
+            frames.push({
+                stage: seqHTML(W, H, lanes, arrived(4), [{ x: 330, y: 238, text: "dropped by a full router queue" }]) + app(["1", "3", "2"], { ...head, "0,1": "is-done", "0,2": "is-done", "0,3": "is-done" }),
                 note: "A router queue fills and drops number 4. <strong>Nobody is told.</strong> Not the sender, not the receiver, not the application - the packet simply never existed as far as either end knows.",
             });
             frames.push({
-                stage: seqHTML(W, H, lanes, [
-                    { from: 0, to: 1, y: 110, text: "datagram 1", state: "e-done" },
-                    { from: 0, to: 1, y: 150, text: "datagram 3", state: "e-done" },
-                    { from: 0, to: 1, y: 190, text: "datagram 2", state: "e-done" },
-                    { from: 0, to: 1, y: 230, text: "datagram 5", state: "e-act" },
-                ]) + app(["1", "3", "2", "5"], { ...head, "0,2": "is-act", "0,3": "is-act" }),
-                note: "Worse, 2 and 3 took different routes and arrive swapped. UDP hands them up <strong>in arrival order</strong>. If order matters to you, you must number them yourself.",
+                stage: seqHTML(W, H, lanes, arrived(5, [4])) + app(["1", "3", "2", "5"], { ...head, "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-act" }),
+                note: "Datagram 5 arrives and is handed up at once: the app reads <code>1, 3, 2, 5</code>. UDP did not wait for 4 because UDP does not know a 4 was ever sent. No stall, no gap report.",
+            });
+            frames.push({
+                stage: seqHTML(W, H, lanes, arrived(5)) + dataGridHTML([["what the app reads", "1", "3", "2", "5"], ["app's own numbering says", "ok", "early", "late", "4 missing"]], { ...head, "1,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-done", "1,2": "is-cmp", "1,3": "is-cmp", "1,4": "is-act" }),
+                note: "So the application does the work itself: it puts its own sequence number inside every message. Now it can see that 3 came early and that 4 never came, and <strong>it decides what to do</strong>. A voice call skips 4 (late audio is useless), DNS just asks again, QUIC resends it.",
             });
             frames.push({
                 stage: seqHTML(W, H, lanes, [
-                    { from: 0, to: 1, y: 130, text: "5 sent", state: "e-done" },
-                    { from: 0, to: 1, y: 190, text: "4 arrived, reordered", state: "e-done" },
+                    { from: 0, to: 1, y: 130, text: "5 sent, 0 round trips of setup", state: "e-done" },
+                    { from: 0, to: 1, y: 190, text: "4 arrived, 2 of them swapped", state: "e-done" },
                 ]) + app(["1", "3", "2", "5"], { ...head, "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-done" }),
-                note: "That is the entire deal: <strong>UDP = IP plus ports plus a checksum</strong>, 8 bytes of header and no promises. You take it when late data is worthless (voice, video, games), when you have one small request and reply (DNS), or when you intend to build your own reliability (QUIC).",
+                note: "<b>Conclusion.</b> <strong>UDP = IP plus ports plus a checksum</strong>: 8 bytes of header, no setup and no promises. 4 of 5 messages arrived, out of order, with zero delay. You take it when late data is worthless (voice, video, games), when you have one small request and reply (DNS), or when you intend to build your own reliability (QUIC).",
             });
         } else {
+            const hs = (states) => ["SYN", "SYN + ACK", "ACK"].map((text, i) => ({ from: i === 1 ? 1 : 0, to: i === 1 ? 0 : 1, y: 106 + i * 36, text, state: states[i] }));
+            const blocked = { "0,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-empty" };
+
             frames.push({
-                stage: seqHTML(W, H, lanes, [
-                    { from: 0, to: 1, y: 106, text: "SYN", state: "e-act" },
-                    { from: 1, to: 0, y: 142, text: "SYN + ACK", state: "e-idle" },
-                    { from: 0, to: 1, y: 178, text: "ACK", state: "e-idle" },
-                ]) + app(["nothing yet"], { "0,0": "is-head" }),
-                note: "TCP will not carry a single byte until both ends agree to talk. You pay <strong>one full round trip</strong> before any data moves - the price of everything that follows.",
+                stage: seqHTML(W, H, lanes, hs(["e-act", "e-idle", "e-idle"])) + app(["nothing yet"], { "0,0": "is-head" }),
+                note: "TCP will not carry a single byte until both ends agree to talk. The sender starts with a <strong>SYN</strong>; the five messages wait.",
             });
             frames.push({
-                stage: seqHTML(W, H, lanes, [
-                    { from: 0, to: 1, y: 106, text: "SYN", state: "e-done" },
-                    { from: 1, to: 0, y: 142, text: "SYN + ACK", state: "e-done" },
-                    { from: 0, to: 1, y: 178, text: "ACK", state: "e-done" },
-                    { from: 0, to: 1, y: 220, text: "seq 1  bytes 1-3", state: "e-act" },
-                ]) + app(["1", "2", "3"], { "0,0": "is-head", "0,1": "is-act", "0,2": "is-act", "0,3": "is-act" }),
+                stage: seqHTML(W, H, lanes, hs(["e-done", "e-done", "e-done"]), [{ x: 330, y: 222, text: "connection established: 1 round trip spent, 0 bytes delivered" }]) + app(["nothing yet"], { "0,0": "is-head" }),
+                note: "SYN, SYN + ACK, ACK. You pay <strong>one full round trip</strong> before any data moves - the price of everything that follows. Both kernels now hold sequence numbers, buffers and timers for this connection.",
+            });
+            frames.push({
+                stage: seqHTML(W, H, lanes, [...hs(["e-done", "e-done", "e-done"]), { from: 0, to: 1, y: 220, text: "seq 1  bytes 1-3", state: "e-act" }]) + app(["1", "2", "3"], { "0,0": "is-head", "0,1": "is-act", "0,2": "is-act", "0,3": "is-act" }),
                 note: "Now data flows - and it is a <strong>byte stream</strong>, not messages. Three application writes may arrive as one segment, or one write may be split across two. TCP preserves bytes, never boundaries.",
             });
             frames.push({
                 stage: seqHTML(W, H, lanes, [
+                    { from: 0, to: 1, y: 110, text: "seq 1-3", state: "e-done" },
+                    { from: 1, to: 0, y: 160, text: "ACK 4", state: "e-act" },
+                ], [{ x: 330, y: 206, text: "ACK 4 = I have everything below 4, send 4 next" }]) + app(["1", "2", "3"], { "0,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done" }),
+                note: "The receiver answers <code>ACK 4</code>: \"I have everything below 4, send 4 next\". Unlike UDP, the sender now <strong>knows</strong> that 1-3 arrived and can forget them.",
+            });
+            frames.push({
+                stage: seqHTML(W, H, lanes, [
                     { from: 0, to: 1, y: 106, text: "seq 1-3", state: "e-done" },
-                    { from: 1, to: 0, y: 146, text: "ACK 4", state: "e-done" },
-                    { from: 0, to: 1, y: 190, text: "seq 4  ---  lost", state: "e-idle" },
-                    { from: 0, to: 1, y: 232, text: "seq 5", state: "e-act" },
-                ], [{ x: 330, y: 208, text: "segment 4 dropped by a full queue" }]) + app(["1", "2", "3", "blocked"], { "0,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-empty" }),
+                    { from: 1, to: 0, y: 142, text: "ACK 4", state: "e-done" },
+                    { from: 0, to: 1, y: 182, text: "seq 4  ---  lost", state: "e-idle" },
+                    { from: 0, to: 1, y: 250, text: "seq 5", state: "e-act" },
+                ], [{ x: 330, y: 204, text: "segment 4 dropped by a full queue" }]) + app(["1", "2", "3", "blocked"], blocked),
                 note: "Segment 4 is lost. Segment 5 <em>arrives</em> - but TCP will not hand it up, because the app must see bytes in order. This is <strong>head-of-line blocking</strong>, and it is the price of the ordering guarantee.",
             });
             frames.push({
                 stage: seqHTML(W, H, lanes, [
-                    { from: 1, to: 0, y: 120, text: "dup ACK 4", state: "e-act" },
-                    { from: 1, to: 0, y: 156, text: "dup ACK 4", state: "e-act" },
-                    { from: 0, to: 1, y: 210, text: "retransmit seq 4", state: "e-act" },
-                ]) + app(["1", "2", "3", "blocked"], { "0,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-empty" }),
-                note: "The receiver keeps re-acknowledging 4 - \"still waiting for 4\". Three of those and the sender retransmits without waiting for a timer. The application knows nothing about any of it.",
+                    { from: 0, to: 1, y: 120, text: "seq 5  (kept in the receive buffer)", state: "e-done" },
+                    { from: 1, to: 0, y: 176, text: "dup ACK 4", state: "e-act" },
+                ], [{ x: 330, y: 222, text: "the receiver holds 5 but can only say: still need 4" }]) + app(["1", "2", "3", "blocked"], blocked),
+                note: "The receiver keeps 5 in its buffer and answers with <code>ACK 4</code> again - a <strong>duplicate ACK</strong>: \"something arrived, but I am still waiting for 4\". The sender has just learned that there is a hole.",
+            });
+            frames.push({
+                stage: seqHTML(W, H, lanes, [
+                    { from: 1, to: 0, y: 120, text: "dup ACK 4", state: "e-done" },
+                    { from: 0, to: 1, y: 176, text: "retransmit seq 4", state: "e-act" },
+                ], [{ x: 330, y: 222, text: "triggered by 3 duplicate ACKs, or by the timer" }]) + app(["1", "2", "3", "blocked"], blocked),
+                note: "The sender resends 4. Two things can trigger this: <strong>three duplicate ACKs</strong> (fast, about one round trip) or, when too little data follows the loss as here, the <strong>retransmission timer</strong>. Either way, the application knows nothing about any of it.",
             });
             frames.push({
                 stage: seqHTML(W, H, lanes, [
                     { from: 0, to: 1, y: 140, text: "seq 4 arrives", state: "e-done" },
                     { from: 1, to: 0, y: 200, text: "ACK 6", state: "e-done" },
                 ]) + app(["1", "2", "3", "4", "5"], { "0,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-act", "0,5": "is-act" }),
-                note: "4 arrives, and 4 <em>and</em> 5 are released together. <strong>The application saw a perfect, ordered stream</strong> and never learned there was loss - only that there was a pause.",
+                note: "4 arrives, and 4 <em>and</em> 5 are released together; one <code>ACK 6</code> covers both. <strong>The application saw a perfect, ordered stream</strong> and never learned there was loss - only that there was a pause.",
             });
             frames.push({
                 stage: seqHTML(W, H, lanes, [
@@ -1109,7 +1167,7 @@ VIZ["udp-vs-tcp"] = {
                     { from: 1, to: 0, y: 210, text: "FIN", state: "e-done" },
                     { from: 0, to: 1, y: 250, text: "ACK", state: "e-done" },
                 ]) + app(["1", "2", "3", "4", "5"], { "0,0": "is-head", "0,1": "is-done", "0,2": "is-done", "0,3": "is-done", "0,4": "is-done", "0,5": "is-done" }),
-                note: "And the connection is closed in both directions independently. Compare the two runs: <strong>UDP delivered 4 of 5 in the wrong order, instantly; TCP delivered 5 of 5 in order, with a stall.</strong> Neither is better - they are different trades against latency.",
+                note: "<b>Conclusion.</b> The connection is closed in each direction separately, and the kernel did all the work. Compare the two runs: <strong>UDP delivered 4 of 5 in the wrong order, instantly; TCP delivered 5 of 5 in order, with a setup round trip and a stall.</strong> Neither is better - they are different trades against latency.",
             });
         }
         return frames;
@@ -1211,34 +1269,41 @@ VIZ["tcp-retransmission"] = {
 
         if (mode === "fast") {
             f.push({
-                stage: seqHTML(W, H, lanes("cwnd 4 segments", "expects seq 1000"), [
-                    { from: 0, to: 1, y: 110, text: "seq 1000", state: "e-act" },
-                    { from: 0, to: 1, y: 150, text: "seq 2000", state: "e-act" },
-                    { from: 0, to: 1, y: 190, text: "seq 3000", state: "e-act" },
-                    { from: 0, to: 1, y: 230, text: "seq 4000", state: "e-act" },
+                stage: seqHTML(W, H, lanes("5 segments in flight", "expects seq 1000"), [1000, 2000, 3000, 4000, 5000].map((n, i) => ({ from: 0, to: 1, y: 110 + i * 44, text: `seq ${n}`, state: "e-act" }))),
+                note: "Five segments of 1000 bytes go out back to back. TCP numbers <strong>bytes, not packets</strong>: <code>seq 2000</code> means \"this segment starts at byte 2000 of the stream\".",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("4 still unacknowledged", "got 1000-1999"), [
+                    { from: 0, to: 1, y: 120, text: "seq 1000", state: "e-done" },
+                    { from: 1, to: 0, y: 180, text: "ACK 2000", state: "e-act" },
+                ], [{ x: 330, y: 226, text: "ACK 2000 = I have every byte below 2000" }]),
+                note: "<code>seq 1000</code> arrives and the receiver answers <code>ACK 2000</code>. The ACK is <strong>cumulative</strong>: it means \"I have everything below 2000, send me 2000 next\".",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("knows nothing yet", "expects seq 2000"), [
+                    { from: 0, to: 1, y: 120, text: "seq 1000", state: "e-done" },
+                    { from: 0, to: 1, y: 180, text: "seq 2000  ---  lost", state: "e-idle" },
+                ], [{ x: 330, y: 226, text: "queue overflow at a router - segment 2000 vanishes" }]),
+                note: "Meanwhile <code>seq 2000</code> is dropped by a full queue somewhere in the middle of the network. Nobody reports it: the router just discards the packet, and the sender carries on.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("dupACK count = 1", "hole at 2000, holds 3000"), [
+                    { from: 0, to: 1, y: 120, text: "seq 3000", state: "e-done" },
+                    { from: 1, to: 0, y: 180, text: "dup ACK 2000  (1)", state: "e-act" },
+                ], [{ x: 330, y: 226, text: "3000 is kept, but the ACK cannot move past the hole" }]),
+                note: "<code>seq 3000</code> arrives. The receiver keeps it, but it cannot acknowledge it - the cumulative ACK is stuck at the hole. So it repeats <code>ACK 2000</code>. A <strong>duplicate ACK means \"something got through, but not the thing I need\"</strong>.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("dupACK count = 3", "hole at 2000, holds 3000-5999"), [
+                    { from: 0, to: 1, y: 110, text: "seq 4000", state: "e-done" },
+                    { from: 1, to: 0, y: 154, text: "dup ACK 2000  (2)", state: "e-act" },
+                    { from: 0, to: 1, y: 198, text: "seq 5000", state: "e-done" },
+                    { from: 1, to: 0, y: 242, text: "dup ACK 2000  (3)", state: "e-act" },
                 ]),
-                note: "Four segments of 1000 bytes go out back to back. TCP numbers <strong>bytes, not packets</strong>: <code>seq 2000</code> means \"this segment starts at byte 2000 of the stream\".",
+                note: "4000 and 5000 arrive too, and each one produces one more <code>ACK 2000</code>. The sender has now counted <strong>three duplicates</strong> of the same ACK.",
             });
             f.push({
-                stage: seqHTML(W, H, lanes("4 in flight", "got 1000"), [
-                    { from: 0, to: 1, y: 110, text: "seq 1000", state: "e-done" },
-                    { from: 1, to: 0, y: 150, text: "ACK 2000", state: "e-act" },
-                    { from: 0, to: 1, y: 190, text: "seq 2000  ---  lost", state: "e-idle" },
-                    { from: 0, to: 1, y: 230, text: "seq 3000", state: "e-act" },
-                ], [{ x: 330, y: 176, text: "queue overflow at a router - segment 2000 vanishes" }]),
-                note: "<code>ACK 2000</code> is <strong>cumulative</strong>: it means \"I have everything below 2000, send me 2000 next\". Meanwhile 2000 is dropped somewhere in the middle of the network.",
-            });
-            f.push({
-                stage: seqHTML(W, H, lanes("still sending", "hole at 2000"), [
-                    { from: 0, to: 1, y: 110, text: "seq 3000", state: "e-done" },
-                    { from: 1, to: 0, y: 150, text: "dup ACK 2000", state: "e-act" },
-                    { from: 0, to: 1, y: 190, text: "seq 4000", state: "e-done" },
-                    { from: 1, to: 0, y: 230, text: "dup ACK 2000", state: "e-act" },
-                ]),
-                note: "3000 and 4000 arrive, but the receiver cannot acknowledge them - the cumulative ACK is stuck at the hole. It repeats <code>ACK 2000</code>. A <strong>duplicate ACK means \"something got through, but not the thing I need\"</strong>.",
-            });
-            f.push({
-                stage: seqHTML(W, H, lanes("dupACK count = 3", "hole at 2000"), [
+                stage: seqHTML(W, H, lanes("3 duplicates: act now", "hole at 2000"), [
                     { from: 1, to: 0, y: 120, text: "dup ACK 2000  (1)", state: "e-done" },
                     { from: 1, to: 0, y: 160, text: "dup ACK 2000  (2)", state: "e-done" },
                     { from: 1, to: 0, y: 200, text: "dup ACK 2000  (3)", state: "e-act" },
@@ -1246,31 +1311,44 @@ VIZ["tcp-retransmission"] = {
                 note: "Why three? One or two duplicates usually just mean <em>reordering</em>. Three is the compromise: sensitive enough to react in well under a timeout, conservative enough not to retransmit healthy data.",
             });
             f.push({
-                stage: seqHTML(W, H, lanes("fast retransmit", "hole at 2000"), [
+                stage: seqHTML(W, H, lanes("fast retransmit, window halved", "hole at 2000"), [
                     { from: 0, to: 1, y: 150, text: "retransmit seq 2000", state: "e-act" },
                 ], [{ x: 330, y: 196, text: "sent immediately - no timer involved" }]),
                 note: "<strong>Fast retransmit</strong>: resend the missing segment at once, without waiting for the retransmission timer. The sender also halves its congestion window, because loss is treated as a signal that the path is full.",
             });
             f.push({
-                stage: seqHTML(W, H, lanes("recovered", "stream complete"), [
+                stage: seqHTML(W, H, lanes("recovered", "stream complete to 5999"), [
                     { from: 0, to: 1, y: 130, text: "seq 2000", state: "e-done" },
-                    { from: 1, to: 0, y: 190, text: "ACK 5000", state: "e-act" },
-                ]),
-                note: "The hole is filled and the ACK jumps straight to <code>5000</code> - one ACK covering everything that was buffered. With <strong>SACK</strong> enabled (it always is today) the receiver had also been listing exactly which blocks it held, so the sender only ever resends the true gap.",
+                    { from: 1, to: 0, y: 190, text: "ACK 6000", state: "e-act" },
+                ], [{ x: 330, y: 236, text: "one ACK covers 2000, 3000, 4000 and 5000" }]),
+                note: "The hole is filled and the ACK jumps straight from <code>2000</code> to <code>6000</code> - one ACK covering everything that was buffered. The whole recovery cost about <strong>one round trip</strong>.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("resends only the gap", "lists what it holds"), [
+                    { from: 1, to: 0, y: 130, text: "ACK 2000  +  SACK 3000-5999", state: "e-done" },
+                    { from: 0, to: 1, y: 190, text: "resend 2000-2999 only", state: "e-done" },
+                ], [{ x: 330, y: 236, text: "without SACK a naive sender would resend 2000 to 5999" }]),
+                note: "<b>Conclusion.</b> Number every byte, acknowledge cumulatively, and treat three duplicate ACKs as proof of a hole: the lost segment is resent in about one round trip, with no timer. With <strong>SACK</strong> (always on today) each duplicate ACK also lists the blocks the receiver already holds, so the sender only ever resends the true gap.",
             });
         } else {
             f.push({
                 stage: seqHTML(W, H, lanes("RTT ~ 50ms, RTO 250ms", "expects seq 1000"), [
+                    { from: 0, to: 1, y: 130, text: "seq 1000", state: "e-act" },
+                ], [{ x: 330, y: 176, text: "the last segment of a request - nothing follows it" }]),
+                note: "Now the sender has only one segment outstanding - the last of a request, say. As it sends <code>seq 1000</code> it starts a timer, the <strong>retransmission timeout</strong> (RTO), here <code>250ms</code> on a path with a <code>50ms</code> round trip.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("timer running: 250ms", "expects seq 1000"), [
                     { from: 0, to: 1, y: 130, text: "seq 1000  ---  lost", state: "e-idle" },
-                ], [{ x: 330, y: 172, text: "nothing else in flight to trigger duplicate ACKs" }]),
-                note: "Now the sender has only one segment outstanding - the last of a request, say. It is lost, so <strong>no duplicate ACKs can ever arrive</strong>. Fast retransmit is useless here; only a timer can save the connection.",
+                ], [{ x: 330, y: 176, text: "nothing else in flight to trigger duplicate ACKs" }]),
+                note: "The segment is lost. Because nothing follows it, the receiver gets nothing at all, so <strong>no duplicate ACKs can ever arrive</strong>. Fast retransmit is useless here; only the timer can save the connection.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("waiting... 250ms", "silent"), [], [{ x: 330, y: 150, text: "RTO = smoothed RTT + 4 x RTT variance" }, { x: 330, y: 176, text: "measured continuously from every ACK" }]),
-                note: "The <strong>retransmission timeout</strong> is derived from measured round-trip time, not a constant: <code>RTO = SRTT + 4 x RTTVAR</code>. A jittery path gets a longer timer; a stable LAN gets a short one. Linux keeps the margin above the round trip at 200 ms or more.",
+                note: "The timeout is derived from the measured round-trip time, not a constant: <code>RTO = SRTT + 4 x RTTVAR</code>. A jittery path gets a longer timer; a stable LAN gets a short one. Linux keeps the margin above the round trip at 200 ms or more.",
             });
             f.push({
-                stage: seqHTML(W, H, lanes("RTO fired", "silent"), [
+                stage: seqHTML(W, H, lanes("RTO fired at 250ms", "silent"), [
                     { from: 0, to: 1, y: 140, text: "retransmit seq 1000", state: "e-act" },
                 ], [{ x: 330, y: 186, text: "cwnd collapses to 1 segment, slow start restarts" }]),
                 note: "When the timer fires the reaction is brutal: retransmit, and drop the congestion window <strong>all the way back to one segment</strong>. A timeout is treated as evidence that the sender's whole model of the path was wrong.",
@@ -1282,11 +1360,26 @@ VIZ["tcp-retransmission"] = {
                 note: "If that is lost too, the timer <strong>doubles</strong>. Exponential backoff protects a network that is already in trouble from being hammered - but it is why a brief outage can leave a connection frozen for seconds after the network is healthy again.",
             });
             f.push({
-                stage: seqHTML(W, H, lanes("recovered", "got 1000"), [
+                stage: seqHTML(W, H, lanes("RTO fired again at 750ms", "silent"), [
+                    { from: 0, to: 1, y: 140, text: "retransmit seq 1000  (2nd try)", state: "e-act" },
+                ], [{ x: 330, y: 186, text: "250ms + 500ms = 750ms after the first send" }]),
+                note: "The second timer fires <code>500ms</code> later, so the third copy of <code>seq 1000</code> leaves <code>750ms</code> after the first one. This time the network lets it through.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("recovered, cwnd 1 segment", "got 1000-1999"), [
                     { from: 0, to: 1, y: 130, text: "retransmit seq 1000", state: "e-done" },
                     { from: 1, to: 0, y: 190, text: "ACK 2000", state: "e-act" },
-                ]),
-                note: "This is the difference you feel in production. Fast retransmit costs about <strong>one RTT</strong>; an RTO costs <strong>hundreds of milliseconds</strong> and destroys throughput. It is the usual explanation for a p99 latency of exactly ~200 ms or ~1 s while p50 is 5 ms.",
+                ], [{ x: 330, y: 236, text: "answered after about 800ms instead of 50ms" }]),
+                note: "<code>ACK 2000</code> finally comes back about <code>800ms</code> after the first send - sixteen times the normal <code>50ms</code> round trip. And the sender restarts from a window of one segment, so the next few round trips are slow as well.",
+            });
+            f.push({
+                stage: dataGridHTML([
+                    ["recovery", "fast retransmit", "timeout (RTO)"],
+                    ["noticed by", "3 dup ACKs", "the timer"],
+                    ["wait", "~1 RTT (50ms)", "250ms or more"],
+                    ["window", "halved", "1 segment"],
+                ], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "1,0": "is-head", "2,0": "is-head", "3,0": "is-head", "1,1": "is-done", "2,1": "is-done", "3,1": "is-done", "1,2": "is-act", "2,2": "is-act", "3,2": "is-act" }),
+                note: "<b>Conclusion.</b> This is the difference you feel in production. Fast retransmit costs about <strong>one RTT</strong>; an RTO costs <strong>hundreds of milliseconds</strong> and destroys throughput. It is the usual explanation for a p99 latency of almost exactly ~200 ms or ~1 s while p50 is 5 ms.",
             });
         }
         return f;
@@ -1649,25 +1742,45 @@ VIZ["http-versions"] = {
 
         if (v === "h1") {
             f.push({
+                stage: seqHTML(W, H, lanes("1 connection"), [], [{ x: 330, y: 140, text: "3 files wanted:  index.html   style.css   app.js" }, { x: 330, y: 166, text: "rule: one request in flight per connection" }]),
+                note: "The browser needs three files from one server and has one open connection. HTTP/1.1 messages are plain text with no labels on them, so the rule is: <strong>one request in flight per connection</strong>.",
+            });
+            f.push({
                 stage: seqHTML(W, H, lanes("1 connection"), [
                     { from: 0, to: 1, y: 110, text: "GET /index.html", state: "e-act" },
                 ], [{ x: 330, y: 150, text: "requests 2 and 3 cannot start yet" }]),
-                note: "HTTP/1.1 allows exactly <strong>one request in flight per connection</strong>. The other two sit in a queue in the browser, doing nothing.",
+                note: "The first request goes out. The other two sit in a queue in the browser, doing nothing.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("1 connection"), [
                     { from: 0, to: 1, y: 110, text: "GET /index.html", state: "e-done" },
                     { from: 1, to: 0, y: 160, text: "200 OK  (14 KB)", state: "e-act" },
                 ], [{ x: 330, y: 200, text: "still waiting..." }]),
-                note: "The response must complete before anything else can be asked for. Messages are plain text, delimited by <code>Content-Length</code> or chunked encoding - there is no framing that would let two responses interleave.",
+                note: "The response must complete before anything else can be asked for. Messages are delimited by <code>Content-Length</code> or chunked encoding - there is no framing that would let two responses interleave.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("1 connection"), [
-                    { from: 0, to: 1, y: 110, text: "GET /style.css", state: "e-act" },
-                    { from: 1, to: 0, y: 160, text: "200 OK", state: "e-idle" },
-                    { from: 0, to: 1, y: 220, text: "GET /app.js", state: "e-idle" },
-                ], [{ x: 330, y: 262, text: "serialised: 3 round trips minimum" }]),
-                note: "Only when the first response is finished does the second request go out. Three assets = three round trips, and a page with 80 assets is a disaster. This is <strong>head-of-line blocking at the HTTP layer</strong>.",
+                    { from: 0, to: 1, y: 110, text: "GET /index.html", state: "e-done" },
+                    { from: 1, to: 0, y: 150, text: "200 OK  (14 KB)", state: "e-done" },
+                    { from: 0, to: 1, y: 200, text: "GET /style.css", state: "e-act" },
+                ], [{ x: 330, y: 240, text: "app.js is still in the queue" }]),
+                note: "Only when the first response is finished does the second request go out. <code>/app.js</code> is still queued: it has already waited one full round trip, and it must wait for another.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("1 connection"), [
+                    { from: 0, to: 1, y: 110, text: "GET /style.css", state: "e-done" },
+                    { from: 1, to: 0, y: 150, text: "200 OK", state: "e-done" },
+                    { from: 0, to: 1, y: 200, text: "GET /app.js", state: "e-act" },
+                    { from: 1, to: 0, y: 240, text: "200 OK", state: "e-idle" },
+                ], [{ x: 330, y: 282, text: "serialised: 3 round trips minimum" }]),
+                note: "The third request finally leaves. Three assets = <strong>three round trips</strong>, one after the other, and a page with 80 assets is a disaster.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("1 connection"), [
+                    { from: 0, to: 1, y: 110, text: "GET /index.html", state: "e-done" },
+                    { from: 1, to: 0, y: 160, text: "200 OK  ---  server needs 2 s", state: "e-idle" },
+                ], [{ x: 330, y: 204, text: "style.css and app.js are tiny, but they wait 2 s too" }]),
+                note: "The failure case. If the first response is slow - say the server needs <code>2 s</code> to build it - everything queued behind it waits <code>2 s</code> as well, however small. This is <strong>head-of-line blocking at the HTTP layer</strong>.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("6 connections"), [
@@ -1681,17 +1794,28 @@ VIZ["http-versions"] = {
                 stage: seqHTML(W, H, lanes("6 connections"), [
                     { from: 0, to: 1, y: 130, text: "sharding: img1.cdn, img2.cdn ...", state: "e-done" },
                     { from: 0, to: 1, y: 190, text: "sprites, concatenated bundles, inlined CSS", state: "e-done" },
-                ]),
-                note: "Every HTTP/1.1 performance trick you have heard of - <strong>domain sharding, sprite sheets, giant bundles, inlining</strong> - exists to work around this one limitation. On HTTP/2 most of them are actively harmful.",
+                ], [{ x: 330, y: 236, text: "every trick works around: one request at a time" }]),
+                note: "<b>Conclusion.</b> HTTP/1.1 carries one request at a time per connection, so one slow response blocks everything behind it. Every HTTP/1.1 performance trick you have heard of - <strong>six connections, domain sharding, sprite sheets, giant bundles, inlining</strong> - exists to work around this one limitation. On HTTP/2 most of them are actively harmful.",
             });
         } else if (v === "h2") {
+            f.push({
+                stage: seqHTML(W, H, lanes("1 connection"), [], [{ x: 330, y: 140, text: "3 files wanted:  index.html   style.css   app.js" }, { x: 330, y: 166, text: "every frame carries a stream ID:  1,  3,  5" }]),
+                note: "Same three files, one connection. HTTP/2 replaces text with <strong>binary frames</strong>, and every frame is stamped with a <strong>stream ID</strong>, so both ends can tell which request a frame belongs to.",
+            });
             f.push({
                 stage: seqHTML(W, H, lanes("1 connection"), [
                     { from: 0, to: 1, y: 104, text: "HEADERS  stream 1  GET /index.html", state: "e-act" },
                     { from: 0, to: 1, y: 144, text: "HEADERS  stream 3  GET /style.css", state: "e-act" },
                     { from: 0, to: 1, y: 184, text: "HEADERS  stream 5  GET /app.js", state: "e-act" },
-                ]),
-                note: "HTTP/2 replaces text with <strong>binary frames</strong>, each stamped with a stream ID. All three requests leave immediately on <em>one</em> connection - this is <strong>multiplexing</strong>.",
+                ], [{ x: 330, y: 226, text: "nothing waits in a queue" }]),
+                note: "All three requests leave immediately on <em>one</em> connection - this is <strong>multiplexing</strong>. Stream <code>1</code> is the page, <code>3</code> the CSS, <code>5</code> the script.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("1 connection"), [
+                    { from: 1, to: 0, y: 104, text: "DATA  stream 3  (style.css, complete)", state: "e-act" },
+                    { from: 1, to: 0, y: 144, text: "DATA  stream 1  (index.html, part 1)", state: "e-act" },
+                ], [{ x: 330, y: 186, text: "the small file did not wait for the big one" }]),
+                note: "The server answers in whatever order it is ready. The small CSS on stream <code>3</code> comes back first, complete, while the big page on stream <code>1</code> has only started.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("1 connection"), [
@@ -1699,8 +1823,8 @@ VIZ["http-versions"] = {
                     { from: 1, to: 0, y: 144, text: "DATA  stream 1", state: "e-done" },
                     { from: 1, to: 0, y: 184, text: "DATA  stream 5", state: "e-done" },
                     { from: 1, to: 0, y: 224, text: "DATA  stream 1", state: "e-act" },
-                ]),
-                note: "Responses come back <strong>interleaved</strong> and in any order. A slow API call no longer blocks a small CSS file behind it, and the browser can signal priorities.",
+                ], [{ x: 330, y: 266, text: "frames of different streams are interleaved" }]),
+                note: "Responses come back <strong>interleaved</strong>: stream <code>3</code>, a piece of <code>1</code>, stream <code>5</code>, another piece of <code>1</code>. A slow API call no longer blocks a small file behind it, and the browser can signal priorities.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("1 connection"), [
@@ -1715,24 +1839,55 @@ VIZ["http-versions"] = {
                     { from: 1, to: 0, y: 160, text: "DATA stream 3  (arrived, but held)", state: "e-done" },
                     { from: 1, to: 0, y: 210, text: "DATA stream 5  (arrived, but held)", state: "e-done" },
                 ], [{ x: 330, y: 254, text: "TCP holds ALL streams until the gap is repaired" }]),
-                note: "But one problem survived. All streams share <strong>one TCP connection</strong>, and TCP delivers bytes strictly in order. One lost packet stalls <em>every</em> stream, even the ones whose data already arrived - <strong>head-of-line blocking moved from HTTP down into TCP</strong>. On a lossy mobile link, HTTP/2 can be slower than six HTTP/1.1 connections.",
+                note: "But one problem survived. All streams share <strong>one TCP connection</strong>, and TCP delivers bytes strictly in order. One lost packet stalls <em>every</em> stream, even the ones whose data already arrived.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("1 TCP connection"), [
+                    { from: 1, to: 0, y: 120, text: "retransmit: DATA stream 1", state: "e-act" },
+                ], [{ x: 330, y: 166, text: "about 1 round trip later the gap is filled" }, { x: 330, y: 192, text: "only now does TCP hand over streams 1, 3 and 5" }]),
+                note: "TCP resends the lost packet. Only when it arrives does the kernel release the bytes of streams <code>1</code>, <code>3</code> and <code>5</code> to the browser - all three paid for a loss that touched one of them.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("1 TCP connection"), [
+                    { from: 0, to: 1, y: 130, text: "1 connection, 3 streams side by side", state: "e-done" },
+                    { from: 1, to: 0, y: 190, text: "1 lost packet = all 3 streams wait", state: "e-idle" },
+                ], [{ x: 330, y: 236, text: "blocking left HTTP and moved down into TCP" }]),
+                note: "<b>Conclusion.</b> HTTP/2 removes blocking at the HTTP layer: binary frames with stream IDs let many requests share one connection, and HPACK shrinks the headers. But all streams still ride one ordered TCP byte stream, so <strong>head-of-line blocking moved from HTTP down into TCP</strong>. On a lossy mobile link, HTTP/2 can be slower than six HTTP/1.1 connections.",
             });
         } else {
+            f.push({
+                stage: seqHTML(W, H, lanes("QUIC"), [], [{ x: 330, y: 140, text: "QUIC = a reliable, encrypted transport built on UDP" }, { x: 330, y: 166, text: "it runs in user space, inside the browser and the server" }]),
+                note: "HTTP/3 keeps the streams of HTTP/2 but swaps what is underneath: instead of TCP it runs over <strong>QUIC</strong>, a reliable, encrypted transport built on top of UDP, in user space, inside the browser and the server.",
+            });
             f.push({
                 stage: seqHTML(W, H, lanes("QUIC"), [
                     { from: 0, to: 1, y: 110, text: "Initial: QUIC + TLS 1.3 together", state: "e-act" },
                     { from: 1, to: 0, y: 160, text: "handshake complete", state: "e-act" },
                     { from: 0, to: 1, y: 210, text: "GET /index.html", state: "e-act" },
                 ], [{ x: 330, y: 254, text: "1 RTT to first byte - or 0 RTT on a repeat visit" }]),
-                note: "HTTP/3 runs over <strong>QUIC</strong>, which is a reliable, encrypted transport built on top of UDP - in user space, inside the browser and server. Transport setup and TLS are merged into <strong>one</strong> round trip instead of two or three.",
+                note: "Transport setup and TLS are merged into <strong>one</strong> round trip instead of two or three. On a repeat visit the browser can even send the request with the very first packet.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("QUIC"), [
-                    { from: 1, to: 0, y: 110, text: "stream 1  ---  packet lost", state: "e-idle" },
-                    { from: 1, to: 0, y: 160, text: "stream 3  delivered", state: "e-done" },
-                    { from: 1, to: 0, y: 210, text: "stream 5  delivered", state: "e-done" },
-                ], [{ x: 330, y: 254, text: "only stream 1 waits for the retransmission" }]),
-                note: "The headline fix: QUIC tracks loss and ordering <strong>per stream</strong>. A lost packet stalls only the stream it belonged to; the others are delivered to the application immediately. Head-of-line blocking is genuinely gone.",
+                    { from: 0, to: 1, y: 110, text: "stream 0  GET /index.html", state: "e-act" },
+                    { from: 0, to: 1, y: 160, text: "stream 4  GET /style.css", state: "e-act" },
+                    { from: 0, to: 1, y: 210, text: "stream 8  GET /app.js", state: "e-act" },
+                ], [{ x: 330, y: 254, text: "each request gets its own QUIC stream" }]),
+                note: "All three requests go out at once, each on its own QUIC stream (QUIC numbers them <code>0</code>, <code>4</code>, <code>8</code>). So far this looks just like HTTP/2 multiplexing.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("QUIC"), [
+                    { from: 1, to: 0, y: 110, text: "stream 0  ---  packet lost", state: "e-idle" },
+                    { from: 1, to: 0, y: 160, text: "stream 4  delivered", state: "e-done" },
+                    { from: 1, to: 0, y: 210, text: "stream 8  delivered", state: "e-done" },
+                ], [{ x: 330, y: 254, text: "only stream 0 waits for the retransmission" }]),
+                note: "The headline fix: QUIC tracks loss and ordering <strong>per stream</strong>. A lost packet stalls only the stream it belonged to; the others are delivered to the application immediately.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("QUIC"), [
+                    { from: 1, to: 0, y: 120, text: "retransmit: stream 0 data", state: "e-act" },
+                ], [{ x: 330, y: 166, text: "style.css and app.js are already in use by the page" }, { x: 330, y: 192, text: "index.html alone paid for the loss" }]),
+                note: "QUIC resends the missing data for stream <code>0</code> and only that stream had to wait. Compare with HTTP/2, where the same loss froze all three. Head-of-line blocking is genuinely gone.",
             });
             f.push({
                 stage: seqHTML(W, H, lanes("connection ID 0x9f2a"), [
@@ -1745,8 +1900,15 @@ VIZ["http-versions"] = {
                 stage: seqHTML(W, H, lanes("QUIC"), [
                     { from: 0, to: 1, y: 130, text: "everything encrypted, including most of the header", state: "e-done" },
                     { from: 1, to: 0, y: 190, text: "middleboxes cannot inspect or 'optimise' it", state: "e-done" },
-                ]),
-                note: "The costs are real: UDP is sometimes blocked or throttled, per-packet CPU is higher than kernel TCP, and network operators lose the visibility they used to have. Deployment strategy in practice: <strong>advertise HTTP/3 via <code>Alt-Svc</code> and let clients fall back</strong> to HTTP/2 when UDP does not work.",
+                ], [{ x: 330, y: 236, text: "some networks block or throttle UDP" }]),
+                note: "The costs are real: UDP is sometimes blocked or throttled, per-packet CPU is higher than kernel TCP, and network operators lose the visibility they used to have.",
+            });
+            f.push({
+                stage: seqHTML(W, H, lanes("tries HTTP/3 next time"), [
+                    { from: 1, to: 0, y: 120, text: "Alt-Svc: h3=\":443\"   (sent over HTTP/2)", state: "e-done" },
+                    { from: 0, to: 1, y: 180, text: "next visit: HTTP/3 over UDP port 443", state: "e-act" },
+                ], [{ x: 330, y: 226, text: "UDP blocked?  fall back to HTTP/2 over TCP" }]),
+                note: "<b>Conclusion.</b> HTTP/3 moves the streams onto QUIC, which tracks loss per stream, merges the transport and TLS handshakes into one round trip, and survives a change of network. Because UDP does not work everywhere, the deployment strategy in practice is: <strong>advertise HTTP/3 via <code>Alt-Svc</code> and let clients fall back</strong> to HTTP/2.",
             });
         }
         return f;

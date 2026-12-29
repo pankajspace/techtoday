@@ -86,7 +86,9 @@ body.dw-page {
     text-decoration: underline;
 }
 
-:where(.dw-page) :is(a, button, select, summary):focus-visible {
+/* Boxes that scroll (a long field, the data, the code) can take the keyboard
+   focus too, so they get the same ring. */
+:where(.dw-page) :is(a, button, select, summary, .dw-input, .dw-pre):focus-visible {
     outline: 2px solid var(--dw-active);
     outline-offset: 3px;
     border-radius: 6px;
@@ -157,6 +159,21 @@ body.dw-page {
 .dw-side {
     position: sticky;
     top: 5.5rem;
+    /* The column stays in view while the page scrolls, as long as it fits
+       in the window. The padding leaves room for the highlight and focus
+       ring of a row. */
+    max-height: calc(100vh - 6.5rem);
+    overflow-y: auto;
+    margin: -0.25rem -0.75rem;
+    padding: 0.25rem 0.75rem;
+}
+
+/* Taller than the window (a long list of demos; set by demo-walkthrough.js):
+   the column scrolls away with the page, so every demo can be reached. */
+.dw-side.is-tall {
+    position: static;
+    max-height: none;
+    overflow: visible;
 }
 
 .dw-project {
@@ -374,14 +391,8 @@ body.dw-page {
     color: var(--dw-active);
 }
 
-.dw-btn-quiet {
-    background: none;
-    border-color: transparent;
-    color: var(--dw-muted);
-}
-
-.dw-btn-quiet:hover:not(:disabled) {
-    color: var(--dw-text);
+.dw-transport-count {
+    display: none;
 }
 
 .dw-speed {
@@ -405,6 +416,7 @@ body.dw-page {
 
 /* Numbered step bar: 1 — 2 — 3 ... with a short title under each number. */
 .dw-stepbar {
+    --dw-dot: 2.1rem; /* size of a numbered circle */
     list-style: none;
     margin: 1.9rem 0 0;
     padding: 0;
@@ -416,15 +428,20 @@ body.dw-page {
     position: relative;
 }
 
-/* The line that joins a step to the one before it. */
+/* The line that joins a step to the one before it. It starts after the
+   previous circle and ends before this one, so it never crosses a number,
+   and it lets clicks through to the buttons. */
 .dw-step + .dw-step::before {
     content: "";
     position: absolute;
-    top: calc(0.3rem + 1.05rem - 1px);
-    left: -50%;
-    width: 100%;
+    top: calc(0.3rem + var(--dw-dot) / 2 - 1px);
+    left: calc(-50% + var(--dw-dot) / 2 + 0.5rem);
+    width: calc(100% - var(--dw-dot) - 1rem);
     height: 2px;
+    border-radius: 2px;
     background: var(--dw-border);
+    pointer-events: none;
+    transition: background 0.2s ease;
 }
 
 .dw-step.is-done + .dw-step::before {
@@ -434,7 +451,6 @@ body.dw-page {
 
 .dw-step-btn {
     appearance: none;
-    position: relative;
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -452,12 +468,12 @@ body.dw-page {
 }
 
 .dw-step-num {
-    width: 2.1rem;
-    height: 2.1rem;
+    flex: 0 0 auto;
+    width: var(--dw-dot);
+    height: var(--dw-dot);
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--dw-surface);
     border: 2px solid var(--dw-border-bright);
     color: var(--dw-muted);
     font-size: 0.92rem;
@@ -469,11 +485,24 @@ body.dw-page {
     display: none;
 }
 
+/* A title takes at most two lines; a longer one ends in "…" (the full
+   title is printed in large text below, and shows when the mouse rests
+   on the step). */
 .dw-step-title {
+    max-width: 12.5rem;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+/* Long titles (data that has not been shortened yet): smaller type, so two
+   lines hold more words and stay quiet. */
+.dw-stepbar.is-wordy .dw-step-btn {
+    padding-inline: 0.4rem;
+    font-size: 0.82rem;
 }
 
 .dw-step-btn:hover .dw-step-num {
@@ -529,6 +558,7 @@ body.dw-page {
 .dw-half-count {
     color: var(--dw-faint);
     font-weight: 500;
+    white-space: nowrap; /* "— step 3 of 5" moves to the next line in one piece */
 }
 
 .dw-half-count::before {
@@ -651,6 +681,8 @@ body.dw-page {
     border-color: var(--dw-active);
 }
 
+/* The app's own button. It is part of the picture of the app, so it is
+   quieter than the Play button above (pressing it also plays the demo). */
 .dw-app-btn {
     appearance: none;
     align-self: flex-start;
@@ -658,10 +690,10 @@ body.dw-page {
     align-items: center;
     gap: 0.5rem;
     padding: 0.55rem 1.1rem;
-    background: #1d4ed8;
-    border: 1px solid #3b82f6;
+    background: var(--dw-active-soft);
+    border: 1px solid var(--dw-active);
     border-radius: 8px;
-    color: #ffffff;
+    color: var(--dw-text);
     font: inherit;
     font-size: 0.93rem;
     font-weight: 600;
@@ -671,7 +703,7 @@ body.dw-page {
 }
 
 .dw-app-btn:hover {
-    background: #2563eb;
+    background: rgba(56, 189, 248, 0.22);
 }
 
 .dw-app-btn.is-busy {
@@ -726,6 +758,11 @@ body.dw-page {
 
 .dw-output.is-ready {
     border-color: var(--dw-done);
+}
+
+/* A short fade on the part that just changed (the class is set, and taken
+   off again, by demo-walkthrough.js). */
+.is-fresh {
     animation: dw-appear 0.3s ease;
 }
 
@@ -737,7 +774,6 @@ body.dw-page {
 /* The numbers of the finished run, under the app's screen. */
 .dw-numbers {
     margin-top: 1.5rem;
-    animation: dw-appear 0.3s ease;
 }
 
 .dw-numbers-list {
@@ -764,16 +800,16 @@ body.dw-page {
     min-width: 0;
 }
 
-.dw-explain.is-fresh {
-    animation: dw-appear 0.3s ease;
-}
-
 .dw-step-heading {
     margin: 0 0 1.25rem;
     font-size: clamp(1.4rem, 2.4vw, 1.75rem);
     font-weight: 800;
     letter-spacing: -0.015em;
     line-height: 1.25;
+}
+
+.dw-step-heading.is-long {
+    font-size: clamp(1.2rem, 2vw, 1.4rem);
 }
 
 .dw-explain-text {
@@ -791,7 +827,8 @@ body.dw-page {
 /* Short pieces of code inside a sentence. */
 .dw-explain-text code,
 .dw-remember-list code,
-.dw-fold-caption code {
+.dw-fold-caption code,
+.dw-output code {
     padding: 0.1rem 0.35rem;
     background: rgba(255, 255, 255, 0.07);
     border-radius: 5px;
@@ -799,13 +836,18 @@ body.dw-page {
     font-family: var(--dw-mono);
     font-size: 0.88em;
     overflow-wrap: anywhere;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }
 
 .dw-where {
     margin-top: 1.9rem;
 }
 
-/* One line of names: the parts of the system, in the order they work. */
+/* One line of names: the parts of the system, in the order they work.
+   Only the part that is working now gets a box. If the names do not fit on
+   one line the strip wraps like a breadcrumb: the arrow stays at the end
+   of the row, so a new row always starts with a name. */
 .dw-pipe {
     list-style: none;
     margin: 0;
@@ -813,27 +855,32 @@ body.dw-page {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0;
+    gap: 0.45rem 0;
 }
 
 .dw-pipe-node {
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
     color: var(--dw-faint);
     font-size: 0.9rem;
+    line-height: 1.4;
 }
 
-.dw-pipe-node + .dw-pipe-node::before {
-    content: "\2192";
-    margin: 0 0.45rem;
+.dw-pipe-node:not(:last-child)::after {
+    content: "\203A";
+    flex: 0 0 auto;
+    margin: 0 0.6rem;
     color: var(--dw-border-bright);
+    font-size: 1.15em;
+    line-height: 1;
 }
 
 .dw-pipe-name {
-    padding: 0.22rem 0.7rem;
-    border: 1px solid var(--dw-border);
+    min-width: 0;
     border-radius: 999px;
-    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    overflow-wrap: anywhere;
+    transition: background 0.2s ease, color 0.2s ease;
 }
 
 .dw-pipe-node.is-done .dw-pipe-name {
@@ -845,18 +892,21 @@ body.dw-page {
     color: var(--dw-done);
 }
 
-.dw-pipe-node.is-active .dw-pipe-name {
-    background: var(--dw-active-soft);
-    border-color: var(--dw-active);
+.dw-pipe-node.is-active .dw-pipe-name,
+.dw-pipe-node.is-warn .dw-pipe-name {
+    padding: 0.16rem 0.7rem;
     color: var(--dw-text);
     font-weight: 600;
 }
 
+.dw-pipe-node.is-active .dw-pipe-name {
+    background: var(--dw-active-soft);
+    box-shadow: inset 0 0 0 1px var(--dw-active);
+}
+
 .dw-pipe-node.is-warn .dw-pipe-name {
     background: var(--dw-note-soft);
-    border-color: var(--dw-note);
-    color: var(--dw-text);
-    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--dw-note);
 }
 
 .dw-pipe-detail {
@@ -875,7 +925,8 @@ body.dw-page {
 }
 
 .dw-pipe-tag {
-    color: var(--dw-faint);
+    color: var(--dw-note);
+    font-weight: 600;
 }
 
 /* --------------------------------------------------------------------------
@@ -1024,6 +1075,26 @@ body.dw-page {
     margin: 2rem 0 0;
 }
 
+.dw-more + .dw-more {
+    margin-top: 0.9rem;
+}
+
+.dw-more-end {
+    color: var(--dw-muted);
+}
+
+/* A link that is really a button (it changes the demo on this page). */
+.dw-link-btn {
+    appearance: none;
+    padding: 0;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
 /* Colours of code and data. */
 .tok-kw { color: #c4a7f5; }
 .tok-str { color: #9fdfb4; }
@@ -1055,6 +1126,10 @@ body.dw-page {
     .dw-side {
         position: static;
         min-width: 0;
+        max-height: none;
+        overflow: visible;
+        margin: 0;
+        padding: 0;
     }
 
     .dw-picker {
@@ -1078,10 +1153,18 @@ body.dw-page {
     .dw-picker-btn {
         margin-left: 0;
         gap: 0.5rem;
+        max-width: min(19rem, 76vw);
         padding: 0.45rem 0.9rem;
         border: 1px solid var(--dw-border);
         border-radius: 999px;
         white-space: nowrap;
+    }
+
+    /* A very long demo name ends in "…" (the full name is the page heading). */
+    .dw-picker-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .dw-picker-btn.is-active {
@@ -1107,11 +1190,21 @@ body.dw-page {
     .dw-intro-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    /* Long step titles no longer fit under the numbers: show numbers only.
+       (The title of the current step is printed in large text below.) */
+    .dw-stepbar.is-wordy .dw-step-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
 }
 
-/* Phone: the step bar shows numbers only (the title of the current step is
-   printed in large text below), and Play / Back / Next stay within reach at
-   the bottom of the screen. */
+/* Phone: the step bar shows numbers only, and Play / Back / Next stay within
+   reach at the bottom of the screen, with a small "3 / 5" between Back and
+   Next so the place in the demo is always in view. */
 @media (max-width: 640px) {
     body.dw-page {
         padding-bottom: 4.5rem;
@@ -1147,7 +1240,7 @@ body.dw-page {
         z-index: 45;
         justify-content: center;
         padding: 0.7rem 5%;
-        background: rgba(13, 16, 21, 0.96);
+        background: var(--dw-bg);
         border-top: 1px solid var(--dw-border);
     }
 
@@ -1160,7 +1253,16 @@ body.dw-page {
         min-width: 0;
     }
 
-    .dw-btn-text,
+    .dw-transport-count {
+        display: block;
+        min-width: 2.6rem;
+        color: var(--dw-muted);
+        font-size: 0.9rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+    }
+
     .dw-speed {
         display: none;
     }
@@ -1172,9 +1274,7 @@ body.dw-page {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dw-explain.is-fresh,
-    .dw-output.is-ready,
-    .dw-numbers {
+    .is-fresh {
         animation: none;
     }
 

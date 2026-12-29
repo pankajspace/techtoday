@@ -917,3 +917,178 @@ pre code {
         animation: none !important;
     }
 }
+
+/* === TIGHT BOX SPACING START === */
+/* Less margin and padding around every box, so the content itself gets the room.
+   Spacing only: no colours, fonts or sizes. */
+@media (min-width: 961px) {
+    .study-layout {
+        gap: 12px;
+        width: 98.4%;
+        max-width: 1760px;
+        padding: 6px 0 40px;
+    }
+
+    .study {
+        padding: 10px 0 0;
+    }
+
+    .topic-menu {
+        padding: 10px 8px 14px 0;
+    }
+}
+
+@media (max-width: 960px) {
+    .study-layout {
+        width: 96%;
+        padding-bottom: 40px;
+    }
+
+    .study {
+        padding-top: 14px;
+    }
+
+    .topic-menu {
+        margin: 0 -2.08% 6px;
+        padding: 0 2.08%;
+    }
+}
+
+/* Page intro */
+.study>h1:first-child {
+    margin: 0 0 12px;
+}
+
+.study>h1:first-child::before {
+    margin-bottom: 8px;
+}
+
+.lede {
+    margin: 0 0 10px;
+}
+
+.course-toolbar {
+    margin: 6px 0 4px;
+    padding: 4px 8px;
+}
+
+.course-toolbar-actions {
+    margin: 0 0 6px;
+}
+
+.unit-divider {
+    margin: 8px 0 4px;
+    padding: 5px 8px;
+}
+
+/* Topic cards and the text inside them */
+.topic-section {
+    margin: 4px 0;
+}
+
+.topic-header {
+    padding: 6px 9px;
+}
+
+.topic-content {
+    padding: 7px 10px 8px;
+}
+
+.topic-content>p {
+    margin: 0 0 8px;
+}
+
+.topic-content>ul,
+.topic-content>ol {
+    margin: 4px 0 8px;
+}
+
+.topic-content li {
+    margin-bottom: 3px;
+}
+
+.topic-content li+li {
+    margin-top: 3px;
+}
+
+.topic-content li>ul,
+.topic-content li>ol {
+    margin: 3px 0 4px;
+    padding-left: 24px;
+}
+
+.topic-content>p>strong:only-child,
+.topic-content>p>b:only-child {
+    margin-top: 4px;
+}
+
+.topic-content>p:last-child,
+.topic-content>ul:last-child,
+.topic-content>ol:last-child {
+    margin-bottom: 0;
+}
+
+.topic-content>.file-label {
+    margin: 0 0 5px;
+}
+
+.file-path {
+    margin: 0 0 4px;
+}
+
+/* Code blocks */
+pre {
+    margin: 6px 0;
+    padding: 10px 12px;
+}
+
+.copy-code {
+    top: 6px;
+    right: 6px;
+}
+
+/* Request-flow diagrams */
+.flow-diagram {
+    gap: 6px;
+    margin: 4px 0 5px;
+}
+
+.flow-step {
+    padding: 6px 8px;
+}
+
+.flow-branch {
+    gap: 6px;
+}
+
+.mermaid-wrap {
+    margin: 4px 0 5px;
+    padding: 8px;
+}
+
+.study-footer {
+    padding: 14px 12px;
+}
+
+@media (max-width: 640px) {
+    .study {
+        padding-top: 12px;
+    }
+
+    .topic-header {
+        padding: 6px 8px;
+    }
+
+    .topic-content {
+        padding: 6px 7px 7px;
+    }
+
+    pre {
+        padding: 9px 9px;
+    }
+
+    .mermaid-wrap {
+        padding: 6px;
+    }
+}
+/* === TIGHT BOX SPACING END === */

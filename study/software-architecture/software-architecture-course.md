@@ -129,14 +129,7 @@ What architecture is, why every choice has a price, and how vague wishes become 
 - **Cost to reverse:** an hour, a sprint, or a year?
 - **Trade-off weight:** does it give up one important quality to gain another?
 
-```text
-Example 1: Placing decisions on the scale
-
-  design <-----------------------------------------------> architecture
-  rename a    choose a     add a      split one      change who
-  method      sort order   cache      service in 2   owns the data
-  (minutes)   (minutes)    (days)     (weeks)        (months)
-```
+> **Diagram:** `decision-undo-scale` — The more it costs to undo, the more architectural the decision. Rename a method (minutes, 1 class) → pick a sort order (minutes) → add a cache (days, 1 module) → split one service (weeks, 2 teams) → change the data owner (months, many teams).
 
 > **Analogy** 🎬
 >
@@ -405,6 +398,8 @@ Example 1: One topic or one queue per consumer for "order placed"
   Sensitive data, few consumers? -> queues
 ```
 
+> **Diagram:** `topic-vs-queues-tradeoff` — Topic or queues for "order placed": each gain is paid for with a loss. Topic: Orders → topic → Billing, Email, Fraud (new): the producer stays unchanged, but all three see every field. Queues: Orders → one queue per consumer: adding Fraud changes the producer, but each consumer gets only its own data.
+
 > **Analogy** 🎬
 >
 > **Picture it — packing one suitcase**
@@ -457,6 +452,8 @@ console.log("marketing events:", best({ extensibility: 5, privacy: 1, monitoring
 console.log("medical records :", best({ extensibility: 1, privacy: 5, monitoring: 3 }));
 // medical records : queues 39, topic 16
 ```
+
+> **Diagram:** `same-options-two-winners` — The same two options win in different contexts. Marketing events (weights 5, 1, 1): topic 5×5 + 1×1 + 1×2 = 28 beats queues 19. Medical records (weights 1, 5, 3): queues 1×2 + 5×5 + 3×4 = 39 beats topic 16.
 
 - **Strength — Honest decisions.** Costs you named in advance do not surprise anybody in production.
 - **Strength — Faster agreement.** People stop defending tools and start discussing priorities.
@@ -737,6 +734,8 @@ Example 1: From a sentence to drivers
   NOT a driver    "modern stack", "maybe go global one day"
 ```
 
+> **Diagram:** `sentence-to-drivers` — One briefing sorts into a goal, constraints and characteristics. "We sell concert tickets" → goal; "four people" and "card company audits us" → constraints; the audit and "open 10:00, gone by 10:05" → security, elasticity, consistency; "modern stack" and "maybe global" → not a driver.
+
 > **Analogy** 🎬
 >
 > **Picture it — briefing a builder**
@@ -978,6 +977,8 @@ A **quality attribute scenario** is a short, testable story about one quality: s
 - **Availability:** a server (*source*) crashes (*stimulus*) at peak load (*environment*); checkout (*artifact*) keeps accepting orders (*response*) with fewer than 0.1% failed requests and full recovery in 30 seconds (*measure*).
 - **Modifiability:** a developer adds a new payment method during normal work; only the payment module changes; it is live within three days.
 - **Performance:** 2,000 users search at the same time on sale day; the search page answers with p95 under 400 ms.
+
+> **Diagram:** `scenario-six-parts` — A quality scenario has six parts and ends in a number. A server (source) → crashes (stimulus) → checkout (artifact) at peak load (environment) → keeps accepting orders (response) → under 0.1% failed requests, recovered in 30 s (measure).
 
 ```text
 Example 1: Sharpening a wish
@@ -1234,6 +1235,8 @@ How to divide a system so that a change stays in one place: coupling, components
 4. **Efferent coupling (Ce)** counts whom *you* depend on. A high number means: many things can break you.
 5. **Hidden coupling hurts most.** Two modules that never call each other but share a database table are strongly coupled, and no import statement shows it.
 
+> **Diagram:** `coupling-in-and-out` — Ca counts who depends on you, Ce counts whom you depend on. orders, reports, support → billing (Ca = 3: keep it stable); billing → tax rules, payment vendor (Ce = 2: either can break it).
+
 #### Connascence: Naming the Kind of Coupling
 
 Two parts are **connascent** if changing one forces a change in the other to keep the system correct. Naming the kind shows how bad it is and how to weaken it.
@@ -1244,6 +1247,8 @@ Two parts are **connascent** if changing one forces a change in the other to kee
 - **Position:** the order of arguments matters. Fix it with named fields.
 - **Algorithm:** both must hash a password in the same way. Move it to one place.
 - **Timing and values** (strongest): things must happen in a given order, or two records must change together.
+
+> **Diagram:** `connascence-ladder` — Connascence, from weak to strong. Name → type → meaning → position → algorithm → timing and values: each step down is harder to see and costs more to change.
 
 ```text
 Example 1: Three rules for connascence
@@ -1553,19 +1558,7 @@ A **component** is a building block of the architecture: a folder, package, libr
 - **Actor and action approach:** list who uses the system and what they do. Works well with several kinds of users.
 - **Trap:** a component per database table (`Customer Manager`, `Order Manager`). Those are just tables with extra steps, and every real action needs several of them.
 
-```text
-Example 1: The same shop, cut in two ways
-
-  Technical cut                Domain cut
-  +--------------------+       +--------+ +--------+ +--------+
-  | web pages          |       | orders | | stock  | | billing|
-  +--------------------+       |  page  | |  page  | |  page  |
-  | business logic     |       |  logic | |  logic | |  logic |
-  +--------------------+       |  data  | |  data  | |  data  |
-  | data access        |       +--------+ +--------+ +--------+
-  +--------------------+
-  "add gift cards": 3 layers   "add gift cards": mostly billing
-```
+> **Diagram:** `technical-vs-domain-cut` — Add gift cards: three layers change, or mostly one module. Technical cut: web pages, business logic and data access are all edited. Domain cut: orders and stock stay untouched, and the page, logic and data of billing change.
 
 > **Analogy** 🎬
 >
@@ -1853,16 +1846,7 @@ Every arrow in your code says "I know about you". The **dependency rule** says t
 - **Driven side** (right): things you call, such as a database, an email service, the clock.
 - Both sides connect through ports, so both sides can be replaced in a test.
 
-```text
-Example 1: Who knows whom
-
-  Layered, arrows down              Ports and adapters, arrows inward
-
-  web -> rules -> database          web ---> [ rules ] <--- database adapter
-         rules know the DB                  rules know nobody
-
-  Replace the DB: edit the rules    Replace the DB: write a new adapter
-```
+> **Diagram:** `swap-database-two-directions` — Replace the database: edit the rules, or only write a new adapter. Layered: web → rules → database, the rules know the DB, so a new database means editing the rules. Ports and adapters: web → rules (port `get_rate`) ← DB adapter, the rules know nobody, so a new database means a new adapter.
 
 > **Diagram:** `hexagonal` — Everything points to the rules in the middle. Web, database and vendors can be replaced one by one, because the rules know none of them.
 
@@ -2159,16 +2143,7 @@ Domain-Driven Design (Eric Evans) gives the best tool for finding boundaries: la
 - **Published language:** a documented, shared format such as a public event or interface.
 - **Shared kernel:** two contexts share a small piece of code. Handy, but every change needs both teams.
 
-```text
-Example 1: One word, three meanings
-
-              +------------- "Product" --------------+
-  Catalog     | name, photos, description            |
-  Warehouse   | weight, shelf, quantity              |
-  Accounting  | tax class, purchase cost             |
-              +--------------------------------------+
-  Shared between them: only the product ID
-```
+> **Diagram:** `product-three-meanings` — One word, three models: only the product ID is shared. Catalog: name, photos, description. Warehouse: weight, shelf, quantity. Accounting: tax class, purchase cost. All three → product ID 42, and nothing else.
 
 > **Analogy** 🎬
 >
@@ -2188,14 +2163,7 @@ You need a long wall, sticky notes and the people who know the business. No lapt
 4. **Look for borders (30 minutes).** Mark where the vocabulary changes, where another group of people takes over, and where one event ends a phase.
 5. **Name the areas and draw a context map:** which area needs something from which, and who adapts to whom.
 
-```text
-Example 2: A context map for a shop
-
-  [Catalog] --published language (ProductChanged)--> [Search]
-  [Ordering] --customer/supplier--> [Billing]
-  [Shipping] --anti-corruption layer--> [Parcel partner]
-  [Ordering] --conformist--> [Card provider]   (you accept their model)
-```
+> **Diagram:** `shop-context-map` — A context map shows who adapts to whom. Catalog → Search (published language: `ProductChanged`); Ordering → Billing (customer and supplier); Ordering → Card provider (conformist: we accept their model); Shipping → anti-corruption layer → Parcel partner.
 
 > **Interactive animation:** `sa-event-storming`
 
@@ -2466,21 +2434,7 @@ An **architecture style** is a named overall structure with known strengths and 
 - **Good:** simplicity, cost, speed of the first version, easy hiring because everybody knows it.
 - **Weak:** deployability (a small change redeploys everything), scalability (you copy the whole application), fault isolation (one memory leak stops all).
 
-```text
-Example 1: Closed and open layers
-
-  Presentation      closed
-       |
-  Business logic    closed
-       |
-  Shared services   OPEN    <- business logic may go around it
-       |
-  Persistence       closed
-       |
-  Database
-
-  Presentation -> Persistence is not allowed: it skips a closed layer.
-```
+> **Diagram:** `closed-and-open-layers` — Closed layers must not be skipped, an open layer may be. Allowed: Presentation → Business logic → (around the open Shared services layer) → Persistence → Database. Not allowed: Presentation → Persistence, because it skips the closed Business logic layer.
 
 > **Diagram:** `layered` — One deployable, three layers. A request passes through all of them, and so does nearly every new feature.
 
@@ -2725,6 +2679,8 @@ A **modular monolith** is one deployable application whose inside is divided by 
 
 - **Direct call** to the other module's public interface: simple, immediate, but the caller depends on it.
 - **In-process event:** "order placed" is announced and interested modules react. The caller does not know who listens. In one process this can even share the same transaction.
+
+> **Diagram:** `module-call-vs-event` — Two ways for modules to talk. Direct call: Orders → Billing's public api: simple and immediate, but Orders depends on Billing. In-process event: Orders → "order placed" → Billing, Stock, Email: Orders does not know who listens.
 
 ```text
 Example 1: What a module looks like

@@ -112,6 +112,8 @@ The ground rules every AWS resource lives under: where it runs, who can touch it
 
 AWS is not one computer somewhere. It is a hierarchy: **Regions** are geographic areas (`us-east-1`, `eu-west-1`, `ap-south-1`), each containing several **Availability Zones**, each of which is one or more physically separate datacentres. Regions are isolated from each other by design — separate API endpoints, separate control planes, separate copies of your data. Nothing replicates across a Region boundary unless you deliberately set it up, and that isolation is a feature: it is what stops a bad day in Virginia from being a bad day everywhere.
 
+> **Diagram:** `region-az-nesting` — One AZ fails, the Region keeps serving. Region `us-east-1` holds three AZs with separate power and network, under 2 ms apart. AZ a loses power and `web-1` with it → the load balancer sends traffic only to `web-2` and `web-3` → the service stays up. Region `eu-west-1` holds nothing of yours unless you put it there.
+
 > **Analogy** 🏢
 >
 > **Picture it — a company with offices in several cities**
@@ -271,7 +273,11 @@ A policy is JSON, and it has four parts worth knowing by sight: the `Effect` (`A
 }
 ```
 
+> **Diagram:** `iam-statement-match` — A statement counts only when every part matches the request. Request `s3:GetObject` on `acme-reports/2026/q1.csv`, over HTTPS, caller tagged `team=analytics` → Action fits → Resource `acme-reports/2026/*` fits → both conditions fit → `Effect: Allow` applies. The same caller asks for `acme-reports/2025/q4.csv` → Resource does not fit → the statement is ignored → nobody said Allow → denied.
+
 The second half of IAM is **roles**, and roles are the part that separates people who are comfortable on AWS from people who are not. A role is a set of permissions with no permanent credentials attached. You do not log in as a role; you *assume* it, and STS hands you credentials that expire. Every runtime on AWS has a way to receive a role automatically, which means that in a well-built account there is no long-lived access key anywhere at all.
+
+> **Diagram:** `key-vs-role-session` — A stolen key works for months, a stolen session for an hour. Both are stolen at the same moment → the IAM user key never expires and still works a month later, until someone notices → the role session works for at most its lifetime (1 hour here) → after that every call with it is refused.
 
 > **Interactive animation:** `assume-role` — rendered by the page script in the HTML version.
 
@@ -362,6 +368,8 @@ Every SDK resolves credentials through an ordered **default credential provider 
 5. Web identity token (`AWS_WEB_IDENTITY_TOKEN_FILE`) — this is how EKS IRSA and GitHub Actions work
 6. Container credentials: ECS tasks (`AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`) and EKS Pod Identity (`AWS_CONTAINER_CREDENTIALS_FULL_URI`)
 7. EC2 instance metadata (IMDSv2)
+
+> **Diagram:** `credential-chain` — The first source with credentials wins, the rest are never read. On a laptop with an old exported key: 1 values in code → nothing → 2 environment variables → an old key is found → the search stops. Sources 3 to 7 are never read, and that includes the fresh SSO login in source 4.
 
 > **Warning**
 >
@@ -461,6 +469,8 @@ Every SDK retries automatically, and the algorithm it uses is worth understandin
 The SDKs share the same retry modes. `standard` uses exponential backoff with full jitter, three attempts in total, a consistent list of retryable errors, and a **retry quota**: when most calls fail, the client stops retrying instead of adding load. Since November 2026 it is the default in new versions of the SDKs and the CLI, including boto3, which used `legacy` before. `adaptive` adds a client-side rate limiter that slows the *whole client* when it sees throttling. That suits a bulk job talking to one resource, and is a bad fit for a shared client, where one hot table would slow every other call. The JavaScript SDK v3 has always used `standard` and exposes `maxAttempts` and `retryStrategy`.
 
 Two rules cover the rest. **Classify before retrying:** throttling, 5xx, connection resets and timeouts are retryable; `AccessDenied`, `ValidationException`, `404` and conditional-check failures never are, and retrying them just burns your budget. **Retry at one layer only**, with a total time budget — three attempts at each of five layers is 3⁵ = 243 requests arriving at the service that is already struggling.
+
+> **Diagram:** `retry-layers` — Three tries at each of five layers is 243 calls. One user request → 1 layer retries: 3 calls reach the last service → 2 layers: 9 → 3 layers: 27 → 4 layers: 81 → all 5 layers: 243 calls, at a service that is already struggling. Every extra layer multiplies by 3, so retry at one layer only.
 
 <a id="3-3-signing-in"></a>
 
@@ -574,6 +584,8 @@ A **VPC** is a logically isolated network inside AWS with an IP range you choose
 >
 > The **VPC** is the estate wall and its range of house numbers. **Subnets** are the streets, and each street is entirely within one part of town (one AZ). The **route table** is the signpost at the end of each street: streets with a sign pointing to the main gate are "public"; streets without one are private, and residents there simply have no way out. The **NAT Gateway** is a courier who lives on a public street and will fetch parcels for private residents — but will not let strangers in. The **security group** is the lock on each individual front door, and the **network ACL** is a guard at the entrance to the street who checks everyone, in both directions, with no memory of who they let through a minute ago.
 
+> **Diagram:** `vpc-public-private` — A subnet is public only because its route points at the internet gateway. VPC `10.0.0.0/16`. Public subnet `10.0.1.0/24`: route `0.0.0.0/0` → IGW, so the load balancer and the NAT Gateway can be reached from the internet, in and out. Private subnet `10.0.11.0/24`: route `0.0.0.0/0` → NAT, so the app server can call out through the NAT, and nothing on the internet has a route in.
+
 > **Interactive animation:** `vpc-anatomy` — rendered by the page script in the HTML version.
 
 Now the filters. AWS gives you two and they behave completely differently — one has memory and one does not. Almost all of your work happens in security groups; NACLs exist for the blunt, subnet-wide cases. Run both variants of the animation and watch what happens to the *response* packet.
@@ -680,11 +692,15 @@ A function attached to a VPC sends *all* its traffic through your subnets. Its n
 
 Cost is not a finance topic on AWS, it is an architecture topic — because the pricing model is what makes one design better than another. Serverless is attractive partly because it charges nothing when idle. Multi-AZ costs money in cross-zone transfer. A queue is cheaper than the extra instances you would need to absorb the same spike. You cannot design well on AWS while treating the bill as somebody else's problem, and the good news is that the model is simple: you pay for **resources that exist**, **requests that are made**, and **bytes that move**.
 
+> **Diagram:** `data-transfer-prices` — Bytes come in free, and pay to leave or to cross an AZ. Internet → web server: free. Web server → internet: about $0.09 per GB. Web server → app server in the same AZ by private IP: free. App server in AZ a ↔ database in AZ b: $0.01 per GB in each direction. A NAT Gateway adds $0.045 per GB, and Region-to-Region traffic is billed too.
+
 > **Analogy** 🚕
 >
 > **Picture it — a taxi meter that runs while parked**
 >
 > On-Demand is hailing a taxi: no commitment, highest rate, and the meter runs whether or not you are moving. A **Savings Plan** is a monthly travel pass — you promise to spend a certain amount and get a discount on everything, whichever taxi you take. **Spot** is riding with a driver heading that way anyway: ninety percent off, and they can drop you at the next corner with two minutes' notice. And the thing that catches everyone: an **idle** resource still runs the meter. A stopped EC2 instance still bills for its EBS volume; and every public IPv4 address bills about $3.60 a month whether it is attached to something or forgotten.
+
+> **Diagram:** `price-four-ways` — The same $100 server at four prices. On-Demand $100: you give up nothing. Compute Savings Plan from $34: a 1 or 3 year promise to spend. EC2 Instance Savings Plan from $28: the same promise, tied to one family in one Region. Spot from $10: AWS can take the server back with 2 minutes of notice.
 
 > **Interactive animation:** `pricing-models` — rendered by the page script in the HTML version.
 
@@ -816,6 +832,8 @@ The five workhorse categories you combine into almost every AWS architecture: ob
 
 S3 is object storage: a flat namespace of keys mapped to blobs, reachable over HTTP, with no filesystem semantics underneath. There are no directories — `reports/2026/q1.csv` is a single key that happens to contain slashes, and the console's folder view is a convenience built from key prefixes. You can *read* any byte range, but you cannot *change* one: a write replaces the whole object or does nothing. (Only the special S3 Express One Zone class allows appending.) Accepting that S3 is not a disk is the difference between using it well and fighting it.
 
+> **Diagram:** `s3-flat-keys` — Folders are drawn by the console: S3 stores one flat list of keys. The console shows `reports/` → `2026/` → `q1.csv`, `q2.csv`. S3 stores three strings, each pointing at one blob: `reports/2026/q1.csv` → 48,291 bytes, `reports/2026/q2.csv` → 51,044 bytes, `logs/app.log` → 2 MB. A prefix is every key that starts the same way, and a write replaces the whole blob or does nothing.
+
 > **Analogy** 🏛️
 >
 > **Picture it — a coat check, not a wardrobe**
@@ -825,6 +843,8 @@ S3 is object storage: a flat namespace of keys mapped to blobs, reachable over H
 > **Interactive animation:** `s3-durability` — rendered by the page script in the HTML version.
 
 The second half of S3 is cost management, and it is almost entirely automatic once configured. An object's access pattern nearly always decays over time, and **lifecycle rules** move it down the storage-class ladder as it does — each step cheaper to store and slower or dearer to retrieve.
+
+> **Diagram:** `s3-class-stairs` — Each step down is cheaper to keep and dearer to read. Day 0 Standard, $0.023 per GB-month, reading is free → day 30 Standard-IA, $0.0125, reading costs $0.01/GB → day 90 Glacier Instant Retrieval, $0.004, reading costs $0.03/GB → day 180 Deep Archive, $0.00099, reading means waiting 12 hours → day 365 deleted. A lifecycle rule moves the object one step down at each age.
 
 > **Interactive animation:** `s3-lifecycle` — rendered by the page script in the HTML version.
 
@@ -972,9 +992,13 @@ AWS gives you a ladder of compute options that trade operational burden against 
 
 Lambda deserves its own mental model, because its performance characteristics are unlike a server's. The unit is not a machine but a **sandbox** that handles one request at a time, is created on demand, and is reused while traffic continues. Everything people find surprising about Lambda — cold starts, why globals are shared, why concurrency limits matter more than CPU — falls out of that one fact.
 
+> **Diagram:** `lambda-sandbox-concurrency` — One sandbox handles one request at a time. Request 1 → sandbox 1 starts cold, then handles it. Requests 2 and 3 arrive while sandbox 1 is busy → each gets a new sandbox and its own cold start. Request 4 arrives later → sandbox 1 was kept warm and is reused, with no start.
+
 > **Interactive animation:** `lambda-lifecycle` — rendered by the page script in the HTML version.
 
 At the other end of the ladder, EC2's answer to variable load is the **Auto Scaling group**: a launch template, a minimum, a maximum, and a policy that adds and removes instances to hold a metric at a target. It is a control loop, and like any control loop it is only as good as its feedback and its response time.
+
+> **Diagram:** `asg-control-loop` — Auto Scaling is a loop: measure, compare, act, wait. Measure: average CPU is 76% → compare: the target is 50%, so it is too hot → act: launch 1 more instance, 2 become 3 → wait about 3 minutes for boot and health check → measure again: 54% → round the loop again, between min 2 and max 8.
 
 > **Interactive animation:** `autoscaling` — rendered by the page script in the HTML version.
 
@@ -1107,6 +1131,8 @@ Fargate wins here by about $100 a month. Now say what the number leaves out: the
 
 The database decision is the hardest one to reverse, so it deserves more thought than the compute decision that usually gets it. The honest default is **a relational database** — RDS or Aurora running PostgreSQL — because SQL, joins, transactions and ad-hoc queries are worth a great deal and you rarely know your access patterns on day one. Choose DynamoDB when you *do* know them, when they are simple and stable, and when you need scale or latency that a single writer cannot give you.
 
+> **Diagram:** `db-choice-tree` — Start with SQL; take DynamoDB only when you can list every query. Know every query in advance? no → RDS / Aurora PostgreSQL. yes → are all of them simple key lookups? no → PostgreSQL. yes → more load than one writer takes? no → PostgreSQL. yes → DynamoDB. A new question next year is `CREATE INDEX` in SQL, and a new index, a backfill and often a new key design in DynamoDB.
+
 > **Analogy** 📚
 >
 > **Picture it — a library versus a left-luggage locker room**
@@ -1116,6 +1142,8 @@ The database decision is the hardest one to reverse, so it deserves more thought
 > **Interactive animation:** `rds-failover` — rendered by the page script in the HTML version.
 
 If you do choose DynamoDB, everything depends on the **partition key**. It is not an index you can add later — it determines the physical placement of every item, and a key with poor cardinality produces a table that throttles at a fraction of its provisioned capacity.
+
+> **Diagram:** `partition-key-spread` — A good key spreads the writes, a bad key piles them on one partition. 1,200 writes a second, and one partition takes at most 1,000. Key = today's date: all 1,200 land on partition B → 200 a second fail while A and C are idle. Key = user ID: 400 land on each of A, B and C → every partition at 40%, none fail.
 
 > **Interactive animation:** `dynamodb-partition` — rendered by the page script in the HTML version.
 
@@ -1208,6 +1236,8 @@ Naming the condition that would change your decision is what makes the answer so
 - **DNS failover** `90–150 s`
 
 Three services sit between a user and your code, and they operate at different layers of the stack: **Route 53** answers the DNS question, **CloudFront** terminates the connection near the user and may answer from cache, and a **load balancer** distributes what is left across your targets. Understanding which one to reach for is mostly a matter of knowing where in the request each one gets involved.
+
+> **Diagram:** `request-three-stops` — Three decisions on the way in: where, whether, which. Browser → Route 53: `shop.example.com?` → the nearest edge. Browser → CloudFront: `GET /logo.png` → HIT, answered from the edge, your servers are not needed. Browser → CloudFront: `GET /api/cart` → MISS → load balancer → target-2, because target-1 is unhealthy.
 
 > **Analogy** 🗺️
 >
@@ -1335,6 +1365,8 @@ That is one hour of work and removes more than half of the wait for the first re
 
 Direct calls between services create a chain where every link is a shared failure. If the order service calls the email service synchronously, an email outage becomes an ordering outage, and a slow email service becomes a slow checkout. Messaging breaks the chain: the producer writes somewhere durable and returns, and the consumer works at its own pace. The three AWS services that do this differ in one dimension — *who decides where a message goes*.
 
+> **Diagram:** `who-routes-the-message` — Three services, one difference: who decides where a message goes. SQS: producer → queue → one worker takes each message, so the consumer decides. SNS: publisher → topic → e-mail, billing and audit each get a copy, so nobody decides. EventBridge: an order with total 250 → rules read the event → the warehouse rule matches, the fraud rule (total over 1000) does not, so the content decides.
+
 > **Analogy** 📮
 >
 > **Picture it — three ways to move a message around an office**
@@ -1344,6 +1376,8 @@ Direct calls between services create a chain where every link is a shared failur
 > **Interactive animation:** `sqs-visibility` — rendered by the page script in the HTML version.
 
 The animation above hides a rule that governs all AWS messaging: delivery is **at-least-once**, so your consumer *will* see the same message twice eventually — on a redelivery, a timeout, a retry. Making that harmless is not optional, and it is not hard: key your writes on the message ID, use conditional puts, make the operation naturally idempotent.
+
+> **Diagram:** `at-least-once-idempotent` — The same message arrives twice; the message ID makes it harmless. 1st delivery: message `m-42` → charge the card and record `m-42` done → the worker crashes before deleting the message. Nobody deleted it, so the queue hands `m-42` out again. 2nd delivery: `m-42` → a conditional write asks "is m-42 done?" → yes → skip the charge, then delete the message. Without the check the customer is charged twice.
 
 > **Interactive animation:** `eventbridge-fanout` — rendered by the page script in the HTML version.
 
