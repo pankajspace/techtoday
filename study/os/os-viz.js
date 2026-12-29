@@ -2619,4 +2619,50 @@ VIZ["q-11-deleted-open-log"] = {
     },
 };
 
+/* ---- Case study: the log collector ---- */
+
+VIZ["case-log-backpressure"] = {
+    title: "Log collector: a slow disk, then a clean stop",
+    legend: [["lg-act", "working now"], ["lg-cmp", "holding data"], ["lg-out", "blocked"], ["lg-done", "finished"]],
+    build() {
+        const draw = (st) => {
+            let s = boxHTML(10, 40, 120, 48, "workers", st.w || "n-idle", st.ws || "3 processes");
+            s += boxHTML(190, 40, 120, 48, "pipe", st.p || "n-idle", st.ps || "empty");
+            s += boxHTML(370, 40, 120, 48, "queue", st.q || "n-idle", st.qs || "0 of 1000");
+            s += boxHTML(550, 40, 120, 48, "writer", st.wr || "n-idle", st.wrs || "waiting");
+            s += edgeHTML(132, 64, 188, 64, st.e1 || "e-idle");
+            s += edgeHTML(312, 64, 368, 64, st.e2 || "e-idle");
+            s += edgeHTML(492, 64, 548, 64, st.e3 || "e-idle");
+            s += boxHTML(550, 148, 120, 48, "disk", st.d || "n-idle", st.ds || "fsynced: 0");
+            s += edgeHTML(610, 90, 610, 146, st.e4 || "e-idle");
+            s += capHTML(280, 178, st.cap);
+            return svgHTML(680, 210, s);
+        };
+        return [
+            { stage: draw({ w: "n-act", e1: "e-act", p: "n-cmp", ps: "a few lines", cap: "normal: one write per line" }),
+              note: "Each worker sends one whole line with one <code>write</code>. The line is under <code>PIPE_BUF</code>, so it arrives unmixed." },
+            { stage: draw({ e2: "e-act", q: "n-cmp", qs: "100 of 1000", wr: "n-act", wrs: "batch of 100", cap: "the reader empties the pipe" }),
+              note: "The reader moves lines into the queue. The writer takes a batch of 100." },
+            { stage: draw({ q: "n-cmp", qs: "0 of 1000", wr: "n-act", wrs: "fsync", e4: "e-act", d: "n-act", ds: "fsynced: 100", cap: "one wait for 100 lines" }),
+              note: "The writer writes the batch and calls <code>fsync</code> once. Now these 100 lines survive a power cut." },
+            { stage: draw({ w: "n-act", e1: "e-act", e2: "e-act", q: "n-cmp", qs: "600 of 1000", wr: "n-out", wrs: "fsync is slow", d: "n-cmp", ds: "fsynced: 100", cap: "the disk slows down" }),
+              note: "The disk slows down. The writer waits in <code>fsync</code> while the queue keeps growing." },
+            { stage: draw({ w: "n-act", e1: "e-act", q: "n-out", qs: "1000 of 1000", p: "n-cmp", ps: "filling", wr: "n-out", wrs: "fsync is slow", ds: "fsynced: 100", cap: "queue full: the reader blocks" }),
+              note: "The queue reaches its limit. The reader blocks in <code>put</code>, so nothing empties the pipe." },
+            { stage: draw({ w: "n-out", ws: "blocked", p: "n-out", ps: "64 KB full", q: "n-out", qs: "1000 of 1000", wr: "n-out", wrs: "fsync is slow", ds: "fsynced: 100", cap: "back-pressure reaches the source" }),
+              note: "The pipe fills too, and the workers block in <code>write</code>. Memory use stays bounded." },
+            { stage: draw({ w: "n-act", e1: "e-act", p: "n-cmp", ps: "draining", e2: "e-act", q: "n-cmp", qs: "900 of 1000", wr: "n-act", wrs: "batch of 100", e4: "e-act", d: "n-act", ds: "fsynced: 200", cap: "the disk recovers" }),
+              note: "The disk recovers. Space appears in the queue, then in the pipe, and the workers continue." },
+            { stage: draw({ w: "n-cmp", ws: "told to stop", p: "n-cmp", ps: "last lines", q: "n-cmp", qs: "300 of 1000", wr: "n-act", wrs: "batch of 100", ds: "fsynced: 900", cap: "SIGTERM arrives" }),
+              note: "<code>SIGTERM</code> arrives. The collector tells the workers to stop and keeps reading." },
+            { stage: draw({ w: "n-done", ws: "exited", p: "n-done", ps: "end of file", e2: "e-act", q: "n-cmp", qs: "100 of 1000", wr: "n-act", wrs: "batch of 100", ds: "fsynced: 1100", cap: "all write ends are closed" }),
+              note: "The workers exit. The reader gets end of file, so no line is left in the pipe." },
+            { stage: draw({ w: "n-done", ws: "exited", p: "n-done", ps: "closed", qs: "0 of 1000", wr: "n-act", wrs: "last batch", e4: "e-act", d: "n-act", ds: "fsynced: 1200", cap: "empty the queue, sync, exit" }),
+              note: "The writer drains the queue and syncs the last batch. Only then does the collector exit." },
+            { stage: draw({ w: "n-done", ws: "exited", p: "n-done", ps: "closed", q: "n-done", qs: "0 of 1000", wr: "n-done", wrs: "exited", d: "n-done", ds: "fsynced: 1200", cap: "nothing left in memory" }),
+              note: "<b>Conclusion.</b> Limits turn a slow disk into waiting, not growth. A clean stop empties the pipe and queue and ends with <code>fsync</code>." },
+        ];
+    },
+};
+
 });

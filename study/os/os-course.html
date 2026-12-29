@@ -85,9 +85,11 @@
                     <li><a href="#43-protection-and-security">Protection &amp; Security</a></li>
                     <li><a href="#44-virtualisation-and-containers-internals">Virtualisation &amp; Containers Under the Hood</a></li>
                     <li><a href="#45-linux-performance-debugging">Performance Debugging on Linux</a></li>
-                    <li><a href="#46-cheat-sheet">Cheat Sheet</a></li>
-                    <li><a href="#47-pattern-recognition-playbook">Pattern-Recognition Playbook</a></li>
-                    <li><a href="#48-where-to-go-next">Where to Go Next</a></li>
+                    <li><a href="#46-case-study">Case Study: The Log Collector That Keeps Every Line</a></li>
+                    <li><a href="#47-how-to-approach">How to Approach Different Kinds of Operating System Problems</a></li>
+                    <li><a href="#48-mental-models">Mental Models &amp; Visualisation Guide</a></li>
+                    <li><a href="#49-tips-and-pitfalls">Tips, Heuristics &amp; Common Pitfalls</a></li>
+                    <li><a href="#50-cheat-sheet">Cheat Sheet, Templates &amp; Where to Go Next</a></li>
                 </ol>
             </details>
         </nav>
@@ -105,7 +107,7 @@
                 <div class="course-toolbar-info">
                     <a class="level-pill level-pill-basic" href="#basic">Basic &middot; 14 Topics</a>
                     <span class="dot">&bull;</span>
-                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 34 Topics</a>
+                    <a class="level-pill level-pill-advanced" href="#advanced">Advanced &middot; 36 Topics</a>
                     <span class="dot">&bull;</span>
                     <span>Mental Models, Interactive Animations &amp; Runnable Code</span>
                 </div>
@@ -1844,7 +1846,7 @@ cat /sys/fs/cgroup/memory.max
             <!-- ==== ADVANCED -->
             <div class="level-group level-advanced">
                 <div class="level-divider level-advanced" id="advanced">
-                    <div class="level-divider-badge">Level 2 &middot; Topics 15&ndash;48</div>
+                    <div class="level-divider-badge">Level 2 &middot; Topics 15&ndash;50</div>
                     <h2 class="level-divider-title">Advanced<a class="headerlink" href="#advanced" title="Permanent link">#</a></h2>
                     <p class="level-divider-desc">Everything under the hood: privilege traps, kernel architectures, context switches, MLFQ and CFS/EEVDF, lock internals, multi-level page tables, allocators, CPU cache coherence, signals, journalling file systems, io_uring, SSDs, security, containers and Linux performance debugging.</p>
                 </div>
@@ -6182,7 +6184,7 @@ sudo bpftrace -e &#x27;kprobe:vfs_read { @bytes = hist(arg2); }&#x27;
 <li><strong>Something is slow?</strong> Ask first whether the CPU is high or low. High means profile the code; low means find what it waits on.</li>
 <li><strong>Do not know where to look?</strong> Go through each resource and check utilisation, saturation and errors.</li>
 <li><strong>A CPU flame graph shows little for a slow request?</strong> Take an off-CPU profile instead.</li>
-<li><strong>Before you change anything:</strong> state a guess and pick the measurement that would disprove it. See <a href="#47-pattern-recognition-playbook">topic 47</a>, which maps symptoms to causes.</li>
+<li><strong>Before you change anything:</strong> state a guess and pick the measurement that would disprove it. See <a href="#47-how-to-approach">topic 47</a>, which maps symptoms to causes.</li>
 </ol>
 </div>
                     </div>
@@ -6217,120 +6219,313 @@ ss -tnp | grep &#x27;pid=812,fd=14&#x27;
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 46 -->
-            <section class="topic-section is-collapsed" id="sec-46-cheat-sheet" data-topic="46-cheat-sheet">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-cheat-sheet">
-                    <div class="topic-header-main">
-                        <span class="topic-badge">46</span>
-                        <h2 id="46-cheat-sheet" class="topic-title">Cheat Sheet<a class="headerlink" href="#46-cheat-sheet" title="Permanent link">#</a></h2>
-                    </div>
-                    <div class="topic-header-meta">
-                        <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                    </div>
-                </div>
-                <div class="topic-content" id="content-46-cheat-sheet">
-                    <div class="part-section is-collapsed" id="46-cheat-sheet-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-cheat-sheet-theory">
-                            <div class="part-header-left">
-                                <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#46-cheat-sheet-theory" title="Permanent link">#</a></h3>
-                            </div>
-                            <div class="part-header-right">
-                                <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
-                            </div>
-                        </div>
-                        <div class="part-body" id="body-46-cheat-sheet-theory">
-<h4 id="46-1-latency-numbers" class="theory-subheading">46.1 Latency numbers<a class="headerlink" href="#46-1-latency-numbers" title="Permanent link">#</a></h4>
+            <!-- ====== 46: Case Study: The Log Collector That Keeps Every Line ====== -->
+<section class="topic-section is-collapsed" id="sec-46-case-study" data-topic="46-case-study">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-46-case-study">
+<div class="topic-header-main"><span class="topic-badge">46</span><h2 id="46-case-study" class="topic-title">Case Study: The Log Collector That Keeps Every Line<a class="headerlink" href="#46-case-study" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-46-case-study">
+<div class="part-section is-collapsed" id="46-case-study-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-case-study-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#46-case-study-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-46-case-study-theory">
+<ul class="meta-strip">
+<li><b>Goal</b> <code class="big-o o-great">No mixed or torn lines</code></li>
+<li><b>Memory</b> <code class="big-o o-great">A bounded queue</code></li>
+<li><b>Durability</b> <code class="big-o o-good">One fsync per batch</code></li>
+<li><b>Loss Window</b> <code class="big-o o-ok">Lines not yet synced</code></li>
+</ul>
+<p>Several worker processes serve requests. Each one sends its log lines to one <strong>collector</strong> process, which writes them to a file. It looks like ten lines of code. It needs pipes, queues, <code>fsync</code> and signals to be right.</p>
+<h4 id="46-case-study-requirements" class="theory-subheading">Requirements<a class="headerlink" href="#46-case-study-requirements" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>L1 cache reference</strong> &mdash; <em>Time:</em> <code>1 ns</code>; <em>If L1 were 1 second:</em> 1 second</li>
-<li><strong>Branch mispredict</strong> &mdash; <em>Time:</em> <code>3 ns</code>; <em>If L1 were 1 second:</em> 3 seconds</li>
-<li><strong>L2 cache reference</strong> &mdash; <em>Time:</em> <code>4 ns</code>; <em>If L1 were 1 second:</em> 4 seconds</li>
-<li><strong>Mutex lock/unlock, uncontended</strong> &mdash; <em>Time:</em> <code>20 ns</code>; <em>If L1 were 1 second:</em> 20 seconds</li>
-<li><strong>Main memory reference</strong> &mdash; <em>Time:</em> <code>100 ns</code>; <em>If L1 were 1 second:</em> 1.5 minutes</li>
-<li><strong>Compress 1 KB with Snappy</strong> &mdash; <em>Time:</em> <code>2 µs</code>; <em>If L1 were 1 second:</em> 33 minutes</li>
-<li><strong>System call</strong> &mdash; <em>Time:</em> <code>0.1–1 µs</code>; <em>If L1 were 1 second:</em> 2–16 minutes</li>
-<li><strong>Context switch</strong> &mdash; <em>Time:</em> <code>1–5 µs</code>; <em>If L1 were 1 second:</em> ~1 hour</li>
-<li><strong>Send 1 KB over 1 Gbps</strong> &mdash; <em>Time:</em> <code>10 µs</code>; <em>If L1 were 1 second:</em> 3 hours</li>
-<li><strong>SSD random read</strong> &mdash; <em>Time:</em> <code>100 µs</code>; <em>If L1 were 1 second:</em> 1 day</li>
-<li><strong>Read 1 MB sequentially from SSD</strong> &mdash; <em>Time:</em> <code>250 µs</code>; <em>If L1 were 1 second:</em> 3 days</li>
-<li><strong>Round trip within a datacentre</strong> &mdash; <em>Time:</em> <code>500 µs</code>; <em>If L1 were 1 second:</em> 6 days</li>
-<li><strong>Disk seek</strong> &mdash; <em>Time:</em> <code>10 ms</code>; <em>If L1 were 1 second:</em> 4 months</li>
-<li><strong>Round trip California ↔ Netherlands</strong> &mdash; <em>Time:</em> <code>150 ms</code>; <em>If L1 were 1 second:</em> 5 years</li>
+<li>Lines from different workers never mix.</li>
+<li>The collector's memory stays bounded when the disk is slow.</li>
+<li>A line counted as saved survives a power cut.</li>
+<li>On <code>SIGTERM</code>, every line already sent is saved before the exit.</li>
 </ol>
-<h4 id="46-2-the-system-calls-worth-knowing-by-heart" class="theory-subheading">46.2 The system calls worth knowing by heart<a class="headerlink" href="#46-2-the-system-calls-worth-knowing-by-heart" title="Permanent link">#</a></h4>
+<div class="cs-diagram" data-cs-diagram="case-log-path"></div>
+<h4 id="46-case-study-step-1-one-pipe-one-write-per-line" class="theory-subheading">Step 1: One Pipe, One Write per Line<a class="headerlink" href="#46-case-study-step-1-one-pipe-one-write-per-line" title="Permanent link">#</a></h4>
+<p>All workers share one pipe (<a href="#10-ipc-basics">topic 10</a>). A write of at most <code>PIPE_BUF</code> bytes (4,096 on Linux) is <strong>atomic</strong>: no other write lands in the middle of it (<a href="#36-ipc-internals">topic 36</a>). So each worker builds the whole line first and sends it with one <code>write</code>.</p>
+<pre><code data-lang="python">
+import os
+
+r, w = os.pipe()
+for n in range(3):                                  # three workers
+    if os.fork() == 0:
+        os.close(r)
+        for i in range(2000):
+            line = f"worker={n} seq={i} {'x' * 100}\n".encode()
+            os.write(w, line)                       # one line, one write, under PIPE_BUF
+        os._exit(0)
+os.close(w)                                         # or end of file never comes
+
+with os.fdopen(r, "rb") as pipe:
+    lines = pipe.readlines()
+whole = [l for l in lines if l.startswith(b"worker=") and l.endswith(b"x" * 100 + b"\n")]
+print(len(lines), "lines,", len(whole), "whole")    # 6000 lines, 6000 whole
+for _ in range(3):
+    os.wait()
+</code></pre>
+<h4 id="46-case-study-step-2-a-bounded-queue-and-one-fsync-per-batch" class="theory-subheading">Step 2: A Bounded Queue and One fsync per Batch<a class="headerlink" href="#46-case-study-step-2-a-bounded-queue-and-one-fsync-per-batch" title="Permanent link">#</a></h4>
+<p>A reader thread empties the pipe into a queue. A writer thread takes lines from the queue. The queue has a limit (<a href="#26-semaphores-and-condvars">topic 26</a>). When the disk is slow, the queue fills and the reader blocks. Then the pipe fills and the workers block in <code>write</code>. This is <strong>back-pressure</strong>.</p>
+<p><code>write</code> only puts bytes in the page cache. <code>fsync</code> waits for the disk (<a href="#40-crash-consistency-and-journalling">topic 40</a>). One <code>fsync</code> per line is slow, so the writer syncs once per batch. In this test a loop plays the reader.</p>
+<pre><code data-lang="python">
+import os, queue, threading
+
+q = queue.Queue(maxsize=1000)                       # full queue: put() blocks
+fsyncs = saved = 0
+
+def writer(fd):
+    global fsyncs, saved
+    done = False
+    while not done:
+        batch = [q.get()]
+        while len(batch) &lt; 100 and batch[-1] is not None:
+            batch.append(q.get())
+        if batch[-1] is None:                       # end marker
+            done = True
+            batch.pop()
+        if batch:
+            data = memoryview(b"".join(batch))
+            while data:                             # write() may take only a part
+                data = data[os.write(fd, data):]
+            os.fsync(fd)                            # one wait for the whole batch
+            fsyncs += 1
+            saved += len(batch)
+
+fd = os.open("app.log", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+dirfd = os.open(".", os.O_RDONLY)
+os.fsync(dirfd)                                     # the new name must be durable too
+t = threading.Thread(target=writer, args=(fd,))
+t.start()
+for i in range(3000):
+    q.put(f"line {i}\n".encode())
+q.put(None)
+t.join()
+print(saved, "lines saved")                         # 3000 lines saved
+print(fsyncs, "fsync calls")                        # 30 fsync calls
+</code></pre>
+<p>A real collector also writes a batch after a short time limit. Otherwise a quiet night leaves 99 lines waiting.</p>
+<h4 id="46-case-study-step-3-stop-without-losing-lines" class="theory-subheading">Step 3: Stop Without Losing Lines<a class="headerlink" href="#46-case-study-step-3-stop-without-losing-lines" title="Permanent link">#</a></h4>
+<p>The handler only sets a flag (<a href="#37-signals">topic 37</a>). The collector then tells the workers to stop and <strong>keeps reading</strong>. End of file arrives when the last write end closes. That proves the pipe is empty.</p>
+<pre><code data-lang="python">
+import os, signal, time
+
+stop = False
+def on_term(signum, frame):
+    global stop
+    stop = True                                     # only set a flag
+
+signal.signal(signal.SIGTERM, on_term)              # workers inherit the handler
+r, w = os.pipe()
+pids = []
+for n in range(3):
+    pid = os.fork()
+    if pid == 0:
+        os.close(r)
+        sent = 0
+        while not stop:
+            os.write(w, f"{n} line {sent}\n".encode())
+            sent += 1
+        os.write(w, f"{n} done {sent}\n".encode())  # last line: how many I sent
+        os._exit(0)
+    pids.append(pid)
+os.close(w)
+
+signal.signal(signal.SIGALRM, lambda *a: os.kill(os.getpid(), signal.SIGTERM))
+signal.setitimer(signal.ITIMER_REAL, 0.2)           # plays the role of "docker stop"
+got, claimed, told = {}, {}, False
+with os.fdopen(r, "rb") as pipe:
+    for line in pipe:                               # ends when all workers have closed
+        n, kind, number = line.split()
+        if kind == b"line":
+            got[n] = got.get(n, 0) + 1
+        else:
+            claimed[n] = int(number)
+        if stop and not told:
+            told = True
+            for pid in pids:
+                os.kill(pid, signal.SIGTERM)        # stop the writers, keep reading
+for pid in pids:
+    os.waitpid(pid, 0)
+print("workers finished:", len(claimed))            # workers finished: 3
+print("every sent line received:", got == claimed)  # every sent line received: True
+</code></pre>
+<p>In a container, all of this must finish within the 10 seconds that <code>docker stop</code> allows.</p>
+<div class="viz" data-viz="case-log-backpressure"></div>
+<h4 id="46-case-study-when-something-fails-half-way" class="theory-subheading">When Something Fails Half-Way<a class="headerlink" href="#46-case-study-when-something-fails-half-way" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Processes</strong>: <code>fork</code>, <code>clone</code>, <code>execve</code>, <code>wait4</code>, <code>exit_group</code>, <code>getpid</code>, <code>kill</code></li>
-<li><strong>Files</strong>: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>, <code>lseek</code>, <code>stat</code>, <code>unlink</code>, <code>rename</code>, <code>fsync</code></li>
-<li><strong>Descriptors</strong>: <code>dup2</code>, <code>pipe</code>, <code>fcntl</code>, <code>splice</code>, <code>sendfile</code></li>
-<li><strong>Memory</strong>: <code>mmap</code>, <code>munmap</code>, <code>mprotect</code>, <code>brk</code>, <code>madvise</code>, <code>mlock</code></li>
-<li><strong>Sockets</strong>: <code>socket</code>, <code>bind</code>, <code>listen</code>, <code>accept4</code>, <code>connect</code>, <code>setsockopt</code></li>
-<li><strong>Waiting</strong>: <code>epoll_create1</code>, <code>epoll_ctl</code>, <code>epoll_wait</code>, <code>futex</code>, <code>io_uring_enter</code></li>
-<li><strong>Isolation</strong>: <code>unshare</code>, <code>setns</code>, <code>seccomp</code>, <code>prctl</code>, <code>capset</code></li>
+<li><strong>The collector is killed with <code>SIGKILL</code>.</strong> Lines in the pipe and the queue are lost. Lines already written are in the page cache, so they still reach the disk. A worker's next write gets <code>SIGPIPE</code> or the error <code>EPIPE</code>. A supervisor must restart the collector and its workers with a new pipe.</li>
+<li><strong>The power fails.</strong> Lines after the last successful <code>fsync</code> can be lost. The last line in the file may be half there. At start, cut it off.</li>
+<li><strong><code>fsync</code> returns an error.</strong> Do not retry and continue: the data may already be dropped. Stop and report it.</li>
 </ol>
-<h4 id="46-3-files-that-answer-questions" class="theory-subheading">46.3 Files that answer questions<a class="headerlink" href="#46-3-files-that-answer-questions" title="Permanent link">#</a></h4>
+<pre><code data-lang="python">
+import os
+
+def repair(path):
+    with open(path, "rb+") as f:
+        data = f.read()
+        keep = data.rfind(b"\n") + 1                # end of the last whole line
+        f.truncate(keep)
+        os.fsync(f.fileno())
+        return len(data) - keep
+
+with open("torn.log", "wb") as f:
+    f.write(b"line 1\nline 2\nlin")                 # power failed during line 3
+print(repair("torn.log"), "bytes cut")              # 3 bytes cut
+print(open("torn.log", "rb").read())                # b'line 1\nline 2\n'
+</code></pre>
+<h4 id="46-case-study-when-to-use-it-and-how-to-approach-problems-with" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#46-case-study-when-to-use-it-and-how-to-approach-problems-with" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong><code>/proc/PID/status</code></strong>: state, threads, VmRSS, VmSwap, seccomp mode</li>
-<li><strong><code>/proc/PID/maps</code>, <code>smaps_rollup</code></strong>: every mapping, and where the memory really went</li>
-<li><strong><code>/proc/PID/fd/</code></strong>: open descriptors — including deleted-but-open files</li>
-<li><strong><code>/proc/PID/stack</code>, <code>wchan</code></strong>: which kernel function a blocked task is sitting in</li>
-<li><strong><code>/proc/PID/limits</code>, <code>cgroup</code></strong>: rlimits, and which container it belongs to</li>
-<li><strong><code>/proc/pressure/{cpu,io,memory}</code></strong>: PSI — the single best saturation signal</li>
-<li><strong><code>/proc/meminfo</code>, <code>slabinfo</code>, <code>buddyinfo</code></strong>: where all the RAM is</li>
-<li><strong><code>/sys/fs/cgroup/*</code></strong>: the limits that actually apply to you</li>
-<li><strong><code>/sys/block/DEV/queue/*</code></strong>: rotational, scheduler, read-ahead, queue depth</li>
+<li><strong>Draw the path first.</strong> List every buffer between the sender and the disk. Each one can fill, and each one can lose data.</li>
+<li><strong>Put a limit on each buffer,</strong> and decide what happens at the limit: wait, or drop and count.</li>
+<li><strong>Say what "saved" means:</strong> written, or synced. Choose the batch size from that promise.</li>
+<li><strong>Test by killing it.</strong> Send <code>SIGTERM</code> and <code>SIGKILL</code> while it runs, then check the file.</li>
 </ol>
-<h4 id="46-4-which-tool-answers-which-question" class="theory-subheading">46.4 Which tool answers which question<a class="headerlink" href="#46-4-which-tool-answers-which-question" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>What is it doing right now?</strong> — <code>top -H</code> for threads, <code>strace -p PID</code> for system calls, <code>cat /proc/PID/stack</code> for a stuck task (needs root).</li>
-<li><strong>Where does the CPU time go?</strong> — <code>perf top</code>, <code>perf record -g</code>, then a flame graph.</li>
-<li><strong>Where does the waiting time go?</strong> — <code>strace -T</code>, <code>offcputime</code>, a thread dump.</li>
-<li><strong>Who is using the memory?</strong> — <code>free -h</code> for the machine, <code>smaps_rollup</code> for one process, <code>slabtop</code> for the kernel.</li>
-<li><strong>Who is using the disk?</strong> — <code>iostat -xz 1</code> for the device, <code>iotop -o</code> for the process, <code>biolatency</code> for the spread.</li>
-<li><strong>Who has this file or port open?</strong> — <code>lsof FILE</code>, <code>ss -tlnp</code>.</li>
-<li><strong>Was it killed, and why?</strong> — <code>dmesg -T</code>, <code>journalctl -k</code>, <code>memory.events</code>.</li>
-<li><strong>Is the container being throttled?</strong> — <code>cpu.stat</code>: compare <code>nr_throttled</code> with <code>nr_periods</code>.</li>
-</ol>
-<h4 id="46-5-words-that-are-easy-to-confuse" class="theory-subheading">46.5 Words that are easy to confuse<a class="headerlink" href="#46-5-words-that-are-easy-to-confuse" title="Permanent link">#</a></h4>
-<ol class="theory-ordered-list">
-<li><strong>Concurrency / parallelism</strong> — many tasks in progress / many tasks running at the same instant.</li>
-<li><strong>Mode switch / context switch</strong> — same process, higher privilege / a different process or thread.</li>
-<li><strong>Page / frame / block</strong> — a unit of virtual memory / a unit of physical memory / a unit of disk.</li>
-<li><strong>Minor / major fault</strong> — the data was already in RAM / it had to come from disk.</li>
-<li><strong>VSZ / RSS / PSS</strong> — promised / resident / resident with shared pages divided fairly.</li>
-<li><strong>Paging / swapping</strong> — moving single pages / historically, moving whole processes. Today people say both and mean pages.</li>
-<li><strong>Zombie / orphan</strong> — dead but not yet reaped / alive, but its parent is dead.</li>
-<li><strong>Mutex / binary semaphore</strong> — has an owner / has none.</li>
-<li><strong>Deadlock / livelock / starvation</strong> — nobody moves / everybody moves and nobody progresses / one never gets a turn.</li>
-<li><strong>Buffer / cache</strong> — smooths out a speed difference / keeps a copy in case it is needed again.</li>
-<li><strong><code>write</code> returned / <code>fsync</code> returned</strong> — it is in RAM / it is on the disk.</li>
-</ol>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <!-- ============================================================ 47 -->
-            <section class="topic-section is-collapsed" id="sec-47-pattern-recognition-playbook" data-topic="47-pattern-recognition-playbook">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-47-pattern-recognition-playbook">
+<div class="callout callout-key"><p>A line is safe only after <code>fsync</code>. Until then, know which buffer holds it and what kind of crash empties that buffer.</p></div>
+</div>
+</div>
+<div class="part-section is-collapsed" id="46-case-study-questions">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-case-study-questions">
+<div class="part-header-left"><span class="part-indicator ind-questions"></span><h3 class="part-heading">Questions<a class="headerlink" href="#46-case-study-questions" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-counter">2</span><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-46-case-study-questions">
+<div class="worked">
+<b>Q1</b>
+<p class="worked-q">Long stack traces from several workers come out mixed. Fix it</p>
+<p>Four workers log lines of 100,000 bytes, such as long stack traces, into one shared pipe. Some lines in the output contain pieces of two workers.</p>
+<h4 id="46-case-study-q1-one-shared-pipe" class="theory-subheading">1. One Shared Pipe <span class="sol-complexity">Lines can mix</span><a class="headerlink" href="#46-case-study-q1-one-shared-pipe" title="Permanent link">#</a></h4>
+<p>A write larger than <code>PIPE_BUF</code> is not atomic. The pipe holds only 64 KB, so the writer must wait part-way, and another writer can get in. Whether it happens depends on timing, but with lines this long it is very likely.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import os
+
+r, w = os.pipe()
+for letter in b"ABCD":
+    if os.fork() == 0:
+        os.close(r)
+        for _ in range(50):
+            os.write(w, bytes([letter]) * 100_000 + b"\n")   # far over PIPE_BUF
+        os._exit(0)
+os.close(w)
+with os.fdopen(r, "rb") as pipe:
+    mixed = sum(len(set(line.rstrip())) &gt; 1 for line in pipe)
+print("mixed lines found:", mixed &gt; 0)              # mixed lines found: True
+</code></pre></div>
+</div>
+<h4 id="46-case-study-q1-one-pipe-per-worker" class="theory-subheading">2. One Pipe per Worker <span class="sol-complexity">0 mixed</span><a class="headerlink" href="#46-case-study-q1-one-pipe-per-worker" title="Permanent link">#</a></h4>
+<p>With one writer per pipe, nothing can get in between. The collector waits on all pipes at once and keeps a separate buffer for each. It passes on only complete lines.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import os, selectors
+
+sel = selectors.DefaultSelector()
+for letter in b"ABCD":
+    r, w = os.pipe()                                # one pipe per worker
+    if os.fork() == 0:
+        os.close(r)
+        with os.fdopen(w, "wb") as out:             # retries until all bytes are written
+            for _ in range(50):
+                out.write(bytes([letter]) * 100_000 + b"\n")
+        os._exit(0)
+    os.close(w)
+    sel.register(r, selectors.EVENT_READ, bytearray())
+
+total = mixed = 0
+while sel.get_map():
+    for key, _ in sel.select():
+        chunk = os.read(key.fd, 65536)
+        if not chunk:                               # this worker is finished
+            sel.unregister(key.fd)
+            os.close(key.fd)
+            continue
+        key.data.extend(chunk)                      # one buffer per pipe
+        *whole, rest = key.data.split(b"\n")
+        key.data[:] = rest
+        total += len(whole)
+        mixed += sum(len(set(line)) &gt; 1 for line in whole)
+print(total, "lines,", mixed, "mixed")              # 200 lines, 0 mixed
+</code></pre></div>
+</div>
+</div>
+<div class="worked">
+<b>Q2</b>
+<p class="worked-q">After log rotation, new lines still go into the old file</p>
+<p>A tool renames <code>web.log</code> to <code>web.log.1</code>. The collector keeps writing, but no new <code>web.log</code> appears. Why, and what should change?</p>
+<h4 id="46-case-study-q2-rename-only" class="theory-subheading">1. Rename Only <span class="sol-complexity">Writes follow the inode</span><a class="headerlink" href="#46-case-study-q2-rename-only" title="Permanent link">#</a></h4>
+<p>The descriptor points at an open file entry, and that points at the inode, not at the name (<a href="#38-vfs-and-descriptors">topic 38</a>). A rename changes only the directory, so the writes go where they went before.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import os
+
+log = open("web.log", "w")
+log.write("before\n"); log.flush()
+os.rename("web.log", "web.log.1")                   # rotate: only the name moves
+log.write("after\n"); log.flush()
+print(os.path.exists("web.log"))                    # False
+print(open("web.log.1").read().split())             # ['before', 'after']
+</code></pre></div>
+</div>
+<h4 id="46-case-study-q2-reopen-on-sighup" class="theory-subheading">2. Reopen on SIGHUP <span class="sol-complexity">New file, no lost line</span><a class="headerlink" href="#46-case-study-q2-reopen-on-sighup" title="Permanent link">#</a></h4>
+<p>After the rename, the tool sends <code>SIGHUP</code>. The collector finishes the current line, syncs, closes and opens <code>web.log</code> again. Every line is in exactly one of the two files. The test truncates the file first, so each run starts empty.</p>
+<div class="code-tabs">
+<div class="tab-pane" data-lang="python"><pre><code data-lang="python">
+import os, signal
+
+reopen = False
+def on_hup(signum, frame):
+    global reopen
+    reopen = True
+
+signal.signal(signal.SIGHUP, on_hup)
+log = open("web.log", "a")
+log.truncate(0)
+for text in ["before", "after"]:
+    if reopen:                                      # between two lines, never inside one
+        os.fsync(log.fileno())
+        log.close()
+        log = open("web.log", "a")                  # a new inode under the old name
+        reopen = False
+    log.write(text + "\n"); log.flush()
+    if text == "before":
+        os.rename("web.log", "web.log.1")           # what the rotation tool does
+        os.kill(os.getpid(), signal.SIGHUP)         # then it sends the signal
+print(open("web.log.1").read().split())             # ['before']
+print(open("web.log").read().split())               # ['after']
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 47: How to Approach Different Kinds of Operating System Problems ====== -->
+<section class="topic-section is-collapsed" id="sec-47-how-to-approach" data-topic="47-how-to-approach">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-47-how-to-approach">
                     <div class="topic-header-main">
                         <span class="topic-badge">47</span>
-                        <h2 id="47-pattern-recognition-playbook" class="topic-title">Pattern-Recognition Playbook<a class="headerlink" href="#47-pattern-recognition-playbook" title="Permanent link">#</a></h2>
+                        <h2 id="47-how-to-approach" class="topic-title">How to Approach Different Kinds of Operating System Problems<a class="headerlink" href="#47-how-to-approach" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta">
                         <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                     </div>
                 </div>
-                <div class="topic-content" id="content-47-pattern-recognition-playbook">
-                    <div class="part-section is-collapsed" id="47-pattern-recognition-playbook-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-47-pattern-recognition-playbook-theory">
+                <div class="topic-content" id="content-47-how-to-approach">
+                    <div class="part-section is-collapsed" id="47-how-to-approach-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-47-how-to-approach-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#47-pattern-recognition-playbook-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#47-how-to-approach-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
                                 <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                             </div>
                         </div>
-                        <div class="part-body" id="body-47-pattern-recognition-playbook-theory">
+                        <div class="part-body" id="body-47-how-to-approach-theory">
 <p>Symptom on the left, the mechanism from this course on the right. Most production mysteries are on this list.</p>
 <ol class="theory-ordered-list">
 <li><strong>High latency, CPUs idle</strong> &mdash; <em>Almost certainly:</em> blocked on I/O, a lock, or a downstream call (<a href="#19-process-internals-fork-exec">topic 19</a>, <a href="#25-locks-internals">topic 25</a>); <em>Confirm with:</em> <code>ps</code> state, off-CPU profile, thread dump</li>
@@ -6407,29 +6602,204 @@ console.log(verdict);
                     </div>
                 </div>
             </section>
-            <!-- ============================================================ 48 -->
-            <section class="topic-section is-collapsed" id="sec-48-where-to-go-next" data-topic="48-where-to-go-next">
-                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-48-where-to-go-next">
+            <!-- ====== 48: Mental Models & Visualisation Guide ====== -->
+<section class="topic-section is-collapsed" id="sec-48-mental-models" data-topic="48-mental-models">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-48-mental-models">
+<div class="topic-header-main"><span class="topic-badge">48</span><h2 id="48-mental-models" class="topic-title">Mental Models &amp; Visualisation Guide<a class="headerlink" href="#48-mental-models" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-48-mental-models">
+<div class="part-section is-collapsed" id="48-mental-models-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-48-mental-models-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#48-mental-models-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-48-mental-models-theory">
+<p>Draw before you debug. Each class of operating system problem has one picture, and one sentence that must stay true in it. Find where the sentence becomes false, and you have found the bug.</p>
+<h4 id="48-mental-models-picture-1-the-line-between-you-and-the-kernel" class="theory-subheading">Picture 1: The Line Between You and the Kernel<a class="headerlink" href="#48-mental-models-picture-1-the-line-between-you-and-the-kernel" title="Permanent link">#</a></h4>
+<p>Draw a horizontal line, your program above it and the kernel below. Add one arrow down for each system call. <em>What stays true:</em> only a system call, a fault or an interrupt crosses the line. Many tiny arrows mean you should batch.</p>
+<h4 id="48-mental-models-picture-2-where-the-thread-is" class="theory-subheading">Picture 2: Where the Thread Is<a class="headerlink" href="#48-mental-models-picture-2-where-the-thread-is" title="Permanent link">#</a></h4>
+<p>Draw three boxes: ready, running, waiting. Put each slow thread in one box. <em>What stays true:</em> a thread is in one box at a time, and only a running thread uses a core. Slow with an idle CPU means the dot sits in waiting.</p>
+<h4 id="48-mental-models-picture-3-one-row-per-thread" class="theory-subheading">Picture 3: One Row per Thread<a class="headerlink" href="#48-mental-models-picture-3-one-row-per-thread" title="Permanent link">#</a></h4>
+<p>For a race, draw one row per thread and let time go to the right. Add a last row for what memory holds. <em>What stays true:</em> inside a lock, the steps of another thread that wants the same lock cannot appear.</p>
+<div class="cs-diagram" data-cs-diagram="mm-race-rows"></div>
+<h4 id="48-mental-models-picture-4-holds-and-wants" class="theory-subheading">Picture 4: Holds and Wants<a class="headerlink" href="#48-mental-models-picture-4-holds-and-wants" title="Permanent link">#</a></h4>
+<p>For a hang, draw threads as circles and locks as squares. Draw "holds" from lock to thread and "wants" from thread to lock. <em>What stays true:</em> without a cycle there is no deadlock. If each lock can have only one holder, a cycle means deadlock.</p>
+<h4 id="48-mental-models-picture-5-the-chain-of-queues" class="theory-subheading">Picture 5: The Chain of Queues<a class="headerlink" href="#48-mental-models-picture-5-the-chain-of-queues" title="Permanent link">#</a></h4>
+<p>For latency and load, draw every queue and its limit: run queue, pool, pipe, disk queue. <em>What stays true:</em> work cannot leave faster than the slowest stage serves it. The queue in front of that stage grows.</p>
+<h4 id="48-mental-models-picture-6-pages-on-the-left-frames-on-the-right" class="theory-subheading">Picture 6: Pages on the Left, Frames on the Right<a class="headerlink" href="#48-mental-models-picture-6-pages-on-the-left-frames-on-the-right" title="Permanent link">#</a></h4>
+<p>For memory, draw two columns and one arrow for each mapped page. Mark each arrow read-only or writable. <em>What stays true:</em> a page points to at most one frame, but many arrows may reach one frame.</p>
+<div class="cs-diagram" data-cs-diagram="mm-fork-arrows"></div>
+<h4 id="48-mental-models-picture-7-three-columns-for-files" class="theory-subheading">Picture 7: Three Columns for Files<a class="headerlink" href="#48-mental-models-picture-7-three-columns-for-files" title="Permanent link">#</a></h4>
+<p>Draw descriptors, open file entries and inodes. <em>What stays true:</em> the offset lives in the middle column. The file's data stays while a name or an open descriptor still reaches the inode.</p>
+<h4 id="48-mental-models-picture-8-the-writes-with-a-cut-after-each" class="theory-subheading">Picture 8: The Writes, With a Cut After Each<a class="headerlink" href="#48-mental-models-picture-8-the-writes-with-a-cut-after-each" title="Permanent link">#</a></h4>
+<p>For crash safety, list the writes in order and draw a cut after each one. <em>What stays true:</em> every cut must leave a state you can recover from. Where no <code>fsync</code> separates two writes, also try them in the other order.</p>
+<h4 id="48-mental-models-how-a-new-condition-changes-the-picture" class="theory-subheading">How a New Condition Changes the Picture<a class="headerlink" href="#48-mental-models-how-a-new-condition-changes-the-picture" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One core becomes many:</strong> rows in the timeline now run at the same instant, and each core has its own cache.</li>
+<li><strong>Threads become processes:</strong> the shared memory row disappears. Add a pipe, a socket or a shared mapping.</li>
+<li><strong>"Fast" becomes "must survive a crash":</strong> every write needs a cut line and an <code>fsync</code>.</li>
+<li><strong>The machine becomes a container:</strong> write the CPU and memory limits next to the queues. They are smaller than the host's.</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 49: Tips, Heuristics & Common Pitfalls ====== -->
+<section class="topic-section is-collapsed" id="sec-49-tips-and-pitfalls" data-topic="49-tips-and-pitfalls">
+<div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-49-tips-and-pitfalls">
+<div class="topic-header-main"><span class="topic-badge">49</span><h2 id="49-tips-and-pitfalls" class="topic-title">Tips, Heuristics &amp; Common Pitfalls<a class="headerlink" href="#49-tips-and-pitfalls" title="Permanent link">#</a></h2></div>
+<div class="topic-header-meta"><span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="topic-content" id="content-49-tips-and-pitfalls">
+<div class="part-section is-collapsed" id="49-tips-and-pitfalls-theory">
+<div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-49-tips-and-pitfalls-theory">
+<div class="part-header-left"><span class="part-indicator ind-theory"></span><h3 class="part-heading">Theory<a class="headerlink" href="#49-tips-and-pitfalls-theory" title="Permanent link">#</a></h3></div>
+<div class="part-header-right"><span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span></div>
+</div>
+<div class="part-body" id="body-49-tips-and-pitfalls-theory">
+<p>These are short rules. Follow the topic links in the course when you need the reason.</p>
+<h4 id="49-tips-and-pitfalls-rules-of-thumb-with-numbers" class="theory-subheading">Rules of Thumb with Numbers<a class="headerlink" href="#49-tips-and-pitfalls-rules-of-thumb-with-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>A system call costs about 0.1 to 1 µs, against about 1 ns for a function call. Batch small writes.</li>
+<li>A context switch costs about 1 to 5 µs directly, and often more in cold caches.</li>
+<li>RAM takes about 100 ns and an SSD read about 100 µs, which is 1,000 times longer. A disk seek is about 10 ms.</li>
+<li>CPU-bound work: about one thread per core.</li>
+<li>Blocking I/O: about cores × (1 + wait time / compute time) threads.</li>
+<li>A page is 4 KB and a cache line is 64 bytes. Keep hot data close together, and keep counters of different threads apart.</li>
+<li>A pipe holds 64 KB by default. Writes up to 4,096 bytes are atomic.</li>
+</ol>
+<h4 id="49-tips-and-pitfalls-classic-mistakes-and-their-repair" class="theory-subheading">Classic Mistakes and Their Repair<a class="headerlink" href="#49-tips-and-pitfalls-classic-mistakes-and-their-repair" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>counter += 1</code> from several threads:</strong> use a lock or an atomic.</li>
+<li><strong><code>if</code> around a condition variable wait:</strong> use <code>while</code>.</li>
+<li><strong>Two locks taken in different orders:</strong> fix one global order.</li>
+<li><strong>Holding a lock during network or disk I/O:</strong> copy the data, unlock, then do the I/O.</li>
+<li><strong>An unbounded queue:</strong> set a limit and decide what happens when it is full.</li>
+<li><strong>Unused pipe ends left open:</strong> close them after <code>fork</code>, or end of file never arrives.</li>
+<li><strong>Writing a large request without reading the reply:</strong> drain while you write.</li>
+<li><strong>Trusting one <code>write</code> to take everything:</strong> check the count and loop.</li>
+<li><strong>"<code>write</code> returned, so it is saved":</strong> call <code>fsync</code>.</li>
+<li><strong>A new or renamed file without a directory <code>fsync</code>:</strong> sync the directory too.</li>
+<li><strong><code>printf</code> or <code>malloc</code> in a signal handler:</strong> set a flag and return.</li>
+<li><strong>One <code>waitpid</code> per <code>SIGCHLD</code>:</strong> reap in a loop until no child is left to collect.</li>
+<li><strong>A server as PID 1 that ignores <code>SIGTERM</code>:</strong> add a handler, or run it under a small init process.</li>
+<li><strong>Thread pool sized from the host's cores in a container:</strong> size it from the CPU quota.</li>
+</ol>
+<h4 id="49-tips-and-pitfalls-debugging-shortcuts" class="theory-subheading">Debugging Shortcuts<a class="headerlink" href="#49-tips-and-pitfalls-debugging-shortcuts" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Slow:</strong> first ask whether the CPU is busy or waiting.</li>
+<li><strong>Waiting:</strong> <code>strace -T -f -p PID</code> shows how long each system call takes.</li>
+<li><strong>Hung:</strong> take a thread dump and look for a cycle of locks.</li>
+<li><strong>Disk full but no big file:</strong> <code>lsof +L1</code> lists deleted files that are still open.</li>
+<li><strong>Exit code 137:</strong> the process got <code>SIGKILL</code>. Check <code>dmesg -T</code> and <code>memory.events</code> for an out-of-memory kill.</li>
+<li><strong>Freezing with a busy disk:</strong> <code>vmstat 1</code>, and watch <code>si</code> and <code>so</code>.</li>
+<li><strong>Container slow at low CPU use:</strong> compare <code>nr_throttled</code> with <code>nr_periods</code> in <code>cpu.stat</code>.</li>
+</ol>
+<h4 id="49-tips-and-pitfalls-edge-cases-to-test-every-time" class="theory-subheading">Edge Cases to Test Every Time<a class="headerlink" href="#49-tips-and-pitfalls-edge-cases-to-test-every-time" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li>The signal arrives in the middle of a write or a read.</li>
+<li>The other end of the pipe or socket closes early.</li>
+<li>The disk is full, or <code>fsync</code> fails.</li>
+<li>A read or write moves fewer bytes than you asked for.</li>
+<li>The queue is empty, full, and has one place left.</li>
+<li>The process is killed with <code>SIGKILL</code> between any two writes.</li>
+<li>The system runs out of file descriptors.</li>
+<li>The same code runs with one core and with many.</li>
+</ol>
+<div class="callout callout-tip"><p>Before you change anything, write down what you expect the next measurement to show.</p></div>
+</div>
+</div>
+</div>
+</section>
+            <!-- ====== 50: Cheat Sheet, Templates & Where to Go Next ====== -->
+<section class="topic-section is-collapsed" id="sec-50-cheat-sheet" data-topic="50-cheat-sheet">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false" aria-controls="content-50-cheat-sheet">
                     <div class="topic-header-main">
-                        <span class="topic-badge">48</span>
-                        <h2 id="48-where-to-go-next" class="topic-title">Where to Go Next<a class="headerlink" href="#48-where-to-go-next" title="Permanent link">#</a></h2>
+                        <span class="topic-badge">50</span>
+                        <h2 id="50-cheat-sheet" class="topic-title">Cheat Sheet, Templates &amp; Where to Go Next<a class="headerlink" href="#50-cheat-sheet" title="Permanent link">#</a></h2>
                     </div>
                     <div class="topic-header-meta">
                         <span class="topic-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                     </div>
                 </div>
-                <div class="topic-content" id="content-48-where-to-go-next">
-                    <div class="part-section is-collapsed" id="48-where-to-go-next-theory">
-                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-48-where-to-go-next-theory">
+                <div class="topic-content" id="content-50-cheat-sheet">
+                    <div class="part-section is-collapsed" id="50-cheat-sheet-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-50-cheat-sheet-theory">
                             <div class="part-header-left">
                                 <span class="part-indicator ind-theory"></span>
-                                <h3 class="part-heading">Theory<a class="headerlink" href="#48-where-to-go-next-theory" title="Permanent link">#</a></h3>
+                                <h3 class="part-heading">Theory<a class="headerlink" href="#50-cheat-sheet-theory" title="Permanent link">#</a></h3>
                             </div>
                             <div class="part-header-right">
                                 <span class="part-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
                             </div>
                         </div>
-                        <div class="part-body" id="body-48-where-to-go-next-theory">
+                        <div class="part-body" id="body-50-cheat-sheet-theory">
+<h4 id="46-1-latency-numbers" class="theory-subheading">46.1 Latency numbers<a class="headerlink" href="#46-1-latency-numbers" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>L1 cache reference</strong> &mdash; <em>Time:</em> <code>1 ns</code>; <em>If L1 were 1 second:</em> 1 second</li>
+<li><strong>Branch mispredict</strong> &mdash; <em>Time:</em> <code>3 ns</code>; <em>If L1 were 1 second:</em> 3 seconds</li>
+<li><strong>L2 cache reference</strong> &mdash; <em>Time:</em> <code>4 ns</code>; <em>If L1 were 1 second:</em> 4 seconds</li>
+<li><strong>Mutex lock/unlock, uncontended</strong> &mdash; <em>Time:</em> <code>20 ns</code>; <em>If L1 were 1 second:</em> 20 seconds</li>
+<li><strong>Main memory reference</strong> &mdash; <em>Time:</em> <code>100 ns</code>; <em>If L1 were 1 second:</em> 1.5 minutes</li>
+<li><strong>Compress 1 KB with Snappy</strong> &mdash; <em>Time:</em> <code>2 µs</code>; <em>If L1 were 1 second:</em> 33 minutes</li>
+<li><strong>System call</strong> &mdash; <em>Time:</em> <code>0.1–1 µs</code>; <em>If L1 were 1 second:</em> 2–16 minutes</li>
+<li><strong>Context switch</strong> &mdash; <em>Time:</em> <code>1–5 µs</code>; <em>If L1 were 1 second:</em> ~1 hour</li>
+<li><strong>Send 1 KB over 1 Gbps</strong> &mdash; <em>Time:</em> <code>10 µs</code>; <em>If L1 were 1 second:</em> 3 hours</li>
+<li><strong>SSD random read</strong> &mdash; <em>Time:</em> <code>100 µs</code>; <em>If L1 were 1 second:</em> 1 day</li>
+<li><strong>Read 1 MB sequentially from SSD</strong> &mdash; <em>Time:</em> <code>250 µs</code>; <em>If L1 were 1 second:</em> 3 days</li>
+<li><strong>Round trip within a datacentre</strong> &mdash; <em>Time:</em> <code>500 µs</code>; <em>If L1 were 1 second:</em> 6 days</li>
+<li><strong>Disk seek</strong> &mdash; <em>Time:</em> <code>10 ms</code>; <em>If L1 were 1 second:</em> 4 months</li>
+<li><strong>Round trip California ↔ Netherlands</strong> &mdash; <em>Time:</em> <code>150 ms</code>; <em>If L1 were 1 second:</em> 5 years</li>
+</ol>
+<h4 id="46-2-the-system-calls-worth-knowing-by-heart" class="theory-subheading">46.2 The system calls worth knowing by heart<a class="headerlink" href="#46-2-the-system-calls-worth-knowing-by-heart" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Processes</strong>: <code>fork</code>, <code>clone</code>, <code>execve</code>, <code>wait4</code>, <code>exit_group</code>, <code>getpid</code>, <code>kill</code></li>
+<li><strong>Files</strong>: <code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>, <code>lseek</code>, <code>stat</code>, <code>unlink</code>, <code>rename</code>, <code>fsync</code></li>
+<li><strong>Descriptors</strong>: <code>dup2</code>, <code>pipe</code>, <code>fcntl</code>, <code>splice</code>, <code>sendfile</code></li>
+<li><strong>Memory</strong>: <code>mmap</code>, <code>munmap</code>, <code>mprotect</code>, <code>brk</code>, <code>madvise</code>, <code>mlock</code></li>
+<li><strong>Sockets</strong>: <code>socket</code>, <code>bind</code>, <code>listen</code>, <code>accept4</code>, <code>connect</code>, <code>setsockopt</code></li>
+<li><strong>Waiting</strong>: <code>epoll_create1</code>, <code>epoll_ctl</code>, <code>epoll_wait</code>, <code>futex</code>, <code>io_uring_enter</code></li>
+<li><strong>Isolation</strong>: <code>unshare</code>, <code>setns</code>, <code>seccomp</code>, <code>prctl</code>, <code>capset</code></li>
+</ol>
+<h4 id="46-3-files-that-answer-questions" class="theory-subheading">46.3 Files that answer questions<a class="headerlink" href="#46-3-files-that-answer-questions" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>/proc/PID/status</code></strong>: state, threads, VmRSS, VmSwap, seccomp mode</li>
+<li><strong><code>/proc/PID/maps</code>, <code>smaps_rollup</code></strong>: every mapping, and where the memory really went</li>
+<li><strong><code>/proc/PID/fd/</code></strong>: open descriptors — including deleted-but-open files</li>
+<li><strong><code>/proc/PID/stack</code>, <code>wchan</code></strong>: which kernel function a blocked task is sitting in</li>
+<li><strong><code>/proc/PID/limits</code>, <code>cgroup</code></strong>: rlimits, and which container it belongs to</li>
+<li><strong><code>/proc/pressure/{cpu,io,memory}</code></strong>: PSI — the single best saturation signal</li>
+<li><strong><code>/proc/meminfo</code>, <code>slabinfo</code>, <code>buddyinfo</code></strong>: where all the RAM is</li>
+<li><strong><code>/sys/fs/cgroup/*</code></strong>: the limits that actually apply to you</li>
+<li><strong><code>/sys/block/DEV/queue/*</code></strong>: rotational, scheduler, read-ahead, queue depth</li>
+</ol>
+<h4 id="46-4-which-tool-answers-which-question" class="theory-subheading">46.4 Which tool answers which question<a class="headerlink" href="#46-4-which-tool-answers-which-question" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>What is it doing right now?</strong> — <code>top -H</code> for threads, <code>strace -p PID</code> for system calls, <code>cat /proc/PID/stack</code> for a stuck task (needs root).</li>
+<li><strong>Where does the CPU time go?</strong> — <code>perf top</code>, <code>perf record -g</code>, then a flame graph.</li>
+<li><strong>Where does the waiting time go?</strong> — <code>strace -T</code>, <code>offcputime</code>, a thread dump.</li>
+<li><strong>Who is using the memory?</strong> — <code>free -h</code> for the machine, <code>smaps_rollup</code> for one process, <code>slabtop</code> for the kernel.</li>
+<li><strong>Who is using the disk?</strong> — <code>iostat -xz 1</code> for the device, <code>iotop -o</code> for the process, <code>biolatency</code> for the spread.</li>
+<li><strong>Who has this file or port open?</strong> — <code>lsof FILE</code>, <code>ss -tlnp</code>.</li>
+<li><strong>Was it killed, and why?</strong> — <code>dmesg -T</code>, <code>journalctl -k</code>, <code>memory.events</code>.</li>
+<li><strong>Is the container being throttled?</strong> — <code>cpu.stat</code>: compare <code>nr_throttled</code> with <code>nr_periods</code>.</li>
+</ol>
+<h4 id="46-5-words-that-are-easy-to-confuse" class="theory-subheading">46.5 Words that are easy to confuse<a class="headerlink" href="#46-5-words-that-are-easy-to-confuse" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Concurrency / parallelism</strong> — many tasks in progress / many tasks running at the same instant.</li>
+<li><strong>Mode switch / context switch</strong> — same process, higher privilege / a different process or thread.</li>
+<li><strong>Page / frame / block</strong> — a unit of virtual memory / a unit of physical memory / a unit of disk.</li>
+<li><strong>Minor / major fault</strong> — the data was already in RAM / it had to come from disk.</li>
+<li><strong>VSZ / RSS / PSS</strong> — promised / resident / resident with shared pages divided fairly.</li>
+<li><strong>Paging / swapping</strong> — moving single pages / historically, moving whole processes. Today people say both and mean pages.</li>
+<li><strong>Zombie / orphan</strong> — dead but not yet reaped / alive, but its parent is dead.</li>
+<li><strong>Mutex / binary semaphore</strong> — has an owner / has none.</li>
+<li><strong>Deadlock / livelock / starvation</strong> — nobody moves / everybody moves and nobody progresses / one never gets a turn.</li>
+<li><strong>Buffer / cache</strong> — smooths out a speed difference / keeps a copy in case it is needed again.</li>
+<li><strong><code>write</code> returned / <code>fsync</code> returned</strong> — it is in RAM / it is on the disk.</li>
+</ol>
+                        <h4 id="50-cheat-sheet-where-to-go-next" class="theory-subheading">Where to Go Next<a class="headerlink" href="#50-cheat-sheet-where-to-go-next" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li>📚 Browse the <a href="os-courses.html">Operating Systems catalog</a> or jump back to <a href="#basic">Basic</a> for a quick refresher.</li>
 </ol>
@@ -6461,7 +6831,7 @@ console.log(verdict);
 </ol>
 <div class="callout callout-key"><p>If you remember one thing from these forty-eight sections: <strong>the operating system is not magic, it is a set of trades somebody made on your behalf.</strong> Learn what each one bought and what it cost, and the machine stops being mysterious — it becomes a system you can reason about, and occasionally out-argue.</p></div>
 <blockquote><p><em>&quot;Those who do not understand Unix are condemned to reinvent it, poorly.&quot;</em> — Henry Spencer</p></blockquote>
-                        </div>
+</div>
                     </div>
                 </div>
             </section>

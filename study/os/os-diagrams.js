@@ -946,6 +946,37 @@
                     card2(x + 14, 104, 188, 52, "you get", buy, "g") + card2(x + 14, 168, 188, 52, "you pay", bill, "r");
             }).join(""),
         "Meet a new mechanism: ask which move it is, then ask what it costs", "a"),
+
+        /* ---- Case study and mental models ---- */
+        "case-log-path": diagram("A Slow Disk Slows the Writers Instead of Filling Memory", 292, () =>
+            [["workers", "3 processes", "b"], ["pipe", "64 KB", "p"], ["queue", "1,000 lines", "p"], ["writer", "batch of 100", "a"], ["disk", "after fsync", "g"]].map(([l, sub, k], i) => {
+                const x = 20 + i * 144;
+                return card2(x, 66, 104, 54, l, sub, k) + (i < 4 ? arr(x + 104, 93, x + 140, 93, "a") : "");
+            }).join("") +
+            mid(144, 56, "write()") + mid(288, 56, "reader") + mid(432, 56, "take") + mid(576, 56, "write + fsync") +
+            arr(640, 160, 84, 160, "r", "5 4") + mid(360, 152, "disk slow: queue fills, then the pipe, then write() blocks", "r") +
+            seg(164, 186, 556, 186, "r") + mid(360, 204, "SIGKILL of the collector loses what is in here", "r") +
+            seg(20, 222, 700, 222, "a") + mid(360, 238, "power cut: everything not yet synced can be lost", "a"),
+        "Every buffer has a limit, so a slow stage makes the one before it wait", "a"),
+
+        "mm-race-rows": diagram("The Update Is Lost in the Gap Between Load and Store", 276, () =>
+            mid(70, 34, "time ->") + [1, 2, 3, 4].map((n, i) => mid(196 + i * 136, 34, `step ${n}`)).join("") +
+            note(30, 74, "thread A", "b") + note(30, 122, "thread B", "p") + note(30, 184, "memory", "w") +
+            card(136, 52, 120, 36, "load 5", "b") + card(408, 52, 120, 36, "store 6", "b") +
+            card(272, 100, 120, 36, "load 5", "p") + card(544, 100, 120, 36, "store 6", "r") +
+            cells(["5", "5", "6", "6"], 136, 162, 136, { k: "s", hl: { 2: "a", 3: "r" } }) +
+            mid(604, 214, "should be 7", "r"),
+        "Two increments, one result: make load, add and store one locked step", "r"),
+
+        "mm-fork-arrows": diagram("After fork, Two Arrows Meet at One Frame Until a Write", 290, () =>
+            panel(20, 14, 335, 218, "after fork()", "b") + panel(365, 14, 335, 218, "child writes to page 4", "a") +
+            card2(36, 62, 120, 48, "parent", "page 4", "b") + card2(36, 154, 120, 48, "child", "page 4", "p") +
+            card2(220, 108, 118, 48, "frame 9", "data: A", "g") +
+            arr(156, 86, 216, 122, "b") + arr(156, 178, 216, 142, "p") + mid(196, 82, "read-only") + mid(196, 188, "read-only") +
+            card2(381, 62, 120, 48, "parent", "page 4", "b") + card2(381, 154, 120, 48, "child", "page 4", "p") +
+            card2(565, 62, 118, 48, "frame 9", "data: A", "g") + card2(565, 154, 118, 48, "frame 23", "data: B", "a") +
+            arr(501, 86, 561, 86, "b") + arr(501, 178, 561, 178, "a") + mid(533, 170, "writable", "a") + mid(624, 136, "copied, then changed"),
+        "fork copies the arrows, not the frames: a frame is copied only on the first write", "g"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

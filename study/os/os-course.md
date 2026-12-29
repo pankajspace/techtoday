@@ -73,10 +73,11 @@ An operating system is the program that lies to every other program — and the 
 43. [Protection & Security](#43-protection-and-security)
 44. [Virtualisation & Containers Under the Hood](#44-virtualisation-and-containers-internals)
 45. [Performance Debugging on Linux](#45-linux-performance-debugging)
-46. [Cheat Sheet](#46-cheat-sheet)
-47. [Pattern-Recognition Playbook](#47-pattern-recognition-playbook)
-48. [Where to Go Next](#48-where-to-go-next)
-
+46. [Case Study: The Log Collector That Keeps Every Line](#46-case-study)
+47. [How to Approach Different Kinds of Operating System Problems](#47-how-to-approach)
+48. [Mental Models & Visualisation Guide](#48-mental-models)
+49. [Tips, Heuristics & Common Pitfalls](#49-tips-and-pitfalls)
+50. [Cheat Sheet, Templates & Where to Go Next](#50-cheat-sheet)
 ---
 
 <a id="basic"></a>
@@ -5341,7 +5342,7 @@ Everything above becomes useful the moment you can measure it. The method matter
 1. **Something is slow?** Ask first whether the CPU is high or low. High means profile the code; low means find what it waits on.
 2. **Do not know where to look?** Go through each resource and check utilisation, saturation and errors.
 3. **A CPU flame graph shows little for a slow request?** Take an off-CPU profile instead.
-4. **Before you change anything:** state a guess and pick the measurement that would disprove it. See [topic 47](#47-pattern-recognition-playbook), which maps symptoms to causes.
+4. **Before you change anything:** state a guess and pick the measurement that would disprove it. See [topic 47](#47-how-to-approach), which maps symptoms to causes.
 
 <a id="45-1-the-use-method"></a>
 
@@ -5436,89 +5437,296 @@ strace -f -T -p <pid> -e trace=network,futex,read 2>&1 | awk -F'<' '$NF+0 > 0.1'
 ss -tnp | grep 'pid=812,fd=14'
 ```
 
-<a id="46-cheat-sheet"></a>
+<a id="46-case-study"></a>
 
-## 46. Cheat Sheet
+## 46. Case Study: The Log Collector That Keeps Every Line
 
 ### Theory
 
-<a id="46-1-latency-numbers"></a>
+- **Goal** `No mixed or torn lines` <!-- great -->
+- **Memory** `A bounded queue` <!-- great -->
+- **Durability** `One fsync per batch` <!-- good -->
+- **Loss Window** `Lines not yet synced` <!-- ok -->
 
-#### 46.1 Latency numbers
+Several worker processes serve requests. Each one sends its log lines to one **collector** process, which writes them to a file. It looks like ten lines of code. It needs pipes, queues, `fsync` and signals to be right.
 
-1. **L1 cache reference** — *Time:* `1 ns`; *If L1 were 1 second:* 1 second
-2. **Branch mispredict** — *Time:* `3 ns`; *If L1 were 1 second:* 3 seconds
-3. **L2 cache reference** — *Time:* `4 ns`; *If L1 were 1 second:* 4 seconds
-4. **Mutex lock/unlock, uncontended** — *Time:* `20 ns`; *If L1 were 1 second:* 20 seconds
-5. **Main memory reference** — *Time:* `100 ns`; *If L1 were 1 second:* 1.5 minutes
-6. **Compress 1 KB with Snappy** — *Time:* `2 µs`; *If L1 were 1 second:* 33 minutes
-7. **System call** — *Time:* `0.1–1 µs`; *If L1 were 1 second:* 2–16 minutes
-8. **Context switch** — *Time:* `1–5 µs`; *If L1 were 1 second:* ~1 hour
-9. **Send 1 KB over 1 Gbps** — *Time:* `10 µs`; *If L1 were 1 second:* 3 hours
-10. **SSD random read** — *Time:* `100 µs`; *If L1 were 1 second:* 1 day
-11. **Read 1 MB sequentially from SSD** — *Time:* `250 µs`; *If L1 were 1 second:* 3 days
-12. **Round trip within a datacentre** — *Time:* `500 µs`; *If L1 were 1 second:* 6 days
-13. **Disk seek** — *Time:* `10 ms`; *If L1 were 1 second:* 4 months
-14. **Round trip California ↔ Netherlands** — *Time:* `150 ms`; *If L1 were 1 second:* 5 years
+#### Requirements
 
-<a id="46-2-the-system-calls-worth-knowing-by-heart"></a>
+1. Lines from different workers never mix.
+2. The collector's memory stays bounded when the disk is slow.
+3. A line counted as saved survives a power cut.
+4. On `SIGTERM`, every line already sent is saved before the exit.
 
-#### 46.2 The system calls worth knowing by heart
+> **Diagram:** `case-log-path` — A Slow Disk Slows the Writers Instead of Filling Memory. Workers → pipe (64 KB) → reader → queue (1,000 lines) → writer → `fsync` to disk; when one stage is full, the stage before it waits.
 
-1. **Processes**: `fork`, `clone`, `execve`, `wait4`, `exit_group`, `getpid`, `kill`
-2. **Files**: `open`, `read`, `write`, `close`, `lseek`, `stat`, `unlink`, `rename`, `fsync`
-3. **Descriptors**: `dup2`, `pipe`, `fcntl`, `splice`, `sendfile`
-4. **Memory**: `mmap`, `munmap`, `mprotect`, `brk`, `madvise`, `mlock`
-5. **Sockets**: `socket`, `bind`, `listen`, `accept4`, `connect`, `setsockopt`
-6. **Waiting**: `epoll_create1`, `epoll_ctl`, `epoll_wait`, `futex`, `io_uring_enter`
-7. **Isolation**: `unshare`, `setns`, `seccomp`, `prctl`, `capset`
+#### Step 1: One Pipe, One Write per Line
 
-<a id="46-3-files-that-answer-questions"></a>
+All workers share one pipe ([topic 10](#10-ipc-basics)). A write of at most `PIPE_BUF` bytes (4,096 on Linux) is **atomic**: no other write lands in the middle of it ([topic 36](#36-ipc-internals)). So each worker builds the whole line first and sends it with one `write`.
 
-#### 46.3 Files that answer questions
+```python
+import os
 
-1. **`/proc/PID/status`**: state, threads, VmRSS, VmSwap, seccomp mode
-2. **`/proc/PID/maps`, `smaps_rollup`**: every mapping, and where the memory really went
-3. **`/proc/PID/fd/`**: open descriptors — including deleted-but-open files
-4. **`/proc/PID/stack`, `wchan`**: which kernel function a blocked task is sitting in
-5. **`/proc/PID/limits`, `cgroup`**: rlimits, and which container it belongs to
-6. **`/proc/pressure/{cpu,io,memory}`**: PSI — the single best saturation signal
-7. **`/proc/meminfo`, `slabinfo`, `buddyinfo`**: where all the RAM is
-8. **`/sys/fs/cgroup/*`**: the limits that actually apply to you
-9. **`/sys/block/DEV/queue/*`**: rotational, scheduler, read-ahead, queue depth
+r, w = os.pipe()
+for n in range(3):                                  # three workers
+    if os.fork() == 0:
+        os.close(r)
+        for i in range(2000):
+            line = f"worker={n} seq={i} {'x' * 100}\n".encode()
+            os.write(w, line)                       # one line, one write, under PIPE_BUF
+        os._exit(0)
+os.close(w)                                         # or end of file never comes
 
-<a id="46-4-which-tool-answers-which-question"></a>
+with os.fdopen(r, "rb") as pipe:
+    lines = pipe.readlines()
+whole = [l for l in lines if l.startswith(b"worker=") and l.endswith(b"x" * 100 + b"\n")]
+print(len(lines), "lines,", len(whole), "whole")    # 6000 lines, 6000 whole
+for _ in range(3):
+    os.wait()
+```
 
-#### 46.4 Which tool answers which question
+#### Step 2: A Bounded Queue and One fsync per Batch
 
-1. **What is it doing right now?** — `top -H` for threads, `strace -p PID` for system calls, `cat /proc/PID/stack` for a stuck task (needs root).
-2. **Where does the CPU time go?** — `perf top`, `perf record -g`, then a flame graph.
-3. **Where does the waiting time go?** — `strace -T`, `offcputime`, a thread dump.
-4. **Who is using the memory?** — `free -h` for the machine, `smaps_rollup` for one process, `slabtop` for the kernel.
-5. **Who is using the disk?** — `iostat -xz 1` for the device, `iotop -o` for the process, `biolatency` for the spread.
-6. **Who has this file or port open?** — `lsof FILE`, `ss -tlnp`.
-7. **Was it killed, and why?** — `dmesg -T`, `journalctl -k`, `memory.events`.
-8. **Is the container being throttled?** — `cpu.stat`: compare `nr_throttled` with `nr_periods`.
+A reader thread empties the pipe into a queue. A writer thread takes lines from the queue. The queue has a limit ([topic 26](#26-semaphores-and-condvars)). When the disk is slow, the queue fills and the reader blocks. Then the pipe fills and the workers block in `write`. This is **back-pressure**.
 
-<a id="46-5-words-that-are-easy-to-confuse"></a>
+`write` only puts bytes in the page cache. `fsync` waits for the disk ([topic 40](#40-crash-consistency-and-journalling)). One `fsync` per line is slow, so the writer syncs once per batch. In this test a loop plays the reader.
 
-#### 46.5 Words that are easy to confuse
+```python
+import os, queue, threading
 
-1. **Concurrency / parallelism** — many tasks in progress / many tasks running at the same instant.
-2. **Mode switch / context switch** — same process, higher privilege / a different process or thread.
-3. **Page / frame / block** — a unit of virtual memory / a unit of physical memory / a unit of disk.
-4. **Minor / major fault** — the data was already in RAM / it had to come from disk.
-5. **VSZ / RSS / PSS** — promised / resident / resident with shared pages divided fairly.
-6. **Paging / swapping** — moving single pages / historically, moving whole processes. Today people say both and mean pages.
-7. **Zombie / orphan** — dead but not yet reaped / alive, but its parent is dead.
-8. **Mutex / binary semaphore** — has an owner / has none.
-9. **Deadlock / livelock / starvation** — nobody moves / everybody moves and nobody progresses / one never gets a turn.
-10. **Buffer / cache** — smooths out a speed difference / keeps a copy in case it is needed again.
-11. **`write` returned / `fsync` returned** — it is in RAM / it is on the disk.
+q = queue.Queue(maxsize=1000)                       # full queue: put() blocks
+fsyncs = saved = 0
 
-<a id="47-pattern-recognition-playbook"></a>
+def writer(fd):
+    global fsyncs, saved
+    done = False
+    while not done:
+        batch = [q.get()]
+        while len(batch) < 100 and batch[-1] is not None:
+            batch.append(q.get())
+        if batch[-1] is None:                       # end marker
+            done = True
+            batch.pop()
+        if batch:
+            data = memoryview(b"".join(batch))
+            while data:                             # write() may take only a part
+                data = data[os.write(fd, data):]
+            os.fsync(fd)                            # one wait for the whole batch
+            fsyncs += 1
+            saved += len(batch)
 
-## 47. Pattern-Recognition Playbook
+fd = os.open("app.log", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+dirfd = os.open(".", os.O_RDONLY)
+os.fsync(dirfd)                                     # the new name must be durable too
+t = threading.Thread(target=writer, args=(fd,))
+t.start()
+for i in range(3000):
+    q.put(f"line {i}\n".encode())
+q.put(None)
+t.join()
+print(saved, "lines saved")                         # 3000 lines saved
+print(fsyncs, "fsync calls")                        # 30 fsync calls
+```
+
+A real collector also writes a batch after a short time limit. Otherwise a quiet night leaves 99 lines waiting.
+
+#### Step 3: Stop Without Losing Lines
+
+The handler only sets a flag ([topic 37](#37-signals)). The collector then tells the workers to stop and **keeps reading**. End of file arrives when the last write end closes. That proves the pipe is empty.
+
+```python
+import os, signal, time
+
+stop = False
+def on_term(signum, frame):
+    global stop
+    stop = True                                     # only set a flag
+
+signal.signal(signal.SIGTERM, on_term)              # workers inherit the handler
+r, w = os.pipe()
+pids = []
+for n in range(3):
+    pid = os.fork()
+    if pid == 0:
+        os.close(r)
+        sent = 0
+        while not stop:
+            os.write(w, f"{n} line {sent}\n".encode())
+            sent += 1
+        os.write(w, f"{n} done {sent}\n".encode())  # last line: how many I sent
+        os._exit(0)
+    pids.append(pid)
+os.close(w)
+
+signal.signal(signal.SIGALRM, lambda *a: os.kill(os.getpid(), signal.SIGTERM))
+signal.setitimer(signal.ITIMER_REAL, 0.2)           # plays the role of "docker stop"
+got, claimed, told = {}, {}, False
+with os.fdopen(r, "rb") as pipe:
+    for line in pipe:                               # ends when all workers have closed
+        n, kind, number = line.split()
+        if kind == b"line":
+            got[n] = got.get(n, 0) + 1
+        else:
+            claimed[n] = int(number)
+        if stop and not told:
+            told = True
+            for pid in pids:
+                os.kill(pid, signal.SIGTERM)        # stop the writers, keep reading
+for pid in pids:
+    os.waitpid(pid, 0)
+print("workers finished:", len(claimed))            # workers finished: 3
+print("every sent line received:", got == claimed)  # every sent line received: True
+```
+
+In a container, all of this must finish within the 10 seconds that `docker stop` allows.
+
+> **Interactive animation:** `case-log-backpressure`
+
+#### When Something Fails Half-Way
+
+1. **The collector is killed with `SIGKILL`.** Lines in the pipe and the queue are lost. Lines already written are in the page cache, so they still reach the disk. A worker's next write gets `SIGPIPE` or the error `EPIPE`. A supervisor must restart the collector and its workers with a new pipe.
+2. **The power fails.** Lines after the last successful `fsync` can be lost. The last line in the file may be half there. At start, cut it off.
+3. **`fsync` returns an error.** Do not retry and continue: the data may already be dropped. Stop and report it.
+
+```python
+import os
+
+def repair(path):
+    with open(path, "rb+") as f:
+        data = f.read()
+        keep = data.rfind(b"\n") + 1                # end of the last whole line
+        f.truncate(keep)
+        os.fsync(f.fileno())
+        return len(data) - keep
+
+with open("torn.log", "wb") as f:
+    f.write(b"line 1\nline 2\nlin")                 # power failed during line 3
+print(repair("torn.log"), "bytes cut")              # 3 bytes cut
+print(open("torn.log", "rb").read())                # b'line 1\nline 2\n'
+```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Draw the path first.** List every buffer between the sender and the disk. Each one can fill, and each one can lose data.
+2. **Put a limit on each buffer,** and decide what happens at the limit: wait, or drop and count.
+3. **Say what "saved" means:** written, or synced. Choose the batch size from that promise.
+4. **Test by killing it.** Send `SIGTERM` and `SIGKILL` while it runs, then check the file.
+
+> **Key idea**
+>
+> A line is safe only after `fsync`. Until then, know which buffer holds it and what kind of crash empties that buffer.
+
+### Questions
+
+1. Long stack traces from several workers come out mixed. Fix it
+
+Four workers log lines of 100,000 bytes, such as long stack traces, into one shared pipe. Some lines in the output contain pieces of two workers.
+
+#### 1. One Shared Pipe **Lines can mix**
+
+A write larger than `PIPE_BUF` is not atomic. The pipe holds only 64 KB, so the writer must wait part-way, and another writer can get in. Whether it happens depends on timing, but with lines this long it is very likely.
+
+```python
+import os
+
+r, w = os.pipe()
+for letter in b"ABCD":
+    if os.fork() == 0:
+        os.close(r)
+        for _ in range(50):
+            os.write(w, bytes([letter]) * 100_000 + b"\n")   # far over PIPE_BUF
+        os._exit(0)
+os.close(w)
+with os.fdopen(r, "rb") as pipe:
+    mixed = sum(len(set(line.rstrip())) > 1 for line in pipe)
+print("mixed lines found:", mixed > 0)              # mixed lines found: True
+```
+
+#### 2. One Pipe per Worker **0 mixed**
+
+With one writer per pipe, nothing can get in between. The collector waits on all pipes at once and keeps a separate buffer for each. It passes on only complete lines.
+
+```python
+import os, selectors
+
+sel = selectors.DefaultSelector()
+for letter in b"ABCD":
+    r, w = os.pipe()                                # one pipe per worker
+    if os.fork() == 0:
+        os.close(r)
+        with os.fdopen(w, "wb") as out:             # retries until all bytes are written
+            for _ in range(50):
+                out.write(bytes([letter]) * 100_000 + b"\n")
+        os._exit(0)
+    os.close(w)
+    sel.register(r, selectors.EVENT_READ, bytearray())
+
+total = mixed = 0
+while sel.get_map():
+    for key, _ in sel.select():
+        chunk = os.read(key.fd, 65536)
+        if not chunk:                               # this worker is finished
+            sel.unregister(key.fd)
+            os.close(key.fd)
+            continue
+        key.data.extend(chunk)                      # one buffer per pipe
+        *whole, rest = key.data.split(b"\n")
+        key.data[:] = rest
+        total += len(whole)
+        mixed += sum(len(set(line)) > 1 for line in whole)
+print(total, "lines,", mixed, "mixed")              # 200 lines, 0 mixed
+```
+
+2. After log rotation, new lines still go into the old file
+
+A tool renames `web.log` to `web.log.1`. The collector keeps writing, but no new `web.log` appears. Why, and what should change?
+
+#### 1. Rename Only **Writes follow the inode**
+
+The descriptor points at an open file entry, and that points at the inode, not at the name ([topic 38](#38-vfs-and-descriptors)). A rename changes only the directory, so the writes go where they went before.
+
+```python
+import os
+
+log = open("web.log", "w")
+log.write("before\n"); log.flush()
+os.rename("web.log", "web.log.1")                   # rotate: only the name moves
+log.write("after\n"); log.flush()
+print(os.path.exists("web.log"))                    # False
+print(open("web.log.1").read().split())             # ['before', 'after']
+```
+
+#### 2. Reopen on SIGHUP **New file, no lost line**
+
+After the rename, the tool sends `SIGHUP`. The collector finishes the current line, syncs, closes and opens `web.log` again. Every line is in exactly one of the two files. The test truncates the file first, so each run starts empty.
+
+```python
+import os, signal
+
+reopen = False
+def on_hup(signum, frame):
+    global reopen
+    reopen = True
+
+signal.signal(signal.SIGHUP, on_hup)
+log = open("web.log", "a")
+log.truncate(0)
+for text in ["before", "after"]:
+    if reopen:                                      # between two lines, never inside one
+        os.fsync(log.fileno())
+        log.close()
+        log = open("web.log", "a")                  # a new inode under the old name
+        reopen = False
+    log.write(text + "\n"); log.flush()
+    if text == "before":
+        os.rename("web.log", "web.log.1")           # what the rotation tool does
+        os.kill(os.getpid(), signal.SIGHUP)         # then it sends the signal
+print(open("web.log.1").read().split())             # ['before']
+print(open("web.log").read().split())               # ['after']
+```
+
+<a id="47-how-to-approach"></a>
+
+## 47. How to Approach Different Kinds of Operating System Problems
 
 ### Theory
 
@@ -5607,11 +5815,198 @@ console.log(verdict);
 8. **"Atomic means ordered."** An atomic counter does not publish the data next to it. Ordering is a separate request: acquire and release.
 9. **"It passed the tests, so there is no race."** Tests explore a handful of the interleavings that production will find.
 
-<a id="48-where-to-go-next"></a>
+<a id="48-mental-models"></a>
 
-## 48. Where to Go Next
+## 48. Mental Models & Visualisation Guide
 
 ### Theory
+
+Draw before you debug. Each class of operating system problem has one picture, and one sentence that must stay true in it. Find where the sentence becomes false, and you have found the bug.
+
+#### Picture 1: The Line Between You and the Kernel
+
+Draw a horizontal line, your program above it and the kernel below. Add one arrow down for each system call. *What stays true:* only a system call, a fault or an interrupt crosses the line. Many tiny arrows mean you should batch.
+
+#### Picture 2: Where the Thread Is
+
+Draw three boxes: ready, running, waiting. Put each slow thread in one box. *What stays true:* a thread is in one box at a time, and only a running thread uses a core. Slow with an idle CPU means the dot sits in waiting.
+
+#### Picture 3: One Row per Thread
+
+For a race, draw one row per thread and let time go to the right. Add a last row for what memory holds. *What stays true:* inside a lock, the steps of another thread that wants the same lock cannot appear.
+
+> **Diagram:** `mm-race-rows` — The Update Is Lost in the Gap Between Load and Store. Thread A loads 5 → thread B loads 5 → A stores 6 → B stores 6; two increments, memory shows 6.
+
+#### Picture 4: Holds and Wants
+
+For a hang, draw threads as circles and locks as squares. Draw "holds" from lock to thread and "wants" from thread to lock. *What stays true:* without a cycle there is no deadlock. If each lock can have only one holder, a cycle means deadlock.
+
+#### Picture 5: The Chain of Queues
+
+For latency and load, draw every queue and its limit: run queue, pool, pipe, disk queue. *What stays true:* work cannot leave faster than the slowest stage serves it. The queue in front of that stage grows.
+
+#### Picture 6: Pages on the Left, Frames on the Right
+
+For memory, draw two columns and one arrow for each mapped page. Mark each arrow read-only or writable. *What stays true:* a page points to at most one frame, but many arrows may reach one frame.
+
+> **Diagram:** `mm-fork-arrows` — After fork, Two Arrows Meet at One Frame Until a Write. Parent and child page 4 both point to frame 9 read-only; the child writes, gets frame 23 with a copy, and the parent keeps frame 9.
+
+#### Picture 7: Three Columns for Files
+
+Draw descriptors, open file entries and inodes. *What stays true:* the offset lives in the middle column. The file's data stays while a name or an open descriptor still reaches the inode.
+
+#### Picture 8: The Writes, With a Cut After Each
+
+For crash safety, list the writes in order and draw a cut after each one. *What stays true:* every cut must leave a state you can recover from. Where no `fsync` separates two writes, also try them in the other order.
+
+#### How a New Condition Changes the Picture
+
+1. **One core becomes many:** rows in the timeline now run at the same instant, and each core has its own cache.
+2. **Threads become processes:** the shared memory row disappears. Add a pipe, a socket or a shared mapping.
+3. **"Fast" becomes "must survive a crash":** every write needs a cut line and an `fsync`.
+4. **The machine becomes a container:** write the CPU and memory limits next to the queues. They are smaller than the host's.
+
+<a id="49-tips-and-pitfalls"></a>
+
+## 49. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+These are short rules. Follow the topic links in the course when you need the reason.
+
+#### Rules of Thumb with Numbers
+
+1. A system call costs about 0.1 to 1 µs, against about 1 ns for a function call. Batch small writes.
+2. A context switch costs about 1 to 5 µs directly, and often more in cold caches.
+3. RAM takes about 100 ns and an SSD read about 100 µs, which is 1,000 times longer. A disk seek is about 10 ms.
+4. CPU-bound work: about one thread per core.
+5. Blocking I/O: about cores × (1 + wait time / compute time) threads.
+6. A page is 4 KB and a cache line is 64 bytes. Keep hot data close together, and keep counters of different threads apart.
+7. A pipe holds 64 KB by default. Writes up to 4,096 bytes are atomic.
+
+#### Classic Mistakes and Their Repair
+
+1. **`counter += 1` from several threads:** use a lock or an atomic.
+2. **`if` around a condition variable wait:** use `while`.
+3. **Two locks taken in different orders:** fix one global order.
+4. **Holding a lock during network or disk I/O:** copy the data, unlock, then do the I/O.
+5. **An unbounded queue:** set a limit and decide what happens when it is full.
+6. **Unused pipe ends left open:** close them after `fork`, or end of file never arrives.
+7. **Writing a large request without reading the reply:** drain while you write.
+8. **Trusting one `write` to take everything:** check the count and loop.
+9. **"`write` returned, so it is saved":** call `fsync`.
+10. **A new or renamed file without a directory `fsync`:** sync the directory too.
+11. **`printf` or `malloc` in a signal handler:** set a flag and return.
+12. **One `waitpid` per `SIGCHLD`:** reap in a loop until no child is left to collect.
+13. **A server as PID 1 that ignores `SIGTERM`:** add a handler, or run it under a small init process.
+14. **Thread pool sized from the host's cores in a container:** size it from the CPU quota.
+
+#### Debugging Shortcuts
+
+1. **Slow:** first ask whether the CPU is busy or waiting.
+2. **Waiting:** `strace -T -f -p PID` shows how long each system call takes.
+3. **Hung:** take a thread dump and look for a cycle of locks.
+4. **Disk full but no big file:** `lsof +L1` lists deleted files that are still open.
+5. **Exit code 137:** the process got `SIGKILL`. Check `dmesg -T` and `memory.events` for an out-of-memory kill.
+6. **Freezing with a busy disk:** `vmstat 1`, and watch `si` and `so`.
+7. **Container slow at low CPU use:** compare `nr_throttled` with `nr_periods` in `cpu.stat`.
+
+#### Edge Cases to Test Every Time
+
+1. The signal arrives in the middle of a write or a read.
+2. The other end of the pipe or socket closes early.
+3. The disk is full, or `fsync` fails.
+4. A read or write moves fewer bytes than you asked for.
+5. The queue is empty, full, and has one place left.
+6. The process is killed with `SIGKILL` between any two writes.
+7. The system runs out of file descriptors.
+8. The same code runs with one core and with many.
+
+> **Tip**
+>
+> Before you change anything, write down what you expect the next measurement to show.
+
+<a id="50-cheat-sheet"></a>
+
+## 50. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+<a id="46-1-latency-numbers"></a>
+
+#### 46.1 Latency numbers
+
+1. **L1 cache reference** — *Time:* `1 ns`; *If L1 were 1 second:* 1 second
+2. **Branch mispredict** — *Time:* `3 ns`; *If L1 were 1 second:* 3 seconds
+3. **L2 cache reference** — *Time:* `4 ns`; *If L1 were 1 second:* 4 seconds
+4. **Mutex lock/unlock, uncontended** — *Time:* `20 ns`; *If L1 were 1 second:* 20 seconds
+5. **Main memory reference** — *Time:* `100 ns`; *If L1 were 1 second:* 1.5 minutes
+6. **Compress 1 KB with Snappy** — *Time:* `2 µs`; *If L1 were 1 second:* 33 minutes
+7. **System call** — *Time:* `0.1–1 µs`; *If L1 were 1 second:* 2–16 minutes
+8. **Context switch** — *Time:* `1–5 µs`; *If L1 were 1 second:* ~1 hour
+9. **Send 1 KB over 1 Gbps** — *Time:* `10 µs`; *If L1 were 1 second:* 3 hours
+10. **SSD random read** — *Time:* `100 µs`; *If L1 were 1 second:* 1 day
+11. **Read 1 MB sequentially from SSD** — *Time:* `250 µs`; *If L1 were 1 second:* 3 days
+12. **Round trip within a datacentre** — *Time:* `500 µs`; *If L1 were 1 second:* 6 days
+13. **Disk seek** — *Time:* `10 ms`; *If L1 were 1 second:* 4 months
+14. **Round trip California ↔ Netherlands** — *Time:* `150 ms`; *If L1 were 1 second:* 5 years
+
+<a id="46-2-the-system-calls-worth-knowing-by-heart"></a>
+
+#### 46.2 The system calls worth knowing by heart
+
+1. **Processes**: `fork`, `clone`, `execve`, `wait4`, `exit_group`, `getpid`, `kill`
+2. **Files**: `open`, `read`, `write`, `close`, `lseek`, `stat`, `unlink`, `rename`, `fsync`
+3. **Descriptors**: `dup2`, `pipe`, `fcntl`, `splice`, `sendfile`
+4. **Memory**: `mmap`, `munmap`, `mprotect`, `brk`, `madvise`, `mlock`
+5. **Sockets**: `socket`, `bind`, `listen`, `accept4`, `connect`, `setsockopt`
+6. **Waiting**: `epoll_create1`, `epoll_ctl`, `epoll_wait`, `futex`, `io_uring_enter`
+7. **Isolation**: `unshare`, `setns`, `seccomp`, `prctl`, `capset`
+
+<a id="46-3-files-that-answer-questions"></a>
+
+#### 46.3 Files that answer questions
+
+1. **`/proc/PID/status`**: state, threads, VmRSS, VmSwap, seccomp mode
+2. **`/proc/PID/maps`, `smaps_rollup`**: every mapping, and where the memory really went
+3. **`/proc/PID/fd/`**: open descriptors — including deleted-but-open files
+4. **`/proc/PID/stack`, `wchan`**: which kernel function a blocked task is sitting in
+5. **`/proc/PID/limits`, `cgroup`**: rlimits, and which container it belongs to
+6. **`/proc/pressure/{cpu,io,memory}`**: PSI — the single best saturation signal
+7. **`/proc/meminfo`, `slabinfo`, `buddyinfo`**: where all the RAM is
+8. **`/sys/fs/cgroup/*`**: the limits that actually apply to you
+9. **`/sys/block/DEV/queue/*`**: rotational, scheduler, read-ahead, queue depth
+
+<a id="46-4-which-tool-answers-which-question"></a>
+
+#### 46.4 Which tool answers which question
+
+1. **What is it doing right now?** — `top -H` for threads, `strace -p PID` for system calls, `cat /proc/PID/stack` for a stuck task (needs root).
+2. **Where does the CPU time go?** — `perf top`, `perf record -g`, then a flame graph.
+3. **Where does the waiting time go?** — `strace -T`, `offcputime`, a thread dump.
+4. **Who is using the memory?** — `free -h` for the machine, `smaps_rollup` for one process, `slabtop` for the kernel.
+5. **Who is using the disk?** — `iostat -xz 1` for the device, `iotop -o` for the process, `biolatency` for the spread.
+6. **Who has this file or port open?** — `lsof FILE`, `ss -tlnp`.
+7. **Was it killed, and why?** — `dmesg -T`, `journalctl -k`, `memory.events`.
+8. **Is the container being throttled?** — `cpu.stat`: compare `nr_throttled` with `nr_periods`.
+
+<a id="46-5-words-that-are-easy-to-confuse"></a>
+
+#### 46.5 Words that are easy to confuse
+
+1. **Concurrency / parallelism** — many tasks in progress / many tasks running at the same instant.
+2. **Mode switch / context switch** — same process, higher privilege / a different process or thread.
+3. **Page / frame / block** — a unit of virtual memory / a unit of physical memory / a unit of disk.
+4. **Minor / major fault** — the data was already in RAM / it had to come from disk.
+5. **VSZ / RSS / PSS** — promised / resident / resident with shared pages divided fairly.
+6. **Paging / swapping** — moving single pages / historically, moving whole processes. Today people say both and mean pages.
+7. **Zombie / orphan** — dead but not yet reaped / alive, but its parent is dead.
+8. **Mutex / binary semaphore** — has an owner / has none.
+9. **Deadlock / livelock / starvation** — nobody moves / everybody moves and nobody progresses / one never gets a turn.
+10. **Buffer / cache** — smooths out a speed difference / keeps a copy in case it is needed again.
+11. **`write` returned / `fsync` returned** — it is in RAM / it is on the disk.
+
+#### Where to Go Next
 
 1. 📚 Browse the [Operating Systems catalog](os-courses.html) or jump back to [Basic](#basic) for a quick refresher.
 
