@@ -10156,9 +10156,8 @@ For each build, write down the three numbers you would quote, the trade-off you 
 #### 62.4 Where to go next
 
 1. [All FDE Courses](fde-courses.html) — the catalogue page for Forward Deployed Engineering.
-2. [AI Engineering Course](../ai-engineering/ai-engineering-course.html) — deeper on the model side: tokenisation internals, sampling, embeddings, serving and evaluation as a discipline in its own right.
-3. [Distributed Communication Patterns](../distributed-communication-patterns/distributed-communication-patterns-course.html) — the queueing, retry, idempotency and event-driven material that [topic 47](#47-llm-gateway) and [topic 50](#50-serving-and-infrastructure) lean on.
-4. Palantir's Foundry Ontology documentation and MIT NANDA's *State of AI in Business* report — primary references for enterprise ontology design and the pilot-failure baseline from [topic 1](#1-why-this-role-exists).
+2. [Distributed Communication Patterns](../distributed-communication-patterns/distributed-communication-patterns-course.html) — the queueing, retry, idempotency and event-driven material that [topic 47](#47-llm-gateway) and [topic 50](#50-serving-and-infrastructure) lean on.
+3. Palantir's Foundry Ontology documentation and MIT NANDA's *State of AI in Business* report — primary references for enterprise ontology design and the pilot-failure baseline from [topic 1](#1-why-this-role-exists).
 
 > **Key idea**
 >
