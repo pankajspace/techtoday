@@ -1,6 +1,6 @@
 /* ==========================================================================
-   TechToday - AI Engineering Course
-   Styling for the Basic + Advanced AI Engineering course.
+   TechToday - AI Engineering study guide
+   Styling for the AI Engineering course (Basic + Advanced).
    ========================================================================== */
 
 :root {
@@ -979,8 +979,7 @@ pre.mermaid {
 
 .cells {
     display: flex;
-    flex-wrap: wrap;
-    gap: 14px 6px;
+    gap: 6px;
     justify-content: center;
     min-width: min-content;
     padding: 0 8px;
@@ -997,9 +996,7 @@ pre.mermaid {
 .cell-box {
     display: grid;
     place-items: center;
-    min-width: 46px;
-    padding: 0 5px;
-    white-space: pre; /* tokens: the leading space is part of the token */
+    width: 46px;
     height: 46px;
     color: var(--text);
     background: var(--surface-raised);
@@ -1829,7 +1826,7 @@ details.extra[open] {
     }
 
     .cell-box {
-        min-width: 38px;
+        width: 38px;
         height: 38px;
         font-size: 12px;
     }
@@ -2100,7 +2097,7 @@ details.extra[open] {
     padding: 10px 14px 14px;
 }
 
-.topic-section.is-collapsed .topic-content {
+.topic-section.is-collapsed .topic-content:not([hidden="until-found"]) {
     display: none !important;
 }
 
@@ -2314,7 +2311,7 @@ details.extra[open] {
     padding-right: 0;
 }
 
-.part-section.is-collapsed .part-body {
+.part-section.is-collapsed .part-body:not([hidden="until-found"]) {
     display: none !important;
 }
 
@@ -2397,9 +2394,9 @@ details.extra[open] {
 }
 
 
+
 /* ==========================================================================
-   Course layout: toolbar, topic & part accordions, compact components
-   (same as the DSA course pages)
+   Course Layout: Toolbar, Unit Dividers, Topic & De-Boxed Part Accordions
    ========================================================================== */
 
 /* ------------------------------------------------------------------
@@ -2496,7 +2493,7 @@ details.extra[open] {
 }
 
 /* ------------------------------------------------------------------
-   Topic Section (Level 1 Accordion) - Sleek Modern Row / Card
+   Topic Section (Tier 1 Accordion) - Sleek Modern Card
    ------------------------------------------------------------------ */
 .topic-section {
     margin: 12px 0;
@@ -2552,23 +2549,7 @@ details.extra[open] {
     min-width: 0;
 }
 
-.topic-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
-    font-size: 11px;
-    font-weight: 700;
-    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.1);
-    border: 1px solid rgba(56, 189, 248, 0.25);
-    flex-shrink: 0;
-    margin-top: 1px;
-}
-
+.topic-badge,
 .topic-section:not(.is-collapsed) .topic-badge {
     display: inline-flex;
     align-items: center;
@@ -2646,7 +2627,7 @@ details.extra[open] {
     padding: 10px 14px 14px;
 }
 
-.topic-section.is-collapsed .topic-content {
+.topic-section.is-collapsed .topic-content:not([hidden="until-found"]) {
     display: none !important;
 }
 
@@ -2655,19 +2636,18 @@ details.extra[open] {
         opacity: 0;
         transform: translateY(-3px);
     }
-
     to {
         opacity: 1;
         transform: translateY(0);
     }
 }
 
-.topic-section:not(.is-collapsed)>.topic-content {
+.topic-section:not(.is-collapsed) > .topic-content {
     animation: accordionFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ------------------------------------------------------------------
-   Inner Part Section (Level 2) - Seamless Row / De-Boxed
+   Inner Part Section (Tier 2) - Seamless De-Boxed Row
    No enclosing box-in-a-box border!
    ------------------------------------------------------------------ */
 .part-section {
@@ -2783,19 +2763,6 @@ details.extra[open] {
     font-weight: 600;
 }
 
-.philosophy-title {
-    margin: 14px 0 8px !important;
-    font-size: 16px !important;
-    font-weight: 700 !important;
-    color: #f1f5f9 !important;
-    line-height: 1.4 !important;
-    scroll-margin-top: 90px;
-}
-
-.philosophy-title:first-child {
-    margin-top: 0 !important;
-}
-
 .part-header-right {
     display: flex;
     align-items: center;
@@ -2832,24 +2799,24 @@ details.extra[open] {
     padding: 10px 12px 6px;
 }
 
-.part-section:has(.ind-questions)>.part-body,
-.part-section:has(.ind-assignments)>.part-body,
-.part-section:has(.ind-problems)>.part-body,
+.part-section:has(.ind-questions) > .part-body,
+.part-section:has(.ind-assignments) > .part-body,
+.part-section:has(.ind-problems) > .part-body,
 .part-body:has(> .worked) {
     padding-left: 0;
     padding-right: 0;
 }
 
-.part-section.is-collapsed .part-body {
+.part-section.is-collapsed .part-body:not([hidden="until-found"]) {
     display: none !important;
 }
 
-.part-section:not(.is-collapsed)>.part-body {
+.part-section:not(.is-collapsed) > .part-body {
     animation: accordionFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ------------------------------------------------------------------
-   Content Elements - Soft Atmospheric Tints Instead of Boxy Slabs
+   Worked Question Cards (Tier 3) - Inline Header Grid & Soft Tint
    ------------------------------------------------------------------ */
 .topic-content h3,
 .part-body h3 {
@@ -2873,7 +2840,14 @@ details.extra[open] {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
-.worked>b:first-child {
+.worked:has(> b:first-child + .worked-q) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: baseline;
+}
+
+.worked > b:first-child {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -2886,12 +2860,26 @@ details.extra[open] {
     text-transform: uppercase;
 }
 
+.worked:has(> b:first-child + .worked-q) > b:first-child {
+    grid-column: 1;
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
 .worked-q {
     margin: 0 0 8px;
     font-size: 16px;
     font-weight: 600;
     line-height: 1.5;
     color: #f1f5f9;
+}
+
+.worked:has(> b:first-child + .worked-q) > .worked-q {
+    grid-column: 2;
+}
+
+.worked:has(> b:first-child + .worked-q) > :not(b:first-child):not(.worked-q):not(.worked-arrow) {
+    grid-column: 1 / -1;
 }
 
 .worked p,
@@ -2917,6 +2905,9 @@ details.extra[open] {
     font-size: 14px;
 }
 
+/* ------------------------------------------------------------------
+   Collapsible Solutions, Question Descriptions & Code Snippets (Tier 4)
+   ------------------------------------------------------------------ */
 .code-tab-label {
     display: block;
     margin: 14px 0 6px;
@@ -2926,11 +2917,10 @@ details.extra[open] {
     color: #f1f5f9;
 }
 
-.code-tab-label+.code-tabs {
+.code-tab-label + .code-tabs {
     margin-top: 0;
 }
 
-/* Integrated Code Block */
 .code-tabs {
     margin: 10px 0 0;
     background: #090c10;
@@ -2946,6 +2936,291 @@ details.extra[open] {
     padding: 3px 8px 0;
     background: rgba(255, 255, 255, 0.02);
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+}
+
+.code-tabs.is-code-collapsed .tab-bar {
+    border-bottom-color: transparent;
+}
+
+.code-tabs .code-body[hidden]:not([hidden="until-found"]),
+.code-tabs[hidden]:not([hidden="until-found"]) {
+    display: none;
+}
+
+.code-tabs.has-solution-title .tab-bar {
+    cursor: default;
+}
+
+.worked .solution-title-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    margin: 8px 0 4px !important;
+    border-radius: 5px;
+    background: rgba(15, 20, 28, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-left: 2px solid rgba(224, 175, 104, 0.35);
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    color: #9fb3c8 !important;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.worked .solution-title-toggle:hover {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: rgba(224, 175, 104, 0.25);
+    border-left-color: rgba(224, 175, 104, 0.65);
+    color: #d8e4f0 !important;
+}
+
+.worked .solution-title-toggle:not(.is-code-collapsed) {
+    background: rgba(224, 175, 104, 0.06);
+    border-color: rgba(224, 175, 104, 0.22);
+    border-left-color: #e0af68;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    margin-bottom: 0 !important;
+    color: #f2c98a !important;
+}
+
+.worked .solution-body {
+    margin: 0 0 8px;
+    padding: 10px 12px 12px;
+    background: rgba(9, 12, 16, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 0;
+    border-left: 2px solid rgba(224, 175, 104, 0.28);
+    border-radius: 0 0 6px 6px;
+}
+
+.worked .solution-body[hidden]:not([hidden="until-found"]) {
+    display: none;
+}
+
+.worked .solution-body > .code-tabs {
+    margin-top: 0;
+}
+
+.worked .solution-body > :not(.code-tabs) + .code-tabs {
+    margin-top: 10px;
+}
+
+.worked .solution-body > .code-tabs + :not(.code-tabs) {
+    margin-top: 10px;
+}
+
+/* Solution explanation prose inside collapsed solution body */
+.worked .solution-body p,
+.worked .solution-body ol,
+.worked .solution-body ul,
+.worked .solution-body li {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #cbbca3;
+    margin: 0 0 8px;
+}
+
+.worked .solution-body p strong,
+.worked .solution-body li strong {
+    color: #e2d3ba;
+}
+
+.worked .solution-body ol,
+.worked .solution-body ul {
+    padding-left: 18px;
+}
+
+.worked .solution-body li {
+    margin-bottom: 4px;
+}
+
+.worked .solution-body li:last-child,
+.worked .solution-body > :last-child {
+    margin-bottom: 0;
+}
+
+.worked .solution-body code {
+    font-size: 12px;
+}
+
+.worked .solution-body .ascii {
+    font-size: 12px;
+    color: #cbbca3;
+}
+
+/* Question description before the first solution */
+.worked .question-desc {
+    margin: 4px 0 10px;
+    padding: 2px 0 2px 10px;
+    border-left: 2px solid rgba(155, 180, 204, 0.3);
+}
+
+.worked .question-desc p,
+.worked .question-desc ol,
+.worked .question-desc ul,
+.worked .question-desc li {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #9bb4cc;
+    margin: 0 0 8px;
+}
+
+.worked .question-desc p strong,
+.worked .question-desc li strong {
+    color: #bfd3e6;
+}
+
+.worked .question-desc ol,
+.worked .question-desc ul {
+    padding-left: 18px;
+}
+
+.worked .question-desc li {
+    margin-bottom: 4px;
+}
+
+.worked .question-desc li:last-child,
+.worked .question-desc > :last-child {
+    margin-bottom: 0;
+}
+
+.worked .question-desc code {
+    font-size: 12px;
+}
+
+.worked .question-desc .ascii {
+    font-size: 12px;
+    color: #9bb4cc;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.worked .solution-title-toggle .code-toggle {
+    margin-left: auto;
+    margin-bottom: 0;
+}
+
+.worked .solution-title-toggle .sol-complexity {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(224, 175, 104, 0.08);
+    border: 1px solid rgba(224, 175, 104, 0.2);
+    color: #d8b57a;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.worked .solution-title-toggle:not(.is-code-collapsed) .sol-complexity {
+    background: rgba(224, 175, 104, 0.14);
+    border-color: rgba(224, 175, 104, 0.35);
+    color: #f2c98a;
+}
+
+.worked .solution-title-toggle:not(.is-code-collapsed) .code-toggle-v {
+    transform: scaleY(0);
+}
+
+.worked .solution-title-toggle:not(.is-code-collapsed) .code-toggle {
+    color: #f2c98a;
+    background: rgba(224, 175, 104, 0.1);
+    border-color: rgba(224, 175, 104, 0.25);
+}
+
+.code-toggle {
+    margin-left: auto;
+    margin-bottom: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #8c9ba8;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.code-toggle:hover {
+    color: #f2c98a;
+    background: rgba(224, 175, 104, 0.1);
+    border-color: rgba(224, 175, 104, 0.3);
+}
+
+.code-toggle svg {
+    width: 12px;
+    height: 12px;
+}
+
+.code-toggle-v {
+    transform-origin: center;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.code-tabs:not(.is-code-collapsed) .code-toggle-v,
+pre.is-collapsible-code:not(.is-code-collapsed) .code-toggle-v {
+    transform: scaleY(0);
+}
+
+.code-tabs:not(.is-code-collapsed) .code-toggle,
+pre.is-collapsible-code:not(.is-code-collapsed) .code-toggle {
+    color: #f2c98a;
+    background: rgba(224, 175, 104, 0.1);
+    border-color: rgba(224, 175, 104, 0.25);
+}
+
+pre.is-collapsible-code .pre-code-label {
+    display: none;
+    font-family: "Avenir Next", Avenir, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: #f2c98a;
+    letter-spacing: 0.03em;
+}
+
+pre.is-collapsible-code:not(.is-code-collapsed) .pre-code-toggle {
+    position: absolute;
+    top: 5px;
+    right: 48px;
+    z-index: 2;
+    margin: 0;
+}
+
+pre.is-collapsible-code.is-code-collapsed {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px 6px 12px;
+    cursor: pointer;
+}
+
+pre.is-collapsible-code.is-code-collapsed .pre-code-label {
+    display: inline-flex;
+    align-items: center;
+}
+
+pre.is-collapsible-code.is-code-collapsed .pre-code-toggle {
+    position: static;
+    margin: 0;
+}
+
+pre.is-collapsible-code.is-code-collapsed code:not([hidden="until-found"]),
+pre.is-collapsible-code.is-code-collapsed .copy-code {
+    display: none;
 }
 
 .tab-bar .tab-label {
@@ -2983,7 +3258,9 @@ details.extra[open] {
     box-shadow: none;
 }
 
-/* Atmospheric Callouts and Analogies */
+/* ------------------------------------------------------------------
+   Atmospheric Callouts, Analogies, Card Grids & Collapsible Animations (Tier 5)
+   ------------------------------------------------------------------ */
 .analogy {
     display: flex;
     gap: 10px;
@@ -3078,12 +3355,77 @@ details.extra[open] {
     border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.worked > .viz:last-child,
+.worked-body > .viz:last-child {
+    margin-bottom: 0;
+}
+
 .viz {
     margin: 10px 0;
     padding: 10px 10px;
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.015);
     border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.viz.is-collapsible-viz .viz-head {
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+}
+
+.viz.is-collapsible-viz .viz-title {
+    margin-right: auto;
+}
+
+.viz.is-viz-collapsed {
+    padding: 7px 10px;
+}
+
+.viz.is-viz-collapsed .viz-head {
+    margin-bottom: 0;
+}
+
+.viz .viz-body[hidden]:not([hidden="until-found"]) {
+    display: none;
+}
+
+.viz-toggle {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #8c9ba8;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.viz-toggle:hover {
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.3);
+}
+
+.viz-toggle svg {
+    width: 12px;
+    height: 12px;
+}
+
+.viz.is-collapsible-viz:not(.is-viz-collapsed) .code-toggle-v {
+    transform: scaleY(0);
+}
+
+.viz.is-collapsible-viz:not(.is-viz-collapsed) .viz-toggle {
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.25);
 }
 
 .figure {
@@ -3127,7 +3469,9 @@ details.extra[open] {
 }
 
 .theory-list,
-.theory-ordered-list {
+.theory-ordered-list,
+.part-body > ul:not(.card-grid):not(.meta-strip),
+.part-body > ol {
     margin: 8px 0 12px;
     padding-left: 20px;
     color: #c6d1dc;
@@ -3136,32 +3480,18 @@ details.extra[open] {
 }
 
 .theory-list li,
-.theory-ordered-list li {
-    margin-bottom: 5px;
-}
-
-.part-body>ul:not(.card-grid):not(.meta-strip),
-.part-body>ol {
-    margin: 8px 0 12px;
-    padding-left: 20px;
-    color: #c6d1dc;
-    line-height: 1.6;
-    font-size: 16px;
-}
-
-.part-body>ul:not(.card-grid):not(.meta-strip) li,
-.part-body>ol li {
+.theory-ordered-list li,
+.part-body > ul:not(.card-grid):not(.meta-strip) li,
+.part-body > ol li {
     margin-bottom: 5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-
-    .topic-section:not(.is-collapsed)>.topic-content,
-    .part-section:not(.is-collapsed)>.part-body {
+    .topic-section:not(.is-collapsed) > .topic-content,
+    .part-section:not(.is-collapsed) > .part-body {
         animation: none !important;
     }
 }
-
 
 /* ------------------------------------------------------------------
    Level Differentiation (Basic vs Advanced)
@@ -3908,10 +4238,446 @@ details.extra[open] {
 }
 /* === UNIT TOC & COMPACT LAYOUT END === */
 
-/* Wrap long lines in question description .ascii blocks */
-.worked .question-desc .ascii {
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
+/* ==========================================================================
+   Structured Theory UI — Editorial Spine, Concept Cards & Badged Lists
+   ========================================================================== */
+
+/* Theory body left violet guide rail matching .ind-theory */
+.part-section:has(.ind-theory) > .part-body,
+.part-body[id$="-theory"] {
+    margin: 3px 0 4px 4px;
+    padding: 8px 6px 6px 12px;
+    border-left: 2px solid rgba(167, 139, 250, 0.24);
+}
+
+/* Lead definition & theory prose */
+.part-section:has(.ind-theory) > .part-body > p,
+.part-body[id$="-theory"] > p {
+    color: #d4dde7;
+    font-size: 15.5px;
+    line-height: 1.65;
+    margin: 0 0 9px;
+}
+
+.part-section:has(.ind-theory) > .part-body > p:first-of-type,
+.part-body[id$="-theory"] > p:first-of-type {
+    color: #e6edf5;
+    font-size: 16px;
+}
+
+/* Inline code pills inside Theory (excludes code blocks & .big-o badges) */
+.part-section:has(.ind-theory) .part-body :not(pre) > code:not(.big-o),
+.part-body[id$="-theory"] :not(pre) > code:not(.big-o) {
+    background: rgba(139, 159, 255, 0.1);
+    border: 1px solid rgba(167, 139, 250, 0.22);
+    color: #c4d9ff;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.87em;
+}
+
+/* Concept Sub-Cards (.theory-block) grouped around h3/h4 subheadings */
+.theory-block {
+    margin: 8px 0;
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.045) 0%, rgba(15, 19, 26, 0.58) 100%);
+    border: 1px solid rgba(167, 139, 250, 0.16);
+    border-left: 3px solid rgba(167, 139, 250, 0.55);
+    border-radius: 7px;
+    overflow: hidden;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.theory-block:hover {
+    border-color: rgba(167, 139, 250, 0.28);
+    border-left-color: #a78bfa;
+}
+
+.theory-block:first-child {
+    margin-top: 2px;
+}
+
+.theory-block:last-child {
+    margin-bottom: 2px;
+}
+
+.theory-block-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px 6px 11px;
+    background: rgba(167, 139, 250, 0.055);
+    border-bottom: 1px solid rgba(167, 139, 250, 0.12);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease;
+}
+
+.theory-block-head:hover {
+    background: rgba(167, 139, 250, 0.095);
+}
+
+.theory-block-head:focus-visible {
+    outline: 2px solid #a78bfa;
+    outline-offset: -2px;
+}
+
+.theory-block.is-theory-collapsed .theory-block-head {
+    border-bottom-color: transparent;
+}
+
+.theory-block-pip {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    background: #a78bfa;
+    box-shadow: 0 0 6px rgba(167, 139, 250, 0.65);
+    flex-shrink: 0;
+}
+
+.theory-block-head > h3,
+.theory-block-head > h4,
+.theory-block-head > .theory-subheading {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+    color: #ede9fe !important;
+    letter-spacing: 0.01em;
+    flex: 1;
+    min-width: 0;
+}
+
+.theory-block-toggle {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 4px;
+    background: rgba(167, 139, 250, 0.08);
+    border: 1px solid rgba(167, 139, 250, 0.22);
+    color: #c4b5fd;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.theory-block-toggle:hover {
+    color: #ede9fe;
+    background: rgba(167, 139, 250, 0.18);
+    border-color: rgba(167, 139, 250, 0.4);
+}
+
+.theory-block-toggle svg {
+    width: 12px;
+    height: 12px;
+}
+
+.theory-block:not(.is-theory-collapsed) .theory-block-toggle .code-toggle-v {
+    transform: scaleY(0);
+}
+
+.theory-block-body {
+    padding: 8px 10px;
+}
+
+.theory-block-body[hidden]:not([hidden="until-found"]) {
+    display: none;
+}
+
+.theory-block-body[hidden="until-found"] {
+    padding: 0;
+}
+
+.theory-block-body > p {
+    color: #cdd8e3;
+    font-size: 15px;
+    line-height: 1.6;
+    margin: 0 0 8px;
+}
+
+.theory-block-body > :last-child {
+    margin-bottom: 0 !important;
+}
+
+/* Numbered Rule Lists inside Theory — Monospace Violet Step Badges */
+.part-section:has(.ind-theory) .part-body > ol,
+.part-section:has(.ind-theory) .theory-block-body > ol,
+.part-body[id$="-theory"] > ol,
+.part-body[id$="-theory"] .theory-block-body > ol,
+.part-body[id$="-theory"] ol.theory-ordered-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 6px 0 8px;
+    counter-reset: theory-step;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.part-section:has(.ind-theory) .part-body > ol > li,
+.part-section:has(.ind-theory) .theory-block-body > ol > li,
+.part-body[id$="-theory"] > ol > li,
+.part-body[id$="-theory"] .theory-block-body > ol > li,
+.part-body[id$="-theory"] ol.theory-ordered-list > li {
+    counter-increment: theory-step;
+    position: relative;
+    margin: 0;
+    padding: 6px 10px 6px 38px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    border-radius: 6px;
+    color: #cdd8e3;
+    font-size: 15px;
+    line-height: 1.55;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.part-section:has(.ind-theory) .part-body > ol > li:hover,
+.part-section:has(.ind-theory) .theory-block-body > ol > li:hover,
+.part-body[id$="-theory"] > ol > li:hover,
+.part-body[id$="-theory"] .theory-block-body > ol > li:hover,
+.part-body[id$="-theory"] ol.theory-ordered-list > li:hover {
+    background: rgba(167, 139, 250, 0.05);
+    border-color: rgba(167, 139, 250, 0.22);
+}
+
+.part-section:has(.ind-theory) .part-body > ol > li::before,
+.part-section:has(.ind-theory) .theory-block-body > ol > li::before,
+.part-body[id$="-theory"] > ol > li::before,
+.part-body[id$="-theory"] .theory-block-body > ol > li::before,
+.part-body[id$="-theory"] ol.theory-ordered-list > li::before {
+    content: counter(theory-step);
+    box-sizing: border-box;
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    background: rgba(167, 139, 250, 0.12);
+    border: 1px solid rgba(167, 139, 250, 0.28);
+    color: #c4b5fd;
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Styled Key-Point Bullet Lists inside Theory */
+.part-section:has(.ind-theory) .part-body > ul:not(.card-grid):not(.meta-strip),
+.part-section:has(.ind-theory) .theory-block-body > ul:not(.card-grid):not(.meta-strip),
+.part-body[id$="-theory"] > ul:not(.card-grid):not(.meta-strip),
+.part-body[id$="-theory"] .theory-block-body > ul:not(.card-grid):not(.meta-strip),
+.part-body[id$="-theory"] ul.theory-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 6px 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.part-section:has(.ind-theory) .part-body > ul:not(.card-grid):not(.meta-strip) > li,
+.part-section:has(.ind-theory) .theory-block-body > ul:not(.card-grid):not(.meta-strip) > li,
+.part-body[id$="-theory"] > ul:not(.card-grid):not(.meta-strip) > li,
+.part-body[id$="-theory"] .theory-block-body > ul:not(.card-grid):not(.meta-strip) > li,
+.part-body[id$="-theory"] ul.theory-list > li {
+    position: relative;
+    margin: 0;
+    padding: 6px 10px 6px 22px;
+    background: rgba(255, 255, 255, 0.016);
+    border: 1px solid rgba(255, 255, 255, 0.048);
+    border-left: 2px solid rgba(56, 189, 248, 0.38);
+    border-radius: 0 6px 6px 0;
+    color: #cdd8e3;
+    font-size: 15px;
+    line-height: 1.55;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.part-section:has(.ind-theory) .part-body > ul:not(.card-grid):not(.meta-strip) > li:hover,
+.part-section:has(.ind-theory) .theory-block-body > ul:not(.card-grid):not(.meta-strip) > li:hover,
+.part-body[id$="-theory"] > ul:not(.card-grid):not(.meta-strip) > li:hover,
+.part-body[id$="-theory"] .theory-block-body > ul:not(.card-grid):not(.meta-strip) > li:hover,
+.part-body[id$="-theory"] ul.theory-list > li:hover {
+    background: rgba(56, 189, 248, 0.045);
+    border-color: rgba(56, 189, 248, 0.2);
+    border-left-color: #38bdf8;
+}
+
+.part-section:has(.ind-theory) .part-body > ul:not(.card-grid):not(.meta-strip) > li::before,
+.part-section:has(.ind-theory) .theory-block-body > ul:not(.card-grid):not(.meta-strip) > li::before,
+.part-body[id$="-theory"] > ul:not(.card-grid):not(.meta-strip) > li::before,
+.part-body[id$="-theory"] .theory-block-body > ul:not(.card-grid):not(.meta-strip) > li::before,
+.part-body[id$="-theory"] ul.theory-list > li::before {
+    content: "\25B8";
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    color: #38bdf8;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+/* Keep nested lists inside theory list items clean & compact */
+.part-body[id$="-theory"] li > ol,
+.part-body[id$="-theory"] li > ul {
+    margin: 6px 0 2px;
+    padding-left: 20px;
+    list-style: disc;
+    display: block;
+}
+
+.part-body[id$="-theory"] li > ol {
+    list-style: decimal;
+}
+
+.part-body[id$="-theory"] li > ol > li,
+.part-body[id$="-theory"] li > ul > li {
+    padding: 2px 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    font-size: 14.5px;
+}
+
+.part-body[id$="-theory"] li > ol > li::before,
+.part-body[id$="-theory"] li > ul > li::before {
+    content: none;
+}
+
+/* Crisp lead-in bold terms inside theory lists */
+.part-body[id$="-theory"] li > strong:first-child {
+    color: #f8fafc;
+}
+
+/* Refined ASCII traces & meta-strip pills inside Theory */
+.part-section:has(.ind-theory) .ascii,
+.part-body[id$="-theory"] .ascii {
+    margin: 7px 0 8px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    background: linear-gradient(180deg, rgba(11, 15, 22, 0.92) 0%, rgba(8, 10, 14, 0.96) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.16);
+    border-left: 3px solid rgba(56, 189, 248, 0.5);
+    border-radius: 0 6px 6px 0;
+}
+
+.part-section:has(.ind-theory) .meta-strip,
+.part-body[id$="-theory"] .meta-strip {
+    margin: 0 0 10px;
+    gap: 6px;
+}
+
+.part-section:has(.ind-theory) .meta-strip li,
+.part-body[id$="-theory"] .meta-strip li {
+    padding: 3px 8px;
+    font-size: 12px;
+    border-radius: 5px;
+    background: rgba(167, 139, 250, 0.055);
+    border: 1px solid rgba(167, 139, 250, 0.18);
+}
+
+@media (max-width: 720px) {
+    .part-section:has(.ind-theory) > .part-body,
+    .part-body[id$="-theory"] {
+        margin-left: 2px;
+        padding: 6px 4px 6px 9px;
+    }
+
+    .theory-block-body {
+        padding: 7px 8px;
+    }
+
+    .part-body[id$="-theory"] ol.theory-ordered-list > li,
+    .part-body[id$="-theory"] > ol > li,
+    .part-body[id$="-theory"] .theory-block-body > ol > li {
+        padding: 6px 8px 6px 34px;
+    }
+
+    .part-body[id$="-theory"] ol.theory-ordered-list > li::before,
+    .part-body[id$="-theory"] > ol > li::before,
+    .part-body[id$="-theory"] .theory-block-body > ol > li::before {
+        left: 7px;
+        top: 6px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topic-section:not(.is-collapsed) > .topic-content,
+    .part-section:not(.is-collapsed) > .part-body {
+        animation: none !important;
+    }
+}
+
+/* Collapsed topics and parts use hidden="until-found" so that browser search can reveal them */
+.topic-section.is-collapsed > .topic-content[hidden="until-found"],
+.part-section.is-collapsed > .part-body[hidden="until-found"] {
+    display: block;
+    content-visibility: hidden;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    height: 0;
+    overflow: hidden;
+}
+
+@media (max-width: 640px) {
+    .meta-strip li {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
+
+    .meta-strip code.big-o {
+        white-space: normal;
+    }
+
+    .worked .solution-title-toggle {
+        flex-wrap: wrap;
+        padding-right: 34px !important;
+        position: relative;
+    }
+
+    .worked .solution-title-toggle .sol-complexity {
+        white-space: normal;
+    }
+
+    .worked .solution-title-toggle > .code-toggle {
+        position: absolute;
+        top: 5px;
+        right: 6px;
+    }
+}
+
+/* Collapsed solutions, code and animations stay searchable too. until-found keeps the
+   box (content-visibility needs a block), so drop its spacing while collapsed. */
+.worked .worked-body[hidden="until-found"],
+.worked .solution-body[hidden="until-found"],
+.code-tabs .code-body[hidden="until-found"],
+.viz .viz-body[hidden="until-found"],
+pre > code[hidden="until-found"] {
+    display: block;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+/* As a flex item the collapsed code would shrink to zero width, and browsers skip empty boxes */
+pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
+    flex: 1 1 auto;
+    min-width: 1px;
 }
 
 /* Whiteboard SVG diagram cards */
@@ -3974,13 +4740,41 @@ details.extra[open] {
     }
 }
 
-/* Keep the question text clear of the open/close button in the top right corner */
-.worked.is-collapsible::before {
-    content: "";
-    float: right;
-    width: 34px;
-    height: 24px;
+/* Solution titles: words and inline code wrap as one text item, metric below it on phones */
+.worked .solution-title-toggle .sol-title-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
+
+@media (max-width: 700px) {
+    .worked .solution-title-toggle {
+        flex-wrap: wrap;
+    }
+
+    .worked .solution-title-toggle .sol-title-text {
+        flex: 1 1 calc(100% - 48px);
+    }
+
+    .worked .solution-title-toggle .headerlink {
+        display: none;
+    }
+
+    .worked .solution-title-toggle .code-toggle {
+        order: 1;
+    }
+
+    .worked .solution-title-toggle .sol-complexity {
+        order: 2;
+        white-space: normal;
+    }
+}
+
+/* === COURSE-SPECIFIC STYLES START === */
+/* Styles only the AI Engineering course needs (its own figures and animation details). */
+.cells {
+    gap: 14px 6px;
+}
+/* === COURSE-SPECIFIC STYLES END === */
 
 /* === TIGHT BOX SPACING START === */
 /* Less margin and padding around every box, so the content itself gets the room. */

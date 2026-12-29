@@ -1554,6 +1554,62 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
         }
     });
 
+    // 1b. A named approach whose solution is prose only (no code block) collapses in the same way
+    document.querySelectorAll(".worked h4.theory-subheading:not(.solution-title-toggle)").forEach((titleEl) => {
+        if (!titleEl.querySelector(".sol-complexity")) return;
+
+        const toMove = [];
+        let next = titleEl.nextElementSibling;
+        while (next) {
+            if (
+                next.classList.contains("viz") ||
+                next.classList.contains("code-tabs") ||
+                next.classList.contains("solution-title-toggle") ||
+                next.classList.contains("solution-body")
+            ) {
+                break;
+            }
+            if (/^H[4-6]$/.test(next.tagName)) {
+                const txt = next.textContent.replace(/#$/, "").trim().toLowerCase();
+                if (!NON_SOLUTION_HEADINGS.has(txt)) break;
+            }
+            toMove.push(next);
+            next = next.nextElementSibling;
+        }
+        if (!toMove.length) return;
+
+        titleEl.classList.add("solution-title-toggle");
+        const titleText = document.createElement("span");
+        titleText.className = "sol-title-text";
+        [...titleEl.childNodes].forEach((node) => {
+            if (node.nodeType === 1 && node.matches(".sol-complexity, .headerlink")) return;
+            titleText.append(node);
+        });
+        titleEl.prepend(titleText);
+        const btn = makeToggleBtn();
+        titleEl.append(btn);
+
+        const solBody = document.createElement("div");
+        solBody.className = "solution-body";
+        titleEl.after(solBody);
+        solBody.append(...toMove);
+
+        const entry = { el: titleEl, body: solBody, btn };
+        solBody.addEventListener("beforematch", () => setCodeOpen(entry, true));
+        setCodeOpen(entry, false);
+        codeBlocks.push(entry);
+
+        btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            setCodeOpen(entry, titleEl.classList.contains("is-code-collapsed"));
+        });
+
+        titleEl.addEventListener("click", (e) => {
+            if (e.target.closest(".code-toggle") || e.target.closest(".headerlink")) return;
+            setCodeOpen(entry, titleEl.classList.contains("is-code-collapsed"));
+        });
+    });
+
     // 2. Wrap question description elements that appear before the first solution/code
     document.querySelectorAll(".worked").forEach((card) => {
         const container = card.querySelector(":scope > .worked-body") || card;
