@@ -1515,7 +1515,6 @@ pre.mermaid {
     color: var(--page);
     background: var(--red);
     border-color: var(--red);
-    text-decoration: line-through;
 }
 
 .chip.is-ghost {
