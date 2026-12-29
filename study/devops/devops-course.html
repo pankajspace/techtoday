@@ -166,6 +166,13 @@ print(f&quot;Change failure rate: {cfr:.0%}&quot;)         # Change failure rate
 print(f&quot;Time to restore: {mttr} min&quot;)            # Time to restore: 18 min
 </code></pre></div>
 </div>
+<h4 id="1-delivery-loop-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-delivery-loop-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Asked to deploy daily?</strong> First measure the lead time from commit to deploy. Safe automation comes before more speed.</li>
+<li><strong>Deploys doubled but rework tripled?</strong> Separate planned deploys from repair work. Delivery got less stable, not better.</li>
+<li><strong>Releases come in big batches?</strong> Make each change small enough to test automatically and roll back fast.</li>
+<li><strong>Before you report one DORA number:</strong> read it next to the others. Speed without stability hides problems.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — outcomes, not vanity activity</b> You cannot improve lead time or recovery time by working harder or buying a dashboard; you have to fix a real bottleneck in testing, review, or rollout.</li>
 <li class="is-bad"><b>Weakness — silent on product value</b> Good DORA metrics show that your delivery machine is fast and safe, not that users want the feature you shipped. Pair them with product metrics.</li>
@@ -224,7 +231,7 @@ print(f&quot;Commit lead time: {lead_minutes} minutes&quot;)   # Commit lead tim
 <ol>
 <li><strong>What the numbers say</strong>: throughput went up and stability went down. One deploy in four now exists only to repair an earlier one, so a large part of the &quot;doubled frequency&quot; is repair work.</li>
 <li><strong>Why it happens</strong>: writing code became faster, but review, tests and rollout did not. More code reaches the same gates, and the gates let more mistakes through.</li>
-<li><strong>What to change</strong>: keep the changes small (assistants make very large pull requests easy), strengthen the automatic tests on the paths that failed, and put risky changes behind a canary (§32) or a flag (§34).</li>
+<li><strong>What to change</strong>: keep the changes small (assistants make very large pull requests easy), strengthen the automatic tests on the paths that failed, and put risky changes behind a canary (<a href="#32-deploy-strategies">topic 32</a>) or a flag (<a href="#34-feature-flags">topic 34</a>).</li>
 <li><strong>What to report</strong>: planned deploys per week next to the rework rate. If planned deploys did not rise, delivery did not get faster.</li>
 </ol>
 <div class="code-tabs">
@@ -290,6 +297,13 @@ docker buildx imagetools create \
   ghcr.io/acme/api@sha256:7d3e9f8c1b2a4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6
 # Only a new name for the same digest is pushed; no layer is built or uploaded again
 </code></pre>
+<h4 id="2-git-workflow-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-git-workflow-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A branch older than a day or two?</strong> Split the work into small pull requests and hide unfinished features behind a flag.</li>
+<li><strong>A bug only in production, with an empty Git diff?</strong> Check that staging and production run the same image digest.</li>
+<li><strong>Critical fix, but <code>main</code> has new commits?</strong> Stop the damage and fix forward on <code>main</code>. A release branch is the exception.</li>
+<li><strong>Setting up a pipeline?</strong> Build the image once and promote that digest. Then lock down how dependencies install: see <a href="#3-dependencies-lockfiles">topic 3</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — trivial bisect and rollback</b> When every PR is small and every build is immutable, reverting a bad deploy means pointing production at the previous digest and taking one clean <code>git revert</code>.</li>
 <li class="is-bad"><b>Weakness — requires discipline on incomplete work</b> Developers must learn to slice features vertically (backend API behind a flag, then UI) instead of parking a 4,000-line PR for three weeks.</li>
@@ -425,6 +439,13 @@ print(&quot;Hash match:&quot;, actual_sha256 == expected_sha256)   # Hash match:
 print(&quot;Short hash:&quot;, actual_sha256[:12])                 # Short hash: 3168e8d8b113
 </code></pre></div>
 </div>
+<h4 id="3-dependencies-lockfiles-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-dependencies-lockfiles-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Works on one machine, fails on another?</strong> Commit the lockfile and install in CI with <code>npm ci</code>.</li>
+<li><strong><code>npm ci</code> fails on drift?</strong> Update the lockfile on purpose with <code>npm install</code> and commit the change.</li>
+<li><strong>A new patch release just came out?</strong> Wait a few days and block install scripts. A lockfile alone does not stop a bad new version.</li>
+<li><strong>Before you pin everything:</strong> set up automated update pull requests, or known CVEs stay unpatched.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — deterministic CI and safer upgrades</b> Builds stop breaking randomly on Monday morning because an upstream library published a patch release; upgrades happen in deliberate PRs.</li>
 <li class="is-bad"><b>Weakness — lockfiles grow stale without automation</b> Pinning everything forever leaves known CVEs unpatched. Pair lockfiles with automated weekly PRs (Dependabot or Renovate) that run your full test suite.</li>
@@ -436,7 +457,7 @@ print(&quot;Short hash:&quot;, actual_sha256[:12])                 # Short hash:
 <li><strong>Wait before you upgrade (cool-down)</strong>. Do not install versions that are only a few days old. npm has <code>min-release-age</code> (in days), pnpm has <code>minimumReleaseAge</code> (in minutes), Dependabot and Renovate have similar settings.</li>
 <li><strong>Do not run install scripts by default</strong>. A <code>postinstall</code> script runs with your user rights before you import anything. npm 12 blocks dependency scripts unless the project approves them; pnpm has done this since version 10.</li>
 <li><strong>Do not install where secrets are</strong>. Run the install step in a CI job that has no deploy keys and no publish token.</li>
-<li><strong>Publish without a stored token</strong>. If you publish packages, use trusted publishing (a short-lived identity from the CI run, §30) instead of a long-lived npm token that a worm can steal.</li>
+<li><strong>Publish without a stored token</strong>. If you publish packages, use trusted publishing (a short-lived identity from the CI run, <a href="#30-github-actions-deep">topic 30</a>) instead of a long-lived npm token that a worm can steal.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="cooldown-window"></div>
 <pre><code data-lang="bash">
@@ -562,9 +583,16 @@ docker exec web ps -o pid,user,comm
 docker run --rm --memory=256m alpine cat /sys/fs/cgroup/memory.max
 # 268435456
 </code></pre>
+<h4 id="4-containers-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-containers-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Same code behaves differently on laptop and server?</strong> Ship it as a container so both run the same files.</li>
+<li><strong>Need strong isolation for untrusted code?</strong> A container shares the host kernel. Consider a VM.</li>
+<li><strong>Slow with a CPU limit on a big host?</strong> Check how many workers the app starts. It may still see every core.</li>
+<li><strong>Before you ship:</strong> run as a non-root user. For what really builds the walls, see <a href="#18-container-internals">topic 18</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — ends environment drift</b> Your runtime, OS libraries, and app code ship as one immutable filesystem, so local dev, CI, and production execute identical bytes.</li>
-<li class="is-bad"><b>Weakness — process isolation is not VM security</b> By default UID 0 inside a container is UID 0 on the host, so a kernel bug or a careless volume mount can give an attacker root on the machine. Run as a non-root user, and see user namespaces in §18.</li>
+<li class="is-bad"><b>Weakness — process isolation is not VM security</b> By default UID 0 inside a container is UID 0 on the host, so a kernel bug or a careless volume mount can give an attacker root on the machine. Run as a non-root user, and see user namespaces in <a href="#18-container-internals">topic 18</a>.</li>
 </ul>
 <div class="callout callout-warn"><p><strong>A Linux container image cannot run natively on a Windows kernel, and an <code>arm64</code> image (Apple Silicon) will not run natively on <code>amd64</code> servers.</strong> Always verify target architecture (<code>linux/amd64</code> vs <code>linux/arm64</code>) before pushing to production.</p></div>
             </div>
@@ -608,7 +636,7 @@ print(info)   # {&#x27;kernel_shared&#x27;: True, &#x27;pid_inside_container&#x2
 <h4 id="4-containers-q2-know-what-the-cpu-limit-hides" class="theory-subheading">1. Know What the CPU Limit Hides <span class="sol-complexity">64 workers, 1 CPU</span><a class="headerlink" href="#4-containers-q2-know-what-the-cpu-limit-hides" title="Permanent link">#</a></h4>
 <ol>
 <li><strong><code>--cpus=1</code> is a cgroup limit, not a namespace.</strong> It limits how much CPU <em>time</em> the container gets. It does not hide the other cores: <code>/proc/cpuinfo</code> still shows all of them.</li>
-<li><strong>So the app sees 64 cores and starts 64 workers</strong>, which then share one core of CPU time. You pay for the memory of 64 processes and for constant switching between them, and the kernel stops the whole group whenever the quota is used up (§18).</li>
+<li><strong>So the app sees 64 cores and starts 64 workers</strong>, which then share one core of CPU time. You pay for the memory of 64 processes and for constant switching between them, and the kernel stops the whole group whenever the quota is used up (<a href="#18-container-internals">topic 18</a>).</li>
 <li><strong>The fix is to set the number yourself</strong>: pass the worker count as configuration, next to the CPU limit in the same file. Some runtimes read the cgroup limit (the JVM, Go since 1.25), others do not, so do not guess.</li>
 </ol>
 <p>The measurement below was made on a 4-core machine with a limit of one CPU:</p>
@@ -699,6 +727,13 @@ docker build -t acme/api:dev .
 # [6/6] COPY src/ ./src/                  0.1s
 # =&gt; exporting to image                   done
 </code></pre>
+<h4 id="5-images-dockerfile-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-images-dockerfile-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every code edit reinstalls all packages?</strong> Copy the package files and install before you copy the source.</li>
+<li><strong><code>apt-get install</code> suddenly returns 404?</strong> A cached package list is old. Put update and install in the same <code>RUN</code> line.</li>
+<li><strong>A large or slow build context?</strong> Add <code>.dockerignore</code> for <code>.git/</code>, <code>node_modules/</code> and <code>.env</code>.</li>
+<li><strong>Deleting a file in a later step?</strong> The bytes stay in the earlier layer. Do not add the file at all, or build in stages, as in <a href="#6-multi-stage-builds">topic 6</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — blazing-fast incremental builds</b> Properly ordered layers plus a <code>.dockerignore</code> make rebuilds near-instant both locally and in CI.</li>
 <li class="is-bad"><b>Weakness — hidden bloat from naive <code>COPY . .</code></b> Forgetting <code>.dockerignore</code> sends <code>.git/</code>, <code>node_modules/</code>, and <code>.env</code> into the build context, slowing builds and leaking secrets into image layers.</li>
@@ -855,6 +890,13 @@ docker images --format &quot;{{.Repository}}:{{.Tag}} {{.Size}}&quot; acme/web
 # acme/web:single-stage 1.85GB
 # acme/web:1.0 258MB
 </code></pre>
+<h4 id="6-multi-stage-builds-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-multi-stage-builds-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The image holds compilers and dev tools?</strong> Build in one stage and copy only the output into a clean runtime stage.</li>
+<li><strong>The build needs a private token?</strong> Use <code>--mount=type=secret</code>. Never pass it with <code>ARG</code> or <code>ENV</code>.</li>
+<li><strong>A token already leaked in an image?</strong> Revoke it first, then fix the build. Deleted files stay in layers.</li>
+<li><strong>Before you strip the image:</strong> plan how you will debug it without a shell.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — smaller, faster, safer images</b> Fewer OS packages mean faster pod startup, lower registry bills, and dramatically fewer CVEs in security scans.</li>
 <li class="is-bad"><b>Weakness — debugging stripped images requires new habits</b> Minimal or distroless images have no <code>curl</code> or <code>bash</code>, so you debug using logs, metrics, or <code>kubectl debug</code> ephemeral containers instead of shelling in.</li>
@@ -918,7 +960,7 @@ print(f&quot;Reduction: {savings_pct:.1f}%&quot;)   # Reduction: 86.1%
 <p>A security scan reports that your public image contains an npm token. The Dockerfile has <code>ARG NPM_TOKEN</code>, writes it to <code>.npmrc</code>, runs <code>npm ci</code>, and deletes <code>.npmrc</code> in the next line. The author says: &quot;but I delete the file&quot;. What is exposed, and what do you do, in which order?</p>
 <h4 id="6-multi-stage-builds-q2-revoke-first-then-fix-build" class="theory-subheading">1. Revoke First, Then Fix Build <span class="sol-complexity">Deleted files stay in layers</span><a class="headerlink" href="#6-multi-stage-builds-q2-revoke-first-then-fix-build" title="Permanent link">#</a></h4>
 <ol>
-<li><strong>The file is still there.</strong> The layer that created <code>.npmrc</code> was finished before the next <code>RUN</code> started. Deleting it later only hides it (§18). Anyone can unpack that layer.</li>
+<li><strong>The file is still there.</strong> The layer that created <code>.npmrc</code> was finished before the next <code>RUN</code> started. Deleting it later only hides it (<a href="#18-container-internals">topic 18</a>). Anyone can unpack that layer.</li>
 <li><strong>The argument is there too</strong>, in the build history. Even if everything happened in one <code>RUN</code>, the token would still be visible.</li>
 <li><strong>First revoke the token.</strong> The image is public and may be copied anywhere, so deleting the tag does not help.</li>
 <li><strong>Then fix the build</strong> with a secret mount, rebuild, and delete the old tags.</li>
@@ -1025,6 +1067,13 @@ docker compose down
 #  Container app-db-1     Removed
 # &quot;down -v&quot; would also delete the pgdata volume, and with it your database
 </code></pre>
+<h4 id="7-ports-volumes-compose-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-ports-volumes-compose-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Container is up but <code>curl</code> gets an empty reply?</strong> Bind to <code>0.0.0.0</code> inside the container and check <code>-p host:container</code>.</li>
+<li><strong>Data that must survive a new container?</strong> Put it in a named volume, not in the writable layer.</li>
+<li><strong>Several services to start by hand?</strong> Describe them in one <code>compose.yaml</code> and call each other by service name.</li>
+<li><strong>Upgrading a database major version?</strong> Dump first and restore into a new volume. Keep the old one until you have checked the data.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero-friction onboarding</b> A new developer clones the repo, runs <code>docker compose up</code>, and gets the exact same Postgres and Redis versions used in production within 60 seconds.</li>
 <li class="is-bad"><b>Weakness — single-host only</b> Compose does not handle multi-node failover, zero-downtime rolling updates across servers, or autoscaling — that is where Kubernetes enters.</li>
@@ -1195,6 +1244,13 @@ docker run --rm -it --entrypoint /bin/sh acme/api:dev
 # /app $ ls -la
 </code></pre></div>
 </div>
+<h4 id="8-docker-debugging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-docker-debugging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>docker stop</code> waits the full grace period and exits 137?</strong> The app never handled <code>SIGTERM</code>.</li>
+<li><strong>Using <code>CMD node server.js</code>?</strong> Switch to exec form so the shell does not stand between Docker and your app.</li>
+<li><strong>Exec form and still 137?</strong> Add a <code>SIGTERM</code> handler. PID 1 ignores signals that have no handler.</li>
+<li><strong>In the handler:</strong> stop taking new connections, finish requests, close pools, exit 0. The exit codes are decoded in <a href="#17-linux-foundations">topic 17</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero-dropped-request deploys</b> Exec-form <code>CMD</code> plus a 10-line <code>SIGTERM</code> handler eliminates mysterious 502 errors during rolling updates.</li>
 <li class="is-bad"><b>Weakness — PID 1 zombie reaping</b> In Linux, PID 1 is responsible for reaping orphaned child processes. If your app spawns subprocesses, run Docker with <code>--init</code> (or <code>tini</code>) so zombies do not accumulate.</li>
@@ -1334,6 +1390,13 @@ kubectl rollout status deployment/checkout-api --timeout=120s
 # Waiting for deployment &quot;checkout-api&quot; rollout to finish: 1 of 3 updated replicas...
 # deployment &quot;checkout-api&quot; successfully rolled out
 </code></pre>
+<h4 id="9-k8s-reconcile-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-k8s-reconcile-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>kubectl apply</code> succeeded?</strong> Only the desired state is saved. Run <code>kubectl rollout status</code> to see the Pods converge.</li>
+<li><strong>Something looks wrong?</strong> Compare <code>spec</code> with <code>status</code> and find which controller cannot close the gap.</li>
+<li><strong>One odd Pod to inspect?</strong> Change its label so the Service drops it. The ReplicaSet starts a replacement.</li>
+<li><strong>Tempted to use <code>kubectl edit</code>?</strong> Change the YAML file instead, so the next apply does not undo your fix.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — self-healing and portable vocabulary</b> Rollouts, restarts, health checks, and service discovery work identically on EKS, GKE, AKS, and local <code>kind</code>/<code>k3d</code>.</li>
 <li class="is-bad"><b>Weakness — indirect failure modes</b> Because controllers are asynchronous, <code>kubectl apply</code> can succeed while the actual Pod fails 15 seconds later due to a typo in an image tag or missing secret.</li>
@@ -1471,6 +1534,13 @@ kubectl rollout history deployment/orders-api
 kubectl rollout undo deployment/orders-api
 # deployment.apps/orders-api rolled back
 </code></pre>
+<h4 id="10-pods-deployments-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-pods-deployments-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A service that must keep running?</strong> Use a Deployment, not a bare Pod.</li>
+<li><strong>Before a rollout:</strong> work out the Pod count from <code>maxSurge</code> and <code>maxUnavailable</code>. Surge rounds up, unavailable rounds down.</li>
+<li><strong>Changing an API or a schema?</strong> Old and new Pods serve together, so both versions must work.</li>
+<li><strong>A new release is bad?</strong> Run <code>kubectl rollout undo</code> first, then look for the cause.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero-downtime deploys and instant rollbacks</b> Keeping <code>maxUnavailable: 0</code> and retaining old ReplicaSets makes both forward rollouts and rollbacks fast and safe.</li>
 <li class="is-bad"><b>Weakness — two versions run side-by-side during rollouts</b> Because v1 and v2 serve traffic simultaneously during a rolling update, APIs and database schemas must stay backward-compatible across adjacent versions.</li>
@@ -1618,6 +1688,13 @@ kubectl describe pod orders-api-7f9b6c-x2k9p | grep -A 5 &quot;Last State&quot;
 #       Started:      Tue, 08 Dec 2026 10:12:04 +0000
 #       Finished:     Tue, 08 Dec 2026 10:19:41 +0000
 </code></pre>
+<h4 id="11-probes-resources-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-probes-resources-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Can the Pod take traffic?</strong> That is readiness. <strong>Is the process stuck?</strong> That is liveness.</li>
+<li><strong>Tempted to check the database in liveness?</strong> Do not. A short outage would restart every Pod.</li>
+<li><strong>A slow app restarts forever?</strong> Give the startup probe more time than the slowest start.</li>
+<li><strong>Exit 137 with <code>OOMKilled</code>?</strong> Compare real memory use with the limit. To read the Pod's events, see <a href="#14-kubectl-debugging">topic 14</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — safe rollouts and predictable bin-packing</b> Accurate probes prevent traffic from hitting half-booted pods, and accurate requests let the cluster pack workloads without starving neighbours.</li>
 <li class="is-bad"><b>Weakness — aggressive CPU limits cause tail-latency spikes</b> Setting low CPU limits (<code>cpu: 500m</code>) throttles bursty apps (GC pauses, TLS handshakes) even when the node has spare CPU. Many teams set CPU <em>requests</em> without CPU <em>limits</em>, while always setting <em>both</em> memory requests and limits.</li>
@@ -1804,6 +1881,13 @@ kubectl create configmap api-config --from-literal=LOG_LEVEL=info --dry-run=clie
 # metadata:
 #   name: api-config
 </code></pre>
+<h4 id="12-k8s-config-networking-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-k8s-config-networking-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A setting differs per environment?</strong> Put it in a ConfigMap, or in a Secret if it is sensitive. Never commit raw Secret YAML.</li>
+<li><strong>ConfigMap changed but the app did not?</strong> Environment variables are read at start. Restart the Pods.</li>
+<li><strong>A Service refuses connections?</strong> Check its endpoints first, then <code>targetPort</code>.</li>
+<li><strong>Traffic from outside the cluster?</strong> Use an Ingress or the Gateway API, and check that a controller is installed.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — decoupled config and zero-config service discovery</b> Apps simply call <code>http://orders-api</code> inside the same namespace without hardcoding IPs or maintaining custom load-balancer lists.</li>
 <li class="is-bad"><b>Weakness — <code>env</code> updates do not hot-reload</b> Updating a ConfigMap or Secret does <em>not</em> update environment variables in already-running Pods; you must trigger a rolling restart (or mount as a volume and reload in app code).</li>
@@ -1989,6 +2073,13 @@ ruff check . &amp;&amp; pytest -q
 # All checks passed!
 # 42 passed in 1.18s
 </code></pre>
+<h4 id="13-ci-pipelines-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-ci-pipelines-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every merge to <code>main</code> needs a gate.</strong> Run lint first, then unit tests, then build and integration tests.</li>
+<li><strong>The pipeline is too slow?</strong> Find the slowest job, then cache, run in parallel or move slow work later.</li>
+<li><strong>Tests fail only on pull requests from forks?</strong> Secrets are withheld on purpose. Do not hand them to forks.</li>
+<li><strong>A flaky test?</strong> Quarantine or fix it at once. More ways to shape the gate are in <a href="#29-ci-architecture">topic 29</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — catches regressions while context is fresh</b> A failure 2 minutes after you push is effortless to fix; the same failure found 3 weeks later during release prep is a forensic investigation.</li>
 <li class="is-bad"><b>Weakness — flaky tests destroy trust</b> If developers learn to click &quot;Re-run failed jobs&quot; until a flaky test turns green, CI stops being a gate and becomes a slot machine. Quarantine or fix flaky tests immediately.</li>
@@ -2051,8 +2142,8 @@ print(f&quot;Sequential: {sequential}m, Parallelized: {parallel_after_lint}m&quo
 <ol>
 <li><strong>Forks get no secrets.</strong> For a <code>pull_request</code> run from a fork, GitHub gives a read-only token and passes no repository secrets. <code>${{ secrets.SANDBOX_KEY }}</code> is an empty string, so the sandbox answers 401.</li>
 <li><strong>This is on purpose.</strong> The workflow runs code that a stranger wrote. With secrets available, one line in a test file could send them away.</li>
-<li><strong>The quick fix to refuse</strong>: changing the trigger to <code>pull_request_target</code> and checking out the fork&#x27;s code. That trigger has secrets <em>and</em> a token that can write, so you would run the stranger&#x27;s code with your keys (§30 shows this attack).</li>
-<li><strong>Good fixes</strong>: skip the tests that need a key when the secret is missing and say so in the log; use a fake payment server for pull requests; run the full suite after a maintainer has reviewed the code, or on the merge queue (§29).</li>
+<li><strong>The quick fix to refuse</strong>: changing the trigger to <code>pull_request_target</code> and checking out the fork&#x27;s code. That trigger has secrets <em>and</em> a token that can write, so you would run the stranger&#x27;s code with your keys (<a href="#30-github-actions-deep">topic 30</a> shows this attack).</li>
+<li><strong>Good fixes</strong>: skip the tests that need a key when the secret is missing and say so in the log; use a fake payment server for pull requests; run the full suite after a maintainer has reviewed the code, or on the merge queue (<a href="#29-ci-architecture">topic 29</a>).</li>
 </ol>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
@@ -2129,6 +2220,13 @@ kubectl logs orders-api-6d8f7b9c4-k2p9m -n prod --previous --tail=20
 kubectl port-forward pod/orders-api-6d8f7b9c4-k2p9m 8080:8000 -n prod
 # Forwarding from 127.0.0.1:8080 -&gt; 8000
 </code></pre>
+<h4 id="14-kubectl-debugging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-kubectl-debugging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Start with <code>kubectl get pods</code>.</strong> The status tells you which of the failure states you are in.</li>
+<li><strong>Pending or an image error?</strong> Read the Events in <code>kubectl describe pod</code>.</li>
+<li><strong><code>CrashLoopBackOff</code>?</strong> Run <code>kubectl logs --previous</code>. Exit 0 also loops if the main process simply ends.</li>
+<li><strong>Running but users get 503?</strong> Check readiness, endpoints, <code>targetPort</code> and the bind address. See <a href="#12-k8s-config-networking">topic 12</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — systematic, repeatable triage</b> Following <code>get pods</code> → <code>describe</code> → <code>logs --previous</code> → <code>get endpointslices</code> separates cluster bugs from app bugs in a few minutes.</li>
 <li class="is-bad"><b>Weakness — <code>kubectl logs</code> only keeps the current and one previous container</b> Once a Pod is deleted or restarted multiple times, local container logs are gone unless shipped to a central log store.</li>
@@ -2196,7 +2294,7 @@ print(triage[&quot;CrashLoopBackOff&quot;])
 <ol>
 <li><strong>The rule</strong>: a Deployment always has <code>restartPolicy: Always</code>. It wants a process that never ends. When the process ends, even with exit code 0, the kubelet starts it again, and after a few rounds it waits longer and longer. <code>CrashLoopBackOff</code> means &quot;keeps exiting&quot;, not &quot;keeps failing&quot;.</li>
 <li><strong>Typical causes</strong>: the image&#x27;s command is a script that finishes (a migration, a backup); the server was started in the background (<code>nginx</code> without <code>daemon off;</code>, <code>npm start &amp;</code>) and the shell reached its last line; an interactive shell as <code>CMD</code> ends at once because it has no input.</li>
-<li><strong>Fix</strong>: if the work is <em>supposed</em> to end, use a Job or CronJob (§23). If it is a server, start it in the foreground.</li>
+<li><strong>Fix</strong>: if the work is <em>supposed</em> to end, use a Job or CronJob (<a href="#23-k8s-workloads">topic 23</a>). If it is a server, start it in the foreground.</li>
 <li><strong>Reading order for the exit code</strong>: 0 → the process thinks it is finished; 1 → your app reports an error; 137 → killed; 127 or <code>StartError</code> → the command does not exist.</li>
 </ol>
 <div class="code-tabs">
@@ -2289,6 +2387,13 @@ log_event(&quot;INFO&quot;, &quot;order_created&quot;, request_id=&quot;req_8f2a
 # {&quot;ts&quot;: &quot;2026-12-08T10:15:00Z&quot;, &quot;level&quot;: &quot;INFO&quot;, &quot;service&quot;: &quot;orders-api&quot;, &quot;event&quot;: &quot;order_created&quot;, &quot;request_id&quot;: &quot;req_8f2a&quot;, &quot;order_id&quot;: 4201, &quot;duration_ms&quot;: 34}
 </code></pre></div>
 </div>
+<h4 id="15-observability-basics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#15-observability-basics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>What should page you?</strong> Alert on metrics: rate, errors and duration. Then read logs to explain the cause.</li>
+<li><strong>Following one request across Pods?</strong> Log JSON to stdout with a <code>request_id</code> in every line.</li>
+<li><strong>Dashboards green but work is not done?</strong> Watch the queue and the worker. RED on requests misses background jobs.</li>
+<li><strong>Before you add a field or a label:</strong> keep personal data out of logs and unbounded values out of metric labels.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — searchable, low-noise debugging</b> A single <code>request_id</code> correlates every log line and trace span for a failing user request across all Pods.</li>
 <li class="is-bad"><b>Weakness — logging PII or high-cardinality metrics breaks budgets</b> Dumping raw credit cards, passwords, or full request bodies into logs is a security incident; attaching unbounded <code>user_id</code> labels to Prometheus metrics explodes memory.</li>
@@ -2382,10 +2487,10 @@ groups:
             <div class="part-body" id="body-16-basic-recap-theory">
 <p>You now have the complete everyday DevOps, Docker, and Kubernetes toolkit for an application developer. Here is the entire Basic track on one screen:</p>
 <ol class="theory-ordered-list">
-<li><strong>Flow &amp; Git (§1–§3)</strong>: Shrink batch sizes to improve the five DORA metrics together; use short-lived branches on <code>main</code>; commit lockfiles, install with <code>npm ci</code>, and wait a few days before you take a new dependency version; build one immutable artifact and promote its digest.</li>
-<li><strong>Docker (§4–§8)</strong>: Containers are isolated Linux processes (namespaces + cgroups), not VMs. Order Dockerfile instructions from stable to volatile for fast layer caching; use multi-stage builds + <code>--mount=type=secret</code> for small, clean images; bind to <code>0.0.0.0</code>; persist data in named volumes; wire local dependencies in <code>compose.yaml</code> with healthchecks; use exec-form <code>CMD</code> <em>and</em> handle <code>SIGTERM</code>, because PID 1 ignores signals without a handler.</li>
-<li><strong>Kubernetes (§9–§12)</strong>: Everything is desired state (<code>spec</code>) reconciled against actual state (<code>status</code>). Deploy stateless services with <code>Deployment</code> (<code>maxUnavailable: 0</code>); separate <code>/healthz</code> (liveness) from <code>/readyz</code> (readiness); set CPU requests and memory requests + limits (exceeding memory limit = <code>OOMKilled</code> Exit 137); inject config with ConfigMaps/Secrets; expose Pods with a <code>Service</code> plus a Gateway API route or an <code>Ingress</code>.</li>
-<li><strong>Shipping &amp; Debugging (§13–§15)</strong>: Keep CI fast and cached; debug failing Pods in order (<code>get pods</code> → <code>describe pod</code> → <code>logs --previous</code> → <code>get endpointslices</code> → <code>kubectl debug</code> or <code>port-forward</code>); emit structured JSON logs to <code>stdout</code> and track RED metrics.</li>
+<li><strong>Flow &amp; Git (topics <a href="#1-delivery-loop">1</a>–<a href="#3-dependencies-lockfiles">3</a>)</strong>: Shrink batch sizes to improve the five DORA metrics together; use short-lived branches on <code>main</code>; commit lockfiles, install with <code>npm ci</code>, and wait a few days before you take a new dependency version; build one immutable artifact and promote its digest.</li>
+<li><strong>Docker (topics <a href="#4-containers">4</a>–<a href="#8-docker-debugging">8</a>)</strong>: Containers are isolated Linux processes (namespaces + cgroups), not VMs. Order Dockerfile instructions from stable to volatile for fast layer caching; use multi-stage builds + <code>--mount=type=secret</code> for small, clean images; bind to <code>0.0.0.0</code>; persist data in named volumes; wire local dependencies in <code>compose.yaml</code> with healthchecks; use exec-form <code>CMD</code> <em>and</em> handle <code>SIGTERM</code>, because PID 1 ignores signals without a handler.</li>
+<li><strong>Kubernetes (topics <a href="#9-k8s-reconcile">9</a>–<a href="#12-k8s-config-networking">12</a>)</strong>: Everything is desired state (<code>spec</code>) reconciled against actual state (<code>status</code>). Deploy stateless services with <code>Deployment</code> (<code>maxUnavailable: 0</code>); separate <code>/healthz</code> (liveness) from <code>/readyz</code> (readiness); set CPU requests and memory requests + limits (exceeding memory limit = <code>OOMKilled</code> Exit 137); inject config with ConfigMaps/Secrets; expose Pods with a <code>Service</code> plus a Gateway API route or an <code>Ingress</code>.</li>
+<li><strong>Shipping &amp; Debugging (topics <a href="#13-ci-pipelines">13</a>–<a href="#15-observability-basics">15</a>)</strong>: Keep CI fast and cached; debug failing Pods in order (<code>get pods</code> → <code>describe pod</code> → <code>logs --previous</code> → <code>get endpointslices</code> → <code>kubectl debug</code> or <code>port-forward</code>); emit structured JSON logs to <code>stdout</code> and track RED metrics.</li>
 </ol>
 <p><strong>You can now:</strong></p>
 <ul class="theory-list">
@@ -2438,7 +2543,7 @@ groups:
 <li><b>Limits</b> <code class="big-o o-good">ulimit -n = open file descriptors</code></li>
 <li><b>Inspection</b> <code class="big-o o-great">/proc/&lt;pid&gt;/</code></li>
 </ul>
-<p>In §4 you saw that a container is just a Linux process. Because production Linux servers and containers run on the exact same kernel primitives, four Linux concepts explain most &quot;mysterious&quot; production bugs: <strong>exit codes</strong>, <strong>signals</strong>, <strong>file descriptors</strong>, and <strong><code>/proc</code></strong>.</p>
+<p>In <a href="#4-containers">topic 4</a> you saw that a container is just a Linux process. Because production Linux servers and containers run on the exact same kernel primitives, four Linux concepts explain most &quot;mysterious&quot; production bugs: <strong>exit codes</strong>, <strong>signals</strong>, <strong>file descriptors</strong>, and <strong><code>/proc</code></strong>.</p>
 <p>When a process dies from a signal <code>N</code>, shells and Kubernetes report exit code <code>128 + N</code>: <code>SIGTERM</code> (15) becomes <code>143</code>, <code>SIGKILL</code> (9) becomes <code>137</code>, and <code>SIGSEGV</code> (11) becomes <code>139</code>. Meanwhile, <em>everything</em> in Linux — regular files, sockets, pipes, epoll instances — consumes a <strong>file descriptor (FD)</strong>. If your HTTP client leaks connections and hits <code>EMFILE: Too many open files</code>, your service stops accepting new requests even with 90% free RAM and CPU.</p>
 <div class="cs-diagram" data-cs-diagram="exit-137-two-causes"></div>
 <div class="analogy"><span class="analogy-icon">🗂️</span><div class="analogy-body"><b>Picture it — a coat-check counter with numbered tickets</b><p>Every open file or TCP socket takes one numbered ticket (file descriptor) from your process&#x27;s rack (<code>ulimit -n</code>). If you never return tickets by closing sockets, the rack runs empty and the host turns away every new guest at the door.</p></div></div>
@@ -2471,6 +2576,13 @@ ls /proc/1/fd | wc -l
 grep &quot;Max open files&quot; /proc/1/limits
 # Max open files            1024                 524288               files
 </code></pre>
+<h4 id="17-linux-foundations-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-linux-foundations-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>An exit code above 128?</strong> Subtract 128 to get the signal: 137 is <code>SIGKILL</code>, 143 is <code>SIGTERM</code>.</li>
+<li><strong><code>Too many open files</code> with free CPU and RAM?</strong> Count the entries in <code>/proc/&lt;pid&gt;/fd</code> and check <code>ulimit -n</code>.</li>
+<li><strong>Disk full but <code>du</code> shows much less?</strong> Look for deleted files that a process still holds open.</li>
+<li><strong>Before you reboot:</strong> read <code>/proc/&lt;pid&gt;/</code> first. A restart removes the evidence.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — root-cause clarity without guessing</b> Knowing <code>137 = 128 + 9</code> and checking <code>/proc/&lt;pid&gt;/fd</code> turns vague &quot;pod crashed&quot; tickets into exact diagnoses in seconds.</li>
 <li class="is-bad"><b>Weakness — containers share host kernel tunables</b> Global <code>sysctl</code> limits (like <code>net.core.somaxconn</code> or <code>fs.inotify.max_user_watches</code>) are host-level; a noisy container can still exhaust host conntrack tables or inotify watches.</li>
@@ -2530,7 +2642,7 @@ print(f&quot;FD usage: {open_fds}/{soft_limit} ({pct:.1f}%) - alert={pct &gt; 80
 <li><strong><code>du</code> walks through names</strong>, so it does not see the file. <strong><code>df</code> asks the file system</strong> how many blocks are in use, so it does.</li>
 <li><strong>Find it</strong>: look for <code>(deleted)</code> in <code>/proc/&lt;pid&gt;/fd</code>, or use <code>lsof +L1</code>.</li>
 <li><strong>Get the space back</strong>: restart the process, or empty the file through the descriptor with <code>: &gt; /proc/&lt;pid&gt;/fd/&lt;n&gt;</code> when a restart must wait.</li>
-<li><strong>Prevent it</strong>: rotate with a tool that tells the process to reopen its log, or better, log to stdout (§8).</li>
+<li><strong>Prevent it</strong>: rotate with a tool that tells the process to reopen its log, or better, log to stdout (<a href="#8-docker-debugging">topic 8</a>).</li>
 </ol>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -2573,7 +2685,7 @@ df -h /data | tail -1          # tmpfs   100.0M       0  100.0M   0% /data
 <li><b>Isolation</b> <code class="big-o o-good">7 Linux namespaces</code></li>
 <li><b>Throttling</b> <code class="big-o o-ok">CFS quota in cgroups v2</code></li>
 </ul>
-<p>In §4 and §5 we used the hotel-room and layer-cake mental models. Under the hood, three Linux kernel mechanisms actually implement a container:</p>
+<p>In <a href="#4-containers">topic 4</a> and <a href="#5-images-dockerfile">topic 5</a> we used the hotel-room and layer-cake mental models. Under the hood, three Linux kernel mechanisms actually implement a container:</p>
 <ol class="theory-ordered-list">
 <li><strong>OverlayFS (<code>lowerdir</code> + <code>upperdir</code> → <code>merged</code>)</strong>: Every image layer is a read-only <code>lowerdir</code>. Your container&#x27;s writable layer is an empty <code>upperdir</code>. When you modify a file from an image layer, OverlayFS performs <strong>copy-on-write (CoW)</strong>: it copies the entire file into <code>upperdir</code> first, then edits the copy. Deleting a lower file writes a special <strong>whiteout</strong> marker in <code>upperdir</code> — which is why <code>rm</code> in a later Dockerfile layer never reclaims image bytes!</li>
 <li><strong>Namespaces</strong>: <code>pid</code> (process IDs), <code>mnt</code> (mount points), <code>net</code> (NICs, loopback, iptables), <code>uts</code> (hostname), <code>ipc</code> (shared memory), <code>user</code> (UID mapping), and <code>cgroup</code> (cgroup hierarchy view).</li>
@@ -2605,6 +2717,13 @@ cat /sys/fs/cgroup/cpu.stat
 # nr_throttled 98
 # throttled_usec 4120000
 </code></pre>
+<h4 id="18-container-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-container-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The image stays big after <code>rm -rf</code>?</strong> The file sits in a lower layer. Remove it in the same <code>RUN</code> step or never add it.</li>
+<li><strong>OOMKilled while the heap looks small?</strong> Count memory outside the heap too.</li>
+<li><strong>High tail latency at low average CPU?</strong> Suspect CPU limit throttling before you blame the code.</li>
+<li><strong>Root inside the container is a risk?</strong> Look at user namespaces, then harden the Pod as in <a href="#21-production-containers">topic 21</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — instant container startup and shared page cache</b> Because 20 containers from the same base image share the same read-only <code>lowerdir</code> files, Linux loads shared libraries into RAM only once.</li>
 <li class="is-bad"><b>Weakness — heavy writes inside OverlayFS are slow</b> Copy-on-write on large files (like SQLite or Postgres data files) inside the container filesystem causes severe write amplification; always put write-heavy data on a <strong>volume</strong> (which bypasses OverlayFS).</li>
@@ -2615,7 +2734,7 @@ cat /sys/fs/cgroup/cpu.stat
 <ol class="theory-ordered-list">
 <li><strong>How to use it</strong>: set <code>hostUsers: false</code> in the Pod spec. The feature is stable since Kubernetes 1.36; it needs Linux nodes with a recent kernel and container runtime.</li>
 <li><strong>What changes</strong>: the process thinks it is root and can, for example, install packages in its own file system. On the node it is an unprivileged number such as <code>567148544</code>. If it escapes from the container, it owns nothing there.</li>
-<li><strong>What it does not change</strong>: the kernel is still shared, and network policies, secrets and service account tokens work as before. Use it together with the hardening rules in §21, not instead of them.</li>
+<li><strong>What it does not change</strong>: the kernel is still shared, and network policies, secrets and service account tokens work as before. Use it together with the hardening rules in <a href="#21-production-containers">topic 21</a>, not instead of them.</li>
 </ol>
 <pre><code data-lang="yaml">
 apiVersion: v1
@@ -2750,6 +2869,13 @@ docker buildx imagetools inspect ghcr.io/acme/api:1.4.2
 #   MediaType: application/vnd.oci.image.manifest.v1+json
 #   Platform:  linux/arm64
 </code></pre>
+<h4 id="19-registries-digests-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-registries-digests-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Production must not change on its own?</strong> Refer to images by <code>@sha256:</code> digest, not by tag.</li>
+<li><strong><code>exec format error</code> after a build on a Mac?</strong> Build for the cluster's platform with <code>--platform</code>.</li>
+<li><strong>Laptops and servers use different CPUs?</strong> Publish one multi-arch image with <code>docker buildx build</code>.</li>
+<li><strong>New nodes hit the pull rate limit?</strong> Authenticate the pulls or use a mirror.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — reproducible rollouts and cross-platform teams</b> Pinning production manifests to <code>@sha256:...</code> guarantees that a Pod scaling up at 3 AM pulls the <em>exact</em> same bytes as the Pods already running.</li>
 <li class="is-bad"><b>Weakness — cross-arch QEMU emulation is slow in CI</b> Building <code>arm64</code> on an <code>amd64</code> GitHub runner via QEMU can be 5–10x slower; for compiled languages (Go/Rust), cross-compile natively in the builder stage (<code>GOARCH=$TARGETARCH</code>, with <code>FROM --platform=$BUILDPLATFORM</code> on the builder line), or use native ARM runners (<code>runs-on: ubuntu-24.04-arm</code> on GitHub).</li>
@@ -2908,6 +3034,13 @@ docker compose watch
 docker compose --profile observability up -d jaeger
 #  Container dev-jaeger-1   Started
 </code></pre>
+<h4 id="20-local-microservices-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-local-microservices-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A service call gets <code>ECONNREFUSED</code>?</strong> Use the service name. <code>localhost</code> means the calling container.</li>
+<li><strong>The stack is too heavy for your laptop?</strong> Put optional services behind <code>profiles</code>.</li>
+<li><strong>A healthy service turns unhealthy on a slim image?</strong> Read the health check log. The tool it calls may be missing.</li>
+<li><strong>Editing code all day?</strong> Use <code>docker compose watch</code>. For ports and volumes, see <a href="#7-ports-volumes-compose">topic 7</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — realistic multi-service integration locally</b> You catch serialization, timeout, and network bugs on your laptop instead of waiting for staging.</li>
 <li class="is-bad"><b>Weakness — RAM ceiling on laptops</b> Running 15 services locally does not scale; once a company grows past ~5–8 services, point local services at a shared dev cluster (using tools like Telepresence or Mirrord) instead of running the whole company on one MacBook.</li>
@@ -2967,7 +3100,7 @@ print(&quot;Calling:&quot;, orders_url)   # Calling: http://orders:8000
 <li><strong>The app is fine, the check is broken.</strong> A healthcheck runs <em>inside</em> the container. The slim image contains no <code>curl</code>, so the check itself cannot start, and Docker counts that as a failure.</li>
 <li><strong>One command shows it</strong>: Docker keeps the output of the last five checks in <code>.State.Health.Log</code>.</li>
 <li><strong>Fix</strong>: use a tool that is in the image (<code>python</code>, <code>node</code>, <code>wget</code> in Alpine, <code>pg_isready</code> in Postgres), or give your program a small <code>healthcheck</code> subcommand. Do not install <code>curl</code> only for this.</li>
-<li><strong>Two more traps</strong>: use <code>127.0.0.1</code> instead of <code>localhost</code>, because <code>localhost</code> can resolve to the IPv6 address <code>::1</code> where the server does not listen. And remember that a Docker <code>HEALTHCHECK</code> is ignored by Kubernetes, which uses the probes from §11.</li>
+<li><strong>Two more traps</strong>: use <code>127.0.0.1</code> instead of <code>localhost</code>, because <code>localhost</code> can resolve to the IPv6 address <code>::1</code> where the server does not listen. And remember that a Docker <code>HEALTHCHECK</code> is ignored by Kubernetes, which uses the probes from <a href="#11-probes-resources">topic 11</a>.</li>
 </ol>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -3047,6 +3180,13 @@ trivy image --severity HIGH,CRITICAL --exit-code 1 ghcr.io/acme/api:1.4.2
 # ghcr.io/acme/api:1.4.2 (debian 12.8)
 # Total: 0 (HIGH: 0, CRITICAL: 0)
 </code></pre>
+<h4 id="21-production-containers-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-production-containers-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Before any image goes to production:</strong> non-root, read-only root filesystem, all capabilities dropped, small base image.</li>
+<li><strong>The app crashes writing to <code>/tmp</code>?</strong> Mount an <code>emptyDir</code> there. Do not switch read-only off.</li>
+<li><strong><code>runAsNonRoot</code> blocks the Pod?</strong> Set a numeric <code>USER</code>. A user name cannot be verified.</li>
+<li><strong>Many teams share the cluster?</strong> Enforce the rules for the whole namespace, not one manifest at a time.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — massive blast-radius reduction</b> Even if an attacker achieves code execution inside your app, they cannot change your program or the system files, find no tools to work with, and cannot become root. (They can still write to <code>/tmp</code>; it is the reason to keep that volume small.)</li>
 <li class="is-bad"><b>Weakness — apps that write to local directories break until configured</b> Legacy libraries that write caches to <code>/app/.cache</code> or <code>/var/tmp</code> will throw <code>EROFS: read-only file system</code> until you point <code>TMPDIR</code> or mount an <code>emptyDir</code>.</li>
@@ -3172,7 +3312,7 @@ docker run --rm node:26-alpine id node
 <li><b>Node agent</b> <code class="big-o o-good">kubelet + containerd</code></li>
 <li><b>Termination</b> <code class="big-o o-great">preStop → SIGTERM → SIGKILL</code></li>
 </ul>
-<p>In §9 you saw the reconciliation loop from the outside. Inside a cluster, five components execute every <code>kubectl apply</code>:</p>
+<p>In <a href="#9-k8s-reconcile">topic 9</a> you saw the reconciliation loop from the outside. Inside a cluster, five components execute every <code>kubectl apply</code>:</p>
 <ol class="theory-ordered-list">
 <li><strong>API Server (<code>kube-apiserver</code>)</strong>: The single front door — authenticates, authorizes (RBAC), runs admission webhooks, validates schemas, and reads/writes <code>etcd</code>. No other component talks to <code>etcd</code> directly.</li>
 <li><strong><code>etcd</code></strong>: Distributed Raft key-value store holding all desired and reported cluster state.</li>
@@ -3206,6 +3346,13 @@ kubectl get pods -l app=api -w
 # api-7f8b9c-abc12      1/1     Running             0          6s
 # api-5d4a1b-xyz99      1/1     Terminating         0          3d
 </code></pre>
+<h4 id="22-k8s-architecture-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-k8s-architecture-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Deploys drop requests?</strong> Add a short <code>preStop</code> pause and handle <code>SIGTERM</code>. See <a href="#8-docker-debugging">topic 8</a>.</li>
+<li><strong>A Pod hangs in Terminating?</strong> Follow the order: <code>preStop</code>, <code>SIGTERM</code>, grace period, <code>SIGKILL</code>.</li>
+<li><strong>Control plane down?</strong> Ask which component does each job. Running Pods keep serving, but no new changes happen.</li>
+<li><strong>A helper must run beside or before the app?</strong> Use a native sidecar for the first case and an init container for the second.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — decoupled, fault-tolerant architecture</b> Because every component only watches the API server, the scheduler or controller manager can restart without killing a single running Pod.</li>
 <li class="is-bad"><b>Weakness — eventual consistency during termination</b> Without <code>preStop</code> + graceful <code>SIGTERM</code> handling, rolling updates under high traffic cause a small number of <code>502</code>/<code>ECONNRESET</code> errors on every deploy.</li>
@@ -3372,6 +3519,13 @@ kubectl create job --from=cronjob/nightly-billing-summary manual-test-1
 kubectl logs job/manual-test-1
 # Processed 1,420 invoices in 8.4s
 </code></pre>
+<h4 id="23-k8s-workloads-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-k8s-workloads-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Does the work finish?</strong> Use a Job, or a CronJob for a schedule. Set <code>concurrencyPolicy: Forbid</code> if runs must not overlap.</li>
+<li><strong>Needs a stable name and its own disk?</strong> Use a StatefulSet. <strong>One Pod per node?</strong> Use a DaemonSet.</li>
+<li><strong>A schema migration?</strong> Run one Job per release, not an init container in every replica.</li>
+<li><strong>A Job never completes?</strong> Check for a sidecar that never exits and make it a native sidecar.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — the right lifecycle semantics out of the box</b> Jobs stop when done instead of crash-looping; StatefulSets preserve per-node identity across restarts.</li>
 <li class="is-bad"><b>Weakness — StatefulSets are not a free managed database</b> Running Postgres in a StatefulSet still leaves you owning backups, point-in-time recovery, failover, and upgrades. For most product teams, managed databases (RDS, Cloud SQL) beat self-hosting in Kubernetes.</li>
@@ -3478,7 +3632,7 @@ spec:
 <li><b>DNS</b> <code class="big-o o-great">&lt;svc&gt;.&lt;ns&gt;.svc.cluster.local</code></li>
 <li><b>Default security</b> <code class="big-o o-bad">all pods can talk to all pods</code></li>
 </ul>
-<p>In §12 you wired a <code>Service</code> and <code>Ingress</code>. Under the hood, Kubernetes enforces a flat networking model: every Pod gets a unique cluster-routable IP (assigned by the CNI plugin like Cilium or Calico) and can reach any other Pod IP without NAT.</p>
+<p>In <a href="#12-k8s-config-networking">topic 12</a> you wired a <code>Service</code> and <code>Ingress</code>. Under the hood, Kubernetes enforces a flat networking model: every Pod gets a unique cluster-routable IP (assigned by the CNI plugin like Cilium or Calico) and can reach any other Pod IP without NAT.</p>
 <ol class="theory-ordered-list">
 <li><strong>CoreDNS</strong>: Resolves <code>orders-api</code> using <code>/etc/resolv.conf</code> search domains (<code>prod.svc.cluster.local</code>, <code>svc.cluster.local</code>, <code>cluster.local</code>). Because of the default <code>ndots: 5</code>, a name with fewer than five dots is tried with every search domain first. A call to <code>api.stripe.com</code> therefore asks for three names that do not exist before the right one, and each of them twice (IPv4 and IPv6). For busy external names, write a trailing dot (<code>api.stripe.com.</code>) or lower <code>ndots</code> in the Pod&#x27;s <code>dnsConfig</code>.</li>
 <li><strong><code>kube-proxy</code> (or Cilium eBPF)</strong>: Watches <code>EndpointSlice</code> objects and programs node-level packet forwarding rules (<code>iptables</code>, the newer <code>nftables</code>, or <code>eBPF</code>; the <code>ipvs</code> mode is deprecated since 1.35) so traffic sent to a Service&#x27;s virtual <code>ClusterIP</code> is load-balanced directly to healthy Pod IPs.</li>
@@ -3516,6 +3670,13 @@ kubectl run netshoot --rm -it --image=nicolaka/netshoot -- nslookup orders-api.p
 # Name:     orders-api.prod.svc.cluster.local
 # Address:  10.96.42.18
 </code></pre>
+<h4 id="24-k8s-networking-deep-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-k8s-networking-deep-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Payment or database Pods open to everyone?</strong> Add a NetworkPolicy. By default all Pods can talk to all Pods.</li>
+<li><strong>Writing an egress policy?</strong> Allow DNS to CoreDNS on port 53, or name lookups fail.</li>
+<li><strong>A policy blocks nothing?</strong> Check that the network plugin enforces it, then check the selectors.</li>
+<li><strong>Many calls to one external name?</strong> A trailing dot or a lower <code>ndots</code> cuts extra DNS queries. Service basics are in <a href="#12-k8s-config-networking">topic 12</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero-trust segmentation in YAML</b> Even if a front-end or utility Pod is compromised, <code>NetworkPolicy</code> blocks lateral movement to internal databases and billing APIs.</li>
 <li class="is-bad"><b>Weakness — <code>Service</code> L4 load balancing breaks gRPC / HTTP/2 multiplexing</b> Because <code>kube-proxy</code> balances per <em>TCP connection</em> (L4), a single long-lived HTTP/2 or gRPC connection pins 100% of requests to one backend Pod! Use headless Services (<code>clusterIP: None</code>) with client-side load balancing, or an L7 proxy/service mesh (Envoy, Linkerd, Istio).</li>
@@ -3664,6 +3825,13 @@ kubectl get pdb
 # NAME             MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
 # orders-api-pdb   2               N/A               1                     12d
 </code></pre>
+<h4 id="25-k8s-storage-scheduling-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-k8s-storage-scheduling-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The service must survive node upgrades?</strong> Add a PodDisruptionBudget and more than one replica.</li>
+<li><strong>All replicas in one zone?</strong> Use <code>topologySpreadConstraints</code> to spread them.</li>
+<li><strong>A Pod with a volume stays Pending?</strong> Check the zone of the disk against the zones of the free nodes.</li>
+<li><strong><code>kubectl drain</code> hangs?</strong> The budget allows no disruptions. Add a spare replica.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero-outage cluster upgrades</b> PDBs plus zone spread let platform teams upgrade nodes during business hours without paging application developers.</li>
 <li class="is-bad"><b>Weakness — bad PDBs block cluster upgrades forever</b> Setting <code>minAvailable: 1</code> on a <code>replicas: 1</code> Deployment gives <code>ALLOWED DISRUPTIONS: 0</code>, permanently wedging node drains! Always ensure <code>replicas &gt; minAvailable</code> (or use <code>maxUnavailable: 1</code> with <code>replicas &gt;= 2</code>).</li>
@@ -3839,6 +4007,13 @@ for attempt in range(1, 5):
 # Attempt 4: ceiling=800ms -&gt; sleep 178.6ms
 </code></pre></div>
 </div>
+<h4 id="26-k8s-microservices-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-k8s-microservices-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every outbound call needs a timeout.</strong> Keep it smaller than the time your own caller still has.</li>
+<li><strong>Before you retry:</strong> check that the call is idempotent. For writes, send an <code>Idempotency-Key</code>.</li>
+<li><strong>Several hops all retry?</strong> Multiply the attempts. Retry in one place, with backoff and jitter.</li>
+<li><strong>One dependency keeps failing?</strong> Open a circuit breaker and return a fallback where you can.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — graceful degradation instead of total outage</b> When <code>recommendations</code> is slow, <code>checkout</code> trips its breaker, returns a cached fallback, and keeps taking payments.</li>
 <li class="is-bad"><b>Weakness — service meshes add latency and complexity</b> Don&#x27;t install Istio on day one just for retries; fix timeouts, jitter, and idempotency in your application HTTP client first.</li>
@@ -3975,7 +4150,7 @@ console.log(waste({ callerTimeout: 2, perTry: 0.5, attempts: 3 }));   // { inner
 <p>Scaling in Kubernetes works on three distinct axes:</p>
 <ol class="theory-ordered-list">
 <li><strong>Horizontal Pod Autoscaler (HPA)</strong>: Adds or removes Pod replicas based on CPU/memory utilization (computed as a percentage of your <code>resources.requests</code>!) or custom metrics like requests-per-second.</li>
-<li><strong>Vertical Pod Autoscaler (VPA)</strong>: Observes actual historical usage and recommends (or applies) right-sized CPU/memory <code>requests</code>. Newer versions can apply the change to the running Pod (§11) instead of replacing it. Never let a VPA change the CPU requests while an HPA scales on CPU — they fight each other.</li>
+<li><strong>Vertical Pod Autoscaler (VPA)</strong>: Observes actual historical usage and recommends (or applies) right-sized CPU/memory <code>requests</code>. Newer versions can apply the change to the running Pod (<a href="#11-probes-resources">topic 11</a>) instead of replacing it. Never let a VPA change the CPU requests while an HPA scales on CPU — they fight each other.</li>
 <li><strong>KEDA (Kubernetes Event-Driven Autoscaling)</strong>: Scales worker Pods from <strong>0 to N</strong> based on external event sources like SQS queue depth, Kafka consumer lag, or Redis list length. It creates and feeds an HPA for you. (Since Kubernetes 1.37 a plain HPA can also go to zero with <code>minReplicas: 0</code>, but only with an object or external metric such as queue length. CPU cannot work: zero Pods have no CPU usage to measure.)</li>
 </ol>
 <p>Remember the <strong>scaling lag</strong>: HPA polls metrics every 15s, scales replicas, schedules Pods, pulls images, and waits for readiness probes — a new Pod often takes 45–90 seconds to serve traffic. If you scale at 90% CPU, your service will already be dropping requests before new Pods arrive; target <code>60–70%</code> utilization instead.</p>
@@ -4010,6 +4185,13 @@ kubectl get hpa orders-api-hpa
 # NAME             REFERENCE               TARGETS   MINPODS   MAXPODS   REPLICAS   AGE
 # orders-api-hpa   Deployment/orders-api   58%/65%   2         12        4          14d
 </code></pre>
+<h4 id="27-k8s-scaling-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-k8s-scaling-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Load changes with traffic?</strong> Use an HPA. <strong>Work waits in a queue?</strong> Use KEDA or an external metric.</li>
+<li><strong>Before you set the target:</strong> leave headroom, about 60 to 70 percent, because new Pods take time to serve.</li>
+<li><strong>More Pods made it slower?</strong> Check what they share, such as database connections, and cap <code>maxReplicas</code>.</li>
+<li><strong>VPA next to an HPA on CPU?</strong> Do not let both act on CPU. Set requests first, as in <a href="#11-probes-resources">topic 11</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — elastic capacity without over-provisioning 24/7</b> HPA + KEDA automatically shrink night-time and weekend spend while absorbing daytime traffic spikes.</li>
 <li class="is-bad"><b>Weakness — bloated <code>requests</code> silently waste cloud spend</b> Because the Cluster Autoscaler provisions nodes based on Pod <em>requests</em> (not actual usage), asking for <code>cpu: 2000m</code> when your app uses <code>150m</code> means paying for about 13 times more CPU than you use.</li>
@@ -4022,7 +4204,7 @@ kubectl get hpa orders-api-hpa
 <li><strong>Karpenter</strong> (AWS and other clouds; also behind EKS Auto Mode) looks at the waiting Pods and picks a fitting machine type itself. It also moves Pods together and removes half-empty nodes (&quot;consolidation&quot;).</li>
 <li><strong>Both look at requests, not at usage.</strong> Wrong requests therefore cost money twice: in the HPA calculation and in the number of nodes.</li>
 <li><strong>Time budget</strong>: a new node needs one to three minutes until Pods can run on it. If you cannot wait, keep a few placeholder Pods with low priority. They reserve room and are pushed away at once when real Pods need it.</li>
-<li><strong>Consolidation deletes running Pods.</strong> From the application&#x27;s view it is a drain, so the PDB (§25) and a clean shutdown (§8) are not optional in such a cluster.</li>
+<li><strong>Consolidation deletes running Pods.</strong> From the application&#x27;s view it is a drain, so the PDB (<a href="#25-k8s-storage-scheduling">topic 25</a>) and a clean shutdown (<a href="#8-docker-debugging">topic 8</a>) are not optional in such a cluster.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="hpa-then-node"></div>
             </div>
@@ -4157,6 +4339,13 @@ helm upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager \
   -f values-prod.yaml --rollback-on-failure
 # Release &quot;cert-manager&quot; has been upgraded. Happy Helming!
 </code></pre>
+<h4 id="28-helm-kustomize-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-helm-kustomize-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Your own app with a few differences per environment?</strong> Use a Kustomize base with overlays.</li>
+<li><strong>Installing third-party software or sharing a chart with many teams?</strong> Use Helm.</li>
+<li><strong>Config changed but Pods did not restart?</strong> The Pod template must change. Put a hash of the config into it.</li>
+<li><strong>Copying a YAML folder for a new environment?</strong> Stop and write an overlay, or the copies will drift.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero drift across environments</b> You can diff staging vs prod in 10 lines of overlay YAML instead of hunting through 800 lines of duplicated manifests.</li>
 <li class="is-bad"><b>Weakness — Helm templates become unreadable when abused</b> Nesting <code>{{- if ... }}</code> and <code>toYaml | nindent 8</code> across 20 files makes simple YAML edits painful. Prefer Kustomize for your own app manifests, and Helm for third-party or shared platform charts.</li>
@@ -4207,7 +4396,7 @@ print(rendered_prod)
 <h4 id="28-helm-kustomize-q2-hash-the-config-into-template" class="theory-subheading">1. Hash the Config into Template <span class="sol-complexity">No template change, no rollout</span><a class="headerlink" href="#28-helm-kustomize-q2-hash-the-config-into-template" title="Permanent link">#</a></h4>
 <ol>
 <li><strong>Helm did its work</strong>: the ConfigMap in the cluster has the new value. That is what &quot;success&quot; means.</li>
-<li><strong>The Pods did not restart</strong>, because the Pod <em>template</em> in the Deployment did not change. It says &quot;take the environment from the ConfigMap <code>orders-config</code>&quot;, and this sentence is the same as before. No change in the template means no rollout, and environment variables are read only at start (§12).</li>
+<li><strong>The Pods did not restart</strong>, because the Pod <em>template</em> in the Deployment did not change. It says &quot;take the environment from the ConfigMap <code>orders-config</code>&quot;, and this sentence is the same as before. No change in the template means no rollout, and environment variables are read only at start (<a href="#12-k8s-config-networking">topic 12</a>).</li>
 <li><strong>Two Pods are different</strong> because they were replaced during the day, by a node drain or the HPA. They started later and read the new value. This mixed state is the worst part: nobody deployed anything, and the behaviour changed.</li>
 <li><strong>Fix in Helm</strong>: write a checksum of the ConfigMap into an annotation of the Pod template. A new value gives a new checksum, a changed template, and a normal rollout.</li>
 <li><strong>Fix in Kustomize</strong>: <code>configMapGenerator</code> puts the hash into the ConfigMap&#x27;s name. The effect is the same, and rollback works too, because the old ConfigMap still exists.</li>
@@ -4258,7 +4447,7 @@ spec:
 <li><b>Merge queue</b> <code class="big-o o-great">tests PR + latest main together</code></li>
 <li><b>Flake rule</b> <code class="big-o o-good">quarantine immediately</code></li>
 </ul>
-<p>In §13 you set up a basic CI check. As a codebase and team grow, two failure modes destroy CI velocity: <strong>the inverted test pyramid</strong> (hundreds of brittle browser E2E tests taking 45 minutes) and <strong>semantic merge conflicts</strong> (PR A and PR B both pass CI against yesterday&#x27;s <code>main</code>, merge cleanly, and break <code>main</code> when combined).</p>
+<p>In <a href="#13-ci-pipelines">topic 13</a> you set up a basic CI check. As a codebase and team grow, two failure modes destroy CI velocity: <strong>the inverted test pyramid</strong> (hundreds of brittle browser E2E tests taking 45 minutes) and <strong>semantic merge conflicts</strong> (PR A and PR B both pass CI against yesterday&#x27;s <code>main</code>, merge cleanly, and break <code>main</code> when combined).</p>
 <p>Solve the first with a balanced <strong>test pyramid</strong>: fast, isolated unit tests (milliseconds), real-dependency integration tests against ephemeral Postgres/Redis containers via Testcontainers or Compose services (seconds), and a thin smoke suite of critical E2E user journeys. Solve the second with a <strong>merge queue</strong> (GitHub Merge Queue): before merging, the queue builds a temporary branch with the latest <code>main</code> plus the PRs ahead of yours plus your PR, and runs the gate on exactly that state. Your CI workflow must listen to the event <code>merge_group</code>, otherwise the queue waits forever for a check that never starts.</p>
 <div class="cs-diagram" data-cs-diagram="merge-queue"></div>
 <div class="analogy"><span class="analogy-icon">🏭</span><div class="analogy-body"><b>Picture it — quality inspection on an assembly line</b><p>You check every bolt as it&#x27;s made (unit), test the engine on a bench (integration), and take a finished car around the track (E2E). Testing every bolt only after assembling the whole car makes defects slow and expensive to locate.</p></div></div>
@@ -4278,6 +4467,13 @@ for name, count, sec_each, flake_p in layers:
 # integration   30 tests | 12.0s | clean-run prob: 74%
 # e2e            5 tests | 30.0s | clean-run prob: 77%
 </code></pre>
+<h4 id="29-ci-architecture-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-ci-architecture-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Two green pull requests break <code>main</code>?</strong> Use a merge queue and listen for <code>merge_group</code>.</li>
+<li><strong>The suite is slow and brittle?</strong> Move checks down the pyramid: many unit tests, some integration, few E2E.</li>
+<li><strong>Parallel tests fail at random?</strong> Give each worker its own database.</li>
+<li><strong>Only mocks around SQL?</strong> Add tests against a real Postgres or Redis. The basic gate is in <a href="#13-ci-pipelines">topic 13</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — high confidence with sub-10-minute feedback</b> Developers keep running tests on every push instead of batching days of work.</li>
 <li class="is-bad"><b>Weakness — mocks can hide real SQL/HTTP bugs</b> Over-mocking unit tests passes CI while production SQL queries fail; use real containerized Postgres for repository/DAO integration tests.</li>
@@ -4462,6 +4658,13 @@ jobs:
 actionlint .github/workflows/ci.yml
 # (no output — exit 0 means workflow syntax and expressions are valid)
 </code></pre>
+<h4 id="30-github-actions-deep-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-github-actions-deep-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A cloud key stored in CI secrets?</strong> Replace it with OIDC and limit the trust policy to your repository and branch or environment.</li>
+<li><strong>Before you use a third-party action:</strong> pin it by full commit SHA. Tags can be moved.</li>
+<li><strong>Old runs pile up?</strong> Cancel them for pull requests, but queue deploys so no rollout stops halfway.</li>
+<li><strong>A public repository?</strong> Never run a stranger's code in a job that holds secrets or write permissions.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero static credentials and reusable templates</b> Teams share one audited <code>reusable-build.yml</code> workflow across 40 microservices instead of maintaining 40 diverging YAML files.</li>
 <li class="is-bad"><b>Weakness — script injection via untrusted PR metadata</b> Interpolating <code>${{ github.event.pull_request.title }}</code> directly inside a <code>run:</code> bash block allows an attacker to execute arbitrary shell commands; always pass untrusted values through <code>env:</code>.</li>
@@ -4618,6 +4821,13 @@ terraform plan -out=tfplan
 #   + aws_s3_bucket_versioning.uploads
 # Plan: 2 to add, 0 to change, 0 to destroy.
 </code></pre>
+<h4 id="31-iac-terraform-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-iac-terraform-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>About to click in the cloud console?</strong> Write it in Terraform instead, so it can be reviewed and repeated.</li>
+<li><strong>Before every apply:</strong> read the plan and look for <code>-/+</code>, which destroys and replaces.</li>
+<li><strong>A rename plans a destroy?</strong> Record the move in state and plan again until there are no changes.</li>
+<li><strong>More than one person applies?</strong> Keep state in a locked, encrypted remote backend, never in Git.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — peer-reviewed, repeatable environments</b> Creating a staging environment that mirrors production is instantiating the same Terraform module with <code>env = &quot;staging&quot;</code>, not following a 6-page wiki of AWS Console screenshots.</li>
 <li class="is-bad"><b>Weakness — drift from manual Console edits (&quot;ClickOps&quot;)</b> If someone manually edits a security group in the AWS Console during an incident, the next <code>terraform apply</code> will silently revert it — or fail with a confusing conflict. Always import or codify emergency changes back into <code>.tf</code> files.</li>
@@ -4806,11 +5016,18 @@ kubectl argo rollouts get rollout checkout-api --watch
 kubectl argo rollouts promote checkout-api     # skip the current pause
 kubectl argo rollouts abort checkout-api       # send all traffic back to the stable version
 </code></pre>
+<h4 id="32-deploy-strategies-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-deploy-strategies-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A normal, compatible change?</strong> A rolling update is cheap and has no downtime.</li>
+<li><strong>Need an instant switch back?</strong> Use blue-green and accept double capacity for a while.</li>
+<li><strong>Risk that tests cannot catch?</strong> Use a canary gated on error rate and p99. Very low traffic gives too little data.</li>
+<li><strong>Canary by Pod count?</strong> Traffic follows the number of Pods, so count them. Release control without deploys is in <a href="#34-feature-flags">topic 34</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — caps blast radius to 1–5% of traffic</b> Even a subtle production-only bug fails automatically at 5% instead of taking down 100% of users.</li>
 <li class="is-bad"><b>Weakness — low-traffic services lack statistical signal</b> If a service only gets 2 requests/minute, a 5% canary sees 1 request every 10 minutes — not enough data to detect a 2% error spike. Use Blue-Green or synthetic smoke tests for low-QPS services.</li>
 </ul>
-<div class="callout callout-warn"><p><strong>None of these strategies save you from a destructive database migration.</strong> If v2 drops a column that v1 still queries, rolling back to v1 crashes immediately. Always pair deploy strategies with expand-and-contract migrations (§35).</p></div>
+<div class="callout callout-warn"><p><strong>None of these strategies save you from a destructive database migration.</strong> If v2 drops a column that v1 still queries, rolling back to v1 crashes immediately. Always pair deploy strategies with expand-and-contract migrations (<a href="#35-zero-downtime-migrations">topic 35</a>).</p></div>
             </div>
         </div>
         <div class="part-section is-collapsed" id="32-deploy-strategies-questions">
@@ -4866,7 +5083,7 @@ print(&quot;Canary decision:&quot;, &quot;PROMOTE&quot; if promote else &quot;AB
 <li><strong>Pods are whole numbers</strong>: 5% of 10 Pods is 0.5, rounded up to 1 canary Pod beside 9 stable ones: 10%. With 3 replicas, 1 canary beside 2 stable Pods is 33%.</li>
 <li><strong>The smallest possible step</strong> without a router is one Pod. For a 1% step you would need about 100 Pods.</li>
 <li><strong>Fix</strong>: let something in the request path do the split: a Gateway API route with weights, a service mesh, or a cloud load balancer. The weight then no longer depends on the number of Pods.</li>
-<li><strong>Also note</strong>: a weight on <em>requests</em> means one user can meet both versions within a minute. If this is a problem (different UI, different data format), split by a header or cookie, or use a feature flag (§34).</li>
+<li><strong>Also note</strong>: a weight on <em>requests</em> means one user can meet both versions within a minute. If this is a problem (different UI, different data format), split by a header or cookie, or use a feature flag (<a href="#34-feature-flags">topic 34</a>).</li>
 </ol>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
@@ -4941,6 +5158,13 @@ argocd app get orders-prod --refresh | grep -E &quot;Sync Status|Health Status&q
 # Sync Status:        Synced to main (8a4c2d1)
 # Health Status:      Healthy
 </code></pre>
+<h4 id="33-gitops-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-gitops-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>CI holds admin keys to production?</strong> Let an agent in the cluster pull from Git instead.</li>
+<li><strong>Need a manual fix with <code>selfHeal</code> on?</strong> Change Git. A hand edit is reverted.</li>
+<li><strong>A value flaps between two numbers?</strong> Give each field one owner. With an HPA, remove <code>replicas</code> from Git.</li>
+<li><strong>Before you enable <code>prune</code>:</strong> know that deleting a folder in Git can delete what runs in the cluster.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — strong security boundary and instant auditability</b> CI never needs production cluster-admin credentials; every change to prod is a reviewed Git commit.</li>
 <li class="is-bad"><b>Weakness — <code>prune: true</code> requires care</b> Deleting a directory in Git with <code>prune: true</code> immediately deletes those live Kubernetes resources in the cluster — protect <code>main</code> with branch protection and required reviews.</li>
@@ -4949,10 +5173,10 @@ argocd app get orders-prod --refresh | grep -E &quot;Sync Status|Health Status&q
 <h4 id="33-gitops-sub-1" class="theory-subheading">Order inside a sync, and many applications<a class="headerlink" href="#33-gitops-sub-1" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Sync waves</strong> put resources in order. The annotation <code>argocd.argoproj.io/sync-wave: &quot;-1&quot;</code> runs before wave <code>0</code> (the default). Argo CD waits until everything in one wave is healthy before it starts the next.</li>
-<li><strong>Hooks</strong> run a Job at a fixed point: <code>argocd.argoproj.io/hook: PreSync</code> is the usual place for the &quot;expand&quot; database migration (§35). If the Job fails, the new version is not deployed.</li>
+<li><strong>Hooks</strong> run a Job at a fixed point: <code>argocd.argoproj.io/hook: PreSync</code> is the usual place for the &quot;expand&quot; database migration (<a href="#35-zero-downtime-migrations">topic 35</a>). If the Job fails, the new version is not deployed.</li>
 <li><strong>ApplicationSet</strong> creates one Application per environment, cluster, or folder from a template. This replaces copying Application files.</li>
 <li><strong>Promotion is a Git change</strong>: staging and production are folders. &quot;Promote&quot; means a pull request that copies the digest from <code>overlays/staging</code> to <code>overlays/prod</code>. Tools like Kargo automate exactly this step.</li>
-<li><strong>Secrets do not go into this repository in readable form.</strong> Commit an <code>ExternalSecret</code> (§36), or an encrypted file (SOPS, Sealed Secrets).</li>
+<li><strong>Secrets do not go into this repository in readable form.</strong> Commit an <code>ExternalSecret</code> (<a href="#36-secrets-config">topic 36</a>), or an encrypted file (SOPS, Sealed Secrets).</li>
 </ol>
             </div>
         </div>
@@ -5089,6 +5313,13 @@ for uid in (&quot;user_101&quot;, &quot;user_102&quot;, &quot;user_103&quot;, &q
 # user_104 -&gt; enabled at 25%: False
 </code></pre></div>
 </div>
+<h4 id="34-feature-flags-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-feature-flags-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Half-built feature, small daily merges?</strong> Put it behind a flag and release it later.</li>
+<li><strong>Rolling out to a percentage?</strong> Hash the flag name with the user ID so each user keeps the same answer.</li>
+<li><strong>Need a kill switch?</strong> Check how fast the SDK gets changes. Polling can take a full interval.</li>
+<li><strong>When you add a release flag:</strong> give it an owner and a date to delete it.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — trunk-based development without half-baked UX</b> Engineers merge small daily PRs safely, and product managers control launch timing independently.</li>
 <li class="is-bad"><b>Weakness — flag debt rots the codebase</b> Leaving 80 permanent <code>if flag:</code> branches in code creates an untestable combinatorial explosion. Give every release flag an <strong>owner and an expiration date</strong> (e.g., delete within 2 weeks of reaching 100%).</li>
@@ -5233,6 +5464,13 @@ def save_user_expand(row, new_name):
 user = save_user_expand({&quot;id&quot;: 7}, &quot;Ada Lovelace&quot;)
 print(user)   # {&#x27;id&#x27;: 7, &#x27;name&#x27;: &#x27;Ada Lovelace&#x27;, &#x27;full_name&#x27;: &#x27;Ada Lovelace&#x27;}
 </code></pre>
+<h4 id="35-zero-downtime-migrations-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-zero-downtime-migrations-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Renaming or dropping a column?</strong> Use expand, migrate, contract. Each step must work with the code before and after it.</li>
+<li><strong>Before any <code>ALTER TABLE</code>:</strong> set a lock timeout. A waiting change can make queries queue behind it.</li>
+<li><strong>Filling old rows?</strong> Copy in small batches, not in one giant <code>UPDATE</code>.</li>
+<li><strong>Before code stops writing an old column:</strong> drop its <code>NOT NULL</code>. Why both versions run at once is in <a href="#10-pods-deployments">topic 10</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero downtime and safe rollback at every step</b> Until step 5, the old column always holds the current value, so rolling the code back is always safe.</li>
 <li class="is-bad"><b>Weakness — several PRs instead of one</b> Splitting a column rename into three or four deploys feels slow — until the first time a single-step rename breaks every running Pod during peak checkout. If the only reason is a nicer name, consider renaming it in the code only.</li>
@@ -5385,7 +5623,7 @@ psql -c &quot;SET lock_timeout = &#x27;2s&#x27;; ALTER TABLE users DROP COLUMN n
 <li><b>Sync</b> <code class="big-o o-great">External Secrets Operator / Vault</code></li>
 <li><b>Rotation</b> <code class="big-o o-great">dual-active keys → swap → revoke</code></li>
 </ul>
-<p>In §12 you saw that Kubernetes <code>Secret</code> YAML is only base64-encoded. In production, secrets live in a dedicated secret manager (<strong>AWS Secrets Manager</strong>, <strong>GCP Secret Manager</strong>, <strong>HashiCorp Vault</strong>) and are synced into the cluster at runtime by <strong>External Secrets Operator (ESO)</strong> or mounted as an in-memory <code>tmpfs</code> volume via the <strong>Secrets Store CSI Driver</strong> — so Git only ever holds a <em>reference</em> (<code>remoteRef.key: prod/orders/database</code>), never the secret itself.</p>
+<p>In <a href="#12-k8s-config-networking">topic 12</a> you saw that Kubernetes <code>Secret</code> YAML is only base64-encoded. In production, secrets live in a dedicated secret manager (<strong>AWS Secrets Manager</strong>, <strong>GCP Secret Manager</strong>, <strong>HashiCorp Vault</strong>) and are synced into the cluster at runtime by <strong>External Secrets Operator (ESO)</strong> or mounted as an in-memory <code>tmpfs</code> volume via the <strong>Secrets Store CSI Driver</strong> — so Git only ever holds a <em>reference</em> (<code>remoteRef.key: prod/orders/database</code>), never the secret itself.</p>
 <p>The hardest part of secrets is <strong>zero-downtime rotation</strong>. If you overwrite an API key or database password in place, every running Pod immediately starts failing authentication until restarted. Always rotate in three phases:</p>
 <ol class="theory-ordered-list">
 <li><strong>Issue</strong>: Create <code>key_v2</code> alongside active <code>key_v1</code> (both valid simultaneously).</li>
@@ -5420,6 +5658,13 @@ spec:
 gitleaks git --no-banner .        # the whole history; &quot;gitleaks git --staged&quot; in a pre-commit hook
 # INF no leaks found
 </code></pre>
+<h4 id="36-secrets-config-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-secrets-config-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A secret reached Git?</strong> Revoke and rotate at once. Deleting the commit is not enough.</li>
+<li><strong>Rotating a key or password?</strong> Issue the new one, switch all Pods, then revoke the old one.</li>
+<li><strong>Errors during a password rotation?</strong> The old credential was removed while Pods still used it.</li>
+<li><strong>Where should secrets live?</strong> In a secret manager, with Git holding only a reference.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — auditable access and painless rotation</b> Secret managers log every read, enforce IAM least privilege, and support automatic database credential rotation.</li>
 <li class="is-bad"><b>Weakness — leaked secrets in Git history stay forever</b> Deleting a secret in a follow-up commit does <em>not</em> remove it from Git history. The moment a key hits a remote repo, treat it as compromised and <strong>rotate it immediately</strong>.</li>
@@ -5539,7 +5784,7 @@ psql &quot;$ADMIN_URL&quot; -c &quot;SELECT usename, count(*) FROM pg_stat_activ
 <li><b>Resources</b> <code class="big-o o-good">USE (Utilization, Saturation, Errors)</code></li>
 <li><b>Trap</b> <code class="big-o o-bad">high-cardinality metric labels</code></li>
 </ul>
-<p>In §15 you wrote structured JSON logs and tracked basic RED metrics. <strong>RED</strong> describes a <em>service</em>: Rate, Errors, Duration. <strong>USE</strong> describes a <em>resource</em> such as a CPU, a disk, or a connection pool: <strong>U</strong>tilization (how busy, for example 18 of 20 connections in use), <strong>S</strong>aturation (how much work is waiting, for example 7 requests in the queue for a connection), and <strong>E</strong>rrors. Users feel RED; USE tells you why. At production scale, two details separate useful Prometheus metrics from broken ones:</p>
+<p>In <a href="#15-observability-basics">topic 15</a> you wrote structured JSON logs and tracked basic RED metrics. <strong>RED</strong> describes a <em>service</em>: Rate, Errors, Duration. <strong>USE</strong> describes a <em>resource</em> such as a CPU, a disk, or a connection pool: <strong>U</strong>tilization (how busy, for example 18 of 20 connections in use), <strong>S</strong>aturation (how much work is waiting, for example 7 requests in the queue for a connection), and <strong>E</strong>rrors. Users feel RED; USE tells you why. At production scale, two details separate useful Prometheus metrics from broken ones:</p>
 <ol class="theory-ordered-list">
 <li><strong>Histograms over Averages</strong>: Never alert on <em>average</em> latency. If 99 requests take 10 ms and 1 takes 5,000 ms, the average is a deceptive 60 ms while 1% of your users are timing out. Export a <strong>Histogram</strong> (<code>http_request_duration_seconds_bucket</code>) so Prometheus can estimate <strong>p95</strong> and <strong>p99</strong> across all Pods (<code>histogram_quantile(0.99, ...)</code>). It is an estimate, because a classic histogram knows only how many requests fell into each bucket. Prometheus also has <em>native histograms</em> (no longer experimental since the 3.x releases) with many automatic buckets: more exact, cheaper, and no bucket limits to choose.</li>
 <li><strong>Cardinality discipline</strong>: Every unique combination of metric label values creates a separate time series in Prometheus memory. Labels like <code>method=&quot;GET&quot;</code>, <code>route=&quot;/orders/:id&quot;</code>, and <code>status=&quot;200&quot;</code> are bounded (tens of series). Putting raw <code>user_id</code> or unnormalized URLs (<code>/orders/847291</code>) in a metric label creates <em>millions</em> of time series and crashes your metrics server! Put high-cardinality IDs in <strong>logs and traces</strong>, never in metric labels.</li>
@@ -5567,6 +5812,13 @@ curl -s http://localhost:8000/metrics | grep &quot;^http_requests_total&quot; | 
 # http_requests_total{method=&quot;POST&quot;,route=&quot;/orders&quot;,status=&quot;201&quot;} 318
 # http_requests_total{method=&quot;POST&quot;,route=&quot;/orders&quot;,status=&quot;500&quot;} 4
 </code></pre>
+<h4 id="37-logs-metrics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-logs-metrics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Watching a service?</strong> Use RED. <strong>Watching a pool, disk or CPU?</strong> Use USE.</li>
+<li><strong>Latency across many Pods?</strong> Add up the histogram buckets first, then take the percentile. Never average p99 values.</li>
+<li><strong>p99 sits flat at the top bucket?</strong> Extend the buckets, because the real value may be much higher.</li>
+<li><strong>Before you add a label:</strong> check that its values are few. A user ID or raw URL does not belong there.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — fast, cheap fleet-wide visibility</b> Bounded RED + USE metrics let you spot a degrading rollout across 200 Pods in seconds.</li>
 <li class="is-bad"><b>Weakness — averages and unnormalized routes lie</b> Forgetting to normalize <code>/users/12345</code> → <code>/users/:id</code> is the #1 cause of runaway Datadog/Prometheus bills.</li>
@@ -5686,6 +5938,13 @@ print(&quot;traceparent:&quot;, traceparent)
 # traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 print(&quot;Sampled flag:&quot;, parts[3] == &quot;01&quot;)   # Sampled flag: True
 </code></pre>
+<h4 id="38-tracing-otel-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-tracing-otel-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One slow request across several services?</strong> Open its trace and find the longest span.</li>
+<li><strong>A trace breaks at a queue?</strong> Put the trace context into the message headers and read it in the worker.</li>
+<li><strong>Tracing everything costs too much?</strong> Tail sampling keeps errors and slow traces. Head sampling decides too early for that.</li>
+<li><strong>Starting out?</strong> Use OpenTelemetry, and keep the trace ID in your structured logs, as in <a href="#37-logs-metrics">topic 37</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — instant N+1 query and fan-out diagnosis</b> Opening one slow trace immediately reveals 47 sequential SQL queries or a missing timeout on a downstream call.</li>
 <li class="is-bad"><b>Weakness — broken context propagation splits traces in half</b> If your service spawns a background thread, publishes to Kafka/SQS, or forgets to pass <code>traceparent</code> on an outbound HTTP client, the trace breaks into disconnected fragments.</li>
@@ -5841,6 +6100,13 @@ for slo in (99.0, 99.9, 99.95, 99.99):
 # SLO  99.95% -&gt; error budget =  21.60 min / 30d
 # SLO  99.99% -&gt; error budget =   4.32 min / 30d
 </code></pre>
+<h4 id="39-slos-alerting-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-slos-alerting-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Start from the user:</strong> pick an SLI such as good requests divided by all requests, then set the SLO.</li>
+<li><strong>Also selling an SLA?</strong> Keep the internal SLO stricter, so you get a warning before refunds.</li>
+<li><strong>An alert on high CPU?</strong> Page on error budget burn instead. Users feel errors and delay.</li>
+<li><strong>Budget gone without a page?</strong> Add an alert for slow burns too, not only for fast ones.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — ends alert fatigue and aligns product with engineering</b> Product managers and engineers share one objective currency for deciding when to ship fast vs harden systems.</li>
 <li class="is-bad"><b>Weakness — requires clean user-facing SLIs</b> Measuring only load-balancer 200s misses silent failures where a page returns <code>200 OK</code> with an empty JSON body.</li>
@@ -5979,6 +6245,13 @@ mttr = timeline_mins[&quot;mitigated&quot;] - timeline_mins[&quot;started&quot;]
 print(f&quot;MTTD: {mttd}m | MTTR (user impact): {mttr}m&quot;)
 # MTTD: 4m | MTTR (user impact): 19m
 </code></pre>
+<h4 id="40-incidents-postmortems-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#40-incidents-postmortems-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Errors rose just after a deploy?</strong> Roll back first, then diagnose.</li>
+<li><strong>Rollback did not help?</strong> Check what really runs against what you expect, and say that the cause is still open.</li>
+<li><strong>A serious incident?</strong> Name who coordinates, who changes production and who sends updates.</li>
+<li><strong>After it is over:</strong> ask why the system allowed the mistake, not who made it. Better alerts are in <a href="#39-slos-alerting">topic 39</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — psychological safety accelerates recovery</b> When engineers know they won&#x27;t be blamed for breaking prod, they escalate immediately instead of hiding a mistake for 30 minutes trying to silently fix it.</li>
 <li class="is-bad"><b>Weakness — postmortems without tracked owners become fiction</b> Action items sitting in a Google Doc never get done; file them directly in your sprint tracker with an owner and due date.</li>
@@ -6043,7 +6316,7 @@ for item, systemic in actions:
 <h4 id="40-incidents-postmortems-q2-compare-running-with-expected" class="theory-subheading">1. Compare Running with Expected <span class="sol-complexity">Deploy is likely not alone</span><a class="headerlink" href="#40-incidents-postmortems-q2-compare-running-with-expected" title="Permanent link">#</a></h4>
 <ol>
 <li><strong>Say it first</strong>: &quot;Rollback finished at 14:20, errors unchanged at 8%, so the deploy is probably not the only cause. Next check: what else changed. Next update at 14:40.&quot; This keeps ten people from guessing in ten directions.</li>
-<li><strong>Did the rollback really happen?</strong> Look at the version that serves traffic, not at the command. GitOps may have put the new version back (§33), or the rollout is stuck.</li>
+<li><strong>Did the rollback really happen?</strong> Look at the version that serves traffic, not at the command. GitOps may have put the new version back (<a href="#33-gitops">topic 33</a>), or the rollout is stuck.</li>
 <li><strong>Is there something the rollback did not undo?</strong> A database migration, a feature flag, a changed ConfigMap or secret, bad data already written to a cache or a queue.</li>
 <li><strong>What else changed around 14:14?</strong> Other teams&#x27; deploys, a certificate that expired, a quota, a cloud incident, a marketing mail that doubled the traffic. &quot;After&quot; does not mean &quot;because of&quot;.</li>
 <li><strong>Switch the goal</strong>: if you do not find the cause in a few minutes, reduce the damage in another way: turn off the feature, shed load, move traffic to another region.</li>
@@ -6115,6 +6388,13 @@ cosign verify ghcr.io/acme/orders@sha256:7d3e9f8c... \
 # With GitHub&#x27;s own attestations (the attest step in topic 30) one command checks the provenance
 gh attestation verify oci://ghcr.io/acme/orders@sha256:7d3e9f8c... --repo acme/orders
 </code></pre>
+<h4 id="41-supply-chain-security-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-supply-chain-security-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A new flaw is in the news?</strong> Search your SBOMs to find the affected services.</li>
+<li><strong>Adding a scan to CI?</strong> Scan lockfiles and built images, and fail on exploitable critical CVEs.</li>
+<li><strong>Only your builds may run?</strong> Sign each digest and let admission control reject the rest.</li>
+<li><strong>A third-party CI tool turns bad?</strong> Pinned SHAs and jobs with few secrets limit the damage. See <a href="#30-github-actions-deep">topic 30</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — blocks compromised or rogue images at the cluster gate</b> Even if someone gains registry push access, Kubernetes refuses to schedule an image that wasn&#x27;t built and signed by your verified <code>main</code> CI workflow.</li>
 <li class="is-bad"><b>Weakness — CVE alert fatigue if you block on unfixable low-severity issues</b> Blocking PRs on <code>LOW</code>/<code>MEDIUM</code> CVEs with no upstream patch stalls engineering; fail CI only on <code>CRITICAL</code>/<code>HIGH</code> CVEs with a known fix (<code>--ignore-unfixed</code>), and use slim/distroless images to eliminate 90% of OS CVEs upfront.</li>
@@ -6152,7 +6432,7 @@ spec:
 <ol class="theory-ordered-list">
 <li><strong>Order of introduction</strong>: first sign in CI, then check with <code>Audit</code>, then switch to <code>Deny</code>. In the other order nothing can be deployed.</li>
 <li><strong>Plan the emergency</strong>: when the policy controller is down, are Pods refused or allowed? Decide it on purpose and write it into a runbook.</li>
-<li><strong>Know what is not covered</strong>: the policy above speaks only about your own images. Decide separately about images from outside: allow only your registry mirror (§19).</li>
+<li><strong>Know what is not covered</strong>: the policy above speaks only about your own images. Decide separately about images from outside: allow only your registry mirror (<a href="#19-registries-digests">topic 19</a>).</li>
 </ol>
             </div>
         </div>
@@ -6439,42 +6719,42 @@ spec:
             <div class="part-body" id="body-43-decision-playbook-theory">
 <p>When you see a symptom or design question, reach for the matching mechanism:</p>
 <ol class="theory-ordered-list">
-<li><strong>Docker rebuild takes minutes after editing 1 line of app code</strong> → You put <code>COPY . .</code> before <code>RUN pip install</code> / <code>npm ci</code> (§5). Copy lockfiles first, install, then copy source, and add <code>.dockerignore</code>.</li>
-<li><strong>Container starts fine locally, but <code>curl localhost:8000</code> resets or hangs</strong> → App bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code> inside the container (§7).</li>
-<li><strong><code>docker stop</code> hangs 10s / K8s deploys drop requests with 502s</strong> → No <code>SIGTERM</code> handler (PID 1 ignores the signal without one), a shell as PID 1 that does not pass it on, or a missing 5s <code>preStop</code> pause (§8, §22).</li>
-<li><strong>Pod stuck in <code>Pending</code></strong> → Run <code>kubectl describe pod</code>: usually oversized <code>resources.requests</code>, single-AZ <code>PVC</code> affinity conflict, or taint/affinity mismatch (§14, §25).</li>
-<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>137</code></strong> → Check <code>OOMKilled: true</code> in <code>kubectl describe pod</code>; profile memory leak or raise <code>limits.memory</code> (§11, §17).</li>
-<li><strong>Pod <code>Running</code> (<code>0/1 Ready</code>) and Ingress returns <code>503</code></strong> → <code>readinessProbe</code> is failing or <code>Service</code> selector labels don&#x27;t match Pod labels (the EndpointSlice is empty) (§11, §12, §14).</li>
-<li><strong>p99 latency spikes even though average CPU is 25%</strong> → Tight Kubernetes <code>limits.cpu</code> causing Linux CFS 100 ms quota throttling on multi-threaded bursts (§18).</li>
-<li><strong>gRPC backend scaled to 10 Pods but 100% of traffic hits 1 Pod</strong> → Kubernetes <code>ClusterIP</code> balances L4 TCP connections, not L7 HTTP/2 streams (§24). Use L7 load balancing or client-side balancing on a headless Service.</li>
-<li><strong>Need to rename or drop a production database column with zero downtime</strong> → Never <code>RENAME</code>/<code>DROP</code> in one deploy; use <strong>Expand → Write both → Backfill → Read new → Contract</strong>, always with <code>SET lock_timeout = &#x27;2s&#x27;</code> (§35).</li>
-<li><strong>Need to ship incomplete feature code safely every day</strong> → Merge to <code>main</code> behind a deterministic <strong>feature flag</strong> instead of holding a 3-week branch (§2, §34).</li>
-<li><strong>Need to rotate a production API key or DB password without errors</strong> → Dual-active rotation: issue v2 alongside v1 → roll Pods to v2 → confirm zero v1 traffic → revoke v1 (§36).</li>
-<li><strong>Metrics bill exploded after adding a new endpoint</strong> → High-cardinality label (<code>user_id</code>, raw UUID URL path) attached to a Prometheus/Datadog metric (§37). Normalize routes and move IDs to logs/traces.</li>
-<li><strong>Pod in <code>CreateContainerConfigError</code></strong> → A ConfigMap, a Secret, or one key in it does not exist in this namespace; or <code>runAsNonRoot</code> is set and the image names its user instead of giving a number (§14, §21).</li>
-<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>0</code></strong> → The process finished normally. Use a Job, or start the server in the foreground (§14).</li>
-<li><strong><code>ImagePullBackOff</code> with <code>429 Too Many Requests</code> on new nodes</strong> → Docker Hub&#x27;s anonymous pull limit, shared by all nodes behind one IP address. Log in or use a mirror (§19).</li>
-<li><strong><code>exec format error</code>, Exit <code>255</code></strong> → The image was built for another CPU architecture. Build for <code>linux/amd64,linux/arm64</code> (§19).</li>
-<li><strong><code>no such file or directory</code> for a binary that is clearly there</strong> → It was built for glibc and runs on Alpine (musl). Build on the same base or link statically (§6).</li>
-<li><strong><code>kubectl drain</code> hangs</strong> → The PodDisruptionBudget allows 0 disruptions. Add a replica or use <code>maxUnavailable: 1</code> (§25).</li>
-<li><strong>A Job never completes although its work is done</strong> → A helper container is still running. Make it a native sidecar (§23).</li>
-<li><strong>Replica count jumps up and down every few seconds</strong> → An HPA and GitOps both set <code>replicas</code>. Remove the field from Git (§33).</li>
-<li><strong>Config changed, behaviour changed only on some Pods</strong> → Environment variables are read at start. Put a config hash into the Pod template (§12, §28).</li>
-<li><strong>HPA scaled up and everything got slower</strong> → The new Pods overload the next component, usually database connections. Limit <code>maxReplicas</code>, add a pooler (§27).</li>
-<li><strong><code>df</code> says full, <code>du</code> finds nothing</strong> → A deleted file is still open in some process (§17).</li>
-<li><strong>Rollback did not help</strong> → Check what really runs; then migrations, flags, configuration, and other changes at the same time (§40).</li>
+<li><strong>Docker rebuild takes minutes after editing 1 line of app code</strong> → You put <code>COPY . .</code> before <code>RUN pip install</code> / <code>npm ci</code> (<a href="#5-images-dockerfile">topic 5</a>). Copy lockfiles first, install, then copy source, and add <code>.dockerignore</code>.</li>
+<li><strong>Container starts fine locally, but <code>curl localhost:8000</code> resets or hangs</strong> → App bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code> inside the container (<a href="#7-ports-volumes-compose">topic 7</a>).</li>
+<li><strong><code>docker stop</code> hangs 10s / K8s deploys drop requests with 502s</strong> → No <code>SIGTERM</code> handler (PID 1 ignores the signal without one), a shell as PID 1 that does not pass it on, or a missing 5s <code>preStop</code> pause (<a href="#8-docker-debugging">topic 8</a>, <a href="#22-k8s-architecture">topic 22</a>).</li>
+<li><strong>Pod stuck in <code>Pending</code></strong> → Run <code>kubectl describe pod</code>: usually oversized <code>resources.requests</code>, single-AZ <code>PVC</code> affinity conflict, or taint/affinity mismatch (<a href="#14-kubectl-debugging">topic 14</a>, <a href="#25-k8s-storage-scheduling">topic 25</a>).</li>
+<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>137</code></strong> → Check <code>OOMKilled: true</code> in <code>kubectl describe pod</code>; profile memory leak or raise <code>limits.memory</code> (<a href="#11-probes-resources">topic 11</a>, <a href="#17-linux-foundations">topic 17</a>).</li>
+<li><strong>Pod <code>Running</code> (<code>0/1 Ready</code>) and Ingress returns <code>503</code></strong> → <code>readinessProbe</code> is failing or <code>Service</code> selector labels don&#x27;t match Pod labels (the EndpointSlice is empty) (<a href="#11-probes-resources">topic 11</a>, <a href="#12-k8s-config-networking">topic 12</a>, <a href="#14-kubectl-debugging">topic 14</a>).</li>
+<li><strong>p99 latency spikes even though average CPU is 25%</strong> → Tight Kubernetes <code>limits.cpu</code> causing Linux CFS 100 ms quota throttling on multi-threaded bursts (<a href="#18-container-internals">topic 18</a>).</li>
+<li><strong>gRPC backend scaled to 10 Pods but 100% of traffic hits 1 Pod</strong> → Kubernetes <code>ClusterIP</code> balances L4 TCP connections, not L7 HTTP/2 streams (<a href="#24-k8s-networking-deep">topic 24</a>). Use L7 load balancing or client-side balancing on a headless Service.</li>
+<li><strong>Need to rename or drop a production database column with zero downtime</strong> → Never <code>RENAME</code>/<code>DROP</code> in one deploy; use <strong>Expand → Write both → Backfill → Read new → Contract</strong>, always with <code>SET lock_timeout = &#x27;2s&#x27;</code> (<a href="#35-zero-downtime-migrations">topic 35</a>).</li>
+<li><strong>Need to ship incomplete feature code safely every day</strong> → Merge to <code>main</code> behind a deterministic <strong>feature flag</strong> instead of holding a 3-week branch (<a href="#2-git-workflow">topic 2</a>, <a href="#34-feature-flags">topic 34</a>).</li>
+<li><strong>Need to rotate a production API key or DB password without errors</strong> → Dual-active rotation: issue v2 alongside v1 → roll Pods to v2 → confirm zero v1 traffic → revoke v1 (<a href="#36-secrets-config">topic 36</a>).</li>
+<li><strong>Metrics bill exploded after adding a new endpoint</strong> → High-cardinality label (<code>user_id</code>, raw UUID URL path) attached to a Prometheus/Datadog metric (<a href="#37-logs-metrics">topic 37</a>). Normalize routes and move IDs to logs/traces.</li>
+<li><strong>Pod in <code>CreateContainerConfigError</code></strong> → A ConfigMap, a Secret, or one key in it does not exist in this namespace; or <code>runAsNonRoot</code> is set and the image names its user instead of giving a number (<a href="#14-kubectl-debugging">topic 14</a>, <a href="#21-production-containers">topic 21</a>).</li>
+<li><strong>Pod in <code>CrashLoopBackOff</code> with Exit <code>0</code></strong> → The process finished normally. Use a Job, or start the server in the foreground (<a href="#14-kubectl-debugging">topic 14</a>).</li>
+<li><strong><code>ImagePullBackOff</code> with <code>429 Too Many Requests</code> on new nodes</strong> → Docker Hub&#x27;s anonymous pull limit, shared by all nodes behind one IP address. Log in or use a mirror (<a href="#19-registries-digests">topic 19</a>).</li>
+<li><strong><code>exec format error</code>, Exit <code>255</code></strong> → The image was built for another CPU architecture. Build for <code>linux/amd64,linux/arm64</code> (<a href="#19-registries-digests">topic 19</a>).</li>
+<li><strong><code>no such file or directory</code> for a binary that is clearly there</strong> → It was built for glibc and runs on Alpine (musl). Build on the same base or link statically (<a href="#6-multi-stage-builds">topic 6</a>).</li>
+<li><strong><code>kubectl drain</code> hangs</strong> → The PodDisruptionBudget allows 0 disruptions. Add a replica or use <code>maxUnavailable: 1</code> (<a href="#25-k8s-storage-scheduling">topic 25</a>).</li>
+<li><strong>A Job never completes although its work is done</strong> → A helper container is still running. Make it a native sidecar (<a href="#23-k8s-workloads">topic 23</a>).</li>
+<li><strong>Replica count jumps up and down every few seconds</strong> → An HPA and GitOps both set <code>replicas</code>. Remove the field from Git (<a href="#33-gitops">topic 33</a>).</li>
+<li><strong>Config changed, behaviour changed only on some Pods</strong> → Environment variables are read at start. Put a config hash into the Pod template (<a href="#12-k8s-config-networking">topic 12</a>, <a href="#28-helm-kustomize">topic 28</a>).</li>
+<li><strong>HPA scaled up and everything got slower</strong> → The new Pods overload the next component, usually database connections. Limit <code>maxReplicas</code>, add a pooler (<a href="#27-k8s-scaling">topic 27</a>).</li>
+<li><strong><code>df</code> says full, <code>du</code> finds nothing</strong> → A deleted file is still open in some process (<a href="#17-linux-foundations">topic 17</a>).</li>
+<li><strong>Rollback did not help</strong> → Check what really runs; then migrations, flags, configuration, and other changes at the same time (<a href="#40-incidents-postmortems">topic 40</a>).</li>
 </ol>
 <h4 id="43-decision-playbook-sub-1" class="theory-subheading">Ten mistakes that cause real outages<a class="headerlink" href="#43-decision-playbook-sub-1" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Liveness probe that checks the database.</strong> One slow query restarts the whole fleet (§11).</li>
-<li><strong>No timeout on an outgoing call.</strong> One slow service stops all others (§26).</li>
-<li><strong>Deploying a tag instead of a digest.</strong> Two Pods with the same tag can run different code (§19).</li>
-<li><strong>A backward-incompatible schema change in the same release as the code</strong> (§35).</li>
-<li><strong>No memory request.</strong> The Pod is the first one to be evicted when the node is full (§11).</li>
-<li><strong>Retries on several layers.</strong> Three layers with three retries make 64 calls from one (§26).</li>
-<li><strong>Rotating a secret by overwriting it.</strong> Old and new value must be valid at the same time (§36).</li>
-<li><strong><code>terraform apply</code> without reading the last line of the plan</strong> (§31).</li>
-<li><strong>An alert without a runbook and without an owner.</strong> People learn to ignore it (§39, §40).</li>
+<li><strong>Liveness probe that checks the database.</strong> One slow query restarts the whole fleet (<a href="#11-probes-resources">topic 11</a>).</li>
+<li><strong>No timeout on an outgoing call.</strong> One slow service stops all others (<a href="#26-k8s-microservices">topic 26</a>).</li>
+<li><strong>Deploying a tag instead of a digest.</strong> Two Pods with the same tag can run different code (<a href="#19-registries-digests">topic 19</a>).</li>
+<li><strong>A backward-incompatible schema change in the same release as the code</strong> (<a href="#35-zero-downtime-migrations">topic 35</a>).</li>
+<li><strong>No memory request.</strong> The Pod is the first one to be evicted when the node is full (<a href="#11-probes-resources">topic 11</a>).</li>
+<li><strong>Retries on several layers.</strong> Three layers with three retries make 64 calls from one (<a href="#26-k8s-microservices">topic 26</a>).</li>
+<li><strong>Rotating a secret by overwriting it.</strong> Old and new value must be valid at the same time (<a href="#36-secrets-config">topic 36</a>).</li>
+<li><strong><code>terraform apply</code> without reading the last line of the plan</strong> (<a href="#31-iac-terraform">topic 31</a>).</li>
+<li><strong>An alert without a runbook and without an owner.</strong> People learn to ignore it (<a href="#39-slos-alerting">topic 39</a>, <a href="#40-incidents-postmortems">topic 40</a>).</li>
 <li><strong>A backup that nobody has ever restored.</strong> Test the restore every quarter and measure how long it takes. Until then you have files, not a backup.</li>
 </ol>
             </div>
@@ -6504,14 +6784,14 @@ spec:
 <h4 id="44-where-to-go-next-sub-1" class="theory-subheading">Practice: one small service, all the way<a class="headerlink" href="#44-where-to-go-next-sub-1" title="Permanent link">#</a></h4>
 <p>Take any small HTTP service you have written and do these steps in order. Each step has a test that tells you when you are done.</p>
 <ol class="theory-ordered-list">
-<li><strong>Image</strong> (§5, §6): multi-stage build, non-root. <em>Test:</em> a change in the source rebuilds in a few seconds; <code>docker run --rm --entrypoint id &lt;image&gt;</code> does not print <code>uid=0</code>.</li>
-<li><strong>Clean stop</strong> (§8): <em>Test:</em> run a request that takes three seconds, stop the container during it, and the client still gets its answer. The exit code is 0.</li>
-<li><strong>Local stack</strong> (§7, §20): Compose with a real database and health checks. <em>Test:</em> a colleague starts it with one command on a fresh clone.</li>
-<li><strong>Pipeline</strong> (§13, §30): lint, test, build once, push by digest, minimal <code>permissions</code>. <em>Test:</em> <code>actionlint</code> and <code>zizmor</code> report nothing.</li>
-<li><strong>Cluster</strong> (§10–§12): install <code>kind</code> or <code>k3d</code>, deploy with the template from §42. <em>Test:</em> send a request every 50 ms during ten rollouts; not one fails.</li>
-<li><strong>Break it</strong> (§14): use a wrong image tag, a missing Secret, a wrong <code>targetPort</code>, a memory limit that is too low, a failing readiness probe. <em>Test:</em> you name each cause from <code>kubectl</code> output alone, in under two minutes.</li>
-<li><strong>Migration</strong> (§35): rename a column while a script reads and writes all the time. <em>Test:</em> zero errors in the script.</li>
-<li><strong>Observe</strong> (§37–§39): RED metrics, one trace across two services, one SLO with an alert. <em>Test:</em> add 300 ms of delay in one place and let a colleague find it using only the dashboards.</li>
+<li><strong>Image</strong> (<a href="#5-images-dockerfile">topic 5</a>, <a href="#6-multi-stage-builds">topic 6</a>): multi-stage build, non-root. <em>Test:</em> a change in the source rebuilds in a few seconds; <code>docker run --rm --entrypoint id &lt;image&gt;</code> does not print <code>uid=0</code>.</li>
+<li><strong>Clean stop</strong> (<a href="#8-docker-debugging">topic 8</a>): <em>Test:</em> run a request that takes three seconds, stop the container during it, and the client still gets its answer. The exit code is 0.</li>
+<li><strong>Local stack</strong> (<a href="#7-ports-volumes-compose">topic 7</a>, <a href="#20-local-microservices">topic 20</a>): Compose with a real database and health checks. <em>Test:</em> a colleague starts it with one command on a fresh clone.</li>
+<li><strong>Pipeline</strong> (<a href="#13-ci-pipelines">topic 13</a>, <a href="#30-github-actions-deep">topic 30</a>): lint, test, build once, push by digest, minimal <code>permissions</code>. <em>Test:</em> <code>actionlint</code> and <code>zizmor</code> report nothing.</li>
+<li><strong>Cluster</strong> (topics <a href="#10-pods-deployments">10</a>–<a href="#12-k8s-config-networking">12</a>): install <code>kind</code> or <code>k3d</code>, deploy with the template from <a href="#42-cheat-sheet">topic 42</a>. <em>Test:</em> send a request every 50 ms during ten rollouts; not one fails.</li>
+<li><strong>Break it</strong> (<a href="#14-kubectl-debugging">topic 14</a>): use a wrong image tag, a missing Secret, a wrong <code>targetPort</code>, a memory limit that is too low, a failing readiness probe. <em>Test:</em> you name each cause from <code>kubectl</code> output alone, in under two minutes.</li>
+<li><strong>Migration</strong> (<a href="#35-zero-downtime-migrations">topic 35</a>): rename a column while a script reads and writes all the time. <em>Test:</em> zero errors in the script.</li>
+<li><strong>Observe</strong> (topics <a href="#37-logs-metrics">37</a>–<a href="#39-slos-alerting">39</a>): RED metrics, one trace across two services, one SLO with an alert. <em>Test:</em> add 300 ms of delay in one place and let a colleague find it using only the dashboards.</li>
 </ol>
 <h4 id="44-where-to-go-next-sub-2" class="theory-subheading">Sources worth your time<a class="headerlink" href="#44-where-to-go-next-sub-2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
@@ -6522,7 +6802,7 @@ spec:
 <li><a href="https://sre.google/sre-book/table-of-contents/" rel="noopener noreferrer">Google SRE Book (Free Online)</a> — the original reference on SLIs, SLOs, error budgets, and blameless postmortems.</li>
 <li><a href="https://dora.dev/guides/dora-metrics/" rel="noopener noreferrer">DORA — software delivery metrics</a> — the current definition of the five metrics and how they changed over time.</li>
 <li><a href="https://gateway-api.sigs.k8s.io/" rel="noopener noreferrer">Gateway API</a> — concepts, the list of implementations, and the guide for moving away from Ingress.</li>
-<li><a href="https://docs.github.com/en/actions/reference/security/secure-use" rel="noopener noreferrer">GitHub Actions — secure use reference</a> — the rules from §30, maintained by GitHub.</li>
+<li><a href="https://docs.github.com/en/actions/reference/security/secure-use" rel="noopener noreferrer">GitHub Actions — secure use reference</a> — the rules from <a href="#30-github-actions-deep">topic 30</a>, maintained by GitHub.</li>
 <li><a href="https://slsa.dev/spec/" rel="noopener noreferrer">SLSA specification</a> — levels for build and source integrity.</li>
 </ol>
             </div>

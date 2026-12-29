@@ -191,8 +191,15 @@ print(f&quot;monthly downtime:   {downtime_mins:.1f} min&quot;)   # monthly down
 <p>Because you cannot tell, a remote write needs a third branch next to &quot;success&quot; and &quot;failure&quot;:</p>
 <ol class="theory-ordered-list">
 <li><strong>Ask</strong> — If the server offers a lookup by <em>your</em> id (order id, idempotency key), read the state first.</li>
-<li><strong>Repeat safely</strong> — If the server accepts an idempotency key (§7), send the same request with the same key again.</li>
+<li><strong>Repeat safely</strong> — If the server accepts an idempotency key (<a href="#7-idempotency-keys">topic 7</a>), send the same request with the same key again.</li>
 <li><strong>Record &quot;unknown&quot;</strong> — If neither is possible right now, save the operation as <code>UNKNOWN</code> and let a background job settle it. Never show &quot;payment failed&quot; for a payment whose result you do not know.</li>
+</ol>
+<h4 id="1-the-third-outcome-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-the-third-outcome-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A remote call timed out?</strong> Treat the result as unknown, not as failed. The server may have done the work and only the reply got lost.</li>
+<li><strong>Drawing a new call between services?</strong> Write down three outcomes: it works, it fails, you never find out. Decide what the code does in each.</li>
+<li><strong>Before you retry a write:</strong> ask whether running it twice does harm. If it does, give it a key first, see <a href="#7-idempotency-keys">topic 7</a>.</li>
+<li><strong>A long chain of synchronous calls?</strong> Availability multiplies and latency adds. Cut the dependencies the user does not need right now.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — explicit failure boundaries</b>Once you accept that every remote arrow can hang or vanish, you design timeouts, retries, and idempotency upfront instead of discovering them at 3 a.m.</li>
@@ -331,6 +338,13 @@ print(&quot;async (user_wait, bg_work):&quot;, async_checkout({&quot;charge&quot
 queue.send(&quot;charge&quot;, order)   thread free: yes    needs the other side up: no     result now: no</div>
 <div class="cs-diagram" data-cs-diagram="await-vs-queue-outage"></div>
 <p>Non-blocking code raises the number of requests one server can hold. Only asynchronous communication removes the other service from your availability product.</p>
+<h4 id="2-sync-vs-async-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-sync-vs-async-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Start with one question:</strong> who has to wait? If the caller needs the answer now, call directly. If an acknowledgement is enough, hand the work to a broker.</li>
+<li><strong>Seeing <code>await</code> in the code?</strong> The thread is free, but the caller still waits. If the other service is down, your request still fails.</li>
+<li><strong>One slow step inside a fast request?</strong> Do the quick local write, answer with <code>202 Accepted</code>, and let a worker do the rest.</li>
+<li><strong>Moving work behind a queue?</strong> Plan for the new state, accepted but not done. Save a pending record first so a read does not return "not found".</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — synchronous is simple when you need the answer</b>Prices, auth checks, seat holds, and login cannot proceed without the result. A queue only adds machinery around a wait you still have to do.</li>
 <li class="is-good"><b>Strength — asynchronous isolates latency and outages</b>Sending emails, building thumbnails, indexing search, and emitting audit logs should never slow down or break the user&#x27;s request.</li>
@@ -391,8 +405,8 @@ console.log(&quot;queued events:&quot;, outbox.length);   // queued events: 1
 <p>The API returned before anything the user can look at existed. The row for order 123 is written by a worker, perhaps 300 ms later, and the browser is faster than the worker. The team made the <em>wrong half</em> asynchronous.</p>
 <ol class="theory-ordered-list">
 <li><strong>Write the order synchronously</strong> with status <code>PENDING</code>. This is one fast local insert, and the user&#x27;s next page needs it.</li>
-<li><strong>Queue only the slow work</strong> (charge, reserve stock, send mail). Insert the event in the same transaction as the order row (§11), so neither can exist without the other.</li>
-<li><strong>Show the state honestly</strong> — the page says &quot;We are processing your order&quot; and updates by polling or SSE (§13) when the status changes.</li>
+<li><strong>Queue only the slow work</strong> (charge, reserve stock, send mail). Insert the event in the same transaction as the order row (<a href="#11-dual-write-and-outbox">topic 11</a>), so neither can exist without the other.</li>
+<li><strong>Show the state honestly</strong> — the page says &quot;We are processing your order&quot; and updates by polling or SSE (<a href="#13-polling-sse-websockets">topic 13</a>) when the status changes.</li>
 <li><strong>Do not read from a lagging replica</strong> straight after the write. Route the first reads of that user to the primary database, or return the full order in the <code>POST</code> response.</li>
 </ol>
 <p>The rule: everything the <em>next screen</em> reads must be committed before you answer. Everything else can go to the queue.</p>
@@ -509,7 +523,7 @@ query {
 <p>A caller has to decide by <em>program</em>, not by reading a sentence, whether to retry, fix the input, or give up. Each style has its own place for that signal:</p>
 <ol class="theory-ordered-list">
 <li><strong>REST</strong> — The HTTP status code carries the class (<code>4xx</code> your fault, <code>5xx</code> our fault). Details go in the body. The standard body format is <strong>Problem Details</strong> (RFC 9457), sent as <code>application/problem+json</code>.</li>
-<li><strong>gRPC</strong> — One of 17 fixed codes. <code>UNAVAILABLE</code> is the usual &quot;try again&quot;, <code>INVALID_ARGUMENT</code> means &quot;never retry this&quot;, <code>DEADLINE_EXCEEDED</code> means &quot;unknown&quot;, as in §1.</li>
+<li><strong>gRPC</strong> — One of 17 fixed codes. <code>UNAVAILABLE</code> is the usual &quot;try again&quot;, <code>INVALID_ARGUMENT</code> means &quot;never retry this&quot;, <code>DEADLINE_EXCEEDED</code> means &quot;unknown&quot;, as in <a href="#1-the-third-outcome">topic 1</a>.</li>
 <li><strong>GraphQL</strong> — Usually HTTP <code>200</code> with an <code>errors</code> array next to partial <code>data</code>. A monitor that only counts <code>5xx</code> sees nothing, so count GraphQL errors separately.</li>
 </ol>
 <pre><code data-lang="json">
@@ -523,6 +537,13 @@ query {
 }
 </code></pre>
 <p><code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code> and <code>instance</code> are the standard fields; <code>balance_minor</code> is an extension of your own. Clients branch on <code>type</code>, which never changes, and never on <code>title</code>, which may be translated.</p>
+<h4 id="3-rest-grpc-graphql-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-rest-grpc-graphql-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Who calls you?</strong> Outside clients fit REST, internal services fit gRPC, and screens that each need different fields fit GraphQL.</li>
+<li><strong>The caller's code must react to a failure?</strong> Put it in the style's own signal, such as an HTTP status or a gRPC code, not in a sentence.</li>
+<li><strong>Tempted to send <code>200 OK</code> with an error in the body?</strong> Don't. Monitors and callers read it as success.</li>
+<li><strong>Using GraphQL?</strong> Count entries in the <code>errors</code> array. A monitor that only watches 5xx sees nothing.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — REST wins at the public edge</b>Cacheable by URL, debuggable with <code>curl</code>, understood by every proxy and developer, and works without shared code generation.</li>
 <li class="is-good"><b>Strength — gRPC wins between your own services</b>Strongly typed generated clients, HTTP/2 multiplexing and streaming, built-in deadlines/cancellation, and ~4× smaller payloads.</li>
@@ -556,11 +577,11 @@ query {
 <h4 id="3-rest-grpc-graphql-q2-honour-http-status-codes" class="theory-subheading">1. Honour HTTP Status Codes <span class="sol-complexity">Failures look like successes</span><a class="headerlink" href="#3-rest-grpc-graphql-q2-honour-http-status-codes" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Retries</strong> — Generic clients, gateways and meshes look at the status code. They will never retry a temporary failure, because it looks like a success.</li>
-<li><strong>Monitoring</strong> — The error-rate graph stays at 0% during an outage. So do the circuit breaker and the load balancer&#x27;s outlier detection (§22), because both count <code>5xx</code>.</li>
+<li><strong>Monitoring</strong> — The error-rate graph stays at 0% during an outage. So do the circuit breaker and the load balancer&#x27;s outlier detection (<a href="#22-discovery-and-lb-internals">topic 22</a>), because both count <code>5xx</code>.</li>
 <li><strong>Caching</strong> — <code>200</code> responses to <code>GET</code> may be stored. A CDN can serve &quot;insufficient funds&quot; to everybody for the next minute.</li>
 <li><strong>Client code</strong> — <code>fetch</code> users check <code>response.ok</code>, generated clients deserialize the success type. Every caller must know about your private rule, and somebody will forget it.</li>
 </ol>
-<p>The repair is a status code plus a machine-readable body: <code>400</code> invalid input, <code>401</code>/<code>403</code> identity and permission, <code>404</code> missing, <code>409</code> conflict with the current state, <code>422</code> understood but not acceptable, <code>429</code> slow down, <code>503</code> temporary. Add an RFC 9457 body with a stable <code>type</code>. Existing clients still parse <code>success: false</code>, so ship the change in a new version (§20), or keep the old field for a while.</p>
+<p>The repair is a status code plus a machine-readable body: <code>400</code> invalid input, <code>401</code>/<code>403</code> identity and permission, <code>404</code> missing, <code>409</code> conflict with the current state, <code>422</code> understood but not acceptable, <code>429</code> slow down, <code>503</code> temporary. Add an RFC 9457 body with a stable <code>type</code>. Existing clients still parse <code>success: false</code>, so ship the change in a new version (<a href="#20-api-versioning">topic 20</a>), or keep the old field for a while.</p>
 </div>
             </div>
         </div>
@@ -630,9 +651,16 @@ console.log(&quot;least-conn pick:&quot;, pickLeastConn(pool));   // least-conn 
 <li><strong>A load balancer in the middle</strong> (nginx, an AWS ALB, Envoy) — The caller knows one address; the balancer knows the instances. Any client works without changes. The price is one more hop and one more thing that must be highly available.</li>
 <li><strong>The client itself</strong> — The client library gets the full list from discovery and picks. There is no extra hop, but every language needs a good library, and each client sees only its own traffic.</li>
 <li><strong>DNS</strong> — The name resolves to several addresses and the client takes one. Simple, but slow to change: old answers stay in caches, and DNS does not know which instance is busy.</li>
-<li><strong>A Kubernetes Service</strong> — You call <code>http://orders</code>. The name resolves to one virtual address, and rules on the node send each new <em>TCP connection</em> to a ready pod. This works well for short connections and badly for gRPC, which keeps one connection open for hours (§17).</li>
+<li><strong>A Kubernetes Service</strong> — You call <code>http://orders</code>. The name resolves to one virtual address, and rules on the node send each new <em>TCP connection</em> to a ready pod. This works well for short connections and badly for gRPC, which keeps one connection open for hours (<a href="#17-transports-deep-dive">topic 17</a>).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="who-picks-the-instance"></div>
+<h4 id="4-discovery-and-load-balancing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-discovery-and-load-balancing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Errors for a few seconds after an instance dies?</strong> Think freshness. Add up probe interval, failure threshold and DNS or cache TTL.</li>
+<li><strong>p99 is high but health checks pass?</strong> Look for one slow instance. Round robin keeps sending it work, so compare instances one by one.</li>
+<li><strong>Every deploy causes 502 errors?</strong> Make the old instance wait, then drain. It must keep serving until callers stop sending traffic.</li>
+<li><strong>Choosing who picks the instance:</strong> a balancer works with any client but adds a hop. Client-side picking needs a library that knows the list.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — least-connections adapts to grey failure</b>Because a slow server holds requests longer, its in-flight count rises and it automatically receives fewer new requests.</li>
 <li class="is-bad"><b>Weakness — round robin is blind to latency</b>It sends identical traffic to a healthy 5 ms box and a struggling 500 ms box, pulling up fleet-wide p99.</li>
@@ -791,6 +819,13 @@ console.log(await getPrice(1000));                  // late
 server.closeAllConnections();
 server.close();
 </code></pre>
+<h4 id="5-timeouts-and-deadlines-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-timeouts-and-deadlines-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every remote call needs a limit.</strong> Set a connect timeout and a read timeout. With <code>fetch</code>, pass <code>AbortSignal.timeout(ms)</code>.</li>
+<li><strong>A downstream service is busy after the caller gave up?</strong> Pass the remaining time down the chain, so each hop stops when the clock runs out.</li>
+<li><strong>Choosing a number for a new dependency?</strong> Look at its p99.9, add a margin, and check it fits inside what your own caller will wait.</li>
+<li><strong>Sending a deadline to another machine?</strong> Send the time that is left, not a timestamp, because the two clocks may disagree.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — deadlines reclaim capacity during overload</b>Shedding doomed requests before they hit the database is the cheapest speedup you will ever get.</li>
 <li class="is-bad"><b>Weakness — clock skew breaks raw wall-clock timestamps</b>Between machines, send the time that is <em>left</em> (e.g. gRPC <code>grpc-timeout</code>), not an epoch timestamp, because server clocks drift. Each receiver turns it back into a deadline on its own monotonic clock.</li>
@@ -918,11 +953,18 @@ for (let attempt = 0; attempt &lt; 4; attempt++) {
 <h4 id="6-1-should-this-error-be-retried" class="theory-subheading">Should this error be retried?<a class="headerlink" href="#6-1-should-this-error-be-retried" title="Permanent link">#</a></h4>
 <p>Ask three questions, in this order:</p>
 <ol class="theory-ordered-list">
-<li><strong>Is the operation safe to repeat?</strong> A read is. A write is safe only if it is naturally idempotent or carries an idempotency key (§7). If the answer is no, do not retry, whatever the error was.</li>
+<li><strong>Is the operation safe to repeat?</strong> A read is. A write is safe only if it is naturally idempotent or carries an idempotency key (<a href="#7-idempotency-keys">topic 7</a>). If the answer is no, do not retry, whatever the error was.</li>
 <li><strong>Can the result change?</strong> <code>400</code>, <code>403</code>, <code>404</code> and <code>422</code> will fail the same way again. A timeout, a reset connection, <code>429</code> or <code>503</code> may work a moment later.</li>
-<li><strong>Is there time and budget left?</strong> Stop when the deadline is near (§5) or when the retry budget is used up (§26).</li>
+<li><strong>Is there time and budget left?</strong> Stop when the deadline is near (<a href="#5-timeouts-and-deadlines">topic 5</a>) or when the retry budget is used up (<a href="#26-retry-budgets-and-shedding">topic 26</a>).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="retry-decision"></div>
+<h4 id="6-retries-and-backoff-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-retries-and-backoff-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Before you add a retry:</strong> is it safe to repeat, can the result change, and is there time left? One "no" means do not retry.</li>
+<li><strong>Got <code>400</code>, <code>403</code>, <code>404</code> or <code>422</code>?</strong> It will fail the same way again. Retry timeouts, reset connections, <code>429</code> and <code>503</code>.</li>
+<li><strong>Many clients fail at the same moment?</strong> Add full jitter to the backoff so they do not all come back together.</li>
+<li><strong>Retries in the gateway and in each service?</strong> Attempts multiply. Keep retries in one layer and under one overall deadline, see <a href="#5-timeouts-and-deadlines">topic 5</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — masks transient blips</b>Single-packet drops, rolling restarts, and brief leader elections disappear from user metrics.</li>
 <li class="is-bad"><b>Weakness — amplifies brownouts</b>Retrying non-retryable <code>4xx</code> errors or retrying at multiple layers turns a 10% error rate into a 10× traffic spike.</li>
@@ -1096,6 +1138,13 @@ console.log(createCharge(&quot;k-101&quot;, { amount: 900 }));   // [ 422, &#x27
 <li><strong>Scope the key.</strong> Make <code>(account_id, key)</code> unique, not <code>key</code> alone. Otherwise one customer could read another customer&#x27;s stored response by guessing a key.</li>
 <li><strong>Keep it longer than anybody retries.</strong> A client may retry for a day, and a dead-letter queue may be replayed after a week.</li>
 </ol>
+<h4 id="7-idempotency-keys-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-idempotency-keys-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A write that charges, sends or subtracts?</strong> Assume it will run twice and give it one key per user intent.</li>
+<li><strong>Setting a value rather than changing it by an amount?</strong> It may already be safe to repeat. Compare what the server holds after one call and after two.</li>
+<li><strong>Where to start:</strong> store the key in the same transaction as the change, and make <code>(account_id, key)</code> unique.</li>
+<li><strong>The same key returns with a different body?</strong> Answer <code>422</code>. If the first request is still running, answer <code>409</code>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — makes retries and replays safe</b>Clients can retry on every timeout without risking duplicate charges, orders, or emails.</li>
 <li class="is-bad"><b>Weakness — requires atomic storage and TTL management</b>You must store the idempotency record in the <strong>same database transaction</strong> as the side effect, and decide how long to retain keys (often 24 hours).</li>
@@ -1130,7 +1179,7 @@ PATCH  add 1                      qty + 1         qty + 2          no: relative 
 DELETE item 42                    gone            gone             yes: same final state</div>
 <h4 id="7-idempotency-keys-q2-compare-server-state" class="theory-subheading">1. Compare Server State <span class="sol-complexity">Status code may differ</span><a class="headerlink" href="#7-idempotency-keys-q2-compare-server-state" title="Permanent link">#</a></h4>
 <p><code>DELETE</code> is idempotent, even though the second answer is <code>404</code>. Idempotent means that repeating the request leaves the <strong>server</strong> in the same state. It does not promise the same status code. A client that retries a <code>DELETE</code> should therefore treat <code>404</code> as &quot;already done&quot;.</p>
-<p>Two more traps. <code>PUT</code> is safe against a <em>repeat</em>, but not against an <em>old</em> request that arrives late and overwrites a newer value; for that you need a version check (<code>If-Match</code>, §21). And you can often change a relative call into an absolute one: <code>PATCH {&quot;qty&quot;: 4}</code> needs no key, <code>{&quot;add&quot;: 1}</code> does.</p>
+<p>Two more traps. <code>PUT</code> is safe against a <em>repeat</em>, but not against an <em>old</em> request that arrives late and overwrites a newer value; for that you need a version check (<code>If-Match</code>, <a href="#21-rest-grpc-graphql-internals">topic 21</a>). And you can often change a relative call into an absolute one: <code>PATCH {&quot;qty&quot;: 4}</code> needs no key, <code>{&quot;add&quot;: 1}</code> does.</p>
 </div>
             </div>
         </div>
@@ -1264,6 +1313,13 @@ console.log(bucket.take(2), bucket.tokens);             // 200 1
 </code></pre>
 <p>After the burst, two seconds bring two tokens, one is used, one is left. The client learns when to come back from <code>Retry-After</code>.</p>
 <div class="cs-diagram" data-cs-diagram="token-bucket-steps"></div>
+<h4 id="8-circuit-breakers-and-bulkheads-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-circuit-breakers-and-bulkheads-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One broken dependency slows everything?</strong> Give it its own pool, a timeout and a breaker, so the failure stays in one place.</li>
+<li><strong>Is the failing feature optional?</strong> Return a fallback, such as a page without recommendations, instead of an error.</li>
+<li><strong>Setting up a breaker?</strong> Do not count 4xx client errors, or one caller's bad input can trip it for everybody.</li>
+<li><strong>One limit for a customer across many instances?</strong> Keep the counter in a shared place such as Redis. Per-instance limits grow with the instance count.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — stops cascading failure</b>Failing fast in 0.1 ms instead of waiting 5 seconds for a timeout frees threads immediately and gives the sick downstream service breathing room to recover.</li>
 <li class="is-bad"><b>Weakness — misconfigured breakers cause self-inflicted outages</b>Tripping on <code>4xx</code> client errors, or setting the threshold too low on low-traffic endpoints, can falsely cut off a healthy service.</li>
@@ -1376,8 +1432,15 @@ console.log(&quot;topic subs:&quot;, topicSubs);
 <ol class="theory-ordered-list">
 <li><strong>RabbitMQ</strong> — Classic work queues with flexible routing (exchanges and bindings). Use <strong>quorum queues</strong> for replicated data: since version 4.0 the older mirrored classic queues are gone, and a quorum queue drops or dead-letters a message after 20 redeliveries by default.</li>
 <li><strong>Amazon SQS + SNS</strong> — A managed queue and a managed topic. A message a worker has received stays hidden for the <em>visibility timeout</em> (30 s by default, 12 h at most) and returns if it is not deleted. Messages up to 1 MiB. FIFO queues keep order per message group.</li>
-<li><strong>Kafka</strong> — A replicated log with replay and order per partition. Version 4 runs without ZooKeeper (KRaft only). Since 4.2, <strong>share groups</strong> add queue behaviour on top of a topic: many consumers per partition and an acknowledgement for each record, but no order (§29).</li>
+<li><strong>Kafka</strong> — A replicated log with replay and order per partition. Version 4 runs without ZooKeeper (KRaft only). Since 4.2, <strong>share groups</strong> add queue behaviour on top of a topic: many consumers per partition and an acknowledgement for each record, but no order (<a href="#29-log-based-streaming">topic 29</a>).</li>
 <li><strong>NATS, Redis Streams, Google Pub/Sub, Azure Service Bus</strong> — Same ideas with other names. Ask each of them four questions: Is a message kept after it was read? How long is it hidden while I work? What is the order guarantee? What happens after N failures?</li>
+</ol>
+<h4 id="9-queues-and-topics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-queues-and-topics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One worker should do each job?</strong> Use a queue. <strong>Every service needs its own copy?</strong> Use a topic. <strong>Must you replay later?</strong> Use a log.</li>
+<li><strong>Several services react to one event?</strong> Give each its own queue behind the topic. A shared queue splits the messages between them.</li>
+<li><strong>Jobs run more than once on SQS?</strong> Compare the job time with the visibility timeout. The default is 30 s.</li>
+<li><strong>Before you pick a broker:</strong> note how long a receiver may be offline and how big a traffic spike the backlog must absorb.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — queues absorb spikes and scale workers horizontally</b>Add more consumer replicas to drain a backlog without touching the producer.</li>
@@ -1510,6 +1573,13 @@ process_batch([{&quot;id&quot;: &quot;m1&quot;, &quot;attempts&quot;: 2}, {&quot
 print(&quot;dlq:&quot;, dlq)   # dlq: [&#x27;m1&#x27;]
 </code></pre>
 <div class="cs-diagram" data-cs-diagram="ack-order"></div>
+<h4 id="10-delivery-and-ordering-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-delivery-and-ordering-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Can you afford to lose a message?</strong> If not, acknowledge after the work and make the handler safe to run twice, see <a href="#7-idempotency-keys">topic 7</a>.</li>
+<li><strong>Need ordering?</strong> Ask which entity's events must stay in order and use its id as the partition key. Do not ask for global order.</li>
+<li><strong>One message keeps failing?</strong> Send it to a dead letter queue and move on. Add an alert and a way to send it back.</li>
+<li><strong>Before you add partitions:</strong> keys can move to another partition, so events for one order may be processed out of order.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — partition keys give scalable ordering</b>Keying by <code>order_id</code> orders all events for one order while scaling across dozens of partitions in parallel.</li>
 <li class="is-bad"><b>Weakness — unbounded queues and ignored DLQs fail silently</b>An unbounded queue is just bounded by RAM (discovered via OOM), and a DLQ without alerts and a redrive tool is a silent data graveyard.</li>
@@ -1670,6 +1740,13 @@ const seen = new Set();
 const handled = broker.filter((id) =&gt; !seen.has(id) &amp;&amp; seen.add(id));
 console.log(&quot;consumer handled:&quot;, handled);                  // consumer handled: [ 1, 2 ]
 </code></pre>
+<h4 id="11-dual-write-and-outbox-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-dual-write-and-outbox-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Code saves a row and then publishes an event?</strong> That is a dual write. A crash between the two calls leaves them out of step.</li>
+<li><strong>Do not fix it by swapping the order or adding a <code>try</code>.</strong> Write the row and the event into an outbox table in one transaction.</li>
+<li><strong>Writing the relay?</strong> Publish first, then mark the row as sent. A duplicate can be handled; a lost event cannot.</li>
+<li><strong>Before you ship:</strong> check that consumers ignore repeats, see <a href="#7-idempotency-keys">topic 7</a>, because the relay will sometimes send twice.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — eliminates silent drift between DB and broker</b>Either both the state change and the event commit, or neither does.</li>
 <li class="is-bad"><b>Weakness — adds a table, a relay/CDC pipeline, and at-least-once duplicates</b>You must prune published outbox rows and deduplicate in consumers.</li>
@@ -1701,7 +1778,7 @@ console.log(&quot;consumer handled:&quot;, handled);                  // consume
 <p>Yes, it does. This is called <strong>listen to yourself</strong>. There is only one write in the request, the publish; the database row becomes a consequence of the event. If the consumer crashes, Kafka delivers the event again, so with an idempotent insert the row always appears.</p>
 <p>But look at what you pay:</p>
 <ol class="theory-ordered-list">
-<li><strong>No read-your-writes.</strong> The API answers before the row exists, so the next page may show &quot;not found&quot; (the problem from §2).</li>
+<li><strong>No read-your-writes.</strong> The API answers before the row exists, so the next page may show &quot;not found&quot; (the problem from <a href="#2-sync-vs-async">topic 2</a>).</li>
 <li><strong>No database rules at publish time.</strong> A <code>UNIQUE</code> constraint or a stock check runs <em>after</em> the event is public. If the insert is refused, other services have already seen an order that never existed, and you need a compensating event.</li>
 <li><strong>The broker is now in the critical path.</strong> If Kafka is down, you cannot take orders. With an outbox you can: events simply wait in the table.</li>
 </ol>
@@ -1799,6 +1876,13 @@ console.log(log.join(&quot; &quot;));
 </ol>
 <div class="cs-diagram" data-cs-diagram="saga-pivot"></div>
 <p>The missing letter in a saga is the <strong>I</strong> of ACID: other requests can see a half-finished saga. Protect yourself with a visible state (<code>PENDING</code>, not <code>CONFIRMED</code>), by reserving instead of subtracting, and by reading a value again before you act on it.</p>
+<h4 id="12-sagas-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-sagas-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One business action spans several databases?</strong> Split it into local transactions and write the undo step for each before you code.</li>
+<li><strong>Ordering the steps:</strong> put the ones you can undo first, then the pivot, then the ones you retry until they work, such as the receipt email.</li>
+<li><strong>A compensation fails?</strong> Save the saga state and keep retrying it with the same idempotency key.</li>
+<li><strong>Others can see a half-finished saga.</strong> Show a <code>PENDING</code> state and reserve stock instead of subtracting it.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — Orchestration makes complex flows visible</b>One state machine owns the steps, timeouts, retries, and manual intervention hooks. Ideal for 4+ steps or critical money flows.</li>
 <li class="is-good"><b>Strength — Choreography maximizes decoupling</b>Services react to events and emit their own with no central coordinator. Good for 2–3 stable steps.</li>
@@ -1831,7 +1915,7 @@ console.log(log.join(&quot; &quot;));
 <p>A compensation is not allowed to give up, because then the customer has paid for nothing. So it needs different rules from a normal step:</p>
 <ol class="theory-ordered-list">
 <li><strong>Save the state first.</strong> The orchestrator writes <code>COMPENSATING, refund pending</code> to its database <em>before</em> it calls the refund service. A restart continues from there.</li>
-<li><strong>Retry with backoff, for hours if needed,</strong> and with the same idempotency key every time (<code>saga-88:refund</code>). A timeout does not mean the refund failed (§1).</li>
+<li><strong>Retry with backoff, for hours if needed,</strong> and with the same idempotency key every time (<code>saga-88:refund</code>). A timeout does not mean the refund failed (<a href="#1-the-third-outcome">topic 1</a>).</li>
 <li><strong>Continue with independent compensations.</strong> Releasing the stock does not have to wait for the refund.</li>
 <li><strong>Separate &quot;not now&quot; from &quot;never&quot;.</strong> If the provider says the card account is closed, no retry will help. Move the saga to <code>NEEDS_ATTENTION</code>, alert a person, and offer another way, for example a bank transfer.</li>
 <li><strong>Do not compensate the compensation.</strong> Charging the card again to &quot;undo a failed undo&quot; makes the ledger impossible to understand.</li>
@@ -1877,7 +1961,7 @@ console.log(log.join(&quot; &quot;));
 <p>Servers can call servers, but browsers and mobile apps sit behind NATs and flaky cellular links — they cannot be called directly. Every real-time client pattern starts from the client and differs in how long the connection stays open: a fresh request every few seconds (<strong>polling</strong>), a request held until news arrives (<strong>long polling</strong>), a single streaming HTTP response (<strong>Server-Sent Events</strong>), or a connection that is upgraded to a two-way message channel (<strong>WebSockets</strong>).</p>
 <div class="analogy"><span class="analogy-icon">📬</span><div class="analogy-body"><b>Picture it — waiting for a parcel</b><p><em>Polling</em> is walking to the post office every hour to ask if anything arrived. <em>Long polling</em> is standing at the counter until a parcel arrives, then walking back to the end of the line. <em>SSE</em> is a courier who rings your bell for every parcel and checks your last receipt number (<code>Last-Event-ID</code>) to deliver anything you missed while away. <em>WebSockets</em> is an open phone call all day: both sides talk freely, but someone pays for the open line and nobody redials automatically if it drops.</p></div></div>
 <div class="viz" data-viz="push-channels"></div>
-<p>Connections <em>will</em> drop — every deploy drops all of them at once. SSE shines because <code>EventSource</code> reconnects automatically after a dropped connection and sends <code>Last-Event-ID</code>, so the server can replay missed events (§37 shows the one case where it does not come back):</p>
+<p>Connections <em>will</em> drop — every deploy drops all of them at once. SSE shines because <code>EventSource</code> reconnects automatically after a dropped connection and sends <code>Last-Event-ID</code>, so the server can replay missed events (<a href="#37-sse-internals">topic 37</a> shows the one case where it does not come back):</p>
 <div class="viz" data-viz="sse-resume"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -1908,6 +1992,13 @@ average delay until the user sees a change   = 5 s / 2 = 2.5 s
   2,000 clients, one request every 30 s      = about 67 requests per second
 average delay                                = 15 s</div>
 <p>The first case needs a stream. The second is an internal dashboard, and polling is the <em>right</em> answer there: no open connections, no backplane, nothing special during a deploy.</p>
+<h4 id="13-polling-sse-websockets-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-polling-sse-websockets-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Which way does the data flow?</strong> Server to browser only: start with SSE. Both ways and often: WebSockets.</li>
+<li><strong>Updates are rare and a delay is fine?</strong> Polling may be enough. Divide the number of clients by the interval to see the request rate.</li>
+<li><strong>Plan for drops from the start.</strong> Every deploy closes all connections, so decide how a client catches up, for example with <code>Last-Event-ID</code>.</li>
+<li><strong>A browser or phone cannot be called directly.</strong> The client opens the connection; for another company's server, use a <a href="#14-webhooks-and-async-request-reply">topic 14</a> webhook.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — SSE is plain HTTP</b>Keeps your existing auth, CORS, HTTP/2 multiplexing, and auto-reconnect with <code>Last-Event-ID</code>. Default to SSE for dashboards, feeds, AI streaming, and order tracking.</li>
 <li class="is-good"><b>Strength — WebSockets give low-latency two-way framing</b>Essential for chat, multiplayer games, and collaborative editors where the client sends high-frequency frames too.</li>
@@ -1939,7 +2030,7 @@ average delay                                = 15 s</div>
 <h4 id="13-polling-sse-websockets-q2-follow-the-traffic-direction" class="theory-subheading">1. Follow the Traffic Direction <span class="sol-complexity">WebSocket only for two-way</span><a class="headerlink" href="#13-polling-sse-websockets-q2-follow-the-traffic-direction" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>(a) Shared editor → WebSocket.</strong> Every key press travels up, and other people&#x27;s changes travel down, many times per second in both directions.</li>
-<li><strong>(b) Import progress → polling the job resource</strong> every few seconds (§14). It is short, one-way and nobody needs it within 100 ms. SSE is fine if you already have it.</li>
+<li><strong>(b) Import progress → polling the job resource</strong> every few seconds (<a href="#14-webhooks-and-async-request-reply">topic 14</a>). It is short, one-way and nobody needs it within 100 ms. SSE is fine if you already have it.</li>
 <li><strong>(c) Stock ticker → SSE.</strong> Pure server → client, text, many viewers. Send the <em>latest</em> price at most a few times per second; nobody can read more, and a slow client should get the newest value, not a queue of old ones.</li>
 <li><strong>(d) New version → polling</strong> a small static file with an <code>ETag</code> every few minutes. A stream per open tab for one event per week is a waste.</li>
 <li><strong>(e) Model tokens → a streamed HTTP response</strong>, usually in SSE format and read with <code>fetch()</code>. The answer belongs to one <code>POST</code> request, so there is nothing to subscribe to. <code>EventSource</code> cannot send a <code>POST</code>.</li>
@@ -2027,6 +2118,13 @@ console.log(startJob(&quot;stmt-2026-u9&quot;));   // [ 202, { jobId: &#x27;job_
 <li><strong>The server sets the pace.</strong> During an incident, raise <code>Retry-After</code> to 60 and the polling load falls without a new client version.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="job-status-lifecycle"></div>
+<h4 id="14-webhooks-and-async-request-reply-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-webhooks-and-async-request-reply-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Work takes longer than a request should?</strong> Return <code>202 Accepted</code> with a <code>Location</code> status URL and do the work in the background.</li>
+<li><strong>The client may never see the <code>202</code>?</strong> Accept an idempotency key, so a repeat returns the same job instead of starting a second one.</li>
+<li><strong>Designing the status endpoint?</strong> Answer <code>200</code> for a running or a failed job, with the state in the body. A <code>500</code> means the endpoint itself broke.</li>
+<li><strong>Telling another company's server?</strong> Send a webhook and keep retrying for hours, because their endpoint may be offline.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — releases connections in milliseconds</b>Load balancers never time out, workers scale independently, and deploys mid-job lose nothing because job state lives in a database.</li>
 <li class="is-bad"><b>Weakness — you now own a job lifecycle and untrusted URLs</b>Jobs need persistence, progress reporting, and expiry (<code>410 Gone</code>); webhooks need HMAC signatures, long retry schedules, and SSRF validation.</li>
@@ -2142,16 +2240,16 @@ console.log(checkStatus(jobs[&quot;req-9&quot;]));       // [ 303, { Location: &
 <h4 id="basic-check-yourself" class="theory-subheading">Check yourself<a class="headerlink" href="#basic-check-yourself" title="Permanent link">#</a></h4>
 <p>Answer each question in one or two sentences before you go on. The number shows where to look if you hesitate.</p>
 <ol class="theory-ordered-list">
-<li>Your call timed out. Name the three things that may have happened on the server. (§1)</li>
-<li>Why is <code>await fetch()</code> not asynchronous <em>communication</em>? (§2)</li>
-<li>Why should the timeout of an inner call be shorter than the timeout of the outer one? (§5)</li>
-<li>What does jitter add that exponential backoff does not have? (§6)</li>
-<li>Who creates the idempotency key, and when? (§7)</li>
-<li>What does an open circuit breaker do with a request? (§8)</li>
-<li>Two services read from one queue. Why does each of them miss messages? (§9)</li>
-<li>Ack before the work or after the work: which one loses messages, which one repeats them? (§10)</li>
-<li>Why can <code>try/catch</code> not repair a dual write? (§11)</li>
-<li>What is the difference between a rollback and a compensation? (§12)</li>
+<li>Your call timed out. Name the three things that may have happened on the server. (<a href="#1-the-third-outcome">topic 1</a>)</li>
+<li>Why is <code>await fetch()</code> not asynchronous <em>communication</em>? (<a href="#2-sync-vs-async">topic 2</a>)</li>
+<li>Why should the timeout of an inner call be shorter than the timeout of the outer one? (<a href="#5-timeouts-and-deadlines">topic 5</a>)</li>
+<li>What does jitter add that exponential backoff does not have? (<a href="#6-retries-and-backoff">topic 6</a>)</li>
+<li>Who creates the idempotency key, and when? (<a href="#7-idempotency-keys">topic 7</a>)</li>
+<li>What does an open circuit breaker do with a request? (<a href="#8-circuit-breakers-and-bulkheads">topic 8</a>)</li>
+<li>Two services read from one queue. Why does each of them miss messages? (<a href="#9-queues-and-topics">topic 9</a>)</li>
+<li>Ack before the work or after the work: which one loses messages, which one repeats them? (<a href="#10-delivery-and-ordering">topic 10</a>)</li>
+<li>Why can <code>try/catch</code> not repair a dual write? (<a href="#11-dual-write-and-outbox">topic 11</a>)</li>
+<li>What is the difference between a rollback and a compensation? (<a href="#12-sagas">topic 12</a>)</li>
 </ol>
 <div class="callout callout-tip"><p><strong>You can now…</strong> design everyday service-to-service APIs, bound every remote call with deadlines and jittered retries, make writes safe with idempotency keys, decouple background work with queues and outboxes, and stream updates cleanly to browsers. Ready to go under the hood? Continue to <strong>Advanced</strong> (Topics 16–46) for wire protocols, meshes, zero-trust security, Kafka internals, consensus, and observability.</p></div>
             </div>
@@ -2199,7 +2297,7 @@ console.log(checkStatus(jobs[&quot;req-9&quot;]));       // [ 303, { Location: &
 <li><b>Schema</b> <code class="big-o o-ok">shared wire contract</code></li>
 <li><b>Failure</b> <code class="big-o o-bad">cascades upward</code></li>
 </ul>
-<p>In §2 you split calls into synchronous vs asynchronous ones. Under the hood, &quot;coupling&quot; is not a single toggle — it is four independent axes: <strong>temporal</strong> (must both services be alive simultaneously?), <strong>spatial</strong> (must the caller know the receiver&#x27;s location?), <strong>schema</strong> (how tightly bound are the payload types?), and <strong>failure</strong> (does the receiver&#x27;s outage break the caller?). Every communication pattern trades one axis for another.</p>
+<p>In <a href="#2-sync-vs-async">topic 2</a> you split calls into synchronous vs asynchronous ones. Under the hood, &quot;coupling&quot; is not a single toggle — it is four independent axes: <strong>temporal</strong> (must both services be alive simultaneously?), <strong>spatial</strong> (must the caller know the receiver&#x27;s location?), <strong>schema</strong> (how tightly bound are the payload types?), and <strong>failure</strong> (does the receiver&#x27;s outage break the caller?). Every communication pattern trades one axis for another.</p>
 <div class="analogy"><span class="analogy-icon">🔌</span><div class="analogy-body"><b>Picture it — a phone call vs a PO box vs a newspaper classified</b><p>A phone call couples you in time and space (both must answer now, and you need the number). A PO box breaks temporal coupling (drop mail anytime) while keeping spatial coupling (you know the box). A newspaper classified breaks both — publishers and readers never meet, but they still share a <strong>schema</strong> (language and format).</p></div></div>
 <div class="cs-diagram" data-cs-diagram="coupling-axes"></div>
 <div class="code-tabs">
@@ -2243,6 +2341,13 @@ Topic / log                no            topic name     yes      later, as consu
 Shared database table      no            yes            hidden   through locks and migrations</div>
 <p>The last line deserves attention. Two services that share a table look decoupled, because nobody calls anybody. In fact they have the strongest schema coupling of all: every column is a public contract that nobody wrote down.</p>
 <div class="viz" data-viz="coupling-broker"></div>
+<h4 id="16-coupling-spectrum-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#16-coupling-spectrum-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Ask four questions about a call:</strong> must both be up now, must the caller know the address, how tight is the schema, does an outage spread?</li>
+<li><strong>Added a broker but the caller still waits for the answer?</strong> You removed almost nothing. A direct call is simpler.</li>
+<li><strong>Services that must be released together?</strong> Find which coupling ties them and remove one at a time, often the schema first, see <a href="#19-schema-evolution">topic 19</a>.</li>
+<li><strong>Using RPC that looks like a local call?</strong> Still give it a deadline and handle its status codes.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — explicit coupling analysis prevents accidental monoliths</b>Mapping the four axes reveals when a &quot;microservices&quot; architecture is actually a distributed monolith with synchronous failure chains.</li>
 <li class="is-bad"><b>Weakness — decoupling everything creates operational fog</b>Eliminating temporal and spatial coupling everywhere makes tracing, debugging, and end-to-end latency budgets dramatically harder.</li>
@@ -2273,10 +2378,10 @@ Shared database table      no            yes            hidden   through locks a
 <h4 id="16-coupling-spectrum-q2-remove-couplings-one-by-one" class="theory-subheading">1. Remove Couplings One by One <span class="sol-complexity">A distributed monolith</span><a class="headerlink" href="#16-coupling-spectrum-q2-remove-couplings-one-by-one" title="Permanent link">#</a></h4>
 <p>This is a <strong>distributed monolith</strong>: the cost of a network without the benefit of independence. Look for these causes:</p>
 <ol class="theory-ordered-list">
-<li><strong>Schema coupling without compatibility rules</strong> — Service A sends a field that service B must understand at once. Fix: only additive changes, checked in CI (§19). Then the order of releases no longer matters.</li>
+<li><strong>Schema coupling without compatibility rules</strong> — Service A sends a field that service B must understand at once. Fix: only additive changes, checked in CI (<a href="#19-schema-evolution">topic 19</a>). Then the order of releases no longer matters.</li>
 <li><strong>A shared database table or shared entity library</strong> — One change recompiles everybody. Fix: one owner per table; others use its API or its events. Share small technical libraries, never domain classes.</li>
 <li><strong>Long synchronous chains</strong> — A calls B calls C, so one feature touches all three. Fix: ask whether the split is right. Two services that always change together are often one service.</li>
-<li><strong>Meaning</strong> — B relies on &quot;status 3 comes only after the invoice exists&quot;. No schema check sees this. Fix: write such rules down as contract tests (§43).</li>
+<li><strong>Meaning</strong> — B relies on &quot;status 3 comes only after the invoice exists&quot;. No schema check sees this. Fix: write such rules down as contract tests (<a href="#43-testing-contracts-chaos">topic 43</a>).</li>
 </ol>
 <p>Start with number 1, because it is cheap and removes most of the Friday problem within a sprint. Merging services back together is a valid result, not a defeat.</p>
 </div>
@@ -2383,6 +2488,13 @@ Reused connection                       1 RTT = 80 ms</div>
 <li><strong>0-RTT data can be replayed.</strong> An attacker who records the first packet can send it again, so servers must accept only safe, idempotent requests there. A <code>POST /charge</code> does not belong in 0-RTT.</li>
 <li><strong>HTTP/3 pays off on lossy, changing networks</strong> such as phones. Between servers in one datacenter, packet loss is rare and HTTP/2 over TCP is usually enough.</li>
 </ol>
+<h4 id="17-transports-deep-dive-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-transports-deep-dive-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>High p99 on short calls?</strong> Check whether each request opens a new connection. Reuse them with a pool and keep-alive.</li>
+<li><strong>New pods stay idle with gRPC?</strong> HTTP/2 holds long connections, so balance per request, not per connection, see <a href="#4-discovery-and-load-balancing">topic 4</a>.</li>
+<li><strong>Rare 502 errors behind a load balancer?</strong> Compare idle timeouts. The server must keep a connection open longer than the balancer does.</li>
+<li><strong>Lossy network and many parallel streams?</strong> Think of HTTP/3: a lost packet pauses only the stream that owned it.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — HTTP/2 + L7 LB slashes connection count and tail latency in datacenters</b>Packet loss inside a datacenter is near zero, so TCP HoL rarely bites while multiplexing shines.</li>
 <li class="is-bad"><b>Weakness — L4 load balancing breaks HTTP/2 scaling</b>Adding 10 new backend pods does nothing if existing clients keep multiplexing all RPCs over old TCP connections to the original 2 pods.</li>
@@ -2460,7 +2572,7 @@ server.headersTimeout = 66_000;      // and a little longer than keepAliveTimeou
 <li><b>Avro</b> <code class="big-o o-great">schema-less payload</code></li>
 <li><b>FlatBuffers</b> <code class="big-o o-good">zero-copy reads</code></li>
 </ul>
-<p>In §3 you saw that binary payloads are ~4× smaller than JSON. Here is <em>how</em> they achieve it, and why size is often secondary to <strong>CPU parsing cost</strong> and <strong>schema evolution safety</strong>.</p>
+<p>In <a href="#3-rest-grpc-graphql">topic 3</a> you saw that binary payloads are ~4× smaller than JSON. Here is <em>how</em> they achieve it, and why size is often secondary to <strong>CPU parsing cost</strong> and <strong>schema evolution safety</strong>.</p>
 <div class="analogy"><span class="analogy-icon">🏷️</span><div class="analogy-body"><b>Picture it — labelled boxes vs numbered slots vs a blueprint</b><p><em>JSON</em> writes <code>&quot;order_id&quot;:</code> on every single box. <em>Protobuf</em> stamps a 1-byte field number (<code>1</code>) and a compact variable-length integer (<strong>varint</strong>). <em>Avro</em> omits even the field numbers — it relies on both reader and writer having the exact schema blueprint (on Kafka, each message starts with one marker byte and a 4-byte Schema Registry ID that says which schema to load). <em>FlatBuffers</em> lays bytes out in memory order so you can read a field at an offset without parsing the rest of the message at all.</p></div></div>
 <div class="viz" data-viz="wire-formats"></div>
 <div class="cs-diagram" data-cs-diagram="varint-300"></div>
@@ -2513,7 +2625,14 @@ console.log(&quot;varint(150000):&quot;, encodeVarint(150000));   // varint(1500
 41 2d 34 34 37 31                  &quot;A-4471&quot;
 18                 = 3 x 8 + 0     field 3, varint
 92 40              = 18 + 64 x 128 = 8210</div>
-<p>Eleven bytes, and no field name in them. This also explains two rules from §19: the <em>number</em> is the contract, not the name, and an old reader can skip a field it does not know, because the wire type says where the field ends.</p>
+<p>Eleven bytes, and no field name in them. This also explains two rules from <a href="#19-schema-evolution">topic 19</a>: the <em>number</em> is the contract, not the name, and an old reader can skip a field it does not know, because the wire type says where the field ends.</p>
+<h4 id="18-serialization-formats-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-serialization-formats-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Public API or easy debugging matters?</strong> Stay with JSON. Move to a binary format when size or parsing CPU is a measured cost.</li>
+<li><strong>Choosing a binary format:</strong> Protobuf for service calls, Avro for streams with a schema registry, FlatBuffers to read fields without parsing.</li>
+<li><strong>A field is often negative in Protobuf?</strong> Declare it <code>sint32</code> or <code>sint64</code>. A plain <code>int64</code> sends <code>-1</code> as 10 bytes.</li>
+<li><strong>Large 64-bit ids going to a browser?</strong> Send them as strings. A JavaScript number holds only 53 bits exactly.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — Protobuf balances compactness, speed, and independent evolution</b>Unknown fields are skipped cleanly, making rolling upgrades safe across polyglot teams.</li>
 <li class="is-good"><b>Strength — Avro shines in high-volume Kafka streams and data lakes</b>Zero per-record field tags means minimal storage overhead when writing millions of events per second.</li>
@@ -2628,6 +2747,13 @@ console.log(checkBackward([&quot;id&quot;, &quot;total&quot;], [&quot;id&quot;, 
 <li><strong>FULL</strong> → any order.</li>
 <li><strong>One version back or all of them?</strong> The plain modes compare a new schema only with the <em>latest</em> one. If you replay a topic from the beginning, your reader meets every version ever written, so choose the <code>..._TRANSITIVE</code> variant, which checks against all of them.</li>
 </ol>
+<h4 id="19-schema-evolution-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-schema-evolution-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Changing a message that others read?</strong> First ask which side is deployed first. Consumers first needs backward, producers first needs forward.</li>
+<li><strong>Renaming a field?</strong> Expand and contract: add the new one, move every reader and writer, then remove the old one.</li>
+<li><strong>Will you replay a topic from the start?</strong> Check the new schema against all earlier versions, not only the latest.</li>
+<li><strong>Adding an enum value?</strong> The schema check may pass, so read each consumer's default branch before you send it.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — Expand-and-Contract makes breaking renames zero-downtime</b>Step 1: add <code>new_field</code> alongside <code>old_field</code> (dual-write). Step 2: migrate all readers to <code>new_field</code>. Step 3: stop writing <code>old_field</code> and mark its protobuf tag <code>reserved</code>.</li>
 <li class="is-bad"><b>Weakness — silent semantic drift beats schema checkers</b>Changing <code>amount</code> from dollars to cents keeps the exact same <code>int64</code> type, passes every CI schema check, and silently corrupts billing by 100×. Always mint a new field (<code>amount_minor</code>) when semantics change.</li>
@@ -2666,7 +2792,7 @@ console.log(checkBackward([&quot;id&quot;, &quot;total&quot;], [&quot;id&quot;, 
 <ol class="theory-ordered-list">
 <li><strong>Reserve <code>0</code> for <code>STATUS_UNSPECIFIED</code></strong> and treat it, and every unknown value, as &quot;do nothing and report&quot;, never as a normal case.</li>
 <li><strong>Teach consumers first, produce later.</strong> Release the readers with the new value, wait, then let the producer send it.</li>
-<li><strong>Test it.</strong> One contract test per consumer that sends an unknown status and expects &quot;no side effect&quot; finds this bug in seconds (§43).</li>
+<li><strong>Test it.</strong> One contract test per consumer that sends an unknown status and expects &quot;no side effect&quot; finds this bug in seconds (<a href="#43-testing-contracts-chaos">topic 43</a>).</li>
 </ol>
 </div>
             </div>
@@ -2749,6 +2875,13 @@ for (const [name, value] of Object.entries(headers)) console.log(`${name}: ${val
 // Link: &lt;/v2/orders&gt;; rel=&quot;successor-version&quot;
 </code></pre></div>
 </div>
+<h4 id="20-api-versioning-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-api-versioning-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Before you add <code>/v2</code>:</strong> check whether an added field or a new endpoint does the job. Most growth needs no new version.</li>
+<li><strong>Same shape, new meaning?</strong> A changed default or error behaviour breaks clients too, and a schema diff can miss it.</li>
+<li><strong>Retiring a version?</strong> First find out who still calls it, send deprecation and <code>Sunset</code> headers, then run short announced brownouts.</li>
+<li><strong>Keeping several versions alive?</strong> Translate old requests to one internal model. Copied controllers drift apart as you fix bugs.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — machine-readable deprecation (<code>Sunset</code> header + telemetry) actually retires old versions</b>Combine headers with per-client traffic dashboards and scheduled &quot;brownout windows&quot; (short intentional <code>410 Gone</code> windows announced ahead of final cutoff) so stragglers notice before hard shutdown.</li>
 <li class="is-bad"><b>Weakness — maintaining 5 parallel codebases</b>Copy-pasting controllers for <code>v1</code>..<code>v5</code> guarantees bug fixes diverge. Keep <em>one</em> internal domain model and translate at the edge adapter.</li>
@@ -2823,7 +2956,7 @@ new error format                         YES         error handling is part of t
 <li><b>gRPC trailers</b> <code class="big-o o-good">status after stream</code></li>
 <li><b>GraphQL DataLoader</b> <code class="big-o o-great">kills N+1</code></li>
 </ul>
-<p>In §3 you picked between REST, gRPC, and GraphQL. Here are the internal mechanics that make or break each one in production.</p>
+<p>In <a href="#3-rest-grpc-graphql">topic 3</a> you picked between REST, gRPC, and GraphQL. Here are the internal mechanics that make or break each one in production.</p>
 <h4 id="21-1-rest-caching" class="theory-subheading">REST: conditional requests and optimistic concurrency<a class="headerlink" href="#21-1-rest-caching" title="Permanent link">#</a></h4>
 <p>HTTP&#x27;s secret weapon is conditional semantics: <code>ETag</code> + <code>If-None-Match</code> lets caches return <code>304 Not Modified</code> with zero body bytes, and <code>If-Match: &quot;v7&quot;</code> turns a <code>PUT</code>/<code>PATCH</code> into an atomic compare-and-swap (returning <code>412 Precondition Failed</code> if someone modified the resource in between), preventing lost updates without distributed locks.</p>
 <div class="ascii">Ana    GET /orders/7                 &lt;- 200   ETag: &quot;v7&quot;
@@ -2893,6 +3026,13 @@ console.log(names.length, &quot;names,&quot;, queries.length, &quot;queries&quot
 console.log(queries[1]);   // SELECT * FROM customers WHERE id IN (1,2,3)
 </code></pre></div>
 </div>
+<h4 id="21-rest-grpc-graphql-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-rest-grpc-graphql-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Two users edit the same resource?</strong> Use <code>ETag</code> with <code>If-Match</code> and handle <code>412 Precondition Failed</code> by reloading.</li>
+<li><strong>Paged list shows duplicates or gaps?</strong> Rows were inserted or removed between pages. Page by a cursor instead of an offset.</li>
+<li><strong>A gRPC call looks fine at HTTP level?</strong> Read <code>grpc-status</code> in the trailers. The real result arrives after the body.</li>
+<li><strong>A GraphQL query runs hundreds of database calls?</strong> That is the N+1 trap. Batch the loads with DataLoader.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — trusted documents lock down GraphQL</b>Register your own apps&#x27; queries at build time and accept only those hashes in production. That removes arbitrary deep queries and allows <code>GET</code> caching on a CDN. Do not confuse this with <em>automatic</em> persisted queries (APQ): APQ saves bandwidth, but a client can still register any query it likes.</li>
 <li class="is-bad"><b>Weakness — gRPC trailers get stripped by naive proxies</b>Older HTTP/1.1 proxies and some WAFs drop HTTP/2 trailers, turning every gRPC error into an opaque <code>UNKNOWN</code> transport failure.</li>
@@ -2971,7 +3111,7 @@ console.log(&quot;page 2 by cursor:&quot;, byCursor(8, 3));          // page 2 b
 <li><b>Consistent hash</b> <code class="big-o o-good">1/N remapping</code></li>
 <li><b>Outlier ejection</b> <code class="big-o o-great">auto-quarantine</code></li>
 </ul>
-<p>In §4 you saw round robin vs least connections. At scale — hundreds of pods, thousands of callers, and noisy cloud VMs — naive least-connections has its own flaw: <strong>herd behavior</strong>. If every caller sees that Pod 7 has the lowest in-flight count, all 100 callers send their next request to Pod 7 simultaneously, crushing it.</p>
+<p>In <a href="#4-discovery-and-load-balancing">topic 4</a> you saw round robin vs least connections. At scale — hundreds of pods, thousands of callers, and noisy cloud VMs — naive least-connections has its own flaw: <strong>herd behavior</strong>. If every caller sees that Pod 7 has the lowest in-flight count, all 100 callers send their next request to Pod 7 simultaneously, crushing it.</p>
 <h4 id="22-1-p2c-ewma" class="theory-subheading">Power of Two Choices (P2C) + EWMA<a class="headerlink" href="#22-1-p2c-ewma" title="Permanent link">#</a></h4>
 <p>Instead of scanning all <code>N</code> backends (expensive and herd-prone), <strong>Power of Two Choices</strong> picks <em>two</em> random healthy instances and routes to whichever has lower load (in-flight count × exponentially weighted moving average latency, <strong>EWMA</strong>). The gain over one random choice is large: when <code>N</code> requests are spread over <code>N</code> servers, the fullest server gets about <code>log N / log log N</code> requests with one random choice, but only about <code>log log N</code> with two. Each pick costs <code>O(1)</code> and needs no central coordination.</p>
 <div class="viz" data-viz="p2c-ewma"></div>
@@ -3005,6 +3145,13 @@ for vnodes in (1, 150):
 <li><strong>Subsetting</strong> — 300 clients that each connect to 500 servers hold 150,000 connections, most of them idle. Give each client a fixed subset of, for example, 20 servers. Fewer connections, fewer health checks, almost the same balance.</li>
 <li><strong>Zone-aware routing</strong> — Prefer instances in the caller&#x27;s own availability zone: lower latency, and no charge for traffic between zones. Send traffic across zones only when the local zone has too few healthy instances, or it will be overloaded by its own loyalty.</li>
 <li><strong>Slow start</strong> — A new instance has cold caches and a runtime that is not warmed up. With least-connections it is also the emptiest one, so it gets the most traffic at the worst moment. Raise its share step by step over 30–60 seconds.</li>
+</ol>
+<h4 id="22-discovery-and-lb-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-discovery-and-lb-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>All callers pile onto the same instance?</strong> Use Power of Two Choices: pick two at random and send to the less loaded one.</li>
+<li><strong>Backends hold warm caches?</strong> Use consistent hashing. With <code>hash(key) % N</code>, adding one node moves most keys.</li>
+<li><strong>Hundreds of clients and hundreds of servers?</strong> Give each client a subset, so you do not keep thousands of idle connections.</li>
+<li><strong>One instance answers badly but passes its checks?</strong> Use outlier ejection, which judges real traffic results and not only probes.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — passive outlier detection catches grey failures in seconds</b>Envoy tracks consecutive <code>5xx</code> responses or local origin timeouts per upstream IP and temporarily ejects bad hosts. The share it may eject is capped by <code>max_ejection_percent</code> (10% by default), so a global outage never ejects the entire fleet.</li>
@@ -3060,7 +3207,7 @@ console.log(&quot;hash % N:       &quot;, moved(moduloLookup(four), moduloLookup
 console.log(&quot;consistent hash:&quot;, moved(ringLookup(four), ringLookup(five)));       // consistent hash: 0.2182
 </code></pre></div>
 </div>
-<p>With <code>hash % N</code>, 80% of the keys point to a node that has never seen them. With a ring, only the keys that now belong to the new node move, about <code>1/5</code>. That still means 20% more misses than usual, so add nodes at a quiet time, one by one, and protect the database with request coalescing (§35).</p>
+<p>With <code>hash % N</code>, 80% of the keys point to a node that has never seen them. With a ring, only the keys that now belong to the new node move, about <code>1/5</code>. That still means 20% more misses than usual, so add nodes at a quiet time, one by one, and protect the database with request coalescing (<a href="#35-composition-and-caching">topic 35</a>).</p>
 </div>
             </div>
         </div>
@@ -3133,11 +3280,18 @@ spec:
         - { name: orders-v1, port: 80, weight: 95 }
         - { name: orders-v2, port: 80, weight: 5 }
 </code></pre>
+<h4 id="23-gateways-bff-mesh-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-gateways-bff-mesh-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Outside traffic coming in?</strong> Use a gateway for TLS, auth and rate limits. Keep business rules in the service that owns the data.</li>
+<li><strong>Web and mobile need different shapes?</strong> Give each frontend team its own BFF that calls the services and trims the result.</li>
+<li><strong>Thinking about a mesh with only a few services?</strong> Try a shared client library first. A mesh is one more system to run.</li>
+<li><strong>Adding retries in the mesh?</strong> Check what the application already retries, or attempts multiply, see <a href="#6-retries-and-backoff">topic 6</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — uniform resilience and mTLS across polyglot fleets</b>A Python ML service, a Go API, and a Java billing worker all get identical mTLS, tracing headers, and outlier detection.</li>
 <li class="is-bad"><b>Weakness — operational weight and tail-latency tax</b>Sidecars add 2 proxy hops per RPC (often 1–3 ms at the tail), consume significant RAM/CPU at high pod counts, and make debugging &quot;why did Envoy return <code>503 UF</code>?&quot; a mandatory team skill.</li>
 </ul>
-<div class="callout callout-warn"><p><strong>Do not duplicate retries in both the application SDK and the service mesh.</strong> If your HTTP client makes 3 attempts and the Envoy sidecar also makes 3 attempts, you silently re-create a 9× retry storm (§6). Pick <em>one</em> owner for retries.</p></div>
+<div class="callout callout-warn"><p><strong>Do not duplicate retries in both the application SDK and the service mesh.</strong> If your HTTP client makes 3 attempts and the Envoy sidecar also makes 3 attempts, you silently re-create a 9× retry storm (<a href="#6-retries-and-backoff">topic 6</a>). Pick <em>one</em> owner for retries.</p></div>
             </div>
         </div>
         <div class="part-section is-collapsed" id="23-gateways-bff-mesh-questions">
@@ -3162,10 +3316,10 @@ spec:
 <p>Put each rule into the gateway, the BFF, the mesh or the service itself: (a) reject requests without a valid token, (b) &quot;a customer may cancel only their own order&quot;, (c) combine order, invoice and delivery for the mobile home screen, (d) 600 requests per minute per API key, (e) only <code>checkout</code> may call <code>payments</code>, (f) retry a failed read once.</p>
 <h4 id="23-gateways-bff-mesh-q2-place-rules-by-knowledge" class="theory-subheading">1. Place Rules by Knowledge <span class="sol-complexity">Ownership stays in service</span><a class="headerlink" href="#23-gateways-bff-mesh-q2-place-rules-by-knowledge" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>(a) Valid token → gateway.</strong> Same rule for all routes, and bad requests never reach your network. The services still check that the token was made for them (§24).</li>
+<li><strong>(a) Valid token → gateway.</strong> Same rule for all routes, and bad requests never reach your network. The services still check that the token was made for them (<a href="#24-service-security-zero-trust">topic 24</a>).</li>
 <li><strong>(b) Own orders only → the service.</strong> Only the order service knows who owns order 7. If this rule sits in the gateway, every internal caller and every new route can walk around it. This is the most common security mistake in the list.</li>
 <li><strong>(c) Home screen data → BFF.</strong> It changes with the screen, and the team that owns the screen should own it.</li>
-<li><strong>(d) Rate limit per key → gateway.</strong> It is about the outside caller and needs a shared counter (§8).</li>
+<li><strong>(d) Rate limit per key → gateway.</strong> It is about the outside caller and needs a shared counter (<a href="#8-circuit-breakers-and-bulkheads">topic 8</a>).</li>
 <li><strong>(e) Who may call payments → mesh policy</strong>, based on the workload identity. A second check in the service is useful for money.</li>
 <li><strong>(f) One retry → mesh or client library, but only one of them.</strong> The service has to tell which reads are safe to repeat.</li>
 </ol>
@@ -3273,6 +3427,13 @@ console.log(&quot;169.254.169.254 safe?&quot;, isSafeWebhookIp(&quot;169.254.169
 console.log(&quot;93.184.216.34 safe?&quot;, isSafeWebhookIp(&quot;93.184.216.34&quot;));       // 93.184.216.34 safe? true
 </code></pre></div>
 </div>
+<h4 id="24-service-security-zero-trust-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-service-security-zero-trust-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Trusting a call because it comes from inside the network?</strong> Verify both ends with mTLS and check what this caller may do.</li>
+<li><strong>Your server fetches a URL a user typed?</strong> Block private addresses and isolate outgoing traffic. String checks on the URL are not enough.</li>
+<li><strong>Valid webhooks rejected as "bad signature"?</strong> Verify the HMAC over the raw bytes, before any JSON parsing, and compare in constant time.</li>
+<li><strong>Passing a user's identity down many hops?</strong> Exchange the token for a narrower one instead of forwarding the public one.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — eliminates static secrets and lateral movement</b>Short-lived mTLS certs rotate automatically without downtime, and strict egress proxies neutralize SSRF even against DNS rebinding attacks.</li>
 <li class="is-bad"><b>Weakness — certificate expiry outages</b>If your mesh CA or cert-manager stops renewing SVIDs, <em>every</em> service-to-service call fails simultaneously when the 1-hour TTL expires. Monitor cert expiry ratios aggressively and keep a fallback renewal path.</li>
@@ -3356,7 +3517,7 @@ console.log(mac(received) === mac(rebuilt));   // false
 <li><b>Hedged request</b> <code class="big-o o-great">2nd try at p95</code></li>
 <li><b>Extra load</b> <code class="big-o o-good">only ~5%</code></li>
 </ul>
-<p>In §5 you propagated a deadline down a serial chain. When a request fans out <em>in parallel</em> to <code>N</code> shards (search, feature stores, feed aggregation), you hit <strong>tail latency amplification</strong> (Google&#x27;s <em>&quot;The Tail at Scale&quot;</em>): even if every individual shard is fast 99% of the time, the probability that <em>at least one</em> of 100 shards is slow is <code>1 - 0.99^100 = 63.4%</code> — your p99 becomes the caller&#x27;s median!</p>
+<p>In <a href="#5-timeouts-and-deadlines">topic 5</a> you propagated a deadline down a serial chain. When a request fans out <em>in parallel</em> to <code>N</code> shards (search, feature stores, feed aggregation), you hit <strong>tail latency amplification</strong> (Google&#x27;s <em>&quot;The Tail at Scale&quot;</em>): even if every individual shard is fast 99% of the time, the probability that <em>at least one</em> of 100 shards is slow is <code>1 - 0.99^100 = 63.4%</code> — your p99 becomes the caller&#x27;s median!</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 # Probability that at least one shard hits its p99 (1%) in a parallel fan-out.
@@ -3405,6 +3566,13 @@ console.log(&quot;winner:&quot;, await hedged([replica(&quot;A&quot;, 10), repli
 // winner: A        (fast enough: the second copy was never sent)
 </code></pre>
 <p>You do not have to write this for gRPC: a <code>hedgingPolicy</code> in the service config does the same per method (<code>maxAttempts</code>, <code>hedgingDelay</code>), and <code>retryThrottling</code> limits it when the server is in trouble.</p>
+<h4 id="25-deadline-propagation-hedging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-deadline-propagation-hedging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One request fans out to many shards?</strong> Expect the slowest one to set your latency. Look at the tail, not the average.</li>
+<li><strong>Hedge only reads or calls that are safe to repeat.</strong> Send the second copy after about p95 and cancel the loser.</li>
+<li><strong>Before you turn hedging on:</strong> cap it with a budget, or a slow backend gets even more traffic.</li>
+<li><strong>Can the answer be incomplete?</strong> Set an overall deadline and return what arrived, see <a href="#35-composition-and-caching">topic 35</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — dramatic tail-latency drop with tiny overhead</b>Especially effective against GC pauses and transient noisy-neighbour spikes on stateless read replicas.</li>
 <li class="is-bad"><b>Weakness — dangerous during systemic overload</b>If the whole cluster is saturated, hedging adds 5–100% more traffic precisely when capacity is exhausted. Always gate hedging behind a <strong>retry/hedge budget</strong> and restrict it strictly to read-only, idempotent operations.</li>
@@ -3437,7 +3605,7 @@ console.log(&quot;winner:&quot;, await hedged([replica(&quot;A&quot;, 10), repli
 <div class="ascii">Normal day     p95 = 40 ms     5% hedged      load x 1.05
 Incident       p50 = 300 ms    100% hedged    load x 2.00</div>
 <ol class="theory-ordered-list">
-<li><strong>A hedge budget.</strong> Allow hedges for at most 5% of the requests of the last seconds, in the same way as a retry budget (§26). When the budget is used up, send no hedge at all.</li>
+<li><strong>A hedge budget.</strong> Allow hedges for at most 5% of the requests of the last seconds, in the same way as a retry budget (<a href="#26-retry-budgets-and-shedding">topic 26</a>). When the budget is used up, send no hedge at all.</li>
 <li><strong>A moving threshold.</strong> Recompute p95 from the last minute instead of using a constant from a dashboard.</li>
 <li><strong>Switch off under load.</strong> If the server returns &quot;overloaded&quot; (<code>503</code>, <code>RESOURCE_EXHAUSTED</code>), a hedge is the wrong answer. Hedging helps against <em>one</em> slow replica, never against a fleet that is slow as a whole.</li>
 </ol>
@@ -3471,7 +3639,7 @@ Incident       p50 = 300 ms    100% hedged    load x 2.00</div>
 <li><b>AIMD</b> <code class="big-o o-great">+1 ok, ×0.5 slow</code></li>
 <li><b>Priority shedding</b> <code class="big-o o-great">drop low-prio</code></li>
 </ul>
-<p>In §6 you added full jitter to retries. Under a sustained brownout, jitter alone is not enough — <strong>metastable failure</strong> occurs when a brief trigger (a 10-second GC pause) causes retries to double incoming load, keeping the service saturated <em>forever</em> even after the original trigger is gone.</p>
+<p>In <a href="#6-retries-and-backoff">topic 6</a> you added full jitter to retries. Under a sustained brownout, jitter alone is not enough — <strong>metastable failure</strong> occurs when a brief trigger (a 10-second GC pause) causes retries to double incoming load, keeping the service saturated <em>forever</em> even after the original trigger is gone.</p>
 <h4 id="26-1-retry-budget-and-aimd" class="theory-subheading">Stopping metastable collapse: retry budgets and adaptive concurrency<a class="headerlink" href="#26-1-retry-budget-and-aimd" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Retry Budgets</strong> — Instead of &quot;3 retries per request&quot;, cap total retries across the client at a fixed ratio (e.g. 10% of normal traffic, plus a small minimum per second for low-QPS services). When an outage hits, total load stays bounded at <code>1.1×</code> normal instead of <code>4×</code> (1 call + 3 retries).</li>
@@ -3534,6 +3702,13 @@ pool of 30 / 0.50 s each       =  60 requests/s is all you can serve now</div>
 <p>Read the last line again: a dependency that became ten times slower cut your capacity to one tenth, with no error anywhere. This is why latency, not CPU, usually ends a service first.</p>
 <h4 id="26-2-priority-shedding" class="theory-subheading">Priority-based load shedding and CoDel<a class="headerlink" href="#26-2-priority-shedding" title="Permanent link">#</a></h4>
 <p>When you <em>must</em> shed load, do not shed randomly: tag requests by criticality (<code>CRITICAL</code>: checkout, <code>STANDARD</code>: search, <code>BATCH</code>: background sync) and drop <code>BATCH</code> first, then <code>STANDARD</code>, while preserving 100% of <code>CRITICAL</code>. Inside queues, use <strong>CoDel (Controlled Delay)</strong> — drop the <em>oldest</em> queued request (LIFO or head-drop) once wait time exceeds a threshold, because the oldest caller has likely already timed out while the newest caller can still succeed.</p>
+<h4 id="26-retry-budgets-and-shedding-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-retry-budgets-and-shedding-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The trigger is gone but the system stays saturated?</strong> Suspect a retry loop. Shed load and cap retries so queues can drain.</li>
+<li><strong>Sizing a pool?</strong> Use <code>L = λ × W</code>: arrival rate times time per request gives the number in progress.</li>
+<li><strong>A slow database fills the pool?</strong> A bigger pool mostly moves the queue. Bound the waiting line and reject early with <code>503</code>.</li>
+<li><strong>Not all requests matter equally?</strong> Drop low-priority work first, so checkout survives when reports do not.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — breaks metastable failure loops automatically</b>Goodput stays flat at peak capacity instead of collapsing to zero under overload.</li>
 <li class="is-bad"><b>Weakness — shedding without caller visibility triggers retries</b>Return <code>503</code> with <code>Retry-After</code> (or a gRPC <code>RESOURCE_EXHAUSTED</code> non-retryable signal) so upstream callers do not immediately hammer you again.</li>
@@ -3603,7 +3778,7 @@ Left:    800 - 200 = 600 requests/s with no connection</div>
 <li><b>Concurrent dup</b> <code class="big-o o-good">409 Conflict</code></li>
 <li><b>Crash recovery</b> <code class="big-o o-ok">lease TTL</code></li>
 </ul>
-<p>In §7 you enforced idempotency inside a single database transaction. Real payment and order handlers often call an <strong>external</strong> API (Stripe, FedEx, an SMS provider) in the middle — and you must <em>never</em> hold a database transaction open across a slow external HTTP call, or you will exhaust your DB connection pool in seconds.</p>
+<p>In <a href="#7-idempotency-keys">topic 7</a> you enforced idempotency inside a single database transaction. Real payment and order handlers often call an <strong>external</strong> API (Stripe, FedEx, an SMS provider) in the middle — and you must <em>never</em> hold a database transaction open across a slow external HTTP call, or you will exhaust your DB connection pool in seconds.</p>
 <h4 id="27-1-three-phase-idempotency" class="theory-subheading">The three-phase idempotency state machine<a class="headerlink" href="#27-1-three-phase-idempotency" title="Permanent link">#</a></h4>
 <p>Split the handler into three short phases:</p>
 <ol class="theory-ordered-list">
@@ -3681,6 +3856,13 @@ RETURNING key;
 -- one row   -&gt; you own the request: call the external API
 -- no row    -&gt; somebody else owns it, or it is finished: read the row and answer 409, 422 or the stored response
 </code></pre>
+<h4 id="27-idempotency-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-idempotency-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Your handler calls an external API in the middle?</strong> Split it: claim the key, call with no transaction open, then save the result.</li>
+<li><strong>Claiming a key?</strong> Do it in one SQL statement. A <code>SELECT</code> followed by an <code>INSERT</code> lets two retries both win.</li>
+<li><strong>Crashed after the provider charged?</strong> Let the lease expire and retry with the same key, so the provider does not charge again.</li>
+<li><strong>Choosing how long to keep keys?</strong> Cover the longest possible repeat, including replays, then drop old partitions, see <a href="#30-delivery-ordering-replay">topic 30</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero long-held DB locks while staying safe under concurrent retries</b>Works cleanly with external payment gateways and multi-step orchestration.</li>
 <li class="is-bad"><b>Weakness — crash between Phase 2 and Phase 3 leaves a stuck <code>IN_PROGRESS</code> row</b>Solve this with a lease expiry (<code>lease_until = now() + 30s</code>) plus forwarding the same key to the downstream provider so a takeover retry gets the provider&#x27;s original result rather than double-charging.</li>
@@ -3752,7 +3934,7 @@ Replay of a log topic                  the topic&#x27;s retention, for example 7
 <li><b>Readiness</b> <code class="big-o o-great">remove from LB?</code></li>
 <li><b>Phi accrual</b> <code class="big-o o-good">continuous suspicion</code></li>
 </ul>
-<p>In §8 you saw a simple consecutive-failure circuit breaker. Production breakers use <strong>sliding windows</strong> (count-based or time-bucketed) with a <strong>minimum request volume</strong> (<code>min_calls = 20</code>) so 2 errors at 3 a.m. don&#x27;t trip the breaker, and <strong>half-open</strong> probes that allow a bounded number of canary requests before closing again.</p>
+<p>In <a href="#8-circuit-breakers-and-bulkheads">topic 8</a> you saw a simple consecutive-failure circuit breaker. Production breakers use <strong>sliding windows</strong> (count-based or time-bucketed) with a <strong>minimum request volume</strong> (<code>min_calls = 20</code>) so 2 errors at 3 a.m. don&#x27;t trip the breaker, and <strong>half-open</strong> probes that allow a bounded number of canary requests before closing again.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from collections import deque
@@ -3805,6 +3987,13 @@ readinessProbe:                  # &quot;am I warmed up, and am I not shutting d
   failureThreshold: 2
 </code></pre>
 <div class="cs-diagram" data-cs-diagram="three-probes"></div>
+<h4 id="28-breakers-and-health-checks-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-breakers-and-health-checks-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Writing a liveness probe?</strong> Check only the process itself. A database check there can restart every pod at once.</li>
+<li><strong>Should this instance get traffic now?</strong> That is readiness. Be careful with shared dependencies, or all pods leave together.</li>
+<li><strong>A breaker trips on two errors at night?</strong> Require a minimum number of calls in the window before it may open.</li>
+<li><strong>A breaker flaps after recovery?</strong> Let traffic back in steps with a limited number of trial calls.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — separating liveness from readiness prevents restart storms</b>Pods stay alive and recover instantly the moment the database returns.</li>
 <li class="is-bad"><b>Weakness — slow-call blind spots</b>A breaker that only counts HTTP <code>5xx</code> misses a dependency that returns <code>200 OK</code> in 15 seconds. Configure a <strong>slow-call duration threshold</strong> (e.g. &gt; 2 s counts as a failure).</li>
@@ -3839,7 +4028,7 @@ readinessProbe:                  # &quot;am I warmed up, and am I not shutting d
 <li><strong>Ask for more than one success</strong> in the half-open state, for example 10 calls with fewer than 2 failures.</li>
 <li><strong>Grow the cool-down</strong> after each failed attempt (30 s, 60 s, 120 s) and <strong>add jitter</strong>. Your 40 instances otherwise all test at the same second.</li>
 <li><strong>Count slow calls as failures.</strong> A dependency that answers <code>200</code> after 8 seconds has not recovered.</li>
-<li><strong>Check who retries.</strong> If the callers of your service retry each rejected call, the wave after closing is several times the normal load. A retry budget (§26) removes it.</li>
+<li><strong>Check who retries.</strong> If the callers of your service retry each rejected call, the wave after closing is several times the normal load. A retry budget (<a href="#26-retry-budgets-and-shedding">topic 26</a>) removes it.</li>
 </ol>
 </div>
             </div>
@@ -3878,7 +4067,7 @@ readinessProbe:                  # &quot;am I warmed up, and am I not shutting d
 <li><b>Max parallelism</b> <code class="big-o o-ok">= partition count</code></li>
 <li><b>Compaction</b> <code class="big-o o-good">latest per key</code></li>
 </ul>
-<p>In §9 you contrasted queues, topics, and logs. Log brokers (Kafka, Redpanda, Pulsar) reach millions of messages per second on ordinary disks because they avoid random I/O: records are appended to segment files in batches, and readers mostly read forward. Kafka adds two tricks: it leaves caching to the OS page cache, and it sends segments with <code>sendfile()</code> (zero-copy, straight from the kernel buffer to the network card). Turning on TLS for consumers disables the zero-copy path, because the broker must encrypt the bytes first, so plan for more broker CPU.</p>
+<p>In <a href="#9-queues-and-topics">topic 9</a> you contrasted queues, topics, and logs. Log brokers (Kafka, Redpanda, Pulsar) reach millions of messages per second on ordinary disks because they avoid random I/O: records are appended to segment files in batches, and readers mostly read forward. Kafka adds two tricks: it leaves caching to the OS page cache, and it sends segments with <code>sendfile()</code> (zero-copy, straight from the kernel buffer to the network card). Turning on TLS for consumers disables the zero-copy path, because the broker must encrypt the bytes first, so plan for more broker CPU.</p>
 <h4 id="29-1-partitions-and-rebalances" class="theory-subheading">Partitions, consumer groups, and rebalance storms<a class="headerlink" href="#29-1-partitions-and-rebalances" title="Permanent link">#</a></h4>
 <p>Within a consumer group, each partition is assigned to <strong>at most one</strong> consumer at a time. That gives you two hard rules:</p>
 <ol class="theory-ordered-list">
@@ -3936,6 +4125,13 @@ acks = all                    the producer waits until all in-sync replicas have
 <li><strong>There is a delivery limit</strong> (5 by default) for poison messages. Kafka 4.4 can move such records to a dead-letter topic.</li>
 <li><strong>You lose the order.</strong> Use share groups for independent jobs, and normal consumer groups when events of one key must stay in order.</li>
 </ol>
+<h4 id="29-log-based-streaming-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-log-based-streaming-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Lag grows and you added consumers?</strong> Count partitions first. Consumers beyond that number sit idle.</li>
+<li><strong>One partition lags while others are fine?</strong> Look for a hot key. Pick a finer key if order is only needed per order.</li>
+<li><strong>Frequent rebalances?</strong> Check whether a batch takes longer than <code>max.poll.interval.ms</code>, then make batches smaller or faster.</li>
+<li><strong>Only the latest value per key matters?</strong> Use compaction. If you need the history, use time or size retention.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — decouples slow readers from fast readers</b>A real-time fraud detector reads from hot page cache while a nightly Spark job reads 12-hour-old segments without slowing the fraud detector down.</li>
 <li class="is-bad"><b>Weakness — hot partitions skew load</b>If 40% of orders belong to one giant enterprise tenant and you key by <code>tenant_id</code>, one partition melts while 31 others sit at 2% CPU.</li>
@@ -3982,8 +4178,8 @@ console.log(keyFor(&quot;small-shop&quot;, &quot;ord-7&quot;));                 
 </code></pre></div>
 </div>
 <ol class="theory-ordered-list" start="3">
-<li><strong>Give the large tenant its own topic</strong> and its own consumers. The others are then safe from it (a bulkhead, §8).</li>
-<li><strong>Work in parallel inside the consumer</strong>, per <code>order_id</code>, and commit only up to the oldest unfinished record (§30).</li>
+<li><strong>Give the large tenant its own topic</strong> and its own consumers. The others are then safe from it (a bulkhead, <a href="#8-circuit-breakers-and-bulkheads">topic 8</a>).</li>
+<li><strong>Work in parallel inside the consumer</strong>, per <code>order_id</code>, and commit only up to the oldest unfinished record (<a href="#30-delivery-ordering-replay">topic 30</a>).</li>
 </ol>
 <p>For the lag that exists now: the old records keep their old key, so let a temporary consumer read them with parallel workers while new events already use the new key.</p>
 </div>
@@ -4015,7 +4211,7 @@ console.log(keyFor(&quot;small-shop&quot;, &quot;ord-7&quot;));                 
 <li><b>Kafka EOS</b> <code class="big-o o-ok">inside Kafka only</code></li>
 <li><b>End-to-end EOS</b> <code class="big-o o-great">at-least-once + dedupe</code></li>
 </ul>
-<p>In §10 you saw why ack-before vs ack-after defines delivery semantics. Under the hood, Kafka&#x27;s &quot;Exactly-Once Semantics (EOS)&quot; combines two mechanisms: <strong>idempotent producers</strong> (each producer gets a <code>PID</code> and monotonic sequence number per partition so broker retries never write duplicate log entries) and <strong>Kafka transactions</strong> (atomically committing output records and consumer offsets together for read-process-write pipelines).</p>
+<p>In <a href="#10-delivery-and-ordering">topic 10</a> you saw why ack-before vs ack-after defines delivery semantics. Under the hood, Kafka&#x27;s &quot;Exactly-Once Semantics (EOS)&quot; combines two mechanisms: <strong>idempotent producers</strong> (each producer gets a <code>PID</code> and monotonic sequence number per partition so broker retries never write duplicate log entries) and <strong>Kafka transactions</strong> (atomically committing output records and consumer offsets together for read-process-write pipelines).</p>
 <div class="cs-diagram" data-cs-diagram="producer-sequence-dedupe"></div>
 <div class="viz" data-viz="kafka-transaction"></div>
 <p>Crucially, Kafka EOS only covers <strong>Kafka → Kafka</strong> pipelines. The moment your consumer writes to Postgres, sends an email, or charges a card, you are back to <strong>at-least-once delivery + idempotent deduplication</strong>:</p>
@@ -4061,6 +4257,13 @@ console.log(consumeCredit(&quot;ev-1&quot;, 50));   // [ 150, &#x27;deduped&#x27
 <li><strong>Side-effect guards during replay</strong> — Replaying last Tuesday&#x27;s events to rebuild a search index is great — unless the same topic also triggers &quot;Send welcome email&quot;. Separate state-building projections from external side-effect consumers, or gate side effects on event age/dedupe tables.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="retry-topic-tiers"></div>
+<h4 id="30-delivery-ordering-replay-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-delivery-ordering-replay-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Relying on Kafka exactly-once?</strong> It covers Kafka to Kafka only. A card charge or database write still needs deduplication, see <a href="#27-idempotency-internals">topic 27</a>.</li>
+<li><strong>Processing one partition with parallel workers?</strong> Commit only up to the first unfinished offset.</li>
+<li><strong>A temporary failure blocks the partition?</strong> Move the record to a delayed retry topic, but only if later records may overtake it.</li>
+<li><strong>Before you replay old events:</strong> switch off or guard side effects such as emails, and rebuild only the state.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — tiered retry topics eliminate head-of-line blocking on partitions</b>Transient downstream outages no longer freeze healthy traffic.</li>
 <li class="is-bad"><b>Weakness — retry topics break strict per-key ordering</b>While event #1 sits in <code>retry.1m</code>, event #2 for the same key may process on the main topic. Protect handlers with monotonic version checks (<code>WHERE version &lt; $new_version</code>).</li>
@@ -4142,7 +4345,7 @@ console.log(tracker.done(101));                      // 105
 <li><b>Reactive streams</b> <code class="big-o o-great">pull-based credits</code></li>
 <li><b>Unbounded buffer</b> <code class="big-o o-bad">OOM time bomb</code></li>
 </ul>
-<p>In §10 you bounded queues to avoid OOM. <strong>Backpressure</strong> is the protocol by which a slow downstream receiver tells an upstream sender <em>&quot;slow down — I can only accept <code>N</code> more items right now.&quot;</em> Without end-to-end backpressure, fast producers simply shift overload from one layer to the next until the weakest buffer explodes.</p>
+<p>In <a href="#10-delivery-and-ordering">topic 10</a> you bounded queues to avoid OOM. <strong>Backpressure</strong> is the protocol by which a slow downstream receiver tells an upstream sender <em>&quot;slow down — I can only accept <code>N</code> more items right now.&quot;</em> Without end-to-end backpressure, fast producers simply shift overload from one layer to the next until the weakest buffer explodes.</p>
 <h4 id="31-1-flow-control-mechanisms" class="theory-subheading">How flow control works across layers<a class="headerlink" href="#31-1-flow-control-mechanisms" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>TCP Receive Window (<code>rwnd</code>)</strong> — When a server stops calling <code>read()</code> on its socket, the kernel receive buffer fills and advertises <code>rwnd = 0</code>. The sender&#x27;s kernel pauses transmission and blocks <code>write()</code>.</li>
@@ -4185,6 +4388,13 @@ s.request(1);
 console.log(s.send(&quot;c&quot;));                             // SENT(c, rem=0)
 </code></pre></div>
 </div>
+<h4 id="31-backpressure-flow-control-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-backpressure-flow-control-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Memory keeps growing in a consumer?</strong> Look for calls started without waiting. Limit how many run at once and pause when full.</li>
+<li><strong>Copying a big file to a slow client?</strong> Use a pipeline that respects backpressure. Calling <code>write()</code> in a loop fills memory.</li>
+<li><strong>Overload at the public edge?</strong> You cannot make clients wait forever. Reject with <code>429</code> or <code>503</code> and <code>Retry-After</code>, or store the job and answer <code>202</code>.</li>
+<li><strong>Check every buffer on the path:</strong> each queue needs a limit and a rule for what happens when it is full.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — pull-based consumers naturally regulate their own intake</b>Kafka consumers call <code>poll()</code> only when ready, giving built-in backpressure without complex push-throttling.</li>
 <li class="is-bad"><b>Weakness — backpressure cannot cross a public HTTP boundary forever</b>You cannot hold 100,000 mobile HTTP requests open waiting for a slow warehouse DB. At the edge, convert backpressure into <strong>load shedding</strong> (<code>429</code>/<code>503</code> + <code>Retry-After</code>) or <strong>durable buffering</strong> (accept to disk/queue with <code>202</code>).</li>
@@ -4241,7 +4451,7 @@ console.log(&quot;never more than&quot;, max, &quot;buffered&quot;);   // never 
 </code></pre></div>
 </div>
 <p>The fix is <code>await pipeline(source, client)</code>. It stops reading while the client is full, passes errors on, and closes both sides if one of them breaks. <code>source.pipe(client)</code> also handles the pausing, but leaves the source open when the client disconnects.</p>
-<p>The same signal exists in other places: <code>ws.bufferedAmount</code> for WebSockets (§38), the return value of a gRPC stream&#x27;s <code>write()</code>, and <code>consumer.pause()</code> for Kafka.</p>
+<p>The same signal exists in other places: <code>ws.bufferedAmount</code> for WebSockets (<a href="#38-websockets-at-scale">topic 38</a>), the return value of a gRPC stream&#x27;s <code>write()</code>, and <code>consumer.pause()</code> for Kafka.</p>
 </div>
             </div>
         </div>
@@ -4271,7 +4481,7 @@ console.log(&quot;never more than&quot;, max, &quot;buffered&quot;);   // never 
 <li><b>WAL CDC</b> <code class="big-o o-great">Debezium tailing</code></li>
 <li><b>Cleanup</b> <code class="big-o o-ok">prune / partition</code></li>
 </ul>
-<p>In §11 you solved the dual-write problem with the Transactional Outbox. In production, the two operational questions are: <strong>how do you get rows out of the outbox table cleanly?</strong> and <strong>how do you stop the outbox table from bloating your database?</strong></p>
+<p>In <a href="#11-dual-write-and-outbox">topic 11</a> you solved the dual-write problem with the Transactional Outbox. In production, the two operational questions are: <strong>how do you get rows out of the outbox table cleanly?</strong> and <strong>how do you stop the outbox table from bloating your database?</strong></p>
 <h4 id="32-1-polling-vs-wal" class="theory-subheading">Polling Publisher vs WAL-Based CDC (Debezium)<a class="headerlink" href="#32-1-polling-vs-wal" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Polling Publisher</strong> — Simple to operate (no extra infra). Run multiple relay replicas safely using Postgres <code>FOR UPDATE SKIP LOCKED</code> so workers never fight over the same rows:</li>
@@ -4306,7 +4516,7 @@ print(&quot;claimed unlocked rows:&quot;, claimed)   # claimed unlocked rows: [2
 <li><strong>One active relay</strong> — Several replicas for availability, but only the one that holds an advisory lock publishes. A single relay that works in batches is enough for most services.</li>
 <li><strong>Split by key</strong> — Worker <code>i</code> handles only rows with <code>hash(order_id) % workers = i</code>. Rows of one order always go through one worker.</li>
 <li><strong>CDC</strong> — The write-ahead log is already in commit order, and one connector reads it from front to back.</li>
-<li><strong>A version in each event</strong> — The consumer ignores anything older than what it has (§10). Do this in any case; it repairs what the other three miss.</li>
+<li><strong>A version in each event</strong> — The consumer ignores anything older than what it has (<a href="#10-delivery-and-ordering">topic 10</a>). Do this in any case; it repairs what the other three miss.</li>
 </ol>
 <div class="viz" data-viz="outbox-relay-order"></div>
 <h4 id="32-3-debezium-outbox-config" class="theory-subheading">A Debezium outbox connector<a class="headerlink" href="#32-3-debezium-outbox-config" title="Permanent link">#</a></h4>
@@ -4329,6 +4539,13 @@ print(&quot;claimed unlocked rows:&quot;, claimed)   # claimed unlocked rows: [2
 }
 </code></pre>
 <p>By default, a row with <code>aggregatetype = &#x27;order&#x27;</code> goes to the topic <code>outbox.event.order</code>. The heartbeat is not decoration: if the outbox is quiet while other tables are busy, the slot does not move forward and the log on disk grows.</p>
+<h4 id="32-outbox-and-cdc-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-outbox-and-cdc-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Starting out?</strong> A polling relay with <code>FOR UPDATE SKIP LOCKED</code> needs no new infrastructure. Move to CDC when polling load or delay hurts.</li>
+<li><strong>Using a replication slot?</strong> Watch how much WAL it holds and cap it. A broker outage can fill the database disk.</li>
+<li><strong>More than one relay worker?</strong> Order is not kept by itself. Split the work so one entity's events go through one worker.</li>
+<li><strong>Polling by id?</strong> A transaction with a lower id can commit later. Do not assume id order is commit order, see <a href="#36-polling-and-long-polling">topic 36</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — WAL CDC gives sub-10 ms publish latency and zero polling load</b>Works cleanly even at tens of thousands of writes per second.</li>
 <li class="is-bad"><b>Weakness — inactive replication slots can fill the primary DB disk</b>If Debezium crashes and nobody notices for 12 hours, Postgres refuses to recycle WAL segments needed by the dead slot until the database disk hits 100% and crashes.</li>
@@ -4375,7 +4592,7 @@ FOR UPDATE SKIP LOCKED;
 <ol class="theory-ordered-list" start="2">
 <li><strong>Order in the consumer</strong>: each event carries the version of the order. The mail service keeps the last version it handled and ignores older ones. For the customer, a missing &quot;on its way&quot; mail is much better than a mail in the wrong order.</li>
 </ol>
-<p>Changing the number of workers changes the split, so stop all workers before you start them with a new number, as with partitions in §10. If one machine cannot publish fast enough, that is a good moment to move to CDC.</p>
+<p>Changing the number of workers changes the split, so stop all workers before you start them with a new number, as with partitions in <a href="#10-delivery-and-ordering">topic 10</a>. If one machine cannot publish fast enough, that is a good moment to move to CDC.</p>
 </div>
             </div>
         </div>
@@ -4484,6 +4701,13 @@ console.log(append(&quot;o1&quot;, 2, { type: &quot;ItemAdded&quot;, amount: 9 }
 console.log(&quot;now:&quot;, total(&quot;o1&quot;), &quot;at v2:&quot;, total(&quot;o1&quot;, 2));       // now: 60 at v2: 55
 </code></pre>
 <p>Long streams get a <strong>snapshot</strong> every few hundred events, so that a read starts there and folds only the rest. Snapshots are a cache: you can delete them at any time.</p>
+<h4 id="33-eda-and-cqrs-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-eda-and-cqrs-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Say which pattern you mean:</strong> notification, state transfer, event sourcing or CQRS. They solve different problems.</li>
+<li><strong>Reads need search or dashboards the main database serves badly?</strong> Build a read model from events and accept that it lags.</li>
+<li><strong>Thinking of event sourcing for simple CRUD?</strong> Skip it. Use it where the history itself is what the business needs.</li>
+<li><strong>A read model is wrong?</strong> Build a second one by replaying events while the old one keeps serving, then switch.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — read and write workloads scale and evolve independently</b>Heavy reporting queries never lock checkout tables, and you can rebuild a broken search index from the event log.</li>
 <li class="is-bad"><b>Weakness — projection lag breaks &quot;read-your-own-writes&quot;</b>A user updates their profile, refreshes the page 100 ms later, and sees the old name because the read model hasn&#x27;t caught up yet.</li>
@@ -4519,7 +4743,7 @@ console.log(&quot;now:&quot;, total(&quot;o1&quot;), &quot;at v2:&quot;, total(&
 <li><strong>Compare</strong>: the number of documents, a sample of a few thousand orders, and the queries of the last day against both indexes.</li>
 <li><strong>Switch the alias</strong> from v1 to v2 in one step. Keep v1 for a few days as the way back, then delete it.</li>
 </ol>
-<p>Two things to check before you start. Is the whole history really in the log? With 7 days of retention you must first load a snapshot from the write database and then follow the events from that point. And does the projection cause side effects? A replay that sends three weeks of mails again is worse than the bug (§30).</p>
+<p>Two things to check before you start. Is the whole history really in the log? With 7 days of retention you must first load a snapshot from the write database and then follow the events from that point. And does the projection cause side effects? A replay that sends three weeks of mails again is worse than the bug (<a href="#30-delivery-ordering-replay">topic 30</a>).</p>
 </div>
             </div>
         </div>
@@ -4549,7 +4773,7 @@ console.log(&quot;now:&quot;, total(&quot;o1&quot;), &quot;at v2:&quot;, total(&
 <li><b>Saga</b> <code class="big-o o-good">compensating steps</code></li>
 <li><b>Durable Execution</b> <code class="big-o o-great">replay from log</code></li>
 </ul>
-<p>In §12 you built a Saga with compensating transactions. Now compare it against the two bookends of distributed workflow coordination: <strong>Two-Phase Commit (2PC)</strong> on the strict-consistency end, and <strong>Durable Execution</strong> (Temporal, Restate, DBOS, Azure Durable Functions, AWS Lambda durable functions) on the modern production-ergonomics end.</p>
+<p>In <a href="#12-sagas">topic 12</a> you built a Saga with compensating transactions. Now compare it against the two bookends of distributed workflow coordination: <strong>Two-Phase Commit (2PC)</strong> on the strict-consistency end, and <strong>Durable Execution</strong> (Temporal, Restate, DBOS, Azure Durable Functions, AWS Lambda durable functions) on the modern production-ergonomics end.</p>
 <h4 id="34-1-two-phase-commit" class="theory-subheading">Why Two-Phase Commit (2PC) rarely survives microservices<a class="headerlink" href="#34-1-two-phase-commit" title="Permanent link">#</a></h4>
 <p>2PC splits a commit into <strong>Phase 1 (Prepare)</strong> — every participant acquires locks, writes to its WAL, and votes YES/NO — and <strong>Phase 2 (Commit/Abort)</strong>. It guarantees atomicity, <em>until the coordinator crashes right after participants vote YES</em>: every participant must hold row locks indefinitely waiting for the coordinator&#x27;s decision (a blocking protocol). Across heterogeneous microservices and third-party APIs (Stripe does not support XA 2PC), 2PC is unworkable.</p>
 <div class="cs-diagram" data-cs-diagram="two-phase-commit-blocked"></div>
@@ -4607,6 +4831,13 @@ console.log(&quot;actually executed:&quot;, executed);      // actually executed
 <li><strong>Two or three steps, clear undo</strong> → a saga with an orchestrator table, or choreography.</li>
 <li><strong>A reservation makes sense for the business</strong> (seats, hotel rooms, card authorizations) → <strong>Try-Confirm-Cancel (TCC)</strong>: <em>try</em> reserves with an expiry date, <em>confirm</em> makes it final, <em>cancel</em> releases it. The expiry date is the safety net when the coordinator disappears.</li>
 <li><strong>Many steps, long waits, human approval, timers</strong> → durable execution. The engine stores the state for you. AWS Lambda durable functions (since December 2025) bring the same replay idea to serverless functions, with executions of up to one year.</li>
+</ol>
+<h4 id="34-sagas-2pc-durable-execution-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-sagas-2pc-durable-execution-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Several services or outside APIs in one flow?</strong> Use a saga, see <a href="#12-sagas">topic 12</a>. Two-phase commit holds locks while the coordinator is down.</li>
+<li><strong>Writing your own state tables, timers and recovery loops?</strong> A durable execution engine may do that work for you.</li>
+<li><strong>Inside workflow code:</strong> take time, random ids and network results from the engine or an activity, so a replay gives the same path.</li>
+<li><strong>Changing a workflow with runs still waiting?</strong> Guard the new step with a patch marker, or replay will not match the history.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — turns multi-day sagas into readable, testable code</b>Sleep for 30 days on one line, wait for an external signal such as a webhook, retry activities with backoff, and run compensations in an ordinary <code>try/except</code> block.</li>
@@ -4774,6 +5005,13 @@ console.log(results.length, &quot;callers,&quot;, dbHits, &quot;query, still in 
 <li><strong>Store the row version with the value</strong> and refuse to overwrite a newer version with an older one (a short Lua script in Redis).</li>
 <li><strong>Invalidate from the log</strong> — a CDC consumer deletes the key again shortly after the commit, so the late write is removed too.</li>
 </ol>
+<h4 id="35-composition-and-caching-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-composition-and-caching-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data from several sources for one answer?</strong> Call them in parallel under one deadline and decide what a partial answer looks like.</li>
+<li><strong>Payload too big for the broker?</strong> Store the file and send a claim check with its address and hash.</li>
+<li><strong>A hot key expires and the database spikes?</strong> Let one request refresh it and add random jitter to the TTL.</li>
+<li><strong>Old values stay in the cache?</strong> A slow read can write after the delete. Version the cache writes so older data loses.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — singleflight + stale-while-revalidate turns cache misses from outages into zero-latency blips</b>Protects databases during viral traffic spikes.</li>
 <li class="is-bad"><b>Weakness — caching negative results (<code>404</code>) carelessly</b>Caching &quot;not found&quot; stops cache-penetration attacks, but keep negative TTLs short (15–30 s) so newly created records appear promptly.</li>
@@ -4845,7 +5083,7 @@ console.log(results.length, &quot;callers,&quot;, dbHits, &quot;query, still in 
 <li><b>Cursor</b> <code class="big-o o-great">monotonic ID</code></li>
 <li><b>Long poll hold</b> <code class="big-o o-good">25–45 s (&lt; LB)</code></li>
 </ul>
-<p>In §13 you saw why polling is a bad default for high-frequency feeds, yet polling and long polling remain indispensable fallbacks for restrictive corporate proxies, low-frequency sync, and mobile background refresh. Production polling relies on <strong>monotonic cursors</strong> (never wall-clock timestamps, which miss events during clock skew or same-millisecond bursts) and <strong>ETag / <code>If-None-Match</code></strong> so unchanged polls return <code>304 Not Modified</code> with zero JSON serialization cost.</p>
+<p>In <a href="#13-polling-sse-websockets">topic 13</a> you saw why polling is a bad default for high-frequency feeds, yet polling and long polling remain indispensable fallbacks for restrictive corporate proxies, low-frequency sync, and mobile background refresh. Production polling relies on <strong>monotonic cursors</strong> (never wall-clock timestamps, which miss events during clock skew or same-millisecond bursts) and <strong>ETag / <code>If-None-Match</code></strong> so unchanged polls return <code>304 Not Modified</code> with zero JSON serialization cost.</p>
 <div class="viz" data-viz="long-poll-cursor"></div>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
@@ -4882,7 +5120,7 @@ console.log(pollSince(103, &quot;v103&quot;, &quot;v103&quot;));   // [ 304, nul
 <div class="viz" data-viz="cursor-gap"></div>
 <p>Three ways to close the gap:</p>
 <ol class="theory-ordered-list">
-<li><strong>Read from a log that is in commit order</strong>: a Kafka topic fed by an outbox or CDC (§32). The best choice if you already have one.</li>
+<li><strong>Read from a log that is in commit order</strong>: a Kafka topic fed by an outbox or CDC (<a href="#32-outbox-and-cdc-internals">topic 32</a>). The best choice if you already have one.</li>
 <li><strong>Read only what can no longer change.</strong> PostgreSQL can tell you the oldest transaction that is still open. Store the transaction id with each row and stop before that point:</li>
 </ol>
 <pre><code data-lang="sql">
@@ -4901,6 +5139,13 @@ LIMIT 100;
 </code></pre>
 <ol class="theory-ordered-list" start="3">
 <li><strong>Read again with an overlap.</strong> Ask for <code>id &gt; cursor - 1000</code> each time and let the client ignore ids it has seen. Simple, and good enough when transactions are short and a daily full comparison catches the rest.</li>
+</ol>
+<h4 id="36-polling-and-long-polling-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-polling-and-long-polling-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Proxies block streaming or updates are rare?</strong> Poll with <code>ETag</code> and <code>If-None-Match</code>, so an unchanged answer is a cheap <code>304</code>.</li>
+<li><strong>Fetching only what is new?</strong> Use a cursor, not the client's clock or a <code>created_at</code> timestamp.</li>
+<li><strong>Rows go missing now and then?</strong> Suspect a late commit behind an id cursor. Read with an overlap and ignore ids you have seen.</li>
+<li><strong>Using long polling?</strong> Hold the request for less time than the load balancer allows, and let the server steer the pace.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — server-controlled pacing via <code>Retry-After</code> or <code>poll_after_ms</code></b>During a traffic spike, you can instantly cut polling load by 4× without shipping a client update.</li>
@@ -4967,7 +5212,7 @@ LIMIT 100;
 <li><b>HTTP/2</b> <code class="big-o o-great">100+ streams</code></li>
 <li><b>Reconnect</b> <code class="big-o o-great">jittered retry:</code></li>
 </ul>
-<p>In §13 you saw <code>Last-Event-ID</code> resumption. The subtle production bug is the <strong>replay-to-live race</strong>: if you replay missed events from the backlog <em>first</em> and subscribe to the live pub/sub channel <em>second</em>, any event published during the 5 ms replay window vanishes into the gap! Always <strong>subscribe first</strong> (buffering incoming live events), replay the backlog, then flush buffered live events while deduplicating <code>ev.seq &lt;= last_sent_seq</code>.</p>
+<p>In <a href="#13-polling-sse-websockets">topic 13</a> you saw <code>Last-Event-ID</code> resumption. The subtle production bug is the <strong>replay-to-live race</strong>: if you replay missed events from the backlog <em>first</em> and subscribe to the live pub/sub channel <em>second</em>, any event published during the 5 ms replay window vanishes into the gap! Always <strong>subscribe first</strong> (buffering incoming live events), replay the backlog, then flush buffered live events while deduplicating <code>ev.seq &lt;= last_sent_seq</code>.</p>
 <div class="cs-diagram" data-cs-diagram="replay-live-race"></div>
 <pre><code data-lang="javascript">
 // One reconnecting client: event 43 is published while the server reads the backlog.
@@ -5041,6 +5286,13 @@ function openLiveUpdates(url, onMessage, attempt = 0) {
 }
 </code></pre>
 <p>A new <code>EventSource</code> object does not know the old <code>Last-Event-ID</code>. Remember the last id yourself and send it as a query parameter, for example <code>?after=42</code>.</p>
+<h4 id="37-sse-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-sse-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Replaying missed events?</strong> Subscribe to the live feed first, then replay, then drop duplicates by sequence number.</li>
+<li><strong>Tabs freeze the app?</strong> HTTP/1.1 allows 6 connections per origin. Serve SSE over HTTP/2 or share one stream.</li>
+<li><strong>Clients never come back after a deploy?</strong> A <code>502</code> or <code>503</code> can close <code>EventSource</code> for good, so create a new one yourself.</li>
+<li><strong>Before production:</strong> send heartbeats and a jittered <code>retry:</code> value, so proxies keep idle streams and reconnects spread out.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — zero-gap resumption + automatic browser reconnect</b>Far simpler to operate than WebSockets for unidirectional feeds and LLM token streaming.</li>
 <li class="is-bad"><b>Weakness — text-only UTF-8 framing</b>Binary frames require Base64 (~33% overhead).</li>
@@ -5072,7 +5324,7 @@ function openLiveUpdates(url, onMessage, attempt = 0) {
 <p>They reconnected in the short moment when the load balancer had no healthy server and answered <code>502</code> or <code>503</code>. For <code>EventSource</code>, a response with a wrong status is final: <code>readyState</code> becomes <code>CLOSED</code> (2) and the browser never tries again. The 97% met either a closed connection (retry) or a healthy server.</p>
 <ol class="theory-ordered-list">
 <li><strong>In the client</strong>: on <code>error</code>, check <code>readyState</code>. If it is <code>CLOSED</code>, create a new <code>EventSource</code> after a random wait (the code above).</li>
-<li><strong>In the deploy</strong>: start new servers before the old ones stop, so that the balancer always has a healthy target (§4).</li>
+<li><strong>In the deploy</strong>: start new servers before the old ones stop, so that the balancer always has a healthy target (<a href="#4-discovery-and-load-balancing">topic 4</a>).</li>
 <li><strong>As a safety net</strong>: the server sends a heartbeat <em>event</em> every 15–30 seconds, not only a comment, because comments are invisible to JavaScript. If the page has seen nothing for 60 seconds, it closes the stream and opens a new one. That also finds connections that died silently.</li>
 </ol>
 </div>
@@ -5152,6 +5404,13 @@ console.log(broadcastRoom(new Set([&quot;u1&quot;, &quot;u3&quot;]), &quot;hello
 <li><strong>Check the <code>Origin</code> header during the handshake.</strong> Browsers do not apply the same-origin policy to WebSockets: any website can open a socket to your server, and cookies that are not protected by <code>SameSite</code> go along. This attack is called <em>cross-site WebSocket hijacking</em>. Accept only your own origins, or authenticate with a token in the first message instead of a cookie.</li>
 <li><strong>WebSocket over HTTP/2</strong> (RFC 8441) carries the socket in one stream of a shared connection. Browsers support it, but many load balancers still need the classic HTTP/1.1 upgrade, so test the whole path. The HTTP/3 variant (RFC 9220) is specified, but hardly used so far.</li>
 <li><strong>WebTransport</strong> runs over HTTP/3 and offers several independent streams plus <em>datagrams</em> that may be lost. All major browsers support it since March 2026. It fits games, video and positions, where a late packet is worthless. For chat and notifications it adds work and no benefit, and you still need a fallback for networks that block UDP.</li>
+</ol>
+<h4 id="38-websockets-at-scale-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-websockets-at-scale-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Users in one room sit on different pods?</strong> Publish through a backplane, and let each pod subscribe only to rooms it serves.</li>
+<li><strong>A pod's memory keeps climbing?</strong> Limit each socket's send buffer and disconnect slow readers, who catch up after reconnecting.</li>
+<li><strong>Do not rely on TCP to find dead sockets.</strong> Send pings and close connections that miss pongs.</li>
+<li><strong>Before you open the endpoint:</strong> check the <code>Origin</code> header in the handshake and plan a staggered drain for deploys, see <a href="#4-discovery-and-load-balancing">topic 4</a>.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — minimal framing overhead (2–14 bytes) for high-frequency bidirectional messaging</b>Ideal for chat, live cursors, trading order books, and multiplayer state sync.</li>
@@ -5244,7 +5503,7 @@ console.log([1, 2, 3].map((seq) =&gt; slow.send({ type: &quot;chat&quot;, seq })
 <li><b>Idempotency</b> <code class="big-o o-great">unique event_id</code></li>
 <li><b>Job expiry</b> <code class="big-o o-good">410 Gone</code></li>
 </ul>
-<p>In §14 you saw the basics of webhooks and <code>202 Accepted</code> async request-reply. Running a webhook delivery system for thousands of external customers exposes a classic multi-tenant hazard: <strong>noisy neighbours</strong>. If Customer A&#x27;s webhook endpoint hangs for 30 seconds on every call, a shared worker pool fills up with Customer A&#x27;s timeouts and delays Customer B&#x27;s healthy deliveries by 20 minutes.</p>
+<p>In <a href="#14-webhooks-and-async-request-reply">topic 14</a> you saw the basics of webhooks and <code>202 Accepted</code> async request-reply. Running a webhook delivery system for thousands of external customers exposes a classic multi-tenant hazard: <strong>noisy neighbours</strong>. If Customer A&#x27;s webhook endpoint hangs for 30 seconds on every call, a shared worker pool fills up with Customer A&#x27;s timeouts and delays Customer B&#x27;s healthy deliveries by 20 minutes.</p>
 <div class="cs-diagram" data-cs-diagram="webhook-endpoint-isolation"></div>
 <div class="viz" data-viz="webhook-noisy-neighbour"></div>
 <h4 id="39-1-webhook-engine" class="theory-subheading">Building an industrial-strength webhook dispatcher<a class="headerlink" href="#39-1-webhook-engine" title="Permanent link">#</a></h4>
@@ -5283,6 +5542,13 @@ console.log(&quot;third retry after&quot;, nextDelay(2, () =&gt; 0.5), &quot;min
 <div class="ascii">webhook-id: msg_2Lh9
 webhook-timestamp: 1800000000
 webhook-signature: v1,&lt;base64 HMAC of &quot;id.timestamp.body&quot;&gt;   (several signatures, separated by spaces, during a key rotation)</div>
+<h4 id="39-webhooks-and-async-reply-prod-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-webhooks-and-async-reply-prod-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Receiving a webhook?</strong> Verify, store the raw event, answer <code>200</code> fast, and do the slow work afterwards.</li>
+<li><strong>The same email goes out twice?</strong> The sender retried. Remember each event id and skip the ones you have handled.</li>
+<li><strong>Sending to many customers?</strong> Give each endpoint its own limit, timeout and breaker, so one hanging partner cannot stall the rest.</li>
+<li><strong>Choosing retry timing?</strong> Spread attempts over hours, not seconds, and tell the owner before you disable an endpoint.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — decoupled delivery queues + <code>202</code> job handles survive arbitrary partner outages</b>Customers can also pull missed events via a <code>GET /events?since=&lt;cursor&gt;</code> reconciliation API.</li>
 <li class="is-bad"><b>Weakness — webhook ordering is never guaranteed</b>Retries mean <code>order.shipped</code> can arrive before <code>order.paid</code>. Receivers must either fetch current state or guard transitions with monotonic versions.</li>
@@ -5311,7 +5577,7 @@ webhook-signature: v1,&lt;base64 HMAC of &quot;id.timestamp.body&quot;&gt;   (se
 <p class="worked-q">How long until one hanging endpoint stalls all webhook delivery?</p>
 <p>Your webhook sender has 50 workers in one shared pool and a timeout of 30 seconds. One large customer&#x27;s endpoint starts to hang. You send this customer 10 events per second. How long until nobody receives webhooks any more?</p>
 <h4 id="39-webhooks-and-async-reply-prod-q2-limit-each-endpoint" class="theory-subheading">1. Limit Each Endpoint <span class="sol-complexity">All customers stall in seconds</span><a class="headerlink" href="#39-webhooks-and-async-reply-prod-q2-limit-each-endpoint" title="Permanent link">#</a></h4>
-<p>Use Little&#x27;s Law (§26): workers needed = arrival rate × time per delivery.</p>
+<p>Use Little&#x27;s Law (<a href="#26-retry-budgets-and-shedding">topic 26</a>): workers needed = arrival rate × time per delivery.</p>
 <div class="ascii">Healthy endpoint    10/s x 0.2 s =   2 workers
 Hanging endpoint    10/s x 30 s  = 300 workers     but the pool has 50
 Pool is full after  50 / 10 per second = about 5 seconds</div>
@@ -5429,6 +5695,13 @@ later                     the other 2 followers catch up</div>
 <li><strong>CAP</strong> — When the network splits, a node that cannot reach the others has two choices: refuse to answer (<strong>consistency</strong>) or answer with what it has (<strong>availability</strong>). There is no third choice, and there is no &quot;CA&quot; system on a real network.</li>
 <li><strong>PACELC</strong> adds the normal day: <strong>E</strong>lse, without a partition, you still choose between <strong>L</strong>atency and <strong>C</strong>onsistency, because asking a majority in other regions takes time.</li>
 <li><strong>It is a choice per operation.</strong> The same shop can refuse to sell the last ticket twice (consistency) and show an old review count (availability).</li>
+</ol>
+<h4 id="40-consensus-quorums-raft-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#40-consensus-quorums-raft-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need one leader or one agreed order?</strong> Use a system built on consensus, such as etcd, rather than your own timeout logic.</li>
+<li><strong>How many nodes?</strong> Pick 3 or 5. An even number adds cost without surviving more failures.</li>
+<li><strong>Holding a lock or lease for writes?</strong> Send a fencing token and make the storage reject an older one, because a paused process may wake up.</li>
+<li><strong>Setting quorum values?</strong> Check <code>R + W &gt; N</code> and <code>W &gt; N/2</code>, and remember this is weaker than Raft.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — odd cluster sizes (3 or 5) maximize fault tolerance per node</b>A 3-node cluster tolerates 1 failure; a 4-node cluster <em>also</em> tolerates only 1 failure (quorum = 3) while adding more machines that can fail!</li>
@@ -5565,6 +5838,13 @@ console.log(&quot;reply:&quot;, reply);            // reply: { wall: 1050, count
 </code></pre>
 <p>With plain wall clocks the reply would be stamped 1000, <em>before</em> the order it answers. The HLC gives it 1050 plus a counter.</p>
 <div class="viz" data-viz="hlc-timestamps"></div>
+<h4 id="41-time-clocks-causality-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-time-clocks-causality-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Measuring a timeout or latency?</strong> Use a monotonic clock. The wall clock can jump backwards.</li>
+<li><strong>Deciding which write is newer across servers?</strong> Do not trust timestamps. Check a version number, see <a href="#21-rest-grpc-graphql-internals">topic 21</a>.</li>
+<li><strong>Must you detect two edits made at the same time?</strong> Use vector clocks. A Lamport clock orders events but cannot tell you they were concurrent.</li>
+<li><strong>Want readable times that still respect cause and effect?</strong> A hybrid logical clock gives both.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — monotonic clocks eliminate negative-latency and instant-expiry bugs</b>Essential for every timeout and rate limiter.</li>
 <li class="is-bad"><b>Weakness — Lamport clocks cannot distinguish concurrent events</b><code>L(A) &lt; L(B)</code> does <em>not</em> prove <code>A</code> caused <code>B</code>; only the converse (<code>A → B ⇒ L(A) &lt; L(B)</code>) holds.</li>
@@ -5688,6 +5968,13 @@ console.log(child.sampled, child.parentId);   // true 00f067aa0ba902b7
 <li><strong>RED (for every RPC endpoint &amp; consumer)</strong> — <strong>R</strong>ate (requests/sec), <strong>E</strong>rrors (5xx/DLQ ratio), <strong>D</strong>uration (p50, p95, p99 histograms — never averages!).</li>
 <li><strong>USE (for queues, pools, CPUs, sockets)</strong> — <strong>U</strong>tilization (% busy), <strong>S</strong>aturation (queue depth / waiting threads), <strong>E</strong>rrors (dropped packets / pool exhaustion).</li>
 </ol>
+<h4 id="42-observability-tracing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#42-observability-tracing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A slow request crosses many services?</strong> Follow one trace id. Pass <code>traceparent</code> through HTTP, gRPC and message headers.</li>
+<li><strong>Reading a trace?</strong> Look at the gaps between spans as well as the long ones. Unmeasured time hides there.</li>
+<li><strong>Watching latency?</strong> Do not average p99 values. Add up histograms first, then compute the percentile.</li>
+<li><strong>Can't keep every trace?</strong> Sample after the request ends, so errors and slow calls are kept.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — structured logs + <code>trace_id</code> link metrics to root-cause spans in one click</b>Cuts mean time to resolution (MTTR) from hours to minutes.</li>
 <li class="is-bad"><b>Weakness — high-cardinality metric labels blow up Prometheus</b>Never put <code>user_id</code>, <code>order_id</code>, or <code>trace_id</code> as a Prometheus metric label (keep them in traces and logs, not time-series labels).</li>
@@ -5797,6 +6084,13 @@ console.log(verifyContract({ id: &quot;ord-1&quot;, total_minor: &quot;49.00&quo
 <li><strong>Deterministic Simulation Testing (DST)</strong> — Popularized by FoundationDB and TigerBeetle: replace the real network, clock, and RNG with a deterministic in-memory simulator seeded by a single integer. You can simulate years of partitions, packet reorderings, and crashes in seconds — and replay any discovered bug 100% deterministically from its seed.</li>
 </ol>
 <div class="viz" data-viz="chaos-experiment"></div>
+<h4 id="43-testing-contracts-chaos-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#43-testing-contracts-chaos-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Worried a change breaks a consumer?</strong> Add contract tests to the provider's CI, so you do not need a full staging setup.</li>
+<li><strong>Start with the worst case:</strong> do the work, drop the reply, retry, and assert it happened once, see <a href="#1-the-third-outcome">topic 1</a>.</li>
+<li><strong>First chaos experiment?</strong> State what should happen, limit it to a small share of traffic, and have an abort switch ready.</li>
+<li><strong>Mocks that always answer at once hide failures.</strong> Inject delay, <code>503</code>s, resets and duplicates.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength — catches breaking API changes and missing timeouts before production</b>Eliminates the &quot;staging is broken again&quot; bottleneck.</li>
 <li class="is-bad"><b>Weakness — chaos in production without a blast-radius limit is just an outage</b>Always define a steady-state hypothesis, inject faults on a single canary/header-scoped slice first, and keep an instant kill switch.</li>
@@ -6019,7 +6313,7 @@ console.log(&quot;calls:&quot;, calls, &quot;different keys:&quot;, keys.size); 
 server.closeAllConnections();
 server.close();
 </code></pre>
-<p>What it leaves out on purpose: a circuit breaker and a retry budget (§8, §26), because both need shared state for all calls to one dependency, and tracing (§42), which a library should add.</p>
+<p>What it leaves out on purpose: a circuit breaker and a retry budget (<a href="#8-circuit-breakers-and-bulkheads">topic 8</a>, <a href="#26-retry-budgets-and-shedding">topic 26</a>), because both need shared state for all calls to one dependency, and tracing (<a href="#42-observability-tracing">topic 42</a>), which a library should add.</p>
             </div>
         </div>
     </div>
@@ -6071,12 +6365,12 @@ server.close();
 <h4 id="pb-how-to-answer" class="theory-subheading">How to work through a design question<a class="headerlink" href="#pb-how-to-answer" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Draw the arrows.</strong> Boxes are easy; the arrows are where things fail. Write on each arrow who waits for whom.</li>
-<li><strong>Ask &quot;what does the user need to see before we answer?&quot;</strong> That part is synchronous, the rest can go to a queue (§2).</li>
-<li><strong>Go over each arrow with the third outcome.</strong> What if this reply is lost? You need a timeout, a rule for retries, and a key (§1, §5, §6, §7).</li>
-<li><strong>Mark every place with two writes.</strong> Database plus broker, database plus cache, database plus provider. Each needs an outbox, an idempotency key or a reconciliation job (§11, §27).</li>
-<li><strong>Name the order you need</strong>, per entity, and choose the partition key from it (§10).</li>
-<li><strong>Put numbers on it.</strong> Requests per second × time = work in progress (§26). Size pools, partitions and queues from that.</li>
-<li><strong>Say what happens when each box is down</strong>: fail, wait, or show something older. Then say how you will notice it (§42).</li>
+<li><strong>Ask &quot;what does the user need to see before we answer?&quot;</strong> That part is synchronous, the rest can go to a queue (<a href="#2-sync-vs-async">topic 2</a>).</li>
+<li><strong>Go over each arrow with the third outcome.</strong> What if this reply is lost? You need a timeout, a rule for retries, and a key (<a href="#1-the-third-outcome">topic 1</a>, <a href="#5-timeouts-and-deadlines">topic 5</a>, <a href="#6-retries-and-backoff">topic 6</a>, <a href="#7-idempotency-keys">topic 7</a>).</li>
+<li><strong>Mark every place with two writes.</strong> Database plus broker, database plus cache, database plus provider. Each needs an outbox, an idempotency key or a reconciliation job (<a href="#11-dual-write-and-outbox">topic 11</a>, <a href="#27-idempotency-internals">topic 27</a>).</li>
+<li><strong>Name the order you need</strong>, per entity, and choose the partition key from it (<a href="#10-delivery-and-ordering">topic 10</a>).</li>
+<li><strong>Put numbers on it.</strong> Requests per second × time = work in progress (<a href="#26-retry-budgets-and-shedding">topic 26</a>). Size pools, partitions and queues from that.</li>
+<li><strong>Say what happens when each box is down</strong>: fail, wait, or show something older. Then say how you will notice it (<a href="#42-observability-tracing">topic 42</a>).</li>
 </ol>
 <h4 id="pb-common-mistakes" class="theory-subheading">Common mistakes<a class="headerlink" href="#pb-common-mistakes" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">

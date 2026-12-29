@@ -182,6 +182,13 @@ console.log(typeof setTimeout);   // function
 node app.js
 </code></pre>
 
+<h4 id="1-what-javascript-is-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-what-javascript-is-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Is something missing, like <code>fetch</code>, <code>fs</code> or the DOM?</strong> Ask whether it comes from the engine or the runtime. The engine only runs ECMAScript.</li>
+<li><strong>Code moves from the browser to Node.js?</strong> The language stays the same. Check every API that touches the outside world.</li>
+<li><strong>Many network requests at once?</strong> Start them all and let one thread wait. Non-blocking I/O is what JavaScript does by default.</li>
+<li><strong>A long calculation on the main thread?</strong> One thread runs your code, so nothing else runs until it ends. See <a href="#32-event-loop">topic 32</a>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Runs everywhere with zero install</b> Every browser ships a JIT-compiled JS engine, and Node.js/Bun/Deno run the same language on servers and CLIs.</li>
     <li class="is-good"><b>Strength — Non-blocking I/O by default</b> Async APIs keep one thread serving thousands of concurrent network requests or 60 fps UI frames.</li>
@@ -316,6 +323,13 @@ console.log(Array.isArray([1, 2]), Array.isArray({}));
 // true false
 </code></pre>
 
+<h4 id="2-values-and-types-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-values-and-types-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Is it really a plain object?</strong> <code>typeof</code> says <code>"object"</code> for <code>null</code> and arrays too. Check <code>val === null</code> and <code>Array.isArray(val)</code> first.</li>
+<li><strong>A function changed your data?</strong> Objects are passed as a copy of the reference. Mutation reaches the caller, reassignment does not. See <a href="#7-objects-and-references">topic 7</a>.</li>
+<li><strong>No value on purpose?</strong> Set <code>null</code>. Leave <code>undefined</code> to mean that nobody set it.</li>
+<li><strong>Text that should be a number?</strong> Convert it explicitly, so the reader can see it happen. Never use <code>new String</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Simple mental model</b> Only 7 primitive types exist; everything else is an object.</li>
     <li class="is-bad"><b>Weakness — <code>typeof</code> has two sharp edges</b> <code>typeof null</code> returns <code>&quot;object&quot;</code>, and <code>typeof []</code> also returns <code>&quot;object&quot;</code>. Check <code>val === null</code> and <code>Array.isArray(val)</code> instead.</li>
@@ -461,6 +475,13 @@ console.log(user.name);    // Grace
 // user = {};              // TypeError: Assignment to constant variable.
 </code></pre>
 
+<h4 id="3-variables-and-scope-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-variables-and-scope-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Declaring a new name?</strong> Start with <code>const</code>. Switch to <code>let</code> only when you have to reassign it, and avoid <code>var</code>.</li>
+<li><strong>Timers in a loop all print the last number?</strong> Look for <code>var</code>. <code>let</code> gives each iteration a fresh binding. More in <a href="#19-scope-chain-and-closures">topic 19</a>.</li>
+<li><strong><code>ReferenceError</code> although an outer variable has that name?</strong> An inner <code>let</code> or <code>const</code> shadows it and is not initialised yet.</li>
+<li><strong>Must an object stay unchanged?</strong> <code>const</code> only stops reassignment. Use <code>Object.freeze()</code> or update by making a copy.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>const</code> by default reduces mental load</b> Readers immediately know the variable name will never be pointed at a different value.</li>
     <li class="is-bad"><b>Weakness — <code>const</code> does not mean immutable</b> Mutating properties of a <code>const</code> object or pushing into a <code>const</code> array is completely legal. Use <code>Object.freeze()</code> or immutable updates when you need value immutability.</li>
@@ -599,6 +620,13 @@ console.log(cfg.retry?.count, cfg.timeout?.ms);   // 0 undefined
 
 <div class="cs-diagram" data-cs-diagram="or-vs-nullish-table"></div>
 
+<h4 id="4-operators-and-equality-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-operators-and-equality-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Comparing two values?</strong> Use <code>===</code>. The one common exception is <code>x == null</code>, which matches both <code>null</code> and <code>undefined</code>.</li>
+<li><strong>Setting a default?</strong> If <code>0</code> or <code>""</code> is a valid value, use <code>??</code>, not <code>||</code>.</li>
+<li><strong>Reading a deep property that may be missing?</strong> Use <code>?.</code> and add <code>??</code> for the fallback.</li>
+<li><strong>A condition behaves strangely?</strong> Check the falsy list. <code>[]</code>, <code>{}</code> and <code>"0"</code> are all truthy. To test for <code>NaN</code>, use <code>Number.isNaN(x)</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>??</code> and <code>?.</code> eliminate defensive boilerplate</b> You can safely read deep nested properties and apply defaults without clobbering <code>0</code>, <code>false</code>, or <code>&quot;&quot;</code>.</li>
     <li class="is-bad"><b>Weakness — <code>||</code> silently breaks on <code>0</code> and <code>&quot;&quot;</code></b> Using <code>count || 10</code> when <code>count</code> is legitimately <code>0</code> overwrites it with <code>10</code>. Always reach for <code>??</code> for defaults.</li>
@@ -726,6 +754,13 @@ console.log(Math.round((0.1 + 0.2) * 100) / 100);      // 0.3
 console.log(9007199254740991n + 2n);                   // 9007199254740993n
 </code></pre>
 
+<h4 id="5-strings-and-numbers-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-strings-and-numbers-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Handling money?</strong> Store integer cents and format only when you display it. Floats drift.</li>
+<li><strong>Parsing user input?</strong> Prefer <code>Number(str)</code>, which rejects trailing garbage. With <code>parseInt</code>, pass radix <code>10</code>.</li>
+<li><strong>An ID or value larger than <code>Number.MAX_SAFE_INTEGER</code>?</strong> Use <code>BigInt</code>, and convert explicitly before you mix it with <code>number</code>.</li>
+<li><strong>Counting characters for a user?</strong> <code>.length</code> counts UTF-16 units, so an emoji can count as 2. Count code points or graphemes.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Rich, non-mutating string API</b> Methods like <code>.trim()</code>, <code>.slice()</code>, <code>.includes()</code>, <code>.startsWith()</code>, <code>.replaceAll()</code>, and <code>.split()</code> never modify the original string.</li>
     <li class="is-bad"><b>Weakness — Money in floats loses pennies</b> Storing <code>$19.99</code> as a float leads to rounding drift. Store money as integer cents (<code>1999</code>) and format only when displaying.</li>
@@ -861,6 +896,13 @@ for (const [k, v] of Object.entries(obj)) {
 // b=2
 </code></pre>
 
+<h4 id="6-control-flow-and-loops-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-control-flow-and-loops-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Making a new array?</strong> Use <code>map</code> or <code>filter</code>. Need to stop early or <code>await</code>? Use <code>for...of</code>.</li>
+<li><strong>About to write <code>for...in</code> on an array?</strong> Do not. It gives string keys, inherited ones too. Use <code>for...of</code> or <code>.entries()</code>.</li>
+<li><strong>A long <code>switch</code> that only maps a value to another?</strong> Replace it with a lookup object and guard it with <code>Object.hasOwn</code>.</li>
+<li><strong>A <code>case</code> needs its own variable?</strong> Wrap that case in braces, because all cases share one block scope.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>for...of</code> works on every iterable</b> Arrays, strings, <code>Set</code>, <code>Map</code>, <code>NodeList</code>, and generators all share the same loop syntax.</li>
     <li class="is-bad"><b>Weakness — Missing <code>break</code> in <code>switch</code> causes fall-through</b> Execution silently continues into the next <code>case</code> unless you end with <code>break</code> or <code>return</code>.</li>
@@ -1026,6 +1068,13 @@ const account = { name: &quot;Ada&quot;, role, [&quot;can_&quot; + role]: true }
 console.log(Object.keys(account));     // [ &#x27;name&#x27;, &#x27;role&#x27;, &#x27;can_admin&#x27; ]
 </code></pre>
 
+<h4 id="7-objects-and-references-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-objects-and-references-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Two variables, one object.</strong> Before you change an object you received, decide whether the caller should see the change. If not, copy it first.</li>
+<li><strong>Comparing two objects?</strong> <code>===</code> only checks that they are the same object. Compare keys and values yourself.</li>
+<li><strong>Keys are objects?</strong> A plain object turns them into strings and they collide. Use a <code>Map</code> (<a href="#26-map-set-weak-collections">topic 26</a>).</li>
+<li><strong>Changing every value of an object?</strong> Go through <code>Object.entries</code>, use array methods, then build the object again.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Zero-ceremony structured data</b> Object literals <code>{ key: value }</code> need no class definition and map naturally to JSON.</li>
     <li class="is-bad"><b>Weakness — Accidental shared mutation</b> Passing an object into a function lets that function mutate the caller&#x27;s object unless you copy it first.</li>
@@ -1179,6 +1228,13 @@ console.log(grouped);
 // [Object: null prototype] { a: [ &#x27;apple&#x27;, &#x27;apricot&#x27; ], b: [ &#x27;banana&#x27; ] }
 </code></pre>
 
+<h4 id="8-arrays-and-methods-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-arrays-and-methods-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need a new list, a subset or one total?</strong> Start with <code>map</code>, <code>filter</code> or <code>reduce</code> before you write a loop.</li>
+<li><strong>Sorting numbers?</strong> Pass <code>(a, b) =&gt; a - b</code>. Use <code>toSorted</code> when the original must stay as it is. See also <a href="#24-copying-and-immutability">topic 24</a>.</li>
+<li><strong>Unsure whether a method changes the array?</strong> <code>push</code>, <code>splice</code>, <code>sort</code> and <code>reverse</code> do. <code>map</code>, <code>filter</code> and <code>slice</code> return something new.</li>
+<li><strong>Passing a built-in to <code>map</code>?</strong> It also receives the index. Wrap it, or <code>parseInt</code> reads the index as the radix.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Readable data pipelines</b> Chaining <code>.filter().map()</code> expresses <em>what</em> you want instead of index-juggling <em>how</em> to loop.</li>
     <li class="is-bad"><b>Weakness — Chaining allocates intermediate arrays</b> On huge arrays (millions of items) in a hot loop, a single <code>for...of</code> or <code>.reduce()</code> avoids extra allocations.</li>
@@ -1323,6 +1379,13 @@ const sumAll = (...xs) =&gt; xs.reduce((a, b) =&gt; a + b, 0);
 console.log(sumAll(1, 2, 3, 4));      // 10
 </code></pre>
 
+<h4 id="9-functions-and-arrows-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-functions-and-arrows-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Passing a callback?</strong> Use an arrow function, so <code>this</code> stays the one of the surrounding method.</li>
+<li><strong>Writing a method, a constructor or a generator?</strong> Do not use an arrow. See <a href="#20-this-binding">topic 20</a>.</li>
+<li><strong>Returning an object from an arrow?</strong> Wrap it in parentheses, or the braces are read as the function body.</li>
+<li><strong>Need to call it above its line?</strong> Only a function declaration allows that. A <code>const</code> arrow is not ready yet.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Arrow functions eliminate <code>this</code> bugs in callbacks</b> Passing an arrow callback into <code>.map()</code> or <code>setTimeout()</code> preserves the enclosing method&#x27;s <code>this</code> automatically.</li>
     <li class="is-bad"><b>Weakness — Arrow functions cannot be constructors</b> Calling <code>new ArrowFn()</code> throws a <code>TypeError</code>, and arrows have no <code>arguments</code> object (use <code>...args</code> instead).</li>
@@ -1404,7 +1467,7 @@ console.log(box(3), box(3, 5), box(3, null));   // 3x3 3x5 3xnull
 <p class="worked-q">When should you not use an arrow function?</p>
 <h4 id="9-functions-and-arrows-q3-check-whether-you-need-this" class="theory-subheading">1. Check Whether You Need this <span class="sol-complexity">Methods, constructors, generators</span><a class="headerlink" href="#9-functions-and-arrows-q3-check-whether-you-need-this" title="Permanent link">#</a></h4>
 <ol>
-    <li>As an object method that needs <code>this</code> (§20).</li>
+    <li>As an object method that needs <code>this</code> (<a href="#20-this-binding">topic 20</a>).</li>
     <li>As a constructor, because <code>new</code> does not work with it.</li>
     <li>As a generator, because there is no arrow form of <code>function*</code>.</li>
     <li>As a DOM listener in which you want <code>this</code> to be the element. Better still, use <code>event.currentTarget</code> and avoid the question.</li>
@@ -1467,6 +1530,13 @@ console.log(merged);                 // { a: 1, b: 99, c: 3 }
 
 <div class="cs-diagram" data-cs-diagram="rest-gathers-spread-expands"></div>
 
+<h4 id="10-destructuring-rest-spread-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-destructuring-rest-spread-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Many parameters or unclear booleans?</strong> Take one options object and destructure it with defaults.</li>
+<li><strong>Need the object without one field?</strong> Destructure that field out and collect the rest. The original stays unchanged.</li>
+<li><strong>Copying with <code>...</code>?</strong> It copies one level only. Copy each level on the path you change, or see <a href="#24-copying-and-immutability">topic 24</a>.</li>
+<li><strong>The value may be <code>null</code>?</strong> A default applies only to <code>undefined</code>. Add <code>?? {}</code> before you destructure.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Self-documenting function options</b> <code>function connect({ host = &quot;localhost&quot;, port = 5432 } = {})</code> replaces cryptic positional booleans.</li>
     <li class="is-bad"><b>Weakness — Spread is always shallow</b> Nested objects inside <code>{ ...original }</code> still share the same inner references. For deep copies, use <code>structuredClone(original)</code>.</li>
@@ -1591,6 +1661,13 @@ console.log(wrapped.message, &quot;&lt;-&quot;, wrapped.cause.message);
 // Failed to load profile &lt;- ECONNREFUSED
 </code></pre>
 
+<h4 id="11-errors-and-exceptions-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-errors-and-exceptions-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Adding context to a failure?</strong> Throw a new <code>Error</code> with <code>{ cause: err }</code>, so the original error stays attached.</li>
+<li><strong><code>try</code> / <code>catch</code> does not catch it?</strong> Check whether the code runs later, as in <code>setTimeout</code>. Put the <code>try</code> inside that callback. Async code: <a href="#35-async-await-internals">topic 35</a>.</li>
+<li><strong>Cleanup that must always happen?</strong> Put it in <code>finally</code>, and never <code>return</code> from there, or the error is lost.</li>
+<li><strong>Tempted to write an empty <code>catch</code>?</strong> Do it only for one failure you expect and mean to ignore.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>Error.cause</code> makes production debugging vastly easier</b> You can surface a clean domain error to callers while keeping the underlying network or DB error attached.</li>
     <li class="is-bad"><b>Weakness — <code>try/catch</code> only catches synchronous errors (and <code>await</code>ed promises)</b> It will <em>not</em> catch an error thrown inside an un-awaited <code>setTimeout</code> callback.</li>
@@ -1743,6 +1820,13 @@ async function loadDashboard() {
 loadDashboard();
 </code></pre>
 
+<h4 id="12-promises-and-async-basics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-promises-and-async-basics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Waiting for a request, timer or file?</strong> Use <code>async</code> / <code>await</code> with <code>try</code> / <code>catch</code> around it.</li>
+<li><strong>Two tasks that do not depend on each other?</strong> Start both first, then await them with <code>Promise.all</code>. See <a href="#36-concurrency-and-cancellation">topic 36</a>.</li>
+<li><strong>You got a <code>Promise</code> instead of a value?</strong> Look for a missing <code>await</code>. Without it, a rejection also skips your <code>catch</code>.</li>
+<li><strong>Retrying a failed call?</strong> Loop, keep the last error, and retry only errors that are temporary.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Reads top-to-bottom like synchronous code</b> <code>async</code>/<code>await</code> eliminates nested <code>.then()</code> pyramids and works seamlessly with <code>try</code>/<code>catch</code>.</li>
     <li class="is-bad"><b>Weakness — Accidental waterfalls</b> Writing two sequential <code>await</code> lines for independent requests doubles your latency. Start them together with <code>Promise.all()</code>.</li>
@@ -1897,6 +1981,13 @@ console.log(double(5), area(2).toFixed(2), PI);
 // 10 12.57 3.14159
 </code></pre>
 
+<h4 id="13-modules-basics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-modules-basics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>One file is doing too much?</strong> Move a part into its own module and export only what others need.</li>
+<li><strong>Named or default export?</strong> Prefer named exports. The spelling stays the same everywhere and renaming is easier.</li>
+<li><strong>"Cannot use import statement outside a module"?</strong> Declare the file a module, for example with <code>"type": "module"</code> or <code>.mjs</code> in Node.js.</li>
+<li><strong>An import is not found in the browser or in Node.js ESM?</strong> Write the full relative path, including <code>.js</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Static structure enables tree-shaking</b> Because <code>import</code>/<code>export</code> are static at the top level, bundlers can safely strip unused exports from production bundles.</li>
     <li class="is-bad"><b>Weakness — File extensions matter in native ESM</b> Both browsers and Node.js ESM require the full relative path including <code>.js</code> (<code>import &quot;./math.js&quot;</code>), unlike bundlers that allow omitting it.</li>
@@ -2006,6 +2097,13 @@ list.addEventListener(&quot;click&quot;, (event) =&gt; {
 // Toggled: Buy milk
 </code></pre>
 
+<h4 id="14-dom-and-events-basics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-dom-and-events-basics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Showing text from a user?</strong> Use <code>textContent</code>. <code>innerHTML</code> with untrusted text is a security hole.</li>
+<li><strong>Many rows, or rows added later?</strong> Put one listener on the parent and find the row with <code>event.target.closest</code>. Speed tips: <a href="#40-dom-and-fetch-in-depth">topic 40</a>.</li>
+<li><strong><code>querySelector</code> returns <code>null</code>?</strong> Check that the script runs after the page is parsed, for example with <code>defer</code>.</li>
+<li><strong>Form reloads the page?</strong> Call <code>preventDefault()</code>. <code>stopPropagation()</code> only stops the bubbling.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>textContent</code> is fast and XSS-safe</b> It treats input as plain text, never parsing <code>&lt;script&gt;</code> or HTML tags.</li>
     <li class="is-bad"><b>Weakness — <code>innerHTML</code> with untrusted text is a security hole</b> Never interpolate user-supplied strings into <code>innerHTML</code>; build elements with <code>document.createElement()</code> and <code>.textContent</code>.</li>
@@ -2144,6 +2242,13 @@ async function createTask(title) {
 // Resolves to the parsed JSON object, or throws on network error OR 4xx/5xx status
 </code></pre>
 
+<h4 id="15-fetch-and-json-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#15-fetch-and-json-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every <code>fetch</code> call:</strong> check <code>res.ok</code> before you read the body. A 404 or 500 does not reject.</li>
+<li><strong>Calling an API from several places?</strong> Write one helper that handles bad statuses, timeouts and invalid JSON.</li>
+<li><strong>User input in a URL?</strong> Build it with <code>URL</code> and <code>URLSearchParams</code>, never by joining strings. Timeouts: <a href="#36-concurrency-and-cancellation">topic 36</a>.</li>
+<li><strong>Sending a <code>Map</code>, a date or <code>undefined</code> as JSON?</strong> Check what <code>JSON.stringify</code> does with it first. A <code>Map</code> becomes <code>{}</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — One standard API across browser and server</b> The same <code>fetch</code>, <code>Request</code>, <code>Response</code>, and <code>Headers</code> classes work in Chrome, Safari, Firefox, Node.js, Deno, and Bun.</li>
     <li class="is-bad"><b>Weakness — <code>fetch()</code> only rejects on network failures</b> An HTTP <code>404 Not Found</code> or <code>500 Internal Server Error</code> still resolves the Promise with <code>res.ok === false</code>. Always check <code>if (!res.ok) throw ...</code>.</li>
@@ -2264,12 +2369,12 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {&quot;a&quot
 <p>Before moving into <strong>Advanced</strong>, here is the entire Basic toolkit compressed into one quick reference:</p>
 
 <ol class="theory-ordered-list">
-    <li><strong>Runtime vs Engine (§1):</strong> V8/SpiderMonkey/JSC execute ECMAScript; browsers and Node.js provide <code>fetch</code>, timers, DOM, and <code>fs</code>.</li>
-    <li><strong>Types &amp; Variables (§2–3):</strong> 7 immutable primitives + mutable objects by reference. Default to <code>const</code>, use <code>let</code> when reassigning, avoid <code>var</code>. Check <code>val === null</code> and <code>Array.isArray(val)</code>.</li>
-    <li><strong>Equality &amp; Operators (§4):</strong> Always use <code>===</code> (except <code>x == null</code> to test <code>null | undefined</code>). Use <code>??</code> for defaults and <code>?.</code> for safe property chains.</li>
-    <li><strong>Strings, Numbers &amp; Flow (§5–6):</strong> Template literals for interpolation; store money in integer cents; iterate values with <code>for...of</code> and plain objects with <code>Object.entries()</code>.</li>
-    <li><strong>Objects, Arrays &amp; Functions (§7–10):</strong> Objects copy references; transform arrays with <code>.map()</code>, <code>.filter()</code>, <code>.reduce()</code>, and non-mutating <code>.toSorted()</code>. Use arrow functions for callbacks, destructuring for options, and <code>...</code> for rest/spread.</li>
-    <li><strong>Errors, Async, Modules &amp; Web (§11–15):</strong> Throw <code>new Error(msg, { cause })</code>; use <code>async</code>/<code>await</code> + <code>Promise.all()</code> for concurrent work; organize files with ES modules; update the DOM safely with <code>.textContent</code> + delegated listeners; always check <code>res.ok</code> on <code>fetch()</code>.</li>
+    <li><strong>Runtime vs Engine (<a href="#1-what-javascript-is">topic 1</a>):</strong> V8/SpiderMonkey/JSC execute ECMAScript; browsers and Node.js provide <code>fetch</code>, timers, DOM, and <code>fs</code>.</li>
+    <li><strong>Types &amp; Variables (topics <a href="#2-values-and-types">2</a>–<a href="#3-variables-and-scope">3</a>):</strong> 7 immutable primitives + mutable objects by reference. Default to <code>const</code>, use <code>let</code> when reassigning, avoid <code>var</code>. Check <code>val === null</code> and <code>Array.isArray(val)</code>.</li>
+    <li><strong>Equality &amp; Operators (<a href="#4-operators-and-equality">topic 4</a>):</strong> Always use <code>===</code> (except <code>x == null</code> to test <code>null | undefined</code>). Use <code>??</code> for defaults and <code>?.</code> for safe property chains.</li>
+    <li><strong>Strings, Numbers &amp; Flow (topics <a href="#5-strings-and-numbers">5</a>–<a href="#6-control-flow-and-loops">6</a>):</strong> Template literals for interpolation; store money in integer cents; iterate values with <code>for...of</code> and plain objects with <code>Object.entries()</code>.</li>
+    <li><strong>Objects, Arrays &amp; Functions (topics <a href="#7-objects-and-references">7</a>–<a href="#10-destructuring-rest-spread">10</a>):</strong> Objects copy references; transform arrays with <code>.map()</code>, <code>.filter()</code>, <code>.reduce()</code>, and non-mutating <code>.toSorted()</code>. Use arrow functions for callbacks, destructuring for options, and <code>...</code> for rest/spread.</li>
+    <li><strong>Errors, Async, Modules &amp; Web (topics <a href="#11-errors-and-exceptions">11</a>–<a href="#15-fetch-and-json">15</a>):</strong> Throw <code>new Error(msg, { cause })</code>; use <code>async</code>/<code>await</code> + <code>Promise.all()</code> for concurrent work; organize files with ES modules; update the DOM safely with <code>.textContent</code> + delegated listeners; always check <code>res.ok</code> on <code>fetch()</code>.</li>
 </ol>
 
 <p><strong>You can now…</strong></p>
@@ -2285,9 +2390,9 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {&quot;a&quot
 <h4 id="three-small-projects-to-try-before-advanced" class="theory-subheading">Three small projects to try before Advanced<a class="headerlink" href="#three-small-projects-to-try-before-advanced" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
-    <li><strong>To-do list in the browser:</strong> add, tick and delete items with one delegated listener, and save them in <code>localStorage</code>. Uses §8, §10 and §14.</li>
-    <li><strong>Weather lookup:</strong> a form that calls a public JSON API and shows loading, error and empty states. Uses §11, §12 and §15.</li>
-    <li><strong>Word counter in Node.js:</strong> read a text file and print the ten most common words. Uses §5, §7 and §13.</li>
+    <li><strong>To-do list in the browser:</strong> add, tick and delete items with one delegated listener, and save them in <code>localStorage</code>. Uses <a href="#8-arrays-and-methods">topic 8</a>, <a href="#10-destructuring-rest-spread">topic 10</a> and <a href="#14-dom-and-events-basics">topic 14</a>.</li>
+    <li><strong>Weather lookup:</strong> a form that calls a public JSON API and shows loading, error and empty states. Uses <a href="#11-errors-and-exceptions">topic 11</a>, <a href="#12-promises-and-async-basics">topic 12</a> and <a href="#15-fetch-and-json">topic 15</a>.</li>
+    <li><strong>Word counter in Node.js:</strong> read a text file and print the ten most common words. Uses <a href="#5-strings-and-numbers">topic 5</a>, <a href="#7-objects-and-references">topic 7</a> and <a href="#13-modules-basics">topic 13</a>.</li>
 </ol>
 
 <div class="callout callout-key"><b>Key idea</b><p>Finish one of these without looking at a solution. The place where you get stuck tells you which topic to read again.</p></div>
@@ -2336,7 +2441,7 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {&quot;a&quot
     <li><b>Strict mode</b> <code class="big-o o-great">Automatic in ES modules &amp; classes</code></li>
 </ul>
 
-<p>In §1 you saw that ES modules enable strict mode automatically. Under the hood, the parser distinguishes <strong>expressions</strong> (anything that evaluates to a value and can sit on the right side of <code>=</code>) from <strong>statements</strong> (control structures that do not produce a value). When you omit semicolons, the parser applies <strong>Automatic Semicolon Insertion (ASI)</strong> — a deterministic set of grammar rules, <em>not</em> &quot;insert a semicolon at every newline&quot;.</p>
+<p>In <a href="#1-what-javascript-is">topic 1</a> you saw that ES modules enable strict mode automatically. Under the hood, the parser distinguishes <strong>expressions</strong> (anything that evaluates to a value and can sit on the right side of <code>=</code>) from <strong>statements</strong> (control structures that do not produce a value). When you omit semicolons, the parser applies <strong>Automatic Semicolon Insertion (ASI)</strong> — a deterministic set of grammar rules, <em>not</em> &quot;insert a semicolon at every newline&quot;.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -2369,6 +2474,13 @@ const b = 2;
 console.log(a + b);       // 3
 </code></pre>
 
+<h4 id="17-syntax-and-asi-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-syntax-and-asi-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A <code>TypeError</code> on a line that looks fine?</strong> See whether the next line starts with <code>[</code> or <code>(</code> and the line above has no semicolon.</li>
+<li><strong>A function returns <code>undefined</code>?</strong> Look for a line break right after <code>return</code>.</li>
+<li><strong>A line that starts with <code>{</code>?</strong> It is read as a block. Wrap the object in parentheses to make it an expression.</li>
+<li><strong>Tired of thinking about semicolons?</strong> Pick one style and let Prettier and ESLint enforce it.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Let Prettier/ESLint enforce one consistent semicolon style</b> Either always write semicolons (eliminating leading <code>[</code> / <code>(</code> traps) or let a formatter insert defensive leading <code>;</code> where required.</li>
     <li class="is-bad"><b>Anti-pattern — Putting <code>{</code> on a new line after <code>return</code></b> JavaScript is not C#; Allman-style braces after <code>return</code> silently return <code>undefined</code>.</li>
@@ -2470,6 +2582,13 @@ console.log(first());   // 42
 // boom();              // RangeError: Maximum call stack size exceeded
 </code></pre>
 
+<h4 id="18-execution-contexts-and-call-stack-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-execution-contexts-and-call-stack-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>RangeError: Maximum call stack size exceeded</code>?</strong> Check the base case of the recursion first.</li>
+<li><strong>A very deep tree or graph?</strong> Replace recursion with your own stack array. Do not count on tail-call optimisation in V8.</li>
+<li><strong>Clicks and timers are not reacting?</strong> Look for long synchronous work. Nothing else runs until the stack is empty. See <a href="#32-event-loop">topic 32</a>.</li>
+<li><strong>Reading a stack trace:</strong> the top frame is where it failed. The frames below show who called it.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Guard every recursive function with a clear base case</b> For deep trees or graphs (depth &gt; 10,000), convert recursion to an explicit heap-allocated stack (<code>const stack = [root]</code>) because V8 does not implement Proper Tail Calls.</li>
     <li class="is-bad"><b>Anti-pattern — Blocking the call stack with synchronous work</b> Because there is only one stack, a 500 ms synchronous loop prevents <em>all</em> click handlers, animations, and promise callbacks from running until the stack empties.</li>
@@ -2558,7 +2677,7 @@ console.log(depthOf(tree));   // 200001
     <li><b>Memory note</b> <code class="big-o o-ok">Closures keep captured bindings alive on the heap</code></li>
 </ul>
 
-<p>In §3 you learned that <code>let</code> and <code>const</code> are block-scoped. The deeper mechanism is <strong>lexical scoping</strong>: every function remembers the exact <strong>Lexical Environment</strong> where it was <em>defined</em> (not where it is called). When a function is returned or passed outside its creating scope, it carries a hidden link (<code>[[Environment]]</code>) to that outer environment. That bundle — function plus its preserved outer bindings — is a <strong>closure</strong>.</p>
+<p>In <a href="#3-variables-and-scope">topic 3</a> you learned that <code>let</code> and <code>const</code> are block-scoped. The deeper mechanism is <strong>lexical scoping</strong>: every function remembers the exact <strong>Lexical Environment</strong> where it was <em>defined</em> (not where it is called). When a function is returned or passed outside its creating scope, it carries a hidden link (<code>[[Environment]]</code>) to that outer environment. That bundle — function plus its preserved outer bindings — is a <strong>closure</strong>.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -2588,6 +2707,13 @@ const c = makeCounter(10);
 console.log(c.inc(), c.inc(), c.get());   // 11 12 12
 </code></pre>
 
+<h4 id="19-scope-chain-and-closures-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-scope-chain-and-closures-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>State that only a few functions may touch?</strong> Keep it in an outer function and return the functions that use it.</li>
+<li><strong>Need <code>once</code>, a cache or a preset argument?</strong> Let a closure hold the state between calls.</li>
+<li><strong>Writing a cache like <code>memoize</code>?</strong> Decide how it stays small. A plain private <code>Map</code> grows without limit. See <a href="#39-memory-and-gc">topic 39</a>.</li>
+<li><strong>A closure reads an unexpected value?</strong> It sees the live variable, not a copy taken when it was created.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use closures for private state, memoization, and partial application</b> Factories, debouncers, and React hooks all rely on closures.</li>
     <li class="is-bad"><b>Anti-pattern — Accidentally retaining huge objects in a long-lived closure</b> If a tiny event handler closes over a 50 MB buffer in the same scope, the garbage collector cannot free that buffer until the handler itself is removed.</li>
@@ -2731,6 +2857,13 @@ function Person(name) { this.name = name; }
 console.log(new Person(&quot;Lin&quot;).name);               // Lin
 </code></pre>
 
+<h4 id="20-this-binding-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-this-binding-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>this</code> is <code>undefined</code>?</strong> Look at the call, not at where the function is written. Was the method detached from its object?</li>
+<li><strong>Passing a method as a callback?</strong> Use <code>bind</code>, or wrap the call in an arrow function.</li>
+<li><strong>Writing a method on an object?</strong> Use method shorthand. Keep arrows for the callbacks inside it.</li>
+<li><strong>To work out <code>this</code>,</strong> check in order: <code>new</code>, then <code>call</code> / <code>apply</code> / <code>bind</code>, then the object left of the dot, then the default.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use arrow functions for callbacks inside methods, regular methods on objects/classes</b> That way object methods get dynamic <code>this</code>, and inner <code>.map()</code> / <code>setTimeout()</code> callbacks inherit it cleanly.</li>
     <li class="is-bad"><b>Anti-pattern — Passing an unbound method directly as a callback (<code>setTimeout(user.greet, 100)</code>)</b> Detaching <code>user.greet</code> loses its implicit <code>user</code> receiver; pass <code>() =&gt; user.greet()</code> or <code>user.greet.bind(user)</code>.</li>
@@ -2821,7 +2954,7 @@ console.log(club.team());                            // [ &#x27;Ana@Chess&#x27;,
     <li><b>Inspect</b> <code class="big-o o-great">Object.getOwnPropertyDescriptor(obj, key)</code></li>
 </ul>
 
-<p>In §7 you used objects as simple key-value maps. Internally, every property is not just a value — it is a <strong>Property Descriptor</strong> carrying metadata flags: <code>writable</code> (can its value change?), <code>enumerable</code> (does it show up in <code>Object.keys()</code> and <code>for...in</code>?), and <code>configurable</code> (can it be deleted or have its flags changed?). Alternatively, a property can be an <strong>accessor</strong> (<code>get</code> / <code>set</code>) that runs logic whenever it is read or written.</p>
+<p>In <a href="#7-objects-and-references">topic 7</a> you used objects as simple key-value maps. Internally, every property is not just a value — it is a <strong>Property Descriptor</strong> carrying metadata flags: <code>writable</code> (can its value change?), <code>enumerable</code> (does it show up in <code>Object.keys()</code> and <code>for...in</code>?), and <code>configurable</code> (can it be deleted or have its flags changed?). Alternatively, a property can be an <strong>accessor</strong> (<code>get</code> / <code>set</code>) that runs logic whenever it is read or written.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -2863,6 +2996,13 @@ box.value = 25;
 console.log(box.value);                      // 25
 </code></pre>
 
+<h4 id="21-property-descriptors-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-property-descriptors-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A property does not show up in <code>Object.keys</code>?</strong> Read its flags with <code>Object.getOwnPropertyDescriptor</code> and check <code>enumerable</code>.</li>
+<li><strong>Shared config that nobody may change?</strong> <code>Object.freeze</code> it. It is shallow, so nested objects need their own freeze.</li>
+<li><strong>Which level do you need?</strong> <code>preventExtensions</code> stops new keys, <code>seal</code> also stops deletion, <code>freeze</code> also stops writes.</li>
+<li><strong>Logic on read or write of one property?</strong> Use <code>get</code> and <code>set</code>. For every property, see <a href="#25-proxy-and-reflect">topic 25</a>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>Object.freeze()</code> on shared config constants</b> In strict mode, accidental mutation immediately throws a <code>TypeError</code>.</li>
     <li class="is-bad"><b>Anti-pattern — Assuming <code>Object.freeze()</code> is deep</b> Nested objects inside a frozen object are still mutable unless frozen recursively.</li>
@@ -2962,6 +3102,13 @@ console.log(Object.hasOwn(dev, &quot;name&quot;), Object.hasOwn(dev, &quot;greet
 console.log(Object.getPrototypeOf(dev) === proto);         // true
 </code></pre>
 
+<h4 id="22-prototypes-and-chain-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-prototypes-and-chain-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Where does this method come from?</strong> Check the object first, then walk up with <code>Object.getPrototypeOf</code> until <code>null</code>.</li>
+<li><strong>Own property or inherited?</strong> Ask <code>Object.hasOwn(obj, key)</code>. It also works on objects with a null prototype.</li>
+<li><strong>Keys come from untrusted input?</strong> Use a <code>Map</code> or <code>Object.create(null)</code>, so there are no inherited keys.</li>
+<li><strong>Tempted to add a method to <code>Array.prototype</code>?</strong> Write a plain function instead. Patching built-ins breaks other code.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>Object.create(null)</code> for untrusted dictionary maps</b> A null-prototype object has no inherited <code>toString</code> or <code>__proto__</code> keys, preventing prototype-pollution bugs (or better yet, use <code>Map</code>).</li>
     <li class="is-bad"><b>Anti-pattern — Monkey-patching <code>Array.prototype</code> or <code>Object.prototype</code></b> Mutating built-in prototypes breaks libraries, causes name collisions with future ECMAScript methods, and slows down property lookups globally.</li>
@@ -3086,6 +3233,13 @@ console.log(acc.owner, acc.balance, Object.keys(acc));
 // Ada 150 [ &#x27;owner&#x27; ]
 </code></pre>
 
+<h4 id="23-classes-and-private-fields-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-classes-and-private-fields-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data that outside code must never touch?</strong> Use a <code>#</code> field. A leading underscore is only a convention.</li>
+<li><strong>Subclass needs a parent's private field?</strong> Offer a getter or setter. Subclasses cannot reach <code>#</code> fields.</li>
+<li><strong>Method passed as a callback fails on a private field?</strong> It lost <code>this</code>. Keep it with an arrow, as in <a href="#20-this-binding">topic 20</a>.</li>
+<li><strong>Reaching for a third level of <code>extends</code>?</strong> Compose helper objects or functions instead.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Prefer composition over deep <code>extends</code> chains</b> Keep class hierarchies 1–2 levels deep; compose shared capabilities with helper objects or functions.</li>
     <li class="is-bad"><b>Anti-pattern — Using <code>this</code> in a subclass <code>constructor</code> before calling <code>super()</code></b> In derived classes, <code>super()</code> allocates <code>this</code>; touching <code>this</code> before <code>super()</code> throws a <code>ReferenceError</code>.</li>
@@ -3230,7 +3384,7 @@ console.log(new TimedNote().age(5), new TimedNote().text, new TimedPhoto().size)
     <li><b>Clone limits</b> <code class="big-o o-ok">structuredClone cannot clone functions or DOM nodes</code></li>
 </ul>
 
-<p>In §10 you saw that object/array spread (<code>{ ...a }</code>, <code>[...arr]</code>) only copies the top level — nested objects and arrays still point to the same shared references. The built-in <strong><code>structuredClone()</code></strong> solves deep copying natively: it handles nested objects, arrays, <code>Date</code>, <code>Map</code>, <code>Set</code>, <code>RegExp</code>, <code>ArrayBuffer</code>, and even circular references — without the data loss of the old <code>JSON.parse(JSON.stringify(x))</code> hack (which silently turns <code>Date</code> into strings, drops <code>undefined</code>, and crashes on <code>BigInt</code> or cycles).</p>
+<p>In <a href="#10-destructuring-rest-spread">topic 10</a> you saw that object/array spread (<code>{ ...a }</code>, <code>[...arr]</code>) only copies the top level — nested objects and arrays still point to the same shared references. The built-in <strong><code>structuredClone()</code></strong> solves deep copying natively: it handles nested objects, arrays, <code>Date</code>, <code>Map</code>, <code>Set</code>, <code>RegExp</code>, <code>ArrayBuffer</code>, and even circular references — without the data loss of the old <code>JSON.parse(JSON.stringify(x))</code> hack (which silently turns <code>Date</code> into strings, drops <code>undefined</code>, and crashes on <code>BigInt</code> or cycles).</p>
 
 <div class="cs-diagram" data-cs-diagram="shallow-vs-structured-clone"></div>
 
@@ -3258,6 +3412,13 @@ console.log(orig.scores, deep.scores);   // [ 10, 20, 30 ] [ 10, 20, 30, 99 ]
 console.log(Object.is(NaN, NaN), Object.is(+0, -0));   // true false
 </code></pre>
 
+<h4 id="24-copying-and-immutability-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-copying-and-immutability-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Only top-level changes?</strong> A spread copy is enough. Nested changes need a copy of each level or a deep copy.</li>
+<li><strong>Need a full copy of data?</strong> Use <code>structuredClone</code>. It handles <code>Date</code>, <code>Map</code>, <code>Set</code> and cycles.</li>
+<li><strong>Copying functions or class instances?</strong> <code>structuredClone</code> throws on functions and drops the prototype. Write a clone method.</li>
+<li><strong>Comparing by content?</strong> Walk the keys recursively and compare the end values with <code>Object.is</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>structuredClone()</code> for deep cloning data</b> It is built into browsers and Node 17+, handles circular references, and preserves <code>Map</code>/<code>Set</code>/<code>Date</code>.</li>
     <li class="is-bad"><b>Anti-pattern — Using <code>JSON.parse(JSON.stringify(obj))</code> to deep clone</b> It destroys <code>Date</code>, <code>Map</code>, <code>Set</code>, <code>RegExp</code>, <code>Infinity</code>, <code>NaN</code>, and <code>undefined</code> properties, and throws on circular references.</li>
@@ -3351,7 +3512,7 @@ console.log(deepEqual([1, 2], { 0: 1, 1: 2 }));                          // fals
     <li><b>Overhead</b> <code class="big-o o-ok">Slower than direct property access in hot loops</code></li>
 </ul>
 
-<p>A <strong><code>Proxy</code></strong> wraps a target object and intercepts fundamental language operations — property reads (<code>get</code>), writes (<code>set</code>), <code>in</code> checks (<code>has</code>), <code>delete</code>, and even function calls (<code>apply</code>) — via handler <strong>traps</strong>. Unlike getters/setters (§21), which must be defined one property name at a time, a <code>Proxy</code> intercepts <em>every</em> property, including keys that do not exist yet. Always forward default behaviour through <strong><code>Reflect</code></strong> (<code>Reflect.get</code>, <code>Reflect.set</code>), which mirrors every Proxy trap 1-to-1 and preserves the proper <code>receiver</code> (<code>this</code>) for inherited getters.</p>
+<p>A <strong><code>Proxy</code></strong> wraps a target object and intercepts fundamental language operations — property reads (<code>get</code>), writes (<code>set</code>), <code>in</code> checks (<code>has</code>), <code>delete</code>, and even function calls (<code>apply</code>) — via handler <strong>traps</strong>. Unlike getters/setters (<a href="#21-property-descriptors">topic 21</a>), which must be defined one property name at a time, a <code>Proxy</code> intercepts <em>every</em> property, including keys that do not exist yet. Always forward default behaviour through <strong><code>Reflect</code></strong> (<code>Reflect.get</code>, <code>Reflect.set</code>), which mirrors every Proxy trap 1-to-1 and preserves the proper <code>receiver</code> (<code>this</code>) for inherited getters.</p>
 
 <div class="cs-diagram" data-cs-diagram="proxy-set-trap"></div>
 
@@ -3385,6 +3546,13 @@ try {
 }
 </code></pre>
 
+<h4 id="25-proxy-and-reflect-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-proxy-and-reflect-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need to react to any property, even ones that do not exist yet?</strong> Use a <code>Proxy</code>. For one known name, a getter or setter is simpler.</li>
+<li><strong>Writing a trap?</strong> Forward the default work through <code>Reflect</code>, and return <code>Reflect.set(...)</code> from a <code>set</code> trap.</li>
+<li><strong>The target has <code>#</code> fields?</strong> Calls through a proxy can throw a <code>TypeError</code>. See <a href="#23-classes-and-private-fields">topic 23</a>.</li>
+<li><strong>Code in a hot loop?</strong> A proxy is slower than direct property access, so measure before you keep it there.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Always return <code>Reflect.set(obj, prop, val, receiver)</code> from a <code>set</code> trap</b> In strict mode, returning a falsy value (or forgetting <code>return</code>) throws a <code>TypeError</code> even if the write succeeded!</li>
     <li class="is-bad"><b>Anti-pattern — Wrapping objects with <code>#private</code> fields blindly in a <code>Proxy</code></b> Private field lookups check the exact receiver object identity (<code>this</code>), so calling a method through a Proxy throws <code>TypeError: Cannot read private member</code> unless the method is bound to the target.</li>
@@ -3525,6 +3693,13 @@ console.log([...a.union(b)], [...a.intersection(b)], [...a.difference(b)]);
 // [ 1, 2, 3, 4 ] [ 2, 3 ] [ 1 ]
 </code></pre>
 
+<h4 id="26-map-set-weak-collections-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-map-set-weak-collections-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Keys added and removed all the time, or keys that are objects?</strong> Use a <code>Map</code>.</li>
+<li><strong>Asking "have I seen this?" again and again?</strong> Use a <code>Set</code> and <code>has</code>, not <code>includes</code> on an array.</li>
+<li><strong>Extra data about an object you do not own, such as a DOM node?</strong> Use a <code>WeakMap</code>, so the entry can be freed with the object.</li>
+<li><strong>Need to list the entries or count them?</strong> A <code>WeakMap</code> cannot do that. Use a <code>Map</code> and delete entries yourself.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>Map</code> for dynamic dictionaries and <code>Set</code> for membership checks</b> <code>set.has(x)</code> is <code>O(1)</code> vs <code>array.includes(x)</code> at <code>O(n)</code>.</li>
     <li class="is-bad"><b>Anti-pattern — Trying to iterate a <code>WeakMap</code> or check its <code>.size</code></b> Because garbage collection timing is non-deterministic, <code>WeakMap</code> and <code>WeakSet</code> intentionally have no <code>.size</code>, <code>.keys()</code>, or iteration methods.</li>
@@ -3673,9 +3848,16 @@ const range = {
 console.log([...range]);                  // [ 1, 2, 3 ]
 </code></pre>
 
+<h4 id="27-symbols-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-symbols-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Adding a hidden tag to someone else's object?</strong> A symbol key will not clash with their keys.</li>
+<li><strong>Should your class work with <code>for...of</code> and spread?</strong> Add <code>[Symbol.iterator]</code>, as in <a href="#28-iterators-and-generators">topic 28</a>.</li>
+<li><strong>Must the data reach JSON?</strong> Do not use a symbol key. <code>JSON.stringify</code> skips it.</li>
+<li><strong>Need real privacy?</strong> Symbols are still visible through <code>Reflect.ownKeys</code>. Use <code>#</code> fields.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use well-known symbols to integrate custom classes with JS syntax</b> <code>[Symbol.iterator]</code> enables <code>for...of</code>; <code>[Symbol.toStringTag]</code> customizes <code>Object.prototype.toString.call(obj)</code>.</li>
-    <li class="is-bad"><b>Anti-pattern — Treating Symbols as security/privacy</b> <code>Object.getOwnPropertySymbols(obj)</code> and <code>Reflect.ownKeys(obj)</code> reveal all symbol keys. Use <code>#private</code> class fields (§23) for true privacy.</li>
+    <li class="is-bad"><b>Anti-pattern — Treating Symbols as security/privacy</b> <code>Object.getOwnPropertySymbols(obj)</code> and <code>Reflect.ownKeys(obj)</code> reveal all symbol keys. Use <code>#private</code> class fields (<a href="#23-classes-and-private-fields">topic 23</a>) for true privacy.</li>
 </ul>
 
 <div class="callout callout-interview"><b>Interview</b><p><code>Symbol(&quot;foo&quot;)</code> creates a brand-new unique symbol every time; <code>Symbol.for(&quot;foo&quot;)</code> looks up <code>&quot;foo&quot;</code> in the global symbol registry and returns the <em>same</em> symbol across modules and iframes/realms.</p></div>
@@ -3791,6 +3973,13 @@ console.log(gen.next().value, gen.next().value, gen.next().value);
 // 100 101 102
 </code></pre>
 
+<h4 id="28-iterators-and-generators-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-iterators-and-generators-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data too large or endless to put in an array?</strong> Yield the items one at a time from a <code>function*</code>.</li>
+<li><strong>Walking a tree?</strong> Write a generator and hand each subtree on with <code>yield*</code>.</li>
+<li><strong>The generator holds a resource?</strong> Clean up in <code>finally</code>. It also runs when a <code>for...of</code> loop stops early.</li>
+<li><strong>The second loop gives nothing?</strong> The generator is used up. Call the generator function again.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use generators for lazy pipelines, tree traversals, and paginated streams</b> You can represent infinite sequences or traverse a 10-million-node graph without materializing an array in memory.</li>
     <li class="is-bad"><b>Anti-pattern — Re-iterating an already exhausted generator</b> Once a generator returns <code>{ done: true }</code>, it is permanently finished; calling <code>for...of</code> on it a second time yields zero items. Call the generator function again to get a fresh iterator.</li>
@@ -3937,7 +4126,7 @@ for (const row of rows()) {
     <li><b>Typed views</b> <code class="big-o o-great">Uint8Array, Int32Array, Float64Array, DataView</code></li>
 </ul>
 
-<p>In §5 you saw <code>0.1 + 0.2 !== 0.3</code>. When comparing computed floats, check that the difference is tiny <strong>for the size of the numbers</strong>. <code>Math.abs(a - b) &lt; Number.EPSILON</code> works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. <strong>TypedArrays</strong> give you C-like contiguous memory: allocate raw bytes with <code>new ArrayBuffer(n)</code> and read/write them through fixed-width views like <code>Uint8Array</code> (unsigned 8-bit bytes, wrapping mod 256) or <code>Float32Array</code>, or use <code>DataView</code> when you need explicit endianness control.</p>
+<p>In <a href="#5-strings-and-numbers">topic 5</a> you saw <code>0.1 + 0.2 !== 0.3</code>. When comparing computed floats, check that the difference is tiny <strong>for the size of the numbers</strong>. <code>Math.abs(a - b) &lt; Number.EPSILON</code> works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. <strong>TypedArrays</strong> give you C-like contiguous memory: allocate raw bytes with <code>new ArrayBuffer(n)</code> and read/write them through fixed-width views like <code>Uint8Array</code> (unsigned 8-bit bytes, wrapping mod 256) or <code>Float32Array</code>, or use <code>DataView</code> when you need explicit endianness control.</p>
 
 <div class="cs-diagram" data-cs-diagram="arraybuffer-typed-views"></div>
 
@@ -3963,6 +4152,13 @@ bytes[1] = 256;    // wraps modulo 256 -&gt; 0
 console.log(bytes[0], bytes[1], bytes.byteLength);           // 255 0 4
 </code></pre>
 
+<h4 id="29-numbers-bigint-typedarrays-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-numbers-bigint-typedarrays-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Money or exact totals?</strong> Work in whole units. Small float errors add up.</li>
+<li><strong>Comparing computed floats?</strong> Allow a tiny difference that fits the size of the numbers. <code>Number.EPSILON</code> alone suits values near 1.</li>
+<li><strong>Raw bytes from a file or network?</strong> Use an <code>ArrayBuffer</code> with <code>Uint8Array</code>, and <code>DataView</code> when byte order matters.</li>
+<li><strong>Writing into a byte array?</strong> Decide what overflow should do: <code>Uint8Array</code> wraps, <code>Uint8ClampedArray</code> clamps.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>Uint8Array</code> + <code>TextEncoder</code>/<code>TextDecoder</code> for binary &amp; UTF-8 work</b> It works identically in browsers and Node.js (where Node&#x27;s <code>Buffer</code> is itself a subclass of <code>Uint8Array</code>).</li>
     <li class="is-bad"><b>Anti-pattern — Storing raw binary data as base64 strings in memory</b> Base64 inflates size by ~33% and forces extra encoding/decoding passes; keep binary in <code>Uint8Array</code> / <code>ArrayBuffer</code> until serialization.</li>
@@ -4070,6 +4266,13 @@ console.log([...&quot;a1 b22 c333&quot;.matchAll(/\d+/g)].map((x) =&gt; x[0]));
 // [ &#x27;1&#x27;, &#x27;22&#x27;, &#x27;333&#x27; ]
 </code></pre>
 
+<h4 id="30-regular-expressions-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-regular-expressions-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Pulling parts out of a line?</strong> Use named groups, and <code>matchAll</code> when there can be several matches.</li>
+<li><strong><code>test</code> answers <code>true</code>, then <code>false</code>?</strong> Remove the <code>g</code> flag. It makes the regex remember a position.</li>
+<li><strong>Matching too much?</strong> Change <code>.*</code> to the lazy <code>.*?</code>.</li>
+<li><strong>Input from strangers?</strong> Avoid nested quantifiers like <code>(a+)+</code>, and escape user text before you build a pattern from it.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Always use <code>matchAll()</code> or non-<code>g</code> regexes with <code>.test()</code></b> A regex literal with <code>/g</code> is stateful: calling <code>/a/g.test(&quot;a&quot;)</code> twice returns <code>true</code>, then <code>false</code>!</li>
     <li class="is-bad"><b>Anti-pattern — Nested quantifiers like <code>(a+)+$</code> on untrusted input</b> Evil inputs cause exponential backtracking (<strong>ReDoS</strong>), freezing the single JS thread for minutes.</li>
@@ -4188,6 +4391,13 @@ const json = JSON.stringify({ a: 1, secret: &quot;x&quot; }, (k, v) =&gt;
 console.log(json);                                    // {&quot;a&quot;:1}
 </code></pre>
 
+<h4 id="31-dates-json-intl-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-dates-json-intl-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Saving or sending a moment in time?</strong> Use UTC in ISO 8601 or epoch milliseconds. Format only for display.</li>
+<li><strong>Showing dates, numbers or money?</strong> Use <code>Intl</code> instead of building the text by hand.</li>
+<li><strong>A birthday or other calendar date?</strong> Do not treat it as midnight UTC, or some users see the day before.</li>
+<li><strong>Adding months with <code>Date</code>?</strong> Test the end of the month, and remember that months start at <code>0</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>Intl.NumberFormat</code> and <code>Intl.DateTimeFormat</code> instead of hand-rolled formatting</b> They handle locale separators, timezones (<code>timeZone: &quot;Asia/Kolkata&quot;</code>), and daylight saving rules accurately.</li>
     <li class="is-bad"><b>Anti-pattern — Parsing non-ISO date strings with <code>new Date(&quot;12/08/2026&quot;)</code></b> The specification leaves this format to each engine, and in practice it is read as month/day, which surprises readers who write day/month. Also, date-only ISO strings (<code>&quot;2026-12-08&quot;</code>) parse as UTC midnight while date-time without <code>Z</code> parses as local time!</li>
@@ -4312,7 +4522,7 @@ console.log(show(&quot;America/New_York&quot;), show(&quot;UTC&quot;));   // 12/
     <li><b>Starvation risk</b> <code class="big-o o-bad">Infinite microtask loop freezes rendering &amp; timers</code></li>
 </ul>
 
-<p>In §18 you saw that JavaScript has one Call Stack. The <strong>Event Loop</strong> is the coordinator that decides what runs next whenever that stack becomes empty. Its single most important rule: <strong>after every synchronous script or macrotask finishes, the engine drains the <em>entire</em> Microtask Queue (including any new microtasks queued while draining) before taking the next Macrotask or letting the browser paint a frame.</strong></p>
+<p>In <a href="#18-execution-contexts-and-call-stack">topic 18</a> you saw that JavaScript has one Call Stack. The <strong>Event Loop</strong> is the coordinator that decides what runs next whenever that stack becomes empty. Its single most important rule: <strong>after every synchronous script or macrotask finishes, the engine drains the <em>entire</em> Microtask Queue (including any new microtasks queued while draining) before taking the next Macrotask or letting the browser paint a frame.</strong></p>
 
 <div class="cs-diagram" data-cs-diagram="event-loop-turn-order"></div>
 
@@ -4334,6 +4544,13 @@ setTimeout(() =&gt; console.log(order.join(&quot;, &quot;)), 20);
 // 1-sync, 2-sync, 3-microtask, 4-macrotask
 </code></pre>
 
+<h4 id="32-event-loop-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-event-loop-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Predicting the output order?</strong> Run the synchronous lines first, then all microtasks, then one timer or other task.</li>
+<li><strong>Page frozen during a big loop?</strong> Cut it into slices with a task between them. Microtasks do not let the browser paint. Or use a worker: <a href="#37-web-workers">topic 37</a>.</li>
+<li><strong>Is <code>setTimeout(fn, 0)</code> late?</strong> The delay is only a minimum. It waits for the stack and all microtasks.</li>
+<li><strong>Animating something?</strong> Use <code>requestAnimationFrame</code>, which runs right before the paint.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Schedule visual animations with <code>requestAnimationFrame()</code></b> It runs right before the browser paints (~60–120 Hz), never wasting CPU while a tab is hidden.</li>
     <li class="is-bad"><b>Anti-pattern — Recursively queueing microtasks (<code>function spin() { Promise.resolve().then(spin); }</code>)</b> Because the microtask queue must empty completely before rendering or timers run, a recursive microtask loop locks up the tab completely.</li>
@@ -4459,6 +4676,13 @@ const readAsync = (id) =&gt;
 readAsync(7).then((res) =&gt; console.log(res));   // record-7
 </code></pre>
 
+<h4 id="33-callbacks-and-ioc-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-callbacks-and-ioc-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>An old API takes <code>(err, data)</code>?</strong> Wrap it once at the boundary with <code>util.promisify</code> or <code>new Promise</code>, then use <code>await</code>.</li>
+<li><strong>Writing a function that takes a callback?</strong> Call it always later or always at once, never a mix of both.</li>
+<li><strong>Handing your next step to a library?</strong> Check what happens if it calls you twice or never. A promise settles only once (<a href="#34-promises-in-depth">topic 34</a>).</li>
+<li><strong>In an error-first callback,</strong> handle <code>err</code> first and return, so the success code does not run.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Promisify legacy callback APIs at the boundary</b> In Node.js, use <code>node:fs/promises</code> or <code>util.promisify(fn)</code> so the rest of your codebase stays pure <code>async</code>/<code>await</code>.</li>
     <li class="is-bad"><b>Anti-pattern — Mixing synchronous and asynchronous returns in a callback API</b> If a cache hit invokes <code>cb(null, cached)</code> synchronously while a cache miss invokes it asynchronously, callers cannot reason about execution order. Use <code>queueMicrotask()</code> (or return a Promise) so it is <em>always</em> async.</li>
@@ -4530,7 +4754,7 @@ await divideAsync(1, 0).catch((err) =&gt; console.log(err.message));  // divide 
     <li><b>Danger</b> <code class="big-o o-bad">Unhandled rejections crash modern Node.js</code></li>
 </ul>
 
-<p>In §12 you learned basic Promise usage. Internally, a Promise is an immutable state machine (<code>pending</code> → <code>fulfilled</code> or <code>rejected</code>). Every <code>.then(onFulfilled, onRejected)</code> allocates and returns a <strong>brand-new Promise</strong> whose settlement depends on what your handler returns (or throws). Returning a value fulfills the next Promise; throwing an error rejects it; returning another Promise links the two together. ES2024 also added <strong><code>Promise.withResolvers()</code></strong>, which cleanly gives you <code>{ promise, resolve, reject }</code> when you need to settle a Promise from outside its constructor (e.g., bridging an event stream).</p>
+<p>In <a href="#12-promises-and-async-basics">topic 12</a> you learned basic Promise usage. Internally, a Promise is an immutable state machine (<code>pending</code> → <code>fulfilled</code> or <code>rejected</code>). Every <code>.then(onFulfilled, onRejected)</code> allocates and returns a <strong>brand-new Promise</strong> whose settlement depends on what your handler returns (or throws). Returning a value fulfills the next Promise; throwing an error rejects it; returning another Promise links the two together. ES2024 also added <strong><code>Promise.withResolvers()</code></strong>, which cleanly gives you <code>{ promise, resolve, reject }</code> when you need to settle a Promise from outside its constructor (e.g., bridging an event stream).</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -4557,6 +4781,13 @@ Promise.resolve(1)
 
 <div class="viz" data-viz="promise-chain-flow"></div>
 
+<h4 id="34-promises-in-depth-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-promises-in-depth-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Inside <code>.then</code>,</strong> return the next promise. If you forget, the chain does not wait for it.</li>
+<li><strong>About to wrap a promise in <code>new Promise</code>?</strong> Just return it. Use the constructor for callback APIs.</li>
+<li><strong>Need to resolve from outside, for example on an event?</strong> Use <code>Promise.withResolvers()</code>.</li>
+<li><strong>Where is the <code>catch</code>?</strong> Every chain needs one at its end. In Node.js an unhandled rejection stops the process.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Always return or <code>await</code> Promises, and attach a <code>.catch()</code> at chain boundaries</b> In Node.js, an unhandled rejection terminates the process by default.</li>
     <li class="is-bad"><b>Anti-pattern — The Promise constructor anti-pattern</b> Wrapping an already Promise-returning function inside <code>new Promise((res, rej) =&gt; fetch(u).then(res).catch(rej))</code> is redundant and hides synchronous errors; just <code>return fetch(u)</code>.</li>
@@ -4687,6 +4918,13 @@ buggyCatch().catch((e) =&gt; console.log(&quot;buggy:&quot;, e.message)); // bug
 
 <div class="cs-diagram" data-cs-diagram="return-await-inside-try"></div>
 
+<h4 id="35-async-await-internals-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-async-await-internals-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Using <code>await</code> in <code>forEach</code>?</strong> Change it. Use <code>for...of</code> for one after another, or <code>map</code> with <code>Promise.all</code> for all together.</li>
+<li><strong><code>return</code> of a promise inside <code>try</code>?</strong> Write <code>return await</code>, or the <code>catch</code> never sees the rejection.</li>
+<li><strong>Predicting output?</strong> An <code>async</code> function runs at once until its first <code>await</code>. The rest runs as a microtask.</li>
+<li><strong>Starting requests you await later?</strong> Attach handlers right away, for example with <code>Promise.all</code>, so none is left unhandled.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Always use <code>return await</code> inside <code>try/catch</code>, and use <code>for...of</code> (not <code>.forEach</code>) for sequential <code>await</code></b> <code>arr.forEach(async (x) =&gt; await save(x))</code> fires all callbacks without awaiting any of them!</li>
     <li class="is-bad"><b>Anti-pattern — Sequential <code>await</code> inside a loop for independent network calls</b> If you need to fetch 10 independent URLs, use <code>Promise.all(urls.map(fetch))</code> (or a concurrency-limited pool) instead of awaiting them one by one.</li>
@@ -4831,6 +5069,13 @@ async function* chunks() {
 })();
 </code></pre>
 
+<h4 id="36-concurrency-and-cancellation-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-concurrency-and-cancellation-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Must all succeed?</strong> Use <code>Promise.all</code>. <strong>Want every result, failed ones too?</strong> Use <code>Promise.allSettled</code>.</li>
+<li><strong>Hundreds of jobs?</strong> Run a small pool of workers with a limit instead of starting everything at once.</li>
+<li><strong>A request can hang or the user can cancel?</strong> Pass an <code>AbortSignal</code>. Combine a timeout with a Cancel button.</li>
+<li><strong>An old reply overwrites a newer one?</strong> Abort the earlier request before you start the next. See <a href="#15-fetch-and-json">topic 15</a>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Pass <code>signal: AbortSignal.timeout(5000)</code> to every production <code>fetch()</code></b> Hanging requests without timeouts leak sockets and stall users forever.</li>
     <li class="is-bad"><b>Anti-pattern — Firing <code>Promise.all</code> on 5,000 URLs at once</b> Unbounded concurrency overwhelms remote APIs and exhausts local file descriptors. Use a worker-pool helper that caps concurrency (e.g., 5–10 in-flight requests).</li>
@@ -4993,6 +5238,13 @@ self.onmessage = (event) =&gt; {
 
 <div class="cs-diagram" data-cs-diagram="worker-clone-vs-transfer"></div>
 
+<h4 id="37-web-workers-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-web-workers-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Heavy work that freezes the page?</strong> Move it into a worker. Waiting on the network does not need one.</li>
+<li><strong>A worker needs the DOM?</strong> It has none. Send it data and let the main thread update the page.</li>
+<li><strong>Sending large buffers?</strong> Put the <code>ArrayBuffer</code> in the transfer list, so it moves instead of being copied.</li>
+<li><strong>Many small tasks?</strong> Keep workers alive and tag each message with an id. Start-up and copying can cost more than the work.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Transfer <code>ArrayBuffer</code>s when sending megabytes between threads</b> Structured cloning 32 MB takes tens of milliseconds and doubles RAM; transferring takes microseconds.</li>
     <li class="is-bad"><b>Anti-pattern — Spawning a brand-new Worker per tiny 1 ms task</b> Worker startup costs ~5–30 ms and several megabytes of memory; reuse a small long-lived worker pool (<code>navigator.hardwareConcurrency</code>).</li>
@@ -5115,7 +5367,7 @@ port1.close();
     <li><b>Bundler win</b> <code class="big-o o-great">Tree-shaking requires static ESM</code></li>
 </ul>
 
-<p>In §13 you learned everyday <code>import</code>/<code>export</code> syntax. Under the hood, <strong>ES Modules (ESM)</strong> and Node&#x27;s legacy <strong>CommonJS (CJS)</strong> work in fundamentally different ways:</p>
+<p>In <a href="#13-modules-basics">topic 13</a> you learned everyday <code>import</code>/<code>export</code> syntax. Under the hood, <strong>ES Modules (ESM)</strong> and Node&#x27;s legacy <strong>CommonJS (CJS)</strong> work in fundamentally different ways:</p>
 
 <ol class="theory-ordered-list">
     <li><strong>Loading:</strong> ESM parses the entire module graph <em>before</em> executing any line of code (Construction → Instantiation → Evaluation), enabling static tree-shaking and top-level <code>await</code>. CommonJS runs <code>require()</code> dynamically at runtime on the exact line it appears.</li>
@@ -5136,6 +5388,13 @@ async function exportPdf(data) {
 // pdf-renderer.js is never downloaded or parsed until exportPdf() is called
 </code></pre>
 
+<h4 id="38-modules-in-depth-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-modules-in-depth-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>New package or app?</strong> Write it as ES modules with <code>"type": "module"</code>.</li>
+<li><strong>A big part that is rarely used?</strong> Load it with <code>await import(...)</code> when you need it.</li>
+<li><strong>Unused code stays in the bundle?</strong> Check that the module is ESM and has no side effects when loaded.</li>
+<li><strong><code>ReferenceError</code> on an imported <code>const</code>?</strong> Look for a circular import and move the shared code into a third module.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Author new Node.js and browser packages in ESM (<code>&quot;type&quot;: &quot;module&quot;</code>)</b> Every modern runtime (browsers, Node.js, Deno, Bun) supports ESM natively.</li>
     <li class="is-bad"><b>Anti-pattern — Circular module dependencies with top-level side effects</b> While ESM handles circular references via live bindings, reading an imported <code>const</code> before the other module finishes evaluating throws a TDZ <code>ReferenceError</code>. Extract shared code into a third leaf module.</li>
@@ -5274,7 +5533,14 @@ const ref = new WeakRef(big);
 console.log(ref.deref()?.size);   // 1000000
 big = null;                       // from now on, deref() may return undefined
 </code></pre>
-                        </div>
+                        <h4 id="39-memory-and-gc-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-memory-and-gc-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Memory keeps growing?</strong> Repeat the action, compare heap snapshots and read what still holds the objects.</li>
+<li><strong>Adding a listener or an interval?</strong> Decide now where you remove it.</li>
+<li><strong>Building a cache?</strong> Give it a size limit, or key it by object in a <code>WeakMap</code> (<a href="#26-map-set-weak-collections">topic 26</a>).</li>
+<li><strong>First places to look:</strong> listeners, timers, caches without a limit and DOM nodes removed from the page but still referenced.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="39-memory-and-gc-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-memory-and-gc-questions">
@@ -5302,7 +5568,7 @@ big = null;                       // from now on, deref() may return undefined
 <b>Q2</b>
 <p class="worked-q">This cache leaks. Fix it in two different ways.</p>
 <h4 id="39-memory-and-gc-q2-weakmap-or-size-limit" class="theory-subheading">1. WeakMap or Size Limit <span class="sol-complexity">Old entries released</span><a class="headerlink" href="#39-memory-and-gc-q2-weakmap-or-size-limit" title="Permanent link">#</a></h4>
-<p><code>const cache = new Map()</code> with user objects as keys keeps every user forever. If entries belong to an object, use a <code>WeakMap</code>: the entry goes away with its object. If keys are strings, set a maximum size and drop the oldest entry, as in §26.</p>
+<p><code>const cache = new Map()</code> with user objects as keys keeps every user forever. If entries belong to an object, use a <code>WeakMap</code>: the entry goes away with its object. If keys are strings, set a maximum size and drop the oldest entry, as in <a href="#26-map-set-weak-collections">topic 26</a>.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="javascript"><pre><code data-lang="javascript">
 const permissions = new WeakMap();
@@ -5354,7 +5620,7 @@ console.log([...recent.keys()]);                              // [ &#x27;b&#x27;
     <li><b>Streaming <code>fetch</code></b> <code class="big-o o-great">Read res.body.getReader() chunk by chunk</code></li>
 </ul>
 
-<p>In §14–15 you learned everyday DOM and <code>fetch</code>. At scale, two browser pitfalls dominate performance: <strong>layout thrashing</strong> (reading geometric properties like <code>el.offsetHeight</code> right after mutating styles inside a loop, forcing the browser to synchronously recalculate layout on every iteration) and <strong>scroll-event spam</strong>. Replace scroll listeners with <strong><code>IntersectionObserver</code></strong> (for lazy-loading images and infinite scroll), pass <code>{ passive: true }</code> on <code>wheel</code>/<code>touchstart</code> listeners so the browser can scroll smoothly without waiting for JS, and pass <code>signal: AbortSignal.timeout(8000)</code> to <code>fetch()</code> calls.</p>
+<p>In topics <a href="#14-dom-and-events-basics">14</a>–<a href="#15-fetch-and-json">15</a> you learned everyday DOM and <code>fetch</code>. At scale, two browser pitfalls dominate performance: <strong>layout thrashing</strong> (reading geometric properties like <code>el.offsetHeight</code> right after mutating styles inside a loop, forcing the browser to synchronously recalculate layout on every iteration) and <strong>scroll-event spam</strong>. Replace scroll listeners with <strong><code>IntersectionObserver</code></strong> (for lazy-loading images and infinite scroll), pass <code>{ passive: true }</code> on <code>wheel</code>/<code>touchstart</code> listeners so the browser can scroll smoothly without waiting for JS, and pass <code>signal: AbortSignal.timeout(8000)</code> to <code>fetch()</code> calls.</p>
 
 <div class="viz" data-viz="layout-thrashing"></div>
 
@@ -5389,6 +5655,13 @@ async function streamText(url) {
 }
 </code></pre>
 
+<h4 id="40-dom-and-fetch-in-depth-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#40-dom-and-fetch-in-depth-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A DOM loop is slow?</strong> Do all the reads first, then all the writes.</li>
+<li><strong>Need to know when an element comes into view?</strong> Use <code>IntersectionObserver</code>, not a <code>scroll</code> listener.</li>
+<li><strong>A <code>wheel</code> or <code>touchstart</code> listener that never calls <code>preventDefault</code>?</strong> Mark it <code>{ passive: true }</code>.</li>
+<li><strong>The browser blocks a response from another origin?</strong> That is CORS. The fix is on the server, including the <code>OPTIONS</code> preflight.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Batch all DOM reads first, then all DOM writes</b> Or schedule writes inside <code>requestAnimationFrame</code>.</li>
     <li class="is-bad"><b>Anti-pattern — Polling <code>window.addEventListener(&quot;scroll&quot;, ...)</code> to check element visibility</b> Use <code>IntersectionObserver</code> — the browser runs visibility checks off the main thread.</li>
@@ -5519,6 +5792,13 @@ bus.emit(&quot;order&quot;, &quot;ORD-42&quot;);
 // received: ORD-42
 </code></pre>
 
+<h4 id="41-nodejs-essentials-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-nodejs-essentials-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>File larger than memory?</strong> Stream it and join the steps with <code>pipeline()</code>.</li>
+<li><strong>Inside a request handler,</strong> never call <code>*Sync</code> functions. They stall every other user.</li>
+<li><strong>Settings and secrets:</strong> read them from environment variables at start-up, never from the code.</li>
+<li><strong>Deploying a server?</strong> Handle <code>SIGTERM</code>: finish open requests, then exit, with a timeout as a backstop.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Use <code>stream/promises</code> <code>pipeline()</code> instead of <code>.pipe()</code></b> <code>pipeline()</code> propagates errors cleanly and destroys all streams automatically on failure, avoiding file-descriptor leaks.</li>
     <li class="is-bad"><b>Anti-pattern — Blocking the Node event loop with <code>fs.readFileSync</code> or <code>JSON.parse</code> on huge payloads</b> One 200 ms synchronous call stalls <em>every</em> concurrent user connected to that Node process.</li>
@@ -5689,6 +5969,13 @@ node --test
 node --inspect-brk app.js
 </code></pre>
 
+<h4 id="42-tooling-testing-debugging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#42-tooling-testing-debugging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>No tests yet?</strong> Start where a bug costs the most. When you find a bug, write its test before the fix.</li>
+<li><strong>Testing timers or network calls?</strong> Use fake timers and a mocked <code>fetch</code>, so tests are fast and repeatable.</li>
+<li><strong>A bug you cannot explain?</strong> Set a breakpoint with <code>debugger</code> or <code>node --inspect</code> instead of adding more logs.</li>
+<li><strong>Installing in CI?</strong> Commit the lockfile and use <code>npm ci</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Mock network calls and timers in unit tests</b> Never let unit tests hit live APIs or sleep for real seconds; mock <code>fetch</code> and use fake timers so your suite runs in milliseconds.</li>
     <li class="is-bad"><b>Anti-pattern — Debugging exclusively with <code>console.log</code> for async or memory bugs</b> Conditional breakpoints, async stack traces, and Heap Snapshots in DevTools (<code>node --inspect</code> or Chrome) find race conditions and leaks 10× faster.</li>
@@ -5849,6 +6136,13 @@ log(&quot;c&quot;);
 // debounced: c
 </code></pre>
 
+<h4 id="43-performance-patterns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#43-performance-patterns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Something feels slow?</strong> Profile first, then change only the hot part.</li>
+<li><strong>Waiting for the user to stop typing?</strong> Debounce. <strong>Steady updates while scrolling?</strong> Throttle. Order of work: <a href="#32-event-loop">topic 32</a>.</li>
+<li><strong>Searching one list inside a loop over another?</strong> Build a <code>Map</code> by id once, then look up.</li>
+<li><strong>A <code>reduce</code> that spreads the accumulator?</strong> It copies on every step. Change the accumulator you created instead.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Best practice — Profile first, optimize the hot 5%</b> Use Chrome Performance tab or <code>node --cpu-prof</code> to find the actual bottleneck instead of micro-optimizing cold code.</li>
     <li class="is-bad"><b>Anti-pattern — Using <code>delete obj.key</code> on hot objects</b> <code>delete</code> can push an object into slow dictionary mode. In hot code, set <code>obj.key = undefined</code> or build a new object with rest destructuring. For a table whose keys come and go, use a <code>Map</code>.</li>
@@ -5886,7 +6180,7 @@ const log = throttle((x) =&gt; console.log(&quot;throttled:&quot;, x), 20);
 <ol class="theory-ordered-list">
     <li><strong>Network first.</strong> One request saved beats any change to a loop. Send less JavaScript, and compress and cache it.</li>
     <li><strong>Then the algorithm.</strong> A <code>find</code> inside a <code>map</code> is <code>O(n²)</code>. Build a <code>Map</code> first.</li>
-    <li><strong>Then the DOM.</strong> Avoid layout thrashing (§40), and render only the rows that are visible.</li>
+    <li><strong>Then the DOM.</strong> Avoid layout thrashing (<a href="#40-dom-and-fetch-in-depth">topic 40</a>), and render only the rows that are visible.</li>
     <li><strong>Engine details last.</strong> Object shapes matter only in code that runs millions of times.</li>
 </ol>
                         </div>
@@ -6005,7 +6299,7 @@ console.log(Object.fromEntries(items.map((x) =&gt; [x.id, x.n])));   // { a: 1, 
     <li><strong>Deep-cloning nested state (including <code>Date</code>, <code>Map</code>, <code>Set</code>, cycles)?</strong> Reach for <code>structuredClone(obj)</code>.</li>
     <li><strong>Intercepting reads/writes across unknown or dynamic property names?</strong> Reach for <code>Proxy</code> + <code>Reflect</code>.</li>
     <li><strong>Generating a lazy or infinite sequence without allocating an array?</strong> Reach for a generator (<code>function*</code> + <code>yield</code>).</li>
-    <li><strong>Running independent async requests together?</strong> Reach for <code>Promise.all()</code> (or <code>Promise.allSettled()</code> if partial failures are OK). For hundreds of them, use a concurrency limit (§36).</li>
+    <li><strong>Running independent async requests together?</strong> Reach for <code>Promise.all()</code> (or <code>Promise.allSettled()</code> if partial failures are OK). For hundreds of them, use a concurrency limit (<a href="#36-concurrency-and-cancellation">topic 36</a>).</li>
     <li><strong>Cancelling stale <code>fetch()</code> requests, timeouts, or groups of event listeners?</strong> Reach for <code>AbortController</code> / <code>AbortSignal.timeout(ms)</code>.</li>
     <li><strong>Handling clicks on a dynamic list of 1,000 items?</strong> Reach for <strong>event delegation</strong> (one listener on the parent + <code>e.target.closest(...)</code>).</li>
     <li><strong>Heavy CPU computation freezing a browser UI or Node.js server?</strong> Reach for a <strong>Web Worker</strong> (browser) or <code>node:worker_threads</code> (Node) with Transferable <code>ArrayBuffer</code>s.</li>
@@ -6039,24 +6333,24 @@ console.log(Object.fromEntries(items.map((x) =&gt; [x.id, x.n])));   // { a: 1, 
 
 <ol class="theory-ordered-list">
     <li><strong><code>Cannot read properties of undefined (reading &#x27;x&#x27;)</code></strong> — the thing <strong>before</strong> <code>.x</code> is missing. Often data has not loaded yet.</li>
-    <li><strong><code>x is not a function</code></strong> — the name exists but holds something else. Common causes: a default import used as a named one, or a missing semicolon (§17).</li>
+    <li><strong><code>x is not a function</code></strong> — the name exists but holds something else. Common causes: a default import used as a named one, or a missing semicolon (<a href="#17-syntax-and-asi">topic 17</a>).</li>
     <li><strong><code>x is not iterable</code></strong> — you used spread, <code>for...of</code> or destructuring on <code>undefined</code> or a plain object.</li>
     <li><strong><code>Assignment to constant variable</code></strong> — use <code>let</code>, or change the content instead of the variable.</li>
     <li><strong><code>Unexpected token &#x27;&lt;&#x27;, &quot;&lt;!DOCTYPE &quot;... is not valid JSON</code></strong> — the server sent an HTML page, usually an error page. Check <code>res.ok</code> and the URL.</li>
     <li><strong><code>Converting circular structure to JSON</code></strong> — the object contains itself. Pick the fields you need.</li>
-    <li><strong><code>blocked by CORS policy</code></strong> — the <strong>server</strong> must allow your origin. You cannot fix it in the browser code (§40).</li>
-    <li><strong><code>Maximum call stack size exceeded</code></strong> — recursion without an end, or two setters calling each other (§18).</li>
+    <li><strong><code>blocked by CORS policy</code></strong> — the <strong>server</strong> must allow your origin. You cannot fix it in the browser code (<a href="#40-dom-and-fetch-in-depth">topic 40</a>).</li>
+    <li><strong><code>Maximum call stack size exceeded</code></strong> — recursion without an end, or two setters calling each other (<a href="#18-execution-contexts-and-call-stack">topic 18</a>).</li>
 </ol>
 
 <h4 id="common-myths" class="theory-subheading">Common myths<a class="headerlink" href="#common-myths" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
-    <li><strong>&quot;<code>const</code> makes a value unchangeable.&quot;</strong> It only stops you from assigning the variable again (§3).</li>
-    <li><strong>&quot;<code>async</code> makes code run in another thread.&quot;</strong> It only lets other code run while you wait (§35).</li>
-    <li><strong>&quot;<code>setTimeout(fn, 0)</code> runs at once.&quot;</strong> It runs after the current code and all microtasks (§32).</li>
-    <li><strong>&quot;Arrow functions are just shorter functions.&quot;</strong> They have no own <code>this</code>, no <code>arguments</code>, and no <code>new</code> (§9).</li>
+    <li><strong>&quot;<code>const</code> makes a value unchangeable.&quot;</strong> It only stops you from assigning the variable again (<a href="#3-variables-and-scope">topic 3</a>).</li>
+    <li><strong>&quot;<code>async</code> makes code run in another thread.&quot;</strong> It only lets other code run while you wait (<a href="#35-async-await-internals">topic 35</a>).</li>
+    <li><strong>&quot;<code>setTimeout(fn, 0)</code> runs at once.&quot;</strong> It runs after the current code and all microtasks (<a href="#32-event-loop">topic 32</a>).</li>
+    <li><strong>&quot;Arrow functions are just shorter functions.&quot;</strong> They have no own <code>this</code>, no <code>arguments</code>, and no <code>new</code> (<a href="#9-functions-and-arrows">topic 9</a>).</li>
     <li><strong>&quot;<code>for</code> loops are always faster, so avoid <code>map</code>.&quot;</strong> The difference rarely matters. Choose the clearer one and measure hot code.</li>
-    <li><strong>&quot;Classes are a new object system.&quot;</strong> They are built on prototypes (§23).</li>
+    <li><strong>&quot;Classes are a new object system.&quot;</strong> They are built on prototypes (<a href="#23-classes-and-private-fields">topic 23</a>).</li>
 </ol>
                         </div>
                     </div>

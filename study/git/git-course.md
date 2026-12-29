@@ -155,6 +155,13 @@ UU config.txt    both U               → merge conflict (§9)
 
 > **Diagram:** `status-letters` — The two status letters are two comparisons. HEAD → index gives the left letter, index → working tree gives the right letter. `MM` means that both comparisons found a difference.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Not sure what a command will change?** Ask which tree it copies from and which it copies to: working tree, index or `HEAD`.
+2. **A messy folder and two ideas in it?** Stage only what belongs in the first commit, check `git diff --staged`, then commit.
+3. **Before `git restore <file>`:** it copies from the index, not from `HEAD`, and discards your unstaged edits.
+4. **Staged too much?** `git restore --staged <file>` takes it out of the index and leaves the file on disk alone. All the undo commands are in [topic 7](#7-undoing-safely).
+
 - **Strength — the index enables clean, atomic commits** Because staging is separate from committing, you can have five unrelated edits on disk and ship them as five focused commits that reviewers can read and `git revert` or `git bisect` can isolate cleanly.
 - **Weakness — the working tree has no safety net** Git only protects objects written to `.git/objects`. An uncommitted, unstaged edit exists in one place only, so `git restore <file>` destroys it permanently with no reflog entry.
 
@@ -274,8 +281,15 @@ git cat-file -p HEAD
 # init: add app and readme
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Worried that many commits copy every file?** Unchanged files share one blob, because an object's ID comes from its contents. The exact format is in [topic 17](#17-blobs-and-content-addressing).
+2. **Changed only an old commit message?** Expect a new hash for that commit and for every commit after it.
+3. **Need to see what a commit changed?** Git does not store that diff. It compares two snapshots when you ask.
+4. **Two hashes differ for the "same" work?** Check the parent, the timestamps and the message. All of them go into the hash.
+
 - **Strength — instant checkouts and tamper-evident history** Switching to any commit is just unpacking its tree; Git never has to replay a chain of 10,000 deltas. And because every commit hashes its parent's hash, nobody can silently alter past history without changing the tip hash.
-- **Weakness — large binary files balloon the repo** Changing one byte in a 200 MB uncompressed binary creates a brand-new 200 MB blob. (In §38 you will see how Git LFS and partial clones solve this.)
+- **Weakness — large binary files balloon the repo** Changing one byte in a 200 MB uncompressed binary creates a brand-new 200 MB blob. (In [topic 38](#38-submodules-subtrees-and-monorepos) you will see how Git LFS and partial clones solve this.)
 
 > **Warning**
 >
@@ -289,7 +303,7 @@ If Git stores a full snapshot on every commit instead of diffs, why doesn't a re
 
 #### 1. Content-Addressed Deduplication **Same content, one blob**
 
-Two reasons. First, deduplication via content-addressing: if 999 files are untouched in a new commit, the new tree points to the exact same 999 existing blob hashes — zero extra bytes are stored for them. Second, during garbage collection (`git gc`, covered in §39), Git compresses similar blobs into packfiles using delta compression on disk while keeping the logical model pure snapshots.
+Two reasons. First, deduplication via content-addressing: if 999 files are untouched in a new commit, the new tree points to the exact same 999 existing blob hashes — zero extra bytes are stored for them. Second, during garbage collection (`git gc`, covered in [topic 39](#39-packfiles-gc-and-maintenance)), Git compresses similar blobs into packfiles using delta compression on disk while keeping the logical model pure snapshots.
 
 ```bash
 cp app.py app_copy.py
@@ -350,7 +364,7 @@ git rev-parse HEAD~1:cart.js HEAD:basket.js
 - **Create branch** `O(1)` <!-- great -->
 - **HEAD** `pointer to current branch` <!-- good -->
 
-A branch in Git is not a copy of your project folder and not a container of commits. It is a tiny 41-byte file inside `.git/refs/heads/` containing a single 40-character commit hash plus a newline. (That is the classic layout with SHA-1. A SHA-256 repository stores 64 characters, and the newer `reftable` format keeps all refs in one binary store, §20. The idea is the same: a name and one commit id.) **HEAD** is another tiny file, `.git/HEAD`, that normally holds a symbolic reference like `ref: refs/heads/main` — meaning "whichever commit `main` points to". When you make a new commit, Git simply writes the new commit's hash into the branch file that `HEAD` names.
+A branch in Git is not a copy of your project folder and not a container of commits. It is a tiny 41-byte file inside `.git/refs/heads/` containing a single 40-character commit hash plus a newline. (That is the classic layout with SHA-1. A SHA-256 repository stores 64 characters, and the newer `reftable` format keeps all refs in one binary store, [topic 20](#20-refs-packed-refs-and-detached-head). The idea is the same: a name and one commit id.) **HEAD** is another tiny file, `.git/HEAD`, that normally holds a symbolic reference like `ref: refs/heads/main` — meaning "whichever commit `main` points to". When you make a new commit, Git simply writes the new commit's hash into the branch file that `HEAD` names.
 
 > **Analogy** 🔖
 >
@@ -362,7 +376,7 @@ A branch in Git is not a copy of your project folder and not a container of comm
 
 > **Interactive animation:** `branch-pointers` — rendered by the page script in the HTML version.
 
-When `HEAD` points directly to a commit hash instead of a branch name (for example after `git checkout 9aa7c2f` or checking out a tag), you are in **detached HEAD** state. You can inspect, run tests, and even commit, but if you switch back to `main` without creating a branch first, those new commits have no branch pointing to them. (In §20 you will see refs, `packed-refs`, and detached HEAD internals in full.)
+When `HEAD` points directly to a commit hash instead of a branch name (for example after `git checkout 9aa7c2f` or checking out a tag), you are in **detached HEAD** state. You can inspect, run tests, and even commit, but if you switch back to `main` without creating a branch first, those new commits have no branch pointing to them. (In [topic 20](#20-refs-packed-refs-and-detached-head) you will see refs, `packed-refs`, and detached HEAD internals in full.)
 
 > **Diagram:** `head-attached-vs-detached` — HEAD names a branch or, when detached, a commit. Attached: HEAD → `main` → commit `c`; a new commit `d` moves `main`, so `d` has a name. Detached: HEAD → commit `c` directly; a new commit `d` moves no branch, so `d` has no name after you switch away.
 
@@ -395,6 +409,13 @@ git rev-parse --short main feat/login
 4. `git branch --sort=-committerdate` lists the branches you used last at the top.
 5. `git branch --contains <hash>` answers "which branches already have this commit?".
 6. `git branch -f feat/x <commit>` moves a branch that is not checked out to another commit.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Starting a new piece of work?** Make a branch. It is only a small pointer file, so it costs almost nothing.
+2. **In detached `HEAD` with new commits?** Create a branch there before you switch away. Ref details are in [topic 20](#20-refs-packed-refs-and-detached-head).
+3. **Committed on the wrong branch and not pushed?** Think in pointers: put a branch on the commits first, then move the other one back.
+4. **Before you delete a branch:** the pointer goes, not the commits. Check that another branch can still reach the work you want.
 
 - **Strength — instant, zero-cost branching** Creating, switching, and deleting branches takes milliseconds and costs 41 bytes, encouraging small feature branches for every task.
 - **Weakness — deleting a branch looks scarier than it is, yet detached commits are easy to misplace** If you commit on a detached `HEAD` and switch away, Git warns you with the commit hash, and you must attach a branch (e.g., `git switch -c rescue <hash>`) before garbage collection eventually prunes it.
@@ -453,7 +474,7 @@ A colleague says "never delete a branch, you lose the commits". Is that right?
 
 #### 1. Delete Only the Pointer **No commit removed**
 
-Deleting a branch removes one pointer and no commit. If the branch was merged with a normal merge or a fast-forward, all its commits are reachable from `main`, so nothing changes. If it was not merged, the commits become unreachable. You can still find them in the reflog for at least 30 days (§14), and `git branch -d` warns you before that happens. After a **squash** merge the content is on `main`, but in a new commit, so `-d` warns although your work is safe.
+Deleting a branch removes one pointer and no commit. If the branch was merged with a normal merge or a fast-forward, all its commits are reachable from `main`, so nothing changes. If it was not merged, the commits become unreachable. You can still find them in the reflog for at least 30 days ([topic 14](#14-reflog-and-rescue)), and `git branch -d` warns you before that happens. After a **squash** merge the content is on `main`, but in a new commit, so `-d` warns although your work is safe.
 
 ```bash
 git branch -d feat/health
@@ -571,12 +592,19 @@ git config list --show-scope --show-origin | grep user.email
 
 1. **`.gitignore` in the repository** — things every developer produces: `node_modules/`, `dist/`, `coverage/`, `.env`.
 2. **`~/.config/git/ignore`** — things *your* computer produces: `.DS_Store`, `.idea/`, `*.swp`. Do not fill the project's file with them.
-3. **`.git/info/exclude`** — one repository, only for you (§16).
-4. A pattern with a slash at the end (`dist/`) matches a folder. After that, Git does not look inside, so `!dist/README.md` has no effect. Write `dist/*` when you need an exception (§21).
+3. **`.git/info/exclude`** — one repository, only for you ([topic 16](#16-repository-on-disk)).
+4. A pattern with a slash at the end (`dist/`) matches a folder. After that, Git does not look inside, so `!dist/README.md` has no effect. Write `dist/*` when you need an exception ([topic 21](#21-pathspecs-and-ignore-precedence)).
 
 > **Diagram:** `ignore-file-choice` — Three ignore files, chosen by who produces the file. Already tracked? yes → `git rm --cached .env` (ignore files skip tracked files). No → every developer → `.gitignore`; only my computer → `~/.config/git/ignore`; only me, this repo → `.git/info/exclude`.
 
 > **Interactive animation:** `untrack-ignored-file` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A setting is not what you expect?** Run `git config --show-origin` to see which file set it. The more specific scope wins.
+2. **Ignored file still shows as modified?** It is already tracked. Run `git rm --cached <file>`, which keeps your local copy.
+3. **Not sure why a path is ignored?** Ask `git check-ignore -v` for the rule that matches.
+4. **Work and private email on one laptop?** Set it per folder with `includeIf` before you commit. A shared commit keeps the wrong email unless history is rewritten.
 
 - **Strength — `git check-ignore -v` removes all guesswork** Instead of staring at three nested `.gitignore` files wondering why a file refuses to show up in `git status`, `check-ignore -v <path>` prints the exact file and line number that matched.
 - **Weakness — `.gitignore` never ignores already-tracked files** If someone accidentally committed `.env` earlier, adding `.env` to `.gitignore` does nothing until you remove it from the index.
@@ -736,6 +764,13 @@ Many teams use the form `type(scope): summary`. It is a team rule, not a Git fea
 
 If the team squash-merges, only the title of the pull request must follow the rule, because that title becomes the commit on `main`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Two unrelated edits in one file?** Run `git add -p` and take one hunk at a time, instead of `git add .`.
+2. **Changed lines touch each other and `s` cannot split them?** Press `e` and edit the hunk. The file on disk stays as it is.
+3. **Before every commit:** read `git diff --staged` and look for debug prints and stray formatting.
+4. **Writing the message?** Give a short subject that says what changed, a blank line, then a body that says why.
+
 - **Strength — atomic commits make debugging and reviews effortless** Reviewers can approve a 40-line commit in two minutes, `git revert` can undo a single feature cleanly, and `git log --oneline` reads like a changelog.
 - **Weakness — `git add -p` skips brand-new untracked files** Patch mode only walks files Git already knows about. For a new file, use `git add -N <file>` (intent-to-add) first, or `git add <file>` directly.
 
@@ -881,6 +916,13 @@ git show 6ee98bc                         # one commit: message and diff
 
 > **Diagram:** `log-walk-from-head` — `git log` starts at HEAD and follows the parents. HEAD → `main` → `6ee98bc` → `ee85ed2` → `e954914`. The commit `9dc5fe9` on `feat/health` is a child of `6ee98bc`, so it is not reachable from HEAD and is shown only with `--all`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Lost your place?** Start with `git status`, then `git diff` for unstaged and `git diff --staged` for staged changes.
+2. **Want only the commits of one branch?** Use a two-dot range such as `main..feat/auth`. More range tools are in [topic 22](#22-log-revision-ranges-and-filtering).
+3. **A file is modified but no lines changed?** Check the diff header for a change of file mode.
+4. **Filtering the log by path?** Put `--` before the path, so Git cannot read it as a branch name.
+
 - **Strength — completely offline and instant** Because the full object database lives locally, `diff` and `log` never touch the network and run in milliseconds.
 - **Weakness — bare `git diff` hides staged changes** Running `git diff` after `git add` prints nothing because the working tree now matches the index — a frequent source of confusion for newcomers.
 
@@ -896,7 +938,7 @@ You want to see every commit on your `feat/auth` branch that is not yet on `main
 
 #### 1. Two-Dot Range With Stats **One command**
 
-Use `git log` with the two-dot range `main..feat/auth` (commits reachable from `feat/auth` excluding those reachable from `main`) and `--stat` to show per-commit file summaries. (In §22 you will dive deep into two-dot vs three-dot revision ranges.)
+Use `git log` with the two-dot range `main..feat/auth` (commits reachable from `feat/auth` excluding those reachable from `main`) and `--stat` to show per-commit file summaries. (In [topic 22](#22-log-revision-ranges-and-filtering) you will dive deep into two-dot vs three-dot revision ranges.)
 
 ```bash
 git log --oneline --stat main..feat/auth
@@ -998,9 +1040,9 @@ Ask two questions: *where is the mistake?* and *who else has it?*
 1. **Only on disk** → `git restore <file>`.
 2. **Staged** → `git restore --staged <file>` (the edit stays on disk).
 3. **In the last commit, not pushed** → `git commit --amend`, or `git reset --soft HEAD~1` to take the commit apart.
-4. **In an older commit, not pushed** → interactive rebase or `git commit --fixup` (§28).
+4. **In an older commit, not pushed** → interactive rebase or `git commit --fixup` ([topic 28](#28-interactive-rebase-and-autosquash)).
 5. **Pushed to a shared branch** → `git revert <hash>`.
-6. **You already undid too much** → `git reflog` (§14).
+6. **You already undid too much** → `git reflog` ([topic 14](#14-reflog-and-rescue)).
 
 > **Diagram:** `undo-decision` — Choose the undo by the place of the mistake: disk → `git restore`; index → `git restore --staged`; own commit → `git reset` or `--amend`; shared commit → `git revert`.
 
@@ -1015,8 +1057,15 @@ git commit -m "revert: checkout redesign"
 #  3 files changed, 3 deletions(-)
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **First question:** where is the mistake? On disk or staged, use `git restore`. In a commit, ask who else has it.
+2. **Not pushed yet?** `git reset` moves your branch back. Choose `--soft`, `--mixed` or `--hard` by how much you want to keep.
+3. **Already shared?** Use `git revert`. It adds a new commit and leaves history as it is.
+4. **About to run `git reset --hard`?** Commit or stash first. Uncommitted edits are destroyed. For what you can still recover, see [topic 14](#14-reflog-and-rescue).
+
 - **Strength — `git revert` is 100% safe on shared branches** Because it only adds a new commit, teammates can pull cleanly without force-pushes or broken histories.
-- **Weakness — `git reset --hard` destroys uncommitted edits** Committed snapshots can be rescued via `reflog` (§14). Edits that you staged with `git add` leave a blob that `git fsck --lost-found` can find (§31). Edits that were never staged are gone: Git never had a copy.
+- **Weakness — `git reset --hard` destroys uncommitted edits** Committed snapshots can be rescued via `reflog` ([topic 14](#14-reflog-and-rescue)). Edits that you staged with `git add` leave a blob that `git fsck --lost-found` can find ([topic 31](#31-reflog-internals-and-dangling-recovery)). Edits that were never staged are gone: Git never had a copy.
 
 > **Warning**
 >
@@ -1068,11 +1117,11 @@ You ran `git reset --hard` with an hour of uncommitted work. What can you still 
 
 It depends on what you did before the reset:
 
-1. **Staged files** (`git add`): saved. The content is a blob in `.git/objects`. Find it with `git fsck --lost-found` (§31).
+1. **Staged files** (`git add`): saved. The content is a blob in `.git/objects`. Find it with `git fsck --lost-found` ([topic 31](#31-reflog-internals-and-dangling-recovery)).
 2. **Work you stashed or committed at any time**: saved, through the stash or the reflog.
 3. **Edits that were never staged**: Git has no copy. Look in your editor: VS Code keeps a *Timeline* and JetBrains IDEs keep a *Local History* for each file.
 
-Next time use `git reset --keep <commit>`. It moves the branch like `--hard`, but it stops when a file with local edits would be overwritten (§25).
+Next time use `git reset --keep <commit>`. It moves the branch like `--hard`, but it stops when a file with local edits would be overwritten ([topic 25](#25-reset-and-clean-in-depth)).
 
 ```bash
 git fsck --lost-found
@@ -1139,7 +1188,7 @@ git branch -d feat/health
 
 1. `git merge --ff-only feat/x` — fast-forward or fail. You never get a surprise merge commit.
 2. `git merge --no-ff feat/x` — always create a merge commit, so that the branch stays visible as one unit and can be undone with one `git revert -m 1`.
-3. `git merge --squash feat/x` — put all changes into the index and make one normal commit yourself. The history does not record that `feat/x` was merged (§26).
+3. `git merge --squash feat/x` — put all changes into the index and make one normal commit yourself. The history does not record that `feat/x` was merged ([topic 26](#26-merge-strategies-and-ort)).
 
 ```bash
 git merge --ff-only feat/x        # main has moved in the meantime
@@ -1147,6 +1196,13 @@ git merge --ff-only feat/x        # main has moved in the meantime
 ```
 
 > **Diagram:** `merge-shapes` — One starting point, three results: a fast-forward moves the pointer, a merge commit gets two parents, a squash creates one new commit without a link to the branch.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Has `main` moved since you branched?** If not, the merge is a fast-forward. If it has, Git makes a commit with two parents. For clashes, see [topic 9](#9-merge-conflicts).
+2. **Want the feature to stay visible as one unit?** Merge with `--no-ff`. Want no surprise merge commit? Use `--ff-only`.
+3. **Merged into the wrong branch and not pushed?** Reset to `ORIG_HEAD`.
+4. **Cleaning up old branches?** Delete with `git branch -d`. A squash-merged branch does not show as merged, so check it by hand.
 
 - **Strength — preserves exact history of parallel work** Three-way merges record both parent commits, so you can always see which commits belonged to a feature branch (and `git merge --no-ff` forces a merge commit even when fast-forward is possible).
 - **Weakness — frequent merges on busy repos create noisy "railroad track" logs** When dozens of developers merge `main` into feature branches daily, `git log --graph` becomes hard to read unless teams use rebase or squash merges.
@@ -1189,7 +1245,7 @@ git reset --hard ORIG_HEAD
 # HEAD is now at 7b9f041 docs: update readme
 ```
 
-If the merge is already pushed, use `git revert -m 1 <merge>` instead (§19).
+If the merge is already pushed, use `git revert -m 1 <merge>` instead ([topic 19](#19-commits-parents-and-dag)).
 
 3. Find old branches that are safe to delete
 
@@ -1274,8 +1330,15 @@ UD  deleted by them      we changed it, they deleted it
 4. Since Git 2.56, `git add --resolved` stages only the paths that were in conflict, leaves your other edits alone, and refuses when a marker is still there.
 5. For a visual tool run `git mergetool`. VS Code, IntelliJ and others show the three versions side by side.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A merge stops?** Read `git status --short` first. The two letters say whether a file was changed, added or deleted on each side.
+2. **Too many conflicts or the wrong moment?** `git merge --abort` takes you back to where you started.
+3. **Resolving a file?** Write the final text, remove all the markers, `git add` it, then `git merge --continue`. To see the old text too, read [topic 27](#27-rerere-and-conflict-styles).
+4. **Conflict in a lock file?** Fix `package.json` first, then let the package manager build the lock file again.
+
 - **Strength — zero silent overwrites** Git never guesses when two edits collide on the same lines, and `git merge --abort` cleanly returns you to the pre-merge state at any moment.
-- **Weakness — default 2-way markers hide what the original line looked like** Without seeing the common ancestor, it can be hard to tell what each side actually changed. (In §27 you will enable `merge.conflictStyle = zdiff3` so Git shows the base version too.)
+- **Weakness — default 2-way markers hide what the original line looked like** Without seeing the common ancestor, it can be hard to tell what each side actually changed. (In [topic 27](#27-rerere-and-conflict-styles) you will enable `merge.conflictStyle = zdiff3` so Git shows the base version too.)
 
 > **Warning**
 >
@@ -1391,16 +1454,23 @@ git rebase main
 #### Keeping a branch up to date without pain
 
 1. Rebase (or merge `main`) **often**. Two small conflicts are easier than one big one.
-2. Turn on `rerere` (§27), so that a conflict you solved once is not asked again.
-3. If a rebase asks about the same lines in five commits, stop with `--abort`. First squash your branch (§28), then rebase one commit.
+2. Turn on `rerere` ([topic 27](#27-rerere-and-conflict-styles)), so that a conflict you solved once is not asked again.
+3. If a rebase asks about the same lines in five commits, stop with `--abort`. First squash your branch ([topic 28](#28-interactive-rebase-and-autosquash)), then rebase one commit.
 4. Uncommitted edits stop a rebase. `git rebase --autostash main`, or `rebase.autoStash = true`, stashes them before and brings them back after.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Is the branch yours alone?** Rebase it for a straight history. Is it shared? Merge, and leave its commits alone.
+2. **"Ours" looks wrong in a rebase?** There it means the new base. Read the label after `>>>>>>>` to see which commit a part comes from.
+3. **The same conflict in commit after commit?** Stop with `--abort`, squash the branch, then rebase one commit. Squashing is shown in [topic 28](#28-interactive-rebase-and-autosquash).
+4. **Uncommitted edits block the rebase?** Add `--autostash`.
 
 - **Strength — linear history makes `git log` and `git bisect` easier to read** Every commit has one parent, so the log is a straight line with no merge diamonds. (The dates can still jump: a rebase keeps the original author dates.)
 - **Weakness — rebasing rewrites commit hashes** If anyone else already based work on your old commits, their branch now diverges from your rewritten one and requires messy manual recovery.
 
 > **Warning**
 >
-> **The Golden Rule of Rebasing:** Never rebase commits that have been pushed to a shared branch (`main`, `develop`, or a feature branch someone else is pulling from). Rebasing your *own* private feature branch before opening or updating a PR is fine — and when pushing it afterward, use `git push --force-with-lease` (§33), never bare `--force`.
+> **The Golden Rule of Rebasing:** Never rebase commits that have been pushed to a shared branch (`main`, `develop`, or a feature branch someone else is pulling from). Rebasing your *own* private feature branch before opening or updating a PR is fine — and when pushing it afterward, use `git push --force-with-lease` ([topic 33](#33-tracking-branches-and-push-policies)), never bare `--force`.
 
 ### Questions
 
@@ -1469,7 +1539,7 @@ Your team argues about "always rebase" against "always merge". What do you recom
 Both are tools, and the useful rule is about **where** you use them:
 
 1. **On your own branch:** rebase. It keeps the pull request easy to read, and nobody else depends on the old hashes.
-2. **Into a shared branch:** use one agreed way for the whole repository (squash, merge commit or rebase merge, §34).
+2. **Into a shared branch:** use one agreed way for the whole repository (squash, merge commit or rebase merge, [topic 34](#34-branching-strategies-and-pr-workflows)).
 3. **On a branch that several people push to:** merge, or agree before each rebase.
 4. **Never rebase what is already released or tagged.**
 
@@ -1556,6 +1626,13 @@ Everybody with access to the repository can read a pushed stash. Do not send sec
 2. `git cherry-pick A..D` applies the commits **after** `A` up to `D`. To include `A`, write `A^..D`.
 3. On a conflict: fix it, `git add`, then `git cherry-pick --continue`. To stop everything, use `--abort`.
 4. `--no-commit` only stages the changes, so you can build one commit from several.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Urgent switch with half-done work?** Stash it with `git stash push -u -m "..."`, so the entry has a name you can recognise.
+2. **`pop` ended in a conflict?** The stash is kept. Resolve the files, then drop the entry yourself.
+3. **Old stash no longer applies cleanly?** Turn it into a branch and deal with `main` later.
+4. **Need one fix, not the whole branch?** `git cherry-pick <hash>` copies it. A linked worktree is another way to switch tasks: [topic 37](#37-worktrees).
 
 - **Strength — surgical precision** `stash` keeps half-done work out of commit history, and `cherry-pick -x` lets you backport a single hotfix to a release branch while appending `(cherry picked from commit …)` to the message for traceability.
 - **Weakness — stashes are easy to forget and accumulate** Because stashes live outside branch history and a normal `git push` never sends them, treating `git stash` as long-term storage leads to a graveyard of mystery `stash@{7}` entries. Use a WIP branch if work will sit for more than a day.
@@ -1683,6 +1760,13 @@ git pull
 2. **HTTPS** (`https://github.com/org/repo.git`): you log in once with a browser or a token, and a **credential helper** keeps it in the keychain of your operating system (`git config get credential.helper`). GitHub does not accept your account password here.
 3. Never put a token into the URL. `https://TOKEN@github.com/...` is stored as plain text in `.git/config` and appears in logs.
 4. In CI use the short-lived token of the platform or a deploy key for one repository, never the personal token of a developer.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Want to see what is new without touching your files?** Run `git fetch`, then compare with `origin/main`.
+2. **Push rejected with "fetch first"?** The remote moved ahead. Fetch, integrate with a rebase or a merge, then push. After your own rebase, see [topic 33](#33-tracking-branches-and-push-policies).
+3. **`git pull` refuses to fast-forward?** Look at both sides first, then choose `--rebase` or `--no-rebase`.
+4. **Error 403 although you have access?** Check which account your SSH key or credential helper is logging in with.
 
 - **Strength — `git fetch` is always safe and non-destructive** You can run `git fetch` at any time — even with dirty uncommitted edits — to see what teammates pushed (`git log HEAD..origin/main`) before deciding whether to merge or rebase.
 - **Weakness — bare `git pull` needs a policy when the branches diverged** Since Git 2.33 it stops with `fatal: Need to specify how to reconcile divergent branches` until you choose one. Older versions silently created a merge commit. Set `pull.ff = only` (or `pull.rebase = true`) in `~/.gitconfig` once and the question is answered.
@@ -1820,6 +1904,13 @@ git fetch --tags
 
 Protect tags on the server with a rule for `v*`. If a wrong tag was pushed a minute ago and nobody fetched it, you can delete it (`git push origin --delete v1.0.0`) and tag again. In all other cases publish a new version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Marking a release?** Use an annotated tag with `git tag -a`. Keep lightweight tags for your own temporary marks.
+2. **Which release got a fix first?** Run `git tag --contains <hash>` and take the smallest version.
+3. **Tag missing on the server?** Push it by name, for example `git push origin v1.0.0`.
+4. **Wrong tag already fetched by others?** Do not move it. Publish a new version.
+
 - **Strength — `git describe` turns annotated tags into human-readable build versions** Running `git describe` prints `v1.0.0-4-g7e2c91a` (4 commits past `v1.0.0`, at commit `7e2c91a`), which CI pipelines use to stamp binaries automatically.
 - **Weakness — `git push` does not push tags by default** Teams frequently forget to push a release tag until they configure `git config --global push.followTags true` (which pushes annotated tags reachable from pushed commits).
 
@@ -1928,6 +2019,13 @@ git switch -c rescue 9c4e2d1
 5. `git reflog --date=relative` shows a time next to every entry.
 6. Put these names in quotes: `{` and `}` are special in some shells.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Commits look lost after a reset or rebase?** Run `git reflog` and find the hash from before the mistake.
+2. **Undoing a whole rebase?** Read the reflog of the branch, such as `feat/login@{1}`, where the rebase is one step.
+3. **Before you reset to an old entry:** make sure you have no uncommitted edits. The reflog cannot bring them back.
+4. **Looking for something from another clone?** The reflog is local and never pushed. Ask on the machine where the work was done.
+
 - **Strength — almost every committed mistake is reversible** Accidentally reset, deleted an unmerged branch (`branch -D`), or mangled a rebase? `git reflog` recovers the exact pre-disaster commit in seconds.
 - **Weakness — reflog only records commits, never uncommitted working-tree edits** If you never ran `git commit` (or at least `git add`), `git reflog` cannot bring back files wiped by `git restore` or `git reset --hard`.
 
@@ -2010,17 +2108,17 @@ If somebody already pushed new commits on top of the wrong state, merge or cherr
 
 If you stop here, you have everything needed to work cleanly and confidently on any engineering team. Here is the entire Basic level distilled into one screen:
 
-1. **Three trees (§1):** Working tree (disk) → `git add` → Index (`.git/index`) → `git commit` → `HEAD` (immutable snapshot).
-2. **Snapshots & hashes (§2):** Every commit points to a full root tree; identical files share one content-addressed blob hash.
-3. **Branches & HEAD (§3):** A branch is a 41-byte file holding one commit hash; `HEAD` points to the current branch (or directly to a hash when detached).
-4. **Config & `.gitignore` (§4):** `system < global < local`; use `git check-ignore -v` to debug ignores and `git rm --cached` to untrack already-committed files.
-5. **Deliberate staging (§5):** Stage hunk by hunk with `git add -p`, inspect with `git diff --staged`, and write imperative subject lines plus *why* in the body.
-6. **Reading state (§6):** `git status -sb` for overview, `git diff` (unstaged) vs `git diff --staged` (staged), `git log --oneline --graph` for history.
-7. **Undoing (§7):** `git restore` for disk/index, `git reset` for local unpushed commits, `git revert` for shared pushed commits.
-8. **Merging & conflicts (§8–9):** Fast-forward slides a pointer; three-way merges join diverged histories via their merge base; conflicts pause for human resolution (`add` + `commit`, or `merge --abort`).
-9. **Rebasing (§10):** Replays commits linearly with new hashes — great for tidying private feature branches, never on shared branches.
-10. **Moving work (§11):** `git stash push -u` shelves uncommitted edits; `git cherry-pick -x` copies a single commit across branches.
-11. **Remotes, tags & rescue (§12–14):** `fetch` safely downloads into `origin/*`, `pull --ff-only` integrates cleanly, `tag -a` marks releases, and `git reflog` rescues any committed mistake locally.
+1. **Three trees ([topic 1](#1-three-trees)):** Working tree (disk) → `git add` → Index (`.git/index`) → `git commit` → `HEAD` (immutable snapshot).
+2. **Snapshots & hashes ([topic 2](#2-commits-and-hashes)):** Every commit points to a full root tree; identical files share one content-addressed blob hash.
+3. **Branches & HEAD ([topic 3](#3-branches-and-head)):** A branch is a 41-byte file holding one commit hash; `HEAD` points to the current branch (or directly to a hash when detached).
+4. **Config & `.gitignore` ([topic 4](#4-setup-and-ignoring)):** `system < global < local`; use `git check-ignore -v` to debug ignores and `git rm --cached` to untrack already-committed files.
+5. **Deliberate staging ([topic 5](#5-staging-and-committing)):** Stage hunk by hunk with `git add -p`, inspect with `git diff --staged`, and write imperative subject lines plus *why* in the body.
+6. **Reading state ([topic 6](#6-reading-history-and-diffs)):** `git status -sb` for overview, `git diff` (unstaged) vs `git diff --staged` (staged), `git log --oneline --graph` for history.
+7. **Undoing ([topic 7](#7-undoing-safely)):** `git restore` for disk/index, `git reset` for local unpushed commits, `git revert` for shared pushed commits.
+8. **Merging & conflicts (topics [8](#8-branching-and-merging)–[9](#9-merge-conflicts)):** Fast-forward slides a pointer; three-way merges join diverged histories via their merge base; conflicts pause for human resolution (`add` + `commit`, or `merge --abort`).
+9. **Rebasing ([topic 10](#10-rebase-vs-merge)):** Replays commits linearly with new hashes — great for tidying private feature branches, never on shared branches.
+10. **Moving work ([topic 11](#11-stash-and-cherry-pick)):** `git stash push -u` shelves uncommitted edits; `git cherry-pick -x` copies a single commit across branches.
+11. **Remotes, tags & rescue (topics [12](#12-remotes-fetch-pull-push)–[14](#14-reflog-and-rescue)):** `fetch` safely downloads into `origin/*`, `pull --ff-only` integrates cleanly, `tag -a` marks releases, and `git reflog` rescues any committed mistake locally.
 
 **You can now:**
 
@@ -2117,14 +2215,21 @@ Allow single folders. `safe.directory = *` switches the protection off for every
 
 Git 2.98 (December 2026) prepares for 3.0. Version 3.0 is expected in spring 2027, after 2.99, but the date is not fixed. These new defaults are planned, and they affect only **new** repositories and machines. Your existing repositories keep working:
 
-1. **Hash:** `git init` creates SHA-256 repositories (§17). Today SHA-1 is still the default.
-2. **Refs:** `git init` uses the `reftable` format (§20).
+1. **Hash:** `git init` creates SHA-256 repositories ([topic 17](#17-blobs-and-content-addressing)). Today SHA-1 is still the default.
+2. **Refs:** `git init` uses the `reftable` format ([topic 20](#20-refs-packed-refs-and-detached-head)).
 3. **First branch:** `main` instead of `master`.
 4. **`safe.bareRepository`** becomes `explicit`.
 5. **Building Git** needs a Rust compiler. This matters only if you compile Git yourself.
 6. **Removed:** `git whatchanged` (use `git log --raw`), `git pack-redundant`, grafts, and remotes stored in `.git/branches/`.
 
 What to do now: set `init.defaultBranch = main`, stop reading files below `.git/refs/` in your scripts (use `git rev-parse` and `git for-each-ref`), and do not assume that a commit id has 40 characters.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Is a merge or rebase half done?** `git status` tells you, because it reads the state files in `.git/`.
+2. **Ignore rule only for you?** Put it into `.git/info/exclude`, which is never pushed.
+3. **`index.lock` exists?** Check that no Git process is running before you delete the file.
+4. **Got a `.git` folder from a ZIP or a shared drive?** Treat it with care. Its hooks and config can run code on your computer.
 
 - **Strength — transparent and inspectable** You can inspect almost any Git state with `cat`, `ls`, and plumbing commands, and a backup of `.git/` is a complete backup of every committed version.
 - **Weakness — direct manual edits inside `.git/` bypass locks** Editing `.git/refs/heads/main` by hand while another process runs can race; always use plumbing (`git update-ref`, `git symbolic-ref`) in scripts.
@@ -2191,7 +2296,7 @@ git status
 - **On-disk compression** `zlib deflate` <!-- good -->
 - **Fan-out path** `.git/objects/xx/yyyy...` <!-- great -->
 
-In §2 you saw that identical files share one hash. Here is the exact byte format Git hashes: before computing SHA-1 (or SHA-256 in modern `git init --object-format=sha256` repos), Git prepends a header consisting of the object type, a space, the decimal byte length of the payload, and a NUL byte (`\0`). It hashes those concatenated bytes to get the 40-hex-character object ID, then zlib-compresses the header+payload and stores it at `.git/objects/<first-2-hex>/<remaining-38-hex>`.
+In [topic 2](#2-commits-and-hashes) you saw that identical files share one hash. Here is the exact byte format Git hashes: before computing SHA-1 (or SHA-256 in modern `git init --object-format=sha256` repos), Git prepends a header consisting of the object type, a space, the decimal byte length of the payload, and a NUL byte (`\0`). It hashes those concatenated bytes to get the 40-hex-character object ID, then zlib-compresses the header+payload and stores it at `.git/objects/<first-2-hex>/<remaining-38-hex>`.
 
 > **Analogy** 🧪
 >
@@ -2253,12 +2358,19 @@ git rev-parse HEAD | tr -d '\n' | wc -c
 
 > **Interactive animation:** `blob-hash-steps` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Your own hash does not match Git's?** Git hashes a header with the type and size before the content. Use `git hash-object` to compare.
+2. **Looking for an object on disk?** The first two hex characters name the folder. If it is not there, it may be in a packfile: [topic 39](#39-packfiles-gc-and-maintenance).
+3. **Choosing SHA-256 for a new repository?** Check first that your hosting and tools support it. You cannot switch later in place.
+4. **Unsure what an ID is?** `git cat-file -p` prints the object and fails for a hash that does not exist.
+
 - **Strength — automatic deduplication and end-to-end corruption detection** Renaming a file or copying it into 10 folders writes zero new blob bytes, and `git fsck` verifies every bit against its hash.
-- **Weakness — 256-bucket loose fan-out creates many small files until packed** Thousands of loose objects waste filesystem inodes until `git gc` bundles them into a packfile (§39).
+- **Weakness — 256-bucket loose fan-out creates many small files until packed** Thousands of loose objects waste filesystem inodes until `git gc` bundles them into a packfile ([topic 39](#39-packfiles-gc-and-maintenance)).
 
 > **Interview**
 >
-> Interviewers love asking: *"Does a Git blob store the file's name?"* No! Only the file's raw bytes. Filenames and executable bits live in **tree** objects (§18), which is why two identically-named files with different contents have different blobs, and two differently-named files with identical contents share one blob.
+> Interviewers love asking: *"Does a Git blob store the file's name?"* No! Only the file's raw bytes. Filenames and executable bits live in **tree** objects ([topic 18](#18-trees-and-index-format)), which is why two identically-named files with different contents have different blobs, and two differently-named files with identical contents share one blob.
 
 ### Questions
 
@@ -2338,7 +2450,7 @@ Git deliberately ignores full Unix permissions (like `0600` or `0775`) and track
 2. `100755` — executable file (`chmod +x`).
 3. `120000` — symbolic link (the blob stores the symlink target path).
 4. `040000` — subdirectory (points to a `tree` object).
-5. `160000` — gitlink (a submodule commit pointer, §38).
+5. `160000` — gitlink (a submodule commit pointer, [topic 38](#38-submodules-subtrees-and-monorepos)).
 
 ```bash
 # List the recursive tree of HEAD
@@ -2371,8 +2483,15 @@ git update-index --no-skip-worktree config/local.json    # undo
 ```
 
 1. `assume-unchanged` is a speed promise: "I will not change this file". Git may overwrite your change.
-2. `skip-worktree` belongs to sparse checkout (§38). Git tries to protect the file, but a pull that changes the same file stops with an error that is hard to understand.
+2. `skip-worktree` belongs to sparse checkout ([topic 38](#38-submodules-subtrees-and-monorepos)). Git tries to protect the file, but a pull that changes the same file stops with an error that is hard to understand.
 3. The Git documentation advises against both for config files. Better: commit `config/default.json`, load an optional, ignored `config/local.json` after it, and nobody has to hide anything.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Script not executable after checkout?** Set mode `100755` in the index, then commit. This also works on Windows.
+2. **Need one side of a conflict?** The index keeps the stages. Stage 2 is "ours".
+3. **Want an empty folder in the repository?** Git cannot store it. Add a `.gitkeep` file inside.
+4. **Tempted to use `assume-unchanged` to hide local edits?** It is not an ignore rule. Look for another way to keep local settings.
 
 - **Strength — stat caching keeps `git status` fast** On a 50,000-file repo, `git status` calls `lstat()` on each file and skips reading and hashing every file whose `mtime` and `size` still match `.git/index`. That is tens of milliseconds instead of re-reading the whole project.
 - **Weakness — "racy Git" and stale stat caches** If a script changes a file at the same timestamp at which the index was written, and the size stays the same, the timestamp cannot prove anything. Git treats such an entry as "racily clean" and re-hashes its content to be sure.
@@ -2421,7 +2540,7 @@ It does two jobs. It calls `lstat()` for every tracked file to compare it with t
 
 1. **File system monitor:** a small daemon collects change events, so Git asks "what changed?" instead of checking every file. Built in for macOS and Windows, and for Linux since Git 2.55.
 2. **Untracked cache:** Git remembers which folders had no new files.
-3. **Sparse checkout** (§38): fewer files on disk means less to check.
+3. **Sparse checkout** ([topic 38](#38-submodules-subtrees-and-monorepos)): fewer files on disk means less to check.
 4. Check that big generated folders such as `node_modules/` are ignored. An ignored folder is skipped as a whole.
 
 ```bash
@@ -2500,6 +2619,13 @@ git merge --no-edit feat/payments
 
 > **Interactive animation:** `revert-merge-return` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Picking an ancestor?** `~` walks back along first parents. `^2` takes the second parent of a merge. The range dots are in [topic 22](#22-log-revision-ranges-and-filtering).
+2. **Reverting a merge commit?** Name the parent to keep with `-m`, usually `1`.
+3. **Merging that branch again later?** Revert the revert first, or the old commits are skipped.
+4. **Pull requests missing from `--first-parent`?** Look for a merge where `main` became the second parent.
+
 - **Strength — `git log --first-parent` gives a clean high-level mainline view** Walking only parent #1 hides every noisy side-branch commit and shows only the merges into `main`.
 - **Weakness — `author` date and `committer` date diverge after rebases and cherry-picks** Sorting or filtering by date can surprise you if you forget that `git log` displays author date by default while commit ordering in the graph uses committer timestamps.
 
@@ -2571,7 +2697,7 @@ The real protection is on the server: do not allow direct pushes to `main`, only
 - **Packed refs** `.git/packed-refs` <!-- great -->
 - **Resolution order** `loose beats packed` <!-- great -->
 
-In §3 you learned that a branch is a 41-byte file in `.git/refs/heads/`. In a repository with 10,000 tags and branches, 10,000 tiny files waste disk blocks and slow down `git fetch`. So Git periodically packs cold refs into a single sorted text file, `.git/packed-refs`. When resolving any ref name, Git checks loose files first and falls back to `packed-refs` — updating a packed branch simply writes a new loose file that shadows the packed line.
+In [topic 3](#3-branches-and-head) you learned that a branch is a 41-byte file in `.git/refs/heads/`. In a repository with 10,000 tags and branches, 10,000 tiny files waste disk blocks and slow down `git fetch`. So Git periodically packs cold refs into a single sorted text file, `.git/packed-refs`. When resolving any ref name, Git checks loose files first and falls back to `packed-refs` — updating a packed branch simply writes a new loose file that shadows the packed line.
 
 > **Analogy** 📇
 >
@@ -2623,6 +2749,13 @@ git symbolic-ref HEAD
 ```
 
 The change is local: people who clone from you do not notice it. But every program that reads *your* `.git` folder must know the format, so test your IDE and your scripts first. A repository with linked worktrees cannot be migrated yet.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Branch and tag share a name?** Write the full ref, `refs/heads/...` or `refs/tags/...`, so there is no guessing.
+2. **A ref has no file in `.git/refs/`?** Look in `.git/packed-refs`. A loose file wins over the packed line.
+3. **Script must know if `HEAD` is detached?** Run `git symbolic-ref HEAD` and check the exit code.
+4. **Cannot create `fix/login` while `fix` exists?** With loose refs a name is a file or a folder, not both. Rename the branch that blocks it.
 
 - **Strength — `git update-ref --stdin` supports atomic multi-branch transactions** Scripts can update or delete dozens of refs in one all-or-nothing transaction using `start` / `update` / `commit`.
 - **Weakness — case-insensitive filesystems (macOS/Windows) collide on loose ref names** Creating two branches `Feature/login` and `feature/login` silently clobbers one loose ref file on APFS/NTFS (a major reason `reftable` was invented).
@@ -2692,7 +2825,7 @@ Precision tools for filtering paths, querying the commit graph with range algebr
 - **Ignore cascade** `nearest .gitignore wins` <!-- good -->
 - **Per-path rules** `.gitattributes` <!-- great -->
 
-In §4 you used basic `.gitignore` rules. On real codebases, three deeper path mechanisms matter: **pathspec magic** lets you filter any Git command (`diff`, `log`, `add`, `grep`) with exclusions and root-relative paths; **ignore precedence** determines which rule wins when multiple `.gitignore` files disagree; and **`.gitattributes`** controls line endings, custom diff drivers, binary flags, and merge behavior per file pattern.
+In [topic 4](#4-setup-and-ignoring) you used basic `.gitignore` rules. On real codebases, three deeper path mechanisms matter: **pathspec magic** lets you filter any Git command (`diff`, `log`, `add`, `grep`) with exclusions and root-relative paths; **ignore precedence** determines which rule wins when multiple `.gitignore` files disagree; and **`.gitattributes`** controls line endings, custom diff drivers, binary flags, and merge behavior per file pattern.
 
 > **Analogy** 🎛️
 >
@@ -2764,6 +2897,13 @@ cat CHANGES.md
 1. `merge=union` keeps the lines of both sides. Use it only for lists where order and duplicates do not matter, such as a changelog. It would silently break JSON or code.
 2. `-merge` (or `binary`) never mixes the two versions: it keeps yours in the folder and reports a conflict.
 3. `git check-attr -a <file>` shows which attributes are active for a path.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Want a log or diff without some files?** Add `--` and then `':(exclude)...'`, in quotes.
+2. **A script fails on Linux with `^M`?** Force LF line endings in `.gitattributes`, then renormalize the files once.
+3. **Ignore rule does nothing?** Check which file has the last matching line, and whether a parent folder is already ignored.
+4. **Rule added after the file was committed?** List tracked files that match it, then untrack them as in [topic 4](#4-setup-and-ignoring).
 
 - **Strength — `.gitattributes` eliminates CRLF/LF diff noise across Windows and macOS/Linux** Checking `* text=auto eol=lf` into the repo overrides individual developers' inconsistent `core.autocrlf` settings.
 - **Weakness — negating a file inside an ignored directory silently fails** Writing `build/` followed by `!build/keep.txt` does *not* un-ignore `keep.txt` because Git never descends into an ignored directory. You must ignore `build/*` instead of `build/`.
@@ -2849,7 +2989,7 @@ git commit -m "chore: stop tracking build output"
 - **Three-dot log** `A...B (symmetric diff)` <!-- good -->
 - **Ancestry path** `--ancestry-path` <!-- ok -->
 
-In §6 you ran `git log --oneline`. Under the hood, `git log` is a set-algebra engine over the commit DAG. Every revision range specifies which commits to *include* and which ancestors to *exclude* (`^A B` means "reachable from `B`, not reachable from `A`"). Mastering two-dot (`..`), three-dot (`...`), `--left-right`, and `--cherry-pick` lets you answer complex release and branch-comparison questions in one command.
+In [topic 6](#6-reading-history-and-diffs) you ran `git log --oneline`. Under the hood, `git log` is a set-algebra engine over the commit DAG. Every revision range specifies which commits to *include* and which ancestors to *exclude* (`^A B` means "reachable from `B`, not reachable from `A`"). Mastering two-dot (`..`), three-dot (`...`), `--left-right`, and `--cherry-pick` lets you answer complex release and branch-comparison questions in one command.
 
 > **Analogy** ⭕
 >
@@ -2886,6 +3026,13 @@ git log --oneline --left-right --cherry-pick main...feat/rate
 > **Diagram:** `range-dots` — `main..feat` is only the right part, `main...feat` is both outer parts without the shared history. In `git diff` the three dots mean something else: merge base against `feat`.
 
 > **Interactive animation:** `range-walk` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **What is on B and not on A?** Use `A..B`. For what differs on both sides, use `A...B`.
+2. **Switching from `log` to `diff`?** The dots mean something else there. `git diff A...B` starts at the merge base.
+3. **Some commits were cherry-picked?** Add `--cherry-pick` so that equal patches are hidden.
+4. **Who deleted a file?** Filter the log for deletions, then restore the file from the parent of that commit.
 
 - **Strength — `--cherry-mark` and `--cherry-pick` match commits by patch-id, not hash** Even if a commit was rebased or cherry-picked onto `main` with a new hash, `git log --cherry-pick --right-only main...feat` tells you which feature commits are *truly* still unmerged.
 - **Weakness — `git log <file>` uses history simplification by default** If a merge threw away a side branch's change to `<file>`, default `git log <file>` hides that side branch; pass `--full-history` when investigating mysterious disappearances.
@@ -2952,7 +3099,7 @@ git status --short
 - **Better algo** `histogram` <!-- great -->
 - **Compare rebases** `git range-diff` <!-- great -->
 
-In §6 you learned the four basic `git diff` comparisons. Under the hood, Git's default diff algorithm (**Myers**) optimizes for the shortest edit script, which often matches stray closing braces `}` and blank lines across unrelated functions, creating unreadable diffs. Switching to **`histogram`** (an evolution of Patience diff) anchors on rare, meaningful lines first — which often gives cleaner diffs. (`myers` is still the default for `git diff` in Git 2.98.) And when you rebase a branch during code review, **`git range-diff`** diffs two *commit ranges* to show reviewers only what changed between v1 and v2 of your PR.
+In [topic 6](#6-reading-history-and-diffs) you learned the four basic `git diff` comparisons. Under the hood, Git's default diff algorithm (**Myers**) optimizes for the shortest edit script, which often matches stray closing braces `}` and blank lines across unrelated functions, creating unreadable diffs. Switching to **`histogram`** (an evolution of Patience diff) anchors on rare, meaningful lines first — which often gives cleaner diffs. (`myers` is still the default for `git diff` in Git 2.98.) And when you rebase a branch during code review, **`git range-diff`** diffs two *commit ranges* to show reviewers only what changed between v1 and v2 of your PR.
 
 > **Analogy** 🧬
 >
@@ -2997,6 +3144,13 @@ Symbols in `range-diff` output: `=` identical commit, `!` commit modified (shows
 2. `git diff -w` ignores whitespace. Use it when code got a new indentation because somebody added an `if` around it.
 3. `git diff --word-diff` marks changed words, which helps for text and long JSON lines.
 4. As an author: move code in one commit and change it in the next. A reviewer can then skip the first one.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Diff mixes up two functions?** Try `--histogram`.
+2. **Rename shows as delete plus add?** Lower the similarity threshold for rename detection.
+3. **Reviewing a branch again after a rebase?** `git range-diff` shows only what changed between the old and new commits.
+4. **Far more changed files than you expected?** You may be comparing the two tips. Compare from the merge base with three dots.
 
 - **Strength — `histogram` makes diffs match the way people read code** The `ort` merge engine already uses `histogram` for merges by default. Setting `diff.algorithm = histogram` gives `git diff`, `git show` and `git log -p` the same alignment.
 - **Weakness — `git diff` word-level changes in long prose/JSON lines are hard to read line-by-line** Use `git diff --word-diff` (or `--word-diff=color`) to highlight only the changed tokens inline.
@@ -3137,6 +3291,13 @@ git config --global blame.ignoreRevsFile ':(optional).git-blame-ignore-revs'
 
 > **Interactive animation:** `blame-walk` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Why is this line here?** Start with `git blame -w -C -C -C`, then `git show` on the commit it names.
+2. **Blame points at a formatting commit?** List that commit's full hash in `.git-blame-ignore-revs`.
+3. **Code is gone, so there is nothing to blame?** Search history with `git log -S`. Use `-G` when a line was only edited or moved.
+4. **Only need an old version of one file?** `git show <hash>:<path>` prints it without a checkout.
+
 - **Strength — `git log -S` finds deleted code even if you forgot which file it lived in** Unlike `git grep`, pickaxe searches *historical diffs*, so deleted functions and removed feature flags show up instantly.
 - **Weakness — `-G` scans every diff in history and can be slow on 100k-commit repos** Narrow it by path (`-- src/`) or date (`--since="1 year ago"`).
 
@@ -3197,7 +3358,7 @@ On GitHub, opening the commit page also shows the pull request below the title.
 - **Path reset** `does NOT move HEAD` <!-- ok -->
 - **Dry-run clean** `git clean -nd` <!-- great -->
 
-In §7 you saw `git reset --soft`, `--mixed`, and `--hard`. Two deeper behaviors catch people off guard: first, passing a **path** (`git reset <commit> -- <file>`) completely changes what `reset` does — it skips moving `HEAD` and copies `<file>` directly from `<commit>` into the index (the modern equivalent is `git restore --source=<commit> --staged <file>`). Second, `git reset --hard` does not remove **untracked** files — cleaning untracked build artifacts requires `git clean`.
+In [topic 7](#7-undoing-safely) you saw `git reset --soft`, `--mixed`, and `--hard`. Two deeper behaviors catch people off guard: first, passing a **path** (`git reset <commit> -- <file>`) completely changes what `reset` does — it skips moving `HEAD` and copies `<file>` directly from `<commit>` into the index (the modern equivalent is `git restore --source=<commit> --staged <file>`). Second, `git reset --hard` does not remove **untracked** files — cleaning untracked build artifacts requires `git clean`.
 
 > **Analogy** 🧹
 >
@@ -3249,6 +3410,13 @@ git reset --keep HEAD~1
 ```
 
 Use `--hard` only when you want to throw away edits. In all other cases `--keep` does the same job with less risk.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Before `git clean`:** always do the dry run with `git clean -nd` and read the list.
+2. **Last few unpushed commits belong together?** `git reset --soft` back over them, then commit once. If it goes wrong, use [topic 14](#14-reflog-and-rescue).
+3. **Local edits you must keep while moving the branch?** Use `git reset --keep`, not `--hard`.
+4. **Need one file from another branch?** Use `git restore --source=<branch> <file>` and stay where you are.
 
 - **Strength — `git restore --source=<ref>` replaces the confusing dual-personality of `git reset <ref> -- <path>` and `git checkout <ref> -- <path>`** Every flag explicitly names which tree(s) get overwritten (`--worktree`, `--staged`, or both).
 - **Weakness — `git clean -fdx` deletes `.env` and local secrets** Because `-x` ignores `.gitignore`, running `-fdx` wipes local credentials, virtualenvs, and IDE settings with zero recovery.
@@ -3316,7 +3484,7 @@ Mastering the `ort` merge engine, `zdiff3` and `rerere` for painless conflict re
 - **Conflict bias** `-X ours / -X theirs` <!-- ok -->
 - **Squash merge** `git merge --squash` <!-- good -->
 
-In §8 you used default `git merge`. Under the hood, Git 2.34+ uses the **`ort`** merge strategy. It replaced the older `recursive` engine, which was removed in Git 2.50 (`-s recursive` is now only another name for `ort`). `ort` is much faster on big repos with many renames, handles directory renames cleanly, and computes a virtual merge base automatically when two branches have *multiple* common ancestors (criss-cross merges). Beyond `ort`, Git provides specialized merge strategies and strategy options (`-X`) for tricky integrations.
+In [topic 8](#8-branching-and-merging) you used default `git merge`. Under the hood, Git 2.34+ uses the **`ort`** merge strategy. It replaced the older `recursive` engine, which was removed in Git 2.50 (`-s recursive` is now only another name for `ort`). `ort` is much faster on big repos with many renames, handles directory renames cleanly, and computes a virtual merge base automatically when two branches have *multiple* common ancestors (criss-cross merges). Beyond `ort`, Git provides specialized merge strategies and strategy options (`-X`) for tricky integrations.
 
 > **Analogy** 🔀
 >
@@ -3329,7 +3497,7 @@ In §8 you used default `git merge`. Under the hood, Git 2.34+ uses the **`ort`*
 1. **`git merge -s ours <branch>`** (strategy): ignores *every* change from `<branch>`, even in files `main` never touched! Useful only to retire a legacy branch while recording it as merged.
 2. **`git merge -X ours <branch>`** (strategy option to `ort`): merges normally, taking non-conflicting changes from both sides, and only picks our version on *conflicting hunks*.
 3. **`git merge -X ignore-space-change <branch>`**: treats lines that differ only in the amount of whitespace as unchanged, so a re-indented file does not conflict.
-4. **`git merge -X subtree=vendor/lib <branch>`**: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (§38).
+4. **`git merge -X subtree=vendor/lib <branch>`**: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged ([topic 38](#38-submodules-subtrees-and-monorepos)).
 
 > **Diagram:** `strategy-vs-option` — -s ours Drops Their Branch, -X ours Only Breaks Ties. main has `port = 4000`, `feat/a` has `port = 3000` and a new `api.js`. `-s ours` keeps only main's files. `-X ours` keeps `port = 4000` and also adds `api.js`.
 
@@ -3347,6 +3515,13 @@ git merge -X theirs feat/a
 git merge --squash feat/a
 git commit -m "feat: configure port 3000"
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Want your version only where lines clash?** That is `-X ours`. `-s ours` throws away everything from the other branch.
+2. **Used `-X theirs` or `-X ours`?** Check the result afterwards, because one side is dropped without a warning.
+3. **Need to know in CI if a branch merges cleanly?** Use `git merge-tree` and read the exit code. No checkout is needed.
+4. **Unsure what was changed by hand in a merge?** Run `git show --remerge-diff <merge>`.
 
 - **Strength — `ort` runs merges entirely in memory without touching the working tree until the final write** That also powers `git merge-tree --write-tree A B`, allowing servers and CI to test whether two branches conflict without checking anything out!
 - **Weakness — `git merge --squash` breaks branch-ancestry tracking** Because the resulting commit has only one parent, Git does not know `feat/a` was merged — delete `feat/a` immediately after squash-merging so nobody keeps committing to it and hitting giant conflicts later.
@@ -3411,7 +3586,7 @@ done
 # clean     pr/two
 ```
 
-A clean merge is not proof that the code works. Only a build of the merged result shows semantic conflicts, which is what a merge queue does (§34).
+A clean merge is not proof that the code works. Only a build of the merged result shows semantic conflicts, which is what a merge queue does ([topic 34](#34-branching-strategies-and-pr-workflows)).
 
 4. Two bug fixes vanished after `-X theirs`. Why?
 
@@ -3530,6 +3705,13 @@ d                     =======               =======
 1. `merge` is short but hides that the original text was `b` and `c`.
 2. `diff3` shows the base but repeats the line `X`, on which both sides agree.
 3. `zdiff3` (Git 2.35+) shows the base **and** moves the common line `X` out of the block.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Cannot tell what each side changed?** Use `zdiff3` to see the common ancestor between the two versions.
+2. **Solving the same conflict again and again?** Turn on `rerere` before the long rebase.
+3. **`rerere` filled in the file?** Read it, `git add` it and continue. It does not stage by default.
+4. **It replays a wrong answer?** Make it forget that file with `git rerere forget <path>`, then resolve again.
 
 - **Strength — `zdiff3` eliminates guesswork on 3-way edits** Seeing `port = 8080` in the middle tells you instantly that `HEAD` changed 8080→4000 while `feat/a` changed 8080→3000, rather than wondering which side added or deleted a line.
 - **Weakness — `rerere.autoUpdate = true` stages auto-resolved files immediately** If you prefer to review `rerere`'s replayed fix before staging it, leave `autoUpdate = false` and inspect `git diff` first.
@@ -3687,6 +3869,13 @@ Three things are different from `rebase -i`:
 
 The command is marked as experimental: use it by hand, but not in scripts.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Branch full of "wip" and "fix typo"?** Clean it with `git rebase -i` before you open the pull request, while the commits are still only yours.
+2. **Fixing an older commit?** Commit with `--fixup=<hash>` and let `--autosquash` move it into place.
+3. **Every commit must pass?** Add `--exec` with your test command.
+4. **Only meant to tidy?** Compare the old and new tips. An empty diff proves the code is the same.
+
 - **Strength — `rebase.autoSquash = true` + `--exec` turns messy WIP branches into bisectable, review-ready commit series** Reviewers love small, self-contained commits where every step passes CI.
 - **Weakness — splitting a commit (`edit`) mid-rebase requires remembering `git reset HEAD~1`** When paused on `edit`, you uncommit the paused commit into the working tree (`git reset HEAD~1`), make two smaller commits, and run `git rebase --continue`.
 
@@ -3730,7 +3919,7 @@ You cleaned up a branch of nine commits with an interactive rebase: squashed, re
 
 #### 1. Diff Old and New Tips **Empty diff**
 
-Compare the state before and after. A clean-up that only regroups commits must produce the **same final tree**, so the diff between the old and the new tip is empty. The old tip is `ORIG_HEAD` or, more safely, `<branch>@{1}`. If you also moved the branch to a newer `main`, the trees differ; then compare the patches with `git range-diff` (§23). To protect yourself from a deleted line in the todo list, let Git refuse it.
+Compare the state before and after. A clean-up that only regroups commits must produce the **same final tree**, so the diff between the old and the new tip is empty. The old tip is `ORIG_HEAD` or, more safely, `<branch>@{1}`. If you also moved the branch to a newer `main`, the trees differ; then compare the patches with `git range-diff` ([topic 23](#23-four-diffs-and-diff-algorithms)). To protect yourself from a deleted line in the todo list, let Git refuse it.
 
 ```bash
 git diff 'feat/cart@{1}' feat/cart
@@ -3824,6 +4013,13 @@ git log --oneline --graph --decorate -n 4
 > **Diagram:** `stack-after-squash` — `main` contains `feat/db` as one squash commit. `rebase --onto main feat/db feat/ui` leaves the two old db commits behind and puts `api` and `ui` on top of the squash commit.
 
 Do this **before** you delete the local branch `feat/db`: you need it as the cutting point. If it is already gone, take the hash from the reflog.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Base branch was squash-merged?** Use `git rebase --onto main <old-base> <branch>`, so its old commits are not replayed.
+2. **Before you run it:** list `<old-base>..<branch>` with `git log`. Those are the commits that will move.
+3. **Working with stacked branches?** Rebase the top one with `--update-refs`, so the branches below move too. For team workflows, see [topic 34](#34-branching-strategies-and-pr-workflows).
+4. **Merge commits must survive?** Add `--rebase-merges`.
 
 - **Strength — `--update-refs` makes stacked PR workflows native in Git** No more manually rebasing and re-pointing 4 dependent branches one by one.
 - **Weakness — getting `<old-base>` off by one commit in `--onto` drops or duplicates a commit** Always inspect `git log --oneline <old-base>..<branch>` *before* running `--onto` to verify the exact list of commits that will be transplanted.
@@ -3947,6 +4143,13 @@ git fetch ../week2.bundle main:refs/remotes/usb/main
 git merge --ff-only usb/main
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **No push access or no shared server?** Export with `git format-patch` and import with `git am`, which keeps author and message.
+2. **Only want the changes in your files, with no commit?** Use `git apply`.
+3. **`git am` stopped?** Fix the files, stage them and run `git am --continue`, or give up with `git am --abort`.
+4. **Must hashes, merges and signatures stay the same?** Send a `git bundle` instead of patches.
+
 - **Strength — `git am -3` falls back to a three-way merge when patch context lines have drifted** If the patch's blob hashes exist in your repo, `-3` resolves minor line-offset mismatches cleanly instead of rejecting the hunk.
 - **Weakness — `git apply` is all-or-nothing and produces no commit** If even one hunk fails to apply, `git apply` aborts cleanly (unless you pass `--reject`, which writes `.rej` files).
 
@@ -4007,7 +4210,7 @@ git verify-tag v2.0.0
 - **Find orphans** `git fsck --lost-found` <!-- great -->
 - **GC grace** `gc.pruneExpire (2 weeks)` <!-- ok -->
 
-In §14 you used `git reflog` to jump back after a bad reset or rebase. What if the reflog itself was expired, or you staged a file with `git add`, never committed it, and then accidentally ran `git reset --hard`? Because `git add` already wrote a **blob** into `.git/objects/`, that file is *still on disk* as a **dangling blob** until `git gc` prunes unreachable objects (default grace period: 2 weeks). **`git fsck --lost-found`** scans the object database for **dangling** objects and writes them into `.git/lost-found/` so you can inspect and recover them. *Unreachable* means that no ref leads to the object. *Dangling* means unreachable and also not used by another object, so it is the tip of a lost chain and the best place to start.
+In [topic 14](#14-reflog-and-rescue) you used `git reflog` to jump back after a bad reset or rebase. What if the reflog itself was expired, or you staged a file with `git add`, never committed it, and then accidentally ran `git reset --hard`? Because `git add` already wrote a **blob** into `.git/objects/`, that file is *still on disk* as a **dangling blob** until `git gc` prunes unreachable objects (default grace period: 2 weeks). **`git fsck --lost-found`** scans the object database for **dangling** objects and writes them into `.git/lost-found/` so you can inspect and recover them. *Unreachable* means that no ref leads to the object. *Dangling* means unreachable and also not used by another object, so it is the tip of a lost chain and the best place to start.
 
 > **Analogy** 🤿
 >
@@ -4041,6 +4244,13 @@ grep -rn "retry_backoff" .git/lost-found/other/
 > **Diagram:** `object-lifetime` — A commit is safe as long as a branch or tag leads to it. After a reset, the reflog entry protects it for 30 more days. Then `git gc` keeps it for another two weeks in a cruft pack, and only then deletes it.
 
 > **Interactive animation:** `dangling-recovery` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Lost a commit or branch?** Try the reflog first, as in [topic 14](#14-reflog-and-rescue). Use `git fsck --lost-found` when no log helps.
+2. **Staged a file, never committed, then reset?** Its blob may still exist. Look in `.git/lost-found/`.
+3. **Act soon.** Unreachable objects are deleted by garbage collection after a grace period.
+4. **Cleared your stashes?** Search the unreachable commits, then apply the one you want.
 
 - **Strength — even an accidental `git add` followed by `git reset --hard` is recoverable** Once bytes enter `.git/objects/`, they survive until pruned by `git gc`.
 - **Weakness — `git gc --prune=now` deletes unreachable objects immediately** Never run `--prune=now` while you are still trying to recover lost work.
@@ -4118,7 +4328,7 @@ How remotes actually map references via refspecs, safer force-pushing, choosing 
 - **Leading `+`** `allow non-fast-forward` <!-- ok -->
 - **Delete remote ref** `git push origin :<branch>` <!-- good -->
 
-In §12 you used `git fetch` and `git push`. Under the hood, every remote is just two lines in `.git/config`: a `url` and a **refspec** (`+refs/heads/*:refs/remotes/origin/*`) that tells Git how to map branch names on the remote to namespaces in your local `.git/refs/`. The leading `+` means "update even if it is not a fast-forward" — which is why `git fetch` can safely overwrite `origin/main` when someone force-pushes, while `git push` omits `+` by default so you cannot accidentally clobber teammates' commits.
+In [topic 12](#12-remotes-fetch-pull-push) you used `git fetch` and `git push`. Under the hood, every remote is just two lines in `.git/config`: a `url` and a **refspec** (`+refs/heads/*:refs/remotes/origin/*`) that tells Git how to map branch names on the remote to namespaces in your local `.git/refs/`. The leading `+` means "update even if it is not a fast-forward" — which is why `git fetch` can safely overwrite `origin/main` when someone force-pushes, while `git push` omits `+` by default so you cannot accidentally clobber teammates' commits.
 
 > **Analogy** 🗺️
 >
@@ -4158,6 +4368,13 @@ When a teammate deletes `feat/login` on GitHub, your local `origin/feat/login` s
 ```bash
 git fetch --prune          # or set: git config --global fetch.prune true
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A remote branch does not appear after fetch?** Read the refspec in `.git/config`. A single-branch clone fetches only one branch.
+2. **Old `origin/` branches pile up?** Prune them. Your local branches stay until you delete them.
+3. **Only need the names of remote branches and tags?** `git ls-remote` lists them without downloading objects.
+4. **Working on a fork?** Fetch from `upstream`, fast-forward your `main`, then push it to `origin`.
 
 - **Strength — refspecs let you fetch PRs, notes, or specific release branches without cloning everything** Adding `fetch = +refs/pull/*/head:refs/remotes/origin/pr/*` lets you check out any PR with `git switch --detach origin/pr/42`.
 - **Weakness — `fetch.prune` does NOT delete your local branches** It only removes stale `origin/*` tracking refs; you still delete merged local branches yourself (`git branch -d`).
@@ -4232,7 +4449,7 @@ Other reasons: the branch is on another remote (a fork), or the name has differe
 - **Extra safety** `--force-if-includes` <!-- great -->
 - **Auto-upstream** `push.autoSetupRemote = true` <!-- good -->
 
-When you rebase your own PR branch (§10, §28), a normal `git push` is rejected because the commit hashes changed. Reaching for `git push --force` (`-f`) is dangerous: if a teammate (or a CI bot) pushed a commit to your PR branch five seconds earlier, `--force` silently overwrites their commit. **`--force-with-lease`** tells the server *"only accept my force-push if the remote branch is still at the exact hash my local `origin/<branch>` thinks it is."* Pairing it with **`--force-if-includes`** (Git 2.30+) adds a second check: that remote tip must actually appear in your local reflog — blocking the race where a background IDE `git fetch` silently updated `origin/<branch>` without you seeing it!
+When you rebase your own PR branch ([topic 10](#10-rebase-vs-merge), [topic 28](#28-interactive-rebase-and-autosquash)), a normal `git push` is rejected because the commit hashes changed. Reaching for `git push --force` (`-f`) is dangerous: if a teammate (or a CI bot) pushed a commit to your PR branch five seconds earlier, `--force` silently overwrites their commit. **`--force-with-lease`** tells the server *"only accept my force-push if the remote branch is still at the exact hash my local `origin/<branch>` thinks it is."* Pairing it with **`--force-if-includes`** (Git 2.30+) adds a second check: that remote tip must actually appear in your local reflog — blocking the race where a background IDE `git fetch` silently updated `origin/<branch>` without you seeing it!
 
 > **Analogy** 🔒
 >
@@ -4282,6 +4499,13 @@ git push --force-with-lease          # now always with the second check
 ```
 
 You can also name the commit you expect: `git push --force-with-lease=feat/rate:4160422`. This is the exact form for scripts.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Push rejected after your own rebase?** Use `git push --force-with-lease --force-if-includes`, not `--force`.
+2. **Rejected as stale?** Someone else pushed. Fetch, look at their commits, put them into your branch, then push again.
+3. **Tired of typing `-u`?** Set `push.autoSetupRemote = true` once.
+4. **Need ahead and behind counts in a script?** Use `git rev-list --left-right --count` instead of reading `git status` text.
 
 - **Strength — `--force-with-lease --force-if-includes` makes rebasing PR branches safe even in IDEs that auto-fetch** You can alias it (`git config --global alias.pushf "push --force-with-lease --force-if-includes"`).
 - **Weakness — `--force-with-lease` alone can be fooled by background `git fetch`** If VS Code or a cron job ran `git fetch` in the background, your local `origin/feat` moved forward without you noticing — which is exactly why `--force-if-includes` was added.
@@ -4393,7 +4617,7 @@ Git imposes no workflow on your team — a branch is just a pointer. The three c
 #### Choosing a PR merge button: Merge vs Squash vs Rebase
 
 1. **Squash and merge:** Turns a noisy PR into one clean commit on `main`. Great default for teams with varied Git skill; keep PRs small so one squashed commit stays cohesive.
-2. **Rebase and merge:** Keeps individual atomic commits linearly on `main` without merge commits. Best when engineers curate clean commits (§28).
+2. **Rebase and merge:** Keeps individual atomic commits linearly on `main` without merge commits. Best when engineers curate clean commits ([topic 28](#28-interactive-rebase-and-autosquash)).
 3. **Create a merge commit (`--no-ff`):** Preserves full branch topology and allows reverting an entire multi-commit PR with one `git revert -m 1`.
 
 #### Pull requests that get reviewed quickly
@@ -4417,6 +4641,13 @@ Git imposes no workflow on your team — a branch is just a pointer. The three c
 Two pull requests can both be green and still break `main` together. Pull request A renames a function, and B adds a new call with the old name. There is no text conflict, and each check ran without the other change. A **merge queue** (GitHub) or **merge train** (GitLab) tests each pull request on top of `main` *plus everything that is before it in the queue*, and merges only when this combination is green.
 
 > **Diagram:** `merge-queue` — Pull requests A and B are green alone. The queue tests `main + A`, then `main + A + B`. The second test fails, so B leaves the queue and `main` stays green.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Web service that deploys often?** Prefer short-lived branches merged into `main`, with unfinished work behind feature flags.
+2. **Old versions still in use?** Cut release branches. Fix on `main` first, then `git cherry-pick -x` to the release.
+3. **Green pull requests still break `main`?** Each was tested alone. A merge queue tests them together.
+4. **Squash-merged a branch?** Delete it. More work on it brings the old commits back into the next pull request.
 
 - **Strength — short-lived branches + feature flags shrink merge conflicts to near zero** Integrating daily means branches never drift weeks apart.
 - **Weakness — long-lived `develop` or feature branches cause "merge hell"** Two branches diverging for three weeks routinely collide on shared configs, migrations, and refactors.
@@ -4600,6 +4831,13 @@ git push --force origin main
 
 GitHub.com and GitLab.com do not run your own server hooks. There you use branch protection rules, which do the same.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Want quick feedback before a commit or push?** Use client hooks such as `pre-commit`, and keep them fast.
+2. **A rule that must never be broken?** Enforce it on the server or in CI. `--no-verify` skips client hooks. For secrets, see [topic 40](#40-security-signing-and-scrubbing).
+3. **Sharing hooks with the team?** Commit them in `.githooks/`, set `core.hooksPath`, and commit them as executable.
+4. **Hook works in the terminal but not in the IDE?** Check the `PATH` that the hook gets.
+
 - **Strength — fast local hooks catch lint errors and secrets in <1 second instead of waiting 10 minutes for CI** Developers fix issues while context is fresh.
 - **Weakness — slow `pre-commit` hooks train developers to reflexively type `--no-verify`** Keep `pre-commit` under 2–3 seconds by running only on staged files (`git diff --cached --name-only`); move slow tests to `pre-push` or CI.
 
@@ -4755,8 +4993,15 @@ git bisect reset
 4. `git bisect log > steps.txt` saves the answers. After a wrong answer, delete the line and run `git bisect replay steps.txt`.
 5. Since Git 2.56, `git bisect start --reset-when-found ...` goes back to your branch automatically at the end.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Know a good commit and a bad one?** Bisect between them instead of reading diffs one by one.
+2. **Have a command that fails on the bug?** Give it to `git bisect run`. Exit `0` is good and `125` skips a commit that cannot be tested.
+3. **Before you trust the result:** run the script once on the good and the bad commit, and keep the script outside the repository.
+4. **Looking for the commit that fixed something?** Start with your own terms, such as broken and fixed. Finish with `git bisect reset`.
+
 - **Strength — finds the exact culprit commit out of 10,000 commits in ~14 steps** Works for bugs, performance regressions, or even finding which commit *fixed* a bug (`git bisect start --term-old=broken --term-new=fixed`).
-- **Weakness — non-building intermediate commits slow down bisecting** That is why keeping every commit buildable (`git rebase --exec`, §28) pays huge dividends months later.
+- **Weakness — non-building intermediate commits slow down bisecting** That is why keeping every commit buildable (`git rebase --exec`, [topic 28](#28-interactive-rebase-and-autosquash)) pays huge dividends months later.
 
 > **Interview**
 >
@@ -4878,6 +5123,13 @@ git config set worktree.useRelativePaths true
 ```
 
 `git worktree move <old> <new>` moves a worktree and updates the links in one step, so you do not need `repair`.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Urgent fix in the middle of a big change?** Add a worktree instead of stashing and switching.
+2. **Branch already checked out elsewhere?** One branch fits in one worktree. Use another branch or a detached worktree.
+3. **The new folder does not run?** Ignored files such as `.env` and `node_modules/` are not there. Install or copy them.
+4. **Finished?** Remove it with `git worktree remove`. If you already deleted the folder, run `git worktree prune`.
 
 - **Strength — cheap parallel builds, code reviews, and agent sandboxes** Run long tests or review a colleague's PR in `../wt-review` while keeping your IDE and uncommitted edits untouched in your primary directory.
 - **Weakness — Git refuses to check out the *same* branch in two worktrees at once** That prevents two working trees from silently diverging on one branch pointer; use `--detach` if you just want a read-only checkout of `main`.
@@ -5029,6 +5281,13 @@ git config set push.recurseSubmodules check                # let Git check step 
 git push                                                   # 3. push the parent
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need another repository inside yours?** A submodule pins an exact commit. A subtree copies the files, so a plain clone is enough.
+2. **Changed a submodule?** Push inside the submodule first, then commit and push the new pointer.
+3. **Clone too slow?** Combine `--filter=blob:none` with sparse checkout to fetch only what you work on.
+4. **Large binary files?** Set up Git LFS before you commit them. Deleting one later does not take it out of history. History rewriting is in [topic 40](#40-security-signing-and-scrubbing).
+
 - **Strength — `--filter=blob:none --sparse` lets standard Git scale to multi-million-file monorepos** You still have full `git log` history offline, while disk and network costs stay proportional to your team's directories.
 - **Weakness — submodules leave contributors in detached HEAD inside the submodule** Forgetting to push the submodule commit before pushing the parent repo breaks CI for everyone else.
 
@@ -5110,7 +5369,7 @@ git push
 - **Fast `log`/merge** `commit-graph file` <!-- great -->
 - **Auto-upkeep** `git maintenance start` <!-- great -->
 
-In §2 and §17 you learned that Git's *logical* model stores full snapshots, never diffs. So how can a project with tens of thousands of commits fit in a few hundred megabytes? Periodically (during `git gc` or network transfers), Git bundles loose objects into a single **packfile** (`.git/objects/pack/*.pack`) plus a binary lookup index (`.idx`). Inside a packfile, Git groups objects with similar names, sorts them by size, and stores most of them as **compressed binary deltas** against a similar, usually larger object. Because files tend to grow, the full copy is usually the newest version — so you get the speed of snapshots for `HEAD` and the tiny disk footprint of deltas for old history.
+In [topic 2](#2-commits-and-hashes) and [topic 17](#17-blobs-and-content-addressing) you learned that Git's *logical* model stores full snapshots, never diffs. So how can a project with tens of thousands of commits fit in a few hundred megabytes? Periodically (during `git gc` or network transfers), Git bundles loose objects into a single **packfile** (`.git/objects/pack/*.pack`) plus a binary lookup index (`.idx`). Inside a packfile, Git groups objects with similar names, sorts them by size, and stores most of them as **compressed binary deltas** against a similar, usually larger object. Because files tend to grow, the full copy is usually the newest version — so you get the speed of snapshots for `HEAD` and the tiny disk footprint of deltas for old history.
 
 > **Analogy** 🗜️
 >
@@ -5186,6 +5445,13 @@ git repo structure                                         # Git 2.52+: what is 
 # (shortened)
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **`.git` is large?** Find the biggest objects in history before you run any clean-up.
+2. **Deleted big files but the size stays?** Old commits still reach them, so `git gc` keeps them. History must be rewritten: [topic 40](#40-security-signing-and-scrubbing).
+3. **Suspect a damaged repository?** Run `git fsck`.
+4. **Large repository feels slow?** Turn on `git maintenance start` and let it do the upkeep in the background.
+
 - **Strength — recent versions are usually stored whole, older ones as deltas** Checking out `HEAD` stays fast however long the history is, because Git does not have to replay every change since the first commit. Delta chains are also limited in length (50 steps by default).
 - **Weakness — `git gc --aggressive` can take hours and explode RAM on giant repos** Prefer standard `git gc` or `git maintenance` unless you explicitly need to rebuild a corrupted/poorly packed repo.
 
@@ -5226,7 +5492,7 @@ Somebody deleted a folder with 2 GB of videos last month and merged it. `git gc 
 
 #### 1. Check What Is Reachable **History keeps blobs**
 
-`gc` deletes only **unreachable** objects. The videos are part of old commits, these commits are ancestors of `main`, so every blob is reachable. Deleting a file changes only the newest snapshot. To make the repository smaller you must rewrite the history (§40), with all the costs: new hashes, new clones for everybody. If you only want faster clones, a partial clone (§38) helps immediately and changes nothing for others.
+`gc` deletes only **unreachable** objects. The videos are part of old commits, these commits are ancestors of `main`, so every blob is reachable. Deleting a file changes only the newest snapshot. To make the repository smaller you must rewrite the history ([topic 40](#40-security-signing-and-scrubbing)), with all the costs: new hashes, new clones for everybody. If you only want faster clones, a partial clone ([topic 38](#38-submodules-subtrees-and-monorepos)) helps immediately and changes nothing for others.
 
 ```bash
 git log --oneline --all -- '*.mp4' | tail -n 1
@@ -5336,6 +5602,13 @@ git push --force --mirror origin
 3. A signed tag covers the whole history below it, because every commit contains the hash of its parent. For many projects signed release tags are enough.
 4. When the server squashes or rebases a pull request, it creates new commits. Your signature is not on them; the server signs with its own key.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Leaked a secret?** Rotate it first. Then rewrite history with `git filter-repo`.
+2. **Is `git rm` enough?** No. Older commits still hold the file.
+3. **Need proof of who made a commit?** Sign with `-S`. `-s` only adds a sign-off line of text.
+4. **"Unverified" on GitHub?** Check that the key is added as a Signing Key and that the commit email belongs to your account.
+
 - **Strength — SSH commit signing takes a few config lines and works with the GitHub/GitLab "Verified" badges** No GPG agent or expiring subkeys to manage.
 - **Weakness — rewriting history to scrub a secret does NOT delete cached forks, CI logs, or pull-request refs on GitHub** Rotation is mandatory; `git filter-repo` is secondary hygiene.
 
@@ -5351,7 +5624,7 @@ Why does `git rm .env && git commit` fail to remove a leaked secret from a repos
 
 #### 1. Read the Old Snapshot **Still in history**
 
-Because commits are immutable snapshots (§2). The new commit removes `.env` from `HEAD`, but the earlier commit containing `.env` is still intact in `.git/objects` and readable via `git log -p` or `git show <old-hash>:.env`.
+Because commits are immutable snapshots ([topic 2](#2-commits-and-hashes)). The new commit removes `.env` from `HEAD`, but the earlier commit containing `.env` is still intact in `.git/objects` and readable via `git log -p` or `git show <old-hash>:.env`.
 
 ```bash
 git log --oneline --all --full-history -- .env
@@ -5537,35 +5810,35 @@ When you hit a real-world Git situation, match the symptom to the right tool imm
 #### Error messages and what they mean
 
 1. **`fatal: Need to specify how to reconcile divergent branches`:**
-   Both sides have new commits. Choose `git pull --rebase` or `git pull --no-rebase`, and set a default (§12).
+   Both sides have new commits. Choose `git pull --rebase` or `git pull --no-rebase`, and set a default ([topic 12](#12-remotes-fetch-pull-push)).
 2. **`! [rejected] ... (fetch first)` or `(non-fast-forward)`:**
-   The server has commits that you do not have. Fetch, integrate, push again. Never answer with `--force` on a shared branch (§12).
+   The server has commits that you do not have. Fetch, integrate, push again. Never answer with `--force` on a shared branch ([topic 12](#12-remotes-fetch-pull-push)).
 3. **`! [rejected] ... (stale info)`:**
-   The lease protected a commit that you have not seen. Fetch and look (§33).
+   The lease protected a commit that you have not seen. Fetch and look ([topic 33](#33-tracking-branches-and-push-policies)).
 4. **`fatal: detected dubious ownership in repository`:**
-   The folder belongs to another user, which is typical in containers. Add exactly this folder to `safe.directory` (§16).
+   The folder belongs to another user, which is typical in containers. Add exactly this folder to `safe.directory` ([topic 16](#16-repository-on-disk)).
 5. **`Unable to create '.git/index.lock': File exists`:**
-   Another Git process is running, or one was killed. Check, then delete the lock file (§16).
+   Another Git process is running, or one was killed. Check, then delete the lock file ([topic 16](#16-repository-on-disk)).
 6. **`cannot lock ref ... 'refs/heads/fix' exists`:**
-   A branch `fix` blocks `fix/login`. Rename the short one (§20).
+   A branch `fix` blocks `fix/login`. Rename the short one ([topic 20](#20-refs-packed-refs-and-detached-head)).
 7. **`fatal: 'main' is already used by worktree at ...`:**
-   The branch is open in another worktree. Use that folder, or `--detach` (§37).
+   The branch is open in another worktree. Use that folder, or `--detach` ([topic 37](#37-worktrees)).
 8. **`fatal: No names found, cannot describe anything`:**
-   A shallow clone without tags. Fetch the history and the tags (§13).
+   A shallow clone without tags. Fetch the history and the tags ([topic 13](#13-tags-and-releases)).
 9. **`upload-pack: not our ref`:**
-   A submodule points to a commit that was never pushed (§38).
+   A submodule points to a commit that was never pushed ([topic 38](#38-submodules-subtrees-and-monorepos)).
 10. **`error: Your local changes to the following files would be overwritten by checkout`:**
     Commit or stash, then switch. Or use `git switch -m <branch>`, which carries the edits over; since Git 2.55 a stash keeps a copy if they conflict.
 
 #### Common mistakes in teams
 
-1. **Long-lived branches.** Every extra day makes the merge harder. Merge small steps behind a feature flag (§34).
-2. **`git add .` without looking.** Read `git diff --staged` before each commit (§5).
-3. **Force-push without a lease.** Use an alias, so that the safe form is also the shortest (§33).
-4. **Solving conflicts with `-X theirs` or "accept all".** You throw away work of others and nobody sees it (§26).
-5. **Trusting local hooks as a security rule.** They can be skipped; the server decides (§35).
-6. **Rewriting history to hide a leaked key.** The key is already copied. Revoke it (§40).
-7. **Building from a branch name in production.** Deploy a tag or a commit id, so that you can say exactly what is running (§13).
+1. **Long-lived branches.** Every extra day makes the merge harder. Merge small steps behind a feature flag ([topic 34](#34-branching-strategies-and-pr-workflows)).
+2. **`git add .` without looking.** Read `git diff --staged` before each commit ([topic 5](#5-staging-and-committing)).
+3. **Force-push without a lease.** Use an alias, so that the safe form is also the shortest ([topic 33](#33-tracking-branches-and-push-policies)).
+4. **Solving conflicts with `-X theirs` or "accept all".** You throw away work of others and nobody sees it ([topic 26](#26-merge-strategies-and-ort)).
+5. **Trusting local hooks as a security rule.** They can be skipped; the server decides ([topic 35](#35-hooks-and-automation)).
+6. **Rewriting history to hide a leaked key.** The key is already copied. Revoke it ([topic 40](#40-security-signing-and-scrubbing)).
+7. **Building from a branch name in production.** Deploy a tag or a commit id, so that you can say exactly what is running ([topic 13](#13-tags-and-releases)).
 
 <a id="43-where-to-go-next"></a>
 
@@ -5585,16 +5858,16 @@ for i in 1 2 3 4 5; do echo "line $i" >> notes.txt; git add .; git commit -qm "n
 git log --oneline
 ```
 
-1. **Lost commits:** run `git reset --hard HEAD~3`. Bring all commits back without scrolling up in the terminal (§14).
-2. **Lost file:** stage a new file, run `git reset --hard`, and get the content back (§31).
-3. **Wrong branch:** make two commits on `main` that belong on `fix/login`. Move them (§3).
-4. **Conflict:** change the same line on two branches and merge. Solve it once with default markers and once with `zdiff3` (§27).
-5. **Mixed commit:** put two unrelated changes into one commit, then split it (§28).
-6. **Fix-up:** correct a mistake in the third-newest commit with `--fixup` and `--autosquash` (§28).
-7. **Stack:** build `a` → `b` → `c`, squash-merge `a` into `main`, and move `b` and `c` with one command (§29).
-8. **Forced main:** clone the repository twice through a bare repository, force-push an old state from one clone, and repair `main` from the other (§14).
-9. **Bisect:** write a loop that creates 200 commits, break something in commit 137, and find it with `git bisect run` (§36).
-10. **Lost stash:** stash, run `git stash clear`, and restore the stash (§31).
+1. **Lost commits:** run `git reset --hard HEAD~3`. Bring all commits back without scrolling up in the terminal ([topic 14](#14-reflog-and-rescue)).
+2. **Lost file:** stage a new file, run `git reset --hard`, and get the content back ([topic 31](#31-reflog-internals-and-dangling-recovery)).
+3. **Wrong branch:** make two commits on `main` that belong on `fix/login`. Move them ([topic 3](#3-branches-and-head)).
+4. **Conflict:** change the same line on two branches and merge. Solve it once with default markers and once with `zdiff3` ([topic 27](#27-rerere-and-conflict-styles)).
+5. **Mixed commit:** put two unrelated changes into one commit, then split it ([topic 28](#28-interactive-rebase-and-autosquash)).
+6. **Fix-up:** correct a mistake in the third-newest commit with `--fixup` and `--autosquash` ([topic 28](#28-interactive-rebase-and-autosquash)).
+7. **Stack:** build `a` → `b` → `c`, squash-merge `a` into `main`, and move `b` and `c` with one command ([topic 29](#29-rebase-onto-and-update-refs)).
+8. **Forced main:** clone the repository twice through a bare repository, force-push an old state from one clone, and repair `main` from the other ([topic 14](#14-reflog-and-rescue)).
+9. **Bisect:** write a loop that creates 200 commits, break something in commit 137, and find it with `git bisect run` ([topic 36](#36-bisect-and-automated-bug-hunting)).
+10. **Lost stash:** stash, run `git stash clear`, and restore the stash ([topic 31](#31-reflog-internals-and-dangling-recovery)).
 
 You are done when you can explain each command **before** you press Enter: which pointer moves, and which of the three trees changes.
 

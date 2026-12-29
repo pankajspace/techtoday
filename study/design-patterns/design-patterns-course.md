@@ -106,6 +106,13 @@ The idea came from architecture, not software. In *A Pattern Language* (1977), t
 >
 > A "courtyard house" isn't a prefabricated house you buy off a truck. It's a named layout idea — rooms facing a shared open centre for light and airflow — that architects adapt to wood in Kyoto, stone in Seville, or concrete in Phoenix. Two courtyard houses share zero bricks, yet any architect recognises the pattern immediately. Software design patterns work the same way.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Does a change hit many callers?** Find the part that keeps changing and put it behind a stable interface.
+2. **Asked to "use more patterns"?** Ask which change hurts today. Start from that pain, not from the catalog.
+3. **Two diagrams look the same?** Compare intent, not shape: who swaps the object, and why.
+4. **Studying a new pattern?** Learn the problem it solves first. You implement the idea again each time, fitted to your language.
+
 <a id="1-1-anatomy"></a>
 
 #### The anatomy of a pattern
@@ -126,11 +133,9 @@ Related         patterns that are often confused with it, or combined with it
 
 The book sorts the patterns two ways. **Purpose** asks what the pattern is *for*. *Creational* patterns decide how objects get created. *Structural* patterns decide how objects are put together into larger structures. *Behavioural* patterns decide how objects split up work and communicate. **Scope** asks whether the relationship is fixed at compile time through inheritance (class scope), or set up at runtime between objects (object scope). Only four patterns are class-scoped, which tells you how strongly the book prefers composition.
 
-| Purpose | Class scope (inheritance) | Object scope (composition) |
-| --- | --- | --- |
-| Creational | Factory Method | Abstract Factory, Builder, Prototype, Singleton |
-| Structural | Adapter (class form) | Adapter (object form), Bridge, Composite, Decorator, Facade, Flyweight, Proxy |
-| Behavioural | Interpreter, Template Method | Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Visitor |
+1. **Creational** — *Class scope (inheritance):* Factory Method; *Object scope (composition):* Abstract Factory, Builder, Prototype, Singleton
+2. **Structural** — *Class scope (inheritance):* Adapter (class form); *Object scope (composition):* Adapter (object form), Bridge, Composite, Decorator, Facade, Flyweight, Proxy
+3. **Behavioural** — *Class scope (inheritance):* Interpreter, Template Method; *Object scope (composition):* Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Visitor
 
 > **Diagram:** `gof-catalog-by-purpose` — The GoF catalog: 23 patterns, only 4 rely on inheritance. Creational 5 (Factory Method is class-scoped) → Structural 7 (Adapter's class form) → Behavioural 11 (Interpreter, Template Method) → every other pattern is object-scoped.
 
@@ -138,12 +143,10 @@ The book sorts the patterns two ways. **Purpose** asks what the pattern is *for*
 
 #### Patterns, idioms, algorithms and architectures
 
-| Term | Scale | Example | Is it code? |
-| --- | --- | --- | --- |
-| Idiom | one language feature, a few lines | Python's `with` block; JavaScript's `??=` | yes, language-specific |
-| Algorithm | a procedure with a defined result | binary search; Dijkstra | yes, precise steps |
-| Design pattern | a few cooperating classes or functions | Strategy; Observer; Adapter | no, a reusable design |
-| Architectural pattern | a whole system or service | layered; hexagonal; event-driven; MVC | no, a system shape |
+1. **Idiom** — *Scale:* one language feature, a few lines; *Example:* Python's `with` block; JavaScript's `??=`; *Is it code?:* yes, language-specific
+2. **Algorithm** — *Scale:* a procedure with a defined result; *Example:* binary search; Dijkstra; *Is it code?:* yes, precise steps
+3. **Design pattern** — *Scale:* a few cooperating classes or functions; *Example:* Strategy; Observer; Adapter; *Is it code?:* no, a reusable design
+4. **Architectural pattern** — *Scale:* a whole system or service; *Example:* layered; hexagonal; event-driven; MVC; *Is it code?:* no, a system shape
 
 - **Strength — a shared vocabulary.** "Wrap the client in a caching proxy" is a complete design instruction to anyone who knows the words. That is the biggest benefit of patterns, and it costs nothing.
 - **Strength — solutions with known trade-offs.** A pattern comes with its consequences already written down, so you can compare designs before you build either one.
@@ -256,20 +259,25 @@ Ask which **change** is painful today. "More patterns" isn't a goal; cheaper cha
 
 > **Interactive animation:** `change-ripple` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Does one change force edits elsewhere?** Name what one module knows about the other, then shrink that knowledge.
+2. **A function keeps gaining flags?** It has more than one job. Split it into one function per job and compose them.
+3. **A long chain like `order.customer.address`?** Ask the nearest object for the answer instead of digging through it.
+4. **Added an event bus?** Check what both sides still share. The message shape is a contract, so they are not fully decoupled.
+
 <a id="2-1-kinds-of-coupling"></a>
 
 #### Kinds of coupling, from worst to best
 
 Not all coupling is equal. The classic list orders it by how much one module knows about another's internals. The first rows are the ones patterns help remove.
 
-| Kind | What it looks like | Why it hurts | Typical fix |
-| --- | --- | --- | --- |
-| Content | one module reaches into another's private fields | any internal change breaks the other module | encapsulate; expose a method |
-| Common (global) | modules share a global or a singleton | anyone can change it; tests leak state | dependency injection (section 5) |
-| Control | a caller passes a flag that selects behaviour | the caller must know the callee's internal branches | split the function, or use Strategy |
-| Stamp | passing a whole record when two fields are needed | changes to unused fields still ripple | pass only what's needed |
-| Data | passing plain values through parameters | minimal: this is the goal | — |
-| Message | sending messages or events to an interface | the lowest coupling: no shared types beyond the message | Observer, Command, queues |
+1. **Content** — *What it looks like:* one module reaches into another's private fields; *Why it hurts:* any internal change breaks the other module; *Typical fix:* encapsulate; expose a method
+2. **Common (global)** — *What it looks like:* modules share a global or a singleton; *Why it hurts:* anyone can change it; tests leak state; *Typical fix:* dependency injection (section 5)
+3. **Control** — *What it looks like:* a caller passes a flag that selects behaviour; *Why it hurts:* the caller must know the callee's internal branches; *Typical fix:* split the function, or use Strategy
+4. **Stamp** — *What it looks like:* passing a whole record when two fields are needed; *Why it hurts:* changes to unused fields still ripple; *Typical fix:* pass only what's needed
+5. **Data** — *What it looks like:* passing plain values through parameters; *Why it hurts:* minimal: this is the goal
+6. **Message** — *What it looks like:* sending messages or events to an interface; *Why it hurts:* the lowest coupling: no shared types beyond the message; *Typical fix:* Observer, Command, queues
 
 > **Diagram:** `coupling-ladder` — Six kinds of coupling: the less a caller knows, the safer the change. Worst to best: `cart._items.append(x)` (content) → `CONFIG["tax"] = 0.2` (common) → `save(order, fast=True)` (control) → `ship_cost(order)` (stamp) → `ship_cost(weight, zip)` (data) → `emit("order.paid")` (message).
 
@@ -474,6 +482,13 @@ Inheritance does two jobs at once, and most of its problems come from mixing the
 > **Diagram:** `inheritance-multiplies-bars` — Two axes of change: inheritance multiplies classes, composition adds them. 2 x 2 → 4 vs 4 · 3 x 3 → 9 vs 6 · 4 x 4 → 16 vs 8 · 5 x 5 → 25 vs 10.
 
 > **Interactive animation:** `class-explosion` (variant `inheritance`) — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Want to reuse another class's code?** Hold an instance and delegate to it. You then depend only on its public interface.
+2. **Reaching for inheritance?** Use it when the child can stand wherever the parent is expected, with a shallow tree and planned hooks.
+3. **Two features vary on their own?** Compose the parts instead of carving each combination into a subclass.
+4. **Mixins override the same method?** Print the method resolution order and read which one runs first.
 
 <a id="3-1-fragile-base-class"></a>
 
@@ -865,18 +880,23 @@ The four object-creation tools you meet every week: Singleton, Dependency Inject
 
 > **Interactive animation:** `singleton-vs-di` (variant `singleton`) — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Do you need exactly one instance?** A connection pool or a loaded model is a fair case. In Python, a module-level object is enough.
+2. **Tempted by global access?** Pass the object in instead, as in [topic 5](#5-dependency-injection).
+3. **Creating it lazily?** Guard the race: take a lock, or cache the in-flight creation.
+4. **Does the object hold data about the current user?** Do not share it as one instance.
+
 <a id="4-1-implementations"></a>
 
 #### Six ways to get one instance
 
-| Technique | Language | Lazy? | Notes |
-| --- | --- | --- | --- |
-| Module-level object | Python, TS/JS | no, created on first import | The simplest and most idiomatic. Import caching guarantees one module object. |
-| `instance()` class method | both | yes | Needs a lock for thread-safe lazy creation in Python. |
-| `__new__` returning a cached instance | Python | yes | `__init__` still runs on every call, which surprises people. |
-| Metaclass with an instance cache | Python | yes | Works for many classes at once, but it's heavy machinery for the job. |
-| `@functools.cache` on a getter | Python | yes | Thread-safe cache, but the getter can run twice under a race. |
-| Borg (shared `__dict__`) | Python | — | Many instances that share one state. Same globals problem, more confusing. |
+1. **Module-level object** — *Language:* Python, TS/JS; *Lazy?:* no, created on first import; *Notes:* The simplest and most idiomatic. Import caching guarantees one module object
+2. **`instance()` class method** — *Language:* both; *Lazy?:* yes; *Notes:* Needs a lock for thread-safe lazy creation in Python
+3. **`__new__` returning a cached instance** — *Language:* Python; *Lazy?:* yes; *Notes:* `__init__` still runs on every call, which surprises people
+4. **Metaclass with an instance cache** — *Language:* Python; *Lazy?:* yes; *Notes:* Works for many classes at once, but it's heavy machinery for the job
+5. **`@functools.cache` on a getter** — *Language:* Python; *Lazy?:* yes; *Notes:* Thread-safe cache, but the getter can run twice under a race
+6. **Borg (shared `__dict__`)** — *Language:* Python; *Notes:* Many instances that share one state. Same globals problem, more confusing
 
 The `functools.cache` row is worth a closer look. The Python documentation says the cache stays consistent under concurrent use, but *the wrapped function may be called more than once* if a second thread calls it before the first call has finished and been cached. For a function that opens a connection pool, "more than once" means two pools. When creation must happen exactly once, use an explicit lock.
 
@@ -1111,6 +1131,13 @@ For each of these, is one shared instance right: a logger, the current user, a d
 There are three forms. **Constructor injection** passes collaborators as constructor parameters. It's the right default, because the object is complete and valid from the moment it exists, and its dependencies are listed in one obvious place. **Setter injection** assigns collaborators after construction. Use it only for optional collaborators, because the object is incomplete until someone remembers to call the setter. **Parameter injection** passes a collaborator to a single method call, such as `render(template, clock=clock)`. It fits when only one method needs the collaborator.
 
 > **Diagram:** `injection-forms-timeline` — Three ways to hand in a collaborator: when is the object ready? Constructor: `OrderService(db)` → ready from the moment it exists. Setter: `OrderService()` → incomplete while `db` is None → ready after `set_db(db)`. Parameter: holds no clock → `render(tpl, clock=clock)` → holds no clock.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Cannot test a class without a real database or clock?** Pass the collaborator in through the constructor.
+2. **Only one method needs it?** Pass it as a parameter. A plain function often needs no framework at all.
+3. **Where do objects get built?** In one composition root. Wire by hand first and add a container when lifetimes get hard to manage.
+4. **A long-lived object holds a short-lived one?** That is a captive dependency. Inject a factory instead.
 
 <a id="5-1-composition-root"></a>
 
@@ -1447,15 +1474,20 @@ It's the creational twin of Template Method (section 25). The base class's algor
 
 > **Diagram:** `factory-method-report-job` — Factory Method: `run()` is written once, a subclass picks the writer. `ReportJob.run(rows)`: `writer = create_writer()` → `writer.write(row)` per row → `return writer.getvalue()`. Step 1 is overridden: `CsvReportJob` returns `CsvWriter()` → CSV bytes; `JsonLinesReportJob` returns `JsonLinesWriter()` → JSON Lines bytes.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A base class must create an object but should not pick its class?** Give it a method that subclasses override.
+2. **Not subclassing for any other reason?** Pass in a factory function. It is often simpler.
+3. **An `if` chain picks the class by name?** Use a registry, so a new format is one new file.
+4. **Object needs network data before it is usable?** Use an async static factory, so nobody sees a half-loaded one.
+
 <a id="6-1-three-things-called-factory"></a>
 
 #### Three different things called "factory"
 
-| Name | What it is | Example |
-| --- | --- | --- |
-| Simple factory | a function or registry that returns the right object for an input | `make_sender("sms")` (e.g. a registry dict mapping names to constructors) |
-| Static factory method | a named alternative constructor on the class itself | `datetime.fromisoformat(s)`, `dict.fromkeys(k)`, `Array.from(it)`, `Promise.resolve(v)` |
-| GoF Factory Method | an overridable method that subclasses use to choose the product | `ReportJob.create_writer()` below |
+1. **Simple factory** — *What it is:* a function or registry that returns the right object for an input; *Example:* `make_sender("sms")` (e.g. a registry dict mapping names to constructors)
+2. **Static factory method** — *What it is:* a named alternative constructor on the class itself; *Example:* `datetime.fromisoformat(s)`, `dict.fromkeys(k)`, `Array.from(it)`, `Promise.resolve(v)`
+3. **GoF Factory Method** — *What it is:* an overridable method that subclasses use to choose the product; *Example:* `ReportJob.create_writer()` below
 
 > **Diagram:** `three-kinds-of-factory` — Three things called "factory", only one is the GoF pattern. Simple factory: `make_sender("sms")` → registry lookup → `SmsSender()`. Static factory method: `Money.from_cents(1250)` and `Money.parse("12.50 GBP")` → one `Money` class. GoF Factory Method: `ReportJob.run()` → `create_writer()`, overridden by a subclass → `CsvWriter()`.
 
@@ -2053,6 +2085,13 @@ console.log(new ReportDirector().build(new HtmlBuilder(), sales));
 // <p class="note">2 regions reported</p>
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A long list of positional arguments?** Try named arguments or an options object first. Add a builder only when that is not enough.
+2. **Rules that span several fields?** Check them once in `build()`, so no half-made object escapes.
+3. **Tests repeat a big object?** Write a test data builder with defaults, so each test states only what matters.
+4. **Same steps, different output formats?** Let a director order the steps and write one builder per format.
+
 - **Strength — one construction process, many outputs.** Adding a PDF report is one new builder. The director, and the order of the steps, are untouched.
 - **Strength — construction reads like a specification.** Both GoF and fluent builders name each step, which is far easier to review than a long positional constructor.
 - **Weakness — two objects where one might do.** A builder for a class with three fields is ceremony. Use keyword arguments or an options object.
@@ -2400,6 +2439,13 @@ const gateway: PaymentGateway = new LegacyPayAdapter(new LegacyPayClient());
 console.log(await gateway.charge(4250, "USD")); // { reference: 'LP-4250', amountCents: 4250 }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A vendor class has the wrong shape?** Write the interface your code wants, then an adapter that calls the vendor.
+2. **Two providers for one job?** Keep one target interface and translate calls, values, errors and units in each adapter.
+3. **Which form?** Hold the adaptee by default. Inheriting from it lets callers go round the adapter.
+4. **Testing an adapter?** Check the translation, then run contract tests against the real service. Mocks are not enough.
+
 - **Strength — reuse without rewriting.** Existing, tested code joins a new design without being edited, even when it's code you can't edit.
 - **Strength — one place for translation.** Units, names, error types and pagination quirks are converted once, at the boundary, with tests around them.
 - **Weakness — adapters can hide a mismatch in meaning.** If the adaptee *can't* honour the target's contract (no idempotency, different rounding), the adapter only hides the problem until production.
@@ -2715,6 +2761,13 @@ console.log(await facade.publish("chan-9", "v-123", new Uint8Array(64)));
 // notify followers of chan-9: https://cdn.example.com/v-123
 // { videoId: 'v-123', url: 'https://cdn.example.com/v-123' }
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Do callers repeat the same steps in the same order?** Write that path down once in a facade.
+2. **Keep the parts public.** The common case takes one call, and unusual callers can still go beneath it.
+3. **Is the facade collecting business rules?** It is turning into a god object. Let it coordinate, and split it by use case.
+4. **The interface already exists and you must match it?** That is Adapter ([topic 8](#8-adapter)), not a facade.
 
 - **Strength — the common path is written once.** The order of steps, the clean-up and the logging live in one method, not in every controller and job.
 - **Strength — callers are insulated.** Reordering or replacing subsystem steps changes the facade, not its many callers.
@@ -3079,6 +3132,13 @@ console.log("csv sha256:", sink.sha256.digest("hex"));  // csv sha256: fb4e9b18d
 
 > **Diagram:** `decorator-order-checksum` — Same two decorators, different order, a different checksum. `ChecksumSink(GzipSink(FileSink))`: write 25 bytes of CSV → `ChecksumSink` hashes the 25 CSV bytes → `GzipSink` compresses → `FileSink` → `csv sha256: fb4e9b18...`. `GzipSink(ChecksumSink(FileSink))`: write → `GzipSink` compresses → `ChecksumSink` hashes the compressed bytes → `FileSink` → `file sha256: a57373c9...`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need caching, retries or timing around a call?** Wrap it in an object with the same interface instead of editing it.
+2. **Stacking several?** Decide what each layer should see. Order changes the behaviour, such as a retry placed closest to the client.
+3. **Surprised by the output?** Trace the calls from the outside in, then the returns from the inside out.
+4. **Caching inside a method decorator?** Keep one cache per instance, or old objects may never be freed.
+
 - **Strength — responsibilities combine freely.** Compression, checksums, encryption, metrics and rate limits are each one class, combined per use without a subclass per combination.
 - **Strength — single responsibility per layer.** Each decorator is small, does one thing, and can be tested by wrapping a fake.
 - **Weakness — order is semantic.** The two stacks above produce different checksums, and both are correct for different purposes. Document which one you meant.
@@ -3376,6 +3436,13 @@ const writer = new ResponseWriter((ct) => BY_CONTENT_TYPE[ct] ?? identity);
 const [encoding, payload] = writer.encode(new TextEncoder().encode("<p>hello</p>".repeat(100)), "text/html");
 console.log(encoding, payload.length);  // gzip 43
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **An `if` chain picks between ways to do one step?** Make each branch a strategy and choose it from outside.
+2. **No per-call state?** A function is enough. A dictionary of functions gives one line per method.
+3. **What should the strategy receive?** Only the values it needs, or a small input object, so it stays independent of the context.
+4. **Does the object swap its own behaviour as it changes?** That is State ([topic 14](#14-state)), not Strategy.
 
 - **Strength — algorithms are isolated and testable.** Each one can be benchmarked and tested on its own, and the context's tests just use a stub strategy.
 - **Strength — runtime choice.** Per customer, per request, per experiment arm: the context is the same, and only the object it receives changes.
@@ -3695,6 +3762,13 @@ price.set(899); // both notified
 widgetLifetime.abort(); // the component unmounts: every subscription it made ends
 price.set(799); // nobody is listening any more
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **"When this happens, also do that"?** Let the subject notify listeners it does not know.
+2. **Must the step succeed?** Call it directly, like reserving stock. Keep observers for reactions that may fail on their own.
+3. **Publishing an event?** Loop over a copy of the listeners and collect errors, so one failure does not stop the rest.
+4. **Memory keeps growing?** Look for listeners that subscribed and never unsubscribed.
 
 - **Strength — subjects stay ignorant of observers.** New reactions don't touch the subject, and the dependency points from the observers to the subject.
 - **Strength — it composes into larger systems.** UI data binding, reactive streams, domain events and pub/sub all build on the same idea.
@@ -4102,6 +4176,13 @@ try {
 }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need to undo, queue or log a request?** Turn it into a command object. If you only need to run it, use a function.
+2. **Building undo and redo?** Keep two stacks, and clear the redo stack on every new command.
+3. **Sending it to another process?** Send plain data, never live objects, and make the handler safe to run twice.
+4. **Name it as an order,** like `ReserveStock`. A fact that already happened is an event, like `StockReserved`.
+
 - **Strength — requests become data.** They can be queued, scheduled, logged for audit, replayed after a bug fix, or sent to another process.
 - **Strength — invokers stay generic.** One undo manager, job runner or button class works for every command.
 - **Weakness — two representations of every operation.** The direct method call and the command object must stay in step as the receiver evolves.
@@ -4490,6 +4571,13 @@ const sub: Subscription = { id: "sub-1", state: "trialing", hasCard: true, log: 
 for (const event of ["convert", "payment_failed", "payment_succeeded", "cancel"] as const) fire(sub, event);
 console.log(sub.state, sub.log); // cancelled ['welcome email', 'dunning email', 'exit survey']
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Several booleans describe one status?** Name the states instead, so impossible combinations cannot be written.
+2. **Do states behave differently?** Use one class per state. If only the allowed moves differ, use a transition table.
+3. **Before you code:** list every state and event, and decide what happens to an illegal pair.
+4. **Testing the machine?** Check every state and event pair, including the ones that must be rejected.
 
 - **Strength — illegal moves are impossible, not just discouraged.** Every event goes through one function that checks the table, so no code path can skip the rules.
 - **Strength — the machine can be inspected.** A table can be printed as a diagram, reviewed by product managers, and tested pair by pair.
@@ -4908,20 +4996,18 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
 
 You now have the mental models and working code for the core principles and the eleven patterns engineers reach for every week. Every single one of them does the same underlying move: **find the part of the code that changes, put it behind a stable interface, and keep callers decoupled from the concrete implementation.**
 
-| Need | Pattern | One-line cue |
-| --- | --- | --- |
-| Keep change local | Coupling & Interfaces (§2) | Depend on a behaviour, not a concrete class |
-| Combine independent axes | Composition (§3) | Hold collaborators instead of multiplying subclasses |
-| One shared resource, testable | Singleton & DI (§4–§5) | Create once at the composition root; inject everywhere else |
-| Let subclasses or a registry pick the class | Factory Method (§6) | Separate *which* class is built from *how* it's used |
-| Many optional fields or validation at the end | Builder (§7) | Configure step by step; return one valid, immutable object |
-| Fit a third-party SDK to your interface | Adapter (§8) | Translate shape without changing either side |
-| Hide a noisy multi-step subsystem | Facade (§9) | One calm entry point; underlying classes stay accessible |
-| Stack optional behaviour around a call | Decorator (§10) | Same interface in and out; compose retries, logging, caching |
-| Swap an algorithm at runtime | Strategy (§11) | Inject the rule instead of branching on a type code |
-| Broadcast events to unknown listeners | Observer (§12) | Publisher emits; subscribers attach and detach independently |
-| Queue, log or undo an action | Command (§13) | Turn a method call into a value with `execute()` / `undo()` |
-| Behaviour changes by lifecycle phase | State (§14) | Replace flag-driven `if/elif` with explicit state transitions |
+1. **Keep change local** — *Pattern:* Coupling & Interfaces ([topic 2](#2-coupling-and-cohesion)); *One-line cue:* Depend on a behaviour, not a concrete class
+2. **Combine independent axes** — *Pattern:* Composition ([topic 3](#3-composition-and-delegation)); *One-line cue:* Hold collaborators instead of multiplying subclasses
+3. **One shared resource, testable** — *Pattern:* Singleton & DI (topics [4](#4-singleton)–[5](#5-dependency-injection)); *One-line cue:* Create once at the composition root; inject everywhere else
+4. **Let subclasses or a registry pick the class** — *Pattern:* Factory Method ([topic 6](#6-factory-method)); *One-line cue:* Separate *which* class is built from *how* it's used
+5. **Many optional fields or validation at the end** — *Pattern:* Builder ([topic 7](#7-builder)); *One-line cue:* Configure step by step; return one valid, immutable object
+6. **Fit a third-party SDK to your interface** — *Pattern:* Adapter ([topic 8](#8-adapter)); *One-line cue:* Translate shape without changing either side
+7. **Hide a noisy multi-step subsystem** — *Pattern:* Facade ([topic 9](#9-facade)); *One-line cue:* One calm entry point; underlying classes stay accessible
+8. **Stack optional behaviour around a call** — *Pattern:* Decorator ([topic 10](#10-decorator)); *One-line cue:* Same interface in and out; compose retries, logging, caching
+9. **Swap an algorithm at runtime** — *Pattern:* Strategy ([topic 11](#11-strategy)); *One-line cue:* Inject the rule instead of branching on a type code
+10. **Broadcast events to unknown listeners** — *Pattern:* Observer ([topic 12](#12-observer)); *One-line cue:* Publisher emits; subscribers attach and detach independently
+11. **Queue, log or undo an action** — *Pattern:* Command ([topic 13](#13-command)); *One-line cue:* Turn a method call into a value with `execute()` / `undo()`
+12. **Behaviour changes by lifecycle phase** — *Pattern:* State ([topic 14](#14-state)); *One-line cue:* Replace flag-driven `if/elif` with explicit state transitions
 
 #### You can now…
 
@@ -4934,6 +5020,13 @@ You now have the mental models and working code for the core principles and the 
 > **Tip**
 >
 > If your goal is day-to-day backend or application engineering, stopping after Basic already makes you productive. Continue to **Advanced** when you want formal UML and SOLID foundations, the remaining thirteen GoF patterns (Abstract Factory through Interpreter), Repository and Unit of Work, functional alternatives, anti-patterns, and safe refactoring techniques.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Start from what varies.** If nothing varies yet, write plain code and skip the pattern.
+2. **Looking at a wrapper?** Check the interface: converted is Adapter, kept is Decorator, new and simpler is Facade.
+3. **A mode flag checked in many methods?** Choose once, outside, and pass in a strategy, as in [topic 11](#11-strategy).
+4. **New reaction wanted after an action?** Publish an event as a small first step.
 
 ### Questions
 
@@ -5041,6 +5134,13 @@ Every pattern catalog draws its patterns as **UML class diagrams**, so you need 
 </figure>
 
 Three rules make most diagrams easy to read. First, **arrows point towards the thing being depended on**. If you change the class at the arrowhead, the class at the tail may have to change too. Second, **solid lines are stronger than dashed ones**. A solid line means a field or a parent class, a long-lived relationship. A dashed line means a parameter, a local variable, or "implements". Third, **diamonds are about lifetime**. A filled diamond (composition) means the whole creates its parts and they die with it. A hollow diamond (aggregation) means the parts are passed in and can outlive the whole.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need to explain a structure?** Draw a class diagram. To show calls over time, draw a sequence diagram.
+2. **Which arrow?** Ask how long the link lasts: a parameter is dashed, a field is solid, a parent gets a hollow triangle.
+3. **Filled or hollow diamond?** If the parts die with the whole, fill it. If they can outlive it, leave it hollow.
+4. **Turning a diagram into code?** Read one arrow at a time and write the field, parameter or parent it means.
 
 <a id="16-1-sequence-diagrams"></a>
 
@@ -5279,6 +5379,13 @@ The **Single Responsibility Principle** (SRP) is usually quoted as "a class shou
 The **Open/Closed Principle** (OCP) comes from Bertrand Meyer's *Object-Oriented Software Construction* (1988): *software entities should be open for extension, but closed for modification*. In practice, it means arranging code so that the *expected* kinds of change are made by **adding** new code, such as a new class, function or registry entry, rather than by **editing** code that already works and is already tested. Strategy, Decorator, Observer, Factory registries and Visitor are all ways to make one particular axis of a system open/closed.
 
 > **Interactive animation:** `ocp-switch` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Do two groups ask you to change one class?** Split it by actor. The number of methods tells you little.
+2. **Each new case edits the same branches?** Arrange the code so a new case is a new class, function or rule.
+3. **Which changes should stay cheap?** Open the design only for the kind of change you expect.
+4. **The new types are injected from outside?** See [topic 5](#5-dependency-injection) for where to wire them.
 
 <a id="17-1-srp-in-practice"></a>
 
@@ -5770,6 +5877,13 @@ export class InMemoryReportStore implements ReportStore {
 }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Writing a subclass?** Check that it keeps every promise of the parent, not just the method names.
+2. **A method only raises "not supported"?** The interface is too big. Split it into one interface per capability.
+3. **High-level code imports low-level details?** Let the policy own the interface and have the details implement it.
+4. **A subtype must remove behaviour?** Turn the hierarchy round, for example with a read-only supertype.
+
 - **Strength — LSP makes polymorphism safe.** If every subtype keeps its parent's promises, code written against the parent works with every subtype, including ones written years later.
 - **Strength — DIP protects the core from the edges.** Databases, frameworks and vendors can be swapped, or faked in tests, without touching the business rules.
 - **Weakness — ISP taken too far makes many tiny interfaces.** Ten one-method interfaces for one class are hard to navigate. Split by real client needs, not by method count.
@@ -6171,6 +6285,13 @@ export class AwsFactory implements CloudFactory {
 }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Must several objects match, like a queue and a store from one cloud?** Build them all from one factory.
+2. **Choose the factory once,** at the composition root, so the rest of the code cannot mix families.
+3. **Only one product?** A plain function or Factory Method ([topic 6](#6-factory-method)) is enough.
+4. **Expect new product kinds often?** Think twice: each one changes the interface and every concrete factory.
+
 - **Strength — consistency is guaranteed.** Code that only ever talks to one factory can't combine products from two families.
 - **Strength — switching a whole environment is one decision.** Local, AWS, or a future GCP family: the composition root picks one factory, and nothing else changes.
 - **Weakness — new product kinds are expensive.** Adding a `cache()` method means editing the interface *and* every concrete factory. The pattern is closed against new families, not against new products.
@@ -6471,6 +6592,13 @@ acme.features.beta = true; // changes acme only
 console.assert(registry.create("enterprise").features.beta === false); // the prototype is untouched
 console.assert(acme.templates === shared); // the expensive part is shared on purpose
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need "one like that, with these changes"?** Keep a configured instance and copy it.
+2. **Before you clone:** decide field by field what to share and what to deep-copy.
+3. **A change in one copy shows up in others?** A shallow copy is sharing a nested object.
+4. **Building from scratch is cheap and simple?** Call the constructor and skip the pattern.
 
 - **Strength — configured objects are cheap to make.** Ten tenant tiers, game units or document templates, each built once and then cloned as often as needed.
 - **Strength — creation without naming the class.** Code holding a prototype can produce more of it, even if it was loaded from config or a plugin.
@@ -6774,6 +6902,13 @@ new Digest(new EmailChannel(), ["3 new orders", "1 refund"]).notify("ops@example
 // - 1 refund
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Class names combine two ideas?** You have two dimensions. Give each its own hierarchy and let one hold the other.
+2. **First step:** list the few primitive operations the platform side offers, then build the high-level features from them.
+3. **M times N classes looming?** A bridge needs about M plus N. See [topic 3](#3-composition-and-delegation).
+4. **Only one side ever varies?** A single injected collaborator is enough.
+
 - **Strength — two axes grow independently.** A new channel works with every notification type at once, and a new notification type works on every channel.
 - **Strength — the platform stays hidden.** Clients only see `Alert` and `Digest`. Which channel is used can be decided per user, at runtime.
 - **Weakness — you need the primitives right.** If the implementor's operations are too narrow, every new abstraction needs a new primitive, which means editing every channel.
@@ -7072,6 +7207,13 @@ console.log(kit.pricePence()); // 5944
 console.log([...kit.leaves()].map((p) => p.name)); // ['Keyboard', 'Headset', 'Stand']
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Do items contain items, like files and folders?** Give leaf and group one interface and let the group ask its children.
+2. **Where do `add` and `remove` go?** Put them on the group, so nobody can add a child to a leaf.
+3. **Can the structure loop back?** Keep a visited set while you walk it.
+4. **Very deep tree?** Walk it with your own stack instead of recursion.
+
 - **Strength — clients stay simple.** One call, `price()`, works on a single product or a bundle of bundles, with no type checks.
 - **Strength — new node types slot in.** A `Subscription` leaf or a `BuyTwoGetOne` composite works everywhere the tree is used.
 - **Weakness — the uniform interface can be too general.** Operations that make sense only for leaves or only for groups end up on the shared interface, or need type checks.
@@ -7360,6 +7502,13 @@ const markers: Marker[] = Array.from({ length: 100_000 }, (_, i) => ({
 console.log(markers.length, "markers share", new Set(markers.map((m) => m.style)).size, "style objects");  // 100000 markers share 2 style objects
 console.log(draw(markers[7].style, markers[7].lat, markers[7].lon, markers[7].label));                      // pin@(51.5001,-0.1200) store 7 [red]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Millions of objects eating memory?** Store the repeated part once and pass the unique part in.
+2. **Before you build it:** count the objects and the distinct shared values, and work out the saving.
+3. **Never change a shared object.** It must be immutable, or every user sees the change.
+4. **Objects handed out, used and returned in turn?** That is an object pool, not a flyweight.
 
 - **Strength — memory drops by orders of magnitude.** The shared part is stored once per distinct value, not once per object.
 - **Strength — cheaper comparisons.** Shared flyweights can be compared by identity, and interned strings make dictionary lookups faster.
@@ -7707,6 +7856,13 @@ console.log(new ReportAccessProxy(report, new Set(["reports:export"])).exportPdf
 // loading 40 MB for q3-sales...
 // %PDF q3-sales
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need to delay, guard or cache access to an object?** Stand in front of it with the same interface.
+2. **Adding behaviour rather than controlling access?** That is Decorator ([topic 10](#10-decorator)).
+3. **A list page runs one query per row?** Lazy-loading proxies are the usual cause. Load the relationships up front.
+4. **Calling a service that keeps failing?** A circuit breaker stops the calls for a while instead of piling them up.
 
 - **Strength — control without changing the subject.** Laziness, permissions, caching and remoting are added to a class that knows nothing about them.
 - **Strength — transparent to callers.** Callers program against the interface and get the right behaviour without knowing a proxy is involved.
@@ -8103,6 +8259,13 @@ console.log(await new PriceImport(["A-1,9.99", "bad row", "B-2,4.50"]).run());
 // { ok: 2, failed: 1, ms: 1 }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Same steps in the same order, with a few that differ?** Write the order once and let subclasses fill the steps.
+2. **Must clean-up always run?** Keep it in the base method and offer hooks, so nobody has to call `super()`.
+3. **Do the steps need to mix freely?** Pass them in as functions instead of subclassing.
+4. **Testing it?** Test the skeleton with stand-in steps, then test each real step on its own.
+
 - **Strength — the invariant parts can't be skipped.** Timing, error isolation and reporting happen for every job, because subclasses never write `run()`.
 - **Strength — very little code per variant.** A new job is two short methods.
 - **Weakness — inheritance coupling.** Subclasses depend on when and in what order hooks are called. Change the skeleton and every subclass may need checking.
@@ -8369,6 +8532,13 @@ console.log(chain.handle({ employee: "ana", amountPence: 12_000, category: "trav
 console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "travel" })); // approved by finance director
 console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "gifts" })); // approved by the board
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Several handlers might deal with a request?** Link them and let each one handle it or pass it on.
+2. **Should every handler take a turn?** Use the pipeline form, like middleware, and decide who may stop the chain.
+3. **What if nobody handles it?** End the chain with a default handler.
+4. **Looking up a value in several sources?** The first one that knows wins, and `0` still counts as an answer.
 
 - **Strength — the sender doesn't know the receiver.** Callers submit to the head of the chain. Who handles the request is a property of the chain, which can be rearranged without touching callers.
 - **Strength — each handler has one rule.** Adding a "travel desk" approver is one new link, not an edit to a nested `if`.
@@ -8688,6 +8858,13 @@ for (const key of tree) {
 }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Data too big for memory or spread over pages?** Write a generator and fetch each part only when asked.
+2. **Callers only need the first few items?** Keep every step of the pipeline lazy, so work stops when they stop.
+3. **The second loop finds nothing?** A generator can be consumed only once. Create a new one or store the items.
+4. **Walking a tree, as in [topic 22](#22-composite)?** Expose it as an iterator, so callers never see how it is stored.
+
 - **Strength — consumers don't depend on representation.** Swap a list for a tree, a database cursor or an API and `for` loops don't change.
 - **Strength — laziness.** Values are produced on demand, so huge or infinite sequences are fine, and stopping early saves the rest of the work.
 - **Weakness — one pass, in one direction.** Most iterators can't rewind or be reused. Code that needs two passes must buffer the values or ask for a new iterator.
@@ -8967,6 +9144,13 @@ form.country.set("US");
 form.postcode.set("SW1A 1AA");
 console.log(form.postcode.error); // not a valid US postcode
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Do many objects all talk to each other?** Make each one tell a hub, and keep the reaction rules there.
+2. **Only one object announcing to unknown listeners?** Use Observer ([topic 12](#12-observer)) instead.
+3. **The mediator's method keeps growing?** Turn it into a table with one rule per interaction.
+4. **Watch for a god object.** The hub should coordinate, not own each member's own work.
 
 - **Strength — peers become reusable.** A `Field` knows nothing about countries or tax, so it works on any form.
 - **Strength — interaction rules live in one place.** "What happens when the country changes" is answered by reading one method.
@@ -9337,6 +9521,13 @@ history.undo();
 console.log(String(editor)); // Editor("Hello", cursor=5)
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need to restore an earlier state?** Let the object make its own snapshot, and let the history hold it without looking inside.
+2. **Snapshots too big?** Use immutable state and share the parts that did not change.
+3. **Is each change easy to reverse?** A command with an inverse ([topic 13](#13-command)) may cost less memory. You can use both.
+4. **Cancel button on a form?** Take one snapshot when it opens and restore it on cancel.
+
 - **Strength — encapsulation survives.** The history stores and returns snapshots without depending on the editor's fields, so those fields can change freely.
 - **Strength — restore is trivially correct.** There's no inverse logic to get wrong, because the old state is simply put back.
 - **Weakness — memory.** A snapshot per keystroke of a large document is expensive unless state is shared, so bound the history and checkpoint at sensible moments.
@@ -9685,6 +9876,13 @@ const expr = new Add(new Num(2), new Mul(new Var("x"), new Num(3))); // 2 + x * 
 console.log(expr.accept(new Show()), "=", expr.accept(new Evaluate({ x: 4 }))); // (2 + x * 3) = 14
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Fixed node types, growing list of operations?** Put each operation in its own visitor.
+2. **New node types arrive often?** Keep the methods on the nodes, since every visitor would need an edit.
+3. **Your language has closed unions?** Match on the type and let the checker find the cases you missed.
+4. **You do not own the classes?** Dispatch on their type from outside, with no `accept()`.
+
 - **Strength — operations are cohesive.** Everything about evaluation is in `Evaluate`, and a new analysis is one new class that touches no node.
 - **Strength — visitors can accumulate state.** A type-checker or code generator carries its context (scopes, output buffer) in the visitor while walking the tree.
 - **Weakness — new element types are expensive.** Adding `Neg` means a new method on the visitor interface *and* in every existing visitor.
@@ -9981,6 +10179,13 @@ const rule = new And(new Cmp("plan", "==", "pro"), new Or(new Cmp("seats", ">", 
 console.log(rule.evaluate({ plan: "pro", seats: 3, trial: false })); // true: not on trial
 console.log(rule.evaluate({ plan: "pro", seats: 3, trial: true })); // false
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Users write small rules like filters or flags?** Map each grammar rule to a node and evaluate the tree.
+2. **Never `eval()` a user's string.** Parse it, or accept JSON and allow only listed operators.
+3. **Start small:** one parser function per grammar rule, with clear error messages.
+4. **Users ask for loops or variables?** Stop and ask why before you grow a language of your own.
 
 - **Strength — rules become data.** Product managers can edit `plan == "pro" and seats > 5` in an admin screen without a deployment, and the rules can be stored, versioned and audited.
 - **Strength — easy to extend the grammar.** A new operator, like `in`, is one new class and one parser branch.
@@ -10394,6 +10599,13 @@ console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
 
 > **Interactive animation:** `null-object-money` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **`is not None` checks before every call?** Pass an object that does nothing instead.
+2. **The same value checked and cleaned in many places?** Make an immutable value object that does it in the constructor.
+3. **Business rules that combine and change?** Write each as a specification and join them with `and`, `or` and `not`.
+4. **Does `None` hide a failure?** Return it only for "not found", and raise when something broke.
+
 - **Strength — Null Object removes defensive clutter.** One do-nothing implementation replaces dozens of `None` checks, and the "nothing" case becomes explicit and testable.
 - **Strength — Value Objects make bad states unrepresentable.** Currency mismatches and invalid emails fail at construction, once, instead of everywhere they're used.
 - **Weakness — Null Objects can hide real problems.** A missing configuration that silently becomes a no-op logger means you find out about it during an incident.
@@ -10757,6 +10969,13 @@ const store = new Map([["a", { id: "a", balance: 100 }], ["b", { id: "b", balanc
 await transfer(new InMemoryUnitOfWork(store), "a", "b", 30);
 console.log([...store.values()]); // [{ id: 'a', balance: 70 }, { id: 'b', balance: 30 }]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Domain code full of queries?** Give it a collection-like interface with methods in business words.
+2. **Several writes must succeed together?** Commit them in one unit of work. Your ORM session may already be one.
+3. **Two users edit the same row?** Check a version on save, so the second write cannot silently erase the first.
+4. **Making one repository per table?** Make one per aggregate instead. An identity map keeps one object per row.
 
 - **Strength — the domain is free of persistence.** Business rules are tested with an in-memory repository in milliseconds, with no database.
 - **Strength — consistency per use case.** A unit of work makes "all or nothing" the default, rather than something each handler has to remember.
@@ -11130,6 +11349,13 @@ console.log(normalise("  Summer Sale  ")); // summer-sale
 console.log(["3", "0", "abc"].map((t) => describe(parseQuantity(t)))); // ['3 item(s)', 'rejected (out of range: 0)', ...]
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A class with one method and little state?** Pass a function or a closure instead.
+2. **Logic tangled with I/O?** Move the decisions into pure functions and keep the reads and writes in a thin outer shell.
+3. **Need several wrapping steps?** Compose functions into one pipeline.
+4. **Several methods or changing state?** Keep the class. A closure would hide too much.
+
 - **Strength — less structure for the same decoupling.** A function parameter is a seam, just as an interface is, with no extra types or classes.
 - **Strength — pure cores are trivially testable.** No mocks, no setup, no clock: give it values and assert on values.
 - **Weakness — composition can obscure intent.** A chain of twelve anonymous functions is harder to debug than three named steps. Name the stages.
@@ -11335,18 +11561,16 @@ Two heuristics keep you between the extremes. **YAGNI**, "you aren't gonna need 
 
 > **Diagram:** `rule-of-three` — Extract the Abstraction on the Third Case, Not the First. CSV: write it → JSON: duplicate it → XML: extract an `Exporter`.
 
-| Anti-pattern | Symptom | Fix |
-| --- | --- | --- |
-| God object | one class that everything imports and every change touches | split by responsibility or actor (section 17) |
-| Singleton abuse | `get_instance()` calls everywhere, tests depend on run order | dependency injection, composition root (section 5) |
-| Service locator | dependencies fetched from a container inside methods | constructor injection |
-| Anemic domain model | data-only classes plus "service" classes holding every rule | move behaviour next to the data it protects |
-| Speculative generality | interfaces, factories and hooks for cases that don't exist | inline them; add the seam when the second case arrives |
-| Poltergeist | a class that only passes calls on to another and holds nothing | delete it; call the real object |
-| Yo-yo problem | understanding a method means bouncing through 6 levels of inheritance | flatten the hierarchy; prefer composition (section 3) |
-| Golden hammer | the team's favourite pattern applied to every problem | choose by the problem's axis of change, not by habit |
-| Lava flow | dead code and half-finished abstractions nobody dares remove | delete with tests as the safety net (section 36) |
-| Pattern-itis | `AbstractPaymentStrategyFactoryProvider` | name things after the domain, not the pattern stack |
+1. **God object** — *Symptom:* one class that everything imports and every change touches; *Fix:* split by responsibility or actor (section 17)
+2. **Singleton abuse** — *Symptom:* `get_instance()` calls everywhere, tests depend on run order; *Fix:* dependency injection, composition root (section 5)
+3. **Service locator** — *Symptom:* dependencies fetched from a container inside methods; *Fix:* constructor injection
+4. **Anemic domain model** — *Symptom:* data-only classes plus "service" classes holding every rule; *Fix:* move behaviour next to the data it protects
+5. **Speculative generality** — *Symptom:* interfaces, factories and hooks for cases that don't exist; *Fix:* inline them; add the seam when the second case arrives
+6. **Poltergeist** — *Symptom:* a class that only passes calls on to another and holds nothing; *Fix:* delete it; call the real object
+7. **Yo-yo problem** — *Symptom:* understanding a method means bouncing through 6 levels of inheritance; *Fix:* flatten the hierarchy; prefer composition (section 3)
+8. **Golden hammer** — *Symptom:* the team's favourite pattern applied to every problem; *Fix:* choose by the problem's axis of change, not by habit
+9. **Lava flow** — *Symptom:* dead code and half-finished abstractions nobody dares remove; *Fix:* delete with tests as the safety net (section 36)
+10. **Pattern-itis** — *Symptom:* `AbstractPaymentStrategyFactoryProvider`; *Fix:* name things after the domain, not the pattern stack
 
 **Speculative generality — and the code the requirement actually needed**
 
@@ -11430,6 +11654,13 @@ export const sendWelcome = (smtp: { send(to: string, body: string): Promise<void
 ```
 
 > **Interactive animation:** `remove-layers` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **An interface with one implementation and no second in sight?** Delete the layer and call the code directly.
+2. **Copying code for the second time?** Wait for the third before you extract an abstraction.
+3. **A method reads mostly another object's fields?** Move the behaviour to where the data is.
+4. **Reviewing added layers?** Ask which requirement needs each one. Patterns should earn their place, as in [topic 1](#1-what-a-pattern-is).
 
 - **Strength — naming anti-patterns speeds up reviews.** "This is speculative generality" is a precise, impersonal comment that points straight at the fix.
 - **Strength — deleting abstractions is cheap.** Inlining an unnecessary layer is usually a safe, mechanical refactoring, and it makes the code smaller.
@@ -11651,16 +11882,14 @@ Patterns are rarely designed in on day one. Usually they're **refactored into** 
 
 Every refactoring starts with a **safety net**. If the code has good tests, those are it. Legacy code usually doesn't, so first you write **characterisation tests**, a term from Michael Feathers's *Working Effectively with Legacy Code*: tests that record what the code *currently* does, bugs included, so that any change in behaviour is visible. Then you change the *structure* in tiny steps, running the tests each time, and keep refactoring commits separate from commits that change behaviour.
 
-| Smell in the code | Refactoring | Destination pattern |
-| --- | --- | --- |
-| a `switch` on a type code, repeated in several methods | replace conditional with polymorphism | Strategy, or State |
-| a constructor with many parameters, some optional | introduce parameter object, then a builder | Builder |
-| `new ConcreteThing()` scattered through the code | move creation knowledge to a factory | Factory / registry |
-| optional extras tangled into a core method | move embellishment to a decorator | Decorator |
-| a tree built from strings or nested dicts | replace implicit tree with composite | Composite |
-| a big `if/elif` that dispatches requests by name | replace conditional dispatcher with command | Command + registry |
-| a vendor API called from everywhere | wrap it, then route every call through the wrapper | Adapter |
-| a singleton with one real use | inline singleton (refactoring *away*) | plain object, injected |
+1. **a `switch` on a type code, repeated in several methods** — *Refactoring:* replace conditional with polymorphism; *Destination pattern:* Strategy, or State
+2. **a constructor with many parameters, some optional** — *Refactoring:* introduce parameter object, then a builder; *Destination pattern:* Builder
+3. **`new ConcreteThing()` scattered through the code** — *Refactoring:* move creation knowledge to a factory; *Destination pattern:* Factory / registry
+4. **optional extras tangled into a core method** — *Refactoring:* move embellishment to a decorator; *Destination pattern:* Decorator
+5. **a tree built from strings or nested dicts** — *Refactoring:* replace implicit tree with composite; *Destination pattern:* Composite
+6. **a big `if/elif` that dispatches requests by name** — *Refactoring:* replace conditional dispatcher with command; *Destination pattern:* Command + registry
+7. **a vendor API called from everywhere** — *Refactoring:* wrap it, then route every call through the wrapper; *Destination pattern:* Adapter
+8. **a singleton with one real use** — *Refactoring:* inline singleton (refactoring *away*); *Destination pattern:* plain object, injected
 
 **Replace conditional with polymorphism — the steps, with the final result**
 
@@ -11751,6 +11980,13 @@ export function cost(method: string, weightKg: number): number {
   return shipping.costPence(weightKg);
 }
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Code without tests?** Write characterisation tests first, so any change in behaviour shows.
+2. **Work in tiny steps** and run the tests after each one. Keep refactoring commits apart from behaviour changes.
+3. **Refactor toward a pattern only when the code hurts.** Name the smell before you name the pattern.
+4. **A pattern with no remaining variation?** Refactor away from it and inline the layer.
 
 - **Strength — small steps keep risk low.** Every step is reviewable, and if a test fails you know exactly which small change caused it.
 - **Strength — patterns arrive when they're proven necessary.** The pattern is introduced because the smell is real, not because someone predicted it.
@@ -12085,6 +12321,13 @@ test("reminder with a mock", () => {
 });
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Hard to test?** Find what you cannot replace, such as the clock or a vendor call, and add a seam there.
+2. **Pick the double by need:** a stub gives answers, a spy records calls, a fake works in a simple way.
+3. **Do not mock what you don't own.** Wrap it in an adapter ([topic 8](#8-adapter)) and fake your own interface.
+4. **Using a fake?** Run one contract test suite against the fake and the real thing.
+
 - **Strength — seams make tests fast and focused.** Business rules run in milliseconds against fakes and stubs, with no network, database or clock.
 - **Strength — the vocabulary sharpens test design.** Asking "do I need a stub or a mock here?" separates testing *results* from testing *interactions*.
 - **Weakness — over-mocking couples tests to implementation.** Tests that assert every internal call break on every refactor, even when the behaviour is unchanged.
@@ -12322,50 +12565,46 @@ The whole course, compressed for revision. Every row links back to its section t
 
 #### The 23 Gang of Four patterns
 
-| Pattern | Kind | Intent in one line | Idiomatic Python / TypeScript |
-| --- | --- | --- | --- |
-| Factory Method | creational | a subclass decides which product to create | override a `create_x()` hook, or inject a factory function |
-| Abstract Factory | creational | create families of objects that must match | one factory object or module per family |
-| Builder | creational | assemble step by step, validate once | fluent builder; `dataclasses.replace` or spread for small cases |
-| Prototype | creational | make new objects by copying a configured one | explicit `clone()`; `copy.deepcopy`; `structuredClone` for plain data |
-| Singleton | creational | one instance with global access | a module-level object, passed in by injection |
-| Adapter | structural | make an existing class fit an interface you need | a wrapper that translates calls, values, errors and units |
-| Bridge | structural | let an abstraction and its implementation vary independently | the abstraction holds an implementor with primitive operations |
-| Composite | structural | treat leaves and groups the same way in a tree | a recursive method on a shared interface; iterative for deep trees |
-| Decorator | structural | add behaviour and keep the interface | a forwarding wrapper class; `@decorator` for functions |
-| Facade | structural | one simple entry point to a subsystem | a use-case function or application service |
-| Flyweight | structural | share immutable state between many objects | a cached factory; `sys.intern`; typed arrays for extrinsic state |
-| Proxy | structural | control access to the real object | a wrapper class; `__getattr__`; JavaScript `Proxy` |
-| Chain of Responsibility | behavioural | pass a request along handlers until one deals with it | a middleware list; successor links |
-| Command | behavioural | turn a request into an object | a closure in-process; data plus a handler registry across processes |
-| Interpreter | behavioural | evaluate sentences of a small language | AST classes plus a recursive-descent parser |
-| Iterator | behavioural | sequential access without exposing the structure | generators; `__iter__`; `[Symbol.iterator]` |
-| Mediator | behavioural | peers coordinate through one hub | a controller object or a rule table |
-| Memento | behavioural | an opaque snapshot to restore later | a frozen dataclass; immutable, shared state |
-| Observer | behavioural | notify dependents when something changes | a callback list; `EventTarget`; signals |
-| State | behavioural | behaviour changes with internal state | state classes, or a transition table with guards |
-| Strategy | behavioural | interchangeable algorithms | pass a function, or an object for configured strategies |
-| Template Method | behavioural | a fixed skeleton with overridable steps | a base class with hooks, or the steps passed as functions |
-| Visitor | behavioural | add operations without changing element classes | `match` or a discriminated union with an exhaustive `switch` |
+1. **Factory Method** — *Kind:* creational; *Intent in one line:* a subclass decides which product to create; *Idiomatic Python / TypeScript:* override a `create_x()` hook, or inject a factory function
+2. **Abstract Factory** — *Kind:* creational; *Intent in one line:* create families of objects that must match; *Idiomatic Python / TypeScript:* one factory object or module per family
+3. **Builder** — *Kind:* creational; *Intent in one line:* assemble step by step, validate once; *Idiomatic Python / TypeScript:* fluent builder; `dataclasses.replace` or spread for small cases
+4. **Prototype** — *Kind:* creational; *Intent in one line:* make new objects by copying a configured one; *Idiomatic Python / TypeScript:* explicit `clone()`; `copy.deepcopy`; `structuredClone` for plain data
+5. **Singleton** — *Kind:* creational; *Intent in one line:* one instance with global access; *Idiomatic Python / TypeScript:* a module-level object, passed in by injection
+6. **Adapter** — *Kind:* structural; *Intent in one line:* make an existing class fit an interface you need; *Idiomatic Python / TypeScript:* a wrapper that translates calls, values, errors and units
+7. **Bridge** — *Kind:* structural; *Intent in one line:* let an abstraction and its implementation vary independently; *Idiomatic Python / TypeScript:* the abstraction holds an implementor with primitive operations
+8. **Composite** — *Kind:* structural; *Intent in one line:* treat leaves and groups the same way in a tree; *Idiomatic Python / TypeScript:* a recursive method on a shared interface; iterative for deep trees
+9. **Decorator** — *Kind:* structural; *Intent in one line:* add behaviour and keep the interface; *Idiomatic Python / TypeScript:* a forwarding wrapper class; `@decorator` for functions
+10. **Facade** — *Kind:* structural; *Intent in one line:* one simple entry point to a subsystem; *Idiomatic Python / TypeScript:* a use-case function or application service
+11. **Flyweight** — *Kind:* structural; *Intent in one line:* share immutable state between many objects; *Idiomatic Python / TypeScript:* a cached factory; `sys.intern`; typed arrays for extrinsic state
+12. **Proxy** — *Kind:* structural; *Intent in one line:* control access to the real object; *Idiomatic Python / TypeScript:* a wrapper class; `__getattr__`; JavaScript `Proxy`
+13. **Chain of Responsibility** — *Kind:* behavioural; *Intent in one line:* pass a request along handlers until one deals with it; *Idiomatic Python / TypeScript:* a middleware list; successor links
+14. **Command** — *Kind:* behavioural; *Intent in one line:* turn a request into an object; *Idiomatic Python / TypeScript:* a closure in-process; data plus a handler registry across processes
+15. **Interpreter** — *Kind:* behavioural; *Intent in one line:* evaluate sentences of a small language; *Idiomatic Python / TypeScript:* AST classes plus a recursive-descent parser
+16. **Iterator** — *Kind:* behavioural; *Intent in one line:* sequential access without exposing the structure; *Idiomatic Python / TypeScript:* generators; `__iter__`; `[Symbol.iterator]`
+17. **Mediator** — *Kind:* behavioural; *Intent in one line:* peers coordinate through one hub; *Idiomatic Python / TypeScript:* a controller object or a rule table
+18. **Memento** — *Kind:* behavioural; *Intent in one line:* an opaque snapshot to restore later; *Idiomatic Python / TypeScript:* a frozen dataclass; immutable, shared state
+19. **Observer** — *Kind:* behavioural; *Intent in one line:* notify dependents when something changes; *Idiomatic Python / TypeScript:* a callback list; `EventTarget`; signals
+20. **State** — *Kind:* behavioural; *Intent in one line:* behaviour changes with internal state; *Idiomatic Python / TypeScript:* state classes, or a transition table with guards
+21. **Strategy** — *Kind:* behavioural; *Intent in one line:* interchangeable algorithms; *Idiomatic Python / TypeScript:* pass a function, or an object for configured strategies
+22. **Template Method** — *Kind:* behavioural; *Intent in one line:* a fixed skeleton with overridable steps; *Idiomatic Python / TypeScript:* a base class with hooks, or the steps passed as functions
+23. **Visitor** — *Kind:* behavioural; *Intent in one line:* add operations without changing element classes; *Idiomatic Python / TypeScript:* `match` or a discriminated union with an exhaustive `switch`
 
 <a id="38-2-beyond-gof"></a>
 
 #### Beyond the catalogue
 
-| Pattern | Intent in one line | Section |
-| --- | --- | --- |
-| Dependency Injection | collaborators are passed in, built once in a composition root | 5 |
-| Null Object | a do-nothing implementation instead of `None` checks | 32 |
-| Value Object | small, immutable, equal by value, valid by construction | 32 |
-| Specification | business rules as combinable predicate objects | 32 |
-| Repository | a collection-like interface over persistence, owned by the domain | 33 |
-| Unit of Work | track changes and commit them in one transaction | 33 |
-| Functional core, imperative shell | pure decisions inside, effects at the edge | 34 |
-| Humble Object | move logic out of hard-to-test boundaries | 37 |
-| Object Pool | lend expensive objects to one user at a time | 23 |
-| Circuit Breaker | stop calling a service that keeps failing | 24 |
-| Transactional Outbox | commit data and its event together | 33 |
-| Strangler Fig | replace a large system piece by piece | 36 |
+1. **Dependency Injection** — *Intent in one line:* collaborators are passed in, built once in a composition root; *Section:* 5
+2. **Null Object** — *Intent in one line:* a do-nothing implementation instead of `None` checks; *Section:* 32
+3. **Value Object** — *Intent in one line:* small, immutable, equal by value, valid by construction; *Section:* 32
+4. **Specification** — *Intent in one line:* business rules as combinable predicate objects; *Section:* 32
+5. **Repository** — *Intent in one line:* a collection-like interface over persistence, owned by the domain; *Section:* 33
+6. **Unit of Work** — *Intent in one line:* track changes and commit them in one transaction; *Section:* 33
+7. **Functional core, imperative shell** — *Intent in one line:* pure decisions inside, effects at the edge; *Section:* 34
+8. **Humble Object** — *Intent in one line:* move logic out of hard-to-test boundaries; *Section:* 37
+9. **Object Pool** — *Intent in one line:* lend expensive objects to one user at a time; *Section:* 23
+10. **Circuit Breaker** — *Intent in one line:* stop calling a service that keeps failing; *Section:* 24
+11. **Transactional Outbox** — *Intent in one line:* commit data and its event together; *Section:* 33
+12. **Strangler Fig** — *Intent in one line:* replace a large system piece by piece; *Section:* 36
 
 <a id="38-3-same-shape"></a>
 
@@ -12423,30 +12662,35 @@ Requests flowing through objects
 
 Patterns are hard to recognise from their names and easy to recognise from their **symptoms**. This playbook starts from what you see in the code or the requirements, and works back to the pattern and the first safe step towards it.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Stuck on which pattern fits?** Start from the symptom: is it about creating, structure or behaviour?
+2. **In a design question,** say what will change before you name any pattern.
+3. **Two candidates look alike?** Compare who chooses and why, using the pairs that people mix up.
+4. **Facing a 300-line function?** Add tests and extract functions first. A pattern comes last, as in [topic 36](#36-refactoring-to-patterns).
+
 <a id="39-1-symptoms"></a>
 
 #### From symptom to pattern
 
-| What you notice | Likely pattern | First safe step |
-| --- | --- | --- |
-| the same `if/elif` on a type field in several methods | Strategy, or State if it changes over time | characterisation tests, then one class per branch (section 36) |
-| a status field checked at the top of most methods | State | draw the state diagram; write the transition table |
-| `ConcreteThing(...)` constructed in many files | Factory / registry | route every construction through one function |
-| constructors with 8+ parameters, or half-built objects | Builder | introduce a parameter object, then a builder with `build()` validation |
-| `get_instance()` everywhere, tests depend on run order | Dependency injection | add a constructor parameter defaulting to the singleton (section 4) |
-| vendor types and errors in domain code | Adapter | define the interface you wish you had; implement it over the SDK |
-| callers repeat the same 5 calls in the same order | Facade | extract the sequence into one use-case function |
-| retry, cache or timing code copy-pasted around calls | Decorator | wrap one call site; then move the others onto the wrapper |
-| expensive objects loaded "just in case" | Proxy (virtual) | load lazily behind the same interface |
-| "when X happens, also do Y and Z" requirements | Observer | publish an event after the commit; move Y and Z into subscribers |
-| a need for undo, audit logs, queues or retries | Command | represent the request as data with an ID |
-| checks that each may reject a request | Chain of Responsibility | one middleware per check, with an explicit default at the end |
-| `for` loops that page through an API by hand | Iterator / generator | hide paging behind a generator that yields items |
-| UI components that all update each other | Mediator | route changes through one coordinator or rule table |
-| many new operations over a stable set of node types | Visitor / pattern matching | a closed union and one function per operation |
-| business users who want to write their own rules | Interpreter + Specification | a tiny grammar, a parser and an allow-list; never `eval` |
-| one subclass per *combination* of two features | Bridge / composition | split each axis into its own interface |
-| millions of near-identical objects | Flyweight | separate intrinsic from extrinsic state; cache the intrinsic part |
+1. **the same `if/elif` on a type field in several methods** — *Likely pattern:* Strategy, or State if it changes over time; *First safe step:* characterisation tests, then one class per branch (section 36)
+2. **a status field checked at the top of most methods** — *Likely pattern:* State; *First safe step:* draw the state diagram; write the transition table
+3. **`ConcreteThing(...)` constructed in many files** — *Likely pattern:* Factory / registry; *First safe step:* route every construction through one function
+4. **constructors with 8+ parameters, or half-built objects** — *Likely pattern:* Builder; *First safe step:* introduce a parameter object, then a builder with `build()` validation
+5. **`get_instance()` everywhere, tests depend on run order** — *Likely pattern:* Dependency injection; *First safe step:* add a constructor parameter defaulting to the singleton (section 4)
+6. **vendor types and errors in domain code** — *Likely pattern:* Adapter; *First safe step:* define the interface you wish you had; implement it over the SDK
+7. **callers repeat the same 5 calls in the same order** — *Likely pattern:* Facade; *First safe step:* extract the sequence into one use-case function
+8. **retry, cache or timing code copy-pasted around calls** — *Likely pattern:* Decorator; *First safe step:* wrap one call site; then move the others onto the wrapper
+9. **expensive objects loaded "just in case"** — *Likely pattern:* Proxy (virtual); *First safe step:* load lazily behind the same interface
+10. **"when X happens, also do Y and Z" requirements** — *Likely pattern:* Observer; *First safe step:* publish an event after the commit; move Y and Z into subscribers
+11. **a need for undo, audit logs, queues or retries** — *Likely pattern:* Command; *First safe step:* represent the request as data with an ID
+12. **checks that each may reject a request** — *Likely pattern:* Chain of Responsibility; *First safe step:* one middleware per check, with an explicit default at the end
+13. **`for` loops that page through an API by hand** — *Likely pattern:* Iterator / generator; *First safe step:* hide paging behind a generator that yields items
+14. **UI components that all update each other** — *Likely pattern:* Mediator; *First safe step:* route changes through one coordinator or rule table
+15. **many new operations over a stable set of node types** — *Likely pattern:* Visitor / pattern matching; *First safe step:* a closed union and one function per operation
+16. **business users who want to write their own rules** — *Likely pattern:* Interpreter + Specification; *First safe step:* a tiny grammar, a parser and an allow-list; never `eval`
+17. **one subclass per *combination* of two features** — *Likely pattern:* Bridge / composition; *First safe step:* split each axis into its own interface
+18. **millions of near-identical objects** — *Likely pattern:* Flyweight; *First safe step:* separate intrinsic from extrinsic state; cache the intrinsic part
 
 <a id="39-2-decision-flow"></a>
 

@@ -165,19 +165,26 @@ Consequences    what you gain and what you pay: every pattern trades something
 Implementation  pitfalls and language-specific variations
 Related         patterns that are often confused with it, or combined with it</div>
 <p>The book sorts the patterns two ways. <strong>Purpose</strong> asks what the pattern is <em>for</em>. <em>Creational</em> patterns decide how objects get created. <em>Structural</em> patterns decide how objects are put together into larger structures. <em>Behavioural</em> patterns decide how objects split up work and communicate. <strong>Scope</strong> asks whether the relationship is fixed at compile time through inheritance (class scope), or set up at runtime between objects (object scope). Only four patterns are class-scoped, which tells you how strongly the book prefers composition.</p>
-<table><thead><tr><th>Purpose</th><th>Class scope (inheritance)</th><th>Object scope (composition)</th></tr></thead><tbody>
-<tr><td>Creational</td><td>Factory Method</td><td>Abstract Factory, Builder, Prototype, Singleton</td></tr>
-<tr><td>Structural</td><td>Adapter (class form)</td><td>Adapter (object form), Bridge, Composite, Decorator, Facade, Flyweight, Proxy</td></tr>
-<tr><td>Behavioural</td><td>Interpreter, Template Method</td><td>Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Visitor</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Creational</strong> &mdash; <em>Class scope (inheritance):</em> Factory Method; <em>Object scope (composition):</em> Abstract Factory, Builder, Prototype, Singleton</li>
+<li><strong>Structural</strong> &mdash; <em>Class scope (inheritance):</em> Adapter (class form); <em>Object scope (composition):</em> Adapter (object form), Bridge, Composite, Decorator, Facade, Flyweight, Proxy</li>
+<li><strong>Behavioural</strong> &mdash; <em>Class scope (inheritance):</em> Interpreter, Template Method; <em>Object scope (composition):</em> Chain of Responsibility, Command, Iterator, Mediator, Memento, Observer, State, Strategy, Visitor</li>
+</ol>
 <div class="cs-diagram" data-cs-diagram="gof-catalog-by-purpose"></div>
 <h4 id="1-2-pattern-vs-other-things" class="theory-subheading">Patterns, idioms, algorithms and architectures<a class="headerlink" href="#1-2-pattern-vs-other-things" title="Permanent link">#</a></h4>
-<table><thead><tr><th>Term</th><th>Scale</th><th>Example</th><th>Is it code?</th></tr></thead><tbody>
-<tr><td>Idiom</td><td>one language feature, a few lines</td><td>Python's <code>with</code> block; JavaScript's <code>??=</code></td><td>yes, language-specific</td></tr>
-<tr><td>Algorithm</td><td>a procedure with a defined result</td><td>binary search; Dijkstra</td><td>yes, precise steps</td></tr>
-<tr><td>Design pattern</td><td>a few cooperating classes or functions</td><td>Strategy; Observer; Adapter</td><td>no, a reusable design</td></tr>
-<tr><td>Architectural pattern</td><td>a whole system or service</td><td>layered; hexagonal; event-driven; MVC</td><td>no, a system shape</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Idiom</strong> &mdash; <em>Scale:</em> one language feature, a few lines; <em>Example:</em> Python's <code>with</code> block; JavaScript's <code>??=</code>; <em>Is it code?:</em> yes, language-specific</li>
+<li><strong>Algorithm</strong> &mdash; <em>Scale:</em> a procedure with a defined result; <em>Example:</em> binary search; Dijkstra; <em>Is it code?:</em> yes, precise steps</li>
+<li><strong>Design pattern</strong> &mdash; <em>Scale:</em> a few cooperating classes or functions; <em>Example:</em> Strategy; Observer; Adapter; <em>Is it code?:</em> no, a reusable design</li>
+<li><strong>Architectural pattern</strong> &mdash; <em>Scale:</em> a whole system or service; <em>Example:</em> layered; hexagonal; event-driven; MVC; <em>Is it code?:</em> no, a system shape</li>
+</ol>
+<h4 id="1-what-a-pattern-is-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-what-a-pattern-is-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Does a change hit many callers?</strong> Find the part that keeps changing and put it behind a stable interface.</li>
+<li><strong>Asked to "use more patterns"?</strong> Ask which change hurts today. Start from that pain, not from the catalog.</li>
+<li><strong>Two diagrams look the same?</strong> Compare intent, not shape: who swaps the object, and why.</li>
+<li><strong>Studying a new pattern?</strong> Learn the problem it solves first. You implement the idea again each time, fitted to your language.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; a shared vocabulary.</b> "Wrap the client in a caching proxy" is a complete design instruction to anyone who knows the words. That is the biggest benefit of patterns, and it costs nothing.</li><li class="is-good"><b>Strength &mdash; solutions with known trade-offs.</b> A pattern comes with its consequences already written down, so you can compare designs before you build either one.</li><li class="is-bad"><b>Weakness &mdash; they invite over-use.</b> Knowing 23 hammers makes everything look like a nail. Code with a pattern on every line is harder to change, not easier.</li><li class="is-bad"><b>Weakness &mdash; some patterns are workarounds for missing language features.</b> Several GoF patterns exist because C++ in 1994 had no first-class functions. In Python and TypeScript, they shrink to a single feature (section 34).</li></ul>
 <div class="callout callout-tip"><p>When you describe a design, <strong>name the pattern and the roles</strong>. "<code>PricingRule</code> is the Strategy, and <code>Checkout</code> is the Context" tells a reviewer which parts are meant to vary and which are meant to stay fixed. A class called <code>PricingManager</code> tells them nothing. Names are the cheapest documentation you'll ever write.</p></div>
 <h4 id="1-3-how-to-study-one-pattern" class="theory-subheading">How to study one pattern<a class="headerlink" href="#1-3-how-to-study-one-pattern" title="Permanent link">#</a></h4>
@@ -295,19 +302,26 @@ const key = Symbol.for("payments");                     // 5: same symbol for th
 <div class="viz" data-viz="change-ripple"></div>
 <h4 id="2-1-kinds-of-coupling" class="theory-subheading">Kinds of coupling, from worst to best<a class="headerlink" href="#2-1-kinds-of-coupling" title="Permanent link">#</a></h4>
 <p>Not all coupling is equal. The classic list orders it by how much one module knows about another's internals. The first rows are the ones patterns help remove.</p>
-<table><thead><tr><th>Kind</th><th>What it looks like</th><th>Why it hurts</th><th>Typical fix</th></tr></thead><tbody>
-<tr><td>Content</td><td>one module reaches into another's private fields</td><td>any internal change breaks the other module</td><td>encapsulate; expose a method</td></tr>
-<tr><td>Common (global)</td><td>modules share a global or a singleton</td><td>anyone can change it; tests leak state</td><td>dependency injection (section 5)</td></tr>
-<tr><td>Control</td><td>a caller passes a flag that selects behaviour</td><td>the caller must know the callee's internal branches</td><td>split the function, or use Strategy</td></tr>
-<tr><td>Stamp</td><td>passing a whole record when two fields are needed</td><td>changes to unused fields still ripple</td><td>pass only what's needed</td></tr>
-<tr><td>Data</td><td>passing plain values through parameters</td><td>minimal: this is the goal</td><td>—</td></tr>
-<tr><td>Message</td><td>sending messages or events to an interface</td><td>the lowest coupling: no shared types beyond the message</td><td>Observer, Command, queues</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Content</strong> &mdash; <em>What it looks like:</em> one module reaches into another's private fields; <em>Why it hurts:</em> any internal change breaks the other module; <em>Typical fix:</em> encapsulate; expose a method</li>
+<li><strong>Common (global)</strong> &mdash; <em>What it looks like:</em> modules share a global or a singleton; <em>Why it hurts:</em> anyone can change it; tests leak state; <em>Typical fix:</em> dependency injection (section 5)</li>
+<li><strong>Control</strong> &mdash; <em>What it looks like:</em> a caller passes a flag that selects behaviour; <em>Why it hurts:</em> the caller must know the callee's internal branches; <em>Typical fix:</em> split the function, or use Strategy</li>
+<li><strong>Stamp</strong> &mdash; <em>What it looks like:</em> passing a whole record when two fields are needed; <em>Why it hurts:</em> changes to unused fields still ripple; <em>Typical fix:</em> pass only what's needed</li>
+<li><strong>Data</strong> &mdash; <em>What it looks like:</em> passing plain values through parameters; <em>Why it hurts:</em> minimal: this is the goal</li>
+<li><strong>Message</strong> &mdash; <em>What it looks like:</em> sending messages or events to an interface; <em>Why it hurts:</em> the lowest coupling: no shared types beyond the message; <em>Typical fix:</em> Observer, Command, queues</li>
+</ol>
 <div class="cs-diagram" data-cs-diagram="coupling-ladder"></div>
 <p>A finer-grained vocabulary is <strong>connascence</strong>, from Meilir Page-Jones. Two pieces of code are <em>connascent</em> if changing one requires changing the other. The weak forms are static and easy to spot: agreeing on a <em>name</em>, a <em>type</em>, or the <em>meaning</em> of a value (is <code>status = 3</code> "shipped"?), or the <em>position</em> of arguments. The strong forms are dynamic and only show up at runtime: the <em>order</em> in which calls must happen, their <em>timing</em>, and <em>identity</em> (two parts of the code must hold the very same object). The rule of thumb is to turn strong connascence into weaker forms, and to keep any strong connascence inside a single module. Patterns do exactly that. A Builder turns positional arguments into names. A State class turns "call these in the right order" into "only legal calls exist".</p>
 <h4 id="2-2-kinds-of-cohesion" class="theory-subheading">Cohesion<a class="headerlink" href="#2-2-kinds-of-cohesion" title="Permanent link">#</a></h4>
 <p>The worst kind of cohesion is <em>coincidental</em>: a <code>utils.py</code> whose functions share nothing but a file. Next comes <em>logical</em> cohesion, where things are grouped because they're the same kind of thing, such as "all the validators". Then <em>temporal</em> cohesion, where things happen at the same time, like everything in <code>on_startup()</code>. The best kind is <strong>functional</strong> cohesion: every part of the module contributes to one well-defined job. A practical test is to describe the module in one sentence without using "and". "Calculates shipping cost" passes. "Validates the order and sends the email and updates stock" doesn't.</p>
 <div class="cs-diagram" data-cs-diagram="cohesion-one-job"></div>
+<h4 id="2-coupling-and-cohesion-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-coupling-and-cohesion-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Does one change force edits elsewhere?</strong> Name what one module knows about the other, then shrink that knowledge.</li>
+<li><strong>A function keeps gaining flags?</strong> It has more than one job. Split it into one function per job and compose them.</li>
+<li><strong>A long chain like <code>order.customer.address</code>?</strong> Ask the nearest object for the answer instead of digging through it.</li>
+<li><strong>Added an event bus?</strong> Check what both sides still share. The message shape is a contract, so they are not fully decoupled.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; change stays local.</b> Low coupling and high cohesion together put a limit on how far one change can spread. That limit is what makes a large codebase possible to work in.</li><li class="is-good"><b>Strength &mdash; modules can be understood alone.</b> You can read a cohesive module with explicit dependencies without opening five other files.</li><li class="is-bad"><b>Weakness &mdash; decoupling has a price.</b> Every interface adds a layer of indirection. Coupling isn't evil. <em>Unnecessary</em> coupling across a line that changes often is.</li><li class="is-bad"><b>Weakness &mdash; removing duplication can add coupling.</b> Merging two similar functions that change for different reasons couples them. When one requirement changes, the shared function grows a flag.</li></ul>
 <div class="callout callout-warn"><p><strong>Don't deduplicate code that changes for different reasons.</strong> Two functions that look the same today but serve different business rules aren't duplicates. They're coincidentally similar. Merge them, and the first divergent requirement adds a flag, which brings back control coupling. Sandi Metz put it well: <em>"duplication is far cheaper than the wrong abstraction."</em> Wait until you've seen the same change needed in several places before you extract the shared part.</p></div>
                         </div>
@@ -646,6 +660,13 @@ console.log(fixed.added); // 3, whatever Collection.addAll does inside
 <h4 id="3-2-mixins-and-multiple-inheritance" class="theory-subheading">Mixins and multiple inheritance<a class="headerlink" href="#3-2-mixins-and-multiple-inheritance" title="Permanent link">#</a></h4>
 <p>Python supports multiple inheritance and resolves method lookups using the <strong>C3 linearisation</strong>, which you can inspect as <code>Class.__mro__</code>. <code>super()</code> follows that order, not "the parent", which is what makes cooperative <em>mixins</em> work: small classes that each add one capability, like <code>JsonMixin</code> or <code>TimestampMixin</code>, combined into one class. TypeScript classes have single inheritance only. The usual mixin technique there is a function that takes a class and returns a subclass of it, <code>const Timestamped = &lt;B extends Ctor&gt;(Base: B) =&gt; class extends Base { ... }</code>. Mixins are still inheritance, so the fragile-base-class risk still applies. Keep them small, stateless where possible, and independent of each other.</p>
 <div class="cs-diagram" data-cs-diagram="mro-super-next-in-line"></div>
+<h4 id="3-composition-and-delegation-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-composition-and-delegation-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Want to reuse another class's code?</strong> Hold an instance and delegate to it. You then depend only on its public interface.</li>
+<li><strong>Reaching for inheritance?</strong> Use it when the child can stand wherever the parent is expected, with a shallow tree and planned hooks.</li>
+<li><strong>Two features vary on their own?</strong> Compose the parts instead of carving each combination into a subclass.</li>
+<li><strong>Mixins override the same method?</strong> Print the method resolution order and read which one runs first.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; composition depends only on interfaces.</b> The wrapped class can change its internals freely, and the wrapper can't tell.</li><li class="is-good"><b>Strength &mdash; composition works at runtime.</b> Delegates can be swapped per instance, and the same delegate can be shared by several wrappers.</li><li class="is-bad"><b>Weakness &mdash; delegation means forwarding code.</b> Every method you want to expose needs a one-line forwarder. In TypeScript there's no shortcut. In Python, <code>__getattr__</code> can forward automatically, with a catch (see below).</li><li class="is-bad"><b>Weakness &mdash; inheritance is sometimes simply right.</b> A framework base class <em>designed</em> for extension, with documented hooks, is the cheapest correct design. Fighting it with composition only adds code.</li></ul>
 <div class="callout callout-warn"><p>Python's <code>__getattr__</code> looks like free delegation: define it to return <code>getattr(self._inner, name)</code> and every method is forwarded. <strong>It doesn't forward special methods.</strong> <code>len(wrapper)</code>, <code>for x in wrapper</code>, <code>wrapper == other</code> and <code>wrapper[0]</code> look up <code>__len__</code>, <code>__iter__</code>, <code>__eq__</code> and <code>__getitem__</code> on the <em>type</em>, skipping <code>__getattr__</code> entirely. So the wrapper quietly isn't a collection any more. Either define the dunder methods you need explicitly, or subclass a base like <code>collections.UserList</code> that already does.</p></div>
                         </div>
@@ -920,14 +941,14 @@ console.log(new Invoice().save().join(" &gt; ")); // validate &gt; audit &gt; wr
 <div class="analogy"><span class="analogy-icon">🏨</span><div class="analogy-body"><b>Picture it — the lobby safe</b><p>A singleton is one shared safe in the hotel lobby. Everyone knows where it is and anyone can open it, so when something goes missing you can't tell who touched it. There is only one safe, which sounds tidy — right until two guests try to use it at the same time during a test.</p></div></div>
 <div class="viz" data-viz="singleton-vs-di" data-option="singleton"></div>
 <h4 id="4-1-implementations" class="theory-subheading">Six ways to get one instance<a class="headerlink" href="#4-1-implementations" title="Permanent link">#</a></h4>
-<table><thead><tr><th>Technique</th><th>Language</th><th>Lazy?</th><th>Notes</th></tr></thead><tbody>
-<tr><td>Module-level object</td><td>Python, TS/JS</td><td>no, created on first import</td><td>The simplest and most idiomatic. Import caching guarantees one module object.</td></tr>
-<tr><td><code>instance()</code> class method</td><td>both</td><td>yes</td><td>Needs a lock for thread-safe lazy creation in Python.</td></tr>
-<tr><td><code>__new__</code> returning a cached instance</td><td>Python</td><td>yes</td><td><code>__init__</code> still runs on every call, which surprises people.</td></tr>
-<tr><td>Metaclass with an instance cache</td><td>Python</td><td>yes</td><td>Works for many classes at once, but it's heavy machinery for the job.</td></tr>
-<tr><td><code>@functools.cache</code> on a getter</td><td>Python</td><td>yes</td><td>Thread-safe cache, but the getter can run twice under a race.</td></tr>
-<tr><td>Borg (shared <code>__dict__</code>)</td><td>Python</td><td>—</td><td>Many instances that share one state. Same globals problem, more confusing.</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Module-level object</strong> &mdash; <em>Language:</em> Python, TS/JS; <em>Lazy?:</em> no, created on first import; <em>Notes:</em> The simplest and most idiomatic. Import caching guarantees one module object</li>
+<li><strong><code>instance()</code> class method</strong> &mdash; <em>Language:</em> both; <em>Lazy?:</em> yes; <em>Notes:</em> Needs a lock for thread-safe lazy creation in Python</li>
+<li><strong><code>__new__</code> returning a cached instance</strong> &mdash; <em>Language:</em> Python; <em>Lazy?:</em> yes; <em>Notes:</em> <code>__init__</code> still runs on every call, which surprises people</li>
+<li><strong>Metaclass with an instance cache</strong> &mdash; <em>Language:</em> Python; <em>Lazy?:</em> yes; <em>Notes:</em> Works for many classes at once, but it's heavy machinery for the job</li>
+<li><strong><code>@functools.cache</code> on a getter</strong> &mdash; <em>Language:</em> Python; <em>Lazy?:</em> yes; <em>Notes:</em> Thread-safe cache, but the getter can run twice under a race</li>
+<li><strong>Borg (shared <code>__dict__</code>)</strong> &mdash; <em>Language:</em> Python; <em>Notes:</em> Many instances that share one state. Same globals problem, more confusing</li>
+</ol>
 <p>The <code>functools.cache</code> row is worth a closer look. The Python documentation says the cache stays consistent under concurrent use, but <em>the wrapped function may be called more than once</em> if a second thread calls it before the first call has finished and been cached. For a function that opens a connection pool, "more than once" means two pools. When creation must happen exactly once, use an explicit lock.</p>
 <div class="cs-diagram" data-cs-diagram="double-checked-lock"></div>
 <div class="code-tabs" data-label="Singleton — thread-safe lazy creation, and the async version">
@@ -993,6 +1014,13 @@ export class Settings {
 //   export const values = Object.freeze(loadSettings());   // runs once, on first import
 </code></pre></div>
 </div>
+<h4 id="4-singleton-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-singleton-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Do you need exactly one instance?</strong> A connection pool or a loaded model is a fair case. In Python, a module-level object is enough.</li>
+<li><strong>Tempted by global access?</strong> Pass the object in instead, as in <a href="#5-dependency-injection">topic 5</a>.</li>
+<li><strong>Creating it lazily?</strong> Guard the race: take a lock, or cache the in-flight creation.</li>
+<li><strong>Does the object hold data about the current user?</strong> Do not share it as one instance.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; one instance of something expensive.</b> Pools, caches and loaded models really should exist once, and Singleton guarantees it.</li><li class="is-good"><b>Strength &mdash; lazy creation.</b> Nothing is built until the first caller asks, which keeps startup fast for programs that may never need it.</li><li class="is-bad"><b>Weakness &mdash; hidden dependencies.</b> A function's signature no longer tells you what it uses, so neither readers nor tests can see it.</li><li class="is-bad"><b>Weakness &mdash; shared mutable state across tests.</b> State leaks from one test to the next, and the suite can't safely run in parallel. Hence the <code>reset_for_tests</code> methods every singleton eventually grows.</li></ul>
 <div class="callout callout-tip"><p><strong>Migrating a codebase off <code>get_instance()</code> without a big-bang rewrite (three safe PRs):</strong> <strong>Step 1:</strong> add an optional constructor parameter (<code>db: Database | None = None</code>) that defaults to <code>Database.get_instance()</code>. Production stays identical while tests can already pass a fake. <strong>Step 2:</strong> construct the single real <code>Database</code> once in your composition root (<code>main()</code> / <code>create_app()</code>) and pass it explicitly down the graph. <strong>Step 3:</strong> once no caller relies on the default, make the parameter required and delete <code>get_instance()</code>. There is still one instance — it is just passed explicitly instead of looked up globally.</p></div>
 <div class="callout callout-warn"><p><strong>"One instance" really means "one per module object", and a program can load the same module twice.</strong> In Node, two versions of a package in <code>node_modules</code>, or a package bundled twice, each get their own module-level singleton, so "the" event bus or registry quietly splits in two. In Python, running <code>python app/config.py</code> loads that file as <code>__main__</code>, and a later <code>import app.config</code> loads it <em>again</em> under its real name. The same thing happens if the file is reachable as both <code>config</code> and <code>app.config</code> through <code>sys.path</code>. If identity matters, put the singleton in a module that is never run as a script, and check for duplicate packages with <code>npm ls &lt;pkg&gt;</code>.</p></div>
@@ -1359,6 +1387,13 @@ console.assert(a.uow !== c.uow); // ...but not across requests
 console.assert(a.uow.db === c.uow.db); // singleton: shared by everyone
 </code></pre></div>
 </div>
+<h4 id="5-dependency-injection-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-dependency-injection-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Cannot test a class without a real database or clock?</strong> Pass the collaborator in through the constructor.</li>
+<li><strong>Only one method needs it?</strong> Pass it as a parameter. A plain function often needs no framework at all.</li>
+<li><strong>Where do objects get built?</strong> In one composition root. Wire by hand first and add a container when lifetimes get hard to manage.</li>
+<li><strong>A long-lived object holds a short-lived one?</strong> That is a captive dependency. Inject a factory instead.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; dependencies are explicit and swappable.</b> Every collaborator shows up in a signature, so tests pass fakes and nothing needs patching.</li><li class="is-good"><b>Strength &mdash; lifetimes are managed in one place.</b> "One per request" and "one per app" become configuration rather than scattered caching code.</li><li class="is-bad"><b>Weakness &mdash; containers add magic.</b> Auto-wiring by type or decorator moves wiring errors from compile time to startup, and makes "where does this come from?" harder to answer.</li><li class="is-bad"><b>Weakness &mdash; DI can't fix a design that needs too many collaborators.</b> It only makes them visible. A constructor with nine parameters is a class with too many jobs.</li></ul>
 <div class="callout callout-warn"><p><strong>A service locator is a singleton with better marketing.</strong> <code>ServiceLocator.get(OrderRepository)</code> called from inside a class <em>looks</em> like DI, because it uses a container. But the dependency is still hidden inside method bodies rather than declared in the constructor, so you're back to everything section 4 warned about. Mark Seemann's rule of thumb: the container should be referenced <strong>only from the composition root</strong>. If application code asks the container for things, it's a locator.</p></div>
                         </div>
@@ -1527,11 +1562,11 @@ console.log(greeting("Mia", atNine, (options) =&gt; options[0])); // Good mornin
 <p>It's the creational twin of Template Method (section 25). The base class's algorithm is a template, and one of its steps happens to be "create the thing". It's one of only four GoF patterns that work through inheritance rather than composition. In Python and TypeScript, the composition version, passing in a factory <em>function</em>, is often simpler. The inheritance version is right when you're already subclassing for other reasons, such as framework extension points.</p>
 <div class="cs-diagram" data-cs-diagram="factory-method-report-job"></div>
 <h4 id="6-1-three-things-called-factory" class="theory-subheading">Three different things called "factory"<a class="headerlink" href="#6-1-three-things-called-factory" title="Permanent link">#</a></h4>
-<table><thead><tr><th>Name</th><th>What it is</th><th>Example</th></tr></thead><tbody>
-<tr><td>Simple factory</td><td>a function or registry that returns the right object for an input</td><td><code>make_sender("sms")</code> (e.g. a registry dict mapping names to constructors)</td></tr>
-<tr><td>Static factory method</td><td>a named alternative constructor on the class itself</td><td><code>datetime.fromisoformat(s)</code>, <code>dict.fromkeys(k)</code>, <code>Array.from(it)</code>, <code>Promise.resolve(v)</code></td></tr>
-<tr><td>GoF Factory Method</td><td>an overridable method that subclasses use to choose the product</td><td><code>ReportJob.create_writer()</code> below</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Simple factory</strong> &mdash; <em>What it is:</em> a function or registry that returns the right object for an input; <em>Example:</em> <code>make_sender("sms")</code> (e.g. a registry dict mapping names to constructors)</li>
+<li><strong>Static factory method</strong> &mdash; <em>What it is:</em> a named alternative constructor on the class itself; <em>Example:</em> <code>datetime.fromisoformat(s)</code>, <code>dict.fromkeys(k)</code>, <code>Array.from(it)</code>, <code>Promise.resolve(v)</code></li>
+<li><strong>GoF Factory Method</strong> &mdash; <em>What it is:</em> an overridable method that subclasses use to choose the product; <em>Example:</em> <code>ReportJob.create_writer()</code> below</li>
+</ol>
 <div class="cs-diagram" data-cs-diagram="three-kinds-of-factory"></div>
 <p>Static factory methods are worth using everywhere. They have <em>names</em>, so <code>Money.from_cents(1250)</code> and <code>Money.parse("12.50 GBP")</code> can coexist, which two plain constructors can't. They can return a cached instance or a subclass, and they can validate before anything is built. But they aren't the GoF pattern, because nothing is overridden.</p>
 <div class="analogy"><span class="analogy-icon">🍕</span><div class="analogy-body"><b>Picture it — ordering at the counter</b><p>You say "one margherita". You don't walk into the kitchen, choose the dough and light the oven. You don't even know whether today's chef uses gas or wood. The counter turns a request into the right process and hands you a finished pizza. When the menu gets a new item, the kitchen learns a new recipe, and customers order exactly as before.</p></div></div>
@@ -1691,6 +1726,13 @@ console.log(new JsonLinesReportJob().run(rows));
 // {"sku":"B-02","qty":1,"exported":true}
 </code></pre></div>
 </div>
+<h4 id="6-factory-method-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-factory-method-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A base class must create an object but should not pick its class?</strong> Give it a method that subclasses override.</li>
+<li><strong>Not subclassing for any other reason?</strong> Pass in a factory function. It is often simpler.</li>
+<li><strong>An <code>if</code> chain picks the class by name?</strong> Use a registry, so a new format is one new file.</li>
+<li><strong>Object needs network data before it is usable?</strong> Use an async static factory, so nobody sees a half-loaded one.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; the algorithm is written once.</b> <code>run()</code> lives in one place, and every job type reuses it, including its error handling and logging.</li><li class="is-good"><b>Strength &mdash; a natural extension point.</b> Frameworks expose factory methods so users can plug in their own classes without forking framework code.</li><li class="is-bad"><b>Weakness &mdash; a subclass per product.</b> If the <em>only</em> thing a subclass does is pick a product, that's a whole class to express one constructor call.</li><li class="is-bad"><b>Weakness &mdash; tied to inheritance.</b> You can't change the product at runtime, or pick it per call, without creating another subclass.</li></ul>
 <div class="callout callout-warn"><p><strong>Never call a factory method, or any other overridable method, from the base class constructor.</strong> In TypeScript and JavaScript, a subclass's field initialisers run <em>after</em> <code>super()</code> returns. So when the base constructor calls an overridden method, that method sees the subclass's fields as <code>undefined</code>. In the example above, a <code>createConnection</code> called from <code>HttpClient</code>'s constructor would read <code>this.ca</code> before it was set. Python has the same trap if a subclass sets its attributes after calling <code>super().__init__()</code>. Create products lazily, on first use, as <code>get()</code> does here.</p></div>
 <h4 id="6-2-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#6-2-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -2144,6 +2186,13 @@ console.log(new ReportDirector().build(new HtmlBuilder(), sales));
 // &lt;p class="note"&gt;2 regions reported&lt;/p&gt;
 </code></pre></div>
 </div>
+<h4 id="7-builder-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-builder-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A long list of positional arguments?</strong> Try named arguments or an options object first. Add a builder only when that is not enough.</li>
+<li><strong>Rules that span several fields?</strong> Check them once in <code>build()</code>, so no half-made object escapes.</li>
+<li><strong>Tests repeat a big object?</strong> Write a test data builder with defaults, so each test states only what matters.</li>
+<li><strong>Same steps, different output formats?</strong> Let a director order the steps and write one builder per format.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; one construction process, many outputs.</b> Adding a PDF report is one new builder. The director, and the order of the steps, are untouched.</li><li class="is-good"><b>Strength &mdash; construction reads like a specification.</b> Both GoF and fluent builders name each step, which is far easier to review than a long positional constructor.</li><li class="is-bad"><b>Weakness &mdash; two objects where one might do.</b> A builder for a class with three fields is ceremony. Use keyword arguments or an options object.</li><li class="is-bad"><b>Weakness &mdash; builders are easy to share by accident.</b> A mutable builder held in a shared variable leaks steps from one build into the next — always create a fresh builder per object or reset it cleanly.</li></ul>
 <div class="callout callout-tip"><p>For small immutable objects you often don't need a builder class at all. <strong><code>dataclasses.replace(obj, status="shipped")</code></strong> in Python and <strong><code>{ ...obj, status: "shipped" }</code></strong> in TypeScript give you "copy with changes" for free, and that covers most of what test builders do. Keep a builder class for when you need <em>defaults that live in one place</em>, <em>validation across several fields</em>, or <em>domain-named steps</em> like <code>.with_line()</code> that do more than set one field.</p></div>
 <h4 id="7-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#7-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -2508,6 +2557,13 @@ const gateway: PaymentGateway = new LegacyPayAdapter(new LegacyPayClient());
 console.log(await gateway.charge(4250, "USD")); // { reference: 'LP-4250', amountCents: 4250 }
 </code></pre></div>
 </div>
+<h4 id="8-adapter-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-adapter-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A vendor class has the wrong shape?</strong> Write the interface your code wants, then an adapter that calls the vendor.</li>
+<li><strong>Two providers for one job?</strong> Keep one target interface and translate calls, values, errors and units in each adapter.</li>
+<li><strong>Which form?</strong> Hold the adaptee by default. Inheriting from it lets callers go round the adapter.</li>
+<li><strong>Testing an adapter?</strong> Check the translation, then run contract tests against the real service. Mocks are not enough.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; reuse without rewriting.</b> Existing, tested code joins a new design without being edited, even when it's code you can't edit.</li><li class="is-good"><b>Strength &mdash; one place for translation.</b> Units, names, error types and pagination quirks are converted once, at the boundary, with tests around them.</li><li class="is-bad"><b>Weakness &mdash; adapters can hide a mismatch in meaning.</b> If the adaptee <em>can't</em> honour the target's contract (no idempotency, different rounding), the adapter only hides the problem until production.</li><li class="is-bad"><b>Weakness &mdash; adapter chains.</b> Adapting an adapter of an adapter is a sign that two models should be reconciled, not wrapped again.</li></ul>
 <div class="callout callout-warn"><p><strong>The dangerous adapter bugs are about meaning, not method names.</strong> Dollars versus cents, seconds versus milliseconds, 0-based versus 1-based page numbers, local time versus UTC, "inclusive" versus "exclusive" end dates. The code compiles, the call succeeds, and the number is a hundred times wrong. Convert units explicitly, with exact types such as <code>Decimal</code> or integer cents rather than floats. Then test the adapter against the real adaptee with a <em>contract test</em> (section 37), not just against a mock.</p></div>
 <h4 id="8-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#8-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -2841,6 +2897,13 @@ console.log(await facade.publish("chan-9", "v-123", new Uint8Array(64)));
 // { videoId: 'v-123', url: 'https://cdn.example.com/v-123' }
 </code></pre></div>
 </div>
+<h4 id="9-facade-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-facade-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Do callers repeat the same steps in the same order?</strong> Write that path down once in a facade.</li>
+<li><strong>Keep the parts public.</strong> The common case takes one call, and unusual callers can still go beneath it.</li>
+<li><strong>Is the facade collecting business rules?</strong> It is turning into a god object. Let it coordinate, and split it by use case.</li>
+<li><strong>The interface already exists and you must match it?</strong> That is Adapter (<a href="#8-adapter">topic 8</a>), not a facade.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; the common path is written once.</b> The order of steps, the clean-up and the logging live in one method, not in every controller and job.</li><li class="is-good"><b>Strength &mdash; callers are insulated.</b> Reordering or replacing subsystem steps changes the facade, not its many callers.</li><li class="is-bad"><b>Weakness &mdash; it attracts everything.</b> Every new feature looks like "one more method on the facade", until it's a 3,000-line class that every team edits.</li><li class="is-bad"><b>Weakness &mdash; it can hide the subsystem's power.</b> Callers that need an unusual combination of steps get pushed into awkward workarounds if the parts aren't also reachable.</li></ul>
 <div class="callout callout-warn"><p><strong>A facade that hides failures is worse than no facade.</strong> If step four of five fails, the caller must find out, and the subsystem mustn't be left half-updated. Either clean up what the facade already did, as <code>publish()</code> does, or make each step idempotent so the whole call can be safely retried. Catching an exception and returning <code>None</code> or <code>false</code> from a facade turns a loud, debuggable failure into silent corruption.</p></div>
 <h4 id="9-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#9-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -3219,6 +3282,13 @@ console.log("csv sha256:", sink.sha256.digest("hex"));  // csv sha256: fb4e9b18d
 </code></pre></div>
 </div>
 <div class="cs-diagram" data-cs-diagram="decorator-order-checksum"></div>
+<h4 id="10-decorator-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-decorator-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need caching, retries or timing around a call?</strong> Wrap it in an object with the same interface instead of editing it.</li>
+<li><strong>Stacking several?</strong> Decide what each layer should see. Order changes the behaviour, such as a retry placed closest to the client.</li>
+<li><strong>Surprised by the output?</strong> Trace the calls from the outside in, then the returns from the inside out.</li>
+<li><strong>Caching inside a method decorator?</strong> Keep one cache per instance, or old objects may never be freed.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; responsibilities combine freely.</b> Compression, checksums, encryption, metrics and rate limits are each one class, combined per use without a subclass per combination.</li><li class="is-good"><b>Strength &mdash; single responsibility per layer.</b> Each decorator is small, does one thing, and can be tested by wrapping a fake.</li><li class="is-bad"><b>Weakness &mdash; order is semantic.</b> The two stacks above produce different checksums, and both are correct for different purposes. Document which one you meant.</li><li class="is-bad"><b>Weakness &mdash; identity and type checks break.</b> A decorated object isn't <code>is</code> the original, and <code>isinstance(sink, FileSink)</code> is false, so code that checks concrete types stops working.</li></ul>
 <div class="callout callout-warn"><p><strong>A GoF decorator must forward the <em>whole</em> interface,</strong> including the methods it doesn't change. That's why the examples above use a forwarding base class. If you hand-write a decorator and forget one method, say <code>flush()</code>, then calls to it go nowhere, or raise <code>AttributeError</code> only on the code path that uses it. In Python, don't solve this with <code>__getattr__</code> forwarding alone, because special methods like <code>__enter__</code>, <code>__iter__</code> and <code>__len__</code> bypass it (section 3).</p></div>
 <h4 id="10-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#10-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -3532,6 +3602,13 @@ const [encoding, payload] = writer.encode(new TextEncoder().encode("&lt;p&gt;hel
 console.log(encoding, payload.length);  // gzip 43
 </code></pre></div>
 </div>
+<h4 id="11-strategy-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-strategy-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>An <code>if</code> chain picks between ways to do one step?</strong> Make each branch a strategy and choose it from outside.</li>
+<li><strong>No per-call state?</strong> A function is enough. A dictionary of functions gives one line per method.</li>
+<li><strong>What should the strategy receive?</strong> Only the values it needs, or a small input object, so it stays independent of the context.</li>
+<li><strong>Does the object swap its own behaviour as it changes?</strong> That is State (<a href="#14-state">topic 14</a>), not Strategy.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; algorithms are isolated and testable.</b> Each one can be benchmarked and tested on its own, and the context's tests just use a stub strategy.</li><li class="is-good"><b>Strength &mdash; runtime choice.</b> Per customer, per request, per experiment arm: the context is the same, and only the object it receives changes.</li><li class="is-bad"><b>Weakness &mdash; the interface must fit every algorithm.</b> If one strategy needs data the others don't, the interface either grows for everyone or the context gets passed in whole.</li><li class="is-bad"><b>Weakness &mdash; selection logic can sprawl.</b> The <code>if/elif</code> you removed can reappear in the selector. Keep selection data-driven, in a table, wherever possible.</li></ul>
 <div class="callout callout-warn"><p><strong>A comparator is a strategy with a contract, and breaking it breaks sorting.</strong> <code>items.sort((a, b) =&gt; a.price &gt; b.price)</code> is a classic JavaScript bug. The callback returns <code>true</code> or <code>false</code>, which become <code>1</code> or <code>0</code> and never a negative number, so the sort gets inconsistent answers and returns a wrongly ordered array, with no error. A comparator must return negative, zero or positive, and must be <em>consistent</em>: if <code>a &lt; b</code> and <code>b &lt; c</code>, then <code>a &lt; c</code>. Python avoids the trap by preferring <code>key=</code> functions. Do the same in TypeScript: <code>(a, b) =&gt; a.price - b.price</code>.</p></div>
 <h4 id="11-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#11-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -3866,6 +3943,13 @@ widgetLifetime.abort(); // the component unmounts: every subscription it made en
 price.set(799); // nobody is listening any more
 </code></pre></div>
 </div>
+<h4 id="12-observer-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-observer-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>"When this happens, also do that"?</strong> Let the subject notify listeners it does not know.</li>
+<li><strong>Must the step succeed?</strong> Call it directly, like reserving stock. Keep observers for reactions that may fail on their own.</li>
+<li><strong>Publishing an event?</strong> Loop over a copy of the listeners and collect errors, so one failure does not stop the rest.</li>
+<li><strong>Memory keeps growing?</strong> Look for listeners that subscribed and never unsubscribed.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; subjects stay ignorant of observers.</b> New reactions don't touch the subject, and the dependency points from the observers to the subject.</li><li class="is-good"><b>Strength &mdash; it composes into larger systems.</b> UI data binding, reactive streams, domain events and pub/sub all build on the same idea.</li><li class="is-bad"><b>Weakness &mdash; cascades are hard to follow.</b> An observer that updates another observable that notifies more observers can turn one change into an avalanche nobody can trace.</li><li class="is-bad"><b>Weakness &mdash; lifetime is everyone's problem.</b> Without weak references or disciplined unsubscription, observers outlive their usefulness and leak memory.</li></ul>
 <div class="callout callout-warn"><p><strong><code>weakref.ref(obj.method)</code> is dead the moment you create it.</strong> Each <code>obj.method</code> access builds a <em>new</em> bound-method object, and nothing else refers to that object, so the weak reference to it is cleared immediately and the observer never fires. Use <code>weakref.WeakMethod(obj.method)</code>, which holds the instance and the function separately, as <code>Observable.subscribe</code> does. In JavaScript, prefer explicit unsubscription, such as an <code>AbortSignal</code> or a returned dispose function. <code>WeakRef</code> cleanup timing is up to the garbage collector, so code shouldn't depend on it.</p></div>
 <h4 id="12-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#12-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -4284,6 +4368,13 @@ try {
 }
 </code></pre></div>
 </div>
+<h4 id="13-command-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-command-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need to undo, queue or log a request?</strong> Turn it into a command object. If you only need to run it, use a function.</li>
+<li><strong>Building undo and redo?</strong> Keep two stacks, and clear the redo stack on every new command.</li>
+<li><strong>Sending it to another process?</strong> Send plain data, never live objects, and make the handler safe to run twice.</li>
+<li><strong>Name it as an order,</strong> like <code>ReserveStock</code>. A fact that already happened is an event, like <code>StockReserved</code>.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; requests become data.</b> They can be queued, scheduled, logged for audit, replayed after a bug fix, or sent to another process.</li><li class="is-good"><b>Strength &mdash; invokers stay generic.</b> One undo manager, job runner or button class works for every command.</li><li class="is-bad"><b>Weakness &mdash; two representations of every operation.</b> The direct method call and the command object must stay in step as the receiver evolves.</li><li class="is-bad"><b>Weakness &mdash; rollback is only as good as the inverses.</b> An inverse that isn't exact, or a side effect that can't be reversed, like an email already sent, breaks all-or-nothing.</li></ul>
 <div class="callout callout-warn"><p><strong>Commands that hold live object references can't cross a process boundary, and they go stale.</strong> A <code>Debit(wallet, 30)</code> holding a <code>Wallet</code> object works in memory. Put it on a queue and you'd have to serialise the wallet <em>as it was</em>, and replaying it tomorrow would act on yesterday's balance. Commands that leave the process should carry <strong>IDs and values</strong>, like <code>{"wallet_id": "w-9", "amount": 30}</code>, and the handler should load the current state when it runs.</p></div>
 <h4 id="13-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#13-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -4693,6 +4784,13 @@ for (const event of ["convert", "payment_failed", "payment_succeeded", "cancel"]
 console.log(sub.state, sub.log); // cancelled ['welcome email', 'dunning email', 'exit survey']
 </code></pre></div>
 </div>
+<h4 id="14-state-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-state-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Several booleans describe one status?</strong> Name the states instead, so impossible combinations cannot be written.</li>
+<li><strong>Do states behave differently?</strong> Use one class per state. If only the allowed moves differ, use a transition table.</li>
+<li><strong>Before you code:</strong> list every state and event, and decide what happens to an illegal pair.</li>
+<li><strong>Testing the machine?</strong> Check every state and event pair, including the ones that must be rejected.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; illegal moves are impossible, not just discouraged.</b> Every event goes through one function that checks the table, so no code path can skip the rules.</li><li class="is-good"><b>Strength &mdash; the machine can be inspected.</b> A table can be printed as a diagram, reviewed by product managers, and tested pair by pair.</li><li class="is-bad"><b>Weakness &mdash; logic spreads into guards and actions.</b> If they grow large, the table gets hard to read. Keep them as named functions, not inline lambdas.</li><li class="is-bad"><b>Weakness &mdash; flat machines explode.</b> Independent dimensions multiplied together give dozens of states. That's when you need hierarchy or parallel regions.</li></ul>
 <div class="callout callout-warn"><p><strong>Booleans are a state machine with no rules.</strong> An order with <code>is_paid</code>, <code>is_shipped</code> and <code>is_cancelled</code> has eight possible combinations, and most of them are nonsense: shipped but not paid, cancelled and shipped. Every one is still representable, so eventually some code path produces one. Model the lifecycle as <strong>one</strong> state field whose type only allows legal values: a Python <code>Enum</code>, or a TypeScript union of string literals. Use a TypeScript <em>discriminated union</em> when each state carries different data, such as a tracking number only when shipped. That makes illegal states unrepresentable, so the compiler, not a code review, rejects them.</p></div>
 <h4 id="14-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#14-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -5142,24 +5240,31 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
                         <div class="part-body" id="body-15-basic-recap-theory">
 <ul class="meta-strip"><li><b>Core principle</b> <code class="big-o o-great">encapsulate what varies</code></li><li><b>Everyday creational</b> <code class="big-o o-good">Singleton · DI · Factory · Builder</code></li><li><b>Everyday structural</b> <code class="big-o o-good">Adapter · Facade · Decorator</code></li><li><b>Everyday behavioural</b> <code class="big-o o-good">Strategy · Observer · Command · State</code></li></ul>
 <p>You now have the mental models and working code for the core principles and the eleven patterns engineers reach for every week. Every single one of them does the same underlying move: <strong>find the part of the code that changes, put it behind a stable interface, and keep callers decoupled from the concrete implementation.</strong></p>
-<table><thead><tr><th>Need</th><th>Pattern</th><th>One-line cue</th></tr></thead><tbody>
-<tr><td>Keep change local</td><td>Coupling &amp; Interfaces (§2)</td><td>Depend on a behaviour, not a concrete class</td></tr>
-<tr><td>Combine independent axes</td><td>Composition (§3)</td><td>Hold collaborators instead of multiplying subclasses</td></tr>
-<tr><td>One shared resource, testable</td><td>Singleton &amp; DI (§4–§5)</td><td>Create once at the composition root; inject everywhere else</td></tr>
-<tr><td>Let subclasses or a registry pick the class</td><td>Factory Method (§6)</td><td>Separate <em>which</em> class is built from <em>how</em> it's used</td></tr>
-<tr><td>Many optional fields or validation at the end</td><td>Builder (§7)</td><td>Configure step by step; return one valid, immutable object</td></tr>
-<tr><td>Fit a third-party SDK to your interface</td><td>Adapter (§8)</td><td>Translate shape without changing either side</td></tr>
-<tr><td>Hide a noisy multi-step subsystem</td><td>Facade (§9)</td><td>One calm entry point; underlying classes stay accessible</td></tr>
-<tr><td>Stack optional behaviour around a call</td><td>Decorator (§10)</td><td>Same interface in and out; compose retries, logging, caching</td></tr>
-<tr><td>Swap an algorithm at runtime</td><td>Strategy (§11)</td><td>Inject the rule instead of branching on a type code</td></tr>
-<tr><td>Broadcast events to unknown listeners</td><td>Observer (§12)</td><td>Publisher emits; subscribers attach and detach independently</td></tr>
-<tr><td>Queue, log or undo an action</td><td>Command (§13)</td><td>Turn a method call into a value with <code>execute()</code> / <code>undo()</code></td></tr>
-<tr><td>Behaviour changes by lifecycle phase</td><td>State (§14)</td><td>Replace flag-driven <code>if/elif</code> with explicit state transitions</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Keep change local</strong> &mdash; <em>Pattern:</em> Coupling &amp; Interfaces (<a href="#2-coupling-and-cohesion">topic 2</a>); <em>One-line cue:</em> Depend on a behaviour, not a concrete class</li>
+<li><strong>Combine independent axes</strong> &mdash; <em>Pattern:</em> Composition (<a href="#3-composition-and-delegation">topic 3</a>); <em>One-line cue:</em> Hold collaborators instead of multiplying subclasses</li>
+<li><strong>One shared resource, testable</strong> &mdash; <em>Pattern:</em> Singleton &amp; DI (topics <a href="#4-singleton">4</a>–<a href="#5-dependency-injection">5</a>); <em>One-line cue:</em> Create once at the composition root; inject everywhere else</li>
+<li><strong>Let subclasses or a registry pick the class</strong> &mdash; <em>Pattern:</em> Factory Method (<a href="#6-factory-method">topic 6</a>); <em>One-line cue:</em> Separate <em>which</em> class is built from <em>how</em> it's used</li>
+<li><strong>Many optional fields or validation at the end</strong> &mdash; <em>Pattern:</em> Builder (<a href="#7-builder">topic 7</a>); <em>One-line cue:</em> Configure step by step; return one valid, immutable object</li>
+<li><strong>Fit a third-party SDK to your interface</strong> &mdash; <em>Pattern:</em> Adapter (<a href="#8-adapter">topic 8</a>); <em>One-line cue:</em> Translate shape without changing either side</li>
+<li><strong>Hide a noisy multi-step subsystem</strong> &mdash; <em>Pattern:</em> Facade (<a href="#9-facade">topic 9</a>); <em>One-line cue:</em> One calm entry point; underlying classes stay accessible</li>
+<li><strong>Stack optional behaviour around a call</strong> &mdash; <em>Pattern:</em> Decorator (<a href="#10-decorator">topic 10</a>); <em>One-line cue:</em> Same interface in and out; compose retries, logging, caching</li>
+<li><strong>Swap an algorithm at runtime</strong> &mdash; <em>Pattern:</em> Strategy (<a href="#11-strategy">topic 11</a>); <em>One-line cue:</em> Inject the rule instead of branching on a type code</li>
+<li><strong>Broadcast events to unknown listeners</strong> &mdash; <em>Pattern:</em> Observer (<a href="#12-observer">topic 12</a>); <em>One-line cue:</em> Publisher emits; subscribers attach and detach independently</li>
+<li><strong>Queue, log or undo an action</strong> &mdash; <em>Pattern:</em> Command (<a href="#13-command">topic 13</a>); <em>One-line cue:</em> Turn a method call into a value with <code>execute()</code> / <code>undo()</code></li>
+<li><strong>Behaviour changes by lifecycle phase</strong> &mdash; <em>Pattern:</em> State (<a href="#14-state">topic 14</a>); <em>One-line cue:</em> Replace flag-driven <code>if/elif</code> with explicit state transitions</li>
+</ol>
 <h4 id="you-can-now" class="theory-subheading">You can now…<a class="headerlink" href="#you-can-now" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list"><li><strong>Spot tight coupling in a code review</strong> and introduce a seam (interface or protocol) before a vendor change ripples across twenty files.</li><li><strong>Replace inheritance explosions with composition</strong> when a type varies along two or more independent axes.</li><li><strong>Eliminate hidden global singletons</strong> by migrating safely to constructor injection and a single composition root.</li><li><strong>Choose the right everyday pattern</strong> among Factory, Builder, Adapter, Facade, Decorator, Strategy, Observer, Command and State — and explain the trade-off each one pays.</li><li><strong>Know when to stop:</strong> if nothing varies yet, plain code is better than a speculative abstraction.</li></ol>
 <div class="callout callout-tip"><p>If your goal is day-to-day backend or application engineering, stopping after Basic already makes you productive. Continue to <strong>Advanced</strong> when you want formal UML and SOLID foundations, the remaining thirteen GoF patterns (Abstract Factory through Interpreter), Repository and Unit of Work, functional alternatives, anti-patterns, and safe refactoring techniques.</p></div>
-                        </div>
+                        <h4 id="15-basic-recap-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#15-basic-recap-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Start from what varies.</strong> If nothing varies yet, write plain code and skip the pattern.</li>
+<li><strong>Looking at a wrapper?</strong> Check the interface: converted is Adapter, kept is Decorator, new and simpler is Facade.</li>
+<li><strong>A mode flag checked in many methods?</strong> Choose once, outside, and pass in a strategy, as in <a href="#11-strategy">topic 11</a>.</li>
+<li><strong>New reaction wanted after an action?</strong> Publish an event as a small first step.</li>
+</ol>
+</div>
                     </div>
                         <div class="part-section is-collapsed" id="15-basic-recap-questions">
                             <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-15-basic-recap-questions">
@@ -5293,7 +5398,14 @@ console.log(states.map(label).join(" | ")); // Start | 40% | Open a.zip | Retry 
 <div class="cs-diagram" data-cs-diagram="sequence-checkout-total"></div>
 <div class="viz" data-viz="sequence-read"></div>
 <div class="callout callout-tip"><p>People argue a lot about <strong>aggregation versus composition</strong>, and the argument rarely matters. The useful question is about <em>lifetime</em>: who creates the part, and does the part outlive the whole? Delete an order and its lines go too (composition). Delete a team and the players still exist (aggregation). If the answer doesn't affect your design, a plain association line is fine. Most real diagrams use only association, inheritance, realization and dependency.</p></div>
-                        </div>
+                        <h4 id="16-reading-uml-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#16-reading-uml-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need to explain a structure?</strong> Draw a class diagram. To show calls over time, draw a sequence diagram.</li>
+<li><strong>Which arrow?</strong> Ask how long the link lasts: a parameter is dashed, a field is solid, a parent gets a hollow triangle.</li>
+<li><strong>Filled or hollow diamond?</strong> If the parts die with the whole, fill it. If they can outlive it, leave it hollow.</li>
+<li><strong>Turning a diagram into code?</strong> Read one arrow at a time and write the field, parameter or parent it means.</li>
+</ol>
+</div>
                     </div>
                         <div class="part-section is-collapsed" id="16-reading-uml-questions">
                             <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-16-reading-uml-questions">
@@ -5732,6 +5844,13 @@ const engine = new PricingEngine([new PercentOver(10_000, 10), new FirstOrder(15
 console.log(engine.price({ subtotalPence: 12_000, items: 3, firstOrder: true })); // 12000 - max(1200, 1500) = 10500
 </code></pre></div>
 </div>
+<h4 id="17-srp-and-ocp-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-srp-and-ocp-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Do two groups ask you to change one class?</strong> Split it by actor. The number of methods tells you little.</li>
+<li><strong>Each new case edits the same branches?</strong> Arrange the code so a new case is a new class, function or rule.</li>
+<li><strong>Which changes should stay cheap?</strong> Open the design only for the kind of change you expect.</li>
+<li><strong>The new types are injected from outside?</strong> See <a href="#5-dependency-injection">topic 5</a> for where to wire them.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; SRP isolates whoever asks for changes.</b> A finance change can't break the PDF layout, because they don't share a file any more.</li><li class="is-good"><b>Strength &mdash; OCP protects tested code.</b> Extending by adding means existing tests keep passing, and reviews only have to cover the new class.</li><li class="is-bad"><b>Weakness &mdash; SRP can be over-applied.</b> Splitting a 40-line class into five 8-line classes, each with one caller, scatters one idea across five files.</li><li class="is-bad"><b>Weakness &mdash; OCP needs a prediction.</b> You can only close code against the kinds of change you expect. Guess wrong, and the abstraction gets in the way of the change that actually comes.</li></ul>
 <div class="callout callout-warn"><p><strong>OCP isn't a rule against editing code.</strong> No design is closed against every change, and trying to make one gives you abstraction everywhere and clarity nowhere. Choose the axes that actually change, such as new payment providers, new promotions or new export formats, and close the code against those. Everything else can stay simple, direct, and editable. When a new kind of change shows up a second time, <em>then</em> add the seam.</p></div>
                         </div>
@@ -6052,6 +6171,13 @@ export class InMemoryReportStore implements ReportStore {
 }
 </code></pre></div>
 </div>
+<h4 id="18-lsp-isp-dip-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-lsp-isp-dip-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Writing a subclass?</strong> Check that it keeps every promise of the parent, not just the method names.</li>
+<li><strong>A method only raises "not supported"?</strong> The interface is too big. Split it into one interface per capability.</li>
+<li><strong>High-level code imports low-level details?</strong> Let the policy own the interface and have the details implement it.</li>
+<li><strong>A subtype must remove behaviour?</strong> Turn the hierarchy round, for example with a read-only supertype.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; LSP makes polymorphism safe.</b> If every subtype keeps its parent's promises, code written against the parent works with every subtype, including ones written years later.</li><li class="is-good"><b>Strength &mdash; DIP protects the core from the edges.</b> Databases, frameworks and vendors can be swapped, or faked in tests, without touching the business rules.</li><li class="is-bad"><b>Weakness &mdash; ISP taken too far makes many tiny interfaces.</b> Ten one-method interfaces for one class are hard to navigate. Split by real client needs, not by method count.</li><li class="is-bad"><b>Weakness &mdash; DIP adds a layer.</b> Each port is an interface plus at least one adapter. For a small script that will only ever talk to one database, that's ceremony.</li></ul>
 <div class="callout callout-warn"><p><strong>Dependency inversion and dependency injection are different things.</strong> Injection is a <em>technique</em>: an object gets its collaborators from outside, through its constructor. Inversion is about <em>which way the source-code dependency points</em>, and <em>who owns the interface</em>. You can inject a <code>PostgresClient</code> straight into <code>ReportService</code>. That's DI, but no inversion, because the policy still imports the detail. DIP is satisfied only when the interface lives with, and is shaped by, the high-level code that uses it.</p></div>
                         </div>
@@ -6488,6 +6614,13 @@ export class AwsFactory implements CloudFactory {
 }
 </code></pre></div>
 </div>
+<h4 id="19-abstract-factory-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-abstract-factory-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Must several objects match, like a queue and a store from one cloud?</strong> Build them all from one factory.</li>
+<li><strong>Choose the factory once,</strong> at the composition root, so the rest of the code cannot mix families.</li>
+<li><strong>Only one product?</strong> A plain function or Factory Method (<a href="#6-factory-method">topic 6</a>) is enough.</li>
+<li><strong>Expect new product kinds often?</strong> Think twice: each one changes the interface and every concrete factory.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; consistency is guaranteed.</b> Code that only ever talks to one factory can't combine products from two families.</li><li class="is-good"><b>Strength &mdash; switching a whole environment is one decision.</b> Local, AWS, or a future GCP family: the composition root picks one factory, and nothing else changes.</li><li class="is-bad"><b>Weakness &mdash; new product kinds are expensive.</b> Adding a <code>cache()</code> method means editing the interface <em>and</em> every concrete factory. The pattern is closed against new families, not against new products.</li><li class="is-bad"><b>Weakness &mdash; heavyweight for one product.</b> If a "family" has one member, this is just a factory with extra ceremony.</li></ul>
 <div class="callout callout-tip"><p>In Python and TypeScript, a "family" doesn't have to be a class hierarchy. <strong>A module that exports matching constructors is an abstract factory</strong>: <code>import storage.local as cloud</code> versus <code>import storage.aws as cloud</code>, where both modules define <code>blob_store()</code>, <code>queue()</code> and <code>secrets()</code>. Use classes when a factory needs its own state, like a shared session, a region or a cache of queues, as both factories above do.</p></div>
 <h4 id="19-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#19-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -6803,6 +6936,13 @@ console.assert(registry.create("enterprise").features.beta === false); // the pr
 console.assert(acme.templates === shared); // the expensive part is shared on purpose
 </code></pre></div>
 </div>
+<h4 id="20-prototype-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-prototype-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need "one like that, with these changes"?</strong> Keep a configured instance and copy it.</li>
+<li><strong>Before you clone:</strong> decide field by field what to share and what to deep-copy.</li>
+<li><strong>A change in one copy shows up in others?</strong> A shallow copy is sharing a nested object.</li>
+<li><strong>Building from scratch is cheap and simple?</strong> Call the constructor and skip the pattern.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; configured objects are cheap to make.</b> Ten tenant tiers, game units or document templates, each built once and then cloned as often as needed.</li><li class="is-good"><b>Strength &mdash; creation without naming the class.</b> Code holding a prototype can produce more of it, even if it was loaded from config or a plugin.</li><li class="is-bad"><b>Weakness &mdash; copy depth is a design decision.</b> Every field has to be classified as copied or shared, and an unclassified field is a bug waiting to happen.</li><li class="is-bad"><b>Weakness &mdash; deep copies can be slow and surprising.</b> <code>deepcopy</code> walks the entire object graph, including things you never meant to copy.</li></ul>
 <div class="callout callout-warn"><p><strong>Deep copy copies too much.</strong> <code>copy.deepcopy</code> walks every reference, so a config holding a lock, a database connection or an open file fails with errors like <code>TypeError: cannot pickle '_thread.lock' object</code>, or worse, quietly duplicates a resource. JavaScript's <code>structuredClone</code> throws a <code>DataCloneError</code> on functions, and it returns plain objects for class instances, losing their methods. Decide per field what is copied and what is shared, and write that decision down in a <code>clone()</code> or <code>__deepcopy__</code> method, as above.</p></div>
 <h4 id="20-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#20-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -7125,6 +7265,13 @@ new Digest(new EmailChannel(), ["3 new orders", "1 refund"]).notify("ops@example
 // - 1 refund
 </code></pre></div>
 </div>
+<h4 id="21-bridge-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-bridge-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Class names combine two ideas?</strong> You have two dimensions. Give each its own hierarchy and let one hold the other.</li>
+<li><strong>First step:</strong> list the few primitive operations the platform side offers, then build the high-level features from them.</li>
+<li><strong>M times N classes looming?</strong> A bridge needs about M plus N. See <a href="#3-composition-and-delegation">topic 3</a>.</li>
+<li><strong>Only one side ever varies?</strong> A single injected collaborator is enough.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; two axes grow independently.</b> A new channel works with every notification type at once, and a new notification type works on every channel.</li><li class="is-good"><b>Strength &mdash; the platform stays hidden.</b> Clients only see <code>Alert</code> and <code>Digest</code>. Which channel is used can be decided per user, at runtime.</li><li class="is-bad"><b>Weakness &mdash; you need the primitives right.</b> If the implementor's operations are too narrow, every new abstraction needs a new primitive, which means editing every channel.</li><li class="is-bad"><b>Weakness &mdash; it's up-front design.</b> If only one axis ever varies, the second hierarchy is ceremony.</li></ul>
 <div class="callout callout-tip"><p>The hard part of Bridge is choosing the <strong>primitive operations</strong>. Make them the smallest set every platform can genuinely support, like <code>send(to, subject, body)</code> and <code>max_length</code>, and keep platform-specific features, such as Slack threads or email attachments, out of the shared interface. If one platform needs a capability others lack, expose it as an optional capability check, like <code>supports_attachments</code>, rather than a method that the others implement by throwing.</p></div>
 <h4 id="21-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#21-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -7441,6 +7588,13 @@ console.log(kit.pricePence()); // 5944
 console.log([...kit.leaves()].map((p) =&gt; p.name)); // ['Keyboard', 'Headset', 'Stand']
 </code></pre></div>
 </div>
+<h4 id="22-composite-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-composite-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Do items contain items, like files and folders?</strong> Give leaf and group one interface and let the group ask its children.</li>
+<li><strong>Where do <code>add</code> and <code>remove</code> go?</strong> Put them on the group, so nobody can add a child to a leaf.</li>
+<li><strong>Can the structure loop back?</strong> Keep a visited set while you walk it.</li>
+<li><strong>Very deep tree?</strong> Walk it with your own stack instead of recursion.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; clients stay simple.</b> One call, <code>price()</code>, works on a single product or a bundle of bundles, with no type checks.</li><li class="is-good"><b>Strength &mdash; new node types slot in.</b> A <code>Subscription</code> leaf or a <code>BuyTwoGetOne</code> composite works everywhere the tree is used.</li><li class="is-bad"><b>Weakness &mdash; the uniform interface can be too general.</b> Operations that make sense only for leaves or only for groups end up on the shared interface, or need type checks.</li><li class="is-bad"><b>Weakness &mdash; hidden cost.</b> One <code>price()</code> call may walk thousands of nodes. Cache subtotals on composites if the tree is large and read often.</li></ul>
 <div class="callout callout-warn"><p><strong>A composite that can contain itself never finishes.</strong> A bundle added to one of its own sub-bundles, a group nested inside its own member group, or a symlink pointing at a parent folder all send a recursive <code>price()</code> or <code>size()</code> into infinite recursion. Prevent cycles when adding children, as <code>Bundle.add</code> does, or detect them while traversing with a visited set, as <code>total_sizes</code> does. Do both if the data can come from outside.</p></div>
 <h4 id="22-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#22-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -7739,6 +7893,13 @@ console.log(markers.length, "markers share", new Set(markers.map((m) =&gt; m.sty
 console.log(draw(markers[7].style, markers[7].lat, markers[7].lon, markers[7].label));                      // pin@(51.5001,-0.1200) store 7 [red]
 </code></pre></div>
 </div>
+<h4 id="23-flyweight-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-flyweight-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Millions of objects eating memory?</strong> Store the repeated part once and pass the unique part in.</li>
+<li><strong>Before you build it:</strong> count the objects and the distinct shared values, and work out the saving.</li>
+<li><strong>Never change a shared object.</strong> It must be immutable, or every user sees the change.</li>
+<li><strong>Objects handed out, used and returned in turn?</strong> That is an object pool, not a flyweight.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; memory drops by orders of magnitude.</b> The shared part is stored once per distinct value, not once per object.</li><li class="is-good"><b>Strength &mdash; cheaper comparisons.</b> Shared flyweights can be compared by identity, and interned strings make dictionary lookups faster.</li><li class="is-bad"><b>Weakness &mdash; extrinsic state moves to the client.</b> Code has to pass position and label into every call, which makes APIs clumsier.</li><li class="is-bad"><b>Weakness &mdash; only pays off at scale.</b> For a few thousand objects, the factory and the split state are complexity without a measurable benefit.</li></ul>
 <div class="callout callout-warn"><p><strong>A flyweight must be immutable, because everyone shares it.</strong> If one marker changes its style object's colour to show it's selected, a hundred thousand markers turn yellow. Freeze flyweights (<code>frozen=True</code>, <code>Object.freeze</code>) and model per-object variation as extrinsic state. A related Python trap: <code>a is b</code> happens to be <code>True</code> for small cached integers and interned strings, which tempts people into using <code>is</code> for equality. It breaks as soon as a value is outside the cache: <code>int("5000") is int("5000")</code> is <code>False</code>, although the numbers are equal. Use <code>==</code> for values, and <code>is</code> only for identity, such as <code>is None</code>.</p></div>
 <h4 id="23-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#23-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -8094,6 +8255,13 @@ console.log(new ReportAccessProxy(report, new Set(["reports:export"])).exportPdf
 // %PDF q3-sales
 </code></pre></div>
 </div>
+<h4 id="24-proxy-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-proxy-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need to delay, guard or cache access to an object?</strong> Stand in front of it with the same interface.</li>
+<li><strong>Adding behaviour rather than controlling access?</strong> That is Decorator (<a href="#10-decorator">topic 10</a>).</li>
+<li><strong>A list page runs one query per row?</strong> Lazy-loading proxies are the usual cause. Load the relationships up front.</li>
+<li><strong>Calling a service that keeps failing?</strong> A circuit breaker stops the calls for a while instead of piling them up.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; control without changing the subject.</b> Laziness, permissions, caching and remoting are added to a class that knows nothing about them.</li><li class="is-good"><b>Strength &mdash; transparent to callers.</b> Callers program against the interface and get the right behaviour without knowing a proxy is involved.</li><li class="is-bad"><b>Weakness &mdash; hidden cost.</b> An innocent-looking attribute read can be a network call or a database query. That's exactly how the N+1 problem below happens.</li><li class="is-bad"><b>Weakness &mdash; identity and introspection get murky.</b> <code>proxy is real</code> is false, debuggers show the proxy, and generic proxies must forward every trap or behave strangely.</li></ul>
 <div class="callout callout-warn"><p><strong>JavaScript proxies around built-in objects break in a surprising way.</strong> <code>new Proxy(new Map(), {})</code> looks like a map, but calling <code>.get()</code> on it throws <code>TypeError: Method Map.prototype.get called on incompatible receiver</code>. <code>Map</code>, <code>Set</code>, <code>Date</code> and class instances with <code>#private</code> fields keep their data in internal slots that only the real object has. Inside the <code>get</code> trap, bind methods to the real target, as <code>lazy()</code> does with <code>value.bind(real())</code>, or don't proxy those types.</p></div>
 <h4 id="24-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#24-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -8502,6 +8670,13 @@ console.log(await new PriceImport(["A-1,9.99", "bad row", "B-2,4.50"]).run());
 // { ok: 2, failed: 1, ms: 1 }
 </code></pre></div>
 </div>
+<h4 id="25-template-method-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-template-method-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Same steps in the same order, with a few that differ?</strong> Write the order once and let subclasses fill the steps.</li>
+<li><strong>Must clean-up always run?</strong> Keep it in the base method and offer hooks, so nobody has to call <code>super()</code>.</li>
+<li><strong>Do the steps need to mix freely?</strong> Pass them in as functions instead of subclassing.</li>
+<li><strong>Testing it?</strong> Test the skeleton with stand-in steps, then test each real step on its own.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; the invariant parts can't be skipped.</b> Timing, error isolation and reporting happen for every job, because subclasses never write <code>run()</code>.</li><li class="is-good"><b>Strength &mdash; very little code per variant.</b> A new job is two short methods.</li><li class="is-bad"><b>Weakness &mdash; inheritance coupling.</b> Subclasses depend on when and in what order hooks are called. Change the skeleton and every subclass may need checking.</li><li class="is-bad"><b>Weakness &mdash; steps can't be mixed and matched.</b> A job that wants <code>PriceImport</code>'s <code>fetch</code> with another job's <code>process</code> needs yet another subclass.</li></ul>
 <div class="callout callout-warn"><p><strong>Overriding the template method itself defeats the pattern.</strong> If a subclass overrides <code>run()</code>, the guarantees, such as error isolation and timing, silently disappear for that job. In Python, mark the template with <code>@typing.final</code>, which type checkers like mypy and pyright enforce. TypeScript has no <code>final</code> keyword, so document it, and keep <code>run()</code> free of logic that subclasses might want to change. Put that logic in hooks instead. The opposite mistake is a hook that <em>must</em> call <code>super()</code> to work. If forgetting <code>super()</code> breaks the job, the base class should call that code itself, outside the hook.</p></div>
 <h4 id="25-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#25-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -8787,6 +8962,13 @@ console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "t
 console.log(chain.handle({ employee: "ana", amountPence: 1_200_000, category: "gifts" })); // approved by the board
 </code></pre></div>
 </div>
+<h4 id="26-chain-of-responsibility-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-chain-of-responsibility-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Several handlers might deal with a request?</strong> Link them and let each one handle it or pass it on.</li>
+<li><strong>Should every handler take a turn?</strong> Use the pipeline form, like middleware, and decide who may stop the chain.</li>
+<li><strong>What if nobody handles it?</strong> End the chain with a default handler.</li>
+<li><strong>Looking up a value in several sources?</strong> The first one that knows wins, and <code>0</code> still counts as an answer.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; the sender doesn't know the receiver.</b> Callers submit to the head of the chain. Who handles the request is a property of the chain, which can be rearranged without touching callers.</li><li class="is-good"><b>Strength &mdash; each handler has one rule.</b> Adding a "travel desk" approver is one new link, not an edit to a nested <code>if</code>.</li><li class="is-bad"><b>Weakness &mdash; no guarantee anyone handles it.</b> Without an explicit final handler, requests can fall off the end silently.</li><li class="is-bad"><b>Weakness &mdash; hard to see who acted.</b> Debugging means walking the chain. Log which handler took responsibility.</li></ul>
 <div class="callout callout-warn"><p><strong>In Python's <code>logging</code>, the chain causes duplicate log lines.</strong> Records <em>propagate</em> up the logger hierarchy and are offered to every logger's handlers on the way. If you add a handler to <code>logging.getLogger("app.payments")</code> <em>and</em> the root logger has one, every payment message is printed twice. Either attach handlers only at the root, which is the usual approach, or set <code>propagate = False</code> on the logger that has its own handler. More generally, any chain where several handlers may act needs a clear rule about whether a handler that acts also stops the request.</p></div>
 <h4 id="26-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#26-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -9124,6 +9306,13 @@ for (const key of tree) {
 }
 </code></pre></div>
 </div>
+<h4 id="27-iterator-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-iterator-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data too big for memory or spread over pages?</strong> Write a generator and fetch each part only when asked.</li>
+<li><strong>Callers only need the first few items?</strong> Keep every step of the pipeline lazy, so work stops when they stop.</li>
+<li><strong>The second loop finds nothing?</strong> A generator can be consumed only once. Create a new one or store the items.</li>
+<li><strong>Walking a tree, as in <a href="#22-composite">topic 22</a>?</strong> Expose it as an iterator, so callers never see how it is stored.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; consumers don't depend on representation.</b> Swap a list for a tree, a database cursor or an API and <code>for</code> loops don't change.</li><li class="is-good"><b>Strength &mdash; laziness.</b> Values are produced on demand, so huge or infinite sequences are fine, and stopping early saves the rest of the work.</li><li class="is-bad"><b>Weakness &mdash; one pass, in one direction.</b> Most iterators can't rewind or be reused. Code that needs two passes must buffer the values or ask for a new iterator.</li><li class="is-bad"><b>Weakness &mdash; laziness moves errors.</b> A generator's body runs when it's <em>consumed</em>, not when it's <em>created</em>, so an exception surfaces far from the line that built the pipeline.</li></ul>
 <div class="callout callout-warn"><p><strong>Generators are one-shot.</strong> <code>customers = all_customers(api)</code>, then <code>len(list(customers))</code>, then a <code>for</code> loop over <code>customers</code> again: the second pass sees nothing, with no error, because the generator is already exhausted. The same is true of <code>map</code>, <code>filter</code> and <code>zip</code> objects in Python, and of any JavaScript generator. Either materialise once with <code>list(...)</code>, or return an <em>iterable</em> object whose <code>__iter__</code> or <code>[Symbol.iterator]</code> creates a fresh iterator each time, like <code>Tree</code> above. A related trap: changing a collection while iterating it. Python raises <code>RuntimeError: dictionary changed size during iteration</code>, and lists silently skip elements, so iterate over a copy.</p></div>
 <h4 id="27-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#27-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -9421,6 +9610,13 @@ form.postcode.set("SW1A 1AA");
 console.log(form.postcode.error); // not a valid US postcode
 </code></pre></div>
 </div>
+<h4 id="28-mediator-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-mediator-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Do many objects all talk to each other?</strong> Make each one tell a hub, and keep the reaction rules there.</li>
+<li><strong>Only one object announcing to unknown listeners?</strong> Use Observer (<a href="#12-observer">topic 12</a>) instead.</li>
+<li><strong>The mediator's method keeps growing?</strong> Turn it into a table with one rule per interaction.</li>
+<li><strong>Watch for a god object.</strong> The hub should coordinate, not own each member's own work.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; peers become reusable.</b> A <code>Field</code> knows nothing about countries or tax, so it works on any form.</li><li class="is-good"><b>Strength &mdash; interaction rules live in one place.</b> "What happens when the country changes" is answered by reading one method.</li><li class="is-bad"><b>Weakness &mdash; the mediator centralises complexity.</b> It doesn't remove the rules, it gathers them, and a busy form's mediator can become the hardest class in the codebase.</li><li class="is-bad"><b>Weakness &mdash; event loops.</b> A mediator that updates a peer, which notifies the mediator, which updates the peer... Update peers quietly, or guard against re-entrancy.</li></ul>
 <div class="callout callout-tip"><p>Use a mediator when <strong>several peers interact in both directions</strong> and you want them reusable. Don't use one to put a single relationship behind a hub. If only one object ever reacts to another, a direct call or an Observer subscription is simpler and easier to follow. A mediator is worth it when the alternative is a web of objects that all import each other.</p></div>
 <h4 id="28-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#28-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -9807,6 +10003,13 @@ history.undo();
 console.log(String(editor)); // Editor("Hello", cursor=5)
 </code></pre></div>
 </div>
+<h4 id="29-memento-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-memento-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need to restore an earlier state?</strong> Let the object make its own snapshot, and let the history hold it without looking inside.</li>
+<li><strong>Snapshots too big?</strong> Use immutable state and share the parts that did not change.</li>
+<li><strong>Is each change easy to reverse?</strong> A command with an inverse (<a href="#13-command">topic 13</a>) may cost less memory. You can use both.</li>
+<li><strong>Cancel button on a form?</strong> Take one snapshot when it opens and restore it on cancel.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; encapsulation survives.</b> The history stores and returns snapshots without depending on the editor's fields, so those fields can change freely.</li><li class="is-good"><b>Strength &mdash; restore is trivially correct.</b> There's no inverse logic to get wrong, because the old state is simply put back.</li><li class="is-bad"><b>Weakness &mdash; memory.</b> A snapshot per keystroke of a large document is expensive unless state is shared, so bound the history and checkpoint at sensible moments.</li><li class="is-bad"><b>Weakness &mdash; external state isn't captured.</b> A snapshot restores the object, not the email it sent or the file it wrote.</li></ul>
 <div class="callout callout-warn"><p><strong>A snapshot that holds mutable objects isn't a snapshot.</strong> If <code>save()</code> stores <code>self._lines</code> (a list) instead of a copy, every later edit to the list also edits the "saved" state, and undo restores the present instead of the past. Either copy the mutable parts deeply enough when saving, or make the state immutable so that sharing is safe. The <code>frozen=True</code> dataclass and <code>readonly</code> interfaces above exist precisely to make this mistake hard to write.</p></div>
 <h4 id="29-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#29-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -10178,6 +10381,13 @@ const expr = new Add(new Num(2), new Mul(new Var("x"), new Num(3))); // 2 + x * 
 console.log(expr.accept(new Show()), "=", expr.accept(new Evaluate({ x: 4 }))); // (2 + x * 3) = 14
 </code></pre></div>
 </div>
+<h4 id="30-visitor-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-visitor-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Fixed node types, growing list of operations?</strong> Put each operation in its own visitor.</li>
+<li><strong>New node types arrive often?</strong> Keep the methods on the nodes, since every visitor would need an edit.</li>
+<li><strong>Your language has closed unions?</strong> Match on the type and let the checker find the cases you missed.</li>
+<li><strong>You do not own the classes?</strong> Dispatch on their type from outside, with no <code>accept()</code>.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; operations are cohesive.</b> Everything about evaluation is in <code>Evaluate</code>, and a new analysis is one new class that touches no node.</li><li class="is-good"><b>Strength &mdash; visitors can accumulate state.</b> A type-checker or code generator carries its context (scopes, output buffer) in the visitor while walking the tree.</li><li class="is-bad"><b>Weakness &mdash; new element types are expensive.</b> Adding <code>Neg</code> means a new method on the visitor interface <em>and</em> in every existing visitor.</li><li class="is-bad"><b>Weakness &mdash; elements must expose their insides.</b> Visitors read node fields directly, so the nodes can't keep much encapsulated.</li></ul>
 <div class="callout callout-tip"><p>Choose by <strong>which axis changes more often</strong>. If new <em>kinds of thing</em> arrive regularly and the operations are few, keep behaviour on the classes, which is ordinary polymorphism. If the kinds are stable and new <em>operations</em> keep arriving, which is typical of compilers, linters, serialisers and report generators, use Visitor or a closed union with pattern matching. Getting this choice wrong is what makes a codebase feel like every change touches twenty files.</p></div>
 <h4 id="30-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#30-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -10497,6 +10707,13 @@ console.log(rule.evaluate({ plan: "pro", seats: 3, trial: false })); // true: no
 console.log(rule.evaluate({ plan: "pro", seats: 3, trial: true })); // false
 </code></pre></div>
 </div>
+<h4 id="31-interpreter-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-interpreter-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Users write small rules like filters or flags?</strong> Map each grammar rule to a node and evaluate the tree.</li>
+<li><strong>Never <code>eval()</code> a user's string.</strong> Parse it, or accept JSON and allow only listed operators.</li>
+<li><strong>Start small:</strong> one parser function per grammar rule, with clear error messages.</li>
+<li><strong>Users ask for loops or variables?</strong> Stop and ask why before you grow a language of your own.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; rules become data.</b> Product managers can edit <code>plan == "pro" and seats &gt; 5</code> in an admin screen without a deployment, and the rules can be stored, versioned and audited.</li><li class="is-good"><b>Strength &mdash; easy to extend the grammar.</b> A new operator, like <code>in</code>, is one new class and one parser branch.</li><li class="is-bad"><b>Weakness &mdash; tree-walking is slow.</b> That's fine for rules evaluated thousands of times a second, but not for a general-purpose language running hot loops.</li><li class="is-bad"><b>Weakness &mdash; a language is forever.</b> Once users have written rules, every grammar change must stay backwards-compatible. Design the grammar carefully before shipping it.</li></ul>
 <div class="callout callout-warn"><p><strong>Never evaluate rule text with <code>eval</code>, <code>exec</code>, <code>new Function</code> or a template engine.</strong> Every one of them turns "a rule an admin typed" into "code your server runs". Python's <code>ast.literal_eval</code> is safe only for literal values, like numbers, strings and lists, not for expressions with comparisons and field names. Parse a grammar you control into nodes you defined, check field names against an allow-list, and limit the rule's length and nesting depth so a hostile rule can't exhaust memory or the stack.</p></div>
 <h4 id="31-1-structure-and-when-to-use-it" class="theory-subheading">Structure, and when to use it<a class="headerlink" href="#31-1-structure-and-when-to-use-it" title="Permanent link">#</a></h4>
@@ -10928,6 +11145,13 @@ console.log(String(checkoutTotal(Money.of("80", "GBP")))); // 80.00 GBP
 </code></pre></div>
 </div>
 <div class="viz" data-viz="null-object-money"></div>
+<h4 id="32-small-patterns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-small-patterns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>is not None</code> checks before every call?</strong> Pass an object that does nothing instead.</li>
+<li><strong>The same value checked and cleaned in many places?</strong> Make an immutable value object that does it in the constructor.</li>
+<li><strong>Business rules that combine and change?</strong> Write each as a specification and join them with <code>and</code>, <code>or</code> and <code>not</code>.</li>
+<li><strong>Does <code>None</code> hide a failure?</strong> Return it only for "not found", and raise when something broke.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; Null Object removes defensive clutter.</b> One do-nothing implementation replaces dozens of <code>None</code> checks, and the "nothing" case becomes explicit and testable.</li><li class="is-good"><b>Strength &mdash; Value Objects make bad states unrepresentable.</b> Currency mismatches and invalid emails fail at construction, once, instead of everywhere they're used.</li><li class="is-bad"><b>Weakness &mdash; Null Objects can hide real problems.</b> A missing configuration that silently becomes a no-op logger means you find out about it during an incident.</li><li class="is-bad"><b>Weakness &mdash; value objects cost some ceremony.</b> Every boundary, such as JSON, the database or forms, needs conversion code to and from the primitive form.</li></ul>
 <div class="callout callout-warn"><p><strong>A Null Object is right only when "do nothing" is genuinely correct.</strong> <code>NoDiscount</code> is fine, because no discount is a legitimate business case. A <code>NullPaymentGateway</code> returned when configuration is missing isn't: every checkout would "succeed" without charging anyone. If absence is an <em>error</em>, fail loudly at startup. If absence is a <em>valid choice</em>, model it as a Null Object. If the caller needs to <em>know</em> whether something was there, return an explicit optional value (<code>None</code>, <code>undefined</code>, a <code>Result</code>) and let the type checker force the check.</p></div>
 <h4 id="32-1-choosing-how-to-say-nothing-here" class="theory-subheading">Choosing how to say "nothing here"<a class="headerlink" href="#32-1-choosing-how-to-say-nothing-here" title="Permanent link">#</a></h4>
@@ -11315,6 +11539,13 @@ await transfer(new InMemoryUnitOfWork(store), "a", "b", 30);
 console.log([...store.values()]); // [{ id: 'a', balance: 70 }, { id: 'b', balance: 30 }]
 </code></pre></div>
 </div>
+<h4 id="33-repository-and-unit-of-work-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-repository-and-unit-of-work-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Domain code full of queries?</strong> Give it a collection-like interface with methods in business words.</li>
+<li><strong>Several writes must succeed together?</strong> Commit them in one unit of work. Your ORM session may already be one.</li>
+<li><strong>Two users edit the same row?</strong> Check a version on save, so the second write cannot silently erase the first.</li>
+<li><strong>Making one repository per table?</strong> Make one per aggregate instead. An identity map keeps one object per row.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; the domain is free of persistence.</b> Business rules are tested with an in-memory repository in milliseconds, with no database.</li><li class="is-good"><b>Strength &mdash; consistency per use case.</b> A unit of work makes "all or nothing" the default, rather than something each handler has to remember.</li><li class="is-bad"><b>Weakness &mdash; another layer over the ORM.</b> If you already use an ORM session well, a hand-written repository and unit of work can be pure duplication.</li><li class="is-bad"><b>Weakness &mdash; query needs leak.</b> Reports and search screens want flexible queries that don't fit a collection-like interface. Let them use a separate, read-only query path.</li></ul>
 <div class="callout callout-tip"><p><strong>If you use an ORM, you already have a unit of work.</strong> SQLAlchemy's <code>Session</code> and Entity Framework's <code>DbContext</code> track changed objects and commit them together. Django's <code>transaction.atomic()</code> and Prisma's <code>$transaction</code> give you the all-or-nothing part, but you save each object yourself. Wrapping them in your own repository is worth it when you need the <strong>seam</strong>, for fast in-memory tests of business rules or for keeping ORM types out of the domain. Don't add it by reflex. A thin repository over a good ORM is fine. A thick one that re-implements the ORM is a maintenance burden.</p></div>
 <h4 id="33-1-structure-of-a-repository" class="theory-subheading">Structure of a repository<a class="headerlink" href="#33-1-structure-of-a-repository" title="Permanent link">#</a></h4>
@@ -11694,6 +11925,13 @@ console.log(normalise("  Summer Sale  ")); // summer-sale
 console.log(["3", "0", "abc"].map((t) =&gt; describe(parseQuantity(t)))); // ['3 item(s)', 'rejected (out of range: 0)', ...]
 </code></pre></div>
 </div>
+<h4 id="34-functional-patterns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-functional-patterns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A class with one method and little state?</strong> Pass a function or a closure instead.</li>
+<li><strong>Logic tangled with I/O?</strong> Move the decisions into pure functions and keep the reads and writes in a thin outer shell.</li>
+<li><strong>Need several wrapping steps?</strong> Compose functions into one pipeline.</li>
+<li><strong>Several methods or changing state?</strong> Keep the class. A closure would hide too much.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; less structure for the same decoupling.</b> A function parameter is a seam, just as an interface is, with no extra types or classes.</li><li class="is-good"><b>Strength &mdash; pure cores are trivially testable.</b> No mocks, no setup, no clock: give it values and assert on values.</li><li class="is-bad"><b>Weakness &mdash; composition can obscure intent.</b> A chain of twelve anonymous functions is harder to debug than three named steps. Name the stages.</li><li class="is-bad"><b>Weakness &mdash; errors-as-values spread.</b> Once one function returns a <code>Result</code>, every caller must handle it. That's the point, but it's also friction where exceptions would be simpler.</li></ul>
 <div class="callout callout-warn"><p><strong>Point-free cleverness is the functional version of pattern-itis.</strong> <code>compose(map(prop("total")), filter(complement(propEq("status", "void"))), sortBy(prop("date")))</code> is a puzzle to anyone who didn't write it, and its stack traces point at library internals. Functional style earns its place by making <em>data flow</em> obvious. A list comprehension or a short loop over named helper functions is often clearer than a combinator chain. The aim is code that's easy to change, not code with no loops in it.</p></div>
                         </div>
@@ -11921,18 +12159,18 @@ app({ path: "/admin" }); // /admin -&gt; 401
 <p>An <strong>anti-pattern</strong> is a common response to a recurring problem that <em>looks</em> like a solution but makes things worse. The term was popularised by the 1998 book <em>AntiPatterns</em>. Patterns fail in two opposite directions. <strong>Under-design</strong> means one class doing everything, globals everywhere, and copy-paste instead of abstraction. <strong>Over-design</strong> means interfaces with one implementation, factories that build one thing, and three layers of indirection around a function call. Over-design is the one that experienced developers fall into, because every individual abstraction looks responsible. The result is code where finding the line that actually <em>does</em> something takes six "go to definition" jumps.</p>
 <p>Two heuristics keep you between the extremes. <strong>YAGNI</strong>, "you aren't gonna need it" from Extreme Programming, says don't build for requirements you only imagine. Add the seam when the second case actually arrives. The <strong>rule of three</strong>, which Martin Fowler credits to Don Roberts in <em>Refactoring</em>, says the first time you write something, just write it. The second time, you can duplicate it, wincing. The third time, extract the abstraction, because by then you know which parts really vary.</p>
 <div class="cs-diagram" data-cs-diagram="rule-of-three"></div>
-<table><thead><tr><th>Anti-pattern</th><th>Symptom</th><th>Fix</th></tr></thead><tbody>
-<tr><td>God object</td><td>one class that everything imports and every change touches</td><td>split by responsibility or actor (section 17)</td></tr>
-<tr><td>Singleton abuse</td><td><code>get_instance()</code> calls everywhere, tests depend on run order</td><td>dependency injection, composition root (section 5)</td></tr>
-<tr><td>Service locator</td><td>dependencies fetched from a container inside methods</td><td>constructor injection</td></tr>
-<tr><td>Anemic domain model</td><td>data-only classes plus "service" classes holding every rule</td><td>move behaviour next to the data it protects</td></tr>
-<tr><td>Speculative generality</td><td>interfaces, factories and hooks for cases that don't exist</td><td>inline them; add the seam when the second case arrives</td></tr>
-<tr><td>Poltergeist</td><td>a class that only passes calls on to another and holds nothing</td><td>delete it; call the real object</td></tr>
-<tr><td>Yo-yo problem</td><td>understanding a method means bouncing through 6 levels of inheritance</td><td>flatten the hierarchy; prefer composition (section 3)</td></tr>
-<tr><td>Golden hammer</td><td>the team's favourite pattern applied to every problem</td><td>choose by the problem's axis of change, not by habit</td></tr>
-<tr><td>Lava flow</td><td>dead code and half-finished abstractions nobody dares remove</td><td>delete with tests as the safety net (section 36)</td></tr>
-<tr><td>Pattern-itis</td><td><code>AbstractPaymentStrategyFactoryProvider</code></td><td>name things after the domain, not the pattern stack</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>God object</strong> &mdash; <em>Symptom:</em> one class that everything imports and every change touches; <em>Fix:</em> split by responsibility or actor (section 17)</li>
+<li><strong>Singleton abuse</strong> &mdash; <em>Symptom:</em> <code>get_instance()</code> calls everywhere, tests depend on run order; <em>Fix:</em> dependency injection, composition root (section 5)</li>
+<li><strong>Service locator</strong> &mdash; <em>Symptom:</em> dependencies fetched from a container inside methods; <em>Fix:</em> constructor injection</li>
+<li><strong>Anemic domain model</strong> &mdash; <em>Symptom:</em> data-only classes plus "service" classes holding every rule; <em>Fix:</em> move behaviour next to the data it protects</li>
+<li><strong>Speculative generality</strong> &mdash; <em>Symptom:</em> interfaces, factories and hooks for cases that don't exist; <em>Fix:</em> inline them; add the seam when the second case arrives</li>
+<li><strong>Poltergeist</strong> &mdash; <em>Symptom:</em> a class that only passes calls on to another and holds nothing; <em>Fix:</em> delete it; call the real object</li>
+<li><strong>Yo-yo problem</strong> &mdash; <em>Symptom:</em> understanding a method means bouncing through 6 levels of inheritance; <em>Fix:</em> flatten the hierarchy; prefer composition (section 3)</li>
+<li><strong>Golden hammer</strong> &mdash; <em>Symptom:</em> the team's favourite pattern applied to every problem; <em>Fix:</em> choose by the problem's axis of change, not by habit</li>
+<li><strong>Lava flow</strong> &mdash; <em>Symptom:</em> dead code and half-finished abstractions nobody dares remove; <em>Fix:</em> delete with tests as the safety net (section 36)</li>
+<li><strong>Pattern-itis</strong> &mdash; <em>Symptom:</em> <code>AbstractPaymentStrategyFactoryProvider</code>; <em>Fix:</em> name things after the domain, not the pattern stack</li>
+</ol>
 <div class="code-tabs" data-label="Speculative generality — and the code the requirement actually needed">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from abc import ABC, abstractmethod
@@ -12020,6 +12258,13 @@ export const sendWelcome = (smtp: { send(to: string, body: string): Promise&lt;v
 </code></pre></div>
 </div>
 <div class="viz" data-viz="remove-layers"></div>
+<h4 id="35-anti-patterns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-anti-patterns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>An interface with one implementation and no second in sight?</strong> Delete the layer and call the code directly.</li>
+<li><strong>Copying code for the second time?</strong> Wait for the third before you extract an abstraction.</li>
+<li><strong>A method reads mostly another object's fields?</strong> Move the behaviour to where the data is.</li>
+<li><strong>Reviewing added layers?</strong> Ask which requirement needs each one. Patterns should earn their place, as in <a href="#1-what-a-pattern-is">topic 1</a>.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; naming anti-patterns speeds up reviews.</b> "This is speculative generality" is a precise, impersonal comment that points straight at the fix.</li><li class="is-good"><b>Strength &mdash; deleting abstractions is cheap.</b> Inlining an unnecessary layer is usually a safe, mechanical refactoring, and it makes the code smaller.</li><li class="is-bad"><b>Weakness &mdash; the labels can be misused.</b> "YAGNI" isn't an argument against <em>every</em> seam. A real second implementation, including a test fake, justifies an interface.</li><li class="is-bad"><b>Weakness &mdash; hindsight bias.</b> Some abstractions look speculative until the day they're needed. Judge by evidence in the requirements, not by taste.</li></ul>
 <div class="callout callout-tip"><p>In code review, ask <strong>"what would break if we deleted this layer?"</strong> If the honest answer is "nothing, we'd just call the real thing directly", the layer is speculative. Ask for it to be removed now, and re-added when a second implementation or a real variation shows up. Adding an abstraction later is rarely hard, because your tools find every call site. Living with a wrong abstraction for years is what's expensive.</p></div>
                         </div>
@@ -12259,16 +12504,16 @@ console.log(new InvoicePrinter().header(new Customer("Mia Berg", "Hauptstr. 5", 
 <ul class="meta-strip"><li><b>Safety net first</b> <code class="big-o o-great">characterisation tests</code></li><li><b>Step size</b> <code class="big-o o-great">small, always green</code></li><li><b>The classic move</b> <code class="big-o o-ok">replace conditional with polymorphism</code></li><li><b>The book</b> <code class="big-o o-ok">Kerievsky, 2004</code></li></ul>
 <p>Patterns are rarely designed in on day one. Usually they're <strong>refactored into</strong> code that has started to hurt. Joshua Kerievsky's <em>Refactoring to Patterns</em> (2004) built on Martin Fowler's <em>Refactoring</em> by treating each pattern as a <em>destination</em>, reached through a sequence of small, behaviour-preserving steps, with the tests passing after every step. Kerievsky is equally clear about the reverse: <strong>refactoring away from patterns</strong>, such as inlining a singleton or collapsing a hierarchy, when a pattern no longer pays for itself.</p>
 <p>Every refactoring starts with a <strong>safety net</strong>. If the code has good tests, those are it. Legacy code usually doesn't, so first you write <strong>characterisation tests</strong>, a term from Michael Feathers's <em>Working Effectively with Legacy Code</em>: tests that record what the code <em>currently</em> does, bugs included, so that any change in behaviour is visible. Then you change the <em>structure</em> in tiny steps, running the tests each time, and keep refactoring commits separate from commits that change behaviour.</p>
-<table><thead><tr><th>Smell in the code</th><th>Refactoring</th><th>Destination pattern</th></tr></thead><tbody>
-<tr><td>a <code>switch</code> on a type code, repeated in several methods</td><td>replace conditional with polymorphism</td><td>Strategy, or State</td></tr>
-<tr><td>a constructor with many parameters, some optional</td><td>introduce parameter object, then a builder</td><td>Builder</td></tr>
-<tr><td><code>new ConcreteThing()</code> scattered through the code</td><td>move creation knowledge to a factory</td><td>Factory / registry</td></tr>
-<tr><td>optional extras tangled into a core method</td><td>move embellishment to a decorator</td><td>Decorator</td></tr>
-<tr><td>a tree built from strings or nested dicts</td><td>replace implicit tree with composite</td><td>Composite</td></tr>
-<tr><td>a big <code>if/elif</code> that dispatches requests by name</td><td>replace conditional dispatcher with command</td><td>Command + registry</td></tr>
-<tr><td>a vendor API called from everywhere</td><td>wrap it, then route every call through the wrapper</td><td>Adapter</td></tr>
-<tr><td>a singleton with one real use</td><td>inline singleton (refactoring <em>away</em>)</td><td>plain object, injected</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>a <code>switch</code> on a type code, repeated in several methods</strong> &mdash; <em>Refactoring:</em> replace conditional with polymorphism; <em>Destination pattern:</em> Strategy, or State</li>
+<li><strong>a constructor with many parameters, some optional</strong> &mdash; <em>Refactoring:</em> introduce parameter object, then a builder; <em>Destination pattern:</em> Builder</li>
+<li><strong><code>new ConcreteThing()</code> scattered through the code</strong> &mdash; <em>Refactoring:</em> move creation knowledge to a factory; <em>Destination pattern:</em> Factory / registry</li>
+<li><strong>optional extras tangled into a core method</strong> &mdash; <em>Refactoring:</em> move embellishment to a decorator; <em>Destination pattern:</em> Decorator</li>
+<li><strong>a tree built from strings or nested dicts</strong> &mdash; <em>Refactoring:</em> replace implicit tree with composite; <em>Destination pattern:</em> Composite</li>
+<li><strong>a big <code>if/elif</code> that dispatches requests by name</strong> &mdash; <em>Refactoring:</em> replace conditional dispatcher with command; <em>Destination pattern:</em> Command + registry</li>
+<li><strong>a vendor API called from everywhere</strong> &mdash; <em>Refactoring:</em> wrap it, then route every call through the wrapper; <em>Destination pattern:</em> Adapter</li>
+<li><strong>a singleton with one real use</strong> &mdash; <em>Refactoring:</em> inline singleton (refactoring <em>away</em>); <em>Destination pattern:</em> plain object, injected</li>
+</ol>
 <div class="code-tabs" data-label="Replace conditional with polymorphism — the steps, with the final result">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from dataclasses import dataclass
@@ -12363,6 +12608,13 @@ export function cost(method: string, weightKg: number): number {
 }
 </code></pre></div>
 </div>
+<h4 id="36-refactoring-to-patterns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-refactoring-to-patterns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Code without tests?</strong> Write characterisation tests first, so any change in behaviour shows.</li>
+<li><strong>Work in tiny steps</strong> and run the tests after each one. Keep refactoring commits apart from behaviour changes.</li>
+<li><strong>Refactor toward a pattern only when the code hurts.</strong> Name the smell before you name the pattern.</li>
+<li><strong>A pattern with no remaining variation?</strong> Refactor away from it and inline the layer.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; small steps keep risk low.</b> Every step is reviewable, and if a test fails you know exactly which small change caused it.</li><li class="is-good"><b>Strength &mdash; patterns arrive when they're proven necessary.</b> The pattern is introduced because the smell is real, not because someone predicted it.</li><li class="is-bad"><b>Weakness &mdash; characterisation tests freeze bugs.</b> They record current behaviour, wrong answers included. Fix bugs in separate, deliberate commits after the refactor.</li><li class="is-bad"><b>Weakness &mdash; it takes discipline.</b> Mixing "while I'm here" behaviour changes into a refactor makes review impossible and hides regressions.</li></ul>
 <div class="callout callout-warn"><p><strong>Never mix a refactoring and a behaviour change in one commit.</strong> A refactoring commit should pass the <em>unchanged</em> test suite. That's the proof that it changed only structure. If it also changes behaviour, a reviewer can't tell whether a modified test is intended or a regression being covered up. Refactor, merge, then change behaviour. Kent Beck's phrasing: <em>"make the change easy (warning: this may be hard), then make the easy change."</em></p></div>
 <h4 id="36-1-watch-the-steps" class="theory-subheading">Watch the steps<a class="headerlink" href="#36-1-watch-the-steps" title="Permanent link">#</a></h4>
@@ -12712,6 +12964,13 @@ test("reminder with a mock", () =&gt; {
 });
 </code></pre></div>
 </div>
+<h4 id="37-patterns-and-testing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-patterns-and-testing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Hard to test?</strong> Find what you cannot replace, such as the clock or a vendor call, and add a seam there.</li>
+<li><strong>Pick the double by need:</strong> a stub gives answers, a spy records calls, a fake works in a simple way.</li>
+<li><strong>Do not mock what you don't own.</strong> Wrap it in an adapter (<a href="#8-adapter">topic 8</a>) and fake your own interface.</li>
+<li><strong>Using a fake?</strong> Run one contract test suite against the fake and the real thing.</li>
+</ol>
 <ul class="card-grid"><li class="is-good"><b>Strength &mdash; seams make tests fast and focused.</b> Business rules run in milliseconds against fakes and stubs, with no network, database or clock.</li><li class="is-good"><b>Strength &mdash; the vocabulary sharpens test design.</b> Asking "do I need a stub or a mock here?" separates testing <em>results</em> from testing <em>interactions</em>.</li><li class="is-bad"><b>Weakness &mdash; over-mocking couples tests to implementation.</b> Tests that assert every internal call break on every refactor, even when the behaviour is unchanged.</li><li class="is-bad"><b>Weakness &mdash; fakes can drift.</b> An in-memory fake that behaves differently from the real thing makes tests pass and production fail.</li></ul>
 <div class="callout callout-warn"><p><strong>Don't mock what you don't own.</strong> That's advice from Steve Freeman and Nat Pryce's <em>Growing Object-Oriented Software, Guided by Tests</em>. If your tests mock the AWS SDK or an HTTP library directly, they encode <em>your guess</em> about how that library behaves, and they keep passing when the guess is wrong. Wrap the third-party API in an <strong>adapter you own</strong> (section 8). Mock or fake <em>your adapter</em> in unit tests, and test the adapter itself against the real service, or a faithful local emulator, in a small set of integration and contract tests.</p></div>
 <h4 id="37-1-watch-a-contract-test-catch-a-lying-fake" class="theory-subheading">Watch a contract test catch a lying fake<a class="headerlink" href="#37-1-watch-a-contract-test-catch-a-lying-fake" title="Permanent link">#</a></h4>
@@ -12974,46 +13233,46 @@ console.log("ok"); // ok
                         <div class="part-body" id="body-38-cheat-sheet-theory">
 <p>The whole course, compressed for revision. Every row links back to its section through the sidebar.</p>
 <h4 id="38-1-gof-patterns" class="theory-subheading">The 23 Gang of Four patterns<a class="headerlink" href="#38-1-gof-patterns" title="Permanent link">#</a></h4>
-<table><thead><tr><th>Pattern</th><th>Kind</th><th>Intent in one line</th><th>Idiomatic Python / TypeScript</th></tr></thead><tbody>
-<tr><td>Factory Method</td><td>creational</td><td>a subclass decides which product to create</td><td>override a <code>create_x()</code> hook, or inject a factory function</td></tr>
-<tr><td>Abstract Factory</td><td>creational</td><td>create families of objects that must match</td><td>one factory object or module per family</td></tr>
-<tr><td>Builder</td><td>creational</td><td>assemble step by step, validate once</td><td>fluent builder; <code>dataclasses.replace</code> or spread for small cases</td></tr>
-<tr><td>Prototype</td><td>creational</td><td>make new objects by copying a configured one</td><td>explicit <code>clone()</code>; <code>copy.deepcopy</code>; <code>structuredClone</code> for plain data</td></tr>
-<tr><td>Singleton</td><td>creational</td><td>one instance with global access</td><td>a module-level object, passed in by injection</td></tr>
-<tr><td>Adapter</td><td>structural</td><td>make an existing class fit an interface you need</td><td>a wrapper that translates calls, values, errors and units</td></tr>
-<tr><td>Bridge</td><td>structural</td><td>let an abstraction and its implementation vary independently</td><td>the abstraction holds an implementor with primitive operations</td></tr>
-<tr><td>Composite</td><td>structural</td><td>treat leaves and groups the same way in a tree</td><td>a recursive method on a shared interface; iterative for deep trees</td></tr>
-<tr><td>Decorator</td><td>structural</td><td>add behaviour and keep the interface</td><td>a forwarding wrapper class; <code>@decorator</code> for functions</td></tr>
-<tr><td>Facade</td><td>structural</td><td>one simple entry point to a subsystem</td><td>a use-case function or application service</td></tr>
-<tr><td>Flyweight</td><td>structural</td><td>share immutable state between many objects</td><td>a cached factory; <code>sys.intern</code>; typed arrays for extrinsic state</td></tr>
-<tr><td>Proxy</td><td>structural</td><td>control access to the real object</td><td>a wrapper class; <code>__getattr__</code>; JavaScript <code>Proxy</code></td></tr>
-<tr><td>Chain of Responsibility</td><td>behavioural</td><td>pass a request along handlers until one deals with it</td><td>a middleware list; successor links</td></tr>
-<tr><td>Command</td><td>behavioural</td><td>turn a request into an object</td><td>a closure in-process; data plus a handler registry across processes</td></tr>
-<tr><td>Interpreter</td><td>behavioural</td><td>evaluate sentences of a small language</td><td>AST classes plus a recursive-descent parser</td></tr>
-<tr><td>Iterator</td><td>behavioural</td><td>sequential access without exposing the structure</td><td>generators; <code>__iter__</code>; <code>[Symbol.iterator]</code></td></tr>
-<tr><td>Mediator</td><td>behavioural</td><td>peers coordinate through one hub</td><td>a controller object or a rule table</td></tr>
-<tr><td>Memento</td><td>behavioural</td><td>an opaque snapshot to restore later</td><td>a frozen dataclass; immutable, shared state</td></tr>
-<tr><td>Observer</td><td>behavioural</td><td>notify dependents when something changes</td><td>a callback list; <code>EventTarget</code>; signals</td></tr>
-<tr><td>State</td><td>behavioural</td><td>behaviour changes with internal state</td><td>state classes, or a transition table with guards</td></tr>
-<tr><td>Strategy</td><td>behavioural</td><td>interchangeable algorithms</td><td>pass a function, or an object for configured strategies</td></tr>
-<tr><td>Template Method</td><td>behavioural</td><td>a fixed skeleton with overridable steps</td><td>a base class with hooks, or the steps passed as functions</td></tr>
-<tr><td>Visitor</td><td>behavioural</td><td>add operations without changing element classes</td><td><code>match</code> or a discriminated union with an exhaustive <code>switch</code></td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Factory Method</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> a subclass decides which product to create; <em>Idiomatic Python / TypeScript:</em> override a <code>create_x()</code> hook, or inject a factory function</li>
+<li><strong>Abstract Factory</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> create families of objects that must match; <em>Idiomatic Python / TypeScript:</em> one factory object or module per family</li>
+<li><strong>Builder</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> assemble step by step, validate once; <em>Idiomatic Python / TypeScript:</em> fluent builder; <code>dataclasses.replace</code> or spread for small cases</li>
+<li><strong>Prototype</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> make new objects by copying a configured one; <em>Idiomatic Python / TypeScript:</em> explicit <code>clone()</code>; <code>copy.deepcopy</code>; <code>structuredClone</code> for plain data</li>
+<li><strong>Singleton</strong> &mdash; <em>Kind:</em> creational; <em>Intent in one line:</em> one instance with global access; <em>Idiomatic Python / TypeScript:</em> a module-level object, passed in by injection</li>
+<li><strong>Adapter</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> make an existing class fit an interface you need; <em>Idiomatic Python / TypeScript:</em> a wrapper that translates calls, values, errors and units</li>
+<li><strong>Bridge</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> let an abstraction and its implementation vary independently; <em>Idiomatic Python / TypeScript:</em> the abstraction holds an implementor with primitive operations</li>
+<li><strong>Composite</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> treat leaves and groups the same way in a tree; <em>Idiomatic Python / TypeScript:</em> a recursive method on a shared interface; iterative for deep trees</li>
+<li><strong>Decorator</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> add behaviour and keep the interface; <em>Idiomatic Python / TypeScript:</em> a forwarding wrapper class; <code>@decorator</code> for functions</li>
+<li><strong>Facade</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> one simple entry point to a subsystem; <em>Idiomatic Python / TypeScript:</em> a use-case function or application service</li>
+<li><strong>Flyweight</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> share immutable state between many objects; <em>Idiomatic Python / TypeScript:</em> a cached factory; <code>sys.intern</code>; typed arrays for extrinsic state</li>
+<li><strong>Proxy</strong> &mdash; <em>Kind:</em> structural; <em>Intent in one line:</em> control access to the real object; <em>Idiomatic Python / TypeScript:</em> a wrapper class; <code>__getattr__</code>; JavaScript <code>Proxy</code></li>
+<li><strong>Chain of Responsibility</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> pass a request along handlers until one deals with it; <em>Idiomatic Python / TypeScript:</em> a middleware list; successor links</li>
+<li><strong>Command</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> turn a request into an object; <em>Idiomatic Python / TypeScript:</em> a closure in-process; data plus a handler registry across processes</li>
+<li><strong>Interpreter</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> evaluate sentences of a small language; <em>Idiomatic Python / TypeScript:</em> AST classes plus a recursive-descent parser</li>
+<li><strong>Iterator</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> sequential access without exposing the structure; <em>Idiomatic Python / TypeScript:</em> generators; <code>__iter__</code>; <code>[Symbol.iterator]</code></li>
+<li><strong>Mediator</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> peers coordinate through one hub; <em>Idiomatic Python / TypeScript:</em> a controller object or a rule table</li>
+<li><strong>Memento</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> an opaque snapshot to restore later; <em>Idiomatic Python / TypeScript:</em> a frozen dataclass; immutable, shared state</li>
+<li><strong>Observer</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> notify dependents when something changes; <em>Idiomatic Python / TypeScript:</em> a callback list; <code>EventTarget</code>; signals</li>
+<li><strong>State</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> behaviour changes with internal state; <em>Idiomatic Python / TypeScript:</em> state classes, or a transition table with guards</li>
+<li><strong>Strategy</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> interchangeable algorithms; <em>Idiomatic Python / TypeScript:</em> pass a function, or an object for configured strategies</li>
+<li><strong>Template Method</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> a fixed skeleton with overridable steps; <em>Idiomatic Python / TypeScript:</em> a base class with hooks, or the steps passed as functions</li>
+<li><strong>Visitor</strong> &mdash; <em>Kind:</em> behavioural; <em>Intent in one line:</em> add operations without changing element classes; <em>Idiomatic Python / TypeScript:</em> <code>match</code> or a discriminated union with an exhaustive <code>switch</code></li>
+</ol>
 <h4 id="38-2-beyond-gof" class="theory-subheading">Beyond the catalogue<a class="headerlink" href="#38-2-beyond-gof" title="Permanent link">#</a></h4>
-<table><thead><tr><th>Pattern</th><th>Intent in one line</th><th>Section</th></tr></thead><tbody>
-<tr><td>Dependency Injection</td><td>collaborators are passed in, built once in a composition root</td><td>5</td></tr>
-<tr><td>Null Object</td><td>a do-nothing implementation instead of <code>None</code> checks</td><td>32</td></tr>
-<tr><td>Value Object</td><td>small, immutable, equal by value, valid by construction</td><td>32</td></tr>
-<tr><td>Specification</td><td>business rules as combinable predicate objects</td><td>32</td></tr>
-<tr><td>Repository</td><td>a collection-like interface over persistence, owned by the domain</td><td>33</td></tr>
-<tr><td>Unit of Work</td><td>track changes and commit them in one transaction</td><td>33</td></tr>
-<tr><td>Functional core, imperative shell</td><td>pure decisions inside, effects at the edge</td><td>34</td></tr>
-<tr><td>Humble Object</td><td>move logic out of hard-to-test boundaries</td><td>37</td></tr>
-<tr><td>Object Pool</td><td>lend expensive objects to one user at a time</td><td>23</td></tr>
-<tr><td>Circuit Breaker</td><td>stop calling a service that keeps failing</td><td>24</td></tr>
-<tr><td>Transactional Outbox</td><td>commit data and its event together</td><td>33</td></tr>
-<tr><td>Strangler Fig</td><td>replace a large system piece by piece</td><td>36</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>Dependency Injection</strong> &mdash; <em>Intent in one line:</em> collaborators are passed in, built once in a composition root; <em>Section:</em> 5</li>
+<li><strong>Null Object</strong> &mdash; <em>Intent in one line:</em> a do-nothing implementation instead of <code>None</code> checks; <em>Section:</em> 32</li>
+<li><strong>Value Object</strong> &mdash; <em>Intent in one line:</em> small, immutable, equal by value, valid by construction; <em>Section:</em> 32</li>
+<li><strong>Specification</strong> &mdash; <em>Intent in one line:</em> business rules as combinable predicate objects; <em>Section:</em> 32</li>
+<li><strong>Repository</strong> &mdash; <em>Intent in one line:</em> a collection-like interface over persistence, owned by the domain; <em>Section:</em> 33</li>
+<li><strong>Unit of Work</strong> &mdash; <em>Intent in one line:</em> track changes and commit them in one transaction; <em>Section:</em> 33</li>
+<li><strong>Functional core, imperative shell</strong> &mdash; <em>Intent in one line:</em> pure decisions inside, effects at the edge; <em>Section:</em> 34</li>
+<li><strong>Humble Object</strong> &mdash; <em>Intent in one line:</em> move logic out of hard-to-test boundaries; <em>Section:</em> 37</li>
+<li><strong>Object Pool</strong> &mdash; <em>Intent in one line:</em> lend expensive objects to one user at a time; <em>Section:</em> 23</li>
+<li><strong>Circuit Breaker</strong> &mdash; <em>Intent in one line:</em> stop calling a service that keeps failing; <em>Section:</em> 24</li>
+<li><strong>Transactional Outbox</strong> &mdash; <em>Intent in one line:</em> commit data and its event together; <em>Section:</em> 33</li>
+<li><strong>Strangler Fig</strong> &mdash; <em>Intent in one line:</em> replace a large system piece by piece; <em>Section:</em> 36</li>
+</ol>
 <h4 id="38-3-same-shape" class="theory-subheading">Same shape, different intent<a class="headerlink" href="#38-3-same-shape" title="Permanent link">#</a></h4>
 <div class="ascii">A wrapper with the SAME interface as what it wraps
     adds behaviour around calls ......................... Decorator
@@ -13066,26 +13325,26 @@ Requests flowing through objects
                         <div class="part-body" id="body-39-pattern-playbook-theory">
 <p>Patterns are hard to recognise from their names and easy to recognise from their <strong>symptoms</strong>. This playbook starts from what you see in the code or the requirements, and works back to the pattern and the first safe step towards it.</p>
 <h4 id="39-1-symptoms" class="theory-subheading">From symptom to pattern<a class="headerlink" href="#39-1-symptoms" title="Permanent link">#</a></h4>
-<table><thead><tr><th>What you notice</th><th>Likely pattern</th><th>First safe step</th></tr></thead><tbody>
-<tr><td>the same <code>if/elif</code> on a type field in several methods</td><td>Strategy, or State if it changes over time</td><td>characterisation tests, then one class per branch (section 36)</td></tr>
-<tr><td>a status field checked at the top of most methods</td><td>State</td><td>draw the state diagram; write the transition table</td></tr>
-<tr><td><code>ConcreteThing(...)</code> constructed in many files</td><td>Factory / registry</td><td>route every construction through one function</td></tr>
-<tr><td>constructors with 8+ parameters, or half-built objects</td><td>Builder</td><td>introduce a parameter object, then a builder with <code>build()</code> validation</td></tr>
-<tr><td><code>get_instance()</code> everywhere, tests depend on run order</td><td>Dependency injection</td><td>add a constructor parameter defaulting to the singleton (section 4)</td></tr>
-<tr><td>vendor types and errors in domain code</td><td>Adapter</td><td>define the interface you wish you had; implement it over the SDK</td></tr>
-<tr><td>callers repeat the same 5 calls in the same order</td><td>Facade</td><td>extract the sequence into one use-case function</td></tr>
-<tr><td>retry, cache or timing code copy-pasted around calls</td><td>Decorator</td><td>wrap one call site; then move the others onto the wrapper</td></tr>
-<tr><td>expensive objects loaded "just in case"</td><td>Proxy (virtual)</td><td>load lazily behind the same interface</td></tr>
-<tr><td>"when X happens, also do Y and Z" requirements</td><td>Observer</td><td>publish an event after the commit; move Y and Z into subscribers</td></tr>
-<tr><td>a need for undo, audit logs, queues or retries</td><td>Command</td><td>represent the request as data with an ID</td></tr>
-<tr><td>checks that each may reject a request</td><td>Chain of Responsibility</td><td>one middleware per check, with an explicit default at the end</td></tr>
-<tr><td><code>for</code> loops that page through an API by hand</td><td>Iterator / generator</td><td>hide paging behind a generator that yields items</td></tr>
-<tr><td>UI components that all update each other</td><td>Mediator</td><td>route changes through one coordinator or rule table</td></tr>
-<tr><td>many new operations over a stable set of node types</td><td>Visitor / pattern matching</td><td>a closed union and one function per operation</td></tr>
-<tr><td>business users who want to write their own rules</td><td>Interpreter + Specification</td><td>a tiny grammar, a parser and an allow-list; never <code>eval</code></td></tr>
-<tr><td>one subclass per <em>combination</em> of two features</td><td>Bridge / composition</td><td>split each axis into its own interface</td></tr>
-<tr><td>millions of near-identical objects</td><td>Flyweight</td><td>separate intrinsic from extrinsic state; cache the intrinsic part</td></tr>
-</tbody></table>
+<ol class="theory-ordered-list">
+<li><strong>the same <code>if/elif</code> on a type field in several methods</strong> &mdash; <em>Likely pattern:</em> Strategy, or State if it changes over time; <em>First safe step:</em> characterisation tests, then one class per branch (section 36)</li>
+<li><strong>a status field checked at the top of most methods</strong> &mdash; <em>Likely pattern:</em> State; <em>First safe step:</em> draw the state diagram; write the transition table</li>
+<li><strong><code>ConcreteThing(...)</code> constructed in many files</strong> &mdash; <em>Likely pattern:</em> Factory / registry; <em>First safe step:</em> route every construction through one function</li>
+<li><strong>constructors with 8+ parameters, or half-built objects</strong> &mdash; <em>Likely pattern:</em> Builder; <em>First safe step:</em> introduce a parameter object, then a builder with <code>build()</code> validation</li>
+<li><strong><code>get_instance()</code> everywhere, tests depend on run order</strong> &mdash; <em>Likely pattern:</em> Dependency injection; <em>First safe step:</em> add a constructor parameter defaulting to the singleton (section 4)</li>
+<li><strong>vendor types and errors in domain code</strong> &mdash; <em>Likely pattern:</em> Adapter; <em>First safe step:</em> define the interface you wish you had; implement it over the SDK</li>
+<li><strong>callers repeat the same 5 calls in the same order</strong> &mdash; <em>Likely pattern:</em> Facade; <em>First safe step:</em> extract the sequence into one use-case function</li>
+<li><strong>retry, cache or timing code copy-pasted around calls</strong> &mdash; <em>Likely pattern:</em> Decorator; <em>First safe step:</em> wrap one call site; then move the others onto the wrapper</li>
+<li><strong>expensive objects loaded "just in case"</strong> &mdash; <em>Likely pattern:</em> Proxy (virtual); <em>First safe step:</em> load lazily behind the same interface</li>
+<li><strong>"when X happens, also do Y and Z" requirements</strong> &mdash; <em>Likely pattern:</em> Observer; <em>First safe step:</em> publish an event after the commit; move Y and Z into subscribers</li>
+<li><strong>a need for undo, audit logs, queues or retries</strong> &mdash; <em>Likely pattern:</em> Command; <em>First safe step:</em> represent the request as data with an ID</li>
+<li><strong>checks that each may reject a request</strong> &mdash; <em>Likely pattern:</em> Chain of Responsibility; <em>First safe step:</em> one middleware per check, with an explicit default at the end</li>
+<li><strong><code>for</code> loops that page through an API by hand</strong> &mdash; <em>Likely pattern:</em> Iterator / generator; <em>First safe step:</em> hide paging behind a generator that yields items</li>
+<li><strong>UI components that all update each other</strong> &mdash; <em>Likely pattern:</em> Mediator; <em>First safe step:</em> route changes through one coordinator or rule table</li>
+<li><strong>many new operations over a stable set of node types</strong> &mdash; <em>Likely pattern:</em> Visitor / pattern matching; <em>First safe step:</em> a closed union and one function per operation</li>
+<li><strong>business users who want to write their own rules</strong> &mdash; <em>Likely pattern:</em> Interpreter + Specification; <em>First safe step:</em> a tiny grammar, a parser and an allow-list; never <code>eval</code></li>
+<li><strong>one subclass per <em>combination</em> of two features</strong> &mdash; <em>Likely pattern:</em> Bridge / composition; <em>First safe step:</em> split each axis into its own interface</li>
+<li><strong>millions of near-identical objects</strong> &mdash; <em>Likely pattern:</em> Flyweight; <em>First safe step:</em> separate intrinsic from extrinsic state; cache the intrinsic part</li>
+</ol>
 <h4 id="39-2-decision-flow" class="theory-subheading">Questions that pick the pattern<a class="headerlink" href="#39-2-decision-flow" title="Permanent link">#</a></h4>
 <div class="ascii">Is the problem about CREATING objects?
     which class depends on config or input? ................ Factory / registry
@@ -13152,7 +13411,14 @@ None of the above, or nothing varies yet? .................. no pattern: write t
     <li><strong>Command or Strategy?</strong> A command is <em>what</em> to do, and can be stored. A strategy is <em>how</em> to do it.</li>
     <li><strong>Memento or Command, for undo?</strong> Restore the old state, or run the opposite operation.</li>
 </ol>
-                            </div>
+                            <h4 id="39-pattern-playbook-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-pattern-playbook-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Stuck on which pattern fits?</strong> Start from the symptom: is it about creating, structure or behaviour?</li>
+<li><strong>In a design question,</strong> say what will change before you name any pattern.</li>
+<li><strong>Two candidates look alike?</strong> Compare who chooses and why, using the pairs that people mix up.</li>
+<li><strong>Facing a 300-line function?</strong> Add tests and extract functions first. A pattern comes last, as in <a href="#36-refactoring-to-patterns">topic 36</a>.</li>
+</ol>
+</div>
                     </div>
                         <div class="part-section is-collapsed" id="39-pattern-playbook-questions">
                             <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-pattern-playbook-questions">

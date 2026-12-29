@@ -120,6 +120,13 @@ print(greet("Python"))   # Hello, Python!
 print(greet.__doc__)     # Return a friendly greeting.
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Want to try an idea right now?** Run `python3` to open the REPL, then explore objects with `dir(obj)` and `help(obj)`.
+2. **An error shows up only halfway through a run?** Python finds type errors when the line runs, so run every branch you care about.
+3. **Calling a function before its `def` line has run?** It fails, because `def` is an executable statement and nothing is hoisted.
+4. **Someone says Python is only interpreted?** Explain both steps: CPython compiles to bytecode, then its virtual machine runs that bytecode.
+
 - **Strength — Instant feedback loop** Edit a file and run it immediately, or explore objects live in the REPL (`python3`) with `dir(obj)` and `help(obj)`.
 - **Weakness — Runtime error discovery** Typos in variable names or type mismatches on rarely-taken branches are not caught until that branch executes (mitigated later with type hints and tests).
 
@@ -129,7 +136,7 @@ print(greet.__doc__)     # Return a friendly greeting.
 
 #### Which Python version should you use?
 
-Python ships one feature release every October, and each one gets about five years of fixes. Use the newest version your libraries support, and declare it in `pyproject.toml` (§37). These are the versions whose features this course uses:
+Python ships one feature release every October, and each one gets about five years of fixes. Use the newest version your libraries support, and declare it in `pyproject.toml` ([topic 37](#37-packaging-and-tooling)). These are the versions whose features this course uses:
 
 1. **3.10:** `match` / `case`, `int | None` type syntax, `zip(strict=True)`.
 2. **3.11:** noticeably faster interpreter, `asyncio.TaskGroup`, `except*`, `StrEnum`, precise error locations in tracebacks.
@@ -219,6 +226,13 @@ print(str(42) + "px")                          # 42px
 # Strong typing prevents silent string + int coercion
 "5" + 3   # TypeError: can only concatenate str (not "int") to str
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A list changed "by itself"?** Two names probably point at one object. `b = a` never copies. For copies, see [topic 17](#17-object-model-and-memory).
+2. **Predicting what a function does to its argument?** Ask whether it mutates the object or rebinds the name. Only mutation is visible to the caller.
+3. **Testing for `None`?** Use `is None` or `is not None`, never `== None`.
+4. **Working with money or comparing floats?** Use `decimal.Decimal` built from strings, or compare with `math.isclose()`.
 
 - **Strength — Zero-ceremony flexibility** Arbitrary-precision integers never overflow, and dynamic binding makes prototyping and data manipulation effortless.
 - **Weakness — Aliasing surprises on mutables** Assigning `b = a` on a `list` or `dict` shares the underlying object; mutating `b` mutates `a` too.
@@ -351,6 +365,13 @@ if (n := len(data)) > 3:
     print(f"Batch of {n} items")       # Batch of 4 items
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Comparing values?** Use `==`. Keep `is` for `None` and for checking that two names point to the same object.
+2. **Checking a range?** Chain the comparison, as in `0 <= score <= 100`, so `score` is evaluated once.
+3. **Using `and` or `or` to pick a value?** They return one of the operands, not always `True` or `False`.
+4. **Negative numbers with `//` or `%`?** Floor division rounds toward negative infinity, so check the signs before you trust the result.
+
 - **Strength — Expressive and readable** Chained comparisons, membership tests (`"a" in text`), and truthiness (`if items:`) eliminate boilerplate.
 - **Weakness — `is` vs `==` confusion** CPython caches small integers (`-5..256`, and up to `1024` since 3.15), so `a = 100; b = 100; a is b` happens to be `True`, tricking beginners into using `is` for numbers or strings.
 
@@ -463,6 +484,13 @@ qty = 3
 print(f"Total: ${price * qty:,.2f}")   # Total: $58.50
 print(f"{qty=}, {price=}")             # qty=3, price=19.5
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A string method seems to do nothing?** Strings are immutable, so keep the result: `text = text.strip()`.
+2. **Building text in a loop?** Collect the parts in a list, then call `"".join(parts)` once.
+3. **Splitting on spaces?** Choose `split()` for runs of whitespace and `split(" ")` only when empty pieces mean something.
+4. **Showing a number or debugging a value?** Use an f-string with a format spec, such as `f"{val:.2f}"`.
 
 - **Strength — Rich built-in methods & f-strings** Common text cleaning (`strip`, `split`, `join`, `startswith`, `removeprefix`) and formatting need zero imports.
 - **Weakness — Repeated `+=` in loops** Because strings are immutable, concatenating inside a loop copies the growing string repeatedly; collect parts in a list and call `"".join(parts)` instead.
@@ -603,6 +631,13 @@ def handle_cmd(cmd):
 print(handle_cmd("halt"))   # Engine off
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Nested `if` blocks keep growing?** Check the bad cases first and return early.
+2. **One value mapped to one result in a long chain?** A dictionary lookup is shorter, and a new case is one line. See [topic 8](#8-dicts-and-sets).
+3. **Conditions overlap?** Test the most specific one first, because only the first true branch runs.
+4. **Is `0` a valid value?** Then write `if count is not None:`, since `if count:` treats `0` as false.
+
 - **Strength — Flat, readable guards** Using early `return` on invalid inputs avoids deeply nested `if` pyramids.
 - **Weakness — `match` is not a C `switch`** A bare variable name in `case x:` acts as a wildcard capture that binds `x` and matches *anything* — use dotted constants (`Status.OK`) or literals to match values.
 
@@ -719,6 +754,13 @@ else:
     print("All even")
 # All even
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need each item?** Loop over the collection directly. Add `enumerate()` for positions and `zip()` for two sequences.
+2. **Do you not know the number of rounds in advance?** Use `while`, and check that something inside changes the condition.
+3. **Removing items while you loop?** Build a new list or loop over a copy, such as `items[:]`. Or write a [topic 9](#9-comprehensions) comprehension.
+4. **Two inputs must have the same length?** Pass `strict=True` to `zip()`, or the extra items are silently dropped.
 
 - **Strength — No off-by-one index bugs** Iterating items directly with `enumerate()` and `zip()` is cleaner and faster than `for i in range(len(seq))`.
 - **Weakness — `zip()` silently truncates** If two iterables have different lengths, `zip()` stops at the shorter one unless you pass `strict=True` (Python 3.10+).
@@ -848,6 +890,13 @@ not_a_tuple = (42)
 print(type(single).__name__, type(not_a_tuple).__name__)   # tuple int
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Data that grows or changes?** Use a list. A fixed record such as `(host, port)` fits a tuple.
+2. **Taking items from the front again and again?** `list.pop(0)` shifts the whole list, so use a `deque` from [topic 31](#31-collections-and-itertools).
+3. **Need a 2D grid?** Write `[[0] * 3 for _ in range(3)]`, never `[[0] * 3] * 3`.
+4. **Before you write your own ordering loop:** pass a `key` function to `sorted()` or `sort()`.
+
 - **Strength — Fast indexing and rich slicing** Both lists and tuples support `O(1)` indexing, negative indices, and concise slicing.
 - **Weakness — `list.pop(0)` and `x in list` are `O(n)`** Searching a list scans element by element, and inserting/deleting at the front shifts the entire array.
 
@@ -972,6 +1021,13 @@ print(sorted(a & b))   # [3]
 print(sorted(a - b))   # [1, 2]
 print(sorted(a ^ b))   # [1, 2, 4, 5]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Asking "have I seen this?" inside a loop?** Use a set or dict, so each check no longer scans a list.
+2. **Grouping or looking up by something?** Decide the key first. It must be hashable, so use a tuple or string, not a list.
+3. **A key may be missing?** Use `d.get(key, default)` instead of `d[key]`.
+4. **Comparing two groups of items?** Use set operators: `|`, `&`, `-` and `^`. Write `set()` for an empty set.
 
 - **Strength — Constant-time lookup and membership** Switching `if x in big_list:` to `if x in big_set:` turns `O(n)` scans into `O(1)` hash lookups.
 - **Weakness — Higher memory overhead & hashable-only keys** Hash tables keep spare empty slots to avoid collisions, and mutable objects (`list`, `dict`, `set`) cannot be keys.
@@ -1112,6 +1168,13 @@ print(flat)                                      # [1, 2, 3, 4]
 
 > **Diagram:** `comprehension-if-position` — `if` after `for` drops items, `if`/`else` before `for` keeps every item. `[1, 2, 3, 4]` → `[n * n for n in nums if n % 2 == 0]` → 4 items in, 2 out: `[4, 16]`. The same list → `["even" if n % 2 == 0 else "odd" for n in nums]` → 4 items in, 4 out: `["odd", "even", "odd", "even"]`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A loop that only filters or transforms into a new collection?** Write it as a comprehension.
+2. **Where does the `if` go?** After `for` it filters items out. Before `for`, with `else`, it picks a value for every item.
+3. **Only printing or saving each item?** Use a plain `for` loop, so you do not build a list of `None`.
+4. **More than two clauses or hard to read aloud?** Go back to a normal loop, as in [topic 6](#6-loops).
+
 - **Strength — Concise and faster than `.append()` loops** Expresses *what* collection you want rather than manual accumulator plumbing.
 - **Weakness — Unreadable when over-nested** Three nested loops or complex side effects inside a comprehension hurt clarity; use a normal `for` loop when logic grows beyond two clauses.
 
@@ -1210,6 +1273,13 @@ print([u["name"] for u in by_age])          # ['Ana', 'Bob']
 ```
 
 > **Diagram:** `call-binds-arguments` — `apply_discount(99.99, round_to=1)`: each parameter gets its value one way. `99.99` → `price` by position · nothing passed → `rate` uses its default `0.10` · `round_to=1` → `round_to` by name → a fresh call frame → `round(89.991, 1)` → returns `90.0`.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Copying the same lines, or a name needs an "and"?** Make one function per job.
+2. **Default is a list or dict?** Use `None` as the default and create the object inside the function. More on defaults in [topic 19](#19-advanced-functions).
+3. **A call gives `None`?** Check for a missing `return`. Return the value and let the caller print it.
+4. **Arguments that are easy to mix up?** Pass them by keyword, as in `connect(timeout=5, retries=3)`.
 
 - **Strength — Keyword arguments make call sites self-documenting** Passing `connect(timeout=5, retries=3)` prevents positional argument mix-ups.
 - **Weakness — Mutable default argument trap** Writing `def add(item, bucket=[]):` shares the same `bucket` list across every call that omits it.
@@ -1362,6 +1432,13 @@ print(acct.currency)   # USD
 
 > **Diagram:** `attribute-lookup-path` — acct.currency: check the object, then its class, then the parent. `acct.currency` → `acct.__dict__` (no) → `SavingsAccount` (no) → `BankAccount` → `'USD'`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Data and the actions on it belong together?** Write a class. With no state to keep, a function and plain data are enough.
+2. **Each object needs its own list?** Create it in `__init__` as `self.tags = []`, not on the class body.
+3. **Debug output is hard to read?** Implement `__repr__` first.
+4. **Writing `__init__` only to store fields?** Look at `@dataclass` in [topic 25](#25-dataclasses-and-enums).
+
 - **Strength — Explicit and inspectable** Explicit `self` removes ambiguity between local variables and attributes, and `__repr__` makes debugging effortless.
 - **Weakness — Shared mutable class attributes** Putting `items = []` directly on the class body shares one list across *every* instance unless initialized inside `__init__`.
 
@@ -1443,7 +1520,7 @@ print(s.pop(), s.peek(), len(s))   # b a 1
 
 #### 1. Prefer Functions and Data **No state, no class**
 
-If there is no state to keep between calls, a function is simpler. If there is only data and no behaviour, use a `dict`, a tuple or a dataclass (§25). A class with just `__init__` and one method is usually a function in disguise.
+If there is no state to keep between calls, a function is simpler. If there is only data and no behaviour, use a `dict`, a tuple or a dataclass ([topic 25](#25-dataclasses-and-enums)). A class with just `__init__` and one method is usually a function in disguise.
 
 ```python
 class Greeter:                       # more ceremony than needed
@@ -1512,6 +1589,13 @@ except InsufficientFundsError as err:
 
 > **Diagram:** `try-except-else-finally` — Three calls to parse_port, three routes, and finally runs on all of them. `'8080'` → try → else → finally → 8080; `'abc'` → try → except → finally → message; `'70000'` → try → else raises → finally → crashes.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A program crashed?** Read the traceback from the bottom up: the error first, then the path that led there.
+2. **Can you fix or explain this failure here?** Catch that exact exception. If not, let it travel up.
+3. **Never write bare `except: pass`.** It hides bugs and also swallows Ctrl+C.
+4. **Cleanup that must always run?** Put it in `finally` or use `with`, and do not `return` from `finally`. See [topic 28](#28-context-managers).
+
 - **Strength — Clean separation of happy path and error path** Exceptions bubble across call layers without cluttering every return value with error codes.
 - **Weakness — Bare `except:` hides bugs** Catching `except:` (or `except BaseException:`) swallows `KeyboardInterrupt` (Ctrl+C) and `SystemExit`, making scripts unkillable.
 
@@ -1556,7 +1640,7 @@ except ConfigError as err:
 #### Several errors at once: notes, groups and `except*`
 
 1. **`err.add_note("...")`** (3.11+) attaches extra information to an exception that is already on its way. It appears under the traceback. Use it to say *which* item failed.
-2. **`ExceptionGroup`** (3.11+) carries several exceptions together. You'll meet it when several tasks fail at the same time, for example in an `asyncio.TaskGroup` (§35).
+2. **`ExceptionGroup`** (3.11+) carries several exceptions together. You'll meet it when several tasks fail at the same time, for example in an `asyncio.TaskGroup` ([topic 35](#35-asyncio)).
 3. **`except*`** handles the matching part of a group and lets the rest continue. More than one `except*` block can run for the same group.
 
 ```python
@@ -1679,6 +1763,13 @@ if __name__ == "__main__":
     print(run_cli())                           # CLI running
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A file should run as a script and also be imported?** Put the run code under `if __name__ == "__main__":`.
+2. **An import gives strange missing attributes?** Check that your own file is not named like a standard library module, such as `random.py`.
+3. **Edited a module but see the old behaviour?** It is cached in `sys.modules`, so start a new Python process.
+4. **Tempted by a star import?** Import the names you need, so readers can see where each one comes from.
+
 - **Strength — Batteries-included standard library** `pathlib`, `json`, `math`, `random`, `datetime`, `collections`, and `itertools` cover huge ground with zero third-party installs.
 - **Weakness — Shadowing standard library names** Naming your own file `random.py` or `json.py` puts your file ahead of the standard library on `sys.path`, breaking `import random`.
 
@@ -1783,6 +1874,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
     print(loaded["app"], loaded["retries"])   # techtoday 3
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Opening any file?** Use `with` and pass `encoding="utf-8"` for text.
+2. **File may be large?** Loop with `for line in f:` instead of reading it all at once. [topic 26](#26-iterators-and-generators) shows the same lazy idea.
+3. **Before you use mode `"w"`:** it empties an existing file. Use `"a"` to add, or `"x"` to fail if the file exists.
+4. **Second read comes back empty?** The position is at the end. Move back with `f.seek(0)` or open the file again.
 
 - **Strength — Line-by-line streaming** Iterating `for line in f:` reads one line at a time, letting you process a 10 GB log file in a few megabytes of RAM.
 - **Weakness — Platform default encodings** Up to Python 3.14, omitting `encoding="utf-8"` uses the OS locale (often CP1252 on Windows), causing `UnicodeDecodeError` or garbled non-ASCII text. Python 3.15 makes UTF-8 the default everywhere, but passing it explicitly is still the safe habit.
@@ -1911,6 +2009,13 @@ pip freeze > requirements.txt
 pip install -r requirements.txt
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Starting a project that needs packages?** Create `.venv` first, then install into it.
+2. **An installed package cannot be imported?** Check that `pip` and `python3` are the same Python. Run `python3 -m pip install`.
+3. **Sharing the project?** Commit `requirements.txt` or `pyproject.toml`, and add `.venv/` to `.gitignore`. See [topic 37](#37-packaging-and-tooling).
+4. **See `externally-managed-environment`?** Do not force the install. Work inside a virtual environment.
+
 - **Strength — Reproducible, conflict-free builds** Every teammate and CI runner installs the exact same dependency versions.
 - **Weakness — Forgetting to activate** Running `pip install` without activating installs into the global Python — use `.venv/bin/python -m pip install ...` if you want to be 100% certain.
 
@@ -1981,12 +2086,12 @@ python3 -m pip install requests                  # now they match
 
 If you have mastered Topics 1–15, you already have the everyday toolkit used in 80% of production Python code. Here is the one-screen summary of the Basic mental models:
 
-1. **Execution & Names (§1–§2):** CPython compiles `.py` → bytecode → VM. Variables are sticky labels pointing to heap objects; types live on objects; `list`/`dict`/`set` are mutable while `int`/`float`/`str`/`bool`/`tuple`/`None` are immutable.
-2. **Operators & Text (§3–§4):** `/` is float division, `//` is floor division, `==` compares value while `is` compares identity (`is None`), `and`/`or` short-circuit to the deciding operand, and f-strings (`f"{x:.2f}"`) handle formatting.
-3. **Flow & Loops (§5–§6):** Use guard clauses to keep code flat, `enumerate()` for indices, `zip()` for parallel iteration, and never mutate a collection while iterating over it.
-4. **Collections & Comprehensions (§7–§9):** `list` for ordered mutable sequences (`O(1)` index/append), `tuple` for immutable records, `dict`/`set` for `O(1)` hash lookup, and comprehensions for concise filter/transform pipelines.
-5. **Functions, Classes & Errors (§10–§12):** Avoid mutable default arguments (`items=None`), initialize per-instance state in `__init__`, implement `__repr__`, and catch specific exceptions (EAFP) with `try`/`except`/`else`/`finally`.
-6. **Modules, Files & Venvs (§13–§15):** Guard script entry points with `if __name__ == "__main__":`, open files with `with open(..., encoding="utf-8")` and `pathlib.Path`, and isolate every project inside `.venv`.
+1. **Execution & Names (topics [1](#1-hello-python)–[2](#2-variables-and-types)):** CPython compiles `.py` → bytecode → VM. Variables are sticky labels pointing to heap objects; types live on objects; `list`/`dict`/`set` are mutable while `int`/`float`/`str`/`bool`/`tuple`/`None` are immutable.
+2. **Operators & Text (topics [3](#3-operators)–[4](#4-strings)):** `/` is float division, `//` is floor division, `==` compares value while `is` compares identity (`is None`), `and`/`or` short-circuit to the deciding operand, and f-strings (`f"{x:.2f}"`) handle formatting.
+3. **Flow & Loops (topics [5](#5-control-flow)–[6](#6-loops)):** Use guard clauses to keep code flat, `enumerate()` for indices, `zip()` for parallel iteration, and never mutate a collection while iterating over it.
+4. **Collections & Comprehensions (topics [7](#7-lists-and-tuples)–[9](#9-comprehensions)):** `list` for ordered mutable sequences (`O(1)` index/append), `tuple` for immutable records, `dict`/`set` for `O(1)` hash lookup, and comprehensions for concise filter/transform pipelines.
+5. **Functions, Classes & Errors (topics [10](#10-functions)–[12](#12-error-handling)):** Avoid mutable default arguments (`items=None`), initialize per-instance state in `__init__`, implement `__repr__`, and catch specific exceptions (EAFP) with `try`/`except`/`else`/`finally`.
+6. **Modules, Files & Venvs (topics [13](#13-modules-and-imports)–[15](#15-virtual-environments)):** Guard script entry points with `if __name__ == "__main__":`, open files with `with open(..., encoding="utf-8")` and `pathlib.Path`, and isolate every project inside `.venv`.
 
 **You can now:**
 
@@ -1997,13 +2102,20 @@ If you have mastered Topics 1–15, you already have the everyday toolkit used i
 
 #### Three small projects to try before Advanced
 
-1. **Expense tracker:** read a CSV file, total the amounts per category, and print an aligned table. Uses §4, §8 and §14.
-2. **Log summary:** stream a log file, count each level, and list the five most common errors. Uses §6, §8 and §12.
-3. **To-do command:** `todo add "buy milk"`, `todo list` and `todo done 2`, saved as JSON. Uses §10, §11 and §14.
+1. **Expense tracker:** read a CSV file, total the amounts per category, and print an aligned table. Uses [topic 4](#4-strings), [topic 8](#8-dicts-and-sets) and [topic 14](#14-file-io).
+2. **Log summary:** stream a log file, count each level, and list the five most common errors. Uses [topic 6](#6-loops), [topic 8](#8-dicts-and-sets) and [topic 12](#12-error-handling).
+3. **To-do command:** `todo add "buy milk"`, `todo list` and `todo done 2`, saved as JSON. Uses [topic 10](#10-functions), [topic 11](#11-classes-basics) and [topic 14](#14-file-io).
 
 > **Key idea**
 >
 > Finish one of these without looking at a solution. If you get stuck, the place where you stop tells you which topic to read again.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Predicting output?** Draw each name and the object it points to before you follow the code.
+2. **A value changed or is `None` when you did not expect it?** Check for a shared inner list, or a method such as `.sort()` that returns `None`.
+3. **Reviewing a function?** Look for a mutable default, a broad `except` and a file opened without `with`.
+4. **Stuck on a small project?** Start with plain functions and data, and add a class from [topic 11](#11-classes-basics) only when state needs a home.
 
 ### Questions
 
@@ -2013,7 +2125,7 @@ Predict the output, then explain it: a list is copied with `b = a[:]`, and then 
 
 #### 1. Shallow Copy Sharing **Inner list is shared**
 
-The slice makes a new **outer** list, so appending to `b` doesn't touch `a`. But both outer lists point to the same **inner** list, so changing that shows up in both. This is a shallow copy (§2, §7). You'll meet the full story in §17.
+The slice makes a new **outer** list, so appending to `b` doesn't touch `a`. But both outer lists point to the same **inner** list, so changing that shows up in both. This is a shallow copy ([topic 2](#2-variables-and-types), [topic 7](#7-lists-and-tuples)). You'll meet the full story in [topic 17](#17-object-model-and-memory).
 
 ```python
 a = [1, [2, 3]]
@@ -2043,7 +2155,7 @@ print(result)    # None
 
 #### 1. Store the Default First **First append is lost**
 
-`d.get(key, [])` gives you a new empty list when the key is missing, but it does **not** store that list. So the first `append` is lost. `setdefault` stores the default and returns it. A `defaultdict(list)` does the same without the extra call (§31).
+`d.get(key, [])` gives you a new empty list when the key is missing, but it does **not** store that list. So the first `append` is lost. `setdefault` stores the default and returns it. A `defaultdict(list)` does the same without the extra call ([topic 31](#31-collections-and-itertools)).
 
 ```python
 groups = {}
@@ -2057,9 +2169,9 @@ print(groups)   # {'a': [1]}
 
 #### 1. Close, Catch, Fresh Default **No silent failures**
 
-1. The file is never closed if a line is broken. Use `with` (§14).
-2. `except:` also hides typing mistakes and Ctrl+C. Catch `ValueError` only (§12).
-3. `prices={}` is created once and shared by every call (§10).
+1. The file is never closed if a line is broken. Use `with` ([topic 14](#14-file-io)).
+2. `except:` also hides typing mistakes and Ctrl+C. Catch `ValueError` only ([topic 12](#12-error-handling)).
+3. `prices={}` is created once and shared by every call ([topic 10](#10-functions)).
 
 The fixed version also strips each line and says which lines it skipped, so nothing disappears silently.
 
@@ -2100,7 +2212,7 @@ Write `password_problems(text)`: at least 8 characters, one digit and one capita
 
 #### 1. Rules as Data **All problems at once**
 
-Returning a **list of problems** is more useful than `True` or `False`: an empty list means "fine", and the user sees everything at once. Keep the rules as data, a list of pairs with a message and a test, so that a new rule is one new line. `any()` with a generator expression reads almost like the sentence it implements (§9).
+Returning a **list of problems** is more useful than `True` or `False`: an empty list means "fine", and the user sees everything at once. Keep the rules as data, a list of pairs with a message and a test, so that a new rule is one new line. `any()` with a generator expression reads almost like the sentence it implements ([topic 9](#9-comprehensions)).
 
 ```python
 RULES = [
@@ -2140,13 +2252,13 @@ How CPython allocates and frees objects, resolves variable scopes, binds argumen
 - **Identity** `id(obj)` (heap address) <!-- good -->
 - **Memory trim** `__slots__` removes `__dict__` <!-- great -->
 
-In §2 you saw that variables are sticky labels pointing to objects. Under the hood in CPython, **every value is a heap-allocated C struct (`PyObject`)** carrying a reference count (`ob_refcnt`), a pointer to its type (`ob_type`), and its payload. When `ob_refcnt` drops to zero, CPython frees the object **immediately**. (A few objects that live for the whole program, such as `None`, `True` and small integers, are **immortal** since Python 3.12: their count never changes.) Because reference counting alone cannot free **reference cycles** (`a.other = b; b.other = a`), CPython also runs a **generational cyclic garbage collector** (`gc`) that periodically scans container objects in generations 0, 1, and 2.
+In [topic 2](#2-variables-and-types) you saw that variables are sticky labels pointing to objects. Under the hood in CPython, **every value is a heap-allocated C struct (`PyObject`)** carrying a reference count (`ob_refcnt`), a pointer to its type (`ob_type`), and its payload. When `ob_refcnt` drops to zero, CPython frees the object **immediately**. (A few objects that live for the whole program, such as `None`, `True` and small integers, are **immortal** since Python 3.12: their count never changes.) Because reference counting alone cannot free **reference cycles** (`a.other = b; b.other = a`), CPython also runs a **generational cyclic garbage collector** (`gc`) that periodically scans container objects in generations 0, 1, and 2.
 
 > **Analogy** 🎬
 >
 > **Picture it — library books with checkout counters and a lost-and-found sweep**
 >
-> The sticky-label model from §2 was a simplification; really, every jar has a mechanical clicker (`ob_refcnt`) counting how many labels point to it. When the clicker hits `0`, the jar is recycled on the spot. Once in a while, a janitor (`gc`) walks the aisles looking for pairs of jars that only point to each other and nobody else.
+> The sticky-label model from [topic 2](#2-variables-and-types) was a simplification; really, every jar has a mechanical clicker (`ob_refcnt`) counting how many labels point to it. When the clicker hits `0`, the jar is recycled on the spot. Once in a while, a janitor (`gc`) walks the aisles looking for pairs of jars that only point to each other and nobody else.
 
 > **Interactive animation:** `refcount-gc` — rendered by the page script in the HTML version.
 
@@ -2208,6 +2320,13 @@ s.z = 3   # AttributeError: 'SlottedPoint' object has no attribute 'z' and no __
 2. **Shallow copy (`a.copy()`):** `O(n)` time, copies outer references only — nested mutables are still shared.
 3. **Deep copy (`copy.deepcopy(a)`):** `O(total nodes)` time and memory — fully isolated, slowest.
 4. **`__slots__`:** `O(1)` fixed memory per instance, faster attribute access, but disallows dynamic attributes and requires care with multiple inheritance.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Memory keeps growing?** Compare memory snapshots over time, then find what still holds the objects.
+2. **Changing a nested structure without touching the original?** Use `copy.deepcopy()`. A shallow copy shares the inner objects.
+3. **Must a file or connection close at a known time?** Use a context manager from [topic 28](#28-context-managers), not `__del__`.
+4. **Millions of small objects with fixed attributes?** Consider `__slots__` to drop the per-object `__dict__`.
 
 - **Strength — Deterministic cleanup via refcounting** Files and sockets without cycles are often freed immediately when their last reference leaves scope (though always use `with`, never rely on `__del__`).
 - **Weakness — Reference cycles & `__del__` overhead** Circular references wait for the generational GC, and `copy.deepcopy()` is expensive on large graphs.
@@ -2367,6 +2486,13 @@ print([fn() for fn in fixed_fns])   # [0, 1, 2]
 2. **`nonlocal x`:** Rebinds `x` in the nearest enclosing function scope (cannot refer to a global).
 3. **`global x`:** Rebinds `x` at the module level (avoid in library code; prefer returning values or passing state).
 
+#### When to Use It & How to Approach Problems with It
+
+1. **See `UnboundLocalError`?** The function assigns that name somewhere, so Python treats it as local in the whole body.
+2. **Need a little private state between calls?** Use a closure, and declare `nonlocal` if you rebind the variable. Closures also power [topic 27](#27-decorators).
+3. **Functions made in a loop all return the last value?** Bind the value early, as in `lambda i=i: i`.
+4. **A built-in stopped working?** Check whether you used its name, such as `list`, for your own variable.
+
 - **Strength — Lightweight stateful factories** Closures replace single-method classes cleanly for counters, memoizers, and decorators.
 - **Weakness — Late binding catches everyone once** Loop variables are shared across iterations in a single cell; lambdas created in a loop see the *final* loop value unless captured early.
 
@@ -2458,7 +2584,7 @@ print(square(4), square(4), calls)   # 16 16 [4]
 - **Variadic** `*args` (tuple), `**kwargs` (dict) <!-- great -->
 - **Partial** `functools.partial` <!-- good -->
 
-In §10 you used positional and default arguments. Python's full parameter signature gives library authors exact control over how callers may pass arguments: `def f(pos_only, /, standard, *args, kw_only, **kwargs)`. Everything before `/` **must** be passed positionally (letting you rename parameters later without breaking callers); everything after `*` **must** be passed by keyword (making boolean flags and options self-documenting at call sites).
+In [topic 10](#10-functions) you used positional and default arguments. Python's full parameter signature gives library authors exact control over how callers may pass arguments: `def f(pos_only, /, standard, *args, kw_only, **kwargs)`. Everything before `/` **must** be passed positionally (letting you rename parameters later without breaking callers); everything after `*` **must** be passed by keyword (making boolean flags and options self-documenting at call sites).
 
 > **Analogy** 🎬
 >
@@ -2531,6 +2657,13 @@ print(summarize(21))          # int(42)
 print(summarize([1, 2, 3]))   # list(len=3)
 print(summarize("hi"))        # other: hi
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A boolean flag or option in a public function?** Put it after `*` so callers must name it.
+2. **Writing a wrapper for any function?** Accept any positional and keyword arguments, and pass them all on unchanged.
+3. **Passing the same arguments again and again?** Freeze them with `functools.partial`.
+4. **Is `None` a real value here?** Use a private sentinel object as the default and compare it with `is`.
 
 - **Strength — Unambiguous public APIs** Putting `*` before optional flags (`def export(data, *, compress=False, indent=2):`) prevents unreadable calls like `export(data, True, 2)`.
 - **Weakness — Overusing `**kwargs` hides signatures** Accepting arbitrary `**kwargs` everywhere defeats IDE autocomplete, typos go unnoticed, and static type checkers lose visibility.
@@ -2663,6 +2796,13 @@ print(describe(["exit", "--force"]))                              # Stopping (ex
 
 Notice a subtle rule: **mapping patterns ignore extra keys** (`"ts": 999` above still matched!), whereas **sequence patterns require an exact length** unless `*rest` is present.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need the first, the last or the rest of a sequence?** Unpack it, as in `head, *mid, tail = seq`, instead of indexing.
+2. **Branching on the shape of data, such as dicts or nested lists?** Use `match`/`case` with a guard for extra conditions.
+3. **A `case` matches everything?** A bare name captures. Use a dotted name such as `HTTP.OK` to compare.
+4. **Extra keys must be rejected?** A mapping pattern ignores them, so check for them yourself.
+
 - **Strength — Eliminates fragile `isinstance` + indexing boilerplate** Parsing JSON payloads, AST nodes, and CLI commands becomes declarative and readable.
 - **Weakness — Bare names capture instead of comparing** Writing `OK = 200; case OK:` binds a new local `OK` and matches *everything*! Use dotted names (`HTTP.OK`) or `Enum` members so Python treats them as value patterns.
 
@@ -2738,7 +2878,7 @@ evaluate(("?", 1))                       # ValueError: unknown node: ('?', 1)
 - **Boundary** `encode()` → bytes, `decode()` → str <!-- great -->
 - **Concat** `"".join(parts)` is `O(n)` <!-- great -->
 
-In §4 we treated strings as sequences of characters. More precisely, a Python 3 `str` is a sequence of **Unicode code points** (abstract numbers like `U+0041` for `'A'` or `U+1F40D` for `'🐍'`), whereas `bytes` is a sequence of **raw 8-bit octets** (`0..255`) used for files, sockets, and cryptography. Python 3 strictly refuses to mix `str` and `bytes` implicitly — you must explicitly **encode** `str → bytes` on output and **decode** `bytes → str` on input (the "Unicode Sandwich" pattern).
+In [topic 4](#4-strings) we treated strings as sequences of characters. More precisely, a Python 3 `str` is a sequence of **Unicode code points** (abstract numbers like `U+0041` for `'A'` or `U+1F40D` for `'🐍'`), whereas `bytes` is a sequence of **raw 8-bit octets** (`0..255`) used for files, sockets, and cryptography. Python 3 strictly refuses to mix `str` and `bytes` implicitly — you must explicitly **encode** `str → bytes` on output and **decode** `bytes → str` on input (the "Unicode Sandwich" pattern).
 
 > **Analogy** 🎬
 >
@@ -2774,6 +2914,13 @@ b"hello" + " world"   # TypeError: can't concat str to bytes
 #### Performance: `"".join()` vs `+=`
 
 Because `str` is immutable, building a string with `out += chunk` in a loop can degrade toward `O(n²)` across implementations (CPython has a fragile optimization when `refcnt == 1`, which breaks the moment another reference exists). Collecting chunks in a list and calling `"".join(chunks)` is guaranteed `O(n)` everywhere because Python measures the total length once and allocates a single buffer.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Data from a file or socket?** Decode to `str` at the edge, work in `str`, and encode only on the way out. Files are in [topic 14](#14-file-io).
+2. **Input may hold bad bytes?** Choose an error handler in `decode()` on purpose.
+3. **Two strings look the same but are not equal?** Check their code points, then normalize both before you compare.
+4. **Writing a regex or a path full of backslashes?** Use a raw string, and remember it cannot end in a single backslash.
 
 - **Strength — Explicit Unicode Sandwich prevents Mojibake** Decoding at I/O boundaries and keeping all internal logic in `str` eliminates encoding corruption bugs.
 - **Weakness — `len(str)` counts code points, not visual graphemes or bytes** Emoji sequences with skin tones or combining accents can have `len(s) > 1` for a single visible glyph, and UTF-8 byte length is often larger than `len(s)`.
@@ -2871,7 +3018,7 @@ Mastering Python's class system: C3 MRO and cooperative `super()`, the Python Da
 - **Methods** Instance / `@classmethod` / `@staticmethod` <!-- good -->
 - **Rule** Favor composition over deep inheritance <!-- great -->
 
-In §11 you saw single inheritance. Python supports **multiple inheritance** and solves the classic "diamond problem" deterministically using **C3 Linearization**, producing a flat Method Resolution Order (`Cls.__mro__`) where every subclass appears before its parents and parent order is preserved. Crucially, `super()` does **not** mean "call my parent class" — it means "call the **next class in `type(self).__mro__`**", enabling cooperative mixins.
+In [topic 11](#11-classes-basics) you saw single inheritance. Python supports **multiple inheritance** and solves the classic "diamond problem" deterministically using **C3 Linearization**, producing a flat Method Resolution Order (`Cls.__mro__`) where every subclass appears before its parents and parent order is preserved. Crucially, `super()` does **not** mean "call my parent class" — it means "call the **next class in `type(self).__mro__`**", enabling cooperative mixins.
 
 > **Analogy** 🎬
 >
@@ -2944,6 +3091,13 @@ class Notifier(ABC):
 # Edge case: instantiating an ABC without implementing abstract methods fails
 Notifier()   # TypeError: Can't instantiate abstract class Notifier without an implementation for abstract method 'send'
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Is it an "is a" or a "has a" relation?** For "has a", pass an object in and use composition.
+2. **Using multiple inheritance?** Call `super().__init__()` in every class, never `Parent.__init__(self)` by name.
+3. **An attribute now needs validation?** Turn it into a `@property` and callers keep the same syntax.
+4. **Behaviour looks wrong?** Print `Cls.__mro__` to see which class `super()` calls next.
 
 - **Strength — `@property` lets you start simple and add validation later** Callers keep using `obj.price` without breaking when you later add bounds checking.
 - **Weakness — Deep inheritance hierarchies become brittle** Prefer **composition** (holding a `Logger` or `Storage` helper inside `self`) and small single-purpose mixins over 5-level class trees.
@@ -3125,6 +3279,13 @@ print({v1: "start"}[Vector(1, 2)])   # start
 
 > **Diagram:** `mutated-key-lost` — Change a Hashed Object and the Set Can No Longer Find It. Change a hashed object and the set can no longer find it. `s = {v1}` → `v1.x = 9` → `v1 in s` is `False` and `Vector(1, 2) in s` is `False`, yet `len(s)` is still 1.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Your object should work with `len()`, `in` or a `for` loop?** Add the matching dunder methods instead of custom method names.
+2. **Writing `__eq__`?** Decide about `__hash__` too, or instances stop working in sets and as dict keys. Recall keys in [topic 8](#8-dicts-and-sets).
+3. **An operator gets a type you do not support?** Return `NotImplemented` so Python can try the other operand.
+4. **Need sorting and `min()` to work?** Define `__eq__` and `__lt__`, then add `@total_ordering`.
+
 - **Strength — Seamless integration with built-ins** Implementing `__lt__` + `@total_ordering` gives you `sorted()`, `min()`, `max()`, and `heapq` for free.
 - **Weakness — Mutating a hashed object breaks dicts/sets** If an object's hash changes after insertion into a `set` or `dict`, lookups will silently fail to find it.
 
@@ -3268,6 +3429,13 @@ o.qty = -2   # ValueError: qty must be > 0, got -2
 
 1. **`__getattribute__(self, name)`** runs on **every** attribute lookup (easy to cause infinite recursion unless you delegate to `super().__getattribute__(name)`).
 2. **`__getattr__(self, name)`** runs **only** when normal lookup raises `AttributeError` — ideal for dynamic proxies and lazy fallbacks.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The same check copied into several properties?** Write one descriptor with `__set_name__` and reuse it.
+2. **Only one attribute needs logic?** A plain `@property` is enough.
+3. **An attribute gives an unexpected value?** Check in order: data descriptor, instance `__dict__`, class attribute, `__getattr__`.
+4. **Need a fallback for missing names?** Use `__getattr__`. Override `__getattribute__` only if every access must be intercepted.
 
 - **Strength — Reusable field validation and ORM columns** Django models, SQLAlchemy columns, and `@functools.cached_property` all rely on descriptors.
 - **Weakness — Storing state on `self` (the descriptor) instead of `obj` (the instance)** Because the descriptor lives on the *class*, storing `self.value = value` would share one value across all instances! Always store per-instance state on `obj` (e.g. `setattr(obj, self.private_name, value)`).
@@ -3435,6 +3603,13 @@ print(Role("editor") is Role.EDITOR)       # True
 
 > **Diagram:** `pick-record-type` — Which Record Type? Answer Three Questions in Order. Which record type? Plain JSON dict → `TypedDict`; else tuple unpacking → `NamedTuple`; else dict key or never changes → `@dataclass(frozen=True, slots=True)`; else `@dataclass(slots=True)`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A class that mainly holds data?** Use `@dataclass`, and `frozen=True` when it must be a dict key.
+2. **A field holds a list or dict?** Write `field(default_factory=list)` so each object gets its own.
+3. **Comparing against magic strings?** Make an `Enum` or `StrEnum` so typos fail loudly.
+4. **Only typing a plain JSON dict?** `TypedDict`, covered in [topic 30](#30-type-hints), adds hints and leaves the value a dict.
+
 - **Strength — Eliminates boilerplate and catches mutable default bugs** `@dataclass` refuses `items: list = []` at class-definition time with a helpful `ValueError`.
 - **Weakness — `frozen=True` is shallow** Just like a tuple, a frozen dataclass prevents reassigning fields, not mutating a `list` inside a field — use `tuple[str, ...]` for deeply immutable records.
 
@@ -3477,7 +3652,7 @@ Why does `@dataclass` raise `ValueError: mutable default <class 'list'> for fiel
 
 #### 1. Default Factory **Fresh list per instance**
 
-To save you from the classic shared-mutable-class-attribute bug (§11). Using `field(default_factory=list)` calls `list()` inside the generated `__init__`, giving every instance its own fresh list.
+To save you from the classic shared-mutable-class-attribute bug ([topic 11](#11-classes-basics)). Using `field(default_factory=list)` calls `list()` inside the generated `__init__`, giving every instance its own fresh list.
 
 ```python
 from dataclasses import dataclass, field
@@ -3548,7 +3723,7 @@ Lazy data pipelines with iterators and generators, reusable cross-cutting wrappe
 - **Memory** `O(1)` lazy streaming <!-- great -->
 - **Caveat** Single-pass (exhaustible) <!-- bad -->
 
-In §6 you used `for` loops over lists. Under the hood, `for x in obj:` calls `it = iter(obj)` (which calls `obj.__iter__()`), then repeatedly calls `next(it)` (`it.__next__()`) until `StopIteration` is raised. A **generator function** (any function containing `yield`) automatically builds an iterator whose **entire execution frame** — local variables and instruction pointer — freezes on each `yield` and resumes on the next `next()`. This lets you process infinite or multi-gigabyte streams in `O(1)` memory.
+In [topic 6](#6-loops) you used `for` loops over lists. Under the hood, `for x in obj:` calls `it = iter(obj)` (which calls `obj.__iter__()`), then repeatedly calls `next(it)` (`it.__next__()`) until `StopIteration` is raised. A **generator function** (any function containing `yield`) automatically builds an iterator whose **entire execution frame** — local variables and instruction pointer — freezes on each `yield` and resumes on the next `next()`. This lets you process infinite or multi-gigabyte streams in `O(1)` memory.
 
 > **Analogy** 🎬
 >
@@ -3599,6 +3774,13 @@ next(gen)   # StopIteration:
 
 1. **List (`[...]`):** `O(n)` memory, supports `len()`, indexing, slicing, and multiple passes.
 2. **Generator (`(...)` / `yield`):** `O(1)` memory, supports infinite streams and short-circuiting (`any()`, `next()`), single-pass only.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Data too big to hold, or only a few results needed?** Yield items one at a time.
+2. **Need `len()`, indexing or two passes?** Build a list instead. See [topic 9](#9-comprehensions).
+3. **The second loop gets nothing?** A generator runs once. Return a new one from `__iter__` or call the function again.
+4. **Several steps over one stream?** Chain generators, such as lines, then parsed, then filtered.
 
 - **Strength — Composable streaming pipelines** Chain generators (`lines → parsed → filtered`) and memory stays flat regardless of file size.
 - **Weakness — Single-pass exhaustion bugs** Passing a generator to a function that iterates over its input twice silently sees an empty sequence on the second pass.
@@ -3781,6 +3963,13 @@ When two decorators are stacked, the **bottom** one wraps `fn` first:
 
 > **Diagram:** `stacked-decorator-order` — @outer Over @inner — a Call Passes Through outer First. `@outer` over `@inner`: a call passes through `outer` first. outer before → inner before → `fn()` → inner after → outer after.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **The same caching, retry or timing code around many functions?** Move it into one decorator.
+2. **Writing the wrapper?** Forward every argument, return the result and add `@functools.wraps(fn)`.
+3. **Adding `@lru_cache`?** Every argument must be hashable.
+4. **Stacked decorators behave oddly?** The bottom one wraps first, and the top one runs first at call time.
+
 - **Strength — Clean separation of cross-cutting concerns** Caching, retries, auth checks, timing, and registration stay out of core business logic.
 - **Weakness — Debugging indirection and unhashable cache args** `@lru_cache` requires all arguments to be hashable (passing a `list` raises `TypeError: unhashable type: 'list'`), and deeply stacked decorators lengthen tracebacks.
 
@@ -3917,7 +4106,7 @@ print(a() + b())
 - **Dynamic stack** `contextlib.ExitStack` <!-- good -->
 - **Suppress** Returning `True` from `__exit__` swallows error <!-- ok -->
 
-In §14 you used `with open(...) as f:`. Any object implementing `__enter__` and `__exit__` works with `with` — locks, database transactions, temporary directories, timers, and mocks. When the `with` block exits (normally or via an exception), Python always calls `__exit__(exc_type, exc_val, exc_tb)`. If `__exit__` returns a truthy value (`True`), the exception is **suppressed**; otherwise it propagates normally.
+In [topic 14](#14-file-io) you used `with open(...) as f:`. Any object implementing `__enter__` and `__exit__` works with `with` — locks, database transactions, temporary directories, timers, and mocks. When the `with` block exits (normally or via an exception), Python always calls `__exit__(exc_type, exc_val, exc_tb)`. If `__exit__` returns a truthy value (`True`), the exception is **suppressed**; otherwise it propagates normally.
 
 > **Analogy** 🎬
 >
@@ -3975,6 +4164,13 @@ print("Continued cleanly")    # Continued cleanly
 In a `@contextmanager` generator, if code inside the `with` block raises an exception, Python throws that exception **into the `yield` line**. Without `try: yield ... finally: cleanup()`, your cleanup code after `yield` is skipped!
 
 > **Diagram:** `contextmanager-try-finally` — An Error in the with Block Is Raised at the yield Line. An error in the `with` block is raised at the `yield` line. Plain `yield`: `lock.release()` is skipped. `try: yield finally:`: the lock is released, then the error carries on.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Every "start" needs an "end"?** Locks, transactions and temporary settings all fit `with`.
+2. **Using `@contextmanager`?** Wrap `yield` in `try`/`finally`, or cleanup is skipped when the block raises.
+3. **Errors vanish inside a `with` block?** Check that `__exit__` does not return `True` for every exception.
+4. **Number of resources known only at run time?** Use `contextlib.ExitStack`.
 
 - **Strength — Guaranteed resource safety and rollback semantics** Ideal for database transactions (commit on success, rollback on error), locks, and temporary overrides.
 - **Weakness — Accidental exception suppression** Returning `True` from `__exit__` silently swallows bugs if you didn't specifically check `exc_type`.
@@ -4091,6 +4287,13 @@ print(sorted(rows, key=itemgetter("score"), reverse=True))
 
 > **Interactive animation:** `lazy-map-filter` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Already have a named function?** `map(int, raw_nums)` reads well. If you need a `lambda`, write a comprehension.
+2. **Before you use `reduce`:** check whether `sum()`, `max()`, `any()`, `all()` or `math.prod()` already does it.
+3. **Indexing a `map` or `filter` result fails?** It is a lazy iterator, so turn it into a list first.
+4. **Need only the k smallest or largest items?** Use `heapq` instead of sorting everything.
+
 - **Strength — `operator.itemgetter`/`attrgetter` run in C** Faster than Python `lambda` callbacks in `sorted()`, `min()`, `max()`, and `itertools.groupby()`.
 - **Weakness — `reduce` hurts readability for simple aggregates** Always prefer `sum()`, `any()`, `all()`, `min()`, `max()`, or `math.prod()` over `reduce()`.
 
@@ -4206,6 +4409,13 @@ print(first_or_none(["a", "b"]), first_or_none([]))   # a None
 #### Runtime reality & `Callable`
 
 Because CPython does not enforce type hints at runtime, passing an `int` where `str` is annotated will **not** automatically raise `TypeError` — if you need runtime validation at API boundaries, use **Pydantic** or explicit checks.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A codebase is hard to refactor?** Add hints to function signatures first and run `mypy` or `pyright`.
+2. **Data comes from outside the program?** Hints check nothing at run time, so validate with explicit checks or Pydantic.
+3. **Accepting any value?** Prefer `object` and narrow with `isinstance()`, because `Any` switches checking off.
+4. **Function only reads its list argument?** Annotate it as `Sequence` so more callers type-check.
 
 - **Strength — Refactoring confidence at scale** Renaming a field or changing a return type to `User | None` immediately highlights every caller that forgot to check `None`.
 - **Weakness — `Any` silently disables checking** Returning `Any` spreads unchecked types downstream; prefer `object` when accepting arbitrary values you will narrow with `isinstance()`.
@@ -4357,7 +4567,7 @@ Batteries-included modules that replace hundreds of lines of custom code: `colle
 - **Queue** `collections.deque` (`O(1)` both ends) <!-- great -->
 - **Combinatorics** `itertools` (lazy C speed) <!-- great -->
 
-In §7–§8 you used `list`, `tuple`, `dict`, and `set`. The `collections` and `itertools` modules provide specialized, C-implemented containers and lazy iterator building blocks that solve common algorithmic and data-processing problems faster and cleaner than hand-written loops.
+In topics [7](#7-lists-and-tuples)–[8](#8-dicts-and-sets) you used `list`, `tuple`, `dict`, and `set`. The `collections` and `itertools` modules provide specialized, C-implemented containers and lazy iterator building blocks that solve common algorithmic and data-processing problems faster and cleaner than hand-written loops.
 
 > **Analogy** 🎬
 >
@@ -4415,6 +4625,13 @@ print(grouped)                                     # {'a': [1, 2], 'b': [3]}
 # combinations & product
 print(list(it.combinations(["A", "B", "C"], 2)))   # [('A', 'B'), ('A', 'C'), ('B', 'C')]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Counting or grouping?** Reach for `Counter` to count and `defaultdict(list)` to group. Basics are in [topic 8](#8-dicts-and-sets).
+2. **Queue or breadth-first search?** Use `deque` with `popleft()`, not `list.pop(0)`.
+3. **Using `itertools.groupby`?** Sort by the same key first, or equal keys that are apart form separate groups.
+4. **Only checking a `defaultdict` key?** Use `in`, because reading a missing key adds it.
 
 - **Strength — C-speed primitives** `deque`, `Counter`, and `itertools` run their inner loops in C with minimal memory overhead.
 - **Weakness — `itertools.groupby` only merges *adjacent* keys** Unsorted input like `["a", "b", "a"]` produces **three** groups instead of two — sort by the same key first, or use `defaultdict(list)`.
@@ -4572,6 +4789,13 @@ print(re.sub(r"\d+", lambda m: str(int(m.group()) * 2), "a1 b20"))   # a2 b40
 
 Nested quantifiers like `r"(a+)+b"` on `"aaaaaaaaaaaaaaaaaaaaaaaa!"` explore `2^n` backtracking paths, freezing your Python process on a 30-character string! Avoid nested ambiguous quantifiers (`(a+)+`, `(.*a){20}`) and prefer negated character classes (`[^"]+`) over `.*?`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A plain string method is enough?** Use it. Reach for `re` when the text follows a pattern.
+2. **Nested data such as HTML or JSON?** Use a real parser, such as `json` or `html.parser`, not a regex.
+3. **A match is missing?** Check your function: `match` looks at the start only, `search` looks anywhere, `fullmatch` needs the whole string.
+4. **A pattern hangs on some input?** Look for nested quantifiers such as `(a+)+` and rewrite them.
+
 - **Strength — Concise log/text extraction** Named groups (`(?P<name>...)`) turn unstructured log lines into structured dicts in one call.
 - **Weakness — Not a parser for nested grammars** Don't parse arbitrary HTML, JSON, or balanced parentheses with regex — use `json`, `html.parser`, or a real parser.
 
@@ -4700,6 +4924,13 @@ datetime(2026, 12, 8, 12, 0) < utc_dt   # TypeError: can't compare offset-naive 
 
 Never measure latency with `time.time()` — NTP clock adjustments can jump it backward and produce negative durations. Always use **`time.perf_counter()`** (or `time.monotonic()`), which is guaranteed monotonic and high-resolution.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Recording when something happened?** Call `datetime.now(timezone.utc)` and save it as ISO 8601.
+2. **A repeating event at a local clock time?** Store the local time and the zone name, such as `Europe/London`.
+3. **Timing how long code takes?** Use `time.perf_counter()`, not `time.time()`.
+4. **Subtraction raises `TypeError`?** You are mixing naive and aware datetimes. Make both aware.
+
 - **Strength — Built-in IANA zones and ISO 8601** No third-party `pytz` needed on Python 3.9+.
 - **Weakness — `datetime.utcnow()` is deprecated** `datetime.utcnow()` returned a *naive* datetime! Always use `datetime.now(timezone.utc)` instead.
 
@@ -4789,7 +5020,7 @@ for month in (1, 7):
 - **CSV** `csv.DictReader` / `DictWriter` <!-- great -->
 - **Logs** `logging` module, not `print()` <!-- great -->
 
-In §14 you read and wrote basic text and JSON files. Production Python services also handle structured CSV tables, custom JSON encoders, safe temporary files, binary streams, and — most critically — **structured `logging`** instead of scattered `print()` calls.
+In [topic 14](#14-file-io) you read and wrote basic text and JSON files. Production Python services also handle structured CSV tables, custom JSON encoders, safe temporary files, binary streams, and — most critically — **structured `logging`** instead of scattered `print()` calls.
 
 > **Analogy** 🎬
 >
@@ -4839,6 +5070,13 @@ print(log_stream.getvalue().strip())               # INFO orders.service: Proces
 `pickle` serializes arbitrary Python objects by emitting stack-machine opcodes that call arbitrary Python callables during `pickle.loads()`. **Unpickling untrusted bytes executes arbitrary code on your machine.** Use `json` (or `msgpack`/`protobuf`) for any data crossing a trust boundary.
 
 > **Diagram:** `json-vs-pickle-loads` — Bytes from a stranger: json reads data, pickle can run code. json.loads → only dict, list, str, number, bool, None. pickle.loads → follows opcodes → an opcode can name any function → that function is called.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Data crosses a trust boundary?** Use `json`. Never unpickle bytes you did not create and protect.
+2. **Readers must never see a half-written file?** Write to a temporary file, then rename it over the target.
+3. **Reaching for `print()` in a service?** Use `logging.getLogger(__name__)` and leave the setup to the application.
+4. **Need queries over your data, not one big file?** Try `sqlite3` from the standard library.
 
 - **Strength — Lazy formatting in `logging`** Writing `logger.debug("User %s", user)` skips string formatting entirely when `DEBUG` is disabled, unlike `logger.debug(f"User {user}")`.
 - **Weakness — `logging.basicConfig()` in libraries** Libraries should never call `basicConfig()` or attach handlers to the root logger; they should only call `logging.getLogger(__name__)` and let the application configure output.
@@ -4923,7 +5161,7 @@ print(bool("false"))   # True: this is why bool(os.environ["DEBUG"]) is a bug
 
 > **Warning**
 >
-> Never commit secrets, and never print the whole settings object to a log. Keep a local `.env` file out of Git, and mark secret fields with `field(repr=False)` (§25).
+> Never commit secrets, and never print the whole settings object to a log. Keep a local `.env` file out of Git, and mark secret fields with `field(repr=False)` ([topic 25](#25-dataclasses-and-enums)).
 
 #### Calling a web API
 
@@ -5107,6 +5345,13 @@ asyncio.run(main())
 1. **Calling `fetch_item(1, 0.1)` without `await`** never runs the body and emits `RuntimeWarning: coroutine 'fetch_item' was never awaited`.
 2. **Calling `requests.get()` or `time.sleep()` inside `async def`** blocks the entire event loop! Use async clients (`httpx.AsyncClient`, `aiohttp`) or wrap unavoidable sync calls in `await asyncio.to_thread(...)`.
 3. **Limiting fan-out:** Wrap concurrent requests with `asyncio.Semaphore(10)` so you don't overwhelm downstream APIs or exhaust file descriptors.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Mostly waiting on many network calls?** `asyncio` fits. For heavy computing, see [topic 36](#36-concurrency-and-gil).
+2. **Async code is no faster?** Start the tasks together with `TaskGroup` or `gather` before you wait for them.
+3. **Everything freezes at once?** Find the blocking call, such as `time.sleep()`, and replace it or use `asyncio.to_thread`.
+4. **Calling many endpoints?** Limit how many run at once with a semaphore.
 
 - **Strength — Scales to 10,000+ concurrent connections with tiny memory** Coroutines use kilobytes instead of megabytes per OS thread, with no preemptive data races between `await` points.
 - **Weakness — "Function coloring" & no CPU speedup** Everything in the call chain must be `async`, and CPU-heavy loops still need `multiprocessing` or a C extension.
@@ -5309,6 +5554,13 @@ print(results, counter)   # [100, 100, 100, 100] 400
 
 > **Diagram:** `pick-concurrency-model` — Pick the tool by where the time goes. Waiting on I/O with async libraries → asyncio. Waiting with blocking libraries → ThreadPoolExecutor. Pure-Python computing → ProcessPoolExecutor.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **First ask: is the work waiting or computing?** Use threads for waiting and processes for computing in pure Python.
+2. **A pool job seems to fail silently?** Call `result()` on its future to see the error.
+3. **Taking two locks?** Take them in the same order everywhere to avoid deadlock.
+4. **Using multiprocessing?** Start the workers under `if __name__ == "__main__":`.
+
 - **Strength — `concurrent.futures` unifies threads and processes** Switching from threads to processes is often a one-line class swap.
 - **Weakness — Race conditions and pickling overhead** Even with the GIL, compound operations like `counter += 1` are **not atomic** (read → add → write can interleave across threads) — always guard shared mutable state with a `threading.Lock` or communicate via `queue.Queue`.
 
@@ -5480,6 +5732,13 @@ When `a.py` imports `b.py` and `b.py` imports `a.py`, Python raises `ImportError
 > **Diagram:** `circular-import-leaf` — Two modules importing each other fail, a leaf module breaks the loop. orders.py imports billing → billing.py asks orders for Order before it is defined → ImportError. Fixed: orders and billing both import Order from models.py, which imports neither.
 
 > **Interactive animation:** `circular-import` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Starting a project that others will install?** Describe it in `pyproject.toml` and use a `src/` layout.
+2. **Tired of reinstalling after each edit?** Run `pip install -e .` once.
+3. **`cannot import name` from a partly loaded module?** Break the circle by moving shared types into a third module.
+4. **Writing version ranges for a library?** Set the lowest version you need, and add upper limits only with a reason.
 
 - **Strength — `src/` layout + editable install prevents accidental local-import bugs** Putting package code in `src/mypkg/` ensures tests always test the *installed* package rather than accidentally importing from the working directory.
 - **Weakness — Unpinned dependencies break builds silently** Always commit a lockfile (`uv.lock`, `poetry.lock`, or `pip-compile` output) for applications (leave library ranges looser in `pyproject.toml`).
@@ -5661,6 +5920,13 @@ def test_invalid_raises():
 
 > **Diagram:** `patch-where-looked-up` — app.py did "from requests import get", so patch app.get. patch("requests.get") → app.get still points to the real function → network call. patch("app.get") → app.py calls the Mock.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Fixing a bug?** Write a `pytest` test that fails first, then change the code.
+2. **Code depends on the clock or the network?** Pass it in, or mock it where it is looked up.
+3. **Same test with different inputs?** Use `@pytest.mark.parametrize` and include empty and negative cases.
+4. **Unsure what a value is?** Stop there with `breakpoint()`. For slow code, start with `cProfile`.
+
 - **Strength — Parametrized tests catch edge cases without copy-paste** Testing `0`, negative numbers, empty lists, and Unicode takes 4 tuple rows instead of 4 test functions.
 - **Weakness — Over-mocking couples tests to implementation details** Prefer dependency injection and thin fakes over mocking 6 private methods.
 
@@ -5815,6 +6081,13 @@ print(timeout)   # 30
 3. **`collections.deque`:** `append`/`appendleft`/`pop`/`popleft` `O(1)` · middle index `d[i]` `O(n)`.
 4. **`heapq`:** `heappush`/`heappop` `O(log n)` · `heapify` `O(n)` · peek min `h[0]` `O(1)`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Code is slow?** Profile it first, then fix the worst algorithm before any small tuning.
+2. **`x in some_list` inside a loop?** Build a set once and test against it, as in [topic 8](#8-dicts-and-sets).
+3. **Writing a counter, index or accumulator by hand?** Check for a built-in such as `enumerate()`, `sum()` or `any()`.
+4. **Two ways to write it?** Choose the one a reader understands at first sight.
+
 - **Strength — Timsort & C-level built-ins** Built-ins (`sum`, `min`, `max`, `sorted`, `any`, `all`, `"".join`) execute their loops in C and are dramatically faster than equivalent Python `for` loops.
 - **Weakness — Premature micro-optimization** Replacing readable Python with obscure bit tricks saves nanoseconds while hiding bugs; always run `cProfile` first and fix the `O(n²)` algorithm or N+1 query before micro-tuning.
 
@@ -5837,12 +6110,12 @@ print(timeout)   # 30
 
 #### Common myths
 
-1. **"Python passes by reference."** It passes the object itself. The function can change the object, but it cannot rebind your variable (§2).
-2. **"The GIL means threads are useless."** Threads help whenever the program waits for the network or the disk (§36).
-3. **"`is` is a faster `==`."** They answer different questions (§3).
-4. **"Type hints make Python faster or safer at run time."** Python ignores them while running (§30).
-5. **"Tuples are just constant lists."** They also work as records and as dictionary keys (§7).
-6. **"`del x` frees the memory."** It removes one name. The object goes away when nothing points to it (§17).
+1. **"Python passes by reference."** It passes the object itself. The function can change the object, but it cannot rebind your variable ([topic 2](#2-variables-and-types)).
+2. **"The GIL means threads are useless."** Threads help whenever the program waits for the network or the disk ([topic 36](#36-concurrency-and-gil)).
+3. **"`is` is a faster `==`."** They answer different questions ([topic 3](#3-operators)).
+4. **"Type hints make Python faster or safer at run time."** Python ignores them while running ([topic 30](#30-type-hints)).
+5. **"Tuples are just constant lists."** They also work as records and as dictionary keys ([topic 7](#7-lists-and-tuples)).
+6. **"`del x` frees the memory."** It removes one name. The object goes away when nothing points to it ([topic 17](#17-object-model-and-memory)).
 
 #### Small standard-library modules that save you code
 
@@ -5995,12 +6268,12 @@ Name the Python feature that replaces each of these patterns: manual index, manu
 
 1. **`TypeError: 'NoneType' object is not subscriptable`** — a function returned `None`. Often you forgot `return`, or kept the result of `list.sort()`.
 2. **`TypeError: 'list' object is not callable`** — you named a variable `list`, or wrote `items(0)` instead of `items[0]`.
-3. **`UnboundLocalError`** — you assign to the name somewhere in this function, so Python treats it as local (§18).
-4. **`AttributeError: partially initialized module ...`** — a circular import, or your file has the same name as a library (§13).
-5. **`RuntimeError: dictionary changed size during iteration`** — loop over `list(d)` instead (§6).
-6. **`RuntimeWarning: coroutine ... was never awaited`** — you called an async function without `await` (§35).
-7. **`UnicodeDecodeError`** — the bytes are not in the encoding you asked for (§21).
-8. **`RecursionError`** — the base case is missing or is never reached (§10).
+3. **`UnboundLocalError`** — you assign to the name somewhere in this function, so Python treats it as local ([topic 18](#18-scope-and-closures)).
+4. **`AttributeError: partially initialized module ...`** — a circular import, or your file has the same name as a library ([topic 13](#13-modules-and-imports)).
+5. **`RuntimeError: dictionary changed size during iteration`** — loop over `list(d)` instead ([topic 6](#6-loops)).
+6. **`RuntimeWarning: coroutine ... was never awaited`** — you called an async function without `await` ([topic 35](#35-asyncio)).
+7. **`UnicodeDecodeError`** — the bytes are not in the encoding you asked for ([topic 21](#21-strings-and-encoding)).
+8. **`RecursionError`** — the base case is missing or is never reached ([topic 10](#10-functions)).
 
 #### When you are stuck: a debugging checklist
 
@@ -6010,6 +6283,13 @@ Name the Python feature that replaces each of these patterns: manual index, manu
 4. Put `breakpoint()` just before the failing line and look around.
 5. Check that the file you edit is the file that runs: `print(__file__)`.
 6. Write a test that fails because of the bug, then fix it.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Facing a new task?** Write down the input, the output and the size, then look for the matching signal in the list.
+2. **Which operation repeats most?** Pick the structure for it: set for membership, `deque` for a queue, `Counter` for counts.
+3. **Choosing a concurrency tool?** Decide first whether the program waits or computes.
+4. **Stuck on an error?** Read the last traceback line, then shrink the input until you can reproduce it in a few lines.
 
 ### Questions
 
@@ -6049,7 +6329,7 @@ print(top_errors(log))   # [('E42', 3, ['09', '11', '12']), ('E7', 2, ['10', '11
 
 #### 1. Sliding Window With Deques **O(1) average per call**
 
-**Recognise it:** "in any N seconds" is a sliding window, and old entries leave from the front, so use a `deque` per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait (§38). Each timestamp is added once and removed once, so the average cost per call is `O(1)`.
+**Recognise it:** "in any N seconds" is a sliding window, and old entries leave from the front, so use a `deque` per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait ([topic 38](#38-testing-and-debugging)). Each timestamp is added once and removed once, so the average cost per call is `O(1)`.
 
 ```python
 from collections import defaultdict, deque
@@ -6080,7 +6360,7 @@ Flatten nested settings: `{"db": {"host": "x", "port": 1}}` becomes `{"db.host":
 
 #### 1. Recursive Generator **Handles any depth**
 
-**Recognise it:** the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with `yield from` is the cleanest form, because no helper list has to be passed around (§26). Say what you do with an empty dictionary: here it simply disappears.
+**Recognise it:** the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with `yield from` is the cleanest form, because no helper list has to be passed around ([topic 26](#26-iterators-and-generators)). Say what you do with an empty dictionary: here it simply disappears.
 
 ```python
 def flatten(data, prefix=""):
@@ -6102,7 +6382,7 @@ Retry a function up to 4 times, waiting 1, 2 and 4 seconds between attempts, and
 
 #### 1. Backoff Retry Decorator **Original error re-raised**
 
-**Recognise it:** extra behaviour around a call points to a decorator (§27). Three details matter. Name the exceptions that may be retried, because repeating a `ValueError` only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.
+**Recognise it:** extra behaviour around a call points to a decorator ([topic 27](#27-decorators)). Three details matter. Name the exceptions that may be retried, because repeating a `ValueError` only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.
 
 ```python
 import functools
@@ -6163,7 +6443,7 @@ Which tool do you pick: resize 5,000 images, call 5,000 URLs, or keep a chat ope
 2. **Calling 5,000 URLs** is waiting. Use `asyncio` with an async client and a `Semaphore`. A `ThreadPoolExecutor` with 50 threads is simpler, and fine if you only have a blocking library.
 3. **5,000 open chats** are long waits that all exist at the same time. Use `asyncio`. One thread per user would work, but each thread costs memory.
 
-The question to ask is always the same: *is the program calculating or waiting, and how many waits happen at once?* (§35, §36)
+The question to ask is always the same: *is the program calculating or waiting, and how many waits happen at once?* ([topic 35](#35-asyncio), [topic 36](#36-concurrency-and-gil))
 
 <a id="42-where-to-go-next"></a>
 

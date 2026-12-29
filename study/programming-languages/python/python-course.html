@@ -187,6 +187,13 @@ print(greet(&quot;Python&quot;))   # Hello, Python!
 print(greet.__doc__)     # Return a friendly greeting.
 </code></pre>
 
+<h4 id="1-hello-python-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-hello-python-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Want to try an idea right now?</strong> Run <code>python3</code> to open the REPL, then explore objects with <code>dir(obj)</code> and <code>help(obj)</code>.</li>
+<li><strong>An error shows up only halfway through a run?</strong> Python finds type errors when the line runs, so run every branch you care about.</li>
+<li><strong>Calling a function before its <code>def</code> line has run?</strong> It fails, because <code>def</code> is an executable statement and nothing is hoisted.</li>
+<li><strong>Someone says Python is only interpreted?</strong> Explain both steps: CPython compiles to bytecode, then its virtual machine runs that bytecode.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Instant feedback loop</b> Edit a file and run it immediately, or explore objects live in the REPL (<code>python3</code>) with <code>dir(obj)</code> and <code>help(obj)</code>.</li>
     <li class="is-bad"><b>Weakness — Runtime error discovery</b> Typos in variable names or type mismatches on rarely-taken branches are not caught until that branch executes (mitigated later with type hints and tests).</li>
@@ -196,7 +203,7 @@ print(greet.__doc__)     # Return a friendly greeting.
 
 <h4 id="1-hello-python-which-python-version-should-you-use" class="theory-subheading">Which Python version should you use?<a class="headerlink" href="#1-hello-python-which-python-version-should-you-use" title="Permanent link">#</a></h4>
 
-<p>Python ships one feature release every October, and each one gets about five years of fixes. Use the newest version your libraries support, and declare it in <code>pyproject.toml</code> (§37). These are the versions whose features this course uses:</p>
+<p>Python ships one feature release every October, and each one gets about five years of fixes. Use the newest version your libraries support, and declare it in <code>pyproject.toml</code> (<a href="#37-packaging-and-tooling">topic 37</a>). These are the versions whose features this course uses:</p>
 
 <ol class="theory-ordered-list">
     <li><strong>3.10:</strong> <code>match</code> / <code>case</code>, <code>int | None</code> type syntax, <code>zip(strict=True)</code>.</li>
@@ -316,6 +323,13 @@ print(str(42) + &quot;px&quot;)                          # 42px
 &quot;5&quot; + 3   # TypeError: can only concatenate str (not &quot;int&quot;) to str
 </code></pre>
 
+<h4 id="2-variables-and-types-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-variables-and-types-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A list changed "by itself"?</strong> Two names probably point at one object. <code>b = a</code> never copies. For copies, see <a href="#17-object-model-and-memory">topic 17</a>.</li>
+<li><strong>Predicting what a function does to its argument?</strong> Ask whether it mutates the object or rebinds the name. Only mutation is visible to the caller.</li>
+<li><strong>Testing for <code>None</code>?</strong> Use <code>is None</code> or <code>is not None</code>, never <code>== None</code>.</li>
+<li><strong>Working with money or comparing floats?</strong> Use <code>decimal.Decimal</code> built from strings, or compare with <code>math.isclose()</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Zero-ceremony flexibility</b> Arbitrary-precision integers never overflow, and dynamic binding makes prototyping and data manipulation effortless.</li>
     <li class="is-bad"><b>Weakness — Aliasing surprises on mutables</b> Assigning <code>b = a</code> on a <code>list</code> or <code>dict</code> shares the underlying object; mutating <code>b</code> mutates <code>a</code> too.</li>
@@ -479,6 +493,13 @@ if (n := len(data)) &gt; 3:
     print(f&quot;Batch of {n} items&quot;)       # Batch of 4 items
 </code></pre>
 
+<h4 id="3-operators-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-operators-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Comparing values?</strong> Use <code>==</code>. Keep <code>is</code> for <code>None</code> and for checking that two names point to the same object.</li>
+<li><strong>Checking a range?</strong> Chain the comparison, as in <code>0 &lt;= score &lt;= 100</code>, so <code>score</code> is evaluated once.</li>
+<li><strong>Using <code>and</code> or <code>or</code> to pick a value?</strong> They return one of the operands, not always <code>True</code> or <code>False</code>.</li>
+<li><strong>Negative numbers with <code>//</code> or <code>%</code>?</strong> Floor division rounds toward negative infinity, so check the signs before you trust the result.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Expressive and readable</b> Chained comparisons, membership tests (<code>&quot;a&quot; in text</code>), and truthiness (<code>if items:</code>) eliminate boilerplate.</li>
     <li class="is-bad"><b>Weakness — <code>is</code> vs <code>==</code> confusion</b> CPython caches small integers (<code>-5..256</code>, and up to <code>1024</code> since 3.15), so <code>a = 100; b = 100; a is b</code> happens to be <code>True</code>, tricking beginners into using <code>is</code> for numbers or strings.</li>
@@ -625,6 +646,13 @@ print(f&quot;Total: ${price * qty:,.2f}&quot;)   # Total: $58.50
 print(f&quot;{qty=}, {price=}&quot;)             # qty=3, price=19.5
 </code></pre>
 
+<h4 id="4-strings-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-strings-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A string method seems to do nothing?</strong> Strings are immutable, so keep the result: <code>text = text.strip()</code>.</li>
+<li><strong>Building text in a loop?</strong> Collect the parts in a list, then call <code>"".join(parts)</code> once.</li>
+<li><strong>Splitting on spaces?</strong> Choose <code>split()</code> for runs of whitespace and <code>split(" ")</code> only when empty pieces mean something.</li>
+<li><strong>Showing a number or debugging a value?</strong> Use an f-string with a format spec, such as <code>f"{val:.2f}"</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Rich built-in methods &amp; f-strings</b> Common text cleaning (<code>strip</code>, <code>split</code>, <code>join</code>, <code>startswith</code>, <code>removeprefix</code>) and formatting need zero imports.</li>
     <li class="is-bad"><b>Weakness — Repeated <code>+=</code> in loops</b> Because strings are immutable, concatenating inside a loop copies the growing string repeatedly; collect parts in a list and call <code>&quot;&quot;.join(parts)</code> instead.</li>
@@ -796,6 +824,13 @@ def handle_cmd(cmd):
 print(handle_cmd(&quot;halt&quot;))   # Engine off
 </code></pre>
 
+<h4 id="5-control-flow-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-control-flow-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Nested <code>if</code> blocks keep growing?</strong> Check the bad cases first and return early.</li>
+<li><strong>One value mapped to one result in a long chain?</strong> A dictionary lookup is shorter, and a new case is one line. See <a href="#8-dicts-and-sets">topic 8</a>.</li>
+<li><strong>Conditions overlap?</strong> Test the most specific one first, because only the first true branch runs.</li>
+<li><strong>Is <code>0</code> a valid value?</strong> Then write <code>if count is not None:</code>, since <code>if count:</code> treats <code>0</code> as false.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Flat, readable guards</b> Using early <code>return</code> on invalid inputs avoids deeply nested <code>if</code> pyramids.</li>
     <li class="is-bad"><b>Weakness — <code>match</code> is not a C <code>switch</code></b> A bare variable name in <code>case x:</code> acts as a wildcard capture that binds <code>x</code> and matches <em>anything</em> — use dotted constants (<code>Status.OK</code>) or literals to match values.</li>
@@ -944,6 +979,13 @@ else:
 # All even
 </code></pre>
 
+<h4 id="6-loops-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-loops-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need each item?</strong> Loop over the collection directly. Add <code>enumerate()</code> for positions and <code>zip()</code> for two sequences.</li>
+<li><strong>Do you not know the number of rounds in advance?</strong> Use <code>while</code>, and check that something inside changes the condition.</li>
+<li><strong>Removing items while you loop?</strong> Build a new list or loop over a copy, such as <code>items[:]</code>. Or write a <a href="#9-comprehensions">topic 9</a> comprehension.</li>
+<li><strong>Two inputs must have the same length?</strong> Pass <code>strict=True</code> to <code>zip()</code>, or the extra items are silently dropped.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — No off-by-one index bugs</b> Iterating items directly with <code>enumerate()</code> and <code>zip()</code> is cleaner and faster than <code>for i in range(len(seq))</code>.</li>
     <li class="is-bad"><b>Weakness — <code>zip()</code> silently truncates</b> If two iterables have different lengths, <code>zip()</code> stops at the shorter one unless you pass <code>strict=True</code> (Python 3.10+).</li>
@@ -1104,6 +1146,13 @@ not_a_tuple = (42)
 print(type(single).__name__, type(not_a_tuple).__name__)   # tuple int
 </code></pre>
 
+<h4 id="7-lists-and-tuples-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-lists-and-tuples-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data that grows or changes?</strong> Use a list. A fixed record such as <code>(host, port)</code> fits a tuple.</li>
+<li><strong>Taking items from the front again and again?</strong> <code>list.pop(0)</code> shifts the whole list, so use a <code>deque</code> from <a href="#31-collections-and-itertools">topic 31</a>.</li>
+<li><strong>Need a 2D grid?</strong> Write <code>[[0] * 3 for _ in range(3)]</code>, never <code>[[0] * 3] * 3</code>.</li>
+<li><strong>Before you write your own ordering loop:</strong> pass a <code>key</code> function to <code>sorted()</code> or <code>sort()</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Fast indexing and rich slicing</b> Both lists and tuples support <code>O(1)</code> indexing, negative indices, and concise slicing.</li>
     <li class="is-bad"><b>Weakness — <code>list.pop(0)</code> and <code>x in list</code> are <code>O(n)</code></b> Searching a list scans element by element, and inserting/deleting at the front shifts the entire array.</li>
@@ -1258,6 +1307,13 @@ print(sorted(a - b))   # [1, 2]
 print(sorted(a ^ b))   # [1, 2, 4, 5]
 </code></pre>
 
+<h4 id="8-dicts-and-sets-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-dicts-and-sets-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Asking "have I seen this?" inside a loop?</strong> Use a set or dict, so each check no longer scans a list.</li>
+<li><strong>Grouping or looking up by something?</strong> Decide the key first. It must be hashable, so use a tuple or string, not a list.</li>
+<li><strong>A key may be missing?</strong> Use <code>d.get(key, default)</code> instead of <code>d[key]</code>.</li>
+<li><strong>Comparing two groups of items?</strong> Use set operators: <code>|</code>, <code>&amp;</code>, <code>-</code> and <code>^</code>. Write <code>set()</code> for an empty set.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Constant-time lookup and membership</b> Switching <code>if x in big_list:</code> to <code>if x in big_set:</code> turns <code>O(n)</code> scans into <code>O(1)</code> hash lookups.</li>
     <li class="is-bad"><b>Weakness — Higher memory overhead &amp; hashable-only keys</b> Hash tables keep spare empty slots to avoid collisions, and mutable objects (<code>list</code>, <code>dict</code>, <code>set</code>) cannot be keys.</li>
@@ -1425,6 +1481,13 @@ print(flat)                                      # [1, 2, 3, 4]
 
 <div class="cs-diagram" data-cs-diagram="comprehension-if-position"></div>
 
+<h4 id="9-comprehensions-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-comprehensions-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A loop that only filters or transforms into a new collection?</strong> Write it as a comprehension.</li>
+<li><strong>Where does the <code>if</code> go?</strong> After <code>for</code> it filters items out. Before <code>for</code>, with <code>else</code>, it picks a value for every item.</li>
+<li><strong>Only printing or saving each item?</strong> Use a plain <code>for</code> loop, so you do not build a list of <code>None</code>.</li>
+<li><strong>More than two clauses or hard to read aloud?</strong> Go back to a normal loop, as in <a href="#6-loops">topic 6</a>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Concise and faster than <code>.append()</code> loops</b> Expresses <em>what</em> collection you want rather than manual accumulator plumbing.</li>
     <li class="is-bad"><b>Weakness — Unreadable when over-nested</b> Three nested loops or complex side effects inside a comprehension hurt clarity; use a normal <code>for</code> loop when logic grows beyond two clauses.</li>
@@ -1550,6 +1613,13 @@ print([u[&quot;name&quot;] for u in by_age])          # [&#x27;Ana&#x27;, &#x27;
 
 <div class="cs-diagram" data-cs-diagram="call-binds-arguments"></div>
 
+<h4 id="10-functions-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-functions-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Copying the same lines, or a name needs an "and"?</strong> Make one function per job.</li>
+<li><strong>Default is a list or dict?</strong> Use <code>None</code> as the default and create the object inside the function. More on defaults in <a href="#19-advanced-functions">topic 19</a>.</li>
+<li><strong>A call gives <code>None</code>?</strong> Check for a missing <code>return</code>. Return the value and let the caller print it.</li>
+<li><strong>Arguments that are easy to mix up?</strong> Pass them by keyword, as in <code>connect(timeout=5, retries=3)</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Keyword arguments make call sites self-documenting</b> Passing <code>connect(timeout=5, retries=3)</code> prevents positional argument mix-ups.</li>
     <li class="is-bad"><b>Weakness — Mutable default argument trap</b> Writing <code>def add(item, bucket=[]):</code> shares the same <code>bucket</code> list across every call that omits it.</li>
@@ -1733,6 +1803,13 @@ print(acct.currency)   # USD
 
 <div class="cs-diagram" data-cs-diagram="attribute-lookup-path"></div>
 
+<h4 id="11-classes-basics-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-classes-basics-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data and the actions on it belong together?</strong> Write a class. With no state to keep, a function and plain data are enough.</li>
+<li><strong>Each object needs its own list?</strong> Create it in <code>__init__</code> as <code>self.tags = []</code>, not on the class body.</li>
+<li><strong>Debug output is hard to read?</strong> Implement <code>__repr__</code> first.</li>
+<li><strong>Writing <code>__init__</code> only to store fields?</strong> Look at <code>@dataclass</code> in <a href="#25-dataclasses-and-enums">topic 25</a>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Explicit and inspectable</b> Explicit <code>self</code> removes ambiguity between local variables and attributes, and <code>__repr__</code> makes debugging effortless.</li>
     <li class="is-bad"><b>Weakness — Shared mutable class attributes</b> Putting <code>items = []</code> directly on the class body shares one list across <em>every</em> instance unless initialized inside <code>__init__</code>.</li>
@@ -1824,7 +1901,7 @@ print(s.pop(), s.peek(), len(s))   # b a 1
 <b>Q3</b>
 <p class="worked-q">When should you not write a class?</p>
 <h4 id="11-classes-basics-q3-prefer-functions-and-data" class="theory-subheading">1. Prefer Functions and Data <span class="sol-complexity">No state, no class</span><a class="headerlink" href="#11-classes-basics-q3-prefer-functions-and-data" title="Permanent link">#</a></h4>
-<p>If there is no state to keep between calls, a function is simpler. If there is only data and no behaviour, use a <code>dict</code>, a tuple or a dataclass (§25). A class with just <code>__init__</code> and one method is usually a function in disguise.</p>
+<p>If there is no state to keep between calls, a function is simpler. If there is only data and no behaviour, use a <code>dict</code>, a tuple or a dataclass (<a href="#25-dataclasses-and-enums">topic 25</a>). A class with just <code>__init__</code> and one method is usually a function in disguise.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 class Greeter:                       # more ceremony than needed
@@ -1912,6 +1989,13 @@ except InsufficientFundsError as err:
 
 <div class="cs-diagram" data-cs-diagram="try-except-else-finally"></div>
 
+<h4 id="12-error-handling-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-error-handling-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A program crashed?</strong> Read the traceback from the bottom up: the error first, then the path that led there.</li>
+<li><strong>Can you fix or explain this failure here?</strong> Catch that exact exception. If not, let it travel up.</li>
+<li><strong>Never write bare <code>except: pass</code>.</strong> It hides bugs and also swallows Ctrl+C.</li>
+<li><strong>Cleanup that must always run?</strong> Put it in <code>finally</code> or use <code>with</code>, and do not <code>return</code> from <code>finally</code>. See <a href="#28-context-managers">topic 28</a>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Clean separation of happy path and error path</b> Exceptions bubble across call layers without cluttering every return value with error codes.</li>
     <li class="is-bad"><b>Weakness — Bare <code>except:</code> hides bugs</b> Catching <code>except:</code> (or <code>except BaseException:</code>) swallows <code>KeyboardInterrupt</code> (Ctrl+C) and <code>SystemExit</code>, making scripts unkillable.</li>
@@ -1953,7 +2037,7 @@ except ConfigError as err:
 <h4 id="12-error-handling-several-errors-at-once-notes-groups-and-except" class="theory-subheading">Several errors at once: notes, groups and <code>except*</code><a class="headerlink" href="#12-error-handling-several-errors-at-once-notes-groups-and-except" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
     <li><strong><code>err.add_note("...")</code></strong> (3.11+) attaches extra information to an exception that is already on its way. It appears under the traceback. Use it to say <em>which</em> item failed.</li>
-    <li><strong><code>ExceptionGroup</code></strong> (3.11+) carries several exceptions together. You'll meet it when several tasks fail at the same time, for example in an <code>asyncio.TaskGroup</code> (§35).</li>
+    <li><strong><code>ExceptionGroup</code></strong> (3.11+) carries several exceptions together. You'll meet it when several tasks fail at the same time, for example in an <code>asyncio.TaskGroup</code> (<a href="#35-asyncio">topic 35</a>).</li>
     <li><strong><code>except*</code></strong> handles the matching part of a group and lets the rest continue. More than one <code>except*</code> block can run for the same group.</li>
 </ol>
 <pre><code data-lang="python">
@@ -2103,6 +2187,13 @@ if __name__ == &quot;__main__&quot;:
     print(run_cli())                           # CLI running
 </code></pre>
 
+<h4 id="13-modules-and-imports-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-modules-and-imports-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A file should run as a script and also be imported?</strong> Put the run code under <code>if __name__ == "__main__":</code>.</li>
+<li><strong>An import gives strange missing attributes?</strong> Check that your own file is not named like a standard library module, such as <code>random.py</code>.</li>
+<li><strong>Edited a module but see the old behaviour?</strong> It is cached in <code>sys.modules</code>, so start a new Python process.</li>
+<li><strong>Tempted by a star import?</strong> Import the names you need, so readers can see where each one comes from.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Batteries-included standard library</b> <code>pathlib</code>, <code>json</code>, <code>math</code>, <code>random</code>, <code>datetime</code>, <code>collections</code>, and <code>itertools</code> cover huge ground with zero third-party installs.</li>
     <li class="is-bad"><b>Weakness — Shadowing standard library names</b> Naming your own file <code>random.py</code> or <code>json.py</code> puts your file ahead of the standard library on <code>sys.path</code>, breaking <code>import random</code>.</li>
@@ -2237,6 +2328,13 @@ with tempfile.TemporaryDirectory() as tmp:
     print(loaded[&quot;app&quot;], loaded[&quot;retries&quot;])   # techtoday 3
 </code></pre>
 
+<h4 id="14-file-io-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-file-io-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Opening any file?</strong> Use <code>with</code> and pass <code>encoding="utf-8"</code> for text.</li>
+<li><strong>File may be large?</strong> Loop with <code>for line in f:</code> instead of reading it all at once. <a href="#26-iterators-and-generators">topic 26</a> shows the same lazy idea.</li>
+<li><strong>Before you use mode <code>"w"</code>:</strong> it empties an existing file. Use <code>"a"</code> to add, or <code>"x"</code> to fail if the file exists.</li>
+<li><strong>Second read comes back empty?</strong> The position is at the end. Move back with <code>f.seek(0)</code> or open the file again.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Line-by-line streaming</b> Iterating <code>for line in f:</code> reads one line at a time, letting you process a 10 GB log file in a few megabytes of RAM.</li>
     <li class="is-bad"><b>Weakness — Platform default encodings</b> Up to Python 3.14, omitting <code>encoding=&quot;utf-8&quot;</code> uses the OS locale (often CP1252 on Windows), causing <code>UnicodeDecodeError</code> or garbled non-ASCII text. Python 3.15 makes UTF-8 the default everywhere, but passing it explicitly is still the safe habit.</li>
@@ -2396,6 +2494,13 @@ pip freeze &gt; requirements.txt
 pip install -r requirements.txt
 </code></pre>
 
+<h4 id="15-virtual-environments-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#15-virtual-environments-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Starting a project that needs packages?</strong> Create <code>.venv</code> first, then install into it.</li>
+<li><strong>An installed package cannot be imported?</strong> Check that <code>pip</code> and <code>python3</code> are the same Python. Run <code>python3 -m pip install</code>.</li>
+<li><strong>Sharing the project?</strong> Commit <code>requirements.txt</code> or <code>pyproject.toml</code>, and add <code>.venv/</code> to <code>.gitignore</code>. See <a href="#37-packaging-and-tooling">topic 37</a>.</li>
+<li><strong>See <code>externally-managed-environment</code>?</strong> Do not force the install. Work inside a virtual environment.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Reproducible, conflict-free builds</b> Every teammate and CI runner installs the exact same dependency versions.</li>
     <li class="is-bad"><b>Weakness — Forgetting to activate</b> Running <code>pip install</code> without activating installs into the global Python — use <code>.venv/bin/python -m pip install ...</code> if you want to be 100% certain.</li>
@@ -2494,12 +2599,12 @@ python3 -m pip install requests                  # now they match
 <p>If you have mastered Topics 1–15, you already have the everyday toolkit used in 80% of production Python code. Here is the one-screen summary of the Basic mental models:</p>
 
 <ol class="theory-ordered-list">
-    <li><strong>Execution &amp; Names (§1–§2):</strong> CPython compiles <code>.py</code> → bytecode → VM. Variables are sticky labels pointing to heap objects; types live on objects; <code>list</code>/<code>dict</code>/<code>set</code> are mutable while <code>int</code>/<code>float</code>/<code>str</code>/<code>bool</code>/<code>tuple</code>/<code>None</code> are immutable.</li>
-    <li><strong>Operators &amp; Text (§3–§4):</strong> <code>/</code> is float division, <code>//</code> is floor division, <code>==</code> compares value while <code>is</code> compares identity (<code>is None</code>), <code>and</code>/<code>or</code> short-circuit to the deciding operand, and f-strings (<code>f&quot;{x:.2f}&quot;</code>) handle formatting.</li>
-    <li><strong>Flow &amp; Loops (§5–§6):</strong> Use guard clauses to keep code flat, <code>enumerate()</code> for indices, <code>zip()</code> for parallel iteration, and never mutate a collection while iterating over it.</li>
-    <li><strong>Collections &amp; Comprehensions (§7–§9):</strong> <code>list</code> for ordered mutable sequences (<code>O(1)</code> index/append), <code>tuple</code> for immutable records, <code>dict</code>/<code>set</code> for <code>O(1)</code> hash lookup, and comprehensions for concise filter/transform pipelines.</li>
-    <li><strong>Functions, Classes &amp; Errors (§10–§12):</strong> Avoid mutable default arguments (<code>items=None</code>), initialize per-instance state in <code>__init__</code>, implement <code>__repr__</code>, and catch specific exceptions (EAFP) with <code>try</code>/<code>except</code>/<code>else</code>/<code>finally</code>.</li>
-    <li><strong>Modules, Files &amp; Venvs (§13–§15):</strong> Guard script entry points with <code>if __name__ == &quot;__main__&quot;:</code>, open files with <code>with open(..., encoding=&quot;utf-8&quot;)</code> and <code>pathlib.Path</code>, and isolate every project inside <code>.venv</code>.</li>
+    <li><strong>Execution &amp; Names (topics <a href="#1-hello-python">1</a>–<a href="#2-variables-and-types">2</a>):</strong> CPython compiles <code>.py</code> → bytecode → VM. Variables are sticky labels pointing to heap objects; types live on objects; <code>list</code>/<code>dict</code>/<code>set</code> are mutable while <code>int</code>/<code>float</code>/<code>str</code>/<code>bool</code>/<code>tuple</code>/<code>None</code> are immutable.</li>
+    <li><strong>Operators &amp; Text (topics <a href="#3-operators">3</a>–<a href="#4-strings">4</a>):</strong> <code>/</code> is float division, <code>//</code> is floor division, <code>==</code> compares value while <code>is</code> compares identity (<code>is None</code>), <code>and</code>/<code>or</code> short-circuit to the deciding operand, and f-strings (<code>f&quot;{x:.2f}&quot;</code>) handle formatting.</li>
+    <li><strong>Flow &amp; Loops (topics <a href="#5-control-flow">5</a>–<a href="#6-loops">6</a>):</strong> Use guard clauses to keep code flat, <code>enumerate()</code> for indices, <code>zip()</code> for parallel iteration, and never mutate a collection while iterating over it.</li>
+    <li><strong>Collections &amp; Comprehensions (topics <a href="#7-lists-and-tuples">7</a>–<a href="#9-comprehensions">9</a>):</strong> <code>list</code> for ordered mutable sequences (<code>O(1)</code> index/append), <code>tuple</code> for immutable records, <code>dict</code>/<code>set</code> for <code>O(1)</code> hash lookup, and comprehensions for concise filter/transform pipelines.</li>
+    <li><strong>Functions, Classes &amp; Errors (topics <a href="#10-functions">10</a>–<a href="#12-error-handling">12</a>):</strong> Avoid mutable default arguments (<code>items=None</code>), initialize per-instance state in <code>__init__</code>, implement <code>__repr__</code>, and catch specific exceptions (EAFP) with <code>try</code>/<code>except</code>/<code>else</code>/<code>finally</code>.</li>
+    <li><strong>Modules, Files &amp; Venvs (topics <a href="#13-modules-and-imports">13</a>–<a href="#15-virtual-environments">15</a>):</strong> Guard script entry points with <code>if __name__ == &quot;__main__&quot;:</code>, open files with <code>with open(..., encoding=&quot;utf-8&quot;)</code> and <code>pathlib.Path</code>, and isolate every project inside <code>.venv</code>.</li>
 </ol>
 
 <p><strong>You can now:</strong></p>
@@ -2514,13 +2619,20 @@ python3 -m pip install requests                  # now they match
 <h4 id="16-basic-recap-three-small-projects-to-try-before-advanced" class="theory-subheading">Three small projects to try before Advanced<a class="headerlink" href="#16-basic-recap-three-small-projects-to-try-before-advanced" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
-    <li><strong>Expense tracker:</strong> read a CSV file, total the amounts per category, and print an aligned table. Uses §4, §8 and §14.</li>
-    <li><strong>Log summary:</strong> stream a log file, count each level, and list the five most common errors. Uses §6, §8 and §12.</li>
-    <li><strong>To-do command:</strong> <code>todo add &quot;buy milk&quot;</code>, <code>todo list</code> and <code>todo done 2</code>, saved as JSON. Uses §10, §11 and §14.</li>
+    <li><strong>Expense tracker:</strong> read a CSV file, total the amounts per category, and print an aligned table. Uses <a href="#4-strings">topic 4</a>, <a href="#8-dicts-and-sets">topic 8</a> and <a href="#14-file-io">topic 14</a>.</li>
+    <li><strong>Log summary:</strong> stream a log file, count each level, and list the five most common errors. Uses <a href="#6-loops">topic 6</a>, <a href="#8-dicts-and-sets">topic 8</a> and <a href="#12-error-handling">topic 12</a>.</li>
+    <li><strong>To-do command:</strong> <code>todo add &quot;buy milk&quot;</code>, <code>todo list</code> and <code>todo done 2</code>, saved as JSON. Uses <a href="#10-functions">topic 10</a>, <a href="#11-classes-basics">topic 11</a> and <a href="#14-file-io">topic 14</a>.</li>
 </ol>
 
 <div class="callout callout-key"><p>Finish one of these without looking at a solution. If you get stuck, the place where you stop tells you which topic to read again.</p></div>
-                        </div>
+                        <h4 id="16-basic-recap-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#16-basic-recap-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Predicting output?</strong> Draw each name and the object it points to before you follow the code.</li>
+<li><strong>A value changed or is <code>None</code> when you did not expect it?</strong> Check for a shared inner list, or a method such as <code>.sort()</code> that returns <code>None</code>.</li>
+<li><strong>Reviewing a function?</strong> Look for a mutable default, a broad <code>except</code> and a file opened without <code>with</code>.</li>
+<li><strong>Stuck on a small project?</strong> Start with plain functions and data, and add a class from <a href="#11-classes-basics">topic 11</a> only when state needs a home.</li>
+</ol>
+</div>
                     </div>
                         <div class="part-section is-collapsed" id="16-basic-recap-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-16-basic-recap-questions">
@@ -2536,7 +2648,7 @@ python3 -m pip install requests                  # now they match
 <p class="worked-q">Predict the output when a sliced list's inner list is changed</p>
 <p>Predict the output, then explain it: a list is copied with <code>b = a[:]</code>, and then one inner list is changed.</p>
 <h4 id="16-basic-recap-q1-shallow-copy-sharing" class="theory-subheading">1. Shallow Copy Sharing <span class="sol-complexity">Inner list is shared</span><a class="headerlink" href="#16-basic-recap-q1-shallow-copy-sharing" title="Permanent link">#</a></h4>
-<p>The slice makes a new <strong>outer</strong> list, so appending to <code>b</code> doesn't touch <code>a</code>. But both outer lists point to the same <strong>inner</strong> list, so changing that shows up in both. This is a shallow copy (§2, §7). You'll meet the full story in §17.</p>
+<p>The slice makes a new <strong>outer</strong> list, so appending to <code>b</code> doesn't touch <code>a</code>. But both outer lists point to the same <strong>inner</strong> list, so changing that shows up in both. This is a shallow copy (<a href="#2-variables-and-types">topic 2</a>, <a href="#7-lists-and-tuples">topic 7</a>). You'll meet the full story in <a href="#17-object-model-and-memory">topic 17</a>.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 a = [1, [2, 3]]
@@ -2568,7 +2680,7 @@ print(result)    # None
 <b>Q3</b>
 <p class="worked-q">Predict the output: a dictionary is changed through <code>.get()</code>.</p>
 <h4 id="16-basic-recap-q3-store-the-default-first" class="theory-subheading">1. Store the Default First <span class="sol-complexity">First append is lost</span><a class="headerlink" href="#16-basic-recap-q3-store-the-default-first" title="Permanent link">#</a></h4>
-<p><code>d.get(key, [])</code> gives you a new empty list when the key is missing, but it does <strong>not</strong> store that list. So the first <code>append</code> is lost. <code>setdefault</code> stores the default and returns it. A <code>defaultdict(list)</code> does the same without the extra call (§31).</p>
+<p><code>d.get(key, [])</code> gives you a new empty list when the key is missing, but it does <strong>not</strong> store that list. So the first <code>append</code> is lost. <code>setdefault</code> stores the default and returns it. A <code>defaultdict(list)</code> does the same without the extra call (<a href="#31-collections-and-itertools">topic 31</a>).</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 groups = {}
@@ -2584,9 +2696,9 @@ print(groups)   # {'a': [1]}
 <p class="worked-q">Find the three bugs in this function that reads a price list.</p>
 <h4 id="16-basic-recap-q4-close-catch-fresh-default" class="theory-subheading">1. Close, Catch, Fresh Default <span class="sol-complexity">No silent failures</span><a class="headerlink" href="#16-basic-recap-q4-close-catch-fresh-default" title="Permanent link">#</a></h4>
 <ol>
-    <li>The file is never closed if a line is broken. Use <code>with</code> (§14).</li>
-    <li><code>except:</code> also hides typing mistakes and Ctrl+C. Catch <code>ValueError</code> only (§12).</li>
-    <li><code>prices={}</code> is created once and shared by every call (§10).</li>
+    <li>The file is never closed if a line is broken. Use <code>with</code> (<a href="#14-file-io">topic 14</a>).</li>
+    <li><code>except:</code> also hides typing mistakes and Ctrl+C. Catch <code>ValueError</code> only (<a href="#12-error-handling">topic 12</a>).</li>
+    <li><code>prices={}</code> is created once and shared by every call (<a href="#10-functions">topic 10</a>).</li>
 </ol>
 <p>The fixed version also strips each line and says which lines it skipped, so nothing disappears silently.</p>
 <div class="code-tabs">
@@ -2627,7 +2739,7 @@ with tempfile.TemporaryDirectory() as folder:
 <p class="worked-q">Write <code>password_problems</code> to list everything wrong with a password</p>
 <p>Write <code>password_problems(text)</code>: at least 8 characters, one digit and one capital letter. Return a list of everything that's wrong.</p>
 <h4 id="16-basic-recap-q5-rules-as-data" class="theory-subheading">1. Rules as Data <span class="sol-complexity">All problems at once</span><a class="headerlink" href="#16-basic-recap-q5-rules-as-data" title="Permanent link">#</a></h4>
-<p>Returning a <strong>list of problems</strong> is more useful than <code>True</code> or <code>False</code>: an empty list means "fine", and the user sees everything at once. Keep the rules as data, a list of pairs with a message and a test, so that a new rule is one new line. <code>any()</code> with a generator expression reads almost like the sentence it implements (§9).</p>
+<p>Returning a <strong>list of problems</strong> is more useful than <code>True</code> or <code>False</code>: an empty list means "fine", and the user sees everything at once. Keep the rules as data, a list of pairs with a message and a test, so that a new rule is one new line. <code>any()</code> with a generator expression reads almost like the sentence it implements (<a href="#9-comprehensions">topic 9</a>).</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 RULES = [
@@ -2690,11 +2802,11 @@ print(password_problems("Hello2026"))   # []
     <li><b>Memory trim</b> <code class="big-o o-great">__slots__ removes __dict__</code></li>
 </ul>
 
-<p>In §2 you saw that variables are sticky labels pointing to objects. Under the hood in CPython, <strong>every value is a heap-allocated C struct (<code>PyObject</code>)</strong> carrying a reference count (<code>ob_refcnt</code>), a pointer to its type (<code>ob_type</code>), and its payload. When <code>ob_refcnt</code> drops to zero, CPython frees the object <strong>immediately</strong>. (A few objects that live for the whole program, such as <code>None</code>, <code>True</code> and small integers, are <strong>immortal</strong> since Python 3.12: their count never changes.) Because reference counting alone cannot free <strong>reference cycles</strong> (<code>a.other = b; b.other = a</code>), CPython also runs a <strong>generational cyclic garbage collector</strong> (<code>gc</code>) that periodically scans container objects in generations 0, 1, and 2.</p>
+<p>In <a href="#2-variables-and-types">topic 2</a> you saw that variables are sticky labels pointing to objects. Under the hood in CPython, <strong>every value is a heap-allocated C struct (<code>PyObject</code>)</strong> carrying a reference count (<code>ob_refcnt</code>), a pointer to its type (<code>ob_type</code>), and its payload. When <code>ob_refcnt</code> drops to zero, CPython frees the object <strong>immediately</strong>. (A few objects that live for the whole program, such as <code>None</code>, <code>True</code> and small integers, are <strong>immortal</strong> since Python 3.12: their count never changes.) Because reference counting alone cannot free <strong>reference cycles</strong> (<code>a.other = b; b.other = a</code>), CPython also runs a <strong>generational cyclic garbage collector</strong> (<code>gc</code>) that periodically scans container objects in generations 0, 1, and 2.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
-    <div class="analogy-body"><b>Picture it — library books with checkout counters and a lost-and-found sweep</b><p>The sticky-label model from §2 was a simplification; really, every jar has a mechanical clicker (<code>ob_refcnt</code>) counting how many labels point to it. When the clicker hits <code>0</code>, the jar is recycled on the spot. Once in a while, a janitor (<code>gc</code>) walks the aisles looking for pairs of jars that only point to each other and nobody else.</p></div>
+    <div class="analogy-body"><b>Picture it — library books with checkout counters and a lost-and-found sweep</b><p>The sticky-label model from <a href="#2-variables-and-types">topic 2</a> was a simplification; really, every jar has a mechanical clicker (<code>ob_refcnt</code>) counting how many labels point to it. When the clicker hits <code>0</code>, the jar is recycled on the spot. Once in a while, a janitor (<code>gc</code>) walks the aisles looking for pairs of jars that only point to each other and nobody else.</p></div>
 </div>
 
 <div class="viz" data-viz="refcount-gc"></div>
@@ -2760,6 +2872,13 @@ s.z = 3   # AttributeError: &#x27;SlottedPoint&#x27; object has no attribute &#x
     <li><strong><code>__slots__</code>:</strong> <code>O(1)</code> fixed memory per instance, faster attribute access, but disallows dynamic attributes and requires care with multiple inheritance.</li>
 </ol>
 
+<h4 id="17-object-model-and-memory-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-object-model-and-memory-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Memory keeps growing?</strong> Compare memory snapshots over time, then find what still holds the objects.</li>
+<li><strong>Changing a nested structure without touching the original?</strong> Use <code>copy.deepcopy()</code>. A shallow copy shares the inner objects.</li>
+<li><strong>Must a file or connection close at a known time?</strong> Use a context manager from <a href="#28-context-managers">topic 28</a>, not <code>__del__</code>.</li>
+<li><strong>Millions of small objects with fixed attributes?</strong> Consider <code>__slots__</code> to drop the per-object <code>__dict__</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Deterministic cleanup via refcounting</b> Files and sockets without cycles are often freed immediately when their last reference leaves scope (though always use <code>with</code>, never rely on <code>__del__</code>).</li>
     <li class="is-bad"><b>Weakness — Reference cycles &amp; <code>__del__</code> overhead</b> Circular references wait for the generational GC, and <code>copy.deepcopy()</code> is expensive on large graphs.</li>
@@ -2953,6 +3072,13 @@ print([fn() for fn in fixed_fns])   # [0, 1, 2]
     <li><strong><code>global x</code>:</strong> Rebinds <code>x</code> at the module level (avoid in library code; prefer returning values or passing state).</li>
 </ol>
 
+<h4 id="18-scope-and-closures-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-scope-and-closures-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>See <code>UnboundLocalError</code>?</strong> The function assigns that name somewhere, so Python treats it as local in the whole body.</li>
+<li><strong>Need a little private state between calls?</strong> Use a closure, and declare <code>nonlocal</code> if you rebind the variable. Closures also power <a href="#27-decorators">topic 27</a>.</li>
+<li><strong>Functions made in a loop all return the last value?</strong> Bind the value early, as in <code>lambda i=i: i</code>.</li>
+<li><strong>A built-in stopped working?</strong> Check whether you used its name, such as <code>list</code>, for your own variable.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Lightweight stateful factories</b> Closures replace single-method classes cleanly for counters, memoizers, and decorators.</li>
     <li class="is-bad"><b>Weakness — Late binding catches everyone once</b> Loop variables are shared across iterations in a single cell; lambdas created in a loop see the <em>final</em> loop value unless captured early.</li>
@@ -3074,7 +3200,7 @@ print(square(4), square(4), calls)   # 16 16 [4]
     <li><b>Partial</b> <code class="big-o o-good">functools.partial</code></li>
 </ul>
 
-<p>In §10 you used positional and default arguments. Python&#x27;s full parameter signature gives library authors exact control over how callers may pass arguments: <code>def f(pos_only, /, standard, *args, kw_only, **kwargs)</code>. Everything before <code>/</code> <strong>must</strong> be passed positionally (letting you rename parameters later without breaking callers); everything after <code>*</code> <strong>must</strong> be passed by keyword (making boolean flags and options self-documenting at call sites).</p>
+<p>In <a href="#10-functions">topic 10</a> you used positional and default arguments. Python&#x27;s full parameter signature gives library authors exact control over how callers may pass arguments: <code>def f(pos_only, /, standard, *args, kw_only, **kwargs)</code>. Everything before <code>/</code> <strong>must</strong> be passed positionally (letting you rename parameters later without breaking callers); everything after <code>*</code> <strong>must</strong> be passed by keyword (making boolean flags and options self-documenting at call sites).</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3147,6 +3273,13 @@ print(summarize([1, 2, 3]))   # list(len=3)
 print(summarize(&quot;hi&quot;))        # other: hi
 </code></pre>
 
+<h4 id="19-advanced-functions-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-advanced-functions-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A boolean flag or option in a public function?</strong> Put it after <code>*</code> so callers must name it.</li>
+<li><strong>Writing a wrapper for any function?</strong> Accept any positional and keyword arguments, and pass them all on unchanged.</li>
+<li><strong>Passing the same arguments again and again?</strong> Freeze them with <code>functools.partial</code>.</li>
+<li><strong>Is <code>None</code> a real value here?</strong> Use a private sentinel object as the default and compare it with <code>is</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Unambiguous public APIs</b> Putting <code>*</code> before optional flags (<code>def export(data, *, compress=False, indent=2):</code>) prevents unreadable calls like <code>export(data, True, 2)</code>.</li>
     <li class="is-bad"><b>Weakness — Overusing <code>**kwargs</code> hides signatures</b> Accepting arbitrary <code>**kwargs</code> everywhere defeats IDE autocomplete, typos go unnoticed, and static type checkers lose visibility.</li>
@@ -3307,6 +3440,13 @@ print(describe([&quot;exit&quot;, &quot;--force&quot;]))                        
 
 <p>Notice a subtle rule: <strong>mapping patterns ignore extra keys</strong> (<code>&quot;ts&quot;: 999</code> above still matched!), whereas <strong>sequence patterns require an exact length</strong> unless <code>*rest</code> is present.</p>
 
+<h4 id="20-unpacking-and-matching-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-unpacking-and-matching-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need the first, the last or the rest of a sequence?</strong> Unpack it, as in <code>head, *mid, tail = seq</code>, instead of indexing.</li>
+<li><strong>Branching on the shape of data, such as dicts or nested lists?</strong> Use <code>match</code>/<code>case</code> with a guard for extra conditions.</li>
+<li><strong>A <code>case</code> matches everything?</strong> A bare name captures. Use a dotted name such as <code>HTTP.OK</code> to compare.</li>
+<li><strong>Extra keys must be rejected?</strong> A mapping pattern ignores them, so check for them yourself.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Eliminates fragile <code>isinstance</code> + indexing boilerplate</b> Parsing JSON payloads, AST nodes, and CLI commands becomes declarative and readable.</li>
     <li class="is-bad"><b>Weakness — Bare names capture instead of comparing</b> Writing <code>OK = 200; case OK:</code> binds a new local <code>OK</code> and matches <em>everything</em>! Use dotted names (<code>HTTP.OK</code>) or <code>Enum</code> members so Python treats them as value patterns.</li>
@@ -3412,7 +3552,7 @@ evaluate((&quot;?&quot;, 1))                       # ValueError: unknown node: (
     <li><b>Concat</b> <code class="big-o o-great">&quot;&quot;.join(parts) is O(n)</code></li>
 </ul>
 
-<p>In §4 we treated strings as sequences of characters. More precisely, a Python 3 <code>str</code> is a sequence of <strong>Unicode code points</strong> (abstract numbers like <code>U+0041</code> for <code>&#x27;A&#x27;</code> or <code>U+1F40D</code> for <code>&#x27;🐍&#x27;</code>), whereas <code>bytes</code> is a sequence of <strong>raw 8-bit octets</strong> (<code>0..255</code>) used for files, sockets, and cryptography. Python 3 strictly refuses to mix <code>str</code> and <code>bytes</code> implicitly — you must explicitly <strong>encode</strong> <code>str → bytes</code> on output and <strong>decode</strong> <code>bytes → str</code> on input (the &quot;Unicode Sandwich&quot; pattern).</p>
+<p>In <a href="#4-strings">topic 4</a> we treated strings as sequences of characters. More precisely, a Python 3 <code>str</code> is a sequence of <strong>Unicode code points</strong> (abstract numbers like <code>U+0041</code> for <code>&#x27;A&#x27;</code> or <code>U+1F40D</code> for <code>&#x27;🐍&#x27;</code>), whereas <code>bytes</code> is a sequence of <strong>raw 8-bit octets</strong> (<code>0..255</code>) used for files, sockets, and cryptography. Python 3 strictly refuses to mix <code>str</code> and <code>bytes</code> implicitly — you must explicitly <strong>encode</strong> <code>str → bytes</code> on output and <strong>decode</strong> <code>bytes → str</code> on input (the &quot;Unicode Sandwich&quot; pattern).</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3448,6 +3588,13 @@ b&quot;hello&quot; + &quot; world&quot;   # TypeError: can&#x27;t concat str to 
 
 <p>Because <code>str</code> is immutable, building a string with <code>out += chunk</code> in a loop can degrade toward <code>O(n²)</code> across implementations (CPython has a fragile optimization when <code>refcnt == 1</code>, which breaks the moment another reference exists). Collecting chunks in a list and calling <code>&quot;&quot;.join(chunks)</code> is guaranteed <code>O(n)</code> everywhere because Python measures the total length once and allocates a single buffer.</p>
 
+<h4 id="21-strings-and-encoding-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-strings-and-encoding-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data from a file or socket?</strong> Decode to <code>str</code> at the edge, work in <code>str</code>, and encode only on the way out. Files are in <a href="#14-file-io">topic 14</a>.</li>
+<li><strong>Input may hold bad bytes?</strong> Choose an error handler in <code>decode()</code> on purpose.</li>
+<li><strong>Two strings look the same but are not equal?</strong> Check their code points, then normalize both before you compare.</li>
+<li><strong>Writing a regex or a path full of backslashes?</strong> Use a raw string, and remember it cannot end in a single backslash.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Explicit Unicode Sandwich prevents Mojibake</b> Decoding at I/O boundaries and keeping all internal logic in <code>str</code> eliminates encoding corruption bugs.</li>
     <li class="is-bad"><b>Weakness — <code>len(str)</code> counts code points, not visual graphemes or bytes</b> Emoji sequences with skin tones or combining accents can have <code>len(s) &gt; 1</code> for a single visible glyph, and UTF-8 byte length is often larger than <code>len(s)</code>.</li>
@@ -3575,7 +3722,7 @@ print(len(family.encode(&quot;utf-8&quot;)))    # 18
     <li><b>Rule</b> <code class="big-o o-great">Favor composition over deep inheritance</code></li>
 </ul>
 
-<p>In §11 you saw single inheritance. Python supports <strong>multiple inheritance</strong> and solves the classic &quot;diamond problem&quot; deterministically using <strong>C3 Linearization</strong>, producing a flat Method Resolution Order (<code>Cls.__mro__</code>) where every subclass appears before its parents and parent order is preserved. Crucially, <code>super()</code> does <strong>not</strong> mean &quot;call my parent class&quot; — it means &quot;call the <strong>next class in <code>type(self).__mro__</code></strong>&quot;, enabling cooperative mixins.</p>
+<p>In <a href="#11-classes-basics">topic 11</a> you saw single inheritance. Python supports <strong>multiple inheritance</strong> and solves the classic &quot;diamond problem&quot; deterministically using <strong>C3 Linearization</strong>, producing a flat Method Resolution Order (<code>Cls.__mro__</code>) where every subclass appears before its parents and parent order is preserved. Crucially, <code>super()</code> does <strong>not</strong> mean &quot;call my parent class&quot; — it means &quot;call the <strong>next class in <code>type(self).__mro__</code></strong>&quot;, enabling cooperative mixins.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -3650,6 +3797,13 @@ class Notifier(ABC):
 Notifier()   # TypeError: Can&#x27;t instantiate abstract class Notifier without an implementation for abstract method &#x27;send&#x27;
 </code></pre>
 
+<h4 id="22-oop-in-depth-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-oop-in-depth-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Is it an "is a" or a "has a" relation?</strong> For "has a", pass an object in and use composition.</li>
+<li><strong>Using multiple inheritance?</strong> Call <code>super().__init__()</code> in every class, never <code>Parent.__init__(self)</code> by name.</li>
+<li><strong>An attribute now needs validation?</strong> Turn it into a <code>@property</code> and callers keep the same syntax.</li>
+<li><strong>Behaviour looks wrong?</strong> Print <code>Cls.__mro__</code> to see which class <code>super()</code> calls next.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>@property</code> lets you start simple and add validation later</b> Callers keep using <code>obj.price</code> without breaking when you later add bounds checking.</li>
     <li class="is-bad"><b>Weakness — Deep inheritance hierarchies become brittle</b> Prefer <strong>composition</strong> (holding a <code>Logger</code> or <code>Storage</code> helper inside <code>self</code>) and small single-purpose mixins over 5-level class trees.</li>
@@ -3863,6 +4017,13 @@ print({v1: &quot;start&quot;}[Vector(1, 2)])   # start
 
 <div class="cs-diagram" data-cs-diagram="mutated-key-lost"></div>
 
+<h4 id="23-dunder-methods-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-dunder-methods-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Your object should work with <code>len()</code>, <code>in</code> or a <code>for</code> loop?</strong> Add the matching dunder methods instead of custom method names.</li>
+<li><strong>Writing <code>__eq__</code>?</strong> Decide about <code>__hash__</code> too, or instances stop working in sets and as dict keys. Recall keys in <a href="#8-dicts-and-sets">topic 8</a>.</li>
+<li><strong>An operator gets a type you do not support?</strong> Return <code>NotImplemented</code> so Python can try the other operand.</li>
+<li><strong>Need sorting and <code>min()</code> to work?</strong> Define <code>__eq__</code> and <code>__lt__</code>, then add <code>@total_ordering</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Seamless integration with built-ins</b> Implementing <code>__lt__</code> + <code>@total_ordering</code> gives you <code>sorted()</code>, <code>min()</code>, <code>max()</code>, and <code>heapq</code> for free.</li>
     <li class="is-bad"><b>Weakness — Mutating a hashed object breaks dicts/sets</b> If an object&#x27;s hash changes after insertion into a <code>set</code> or <code>dict</code>, lookups will silently fail to find it.</li>
@@ -4042,6 +4203,13 @@ o.qty = -2   # ValueError: qty must be &gt; 0, got -2
     <li><strong><code>__getattr__(self, name)</code></strong> runs <strong>only</strong> when normal lookup raises <code>AttributeError</code> — ideal for dynamic proxies and lazy fallbacks.</li>
 </ol>
 
+<h4 id="24-descriptors-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-descriptors-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The same check copied into several properties?</strong> Write one descriptor with <code>__set_name__</code> and reuse it.</li>
+<li><strong>Only one attribute needs logic?</strong> A plain <code>@property</code> is enough.</li>
+<li><strong>An attribute gives an unexpected value?</strong> Check in order: data descriptor, instance <code>__dict__</code>, class attribute, <code>__getattr__</code>.</li>
+<li><strong>Need a fallback for missing names?</strong> Use <code>__getattr__</code>. Override <code>__getattribute__</code> only if every access must be intercepted.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Reusable field validation and ORM columns</b> Django models, SQLAlchemy columns, and <code>@functools.cached_property</code> all rely on descriptors.</li>
     <li class="is-bad"><b>Weakness — Storing state on <code>self</code> (the descriptor) instead of <code>obj</code> (the instance)</b> Because the descriptor lives on the <em>class</em>, storing <code>self.value = value</code> would share one value across all instances! Always store per-instance state on <code>obj</code> (e.g. <code>setattr(obj, self.private_name, value)</code>).</li>
@@ -4238,6 +4406,13 @@ print(Role(&quot;editor&quot;) is Role.EDITOR)       # True
 
 <div class="cs-diagram" data-cs-diagram="pick-record-type"></div>
 
+<h4 id="25-dataclasses-and-enums-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-dataclasses-and-enums-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A class that mainly holds data?</strong> Use <code>@dataclass</code>, and <code>frozen=True</code> when it must be a dict key.</li>
+<li><strong>A field holds a list or dict?</strong> Write <code>field(default_factory=list)</code> so each object gets its own.</li>
+<li><strong>Comparing against magic strings?</strong> Make an <code>Enum</code> or <code>StrEnum</code> so typos fail loudly.</li>
+<li><strong>Only typing a plain JSON dict?</strong> <code>TypedDict</code>, covered in <a href="#30-type-hints">topic 30</a>, adds hints and leaves the value a dict.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Eliminates boilerplate and catches mutable default bugs</b> <code>@dataclass</code> refuses <code>items: list = []</code> at class-definition time with a helpful <code>ValueError</code>.</li>
     <li class="is-bad"><b>Weakness — <code>frozen=True</code> is shallow</b> Just like a tuple, a frozen dataclass prevents reassigning fields, not mutating a <code>list</code> inside a field — use <code>tuple[str, ...]</code> for deeply immutable records.</li>
@@ -4289,7 +4464,7 @@ print(Permission.WRITE in mine, Permission.DELETE in mine)   # True False
 <p class="worked-q">Why does <code>@dataclass</code> reject a list as a default value?</p>
 <p>Why does <code>@dataclass</code> raise <code>ValueError: mutable default &lt;class &#x27;list&#x27;&gt; for field items is not allowed</code>?</p>
 <h4 id="25-dataclasses-and-enums-q1-default-factory" class="theory-subheading">1. Default Factory <span class="sol-complexity">Fresh list per instance</span><a class="headerlink" href="#25-dataclasses-and-enums-q1-default-factory" title="Permanent link">#</a></h4>
-<p>To save you from the classic shared-mutable-class-attribute bug (§11). Using <code>field(default_factory=list)</code> calls <code>list()</code> inside the generated <code>__init__</code>, giving every instance its own fresh list.</p>
+<p>To save you from the classic shared-mutable-class-attribute bug (<a href="#11-classes-basics">topic 11</a>). Using <code>field(default_factory=list)</code> calls <code>list()</code> inside the generated <code>__init__</code>, giving every instance its own fresh list.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from dataclasses import dataclass, field
@@ -4385,7 +4560,7 @@ print(PointD(1, 2) == (1, 2))         # False
     <li><b>Caveat</b> <code class="big-o o-bad">Single-pass (exhaustible)</code></li>
 </ul>
 
-<p>In §6 you used <code>for</code> loops over lists. Under the hood, <code>for x in obj:</code> calls <code>it = iter(obj)</code> (which calls <code>obj.__iter__()</code>), then repeatedly calls <code>next(it)</code> (<code>it.__next__()</code>) until <code>StopIteration</code> is raised. A <strong>generator function</strong> (any function containing <code>yield</code>) automatically builds an iterator whose <strong>entire execution frame</strong> — local variables and instruction pointer — freezes on each <code>yield</code> and resumes on the next <code>next()</code>. This lets you process infinite or multi-gigabyte streams in <code>O(1)</code> memory.</p>
+<p>In <a href="#6-loops">topic 6</a> you used <code>for</code> loops over lists. Under the hood, <code>for x in obj:</code> calls <code>it = iter(obj)</code> (which calls <code>obj.__iter__()</code>), then repeatedly calls <code>next(it)</code> (<code>it.__next__()</code>) until <code>StopIteration</code> is raised. A <strong>generator function</strong> (any function containing <code>yield</code>) automatically builds an iterator whose <strong>entire execution frame</strong> — local variables and instruction pointer — freezes on each <code>yield</code> and resumes on the next <code>next()</code>. This lets you process infinite or multi-gigabyte streams in <code>O(1)</code> memory.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -4438,6 +4613,13 @@ next(gen)   # StopIteration:
     <li><strong>Generator (<code>(...)</code> / <code>yield</code>):</strong> <code>O(1)</code> memory, supports infinite streams and short-circuiting (<code>any()</code>, <code>next()</code>), single-pass only.</li>
 </ol>
 
+<h4 id="26-iterators-and-generators-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-iterators-and-generators-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data too big to hold, or only a few results needed?</strong> Yield items one at a time.</li>
+<li><strong>Need <code>len()</code>, indexing or two passes?</strong> Build a list instead. See <a href="#9-comprehensions">topic 9</a>.</li>
+<li><strong>The second loop gets nothing?</strong> A generator runs once. Return a new one from <code>__iter__</code> or call the function again.</li>
+<li><strong>Several steps over one stream?</strong> Chain generators, such as lines, then parsed, then filtered.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Composable streaming pipelines</b> Chain generators (<code>lines → parsed → filtered</code>) and memory stays flat regardless of file size.</li>
     <li class="is-bad"><b>Weakness — Single-pass exhaustion bugs</b> Passing a generator to a function that iterates over its input twice silently sees an empty sequence on the second pass.</li>
@@ -4649,6 +4831,13 @@ print(fib(30), fib.cache_info().hits &gt; 0)   # 832040 True
 
 <div class="cs-diagram" data-cs-diagram="stacked-decorator-order"></div>
 
+<h4 id="27-decorators-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-decorators-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>The same caching, retry or timing code around many functions?</strong> Move it into one decorator.</li>
+<li><strong>Writing the wrapper?</strong> Forward every argument, return the result and add <code>@functools.wraps(fn)</code>.</li>
+<li><strong>Adding <code>@lru_cache</code>?</strong> Every argument must be hashable.</li>
+<li><strong>Stacked decorators behave oddly?</strong> The bottom one wraps first, and the top one runs first at call time.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Clean separation of cross-cutting concerns</b> Caching, retries, auth checks, timing, and registration stay out of core business logic.</li>
     <li class="is-bad"><b>Weakness — Debugging indirection and unhashable cache args</b> <code>@lru_cache</code> requires all arguments to be hashable (passing a <code>list</code> raises <code>TypeError: unhashable type: &#x27;list&#x27;</code>), and deeply stacked decorators lengthen tracebacks.</li>
@@ -4816,7 +5005,7 @@ print(a() + b())
     <li><b>Suppress</b> <code class="big-o o-ok">Returning True from __exit__ swallows error</code></li>
 </ul>
 
-<p>In §14 you used <code>with open(...) as f:</code>. Any object implementing <code>__enter__</code> and <code>__exit__</code> works with <code>with</code> — locks, database transactions, temporary directories, timers, and mocks. When the <code>with</code> block exits (normally or via an exception), Python always calls <code>__exit__(exc_type, exc_val, exc_tb)</code>. If <code>__exit__</code> returns a truthy value (<code>True</code>), the exception is <strong>suppressed</strong>; otherwise it propagates normally.</p>
+<p>In <a href="#14-file-io">topic 14</a> you used <code>with open(...) as f:</code>. Any object implementing <code>__enter__</code> and <code>__exit__</code> works with <code>with</code> — locks, database transactions, temporary directories, timers, and mocks. When the <code>with</code> block exits (normally or via an exception), Python always calls <code>__exit__(exc_type, exc_val, exc_tb)</code>. If <code>__exit__</code> returns a truthy value (<code>True</code>), the exception is <strong>suppressed</strong>; otherwise it propagates normally.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -4874,6 +5063,13 @@ print(&quot;Continued cleanly&quot;)    # Continued cleanly
 
 <div class="cs-diagram" data-cs-diagram="contextmanager-try-finally"></div>
 
+<h4 id="28-context-managers-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-context-managers-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every "start" needs an "end"?</strong> Locks, transactions and temporary settings all fit <code>with</code>.</li>
+<li><strong>Using <code>@contextmanager</code>?</strong> Wrap <code>yield</code> in <code>try</code>/<code>finally</code>, or cleanup is skipped when the block raises.</li>
+<li><strong>Errors vanish inside a <code>with</code> block?</strong> Check that <code>__exit__</code> does not return <code>True</code> for every exception.</li>
+<li><strong>Number of resources known only at run time?</strong> Use <code>contextlib.ExitStack</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Guaranteed resource safety and rollback semantics</b> Ideal for database transactions (commit on success, rollback on error), locks, and temporary overrides.</li>
     <li class="is-bad"><b>Weakness — Accidental exception suppression</b> Returning <code>True</code> from <code>__exit__</code> silently swallows bugs if you didn&#x27;t specifically check <code>exc_type</code>.</li>
@@ -5018,6 +5214,13 @@ print(sorted(rows, key=itemgetter(&quot;score&quot;), reverse=True))
 
 <div class="viz" data-viz="lazy-map-filter"></div>
 
+<h4 id="29-functional-tools-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-functional-tools-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Already have a named function?</strong> <code>map(int, raw_nums)</code> reads well. If you need a <code>lambda</code>, write a comprehension.</li>
+<li><strong>Before you use <code>reduce</code>:</strong> check whether <code>sum()</code>, <code>max()</code>, <code>any()</code>, <code>all()</code> or <code>math.prod()</code> already does it.</li>
+<li><strong>Indexing a <code>map</code> or <code>filter</code> result fails?</strong> It is a lazy iterator, so turn it into a list first.</li>
+<li><strong>Need only the k smallest or largest items?</strong> Use <code>heapq</code> instead of sorting everything.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>operator.itemgetter</code>/<code>attrgetter</code> run in C</b> Faster than Python <code>lambda</code> callbacks in <code>sorted()</code>, <code>min()</code>, <code>max()</code>, and <code>itertools.groupby()</code>.</li>
     <li class="is-bad"><b>Weakness — <code>reduce</code> hurts readability for simple aggregates</b> Always prefer <code>sum()</code>, <code>any()</code>, <code>all()</code>, <code>min()</code>, <code>max()</code>, or <code>math.prod()</code> over <code>reduce()</code>.</li>
@@ -5164,6 +5367,13 @@ print(first_or_none([&quot;a&quot;, &quot;b&quot;]), first_or_none([]))   # a No
 
 <p>Because CPython does not enforce type hints at runtime, passing an <code>int</code> where <code>str</code> is annotated will <strong>not</strong> automatically raise <code>TypeError</code> — if you need runtime validation at API boundaries, use <strong>Pydantic</strong> or explicit checks.</p>
 
+<h4 id="30-type-hints-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-type-hints-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A codebase is hard to refactor?</strong> Add hints to function signatures first and run <code>mypy</code> or <code>pyright</code>.</li>
+<li><strong>Data comes from outside the program?</strong> Hints check nothing at run time, so validate with explicit checks or Pydantic.</li>
+<li><strong>Accepting any value?</strong> Prefer <code>object</code> and narrow with <code>isinstance()</code>, because <code>Any</code> switches checking off.</li>
+<li><strong>Function only reads its list argument?</strong> Annotate it as <code>Sequence</code> so more callers type-check.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Refactoring confidence at scale</b> Renaming a field or changing a return type to <code>User | None</code> immediately highlights every caller that forgot to check <code>None</code>.</li>
     <li class="is-bad"><b>Weakness — <code>Any</code> silently disables checking</b> Returning <code>Any</code> spreads unchecked types downstream; prefer <code>object</code> when accepting arbitrary values you will narrow with <code>isinstance()</code>.</li>
@@ -5345,7 +5555,7 @@ print(total([True, True]), total((1, 2)), total({3, 4}))   # 2 3 7
     <li><b>Combinatorics</b> <code class="big-o o-great">itertools (lazy C speed)</code></li>
 </ul>
 
-<p>In §7–§8 you used <code>list</code>, <code>tuple</code>, <code>dict</code>, and <code>set</code>. The <code>collections</code> and <code>itertools</code> modules provide specialized, C-implemented containers and lazy iterator building blocks that solve common algorithmic and data-processing problems faster and cleaner than hand-written loops.</p>
+<p>In topics <a href="#7-lists-and-tuples">7</a>–<a href="#8-dicts-and-sets">8</a> you used <code>list</code>, <code>tuple</code>, <code>dict</code>, and <code>set</code>. The <code>collections</code> and <code>itertools</code> modules provide specialized, C-implemented containers and lazy iterator building blocks that solve common algorithmic and data-processing problems faster and cleaner than hand-written loops.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -5403,6 +5613,13 @@ print(grouped)                                     # {&#x27;a&#x27;: [1, 2], &#x
 print(list(it.combinations([&quot;A&quot;, &quot;B&quot;, &quot;C&quot;], 2)))   # [(&#x27;A&#x27;, &#x27;B&#x27;), (&#x27;A&#x27;, &#x27;C&#x27;), (&#x27;B&#x27;, &#x27;C&#x27;)]
 </code></pre>
 
+<h4 id="31-collections-and-itertools-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-collections-and-itertools-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Counting or grouping?</strong> Reach for <code>Counter</code> to count and <code>defaultdict(list)</code> to group. Basics are in <a href="#8-dicts-and-sets">topic 8</a>.</li>
+<li><strong>Queue or breadth-first search?</strong> Use <code>deque</code> with <code>popleft()</code>, not <code>list.pop(0)</code>.</li>
+<li><strong>Using <code>itertools.groupby</code>?</strong> Sort by the same key first, or equal keys that are apart form separate groups.</li>
+<li><strong>Only checking a <code>defaultdict</code> key?</strong> Use <code>in</code>, because reading a missing key adds it.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — C-speed primitives</b> <code>deque</code>, <code>Counter</code>, and <code>itertools</code> run their inner loops in C with minimal memory overhead.</li>
     <li class="is-bad"><b>Weakness — <code>itertools.groupby</code> only merges <em>adjacent</em> keys</b> Unsorted input like <code>[&quot;a&quot;, &quot;b&quot;, &quot;a&quot;]</code> produces <strong>three</strong> groups instead of two — sort by the same key first, or use <code>defaultdict(list)</code>.</li>
@@ -5588,6 +5805,13 @@ print(re.sub(r&quot;\d+&quot;, lambda m: str(int(m.group()) * 2), &quot;a1 b20&q
 
 <p>Nested quantifiers like <code>r&quot;(a+)+b&quot;</code> on <code>&quot;aaaaaaaaaaaaaaaaaaaaaaaa!&quot;</code> explore <code>2^n</code> backtracking paths, freezing your Python process on a 30-character string! Avoid nested ambiguous quantifiers (<code>(a+)+</code>, <code>(.*a){20}</code>) and prefer negated character classes (<code>[^&quot;]+</code>) over <code>.*?</code>.</p>
 
+<h4 id="32-regular-expressions-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-regular-expressions-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A plain string method is enough?</strong> Use it. Reach for <code>re</code> when the text follows a pattern.</li>
+<li><strong>Nested data such as HTML or JSON?</strong> Use a real parser, such as <code>json</code> or <code>html.parser</code>, not a regex.</li>
+<li><strong>A match is missing?</strong> Check your function: <code>match</code> looks at the start only, <code>search</code> looks anywhere, <code>fullmatch</code> needs the whole string.</li>
+<li><strong>A pattern hangs on some input?</strong> Look for nested quantifiers such as <code>(a+)+</code> and rewrite them.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Concise log/text extraction</b> Named groups (<code>(?P&lt;name&gt;...)</code>) turn unstructured log lines into structured dicts in one call.</li>
     <li class="is-bad"><b>Weakness — Not a parser for nested grammars</b> Don&#x27;t parse arbitrary HTML, JSON, or balanced parentheses with regex — use <code>json</code>, <code>html.parser</code>, or a real parser.</li>
@@ -5746,6 +5970,13 @@ datetime(2026, 12, 8, 12, 0) &lt; utc_dt   # TypeError: can&#x27;t compare offse
 
 <p>Never measure latency with <code>time.time()</code> — NTP clock adjustments can jump it backward and produce negative durations. Always use <strong><code>time.perf_counter()</code></strong> (or <code>time.monotonic()</code>), which is guaranteed monotonic and high-resolution.</p>
 
+<h4 id="33-datetime-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-datetime-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Recording when something happened?</strong> Call <code>datetime.now(timezone.utc)</code> and save it as ISO 8601.</li>
+<li><strong>A repeating event at a local clock time?</strong> Store the local time and the zone name, such as <code>Europe/London</code>.</li>
+<li><strong>Timing how long code takes?</strong> Use <code>time.perf_counter()</code>, not <code>time.time()</code>.</li>
+<li><strong>Subtraction raises <code>TypeError</code>?</strong> You are mixing naive and aware datetimes. Make both aware.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Built-in IANA zones and ISO 8601</b> No third-party <code>pytz</code> needed on Python 3.9+.</li>
     <li class="is-bad"><b>Weakness — <code>datetime.utcnow()</code> is deprecated</b> <code>datetime.utcnow()</code> returned a <em>naive</em> datetime! Always use <code>datetime.now(timezone.utc)</code> instead.</li>
@@ -5867,7 +6098,7 @@ for month in (1, 7):
     <li><b>Logs</b> <code class="big-o o-great">logging module, not print()</code></li>
 </ul>
 
-<p>In §14 you read and wrote basic text and JSON files. Production Python services also handle structured CSV tables, custom JSON encoders, safe temporary files, binary streams, and — most critically — <strong>structured <code>logging</code></strong> instead of scattered <code>print()</code> calls.</p>
+<p>In <a href="#14-file-io">topic 14</a> you read and wrote basic text and JSON files. Production Python services also handle structured CSV tables, custom JSON encoders, safe temporary files, binary streams, and — most critically — <strong>structured <code>logging</code></strong> instead of scattered <code>print()</code> calls.</p>
 
 <div class="analogy">
     <span class="analogy-icon">🎬</span>
@@ -5917,6 +6148,13 @@ print(log_stream.getvalue().strip())               # INFO orders.service: Proces
 
 <div class="cs-diagram" data-cs-diagram="json-vs-pickle-loads"></div>
 
+<h4 id="34-files-serialization-logging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-files-serialization-logging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Data crosses a trust boundary?</strong> Use <code>json</code>. Never unpickle bytes you did not create and protect.</li>
+<li><strong>Readers must never see a half-written file?</strong> Write to a temporary file, then rename it over the target.</li>
+<li><strong>Reaching for <code>print()</code> in a service?</strong> Use <code>logging.getLogger(__name__)</code> and leave the setup to the application.</li>
+<li><strong>Need queries over your data, not one big file?</strong> Try <code>sqlite3</code> from the standard library.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Lazy formatting in <code>logging</code></b> Writing <code>logger.debug(&quot;User %s&quot;, user)</code> skips string formatting entirely when <code>DEBUG</code> is disabled, unlike <code>logger.debug(f&quot;User {user}&quot;)</code>.</li>
     <li class="is-bad"><b>Weakness — <code>logging.basicConfig()</code> in libraries</b> Libraries should never call <code>basicConfig()</code> or attach handlers to the root logger; they should only call <code>logging.getLogger(__name__)</code> and let the application configure output.</li>
@@ -5994,7 +6232,7 @@ print(load_settings(env, "workers = 2"))
 # Settings(db_url='sqlite://', workers=8, debug=False)
 print(bool("false"))   # True: this is why bool(os.environ["DEBUG"]) is a bug
 </code></pre>
-<div class="callout callout-warn"><p>Never commit secrets, and never print the whole settings object to a log. Keep a local <code>.env</code> file out of Git, and mark secret fields with <code>field(repr=False)</code> (§25).</p></div>
+<div class="callout callout-warn"><p>Never commit secrets, and never print the whole settings object to a log. Keep a local <code>.env</code> file out of Git, and mark secret fields with <code>field(repr=False)</code> (<a href="#25-dataclasses-and-enums">topic 25</a>).</p></div>
 <h4 id="34-files-serialization-logging-calling-a-web-api" class="theory-subheading">Calling a web API<a class="headerlink" href="#34-files-serialization-logging-calling-a-web-api" title="Permanent link">#</a></h4>
 <p>Four things turn a quick script into a call you can trust: a <strong>timeout</strong>, a check of the <strong>status code</strong>, a clear <strong>error</strong> for the caller, and <strong>retries</strong> only for problems that go away by themselves. The example starts its own small server, so you can run it offline. Real projects usually use <code>httpx</code> or <code>requests</code>, where <code>response.raise_for_status()</code> does the status check.</p>
 <pre><code data-lang="python">
@@ -6205,6 +6443,13 @@ asyncio.run(main())
     <li><strong>Limiting fan-out:</strong> Wrap concurrent requests with <code>asyncio.Semaphore(10)</code> so you don&#x27;t overwhelm downstream APIs or exhaust file descriptors.</li>
 </ol>
 
+<h4 id="35-asyncio-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-asyncio-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Mostly waiting on many network calls?</strong> <code>asyncio</code> fits. For heavy computing, see <a href="#36-concurrency-and-gil">topic 36</a>.</li>
+<li><strong>Async code is no faster?</strong> Start the tasks together with <code>TaskGroup</code> or <code>gather</code> before you wait for them.</li>
+<li><strong>Everything freezes at once?</strong> Find the blocking call, such as <code>time.sleep()</code>, and replace it or use <code>asyncio.to_thread</code>.</li>
+<li><strong>Calling many endpoints?</strong> Limit how many run at once with a semaphore.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Scales to 10,000+ concurrent connections with tiny memory</b> Coroutines use kilobytes instead of megabytes per OS thread, with no preemptive data races between <code>await</code> points.</li>
     <li class="is-bad"><b>Weakness — &quot;Function coloring&quot; &amp; no CPU speedup</b> Everything in the call chain must be <code>async</code>, and CPU-heavy loops still need <code>multiprocessing</code> or a C extension.</li>
@@ -6432,6 +6677,13 @@ print(results, counter)   # [100, 100, 100, 100] 400
 
 <div class="cs-diagram" data-cs-diagram="pick-concurrency-model"></div>
 
+<h4 id="36-concurrency-and-gil-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-concurrency-and-gil-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>First ask: is the work waiting or computing?</strong> Use threads for waiting and processes for computing in pure Python.</li>
+<li><strong>A pool job seems to fail silently?</strong> Call <code>result()</code> on its future to see the error.</li>
+<li><strong>Taking two locks?</strong> Take them in the same order everywhere to avoid deadlock.</li>
+<li><strong>Using multiprocessing?</strong> Start the workers under <code>if __name__ == "__main__":</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>concurrent.futures</code> unifies threads and processes</b> Switching from threads to processes is often a one-line class swap.</li>
     <li class="is-bad"><b>Weakness — Race conditions and pickling overhead</b> Even with the GIL, compound operations like <code>counter += 1</code> are <strong>not atomic</strong> (read → add → write can interleave across threads) — always guard shared mutable state with a <code>threading.Lock</code> or communicate via <code>queue.Queue</code>.</li>
@@ -6637,6 +6889,13 @@ pytest                    # run test suite
 
 <div class="viz" data-viz="circular-import"></div>
 
+<h4 id="37-packaging-and-tooling-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-packaging-and-tooling-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Starting a project that others will install?</strong> Describe it in <code>pyproject.toml</code> and use a <code>src/</code> layout.</li>
+<li><strong>Tired of reinstalling after each edit?</strong> Run <code>pip install -e .</code> once.</li>
+<li><strong><code>cannot import name</code> from a partly loaded module?</strong> Break the circle by moving shared types into a third module.</li>
+<li><strong>Writing version ranges for a library?</strong> Set the lowest version you need, and add upper limits only with a reason.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — <code>src/</code> layout + editable install prevents accidental local-import bugs</b> Putting package code in <code>src/mypkg/</code> ensures tests always test the <em>installed</em> package rather than accidentally importing from the working directory.</li>
     <li class="is-bad"><b>Weakness — Unpinned dependencies break builds silently</b> Always commit a lockfile (<code>uv.lock</code>, <code>poetry.lock</code>, or <code>pip-compile</code> output) for applications (leave library ranges looser in <code>pyproject.toml</code>).</li>
@@ -6846,6 +7105,13 @@ def test_invalid_raises():
 
 <div class="cs-diagram" data-cs-diagram="patch-where-looked-up"></div>
 
+<h4 id="38-testing-and-debugging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-testing-and-debugging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Fixing a bug?</strong> Write a <code>pytest</code> test that fails first, then change the code.</li>
+<li><strong>Code depends on the clock or the network?</strong> Pass it in, or mock it where it is looked up.</li>
+<li><strong>Same test with different inputs?</strong> Use <code>@pytest.mark.parametrize</code> and include empty and negative cases.</li>
+<li><strong>Unsure what a value is?</strong> Stop there with <code>breakpoint()</code>. For slow code, start with <code>cProfile</code>.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Parametrized tests catch edge cases without copy-paste</b> Testing <code>0</code>, negative numbers, empty lists, and Unicode takes 4 tuple rows instead of 4 test functions.</li>
     <li class="is-bad"><b>Weakness — Over-mocking couples tests to implementation details</b> Prefer dependency injection and thin fakes over mocking 6 private methods.</li>
@@ -7032,6 +7298,13 @@ print(timeout)   # 30
     <li><strong><code>heapq</code>:</strong> <code>heappush</code>/<code>heappop</code> <code>O(log n)</code> · <code>heapify</code> <code>O(n)</code> · peek min <code>h[0]</code> <code>O(1)</code>.</li>
 </ol>
 
+<h4 id="39-pythonic-idioms-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-pythonic-idioms-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Code is slow?</strong> Profile it first, then fix the worst algorithm before any small tuning.</li>
+<li><strong><code>x in some_list</code> inside a loop?</strong> Build a set once and test against it, as in <a href="#8-dicts-and-sets">topic 8</a>.</li>
+<li><strong>Writing a counter, index or accumulator by hand?</strong> Check for a built-in such as <code>enumerate()</code>, <code>sum()</code> or <code>any()</code>.</li>
+<li><strong>Two ways to write it?</strong> Choose the one a reader understands at first sight.</li>
+</ol>
 <ul class="card-grid">
     <li class="is-good"><b>Strength — Timsort &amp; C-level built-ins</b> Built-ins (<code>sum</code>, <code>min</code>, <code>max</code>, <code>sorted</code>, <code>any</code>, <code>all</code>, <code>&quot;&quot;.join</code>) execute their loops in C and are dramatically faster than equivalent Python <code>for</code> loops.</li>
     <li class="is-bad"><b>Weakness — Premature micro-optimization</b> Replacing readable Python with obscure bit tricks saves nanoseconds while hiding bugs; always run <code>cProfile</code> first and fix the <code>O(n²)</code> algorithm or N+1 query before micro-tuning.</li>
@@ -7057,12 +7330,12 @@ print(timeout)   # 30
 <h4 id="39-pythonic-idioms-common-myths" class="theory-subheading">Common myths<a class="headerlink" href="#39-pythonic-idioms-common-myths" title="Permanent link">#</a></h4>
 
 <ol class="theory-ordered-list">
-    <li><strong>&quot;Python passes by reference.&quot;</strong> It passes the object itself. The function can change the object, but it cannot rebind your variable (§2).</li>
-    <li><strong>&quot;The GIL means threads are useless.&quot;</strong> Threads help whenever the program waits for the network or the disk (§36).</li>
-    <li><strong>&quot;<code>is</code> is a faster <code>==</code>.&quot;</strong> They answer different questions (§3).</li>
-    <li><strong>&quot;Type hints make Python faster or safer at run time.&quot;</strong> Python ignores them while running (§30).</li>
-    <li><strong>&quot;Tuples are just constant lists.&quot;</strong> They also work as records and as dictionary keys (§7).</li>
-    <li><strong>&quot;<code>del x</code> frees the memory.&quot;</strong> It removes one name. The object goes away when nothing points to it (§17).</li>
+    <li><strong>&quot;Python passes by reference.&quot;</strong> It passes the object itself. The function can change the object, but it cannot rebind your variable (<a href="#2-variables-and-types">topic 2</a>).</li>
+    <li><strong>&quot;The GIL means threads are useless.&quot;</strong> Threads help whenever the program waits for the network or the disk (<a href="#36-concurrency-and-gil">topic 36</a>).</li>
+    <li><strong>&quot;<code>is</code> is a faster <code>==</code>.&quot;</strong> They answer different questions (<a href="#3-operators">topic 3</a>).</li>
+    <li><strong>&quot;Type hints make Python faster or safer at run time.&quot;</strong> Python ignores them while running (<a href="#30-type-hints">topic 30</a>).</li>
+    <li><strong>&quot;Tuples are just constant lists.&quot;</strong> They also work as records and as dictionary keys (<a href="#7-lists-and-tuples">topic 7</a>).</li>
+    <li><strong>&quot;<code>del x</code> frees the memory.&quot;</strong> It removes one name. The object goes away when nothing points to it (<a href="#17-object-model-and-memory">topic 17</a>).</li>
 </ol>
 <h4 id="39-pythonic-idioms-small-standard-library-modules-that-save-you-code" class="theory-subheading">Small standard-library modules that save you code<a class="headerlink" href="#39-pythonic-idioms-small-standard-library-modules-that-save-you-code" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
@@ -7272,12 +7545,12 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
 <ol class="theory-ordered-list">
     <li><strong><code>TypeError: &#x27;NoneType&#x27; object is not subscriptable</code></strong> — a function returned <code>None</code>. Often you forgot <code>return</code>, or kept the result of <code>list.sort()</code>.</li>
     <li><strong><code>TypeError: &#x27;list&#x27; object is not callable</code></strong> — you named a variable <code>list</code>, or wrote <code>items(0)</code> instead of <code>items[0]</code>.</li>
-    <li><strong><code>UnboundLocalError</code></strong> — you assign to the name somewhere in this function, so Python treats it as local (§18).</li>
-    <li><strong><code>AttributeError: partially initialized module ...</code></strong> — a circular import, or your file has the same name as a library (§13).</li>
-    <li><strong><code>RuntimeError: dictionary changed size during iteration</code></strong> — loop over <code>list(d)</code> instead (§6).</li>
-    <li><strong><code>RuntimeWarning: coroutine ... was never awaited</code></strong> — you called an async function without <code>await</code> (§35).</li>
-    <li><strong><code>UnicodeDecodeError</code></strong> — the bytes are not in the encoding you asked for (§21).</li>
-    <li><strong><code>RecursionError</code></strong> — the base case is missing or is never reached (§10).</li>
+    <li><strong><code>UnboundLocalError</code></strong> — you assign to the name somewhere in this function, so Python treats it as local (<a href="#18-scope-and-closures">topic 18</a>).</li>
+    <li><strong><code>AttributeError: partially initialized module ...</code></strong> — a circular import, or your file has the same name as a library (<a href="#13-modules-and-imports">topic 13</a>).</li>
+    <li><strong><code>RuntimeError: dictionary changed size during iteration</code></strong> — loop over <code>list(d)</code> instead (<a href="#6-loops">topic 6</a>).</li>
+    <li><strong><code>RuntimeWarning: coroutine ... was never awaited</code></strong> — you called an async function without <code>await</code> (<a href="#35-asyncio">topic 35</a>).</li>
+    <li><strong><code>UnicodeDecodeError</code></strong> — the bytes are not in the encoding you asked for (<a href="#21-strings-and-encoding">topic 21</a>).</li>
+    <li><strong><code>RecursionError</code></strong> — the base case is missing or is never reached (<a href="#10-functions">topic 10</a>).</li>
 </ol>
 
 <h4 id="41-decision-playbook-when-you-are-stuck-a-debugging-checklist" class="theory-subheading">When you are stuck: a debugging checklist<a class="headerlink" href="#41-decision-playbook-when-you-are-stuck-a-debugging-checklist" title="Permanent link">#</a></h4>
@@ -7290,7 +7563,14 @@ print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 5
     <li>Check that the file you edit is the file that runs: <code>print(__file__)</code>.</li>
     <li>Write a test that fails because of the bug, then fix it.</li>
 </ol>
-                        </div>
+                        <h4 id="41-decision-playbook-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-decision-playbook-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Facing a new task?</strong> Write down the input, the output and the size, then look for the matching signal in the list.</li>
+<li><strong>Which operation repeats most?</strong> Pick the structure for it: set for membership, <code>deque</code> for a queue, <code>Counter</code> for counts.</li>
+<li><strong>Choosing a concurrency tool?</strong> Decide first whether the program waits or computes.</li>
+<li><strong>Stuck on an error?</strong> Read the last traceback line, then shrink the input until you can reproduce it in a few lines.</li>
+</ol>
+</div>
                     </div>
                         <div class="part-section is-collapsed" id="41-decision-playbook-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-decision-playbook-questions">
@@ -7337,7 +7617,7 @@ print(top_errors(log))   # [('E42', 3, ['09', '11', '12']), ('E7', 2, ['10', '11
 <b>Q2</b>
 <p class="worked-q">Allow at most 3 calls per user in any 10 seconds.</p>
 <h4 id="41-decision-playbook-q2-sliding-window-with-deques" class="theory-subheading">1. Sliding Window With Deques <span class="sol-complexity">O(1) average per call</span><a class="headerlink" href="#41-decision-playbook-q2-sliding-window-with-deques" title="Permanent link">#</a></h4>
-<p><strong>Recognise it:</strong> "in any N seconds" is a sliding window, and old entries leave from the front, so use a <code>deque</code> per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait (§38). Each timestamp is added once and removed once, so the average cost per call is <code>O(1)</code>.</p>
+<p><strong>Recognise it:</strong> "in any N seconds" is a sliding window, and old entries leave from the front, so use a <code>deque</code> per user. Drop the timestamps that are too old, then check how many are left. Pass the time in as an argument, so that the test doesn't have to wait (<a href="#38-testing-and-debugging">topic 38</a>). Each timestamp is added once and removed once, so the average cost per call is <code>O(1)</code>.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 from collections import defaultdict, deque
@@ -7368,7 +7648,7 @@ print(limiter.allow("ben", 3))   # True
 <p class="worked-q">Flatten nested settings into dotted keys</p>
 <p>Flatten nested settings: <code>{"db": {"host": "x", "port": 1}}</code> becomes <code>{"db.host": "x", "db.port": 1}</code>.</p>
 <h4 id="41-decision-playbook-q3-recursive-generator" class="theory-subheading">1. Recursive Generator <span class="sol-complexity">Handles any depth</span><a class="headerlink" href="#41-decision-playbook-q3-recursive-generator" title="Permanent link">#</a></h4>
-<p><strong>Recognise it:</strong> the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with <code>yield from</code> is the cleanest form, because no helper list has to be passed around (§26). Say what you do with an empty dictionary: here it simply disappears.</p>
+<p><strong>Recognise it:</strong> the data is nested to an unknown depth, so use recursion, with "the value isn't a dictionary" as the base case. A generator with <code>yield from</code> is the cleanest form, because no helper list has to be passed around (<a href="#26-iterators-and-generators">topic 26</a>). Say what you do with an empty dictionary: here it simply disappears.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 def flatten(data, prefix=""):
@@ -7390,7 +7670,7 @@ print(dict(flatten(settings)))
 <p class="worked-q">Retry a function with growing waits, only for temporary errors</p>
 <p>Retry a function up to 4 times, waiting 1, 2 and 4 seconds between attempts, and only for errors that can go away.</p>
 <h4 id="41-decision-playbook-q4-backoff-retry-decorator" class="theory-subheading">1. Backoff Retry Decorator <span class="sol-complexity">Original error re-raised</span><a class="headerlink" href="#41-decision-playbook-q4-backoff-retry-decorator" title="Permanent link">#</a></h4>
-<p><strong>Recognise it:</strong> extra behaviour around a call points to a decorator (§27). Three details matter. Name the exceptions that may be retried, because repeating a <code>ValueError</code> only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.</p>
+<p><strong>Recognise it:</strong> extra behaviour around a call points to a decorator (<a href="#27-decorators">topic 27</a>). Three details matter. Name the exceptions that may be retried, because repeating a <code>ValueError</code> only fails again. Don't sleep after the last attempt. And let the original error out at the end, so the caller sees the real reason. Real systems also add a little randomness to each wait, so that a thousand clients don't come back at the same moment.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="python"><pre><code data-lang="python">
 import functools
@@ -7453,7 +7733,7 @@ except CycleError as err:
     <li><strong>Calling 5,000 URLs</strong> is waiting. Use <code>asyncio</code> with an async client and a <code>Semaphore</code>. A <code>ThreadPoolExecutor</code> with 50 threads is simpler, and fine if you only have a blocking library.</li>
     <li><strong>5,000 open chats</strong> are long waits that all exist at the same time. Use <code>asyncio</code>. One thread per user would work, but each thread costs memory.</li>
 </ol>
-<p>The question to ask is always the same: <em>is the program calculating or waiting, and how many waits happen at once?</em> (§35, §36)</p>
+<p>The question to ask is always the same: <em>is the program calculating or waiting, and how many waits happen at once?</em> (<a href="#35-asyncio">topic 35</a>, <a href="#36-concurrency-and-gil">topic 36</a>)</p>
 </div>
                             </div>
                         </div>

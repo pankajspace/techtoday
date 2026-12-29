@@ -204,6 +204,13 @@ A  new.js        left A               → new file, staged
 ?? scratch.txt   both ?               → Git does not track this file
 UU config.txt    both U               → merge conflict (§9)</div>
 <div class="cs-diagram" data-cs-diagram="status-letters"></div>
+<h4 id="1-three-trees-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-three-trees-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Not sure what a command will change?</strong> Ask which tree it copies from and which it copies to: working tree, index or <code>HEAD</code>.</li>
+<li><strong>A messy folder and two ideas in it?</strong> Stage only what belongs in the first commit, check <code>git diff --staged</code>, then commit.</li>
+<li><strong>Before <code>git restore &lt;file&gt;</code>:</strong> it copies from the index, not from <code>HEAD</code>, and discards your unstaged edits.</li>
+<li><strong>Staged too much?</strong> <code>git restore --staged &lt;file&gt;</code> takes it out of the index and leaves the file on disk alone. All the undo commands are in <a href="#7-undoing-safely">topic 7</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; the index enables clean, atomic commits</b> Because staging is separate from committing, you can have five unrelated edits on disk and ship them as five focused commits that reviewers can read and <code>git revert</code> or <code>git bisect</code> can isolate cleanly.</li>
 <li class="is-bad"><b>Weakness &mdash; the working tree has no safety net</b> Git only protects objects written to <code>.git/objects</code>. An uncommitted, unstaged edit exists in one place only, so <code>git restore &lt;file&gt;</code> destroys it permanently with no reflog entry.</li>
@@ -342,9 +349,16 @@ git cat-file -p HEAD
 #
 # init: add app and readme
 </code></pre>
+<h4 id="2-commits-and-hashes-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-commits-and-hashes-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Worried that many commits copy every file?</strong> Unchanged files share one blob, because an object's ID comes from its contents. The exact format is in <a href="#17-blobs-and-content-addressing">topic 17</a>.</li>
+<li><strong>Changed only an old commit message?</strong> Expect a new hash for that commit and for every commit after it.</li>
+<li><strong>Need to see what a commit changed?</strong> Git does not store that diff. It compares two snapshots when you ask.</li>
+<li><strong>Two hashes differ for the "same" work?</strong> Check the parent, the timestamps and the message. All of them go into the hash.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; instant checkouts and tamper-evident history</b> Switching to any commit is just unpacking its tree; Git never has to replay a chain of 10,000 deltas. And because every commit hashes its parent&#x27;s hash, nobody can silently alter past history without changing the tip hash.</li>
-<li class="is-bad"><b>Weakness &mdash; large binary files balloon the repo</b> Changing one byte in a 200 MB uncompressed binary creates a brand-new 200 MB blob. (In §38 you will see how Git LFS and partial clones solve this.)</li>
+<li class="is-bad"><b>Weakness &mdash; large binary files balloon the repo</b> Changing one byte in a 200 MB uncompressed binary creates a brand-new 200 MB blob. (In <a href="#38-submodules-subtrees-and-monorepos">topic 38</a> you will see how Git LFS and partial clones solve this.)</li>
 </ul>
 <div class="callout callout-warn"><p><strong>Amending a pushed commit creates a different commit.</strong> <code>git commit --amend</code> does not edit the last commit in place &mdash; it creates a <em>new</em> commit with a new hash and moves your branch pointer to it. If you already pushed the old commit, the remote still has the old hash, so a normal <code>git push</code> will be rejected.</p></div>
         </div>
@@ -366,7 +380,7 @@ git cat-file -p HEAD
 <p class="worked-q">Why don't 50,000 commits mean 50 million file copies?</p>
 <p>If Git stores a full snapshot on every commit instead of diffs, why doesn&#x27;t a repository with 50,000 commits and 1,000 files grow to 50 million copies of those files?</p>
 <h4 id="2-commits-and-hashes-q1-content-addressed-deduplication" class="theory-subheading">1. Content-Addressed Deduplication <span class="sol-complexity">Same content, one blob</span><a class="headerlink" href="#2-commits-and-hashes-q1-content-addressed-deduplication" title="Permanent link">#</a></h4>
-<p>Two reasons. First, deduplication via content-addressing: if 999 files are untouched in a new commit, the new tree points to the exact same 999 existing blob hashes &mdash; zero extra bytes are stored for them. Second, during garbage collection (<code>git gc</code>, covered in §39), Git compresses similar blobs into packfiles using delta compression on disk while keeping the logical model pure snapshots.</p>
+<p>Two reasons. First, deduplication via content-addressing: if 999 files are untouched in a new commit, the new tree points to the exact same 999 existing blob hashes &mdash; zero extra bytes are stored for them. Second, during garbage collection (<code>git gc</code>, covered in <a href="#39-packfiles-gc-and-maintenance">topic 39</a>), Git compresses similar blobs into packfiles using delta compression on disk while keeping the logical model pure snapshots.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 cp app.py app_copy.py
@@ -446,11 +460,11 @@ git rev-parse HEAD~1:cart.js HEAD:basket.js
 <li><b>Create branch</b> <code class="big-o o-great">O(1)</code></li>
 <li><b>HEAD</b> <code class="big-o o-good">pointer to current branch</code></li>
 </ul>
-<p>A branch in Git is not a copy of your project folder and not a container of commits. It is a tiny 41-byte file inside <code>.git/refs/heads/</code> containing a single 40-character commit hash plus a newline. (That is the classic layout with SHA-1. A SHA-256 repository stores 64 characters, and the newer <code>reftable</code> format keeps all refs in one binary store, §20. The idea is the same: a name and one commit id.) <strong>HEAD</strong> is another tiny file, <code>.git/HEAD</code>, that normally holds a symbolic reference like <code>ref: refs/heads/main</code> &mdash; meaning &quot;whichever commit <code>main</code> points to&quot;. When you make a new commit, Git simply writes the new commit&#x27;s hash into the branch file that <code>HEAD</code> names.</p>
+<p>A branch in Git is not a copy of your project folder and not a container of commits. It is a tiny 41-byte file inside <code>.git/refs/heads/</code> containing a single 40-character commit hash plus a newline. (That is the classic layout with SHA-1. A SHA-256 repository stores 64 characters, and the newer <code>reftable</code> format keeps all refs in one binary store, <a href="#20-refs-packed-refs-and-detached-head">topic 20</a>. The idea is the same: a name and one commit id.) <strong>HEAD</strong> is another tiny file, <code>.git/HEAD</code>, that normally holds a symbolic reference like <code>ref: refs/heads/main</code> &mdash; meaning &quot;whichever commit <code>main</code> points to&quot;. When you make a new commit, Git simply writes the new commit&#x27;s hash into the branch file that <code>HEAD</code> names.</p>
 <div class="analogy"><span class="analogy-icon">🔖</span><div class="analogy-body"><b>Picture it &mdash; sticky-note bookmarks in a ledger</b><p>The commits are pages glued into a permanent book. A branch is a sticky note stuck onto the edge of a page. Creating a branch is sticking a second note on the same page; committing advances only the note you are currently holding (<code>HEAD</code>); deleting a branch is peeling off the sticky note &mdash; the pages themselves are still there.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="branch-is-a-file"></div>
 <div class="viz" data-viz="branch-pointers"></div>
-<p>When <code>HEAD</code> points directly to a commit hash instead of a branch name (for example after <code>git checkout 9aa7c2f</code> or checking out a tag), you are in <strong>detached HEAD</strong> state. You can inspect, run tests, and even commit, but if you switch back to <code>main</code> without creating a branch first, those new commits have no branch pointing to them. (In §20 you will see refs, <code>packed-refs</code>, and detached HEAD internals in full.)</p>
+<p>When <code>HEAD</code> points directly to a commit hash instead of a branch name (for example after <code>git checkout 9aa7c2f</code> or checking out a tag), you are in <strong>detached HEAD</strong> state. You can inspect, run tests, and even commit, but if you switch back to <code>main</code> without creating a branch first, those new commits have no branch pointing to them. (In <a href="#20-refs-packed-refs-and-detached-head">topic 20</a> you will see refs, <code>packed-refs</code>, and detached HEAD internals in full.)</p>
 <div class="cs-diagram" data-cs-diagram="head-attached-vs-detached"></div>
 <pre><code data-lang="bash">
 # See what HEAD and main actually contain on disk
@@ -480,6 +494,13 @@ git rev-parse --short main feat/login
 <li><code>git branch --sort=-committerdate</code> lists the branches you used last at the top.</li>
 <li><code>git branch --contains &lt;hash&gt;</code> answers &quot;which branches already have this commit?&quot;.</li>
 <li><code>git branch -f feat/x &lt;commit&gt;</code> moves a branch that is not checked out to another commit.</li>
+</ol>
+<h4 id="3-branches-and-head-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-branches-and-head-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Starting a new piece of work?</strong> Make a branch. It is only a small pointer file, so it costs almost nothing.</li>
+<li><strong>In detached <code>HEAD</code> with new commits?</strong> Create a branch there before you switch away. Ref details are in <a href="#20-refs-packed-refs-and-detached-head">topic 20</a>.</li>
+<li><strong>Committed on the wrong branch and not pushed?</strong> Think in pointers: put a branch on the commits first, then move the other one back.</li>
+<li><strong>Before you delete a branch:</strong> the pointer goes, not the commits. Check that another branch can still reach the work you want.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; instant, zero-cost branching</b> Creating, switching, and deleting branches takes milliseconds and costs 41 bytes, encouraging small feature branches for every task.</li>
@@ -546,7 +567,7 @@ git switch fix/login
 <p class="worked-q">Does deleting a branch lose its commits?</p>
 <p>A colleague says &quot;never delete a branch, you lose the commits&quot;. Is that right?</p>
 <h4 id="3-branches-and-head-q3-delete-only-the-pointer" class="theory-subheading">1. Delete Only the Pointer <span class="sol-complexity">No commit removed</span><a class="headerlink" href="#3-branches-and-head-q3-delete-only-the-pointer" title="Permanent link">#</a></h4>
-<p>Deleting a branch removes one pointer and no commit. If the branch was merged with a normal merge or a fast-forward, all its commits are reachable from <code>main</code>, so nothing changes. If it was not merged, the commits become unreachable. You can still find them in the reflog for at least 30 days (§14), and <code>git branch -d</code> warns you before that happens. After a <strong>squash</strong> merge the content is on <code>main</code>, but in a new commit, so <code>-d</code> warns although your work is safe.</p>
+<p>Deleting a branch removes one pointer and no commit. If the branch was merged with a normal merge or a fast-forward, all its commits are reachable from <code>main</code>, so nothing changes. If it was not merged, the commits become unreachable. You can still find them in the reflog for at least 30 days (<a href="#14-reflog-and-rescue">topic 14</a>), and <code>git branch -d</code> warns you before that happens. After a <strong>squash</strong> merge the content is on <code>main</code>, but in a new commit, so <code>-d</code> warns although your work is safe.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 git branch -d feat/health
@@ -668,11 +689,18 @@ git config list --show-scope --show-origin | grep user.email
 <ol class="theory-ordered-list">
 <li><strong><code>.gitignore</code> in the repository</strong> &mdash; things every developer produces: <code>node_modules/</code>, <code>dist/</code>, <code>coverage/</code>, <code>.env</code>.</li>
 <li><strong><code>~/.config/git/ignore</code></strong> &mdash; things <em>your</em> computer produces: <code>.DS_Store</code>, <code>.idea/</code>, <code>*.swp</code>. Do not fill the project&#x27;s file with them.</li>
-<li><strong><code>.git/info/exclude</code></strong> &mdash; one repository, only for you (§16).</li>
-<li>A pattern with a slash at the end (<code>dist/</code>) matches a folder. After that, Git does not look inside, so <code>!dist/README.md</code> has no effect. Write <code>dist/*</code> when you need an exception (§21).</li>
+<li><strong><code>.git/info/exclude</code></strong> &mdash; one repository, only for you (<a href="#16-repository-on-disk">topic 16</a>).</li>
+<li>A pattern with a slash at the end (<code>dist/</code>) matches a folder. After that, Git does not look inside, so <code>!dist/README.md</code> has no effect. Write <code>dist/*</code> when you need an exception (<a href="#21-pathspecs-and-ignore-precedence">topic 21</a>).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="ignore-file-choice"></div>
 <div class="viz" data-viz="untrack-ignored-file"></div>
+<h4 id="4-setup-and-ignoring-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-setup-and-ignoring-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A setting is not what you expect?</strong> Run <code>git config --show-origin</code> to see which file set it. The more specific scope wins.</li>
+<li><strong>Ignored file still shows as modified?</strong> It is already tracked. Run <code>git rm --cached &lt;file&gt;</code>, which keeps your local copy.</li>
+<li><strong>Not sure why a path is ignored?</strong> Ask <code>git check-ignore -v</code> for the rule that matches.</li>
+<li><strong>Work and private email on one laptop?</strong> Set it per folder with <code>includeIf</code> before you commit. A shared commit keeps the wrong email unless history is rewritten.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git check-ignore -v</code> removes all guesswork</b> Instead of staring at three nested <code>.gitignore</code> files wondering why a file refuses to show up in <code>git status</code>, <code>check-ignore -v &lt;path&gt;</code> prints the exact file and line number that matched.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>.gitignore</code> never ignores already-tracked files</b> If someone accidentally committed <code>.env</code> earlier, adding <code>.env</code> to <code>.gitignore</code> does nothing until you remove it from the index.</li>
@@ -842,6 +870,13 @@ git commit --amend --no-edit
 </ol>
 <div class="cs-diagram" data-cs-diagram="commit-type-version"></div>
 <p>If the team squash-merges, only the title of the pull request must follow the rule, because that title becomes the commit on <code>main</code>.</p>
+<h4 id="5-staging-and-committing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-staging-and-committing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Two unrelated edits in one file?</strong> Run <code>git add -p</code> and take one hunk at a time, instead of <code>git add .</code>.</li>
+<li><strong>Changed lines touch each other and <code>s</code> cannot split them?</strong> Press <code>e</code> and edit the hunk. The file on disk stays as it is.</li>
+<li><strong>Before every commit:</strong> read <code>git diff --staged</code> and look for debug prints and stray formatting.</li>
+<li><strong>Writing the message?</strong> Give a short subject that says what changed, a blank line, then a body that says why.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; atomic commits make debugging and reviews effortless</b> Reviewers can approve a 40-line commit in two minutes, <code>git revert</code> can undo a single feature cleanly, and <code>git log --oneline</code> reads like a changelog.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git add -p</code> skips brand-new untracked files</b> Patch mode only walks files Git already knows about. For a new file, use <code>git add -N &lt;file&gt;</code> (intent-to-add) first, or <code>git add &lt;file&gt;</code> directly.</li>
@@ -1003,6 +1038,13 @@ git show 6ee98bc                         # one commit: message and diff
 <li><code>git log</code> starts at <code>HEAD</code>. Add <code>--all</code> to see every branch, tag and remote-tracking branch.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="log-walk-from-head"></div>
+<h4 id="6-reading-history-and-diffs-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-reading-history-and-diffs-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Lost your place?</strong> Start with <code>git status</code>, then <code>git diff</code> for unstaged and <code>git diff --staged</code> for staged changes.</li>
+<li><strong>Want only the commits of one branch?</strong> Use a two-dot range such as <code>main..feat/auth</code>. More range tools are in <a href="#22-log-revision-ranges-and-filtering">topic 22</a>.</li>
+<li><strong>A file is modified but no lines changed?</strong> Check the diff header for a change of file mode.</li>
+<li><strong>Filtering the log by path?</strong> Put <code>--</code> before the path, so Git cannot read it as a branch name.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; completely offline and instant</b> Because the full object database lives locally, <code>diff</code> and <code>log</code> never touch the network and run in milliseconds.</li>
 <li class="is-bad"><b>Weakness &mdash; bare <code>git diff</code> hides staged changes</b> Running <code>git diff</code> after <code>git add</code> prints nothing because the working tree now matches the index &mdash; a frequent source of confusion for newcomers.</li>
@@ -1027,7 +1069,7 @@ git show 6ee98bc                         # one commit: message and diff
 <p class="worked-q">List the commits on <code>feat/auth</code> that are not on <code>main</code></p>
 <p>You want to see every commit on your <code>feat/auth</code> branch that is not yet on <code>main</code>, along with the list of files each commit touched. What single command prints that?</p>
 <h4 id="6-reading-history-and-diffs-q1-two-dot-range-with-stats" class="theory-subheading">1. Two-Dot Range With Stats <span class="sol-complexity">One command</span><a class="headerlink" href="#6-reading-history-and-diffs-q1-two-dot-range-with-stats" title="Permanent link">#</a></h4>
-<p>Use <code>git log</code> with the two-dot range <code>main..feat/auth</code> (commits reachable from <code>feat/auth</code> excluding those reachable from <code>main</code>) and <code>--stat</code> to show per-commit file summaries. (In §22 you will dive deep into two-dot vs three-dot revision ranges.)</p>
+<p>Use <code>git log</code> with the two-dot range <code>main..feat/auth</code> (commits reachable from <code>feat/auth</code> excluding those reachable from <code>main</code>) and <code>--stat</code> to show per-commit file summaries. (In <a href="#22-log-revision-ranges-and-filtering">topic 22</a> you will dive deep into two-dot vs three-dot revision ranges.)</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 git log --oneline --stat main..feat/auth
@@ -1137,9 +1179,9 @@ git log --oneline -n 3
 <li><strong>Only on disk</strong> → <code>git restore &lt;file&gt;</code>.</li>
 <li><strong>Staged</strong> → <code>git restore --staged &lt;file&gt;</code> (the edit stays on disk).</li>
 <li><strong>In the last commit, not pushed</strong> → <code>git commit --amend</code>, or <code>git reset --soft HEAD~1</code> to take the commit apart.</li>
-<li><strong>In an older commit, not pushed</strong> → interactive rebase or <code>git commit --fixup</code> (§28).</li>
+<li><strong>In an older commit, not pushed</strong> → interactive rebase or <code>git commit --fixup</code> (<a href="#28-interactive-rebase-and-autosquash">topic 28</a>).</li>
 <li><strong>Pushed to a shared branch</strong> → <code>git revert &lt;hash&gt;</code>.</li>
-<li><strong>You already undid too much</strong> → <code>git reflog</code> (§14).</li>
+<li><strong>You already undid too much</strong> → <code>git reflog</code> (<a href="#14-reflog-and-rescue">topic 14</a>).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="undo-decision"></div>
 <h4 id="7-undoing-safely-s2" class="theory-subheading">Reverting several commits at once<a class="headerlink" href="#7-undoing-safely-s2" title="Permanent link">#</a></h4>
@@ -1150,9 +1192,16 @@ git commit -m &quot;revert: checkout redesign&quot;
 # [main 4ca73c5] revert: checkout redesign
 #  3 files changed, 3 deletions(-)
 </code></pre>
+<h4 id="7-undoing-safely-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-undoing-safely-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>First question:</strong> where is the mistake? On disk or staged, use <code>git restore</code>. In a commit, ask who else has it.</li>
+<li><strong>Not pushed yet?</strong> <code>git reset</code> moves your branch back. Choose <code>--soft</code>, <code>--mixed</code> or <code>--hard</code> by how much you want to keep.</li>
+<li><strong>Already shared?</strong> Use <code>git revert</code>. It adds a new commit and leaves history as it is.</li>
+<li><strong>About to run <code>git reset --hard</code>?</strong> Commit or stash first. Uncommitted edits are destroyed. For what you can still recover, see <a href="#14-reflog-and-rescue">topic 14</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git revert</code> is 100% safe on shared branches</b> Because it only adds a new commit, teammates can pull cleanly without force-pushes or broken histories.</li>
-<li class="is-bad"><b>Weakness &mdash; <code>git reset --hard</code> destroys uncommitted edits</b> Committed snapshots can be rescued via <code>reflog</code> (§14). Edits that you staged with <code>git add</code> leave a blob that <code>git fsck --lost-found</code> can find (§31). Edits that were never staged are gone: Git never had a copy.</li>
+<li class="is-bad"><b>Weakness &mdash; <code>git reset --hard</code> destroys uncommitted edits</b> Committed snapshots can be rescued via <code>reflog</code> (<a href="#14-reflog-and-rescue">topic 14</a>). Edits that you staged with <code>git add</code> leave a blob that <code>git fsck --lost-found</code> can find (<a href="#31-reflog-internals-and-dangling-recovery">topic 31</a>). Edits that were never staged are gone: Git never had a copy.</li>
 </ul>
 <div class="callout callout-warn"><p><strong>Never <code>git reset</code> commits on <code>main</code> that others have already pulled.</strong> Rewriting shared history forces every teammate to reconcile diverged branches. On shared branches, always reach for <code>git revert</code>.</p></div>
         </div>
@@ -1212,11 +1261,11 @@ git revert --continue
 <h4 id="7-undoing-safely-q3-recover-by-what-was-saved" class="theory-subheading">1. Recover by What Was Saved <span class="sol-complexity">Unstaged edits are gone</span><a class="headerlink" href="#7-undoing-safely-q3-recover-by-what-was-saved" title="Permanent link">#</a></h4>
 <p>It depends on what you did before the reset:</p>
 <ol>
-<li><strong>Staged files</strong> (<code>git add</code>): saved. The content is a blob in <code>.git/objects</code>. Find it with <code>git fsck --lost-found</code> (§31).</li>
+<li><strong>Staged files</strong> (<code>git add</code>): saved. The content is a blob in <code>.git/objects</code>. Find it with <code>git fsck --lost-found</code> (<a href="#31-reflog-internals-and-dangling-recovery">topic 31</a>).</li>
 <li><strong>Work you stashed or committed at any time</strong>: saved, through the stash or the reflog.</li>
 <li><strong>Edits that were never staged</strong>: Git has no copy. Look in your editor: VS Code keeps a <em>Timeline</em> and JetBrains IDEs keep a <em>Local History</em> for each file.</li>
 </ol>
-<p>Next time use <code>git reset --keep &lt;commit&gt;</code>. It moves the branch like <code>--hard</code>, but it stops when a file with local edits would be overwritten (§25).</p>
+<p>Next time use <code>git reset --keep &lt;commit&gt;</code>. It moves the branch like <code>--hard</code>, but it stops when a file with local edits would be overwritten (<a href="#25-reset-and-clean-in-depth">topic 25</a>).</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 git fsck --lost-found
@@ -1294,13 +1343,20 @@ git branch -d feat/health
 <ol class="theory-ordered-list">
 <li><code>git merge --ff-only feat/x</code> &mdash; fast-forward or fail. You never get a surprise merge commit.</li>
 <li><code>git merge --no-ff feat/x</code> &mdash; always create a merge commit, so that the branch stays visible as one unit and can be undone with one <code>git revert -m 1</code>.</li>
-<li><code>git merge --squash feat/x</code> &mdash; put all changes into the index and make one normal commit yourself. The history does not record that <code>feat/x</code> was merged (§26).</li>
+<li><code>git merge --squash feat/x</code> &mdash; put all changes into the index and make one normal commit yourself. The history does not record that <code>feat/x</code> was merged (<a href="#26-merge-strategies-and-ort">topic 26</a>).</li>
 </ol>
 <pre><code data-lang="bash">
 git merge --ff-only feat/x        # main has moved in the meantime
 # fatal: Not possible to fast-forward, aborting.
 </code></pre>
 <div class="cs-diagram" data-cs-diagram="merge-shapes"></div>
+<h4 id="8-branching-and-merging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-branching-and-merging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Has <code>main</code> moved since you branched?</strong> If not, the merge is a fast-forward. If it has, Git makes a commit with two parents. For clashes, see <a href="#9-merge-conflicts">topic 9</a>.</li>
+<li><strong>Want the feature to stay visible as one unit?</strong> Merge with <code>--no-ff</code>. Want no surprise merge commit? Use <code>--ff-only</code>.</li>
+<li><strong>Merged into the wrong branch and not pushed?</strong> Reset to <code>ORIG_HEAD</code>.</li>
+<li><strong>Cleaning up old branches?</strong> Delete with <code>git branch -d</code>. A squash-merged branch does not show as merged, so check it by hand.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; preserves exact history of parallel work</b> Three-way merges record both parent commits, so you can always see which commits belonged to a feature branch (and <code>git merge --no-ff</code> forces a merge commit even when fast-forward is possible).</li>
 <li class="is-bad"><b>Weakness &mdash; frequent merges on busy repos create noisy &quot;railroad track&quot; logs</b> When dozens of developers merge <code>main</code> into feature branches daily, <code>git log --graph</code> becomes hard to read unless teams use rebase or squash merges.</li>
@@ -1351,7 +1407,7 @@ git reset --hard ORIG_HEAD
 # HEAD is now at 7b9f041 docs: update readme
 </code></pre></div>
 </div>
-<p>If the merge is already pushed, use <code>git revert -m 1 &lt;merge&gt;</code> instead (§19).</p>
+<p>If the merge is already pushed, use <code>git revert -m 1 &lt;merge&gt;</code> instead (<a href="#19-commits-parents-and-dag">topic 19</a>).</p>
 </div>
 <div class="worked">
 <b>Q3</b>
@@ -1440,9 +1496,16 @@ UD  deleted by them      we changed it, they deleted it</div>
 <li>Since Git 2.56, <code>git add --resolved</code> stages only the paths that were in conflict, leaves your other edits alone, and refuses when a marker is still there.</li>
 <li>For a visual tool run <code>git mergetool</code>. VS Code, IntelliJ and others show the three versions side by side.</li>
 </ol>
+<h4 id="9-merge-conflicts-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-merge-conflicts-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A merge stops?</strong> Read <code>git status --short</code> first. The two letters say whether a file was changed, added or deleted on each side.</li>
+<li><strong>Too many conflicts or the wrong moment?</strong> <code>git merge --abort</code> takes you back to where you started.</li>
+<li><strong>Resolving a file?</strong> Write the final text, remove all the markers, <code>git add</code> it, then <code>git merge --continue</code>. To see the old text too, read <a href="#27-rerere-and-conflict-styles">topic 27</a>.</li>
+<li><strong>Conflict in a lock file?</strong> Fix <code>package.json</code> first, then let the package manager build the lock file again.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; zero silent overwrites</b> Git never guesses when two edits collide on the same lines, and <code>git merge --abort</code> cleanly returns you to the pre-merge state at any moment.</li>
-<li class="is-bad"><b>Weakness &mdash; default 2-way markers hide what the original line looked like</b> Without seeing the common ancestor, it can be hard to tell what each side actually changed. (In §27 you will enable <code>merge.conflictStyle = zdiff3</code> so Git shows the base version too.)</li>
+<li class="is-bad"><b>Weakness &mdash; default 2-way markers hide what the original line looked like</b> Without seeing the common ancestor, it can be hard to tell what each side actually changed. (In <a href="#27-rerere-and-conflict-styles">topic 27</a> you will enable <code>merge.conflictStyle = zdiff3</code> so Git shows the base version too.)</li>
 </ul>
 <div class="callout callout-warn"><p><strong>Always run your test suite after resolving a conflict.</strong> Even if you removed every <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> marker, semantic conflicts (e.g., one branch renamed a function while the other added a call to the old name) produce no marker at all and only fail at build time or at runtime.</p></div>
         </div>
@@ -1574,15 +1637,22 @@ git rebase main
 <h4 id="10-rebase-vs-merge-s2" class="theory-subheading">Keeping a branch up to date without pain<a class="headerlink" href="#10-rebase-vs-merge-s2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li>Rebase (or merge <code>main</code>) <strong>often</strong>. Two small conflicts are easier than one big one.</li>
-<li>Turn on <code>rerere</code> (§27), so that a conflict you solved once is not asked again.</li>
-<li>If a rebase asks about the same lines in five commits, stop with <code>--abort</code>. First squash your branch (§28), then rebase one commit.</li>
+<li>Turn on <code>rerere</code> (<a href="#27-rerere-and-conflict-styles">topic 27</a>), so that a conflict you solved once is not asked again.</li>
+<li>If a rebase asks about the same lines in five commits, stop with <code>--abort</code>. First squash your branch (<a href="#28-interactive-rebase-and-autosquash">topic 28</a>), then rebase one commit.</li>
 <li>Uncommitted edits stop a rebase. <code>git rebase --autostash main</code>, or <code>rebase.autoStash = true</code>, stashes them before and brings them back after.</li>
+</ol>
+<h4 id="10-rebase-vs-merge-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-rebase-vs-merge-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Is the branch yours alone?</strong> Rebase it for a straight history. Is it shared? Merge, and leave its commits alone.</li>
+<li><strong>"Ours" looks wrong in a rebase?</strong> There it means the new base. Read the label after <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> to see which commit a part comes from.</li>
+<li><strong>The same conflict in commit after commit?</strong> Stop with <code>--abort</code>, squash the branch, then rebase one commit. Squashing is shown in <a href="#28-interactive-rebase-and-autosquash">topic 28</a>.</li>
+<li><strong>Uncommitted edits block the rebase?</strong> Add <code>--autostash</code>.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; linear history makes <code>git log</code> and <code>git bisect</code> easier to read</b> Every commit has one parent, so the log is a straight line with no merge diamonds. (The dates can still jump: a rebase keeps the original author dates.)</li>
 <li class="is-bad"><b>Weakness &mdash; rebasing rewrites commit hashes</b> If anyone else already based work on your old commits, their branch now diverges from your rewritten one and requires messy manual recovery.</li>
 </ul>
-<div class="callout callout-warn"><p><strong>The Golden Rule of Rebasing:</strong> Never rebase commits that have been pushed to a shared branch (<code>main</code>, <code>develop</code>, or a feature branch someone else is pulling from). Rebasing your <em>own</em> private feature branch before opening or updating a PR is fine &mdash; and when pushing it afterward, use <code>git push --force-with-lease</code> (§33), never bare <code>--force</code>.</p></div>
+<div class="callout callout-warn"><p><strong>The Golden Rule of Rebasing:</strong> Never rebase commits that have been pushed to a shared branch (<code>main</code>, <code>develop</code>, or a feature branch someone else is pulling from). Rebasing your <em>own</em> private feature branch before opening or updating a PR is fine &mdash; and when pushing it afterward, use <code>git push --force-with-lease</code> (<a href="#33-tracking-branches-and-push-policies">topic 33</a>), never bare <code>--force</code>.</p></div>
         </div>
       </div>
       <div class="part-section is-collapsed" id="10-rebase-vs-merge-questions">
@@ -1661,7 +1731,7 @@ git log --oneline -n 4
 <p>Both are tools, and the useful rule is about <strong>where</strong> you use them:</p>
 <ol>
 <li><strong>On your own branch:</strong> rebase. It keeps the pull request easy to read, and nobody else depends on the old hashes.</li>
-<li><strong>Into a shared branch:</strong> use one agreed way for the whole repository (squash, merge commit or rebase merge, §34).</li>
+<li><strong>Into a shared branch:</strong> use one agreed way for the whole repository (squash, merge commit or rebase merge, <a href="#34-branching-strategies-and-pr-workflows">topic 34</a>).</li>
 <li><strong>On a branch that several people push to:</strong> merge, or agree before each rebase.</li>
 <li><strong>Never rebase what is already released or tagged.</strong></li>
 </ol>
@@ -1755,6 +1825,13 @@ git stash list
 <li><code>git cherry-pick A..D</code> applies the commits <strong>after</strong> <code>A</code> up to <code>D</code>. To include <code>A</code>, write <code>A^..D</code>.</li>
 <li>On a conflict: fix it, <code>git add</code>, then <code>git cherry-pick --continue</code>. To stop everything, use <code>--abort</code>.</li>
 <li><code>--no-commit</code> only stages the changes, so you can build one commit from several.</li>
+</ol>
+<h4 id="11-stash-and-cherry-pick-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-stash-and-cherry-pick-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Urgent switch with half-done work?</strong> Stash it with <code>git stash push -u -m "..."</code>, so the entry has a name you can recognise.</li>
+<li><strong><code>pop</code> ended in a conflict?</strong> The stash is kept. Resolve the files, then drop the entry yourself.</li>
+<li><strong>Old stash no longer applies cleanly?</strong> Turn it into a branch and deal with <code>main</code> later.</li>
+<li><strong>Need one fix, not the whole branch?</strong> <code>git cherry-pick &lt;hash&gt;</code> copies it. A linked worktree is another way to switch tasks: <a href="#37-worktrees">topic 37</a>.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; surgical precision</b> <code>stash</code> keeps half-done work out of commit history, and <code>cherry-pick -x</code> lets you backport a single hotfix to a release branch while appending <code>(cherry picked from commit …)</code> to the message for traceability.</li>
@@ -1900,6 +1977,13 @@ git pull
 <li><strong>HTTPS</strong> (<code>https://github.com/org/repo.git</code>): you log in once with a browser or a token, and a <strong>credential helper</strong> keeps it in the keychain of your operating system (<code>git config get credential.helper</code>). GitHub does not accept your account password here.</li>
 <li>Never put a token into the URL. <code>https://TOKEN@github.com/...</code> is stored as plain text in <code>.git/config</code> and appears in logs.</li>
 <li>In CI use the short-lived token of the platform or a deploy key for one repository, never the personal token of a developer.</li>
+</ol>
+<h4 id="12-remotes-fetch-pull-push-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-remotes-fetch-pull-push-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Want to see what is new without touching your files?</strong> Run <code>git fetch</code>, then compare with <code>origin/main</code>.</li>
+<li><strong>Push rejected with "fetch first"?</strong> The remote moved ahead. Fetch, integrate with a rebase or a merge, then push. After your own rebase, see <a href="#33-tracking-branches-and-push-policies">topic 33</a>.</li>
+<li><strong><code>git pull</code> refuses to fast-forward?</strong> Look at both sides first, then choose <code>--rebase</code> or <code>--no-rebase</code>.</li>
+<li><strong>Error 403 although you have access?</strong> Check which account your SSH key or credential helper is logging in with.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git fetch</code> is always safe and non-destructive</b> You can run <code>git fetch</code> at any time &mdash; even with dirty uncommitted edits &mdash; to see what teammates pushed (<code>git log HEAD..origin/main</code>) before deciding whether to merge or rebase.</li>
@@ -2050,6 +2134,13 @@ git fetch --tags
 #  ! [rejected] v1.0.0     -&gt; v1.0.0  (would clobber existing tag)
 </code></pre>
 <p>Protect tags on the server with a rule for <code>v*</code>. If a wrong tag was pushed a minute ago and nobody fetched it, you can delete it (<code>git push origin --delete v1.0.0</code>) and tag again. In all other cases publish a new version.</p>
+<h4 id="13-tags-and-releases-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-tags-and-releases-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Marking a release?</strong> Use an annotated tag with <code>git tag -a</code>. Keep lightweight tags for your own temporary marks.</li>
+<li><strong>Which release got a fix first?</strong> Run <code>git tag --contains &lt;hash&gt;</code> and take the smallest version.</li>
+<li><strong>Tag missing on the server?</strong> Push it by name, for example <code>git push origin v1.0.0</code>.</li>
+<li><strong>Wrong tag already fetched by others?</strong> Do not move it. Publish a new version.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git describe</code> turns annotated tags into human-readable build versions</b> Running <code>git describe</code> prints <code>v1.0.0-4-g7e2c91a</code> (4 commits past <code>v1.0.0</code>, at commit <code>7e2c91a</code>), which CI pipelines use to stamp binaries automatically.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git push</code> does not push tags by default</b> Teams frequently forget to push a release tag until they configure <code>git config --global push.followTags true</code> (which pushes annotated tags reachable from pushed commits).</li>
@@ -2177,6 +2268,13 @@ git switch -c rescue 9c4e2d1
 <li><code>git reflog --date=relative</code> shows a time next to every entry.</li>
 <li>Put these names in quotes: <code>{</code> and <code>}</code> are special in some shells.</li>
 </ol>
+<h4 id="14-reflog-and-rescue-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#14-reflog-and-rescue-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Commits look lost after a reset or rebase?</strong> Run <code>git reflog</code> and find the hash from before the mistake.</li>
+<li><strong>Undoing a whole rebase?</strong> Read the reflog of the branch, such as <code>feat/login@{1}</code>, where the rebase is one step.</li>
+<li><strong>Before you reset to an old entry:</strong> make sure you have no uncommitted edits. The reflog cannot bring them back.</li>
+<li><strong>Looking for something from another clone?</strong> The reflog is local and never pushed. Ask on the machine where the work was done.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; almost every committed mistake is reversible</b> Accidentally reset, deleted an unmerged branch (<code>branch -D</code>), or mangled a rebase? <code>git reflog</code> recovers the exact pre-disaster commit in seconds.</li>
 <li class="is-bad"><b>Weakness &mdash; reflog only records commits, never uncommitted working-tree edits</b> If you never ran <code>git commit</code> (or at least <code>git add</code>), <code>git reflog</code> cannot bring back files wiped by <code>git restore</code> or <code>git reset --hard</code>.</li>
@@ -2286,17 +2384,17 @@ git push origin &#x27;origin/main@{1}:refs/heads/main&#x27;
 </ul>
 <p>If you stop here, you have everything needed to work cleanly and confidently on any engineering team. Here is the entire Basic level distilled into one screen:</p>
 <ol class="theory-ordered-list">
-<li><strong>Three trees (§1):</strong> Working tree (disk) → <code>git add</code> → Index (<code>.git/index</code>) → <code>git commit</code> → <code>HEAD</code> (immutable snapshot).</li>
-<li><strong>Snapshots &amp; hashes (§2):</strong> Every commit points to a full root tree; identical files share one content-addressed blob hash.</li>
-<li><strong>Branches &amp; HEAD (§3):</strong> A branch is a 41-byte file holding one commit hash; <code>HEAD</code> points to the current branch (or directly to a hash when detached).</li>
-<li><strong>Config &amp; <code>.gitignore</code> (§4):</strong> <code>system &lt; global &lt; local</code>; use <code>git check-ignore -v</code> to debug ignores and <code>git rm --cached</code> to untrack already-committed files.</li>
-<li><strong>Deliberate staging (§5):</strong> Stage hunk by hunk with <code>git add -p</code>, inspect with <code>git diff --staged</code>, and write imperative subject lines plus <em>why</em> in the body.</li>
-<li><strong>Reading state (§6):</strong> <code>git status -sb</code> for overview, <code>git diff</code> (unstaged) vs <code>git diff --staged</code> (staged), <code>git log --oneline --graph</code> for history.</li>
-<li><strong>Undoing (§7):</strong> <code>git restore</code> for disk/index, <code>git reset</code> for local unpushed commits, <code>git revert</code> for shared pushed commits.</li>
-<li><strong>Merging &amp; conflicts (§8–9):</strong> Fast-forward slides a pointer; three-way merges join diverged histories via their merge base; conflicts pause for human resolution (<code>add</code> + <code>commit</code>, or <code>merge --abort</code>).</li>
-<li><strong>Rebasing (§10):</strong> Replays commits linearly with new hashes &mdash; great for tidying private feature branches, never on shared branches.</li>
-<li><strong>Moving work (§11):</strong> <code>git stash push -u</code> shelves uncommitted edits; <code>git cherry-pick -x</code> copies a single commit across branches.</li>
-<li><strong>Remotes, tags &amp; rescue (§12–14):</strong> <code>fetch</code> safely downloads into <code>origin/*</code>, <code>pull --ff-only</code> integrates cleanly, <code>tag -a</code> marks releases, and <code>git reflog</code> rescues any committed mistake locally.</li>
+<li><strong>Three trees (<a href="#1-three-trees">topic 1</a>):</strong> Working tree (disk) → <code>git add</code> → Index (<code>.git/index</code>) → <code>git commit</code> → <code>HEAD</code> (immutable snapshot).</li>
+<li><strong>Snapshots &amp; hashes (<a href="#2-commits-and-hashes">topic 2</a>):</strong> Every commit points to a full root tree; identical files share one content-addressed blob hash.</li>
+<li><strong>Branches &amp; HEAD (<a href="#3-branches-and-head">topic 3</a>):</strong> A branch is a 41-byte file holding one commit hash; <code>HEAD</code> points to the current branch (or directly to a hash when detached).</li>
+<li><strong>Config &amp; <code>.gitignore</code> (<a href="#4-setup-and-ignoring">topic 4</a>):</strong> <code>system &lt; global &lt; local</code>; use <code>git check-ignore -v</code> to debug ignores and <code>git rm --cached</code> to untrack already-committed files.</li>
+<li><strong>Deliberate staging (<a href="#5-staging-and-committing">topic 5</a>):</strong> Stage hunk by hunk with <code>git add -p</code>, inspect with <code>git diff --staged</code>, and write imperative subject lines plus <em>why</em> in the body.</li>
+<li><strong>Reading state (<a href="#6-reading-history-and-diffs">topic 6</a>):</strong> <code>git status -sb</code> for overview, <code>git diff</code> (unstaged) vs <code>git diff --staged</code> (staged), <code>git log --oneline --graph</code> for history.</li>
+<li><strong>Undoing (<a href="#7-undoing-safely">topic 7</a>):</strong> <code>git restore</code> for disk/index, <code>git reset</code> for local unpushed commits, <code>git revert</code> for shared pushed commits.</li>
+<li><strong>Merging &amp; conflicts (topics <a href="#8-branching-and-merging">8</a>–<a href="#9-merge-conflicts">9</a>):</strong> Fast-forward slides a pointer; three-way merges join diverged histories via their merge base; conflicts pause for human resolution (<code>add</code> + <code>commit</code>, or <code>merge --abort</code>).</li>
+<li><strong>Rebasing (<a href="#10-rebase-vs-merge">topic 10</a>):</strong> Replays commits linearly with new hashes &mdash; great for tidying private feature branches, never on shared branches.</li>
+<li><strong>Moving work (<a href="#11-stash-and-cherry-pick">topic 11</a>):</strong> <code>git stash push -u</code> shelves uncommitted edits; <code>git cherry-pick -x</code> copies a single commit across branches.</li>
+<li><strong>Remotes, tags &amp; rescue (topics <a href="#12-remotes-fetch-pull-push">12</a>–<a href="#14-reflog-and-rescue">14</a>):</strong> <code>fetch</code> safely downloads into <code>origin/*</code>, <code>pull --ff-only</code> integrates cleanly, <code>tag -a</code> marks releases, and <code>git reflog</code> rescues any committed mistake locally.</li>
 </ol>
 <p><strong>You can now:</strong></p>
 <ol class="theory-ordered-list">
@@ -2398,14 +2496,21 @@ git status
 <h4 id="16-repository-on-disk-s4" class="theory-subheading">What Git 3.0 will change<a class="headerlink" href="#16-repository-on-disk-s4" title="Permanent link">#</a></h4>
 <p>Git 2.98 (December 2026) prepares for 3.0. Version 3.0 is expected in spring 2027, after 2.99, but the date is not fixed. These new defaults are planned, and they affect only <strong>new</strong> repositories and machines. Your existing repositories keep working:</p>
 <ol class="theory-ordered-list">
-<li><strong>Hash:</strong> <code>git init</code> creates SHA-256 repositories (§17). Today SHA-1 is still the default.</li>
-<li><strong>Refs:</strong> <code>git init</code> uses the <code>reftable</code> format (§20).</li>
+<li><strong>Hash:</strong> <code>git init</code> creates SHA-256 repositories (<a href="#17-blobs-and-content-addressing">topic 17</a>). Today SHA-1 is still the default.</li>
+<li><strong>Refs:</strong> <code>git init</code> uses the <code>reftable</code> format (<a href="#20-refs-packed-refs-and-detached-head">topic 20</a>).</li>
 <li><strong>First branch:</strong> <code>main</code> instead of <code>master</code>.</li>
 <li><strong><code>safe.bareRepository</code></strong> becomes <code>explicit</code>.</li>
 <li><strong>Building Git</strong> needs a Rust compiler. This matters only if you compile Git yourself.</li>
 <li><strong>Removed:</strong> <code>git whatchanged</code> (use <code>git log --raw</code>), <code>git pack-redundant</code>, grafts, and remotes stored in <code>.git/branches/</code>.</li>
 </ol>
 <p>What to do now: set <code>init.defaultBranch = main</code>, stop reading files below <code>.git/refs/</code> in your scripts (use <code>git rev-parse</code> and <code>git for-each-ref</code>), and do not assume that a commit id has 40 characters.</p>
+<h4 id="16-repository-on-disk-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#16-repository-on-disk-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Is a merge or rebase half done?</strong> <code>git status</code> tells you, because it reads the state files in <code>.git/</code>.</li>
+<li><strong>Ignore rule only for you?</strong> Put it into <code>.git/info/exclude</code>, which is never pushed.</li>
+<li><strong><code>index.lock</code> exists?</strong> Check that no Git process is running before you delete the file.</li>
+<li><strong>Got a <code>.git</code> folder from a ZIP or a shared drive?</strong> Treat it with care. Its hooks and config can run code on your computer.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; transparent and inspectable</b> You can inspect almost any Git state with <code>cat</code>, <code>ls</code>, and plumbing commands, and a backup of <code>.git/</code> is a complete backup of every committed version.</li>
 <li class="is-bad"><b>Weakness &mdash; direct manual edits inside <code>.git/</code> bypass locks</b> Editing <code>.git/refs/heads/main</code> by hand while another process runs can race; always use plumbing (<code>git update-ref</code>, <code>git symbolic-ref</code>) in scripts.</li>
@@ -2499,7 +2604,7 @@ git status
 <li><b>On-disk compression</b> <code class="big-o o-good">zlib deflate</code></li>
 <li><b>Fan-out path</b> <code class="big-o o-great">.git/objects/xx/yyyy...</code></li>
 </ul>
-<p>In §2 you saw that identical files share one hash. Here is the exact byte format Git hashes: before computing SHA-1 (or SHA-256 in modern <code>git init --object-format=sha256</code> repos), Git prepends a header consisting of the object type, a space, the decimal byte length of the payload, and a NUL byte (<code>\0</code>). It hashes those concatenated bytes to get the 40-hex-character object ID, then zlib-compresses the header+payload and stores it at <code>.git/objects/&lt;first-2-hex&gt;/&lt;remaining-38-hex&gt;</code>.</p>
+<p>In <a href="#2-commits-and-hashes">topic 2</a> you saw that identical files share one hash. Here is the exact byte format Git hashes: before computing SHA-1 (or SHA-256 in modern <code>git init --object-format=sha256</code> repos), Git prepends a header consisting of the object type, a space, the decimal byte length of the payload, and a NUL byte (<code>\0</code>). It hashes those concatenated bytes to get the 40-hex-character object ID, then zlib-compresses the header+payload and stores it at <code>.git/objects/&lt;first-2-hex&gt;/&lt;remaining-38-hex&gt;</code>.</p>
 <div class="analogy"><span class="analogy-icon">🧪</span><div class="analogy-body"><b>Picture it &mdash; a chemical fingerprint with a typed label</b><p>A blob stores <em>only</em> raw file contents &mdash; never the filename, never permissions, never timestamps. Putting <code>&quot;blob 15\0&quot;</code> in front prevents a file containing commit text from colliding with a real commit object.</p></div></div>
 <h4 id="17-blobs-and-content-addressing-s1" class="theory-subheading">Reproducing Git&#x27;s exact hash from first principles<a class="headerlink" href="#17-blobs-and-content-addressing-s1" title="Permanent link">#</a></h4>
 <pre><code data-lang="bash">
@@ -2547,11 +2652,18 @@ git rev-parse HEAD | tr -d &#x27;\n&#x27; | wc -c
 </code></pre>
 <div class="cs-diagram" data-cs-diagram="blob-hash"></div>
 <div class="viz" data-viz="blob-hash-steps"></div>
+<h4 id="17-blobs-and-content-addressing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-blobs-and-content-addressing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Your own hash does not match Git's?</strong> Git hashes a header with the type and size before the content. Use <code>git hash-object</code> to compare.</li>
+<li><strong>Looking for an object on disk?</strong> The first two hex characters name the folder. If it is not there, it may be in a packfile: <a href="#39-packfiles-gc-and-maintenance">topic 39</a>.</li>
+<li><strong>Choosing SHA-256 for a new repository?</strong> Check first that your hosting and tools support it. You cannot switch later in place.</li>
+<li><strong>Unsure what an ID is?</strong> <code>git cat-file -p</code> prints the object and fails for a hash that does not exist.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; automatic deduplication and end-to-end corruption detection</b> Renaming a file or copying it into 10 folders writes zero new blob bytes, and <code>git fsck</code> verifies every bit against its hash.</li>
-<li class="is-bad"><b>Weakness &mdash; 256-bucket loose fan-out creates many small files until packed</b> Thousands of loose objects waste filesystem inodes until <code>git gc</code> bundles them into a packfile (§39).</li>
+<li class="is-bad"><b>Weakness &mdash; 256-bucket loose fan-out creates many small files until packed</b> Thousands of loose objects waste filesystem inodes until <code>git gc</code> bundles them into a packfile (<a href="#39-packfiles-gc-and-maintenance">topic 39</a>).</li>
 </ul>
-<div class="callout callout-interview"><p>Interviewers love asking: <em>&quot;Does a Git blob store the file&#x27;s name?&quot;</em> No! Only the file&#x27;s raw bytes. Filenames and executable bits live in <strong>tree</strong> objects (§18), which is why two identically-named files with different contents have different blobs, and two differently-named files with identical contents share one blob.</p></div>
+<div class="callout callout-interview"><p>Interviewers love asking: <em>&quot;Does a Git blob store the file&#x27;s name?&quot;</em> No! Only the file&#x27;s raw bytes. Filenames and executable bits live in <strong>tree</strong> objects (<a href="#18-trees-and-index-format">topic 18</a>), which is why two identically-named files with different contents have different blobs, and two differently-named files with identical contents share one blob.</p></div>
         </div>
       </div>
       <div class="part-section is-collapsed" id="17-blobs-and-content-addressing-questions">
@@ -2652,7 +2764,7 @@ console.log(createHash(&quot;sha1&quot;).update(&#x27;print(&quot;hello&quot;)\n
 <li><code>100755</code> &mdash; executable file (<code>chmod +x</code>).</li>
 <li><code>120000</code> &mdash; symbolic link (the blob stores the symlink target path).</li>
 <li><code>040000</code> &mdash; subdirectory (points to a <code>tree</code> object).</li>
-<li><code>160000</code> &mdash; gitlink (a submodule commit pointer, §38).</li>
+<li><code>160000</code> &mdash; gitlink (a submodule commit pointer, <a href="#38-submodules-subtrees-and-monorepos">topic 38</a>).</li>
 </ol>
 <pre><code data-lang="bash">
 # List the recursive tree of HEAD
@@ -2678,8 +2790,15 @@ git update-index --no-skip-worktree config/local.json    # undo
 </code></pre>
 <ol class="theory-ordered-list">
 <li><code>assume-unchanged</code> is a speed promise: &quot;I will not change this file&quot;. Git may overwrite your change.</li>
-<li><code>skip-worktree</code> belongs to sparse checkout (§38). Git tries to protect the file, but a pull that changes the same file stops with an error that is hard to understand.</li>
+<li><code>skip-worktree</code> belongs to sparse checkout (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>). Git tries to protect the file, but a pull that changes the same file stops with an error that is hard to understand.</li>
 <li>The Git documentation advises against both for config files. Better: commit <code>config/default.json</code>, load an optional, ignored <code>config/local.json</code> after it, and nobody has to hide anything.</li>
+</ol>
+<h4 id="18-trees-and-index-format-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-trees-and-index-format-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Script not executable after checkout?</strong> Set mode <code>100755</code> in the index, then commit. This also works on Windows.</li>
+<li><strong>Need one side of a conflict?</strong> The index keeps the stages. Stage 2 is "ours".</li>
+<li><strong>Want an empty folder in the repository?</strong> Git cannot store it. Add a <code>.gitkeep</code> file inside.</li>
+<li><strong>Tempted to use <code>assume-unchanged</code> to hide local edits?</strong> It is not an ignore rule. Look for another way to keep local settings.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; stat caching keeps <code>git status</code> fast</b> On a 50,000-file repo, <code>git status</code> calls <code>lstat()</code> on each file and skips reading and hashing every file whose <code>mtime</code> and <code>size</code> still match <code>.git/index</code>. That is tens of milliseconds instead of re-reading the whole project.</li>
@@ -2737,7 +2856,7 @@ git show :3:config.txt   # incoming branch (theirs)
 <ol>
 <li><strong>File system monitor:</strong> a small daemon collects change events, so Git asks &quot;what changed?&quot; instead of checking every file. Built in for macOS and Windows, and for Linux since Git 2.55.</li>
 <li><strong>Untracked cache:</strong> Git remembers which folders had no new files.</li>
-<li><strong>Sparse checkout</strong> (§38): fewer files on disk means less to check.</li>
+<li><strong>Sparse checkout</strong> (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>): fewer files on disk means less to check.</li>
 <li>Check that big generated folders such as <code>node_modules/</code> are ignored. An ignored folder is skipped as a whole.</li>
 </ol>
 <div class="code-tabs">
@@ -2823,6 +2942,13 @@ git merge --no-edit feat/payments
 #  1 file changed, 1 insertion(+)
 </code></pre>
 <div class="viz" data-viz="revert-merge-return"></div>
+<h4 id="19-commits-parents-and-dag-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-commits-parents-and-dag-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Picking an ancestor?</strong> <code>~</code> walks back along first parents. <code>^2</code> takes the second parent of a merge. The range dots are in <a href="#22-log-revision-ranges-and-filtering">topic 22</a>.</li>
+<li><strong>Reverting a merge commit?</strong> Name the parent to keep with <code>-m</code>, usually <code>1</code>.</li>
+<li><strong>Merging that branch again later?</strong> Revert the revert first, or the old commits are skipped.</li>
+<li><strong>Pull requests missing from <code>--first-parent</code>?</strong> Look for a merge where <code>main</code> became the second parent.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git log --first-parent</code> gives a clean high-level mainline view</b> Walking only parent #1 hides every noisy side-branch commit and shows only the merges into <code>main</code>.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>author</code> date and <code>committer</code> date diverge after rebases and cherry-picks</b> Sorting or filtering by date can surprise you if you forget that <code>git log</code> displays author date by default while commit ordering in the graph uses committer timestamps.</li>
@@ -2921,7 +3047,7 @@ git config set --global pull.ff only     # everyone: no accidental merges on mai
 <li><b>Packed refs</b> <code class="big-o o-great">.git/packed-refs</code></li>
 <li><b>Resolution order</b> <code class="big-o o-great">loose beats packed</code></li>
 </ul>
-<p>In §3 you learned that a branch is a 41-byte file in <code>.git/refs/heads/</code>. In a repository with 10,000 tags and branches, 10,000 tiny files waste disk blocks and slow down <code>git fetch</code>. So Git periodically packs cold refs into a single sorted text file, <code>.git/packed-refs</code>. When resolving any ref name, Git checks loose files first and falls back to <code>packed-refs</code> &mdash; updating a packed branch simply writes a new loose file that shadows the packed line.</p>
+<p>In <a href="#3-branches-and-head">topic 3</a> you learned that a branch is a 41-byte file in <code>.git/refs/heads/</code>. In a repository with 10,000 tags and branches, 10,000 tiny files waste disk blocks and slow down <code>git fetch</code>. So Git periodically packs cold refs into a single sorted text file, <code>.git/packed-refs</code>. When resolving any ref name, Git checks loose files first and falls back to <code>packed-refs</code> &mdash; updating a packed branch simply writes a new loose file that shadows the packed line.</p>
 <div class="analogy"><span class="analogy-icon">📇</span><div class="analogy-body"><b>Picture it &mdash; a printed phone book with sticky notes on the cover</b><p><code>.git/packed-refs</code> is the printed directory of all older branches and tags. When a branch moves, Git sticks a fresh loose file in <code>.git/refs/heads/</code> that overrides the printed entry until the next <code>git pack-refs</code> reprints the book.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="loose-ref-beats-packed"></div>
 <div class="viz" data-viz="detached-head"></div>
@@ -2961,6 +3087,13 @@ git symbolic-ref HEAD
 # refs/heads/main
 </code></pre>
 <p>The change is local: people who clone from you do not notice it. But every program that reads <em>your</em> <code>.git</code> folder must know the format, so test your IDE and your scripts first. A repository with linked worktrees cannot be migrated yet.</p>
+<h4 id="20-refs-packed-refs-and-detached-head-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-refs-packed-refs-and-detached-head-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Branch and tag share a name?</strong> Write the full ref, <code>refs/heads/...</code> or <code>refs/tags/...</code>, so there is no guessing.</li>
+<li><strong>A ref has no file in <code>.git/refs/</code>?</strong> Look in <code>.git/packed-refs</code>. A loose file wins over the packed line.</li>
+<li><strong>Script must know if <code>HEAD</code> is detached?</strong> Run <code>git symbolic-ref HEAD</code> and check the exit code.</li>
+<li><strong>Cannot create <code>fix/login</code> while <code>fix</code> exists?</strong> With loose refs a name is a file or a folder, not both. Rename the branch that blocks it.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git update-ref --stdin</code> supports atomic multi-branch transactions</b> Scripts can update or delete dozens of refs in one all-or-nothing transaction using <code>start</code> / <code>update</code> / <code>commit</code>.</li>
 <li class="is-bad"><b>Weakness &mdash; case-insensitive filesystems (macOS/Windows) collide on loose ref names</b> Creating two branches <code>Feature/login</code> and <code>feature/login</code> silently clobbers one loose ref file on APFS/NTFS (a major reason <code>reftable</code> was invented).</li>
@@ -3058,7 +3191,7 @@ git switch -c fix/login
 <li><b>Ignore cascade</b> <code class="big-o o-good">nearest .gitignore wins</code></li>
 <li><b>Per-path rules</b> <code class="big-o o-great">.gitattributes</code></li>
 </ul>
-<p>In §4 you used basic <code>.gitignore</code> rules. On real codebases, three deeper path mechanisms matter: <strong>pathspec magic</strong> lets you filter any Git command (<code>diff</code>, <code>log</code>, <code>add</code>, <code>grep</code>) with exclusions and root-relative paths; <strong>ignore precedence</strong> determines which rule wins when multiple <code>.gitignore</code> files disagree; and <strong><code>.gitattributes</code></strong> controls line endings, custom diff drivers, binary flags, and merge behavior per file pattern.</p>
+<p>In <a href="#4-setup-and-ignoring">topic 4</a> you used basic <code>.gitignore</code> rules. On real codebases, three deeper path mechanisms matter: <strong>pathspec magic</strong> lets you filter any Git command (<code>diff</code>, <code>log</code>, <code>add</code>, <code>grep</code>) with exclusions and root-relative paths; <strong>ignore precedence</strong> determines which rule wins when multiple <code>.gitignore</code> files disagree; and <strong><code>.gitattributes</code></strong> controls line endings, custom diff drivers, binary flags, and merge behavior per file pattern.</p>
 <div class="analogy"><span class="analogy-icon">🎛️</span><div class="analogy-body"><b>Picture it &mdash; mail-sorting rules on top of a &quot;no junk mail&quot; sticker</b><p><code>.gitignore</code> decides which envelopes never enter the building. <code>.gitattributes</code> stamps instructions onto envelopes that <em>do</em> enter: &quot;keep LF line endings&quot;, &quot;never auto-merge this lockfile&quot;, or &quot;show Python function names in diff headers&quot;.</p></div></div>
 <h4 id="21-pathspecs-and-ignore-precedence-s1" class="theory-subheading">Pathspec magic (<code>:(exclude)</code>, <code>:(top)</code>, <code>:(icase)</code>)<a class="headerlink" href="#21-pathspecs-and-ignore-precedence-s1" title="Permanent link">#</a></h4>
 <p>Always separate revisions from pathspecs with <code>--</code> so Git never confuses a filename with a branch name.</p>
@@ -3115,6 +3248,13 @@ cat CHANGES.md
 <li><code>merge=union</code> keeps the lines of both sides. Use it only for lists where order and duplicates do not matter, such as a changelog. It would silently break JSON or code.</li>
 <li><code>-merge</code> (or <code>binary</code>) never mixes the two versions: it keeps yours in the folder and reports a conflict.</li>
 <li><code>git check-attr -a &lt;file&gt;</code> shows which attributes are active for a path.</li>
+</ol>
+<h4 id="21-pathspecs-and-ignore-precedence-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-pathspecs-and-ignore-precedence-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Want a log or diff without some files?</strong> Add <code>--</code> and then <code>':(exclude)...'</code>, in quotes.</li>
+<li><strong>A script fails on Linux with <code>^M</code>?</strong> Force LF line endings in <code>.gitattributes</code>, then renormalize the files once.</li>
+<li><strong>Ignore rule does nothing?</strong> Check which file has the last matching line, and whether a parent folder is already ignored.</li>
+<li><strong>Rule added after the file was committed?</strong> List tracked files that match it, then untrack them as in <a href="#4-setup-and-ignoring">topic 4</a>.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>.gitattributes</code> eliminates CRLF/LF diff noise across Windows and macOS/Linux</b> Checking <code>* text=auto eol=lf</code> into the repo overrides individual developers&#x27; inconsistent <code>core.autocrlf</code> settings.</li>
@@ -3228,7 +3368,7 @@ git commit -m &quot;chore: stop tracking build output&quot;
 <li><b>Three-dot log</b> <code class="big-o o-good">A...B (symmetric diff)</code></li>
 <li><b>Ancestry path</b> <code class="big-o o-ok">--ancestry-path</code></li>
 </ul>
-<p>In §6 you ran <code>git log --oneline</code>. Under the hood, <code>git log</code> is a set-algebra engine over the commit DAG. Every revision range specifies which commits to <em>include</em> and which ancestors to <em>exclude</em> (<code>^A B</code> means &quot;reachable from <code>B</code>, not reachable from <code>A</code>&quot;). Mastering two-dot (<code>..</code>), three-dot (<code>...</code>), <code>--left-right</code>, and <code>--cherry-pick</code> lets you answer complex release and branch-comparison questions in one command.</p>
+<p>In <a href="#6-reading-history-and-diffs">topic 6</a> you ran <code>git log --oneline</code>. Under the hood, <code>git log</code> is a set-algebra engine over the commit DAG. Every revision range specifies which commits to <em>include</em> and which ancestors to <em>exclude</em> (<code>^A B</code> means &quot;reachable from <code>B</code>, not reachable from <code>A</code>&quot;). Mastering two-dot (<code>..</code>), three-dot (<code>...</code>), <code>--left-right</code>, and <code>--cherry-pick</code> lets you answer complex release and branch-comparison questions in one command.</p>
 <div class="analogy"><span class="analogy-icon">⭕</span><div class="analogy-body"><b>Picture it &mdash; Venn diagrams over the commit graph</b><p><code>A..B</code> is the right crescent of the Venn diagram (only in <code>B</code>). <code>A...B</code> is <em>both</em> crescents (in <code>A</code> or <code>B</code>, excluding their shared history). <code>--left-right</code> labels each commit <code>&lt;</code> (from <code>A</code>) or <code>&gt;</code> (from <code>B</code>).</p></div></div>
 <h4 id="22-log-revision-ranges-and-filtering-s1" class="theory-subheading">Two-dot (<code>..</code>) vs Three-dot (<code>...</code>) in <code>git log</code><a class="headerlink" href="#22-log-revision-ranges-and-filtering-s1" title="Permanent link">#</a></h4>
 <pre><code data-lang="bash">
@@ -3256,6 +3396,13 @@ git log --oneline --left-right --cherry-pick main...feat/rate
 </ol>
 <div class="cs-diagram" data-cs-diagram="range-dots"></div>
 <div class="viz" data-viz="range-walk"></div>
+<h4 id="22-log-revision-ranges-and-filtering-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-log-revision-ranges-and-filtering-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>What is on B and not on A?</strong> Use <code>A..B</code>. For what differs on both sides, use <code>A...B</code>.</li>
+<li><strong>Switching from <code>log</code> to <code>diff</code>?</strong> The dots mean something else there. <code>git diff A...B</code> starts at the merge base.</li>
+<li><strong>Some commits were cherry-picked?</strong> Add <code>--cherry-pick</code> so that equal patches are hidden.</li>
+<li><strong>Who deleted a file?</strong> Filter the log for deletions, then restore the file from the parent of that commit.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>--cherry-mark</code> and <code>--cherry-pick</code> match commits by patch-id, not hash</b> Even if a commit was rebased or cherry-picked onto <code>main</code> with a new hash, <code>git log --cherry-pick --right-only main...feat</code> tells you which feature commits are <em>truly</em> still unmerged.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git log &lt;file&gt;</code> uses history simplification by default</b> If a merge threw away a side branch&#x27;s change to <code>&lt;file&gt;</code>, default <code>git log &lt;file&gt;</code> hides that side branch; pass <code>--full-history</code> when investigating mysterious disappearances.</li>
@@ -3348,7 +3495,7 @@ git status --short
 <li><b>Better algo</b> <code class="big-o o-great">histogram</code></li>
 <li><b>Compare rebases</b> <code class="big-o o-great">git range-diff</code></li>
 </ul>
-<p>In §6 you learned the four basic <code>git diff</code> comparisons. Under the hood, Git&#x27;s default diff algorithm (<strong>Myers</strong>) optimizes for the shortest edit script, which often matches stray closing braces <code>}</code> and blank lines across unrelated functions, creating unreadable diffs. Switching to <strong><code>histogram</code></strong> (an evolution of Patience diff) anchors on rare, meaningful lines first &mdash; which often gives cleaner diffs. (<code>myers</code> is still the default for <code>git diff</code> in Git 2.98.) And when you rebase a branch during code review, <strong><code>git range-diff</code></strong> diffs two <em>commit ranges</em> to show reviewers only what changed between v1 and v2 of your PR.</p>
+<p>In <a href="#6-reading-history-and-diffs">topic 6</a> you learned the four basic <code>git diff</code> comparisons. Under the hood, Git&#x27;s default diff algorithm (<strong>Myers</strong>) optimizes for the shortest edit script, which often matches stray closing braces <code>}</code> and blank lines across unrelated functions, creating unreadable diffs. Switching to <strong><code>histogram</code></strong> (an evolution of Patience diff) anchors on rare, meaningful lines first &mdash; which often gives cleaner diffs. (<code>myers</code> is still the default for <code>git diff</code> in Git 2.98.) And when you rebase a branch during code review, <strong><code>git range-diff</code></strong> diffs two <em>commit ranges</em> to show reviewers only what changed between v1 and v2 of your PR.</p>
 <div class="analogy"><span class="analogy-icon">🧬</span><div class="analogy-body"><b>Picture it &mdash; aligning two paragraphs by headings instead of by commas</b><p>Myers diff matches the first common <code>}</code> or blank line it sees, scrambling function boundaries. Histogram diff aligns unique function signatures first and diffs the bodies cleanly between them.</p></div></div>
 <h4 id="23-four-diffs-and-diff-algorithms-s1" class="theory-subheading">Enabling <code>histogram</code> and moved-line highlighting globally<a class="headerlink" href="#23-four-diffs-and-diff-algorithms-s1" title="Permanent link">#</a></h4>
 <pre><code data-lang="ini">
@@ -3379,6 +3526,13 @@ git range-diff origin/main..origin/feat/rate main..feat/rate
 <li><code>git diff -w</code> ignores whitespace. Use it when code got a new indentation because somebody added an <code>if</code> around it.</li>
 <li><code>git diff --word-diff</code> marks changed words, which helps for text and long JSON lines.</li>
 <li>As an author: move code in one commit and change it in the next. A reviewer can then skip the first one.</li>
+</ol>
+<h4 id="23-four-diffs-and-diff-algorithms-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-four-diffs-and-diff-algorithms-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Diff mixes up two functions?</strong> Try <code>--histogram</code>.</li>
+<li><strong>Rename shows as delete plus add?</strong> Lower the similarity threshold for rename detection.</li>
+<li><strong>Reviewing a branch again after a rebase?</strong> <code>git range-diff</code> shows only what changed between the old and new commits.</li>
+<li><strong>Far more changed files than you expected?</strong> You may be comparing the two tips. Compare from the merge base with three dots.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>histogram</code> makes diffs match the way people read code</b> The <code>ort</code> merge engine already uses <code>histogram</code> for merges by default. Setting <code>diff.algorithm = histogram</code> gives <code>git diff</code>, <code>git show</code> and <code>git log -p</code> the same alignment.</li>
@@ -3534,6 +3688,13 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 git config --global blame.ignoreRevsFile &#x27;:(optional).git-blame-ignore-revs&#x27;
 </code></pre>
 <div class="viz" data-viz="blame-walk"></div>
+<h4 id="24-blame-pickaxe-and-show-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-blame-pickaxe-and-show-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Why is this line here?</strong> Start with <code>git blame -w -C -C -C</code>, then <code>git show</code> on the commit it names.</li>
+<li><strong>Blame points at a formatting commit?</strong> List that commit's full hash in <code>.git-blame-ignore-revs</code>.</li>
+<li><strong>Code is gone, so there is nothing to blame?</strong> Search history with <code>git log -S</code>. Use <code>-G</code> when a line was only edited or moved.</li>
+<li><strong>Only need an old version of one file?</strong> <code>git show &lt;hash&gt;:&lt;path&gt;</code> prints it without a checkout.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git log -S</code> finds deleted code even if you forgot which file it lived in</b> Unlike <code>git grep</code>, pickaxe searches <em>historical diffs</em>, so deleted functions and removed feature flags show up instantly.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>-G</code> scans every diff in history and can be slow on 100k-commit repos</b> Narrow it by path (<code>-- src/</code>) or date (<code>--since=&quot;1 year ago&quot;</code>).</li>
@@ -3621,7 +3782,7 @@ git log --merges --oneline --reverse --ancestry-path 510adec..main | head -n 1
 <li><b>Path reset</b> <code class="big-o o-ok">does NOT move HEAD</code></li>
 <li><b>Dry-run clean</b> <code class="big-o o-great">git clean -nd</code></li>
 </ul>
-<p>In §7 you saw <code>git reset --soft</code>, <code>--mixed</code>, and <code>--hard</code>. Two deeper behaviors catch people off guard: first, passing a <strong>path</strong> (<code>git reset &lt;commit&gt; -- &lt;file&gt;</code>) completely changes what <code>reset</code> does &mdash; it skips moving <code>HEAD</code> and copies <code>&lt;file&gt;</code> directly from <code>&lt;commit&gt;</code> into the index (the modern equivalent is <code>git restore --source=&lt;commit&gt; --staged &lt;file&gt;</code>). Second, <code>git reset --hard</code> does not remove <strong>untracked</strong> files &mdash; cleaning untracked build artifacts requires <code>git clean</code>.</p>
+<p>In <a href="#7-undoing-safely">topic 7</a> you saw <code>git reset --soft</code>, <code>--mixed</code>, and <code>--hard</code>. Two deeper behaviors catch people off guard: first, passing a <strong>path</strong> (<code>git reset &lt;commit&gt; -- &lt;file&gt;</code>) completely changes what <code>reset</code> does &mdash; it skips moving <code>HEAD</code> and copies <code>&lt;file&gt;</code> directly from <code>&lt;commit&gt;</code> into the index (the modern equivalent is <code>git restore --source=&lt;commit&gt; --staged &lt;file&gt;</code>). Second, <code>git reset --hard</code> does not remove <strong>untracked</strong> files &mdash; cleaning untracked build artifacts requires <code>git clean</code>.</p>
 <div class="analogy"><span class="analogy-icon">🧹</span><div class="analogy-body"><b>Picture it &mdash; resetting furniture vs sweeping the floor</b><p><code>git reset --hard</code> puts every tracked piece of furniture back where it was in the snapshot, but leaves newly dropped boxes (untracked files) lying on the floor. <code>git clean</code> sweeps those untracked boxes into the trash &mdash; permanently.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="path-reset-and-clean"></div>
 <div class="viz" data-viz="reset-vs-clean"></div>
@@ -3660,6 +3821,13 @@ git reset --keep HEAD~1
 # fatal: Could not reset index file to revision &#x27;HEAD~1&#x27;.
 </code></pre>
 <p>Use <code>--hard</code> only when you want to throw away edits. In all other cases <code>--keep</code> does the same job with less risk.</p>
+<h4 id="25-reset-and-clean-in-depth-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-reset-and-clean-in-depth-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Before <code>git clean</code>:</strong> always do the dry run with <code>git clean -nd</code> and read the list.</li>
+<li><strong>Last few unpushed commits belong together?</strong> <code>git reset --soft</code> back over them, then commit once. If it goes wrong, use <a href="#14-reflog-and-rescue">topic 14</a>.</li>
+<li><strong>Local edits you must keep while moving the branch?</strong> Use <code>git reset --keep</code>, not <code>--hard</code>.</li>
+<li><strong>Need one file from another branch?</strong> Use <code>git restore --source=&lt;branch&gt; &lt;file&gt;</code> and stay where you are.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git restore --source=&lt;ref&gt;</code> replaces the confusing dual-personality of <code>git reset &lt;ref&gt; -- &lt;path&gt;</code> and <code>git checkout &lt;ref&gt; -- &lt;path&gt;</code></b> Every flag explicitly names which tree(s) get overwritten (<code>--worktree</code>, <code>--staged</code>, or both).</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git clean -fdx</code> deletes <code>.env</code> and local secrets</b> Because <code>-x</code> ignores <code>.gitignore</code>, running <code>-fdx</code> wipes local credentials, virtualenvs, and IDE settings with zero recovery.</li>
@@ -3755,14 +3923,14 @@ git commit -m &quot;fix: use the 1.8 tax rounding&quot; src/tax.js
 <li><b>Conflict bias</b> <code class="big-o o-ok">-X ours / -X theirs</code></li>
 <li><b>Squash merge</b> <code class="big-o o-good">git merge --squash</code></li>
 </ul>
-<p>In §8 you used default <code>git merge</code>. Under the hood, Git 2.34+ uses the <strong><code>ort</code></strong> merge strategy. It replaced the older <code>recursive</code> engine, which was removed in Git 2.50 (<code>-s recursive</code> is now only another name for <code>ort</code>). <code>ort</code> is much faster on big repos with many renames, handles directory renames cleanly, and computes a virtual merge base automatically when two branches have <em>multiple</em> common ancestors (criss-cross merges). Beyond <code>ort</code>, Git provides specialized merge strategies and strategy options (<code>-X</code>) for tricky integrations.</p>
+<p>In <a href="#8-branching-and-merging">topic 8</a> you used default <code>git merge</code>. Under the hood, Git 2.34+ uses the <strong><code>ort</code></strong> merge strategy. It replaced the older <code>recursive</code> engine, which was removed in Git 2.50 (<code>-s recursive</code> is now only another name for <code>ort</code>). <code>ort</code> is much faster on big repos with many renames, handles directory renames cleanly, and computes a virtual merge base automatically when two branches have <em>multiple</em> common ancestors (criss-cross merges). Beyond <code>ort</code>, Git provides specialized merge strategies and strategy options (<code>-X</code>) for tricky integrations.</p>
 <div class="analogy"><span class="analogy-icon">🔀</span><div class="analogy-body"><b>Picture it &mdash; choosing the right stitch for the seam</b><p><code>ort</code> is the everyday lockstitch. <code>-s ours</code> records that a branch was merged while keeping 100% of our files unchanged. <code>--squash</code> folds an entire feature branch&#x27;s diff into your index without recording a second parent.</p></div></div>
 <h4 id="26-merge-strategies-and-ort-s1" class="theory-subheading">Strategy (<code>-s ours</code>) vs Strategy Option (<code>-X ours</code>) &mdash; do not confuse them!<a class="headerlink" href="#26-merge-strategies-and-ort-s1" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong><code>git merge -s ours &lt;branch&gt;</code></strong> (strategy): ignores <em>every</em> change from <code>&lt;branch&gt;</code>, even in files <code>main</code> never touched! Useful only to retire a legacy branch while recording it as merged.</li>
 <li><strong><code>git merge -X ours &lt;branch&gt;</code></strong> (strategy option to <code>ort</code>): merges normally, taking non-conflicting changes from both sides, and only picks our version on <em>conflicting hunks</em>.</li>
 <li><strong><code>git merge -X ignore-space-change &lt;branch&gt;</code></strong>: treats lines that differ only in the amount of whitespace as unchanged, so a re-indented file does not conflict.</li>
-<li><strong><code>git merge -X subtree=vendor/lib &lt;branch&gt;</code></strong>: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (§38).</li>
+<li><strong><code>git merge -X subtree=vendor/lib &lt;branch&gt;</code></strong>: shifts the other tree under a folder before merging. This is how updates of a library that lives in a subfolder are merged (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>).</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="strategy-vs-option"></div>
 <div class="viz" data-viz="merge-options"></div>
@@ -3778,6 +3946,13 @@ git merge -X theirs feat/a
 git merge --squash feat/a
 git commit -m &quot;feat: configure port 3000&quot;
 </code></pre>
+<h4 id="26-merge-strategies-and-ort-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-merge-strategies-and-ort-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Want your version only where lines clash?</strong> That is <code>-X ours</code>. <code>-s ours</code> throws away everything from the other branch.</li>
+<li><strong>Used <code>-X theirs</code> or <code>-X ours</code>?</strong> Check the result afterwards, because one side is dropped without a warning.</li>
+<li><strong>Need to know in CI if a branch merges cleanly?</strong> Use <code>git merge-tree</code> and read the exit code. No checkout is needed.</li>
+<li><strong>Unsure what was changed by hand in a merge?</strong> Run <code>git show --remerge-diff &lt;merge&gt;</code>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>ort</code> runs merges entirely in memory without touching the working tree until the final write</b> That also powers <code>git merge-tree --write-tree A B</code>, allowing servers and CI to test whether two branches conflict without checking anything out!</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git merge --squash</code> breaks branch-ancestry tracking</b> Because the resulting commit has only one parent, Git does not know <code>feat/a</code> was merged &mdash; delete <code>feat/a</code> immediately after squash-merging so nobody keeps committing to it and hitting giant conflicts later.</li>
@@ -3851,7 +4026,7 @@ done
 # clean     pr/two
 </code></pre></div>
 </div>
-<p>A clean merge is not proof that the code works. Only a build of the merged result shows semantic conflicts, which is what a merge queue does (§34).</p>
+<p>A clean merge is not proof that the code works. Only a build of the merged result shows semantic conflicts, which is what a merge queue does (<a href="#34-branching-strategies-and-pr-workflows">topic 34</a>).</p>
 </div>
 <div class="worked">
 <b>Q4</b>
@@ -3969,6 +4144,13 @@ d                     =======               =======
 <li><code>merge</code> is short but hides that the original text was <code>b</code> and <code>c</code>.</li>
 <li><code>diff3</code> shows the base but repeats the line <code>X</code>, on which both sides agree.</li>
 <li><code>zdiff3</code> (Git 2.35+) shows the base <strong>and</strong> moves the common line <code>X</code> out of the block.</li>
+</ol>
+<h4 id="27-rerere-and-conflict-styles-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-rerere-and-conflict-styles-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Cannot tell what each side changed?</strong> Use <code>zdiff3</code> to see the common ancestor between the two versions.</li>
+<li><strong>Solving the same conflict again and again?</strong> Turn on <code>rerere</code> before the long rebase.</li>
+<li><strong><code>rerere</code> filled in the file?</strong> Read it, <code>git add</code> it and continue. It does not stage by default.</li>
+<li><strong>It replays a wrong answer?</strong> Make it forget that file with <code>git rerere forget &lt;path&gt;</code>, then resolve again.</li>
 </ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>zdiff3</code> eliminates guesswork on 3-way edits</b> Seeing <code>port = 8080</code> in the middle tells you instantly that <code>HEAD</code> changed 8080→4000 while <code>feat/a</code> changed 8080→3000, rather than wondering which side added or deleted a line.</li>
@@ -4141,6 +4323,13 @@ git log --oneline
 <li>It does not replay merge commits, and it does not run hooks.</li>
 </ol>
 <p>The command is marked as experimental: use it by hand, but not in scripts.</p>
+<h4 id="28-interactive-rebase-and-autosquash-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-interactive-rebase-and-autosquash-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Branch full of "wip" and "fix typo"?</strong> Clean it with <code>git rebase -i</code> before you open the pull request, while the commits are still only yours.</li>
+<li><strong>Fixing an older commit?</strong> Commit with <code>--fixup=&lt;hash&gt;</code> and let <code>--autosquash</code> move it into place.</li>
+<li><strong>Every commit must pass?</strong> Add <code>--exec</code> with your test command.</li>
+<li><strong>Only meant to tidy?</strong> Compare the old and new tips. An empty diff proves the code is the same.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>rebase.autoSquash = true</code> + <code>--exec</code> turns messy WIP branches into bisectable, review-ready commit series</b> Reviewers love small, self-contained commits where every step passes CI.</li>
 <li class="is-bad"><b>Weakness &mdash; splitting a commit (<code>edit</code>) mid-rebase requires remembering <code>git reset HEAD~1</code></b> When paused on <code>edit</code>, you uncommit the paused commit into the working tree (<code>git reset HEAD~1</code>), make two smaller commits, and run <code>git rebase --continue</code>.</li>
@@ -4193,7 +4382,7 @@ git config --global rebase.autoSquash true   # used by `git rebase -i`; pass --a
 <p class="worked-q">Prove a rebased clean-up left the code unchanged</p>
 <p>You cleaned up a branch of nine commits with an interactive rebase: squashed, reordered, reworded. How do you prove to the reviewer that the code is still the same?</p>
 <h4 id="28-interactive-rebase-and-autosquash-q3-diff-old-and-new-tips" class="theory-subheading">1. Diff Old and New Tips <span class="sol-complexity">Empty diff</span><a class="headerlink" href="#28-interactive-rebase-and-autosquash-q3-diff-old-and-new-tips" title="Permanent link">#</a></h4>
-<p>Compare the state before and after. A clean-up that only regroups commits must produce the <strong>same final tree</strong>, so the diff between the old and the new tip is empty. The old tip is <code>ORIG_HEAD</code> or, more safely, <code>&lt;branch&gt;@{1}</code>. If you also moved the branch to a newer <code>main</code>, the trees differ; then compare the patches with <code>git range-diff</code> (§23). To protect yourself from a deleted line in the todo list, let Git refuse it.</p>
+<p>Compare the state before and after. A clean-up that only regroups commits must produce the <strong>same final tree</strong>, so the diff between the old and the new tip is empty. The old tip is <code>ORIG_HEAD</code> or, more safely, <code>&lt;branch&gt;@{1}</code>. If you also moved the branch to a newer <code>main</code>, the trees differ; then compare the patches with <code>git range-diff</code> (<a href="#23-four-diffs-and-diff-algorithms">topic 23</a>). To protect yourself from a deleted line in the todo list, let Git refuse it.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 git diff &#x27;feat/cart@{1}&#x27; feat/cart
@@ -4288,6 +4477,13 @@ git log --oneline --graph --decorate -n 4
 </code></pre>
 <div class="cs-diagram" data-cs-diagram="stack-after-squash"></div>
 <p>Do this <strong>before</strong> you delete the local branch <code>feat/db</code>: you need it as the cutting point. If it is already gone, take the hash from the reflog.</p>
+<h4 id="29-rebase-onto-and-update-refs-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-rebase-onto-and-update-refs-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Base branch was squash-merged?</strong> Use <code>git rebase --onto main &lt;old-base&gt; &lt;branch&gt;</code>, so its old commits are not replayed.</li>
+<li><strong>Before you run it:</strong> list <code>&lt;old-base&gt;..&lt;branch&gt;</code> with <code>git log</code>. Those are the commits that will move.</li>
+<li><strong>Working with stacked branches?</strong> Rebase the top one with <code>--update-refs</code>, so the branches below move too. For team workflows, see <a href="#34-branching-strategies-and-pr-workflows">topic 34</a>.</li>
+<li><strong>Merge commits must survive?</strong> Add <code>--rebase-merges</code>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>--update-refs</code> makes stacked PR workflows native in Git</b> No more manually rebasing and re-pointing 4 dependent branches one by one.</li>
 <li class="is-bad"><b>Weakness &mdash; getting <code>&lt;old-base&gt;</code> off by one commit in <code>--onto</code> drops or duplicates a commit</b> Always inspect <code>git log --oneline &lt;old-base&gt;..&lt;branch&gt;</code> <em>before</em> running <code>--onto</code> to verify the exact list of commits that will be transplanted.</li>
@@ -4428,6 +4624,13 @@ git bundle verify week2.bundle
 git fetch ../week2.bundle main:refs/remotes/usb/main
 git merge --ff-only usb/main
 </code></pre>
+<h4 id="30-patches-format-patch-and-am-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-patches-format-patch-and-am-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>No push access or no shared server?</strong> Export with <code>git format-patch</code> and import with <code>git am</code>, which keeps author and message.</li>
+<li><strong>Only want the changes in your files, with no commit?</strong> Use <code>git apply</code>.</li>
+<li><strong><code>git am</code> stopped?</strong> Fix the files, stage them and run <code>git am --continue</code>, or give up with <code>git am --abort</code>.</li>
+<li><strong>Must hashes, merges and signatures stay the same?</strong> Send a <code>git bundle</code> instead of patches.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>git am -3</code> falls back to a three-way merge when patch context lines have drifted</b> If the patch&#x27;s blob hashes exist in your repo, <code>-3</code> resolves minor line-offset mismatches cleanly instead of rejecting the hunk.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git apply</code> is all-or-nothing and produces no commit</b> If even one hunk fails to apply, <code>git apply</code> aborts cleanly (unless you pass <code>--reject</code>, which writes <code>.rej</code> files).</li>
@@ -4516,7 +4719,7 @@ git verify-tag v2.0.0
 <li><b>Find orphans</b> <code class="big-o o-great">git fsck --lost-found</code></li>
 <li><b>GC grace</b> <code class="big-o o-ok">gc.pruneExpire (2 weeks)</code></li>
 </ul>
-<p>In §14 you used <code>git reflog</code> to jump back after a bad reset or rebase. What if the reflog itself was expired, or you staged a file with <code>git add</code>, never committed it, and then accidentally ran <code>git reset --hard</code>? Because <code>git add</code> already wrote a <strong>blob</strong> into <code>.git/objects/</code>, that file is <em>still on disk</em> as a <strong>dangling blob</strong> until <code>git gc</code> prunes unreachable objects (default grace period: 2 weeks). <strong><code>git fsck --lost-found</code></strong> scans the object database for <strong>dangling</strong> objects and writes them into <code>.git/lost-found/</code> so you can inspect and recover them. <em>Unreachable</em> means that no ref leads to the object. <em>Dangling</em> means unreachable and also not used by another object, so it is the tip of a lost chain and the best place to start.</p>
+<p>In <a href="#14-reflog-and-rescue">topic 14</a> you used <code>git reflog</code> to jump back after a bad reset or rebase. What if the reflog itself was expired, or you staged a file with <code>git add</code>, never committed it, and then accidentally ran <code>git reset --hard</code>? Because <code>git add</code> already wrote a <strong>blob</strong> into <code>.git/objects/</code>, that file is <em>still on disk</em> as a <strong>dangling blob</strong> until <code>git gc</code> prunes unreachable objects (default grace period: 2 weeks). <strong><code>git fsck --lost-found</code></strong> scans the object database for <strong>dangling</strong> objects and writes them into <code>.git/lost-found/</code> so you can inspect and recover them. <em>Unreachable</em> means that no ref leads to the object. <em>Dangling</em> means unreachable and also not used by another object, so it is the tip of a lost chain and the best place to start.</p>
 <div class="analogy"><span class="analogy-icon">🤿</span><div class="analogy-body"><b>Picture it &mdash; diving into the vault after the index cards were shredded</b><p>Deleting a branch or expiring the reflog removes the pointer, not the objects in <code>.git/objects/</code>. Until garbage collection empties the vault, <code>git fsck --lost-found</code> fishes every unreferenced commit and staged file back to the surface.</p></div></div>
 <h4 id="31-reflog-internals-and-dangling-recovery-s1" class="theory-subheading">Recovering a staged-but-never-committed file<a class="headerlink" href="#31-reflog-internals-and-dangling-recovery-s1" title="Permanent link">#</a></h4>
 <pre><code data-lang="bash">
@@ -4541,6 +4744,13 @@ grep -rn &quot;retry_backoff&quot; .git/lost-found/other/
 </ol>
 <div class="cs-diagram" data-cs-diagram="object-lifetime"></div>
 <div class="viz" data-viz="dangling-recovery"></div>
+<h4 id="31-reflog-internals-and-dangling-recovery-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-reflog-internals-and-dangling-recovery-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Lost a commit or branch?</strong> Try the reflog first, as in <a href="#14-reflog-and-rescue">topic 14</a>. Use <code>git fsck --lost-found</code> when no log helps.</li>
+<li><strong>Staged a file, never committed, then reset?</strong> Its blob may still exist. Look in <code>.git/lost-found/</code>.</li>
+<li><strong>Act soon.</strong> Unreachable objects are deleted by garbage collection after a grace period.</li>
+<li><strong>Cleared your stashes?</strong> Search the unreachable commits, then apply the one you want.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; even an accidental <code>git add</code> followed by <code>git reset --hard</code> is recoverable</b> Once bytes enter <code>.git/objects/</code>, they survive until pruned by <code>git gc</code>.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git gc --prune=now</code> deletes unreachable objects immediately</b> Never run <code>--prune=now</code> while you are still trying to recover lost work.</li>
@@ -4646,7 +4856,7 @@ git stash list
 <li><b>Leading <code>+</code></b> <code class="big-o o-ok">allow non-fast-forward</code></li>
 <li><b>Delete remote ref</b> <code class="big-o o-good">git push origin :&lt;branch&gt;</code></li>
 </ul>
-<p>In §12 you used <code>git fetch</code> and <code>git push</code>. Under the hood, every remote is just two lines in <code>.git/config</code>: a <code>url</code> and a <strong>refspec</strong> (<code>+refs/heads/*:refs/remotes/origin/*</code>) that tells Git how to map branch names on the remote to namespaces in your local <code>.git/refs/</code>. The leading <code>+</code> means &quot;update even if it is not a fast-forward&quot; &mdash; which is why <code>git fetch</code> can safely overwrite <code>origin/main</code> when someone force-pushes, while <code>git push</code> omits <code>+</code> by default so you cannot accidentally clobber teammates&#x27; commits.</p>
+<p>In <a href="#12-remotes-fetch-pull-push">topic 12</a> you used <code>git fetch</code> and <code>git push</code>. Under the hood, every remote is just two lines in <code>.git/config</code>: a <code>url</code> and a <strong>refspec</strong> (<code>+refs/heads/*:refs/remotes/origin/*</code>) that tells Git how to map branch names on the remote to namespaces in your local <code>.git/refs/</code>. The leading <code>+</code> means &quot;update even if it is not a fast-forward&quot; &mdash; which is why <code>git fetch</code> can safely overwrite <code>origin/main</code> when someone force-pushes, while <code>git push</code> omits <code>+</code> by default so you cannot accidentally clobber teammates&#x27; commits.</p>
 <div class="analogy"><span class="analogy-icon">🗺️</span><div class="analogy-body"><b>Picture it &mdash; a customs translation table</b><p>A refspec is the mapping rule between two airports: &quot;every branch under the server&#x27;s <code>refs/heads/*</code> lands in my local <code>refs/remotes/origin/*</code> namespace.&quot; You can write custom refspecs to fetch GitHub pull requests (<code>refs/pull/*/head</code>) directly into your local repo!</p></div></div>
 <div class="cs-diagram" data-cs-diagram="refspec-mapping"></div>
 <div class="viz" data-viz="remote-model"></div>
@@ -4674,6 +4884,13 @@ git push origin :old-feature
 <pre><code data-lang="bash">
 git fetch --prune          # or set: git config --global fetch.prune true
 </code></pre>
+<h4 id="32-remote-model-and-refspecs-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-remote-model-and-refspecs-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A remote branch does not appear after fetch?</strong> Read the refspec in <code>.git/config</code>. A single-branch clone fetches only one branch.</li>
+<li><strong>Old <code>origin/</code> branches pile up?</strong> Prune them. Your local branches stay until you delete them.</li>
+<li><strong>Only need the names of remote branches and tags?</strong> <code>git ls-remote</code> lists them without downloading objects.</li>
+<li><strong>Working on a fork?</strong> Fetch from <code>upstream</code>, fast-forward your <code>main</code>, then push it to <code>origin</code>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; refspecs let you fetch PRs, notes, or specific release branches without cloning everything</b> Adding <code>fetch = +refs/pull/*/head:refs/remotes/origin/pr/*</code> lets you check out any PR with <code>git switch --detach origin/pr/42</code>.</li>
 <li class="is-bad"><b>Weakness &mdash; <code>fetch.prune</code> does NOT delete your local branches</b> It only removes stale <code>origin/*</code> tracking refs; you still delete merged local branches yourself (<code>git branch -d</code>).</li>
@@ -4774,7 +4991,7 @@ git switch feat/cart
 <li><b>Extra safety</b> <code class="big-o o-great">--force-if-includes</code></li>
 <li><b>Auto-upstream</b> <code class="big-o o-good">push.autoSetupRemote = true</code></li>
 </ul>
-<p>When you rebase your own PR branch (§10, §28), a normal <code>git push</code> is rejected because the commit hashes changed. Reaching for <code>git push --force</code> (<code>-f</code>) is dangerous: if a teammate (or a CI bot) pushed a commit to your PR branch five seconds earlier, <code>--force</code> silently overwrites their commit. <strong><code>--force-with-lease</code></strong> tells the server <em>&quot;only accept my force-push if the remote branch is still at the exact hash my local <code>origin/&lt;branch&gt;</code> thinks it is.&quot;</em> Pairing it with <strong><code>--force-if-includes</code></strong> (Git 2.30+) adds a second check: that remote tip must actually appear in your local reflog &mdash; blocking the race where a background IDE <code>git fetch</code> silently updated <code>origin/&lt;branch&gt;</code> without you seeing it!</p>
+<p>When you rebase your own PR branch (<a href="#10-rebase-vs-merge">topic 10</a>, <a href="#28-interactive-rebase-and-autosquash">topic 28</a>), a normal <code>git push</code> is rejected because the commit hashes changed. Reaching for <code>git push --force</code> (<code>-f</code>) is dangerous: if a teammate (or a CI bot) pushed a commit to your PR branch five seconds earlier, <code>--force</code> silently overwrites their commit. <strong><code>--force-with-lease</code></strong> tells the server <em>&quot;only accept my force-push if the remote branch is still at the exact hash my local <code>origin/&lt;branch&gt;</code> thinks it is.&quot;</em> Pairing it with <strong><code>--force-if-includes</code></strong> (Git 2.30+) adds a second check: that remote tip must actually appear in your local reflog &mdash; blocking the race where a background IDE <code>git fetch</code> silently updated <code>origin/&lt;branch&gt;</code> without you seeing it!</p>
 <div class="analogy"><span class="analogy-icon">🔒</span><div class="analogy-body"><b>Picture it &mdash; optimistic concurrency (compare-and-swap) for Git</b><p><code>--force</code> is blindly overwriting a database row. <code>--force-with-lease</code> is <code>UPDATE ... WHERE version = 42</code>: if someone else updated it to version 43 behind your back, your write is rejected instead of clobbering their work.</p></div></div>
 <div class="cs-diagram" data-cs-diagram="force-push-checks"></div>
 <h4 id="33-tracking-branches-and-push-policies-s1" class="theory-subheading">Safe force-pushing after a rebase<a class="headerlink" href="#33-tracking-branches-and-push-policies-s1" title="Permanent link">#</a></h4>
@@ -4810,6 +5027,13 @@ git config set --global push.useForceIfIncludes true
 git push --force-with-lease          # now always with the second check
 </code></pre>
 <p>You can also name the commit you expect: <code>git push --force-with-lease=feat/rate:4160422</code>. This is the exact form for scripts.</p>
+<h4 id="33-tracking-branches-and-push-policies-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-tracking-branches-and-push-policies-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Push rejected after your own rebase?</strong> Use <code>git push --force-with-lease --force-if-includes</code>, not <code>--force</code>.</li>
+<li><strong>Rejected as stale?</strong> Someone else pushed. Fetch, look at their commits, put them into your branch, then push again.</li>
+<li><strong>Tired of typing <code>-u</code>?</strong> Set <code>push.autoSetupRemote = true</code> once.</li>
+<li><strong>Need ahead and behind counts in a script?</strong> Use <code>git rev-list --left-right --count</code> instead of reading <code>git status</code> text.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>--force-with-lease --force-if-includes</code> makes rebasing PR branches safe even in IDEs that auto-fetch</b> You can alias it (<code>git config --global alias.pushf &quot;push --force-with-lease --force-if-includes&quot;</code>).</li>
 <li class="is-bad"><b>Weakness &mdash; <code>--force-with-lease</code> alone can be fooled by background <code>git fetch</code></b> If VS Code or a cron job ran <code>git fetch</code> in the background, your local <code>origin/feat</code> moved forward without you noticing &mdash; which is exactly why <code>--force-if-includes</code> was added.</li>
@@ -4941,7 +5165,7 @@ git push --force-with-lease
 <h4 id="34-branching-strategies-and-pr-workflows-s2" class="theory-subheading">Choosing a PR merge button: Merge vs Squash vs Rebase<a class="headerlink" href="#34-branching-strategies-and-pr-workflows-s2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Squash and merge:</strong> Turns a noisy PR into one clean commit on <code>main</code>. Great default for teams with varied Git skill; keep PRs small so one squashed commit stays cohesive.</li>
-<li><strong>Rebase and merge:</strong> Keeps individual atomic commits linearly on <code>main</code> without merge commits. Best when engineers curate clean commits (§28).</li>
+<li><strong>Rebase and merge:</strong> Keeps individual atomic commits linearly on <code>main</code> without merge commits. Best when engineers curate clean commits (<a href="#28-interactive-rebase-and-autosquash">topic 28</a>).</li>
 <li><strong>Create a merge commit (<code>--no-ff</code>):</strong> Preserves full branch topology and allows reverting an entire multi-commit PR with one <code>git revert -m 1</code>.</li>
 </ol>
 <h4 id="34-branching-strategies-and-pr-workflows-s3" class="theory-subheading">Pull requests that get reviewed quickly<a class="headerlink" href="#34-branching-strategies-and-pr-workflows-s3" title="Permanent link">#</a></h4>
@@ -4963,6 +5187,13 @@ git push --force-with-lease
 <h4 id="34-branching-strategies-and-pr-workflows-s5" class="theory-subheading">Merge queues<a class="headerlink" href="#34-branching-strategies-and-pr-workflows-s5" title="Permanent link">#</a></h4>
 <p>Two pull requests can both be green and still break <code>main</code> together. Pull request A renames a function, and B adds a new call with the old name. There is no text conflict, and each check ran without the other change. A <strong>merge queue</strong> (GitHub) or <strong>merge train</strong> (GitLab) tests each pull request on top of <code>main</code> <em>plus everything that is before it in the queue</em>, and merges only when this combination is green.</p>
 <div class="cs-diagram" data-cs-diagram="merge-queue"></div>
+<h4 id="34-branching-strategies-and-pr-workflows-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-branching-strategies-and-pr-workflows-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Web service that deploys often?</strong> Prefer short-lived branches merged into <code>main</code>, with unfinished work behind feature flags.</li>
+<li><strong>Old versions still in use?</strong> Cut release branches. Fix on <code>main</code> first, then <code>git cherry-pick -x</code> to the release.</li>
+<li><strong>Green pull requests still break <code>main</code>?</strong> Each was tested alone. A merge queue tests them together.</li>
+<li><strong>Squash-merged a branch?</strong> Delete it. More work on it brings the old commits back into the next pull request.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; short-lived branches + feature flags shrink merge conflicts to near zero</b> Integrating daily means branches never drift weeks apart.</li>
 <li class="is-bad"><b>Weakness &mdash; long-lived <code>develop</code> or feature branches cause &quot;merge hell&quot;</b> Two branches diverging for three weeks routinely collide on shared configs, migrations, and refactors.</li>
@@ -5150,6 +5381,13 @@ git push --force origin main
 #  ! [remote rejected] main -&gt; main (pre-receive hook declined)
 </code></pre>
 <p>GitHub.com and GitLab.com do not run your own server hooks. There you use branch protection rules, which do the same.</p>
+<h4 id="35-hooks-and-automation-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-hooks-and-automation-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Want quick feedback before a commit or push?</strong> Use client hooks such as <code>pre-commit</code>, and keep them fast.</li>
+<li><strong>A rule that must never be broken?</strong> Enforce it on the server or in CI. <code>--no-verify</code> skips client hooks. For secrets, see <a href="#40-security-signing-and-scrubbing">topic 40</a>.</li>
+<li><strong>Sharing hooks with the team?</strong> Commit them in <code>.githooks/</code>, set <code>core.hooksPath</code>, and commit them as executable.</li>
+<li><strong>Hook works in the terminal but not in the IDE?</strong> Check the <code>PATH</code> that the hook gets.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; fast local hooks catch lint errors and secrets in &lt;1 second instead of waiting 10 minutes for CI</b> Developers fix issues while context is fresh.</li>
 <li class="is-bad"><b>Weakness &mdash; slow <code>pre-commit</code> hooks train developers to reflexively type <code>--no-verify</code></b> Keep <code>pre-commit</code> under 2–3 seconds by running only on staged files (<code>git diff --cached --name-only</code>); move slow tests to <code>pre-push</code> or CI.</li>
@@ -5321,9 +5559,16 @@ git bisect reset
 <li><code>git bisect log &gt; steps.txt</code> saves the answers. After a wrong answer, delete the line and run <code>git bisect replay steps.txt</code>.</li>
 <li>Since Git 2.56, <code>git bisect start --reset-when-found ...</code> goes back to your branch automatically at the end.</li>
 </ol>
+<h4 id="36-bisect-and-automated-bug-hunting-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-bisect-and-automated-bug-hunting-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Know a good commit and a bad one?</strong> Bisect between them instead of reading diffs one by one.</li>
+<li><strong>Have a command that fails on the bug?</strong> Give it to <code>git bisect run</code>. Exit <code>0</code> is good and <code>125</code> skips a commit that cannot be tested.</li>
+<li><strong>Before you trust the result:</strong> run the script once on the good and the bad commit, and keep the script outside the repository.</li>
+<li><strong>Looking for the commit that fixed something?</strong> Start with your own terms, such as broken and fixed. Finish with <code>git bisect reset</code>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; finds the exact culprit commit out of 10,000 commits in ~14 steps</b> Works for bugs, performance regressions, or even finding which commit <em>fixed</em> a bug (<code>git bisect start --term-old=broken --term-new=fixed</code>).</li>
-<li class="is-bad"><b>Weakness &mdash; non-building intermediate commits slow down bisecting</b> That is why keeping every commit buildable (<code>git rebase --exec</code>, §28) pays huge dividends months later.</li>
+<li class="is-bad"><b>Weakness &mdash; non-building intermediate commits slow down bisecting</b> That is why keeping every commit buildable (<code>git rebase --exec</code>, <a href="#28-interactive-rebase-and-autosquash">topic 28</a>) pays huge dividends months later.</li>
 </ul>
 <div class="callout callout-interview"><p>Interviewers ask: <em>&quot;How do you tell <code>git bisect run</code> to skip a commit that fails to compile without falsely marking it as &#x27;bad&#x27;?&quot;</em> Make your test script return exit code <strong><code>125</code></strong> on compile failure (e.g., <code>make || exit 125; ./run_test</code>).</p></div>
         </div>
@@ -5457,6 +5702,13 @@ git worktree lock ../moved --reason usb
 git config set worktree.useRelativePaths true
 </code></pre>
 <p><code>git worktree move &lt;old&gt; &lt;new&gt;</code> moves a worktree and updates the links in one step, so you do not need <code>repair</code>.</p>
+<h4 id="37-worktrees-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-worktrees-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Urgent fix in the middle of a big change?</strong> Add a worktree instead of stashing and switching.</li>
+<li><strong>Branch already checked out elsewhere?</strong> One branch fits in one worktree. Use another branch or a detached worktree.</li>
+<li><strong>The new folder does not run?</strong> Ignored files such as <code>.env</code> and <code>node_modules/</code> are not there. Install or copy them.</li>
+<li><strong>Finished?</strong> Remove it with <code>git worktree remove</code>. If you already deleted the folder, run <code>git worktree prune</code>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; cheap parallel builds, code reviews, and agent sandboxes</b> Run long tests or review a colleague&#x27;s PR in <code>../wt-review</code> while keeping your IDE and uncommitted edits untouched in your primary directory.</li>
 <li class="is-bad"><b>Weakness &mdash; Git refuses to check out the <em>same</em> branch in two worktrees at once</b> That prevents two working trees from silently diverging on one branch pointer; use <code>--detach</code> if you just want a read-only checkout of <code>main</code>.</li>
@@ -5615,6 +5867,13 @@ git add vendor/lib &amp;&amp; git commit -m &quot;chore: update lib&quot;    # 2
 git config set push.recurseSubmodules check                # let Git check step 1 from now on
 git push                                                   # 3. push the parent
 </code></pre>
+<h4 id="38-submodules-subtrees-and-monorepos-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-submodules-subtrees-and-monorepos-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Need another repository inside yours?</strong> A submodule pins an exact commit. A subtree copies the files, so a plain clone is enough.</li>
+<li><strong>Changed a submodule?</strong> Push inside the submodule first, then commit and push the new pointer.</li>
+<li><strong>Clone too slow?</strong> Combine <code>--filter=blob:none</code> with sparse checkout to fetch only what you work on.</li>
+<li><strong>Large binary files?</strong> Set up Git LFS before you commit them. Deleting one later does not take it out of history. History rewriting is in <a href="#40-security-signing-and-scrubbing">topic 40</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; <code>--filter=blob:none --sparse</code> lets standard Git scale to multi-million-file monorepos</b> You still have full <code>git log</code> history offline, while disk and network costs stay proportional to your team&#x27;s directories.</li>
 <li class="is-bad"><b>Weakness &mdash; submodules leave contributors in detached HEAD inside the submodule</b> Forgetting to push the submodule commit before pushing the parent repo breaks CI for everyone else.</li>
@@ -5722,7 +5981,7 @@ git push
 <li><b>Fast <code>log</code>/merge</b> <code class="big-o o-great">commit-graph file</code></li>
 <li><b>Auto-upkeep</b> <code class="big-o o-great">git maintenance start</code></li>
 </ul>
-<p>In §2 and §17 you learned that Git&#x27;s <em>logical</em> model stores full snapshots, never diffs. So how can a project with tens of thousands of commits fit in a few hundred megabytes? Periodically (during <code>git gc</code> or network transfers), Git bundles loose objects into a single <strong>packfile</strong> (<code>.git/objects/pack/*.pack</code>) plus a binary lookup index (<code>.idx</code>). Inside a packfile, Git groups objects with similar names, sorts them by size, and stores most of them as <strong>compressed binary deltas</strong> against a similar, usually larger object. Because files tend to grow, the full copy is usually the newest version &mdash; so you get the speed of snapshots for <code>HEAD</code> and the tiny disk footprint of deltas for old history.</p>
+<p>In <a href="#2-commits-and-hashes">topic 2</a> and <a href="#17-blobs-and-content-addressing">topic 17</a> you learned that Git&#x27;s <em>logical</em> model stores full snapshots, never diffs. So how can a project with tens of thousands of commits fit in a few hundred megabytes? Periodically (during <code>git gc</code> or network transfers), Git bundles loose objects into a single <strong>packfile</strong> (<code>.git/objects/pack/*.pack</code>) plus a binary lookup index (<code>.idx</code>). Inside a packfile, Git groups objects with similar names, sorts them by size, and stores most of them as <strong>compressed binary deltas</strong> against a similar, usually larger object. Because files tend to grow, the full copy is usually the newest version &mdash; so you get the speed of snapshots for <code>HEAD</code> and the tiny disk footprint of deltas for old history.</p>
 <div class="analogy"><span class="analogy-icon">🗜️</span><div class="analogy-body"><b>Picture it &mdash; vacuum-sealing winter coats while keeping today&#x27;s jacket on the hook</b><p>Loose objects are individual garments hanging in the closet. <code>git gc</code> vacuum-seals older versions into a compact <code>.pack</code> bag, storing one version whole and the others as tiny diffs against it. The whole one is the largest, which is usually the newest, so checking out <code>HEAD</code> stays fast.</p></div></div>
 <div class="viz" data-viz="packfile"></div>
 <h4 id="39-packfiles-gc-and-maintenance-s1" class="theory-subheading">Watching loose objects pack into a <code>.pack</code> file<a class="headerlink" href="#39-packfiles-gc-and-maintenance-s1" title="Permanent link">#</a></h4>
@@ -5782,6 +6041,13 @@ git repo structure                                         # Git 2.52+: what is 
 # |     * Blobs               |     5     |
 # (shortened)
 </code></pre>
+<h4 id="39-packfiles-gc-and-maintenance-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-packfiles-gc-and-maintenance-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>.git</code> is large?</strong> Find the biggest objects in history before you run any clean-up.</li>
+<li><strong>Deleted big files but the size stays?</strong> Old commits still reach them, so <code>git gc</code> keeps them. History must be rewritten: <a href="#40-security-signing-and-scrubbing">topic 40</a>.</li>
+<li><strong>Suspect a damaged repository?</strong> Run <code>git fsck</code>.</li>
+<li><strong>Large repository feels slow?</strong> Turn on <code>git maintenance start</code> and let it do the upkeep in the background.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; recent versions are usually stored whole, older ones as deltas</b> Checking out <code>HEAD</code> stays fast however long the history is, because Git does not have to replay every change since the first commit. Delta chains are also limited in length (50 steps by default).</li>
 <li class="is-bad"><b>Weakness &mdash; <code>git gc --aggressive</code> can take hours and explode RAM on giant repos</b> Prefer standard <code>git gc</code> or <code>git maintenance</code> unless you explicitly need to rebuild a corrupted/poorly packed repo.</li>
@@ -5832,7 +6098,7 @@ git fsck --full
 <p class="worked-q"><code>git gc</code> does not shrink <code>.git</code> after deleting videos. Why?</p>
 <p>Somebody deleted a folder with 2 GB of videos last month and merged it. <code>git gc --prune=now</code> runs, but <code>.git</code> still has the same size. Why?</p>
 <h4 id="39-packfiles-gc-and-maintenance-q3-check-what-is-reachable" class="theory-subheading">1. Check What Is Reachable <span class="sol-complexity">History keeps blobs</span><a class="headerlink" href="#39-packfiles-gc-and-maintenance-q3-check-what-is-reachable" title="Permanent link">#</a></h4>
-<p><code>gc</code> deletes only <strong>unreachable</strong> objects. The videos are part of old commits, these commits are ancestors of <code>main</code>, so every blob is reachable. Deleting a file changes only the newest snapshot. To make the repository smaller you must rewrite the history (§40), with all the costs: new hashes, new clones for everybody. If you only want faster clones, a partial clone (§38) helps immediately and changes nothing for others.</p>
+<p><code>gc</code> deletes only <strong>unreachable</strong> objects. The videos are part of old commits, these commits are ancestors of <code>main</code>, so every blob is reachable. Deleting a file changes only the newest snapshot. To make the repository smaller you must rewrite the history (<a href="#40-security-signing-and-scrubbing">topic 40</a>), with all the costs: new hashes, new clones for everybody. If you only want faster clones, a partial clone (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>) helps immediately and changes nothing for others.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 git log --oneline --all -- &#x27;*.mp4&#x27; | tail -n 1
@@ -5946,6 +6212,13 @@ git push --force --mirror origin
 <li>A signed tag covers the whole history below it, because every commit contains the hash of its parent. For many projects signed release tags are enough.</li>
 <li>When the server squashes or rebases a pull request, it creates new commits. Your signature is not on them; the server signs with its own key.</li>
 </ol>
+<h4 id="40-security-signing-and-scrubbing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#40-security-signing-and-scrubbing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Leaked a secret?</strong> Rotate it first. Then rewrite history with <code>git filter-repo</code>.</li>
+<li><strong>Is <code>git rm</code> enough?</strong> No. Older commits still hold the file.</li>
+<li><strong>Need proof of who made a commit?</strong> Sign with <code>-S</code>. <code>-s</code> only adds a sign-off line of text.</li>
+<li><strong>"Unverified" on GitHub?</strong> Check that the key is added as a Signing Key and that the commit email belongs to your account.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; SSH commit signing takes a few config lines and works with the GitHub/GitLab &quot;Verified&quot; badges</b> No GPG agent or expiring subkeys to manage.</li>
 <li class="is-bad"><b>Weakness &mdash; rewriting history to scrub a secret does NOT delete cached forks, CI logs, or pull-request refs on GitHub</b> Rotation is mandatory; <code>git filter-repo</code> is secondary hygiene.</li>
@@ -5970,7 +6243,7 @@ git push --force --mirror origin
 <p class="worked-q">Why doesn't <code>git rm</code> remove a leaked secret?</p>
 <p>Why does <code>git rm .env &amp;&amp; git commit</code> fail to remove a leaked secret from a repository?</p>
 <h4 id="40-security-signing-and-scrubbing-q1-read-the-old-snapshot" class="theory-subheading">1. Read the Old Snapshot <span class="sol-complexity">Still in history</span><a class="headerlink" href="#40-security-signing-and-scrubbing-q1-read-the-old-snapshot" title="Permanent link">#</a></h4>
-<p>Because commits are immutable snapshots (§2). The new commit removes <code>.env</code> from <code>HEAD</code>, but the earlier commit containing <code>.env</code> is still intact in <code>.git/objects</code> and readable via <code>git log -p</code> or <code>git show &lt;old-hash&gt;:.env</code>.</p>
+<p>Because commits are immutable snapshots (<a href="#2-commits-and-hashes">topic 2</a>). The new commit removes <code>.env</code> from <code>HEAD</code>, but the earlier commit containing <code>.env</code> is still intact in <code>.git/objects</code> and readable via <code>git log -p</code> or <code>git show &lt;old-hash&gt;:.env</code>.</p>
 <div class="code-tabs">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 git log --oneline --all --full-history -- .env
@@ -6195,26 +6468,26 @@ gitleaks git                   # the complete history, for example every night i
 </ol>
 <h4 id="42-pattern-recognition-playbook-s1" class="theory-subheading">Error messages and what they mean<a class="headerlink" href="#42-pattern-recognition-playbook-s1" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong><code>fatal: Need to specify how to reconcile divergent branches</code>:</strong> Both sides have new commits. Choose <code>git pull --rebase</code> or <code>git pull --no-rebase</code>, and set a default (§12).</li>
-<li><strong><code>! [rejected] ... (fetch first)</code> or <code>(non-fast-forward)</code>:</strong> The server has commits that you do not have. Fetch, integrate, push again. Never answer with <code>--force</code> on a shared branch (§12).</li>
-<li><strong><code>! [rejected] ... (stale info)</code>:</strong> The lease protected a commit that you have not seen. Fetch and look (§33).</li>
-<li><strong><code>fatal: detected dubious ownership in repository</code>:</strong> The folder belongs to another user, which is typical in containers. Add exactly this folder to <code>safe.directory</code> (§16).</li>
-<li><strong><code>Unable to create &#x27;.git/index.lock&#x27;: File exists</code>:</strong> Another Git process is running, or one was killed. Check, then delete the lock file (§16).</li>
-<li><strong><code>cannot lock ref ... &#x27;refs/heads/fix&#x27; exists</code>:</strong> A branch <code>fix</code> blocks <code>fix/login</code>. Rename the short one (§20).</li>
-<li><strong><code>fatal: &#x27;main&#x27; is already used by worktree at ...</code>:</strong> The branch is open in another worktree. Use that folder, or <code>--detach</code> (§37).</li>
-<li><strong><code>fatal: No names found, cannot describe anything</code>:</strong> A shallow clone without tags. Fetch the history and the tags (§13).</li>
-<li><strong><code>upload-pack: not our ref</code>:</strong> A submodule points to a commit that was never pushed (§38).</li>
+<li><strong><code>fatal: Need to specify how to reconcile divergent branches</code>:</strong> Both sides have new commits. Choose <code>git pull --rebase</code> or <code>git pull --no-rebase</code>, and set a default (<a href="#12-remotes-fetch-pull-push">topic 12</a>).</li>
+<li><strong><code>! [rejected] ... (fetch first)</code> or <code>(non-fast-forward)</code>:</strong> The server has commits that you do not have. Fetch, integrate, push again. Never answer with <code>--force</code> on a shared branch (<a href="#12-remotes-fetch-pull-push">topic 12</a>).</li>
+<li><strong><code>! [rejected] ... (stale info)</code>:</strong> The lease protected a commit that you have not seen. Fetch and look (<a href="#33-tracking-branches-and-push-policies">topic 33</a>).</li>
+<li><strong><code>fatal: detected dubious ownership in repository</code>:</strong> The folder belongs to another user, which is typical in containers. Add exactly this folder to <code>safe.directory</code> (<a href="#16-repository-on-disk">topic 16</a>).</li>
+<li><strong><code>Unable to create &#x27;.git/index.lock&#x27;: File exists</code>:</strong> Another Git process is running, or one was killed. Check, then delete the lock file (<a href="#16-repository-on-disk">topic 16</a>).</li>
+<li><strong><code>cannot lock ref ... &#x27;refs/heads/fix&#x27; exists</code>:</strong> A branch <code>fix</code> blocks <code>fix/login</code>. Rename the short one (<a href="#20-refs-packed-refs-and-detached-head">topic 20</a>).</li>
+<li><strong><code>fatal: &#x27;main&#x27; is already used by worktree at ...</code>:</strong> The branch is open in another worktree. Use that folder, or <code>--detach</code> (<a href="#37-worktrees">topic 37</a>).</li>
+<li><strong><code>fatal: No names found, cannot describe anything</code>:</strong> A shallow clone without tags. Fetch the history and the tags (<a href="#13-tags-and-releases">topic 13</a>).</li>
+<li><strong><code>upload-pack: not our ref</code>:</strong> A submodule points to a commit that was never pushed (<a href="#38-submodules-subtrees-and-monorepos">topic 38</a>).</li>
 <li><strong><code>error: Your local changes to the following files would be overwritten by checkout</code>:</strong> Commit or stash, then switch. Or use <code>git switch -m &lt;branch&gt;</code>, which carries the edits over; since Git 2.55 a stash keeps a copy if they conflict.</li>
 </ol>
 <h4 id="42-pattern-recognition-playbook-s2" class="theory-subheading">Common mistakes in teams<a class="headerlink" href="#42-pattern-recognition-playbook-s2" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
-<li><strong>Long-lived branches.</strong> Every extra day makes the merge harder. Merge small steps behind a feature flag (§34).</li>
-<li><strong><code>git add .</code> without looking.</strong> Read <code>git diff --staged</code> before each commit (§5).</li>
-<li><strong>Force-push without a lease.</strong> Use an alias, so that the safe form is also the shortest (§33).</li>
-<li><strong>Solving conflicts with <code>-X theirs</code> or &quot;accept all&quot;.</strong> You throw away work of others and nobody sees it (§26).</li>
-<li><strong>Trusting local hooks as a security rule.</strong> They can be skipped; the server decides (§35).</li>
-<li><strong>Rewriting history to hide a leaked key.</strong> The key is already copied. Revoke it (§40).</li>
-<li><strong>Building from a branch name in production.</strong> Deploy a tag or a commit id, so that you can say exactly what is running (§13).</li>
+<li><strong>Long-lived branches.</strong> Every extra day makes the merge harder. Merge small steps behind a feature flag (<a href="#34-branching-strategies-and-pr-workflows">topic 34</a>).</li>
+<li><strong><code>git add .</code> without looking.</strong> Read <code>git diff --staged</code> before each commit (<a href="#5-staging-and-committing">topic 5</a>).</li>
+<li><strong>Force-push without a lease.</strong> Use an alias, so that the safe form is also the shortest (<a href="#33-tracking-branches-and-push-policies">topic 33</a>).</li>
+<li><strong>Solving conflicts with <code>-X theirs</code> or &quot;accept all&quot;.</strong> You throw away work of others and nobody sees it (<a href="#26-merge-strategies-and-ort">topic 26</a>).</li>
+<li><strong>Trusting local hooks as a security rule.</strong> They can be skipped; the server decides (<a href="#35-hooks-and-automation">topic 35</a>).</li>
+<li><strong>Rewriting history to hide a leaked key.</strong> The key is already copied. Revoke it (<a href="#40-security-signing-and-scrubbing">topic 40</a>).</li>
+<li><strong>Building from a branch name in production.</strong> Deploy a tag or a commit id, so that you can say exactly what is running (<a href="#13-tags-and-releases">topic 13</a>).</li>
 </ol>
         </div>
       </div>
@@ -6251,16 +6524,16 @@ for i in 1 2 3 4 5; do echo &quot;line $i&quot; &gt;&gt; notes.txt; git add .; g
 git log --oneline
 </code></pre>
 <ol class="theory-ordered-list">
-<li><strong>Lost commits:</strong> run <code>git reset --hard HEAD~3</code>. Bring all commits back without scrolling up in the terminal (§14).</li>
-<li><strong>Lost file:</strong> stage a new file, run <code>git reset --hard</code>, and get the content back (§31).</li>
-<li><strong>Wrong branch:</strong> make two commits on <code>main</code> that belong on <code>fix/login</code>. Move them (§3).</li>
-<li><strong>Conflict:</strong> change the same line on two branches and merge. Solve it once with default markers and once with <code>zdiff3</code> (§27).</li>
-<li><strong>Mixed commit:</strong> put two unrelated changes into one commit, then split it (§28).</li>
-<li><strong>Fix-up:</strong> correct a mistake in the third-newest commit with <code>--fixup</code> and <code>--autosquash</code> (§28).</li>
-<li><strong>Stack:</strong> build <code>a</code> → <code>b</code> → <code>c</code>, squash-merge <code>a</code> into <code>main</code>, and move <code>b</code> and <code>c</code> with one command (§29).</li>
-<li><strong>Forced main:</strong> clone the repository twice through a bare repository, force-push an old state from one clone, and repair <code>main</code> from the other (§14).</li>
-<li><strong>Bisect:</strong> write a loop that creates 200 commits, break something in commit 137, and find it with <code>git bisect run</code> (§36).</li>
-<li><strong>Lost stash:</strong> stash, run <code>git stash clear</code>, and restore the stash (§31).</li>
+<li><strong>Lost commits:</strong> run <code>git reset --hard HEAD~3</code>. Bring all commits back without scrolling up in the terminal (<a href="#14-reflog-and-rescue">topic 14</a>).</li>
+<li><strong>Lost file:</strong> stage a new file, run <code>git reset --hard</code>, and get the content back (<a href="#31-reflog-internals-and-dangling-recovery">topic 31</a>).</li>
+<li><strong>Wrong branch:</strong> make two commits on <code>main</code> that belong on <code>fix/login</code>. Move them (<a href="#3-branches-and-head">topic 3</a>).</li>
+<li><strong>Conflict:</strong> change the same line on two branches and merge. Solve it once with default markers and once with <code>zdiff3</code> (<a href="#27-rerere-and-conflict-styles">topic 27</a>).</li>
+<li><strong>Mixed commit:</strong> put two unrelated changes into one commit, then split it (<a href="#28-interactive-rebase-and-autosquash">topic 28</a>).</li>
+<li><strong>Fix-up:</strong> correct a mistake in the third-newest commit with <code>--fixup</code> and <code>--autosquash</code> (<a href="#28-interactive-rebase-and-autosquash">topic 28</a>).</li>
+<li><strong>Stack:</strong> build <code>a</code> → <code>b</code> → <code>c</code>, squash-merge <code>a</code> into <code>main</code>, and move <code>b</code> and <code>c</code> with one command (<a href="#29-rebase-onto-and-update-refs">topic 29</a>).</li>
+<li><strong>Forced main:</strong> clone the repository twice through a bare repository, force-push an old state from one clone, and repair <code>main</code> from the other (<a href="#14-reflog-and-rescue">topic 14</a>).</li>
+<li><strong>Bisect:</strong> write a loop that creates 200 commits, break something in commit 137, and find it with <code>git bisect run</code> (<a href="#36-bisect-and-automated-bug-hunting">topic 36</a>).</li>
+<li><strong>Lost stash:</strong> stash, run <code>git stash clear</code>, and restore the stash (<a href="#31-reflog-internals-and-dangling-recovery">topic 31</a>).</li>
 </ol>
 <p>You are done when you can explain each command <strong>before</strong> you press Enter: which pointer moves, and which of the three trees changes.</p>
 <h4 id="43-where-to-go-next-s2" class="theory-subheading">Read next<a class="headerlink" href="#43-where-to-go-next-s2" title="Permanent link">#</a></h4>

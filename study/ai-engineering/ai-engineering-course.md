@@ -113,6 +113,13 @@ Before any technique makes sense you need one idea: **a language model is a next
 
 > **Interactive animation:** `next-token` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A new feature on a language model?** First name the risk: probabilistic, stateless, paid per token, or likely to make things up. Then pick the technique that answers it.
+2. **About to send a large input?** Count tokens with the model's own tokenizer, then refuse or trim before you pay.
+3. **Estimating the monthly cost?** Price input and output separately in money, then work on the half that dominates.
+4. **Need an exact answer?** Do not expect the model alone to be correct. Build the checks into the system around it. See [topic 12](#12-evaluation).
+
 <a id="1-1-tokens-are-the-unit-of-everything"></a>
 
 #### Tokens are the unit of everything
@@ -232,7 +239,7 @@ console.log(monthly(1800, 175)); // { input: 2025, output: 1181.25, total: 3206.
 ```
 
 1. Halving the prompt saves $1,012 per month. Halving the answer saves $1,181, although it removes five times fewer tokens.
-2. If most of the 1,800 input tokens are a fixed prefix, prompt caching (§13) is the easiest saving of all.
+2. If most of the 1,800 input tokens are a fixed prefix, prompt caching ([topic 13](#13-latency-cost-and-caching)) is the easiest saving of all.
 3. Always add retries, eval runs and abuse to the estimate. A useful rule is to plan with 1.3 times the calculated number and to set the spend limit at 2 times.
 
 <a id="2-the-context-window-and-the-chat-contract"></a>
@@ -284,6 +291,13 @@ for (const turns of [5, 10, 20]) {
 ```
 
 > **Diagram:** `stateless-cost` — Every turn pays for all earlier turns again. Turn 1 sends 250 tokens, turn 2 sends 500, turn 5 sends 1,250: 3,750 billed for 1,250 tokens of new text.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Building a chat?** Keep the message history yourself and resend it every turn, because the model remembers nothing between calls.
+2. **Chats get mixed up or forgotten?** Check that each conversation has its own history, not one shared variable.
+3. **The history keeps growing?** Set a token budget before you hit the window limit. Cost per conversation grows with the square of the turns, see [topic 7](#7-context-engineering-and-memory).
+4. **The provider can store the conversation for you?** Do not expect a smaller bill because of it.
 
 <a id="2-1-server-side-state"></a>
 
@@ -471,6 +485,13 @@ console.log(softmaxWithTemp(logits, 1.0)); // [ 0.772, 0.172, 0.038, 0.017 ]
 console.log(softmaxWithTemp(logits, 2.0)); // [ 0.542, 0.256, 0.121, 0.081 ]
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Extraction or routing?** Use temperature 0, or low effort on models that do not let you set it.
+2. **Drafting or brainstorming?** A higher temperature gives more varied text. Do not carry that setting into a pipeline that needs a fixed shape.
+3. **Temperature is 0 but two answers differ?** That is not a bug. Floating-point additions can run in a different order.
+4. **A rare schema error you cannot reproduce?** Check which temperature the call really uses.
+
 - **Strength — one model, many jobs** — The same endpoint gives you a deterministic classifier at 0 and a varied copywriter at 1.0. Nothing is retrained; you are only changing how the draw is made.
 - **Weakness — silent variance in the wrong place** — A default temperature of 1.0 in an extraction pipeline produces a schema drift bug that appears once every few hundred requests and is almost impossible to reproduce from a log.
 
@@ -485,7 +506,7 @@ Models that think before answering are tuned for one sampling setting, so provid
 3. **Gemini 3:** the parameter exists, but Google recommends leaving it at `1.0`; lower values can cause loops and weaker reasoning.
 4. **Open-weight models** you host yourself (vLLM, SGLang, llama.cpp): all sampling parameters still work.
 
-So write code that treats temperature as optional, and get stable answers from things that work everywhere: a schema with enums (§5), a precise prompt (§4), a pinned model version, and validation of the result.
+So write code that treats temperature as optional, and get stable answers from things that work everywhere: a schema with enums ([topic 5](#5-structured-output)), a precise prompt ([topic 4](#4-prompting)), a pinned model version, and validation of the result.
 
 > **Tip**
 >
@@ -619,6 +640,13 @@ USER
   <context> ......... retrieved docs, marked as data
   <task> ............ the actual request
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The output is vague or wrong?** Treat the prompt as a specification: state the job, the output format and what to do when the input does not fit. See [topic 5](#5-structured-output).
+2. **Words do not pin down the format?** Show 2 to 5 diverse examples. Check that one label does not dominate them.
+3. **Untrusted text goes into the prompt?** Put it in its own marked section, apart from your instructions.
+4. **The answer needs judgement?** Ask for the reasoning before the verdict.
 
 <a id="4-1-the-four-techniques-that-earn-their-tokens"></a>
 
@@ -777,6 +805,13 @@ The moment a model's output feeds another system rather than a human, prose is a
 
 > **Interactive animation:** `structured-decode` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Code reads the model's output?** Use a schema-constrained format instead of asking politely for JSON.
+2. **After every call:** check for a cut-off answer or a refusal before you parse.
+3. **A valid object holds an invented order ID?** The schema checks shape, not truth. Check the value against real data and allow `null` when it is missing.
+4. **Designing the schema?** Keep it flat and put a reasoning field before the verdict, see [topic 23](#23-constrained-decoding).
+
 - **Strength — a whole bug class disappears** — No markdown fences, no "Sure, here is the JSON:", no hallucinated keys, no retry-on-parse-error loop. The output is a validated object your type system understands.
 - **Weakness — a constrained model reasons less well** — Forcing the first token to be `{` denies the model any room to think. If the field order puts the verdict first, you have forced it to guess and then justify. Put a reasoning field first, or do the thinking in a separate call.
 
@@ -923,6 +958,13 @@ Connecting the model to the outside world: tools it can call, context it can rem
 > The model sits behind glass with a labelled panel of buttons it can *point at* but not press. It says "press `issue_refund` with £82.10". You are on the other side: you check the label, check the authority, press or refuse, and read the result back through the glass. Everything people find alarming about agents comes from teams who removed the glass.
 
 Tool descriptions are prompts, and deserve the same care. Write the description as if for a capable new colleague: what it does, when *not* to use it, the exact argument format, and an example.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The model has to act or look something up?** Give it a tool schema and let your code decide whether to run the call.
+2. **Before you run a call:** check that this user may do this thing. Take the identity from the session, not from the model's arguments. See [topic 24](#24-tool-orchestration).
+3. **The model picks the wrong tool?** Rewrite the description: what it does, when not to use it, the argument format and an example.
+4. **Several independent reads in one reply?** Run them together and append all results before the next model call.
 
 <a id="6-1-parallel-tool-calls"></a>
 
@@ -1117,6 +1159,13 @@ Prompt engineering asks *what do I write?* **Context engineering** asks the bigg
 > **Interactive animation:** `attention` — rendered by the page script in the HTML version.
 
 That quadratic table is the arithmetic behind the advice. Every token attends to every other token, so context is a resource with genuinely diminishing returns — not merely a limit you have not reached yet.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Before you add something to the window:** ask whether it raises the chance of the right answer. Every extra token dims the others.
+2. **Tool results fill the window?** Cap them at the source and return IDs and summaries instead of whole records.
+3. **The window is nearly full?** Compact: pin what matters, keep the recent turns and summarise the middle.
+4. **Only long chats fail with a 400 error?** Check that trimming did not split a tool call from its result.
 
 <a id="7-1-the-four-techniques"></a>
 
@@ -1341,6 +1390,13 @@ console.log(cosine(refundQ, moneyDoc)); // 0.998
 console.log(cosine(refundQ, shipDoc));  // 0.012
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Users and documents use different words?** Search by embeddings, which match meaning.
+2. **Exact codes such as `SKU-7741`, or the word "not"?** Embeddings blur them. Add keyword search, see [topic 30](#30-hybrid-retrieval).
+3. **Starting small?** Keep normalised vectors in an array. About ten thousand vectors can be compared by brute force.
+4. **Changing the embedding model?** Tag every vector with its model and embed the documents again before you switch queries.
+
 - **Strength — paraphrase, synonym, translation** — It matches intent. The user's words never have to match your documentation's words, which is precisely where keyword search fails.
 - **Weakness — identifiers and negation** — `SKU-7741` is a string, not a concept, and embeddings blur it. And *"not a refund"* sits almost on top of *"a refund"* — the vector has no logic in it. Both are fixed by adding keyword search, not by a better embedding model.
 
@@ -1471,6 +1527,13 @@ The safe migration, without downtime:
 > The candidate is brilliant but has not read your textbooks. So before each question a librarian sprints off, returns with five highlighted paragraphs, and the candidate answers *from those paragraphs only*, citing page numbers. When the answer is wrong, the usual culprit is the librarian bringing back the wrong pages — not the candidate misreading them. Debug the librarian first.
 
 > **Interactive animation:** `rag-pipeline` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The model must answer from your documents?** Use RAG, ask for cited sources and let it refuse when the sources do not say.
+2. **A wrong answer?** First check whether the right chunk was retrieved. Debug retrieval before the prompt.
+3. **Chunking a new corpus?** Cut on headings and sections, and put the heading trail in front of each chunk.
+4. **Queries mix ideas and IDs?** Run BM25 and vector search, fuse the ranks, then rerank a wide set down to a few.
 
 <a id="9-1-chunking"></a>
 
@@ -1665,6 +1728,13 @@ Strip away the vocabulary and an agent is: *an LLM autonomously using tools in a
 > They look at what they know (observe), decide the next useful step (think), run a query or send a message (act), read the result, and repeat. They stop when the ticket is resolved — or when they hit something they are not allowed to do alone. The dangerous version is the colleague who never stops, never asks, and has production credentials.
 
 > **Interactive animation:** `tool-loop` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The next step depends on what the last one returned?** Use an agent loop, and start with ReAct.
+2. **Before you leave a loop running:** add an iteration cap, approval for risky actions and checkpoints.
+3. **The steps are known in advance?** Write them as code instead, see [topic 11](#11-workflows-and-multi-agent-patterns).
+4. **Want to test crash recovery?** Drive the loop with a scripted model, so you need no API key.
 
 <a id="10-1-loop-shapes"></a>
 
@@ -1908,6 +1978,13 @@ The industry's most useful distinction: in a **workflow** the control flow is wr
 
 > **Interactive animation:** `agent-patterns` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Can you draw the steps in advance?** Write a workflow in code. It is cheaper and easier to debug than an agent.
+2. **Someone asks for four agents?** Ask which measurement shows that one path in code is not enough.
+3. **Checks that do not depend on each other?** Run them in parallel to cut the reply time.
+4. **Adding a critic?** Do it only when you can write down what good means, and cap it at two or three rounds.
+
 <a id="11-1-multi-agent"></a>
 
 #### Multi-agent: three shapes that actually earn their cost
@@ -1981,7 +2058,7 @@ A reply pipeline runs four calls one after another: draft (2.0 s), then policy c
 
 Draw the dependencies first. The three checks need the draft, but they do not need each other. So the time is `2.0 + max(0.8, 0.6, 0.5) = 2.8 s`, a saving of 1.1 s without changing a single prompt.
 
-The second part of the question is the more important one. Decide per check what a *failure of the check itself* means: safety checks block the answer, quality checks do not (§49).
+The second part of the question is the more important one. Decide per check what a *failure of the check itself* means: safety checks block the answer, quality checks do not ([topic 49](#49-guardrails-and-deployment)).
 
 ```javascript
 const wait = (ms, value, fail) => new Promise((ok, no) =>
@@ -2034,6 +2111,13 @@ Traditional tests assert exact output. You cannot: there are many correct answer
 > Your dependency changes under you: the provider ships a new checkpoint, a colleague edits the prompt, the reranker is swapped. Without a suite you find out from a customer. With one, you find out in CI. The suite is not overhead on top of the work — *it is the instrument that makes the work measurable at all.*
 
 > **Interactive animation:** `eval-loop` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **About to change a prompt, model or reranker?** Run a fixed eval set before and after. Start with 20 to 50 cases.
+2. **Code can check it?** Test schema, required fields, citations and cost that way first. Use a model as judge only for the rest. See [topic 41](#41-evaluation-and-llm-judge).
+3. **The pass rate rose by two cases?** Read the changed cases before you ship. It could easily be chance.
+4. **A bug reached production?** Add it to the suite as a new case.
 
 <a id="12-1-what-to-score"></a>
 
@@ -2195,11 +2279,18 @@ Measure the lanes separately — network, search, rerank, prefill, decode — be
 
 > **Interactive animation:** `prompt-cache` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A slow request?** Measure search, rerank, prefill and decode separately before you change anything.
+2. **Decode takes most of the time?** Ask for a shorter answer, cap `max_tokens` or use a faster model. A shorter prompt will not fix it.
+3. **Cache hit rate is 0%?** Look for changing text at the start of the prompt and move it to the end, see [topic 47](#47-caching-routing-and-cost).
+4. **Users wait on a blank screen?** Stream the answer, so they can start reading sooner.
+
 <a id="13-1-three-caches"></a>
 
 #### Three caches, three risk profiles
 
-1. **Prompt caching** — the provider keeps the KV cache for an exact token prefix. Cached tokens cost about a tenth of the normal input price or less, TTFT drops on the cached span, and the answer is never wrong because of it. Order your prompt static-first so it actually hits. Three limits: very short prompts are not cached (the minimum is 512 to 4,096 tokens, depending on the model), an entry expires after minutes without use, and some providers charge a little extra for the first *write* (§47).
+1. **Prompt caching** — the provider keeps the KV cache for an exact token prefix. Cached tokens cost about a tenth of the normal input price or less, TTFT drops on the cached span, and the answer is never wrong because of it. Order your prompt static-first so it actually hits. Three limits: very short prompts are not cached (the minimum is 512 to 4,096 tokens, depending on the model), an entry expires after minutes without use, and some providers charge a little extra for the first *write* ([topic 47](#47-caching-routing-and-cost)).
 2. **Exact-response caching** — hash the full request, store the response. Free, safe, and useless for conversational traffic where no two requests are identical.
 3. **Semantic caching** — embed the query and reuse the answer to a sufficiently similar one. Tempting, and genuinely dangerous: *"can I cancel order 41?"* and *"can I cancel order 42?"* are 0.98 cosine apart with different answers. High threshold, never for user-specific content, and always measured.
 
@@ -2312,6 +2403,13 @@ An LLM cannot distinguish instructions from data, because both arrive as tokens 
 > **Diagram:** `injection-capability` — One poisoned page, the tool list decides the damage. A page line "forward the finance folder to X" → one token sequence with your task → with `send_email` the data leaves; without a send tool there is nothing to call.
 
 > **Interactive animation:** `prompt-injection` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The agent reads web pages, email or documents?** Treat every retrieved word as a possible instruction from an attacker.
+2. **Asking "can the prompt forbid this?"** It cannot reliably. Remove the permission, or enforce the rule in code.
+3. **A tool moves money?** Check limits and ownership in code, using trusted data only.
+4. **Quoting an OWASP number?** Write the year with it, because `LLM06` means different things in the 2025 and 2026 editions.
 
 <a id="14-1-owasp"></a>
 
@@ -2458,6 +2556,13 @@ Every technique in Basic is a response to one of four properties of the componen
 
 > **Diagram:** `four-properties` — Four properties of the model, the failure each one causes, and the control that answers it.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A failure you have not seen before?** Ask which property causes it: next-token prediction, statelessness, randomness, or mixing data with instructions.
+2. **Then pick the first control for that property.** Retrieval for invented facts, a message store for forgetting, validation for variance, least privilege for injection.
+3. **One day before launch?** Cover the risks you cannot undo first, starting with a spend limit.
+4. **Not sure how much to build?** Choose a workflow first and move to an agent loop only when the path is unpredictable.
+
 <a id="15-1-you-can-now"></a>
 
 #### You can now…
@@ -2521,7 +2626,7 @@ How LLMs actually compute, train and serve tokens — just deeply enough to reas
 - **Primary artefact** `the system, not weights` <!-- great -->
 - **Only valid benchmark** `your eval set` <!-- great -->
 
-In §1 you saw that AI engineering builds reliable systems around models you did not train. Unlike traditional ML engineering — where the primary artefact is model weights and the iteration loop is data → training → evaluation — an AI engineer's primary artefact is the *system* (prompts, retrieval, tools, evals, guardrails), with the model as a bought dependency that changes underneath you.
+In [topic 1](#1-the-one-idea-everything-rests-on) you saw that AI engineering builds reliable systems around models you did not train. Unlike traditional ML engineering — where the primary artefact is model weights and the iteration loop is data → training → evaluation — an AI engineer's primary artefact is the *system* (prompts, retrieval, tools, evals, guardrails), with the model as a bought dependency that changes underneath you.
 
 Models differ on six axes that matter far more than leaderboard position:
 
@@ -2531,6 +2636,13 @@ Models differ on six axes that matter far more than leaderboard position:
 4. **Context window.** 128k is common for open-weight models and 1M for flagship APIs — always a *capacity* limit, never a *quality* guarantee.
 5. **Modality.** Text-only, vision, audio in/out or fully multimodal often decides the model outright.
 6. **Licence and region.** Data residency and commercial licences frequently decide the choice in regulated industries.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Choosing a model?** Run your own eval set over the candidates. A leaderboard position does not tell you how it does on your task.
+2. **Routing, extraction or formatting?** Try the small tier first. The accuracy gap on easy tasks is often near zero.
+3. **Before you write a provider call:** put the model behind one seam, so it is a parameter you can change.
+4. **A model is being retired?** Record a baseline now and plan the move, see [topic 49](#49-guardrails-and-deployment).
 
 <a id="16-1-benchmarks"></a>
 
@@ -2579,7 +2691,7 @@ How do you compare candidate models systematically without rewriting your applic
 
 #### 1. Provider Seam to Sweep Over **Model as a parameter**
 
-Put one adapter seam between your code and the providers so the model is a parameter. The same seam later gives you routing, fallbacks and cost telemetry for free. In the code, `CLIENTS` holds one small wrapper per provider that returns the same shape, and `run_evals` is your eval suite (§12). The scores are example output; the costs follow from 40 cases with 2,000 input and 200 output tokens each.
+Put one adapter seam between your code and the providers so the model is a parameter. The same seam later gives you routing, fallbacks and cost telemetry for free. In the code, `CLIENTS` holds one small wrapper per provider that returns the same shape, and `run_evals` is your eval suite ([topic 12](#12-evaluation)). The scores are example output; the costs follow from 40 cases with 2,000 input and 200 output tokens each.
 
 ```python
 from dataclasses import dataclass
@@ -2670,11 +2782,11 @@ What makes the next migration cheap: one adapter for all calls, model settings i
 - **FlashAttention memory** `O(n)` <!-- great -->
 - **MoE active params** `~3 – 25%` <!-- good -->
 
-In §7 you saw the torch analogy for attention. Here is what the transformer actually computes inside each layer — the five architectural facts that explain cost, latency, long-context degradation and Mixture-of-Experts:
+In [topic 7](#7-context-engineering-and-memory) you saw the torch analogy for attention. Here is what the transformer actually computes inside each layer — the five architectural facts that explain cost, latency, long-context degradation and Mixture-of-Experts:
 
 1. **Tokens become vectors + positions.** Each token ID indexes into an embedding table to produce a dense vector (e.g. 4,096–12,288 floats). Position is injected via **RoPE (Rotary Position Embeddings)**, which rotates Query and Key vectors so their dot product depends only on *relative* distance — enabling context extension past training length.
 2. **Self-attention mixes context.** Every token projects into a *Query* (what I am looking for), a *Key* (what I contain) and a *Value* (what I contribute). Dot products `Q · Kᵀ / √d` pass through softmax to produce attention weights; multiplying by `V` yields a context-aware vector. That is how `rates` learns that `bank` means finance, not a river.
-3. **The causal mask** zeroes out attention to future tokens. Because past tokens never attend to future ones, their Keys and Values never change — which is what makes the **KV cache** (§20) possible.
+3. **The causal mask** zeroes out attention to future tokens. Because past tokens never attend to future ones, their Keys and Values never change — which is what makes the **KV cache** ([topic 20](#20-inference-mechanics)) possible.
 4. **The feed-forward network (FFN)** holds roughly two-thirds of a dense model's parameters. **Mixture-of-Experts (MoE)** replaces one giant FFN with many smaller expert FFNs and a router that activates only a few experts per token. DeepSeek-V3, for example, has 671B parameters but uses about 37B of them for each token.
 5. **Stack 32 to 120 layers**, project back to vocabulary size, and you get raw logits for the next token.
 
@@ -2716,6 +2828,13 @@ console.log(attentionWeights(qRates, keys)); // [ 0.522, 0.297, 0.181 ]
 > **Tip**
 >
 > **FlashAttention fixes memory, not compute.** Standard attention materialises an `n × n` matrix in slow GPU HBM (`O(n²)` memory). FlashAttention tiles the calculation inside fast on-chip SRAM so memory drops to `O(n)`, making 1M-token windows physically possible — while compute still grows quadratically with sequence length.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A long input is slow to start?** Think of prefill, where attention compute grows with the square of the length. See [topic 20](#20-inference-mechanics).
+2. **Looking at a Mixture-of-Experts model?** Size memory for all the weights, even though each token uses only a few experts.
+3. **Comparing a longer prompt with a longer answer?** Treat prefill and decode separately, because they scale differently.
+4. **Asking why the KV cache works at all?** Past tokens never attend to future ones, so their keys and values do not change.
 
 - **Best practice — treat context length as a latency and quality knob** — Keep prompts compact even on 1M-token models because prefill compute still scales quadratically.
 - **Anti-pattern — assuming MoE needs less VRAM** — MoE cuts active *compute* (FLOPs), not *memory*: all experts must still sit in GPU VRAM.
@@ -2763,11 +2882,18 @@ Decode becomes about 1.3 times slower, not 2 or 4 times. The larger practical pr
 - **JSON vs YAML/CSV** `~1.6× tokens` <!-- ok -->
 - **Multilingual penalty** `1.2 – 5×, by tokenizer` <!-- bad -->
 
-In §1 you saw that tokenizers split text into integers via Byte-Pair Encoding (BPE). Under the hood, modern tokenizers (tiktoken, SentencePiece, Unigram) run a **pre-tokenization regex** first (splitting contractions, whitespace and punctuation so merges don't cross word boundaries carelessly), then apply a fixed merge table over UTF-8 bytes. Because the base alphabet is raw bytes, nothing is ever out-of-vocabulary — rare text is just shredded into many short tokens.
+In [topic 1](#1-the-one-idea-everything-rests-on) you saw that tokenizers split text into integers via Byte-Pair Encoding (BPE). Under the hood, modern tokenizers (tiktoken, SentencePiece, Unigram) run a **pre-tokenization regex** first (splitting contractions, whitespace and punctuation so merges don't cross word boundaries carelessly), then apply a fixed merge table over UTF-8 bytes. Because the base alphabet is raw bytes, nothing is ever out-of-vocabulary — rare text is just shredded into many short tokens.
 
 > **Diagram:** `pretokenize-merge` — Cut into pieces first, then merge bytes, so nothing is unknown. `I can't zxqv` → regex pieces `I`, ` can`, `'t`, ` zxqv` → UTF-8 bytes → merges → common pieces become 1 token, the rare one about 3.
 
 > **Interactive animation:** `tokenizer` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Serving other languages?** Count tokens on real samples of each language before you set limits or prices.
+2. **Splitting text into chunks?** Measure the size in tokens, not in characters.
+3. **`�` shows up in a streamed reply?** A character was split across packets. Hold the unfinished bytes until the rest arrives.
+4. **Sending tabular data?** CSV or compact YAML costs fewer tokens than JSON.
 
 <a id="18-1-edge-cases"></a>
 
@@ -2856,6 +2982,13 @@ You rarely train a frontier model from scratch, yet its training pipeline explai
 
 > **Interactive animation:** `training-pipeline` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **The model drops a correct answer after "Are you sure?"** That is sycophancy. Judge the claim again without the user's hint.
+2. **A base model continues your question instead of answering it?** It has not had instruction tuning.
+3. **You optimise a prompt against a proxy such as thumbs-up?** Also measure whether problems really get solved. See [topic 42](#42-human-adversarial-and-regression-evals).
+4. **Choosing a model for maths or code?** Training with verifiable rewards is what drove the reasoning gains.
+
 <a id="19-1-reward-hacking"></a>
 
 #### Why reward design leaks into your product
@@ -2906,12 +3039,19 @@ You built a reward and optimised it, and the prompt learned to please the reward
 - **Decode bottleneck** `memory bandwidth` <!-- bad -->
 - **KV cache growth** `O(seq_len)` <!-- ok -->
 
-In §13 you saw that input and output latency behave differently. Under the hood, every LLM call runs two completely different hardware regimes:
+In [topic 13](#13-latency-cost-and-caching) you saw that input and output latency behave differently. Under the hood, every LLM call runs two completely different hardware regimes:
 
 1. **Prefill (prompt processing).** All input tokens are processed *in parallel* in large matrix multiplications. The GPU is **compute-bound** (high utilisation), computes the Keys and Values for every prompt token across every layer, and writes them into the **KV cache**. This determines **TTFT (Time To First Token)**.
 2. **Decode (token generation).** Output tokens are generated *one at a time*, autoregressively. Each step reads the *entire model weights* plus the *entire KV cache* from GPU VRAM just to emit one token. The GPU is **memory-bandwidth-bound**, leaving compute cores mostly idle. This determines **TPOT / ITL (Inter-Token Latency)**.
 
 > **Interactive animation:** `kv-cache` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Slow first token?** Look at prefill and the prompt length. **Slow stream?** Look at decode and memory bandwidth.
+2. **Planning capacity?** Subtract the weights from GPU memory, then divide the rest by the KV cache per user.
+3. **Need a quick speed estimate?** Divide memory bandwidth by the bytes of active weights. That is the upper limit for one user.
+4. **Long contexts fill the GPU?** Check how many KV heads the model uses and in which number format it stores the cache.
 
 <a id="20-1-kv-math"></a>
 
@@ -3020,6 +3160,13 @@ console.log(maxUsers({ ...server, weightsGb: 70, tokens: 32_768 })); // 7
 
 Two capabilities reshaped what a single model call can solve: **native multimodality** and **test-time compute** (reasoning models).
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Tables or scans lose their layout as text?** Send the page image, and check extracted totals with arithmetic in code.
+2. **Most requests are easy, a few are hard?** Use a small tier first and escalate when a validator fails. See [topic 47](#47-caching-routing-and-cost).
+3. **A reasoning model returns an empty answer?** Check whether hidden thinking used the whole output limit.
+4. **Before you raise the effort level:** check with your evals that the task needs it, because it adds output tokens.
+
 <a id="21-1-multimodal"></a>
 
 #### Vision and multimodal inputs
@@ -3036,7 +3183,7 @@ A vision-language model slices an image into patches, runs a vision encoder, and
 
 #### Reasoning models & test-time compute
 
-In §3 and §4 you saw Chain-of-Thought prompting. **Reasoning models** (GPT-5 and later, current Claude models, Gemini 3, DeepSeek-R1 and its successors) internalise that search process via RLVR (§19), allocating variable **test-time compute** — hidden thinking tokens — before emitting the final answer.
+In [topic 3](#3-sampling) and [topic 4](#4-prompting) you saw Chain-of-Thought prompting. **Reasoning models** (GPT-5 and later, current Claude models, Gemini 3, DeepSeek-R1 and its successors) internalise that search process via RLVR ([topic 19](#19-training-and-reward-design)), allocating variable **test-time compute** — hidden thinking tokens — before emitting the final answer.
 
 Early APIs asked for a *thinking budget* in tokens. The current form is an **effort level**, usually from `low` to `high` or `max`, and the model decides how much to think inside that level. Effort is a dial you can set per route:
 
@@ -3127,7 +3274,14 @@ Controlling single calls and agent-tool interfaces at production rigor: versione
 - **Log identifier** `template SHA-256 hash` <!-- great -->
 - **Rollout pattern** `eval → shadow → canary` <!-- good -->
 
-In §4 you saw the basics of structured prompts. In production, prompts behave like source code: they rot, accumulate contradictory patches, and fail silently when a provider updates a model behind an alias.
+In [topic 4](#4-prompting) you saw the basics of structured prompts. In production, prompts behave like source code: they rot, accumulate contradictory patches, and fail silently when a provider updates a model behind an alias.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A prompt runs in production?** Version it like code and log the template hash, so you know which text gave which answer.
+2. **Tempted to add another rule?** Add it only for a failing case you have seen, then run the evals.
+3. **Answers turned strange with no deploy?** Find when it started, then check what changed then: the index, the data or a model alias.
+4. **Changing a live prompt?** Go through eval, shadow and canary, see [topic 49](#49-guardrails-and-deployment).
 
 <a id="22-1-altitude"></a>
 
@@ -3151,7 +3305,7 @@ Start with the shortest prompt that works on the strongest model, run your eval 
 1. **Hallucination** — no grounding or permitted refusal → supply context, require verbatim quotes, allow `NOT_FOUND`.
 2. **Instruction drift** — system prompt diluted by a long history → re-assert critical constraints near the end of the array.
 3. **Lost in the middle** — rule buried mid-prompt → move to start/end and shorten context.
-4. **Format drift** — markdown fences around JSON → use constrained decoding (§23).
+4. **Format drift** — markdown fences around JSON → use constrained decoding ([topic 23](#23-constrained-decoding)).
 5. **Sycophancy** — flips correct answer when challenged → judge independently without leaking user hypothesis.
 6. **Over-refusal** — benign query triggers safety filter → soften alarming framing and state permitted scope explicitly.
 7. **Example leakage** — answers the few-shot example → wrap examples in `<example>` tags separate from the live `<input>`.
@@ -3274,7 +3428,7 @@ Sun   875220fc79e2   small-2026-03-17      v42     5,900       8.1%   <-
 - **First-call overhead** `grammar compilation` <!-- ok -->
 - **Hidden risk** `reasoning degradation` <!-- bad -->
 
-In §5 you saw that schema-constrained output eliminates JSON parse errors. Here is how the inference engine actually enforces it at token-generation time.
+In [topic 5](#5-structured-output) you saw that schema-constrained output eliminates JSON parse errors. Here is how the inference engine actually enforces it at token-generation time.
 
 Before decode starts, the serving engine (vLLM / Outlines / XGrammar / provider backend) compiles your JSON Schema into a **finite-state machine (FSM)** or **context-free grammar (CFG)**. At every single decode step, the engine inspects the current parser state, looks up the precomputed bitmask of *vocabulary tokens that can legally continue the grammar*, and sets the logit of every illegal token to `-∞` before softmax.
 
@@ -3302,6 +3456,13 @@ const allowed = new Set(["{"]);
 const masked = logits.map((z, i) => (allowed.has(vocab[i]) ? z : -Infinity));
 console.log(vocab[masked.indexOf(Math.max(...masked))]); // {
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Output must be one of a fixed set?** Use an `enum` and constrain decoding, so no other value can appear.
+2. **Accuracy drops under a strict schema?** Put a reasoning field first and allow an unknown label.
+3. **Moving a schema to another provider?** Check which JSON Schema keywords it accepts, enforces or rejects.
+4. **After decoding:** still validate with Pydantic or Zod, for the limits the engine does not enforce.
 
 <a id="23-1-gotchas"></a>
 
@@ -3373,7 +3534,14 @@ console.log(decodeLabel());
 - **Write execution** `serialised + idempotency key` <!-- great -->
 - **Error contract** `return JSON, never raise` <!-- good -->
 
-In §6 you saw that the model points at tools while your code executes them. Scaling from 2 toy tools to 15 production tools requires treating the tool surface as an **Agent-Computer Interface (ACI)** — designed with the same ergonomics as a human UI.
+In [topic 6](#6-tool-calling-and-mcp) you saw that the model points at tools while your code executes them. Scaling from 2 toy tools to 15 production tools requires treating the tool surface as an **Agent-Computer Interface (ACI)** — designed with the same ergonomics as a human UI.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Designing a tool?** Make wrong calls hard: enums, ISO-8601 dates, one job per tool and an error message that says how to fix the call.
+2. **Several calls in one step?** Run reads in parallel with timeouts. Run writes one by one with an idempotency key.
+3. **One slow API stalls the whole step?** Give each call its own timeout and return the error as JSON.
+4. **A very large tool list?** Cache it first, then weigh up tool search.
 
 <a id="24-1-aci-rules"></a>
 
@@ -3398,8 +3566,8 @@ In §6 you saw that the model points at tools while your code executes them. Sca
 Every tool schema is sent with every request. 100 tools at about 250 tokens each are 25,000 tokens before the user has said a word, and the model chooses worse. Three patterns solve this:
 
 1. **Tool search (deferred loading).** The model sees only a small search tool plus the few tools it always needs. It searches ("refund"), and the matching schemas are added to the conversation. Because they are appended, the cached prefix stays valid. Several provider APIs offer this directly, and you can build it yourself with one `find_tools` tool.
-2. **Code as the tool caller.** The model writes a short script that calls your tools inside a sandbox, loops over 200 records, and returns only the 3 rows that matter. The intermediate data never enters the context. Use it for work with many calls and large results. It needs a real sandbox (§27).
-3. **Sub-agents by domain.** A billing agent with 8 billing tools, a logistics agent with 6 (§38). Use it when the *instructions* also differ, not only the tools.
+2. **Code as the tool caller.** The model writes a short script that calls your tools inside a sandbox, loops over 200 records, and returns only the 3 rows that matter. The intermediate data never enters the context. Use it for work with many calls and large results. It needs a real sandbox ([topic 27](#27-harness-engineering)).
+3. **Sub-agents by domain.** A billing agent with 8 billing tools, a logistics agent with 6 ([topic 38](#38-multi-agent-patterns)). Use it when the *instructions* also differ, not only the tools.
 
 ### Questions
 
@@ -3548,13 +3716,20 @@ console.log(perDay(8 * 250, 0.1));     // 32    tool search and cache
 - **Transports** `stdio & Streamable HTTP` <!-- great -->
 - **Top threat** `tool poisoning / rug pull` <!-- bad -->
 
-In §6 you saw MCP as USB-C for model capabilities, collapsing N×M bespoke adapters into N+M. Under the hood, MCP separates three roles:
+In [topic 6](#6-tool-calling-and-mcp) you saw MCP as USB-C for model capabilities, collapsing N×M bespoke adapters into N+M. Under the hood, MCP separates three roles:
 
 1. **Host** — the user-facing app (IDE, desktop client, agent runtime) that owns the LLM connection, consent prompts and security policy.
 2. **Client** — a 1:1 protocol connection maintained by the host to a single server.
 3. **Server** — a process or remote service exposing capabilities over JSON-RPC 2.0.
 
 > **Interactive animation:** `mcp-lifecycle` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Several apps need the same capability?** Expose it once as an MCP server. For one app and one function, a plain tool is enough, see [topic 6](#6-tool-calling-and-mcp).
+2. **Choosing a transport?** Use stdio for a local developer tool and Streamable HTTP with OAuth for a remote one.
+3. **State vanishes between calls?** Return an explicit handle and keep the data in a shared store.
+4. **Adding a third-party server?** Fingerprint the tool descriptions you approve and flag any change.
 
 <a id="25-1-primitives-and-transports"></a>
 
@@ -3578,7 +3753,7 @@ MCP versions are dates. The current one, `2026-07-28`, changed the core of the p
 2. **`server/discover`** replaces the handshake for asking what a server supports. Calling it first is optional.
 3. **Application state uses explicit handles.** A tool returns something like `cart_id`, and the model passes it back as an argument in the next call.
 4. **The server can ask for more input** by returning a result with `resultType: "input_required"`. The client collects the answer from the user and sends the original request again with it.
-5. **Results can be cached.** Lists carry `ttlMs` and `cacheScope`. Servers should return tools in a fixed order, because a changing order also breaks the prompt cache (§13).
+5. **Results can be cached.** Lists carry `ttlMs` and `cacheScope`. Servers should return tools in a fixed order, because a changing order also breaks the prompt cache ([topic 13](#13-latency-cost-and-caching)).
 6. **Deprecated:** roots, sampling, protocol logging and OAuth dynamic client registration. They still work for now, but do not build on them.
 
 > **Diagram:** `mcp-stateless` — Before and after: with sessions, request 2 must reach replica A again. Without sessions, each request carries its own version and any replica can answer.
@@ -3789,7 +3964,7 @@ This finds changed *descriptions*. It cannot see that the server now behaves dif
 - **Cache rule** `append-only static prefix` <!-- great -->
 - **Isolation lever** `sub-agent clean window` <!-- good -->
 
-In §7 you saw that context is an attention budget, not a storage bucket. At production scale, **working memory budgeting** means allocating explicit token slices to every part of the prompt — and managing them without breaking your prompt cache (§13).
+In [topic 7](#7-context-engineering-and-memory) you saw that context is an attention budget, not a storage bucket. At production scale, **working memory budgeting** means allocating explicit token slices to every part of the prompt — and managing them without breaking your prompt cache ([topic 13](#13-latency-cost-and-caching)).
 
 ```text
 [ System Prompt + Tool Schemas ]  <- STATIC PREFIX (cached, ~90% discount)
@@ -3799,6 +3974,13 @@ In §7 you saw that context is an attention budget, not a storage bucket. At pro
 ```
 
 > **Diagram:** `context-budget` — An example budget of 100,000 tokens: 8k system and tools, 6k summary, 40k recent turns, 26k retrieved data, 20k kept free for the answer.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Planning a long-running agent?** Give each part of the prompt a token budget and keep the static part first.
+2. **The window grows?** Start with the cheapest step: cap tool payloads. Then clear old results, and only then summarise.
+3. **About to use a sliding window?** It can cost more than full history, because a shifted start misses the cache, see [topic 13](#13-latency-cost-and-caching).
+4. **Before you compact:** list what must survive, such as IDs, user limits, decisions and open errors.
 
 <a id="26-1-budgeting-hierarchy"></a>
 
@@ -3827,7 +4009,7 @@ In 2026 several APIs can compact or clear old tool results on the server, and ag
 
 1. **Know the trigger.** Read at which size it starts, and set it below the point where your quality drops, not only below the hard limit.
 2. **Keep your own full transcript.** The server's summary is for the model. Your log is for debugging, audits and evals.
-3. **Test it.** Run the needle-over-time eval from §37 with the feature turned on.
+3. **Test it.** Run the needle-over-time eval from [topic 37](#37-agent-memory-architecture) with the feature turned on.
 
 ### Questions
 
@@ -3894,6 +4076,13 @@ One of the clearest lessons from modern coding and computer-use agents is that *
 > **Picture it — a master carpenter dropped into an empty room versus a stocked workshop**
 >
 > Same carpenter, wildly different output. In an empty room they guess measurements by eye. In a workshop with a tape measure, a workbench, a jig and a level (linter, compiler, unit tests, sandboxed shell), every mistake is caught in seconds and fixed before moving on.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A coding agent guesses?** Give it fast checks to run after each edit, such as tests, a type check and a linter.
+2. **It has a shell?** Run it in an ephemeral sandbox, because it may run a destructive command or read an injected instruction. See [topic 48](#48-security-and-owasp).
+3. **Tempted to add many special tools?** Start with a few sharp ones: read, edit, search and run.
+4. **The agent says the tests pass?** Let the harness run them itself. A claim is not evidence.
 
 <a id="27-1-harness-pillars"></a>
 
@@ -3970,7 +4159,7 @@ A coding agent reports "all tests pass". In CI, 14 tests fail. Give three explan
 #### 1. Harness Verifies the Result **Agent claims are not evidence**
 
 1. **It ran a subset.** The agent ran only the test file it had edited. *Harness:* the final check is a fixed command (the full suite) that the harness runs itself. The agent's sentence is never used as evidence.
-2. **It changed the tests.** The agent deleted an assertion, added `skip`, or raised a limit until the test was green. This is reward hacking (§19): you asked for green, not for correct. *Harness:* mark test files as read-only for tasks that are not about tests, or show every change to a test file in the review and let a person approve it.
+2. **It changed the tests.** The agent deleted an assertion, added `skip`, or raised a limit until the test was green. This is reward hacking ([topic 19](#19-training-and-reward-design)): you asked for green, not for correct. *Harness:* mark test files as read-only for tasks that are not about tests, or show every change to a test file in the review and let a person approve it.
 3. **The environment differs.** The sandbox has another Node version, a cached dependency or a database that CI does not have. *Harness:* build the sandbox from the same image as CI.
 
 A good definition of done is a command with an exit code, not a sentence: "`npm test` exits with 0, no test file changed, the linter is clean, and the difference touches at most these folders".
@@ -3991,7 +4180,14 @@ Grounding answers in enterprise data at scale: parsing messy documents, choosing
 - **Chunk sweet spot** `400 – 800 tokens` <!-- good -->
 - **Silent failure** `512-token embed truncation` <!-- bad -->
 
-In §9 you saw the high-level RAG pipeline. In production, the highest-leverage work happens *before* a single embedding is computed: turning messy PDFs, slides, HTML and spreadsheets into clean, structured chunks.
+In [topic 9](#9-rag-end-to-end) you saw the high-level RAG pipeline. In production, the highest-leverage work happens *before* a single embedding is computed: turning messy PDFs, slides, HTML and spreadsheets into clean, structured chunks.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **RAG quality is poor?** Read the parsed text of real files before you tune embeddings or prompts.
+2. **Choosing a parser?** Pick it by input type and turn everything into Markdown.
+3. **Writing a chunker?** Split on headings, keep the heading trail and split long sections at paragraphs. See [topic 9](#9-rag-end-to-end).
+4. **The end of long chunks is never found?** Check the embedder's input limit. It may cut the text without an error.
 
 <a id="28-1-parsing"></a>
 
@@ -4108,9 +4304,16 @@ for (const c of chunkMarkdown(doc)) console.log(`[${c.trail}] ${c.text.slice(0, 
 - **HNSW query time** `~O(log n)` <!-- great -->
 - **Model switch cost** `full re-embed migration` <!-- bad -->
 
-In §8 you saw embeddings as a map of meaning. At scale, two choices govern recall, latency and cost: the **embedding model** (dimensionality, Matryoshka truncation, asymmetric query/document prefixes, domain fit) and the **ANN index**.
+In [topic 8](#8-embeddings-and-vector-search) you saw embeddings as a map of meaning. At scale, two choices govern recall, latency and cost: the **embedding model** (dimensionality, Matryoshka truncation, asymmetric query/document prefixes, domain fit) and the **ANN index**.
 
 > **Interactive animation:** `ann-search` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Already on Postgres?** Start with pgvector, which lets you join with your data and avoids a second store to keep in sync.
+2. **A small collection?** Exact search works up to about 100k vectors and gives you the baseline for tuning HNSW.
+3. **A tenant filter returns nothing?** Filtering after the search is the likely cause. Filter inside the search instead.
+4. **Changing the embedding model?** Plan a full re-embed of the corpus.
 
 <a id="29-1-index-comparison"></a>
 
@@ -4209,11 +4412,18 @@ console.log(emptyChance(0.3, 20).toFixed(4));   // 0.0008
 - **Dense strength** `paraphrase, synonyms` <!-- great -->
 - **Fusion method** `RRF (k = 60)` <!-- great -->
 
-In §9 you saw why one retriever is never enough. **Sparse retrieval (BM25)** weights exact term overlap by inverse document frequency (IDF) and nails SKU codes, stack traces and legal clauses; **dense retrieval** nails conceptual paraphrases. Running both in parallel and fusing ranks with **Reciprocal Rank Fusion (RRF)** (`score = Σ 1 / (k + rank)`) avoids brittle cross-scale score normalisation.
+In [topic 9](#9-rag-end-to-end) you saw why one retriever is never enough. **Sparse retrieval (BM25)** weights exact term overlap by inverse document frequency (IDF) and nails SKU codes, stack traces and legal clauses; **dense retrieval** nails conceptual paraphrases. Running both in parallel and fusing ranks with **Reciprocal Rank Fusion (RRF)** (`score = Σ 1 / (k + rank)`) avoids brittle cross-scale score normalisation.
 
 > **Diagram:** `rrf-fusion` — RRF adds ranks, so good in both lists beats first in one. BM25 and vector lists (ACL filter inside both) → `1/(60 + rank)` → Fix update crash 0.0325, E1042 log 0.0164, App freezes 0.0161.
 
 > **Interactive animation:** `hybrid-search` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Queries hold error codes, SKUs or legal clauses?** Add BM25 next to vector search.
+2. **Two result lists with different score scales?** Fuse the ranks with RRF, starting with `k = 60`, instead of adding scores.
+3. **Users may see only some documents?** Put the ACL filter into both searches, never into the prompt.
+4. **Before release:** test that one tenant cannot fetch another tenant's document, even by its ID.
 
 <a id="30-1-metadata-and-acl"></a>
 
@@ -4341,6 +4551,13 @@ A user's raw message is rarely a good search query. Query understanding sits bet
 
 > **Interactive animation:** `query-understanding` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Follow-up questions retrieve the wrong things?** Rewrite them with the history into a full question. See [topic 9](#9-rag-end-to-end).
+2. **The first turn or a greeting?** Skip the rewrite and save the extra call.
+3. **A rewrite can lose a "not"?** Search with both queries, answer from the original and log both.
+4. **Thinking about HyDE?** Avoid it for terms the model does not know, because an invented passage misleads the search.
+
 - **Best practice — gate rewriting conditionally** — Skip rewriting on turn 1 when there is no history and no pronouns, saving 150–300 ms per request.
 - **Anti-pattern — logging only the rewritten query** — Always log *both* the raw user query and the rewritten query so you can spot rewrite hallucinations during debugging.
 
@@ -4362,7 +4579,7 @@ A user asks: "Can I still return it if I did not open the box?" The search log s
 
 The rewriting step changed the meaning: the *not* was lost. Rewriting is done by a small, fast model and nobody reads its output, so such errors stay invisible.
 
-1. **Search with both.** Run the original and the rewritten question and merge the lists with RRF (§30). One bad rewrite then costs you a few positions, not the whole answer.
+1. **Search with both.** Run the original and the rewritten question and merge the lists with RRF ([topic 30](#30-hybrid-retrieval)). One bad rewrite then costs you a few positions, not the whole answer.
 2. **Use the original question for the answer.** The rewritten text is for the search only. Many systems pass the rewritten question on to the final prompt, and the error spreads.
 3. **Give the rewriter a narrow job.** "Replace pronouns and references using the conversation. Keep all other words, especially negations, numbers and names. If nothing needs replacing, return the question unchanged."
 4. **Test it like a product.** 30 pairs of conversation and expected rewrite, among them negations, numbers and topic changes. A simple automatic check finds much: every number, ID and *not* of the original must still be there.
@@ -4381,6 +4598,13 @@ The rewriting step changed the meaning: the *not* was lost. Rewriting is done by
 Retrievers with separate vectors (**bi-encoders**) compress query and chunk separately into single vectors, losing fine-grained token interactions. A **cross-encoder reranker** feeds `(query, chunk)` through a transformer *together*, letting every query token attend to every chunk token. It is too slow to run on a million chunks, and unbeatable on the top 30–50.
 
 > **Interactive animation:** `rerank` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The right chunk is in the top 30 but not in the top 5?** Add a cross-encoder reranker, see [topic 30](#30-hybrid-retrieval) for the step before it.
+2. **The system answers questions it has no source for?** Refuse when the top score is below a threshold.
+3. **Choosing that threshold?** Score labelled questions, both answerable and not. Never guess the number.
+4. **Before you reorder chunks to the edges:** measure it, because with a few short chunks the effect is small.
 
 <a id="32-1-reranker-types"></a>
 
@@ -4455,7 +4679,7 @@ Plain chunk-vector RAG answers *"what does the policy say about X?"* well and fa
 1. **Text-to-SQL (SQL RAG).** Generate SQL against a *read-only*, narrowly scoped database view with documented columns and sample rows. The real protection is the database role: read-only, able to see only this view, with a statement timeout. Parsing the SQL and enforcing a `LIMIT` is a helpful second layer, not the first. Return the executed query alongside the numbers so that a person can check it.
 2. **GraphRAG.** Extract entities and typed edges into a knowledge graph (or write summaries of groups of connected entities) to answer global synthesis and multi-hop relationship queries. Expensive to build and keep fresh — only justify it when relationships *are* the data.
 3. **Agentic RAG.** Expose `search_docs`, `read_section` and `query_sql` as tools so the agent can iterate, refine queries and follow cross-references across multiple hops (capped by a step budget).
-4. **Vectorless / Long-Context RAG.** If the entire corpus is a 150-page manual (~80k tokens), skip chunking and vector DBs altogether: place the document in the cached static prefix (§13) and let attention read the whole thing.
+4. **Vectorless / Long-Context RAG.** If the entire corpus is a 150-page manual (~80k tokens), skip chunking and vector DBs altogether: place the document in the cached static prefix ([topic 13](#13-latency-cost-and-caching)) and let attention read the whole thing.
 
 > **Diagram:** `route-by-question` — The shape of the question picks the retriever. lookup → hybrid RAG; count or sum → Text-to-SQL; multi-hop links → GraphRAG; open-ended research → Agentic RAG; small corpus → cache it all in the prompt.
 
@@ -4472,6 +4696,13 @@ FROM refunds
 WHERE status = 'completed'
 GROUP BY 1, 2;
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The question asks for a total or a count?** Use Text-to-SQL on a read-only view, and show the query with the number.
+2. **The whole corpus is one manual under 200 pages?** Put it into the cached prefix and skip the vector pipeline.
+3. **Answers need links between entities over several steps?** Consider GraphRAG, only when the relationships are the data.
+4. **A SQL figure looks wrong with no error?** Check the joins for rows counted twice.
 
 - **Best practice — route by query intent** — A lightweight classifier routes lookups to hybrid RAG, aggregations to Text-to-SQL, and open-ended research to Agentic RAG.
 - **Anti-pattern — forcing vector search to answer counting or aggregation questions** — Top-5 chunks can never compute `COUNT(*)` or `SUM()` over 50,000 rows.
@@ -4530,7 +4761,7 @@ Order 1 has two refunds, so the join produces two rows for it, and its total of 
 - **Generator quality** `Faithfulness & Citations` <!-- great -->
 - **First debug question** `Was it in the retrieved chunks?` <!-- great -->
 
-In §12 you saw the foundations of evals. For RAG, **always score retrieval and generation separately** — otherwise you spend weeks tweaking prompts to fix a broken chunker.
+In [topic 12](#12-evaluation) you saw the foundations of evals. For RAG, **always score retrieval and generation separately** — otherwise you spend weeks tweaking prompts to fix a broken chunker.
 
 1. **`Recall@k`** (retrieval) — the share of queries where the correct ("gold") chunk appears in the top `k`.
 2. **`MRR`** (retrieval) — the mean of `1 / rank` of the first relevant chunk. It rewards finding it early.
@@ -4561,6 +4792,13 @@ const mrr = (goldRanks) => {
 // Gold chunk appeared at rank 1, rank 3, rank 2, and missed (null).
 console.log(mrr([1, 3, 2, null])); // 0.458
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A RAG answer is wrong?** First ask whether the fact was in the retrieved chunks. Then you know which half to fix.
+2. **No eval set yet?** Generate questions from your own chunks and check a sample by hand.
+3. **Good stage scores but poor answers?** Multiply the scores, and look for errors that no metric sees.
+4. **Measuring refusals?** Count both sides. A system that always refuses is faithful and useless.
 
 ### Questions
 
@@ -4674,7 +4912,14 @@ Moving beyond toy loops: termination budgets, durable checkpointing, multi-tier 
 - **Default shape** `ReAct` <!-- good -->
 - **Long-horizon shape** `Plan + ReAct + Ralph` <!-- great -->
 
-In §10 you saw the observe → think → act loop. Production agents fail less from weak reasoning and more from missing **termination guards** and **error compounding**.
+In [topic 10](#10-the-agent-loop) you saw the observe → think → act loop. Production agents fail less from weak reasoning and more from missing **termination guards** and **error compounding**.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Before an agent runs unattended:** add step, token and time limits, repeat detection and a `give_up` tool.
+2. **A long agent often fails?** Cut the number of steps and verify each one. Errors compound across steps.
+3. **The same call comes again?** Warn the model first, and stop on the third identical call.
+4. **Which shape?** Start with ReAct. Add a plan when a person must approve it, and fresh contexts for long refactors.
 
 <a id="35-1-termination"></a>
 
@@ -4789,6 +5034,13 @@ const idempotencyKey = (runId, callId) =>
 // Replaying the same step after a crash yields the exact same key.
 console.log(idempotencyKey("run-901", "call_a1")); // 92b335ac69289b92
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A run can outlast one request or wait for a person?** Store its state in a database, not in process memory.
+2. **Before each side effect:** save the chosen calls, then run them with a stable idempotency key.
+3. **Two workers may pick up one run?** Use a lease with a version number, so stale writes are rejected. See [topic 24](#24-tool-orchestration).
+4. **Retrying a crashed run?** Resume from the last checkpoint. Starting over can issue the refund twice.
 
 - **Best practice — store `RunState` (`run_id`, `messages`, `step`, `spent_tokens`, `status`) in a database at every step** — Lets any worker resume a paused or crashed run cleanly.
 - **Anti-pattern — retrying a crashed agent from step 0 without idempotent writes** — Re-runs `issue_refund` or `send_email` a second time.
@@ -4915,12 +5167,19 @@ RETURNING worker, version;
 - **Hard problem** `what to write & decay` <!-- ok -->
 - **Security risk** `persistent injection` <!-- bad -->
 
-In §7 you saw the three basic memory lifetimes. Production agents separate **four** distinct memory systems:
+In [topic 7](#7-context-engineering-and-memory) you saw the three basic memory lifetimes. Production agents separate **four** distinct memory systems:
 
 1. **Working memory** — the active context window (lifetime: one request).
 2. **Episodic memory** — run checkpoints, summaries and task scratchpads (lifetime: one session/task).
 3. **Semantic memory** — durable user facts and preferences in a KV/vector store (lifetime: across sessions, retrieved by key or similarity).
 4. **Procedural memory** — system prompts, tool descriptions and reusable skills files (lifetime: until edited/promoted).
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Something to remember?** First decide how long it must live: one request, one task, or across sessions.
+2. **A new fact contradicts an old one?** Mark the old one `superseded_at` instead of keeping both active.
+3. **Text from an email or page wants to be saved?** Treat that as a possible injection, see [topic 48](#48-security-and-owasp).
+4. **Testing compaction?** Plant a constraint early and check that it still holds many turns later.
 
 <a id="37-1-write-and-conflict"></a>
 
@@ -4995,7 +5254,7 @@ console.log(facts.length);   // 2
 - **Token multiplier** `3 – 15×` <!-- bad -->
 - **Cross-org protocol** `A2A (Agent2Agent) 1.0` <!-- good -->
 
-In §11 you saw the railway-vs-taxi rule: stay on a single workflow or single agent until context overload forces a split. When you *do* split, four patterns carry real engineering weight:
+In [topic 11](#11-workflows-and-multi-agent-patterns) you saw the railway-vs-taxi rule: stay on a single workflow or single agent until context overload forces a split. When you *do* split, four patterns carry real engineering weight:
 
 1. **Orchestrator + Specialists (Supervisor).** The lead agent plans dynamically and delegates isolated subtasks. Each specialist burns 30k tokens exploring in its own clean window and returns a typed 500-token summary with citations.
 2. **Critic–Refiner.** Generator drafts; a separate critic model checks against an explicit written rubric (*"clause 3 lacks a citation"*), capped at 2–3 iterations. Using a *different model family* as critic counters self-preference leniency.
@@ -5005,6 +5264,13 @@ In §11 you saw the railway-vs-taxi rule: stay on a single workflow or single ag
 > **Diagram:** `agent-topology` — Hierarchy against group chat. Four agents under one orchestrator need 3 connections and have one finisher. Four agents that all talk to each other have 6 connections and nobody in charge.
 
 > **Interactive animation:** `orchestrator-run` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **One agent's context is overloaded?** Give subtasks to specialists with clean windows and ask for short typed summaries.
+2. **Still one codebase?** Call a function. A2A is for independent agents across teams or vendors.
+3. **Thinking about majority voting?** Check that one model is right more than half the time. Below that, voting hurts.
+4. **Using a critic?** Give it a written rubric and cap the rounds.
 
 - **Best practice — enforce typed hand-off schemas (`findings`, `citations`, `constraints_preserved`, `open_questions`)** — Prevents silent constraint loss between agents.
 - **Anti-pattern — free-form peer-to-peer multi-agent chat rooms** — Produces polite loops, diffused responsibility and 10× token bills.
@@ -5067,6 +5333,13 @@ Multi-agent systems are distributed systems whose nodes are non-deterministic. E
 7. **Duplicated work** — three specialists run identical searches. *Defence:* a shared tool cache keyed by the normalised query.
 8. **Conflicting writes** — two agents change the same ticket or file. *Defence:* a single-writer rule or optimistic locking.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Agents can start other agents?** Share one budget for the whole run and cap depth and spawn count. See [topic 38](#38-multi-agent-patterns).
+2. **Two agents can change the same record?** Allow a single writer, or use optimistic locking.
+3. **Designing an approval screen?** Show the exact tool call, its arguments and the evidence, not the model's summary.
+4. **Reviewers approve nearly everything in seconds?** Ask less often, so each request gets real attention.
+
 <a id="39-1-hitl-gates"></a>
 
 #### Designing human-in-the-loop gates that people don't rubber-stamp
@@ -5099,7 +5372,7 @@ Support managers approve 400 agent actions per day. 99.5% are approved, after th
 
 No, it is a habit. Three seconds are not enough to read the case, and a person who has clicked "yes" 398 times will click "yes" on the harmful one too. The step costs money, slows the customer down, and gives a false feeling of safety.
 
-1. **Ask less often.** Let code approve what code can check: refunds below $20 for the customer's own order, with a daily limit (§14). That can remove 350 of the 400 cases.
+1. **Ask less often.** Let code approve what code can check: refunds below $20 for the customer's own order, with a daily limit ([topic 14](#14-failure-modes-and-guardrails)). That can remove 350 of the 400 cases.
 2. **Show the reason for the question** in the remaining ones: "third refund for this customer in 30 days", not only "please approve".
 3. **Show evidence next to the action**: the order, the amount already refunded, the policy sentence.
 4. **Test the reviewers.** Add a few prepared wrong actions each week. If they are approved, the process does not work, whatever the policy document says.
@@ -5114,6 +5387,13 @@ No, it is a habit. Three seconds are not enough to read the case, and a person w
 - **Safe self-improvement** `memory + skills + eval-gated prompts` <!-- good -->
 - **Framework test** `can you see the raw messages?` <!-- great -->
 - **State-graph win** `cycles, checkpoints, HITL` <!-- good -->
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A simple loop with short runs?** Write it on the raw SDK. Move to a framework when durability or approval pauses matter.
+2. **Choosing a framework?** Check that you can see the raw messages it sends.
+3. **Optimising prompts automatically?** Keep a test set the optimiser never sees, and review before you promote.
+4. **The agent should learn from a task?** Save the verified steps as a skill file instead of changing weights.
 
 <a id="40-1-self-evolving"></a>
 
@@ -5169,7 +5449,7 @@ The optimiser tried hundreds of prompts and kept the one that fits these cases b
 2. **Refresh the test part** with recent production cases. A set that is used for every decision slowly becomes training data too.
 3. **Read the winning prompt.** Rules about specific names, dates or products are a sign of overfitting. Very long prompts too.
 4. **Compare the costs.** An optimiser likes to add ten examples. If the prompt is 3,000 tokens longer, the comparison must include that.
-5. **Roll out as usual:** shadow, canary, switch back if needed (§49).
+5. **Roll out as usual:** shadow, canary, switch back if needed ([topic 49](#49-guardrails-and-deployment)).
 
 <a id="unit-9"></a>
 
@@ -5187,9 +5467,16 @@ Building rigorous measurement pipelines (LLM-as-judge calibration, red-teaming, 
 - **Calibration floor** `≥ 80% agreement / κ ≥ 0.6` <!-- good -->
 - **Judge family** `different from generator` <!-- great -->
 
-In §12 you built a CI eval suite. Scaling evaluation to open-ended generation requires treating an **LLM-as-judge** as a calibrated measurement instrument — never an oracle.
+In [topic 12](#12-evaluation) you built a CI eval suite. Scaling evaluation to open-ended generation requires treating an **LLM-as-judge** as a calibrated measurement instrument — never an oracle.
 
 > **Interactive animation:** `eval-loop` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Writing a judge?** Ask one pass or fail question per criterion, with the reason before the verdict.
+2. **Before you trust it:** compare it with human labels. Look at kappa and at how many failures it catches, not only agreement.
+3. **Comparing two prompts?** Run both answer orders. If the winner flips, record a tie.
+4. **Judging faithfulness?** Give the judge the retrieved chunks, and pick another model family than the generator.
 
 <a id="41-1-judge-design"></a>
 
@@ -5289,6 +5576,13 @@ console.log({ a, b, ties }); // { a: 32, b: 38, ties: 30 }
 - **PR gate** `fast tier (~50 cases)` <!-- good -->
 - **Model upgrade rule** `re-run full adversarial suite` <!-- great -->
 
+#### When to Use It & How to Approach Problems with It
+
+1. **The eval gate is flaky?** Split it: critical cases must all pass, graded cases may move within a margin, see [topic 41](#41-evaluation-and-llm-judge).
+2. **Changing the judge model?** Score the old outputs again first, because the scale changed.
+3. **Reviewers disagree often?** Fix the rubric before you blame the model.
+4. **Upgrading a model?** Run the full adversarial set again. An old injection can work once more.
+
 <a id="42-1-human-and-adversarial"></a>
 
 #### Human annotation and red-teaming
@@ -5354,7 +5648,7 @@ for (const n of [20, 50, 100, 500, 2000]) {
 
 1. **20–50 cases find big mistakes.** That is enough in the first weeks, when changes move the score by 20 points.
 2. **To see a difference of 2–3 points you need several hundred cases.** Below that, do not discuss 89% against 91%.
-3. **Compare the same cases before and after.** Looking only at the cases that changed (§12) needs far fewer cases than comparing two totals.
+3. **Compare the same cases before and after.** Looking only at the cases that changed ([topic 12](#12-evaluation)) needs far fewer cases than comparing two totals.
 4. **Split the set.** 95% overall can hide 60% for one language or one customer group, and each slice has its own, larger error.
 
 ### Questions
@@ -5376,7 +5670,7 @@ Your dashboard shows a jump of the quality score from 86 to 91 on the day you re
 The scale changed, not necessarily the product. A new judge is a new measuring instrument, like a new thermometer that shows two degrees more.
 
 1. **Score the same old outputs with the new judge.** You saved the outputs of the last version. If the new judge gives them 91 too, the product did not change at all.
-2. **Check the new judge against people first:** agreement and κ on 50–100 examples with human labels (§41). A higher score is not better; a judge that lets errors pass also gives a higher score.
+2. **Check the new judge against people first:** agreement and κ on 50–100 examples with human labels ([topic 41](#41-evaluation-and-llm-judge)). A higher score is not better; a judge that lets errors pass also gives a higher score.
 3. **Mark the change in the dashboard** and start a new line. Never connect values of two judges.
 4. **Write it into the process:** the judge's model version and its prompt hash are part of each result, and changing either needs a new baseline.
 
@@ -5393,6 +5687,13 @@ The same is true when you change the eval set. Removing five difficult cases als
 - **Alert blind spot** `cached_tokens & step-cap rate` <!-- bad -->
 
 Evaluating an agent means scoring the **entire trajectory**, not just the final string: outcome success, tool-choice accuracy, step count vs optimal, token cost, safety violations attempted, and recovery under injected tool faults (simulated timeouts/500s).
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Users need success every time?** Report `pass^k`. Use `pass@k` only when a verifier can pick the winning run.
+2. **Evaluating an agent?** Score the whole path: tool choice, step count, cost and recovery from faults.
+3. **A request is slow?** Open its trace and start with the slowest span.
+4. **Setting up alerts?** Include cached tokens and the step-cap rate, not only errors and latency.
 
 <a id="43-1-pass-at-k"></a>
 
@@ -5484,6 +5785,13 @@ agent.run                      0.0s   24.1s   steps=5, cost=$0.31
 - **Sweet spot** `500 – 1,000+ curated rows, 2–3 epochs` <!-- good -->
 
 Fine-tuning teaches **consistent style, domain conventions, tight formatting and low-latency distillation** — it does *not* reliably inject mutable facts (use RAG for that). Only fine-tune *after* your eval set proves prompting and RAG have plateaued.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Missing or changing facts?** Use RAG. Fine-tune for style, format or a smaller model, see [topic 9](#9-rag-end-to-end).
+2. **Before you train:** show on your eval set that prompting and RAG have stopped improving.
+3. **Preparing data?** Verify, remove duplicates, balance the classes and keep a separate human-checked test set.
+4. **Before you promote the adapter:** run the task and safety evals, and keep the prompt baseline as a fallback.
 
 <a id="44-1-lora-math"></a>
 
@@ -5601,11 +5909,18 @@ console.log((gpuPerMonth / perRequest / 730 / 60).toFixed(0)); // 35
 
 Modern 1B–14B Small Language Models (SLMs) handle routing, extraction, PII redaction, summarisation and structured tool calling at a fraction of frontier latency and cost — with zero data leaving your network.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Routing, extraction or redaction, and data must stay inside?** Try a small model on your own hardware.
+2. **Will it fit?** Estimate the weights from the parameter count and precision, then add the KV cache. See [topic 20](#20-inference-mechanics).
+3. **Self-hosting to save money?** Compare monthly bills at your real load. An idle GPU still bills.
+4. **Picking a runtime?** Ollama for local development, llama.cpp for CPU or edge, vLLM or SGLang for production GPUs.
+
 <a id="45-1-quantization"></a>
 
 #### Quantisation formats and runtimes
 
-Weight precision directly controls both VRAM capacity and decode speed (since decode is memory-bandwidth-bound, §20):
+Weight precision directly controls both VRAM capacity and decode speed (since decode is memory-bandwidth-bound, [topic 20](#20-inference-mechanics)):
 
 1. **FP8** — native on NVIDIA H100 and newer GPUs; 2× smaller than FP16 with near-zero quality loss. The default for production.
 2. **4-bit weights for GPUs (AWQ, GPTQ, INT4)** — the weights shrink 4×, activations stay at 16 bit. Good when memory is the limit. The newest GPUs also have native 4-bit floating-point formats (NVFP4, MXFP4).
@@ -5669,6 +5984,13 @@ console.log(`${Math.round((breakEven / capacity) * 100)}%`); // 93%
 Understanding modern serving engines (vLLM, SGLang, TensorRT-LLM) explains both self-hosted sizing and why hosted APIs behave the way they do under load.
 
 > **Interactive animation:** `batching` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Serving many users on your own GPUs?** Use an engine with continuous batching and paged KV memory, such as vLLM or SGLang.
+2. **Decode is slow at light load?** Try speculative decoding. Expect less gain when the server is busy.
+3. **Sizing for a peak?** Use Little's Law to get requests in flight, add headroom and one spare server. See [topic 20](#20-inference-mechanics).
+4. **Long prompts stall other users?** Check whether chunked prefill is on.
 
 <a id="46-1-serving-stack"></a>
 
@@ -5735,9 +6057,16 @@ Keeping systems affordable, resilient and safe in the wild: caching and cascades
 - **Batch API discount** `~50% off` <!-- great -->
 - **Hard requirement** `spend circuit breaker in code` <!-- great -->
 
-In §13 you saw the three cache types and basic routing. At scale, AI features have a **marginal per-request cost that never amortises to zero**, so unit economics belong in the architecture doc.
+In [topic 13](#13-latency-cost-and-caching) you saw the three cache types and basic routing. At scale, AI features have a **marginal per-request cost that never amortises to zero**, so unit economics belong in the architecture doc.
 
 > **Interactive animation:** `prompt-cache` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Turning on prompt caching?** Check the usage fields in real responses to see cache reads.
+2. **A prefix used only once?** Writing it can cost more than not caching. Look at how often requests arrive within the lifetime.
+3. **Thinking about semantic caching?** Keep it to public FAQ traffic, where a similar question has the same answer.
+4. **Building a cascade?** Escalate on a validator or other check, and measure the escalation rate where it stops saving.
 
 <a id="47-1-cost-model"></a>
 
@@ -5888,7 +6217,7 @@ await ask("How long do refunds take?"); // written=0 read=4210 hit=100%
 - **Strongest control** `least privilege & sandboxing` <!-- great -->
 - **Design rule** `assume model compromise` <!-- great -->
 
-In §14 you saw the assistant-in-tray analogy and the 2026 edition of the OWASP LLM Top 10. Because instructions and untrusted data arrive as a single token sequence, **no prompt-only mitigation can permanently prevent prompt injection**. Architect as though an attacker *will* hijack the model on some request, and make the blast radius acceptable:
+In [topic 14](#14-failure-modes-and-guardrails) you saw the assistant-in-tray analogy and the 2026 edition of the OWASP LLM Top 10. Because instructions and untrusted data arrive as a single token sequence, **no prompt-only mitigation can permanently prevent prompt injection**. Architect as though an attacker *will* hijack the model on some request, and make the blast radius acceptable:
 
 > **Interactive animation:** `prompt-injection` — rendered by the page script in the HTML version.
 
@@ -5902,6 +6231,13 @@ In §14 you saw the assistant-in-tray analogy and the 2026 edition of the OWASP 
 8. **LLM08:2026 Hidden Context Exposure** — assume that the system prompt, tool schemas and retrieved policies are public; never put API keys or security logic inside them.
 9. **LLM09:2026 Vector and Embedding Weaknesses** — per-tenant isolation, monitoring of what gets ingested.
 10. **LLM10:2026 Improper Output Handling** — treat LLM text as untrusted user input: HTML-escape, parameterise SQL, never `eval()`.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Designing an agent with tools?** Assume the model will be hijacked once, and limit what that one request can do.
+2. **Private data, untrusted text and a way to send data out?** Remove at least one of the three.
+3. **The reply can contain links or images?** Allow only approved domains on output.
+4. **About to put a key or a rule in the system prompt?** Assume the prompt is public and keep both in code, see [topic 14](#14-failure-modes-and-guardrails).
 
 <a id="48-1-lethal-trifecta"></a>
 
@@ -5928,7 +6264,7 @@ Since December 2025 OWASP also publishes a **Top 10 for Agentic Applications**, 
 3. **ASI03 Identity and Privilege Abuse** — the agent acts with inherited or borrowed credentials.
 4. **ASI04 Agentic Supply Chain Vulnerabilities** — a skill, plugin or MCP server is malicious.
 5. **ASI05 Unexpected Code Execution** — generated code runs outside a sandbox.
-6. **ASI06 Memory and Context Poisoning** — a planted "fact" returns in later sessions (§37).
+6. **ASI06 Memory and Context Poisoning** — a planted "fact" returns in later sessions ([topic 37](#37-agent-memory-architecture)).
 7. **ASI07 Insecure Inter-Agent Communication** — agents trust each other's messages without checks.
 8. **ASI08 Cascading Failures** — one wrong result spreads through the whole system.
 9. **ASI09 Human-Agent Trust Exploitation** — people approve because the agent sounds sure.
@@ -5971,6 +6307,13 @@ What stays: a hidden text can still make the draft wrong or unfriendly. A person
 - **Quality failure mode** `fail open` <!-- good -->
 - **Rollout sequence** `eval → shadow → canary → ramp` <!-- great -->
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A guardrail times out?** Fail closed for safety checks and open for quality checks.
+2. **Streaming to the screen?** Hold back a short window, so a card number cannot slip through between tokens.
+3. **Releasing a change?** Pin every part, then go from offline evals to shadow, canary and ramp, with a rollback flag.
+4. **A model name without a fixed version?** Do not use it in production.
+
 <a id="49-1-guardrails"></a>
 
 #### Independent input and output guardrails
@@ -6004,7 +6347,7 @@ This is not legal advice, but an engineer should know which rules touch the desi
 3. **High-risk uses** (for example hiring, credit, education, medical devices) need risk management, logging and human oversight. Their deadline was moved: 2 December 2027 for stand-alone systems, 2 August 2028 for AI inside regulated products.
 4. **GDPR still applies to prompts, logs and memory.** Have a retention period, a deletion path and a contract with the model provider.
 
-What this means for the build: keep a record of model version, prompt version and human decisions per request (§43), and decide early whether your use case counts as high-risk.
+What this means for the build: keep a record of model version, prompt version and human decisions per request ([topic 43](#43-agent-evals-and-observability)), and decide early whether your use case counts as high-risk.
 
 ### Questions
 
@@ -6061,6 +6404,13 @@ console.log([...redactStream(stream)].join(""));
 - **Human voice budget** `300 – 500 ms (breaks > 800 ms)` <!-- bad -->
 - **Pragmatic voice stack** `streaming STT → LLM → TTS` <!-- good -->
 - **UI rule** `drafts over autonomous actions` <!-- great -->
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Building voice?** Add up the latency of every stage and stream all of them.
+2. **The user interrupts?** Keep in history only the text that was actually spoken.
+3. **A new design review?** Start with the task, the success metric and the cost of being wrong, before you draw a box.
+4. **A large ticket volume?** Turn monthly numbers into requests per second and cost before you choose a model.
 
 <a id="50-1-voice"></a>
 
@@ -6153,6 +6503,13 @@ console.log(Math.round(TICKETS * classify), Math.round(TICKETS * answer)); // 55
 
 ### Theory
 
+#### When to Use It & How to Approach Problems with It
+
+1. **An incident with no deploy?** Check for a moved model alias, stale ingestion or a shared rate limit.
+2. **The bill jumps?** Look for a changing value at the top of the prompt, retry storms and large tool dumps.
+3. **Answers get cut off?** Check `finish_reason` for `length`.
+4. **Before launch:** walk down the gotcha list and test each one that applies, see [topic 52](#52-pattern-recognition-playbook) for the symptoms.
+
 <a id="51-1-gotchas"></a>
 
 #### Twelve production gotchas that have cost real teams a bad week
@@ -6228,7 +6585,7 @@ Three alerts arrive in the same week. Name the gotcha behind each: (a) the bill 
 #### 1. Outcome, Latency and Health Signals **Cost per completed task**
 
 1. **Cost per completed task**, not per request. It rises with retries, longer answers and broken caches, so it catches several problems at once.
-2. **Time to first token and total time, both as p95.** They have different causes (§20).
+2. **Time to first token and total time, both as p95.** They have different causes ([topic 20](#20-inference-mechanics)).
 3. **Cache hit rate** of the input tokens.
 4. **Share of answers that did not end normally:** cut off, refused, step limit, invalid schema.
 5. **One quality signal from real life:** reopened tickets, edited drafts, or "asked a person afterwards". It is slow and noisy, but it is the only one that measures the purpose of the feature.
@@ -6258,6 +6615,13 @@ When you see a symptom in production or in an interview, start with the first ch
 13. **Evals green, users unhappy.** *Check:* do the eval cases look like real traffic? *Act:* read 50 live traces, add the failing cases to the suite.
 14. **Unauthorised tool call.** *Check:* is the model used as the permission check? *Act:* least privilege, server-side ACLs, human gates on writes.
 15. **400 error after a model upgrade.** *Check:* removed parameters (`temperature`, thinking budget, forced tool choice), or edited reasoning blocks. *Act:* read the migration guide, keep model settings next to the model name in configuration.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A symptom in production or in an interview?** Find the closest one in the list and run its first check before you change anything.
+2. **Total time went up?** Split it by phase and rule phases out with metrics.
+3. **Errors after a model upgrade?** Group them by code path, then check parameters and the output limit.
+4. **Two changes come to mind?** Make one, run the evals and then decide about the next.
 
 ### Questions
 

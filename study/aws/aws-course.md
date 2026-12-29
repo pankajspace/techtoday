@@ -124,6 +124,13 @@ AWS is not one computer somewhere. It is a hierarchy: **Regions** are geographic
 
 > **Interactive animation:** `regions-az` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Placing something new?** Pick the Region first, then spread it over two or three Availability Zones inside that city.
+2. **Everything runs in one AZ?** One building having a bad day takes you down. Spread the copies before you add more of them.
+3. **Sizing for a lost zone:** count what is left after one AZ disappears, and check that it still carries the load.
+4. **Expecting data in another Region?** Nothing crosses a Region boundary unless you set it up. Plan that copy yourself.
+
 - **Strength — independent failure is engineered, not hoped for** AZs are far enough apart to fail separately and close enough to replicate synchronously. That combination is difficult and expensive to build yourself, and it is why "spread across three AZs" is a checkbox on AWS and a project on-premises.
 - **Weakness — the boundaries are invisible until they bill you** Traffic between AZs costs a cent per gigabyte in each direction. A chatty microservice mesh spread evenly across three AZs can spend more on cross-AZ transfer than on the instances doing the work, and nothing in the console warns you.
 
@@ -287,6 +294,13 @@ The second half of IAM is **roles**, and roles are the part that separates peopl
 
 > **Interactive animation:** `assume-role` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **`AccessDenied`?** Read the rules before you change code. Nothing is allowed until a rule says so, and one deny beats every allow.
+2. **Admin rights and still denied?** Stop adding permissions. Look outside the role policy for the thing that says no, as in [topic 18](#18-iam-policies).
+3. **Listing fails but downloads work?** Check that each action is matched to the right resource: the bucket and its objects differ.
+4. **Code on AWS needs access?** Give it a role with temporary credentials, not a stored access key.
+
 - **Strength — temporary by construction** A leaked role session is worth an hour. A leaked IAM user access key is worth however long it takes someone to notice, which historically is measured in months. Roles turn the worst-case credential leak from a catastrophe into an incident.
 - **Weakness — the error messages are only partly helpful** `AccessDenied` does not always tell you which of the six gates rejected you. Many services now name the policy type, and since January 2026 also the policy's ARN when caller and policy are in the same account or organization. Cross-account denials stay vague on purpose, because details would help an attacker. Read the message first, then use the procedure below.
 
@@ -386,6 +400,13 @@ Every SDK resolves credentials through an ordered **default credential provider 
 > **Warning**
 >
 > **A stale `AWS_ACCESS_KEY_ID` in your shell profile beats everything below it.** That is the whole explanation for "my SSO login succeeded but the CLI still uses the old account". `aws sts get-caller-identity` is the first command to run for any unexplained permission behaviour, and `env | grep AWS_` is the second.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Works on your laptop, fails on the server?** Walk the credential provider chain in order. The first source that yields credentials wins.
+2. **Commands use the wrong account?** Run `aws sts get-caller-identity`, then look for a stale `AWS_ACCESS_KEY_ID` in your shell.
+3. **Running on EC2, ECS or EKS?** Let the SDK pick up the role of the machine or task. Do not pass keys to the client in code.
+4. **Retries at several layers?** They multiply. Retry in one layer and turn the others down.
 
 <a id="3-1-sdk-behaviour"></a>
 
@@ -610,6 +631,13 @@ Now the filters. AWS gives you two and they behave completely differently — on
 
 > **Interactive animation:** `sg-vs-nacl` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Two things cannot connect?** Check three places: subnet addresses, route tables, then security groups and network ACLs.
+2. **Private instance cannot reach the internet?** Trace the packet outward and read the route table first.
+3. **Lambda lost internet access after joining a VPC?** It gets no public IP. Route its private subnet through a NAT Gateway.
+4. **Public or private subnet?** Decide by whether it must be reached from the internet. See [topic 20](#20-vpc-fundamentals) for the route table rule.
+
 - **Strength — security groups reference each other** Writing `allow 5432 from sg-app` instead of `allow 5432 from 10.0.11.0/24` means the rule keeps working as instances scale, get replaced and change IP. It also documents your architecture: reading the security groups tells you which tier talks to which.
 - **Weakness — a private subnet is not free** The moment private resources need to reach the internet you are paying for NAT Gateways, one per AZ for real availability, plus a per-gigabyte processing charge. This is one of the most common surprises in a growing AWS bill, and VPC endpoints remove most of it.
 
@@ -727,6 +755,13 @@ Cost is not a finance topic on AWS, it is an architecture topic — because the 
 > **Diagram:** `price-four-ways` — The same $100 server at four prices. On-Demand $100: you give up nothing. Compute Savings Plan from $34: a 1 or 3 year promise to spend. EC2 Instance Savings Plan from $28: the same promise, tied to one family in one Region. Spot from $10: AWS can take the server back with 2 minutes of notice.
 
 > **Interactive animation:** `pricing-models` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Choosing between two designs?** Compare what each bills for: resources that exist, requests made and bytes moved.
+2. **The bill jumped with no changes?** Group it by usage type and find which meter moved.
+3. **Look for what runs while nobody uses it.** Idle servers, empty disks and data transfer cause most surprises.
+4. **Large S3 traffic through a NAT Gateway?** Add a gateway endpoint first. It gives S3 a free path.
 
 - **Strength — the discount for commitment is enormous and easy** A Compute Savings Plan is one purchase of up to 66% off, applied automatically across EC2, Fargate and Lambda in any Region and family, with no changes to your infrastructure. (The 72% figure is the EC2 Instance Savings Plan, which locks you to one family in one Region. Databases have their own plan since December 2025: up to 35% off, one-year term.) For any workload with a stable baseline it is close to free money, and the analysis takes twenty minutes in Cost Explorer.
 - **Weakness — the bill hides its own causes** The line items are usage types, not applications. Without a consistent tagging policy applied from day one, "which team spent this?" is unanswerable. You can ask AWS to backfill an activated tag for up to 12 months, but only for resources that already carried it. Nothing can recover a tag that was never there.
@@ -875,6 +910,13 @@ The second half of S3 is cost management, and it is almost entirely automatic on
 > **Diagram:** `s3-class-stairs` — Each step down is cheaper to keep and dearer to read. Day 0 Standard, $0.023 per GB-month, no retrieval fee → day 30 Standard-IA, $0.0125, reading costs $0.01/GB → day 90 Glacier Instant Retrieval, $0.004, reading costs $0.03/GB → day 180 Deep Archive, $0.00099, reading means waiting 12 hours → day 365 deleted. A lifecycle rule moves the object one step down at each age.
 
 > **Interactive animation:** `s3-lifecycle` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Uploads, backups, images or logs?** Put them in S3. It is object storage, so it does not fit data you edit in place or query like a database.
+2. **Browser uploads of large files?** Sign a presigned multipart upload, so your server never handles the bytes.
+3. **Two workers writing the same key?** Use a conditional create-only write. One succeeds and the other gets a `412`.
+4. **Treating the console folders as directories?** A key is one string that contains slashes. Design prefixes as names, not folders.
 
 - **Strength — it scales without you thinking about it** There is no capacity to provision, no filesystem to grow, no sharding to plan. A bucket holding four objects and a bucket holding four billion are operated identically, and S3 serves at least 5,500 reads and 3,500 writes per second *per prefix*, with no limit on the number of prefixes.
 - **Weakness — every request is a network round trip** Listing a million keys means a thousand paginated API calls. Reading ten thousand small files is ten thousand round trips, which is why analytics on S3 uses columnar formats and large files — and why "just put the small files in S3" is a performance trap.
@@ -1034,6 +1076,13 @@ At the other end of the ladder, EC2's answer to variable load is the **Auto Scal
 
 > **Interactive animation:** `autoscaling` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Work starts on an event and ends quickly?** Start with Lambda. Move to containers or EC2 only when a limit or a constraint rules it out.
+2. **Choose by elimination, not by familiarity.** Ask what the workload cannot do on each option, and how much maintenance you want to own.
+3. **Steady traffic all day?** Work out the monthly cost of containers against Lambda before you decide.
+4. **A nightly batch times out?** Put a queue in front and cap concurrency, as in [topic 10](#10-messaging).
+
 - **Strength — serverless removes an entire job** No patching, no capacity planning, no scaling policy, no bill when idle. For event-driven and spiky workloads the operational saving dwarfs any compute-price comparison, and it is available to a team of one.
 - **Weakness — the limits are hard, not soft** A standard function stops after 30 minutes (15 until November 2026). It has at most 10 GB of memory and no GPU. A zip package may be 250 MB unzipped; past that you need a container image, up to 10 GB. And a Lambda in a VPC talking to an RDS instance will exhaust the connection pool long before it exhausts the database — which is what RDS Proxy exists to fix.
 
@@ -1183,6 +1232,13 @@ If you do choose DynamoDB, everything depends on the **partition key**. It is no
 
 > **Interactive animation:** `dynamodb-partition` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Queries not known yet?** Start with PostgreSQL on RDS or Aurora, because you can ask new questions later.
+2. **Access patterns simple and stable, at large scale?** Consider DynamoDB, and write down every query before you pick keys.
+3. **Database at high CPU?** Find the expensive query first. Try the cheap, reversible fixes before a bigger instance.
+4. **Orders that change several records together?** Keep them where transactions across entities are natural.
+
 - **Strength — Aurora gives you relational without the operational cliff** A storage layer spread across three AZs, up to fifteen read replicas sharing it, failover in seconds rather than minutes, and backups that do not touch performance. It is PostgreSQL or MySQL compatible, so the migration is usually a connection string.
 - **Weakness — DynamoDB punishes late requirements** A new access pattern means a new global secondary index, a backfill, and often a rethink of the key design. In SQL the same request is `CREATE INDEX` and an afternoon. The scale is real, but you buy it with flexibility.
 
@@ -1296,6 +1352,13 @@ DNS is the earliest decision point and the coarsest. Route 53's **routing polici
 And CloudFront changes the economics of the whole thing, because the cheapest request is the one your origin never sees.
 
 > **Interactive animation:** `cloudfront-cache` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Ask where in the request the job happens.** Route 53 answers the name, CloudFront serves near the user, the load balancer picks a healthy target.
+2. **Far-away users see a slow site?** Put CloudFront in front before you build a second Region.
+3. **Front end and API on different domains?** Serve both as two origins of one distribution, and the CORS preflight goes away.
+4. **Routing by URL path or host?** That is an ALB. For very low latency at layer 4, look at an NLB in [topic 26](#26-load-balancing).
 
 - **Strength — CloudFront helps even when nothing is cacheable** Terminating TLS at an edge a few milliseconds away and carrying the request over AWS's backbone removes several long round trips. Dynamic APIs often get noticeably faster with a zero-percent hit ratio, most of all for users far from the Region.
 - **Weakness — DNS decisions are cached beyond your control** A resolver that cached your record for an hour will keep sending users to a dead endpoint for an hour, whatever Route 53 now says. Lower TTLs before a planned change, and never rely on DNS for a failover with a tight recovery objective.
@@ -1427,6 +1490,13 @@ The animation above hides a rule that governs all AWS messaging: delivery is **a
 
 > **Interactive animation:** `eventbridge-fanout` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Does a slow or broken service break the caller?** Write a message somewhere durable and return.
+2. **Pick by who decides where it goes:** SQS for one worker per job, SNS for a copy to everyone, EventBridge for routing on content.
+3. **Several jobs for one event?** Publish once and give each consumer its own queue, so each retries on its own.
+4. **Saving a row and sending a message as two steps?** One can fail alone. Use a transactional outbox.
+
 - **Strength — a queue converts a traffic spike into a backlog** Ten thousand orders in a minute do not need ten thousand workers, they need a queue and a consumer that is a bit behind for a while. This is the cheapest capacity planning there is, and it turns "we fell over" into "we were slow".
 - **Weakness — asynchrony moves the difficulty rather than removing it** You now have ordering, duplicates, poison messages, partial failures and no single place to see what happened to a request. Distributed tracing and dead-letter queues are not nice-to-haves here; without them the system is genuinely hard to reason about.
 
@@ -1543,6 +1613,13 @@ There are five different questions you might ask about a production system, and 
 > **Metrics** are the bedside monitor: heart rate, blood pressure, a number every few seconds. They tell you something is wrong and roughly when, but never why. **Logs** are the case notes: everything that happened, in detail, and unreadably long unless you know what you are searching for. **Traces** are the patient's journey through the building — forty minutes waiting in radiology is invisible in both the monitor and the notes, and obvious the moment you plot the path. And **CloudTrail** is the medication chart: who administered what, at what time, on whose authority.
 
 > **Interactive animation:** `cloudwatch-alarm` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Name the question first:** logs say what happened, metrics how it behaves over time, traces where time went, CloudTrail who called what.
+2. **Average latency looks fine but users complain?** Look at percentiles. Averages hide the slow tail.
+3. **Alarms wake people for nothing?** Page on user pain, not on a fixed CPU line.
+4. **New log group?** Set its retention. By default logs are kept forever.
 
 - **Strength — structured logs turn text into a queryable table** Emit JSON with a request ID, a route and a duration, and CloudWatch Logs Insights will aggregate, filter and percentile it in seconds. The Embedded Metric Format goes further: one log line that is simultaneously a log entry and a custom metric, with no extra API call.
 - **Weakness — CloudWatch bills for what you emit** Log ingestion is charged per gigabyte, custom metrics are charged per metric per month, and high-cardinality dimensions (a metric per user ID) explode both. Debug logging left on after an incident is a genuinely common top-five line item.
@@ -1669,6 +1746,13 @@ The second thing worth internalising is where the responsibility line sits, beca
 
 > **Diagram:** `responsibility-line` — The line between your job and AWS's job moves with the service. You handle five of seven layers on EC2 → three on RDS → three on Lambda. Data and IAM settings are always yours.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **For each credential ask:** if it leaks, how far does the damage reach? Shrink that before anything else.
+2. **A password in code or in a task definition variable?** Store it in Secrets Manager and reference it, so the value never sits in config.
+3. **An access key reached a public repo?** Deactivate it first. Deleting the commit changes nothing.
+4. **One mistake must not reach production?** Split environments into separate accounts, as in [topic 17](#17-accounts-and-organizations).
+
 - **Strength — encryption is nearly free and nearly automatic** S3 and DynamoDB always encrypt at rest, EBS and RDS do it with one setting, and every AWS endpoint speaks TLS (add a policy that denies plain HTTP on buckets and queues). Secrets Manager rotates database credentials without you writing rotation logic. There is very little reason left to run anything unencrypted.
 - **Weakness — the default account layout has no blast radius at all** One account holding dev, staging and production means one over-broad policy, one leaked credential, or one `terraform apply` in the wrong terminal reaches everything. Separate accounts per environment, under Organizations, is the single highest-leverage security decision available to a small team.
 
@@ -1787,6 +1871,13 @@ Clicking in the console is how you learn a service and a poor way to run one. Th
 Deployment of the application on top follows the same principle — describe the desired revision and let the platform converge, safely, with a way back. Here is what that looks like on ECS, and the shape is the same for CodeDeploy, Lambda aliases and Kubernetes rollouts.
 
 > **Interactive animation:** `ecs-deploy` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Will you need this environment again?** Write it as CloudFormation, CDK or Terraform and keep it in Git. Use the console to learn.
+2. **Before you apply an update:** read the change set and look for replacements. Renaming an RDS instance gives a new, empty database.
+3. **Choosing how to deploy?** Compare rolling, blue/green and canary. Old and new versions overlap while rolling.
+4. **The template and reality disagree?** Someone changed something by hand. Check for drift before the next deploy.
 
 - **Strength — CDK gives you a real language without losing the safety net** Write TypeScript or Python, get loops, types and unit tests, and synthesise CloudFormation — so you keep change sets, automatic rollback and drift detection. The L2 constructs also encode sensible defaults, which is worth more than the syntax.
 - **Weakness — drift is silent and corrosive** One console change during an incident and your template no longer describes reality. The next deployment either reverts the fix or fails confusingly. Detect drift on a schedule, and make the emergency console change a thing you deliberately reconcile afterwards rather than forget.
@@ -1910,6 +2001,13 @@ Werner Vogels' line — "everything fails, all the time" — is not pessimism, i
 > Everyone pushes at once, which jams it harder. That is a retry storm. If instead each person waits a random few seconds before trying again, the pressure drops and the door opens. If someone notices the door is broken and starts directing people to the side entrance without anyone even touching the handle, that is a **circuit breaker**. And if the side entrance leads to a smaller room with fewer facilities but people can still get in, that is **graceful degradation** — which is almost always better than a locked building and an apology.
 
 > **Interactive animation:** `retry-backoff` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Every call to a dependency:** set a timeout first. A slow service can hurt more than a dead one.
+2. **Retrying after an error?** Add jitter and limit attempts, or all the clients hit again at the same moment.
+3. **Could this request arrive twice?** Make it idempotent: store a key with the result, so a payment charges only once.
+4. **Trusting your backups?** Restore one and time it. An untested backup is only a hope.
 
 - **Strength — the SDKs already do the hard part** Every current AWS SDK implements exponential backoff with jitter and sensible retry classification by default. You inherit correct behaviour for AWS calls for free — the work is applying the same discipline to calls between *your own* services, where nobody has done it for you.
 - **Weakness — retries without budgets amplify outages** A retry at every layer of a five-service call chain means three attempts each, which is 243 requests hitting the struggling service at the bottom. Retry at one layer, cap the total time, and shed load rather than queueing it forever.
@@ -2046,25 +2144,23 @@ Everything above, compressed to what you would want on a card during an intervie
 
 #### The services that matter, and the one line each
 
-| Need | Service | The thing to remember |
-| --- | --- | --- |
-| Store objects | S3 | 11 nines, flat namespace, lifecycle rules save most of the bill |
-| Run a function | Lambda | One request per sandbox; memory buys CPU; 30-minute ceiling |
-| Run a container | ECS Fargate | No instances to patch; circuit breaker rolls back for you |
-| Run a VM | EC2 + ASG | Spread across 3 AZs; Graviton and Spot are the cheap wins |
-| Relational data | RDS / Aurora | Multi-AZ for availability, replicas for reads; neither is a backup |
-| Key-value at scale | DynamoDB | Design keys from access patterns; a hot partition throttles the table |
-| Cache | ElastiCache | Removes read load rather than absorbing it |
-| Buffer work | SQS | At-least-once; visibility timeout ≥ 6× handler timeout; always a DLQ |
-| Route events | EventBridge | Content-based rules; the publisher never learns who listens |
-| Orchestrate steps | Step Functions | Retries, branches and compensation you do not hand-roll |
-| Balance traffic | ALB / NLB | ALB reads HTTP; NLB is layer 4 with a static IP |
-| Serve globally | CloudFront | Helps even at a 0% hit ratio; version filenames instead of invalidating |
-| Resolve names | Route 53 | Alias records, always; failover takes minutes, not seconds |
-| See what happened | CloudWatch, X-Ray, CloudTrail | Metrics, traces, and who called what — three different questions |
-| Encrypt | KMS | Envelope encryption; a customer managed key gives you a kill switch |
-| Hold secrets | Secrets Manager | Reference the ARN, never the value; rotation is configuration |
-| Define it all | CloudFormation / CDK | Change sets before deploys; `DeletionPolicy` and `UpdateReplacePolicy: Retain` on data |
+1. **Store objects** — *Service:* S3; *The thing to remember:* 11 nines, flat namespace, lifecycle rules save most of the bill
+2. **Run a function** — *Service:* Lambda; *The thing to remember:* One request per sandbox; memory buys CPU; 30-minute ceiling
+3. **Run a container** — *Service:* ECS Fargate; *The thing to remember:* No instances to patch; circuit breaker rolls back for you
+4. **Run a VM** — *Service:* EC2 + ASG; *The thing to remember:* Spread across 3 AZs; Graviton and Spot are the cheap wins
+5. **Relational data** — *Service:* RDS / Aurora; *The thing to remember:* Multi-AZ for availability, replicas for reads; neither is a backup
+6. **Key-value at scale** — *Service:* DynamoDB; *The thing to remember:* Design keys from access patterns; a hot partition throttles the table
+7. **Cache** — *Service:* ElastiCache; *The thing to remember:* Removes read load rather than absorbing it
+8. **Buffer work** — *Service:* SQS; *The thing to remember:* At-least-once; visibility timeout ≥ 6× handler timeout; always a DLQ
+9. **Route events** — *Service:* EventBridge; *The thing to remember:* Content-based rules; the publisher never learns who listens
+10. **Orchestrate steps** — *Service:* Step Functions; *The thing to remember:* Retries, branches and compensation you do not hand-roll
+11. **Balance traffic** — *Service:* ALB / NLB; *The thing to remember:* ALB reads HTTP; NLB is layer 4 with a static IP
+12. **Serve globally** — *Service:* CloudFront; *The thing to remember:* Helps even at a 0% hit ratio; version filenames instead of invalidating
+13. **Resolve names** — *Service:* Route 53; *The thing to remember:* Alias records, always; failover takes minutes, not seconds
+14. **See what happened** — *Service:* CloudWatch, X-Ray, CloudTrail; *The thing to remember:* Metrics, traces, and who called what — three different questions
+15. **Encrypt** — *Service:* KMS; *The thing to remember:* Envelope encryption; a customer managed key gives you a kill switch
+16. **Hold secrets** — *Service:* Secrets Manager; *The thing to remember:* Reference the ARN, never the value; rotation is configuration
+17. **Define it all** — *Service:* CloudFormation / CDK; *The thing to remember:* Change sets before deploys; `DeletionPolicy` and `UpdateReplacePolicy: Retain` on data
 
 <a id="the-rules"></a>
 
@@ -2143,6 +2239,13 @@ AWS's physical layout is a three-level hierarchy plus an edge network, and every
 
 > **Interactive animation:** `regions-az` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Choosing where to run?** Decide the level: Region for isolation, AZ for availability, edge for caching and DNS.
+2. **Players or devices need very low latency?** A cache cannot help live traffic. Move servers closer, for example with a Local Zone or Outposts.
+3. **Planning for a bad day in another Region?** Check what depends on a control plane there. Several global services keep theirs in `us-east-1`.
+4. **Recovery that needs new resources during an outage?** Prefer capacity and records that already exist.
+
 <a id="16-1-regions"></a>
 
 #### 16.1 Regions
@@ -2161,11 +2264,9 @@ An Availability Zone is one or more discrete datacentres with independent power,
 
 The mapping between an AZ *name* and a physical AZ is not the same everywhere. In the older, larger Regions AWS shuffled it for every account created before November 2025, so that "the first one in the list" did not become everyone's default. Your `us-east-1a` and another account's `us-east-1a` can therefore be different datacentres. The stable identifier is the **AZ ID** (`use1-az1`…), which *is* consistent across accounts and is what you must use when coordinating placement between accounts.
 
-| Scope | Examples | What you must do about failure |
-| --- | --- | --- |
-| Zonal | EC2 instance, EBS volume, subnet, RDS instance, ElastiCache node | Run more than one, in different AZs, behind something that distributes |
-| Regional | S3, DynamoDB, SQS, Lambda, ECS, KMS, ELB | Nothing — AWS already spreads it across AZs for you |
-| Global | IAM, Route 53, CloudFront, WAF (for CloudFront), Organizations | Nothing, but notice the `us-east-1` control-plane dependency |
+1. **Zonal** — *Examples:* EC2 instance, EBS volume, subnet, RDS instance, ElastiCache node; *What you must do about failure:* Run more than one, in different AZs, behind something that distributes
+2. **Regional** — *Examples:* S3, DynamoDB, SQS, Lambda, ECS, KMS, ELB; *What you must do about failure:* Nothing — AWS already spreads it across AZs for you
+3. **Global** — *Examples:* IAM, Route 53, CloudFront, WAF (for CloudFront), Organizations; *What you must do about failure:* Nothing, but notice the `us-east-1` control-plane dependency
 
 <a id="16-3-edge"></a>
 
@@ -2251,6 +2352,13 @@ console.log("50 ms round trip:", maxKm(50), "km");
 > An AWS **account** is a sealed box: its own resources, its own permissions, its own bill. Real companies do not use one giant account — they use many (dev, prod, security) so a mistake in one cannot spill into another. **Organizations** groups those accounts under one bill with company-wide rules nobody can override, and a **landing zone** is the ready-made starting layout for all of it.
 
 An AWS **account** is the fundamental container: a namespace for resources, a boundary for IAM, a unit of billing, and — most importantly — the only truly hard isolation boundary AWS offers. Everything inside an account can potentially reach everything else inside it, subject to IAM. Nothing crosses an account boundary without an explicit grant on both sides. Multi-account is therefore not an enterprise nicety; it is the primary security control.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Dev and production share one account?** Separate them. The account is the only hard isolation boundary AWS offers.
+2. **Need a rule that account admins cannot override?** Put it in a service control policy. It sets the maximum and grants nothing.
+3. **An SCP broke everything?** Check that every level above the account still allows what you need.
+4. **Splitting a one-account start-up:** make a new, empty management account and remove the worst day first.
 
 <a id="17-1-organizations"></a>
 
@@ -2462,19 +2570,24 @@ This section is the single highest-value piece of AWS knowledge there is, becaus
 
 > **Interactive animation:** `iam-evaluation` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Debugging `AccessDenied`?** Look for an explicit `Deny` first, then check that every applicable gate allows the action.
+2. **Granting more did not help?** Permissions are an intersection. An SCP, a boundary or a session policy may be the limit.
+3. **Developers must create roles?** Require a permissions boundary at creation, so a new role is never stronger than its creator.
+4. **Writing a condition with `StringNotEquals`?** Check what happens when the key is missing before you trust it.
+
 <a id="18-1-policy-types"></a>
 
 #### 18.1 The seven policy types
 
-| Type | Attached to | Can grant? | Purpose |
-| --- | --- | --- | --- |
-| Identity-based | User, group, role | Yes | What this principal may do |
-| Resource-based | Bucket, key, queue, function, API | Yes | Who may touch this resource — including other accounts |
-| Permissions boundary | User or role | No | The ceiling on what that identity may ever be granted |
-| Service control policy | OU or account | No | The ceiling for the whole account |
-| Resource control policy | OU or account | No | The ceiling on what anyone, inside or outside, may do to the account's resources |
-| Session policy | Passed at `AssumeRole` | No | Narrow a session below the role's own permissions |
-| VPC endpoint policy | An interface or gateway endpoint | No | What may be done *through* this endpoint |
+1. **Identity-based** — *Attached to:* User, group, role; *Can grant?:* Yes; *Purpose:* What this principal may do
+2. **Resource-based** — *Attached to:* Bucket, key, queue, function, API; *Can grant?:* Yes; *Purpose:* Who may touch this resource — including other accounts
+3. **Permissions boundary** — *Attached to:* User or role; *Can grant?:* No; *Purpose:* The ceiling on what that identity may ever be granted
+4. **Service control policy** — *Attached to:* OU or account; *Can grant?:* No; *Purpose:* The ceiling for the whole account
+5. **Resource control policy** — *Attached to:* OU or account; *Can grant?:* No; *Purpose:* The ceiling on what anyone, inside or outside, may do to the account's resources
+6. **Session policy** — *Attached to:* Passed at `AssumeRole`; *Can grant?:* No; *Purpose:* Narrow a session below the role's own permissions
+7. **VPC endpoint policy** — *Attached to:* An interface or gateway endpoint; *Can grant?:* No; *Purpose:* What may be done *through* this endpoint
 
 <a id="18-2-evaluation"></a>
 
@@ -2498,16 +2611,14 @@ The rule to carry: **a request is allowed only if every applicable gate allows i
 
 Without conditions a policy is a blunt on/off switch. With them you can express real security requirements. The condition keys worth memorising:
 
-| Key | Meaning | Typical use |
-| --- | --- | --- |
-| `aws:PrincipalOrgID` | The caller's AWS Organization | Restrict a bucket to your own organisation without listing accounts |
-| `aws:SourceVpce` | The VPC endpoint the request came through | Force S3 access to stay on the private network |
-| `aws:SourceIp` | Public IP of the caller | Office-only administration (breaks for VPC-endpoint traffic) |
-| `aws:MultiFactorAuthPresent` | MFA used for this session | Require MFA for deletes and IAM changes |
-| `aws:RequestedRegion` | Target Region of the call | Region fencing in SCPs |
-| `aws:PrincipalTag/*`, `aws:ResourceTag/*` | Tags on the caller or the resource | Attribute-based access control |
-| `aws:SourceArn`, `aws:SourceAccount` | The resource on whose behalf a service is calling | Confused-deputy protection in service trust policies |
-| `s3:x-amz-server-side-encryption` | Encryption header on a PUT | Reject unencrypted uploads |
+1. **`aws:PrincipalOrgID`** — *Meaning:* The caller's AWS Organization; *Typical use:* Restrict a bucket to your own organisation without listing accounts
+2. **`aws:SourceVpce`** — *Meaning:* The VPC endpoint the request came through; *Typical use:* Force S3 access to stay on the private network
+3. **`aws:SourceIp`** — *Meaning:* Public IP of the caller; *Typical use:* Office-only administration (breaks for VPC-endpoint traffic)
+4. **`aws:MultiFactorAuthPresent`** — *Meaning:* MFA used for this session; *Typical use:* Require MFA for deletes and IAM changes
+5. **`aws:RequestedRegion`** — *Meaning:* Target Region of the call; *Typical use:* Region fencing in SCPs
+6. **`aws:PrincipalTag/*`, `aws:ResourceTag/*`** — *Meaning:* Tags on the caller or the resource; *Typical use:* Attribute-based access control
+7. **`aws:SourceArn`, `aws:SourceAccount`** — *Meaning:* The resource on whose behalf a service is calling; *Typical use:* Confused-deputy protection in service trust policies
+8. **`s3:x-amz-server-side-encryption`** — *Meaning:* Encryption header on a PUT; *Typical use:* Reject unencrypted uploads
 
 **Attribute-based access control** deserves a moment, because it is how you avoid a policy per team. Tag the role with `team=analytics`, tag the resources with `team=analytics`, and write one policy that says "allow if the tags match". Adding a new team then requires no policy change at all. Check which tag key the service supports: most services use `aws:ResourceTag/*`, S3 *objects* use `s3:ExistingObjectTag/*`, and S3 *buckets* use `aws:ResourceTag/*` only after you enable ABAC on the bucket. And protect the tags: whoever can change a tag can change the access.
 
@@ -2677,6 +2788,13 @@ A role is a permission set with a **trust policy** instead of credentials. The t
 
 > **Interactive animation:** `assume-role` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **A person, a pipeline or a partner needs access?** Give them a role to assume, not a permanent access key.
+2. **Read the trust policy first.** It says who may assume the role. A wildcard such as `repo:acme/*` lets far too much in.
+3. **A vendor assumes a role in your account?** Require an external ID, one per customer, to block the confused deputy.
+4. **A long job that chains roles?** The session is capped at one hour. Plan to renew it or assume the role directly.
+
 <a id="19-1-trust-policies"></a>
 
 #### 19.1 Trust policies by scenario
@@ -2723,13 +2841,11 @@ A role is a permission set with a **trust policy** instead of credentials. The t
 
 #### 19.2 The STS operations
 
-| Operation | Caller | Max duration |
-| --- | --- | --- |
-| `AssumeRole` | An existing AWS principal | Up to the role's max session duration (1–12 h) |
-| `AssumeRoleWithWebIdentity` | Holder of an OIDC token (GitHub, Cognito, EKS) | Up to 12 h |
-| `AssumeRoleWithSAML` | Holder of a SAML assertion (ADFS, Okta) | Up to 12 h |
-| `GetSessionToken` | An IAM user adding MFA to a session | Up to 36 h |
-| `GetFederationToken` | Creating a restricted session for a custom broker | Up to 36 h |
+1. **`AssumeRole`** — *Caller:* An existing AWS principal; *Max duration:* Up to the role's max session duration (1–12 h)
+2. **`AssumeRoleWithWebIdentity`** — *Caller:* Holder of an OIDC token (GitHub, Cognito, EKS); *Max duration:* Up to 12 h
+3. **`AssumeRoleWithSAML`** — *Caller:* Holder of a SAML assertion (ADFS, Okta); *Max duration:* Up to 12 h
+4. **`GetSessionToken`** — *Caller:* An IAM user adding MFA to a session; *Max duration:* Up to 36 h
+5. **`GetFederationToken`** — *Caller:* Creating a restricted session for a custom broker; *Max duration:* Up to 36 h
 
 **Role chaining** — assuming role A, then using A to assume role B — works, but caps the session at one hour regardless of the roles' configured maximum. This catches long CI pipelines that chain roles and then fail an hour in with an expired token, and the failure is usually blamed on the wrong thing.
 
@@ -2870,6 +2986,13 @@ A **Virtual Private Cloud** is a software-defined network inside a Region. It is
 
 > **Interactive animation:** `vpc-anatomy` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Before you create the second VPC:** plan address ranges that do not overlap. Overlapping ranges cannot be peered later.
+2. **Sizing a subnet?** Subtract the five reserved addresses and count tasks during a deployment, not only the normal number.
+3. **Where does a packet go?** Pick the route with the longest matching prefix. Line order does not matter.
+4. **Subnet public or not?** Read its route table. A route to the internet gateway is the only thing that makes it public.
+
 <a id="20-1-addressing"></a>
 
 #### 20.1 Addressing
@@ -2894,16 +3017,14 @@ An instance in a public subnet also needs a public IP to be reachable from the i
 
 Each subnet is associated with exactly one route table (the VPC's main table by default). Routes are matched **most specific first**, so a `/24` beats a `/16` beats `0.0.0.0/0`. Every table contains an immutable `local` route for the VPC's CIDR, which is why anything in the VPC can address anything else in it without configuration.
 
-| Target | Sends traffic to |
-| --- | --- |
-| `local` | Inside the VPC. Always present, cannot be deleted. |
-| `igw-…` | The internet, with 1:1 NAT for instances that have a public IP |
-| `nat-…` | A NAT Gateway, for outbound-only internet from private subnets |
-| `vpce-…` (prefix list) | A gateway endpoint for S3 or DynamoDB |
-| `pcx-…` | A peered VPC |
-| `tgw-…` | A Transit Gateway attachment |
-| `vgw-…` | A Virtual Private Gateway (VPN or Direct Connect) |
-| `eni-…` | A specific network interface — used for appliance insertion |
+1. **`local`**: Inside the VPC. Always present, cannot be deleted.
+2. **`igw-…`**: The internet, with 1:1 NAT for instances that have a public IP
+3. **`nat-…`**: A NAT Gateway, for outbound-only internet from private subnets
+4. **`vpce-…` (prefix list)**: A gateway endpoint for S3 or DynamoDB
+5. **`pcx-…`**: A peered VPC
+6. **`tgw-…`**: A Transit Gateway attachment
+7. **`vgw-…`**: A Virtual Private Gateway (VPN or Direct Connect)
+8. **`eni-…`**: A specific network interface — used for appliance insertion
 
 <a id="20-4-dns-and-dhcp"></a>
 
@@ -2981,6 +3102,13 @@ The third one is the trap. A missing internal route never says "no route", becau
 >
 > How your private network reaches the outside world. An **internet gateway** is the front door for public subnets. A **NAT gateway** lets private servers call out without anyone calling in — convenient, and one of the biggest line items on most AWS bills. **VPC endpoints** and **PrivateLink** are the cheaper, safer alternative: a private side-entrance straight to S3, DynamoDB or another team's service without touching the internet at all.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **NAT Gateway high on the bill?** Find the traffic to S3 and other AWS services, and move it to VPC endpoints.
+2. **Removing a NAT Gateway?** List what still calls out. Image pulls need the S3 gateway endpoint, because the layers live in S3.
+3. **Interface endpoints or NAT?** Compare the hourly price and the data price for your number of endpoints and zones.
+4. **Zonal NAT Gateways?** Route each AZ to its own one, or you add a single point of failure and cross-AZ charges.
+
 <a id="21-1-gateways"></a>
 
 #### 21.1 Internet and egress-only gateways
@@ -2999,13 +3127,11 @@ The cost has two components: roughly $0.045 per hour per gateway, and roughly $0
 
 #### 21.3 VPC endpoints and PrivateLink
 
-|   | Gateway endpoint | Interface endpoint (PrivateLink) |
-| --- | --- | --- |
-| Services | S3 and DynamoDB only | Most AWS services, plus SaaS partners and your own services |
-| Mechanism | A route-table entry to a prefix list | An ENI in your subnet with a private IP |
-| DNS | Unchanged — routing does the work | Private DNS overrides the public name |
-| Cost | Free | ~$0.01/hour per AZ + ~$0.01/GB |
-| Cross-Region / on-prem | No | On-prem: yes, over VPN, DX and peering. Other Regions: yes, for many services since November 2025 |
+1. **Services** — *Gateway endpoint:* S3 and DynamoDB only; *Interface endpoint (PrivateLink):* Most AWS services, plus SaaS partners and your own services
+2. **Mechanism** — *Gateway endpoint:* A route-table entry to a prefix list; *Interface endpoint (PrivateLink):* An ENI in your subnet with a private IP
+3. **DNS** — *Gateway endpoint:* Unchanged — routing does the work; *Interface endpoint (PrivateLink):* Private DNS overrides the public name
+4. **Cost** — *Gateway endpoint:* Free; *Interface endpoint (PrivateLink):* ~$0.01/hour per AZ + ~$0.01/GB
+5. **Cross-Region / on-prem** — *Gateway endpoint:* No; *Interface endpoint (PrivateLink):* On-prem: yes, over VPN, DX and peering. Other Regions: yes, for many services since November 2025
 
 > **Diagram:** `endpoint-vs-nat-path` — Send AWS traffic through endpoints, and only the rest through NAT. Private app → gateway endpoint → S3/DynamoDB (free); → interface endpoint → SSM, ECR, logs (hourly + per GB); → NAT → internet gateway → internet (per GB). 20 TB a month from S3 through NAT costs about $900.
 
@@ -3123,6 +3249,13 @@ So on hourly price alone, endpoints win only while you need four or fewer. At hi
 > Two layers of traffic filtering. A **security group** is a bouncer standing at each individual resource: it only lists what is allowed, and it remembers a conversation it let in, so replies come back automatically. A **network ACL** is a gate around a whole subnet that can also say "no", but has no memory, so you must allow both directions. In practice you use security groups and leave the ACLs alone.
 
 > **Interactive animation:** `sg-vs-nacl` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Allowing one tier to reach another?** Use a security group and name the other group as the source.
+2. **Need to block an address?** Security groups cannot deny. Use a network ACL and give the deny a lower number than the allow.
+3. **Replies are rejected?** A network ACL is stateless. Allow the ephemeral ports in the reply direction.
+4. **A connection hangs?** Suspect a missing rule, then read a flow log to see which direction was rejected.
 
 <a id="22-1-security-groups"></a>
 
@@ -3262,14 +3395,12 @@ It is the right tool for a handful of ranges for a few hours. It is the wrong to
 >
 > Joining separate networks together. **Peering** is a private cable between two VPCs — fine for a few, unmanageable for many. **Transit Gateway** is the hub everything plugs into instead. **VPN** connects your office over the public internet, cheap but variable. **Direct Connect** is a dedicated physical line to AWS: expensive, predictable, and what large companies use.
 
-| Option | Connects | Topology | Watch out for |
-| --- | --- | --- | --- |
-| VPC peering | Two VPCs, any Region, any account | One-to-one, non-transitive | N² connections; no transit through a peer |
-| Transit Gateway | Up to 5,000 attachments: VPCs, VPNs, DX | Hub and spoke, with route tables for segmentation | Per-attachment hourly cost + per-GB data |
-| PrivateLink | A consumer VPC to one service | Unidirectional, service-scoped | Exposes a service, not a network |
-| Site-to-Site VPN | On-premises to AWS over the internet | IPsec, two tunnels per connection | 1.25 Gbps per tunnel by default, up to 5 Gbps with large-bandwidth tunnels; internet-quality latency |
-| Direct Connect | On-premises to AWS over private fibre | Dedicated 1/10/100/400 Gbps, or hosted from 50 Mbps | Weeks to provision; single link is not redundant |
-| Cloud WAN | Global, multi-Region, multi-account | Policy-driven global network | Overkill below a certain size |
+1. **VPC peering** — *Connects:* Two VPCs, any Region, any account; *Topology:* One-to-one, non-transitive; *Watch out for:* N² connections; no transit through a peer
+2. **Transit Gateway** — *Connects:* Up to 5,000 attachments: VPCs, VPNs, DX; *Topology:* Hub and spoke, with route tables for segmentation; *Watch out for:* Per-attachment hourly cost + per-GB data
+3. **PrivateLink** — *Connects:* A consumer VPC to one service; *Topology:* Unidirectional, service-scoped; *Watch out for:* Exposes a service, not a network
+4. **Site-to-Site VPN** — *Connects:* On-premises to AWS over the internet; *Topology:* IPsec, two tunnels per connection; *Watch out for:* 1.25 Gbps per tunnel by default, up to 5 Gbps with large-bandwidth tunnels; internet-quality latency
+5. **Direct Connect** — *Connects:* On-premises to AWS over private fibre; *Topology:* Dedicated 1/10/100/400 Gbps, or hosted from 50 Mbps; *Watch out for:* Weeks to provision; single link is not redundant
+6. **Cloud WAN** — *Connects:* Global, multi-Region, multi-account; *Topology:* Policy-driven global network; *Watch out for:* Overkill below a certain size
 
 **Peering is not transitive**, and this is the fact that drives most people to Transit Gateway. If A peers with B and B peers with C, A cannot reach C — you would need a third peering. Ten VPCs fully meshed is forty-five connections and forty-five sets of route-table entries to maintain. A Transit Gateway makes it ten attachments, and its route tables let you express policies like "every spoke may reach shared services, but spokes may not reach each other" — which is exactly the segmentation a full mesh cannot give you.
 
@@ -3282,6 +3413,13 @@ For hybrid connectivity, the production pattern is **Direct Connect with a VPN b
 > **Diagram:** `peering-vs-tgw` — Full mesh against hub. Five VPCs that all peer with each other need 10 connections, and n VPCs need n(n−1)/2. With a Transit Gateway the same five VPCs need 5 attachments, and its route tables can keep spokes apart.
 
 > **Interactive animation:** `dx-vpn-failover` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Only two or three VPCs?** Peering is enough. When the mesh grows, compare its effort with the bill for a Transit Gateway.
+2. **Expecting A to reach C through B?** Peering is not transitive. Add a peering or use a hub.
+3. **Connecting an office or data centre?** Use Direct Connect with a VPN backup, and test failover in both directions.
+4. **Before you join any networks:** check that the CIDR ranges do not overlap, as planned in [topic 20](#20-vpc-fundamentals).
 
 <a id="23-1-lattice"></a>
 
@@ -3346,6 +3484,13 @@ Under the hood of EC2, Auto Scaling, ALB/NLB/GWLB, S3 performance and security c
 >
 > EC2 is renting a computer by the second. The odd names like `m7g.large` are just "what it is good at, which generation, how big". **EBS** is a virtual hard disk you attach to it that survives a reboot. And the same machine has several prices: pay as you go, commit for a year and save a third, or take AWS's spare capacity at a large discount on the condition it can be taken back with two minutes' notice.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need to control the whole machine?** Then EC2 fits. Read the instance name for family, generation and size before you pick.
+2. **Slow at the same time each day on a T instance?** Check `CPUCreditBalance`. Sustained load drains the credits.
+3. **Work can be interrupted and restarted?** Run it on Spot with a work queue, so a lost instance only delays one job.
+4. **Looking for an easy saving?** Try a Graviton instance. It often needs only a different AMI or image.
+
 <a id="24-1-families"></a>
 
 #### 24.1 Reading an instance type
@@ -3360,13 +3505,11 @@ Under the hood of EC2, Auto Scaling, ALB/NLB/GWLB, S3 performance and security c
 
 #### 24.2 EBS and instance store
 
-| Type | Performance | Use for |
-| --- | --- | --- |
-| `gp3` | 3,000 IOPS and 125 MB/s baseline; raise to 80,000 IOPS and 2,000 MB/s independently of size, up to 64 TiB | The default for everything. Cheaper than `gp2` and more predictable. |
-| `gp2` | 3 IOPS per GB, so performance is tied to size | Legacy. Migrate to `gp3`; it is a live modification. |
-| `io2` Block Express | Up to 256,000 IOPS, 99.999% durability | Large transactional databases needing guaranteed IOPS |
-| `st1` / `sc1` | Throughput-optimised / cold HDD | Big sequential reads, log processing, infrequent access |
-| Instance store | Local NVMe, the lowest latency available | Scratch, caches, shuffle space. **Lost on stop, hibernate or terminate.** |
+1. **`gp3`** — *Performance:* 3,000 IOPS and 125 MB/s baseline; raise to 80,000 IOPS and 2,000 MB/s independently of size, up to 64 TiB; *Use for:* The default for everything. Cheaper than `gp2` and more predictable
+2. **`gp2`** — *Performance:* 3 IOPS per GB, so performance is tied to size; *Use for:* Legacy. Migrate to `gp3`; it is a live modification
+3. **`io2` Block Express** — *Performance:* Up to 256,000 IOPS, 99.999% durability; *Use for:* Large transactional databases needing guaranteed IOPS
+4. **`st1` / `sc1`** — *Performance:* Throughput-optimised / cold HDD; *Use for:* Big sequential reads, log processing, infrequent access
+5. **Instance store** — *Performance:* Local NVMe, the lowest latency available; *Use for:* Scratch, caches, shuffle space. **Lost on stop, hibernate or terminate.**
 
 EBS volumes are normally **zonal**: a volume in `us-east-1a` can only attach to an instance in `us-east-1a`. (Multi-AZ volumes, new in November 2026, are the exception; see section 24.5.) Snapshots are stored in S3, are incremental, and are regional — which is how you move a volume between AZs or Regions. EBS Multi-Attach allows one `io1` or `io2` volume to attach to several instances, but only with a cluster-aware filesystem; mounting ext4 twice will corrupt it.
 
@@ -3470,17 +3613,22 @@ What goes wrong without step 1 is that a five-hour task is lost at hour four. Sp
 
 An **Auto Scaling group** maintains a desired number of instances between a minimum and a maximum, replaces unhealthy ones, spreads them across the subnets you give it, and adjusts the desired count according to scaling policies. A **launch template** describes what to launch: AMI, instance type, key pair, security groups, IAM instance profile, user data, block device mapping. Templates are versioned, which is what makes an instance refresh a controlled operation.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Load goes up and down?** Set a target and let the group add and remove instances. Pick a metric that follows the real work.
+2. **Workers reading a queue?** Scale on backlog per instance, not queue length, using the queue ideas in [topic 37](#37-messaging).
+3. **Instances broken but not replaced?** Switch the health check type to `ELB`, so the load balancer decides what is healthy.
+4. **Rolling out a new launch template?** Use an instance refresh with rollback, so a bad version does not loop all night.
+
 <a id="25-1-policies"></a>
 
 #### 25.1 Scaling policy types
 
-| Policy | You specify | When to use it |
-| --- | --- | --- |
-| Target tracking | A metric and a target value | The default. CPU at 50%, or requests-per-target at 1,000. |
-| Step scaling | Alarm thresholds and instance counts per band | When the response should be non-linear |
-| Simple scaling | One alarm, one adjustment, a cooldown | Legacy; step scaling supersedes it |
-| Scheduled | A cron expression and a capacity | Known patterns: business hours, a Monday batch, a sale |
-| Predictive | Nothing — it learns from history | Daily or weekly cycles, warming capacity *before* the peak |
+1. **Target tracking** — *You specify:* A metric and a target value; *When to use it:* The default. CPU at 50%, or requests-per-target at 1,000
+2. **Step scaling** — *You specify:* Alarm thresholds and instance counts per band; *When to use it:* When the response should be non-linear
+3. **Simple scaling** — *You specify:* One alarm, one adjustment, a cooldown; *When to use it:* Legacy; step scaling supersedes it
+4. **Scheduled** — *You specify:* A cron expression and a capacity; *When to use it:* Known patterns: business hours, a Monday batch, a sale
+5. **Predictive** — *You specify:* Nothing — it learns from history; *When to use it:* Daily or weekly cycles, warming capacity *before* the peak
 
 The metric matters more than the policy. CPU is a poor proxy for load on an I/O-bound service; `ALBRequestCountPerTarget` is usually far better, because it scales on the thing that actually arrives rather than on a symptom. For queue-driven workers, scale on the queue's *backlog per instance* — approximate number of messages divided by running instances — which is the metric that keeps drain time constant as load changes.
 
@@ -3566,14 +3714,19 @@ You see hundreds of launch and terminate events in the activity history, a bill 
 
 > **Interactive animation:** `alb-routing` — rendered by the page script in the HTML version.
 
-|   | ALB | NLB | GWLB |
-| --- | --- | --- | --- |
-| Layer | 7 — HTTP/HTTPS, gRPC, WebSocket | 4 — TCP, UDP, TLS | 3 — GENEVE encapsulation |
-| Routes on | Path, host, header, query, method, source IP | Port only | Everything, transparently |
-| Latency | Milliseconds | Microseconds | Appliance-dependent |
-| Static IP | No — a DNS name that changes | Yes, one per AZ; supports Elastic IPs | N/A |
-| Preserves client IP | In `X-Forwarded-For` | Yes, at the TCP level | Yes |
-| Extras | WAF, Cognito auth, OIDC auth, redirects, fixed responses | Extreme throughput, PrivateLink endpoint service | Inserts third-party firewalls |
+1. **Layer** — *ALB:* 7 — HTTP/HTTPS, gRPC, WebSocket; *NLB:* 4 — TCP, UDP, TLS; *GWLB:* 3 — GENEVE encapsulation
+2. **Routes on** — *ALB:* Path, host, header, query, method, source IP; *NLB:* Port only; *GWLB:* Everything, transparently
+3. **Latency** — *ALB:* Milliseconds; *NLB:* Microseconds; *GWLB:* Appliance-dependent
+4. **Static IP** — *ALB:* No — a DNS name that changes; *NLB:* Yes, one per AZ; supports Elastic IPs; *GWLB:* N/A
+5. **Preserves client IP** — *ALB:* In `X-Forwarded-For`; *NLB:* Yes, at the TCP level; *GWLB:* Yes
+6. **Extras** — *ALB:* WAF, Cognito auth, OIDC auth, redirects, fixed responses; *NLB:* Extreme throughput, PrivateLink endpoint service; *GWLB:* Inserts third-party firewalls
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Choose by layer:** ALB to route by path or host, NLB for raw speed without looking inside the traffic.
+2. **Rare 502 errors?** Make the app keep idle connections open longer than the load balancer timeout.
+3. **Errors during each deploy?** Set the deregistration delay just above your slowest normal request and drain targets first.
+4. **Writing a health check?** Test only what this target can break by itself, not a shared dependency.
 
 <a id="26-1-target-groups"></a>
 
@@ -3587,12 +3740,10 @@ Health checks are the control loop. The path should test what *this one target* 
 
 #### 26.2 Connection behaviour and the 5xx you will meet
 
-| Symptom | Usual cause |
-| --- | --- |
-| 502 Bad Gateway | The target closed the connection, crashed, or returned a malformed response |
-| 503 Service Unavailable | No healthy targets registered in the target group |
-| 504 Gateway Timeout | The target did not accept the connection within 10 s, or did not respond within the idle timeout (60 s default) |
-| Intermittent 502 under low load | The target's keep-alive timeout is *shorter* than the ALB's idle timeout, so the ALB reuses a connection the target has just closed |
+1. **502 Bad Gateway**: The target closed the connection, crashed, or returned a malformed response
+2. **503 Service Unavailable**: No healthy targets registered in the target group
+3. **504 Gateway Timeout**: The target did not accept the connection within 10 s, or did not respond within the idle timeout (60 s default)
+4. **Intermittent 502 under low load**: The target's keep-alive timeout is *shorter* than the ALB's idle timeout, so the ALB reuses a connection the target has just closed
 
 > **Tip**
 >
@@ -3666,6 +3817,13 @@ Look at how old targets *leave*, not at how new ones arrive.
 > S3 stores whole files, called objects, in buckets, and keeps copies of each one across several buildings so losing data is effectively impossible. There are no real folders — the slashes in a name are just part of the name. It never runs out of space, it gets faster the more you spread your names out, and you can even run SQL over data sitting in it without loading it anywhere first.
 
 > **Interactive animation:** `s3-durability` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Uploading a very large object?** Use multipart, and pick a part size that stays within 10,000 parts.
+2. **`503 Slow Down` on heavy traffic?** Spread keys over more prefixes and retry with backoff.
+3. **Two writers for one key?** Use a conditional write instead of a lock table.
+4. **Need rename or append?** A normal bucket has neither. Copy and delete, write a new object, or check [topic 29](#29-file-storage) for real files.
 
 <a id="27-1-model"></a>
 
@@ -3782,6 +3940,13 @@ The second point is the one that shows experience: the best fix for a request li
 > **In plain English**
 >
 > Four housekeeping jobs for your buckets: deciding who can read them (the answer to "how do S3 leaks happen" is always here), keeping old copies so a bad overwrite or deletion can be undone, automatically shuffling files nobody has touched in months into cheaper storage, and copying a bucket to another Region for compliance or disaster recovery.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Locking down a bucket?** Keep Block Public Access on, then grant what is needed with a bucket policy. Leave ACLs off.
+2. **Objects deleted in a versioned bucket?** Remove the delete markers to bring them back. Versioning must be on before the accident.
+3. **Before a lifecycle rule to Glacier:** count the objects. Many small ones cost more per object than you save.
+4. **Need a copy in another Region?** Use replication, and remember that it is not a tested backup on its own.
 
 <a id="28-1-access"></a>
 
@@ -3938,14 +4103,12 @@ You pay $4,000 once to pay *more* every month. Since September 2024, S3 lifecycl
 >
 > Sometimes your software insists on a real folder it can open, edit and save into — the plain S3 API cannot do that. **EFS** is a shared network drive many Linux machines can mount at once. **FSx** is the same idea for Windows file shares and high-performance computing. **Storage Gateway** puts an AWS-backed drive inside your own office. Use these only when an object store genuinely will not fit; they cost considerably more.
 
-| Service | Protocol | Scope | Use for |
-| --- | --- | --- | --- |
-| EFS | NFSv4 | Regional, multi-AZ, elastic | Shared POSIX storage for many EC2/ECS/Lambda consumers |
-| FSx for Windows | SMB | Multi-AZ option | Windows file shares with Active Directory integration |
-| FSx for Lustre | Lustre | Single AZ, links to S3 | HPC and ML training needing hundreds of GB/s |
-| FSx for NetApp ONTAP | NFS, SMB, iSCSI | Multi-AZ | Lift-and-shift of NetApp estates, snapshots and dedup |
-| FSx for OpenZFS | NFS | Single or multi-AZ | Low-latency NFS with ZFS snapshots |
-| Storage Gateway | NFS, SMB, iSCSI, VTL | Hybrid | On-premises applications backed by S3, with a local cache |
+1. **EFS** — *Protocol:* NFSv4; *Scope:* Regional, multi-AZ, elastic; *Use for:* Shared POSIX storage for many EC2/ECS/Lambda consumers
+2. **FSx for Windows** — *Protocol:* SMB; *Scope:* Multi-AZ option; *Use for:* Windows file shares with Active Directory integration
+3. **FSx for Lustre** — *Protocol:* Lustre; *Scope:* Single AZ, links to S3; *Use for:* HPC and ML training needing hundreds of GB/s
+4. **FSx for NetApp ONTAP** — *Protocol:* NFS, SMB, iSCSI; *Scope:* Multi-AZ; *Use for:* Lift-and-shift of NetApp estates, snapshots and dedup
+5. **FSx for OpenZFS** — *Protocol:* NFS; *Scope:* Single or multi-AZ; *Use for:* Low-latency NFS with ZFS snapshots
+6. **Storage Gateway** — *Protocol:* NFS, SMB, iSCSI, VTL; *Scope:* Hybrid; *Use for:* On-premises applications backed by S3, with a local cache
 
 **EFS** is the one you are most likely to need. It grows and shrinks automatically, is mounted by any number of instances at once, and is the standard answer to "several containers need to share a directory". Its performance model is worth understanding: the default *Elastic* throughput mode scales with usage; *Bursting* mode ties throughput to stored size and can throttle a small-but-busy filesystem; *Provisioned* mode buys a fixed rate. It also has Infrequent Access and Archive classes with lifecycle policies, exactly like S3.
 
@@ -3954,6 +4117,13 @@ You pay $4,000 once to pay *more* every month. Since September 2024, S3 lifecycl
 > **EFS is NFS, with NFS's latency.** Per-file operations cost a network round trip, so an application that opens thousands of small files — a Node.js `node_modules` tree, a Python site-packages directory — will be dramatically slower on EFS than on EBS. Use EFS for shared *data*, not for shared *code*.
 
 > **Interactive animation:** `efs-shared-folder` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Does the software need a real folder?** Many Linux machines use EFS, Windows programs use FSx, one machine uses EBS.
+2. **Can the app use object calls?** Then stay with S3 in [topic 27](#27-s3-in-depth). File systems cost considerably more.
+3. **Slow after moving to EFS?** Keep code and many small files on local disk. Every open on EFS is a network round trip.
+4. **A SQLite file on a shared mount?** Do not. Locks over NFS are not reliable enough for it.
 
 <a id="29-1-choosing"></a>
 
@@ -4023,17 +4193,22 @@ Relational internals (RDS & Aurora), DynamoDB single-table modelling and partiti
 
 > **Interactive animation:** `rds-failover` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need SQL without running the server yourself?** Choose RDS or Aurora. You give up the host and `SUPERUSER`.
+2. **Errors long after a failover?** Keep the DNS TTL at 60 or less and drop stale connections in the pool.
+3. **`too many clients`?** Add up the worst case: pool size times tasks, plus functions, plus the extra tasks during a deployment.
+4. **Writing a recovery runbook?** A restore makes a new instance with a new endpoint. Include the step that repoints the app.
+
 <a id="30-1-availability"></a>
 
 #### 30.1 Multi-AZ, replicas and backups
 
-|   | Multi-AZ instance | Multi-AZ cluster | Read replica |
-| --- | --- | --- | --- |
-| Standbys | 1, serves nothing | 2, both readable | Up to 15 (RDS PostgreSQL, MySQL, MariaDB; also Aurora), readable |
-| Replication | Synchronous | Semi-synchronous | Asynchronous |
-| Failover | Automatic, 60–120 s | Automatic, under 35 s | Manual promotion |
-| Data loss | None | None | Possible (replica lag) |
-| Cross-Region | No | No | Yes |
+1. **Standbys** — *Multi-AZ instance:* 1, serves nothing; *Multi-AZ cluster:* 2, both readable; *Read replica:* Up to 15 (RDS PostgreSQL, MySQL, MariaDB; also Aurora), readable
+2. **Replication** — *Multi-AZ instance:* Synchronous; *Multi-AZ cluster:* Semi-synchronous; *Read replica:* Asynchronous
+3. **Failover** — *Multi-AZ instance:* Automatic, 60–120 s; *Multi-AZ cluster:* Automatic, under 35 s; *Read replica:* Manual promotion
+4. **Data loss** — *Multi-AZ instance:* None; *Multi-AZ cluster:* None; *Read replica:* Possible (replica lag)
+5. **Cross-Region** — *Multi-AZ instance:* No; *Multi-AZ cluster:* No; *Read replica:* Yes
 
 Automated backups give **point-in-time recovery** to any second within the retention window (up to 35 days) by combining daily snapshots with continuously archived transaction logs. Manual snapshots persist until you delete them. A restore always creates a *new* instance with a new endpoint, which is why a recovery runbook has to include a step for repointing the application — and why you should have practised it.
 
@@ -4164,6 +4339,13 @@ Raising `max_connections` is the tempting third option. Each connection costs me
 
 > **Interactive animation:** `dynamodb-partition` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Before you design a table:** list every access pattern. Then choose partition and sort keys so each is a `GetItem` or `Query`.
+2. **Check-then-write on the same item?** Put the check into the write with a conditional update.
+3. **Throttled at low average use?** Look for one hot partition key, and shard only the big one.
+4. **Reaching for `Scan` or ad hoc reports?** That signals the wrong key or index, or data that belongs in SQL, see [topic 8](#8-databases).
+
 <a id="31-1-keys"></a>
 
 #### 31.1 Keys and access patterns
@@ -4193,13 +4375,11 @@ Resulting single-table design:
 
 #### 31.2 Secondary indexes
 
-|   | Global secondary index | Local secondary index |
-| --- | --- | --- |
-| Partition key | Any attribute | Same as the table's |
-| Created | Any time | Only at table creation — permanently |
-| Consistency | Eventually consistent only | Strong consistency available |
-| Capacity | Its own | Shares the table's |
-| Limit | 20 per table | 5 per table, 10 GB per partition key |
+1. **Partition key** — *Global secondary index:* Any attribute; *Local secondary index:* Same as the table's
+2. **Created** — *Global secondary index:* Any time; *Local secondary index:* Only at table creation — permanently
+3. **Consistency** — *Global secondary index:* Eventually consistent only; *Local secondary index:* Strong consistency available
+4. **Capacity** — *Global secondary index:* Its own; *Local secondary index:* Shares the table's
+5. **Limit** — *Global secondary index:* 20 per table; *Local secondary index:* 5 per table, 10 GB per partition key
 
 A **sparse index** is the most useful trick here: an index only contains items that have its key attribute, so writing `gsi1pk` only on the items you care about produces a small, cheap index over a large table. Filtering "open orders" out of ten million orders becomes a query over the few thousand that are open.
 
@@ -4314,13 +4494,18 @@ Keep the number of shards in a small configuration item per tenant, so only the 
 
 A cache does not absorb load, it *removes* it — which is why it is usually a better first response to database pressure than a larger instance. AWS offers **ElastiCache** for Valkey, Redis OSS and Memcached, **MemoryDB** as a durable Valkey-compatible primary database, and **DAX** as a transparent write-through cache specifically for DynamoDB. **Valkey** is the open-source fork of Redis; it speaks the same protocol, costs less on ElastiCache, and is the normal choice for something new.
 
-|   | Redis / Valkey | Memcached |
-| --- | --- | --- |
-| Data types | Strings, hashes, lists, sets, sorted sets, streams, HyperLogLog | Strings only |
-| Persistence | Snapshots and AOF | None |
-| Replication / failover | Yes, with Multi-AZ | No |
-| Scaling | Cluster mode shards the keyspace | Add nodes, client-side hashing |
-| Use for | Nearly everything: sessions, leaderboards, rate limits, pub/sub, locks | Pure, simple, multi-threaded object caching |
+1. **Data types** — *Redis / Valkey:* Strings, hashes, lists, sets, sorted sets, streams, HyperLogLog; *Memcached:* Strings only
+2. **Persistence** — *Redis / Valkey:* Snapshots and AOF; *Memcached:* None
+3. **Replication / failover** — *Redis / Valkey:* Yes, with Multi-AZ; *Memcached:* No
+4. **Scaling** — *Redis / Valkey:* Cluster mode shards the keyspace; *Memcached:* Add nodes, client-side hashing
+5. **Use for** — *Redis / Valkey:* Nearly everything: sessions, leaderboards, rate limits, pub/sub, locks; *Memcached:* Pure, simple, multi-threaded object caching
+
+#### When to Use It & How to Approach Problems with It
+
+1. **The same reads hitting the database again and again?** Start with cache-aside, so a cache failure only slows things down.
+2. **Database spikes when a popular key expires?** Let one request load it while the others wait or get the old value.
+3. **Stale data after an update?** Write the database, then delete the key. Do not set the new value from the writer.
+4. **Before you rely on it:** ask what happens when the cache is empty. The database must survive that.
 
 <a id="32-1-patterns"></a>
 
@@ -4421,6 +4606,13 @@ Modern application platforms and data pipelines: Lambda execution internals, API
 
 > **Interactive animation:** `lambda-lifecycle` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Slow p99 but fast average?** Look for cold starts and shrink what loads at start.
+2. **Clients and pools:** create them at module scope so warm calls reuse them. Never keep request data in a global.
+3. **Records lost or repeated?** Await all work before the handler returns. A frozen environment may not finish it.
+4. **Before you turn up traffic:** check the concurrency limit and what the database behind the function can take, see [topic 30](#30-rds-aurora).
+
 <a id="33-1-execution"></a>
 
 #### 33.1 The execution environment
@@ -4433,11 +4625,9 @@ The practical consequences: initialise SDK clients, database pools and configura
 
 #### 33.2 Invocation models
 
-| Model | Callers | Retries | Failure destination |
-| --- | --- | --- | --- |
-| Synchronous | API Gateway, ALB, function URL, SDK `Invoke` | None — the caller decides | The caller sees the error |
-| Asynchronous | S3, SNS, EventBridge | 2 automatic retries, with delay | On-failure destination or DLQ; payload up to 1 MB |
-| Event source mapping | SQS, Kinesis, DynamoDB Streams, MSK | Lambda polls and retries per its config | Queue DLQ or stream failure destination |
+1. **Synchronous** — *Callers:* API Gateway, ALB, function URL, SDK `Invoke`; *Retries:* None — the caller decides; *Failure destination:* The caller sees the error
+2. **Asynchronous** — *Callers:* S3, SNS, EventBridge; *Retries:* 2 automatic retries, with delay; *Failure destination:* On-failure destination or DLQ; payload up to 1 MB
+3. **Event source mapping** — *Callers:* SQS, Kinesis, DynamoDB Streams, MSK; *Retries:* Lambda polls and retries per its config; *Failure destination:* Queue DLQ or stream failure destination
 
 Stream sources (Kinesis and DynamoDB Streams) are ordered per shard, which means **a failing batch blocks that shard** until it succeeds or expires. Configure `BisectBatchOnFunctionError`, `MaximumRetryAttempts` and an on-failure destination, or one poison record halts a partition for a day.
 
@@ -4523,17 +4713,22 @@ Rules: never keep request data in a global, `await` everything before you return
 >
 > A managed front door for your API. It gives you an HTTPS address and a custom domain, checks who the caller is, throttles anyone hammering you, and forwards the request to a Lambda function or a service behind it. It exists so that every one of your functions does not have to reimplement authentication, rate limiting and TLS for itself.
 
-|   | HTTP API | REST API | WebSocket API |
-| --- | --- | --- | --- |
-| Cost | ~70% cheaper | Higher | Per message + connection-minute |
-| Latency | Lower | Higher | — |
-| Auth | JWT, IAM, Lambda authorizer | IAM, Lambda authorizer, Cognito user pools, API keys (no generic JWT authorizer) | IAM, Lambda authorizer |
-| Missing vs REST | Only simple parameter mapping, no usage plans, no caching, no WAF, no private endpoint | — | — |
-| Choose it when | Default for new APIs | You need caching, usage plans, WAF or heavy transformation | Chat, live updates, streaming clients |
+1. **Cost** — *HTTP API:* ~70% cheaper; *REST API:* Higher; *WebSocket API:* Per message + connection-minute
+2. **Latency** — *HTTP API:* Lower; *REST API:* Higher
+3. **Auth** — *HTTP API:* JWT, IAM, Lambda authorizer; *REST API:* IAM, Lambda authorizer, Cognito user pools, API keys (no generic JWT authorizer); *WebSocket API:* IAM, Lambda authorizer
+4. **Missing vs REST** — *HTTP API:* Only simple parameter mapping, no usage plans, no caching, no WAF, no private endpoint
+5. **Choose it when** — *HTTP API:* Default for new APIs; *REST API:* You need caching, usage plans, WAF or heavy transformation; *WebSocket API:* Chat, live updates, streaming clients
 
 API Gateway gives you throttling and quotas, request validation against a JSON schema, stages and canary deployments, custom domains with ACM certificates, authorizers, and CloudWatch and X-Ray integration. Its direct **service integrations** are underused: an endpoint can put a message on SQS or an item in DynamoDB with no Lambda at all, which removes a whole component from the critical path.
 
 > **Interactive animation:** `api-request-pipeline` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need auth, throttling and a custom domain in front of functions?** Let API Gateway do it instead of each function.
+2. **The browser blames CORS?** Read the real status of the response. It is often a `401`, `403` or `429` without CORS headers.
+3. **One client floods the API?** Give each client a key and a usage plan with its own limits.
+4. **A function that only forwards to SQS or DynamoDB?** Use a direct service integration and remove it.
 
 <a id="34-1-cors"></a>
 
@@ -4615,6 +4810,13 @@ What it does not give you: throttling in API Gateway is *best effort* and not an
 > **In plain English**
 >
 > Four pieces of the same story. **ECR** is the private shelf where your Docker images live. **ECS** is AWS's own, fairly simple scheduler that keeps N copies of your container running. **Fargate** means you never see the underlying servers at all. **EKS** is managed Kubernetes — far more power and far more moving parts, worth it mainly if you already speak Kubernetes.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Running a packaged app all the time?** Start with ECS on Fargate. Take EKS when your team already needs Kubernetes.
+2. **A service keeps restarting?** Read the stopped reason first. It tells you whether the task never started or started and died.
+3. **`AccessDenied` from your code?** Grant the task role. The execution role is for starting the task, such as pulling the image.
+4. **Tagging images:** use immutable tags, not `latest`, so you can say what is running.
 
 <a id="35-1-ecr"></a>
 
@@ -4802,19 +5004,24 @@ Once a process has more than about three steps with retries, branches and partia
 
 > **Interactive animation:** `order-workflow-run` — rendered by the page script in the HTML version.
 
-|   | Standard workflow | Express workflow |
-| --- | --- | --- |
-| Duration | Up to 1 year | Up to 5 minutes |
-| Execution model | Exactly-once | At-least-once |
-| Pricing | Per state transition | Per execution and duration — far cheaper at volume |
-| History | Full visual history retained | CloudWatch Logs only |
-| Use for | Long-running business processes, human approval steps | High-volume short pipelines, streaming ingestion |
+1. **Duration** — *Standard workflow:* Up to 1 year; *Express workflow:* Up to 5 minutes
+2. **Execution model** — *Standard workflow:* Exactly-once; *Express workflow:* At-least-once
+3. **Pricing** — *Standard workflow:* Per state transition; *Express workflow:* Per execution and duration — far cheaper at volume
+4. **History** — *Standard workflow:* Full visual history retained; *Express workflow:* CloudWatch Logs only
+5. **Use for** — *Standard workflow:* Long-running business processes, human approval steps; *Express workflow:* High-volume short pipelines, streaming ingestion
 
 Two capabilities to know by name. **Callback patterns** (`.waitForTaskToken`) pause a workflow until an external system — a human approver, a third party — calls back with the token, for up to a year. And **Map state**, especially distributed map, fans out over millions of items in S3 with controlled concurrency, which turns "process every object in this bucket" into a configuration.
 
 > **Tip**
 >
 > **Step Functions can call over 200 AWS services directly**, without a Lambda in between. A workflow that reads DynamoDB, publishes to SNS, starts a Glue job and waits for it needs no function code at all — which removes the code you would otherwise have to test, patch, secure and observe. Look for the direct integration before writing a "glue" Lambda.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **More than about three steps with retries and branches?** Draw a state machine instead of writing the glue in Lambda.
+2. **A later step can fail after money moved?** Record each step and add an undo step for it. This is the saga pattern.
+3. **Waiting days for a human?** Use `.waitForTaskToken` instead of polling.
+4. **Steps can run more than once.** Make each one safe to repeat, as in [topic 14](#14-resilience).
 
 <a id="36-1-data-flow"></a>
 
@@ -4928,17 +5135,22 @@ Use the **callback pattern**. The state calls a task with `.waitForTaskToken`; S
 
 > **Interactive animation:** `sqs-visibility` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Is the queue healthy?** Check `ApproximateAgeOfOldestMessage` and the in and out rates. Depth alone says little.
+2. **Every queue needs a dead-letter queue** and an alarm on it, or failed work is lost without anyone noticing.
+3. **FIFO too slow?** Use one message group per customer, so groups run in parallel and each stays ordered.
+4. **Payload too large for a message?** Put it in S3 and send the key.
+
 <a id="37-1-sqs"></a>
 
 #### 37.1 SQS
 
 A queue holds messages up to 1 MiB (256 KB before August 2025; put larger payloads in S3 and send the key) for up to 14 days. Consumers *receive* a message, which makes it invisible for the **visibility timeout**, and *delete* it when done — deletion is the acknowledgement. Failing to delete means redelivery, which is the entire durability model.
 
-|   | Standard | FIFO |
-| --- | --- | --- |
-| Throughput | Effectively unlimited | 300 API calls/s, or 3,000 messages/s batched; high-throughput mode goes up to 70,000 calls/s in the largest Regions |
-| Ordering | Best effort | Strict, per message group ID |
-| Delivery | At-least-once | Exactly-once processing, with a 5-minute dedup window |
+1. **Throughput** — *Standard:* Effectively unlimited; *FIFO:* 300 API calls/s, or 3,000 messages/s batched; high-throughput mode goes up to 70,000 calls/s in the largest Regions
+2. **Ordering** — *Standard:* Best effort; *FIFO:* Strict, per message group ID
+3. **Delivery** — *Standard:* At-least-once; *FIFO:* Exactly-once processing, with a 5-minute dedup window
 
 Use **long polling** (`WaitTimeSeconds` of 20) always: it reduces empty receives, cost and latency simultaneously, and there is no case where short polling is better. Configure a **redrive policy** to a dead-letter queue on every queue, and alarm on the DLQ's depth — a DLQ nobody watches is a folder of lost work.
 
@@ -5053,18 +5265,23 @@ Queues delete a message once it is processed. **Streams** keep an ordered log th
 
 > **Interactive animation:** `stream-checkpoints` — rendered by the page script in the HTML version.
 
-| Service | Model | Use for |
-| --- | --- | --- |
-| Kinesis Data Streams | Sharded log, 1–365 day retention, ordered per shard | Real-time ingestion with multiple consumers and replay |
-| Data Firehose | Fully managed delivery, no shards | Buffer and land data in S3, Redshift, OpenSearch or Splunk |
-| MSK | Managed Apache Kafka | Existing Kafka ecosystems, Connect, Streams, exact API compatibility |
-| Managed Flink | Apache Flink | Stateful stream processing, windowed aggregation, SQL over streams |
+1. **Kinesis Data Streams** — *Model:* Sharded log, 1–365 day retention, ordered per shard; *Use for:* Real-time ingestion with multiple consumers and replay
+2. **Data Firehose** — *Model:* Fully managed delivery, no shards; *Use for:* Buffer and land data in S3, Redshift, OpenSearch or Splunk
+3. **MSK** — *Model:* Managed Apache Kafka; *Use for:* Existing Kafka ecosystems, Connect, Streams, exact API compatibility
+4. **Managed Flink** — *Model:* Apache Flink; *Use for:* Stateful stream processing, windowed aggregation, SQL over streams
 
 A Kinesis **shard** supports 1 MB/s or 1,000 records per second in (one record may be up to 10 MiB since October 2025, but the average rate still counts), and 2 MB/s out shared across consumers — or 2 MB/s per consumer with enhanced fan-out. Records are ordered within a shard, and the partition key determines the shard, so the same hot-key problem as DynamoDB applies: a partition key with poor cardinality creates a hot shard that throttles while the stream is mostly idle. On-demand mode removes shard management at higher cost.
 
 > **Tip**
 >
 > **If all you need is "get this data into S3 reliably", use Firehose.** No shards, no consumers, no checkpointing, automatic buffering, compression, Parquet conversion and partitioning. Teams routinely build a Kinesis stream plus a Lambda consumer plus retry logic to reproduce what Firehose does as configuration.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Several readers, or a need to replay?** Choose a stream. If one worker does each task once, use a queue as in [topic 37](#37-messaging).
+2. **Only loading data into S3?** Use Firehose and skip shards and consumer code.
+3. **Sizing shards:** work out writes, records per second and reads per consumer, then take the largest.
+4. **One shard stuck?** Look for a poison record. A failing batch blocks the shard until you isolate it.
 
 <a id="38-1-choosing"></a>
 
@@ -5155,6 +5372,13 @@ The performance and cost rules for a lake are the same three every time: **colum
 >
 > **Athena or Redshift?** Athena when the queries are ad hoc, intermittent, and over data that already lives in S3 — you pay only when you query. Redshift when the same complex queries run constantly over curated data and you need consistent sub-second dashboards, joins across large fact tables, and concurrency scaling. Many organisations use both: Athena for exploration on the raw lake, Redshift for the modelled warehouse serving the business.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Occasional SQL over files in S3?** Use Athena. For heavy, repeated reporting, look at Redshift.
+2. **An Athena query costs too much?** Partition the data and convert it to Parquet, so less is scanned.
+3. **Many users opening the same dashboard?** Compute small summary tables once and read those.
+4. **Free-text search over logs?** That is OpenSearch, not a SQL scan.
+
 <a id="39-1-layout"></a>
 
 #### 39.1 Partitions, file size and open tables
@@ -5238,6 +5462,13 @@ The pattern: *exploration on the lake, repeated questions on something prepared*
 > Calling a Foundation Model directly is like asking a brilliant generalist who has never read your company's internal handbook. **Knowledge Bases (RAG)** gives that generalist a live search desk connected to your private S3 binders so every answer is grounded in your latest documents. **Guardrails** is the compliance officer at the door who strips out customer SSNs before the question is even asked and blocks off-topic answers before they leave the building.
 
 > **Interactive animation:** `bedrock-rag` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need a model without training your own?** Start with Bedrock and the Converse API. Look at SageMaker for custom weights.
+2. **Answers must come from your documents?** Use a knowledge base, and use guardrails to block unsupported answers.
+3. **Scoring many items with no one waiting?** Run a batch inference job at about half the token price.
+4. **The agent must not do something?** Enforce it in the tool code. A sentence in the prompt is not a control.
 
 <a id="40-1-converse-and-rag"></a>
 
@@ -5545,6 +5776,13 @@ Global routing, edge compute, multi-Region disaster recovery, observability, sec
 
 Route 53 is a global, authoritative DNS service with a 100% availability SLA, plus domain registration and health checking. Hosted zones are **public** (resolvable from the internet) or **private** (associated with VPCs, resolvable only inside them).
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Pointing a name at an AWS resource?** Use an alias record. It is free to query and works at the zone apex.
+2. **Planning a DNS move?** Lower the TTL first and wait out the old value before you switch.
+3. **Need failover?** Attach health checks to the records, and allow for detection time plus the TTL.
+4. **A user lands in the wrong Region?** Check where their resolver is, the health checks and the latency rule. See [topic 43](#43-multi-region-dr).
+
 <a id="41-1-alias"></a>
 
 #### 41.1 Alias records
@@ -5555,16 +5793,14 @@ An **alias** is a Route 53 extension that points at an AWS resource — ALB, NLB
 
 #### 41.2 Routing policies and health checks
 
-| Policy | Chooses by |
-| --- | --- |
-| Simple | Nothing — one answer, no health awareness |
-| Weighted | Relative weights — canaries, gradual migration, A/B |
-| Latency | Measured network latency from the resolver to each Region |
-| Failover | Primary while healthy, otherwise secondary |
-| Geolocation | The user's country or continent — compliance and localisation |
-| Geoproximity | Distance, with a bias dial to shift load between Regions |
-| Multivalue answer | Up to 8 healthy records at random — poor man's load balancing |
-| IP-based | The client's CIDR — useful for ISP-specific routing |
+1. **Simple**: Nothing — one answer, no health awareness
+2. **Weighted**: Relative weights — canaries, gradual migration, A/B
+3. **Latency**: Measured network latency from the resolver to each Region
+4. **Failover**: Primary while healthy, otherwise secondary
+5. **Geolocation**: The user's country or continent — compliance and localisation
+6. **Geoproximity**: Distance, with a bias dial to shift load between Regions
+7. **Multivalue answer**: Up to 8 healthy records at random — poor man's load balancing
+8. **IP-based**: The client's CIDR — useful for ISP-specific routing
 
 Health checks probe an endpoint (or watch a CloudWatch alarm, or aggregate other health checks) from multiple Regions. Attaching them to records is what turns a routing policy into a failover mechanism. Note the arithmetic: 30-second interval × 3 failures + a 60-second TTL means realistic DNS failover takes roughly 90–150 seconds. Fast health checks (every 10 seconds) bring that to about 30–90 seconds, and some resolvers ignore your TTL, so DNS never gives you a guaranteed few seconds.
 
@@ -5643,6 +5879,13 @@ CloudFront is a CDN with over 750 points of presence. It terminates TLS near the
 1. **Caching** — a hit never reaches your origin, so a 95% hit ratio means your fleet handles a twentieth of the traffic.
 2. **Connection termination** — even at a 0% hit ratio, terminating TLS a few milliseconds away and using the backbone saves several long round trips on every new connection, which dynamic APIs feel most.
 3. **Security and economics** — it is where WAF and Shield attach, and CloudFront's data-transfer-out rate is a little lower than EC2's, the first 1 TB each month is free, and transfer from an AWS origin to CloudFront costs nothing.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Users far from your origin?** Put CloudFront in front, even for dynamic APIs, to shorten connection setup.
+2. **Cache hit ratio dropped?** Inspect the cache key. An extra header, cookie or query string creates many variants.
+3. **Selling private files from S3?** Keep the bucket private and give users signed cookies or URLs through CloudFront.
+4. **Unsure what to forward?** Keep the cache key small and send extra values with the origin request policy.
 
 <a id="42-1-policies"></a>
 
@@ -5766,6 +6009,13 @@ Multi-AZ protects you when a datacentre burns down; **Multi-Region** protects yo
 > **Backup & Restore** keeps blueprints and patient records in a vault in another city and builds a new clinic if needed (cheap, slow). **Pilot Light** keeps the patient database live and synced in the second city, with an empty clinic ready to staff up in minutes. **Warm Standby** keeps a small clinic open with a skeleton crew that scales up immediately. **Active-Active** runs two full hospitals at 100% in both cities at all times — instant failover, double the payroll, and you must coordinate charts whenever a patient visits both.
 
 > **Interactive animation:** `dr-strategies` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Start with two numbers:** how much data you may lose (RPO) and how long you may be down (RTO). They pick the strategy.
+2. **Is losing one AZ the real worry?** Multi-AZ covers that. Add a second Region only for a whole Region failing.
+3. **Failover still sends users to the dead Region?** DNS caches can hold the old answer. Consider Global Accelerator with static IPs.
+4. **Passed the drill once?** Deploy and check both Regions together, and repeat the test, or they drift apart.
 
 <a id="43-1-four-dr-tiers"></a>
 
@@ -5925,6 +6175,13 @@ The cure is not a better document but **use**. Send a small share of real traffi
 
 > **Interactive animation:** `cloudwatch-alarm` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Pick the tool by the question:** CloudWatch for is anything wrong, X-Ray for where time goes, CloudTrail for who did it.
+2. **A user ID in a metric dimension?** Move it to the logs. Each new combination is a separate metric and charge.
+3. **New alarm?** Set `treatMissingData` on purpose, so a dead service does not stay quiet.
+4. **CloudWatch bill too high?** Cut log volume, set retention and remove high-cardinality dimensions, as in [topic 48](#48-cost).
+
 <a id="44-1-metrics"></a>
 
 #### 44.1 Metrics and alarms
@@ -6034,6 +6291,13 @@ For the future: an **AWS Config** rule for unrestricted ports with automatic rep
 
 > **Interactive animation:** `kms-envelope` — rendered by the page script in the HTML version.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Encrypting more than 4 KB?** Use envelope encryption: get a data key, encrypt locally and store the encrypted key with the data.
+2. **`AccessDenied` on an encrypted object?** Check `kms:Decrypt` and the key policy, not only the S3 policy.
+3. **Storing a password or API key?** Use Secrets Manager or Parameter Store, never the source code.
+4. **Name the threat first:** GuardDuty spots suspicious behaviour, WAF filters bad web requests, KMS controls who can read data.
+
 <a id="45-1-kms"></a>
 
 #### 45.1 KMS
@@ -6046,12 +6310,10 @@ A **key policy** is a resource policy on the key and is the primary access contr
 
 #### 45.2 Secrets Manager and Parameter Store
 
-|   | Secrets Manager | SSM Parameter Store |
-| --- | --- | --- |
-| Cost | ~$0.40 per secret per month + API calls | Standard tier free; advanced tier charged |
-| Rotation | Built in: fully managed for RDS and Aurora master passwords, Lambda functions for the rest | None |
-| Cross-account / cross-Region | Resource policy and replication | Advanced parameters can be shared with other accounts; no replication |
-| Use for | Credentials, API keys, anything that must rotate | Configuration, feature flags, non-rotating values |
+1. **Cost** — *Secrets Manager:* ~$0.40 per secret per month + API calls; *SSM Parameter Store:* Standard tier free; advanced tier charged
+2. **Rotation** — *Secrets Manager:* Built in: fully managed for RDS and Aurora master passwords, Lambda functions for the rest; *SSM Parameter Store:* None
+3. **Cross-account / cross-Region** — *Secrets Manager:* Resource policy and replication; *SSM Parameter Store:* Advanced parameters can be shared with other accounts; no replication
+4. **Use for** — *Secrets Manager:* Credentials, API keys, anything that must rotate; *SSM Parameter Store:* Configuration, feature flags, non-rotating values
 
 <a id="45-3-detective"></a>
 
@@ -6155,6 +6417,13 @@ In real projects use the **AWS Encryption SDK**, which does this with key cachin
 > Describe the infrastructure you want in a file and let a tool make reality match it, instead of clicking through the console and hoping. **CloudFormation** is AWS's built-in version, the **CDK** lets you write it in a real programming language, and **Terraform** does the same across clouds. The win is that the file lives in Git: reviewed, repeatable, and able to rebuild an entire environment from scratch.
 
 > **Interactive animation:** `cfn-deploy` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Before an update:** create a change set and look for replacements, especially on anything that holds data.
+2. **Someone resized a resource in the console?** Write the change back into the template, or a later update may undo it.
+3. **Cannot change an exported value?** Add a new export, move the importing stacks to it, then remove the old one.
+4. **CloudFormation, CDK or Terraform?** Pick one your team will review, and keep every change in Git, as in [topic 47](#47-cicd).
 
 <a id="46-1-cloudformation"></a>
 
@@ -6270,13 +6539,11 @@ sam build && sam deploy --guided
 sam local start-api                 # run the API locally in Docker
 ```
 
-|   | CloudFormation | CDK | SAM | Terraform |
-| --- | --- | --- | --- | --- |
-| Language | YAML/JSON | TypeScript, Python, Java, Go, C# | YAML shorthand | HCL |
-| State | AWS-managed | AWS-managed (it is CFN) | AWS-managed | Your own state file |
-| Rollback | Automatic | Automatic | Automatic | Manual |
-| Multi-cloud | No | No (CDK for Terraform is deprecated) | No | Yes |
-| Best for | Simple, stable stacks | Complex apps, reusable constructs | Serverless | Multi-cloud, existing Terraform estates |
+1. **Language** — *CloudFormation:* YAML/JSON; *CDK:* TypeScript, Python, Java, Go, C#; *SAM:* YAML shorthand; *Terraform:* HCL
+2. **State** — *CloudFormation:* AWS-managed; *CDK:* AWS-managed (it is CFN); *SAM:* AWS-managed; *Terraform:* Your own state file
+3. **Rollback** — *CloudFormation:* Automatic; *CDK:* Automatic; *SAM:* Automatic; *Terraform:* Manual
+4. **Multi-cloud** — *CloudFormation:* No; *CDK:* No (CDK for Terraform is deprecated); *SAM:* No; *Terraform:* Yes
+5. **Best for** — *CloudFormation:* Simple, stable stacks; *CDK:* Complex apps, reusable constructs; *SAM:* Serverless; *Terraform:* Multi-cloud, existing Terraform estates
 
 > **Warning**
 >
@@ -6419,18 +6686,23 @@ jobs:
 
 Deployment strategies, and what each buys you:
 
-| Strategy | Extra capacity | Rollback | Catches bad releases? |
-| --- | --- | --- | --- |
-| Rolling | Small overhead | Roll forward to the previous revision | Only via health checks |
-| Blue/green | Double, briefly | Instant — switch the target back | Only if you test the green environment |
-| Canary | Small | Automatic on alarm | Yes — this is the point |
-| Linear | Small | Automatic on alarm | Yes, more gradually |
+1. **Rolling** — *Extra capacity:* Small overhead; *Rollback:* Roll forward to the previous revision; *Catches bad releases?:* Only via health checks
+2. **Blue/green** — *Extra capacity:* Double, briefly; *Rollback:* Instant — switch the target back; *Catches bad releases?:* Only if you test the green environment
+3. **Canary** — *Extra capacity:* Small; *Rollback:* Automatic on alarm; *Catches bad releases?:* Yes — this is the point
+4. **Linear** — *Extra capacity:* Small; *Rollback:* Automatic on alarm; *Catches bad releases?:* Yes, more gradually
 
 All of them are defeated by a database migration that only the new code understands. The discipline is **expand, migrate, contract**: deploy a schema change that both versions tolerate, deploy the code, backfill, and only then remove the old column in a later release. Two deployments and a wait, instead of one deployment and an outage.
 
 > **Tip**
 >
 > **Deploy the same artefact to every environment.** Build the container image or the Lambda zip once, promote that exact digest through staging to production, and inject configuration at runtime from Parameter Store or Secrets Manager. Rebuilding per environment means production runs something no one has actually tested.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Build once.** Promote the same image digest or zip from staging to production and inject configuration at run time.
+2. **Releasing by canary?** Check that enough requests reach it to show an error before you widen the rollout.
+3. **Schema change in a rolling release?** Expand, migrate, then contract, so old and new code both work.
+4. **Pipeline needs AWS access?** Use OIDC to assume a role, as in [topic 19](#19-iam-roles). Store no access keys.
 
 <a id="47-1-pipeline-rules"></a>
 
@@ -6509,6 +6781,13 @@ Now rollback works at every step, because each version of the code fits the sche
 > Finding out where the money actually goes and then spending less of it. Tag everything so the bill can be split by team, switch off what nobody uses, right-size the machines that are far bigger than they need to be, commit to a year for the workloads that never stop, and set an alarm on the budget so you learn about a runaway cost in hours rather than at the end of the month.
 
 Section 24.3 covered how compute is *bought*. This section is about seeing where the money actually goes and reducing it, which is a different skill: the bill is denominated in usage types, not in applications, and the largest surprises are rarely in the line item you expected.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Asked to cut the bill?** Group by usage type first, then rank the savings by size and effort.
+2. **Order the work:** remove idle resources and right-size before you commit, so you do not commit to waste.
+3. **Cost per customer on shared infrastructure?** Tags cannot split it. Measure usage per customer and allocate by that.
+4. **Turn on alerts early.** Budgets and Cost Anomaly Detection tell you within days, not at month end.
 
 <a id="48-1-tools"></a>
 
@@ -6642,14 +6921,19 @@ The result is the **unit cost**: dollars per customer or per 1,000 orders. It is
 
 Six pillars, each of which is really a set of questions to ask about a design. The framework is worth knowing not because it is a certification topic but because it is the checklist every AWS design review runs, and it catches real omissions.
 
-| Pillar | The question | Concrete practices |
-| --- | --- | --- |
-| Operational excellence | Can we deploy safely and do we know when it breaks? | IaC, small frequent deploys, runbooks, structured logs, game days |
-| Security | If a credential leaks, how far does it reach? | Least privilege, roles not keys, encryption everywhere, account separation |
-| Reliability | What happens when one AZ disappears right now? | Multi-AZ, health checks, retries with backoff, tested backups, quotas raised |
-| Performance efficiency | Are we using the right service or the familiar one? | Managed services, caching, right-sizing from data, Graviton |
-| Cost optimisation | What are we paying for while nobody uses it? | Savings Plans, Spot, lifecycle rules, shut-down schedules, tagging |
-| Sustainability | Are we using more hardware than the job needs? | Right-sizing, Graviton, efficient formats, Regions with lower carbon intensity |
+1. **Operational excellence** — *The question:* Can we deploy safely and do we know when it breaks?; *Concrete practices:* IaC, small frequent deploys, runbooks, structured logs, game days
+2. **Security** — *The question:* If a credential leaks, how far does it reach?; *Concrete practices:* Least privilege, roles not keys, encryption everywhere, account separation
+3. **Reliability** — *The question:* What happens when one AZ disappears right now?; *Concrete practices:* Multi-AZ, health checks, retries with backoff, tested backups, quotas raised
+4. **Performance efficiency** — *The question:* Are we using the right service or the familiar one?; *Concrete practices:* Managed services, caching, right-sizing from data, Graviton
+5. **Cost optimisation** — *The question:* What are we paying for while nobody uses it?; *Concrete practices:* Savings Plans, Spot, lifecycle rules, shut-down schedules, tagging
+6. **Sustainability** — *The question:* Are we using more hardware than the job needs?; *Concrete practices:* Right-sizing, Graviton, efficient formats, Regions with lower carbon intensity
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Reviewing a design?** Take one workload, invite the people who run it and ask the pillar questions.
+2. **Too many findings?** Pick the three that would hurt most, and give each a name and a date.
+3. **Two pillars pull apart?** Write down which one wins for this workload, and why.
+4. **Start with the biggest risk per pillar.** A single server usually shows up as one failure taking everything down.
 
 <a id="49-1-reference"></a>
 
@@ -6735,42 +7019,38 @@ Then ask the question that saves the most: must *all* 2 TB be kept? Audit logs, 
 
 #### 50.1 Numbers worth knowing
 
-| Limit | Value |
-| --- | --- |
-| S3 object size | 50 TB (5 GB per single PUT, 10,000 parts) |
-| S3 requests per prefix | 3,500 write / 5,500 read per second |
-| S3 durability / availability | 99.999999999% / 99.99% |
-| Lambda timeout / memory / package | 30 min / 10 GB / 250 MB unzipped, 10 GB image |
-| Lambda default concurrency | 1,000 per Region, shared across all functions |
-| DynamoDB item / partition throughput | 400 KB / 3,000 RCU and 1,000 WCU |
-| DynamoDB GSI / LSI per table | 20 / 5 |
-| SQS message / retention / visibility | 1 MiB / 14 days / 12 hours max |
-| Kinesis shard | 1 MB/s or 1,000 rec/s in; 2 MB/s out; record up to 10 MiB |
-| VPC subnet reserved IPs | 5 per subnet |
-| VPCs per Region (default) | 5 |
-| STS session | 15 min – 12 h; 1 h when role chaining |
-| RDS backup retention | Up to 35 days for PITR |
-| CloudFormation resources per stack | 500 |
-| API Gateway payload / timeout | 10 MB / 29 s by default (Regional and private REST APIs can raise it) |
-| Aurora Global DB replication lag | Typically < 1 s (storage-level) |
-| Bedrock Batch Inference discount | ~50% lower per-token cost vs on-demand |
+1. **S3 object size**: 50 TB (5 GB per single PUT, 10,000 parts)
+2. **S3 requests per prefix**: 3,500 write / 5,500 read per second
+3. **S3 durability / availability**: 99.999999999% / 99.99%
+4. **Lambda timeout / memory / package**: 30 min / 10 GB / 250 MB unzipped, 10 GB image
+5. **Lambda default concurrency**: 1,000 per Region, shared across all functions
+6. **DynamoDB item / partition throughput**: 400 KB / 3,000 RCU and 1,000 WCU
+7. **DynamoDB GSI / LSI per table**: 20 / 5
+8. **SQS message / retention / visibility**: 1 MiB / 14 days / 12 hours max
+9. **Kinesis shard**: 1 MB/s or 1,000 rec/s in; 2 MB/s out; record up to 10 MiB
+10. **VPC subnet reserved IPs**: 5 per subnet
+11. **VPCs per Region (default)**: 5
+12. **STS session**: 15 min – 12 h; 1 h when role chaining
+13. **RDS backup retention**: Up to 35 days for PITR
+14. **CloudFormation resources per stack**: 500
+15. **API Gateway payload / timeout**: 10 MB / 29 s by default (Regional and private REST APIs can raise it)
+16. **Aurora Global DB replication lag**: Typically < 1 s (storage-level)
+17. **Bedrock Batch Inference discount**: ~50% lower per-token cost vs on-demand
 
 <a id="50-2-errors"></a>
 
 #### 50.2 Errors and what they mean
 
-| Error | Usual cause | Retry? |
-| --- | --- | --- |
-| `AccessDenied` after adding admin | A block outside the role: SCP, RCP, resource policy, boundary or KMS key policy | Never |
-| `ThrottlingException` | API rate limit | Yes, with jitter |
-| `ProvisionedThroughputExceededException` | DynamoDB capacity or a hot partition | Yes, but fix the key |
-| `RequestTimeTooSkewed` | Clock more than 15 minutes out | No — fix NTP |
-| `InsufficientInstanceCapacity` | No capacity for that type in that AZ | Yes, with a different type or AZ |
-| ALB 502 | Target closed the connection; keep-alive shorter than idle timeout | — |
-| ALB 503 | No healthy targets | — |
-| Lambda `Task timed out` | VPC with no NAT/endpoint, or a downstream call with no timeout | — |
-| Instance not in SSM | Missing instance profile policy, no route to SSM endpoints, or no agent | — |
-| Bedrock `guardrail_intervened` | Input or output violated Guardrails (PII, denied topic, grounding) | No — inspect trace |
+1. **`AccessDenied` after adding admin** — *Usual cause:* A block outside the role: SCP, RCP, resource policy, boundary or KMS key policy; *Retry?:* Never
+2. **`ThrottlingException`** — *Usual cause:* API rate limit; *Retry?:* Yes, with jitter
+3. **`ProvisionedThroughputExceededException`** — *Usual cause:* DynamoDB capacity or a hot partition; *Retry?:* Yes, but fix the key
+4. **`RequestTimeTooSkewed`** — *Usual cause:* Clock more than 15 minutes out; *Retry?:* No — fix NTP
+5. **`InsufficientInstanceCapacity`** — *Usual cause:* No capacity for that type in that AZ; *Retry?:* Yes, with a different type or AZ
+6. **ALB 502** — *Usual cause:* Target closed the connection; keep-alive shorter than idle timeout
+7. **ALB 503** — *Usual cause:* No healthy targets
+8. **Lambda `Task timed out`** — *Usual cause:* VPC with no NAT/endpoint, or a downstream call with no timeout
+9. **Instance not in SSM** — *Usual cause:* Missing instance profile policy, no route to SSM endpoints, or no agent
+10. **Bedrock `guardrail_intervened`** — *Usual cause:* Input or output violated Guardrails (PII, denied topic, grounding); *Retry?:* No — inspect trace
 
 <a id="50-3-closed"></a>
 
@@ -6803,27 +7083,25 @@ Design interviews and real design meetings are both pattern-matching exercises. 
 
 > **Interactive animation:** `compute-choice` — rendered by the page script in the HTML version.
 
-| When you hear… | Reach for | And say why |
-| --- | --- | --- |
-| "Users upload large files" | Presigned URL + multipart to S3 | Bytes never touch your server; bucket stays private |
-| "Process a file after upload" | S3 event → SQS → Lambda | The queue absorbs bursts; the DLQ catches poison files |
-| "Spiky, unpredictable traffic" | Lambda, or Fargate with target tracking | Pay per use; no capacity to guess |
-| "Traffic spike overwhelms the database" | SQS in front, plus ElastiCache | Convert a spike into a backlog; remove read load |
-| "Several services must react to one thing" | EventBridge → SQS per consumer | Independent retries and DLQs; publisher stays ignorant |
-| "Multi-step process with retries" | Step Functions | Declarative retries, compensation, full execution history |
-| "Global users complain about latency" | CloudFront, then latency-based Route 53 | Edge TLS and backbone help even at 0% hit ratio |
-| "Sessions break when we scale" | ElastiCache or a JWT | State must leave the instance for it to be disposable |
-| "Reads are slow, writes are fine" | Index, then cache, then read replica | Cheapest and most reversible first |
-| "Millions of writes per second" | DynamoDB (or Kinesis if it is a stream) | Horizontal by key; no single writer |
-| "We must never lose data on failover" | Multi-AZ or Aurora — synchronous replication | RPO of zero requires sync; asynchronous replicas cannot promise it |
-| "Protect against deletion and ransomware" | Versioning + cross-account replication + Object Lock | The copy must be somewhere production cannot reach |
-| "Query logs and files with SQL" | Athena over partitioned Parquet | No cluster; cost scales with bytes scanned |
-| "Private access to an AWS service" | VPC endpoint / PrivateLink | Never traverses the internet; removes NAT cost |
-| "Third party needs access to our account" | Cross-account role with `ExternalId` | No shared keys; revocable; confused-deputy safe |
-| "Deploy without downtime and roll back fast" | Canary with alarms, or blue/green | And expand/migrate/contract for the schema |
-| "Our bill jumped and nothing changed" | Cost Explorer grouped by usage type | It is almost always data transfer or an orphan |
-| "Private Q&A over internal docs with no data leakage" | Bedrock Knowledge Bases + Guardrails + PrivateLink | Managed RAG over S3; data never trains base models |
-| "Survive a full Region outage with < 1 min RPO" | Pilot Light or Warm Standby + Aurora Global DB + Route 53 ARC | Sub-second storage replication + control-plane-free failover |
+1. **"Users upload large files"** — *Reach for:* Presigned URL + multipart to S3; *And say why:* Bytes never touch your server; bucket stays private
+2. **"Process a file after upload"** — *Reach for:* S3 event → SQS → Lambda; *And say why:* The queue absorbs bursts; the DLQ catches poison files
+3. **"Spiky, unpredictable traffic"** — *Reach for:* Lambda, or Fargate with target tracking; *And say why:* Pay per use; no capacity to guess
+4. **"Traffic spike overwhelms the database"** — *Reach for:* SQS in front, plus ElastiCache; *And say why:* Convert a spike into a backlog; remove read load
+5. **"Several services must react to one thing"** — *Reach for:* EventBridge → SQS per consumer; *And say why:* Independent retries and DLQs; publisher stays ignorant
+6. **"Multi-step process with retries"** — *Reach for:* Step Functions; *And say why:* Declarative retries, compensation, full execution history
+7. **"Global users complain about latency"** — *Reach for:* CloudFront, then latency-based Route 53; *And say why:* Edge TLS and backbone help even at 0% hit ratio
+8. **"Sessions break when we scale"** — *Reach for:* ElastiCache or a JWT; *And say why:* State must leave the instance for it to be disposable
+9. **"Reads are slow, writes are fine"** — *Reach for:* Index, then cache, then read replica; *And say why:* Cheapest and most reversible first
+10. **"Millions of writes per second"** — *Reach for:* DynamoDB (or Kinesis if it is a stream); *And say why:* Horizontal by key; no single writer
+11. **"We must never lose data on failover"** — *Reach for:* Multi-AZ or Aurora — synchronous replication; *And say why:* RPO of zero requires sync; asynchronous replicas cannot promise it
+12. **"Protect against deletion and ransomware"** — *Reach for:* Versioning + cross-account replication + Object Lock; *And say why:* The copy must be somewhere production cannot reach
+13. **"Query logs and files with SQL"** — *Reach for:* Athena over partitioned Parquet; *And say why:* No cluster; cost scales with bytes scanned
+14. **"Private access to an AWS service"** — *Reach for:* VPC endpoint / PrivateLink; *And say why:* Never traverses the internet; removes NAT cost
+15. **"Third party needs access to our account"** — *Reach for:* Cross-account role with `ExternalId`; *And say why:* No shared keys; revocable; confused-deputy safe
+16. **"Deploy without downtime and roll back fast"** — *Reach for:* Canary with alarms, or blue/green; *And say why:* And expand/migrate/contract for the schema
+17. **"Our bill jumped and nothing changed"** — *Reach for:* Cost Explorer grouped by usage type; *And say why:* It is almost always data transfer or an orphan
+18. **"Private Q&A over internal docs with no data leakage"** — *Reach for:* Bedrock Knowledge Bases + Guardrails + PrivateLink; *And say why:* Managed RAG over S3; data never trains base models
+19. **"Survive a full Region outage with < 1 min RPO"** — *Reach for:* Pilot Light or Warm Standby + Aurora Global DB + Route 53 ARC; *And say why:* Sub-second storage replication + control-plane-free failover
 
 > **Interview**
 >

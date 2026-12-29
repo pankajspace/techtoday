@@ -117,6 +117,13 @@ console.log(typeof setTimeout);   // function
 node app.js
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Is something missing, like `fetch`, `fs` or the DOM?** Ask whether it comes from the engine or the runtime. The engine only runs ECMAScript.
+2. **Code moves from the browser to Node.js?** The language stays the same. Check every API that touches the outside world.
+3. **Many network requests at once?** Start them all and let one thread wait. Non-blocking I/O is what JavaScript does by default.
+4. **A long calculation on the main thread?** One thread runs your code, so nothing else runs until it ends. See [topic 32](#32-event-loop).
+
 - **Strength — Runs everywhere with zero install** Every browser ships a JIT-compiled JS engine, and Node.js/Bun/Deno run the same language on servers and CLIs.
 - **Strength — Non-blocking I/O by default** Async APIs keep one thread serving thousands of concurrent network requests or 60 fps UI frames.
 - **Weakness — Single main thread** Heavy synchronous CPU loops freeze both browser rendering and Node.js request handling unless offloaded to Workers.
@@ -221,6 +228,13 @@ console.log(typeof {}, typeof [], typeof (() => {}));
 console.log(Array.isArray([1, 2]), Array.isArray({}));
 // true false
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Is it really a plain object?** `typeof` says `"object"` for `null` and arrays too. Check `val === null` and `Array.isArray(val)` first.
+2. **A function changed your data?** Objects are passed as a copy of the reference. Mutation reaches the caller, reassignment does not. See [topic 7](#7-objects-and-references).
+3. **No value on purpose?** Set `null`. Leave `undefined` to mean that nobody set it.
+4. **Text that should be a number?** Convert it explicitly, so the reader can see it happen. Never use `new String`.
 
 - **Strength — Simple mental model** Only 7 primitive types exist; everything else is an object.
 - **Weakness — `typeof` has two sharp edges** `typeof null` returns `"object"`, and `typeof []` also returns `"object"`. Check `val === null` and `Array.isArray(val)` instead.
@@ -337,6 +351,13 @@ console.log(user.name);    // Grace
 // user = {};              // TypeError: Assignment to constant variable.
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Declaring a new name?** Start with `const`. Switch to `let` only when you have to reassign it, and avoid `var`.
+2. **Timers in a loop all print the last number?** Look for `var`. `let` gives each iteration a fresh binding. More in [topic 19](#19-scope-chain-and-closures).
+3. **`ReferenceError` although an outer variable has that name?** An inner `let` or `const` shadows it and is not initialised yet.
+4. **Must an object stay unchanged?** `const` only stops reassignment. Use `Object.freeze()` or update by making a copy.
+
 - **Strength — `const` by default reduces mental load** Readers immediately know the variable name will never be pointed at a different value.
 - **Weakness — `const` does not mean immutable** Mutating properties of a `const` object or pushing into a `const` array is completely legal. Use `Object.freeze()` or immutable updates when you need value immutability.
 
@@ -443,6 +464,13 @@ console.log(cfg.retry?.count, cfg.timeout?.ms);   // 0 undefined
 
 > **Diagram:** `or-vs-nullish-table` — `||` replaces every falsy value; `??` replaces only `null` and `undefined`. `0` → `||` gives `"fallback"`, `??` keeps `0`. `""` → `||` gives `"fallback"`, `??` keeps `""`. `null` and `undefined` → both give `"fallback"`.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Comparing two values?** Use `===`. The one common exception is `x == null`, which matches both `null` and `undefined`.
+2. **Setting a default?** If `0` or `""` is a valid value, use `??`, not `||`.
+3. **Reading a deep property that may be missing?** Use `?.` and add `??` for the fallback.
+4. **A condition behaves strangely?** Check the falsy list. `[]`, `{}` and `"0"` are all truthy. To test for `NaN`, use `Number.isNaN(x)`.
+
 - **Strength — `??` and `?.` eliminate defensive boilerplate** You can safely read deep nested properties and apply defaults without clobbering `0`, `false`, or `""`.
 - **Weakness — `||` silently breaks on `0` and `""`** Using `count || 10` when `count` is legitimately `0` overwrites it with `10`. Always reach for `??` for defaults.
 
@@ -540,6 +568,13 @@ console.log(0.1 + 0.2);                                // 0.30000000000000004
 console.log(Math.round((0.1 + 0.2) * 100) / 100);      // 0.3
 console.log(9007199254740991n + 2n);                   // 9007199254740993n
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Handling money?** Store integer cents and format only when you display it. Floats drift.
+2. **Parsing user input?** Prefer `Number(str)`, which rejects trailing garbage. With `parseInt`, pass radix `10`.
+3. **An ID or value larger than `Number.MAX_SAFE_INTEGER`?** Use `BigInt`, and convert explicitly before you mix it with `number`.
+4. **Counting characters for a user?** `.length` counts UTF-16 units, so an emoji can count as 2. Count code points or graphemes.
 
 - **Strength — Rich, non-mutating string API** Methods like `.trim()`, `.slice()`, `.includes()`, `.startsWith()`, `.replaceAll()`, and `.split()` never modify the original string.
 - **Weakness — Money in floats loses pennies** Storing `$19.99` as a float leads to rounding drift. Store money as integer cents (`1999`) and format only when displaying.
@@ -644,6 +679,13 @@ for (const [k, v] of Object.entries(obj)) {
 // a=1
 // b=2
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Making a new array?** Use `map` or `filter`. Need to stop early or `await`? Use `for...of`.
+2. **About to write `for...in` on an array?** Do not. It gives string keys, inherited ones too. Use `for...of` or `.entries()`.
+3. **A long `switch` that only maps a value to another?** Replace it with a lookup object and guard it with `Object.hasOwn`.
+4. **A `case` needs its own variable?** Wrap that case in braces, because all cases share one block scope.
 
 - **Strength — `for...of` works on every iterable** Arrays, strings, `Set`, `Map`, `NodeList`, and generators all share the same loop syntax.
 - **Weakness — Missing `break` in `switch` causes fall-through** Execution silently continues into the next `case` unless you end with `break` or `return`.
@@ -776,6 +818,13 @@ const account = { name: "Ada", role, ["can_" + role]: true };
 console.log(Object.keys(account));     // [ 'name', 'role', 'can_admin' ]
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Two variables, one object.** Before you change an object you received, decide whether the caller should see the change. If not, copy it first.
+2. **Comparing two objects?** `===` only checks that they are the same object. Compare keys and values yourself.
+3. **Keys are objects?** A plain object turns them into strings and they collide. Use a `Map` ([topic 26](#26-map-set-weak-collections)).
+4. **Changing every value of an object?** Go through `Object.entries`, use array methods, then build the object again.
+
 - **Strength — Zero-ceremony structured data** Object literals `{ key: value }` need no class definition and map naturally to JSON.
 - **Weakness — Accidental shared mutation** Passing an object into a function lets that function mutate the caller's object unless you copy it first.
 
@@ -899,6 +948,13 @@ console.log(grouped);
 // [Object: null prototype] { a: [ 'apple', 'apricot' ], b: [ 'banana' ] }
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Need a new list, a subset or one total?** Start with `map`, `filter` or `reduce` before you write a loop.
+2. **Sorting numbers?** Pass `(a, b) => a - b`. Use `toSorted` when the original must stay as it is. See also [topic 24](#24-copying-and-immutability).
+3. **Unsure whether a method changes the array?** `push`, `splice`, `sort` and `reverse` do. `map`, `filter` and `slice` return something new.
+4. **Passing a built-in to `map`?** It also receives the index. Wrap it, or `parseInt` reads the index as the radix.
+
 - **Strength — Readable data pipelines** Chaining `.filter().map()` expresses *what* you want instead of index-juggling *how* to loop.
 - **Weakness — Chaining allocates intermediate arrays** On huge arrays (millions of items) in a hot loop, a single `for...of` or `.reduce()` avoids extra allocations.
 
@@ -1009,6 +1065,13 @@ const sumAll = (...xs) => xs.reduce((a, b) => a + b, 0);
 console.log(sumAll(1, 2, 3, 4));      // 10
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Passing a callback?** Use an arrow function, so `this` stays the one of the surrounding method.
+2. **Writing a method, a constructor or a generator?** Do not use an arrow. See [topic 20](#20-this-binding).
+3. **Returning an object from an arrow?** Wrap it in parentheses, or the braces are read as the function body.
+4. **Need to call it above its line?** Only a function declaration allows that. A `const` arrow is not ready yet.
+
 - **Strength — Arrow functions eliminate `this` bugs in callbacks** Passing an arrow callback into `.map()` or `setTimeout()` preserves the enclosing method's `this` automatically.
 - **Weakness — Arrow functions cannot be constructors** Calling `new ArrowFn()` throws a `TypeError`, and arrows have no `arguments` object (use `...args` instead).
 
@@ -1078,7 +1141,7 @@ console.log(box(3), box(3, 5), box(3, null));   // 3x3 3x5 3xnull
 
 #### 1. Check Whether You Need this **Methods, constructors, generators**
 
-1. As an object method that needs `this` (§20).
+1. As an object method that needs `this` ([topic 20](#20-this-binding)).
 2. As a constructor, because `new` does not work with it.
 3. As a generator, because there is no arrow form of `function*`.
 4. As a DOM listener in which you want `this` to be the element. Better still, use `event.currentTarget` and avoid the question.
@@ -1121,6 +1184,13 @@ console.log(merged);                 // { a: 1, b: 99, c: 3 }
 ```
 
 > **Diagram:** `rest-gathers-spread-expands` — Same three dots, opposite jobs: rest gathers, spread expands. Rest: `[10, 20, 30, 40]` → `first = 10`, `rest = [20, 30, 40]`. Spread: `a: 1`, `b: 2`, then `b: 99`, `c: 3` → `{ a: 1, b: 99, c: 3 }` (the later `b` wins).
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Many parameters or unclear booleans?** Take one options object and destructure it with defaults.
+2. **Need the object without one field?** Destructure that field out and collect the rest. The original stays unchanged.
+3. **Copying with `...`?** It copies one level only. Copy each level on the path you change, or see [topic 24](#24-copying-and-immutability).
+4. **The value may be `null`?** A default applies only to `undefined`. Add `?? {}` before you destructure.
 
 - **Strength — Self-documenting function options** `function connect({ host = "localhost", port = 5432 } = {})` replaces cryptic positional booleans.
 - **Weakness — Spread is always shallow** Nested objects inside `{ ...original }` still share the same inner references. For deep copies, use `structuredClone(original)`.
@@ -1215,6 +1285,13 @@ const wrapped = new Error("Failed to load profile", { cause: root });
 console.log(wrapped.message, "<-", wrapped.cause.message);
 // Failed to load profile <- ECONNREFUSED
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Adding context to a failure?** Throw a new `Error` with `{ cause: err }`, so the original error stays attached.
+2. **`try` / `catch` does not catch it?** Check whether the code runs later, as in `setTimeout`. Put the `try` inside that callback. Async code: [topic 35](#35-async-await-internals).
+3. **Cleanup that must always happen?** Put it in `finally`, and never `return` from there, or the error is lost.
+4. **Tempted to write an empty `catch`?** Do it only for one failure you expect and mean to ignore.
 
 - **Strength — `Error.cause` makes production debugging vastly easier** You can surface a clean domain error to callers while keeping the underlying network or DB error attached.
 - **Weakness — `try/catch` only catches synchronous errors (and `await`ed promises)** It will *not* catch an error thrown inside an un-awaited `setTimeout` callback.
@@ -1341,6 +1418,13 @@ async function loadDashboard() {
 loadDashboard();
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Waiting for a request, timer or file?** Use `async` / `await` with `try` / `catch` around it.
+2. **Two tasks that do not depend on each other?** Start both first, then await them with `Promise.all`. See [topic 36](#36-concurrency-and-cancellation).
+3. **You got a `Promise` instead of a value?** Look for a missing `await`. Without it, a rejection also skips your `catch`.
+4. **Retrying a failed call?** Loop, keep the last error, and retry only errors that are temporary.
+
 - **Strength — Reads top-to-bottom like synchronous code** `async`/`await` eliminates nested `.then()` pyramids and works seamlessly with `try`/`catch`.
 - **Weakness — Accidental waterfalls** Writing two sequential `await` lines for independent requests doubles your latency. Start them together with `Promise.all()`.
 
@@ -1466,6 +1550,13 @@ console.log(double(5), area(2).toFixed(2), PI);
 // 10 12.57 3.14159
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **One file is doing too much?** Move a part into its own module and export only what others need.
+2. **Named or default export?** Prefer named exports. The spelling stays the same everywhere and renaming is easier.
+3. **"Cannot use import statement outside a module"?** Declare the file a module, for example with `"type": "module"` or `.mjs` in Node.js.
+4. **An import is not found in the browser or in Node.js ESM?** Write the full relative path, including `.js`.
+
 - **Strength — Static structure enables tree-shaking** Because `import`/`export` are static at the top level, bundlers can safely strip unused exports from production bundles.
 - **Weakness — File extensions matter in native ESM** Both browsers and Node.js ESM require the full relative path including `.js` (`import "./math.js"`), unlike bundlers that allow omitting it.
 
@@ -1548,6 +1639,13 @@ list.addEventListener("click", (event) => {
 // Clicking <li>Buy milk</li> logs:
 // Toggled: Buy milk
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Showing text from a user?** Use `textContent`. `innerHTML` with untrusted text is a security hole.
+2. **Many rows, or rows added later?** Put one listener on the parent and find the row with `event.target.closest`. Speed tips: [topic 40](#40-dom-and-fetch-in-depth).
+3. **`querySelector` returns `null`?** Check that the script runs after the page is parsed, for example with `defer`.
+4. **Form reloads the page?** Call `preventDefault()`. `stopPropagation()` only stops the bubbling.
 
 - **Strength — `textContent` is fast and XSS-safe** It treats input as plain text, never parsing `<script>` or HTML tags.
 - **Weakness — `innerHTML` with untrusted text is a security hole** Never interpolate user-supplied strings into `innerHTML`; build elements with `document.createElement()` and `.textContent`.
@@ -1658,6 +1756,13 @@ async function createTask(title) {
 // Resolves to the parsed JSON object, or throws on network error OR 4xx/5xx status
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Every `fetch` call:** check `res.ok` before you read the body. A 404 or 500 does not reject.
+2. **Calling an API from several places?** Write one helper that handles bad statuses, timeouts and invalid JSON.
+3. **User input in a URL?** Build it with `URL` and `URLSearchParams`, never by joining strings. Timeouts: [topic 36](#36-concurrency-and-cancellation).
+4. **Sending a `Map`, a date or `undefined` as JSON?** Check what `JSON.stringify` does with it first. A `Map` becomes `{}`.
+
 - **Strength — One standard API across browser and server** The same `fetch`, `Request`, `Response`, and `Headers` classes work in Chrome, Safari, Firefox, Node.js, Deno, and Bun.
 - **Weakness — `fetch()` only rejects on network failures** An HTTP `404 Not Found` or `500 Internal Server Error` still resolves the Promise with `res.ok === false`. Always check `if (!res.ok) throw ...`.
 
@@ -1747,12 +1852,12 @@ console.log(JSON.stringify(Object.fromEntries(data.map)));      // {"a":1}
 
 Before moving into **Advanced**, here is the entire Basic toolkit compressed into one quick reference:
 
-1. **Runtime vs Engine (§1):** V8/SpiderMonkey/JSC execute ECMAScript; browsers and Node.js provide `fetch`, timers, DOM, and `fs`.
-2. **Types & Variables (§2–3):** 7 immutable primitives + mutable objects by reference. Default to `const`, use `let` when reassigning, avoid `var`. Check `val === null` and `Array.isArray(val)`.
-3. **Equality & Operators (§4):** Always use `===` (except `x == null` to test `null | undefined`). Use `??` for defaults and `?.` for safe property chains.
-4. **Strings, Numbers & Flow (§5–6):** Template literals for interpolation; store money in integer cents; iterate values with `for...of` and plain objects with `Object.entries()`.
-5. **Objects, Arrays & Functions (§7–10):** Objects copy references; transform arrays with `.map()`, `.filter()`, `.reduce()`, and non-mutating `.toSorted()`. Use arrow functions for callbacks, destructuring for options, and `...` for rest/spread.
-6. **Errors, Async, Modules & Web (§11–15):** Throw `new Error(msg, { cause })`; use `async`/`await` + `Promise.all()` for concurrent work; organize files with ES modules; update the DOM safely with `.textContent` + delegated listeners; always check `res.ok` on `fetch()`.
+1. **Runtime vs Engine ([topic 1](#1-what-javascript-is)):** V8/SpiderMonkey/JSC execute ECMAScript; browsers and Node.js provide `fetch`, timers, DOM, and `fs`.
+2. **Types & Variables (topics [2](#2-values-and-types)–[3](#3-variables-and-scope)):** 7 immutable primitives + mutable objects by reference. Default to `const`, use `let` when reassigning, avoid `var`. Check `val === null` and `Array.isArray(val)`.
+3. **Equality & Operators ([topic 4](#4-operators-and-equality)):** Always use `===` (except `x == null` to test `null | undefined`). Use `??` for defaults and `?.` for safe property chains.
+4. **Strings, Numbers & Flow (topics [5](#5-strings-and-numbers)–[6](#6-control-flow-and-loops)):** Template literals for interpolation; store money in integer cents; iterate values with `for...of` and plain objects with `Object.entries()`.
+5. **Objects, Arrays & Functions (topics [7](#7-objects-and-references)–[10](#10-destructuring-rest-spread)):** Objects copy references; transform arrays with `.map()`, `.filter()`, `.reduce()`, and non-mutating `.toSorted()`. Use arrow functions for callbacks, destructuring for options, and `...` for rest/spread.
+6. **Errors, Async, Modules & Web (topics [11](#11-errors-and-exceptions)–[15](#15-fetch-and-json)):** Throw `new Error(msg, { cause })`; use `async`/`await` + `Promise.all()` for concurrent work; organize files with ES modules; update the DOM safely with `.textContent` + delegated listeners; always check `res.ok` on `fetch()`.
 
 **You can now…**
 
@@ -1764,9 +1869,9 @@ Ready to look under the hood? **Advanced (Topics 17–46)** takes apart the engi
 
 #### Three small projects to try before Advanced
 
-1. **To-do list in the browser:** add, tick and delete items with one delegated listener, and save them in `localStorage`. Uses §8, §10 and §14.
-2. **Weather lookup:** a form that calls a public JSON API and shows loading, error and empty states. Uses §11, §12 and §15.
-3. **Word counter in Node.js:** read a text file and print the ten most common words. Uses §5, §7 and §13.
+1. **To-do list in the browser:** add, tick and delete items with one delegated listener, and save them in `localStorage`. Uses [topic 8](#8-arrays-and-methods), [topic 10](#10-destructuring-rest-spread) and [topic 14](#14-dom-and-events-basics).
+2. **Weather lookup:** a form that calls a public JSON API and shows loading, error and empty states. Uses [topic 11](#11-errors-and-exceptions), [topic 12](#12-promises-and-async-basics) and [topic 15](#15-fetch-and-json).
+3. **Word counter in Node.js:** read a text file and print the ten most common words. Uses [topic 5](#5-strings-and-numbers), [topic 7](#7-objects-and-references) and [topic 13](#13-modules-basics).
 
 > **Key idea**
 >
@@ -1795,7 +1900,7 @@ How the JavaScript engine actually parses your syntax, builds execution contexts
 - **ASI** Automatic Semicolon Insertion at parse time <!-- ok -->
 - **Strict mode** Automatic in ES modules & classes <!-- great -->
 
-In §1 you saw that ES modules enable strict mode automatically. Under the hood, the parser distinguishes **expressions** (anything that evaluates to a value and can sit on the right side of `=`) from **statements** (control structures that do not produce a value). When you omit semicolons, the parser applies **Automatic Semicolon Insertion (ASI)** — a deterministic set of grammar rules, *not* "insert a semicolon at every newline".
+In [topic 1](#1-what-javascript-is) you saw that ES modules enable strict mode automatically. Under the hood, the parser distinguishes **expressions** (anything that evaluates to a value and can sit on the right side of `=`) from **statements** (control structures that do not produce a value). When you omit semicolons, the parser applies **Automatic Semicolon Insertion (ASI)** — a deterministic set of grammar rules, *not* "insert a semicolon at every newline".
 
 > **Analogy** 🎬
 >
@@ -1826,6 +1931,13 @@ const a = 1;
 const b = 2;
 console.log(a + b);       // 3
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A `TypeError` on a line that looks fine?** See whether the next line starts with `[` or `(` and the line above has no semicolon.
+2. **A function returns `undefined`?** Look for a line break right after `return`.
+3. **A line that starts with `{`?** It is read as a block. Wrap the object in parentheses to make it an expression.
+4. **Tired of thinking about semicolons?** Pick one style and let Prettier and ESLint enforce it.
 
 - **Best practice — Let Prettier/ESLint enforce one consistent semicolon style** Either always write semicolons (eliminating leading `[` / `(` traps) or let a formatter insert defensive leading `;` where required.
 - **Anti-pattern — Putting `{` on a new line after `return`** JavaScript is not C#; Allman-style braces after `return` silently return `undefined`.
@@ -1898,6 +2010,13 @@ console.log(first());   // 42
 // boom();              // RangeError: Maximum call stack size exceeded
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **`RangeError: Maximum call stack size exceeded`?** Check the base case of the recursion first.
+2. **A very deep tree or graph?** Replace recursion with your own stack array. Do not count on tail-call optimisation in V8.
+3. **Clicks and timers are not reacting?** Look for long synchronous work. Nothing else runs until the stack is empty. See [topic 32](#32-event-loop).
+4. **Reading a stack trace:** the top frame is where it failed. The frames below show who called it.
+
 - **Best practice — Guard every recursive function with a clear base case** For deep trees or graphs (depth > 10,000), convert recursion to an explicit heap-allocated stack (`const stack = [root]`) because V8 does not implement Proper Tail Calls.
 - **Anti-pattern — Blocking the call stack with synchronous work** Because there is only one stack, a 500 ms synchronous loop prevents *all* click handlers, animations, and promise callbacks from running until the stack empties.
 
@@ -1959,7 +2078,7 @@ console.log(depthOf(tree));   // 200001
 - **Lookup** Innermost scope → outer scopes → global → `ReferenceError` <!-- good -->
 - **Memory note** Closures keep captured bindings alive on the heap <!-- ok -->
 
-In §3 you learned that `let` and `const` are block-scoped. The deeper mechanism is **lexical scoping**: every function remembers the exact **Lexical Environment** where it was *defined* (not where it is called). When a function is returned or passed outside its creating scope, it carries a hidden link (`[[Environment]]`) to that outer environment. That bundle — function plus its preserved outer bindings — is a **closure**.
+In [topic 3](#3-variables-and-scope) you learned that `let` and `const` are block-scoped. The deeper mechanism is **lexical scoping**: every function remembers the exact **Lexical Environment** where it was *defined* (not where it is called). When a function is returned or passed outside its creating scope, it carries a hidden link (`[[Environment]]`) to that outer environment. That bundle — function plus its preserved outer bindings — is a **closure**.
 
 > **Analogy** 🎬
 >
@@ -1989,6 +2108,13 @@ function makeCounter(start = 0) {
 const c = makeCounter(10);
 console.log(c.inc(), c.inc(), c.get());   // 11 12 12
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **State that only a few functions may touch?** Keep it in an outer function and return the functions that use it.
+2. **Need `once`, a cache or a preset argument?** Let a closure hold the state between calls.
+3. **Writing a cache like `memoize`?** Decide how it stays small. A plain private `Map` grows without limit. See [topic 39](#39-memory-and-gc).
+4. **A closure reads an unexpected value?** It sees the live variable, not a copy taken when it was created.
 
 - **Best practice — Use closures for private state, memoization, and partial application** Factories, debouncers, and React hooks all rely on closures.
 - **Anti-pattern — Accidentally retaining huge objects in a long-lived closure** If a tiny event handler closes over a 50 MB buffer in the same scope, the garbage collector cannot free that buffer until the handler itself is removed.
@@ -2103,6 +2229,13 @@ function Person(name) { this.name = name; }
 console.log(new Person("Lin").name);               // Lin
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **`this` is `undefined`?** Look at the call, not at where the function is written. Was the method detached from its object?
+2. **Passing a method as a callback?** Use `bind`, or wrap the call in an arrow function.
+3. **Writing a method on an object?** Use method shorthand. Keep arrows for the callbacks inside it.
+4. **To work out `this`,** check in order: `new`, then `call` / `apply` / `bind`, then the object left of the dot, then the default.
+
 - **Best practice — Use arrow functions for callbacks inside methods, regular methods on objects/classes** That way object methods get dynamic `this`, and inner `.map()` / `setTimeout()` callbacks inherit it cleanly.
 - **Anti-pattern — Passing an unbound method directly as a callback (`setTimeout(user.greet, 100)`)** Detaching `user.greet` loses its implicit `user` receiver; pass `() => user.greet()` or `user.greet.bind(user)`.
 
@@ -2163,7 +2296,7 @@ What every JavaScript object really is under the hood: property descriptors, pro
 - **Immutability tiers** `preventExtensions` < `seal` < `freeze` <!-- good -->
 - **Inspect** `Object.getOwnPropertyDescriptor(obj, key)` <!-- great -->
 
-In §7 you used objects as simple key-value maps. Internally, every property is not just a value — it is a **Property Descriptor** carrying metadata flags: `writable` (can its value change?), `enumerable` (does it show up in `Object.keys()` and `for...in`?), and `configurable` (can it be deleted or have its flags changed?). Alternatively, a property can be an **accessor** (`get` / `set`) that runs logic whenever it is read or written.
+In [topic 7](#7-objects-and-references) you used objects as simple key-value maps. Internally, every property is not just a value — it is a **Property Descriptor** carrying metadata flags: `writable` (can its value change?), `enumerable` (does it show up in `Object.keys()` and `for...in`?), and `configurable` (can it be deleted or have its flags changed?). Alternatively, a property can be an **accessor** (`get` / `set`) that runs logic whenever it is read or written.
 
 > **Analogy** 🎬
 >
@@ -2203,6 +2336,13 @@ const box = {
 box.value = 25;
 console.log(box.value);                      // 25
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A property does not show up in `Object.keys`?** Read its flags with `Object.getOwnPropertyDescriptor` and check `enumerable`.
+2. **Shared config that nobody may change?** `Object.freeze` it. It is shallow, so nested objects need their own freeze.
+3. **Which level do you need?** `preventExtensions` stops new keys, `seal` also stops deletion, `freeze` also stops writes.
+4. **Logic on read or write of one property?** Use `get` and `set`. For every property, see [topic 25](#25-proxy-and-reflect).
 
 - **Best practice — Use `Object.freeze()` on shared config constants** In strict mode, accidental mutation immediately throws a `TypeError`.
 - **Anti-pattern — Assuming `Object.freeze()` is deep** Nested objects inside a frozen object are still mutable unless frozen recursively.
@@ -2274,6 +2414,13 @@ console.log(Object.hasOwn(dev, "name"), Object.hasOwn(dev, "greet"));
 // true false
 console.log(Object.getPrototypeOf(dev) === proto);         // true
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Where does this method come from?** Check the object first, then walk up with `Object.getPrototypeOf` until `null`.
+2. **Own property or inherited?** Ask `Object.hasOwn(obj, key)`. It also works on objects with a null prototype.
+3. **Keys come from untrusted input?** Use a `Map` or `Object.create(null)`, so there are no inherited keys.
+4. **Tempted to add a method to `Array.prototype`?** Write a plain function instead. Patching built-ins breaks other code.
 
 - **Best practice — Use `Object.create(null)` for untrusted dictionary maps** A null-prototype object has no inherited `toString` or `__proto__` keys, preventing prototype-pollution bugs (or better yet, use `Map`).
 - **Anti-pattern — Monkey-patching `Array.prototype` or `Object.prototype`** Mutating built-in prototypes breaks libraries, causes name collisions with future ECMAScript methods, and slows down property lookups globally.
@@ -2367,6 +2514,13 @@ acc.deposit(50);
 console.log(acc.owner, acc.balance, Object.keys(acc));
 // Ada 150 [ 'owner' ]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Data that outside code must never touch?** Use a `#` field. A leading underscore is only a convention.
+2. **Subclass needs a parent's private field?** Offer a getter or setter. Subclasses cannot reach `#` fields.
+3. **Method passed as a callback fails on a private field?** It lost `this`. Keep it with an arrow, as in [topic 20](#20-this-binding).
+4. **Reaching for a third level of `extends`?** Compose helper objects or functions instead.
 
 - **Best practice — Prefer composition over deep `extends` chains** Keep class hierarchies 1–2 levels deep; compose shared capabilities with helper objects or functions.
 - **Anti-pattern — Using `this` in a subclass `constructor` before calling `super()`** In derived classes, `super()` allocates `this`; touching `this` before `super()` throws a `ReferenceError`.
@@ -2481,7 +2635,7 @@ console.log(new TimedNote().age(5), new TimedNote().text, new TimedPhoto().size)
 - **SameValue** `Object.is(a, b)` (handles `NaN` & `-0`) <!-- great -->
 - **Clone limits** `structuredClone` cannot clone functions or DOM nodes <!-- ok -->
 
-In §10 you saw that object/array spread (`{ ...a }`, `[...arr]`) only copies the top level — nested objects and arrays still point to the same shared references. The built-in **`structuredClone()`** solves deep copying natively: it handles nested objects, arrays, `Date`, `Map`, `Set`, `RegExp`, `ArrayBuffer`, and even circular references — without the data loss of the old `JSON.parse(JSON.stringify(x))` hack (which silently turns `Date` into strings, drops `undefined`, and crashes on `BigInt` or cycles).
+In [topic 10](#10-destructuring-rest-spread) you saw that object/array spread (`{ ...a }`, `[...arr]`) only copies the top level — nested objects and arrays still point to the same shared references. The built-in **`structuredClone()`** solves deep copying natively: it handles nested objects, arrays, `Date`, `Map`, `Set`, `RegExp`, `ArrayBuffer`, and even circular references — without the data loss of the old `JSON.parse(JSON.stringify(x))` hack (which silently turns `Date` into strings, drops `undefined`, and crashes on `BigInt` or cycles).
 
 > **Diagram:** `shallow-vs-structured-clone` — push(30) Leaks Through a Shallow Copy, Not a Deep One. Shallow: `orig.scores` and `shallow.scores` point to one array, so `push(30)` changes both. Deep: `structuredClone` makes two arrays, so `orig` stays `[10, 20]`.
 
@@ -2509,6 +2663,13 @@ console.log(orig.scores, deep.scores);   // [ 10, 20, 30 ] [ 10, 20, 30, 99 ]
 // Object.is() fixes the two edge cases of ===: NaN and signed zero
 console.log(Object.is(NaN, NaN), Object.is(+0, -0));   // true false
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Only top-level changes?** A spread copy is enough. Nested changes need a copy of each level or a deep copy.
+2. **Need a full copy of data?** Use `structuredClone`. It handles `Date`, `Map`, `Set` and cycles.
+3. **Copying functions or class instances?** `structuredClone` throws on functions and drops the prototype. Write a clone method.
+4. **Comparing by content?** Walk the keys recursively and compare the end values with `Object.is`.
 
 - **Best practice — Use `structuredClone()` for deep cloning data** It is built into browsers and Node 17+, handles circular references, and preserves `Map`/`Set`/`Date`.
 - **Anti-pattern — Using `JSON.parse(JSON.stringify(obj))` to deep clone** It destroys `Date`, `Map`, `Set`, `RegExp`, `Infinity`, `NaN`, and `undefined` properties, and throws on circular references.
@@ -2572,7 +2733,7 @@ console.log(deepEqual([1, 2], { 0: 1, 1: 2 }));                          // fals
 - **Real-world use** Vue 3 reactivity, validation, mocking, negative indexing <!-- great -->
 - **Overhead** Slower than direct property access in hot loops <!-- ok -->
 
-A **`Proxy`** wraps a target object and intercepts fundamental language operations — property reads (`get`), writes (`set`), `in` checks (`has`), `delete`, and even function calls (`apply`) — via handler **traps**. Unlike getters/setters (§21), which must be defined one property name at a time, a `Proxy` intercepts *every* property, including keys that do not exist yet. Always forward default behaviour through **`Reflect`** (`Reflect.get`, `Reflect.set`), which mirrors every Proxy trap 1-to-1 and preserves the proper `receiver` (`this`) for inherited getters.
+A **`Proxy`** wraps a target object and intercepts fundamental language operations — property reads (`get`), writes (`set`), `in` checks (`has`), `delete`, and even function calls (`apply`) — via handler **traps**. Unlike getters/setters ([topic 21](#21-property-descriptors)), which must be defined one property name at a time, a `Proxy` intercepts *every* property, including keys that do not exist yet. Always forward default behaviour through **`Reflect`** (`Reflect.get`, `Reflect.set`), which mirrors every Proxy trap 1-to-1 and preserves the proper `receiver` (`this`) for inherited getters.
 
 > **Diagram:** `proxy-set-trap` — Every Write Passes the set Trap Before It Reaches the Target. `validated.age = 31` → `set` trap check passes → `Reflect.set` writes the target. `validated.age = -5` → check fails → `RangeError`, target stays `31`.
 
@@ -2606,6 +2767,13 @@ try {
   // RangeError: age must be a non-negative number
 }
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Need to react to any property, even ones that do not exist yet?** Use a `Proxy`. For one known name, a getter or setter is simpler.
+2. **Writing a trap?** Forward the default work through `Reflect`, and return `Reflect.set(...)` from a `set` trap.
+3. **The target has `#` fields?** Calls through a proxy can throw a `TypeError`. See [topic 23](#23-classes-and-private-fields).
+4. **Code in a hot loop?** A proxy is slower than direct property access, so measure before you keep it there.
 
 - **Best practice — Always return `Reflect.set(obj, prop, val, receiver)` from a `set` trap** In strict mode, returning a falsy value (or forgetting `return`) throws a `TypeError` even if the write succeeded!
 - **Anti-pattern — Wrapping objects with `#private` fields blindly in a `Proxy`** Private field lookups check the exact receiver object identity (`this`), so calling a method through a Proxy throws `TypeError: Cannot read private member` unless the method is bound to the target.
@@ -2717,6 +2885,13 @@ const b = new Set([2, 3, 4]);
 console.log([...a.union(b)], [...a.intersection(b)], [...a.difference(b)]);
 // [ 1, 2, 3, 4 ] [ 2, 3 ] [ 1 ]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Keys added and removed all the time, or keys that are objects?** Use a `Map`.
+2. **Asking "have I seen this?" again and again?** Use a `Set` and `has`, not `includes` on an array.
+3. **Extra data about an object you do not own, such as a DOM node?** Use a `WeakMap`, so the entry can be freed with the object.
+4. **Need to list the entries or count them?** A `WeakMap` cannot do that. Use a `Map` and delete entries yourself.
 
 - **Best practice — Use `Map` for dynamic dictionaries and `Set` for membership checks** `set.has(x)` is `O(1)` vs `array.includes(x)` at `O(n)`.
 - **Anti-pattern — Trying to iterate a `WeakMap` or check its `.size`** Because garbage collection timing is non-deterministic, `WeakMap` and `WeakSet` intentionally have no `.size`, `.keys()`, or iteration methods.
@@ -2839,8 +3014,15 @@ const range = {
 console.log([...range]);                  // [ 1, 2, 3 ]
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Adding a hidden tag to someone else's object?** A symbol key will not clash with their keys.
+2. **Should your class work with `for...of` and spread?** Add `[Symbol.iterator]`, as in [topic 28](#28-iterators-and-generators).
+3. **Must the data reach JSON?** Do not use a symbol key. `JSON.stringify` skips it.
+4. **Need real privacy?** Symbols are still visible through `Reflect.ownKeys`. Use `#` fields.
+
 - **Best practice — Use well-known symbols to integrate custom classes with JS syntax** `[Symbol.iterator]` enables `for...of`; `[Symbol.toStringTag]` customizes `Object.prototype.toString.call(obj)`.
-- **Anti-pattern — Treating Symbols as security/privacy** `Object.getOwnPropertySymbols(obj)` and `Reflect.ownKeys(obj)` reveal all symbol keys. Use `#private` class fields (§23) for true privacy.
+- **Anti-pattern — Treating Symbols as security/privacy** `Object.getOwnPropertySymbols(obj)` and `Reflect.ownKeys(obj)` reveal all symbol keys. Use `#private` class fields ([topic 23](#23-classes-and-private-fields)) for true privacy.
 
 > **Interview**
 >
@@ -2929,6 +3111,13 @@ const gen = ids(100);
 console.log(gen.next().value, gen.next().value, gen.next().value);
 // 100 101 102
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Data too large or endless to put in an array?** Yield the items one at a time from a `function*`.
+2. **Walking a tree?** Write a generator and hand each subtree on with `yield*`.
+3. **The generator holds a resource?** Clean up in `finally`. It also runs when a `for...of` loop stops early.
+4. **The second loop gives nothing?** The generator is used up. Call the generator function again.
 
 - **Best practice — Use generators for lazy pipelines, tree traversals, and paginated streams** You can represent infinite sequences or traverse a 10-million-node graph without materializing an array in memory.
 - **Anti-pattern — Re-iterating an already exhausted generator** Once a generator returns `{ done: true }`, it is permanently finished; calling `for...of` on it a second time yields zero items. Call the generator function again to get a fresh iterator.
@@ -3045,7 +3234,7 @@ for (const row of rows()) {
 - **Raw memory** `ArrayBuffer` (fixed byte block) <!-- great -->
 - **Typed views** `Uint8Array`, `Int32Array`, `Float64Array`, `DataView` <!-- great -->
 
-In §5 you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check that the difference is tiny **for the size of the numbers**. `Math.abs(a - b) < Number.EPSILON` works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. **TypedArrays** give you C-like contiguous memory: allocate raw bytes with `new ArrayBuffer(n)` and read/write them through fixed-width views like `Uint8Array` (unsigned 8-bit bytes, wrapping mod 256) or `Float32Array`, or use `DataView` when you need explicit endianness control.
+In [topic 5](#5-strings-and-numbers) you saw `0.1 + 0.2 !== 0.3`. When comparing computed floats, check that the difference is tiny **for the size of the numbers**. `Math.abs(a - b) < Number.EPSILON` works only for values around 1, because larger numbers have larger gaps between them. For money, use integers. When working with raw binary data — network packets, WebGL textures, audio buffers, images, cryptography, or file streams — regular JS arrays are a poor fit, because an array can hold any mix of values and gives you no control over how each number is laid out in memory. **TypedArrays** give you C-like contiguous memory: allocate raw bytes with `new ArrayBuffer(n)` and read/write them through fixed-width views like `Uint8Array` (unsigned 8-bit bytes, wrapping mod 256) or `Float32Array`, or use `DataView` when you need explicit endianness control.
 
 > **Diagram:** `arraybuffer-typed-views` — One 4-Byte Buffer, Read Through Different Views. Same 4 bytes: `Uint8Array` → `[255, 0, 0, 0]`, `Uint16Array` → `[255, 0]`, `Int32Array` → `[255]` (little-endian).
 
@@ -3071,6 +3260,13 @@ bytes[0] = 255;
 bytes[1] = 256;    // wraps modulo 256 -> 0
 console.log(bytes[0], bytes[1], bytes.byteLength);           // 255 0 4
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Money or exact totals?** Work in whole units. Small float errors add up.
+2. **Comparing computed floats?** Allow a tiny difference that fits the size of the numbers. `Number.EPSILON` alone suits values near 1.
+3. **Raw bytes from a file or network?** Use an `ArrayBuffer` with `Uint8Array`, and `DataView` when byte order matters.
+4. **Writing into a byte array?** Decide what overflow should do: `Uint8Array` wraps, `Uint8ClampedArray` clamps.
 
 - **Best practice — Use `Uint8Array` + `TextEncoder`/`TextDecoder` for binary & UTF-8 work** It works identically in browsers and Node.js (where Node's `Buffer` is itself a subclass of `Uint8Array`).
 - **Anti-pattern — Storing raw binary data as base64 strings in memory** Base64 inflates size by ~33% and forces extra encoding/decoding passes; keep binary in `Uint8Array` / `ArrayBuffer` until serialization.
@@ -3148,6 +3344,13 @@ console.log(m.groups);
 console.log([..."a1 b22 c333".matchAll(/\d+/g)].map((x) => x[0]));
 // [ '1', '22', '333' ]
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Pulling parts out of a line?** Use named groups, and `matchAll` when there can be several matches.
+2. **`test` answers `true`, then `false`?** Remove the `g` flag. It makes the regex remember a position.
+3. **Matching too much?** Change `.*` to the lazy `.*?`.
+4. **Input from strangers?** Avoid nested quantifiers like `(a+)+`, and escape user text before you build a pattern from it.
 
 - **Best practice — Always use `matchAll()` or non-`g` regexes with `.test()`** A regex literal with `/g` is stateful: calling `/a/g.test("a")` twice returns `true`, then `false`!
 - **Anti-pattern — Nested quantifiers like `(a+)+$` on untrusted input** Evil inputs cause exponential backtracking (**ReDoS**), freezing the single JS thread for minutes.
@@ -3236,6 +3439,13 @@ const json = JSON.stringify({ a: 1, secret: "x" }, (k, v) =>
 );
 console.log(json);                                    // {"a":1}
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Saving or sending a moment in time?** Use UTC in ISO 8601 or epoch milliseconds. Format only for display.
+2. **Showing dates, numbers or money?** Use `Intl` instead of building the text by hand.
+3. **A birthday or other calendar date?** Do not treat it as midnight UTC, or some users see the day before.
+4. **Adding months with `Date`?** Test the end of the month, and remember that months start at `0`.
 
 - **Best practice — Use `Intl.NumberFormat` and `Intl.DateTimeFormat` instead of hand-rolled formatting** They handle locale separators, timezones (`timeZone: "Asia/Kolkata"`), and daylight saving rules accurately.
 - **Anti-pattern — Parsing non-ISO date strings with `new Date("12/08/2026")`** The specification leaves this format to each engine, and in practice it is read as month/day, which surprises readers who write day/month. Also, date-only ISO strings (`"2026-12-08"`) parse as UTC midnight while date-time without `Z` parses as local time!
@@ -3328,7 +3538,7 @@ How one thread juggles thousands of concurrent operations without blocking — f
 - **Macrotasks** `setTimeout`, `setInterval`, I/O callbacks, UI events <!-- good -->
 - **Starvation risk** Infinite microtask loop freezes rendering & timers <!-- bad -->
 
-In §18 you saw that JavaScript has one Call Stack. The **Event Loop** is the coordinator that decides what runs next whenever that stack becomes empty. Its single most important rule: **after every synchronous script or macrotask finishes, the engine drains the *entire* Microtask Queue (including any new microtasks queued while draining) before taking the next Macrotask or letting the browser paint a frame.**
+In [topic 18](#18-execution-contexts-and-call-stack) you saw that JavaScript has one Call Stack. The **Event Loop** is the coordinator that decides what runs next whenever that stack becomes empty. Its single most important rule: **after every synchronous script or macrotask finishes, the engine drains the *entire* Microtask Queue (including any new microtasks queued while draining) before taking the next Macrotask or letting the browser paint a frame.**
 
 > **Diagram:** `event-loop-turn-order` — Sync Code, Then All Microtasks, Then One Task. Call stack (`1-sync`, `2-sync`) → all microtasks (`3-microtask`) → render if needed → one task (`4-macrotask`) → drain microtasks again.
 
@@ -3350,6 +3560,13 @@ order.push("2-sync");
 setTimeout(() => console.log(order.join(", ")), 20);
 // 1-sync, 2-sync, 3-microtask, 4-macrotask
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Predicting the output order?** Run the synchronous lines first, then all microtasks, then one timer or other task.
+2. **Page frozen during a big loop?** Cut it into slices with a task between them. Microtasks do not let the browser paint. Or use a worker: [topic 37](#37-web-workers).
+3. **Is `setTimeout(fn, 0)` late?** The delay is only a minimum. It waits for the stack and all microtasks.
+4. **Animating something?** Use `requestAnimationFrame`, which runs right before the paint.
 
 - **Best practice — Schedule visual animations with `requestAnimationFrame()`** It runs right before the browser paints (~60–120 Hz), never wasting CPU while a tab is hidden.
 - **Anti-pattern — Recursively queueing microtasks (`function spin() { Promise.resolve().then(spin); }`)** Because the microtask queue must empty completely before rendering or timers run, a recursive microtask loop locks up the tab completely.
@@ -3448,6 +3665,13 @@ const readAsync = (id) =>
 readAsync(7).then((res) => console.log(res));   // record-7
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **An old API takes `(err, data)`?** Wrap it once at the boundary with `util.promisify` or `new Promise`, then use `await`.
+2. **Writing a function that takes a callback?** Call it always later or always at once, never a mix of both.
+3. **Handing your next step to a library?** Check what happens if it calls you twice or never. A promise settles only once ([topic 34](#34-promises-in-depth)).
+4. **In an error-first callback,** handle `err` first and return, so the success code does not run.
+
 - **Best practice — Promisify legacy callback APIs at the boundary** In Node.js, use `node:fs/promises` or `util.promisify(fn)` so the rest of your codebase stays pure `async`/`await`.
 - **Anti-pattern — Mixing synchronous and asynchronous returns in a callback API** If a cache hit invokes `cb(null, cached)` synchronously while a cache miss invokes it asynchronously, callers cannot reason about execution order. Use `queueMicrotask()` (or return a Promise) so it is *always* async.
 
@@ -3491,7 +3715,7 @@ await divideAsync(1, 0).catch((err) => console.log(err.message));  // divide by 
 - **ES2024 helper** `Promise.withResolvers()` <!-- great -->
 - **Danger** Unhandled rejections crash modern Node.js <!-- bad -->
 
-In §12 you learned basic Promise usage. Internally, a Promise is an immutable state machine (`pending` → `fulfilled` or `rejected`). Every `.then(onFulfilled, onRejected)` allocates and returns a **brand-new Promise** whose settlement depends on what your handler returns (or throws). Returning a value fulfills the next Promise; throwing an error rejects it; returning another Promise links the two together. ES2024 also added **`Promise.withResolvers()`**, which cleanly gives you `{ promise, resolve, reject }` when you need to settle a Promise from outside its constructor (e.g., bridging an event stream).
+In [topic 12](#12-promises-and-async-basics) you learned basic Promise usage. Internally, a Promise is an immutable state machine (`pending` → `fulfilled` or `rejected`). Every `.then(onFulfilled, onRejected)` allocates and returns a **brand-new Promise** whose settlement depends on what your handler returns (or throws). Returning a value fulfills the next Promise; throwing an error rejects it; returning another Promise links the two together. ES2024 also added **`Promise.withResolvers()`**, which cleanly gives you `{ promise, resolve, reject }` when you need to settle a Promise from outside its constructor (e.g., bridging an event stream).
 
 > **Analogy** 🎬
 >
@@ -3518,6 +3742,13 @@ Promise.resolve(1)
 > **Diagram:** `promise-chain-two-tracks` — A throw moves the chain to the error track until .catch() repairs it. `resolve(1)` → `x + 1` gives `2` → `throw` rejects with `fail` → `.catch()` returns `recovered:fail` → the last `.then()` prints it.
 
 > **Interactive animation:** `promise-chain-flow` — rendered by the page script in the HTML version.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Inside `.then`,** return the next promise. If you forget, the chain does not wait for it.
+2. **About to wrap a promise in `new Promise`?** Just return it. Use the constructor for callback APIs.
+3. **Need to resolve from outside, for example on an event?** Use `Promise.withResolvers()`.
+4. **Where is the `catch`?** Every chain needs one at its end. In Node.js an unhandled rejection stops the process.
 
 - **Best practice — Always return or `await` Promises, and attach a `.catch()` at chain boundaries** In Node.js, an unhandled rejection terminates the process by default.
 - **Anti-pattern — The Promise constructor anti-pattern** Wrapping an already Promise-returning function inside `new Promise((res, rej) => fetch(u).then(res).catch(rej))` is redundant and hides synchronous errors; just `return fetch(u)`.
@@ -3621,6 +3852,13 @@ buggyCatch().catch((e) => console.log("buggy:", e.message)); // buggy: boom
 ```
 
 > **Diagram:** `return-await-inside-try` — Only return await lets try/catch see the rejection. `return promise` leaves `try` at once → `catch` never runs → `buggy: boom`; `return await promise` waits inside `try` → `catch` returns `"recovered"` → `safe: recovered`.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Using `await` in `forEach`?** Change it. Use `for...of` for one after another, or `map` with `Promise.all` for all together.
+2. **`return` of a promise inside `try`?** Write `return await`, or the `catch` never sees the rejection.
+3. **Predicting output?** An `async` function runs at once until its first `await`. The rest runs as a microtask.
+4. **Starting requests you await later?** Attach handlers right away, for example with `Promise.all`, so none is left unhandled.
 
 - **Best practice — Always use `return await` inside `try/catch`, and use `for...of` (not `.forEach`) for sequential `await`** `arr.forEach(async (x) => await save(x))` fires all callbacks without awaiting any of them!
 - **Anti-pattern — Sequential `await` inside a loop for independent network calls** If you need to fetch 10 independent URLs, use `Promise.all(urls.map(fetch))` (or a concurrency-limited pool) instead of awaiting them one by one.
@@ -3734,6 +3972,13 @@ async function* chunks() {
   // for-await: [ 'part-1', 'part-2' ]
 })();
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Must all succeed?** Use `Promise.all`. **Want every result, failed ones too?** Use `Promise.allSettled`.
+2. **Hundreds of jobs?** Run a small pool of workers with a limit instead of starting everything at once.
+3. **A request can hang or the user can cancel?** Pass an `AbortSignal`. Combine a timeout with a Cancel button.
+4. **An old reply overwrites a newer one?** Abort the earlier request before you start the next. See [topic 15](#15-fetch-and-json).
 
 - **Best practice — Pass `signal: AbortSignal.timeout(5000)` to every production `fetch()`** Hanging requests without timeouts leak sockets and stall users forever.
 - **Anti-pattern — Firing `Promise.all` on 5,000 URLs at once** Unbounded concurrency overwhelms remote APIs and exhausts local file descriptors. Use a worker-pool helper that caps concurrency (e.g., 5–10 in-flight requests).
@@ -3868,6 +4113,13 @@ self.onmessage = (event) => {
 
 > **Diagram:** `worker-clone-vs-transfer` — Cloning 32 MB doubles the memory, transferring moves it. `postMessage(buffer)` → both threads hold 32 MB; `postMessage(buffer, [buffer])` → the sender sees `byteLength` 0 and only the worker holds the 32 MB.
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Heavy work that freezes the page?** Move it into a worker. Waiting on the network does not need one.
+2. **A worker needs the DOM?** It has none. Send it data and let the main thread update the page.
+3. **Sending large buffers?** Put the `ArrayBuffer` in the transfer list, so it moves instead of being copied.
+4. **Many small tasks?** Keep workers alive and tag each message with an id. Start-up and copying can cost more than the work.
+
 - **Best practice — Transfer `ArrayBuffer`s when sending megabytes between threads** Structured cloning 32 MB takes tens of milliseconds and doubles RAM; transferring takes microseconds.
 - **Anti-pattern — Spawning a brand-new Worker per tiny 1 ms task** Worker startup costs ~5–30 ms and several megabytes of memory; reuse a small long-lived worker pool (`navigator.hardwareConcurrency`).
 
@@ -3961,7 +4213,7 @@ Shipping, profiling, testing, and scaling real JavaScript systems across browser
 - **Code splitting** Dynamic `await import("./heavy.js")` <!-- great -->
 - **Bundler win** Tree-shaking requires static ESM <!-- great -->
 
-In §13 you learned everyday `import`/`export` syntax. Under the hood, **ES Modules (ESM)** and Node's legacy **CommonJS (CJS)** work in fundamentally different ways:
+In [topic 13](#13-modules-basics) you learned everyday `import`/`export` syntax. Under the hood, **ES Modules (ESM)** and Node's legacy **CommonJS (CJS)** work in fundamentally different ways:
 
 1. **Loading:** ESM parses the entire module graph *before* executing any line of code (Construction → Instantiation → Evaluation), enabling static tree-shaking and top-level `await`. CommonJS runs `require()` dynamically at runtime on the exact line it appears.
 2. **Bindings vs copies:** ESM exports **live read-only bindings** — if module A increments an exported `let count`, module B immediately reads the updated value. With CommonJS, `const { count } = require("./a")` copies the value once and never sees later changes (reading `a.count` through the exports object does see them).
@@ -3979,6 +4231,13 @@ async function exportPdf(data) {
 }
 // pdf-renderer.js is never downloaded or parsed until exportPdf() is called
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **New package or app?** Write it as ES modules with `"type": "module"`.
+2. **A big part that is rarely used?** Load it with `await import(...)` when you need it.
+3. **Unused code stays in the bundle?** Check that the module is ESM and has no side effects when loaded.
+4. **`ReferenceError` on an imported `const`?** Look for a circular import and move the shared code into a third module.
 
 - **Best practice — Author new Node.js and browser packages in ESM (`"type": "module"`)** Every modern runtime (browsers, Node.js, Deno, Bun) supports ESM natively.
 - **Anti-pattern — Circular module dependencies with top-level side effects** While ESM handles circular references via live bindings, reading an imported `const` before the other module finishes evaluating throws a TDZ `ReferenceError`. Extract shared code into a third leaf module.
@@ -4087,6 +4346,13 @@ console.log(ref.deref()?.size);   // 1000000
 big = null;                       // from now on, deref() may return undefined
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Memory keeps growing?** Repeat the action, compare heap snapshots and read what still holds the objects.
+2. **Adding a listener or an interval?** Decide now where you remove it.
+3. **Building a cache?** Give it a size limit, or key it by object in a `WeakMap` ([topic 26](#26-map-set-weak-collections)).
+4. **First places to look:** listeners, timers, caches without a limit and DOM nodes removed from the page but still referenced.
+
 ### Questions
 
 1. Memory grows each time a dialog opens and closes. Find the cause
@@ -4104,7 +4370,7 @@ Memory grows a little each time a user opens and closes a dialog. How do you fin
 
 #### 1. WeakMap or Size Limit **Old entries released**
 
-`const cache = new Map()` with user objects as keys keeps every user forever. If entries belong to an object, use a `WeakMap`: the entry goes away with its object. If keys are strings, set a maximum size and drop the oldest entry, as in §26.
+`const cache = new Map()` with user objects as keys keeps every user forever. If entries belong to an object, use a `WeakMap`: the entry goes away with its object. If keys are strings, set a maximum size and drop the oldest entry, as in [topic 26](#26-map-set-weak-collections).
 
 ```javascript
 const permissions = new WeakMap();
@@ -4136,7 +4402,7 @@ console.log([...recent.keys()]);                              // [ 'b', 'c' ]
 - **Layout thrashing** Never interleave DOM reads & writes in a loop <!-- bad -->
 - **Streaming `fetch`** Read `res.body.getReader()` chunk by chunk <!-- great -->
 
-In §14–15 you learned everyday DOM and `fetch`. At scale, two browser pitfalls dominate performance: **layout thrashing** (reading geometric properties like `el.offsetHeight` right after mutating styles inside a loop, forcing the browser to synchronously recalculate layout on every iteration) and **scroll-event spam**. Replace scroll listeners with **`IntersectionObserver`** (for lazy-loading images and infinite scroll), pass `{ passive: true }` on `wheel`/`touchstart` listeners so the browser can scroll smoothly without waiting for JS, and pass `signal: AbortSignal.timeout(8000)` to `fetch()` calls.
+In topics [14](#14-dom-and-events-basics)–[15](#15-fetch-and-json) you learned everyday DOM and `fetch`. At scale, two browser pitfalls dominate performance: **layout thrashing** (reading geometric properties like `el.offsetHeight` right after mutating styles inside a loop, forcing the browser to synchronously recalculate layout on every iteration) and **scroll-event spam**. Replace scroll listeners with **`IntersectionObserver`** (for lazy-loading images and infinite scroll), pass `{ passive: true }` on `wheel`/`touchstart` listeners so the browser can scroll smoothly without waiting for JS, and pass `signal: AbortSignal.timeout(8000)` to `fetch()` calls.
 
 > **Interactive animation:** `layout-thrashing` — rendered by the page script in the HTML version.
 
@@ -4170,6 +4436,13 @@ async function streamText(url) {
   return total;
 }
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **A DOM loop is slow?** Do all the reads first, then all the writes.
+2. **Need to know when an element comes into view?** Use `IntersectionObserver`, not a `scroll` listener.
+3. **A `wheel` or `touchstart` listener that never calls `preventDefault`?** Mark it `{ passive: true }`.
+4. **The browser blocks a response from another origin?** That is CORS. The fix is on the server, including the `OPTIONS` preflight.
 
 - **Best practice — Batch all DOM reads first, then all DOM writes** Or schedule writes inside `requestAnimationFrame`.
 - **Anti-pattern — Polling `window.addEventListener("scroll", ...)` to check element visibility** Use `IntersectionObserver` — the browser runs visibility checks off the main thread.
@@ -4268,6 +4541,13 @@ bus.on("order", (id) => console.log("received:", id));
 bus.emit("order", "ORD-42");
 // received: ORD-42
 ```
+
+#### When to Use It & How to Approach Problems with It
+
+1. **File larger than memory?** Stream it and join the steps with `pipeline()`.
+2. **Inside a request handler,** never call `*Sync` functions. They stall every other user.
+3. **Settings and secrets:** read them from environment variables at start-up, never from the code.
+4. **Deploying a server?** Handle `SIGTERM`: finish open requests, then exit, with a timeout as a backstop.
 
 - **Best practice — Use `stream/promises` `pipeline()` instead of `.pipe()`** `pipeline()` propagates errors cleanly and destroys all streams automatically on failure, avoiding file-descriptor leaks.
 - **Anti-pattern — Blocking the Node event loop with `fs.readFileSync` or `JSON.parse` on huge payloads** One 200 ms synchronous call stalls *every* concurrent user connected to that Node process.
@@ -4407,6 +4687,13 @@ node --test
 node --inspect-brk app.js
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **No tests yet?** Start where a bug costs the most. When you find a bug, write its test before the fix.
+2. **Testing timers or network calls?** Use fake timers and a mocked `fetch`, so tests are fast and repeatable.
+3. **A bug you cannot explain?** Set a breakpoint with `debugger` or `node --inspect` instead of adding more logs.
+4. **Installing in CI?** Commit the lockfile and use `npm ci`.
+
 - **Best practice — Mock network calls and timers in unit tests** Never let unit tests hit live APIs or sleep for real seconds; mock `fetch` and use fake timers so your suite runs in milliseconds.
 - **Anti-pattern — Debugging exclusively with `console.log` for async or memory bugs** Conditional breakpoints, async stack traces, and Heap Snapshots in DevTools (`node --inspect` or Chrome) find race conditions and leaks 10× faster.
 
@@ -4537,6 +4824,13 @@ log("c");
 // debounced: c
 ```
 
+#### When to Use It & How to Approach Problems with It
+
+1. **Something feels slow?** Profile first, then change only the hot part.
+2. **Waiting for the user to stop typing?** Debounce. **Steady updates while scrolling?** Throttle. Order of work: [topic 32](#32-event-loop).
+3. **Searching one list inside a loop over another?** Build a `Map` by id once, then look up.
+4. **A `reduce` that spreads the accumulator?** It copies on every step. Change the accumulator you created instead.
+
 - **Best practice — Profile first, optimize the hot 5%** Use Chrome Performance tab or `node --cpu-prof` to find the actual bottleneck instead of micro-optimizing cold code.
 - **Anti-pattern — Using `delete obj.key` on hot objects** `delete` can push an object into slow dictionary mode. In hot code, set `obj.key = undefined` or build a new object with rest destructuring. For a table whose keys come and go, use a `Map`.
 
@@ -4573,7 +4867,7 @@ const log = throttle((x) => console.log("throttled:", x), 20);
 
 1. **Network first.** One request saved beats any change to a loop. Send less JavaScript, and compress and cache it.
 2. **Then the algorithm.** A `find` inside a `map` is `O(n²)`. Build a `Map` first.
-3. **Then the DOM.** Avoid layout thrashing (§40), and render only the rows that are visible.
+3. **Then the DOM.** Avoid layout thrashing ([topic 40](#40-dom-and-fetch-in-depth)), and render only the rows that are visible.
 4. **Engine details last.** Object shapes matter only in code that runs millions of times.
 
 ### Questions
@@ -4645,7 +4939,7 @@ When you hit a recurring design problem, reach for the matching tool:
 6. **Deep-cloning nested state (including `Date`, `Map`, `Set`, cycles)?** Reach for `structuredClone(obj)`.
 7. **Intercepting reads/writes across unknown or dynamic property names?** Reach for `Proxy` + `Reflect`.
 8. **Generating a lazy or infinite sequence without allocating an array?** Reach for a generator (`function*` + `yield`).
-9. **Running independent async requests together?** Reach for `Promise.all()` (or `Promise.allSettled()` if partial failures are OK). For hundreds of them, use a concurrency limit (§36).
+9. **Running independent async requests together?** Reach for `Promise.all()` (or `Promise.allSettled()` if partial failures are OK). For hundreds of them, use a concurrency limit ([topic 36](#36-concurrency-and-cancellation)).
 10. **Cancelling stale `fetch()` requests, timeouts, or groups of event listeners?** Reach for `AbortController` / `AbortSignal.timeout(ms)`.
 11. **Handling clicks on a dynamic list of 1,000 items?** Reach for **event delegation** (one listener on the parent + `e.target.closest(...)`).
 12. **Heavy CPU computation freezing a browser UI or Node.js server?** Reach for a **Web Worker** (browser) or `node:worker_threads` (Node) with Transferable `ArrayBuffer`s.
@@ -4673,22 +4967,22 @@ When you hit a recurring design problem, reach for the matching tool:
 #### Error messages, translated
 
 1. **`Cannot read properties of undefined (reading 'x')`** — the thing **before** `.x` is missing. Often data has not loaded yet.
-2. **`x is not a function`** — the name exists but holds something else. Common causes: a default import used as a named one, or a missing semicolon (§17).
+2. **`x is not a function`** — the name exists but holds something else. Common causes: a default import used as a named one, or a missing semicolon ([topic 17](#17-syntax-and-asi)).
 3. **`x is not iterable`** — you used spread, `for...of` or destructuring on `undefined` or a plain object.
 4. **`Assignment to constant variable`** — use `let`, or change the content instead of the variable.
 5. **`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`** — the server sent an HTML page, usually an error page. Check `res.ok` and the URL.
 6. **`Converting circular structure to JSON`** — the object contains itself. Pick the fields you need.
-7. **`blocked by CORS policy`** — the **server** must allow your origin. You cannot fix it in the browser code (§40).
-8. **`Maximum call stack size exceeded`** — recursion without an end, or two setters calling each other (§18).
+7. **`blocked by CORS policy`** — the **server** must allow your origin. You cannot fix it in the browser code ([topic 40](#40-dom-and-fetch-in-depth)).
+8. **`Maximum call stack size exceeded`** — recursion without an end, or two setters calling each other ([topic 18](#18-execution-contexts-and-call-stack)).
 
 #### Common myths
 
-1. **"`const` makes a value unchangeable."** It only stops you from assigning the variable again (§3).
-2. **"`async` makes code run in another thread."** It only lets other code run while you wait (§35).
-3. **"`setTimeout(fn, 0)` runs at once."** It runs after the current code and all microtasks (§32).
-4. **"Arrow functions are just shorter functions."** They have no own `this`, no `arguments`, and no `new` (§9).
+1. **"`const` makes a value unchangeable."** It only stops you from assigning the variable again ([topic 3](#3-variables-and-scope)).
+2. **"`async` makes code run in another thread."** It only lets other code run while you wait ([topic 35](#35-async-await-internals)).
+3. **"`setTimeout(fn, 0)` runs at once."** It runs after the current code and all microtasks ([topic 32](#32-event-loop)).
+4. **"Arrow functions are just shorter functions."** They have no own `this`, no `arguments`, and no `new` ([topic 9](#9-functions-and-arrows)).
 5. **"`for` loops are always faster, so avoid `map`."** The difference rarely matters. Choose the clearer one and measure hot code.
-6. **"Classes are a new object system."** They are built on prototypes (§23).
+6. **"Classes are a new object system."** They are built on prototypes ([topic 23](#23-classes-and-private-fields)).
 
 <a id="46-where-to-go-next"></a>
 

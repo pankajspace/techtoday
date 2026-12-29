@@ -192,7 +192,14 @@
 <div class="callout callout-tip"><p>When something is broken, debug <strong>bottom up</strong>, because a lower layer failing always looks like a higher layer failing. Do I have a link? Do I have an IP and a gateway? Can I ping the gateway? Can I resolve the name? Can I open the port? Does the request return? Five commands in that order find the fault far faster than staring at application logs.</p></div>
 <div class="callout callout-warn"><p><strong>The most useful number in networking is the round trip time.</strong> Bandwidth you can buy; latency is bounded by physics. Light in fibre covers roughly 200 km per millisecond, and real paths are far from straight — so London to New York is about 70 ms round trip and always will be. Any design that needs ten sequential round trips has a floor of 700 ms no matter how fast the servers are.</p></div>
 <p>---</p>
-                        </div>
+                        <h4 id="1-what-a-network-is-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#1-what-a-network-is-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Something fails and you cannot say where?</strong> Name the layer first: the link, the machine (IP), the conversation (TCP) or the request (HTTP).</li>
+<li><strong>Reachable by IP but not by name?</strong> The lower layers work. Check name resolution before you touch routes or firewalls.</li>
+<li><strong>Which address changes on the way?</strong> The Ethernet header is rewritten at every hop. What is inside it travels end to end.</li>
+<li><strong>Need the exact bottom-up order?</strong> Use the ladder in <a href="#13-debugging">topic 13</a> and stop at the first step that fails.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="1-what-a-network-is-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-1-what-a-network-is-questions">
@@ -287,6 +294,13 @@ with socket.create_connection(("10.0.4.21", 5432), timeout=2) as s:
 <p>The device that connects machines on a segment is a <strong>switch</strong>, and it is remarkable mostly for how little configuration it needs. It learns the entire topology from ordinary traffic, using one rule: <em>the source address of an arriving frame tells me which port that machine is on</em>.</p>
 <div class="cs-diagram" data-cs-diagram="switch-learns-then-forwards"></div>
 <div class="viz" data-viz="switching"></div>
+<h4 id="2-the-link-layer-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#2-the-link-layer-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Two hosts on one segment cannot talk?</strong> No router is involved. Check ARP and the switch forwarding table before anything about routing.</li>
+<li><strong>Sending outside your own segment?</strong> Address the frame to your router's MAC address. The IP address inside still names the far machine.</li>
+<li><strong>Tempted to route on MAC addresses?</strong> A MAC address says who, never where. Only an IP address carries location.</li>
+<li><strong>Need the frame layout and ARP cases?</strong> ARP is covered in depth in <a href="#21-arp-and-ndp">topic 21</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; zero configuration</b> Plug in a switch and it works. It builds its forwarding table from the traffic itself, and ages entries out when machines move.</li>
 <li class="is-good"><b>Strength &mdash; real parallelism</b> Two pairs of machines on different ports can talk simultaneously at full speed. The old shared hub gave everyone one collision domain; a switch gives each port its own.</li>
@@ -417,7 +431,14 @@ console.log(isLocal("10.0.0.7", "10.0.0.130", 25));    // false -&gt; sent to th
 <div class="cs-diagram" data-cs-diagram="dhcp-dora-lease"></div>
 <div class="viz" data-viz="dhcp"></div>
 <div class="callout callout-tip"><p>IPv6 removes the arithmetic entirely: subnets are <strong>always /64</strong>, addresses are plentiful, and NAT is unnecessary. The habits that survive are the same — hierarchy, prefixes and longest-prefix match — which is why learning IPv4 subnetting is still worth an afternoon.</p></div>
-                        </div>
+                        <h4 id="3-ip-addresses-and-subnets-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#3-ip-addresses-and-subnets-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Is that address local or remote?</strong> Apply the prefix to both addresses and compare the network part. Do not judge by how the dots look.</li>
+<li><strong>Splitting a block?</strong> Each extra prefix bit halves it: <code>/24</code> holds 254 usable hosts, <code>/25</code> holds 126, <code>/26</code> holds 62.</li>
+<li><strong>Two rows in a route table match?</strong> The longer prefix wins, whatever the row order.</li>
+<li><strong>Planning a new network?</strong> Pick a private range that will not collide with offices or VPCs you may connect later. See <a href="#23-subnetting">topic 23</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="3-ip-addresses-and-subnets-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-3-ip-addresses-and-subnets-questions">
@@ -531,6 +552,13 @@ console.table(subnets("10.20.0.0/16", 3).slice(0, 6));
 <p>Your machine almost certainly has a private address that is meaningless on the internet. A NAT device rewrites the source address and port on the way out, remembers the swap, and reverses it on the way back. It was invented to conserve IPv4 addresses, and it accidentally became the firewall most people rely on.</p>
 <div class="cs-diagram" data-cs-diagram="nat-rewrites-source"></div>
 <div class="viz" data-viz="nat"></div>
+<h4 id="4-routing-and-nat-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#4-routing-and-nat-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Where will this packet go next?</strong> Take the longest matching prefix. <code>0.0.0.0/0</code> is used only when nothing more specific matches.</li>
+<li><strong>Two different addresses for one machine?</strong> Your interface shows the private one. The outside world sees the address that NAT wrote in.</li>
+<li><strong>A quiet connection dies in the cloud?</strong> Suspect the NAT idle timeout. Send keepalives or recycle pooled connections before it expires.</li>
+<li><strong>Need inbound connections through NAT?</strong> There is no mapping yet, so read what NAT breaks in <a href="#30-nat">topic 30</a>.</li>
+</ol>
 <ul class="card-grid">
 <li class="is-good"><b>Strength &mdash; one address for thousands</b> Port translation means a single public IP can serve an entire office. This is the only reason IPv4 survived the 2010s.</li>
 <li class="is-good"><b>Strength &mdash; closed by default</b> An unsolicited inbound packet has no table entry and is dropped. Free protection, at least against untargeted scanning.</li>
@@ -640,12 +668,23 @@ ss -tino state established '( dport = :5432 )'
 <p>On top of ports sit exactly two transports worth knowing. They differ in one decision — <em>who is responsible for loss</em> — and everything else follows from it.</p>
 <div class="cs-diagram" data-cs-diagram="udp-vs-tcp-one-loss"></div>
 <div class="viz" data-viz="udp-vs-tcp"></div>
-<table>
-<thead><tr><th></th><th>UDP</th><th>TCP</th></tr></thead>
-<tbody><tr><td>Unit</td><td>datagram — boundaries preserved</td><td>byte stream — boundaries lost</td></tr><tr><td>Setup cost</td><td>none, first packet is data</td><td>one round trip before any data</td></tr><tr><td>On loss</td><td>gone, silently</td><td>retransmitted automatically</td></tr><tr><td>On reorder</td><td>delivered out of order</td><td>buffered and reordered</td></tr><tr><td>Congestion</td><td>none — you can flood a link</td><td>backs off automatically</td></tr><tr><td>Natural fit</td><td>DNS, voice, video, games, QUIC</td><td>HTTP, databases, SSH, anything transactional</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Unit</strong> &mdash; <em>UDP:</em> datagram — boundaries preserved; <em>TCP:</em> byte stream — boundaries lost</li>
+<li><strong>Setup cost</strong> &mdash; <em>UDP:</em> none, first packet is data; <em>TCP:</em> one round trip before any data</li>
+<li><strong>On loss</strong> &mdash; <em>UDP:</em> gone, silently; <em>TCP:</em> retransmitted automatically</li>
+<li><strong>On reorder</strong> &mdash; <em>UDP:</em> delivered out of order; <em>TCP:</em> buffered and reordered</li>
+<li><strong>Congestion</strong> &mdash; <em>UDP:</em> none — you can flood a link; <em>TCP:</em> backs off automatically</li>
+<li><strong>Natural fit</strong> &mdash; <em>UDP:</em> DNS, voice, video, games, QUIC; <em>TCP:</em> HTTP, databases, SSH, anything transactional</li>
+</ol>
 <div class="callout callout-warn"><p><strong>TCP is a byte stream, not a message stream.</strong> Two <code>send()</code> calls may arrive as one <code>recv()</code>, and one <code>send()</code> may arrive as three. Any protocol over TCP must carry its own framing — a length prefix, a delimiter, or chunked encoding. Assuming "one send, one receive" is the most common bug in hand-rolled network code, and it usually only shows up under load or across the internet, never on localhost.</p></div>
-                        </div>
+                        <h4 id="5-ports-and-transports-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#5-ports-and-transports-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Late data is useless, such as live voice?</strong> Consider UDP. If every byte must arrive in order, use TCP.</li>
+<li><strong>Writing a protocol on TCP?</strong> Add framing first: a length prefix, a delimiter or chunked encoding. Then read in a loop until the message is complete.</li>
+<li><strong><code>cannot assign requested address</code> under load?</strong> The client has run out of ephemeral ports to one destination. Reuse connections.</li>
+<li><strong>Counting a server's limit?</strong> One port can hold many connections, because the four-tuple tells them apart.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="5-ports-and-transports-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-5-ports-and-transports-questions">
@@ -788,7 +827,14 @@ const server = net.createServer((socket) =&gt; {
 <li><strong>The wrong fix</strong> — <code>SO_REUSEADDR</code> on the client, or aggressively recycling TIME_WAIT, papers over the problem and can resurrect exactly the bug the state prevents.</li>
 </ul>
 <div class="cs-diagram" data-cs-diagram="keepalive-one-handshake"></div>
-                        </div>
+                        <h4 id="6-the-tcp-connection-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#6-the-tcp-connection-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Sockets piling up?</strong> Run <code>ss</code> and read the state. <code>SYN_SENT</code> points at the path, <code>CLOSE_WAIT</code> at your code, <code>TIME_WAIT</code> at too many short connections.</li>
+<li><strong><code>CLOSE_WAIT</code> keeps growing?</strong> Find the code path that receives the close and never calls <code>close()</code>.</li>
+<li><strong>The peer may crash silently?</strong> Nothing will tell you. Set timeouts, or the connection can look established forever.</li>
+<li><strong>Opening a connection per request?</strong> Pool them. The reasons for each state are in <a href="#34-tcp-connections">topic 34</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="6-the-tcp-connection-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-6-the-tcp-connection-questions">
@@ -894,7 +940,14 @@ sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 <li><strong>Loss ≠ congestion</strong> — TCP assumes every loss means the network is full. On a wireless link, loss is often just interference — and backing off makes throughput worse for no reason.</li>
 </ul>
 <div class="callout callout-tip"><p>Retransmissions are measurable, not mysterious. <code>ss -ti</code> prints <code>retrans:</code> counters, RTT and its variance per connection; <code>nstat -az TcpRetransSegs</code> gives the machine-wide count. A retransmission rate above roughly <strong>0.5%</strong> on a wired path means something in the middle is dropping, and no amount of application tuning will help.</p></div>
-                        </div>
+                        <h4 id="7-reliability-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#7-reliability-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Latency spikes of about 200 ms or 1 s?</strong> Suspect a retransmission timeout before you blame slow code.</li>
+<li><strong>Did the lost packet have others behind it?</strong> Three duplicate ACKs repair it in about one round trip. The last packet of a reply has to wait for the timer.</li>
+<li><strong>A file must arrive intact?</strong> Do not rely on the TCP checksum. Compare a hash of the whole file at both ends.</li>
+<li><strong>Need the timer arithmetic?</strong> It is worked through in <a href="#35-tcp-reliability">topic 35</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="7-reliability-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-7-reliability-questions">
@@ -964,7 +1017,14 @@ sysctl -w net.ipv4.ip_local_port_range="10240 65535"
 <div class="viz" data-viz="congestion-control" data-option="reno"></div>
 <div class="callout callout-warn"><p><strong>Bufferbloat.</strong> A loss-based sender only stops when a packet is dropped — so if a router has a huge buffer, the sender happily fills it and every flow sharing that link inherits hundreds of milliseconds of pure queueing delay. Symptom: a large download makes video calls unusable while showing zero packet loss. The fix lives in the router (fair queueing, CoDel), not in your application.</p></div>
 <p>---</p>
-                        </div>
+                        <h4 id="8-flow-and-congestion-control-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#8-flow-and-congestion-control-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A copy will not go faster on an idle link?</strong> Multiply bandwidth by RTT. If the window is smaller than that, the window is the limit.</li>
+<li><strong>Before you buy more bandwidth:</strong> divide your window by the RTT. That is the most one connection can reach.</li>
+<li><strong>Which side is holding the sender back?</strong> Read <code>ss -ti</code>. <code>rwnd</code> is the receiver, <code>cwnd</code> is the network.</li>
+<li><strong>Calls stutter during a big download?</strong> Suspect bufferbloat: a full router buffer adds delay even without loss.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="8-flow-and-congestion-control-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-8-flow-and-congestion-control-questions">
@@ -1087,7 +1147,14 @@ ss -ti dst 10.20.0.9 | grep -E 'cwnd|rtt|send'
 <li><strong>MX / TXT</strong> — Mail routing and verification (SPF, DKIM, domain ownership). Deleting a "useless" TXT record is a classic way to break email for a week.</li>
 <li><strong>DNS is not a load balancer</strong> — Round-robin A records give you crude spreading with no health checks and client-side caching you cannot flush. Use it for coarse geography, not for failover.</li>
 </ul>
-                        </div>
+                        <h4 id="9-dns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#9-dns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>About to move a service?</strong> Lower the TTL at least one full TTL before the change, switch, verify, then raise it again.</li>
+<li><strong>Some users still reach the old server?</strong> Check each cache in turn: resolver, operating system, browser and your own long-running program.</li>
+<li><strong>Just created a missing record and it still fails?</strong> The earlier error may be cached. Ask the authoritative server directly and wait.</li>
+<li><strong>Want DNS to balance load?</strong> It is not a load balancer. Use a real one, as in <a href="#12-proxies-and-cdns">topic 12</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="9-dns-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-9-dns-questions">
@@ -1188,7 +1255,14 @@ for _ in range(3):
 </ul>
 <div class="cs-diagram" data-cs-diagram="http-retry-decision"></div>
 <div class="callout callout-tip"><p>The header that solves the most real problems is <code>Cache-Control</code>. <code>no-store</code> for anything private, <code>public, max-age=31536000, immutable</code> for hashed static assets, and <code>stale-while-revalidate</code> to serve instantly while refreshing in the background. Get those three right and you have removed most of your traffic before writing any code.</p></div>
-                        </div>
+                        <h4 id="10-http-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#10-http-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A request failed, should you retry?</strong> Retry 5xx and 429 with backoff and jitter. Do not retry other 4xx errors.</li>
+<li><strong>Is the call safe to repeat?</strong> GET, PUT and DELETE are. A POST needs an idempotency key first.</li>
+<li><strong>Moved to HTTP/2 and nothing got faster?</strong> Check the protocol really in use, then remove domain sharding and giant bundles.</li>
+<li><strong>Loss on a mobile network?</strong> HTTP/2 streams share one TCP connection. HTTP/3 in <a href="#42-http3">topic 42</a> removes that stall.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="10-http-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-10-http-questions">
@@ -1253,7 +1327,14 @@ for _ in range(3):
 <div class="cs-diagram" data-cs-diagram="tls-certificate-chain"></div>
 <div class="viz" data-viz="tls-handshake"></div>
 <div class="callout callout-warn"><p><strong>Disabling certificate verification is not "fixing a TLS error".</strong> <code>verify=False</code>, <code>-k</code>, <code>rejectUnauthorized: false</code> — each of these turns an authenticated channel into an encrypted one with a stranger. The real causes are almost always mundane: an expired certificate, a missing intermediate in the chain, a hostname that does not match the SAN list, or a clock that is wrong.</p></div>
-                        </div>
+                        <h4 id="11-tls-and-https-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#11-tls-and-https-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A certificate error in your code?</strong> Never turn verification off. Check expiry, the hostname against the SAN list, the chain and the clock.</li>
+<li><strong>Works in the browser but not in your service?</strong> Inspect the chain the server sends. A missing intermediate is the usual cause.</li>
+<li><strong>Asking who can read HTTPS traffic?</strong> Separate content from metadata. The content stays private unless someone installed their own root on your device.</li>
+<li><strong>Need the handshake and chain details?</strong> See <a href="#43-tls">topic 43</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="11-tls-and-https-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-11-tls-and-https-questions">
@@ -1356,7 +1437,14 @@ with socket.create_connection(("example.com", 443), timeout=3) as raw:
 </ul>
 <div class="callout callout-warn"><p><strong>A padlock in the browser says nothing about your internal network.</strong> If TLS terminates at the load balancer, the traffic behind it is plaintext unless you re-encrypt. Decide that deliberately — and if the answer is "the internal network is trusted", make sure you can defend why.</p></div>
 <p>---</p>
-                        </div>
+                        <h4 id="12-proxies-and-cdns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#12-proxies-and-cdns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Route by path, header or cookie?</strong> You need a layer 7 proxy, and it must terminate TLS. For plain fast forwarding, layer 4 is enough.</li>
+<li><strong>Picking an algorithm?</strong> Similar requests: round robin. Very uneven ones: least connections. Cache locality: consistent hashing.</li>
+<li><strong>Reading the client IP behind a proxy?</strong> Trust the forwarded header only for the part your own proxies added, counting from the right.</li>
+<li><strong>The API cannot be cached?</strong> A CDN can still help, because the handshakes finish near the user. See <a href="#46-cdns">topic 46</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="12-proxies-and-cdns-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-12-proxies-and-cdns-questions">
@@ -1448,7 +1536,14 @@ console.log(clientIp("203.0.113.9", "1.2.3.4"));             // 203.0.113.9
 <p>The other classic is a connection that establishes happily and then hangs the moment something large is transferred. That shape — small requests fine, big responses dead — has one usual cause.</p>
 <div class="viz" data-viz="ip-fragmentation"></div>
 <div class="callout callout-tip"><p>Learn to read <code>tcpdump</code> even a little — it is the only tool that shows what actually happened rather than what a library reported. <code>sudo tcpdump -ni any port 443 and host 10.0.4.21</code> answers "did my packet even leave?", which is the question that ends most arguments between two teams.</p></div>
-                        </div>
+                        <h4 id="13-debugging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#13-debugging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>It just says connection error?</strong> Climb from the bottom: address, route, name, port, TLS, then HTTP. Stop at the first step that fails.</li>
+<li><strong>Refused or timed out?</strong> Refused means nothing listens on that port. Timed out means silence, so check firewalls and the address.</li>
+<li><strong>Small requests work and big ones hang?</strong> Suspect the path MTU. See <a href="#25-the-ip-header">topic 25</a>.</li>
+<li><strong>Two teams blame each other?</strong> Capture with <code>tcpdump</code> and see whether the packet left and whether it arrived.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="13-debugging-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-13-debugging-questions">
@@ -1554,10 +1649,18 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -&gt; and only here is it y
 <p>Every idea in this course appears, in order, in the most ordinary act on the internet: typing a URL and pressing Enter. Watch the time accumulate, and notice how little of it belongs to the server.</p>
 <div class="viz" data-viz="packet-journey"></div>
 <div class="callout callout-key"><p><strong>Latency is composed of round trips, and round trips are bounded by physics.</strong> Every serious web performance technique — keep-alive, connection pooling, HTTP/2 multiplexing, TLS 1.3 and resumption, CDNs, HTTP/3 — attacks the <em>number of round trips</em>, not the amount of compute. Once you see that, the whole field stops looking like a pile of acronyms.</p></div>
-<table>
-<thead><tr><th>Symptom</th><th>Most likely layer</th><th>First thing to check</th></tr></thead>
-<tbody><tr><td>Connection refused, instantly</td><td>Transport</td><td>Is anything in <code>LISTEN</code>? Bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code>?</td></tr><tr><td>Connection times out</td><td>Network / firewall</td><td>Security group, route table, NACL — packets are being dropped, not rejected</td></tr><tr><td>Works by IP, not by name</td><td>Application (DNS)</td><td><code>dig</code> against the authoritative server, then the resolver</td></tr><tr><td>Handshake fine, large transfers hang</td><td>Network (MTU)</td><td>Tunnel or VPN in the path; ICMP being blocked</td></tr><tr><td>p99 spikes to exactly ~200 ms or ~1 s</td><td>Transport</td><td>TCP retransmission timeout — check <code>retrans</code> counters</td></tr><tr><td>Throughput capped far below the link</td><td>Transport</td><td>Bandwidth-delay product — window size, not bandwidth</td></tr><tr><td>Idle connections die overnight</td><td>Network (NAT / LB)</td><td>Idle timeout; enable keep-alives below it</td></tr><tr><td>Certificate error in code, fine in browser</td><td>Application (TLS)</td><td>Missing intermediate in the server's chain</td></tr><tr><td>"Cannot assign requested address" under load</td><td>Transport</td><td>Ephemeral port exhaustion — pool your connections</td></tr><tr><td>One user slow, everyone else fine</td><td>Link / last mile</td><td><code>mtr</code> from that user; bufferbloat on their uplink</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Connection refused, instantly</strong> &mdash; <em>Most likely layer:</em> Transport; <em>First thing to check:</em> Is anything in <code>LISTEN</code>? Bound to <code>127.0.0.1</code> instead of <code>0.0.0.0</code>?</li>
+<li><strong>Connection times out</strong> &mdash; <em>Most likely layer:</em> Network / firewall; <em>First thing to check:</em> Security group, route table, NACL — packets are being dropped, not rejected</li>
+<li><strong>Works by IP, not by name</strong> &mdash; <em>Most likely layer:</em> Application (DNS); <em>First thing to check:</em> <code>dig</code> against the authoritative server, then the resolver</li>
+<li><strong>Handshake fine, large transfers hang</strong> &mdash; <em>Most likely layer:</em> Network (MTU); <em>First thing to check:</em> Tunnel or VPN in the path; ICMP being blocked</li>
+<li><strong>p99 spikes to exactly ~200 ms or ~1 s</strong> &mdash; <em>Most likely layer:</em> Transport; <em>First thing to check:</em> TCP retransmission timeout — check <code>retrans</code> counters</li>
+<li><strong>Throughput capped far below the link</strong> &mdash; <em>Most likely layer:</em> Transport; <em>First thing to check:</em> Bandwidth-delay product — window size, not bandwidth</li>
+<li><strong>Idle connections die overnight</strong> &mdash; <em>Most likely layer:</em> Network (NAT / LB); <em>First thing to check:</em> Idle timeout; enable keep-alives below it</li>
+<li><strong>Certificate error in code, fine in browser</strong> &mdash; <em>Most likely layer:</em> Application (TLS); <em>First thing to check:</em> Missing intermediate in the server's chain</li>
+<li><strong>"Cannot assign requested address" under load</strong> &mdash; <em>Most likely layer:</em> Transport; <em>First thing to check:</em> Ephemeral port exhaustion — pool your connections</li>
+<li><strong>One user slow, everyone else fine</strong> &mdash; <em>Most likely layer:</em> Link / last mile; <em>First thing to check:</em> <code>mtr</code> from that user; bufferbloat on their uplink</li>
+</ol>
 <h4 id="basic-you-can-now" class="theory-subheading">You can now…<a class="headerlink" href="#basic-you-can-now" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Trace a packet across all four layers</strong> — explain what changes at every hop (MAC addresses) and what stays end to end (IPs, ports, TLS).</li>
@@ -1627,7 +1730,14 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -&gt; and only here is it y
 <p>The rule that makes layering work is narrower than people assume: <strong>layer N on one machine communicates only with layer N on the other machine, using services provided by layer N−1</strong>. It does not know how N−1 works, and it must not care.</p>
 <p>The consequence is the one worth internalising: <strong>each layer assumes the layer below is unreliable and adds only what it needs</strong>. Ethernet detects corruption but does not repair it. IP forwards packets but does not promise they arrive. TCP repairs loss but knows nothing about which bytes mean what. Nobody duplicates work, and nobody trusts anybody.</p>
 <div class="callout callout-warn"><p><strong>Layering is a model, not a law.</strong> Real systems violate it constantly and usefully: NAT rewrites transport ports inside a network device, load balancers read HTTP at layer 7, QUIC puts a transport inside UDP inside IP. When a violation surprises you, that is usually where the bug is — a "transparent" middlebox that is not transparent at all.</p></div>
-                        </div>
+                        <h4 id="15-why-layers-exist-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#15-why-layers-exist-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Designing a feature over a network?</strong> Ask which layer should own it: signalling, sharing, forwarding, reliability or meaning.</li>
+<li><strong>A lower layer already retries?</strong> Keep your own end-to-end check. A lower layer's repair is a cheap local help, not a guarantee.</li>
+<li><strong>One hop is very lossy, like Wi-Fi?</strong> Repairing there is faster than waiting for TCP to notice across the whole path.</li>
+<li><strong>Changing one layer?</strong> Check that the layers above need no change. That independence is why the layers exist.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="15-why-layers-exist-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-15-why-layers-exist-questions">
@@ -1676,14 +1786,26 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -&gt; and only here is it y
                         </div>
                         <div class="part-body" id="body-16-osi-and-tcp-ip-theory">
 <p>Two models are in circulation. <strong>OSI</strong> has seven layers and is the vocabulary everyone uses; <strong>TCP/IP</strong> has four and is what actually runs. Learn OSI for the words — "that's a layer 4 load balancer" is a sentence you will hear weekly — and TCP/IP for the reality.</p>
-<table>
-<thead><tr><th>OSI</th><th>TCP/IP</th><th>Unit</th><th>Address</th><th>Examples</th></tr></thead>
-<tbody><tr><td>7 Application</td><td>Application</td><td>message</td><td>URL, hostname</td><td>HTTP, DNS, SMTP, gRPC</td></tr><tr><td>6 Presentation</td><td>Application</td><td>—</td><td>—</td><td>TLS, JSON, gzip</td></tr><tr><td>5 Session</td><td>Application</td><td>—</td><td>—</td><td>largely fictional in practice</td></tr><tr><td>4 Transport</td><td>Transport</td><td>segment / datagram</td><td>port</td><td>TCP, UDP, QUIC</td></tr><tr><td>3 Network</td><td>Internet</td><td>packet</td><td>IP address</td><td>IP, ICMP, routing protocols</td></tr><tr><td>2 Data link</td><td>Link</td><td>frame</td><td>MAC address</td><td>Ethernet, Wi-Fi, ARP</td></tr><tr><td>1 Physical</td><td>Link</td><td>bit / symbol</td><td>—</td><td>copper, fibre, radio</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>7 Application</strong> &mdash; <em>TCP/IP:</em> Application; <em>Unit:</em> message; <em>Address:</em> URL, hostname; <em>Examples:</em> HTTP, DNS, SMTP, gRPC</li>
+<li><strong>6 Presentation</strong> &mdash; <em>TCP/IP:</em> Application; <em>Examples:</em> TLS, JSON, gzip</li>
+<li><strong>5 Session</strong> &mdash; <em>TCP/IP:</em> Application; <em>Examples:</em> largely fictional in practice</li>
+<li><strong>4 Transport</strong> &mdash; <em>TCP/IP:</em> Transport; <em>Unit:</em> segment / datagram; <em>Address:</em> port; <em>Examples:</em> TCP, UDP, QUIC</li>
+<li><strong>3 Network</strong> &mdash; <em>TCP/IP:</em> Internet; <em>Unit:</em> packet; <em>Address:</em> IP address; <em>Examples:</em> IP, ICMP, routing protocols</li>
+<li><strong>2 Data link</strong> &mdash; <em>TCP/IP:</em> Link; <em>Unit:</em> frame; <em>Address:</em> MAC address; <em>Examples:</em> Ethernet, Wi-Fi, ARP</li>
+<li><strong>1 Physical</strong> &mdash; <em>TCP/IP:</em> Link; <em>Unit:</em> bit / symbol; <em>Examples:</em> copper, fibre, radio</li>
+</ol>
 <div class="cs-diagram" data-cs-diagram="osi-onto-tcp-ip"></div>
 <p>Layers 5 and 6 are the weakest part of OSI and the reason practitioners quietly ignore it. TLS is the classic embarrassment: it is usually called layer 6, but it runs over TCP and carries HTTP, so by the model's own rules it is simultaneously above and below itself. The TCP/IP model shrugs and calls it application-layer, which is closer to how it is implemented.</p>
 <div class="callout callout-tip"><p>The layer numbers earn their keep in exactly one place: describing middleboxes. A <strong>layer 4</strong> load balancer forwards by four-tuple without reading the payload — fast, protocol agnostic, and it cannot route by URL. A <strong>layer 7</strong> load balancer terminates the connection, parses HTTP, and can route by path, header or cookie — and therefore must hold your TLS keys. That single distinction decides most architecture arguments about proxies.</p></div>
-                        </div>
+                        <h4 id="16-osi-and-tcp-ip-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#16-osi-and-tcp-ip-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Describing a middlebox?</strong> Use the OSI numbers: layer 4 forwards by four-tuple, layer 7 reads the HTTP request.</li>
+<li><strong>Asked which layer TLS or QUIC is?</strong> Say what it runs over and what it carries. The labels are loose.</li>
+<li><strong>Choosing a proxy?</strong> Ask whether it must see the request. If yes, it also needs your TLS keys, as in <a href="#45-proxies">topic 45</a>.</li>
+<li><strong>Reading real code or captures?</strong> Think in the four TCP/IP layers. OSI layers 5 and 6 rarely help.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="16-osi-and-tcp-ip-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-16-osi-and-tcp-ip-questions">
@@ -1734,13 +1856,16 @@ print(f"server {t_first - t_tls:.3f}s")  # slow here -&gt; and only here is it y
 <div class="viz" data-viz="encapsulation"></div>
 <h4 id="17-1-headers-and-overhead" class="theory-subheading">17.1 The cost of all those headers<a class="headerlink" href="#17-1-headers-and-overhead" title="Permanent link">#</a></h4>
 <p>Overhead is fixed per packet, so it matters enormously for small packets and hardly at all for large ones:</p>
-<table>
-<thead><tr><th>Header</th><th>Size</th><th>Carries</th></tr></thead>
-<tbody><tr><td>Ethernet</td><td>14 B + 4 B FCS</td><td>destination MAC, source MAC, ethertype, checksum</td></tr><tr><td>IPv4</td><td>20 B (typical)</td><td>source and destination IP, TTL, protocol, fragmentation fields</td></tr><tr><td>IPv6</td><td>40 B (fixed)</td><td>same idea, bigger addresses, no fragmentation or checksum</td></tr><tr><td>TCP</td><td>20 B + options</td><td>ports, sequence, acknowledgement, flags, window, checksum</td></tr><tr><td>UDP</td><td>8 B</td><td>ports, length, checksum — and nothing else</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Ethernet</strong> &mdash; <em>Size:</em> 14 B + 4 B FCS; <em>Carries:</em> destination MAC, source MAC, ethertype, checksum</li>
+<li><strong>IPv4</strong> &mdash; <em>Size:</em> 20 B (typical); <em>Carries:</em> source and destination IP, TTL, protocol, fragmentation fields</li>
+<li><strong>IPv6</strong> &mdash; <em>Size:</em> 40 B (fixed); <em>Carries:</em> same idea, bigger addresses, no fragmentation or checksum</li>
+<li><strong>TCP</strong> &mdash; <em>Size:</em> 20 B + options; <em>Carries:</em> ports, sequence, acknowledgement, flags, window, checksum</li>
+<li><strong>UDP</strong> &mdash; <em>Size:</em> 8 B; <em>Carries:</em> ports, length, checksum — and nothing else</li>
+</ol>
 <p>A one-byte keystroke over SSH costs 54 bytes of headers to deliver — 98% overhead. A 1460-byte bulk segment costs the same 54 bytes, or 3.6%. This is why <strong>packets per second, not bits per second, is usually the limiting resource</strong> on routers, firewalls and virtual NICs, and why batching small messages is such a reliable optimisation.</p>
 <div class="cs-diagram" data-cs-diagram="header-overhead-small-vs-large"></div>
-<div class="callout callout-warn"><p>Encapsulation nests further than the table suggests. A VXLAN-encapsulated packet inside a cloud network carries Ethernet-in-UDP-in-IP-in-Ethernet, and a VPN adds more. Each wrapper steals bytes from the payload, which is why <strong>tunnels are where MTU problems live</strong> — see <a href="#25-the-ip-header">§25</a>.</p></div>
+<div class="callout callout-warn"><p>Encapsulation nests further than the table suggests. A VXLAN-encapsulated packet inside a cloud network carries Ethernet-in-UDP-in-IP-in-Ethernet, and a VPN adds more. Each wrapper steals bytes from the payload, which is why <strong>tunnels are where MTU problems live</strong> — see <a href="#25-the-ip-header">topic 25</a>.</p></div>
 <h4 id="17-2-reading-the-bytes-yourself" class="theory-subheading">17.2 Reading the bytes yourself<a class="headerlink" href="#17-2-reading-the-bytes-yourself" title="Permanent link">#</a></h4>
 <p>A header is not an abstraction. It is a fixed layout of bytes, and twenty lines of code can read one. Do this once and Wireshark stops looking like magic: it does the same thing for several thousand protocols.</p>
 <div class="code-tabs" data-label="Decoding a real SYN packet">
@@ -1776,7 +1901,14 @@ console.log("checksum ok", sum === 0xffff);
 </code></pre></div>
 </div>
 <p>Notice how each layer tells you how to read the next: the <em>ethertype</em> says "IPv4 follows", the IP <em>protocol</em> field says "TCP follows", and the IP <em>header length</em> says where TCP begins. Without those three fields the frame would be a meaningless row of bytes.</p>
-                        </div>
+                        <h4 id="17-encapsulation-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#17-encapsulation-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Sending many tiny messages?</strong> Headers are paid per packet. Batch them, because packets per second often run out before bits.</li>
+<li><strong>How much data fits in a tunnel?</strong> Start from the MTU and subtract every header, one wrapper at a time.</li>
+<li><strong>Big transfers fail only over a VPN?</strong> The wrappers have eaten part of the payload. Check MTU in <a href="#25-the-ip-header">topic 25</a>.</li>
+<li><strong>Parsing raw bytes?</strong> Follow the ethertype, then the IP protocol field, then the IP header length.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="17-encapsulation-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-17-encapsulation-questions">
@@ -1833,16 +1965,27 @@ console.log("checksum ok", sum === 0xffff);
 <li><strong>Queueing delay</strong> — Time spent waiting in router buffers. Highly variable, and the main cause of jitter and of bufferbloat.</li>
 <li><strong>Processing delay</strong> — Routing lookups, checksums, encryption. Usually microseconds on hardware, but real in virtualised and software paths.</li>
 </ul>
-<table>
-<thead><tr><th>Path</th><th>Typical RTT</th><th>What that means</th></tr></thead>
-<tbody><tr><td>Same host (loopback)</td><td>&lt; 0.1 ms</td><td>Why localhost benchmarks lie about everything</td></tr><tr><td>Same rack</td><td>0.1–0.5 ms</td><td>Chatty service calls are affordable here</td></tr><tr><td>Same region, cross-AZ</td><td>0.5–2 ms</td><td>Synchronous replication is viable</td></tr><tr><td>Same continent</td><td>10–40 ms</td><td>Chatty protocols start to hurt badly</td></tr><tr><td>Transatlantic</td><td>70–90 ms</td><td>Every extra round trip is visible to a human</td></tr><tr><td>Antipodal</td><td>250–300 ms</td><td>Only round-trip count matters; bandwidth is irrelevant</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Same host (loopback)</strong> &mdash; <em>Typical RTT:</em> &lt; 0.1 ms; <em>What that means:</em> Why localhost benchmarks lie about everything</li>
+<li><strong>Same rack</strong> &mdash; <em>Typical RTT:</em> 0.1–0.5 ms; <em>What that means:</em> Chatty service calls are affordable here</li>
+<li><strong>Same region, cross-AZ</strong> &mdash; <em>Typical RTT:</em> 0.5–2 ms; <em>What that means:</em> Synchronous replication is viable</li>
+<li><strong>Same continent</strong> &mdash; <em>Typical RTT:</em> 10–40 ms; <em>What that means:</em> Chatty protocols start to hurt badly</li>
+<li><strong>Transatlantic</strong> &mdash; <em>Typical RTT:</em> 70–90 ms; <em>What that means:</em> Every extra round trip is visible to a human</li>
+<li><strong>Antipodal</strong> &mdash; <em>Typical RTT:</em> 250–300 ms; <em>What that means:</em> Only round-trip count matters; bandwidth is irrelevant</li>
+</ol>
 <h4 id="18-1-bandwidth-delay-product" class="theory-subheading">18.1 The bandwidth-delay product<a class="headerlink" href="#18-1-bandwidth-delay-product" title="Permanent link">#</a></h4>
 <p>The two numbers combine into the single most useful quantity in transport performance: <strong>BDP = bandwidth × round-trip time</strong>. It is the amount of data that must be <em>in flight</em> — sent but not yet acknowledged — to keep the pipe full. Send less and the link idles while you wait for acknowledgements.</p>
 <div class="callout callout-key"><p><strong>Throughput = window ÷ RTT</strong>, capped by bandwidth. A 64 KB window on an 80 ms path yields 6.5 Mbit/s regardless of a 10 Gbit/s link. Whenever a transfer refuses to speed up, compute the BDP before blaming anything else — it identifies the bottleneck in ten seconds.</p></div>
 <div class="cs-diagram" data-cs-diagram="bdp-window-idle-pipe"></div>
 <div class="viz" data-viz="bdp-window"></div>
-                        </div>
+                        <h4 id="18-latency-and-bandwidth-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#18-latency-and-bandwidth-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Slow page or slow copy?</strong> Decide first whether you wait for round trips or for bytes. More bandwidth helps only the second.</li>
+<li><strong>A long path with a low rate?</strong> Compute bandwidth times RTT and compare it with the window in use.</li>
+<li><strong>Latency you cannot tune away?</strong> Distance costs about 1 ms per 200 km of fibre. Move the data closer or make fewer trips.</li>
+<li><strong>Delay that rises and falls?</strong> Look at queueing in router buffers. It is the main cause of jitter.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="18-latency-and-bandwidth-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-18-latency-and-bandwidth-questions">
@@ -1954,7 +2097,14 @@ iperf3 -c 10.30.0.7 -t 20 -P 8       # eight streams: 8 windows in parallel
 </ol>
 <div class="viz" data-viz="wifi-csma-ca"></div>
 <div class="callout callout-tip"><p>When someone reports "the network is slow", ask first whether they are on Wi-Fi, and repeat the test on a cable. It is the cheapest experiment in networking, and it removes a whole layer from the investigation.</p></div>
-                        </div>
+                        <h4 id="19-the-link-layer-ethernet-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#19-the-link-layer-ethernet-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Heavy loss only in bulk transfers on one link?</strong> Check duplex on both ends. Leave auto-negotiation on at both.</li>
+<li><strong>Who hears this frame?</strong> A switch limits collisions, but a broadcast still reaches every device on the segment.</li>
+<li><strong>Frames vanish with no error message?</strong> A bad checksum makes the frame get dropped silently. Repair is left to a higher layer.</li>
+<li><strong>Wondering how the switch picks a port?</strong> Read the learning rule in <a href="#20-switching-and-vlans">topic 20</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="19-the-link-layer-ethernet-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-19-the-link-layer-ethernet-questions">
@@ -2015,7 +2165,14 @@ iperf3 -c 10.30.0.7 -t 20 -P 8       # eight streams: 8 windows in parallel
 <p>Frames crossing between switches carry an <strong>802.1Q tag</strong> — 4 extra bytes holding the VLAN ID — on a link configured as a <em>trunk</em>. Two consequences follow immediately: the largest frame grows from 1,518 to 1,522 bytes, which very old equipment drops as oversized, and a misconfigured trunk is a security hole, because VLAN separation is enforced entirely by configuration.</p>
 <div class="cs-diagram" data-cs-diagram="vlan-trunk-tag"></div>
 <div class="callout callout-tip"><p>The mapping to remember: <strong>one VLAN ≈ one subnet ≈ one broadcast domain</strong>. When someone says "put the printers on their own VLAN", they mean: give them their own broadcast domain and their own IP prefix, so their noise stays local and a firewall rule can be written about them.</p></div>
-                        </div>
+                        <h4 id="20-switching-and-vlans-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#20-switching-and-vlans-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Same VLAN, different switches, no traffic?</strong> Check that the VLAN is allowed on the trunk between them.</li>
+<li><strong>The whole segment freezes after a cable is added?</strong> Suspect a layer 2 loop. Check that spanning tree is running.</li>
+<li><strong>Need to separate groups on the same hardware?</strong> Use VLANs, and route between them on purpose.</li>
+<li><strong>Planning redundant links?</strong> STP blocks the spare ones and takes time to recover. Routed layer 3 designs avoid that.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="20-switching-and-vlans-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-20-switching-and-vlans-questions">
@@ -2111,7 +2268,14 @@ def next_hop(dst: str, my_ip: str, prefix: int, gateway: str) -&gt; str:
     return dst if ipaddress.ip_address(dst) in local else gateway
 </code></pre></div>
 </div>
-                        </div>
+                        <h4 id="21-arp-and-ndp-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#21-arp-and-ndp-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Local reaches work but nothing beyond them?</strong> Check the default gateway. Local delivery never uses it.</li>
+<li><strong>Only part of your subnet is unreachable?</strong> Check the mask. A wrong one makes local hosts look remote.</li>
+<li><strong>Moving a virtual IP to a standby?</strong> Send a gratuitous ARP, then check that the router updated its cache too.</li>
+<li><strong>Want to see what the host believes?</strong> Look at the ARP cache before you change anything on the switch.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="21-arp-and-ndp-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-21-arp-and-ndp-questions">
@@ -2168,14 +2332,27 @@ def next_hop(dst: str, my_ip: str, prefix: int, gateway: str) -&gt; str:
                         <div class="part-body" id="body-22-ipv4-addressing-theory">
 <p>An IPv4 address is 32 bits — about 4.3 billion values, of which a large fraction is reserved. Written as four decimal octets purely for human convenience; every operation on it is a bitwise operation.</p>
 <p>The crucial property is <strong>hierarchy</strong>. Addresses are allocated by position in the network, so a router can summarise millions of hosts as one prefix. Without that the global routing table would need billions of entries instead of about a million, and no hardware could hold it.</p>
-<table>
-<thead><tr><th>Range</th><th>Name</th><th>Why you meet it</th></tr></thead>
-<tbody><tr><td><code>0.0.0.0/8</code></td><td>this network</td><td><code>0.0.0.0</code> as a bind address means "every interface"</td></tr><tr><td><code>10.0.0.0/8</code></td><td>private</td><td>16.7M addresses — the default choice for VPCs and offices</td></tr><tr><td><code>127.0.0.0/8</code></td><td>loopback</td><td>Never leaves the host; binding here hides a service from the world</td></tr><tr><td><code>169.254.0.0/16</code></td><td>link-local</td><td>Self-assigned when DHCP fails; also the cloud metadata address</td></tr><tr><td><code>172.16.0.0/12</code></td><td>private</td><td>1M addresses — Docker's default bridge lives here</td></tr><tr><td><code>192.168.0.0/16</code></td><td>private</td><td>65k addresses — home routers</td></tr><tr><td><code>100.64.0.0/10</code></td><td>carrier-grade NAT</td><td>Your "public" IP may be one of these behind an ISP's NAT</td></tr><tr><td><code>224.0.0.0/4</code></td><td>multicast</td><td>One-to-many; used by routing protocols and mDNS</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong><code>0.0.0.0/8</code></strong> &mdash; <em>Name:</em> this network; <em>Why you meet it:</em> <code>0.0.0.0</code> as a bind address means "every interface"</li>
+<li><strong><code>10.0.0.0/8</code></strong> &mdash; <em>Name:</em> private; <em>Why you meet it:</em> 16.7M addresses — the default choice for VPCs and offices</li>
+<li><strong><code>127.0.0.0/8</code></strong> &mdash; <em>Name:</em> loopback; <em>Why you meet it:</em> Never leaves the host; binding here hides a service from the world</li>
+<li><strong><code>169.254.0.0/16</code></strong> &mdash; <em>Name:</em> link-local; <em>Why you meet it:</em> Self-assigned when DHCP fails; also the cloud metadata address</li>
+<li><strong><code>172.16.0.0/12</code></strong> &mdash; <em>Name:</em> private; <em>Why you meet it:</em> 1M addresses — Docker's default bridge lives here</li>
+<li><strong><code>192.168.0.0/16</code></strong> &mdash; <em>Name:</em> private; <em>Why you meet it:</em> 65k addresses — home routers</li>
+<li><strong><code>100.64.0.0/10</code></strong> &mdash; <em>Name:</em> carrier-grade NAT; <em>Why you meet it:</em> Your "public" IP may be one of these behind an ISP's NAT</li>
+<li><strong><code>224.0.0.0/4</code></strong> &mdash; <em>Name:</em> multicast; <em>Why you meet it:</em> One-to-many; used by routing protocols and mDNS</li>
+</ol>
 <div class="callout callout-key"><p><strong>Choose private ranges as though you will merge with another company.</strong> Two networks that both used <code>10.0.0.0/16</code> cannot be peered or VPN-linked without double NAT, which is painful forever. Pick an unusual block — <code>10.87.0.0/16</code>, not <code>10.0.0.0/16</code> — and document it. This costs nothing today and saves a migration later.</p></div>
 <div class="cs-diagram" data-cs-diagram="private-range-clash"></div>
 <p>Historical note worth knowing because the vocabulary persists: addresses were originally divided into fixed <strong>classes</strong> (A = /8, B = /16, C = /24). The scheme was catastrophically wasteful — an organisation needing 300 addresses was given 65,534 — and was replaced in 1993 by <strong>CIDR</strong>, which made the prefix length arbitrary. When someone says "a class C", they mean a /24, and they are using a term that has been obsolete for three decades.</p>
-                        </div>
+                        <h4 id="22-ipv4-addressing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#22-ipv4-addressing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Choosing a private range?</strong> Assume you will merge with another network one day. Pick an unusual block and write it down.</li>
+<li><strong>One server is unreachable from containers only?</strong> Read the routes inside the host. A local range that overlaps the server's address wins.</li>
+<li><strong>Someone says class C?</strong> Read it as <code>/24</code>, and use prefix lengths when you write it down.</li>
+<li><strong>Need to work out a block by hand?</strong> Use the four operations in <a href="#23-subnetting">topic 23</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="22-ipv4-addressing-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-22-ipv4-addressing-questions">
@@ -2236,7 +2413,14 @@ def next_hop(dst: str, my_ip: str, prefix: int, gateway: str) -&gt; str:
 <p>Prefixes nest, so a block can be split unevenly — a /24 into one /25, one /26 and two /27s — sized to actual need. That is <strong>VLSM</strong>, and it is how any real allocation plan is built.</p>
 <div class="cs-diagram" data-cs-diagram="vlsm-split-one-24"></div>
 <p>The same nesting runs in reverse. Four adjacent /24s that share the first 22 bits can be advertised as one <code>/22</code>. This <strong>aggregation</strong> is what keeps the global routing table manageable — and why address blocks are allocated in contiguous, power-of-two-aligned chunks.</p>
-                        </div>
+                        <h4 id="23-subnetting-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#23-subnetting-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Given an address and a prefix?</strong> Find the block size, then the network and broadcast addresses. The hosts are everything between.</li>
+<li><strong>Sizing a subnet?</strong> Count hosts you need, plus growth, then pick the smallest block that holds them.</li>
+<li><strong>Unequal needs?</strong> Use variable-length subnets and place the largest blocks first, each on a multiple of its own size.</li>
+<li><strong>Several neighbouring blocks in a route table?</strong> Check whether they can be advertised as one shorter prefix.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="23-subnetting-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-23-subnetting-questions">
@@ -2344,10 +2528,14 @@ console.log(overlaps("10.42.0.0/19", "10.42.16.0/20"));   // true
                         </div>
                         <div class="part-body" id="body-24-ipv6-theory">
 <p>IPv6 addresses are 128 bits — 3.4 × 10³⁸ of them, enough to abandon scarcity as a design constraint entirely. Written as eight groups of four hex digits, with one run of zeros collapsible to <code>::</code>, so <code>2001:0db8:0000:0000:0000:0000:0000:0001</code> becomes <code>2001:db8::1</code>.</p>
-<table>
-<thead><tr><th>Difference</th><th>What changes in practice</th></tr></thead>
-<tbody><tr><td>Subnets are always /64</td><td>Subnetting arithmetic disappears; the lower 64 bits are the interface identifier</td></tr><tr><td>No NAT</td><td>Every device is globally addressable — so the firewall, not NAT, is your only boundary</td></tr><tr><td>No broadcast</td><td>Replaced by multicast groups, so only interested devices are interrupted</td></tr><tr><td>No router fragmentation</td><td>Path MTU discovery is mandatory; blocking ICMPv6 breaks the protocol outright</td></tr><tr><td>SLAAC</td><td>Hosts self-configure from a router advertisement; DHCPv6 is optional</td></tr><tr><td>Fixed 40-byte header</td><td>Simpler and faster to parse; options move into extension headers</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Subnets are always /64</strong>: Subnetting arithmetic disappears; the lower 64 bits are the interface identifier</li>
+<li><strong>No NAT</strong>: Every device is globally addressable — so the firewall, not NAT, is your only boundary</li>
+<li><strong>No broadcast</strong>: Replaced by multicast groups, so only interested devices are interrupted</li>
+<li><strong>No router fragmentation</strong>: Path MTU discovery is mandatory; blocking ICMPv6 breaks the protocol outright</li>
+<li><strong>SLAAC</strong>: Hosts self-configure from a router advertisement; DHCPv6 is optional</li>
+<li><strong>Fixed 40-byte header</strong>: Simpler and faster to parse; options move into extension headers</li>
+</ol>
 <p>Addresses you will actually meet: <code>::1</code> is loopback; <code>fe80::/10</code> is link-local and exists on every interface whether you asked for it or not; <code>fc00::/7</code> is unique-local (the closest thing to a private range); <code>2000::/3</code> is globally routable. A single interface normally holds several addresses at once, which surprises people used to IPv4.</p>
 <div class="callout callout-warn"><p>The practical trap in dual-stack environments is <strong>silent preference</strong>. Most resolvers and clients try AAAA before A. If IPv6 is configured but broken — a common state — every connection stalls until it falls back. Happy Eyeballs (RFC 8305) races both families and picks the winner after a short head start, which is why browsers hide the problem and your backend service does not. In code, <strong>always iterate over every result from <code>getaddrinfo</code></strong> rather than taking the first.</p></div>
 <h4 id="24-1-living-with-both-how-ipv4-and-ipv6-coexist" class="theory-subheading">24.1 Living with both: how IPv4 and IPv6 coexist<a class="headerlink" href="#24-1-living-with-both-how-ipv4-and-ipv6-coexist" title="Permanent link">#</a></h4>
@@ -2361,7 +2549,14 @@ console.log(overlaps("10.42.0.0/19", "10.42.16.0/20"));   // true
 <div class="cs-diagram" data-cs-diagram="nat64-dns64-path"></div>
 <div class="viz" data-viz="nat64"></div>
 <div class="callout callout-warn"><p><strong>A firewall rule written for IPv4 does not cover IPv6.</strong> A server locked down with careful <code>iptables</code> rules can be wide open through <code>ip6tables</code>. Check both, or use <code>nftables</code> with an <code>inet</code> table, which filters the two together.</p></div>
-                        </div>
+                        <h4 id="24-ipv6-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#24-ipv6-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Connections stall before they start on a dual-stack host?</strong> IPv6 may be configured but broken. Test each address family on its own.</li>
+<li><strong>Connecting in code?</strong> Loop over every result from <code>getaddrinfo</code>, not just the first.</li>
+<li><strong>Sizing a subnet?</strong> Use <code>/64</code> as usual. Hosts build their own addresses, so you do not count hosts here.</li>
+<li><strong>An address starting <code>fe80</code>?</strong> It is link-local and only works on that segment. Do not put it in shared configuration.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="24-ipv6-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-24-ipv6-questions">
@@ -2483,7 +2678,14 @@ print(path_mtu("example.com"))   # 1500 normally; 1400-ish through a VPN
 # large response never arrives and the socket eventually times out
 </code></pre></div>
 </div>
-                        </div>
+                        <h4 id="25-the-ip-header-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#25-the-ip-header-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Handshake starts, then large data hangs?</strong> Test the path MTU with packets marked don't fragment, and shrink until one passes.</li>
+<li><strong>Writing a firewall rule for ICMP?</strong> Do not block the fragmentation needed message. Path MTU discovery depends on it.</li>
+<li><strong>Adding a tunnel or VPN?</strong> Lower the MTU by the size of the wrapper instead of hoping fragments get through.</li>
+<li><strong>Which tool shows the messages?</strong> <code>ping</code> and ICMP are covered in <a href="#26-icmp">topic 26</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="25-the-ip-header-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-25-the-ip-header-questions">
@@ -2532,14 +2734,23 @@ print(path_mtu("example.com"))   # 1500 normally; 1400-ish through a VPN
                         </div>
                         <div class="part-body" id="body-26-icmp-theory">
 <p><strong>ICMP</strong> is IP's control channel. It carries no user data; it exists so that machines can report problems about other packets. It is not optional plumbing — several protocols depend on it, and blocking it wholesale breaks them.</p>
-<table>
-<thead><tr><th>Message</th><th>Meaning</th><th>Who relies on it</th></tr></thead>
-<tbody><tr><td>Echo request / reply (8 / 0)</td><td>"are you there?"</td><td><code>ping</code></td></tr><tr><td>Time exceeded (11)</td><td>TTL hit zero here</td><td><code>traceroute</code>, loop detection</td></tr><tr><td>Destination unreachable (3)</td><td>no route, or port closed</td><td>fast failure instead of a timeout</td></tr><tr><td>Frag needed, code 3/4</td><td>packet too big, MTU is <em>n</em></td><td>path MTU discovery — <strong>never block this</strong></td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Echo request / reply (8 / 0)</strong> &mdash; <em>Meaning:</em> "are you there?"; <em>Who relies on it:</em> <code>ping</code></li>
+<li><strong>Time exceeded (11)</strong> &mdash; <em>Meaning:</em> TTL hit zero here; <em>Who relies on it:</em> <code>traceroute</code>, loop detection</li>
+<li><strong>Destination unreachable (3)</strong> &mdash; <em>Meaning:</em> no route, or port closed; <em>Who relies on it:</em> fast failure instead of a timeout</li>
+<li><strong>Frag needed, code 3/4</strong> &mdash; <em>Meaning:</em> packet too big, MTU is <em>n</em>; <em>Who relies on it:</em> path MTU discovery — <strong>never block this</strong></li>
+</ol>
 <div class="cs-diagram" data-cs-diagram="traceroute-ttl-staircase"></div>
 <div class="viz" data-viz="traceroute"></div>
 <div class="callout callout-warn"><p>Three ways people misread traceroute. <strong><code>* * *</code> is usually not loss</strong> — most routers rate-limit or suppress ICMP while forwarding traffic perfectly. <strong>A high RTT at one hop is not a slow hop</strong> — it means that router deprioritised your ICMP reply; only a rise that <em>persists to the final hop</em> is real. And <strong>the path is not one path</strong> — ECMP hashes each probe onto a different parallel link, so consecutive lines may describe different routes. Use <code>mtr</code> for a statistical view, and <code>traceroute -T -p 443</code> to follow the port your application actually uses.</p></div>
-                        </div>
+                        <h4 id="26-icmp-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#26-icmp-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Stars in the middle of a trace?</strong> Look further on. If later hops answer, that router only ignored your probes.</li>
+<li><strong>One hop shows a high time?</strong> It matters only if the rise continues to the last hop.</li>
+<li><strong>Testing the path your app uses?</strong> Probe the real port with <code>traceroute -T -p 443</code>, or run <code>mtr</code> for more samples.</li>
+<li><strong>Before you block ICMP:</strong> remember that other protocols need it, including path MTU discovery in <a href="#25-the-ip-header">topic 25</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="26-icmp-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-26-icmp-questions">
@@ -2600,7 +2811,7 @@ print(path_mtu("example.com"))   # 1500 normally; 1400-ish through a VPN
 </ol>
 <div class="cs-diagram" data-cs-diagram="router-forwarding-steps"></div>
 <p>Step 4 is the interesting one. Prefixes are stored in a structure — historically a trie, today usually TCAM in hardware — that returns the most specific match in constant time, regardless of table size. Order in a configuration file is irrelevant; specificity decides.</p>
-<div class="callout callout-key"><p><strong>Longest prefix match</strong> is why a default route and a specific override can coexist, why a <code>/32</code> host route always wins, and why announcing a more specific prefix than somebody else steals their traffic (<a href="#29-bgp">§29</a>). It is the single rule that carries the most weight in the whole subject.</p></div>
+<div class="callout callout-key"><p><strong>Longest prefix match</strong> is why a default route and a specific override can coexist, why a <code>/32</code> host route always wins, and why announcing a more specific prefix than somebody else steals their traffic (<a href="#29-bgp">topic 29</a>). It is the single rule that carries the most weight in the whole subject.</p></div>
 <h4 id="27-2-reading-a-routing-table" class="theory-subheading">27.2 Reading a real routing table<a class="headerlink" href="#27-2-reading-a-routing-table" title="Permanent link">#</a></h4>
 <div class="code-tabs" data-label="The routing table, and how to interrogate it">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -2678,7 +2889,14 @@ for (const ip of ["93.184.216.34", "93.184.9.1", "8.8.8.8"]) {
 <h4 id="27-3-static-versus-dynamic" class="theory-subheading">27.3 Static versus dynamic routing<a class="headerlink" href="#27-3-static-versus-dynamic" title="Permanent link">#</a></h4>
 <p>Static routes are typed in by a human: predictable, auditable, and completely unable to react to a failure. Dynamic routing protocols exchange reachability information so that routers recompute paths automatically when a link dies. Almost every real network uses static routes at the edges and a dynamic protocol in the core.</p>
 <p>Dynamic protocols split into two families, and the distinction is worth holding onto: <strong>distance vector</strong> protocols tell their neighbours what they know ("I can reach X in 4 hops"), while <strong>link state</strong> protocols tell everyone what they see ("these are my links"), and each router computes the whole map itself.</p>
-                        </div>
+                        <h4 id="27-routing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#27-routing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Request arrives but no reply returns?</strong> Trace the path back from the server. The return route is chosen on its own.</li>
+<li><strong>Which route is used?</strong> Pick the longest matching prefix in the table, not the first line.</li>
+<li><strong>A few stable paths?</strong> Static routes are easy to audit. If links fail and you need another path, use a routing protocol.</li>
+<li><strong>Packets dropped with time exceeded?</strong> The TTL ran out. Look for two routers sending the packet to each other.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="27-routing-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-27-routing-questions">
@@ -2742,7 +2960,14 @@ for (const ip of ["93.184.216.34", "93.184.9.1", "8.8.8.8"]) {
 </ul>
 <div class="viz" data-viz="ospf-flood-spf"></div>
 <div class="callout callout-tip"><p>If you know Dijkstra from an algorithms course, you already know the core of OSPF: nodes are routers, edges are links, weights are costs, and the output is a shortest-path tree rooted at yourself. The <a href="../dsa/dsa-course.html">DSA course</a> has the algorithm animated; the only addition here is the flooding protocol that keeps every router's copy of the graph identical.</p></div>
-                        </div>
+                        <h4 id="28-interior-routing-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#28-interior-routing-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Routing inside one organisation?</strong> Aim for fast convergence. OSPF builds a full map, so it avoids RIP's slow counting.</li>
+<li><strong>Seeing metrics climb after a failure?</strong> That is count-to-infinity: routers are trusting stale news from each other.</li>
+<li><strong>Path longer than 15 hops?</strong> RIP cannot carry it, because 16 means unreachable.</li>
+<li><strong>Routing between organisations instead?</strong> Policy decides there, not shortest path. BGP is in <a href="#29-bgp">topic 29</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="28-interior-routing-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-28-interior-routing-questions">
@@ -2832,7 +3057,14 @@ console.log("at 30 s per update:", rounds * 30 / 60, "minutes of looping");
 </ol>
 <div class="cs-diagram" data-cs-diagram="bgp-customer-route-leak"></div>
 <p>This is why a CDN places servers inside ISPs, and why two users in the same city can see very different latency to the same site: their providers may only meet in another country.</p>
-                        </div>
+                        <h4 id="29-bgp-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#29-bgp-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Why does traffic take an odd path?</strong> Check local preference first, then AS path length. Cost and policy come before speed.</li>
+<li><strong>Someone announces part of your prefix?</strong> The more specific route wins. Announce matching specifics and ask providers to filter theirs.</li>
+<li><strong>Waiting for a withdrawal to take effect?</strong> Allow tens of seconds and expect drops in that time.</li>
+<li><strong>Need to tell an outage from a hijack?</strong> Compare the AS paths seen from outside with what you announce.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="29-bgp-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-29-bgp-questions">
@@ -2883,10 +3115,12 @@ console.log("at 30 s per update:", rounds * 30 / 60, "minutes of looping");
 <p>NAT was an emergency measure to slow IPv4 exhaustion, and it became the most consequential violation of the end-to-end principle in the internet's history.</p>
 <div class="viz" data-viz="nat"></div>
 <p>What is almost always meant by "NAT" is <strong>NAPT</strong> — network address <em>and port</em> translation, sometimes called PAT or masquerading. The router rewrites the source address <em>and</em> the source port, so a single public address can multiplex tens of thousands of internal flows, keyed by port.</p>
-<table>
-<thead><tr><th>Variant</th><th>What it does</th><th>Where you meet it</th></tr></thead>
-<tbody><tr><td>Source NAT (masquerade)</td><td>rewrites the source on the way out</td><td>every home router; cloud NAT gateways</td></tr><tr><td>Destination NAT (port forward)</td><td>rewrites the destination on the way in</td><td>exposing a home server; Kubernetes services</td></tr><tr><td>Full NAT / 1:1</td><td>maps one private address to one public</td><td>elastic IPs on cloud instances</td></tr><tr><td>Carrier-grade NAT</td><td>ISP NATs many customers together</td><td>mobile networks; <code>100.64.0.0/10</code> addresses</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Source NAT (masquerade)</strong> &mdash; <em>What it does:</em> rewrites the source on the way out; <em>Where you meet it:</em> every home router; cloud NAT gateways</li>
+<li><strong>Destination NAT (port forward)</strong> &mdash; <em>What it does:</em> rewrites the destination on the way in; <em>Where you meet it:</em> exposing a home server; Kubernetes services</li>
+<li><strong>Full NAT / 1:1</strong> &mdash; <em>What it does:</em> maps one private address to one public; <em>Where you meet it:</em> elastic IPs on cloud instances</li>
+<li><strong>Carrier-grade NAT</strong> &mdash; <em>What it does:</em> ISP NATs many customers together; <em>Where you meet it:</em> mobile networks; <code>100.64.0.0/10</code> addresses</li>
+</ol>
 <h4 id="30-1-what-nat-breaks" class="theory-subheading">30.1 What NAT breaks<a class="headerlink" href="#30-1-what-nat-breaks" title="Permanent link">#</a></h4>
 <ul class="theory-list">
 <li><strong>Inbound connections</strong> — No table entry means the packet is dropped. Servers behind NAT need explicit port forwarding; peer-to-peer needs STUN to learn its public mapping, hole punching to create one, and TURN to relay when that fails.</li>
@@ -2896,7 +3130,14 @@ console.log("at 30 s per update:", rounds * 30 / 60, "minutes of looping");
 </ul>
 <div class="cs-diagram" data-cs-diagram="nat-inbound-needs-entry"></div>
 <div class="callout callout-warn"><p><strong>The port exhaustion trap.</strong> A NAT gateway allocates ports per <em>destination</em> tuple. Thousands of instances all connecting to one popular destination — an S3 endpoint, an external API — share a single public address and can exhaust its ~64k ports. The symptom is intermittent connection failures under load that no single instance can reproduce. Fixes: more NAT addresses, a VPC endpoint that bypasses NAT entirely, or connection reuse so fewer ports are needed.</p></div>
-                        </div>
+                        <h4 id="30-nat-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#30-nat-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Many hosts fail to reach one destination through NAT?</strong> Divide the available ports by the number of instances, and watch for exhaustion.</li>
+<li><strong>Idle connections stop working?</strong> The mapping timed out without telling either end. Send keepalives sooner than the timeout.</li>
+<li><strong>Need a server reachable behind NAT?</strong> Set up port forwarding. Peer-to-peer needs STUN, hole punching or TURN.</li>
+<li><strong>Counting on NAT for safety?</strong> It drops unsolicited traffic, but it is not a security policy. See <a href="#48-security">topic 48</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="30-nat-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-30-nat-questions">
@@ -2967,7 +3208,14 @@ console.log("per instance, 500 instances:", 55_000 / 500, "connections each");
 <p>Because DHCP is broadcast-based, it does not cross routers. Networks that centralise their DHCP server use a <strong>relay agent</strong> on each router, which forwards the broadcast as a unicast to the server and stamps in which subnet it came from so the right pool is used.</p>
 <div class="cs-diagram" data-cs-diagram="dhcp-relay-across-router"></div>
 <div class="callout callout-warn"><p>DHCP is unauthenticated, so a <strong>rogue DHCP server</strong> — a misconfigured home router plugged into an office port is the classic case — can hand out its own address as the gateway and intercept everything. The switch feature that prevents it is DHCP snooping, which only accepts offers from designated ports.</p></div>
-                        </div>
+                        <h4 id="31-dhcp-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#31-dhcp-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A <code>169.254</code> address?</strong> No DHCP answer arrived. Check the server, the relay agent and the VLAN of the port.</li>
+<li><strong>Only new devices fail?</strong> Check whether the lease pool is full. Old devices keep renewing what they have.</li>
+<li><strong>DHCP server on another subnet?</strong> You need a relay agent, because the broadcast does not cross routers.</li>
+<li><strong>Wrong gateway on some hosts?</strong> Look for a rogue DHCP server and turn on DHCP snooping.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="31-dhcp-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-31-dhcp-questions">
@@ -3026,10 +3274,11 @@ console.log("per instance, 500 instances:", 55_000 / 500, "connections each");
 <div class="viz" data-viz="sockets"></div>
 <h4 id="32-1-the-four-tuple" class="theory-subheading">32.1 The four-tuple<a class="headerlink" href="#32-1-the-four-tuple" title="Permanent link">#</a></h4>
 <p>The kernel demultiplexes arriving segments using <code>(source IP, source port, destination IP, destination port)</code>. Only one field must differ for two connections to be distinct, which leads to a result that surprises people: <strong>a server is not limited to 65,535 connections on port 443</strong>. Its limit is memory and file descriptors. The <em>client</em> is the constrained side, because for a fixed destination its only free field is the ephemeral source port — roughly 28,000 of them by default on Linux.</p>
-<table>
-<thead><tr><th>Range</th><th>Name</th><th>Note</th></tr></thead>
-<tbody><tr><td>0–1023</td><td>well known</td><td>Requires root (or <code>CAP_NET_BIND_SERVICE</code>) to bind on Unix</td></tr><tr><td>1024–49151</td><td>registered</td><td>3306 MySQL, 5432 Postgres, 6379 Redis, 8080 HTTP alt</td></tr><tr><td>32768–60999</td><td>ephemeral (Linux default)</td><td>Chosen automatically for outbound connections</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>0–1023</strong> &mdash; <em>Name:</em> well known; <em>Note:</em> Requires root (or <code>CAP_NET_BIND_SERVICE</code>) to bind on Unix</li>
+<li><strong>1024–49151</strong> &mdash; <em>Name:</em> registered; <em>Note:</em> 3306 MySQL, 5432 Postgres, 6379 Redis, 8080 HTTP alt</li>
+<li><strong>32768–60999</strong> &mdash; <em>Name:</em> ephemeral (Linux default); <em>Note:</em> Chosen automatically for outbound connections</li>
+</ol>
 <h4 id="32-2-the-two-queues" class="theory-subheading">32.2 The two queues behind <code>listen()</code><a class="headerlink" href="#32-2-the-two-queues" title="Permanent link">#</a></h4>
 <p>A listening socket has two kernel queues, and knowing the difference explains a whole family of production incidents. The <strong>SYN queue</strong> holds half-open connections whose handshake is incomplete. The <strong>accept queue</strong> holds fully established connections waiting for your application to call <code>accept()</code>.</p>
 <p>If the accept queue fills — because your application is too slow to accept, not because the network is busy — new connections are dropped or reset. From the client this looks like a random timeout or a connection reset, with the server showing low CPU and healthy logs. <code>ss -lnt</code> shows the queue depths directly, and <code>nstat -az TcpExtListenOverflows</code> counts the drops.</p>
@@ -3084,7 +3333,14 @@ nstat -az | grep -E 'ListenOverflows|ListenDrops'
 sysctl net.core.somaxconn
 </code></pre></div>
 </div>
-                        </div>
+                        <h4 id="32-sockets-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#32-sockets-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Timeouts while the server looks idle?</strong> Run <code>ss -lnt</code> and check the overflow counter with <code>nstat -az TcpExtListenOverflows</code>.</li>
+<li><strong>Is the accept queue filling?</strong> Make the application call <code>accept()</code> faster. A faster network will not help.</li>
+<li><strong>Running out of connections?</strong> On the server, check memory and file descriptors. On the client, check ephemeral ports.</li>
+<li><strong>Want to know what each socket state means?</strong> See <a href="#34-tcp-connections">topic 34</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="32-sockets-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-32-sockets-questions">
@@ -3199,7 +3455,14 @@ function request(payload, port, host, { attempts = 3, timeout = 500 } = {}) {
 }
 </code></pre></div>
 </div>
-                        </div>
+                        <h4 id="33-udp-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#33-udp-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Ask: is late data still worth having?</strong> If no, UDP fits. If late is better than lost, use TCP.</li>
+<li><strong>Using UDP?</strong> Decide how you handle loss, order, duplicates and congestion before you ship.</li>
+<li><strong>How big may a datagram be?</strong> Stay under about 1200 bytes, so IP does not fragment it.</li>
+<li><strong>Need reliability on top of UDP with many streams?</strong> Do not build it yourself first. Look at QUIC in <a href="#42-http3">topic 42</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="33-udp-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-33-udp-questions">
@@ -3270,17 +3533,29 @@ receiver.bind(0, "127.0.0.1", () =&gt; {
 <p>Each direction is an independent byte stream, and each needs its initial sequence number acknowledged. That is four messages in principle, but the server's ACK and its own SYN travel together, giving three.</p>
 <p>The initial sequence number is <strong>random</strong>, not zero, and this is a security property rather than an aesthetic one: predictable sequence numbers let an off-path attacker inject data into a connection they cannot see. Randomising them makes blind injection impractical.</p>
 <h4 id="34-2-the-state-machine" class="theory-subheading">34.2 The states you will actually see<a class="headerlink" href="#34-2-the-state-machine" title="Permanent link">#</a></h4>
-<table>
-<thead><tr><th>State</th><th>Meaning</th><th>Accumulating means</th></tr></thead>
-<tbody><tr><td><code>LISTEN</code></td><td>waiting for connections</td><td>normal</td></tr><tr><td><code>SYN_SENT</code></td><td>SYN sent, nothing back</td><td>packets are being dropped — firewall or wrong address</td></tr><tr><td><code>SYN_RECV</code></td><td>half-open on the server</td><td>SYN flood, or clients disappearing mid-handshake</td></tr><tr><td><code>ESTABLISHED</code></td><td>data can flow</td><td>normal — but check idle ones against NAT timeouts</td></tr><tr><td><code>CLOSE_WAIT</code></td><td>peer closed, we have not</td><td><strong>a bug in your code</strong>: <code>close()</code> is never called</td></tr><tr><td><code>FIN_WAIT_2</code></td><td>we closed, peer has not</td><td>the bug is on the other side</td></tr><tr><td><code>TIME_WAIT</code></td><td>waiting out stray duplicates</td><td>churning connections — pool them instead</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong><code>LISTEN</code></strong> &mdash; <em>Meaning:</em> waiting for connections; <em>Accumulating means:</em> normal</li>
+<li><strong><code>SYN_SENT</code></strong> &mdash; <em>Meaning:</em> SYN sent, nothing back; <em>Accumulating means:</em> packets are being dropped — firewall or wrong address</li>
+<li><strong><code>SYN_RECV</code></strong> &mdash; <em>Meaning:</em> half-open on the server; <em>Accumulating means:</em> SYN flood, or clients disappearing mid-handshake</li>
+<li><strong><code>ESTABLISHED</code></strong> &mdash; <em>Meaning:</em> data can flow; <em>Accumulating means:</em> normal — but check idle ones against NAT timeouts</li>
+<li><strong><code>CLOSE_WAIT</code></strong> &mdash; <em>Meaning:</em> peer closed, we have not; <em>Accumulating means:</em> <strong>a bug in your code</strong>: <code>close()</code> is never called</li>
+<li><strong><code>FIN_WAIT_2</code></strong> &mdash; <em>Meaning:</em> we closed, peer has not; <em>Accumulating means:</em> the bug is on the other side</li>
+<li><strong><code>TIME_WAIT</code></strong> &mdash; <em>Meaning:</em> waiting out stray duplicates; <em>Accumulating means:</em> churning connections — pool them instead</li>
+</ol>
 <h4 id="34-3-time-wait" class="theory-subheading">34.3 TIME_WAIT, defended<a class="headerlink" href="#34-3-time-wait" title="Permanent link">#</a></h4>
 <p>The side that closes first waits roughly 60 seconds (2 × maximum segment lifetime) before releasing the four-tuple. Two reasons, both real. A delayed duplicate from the old connection could otherwise arrive inside a new connection reusing the same ports and corrupt its stream. And if the final ACK is lost, the peer will retransmit its FIN — someone must still be there to answer.</p>
 <div class="cs-diagram" data-cs-diagram="time-wait-answers-lost-ack"></div>
 <div class="callout callout-warn"><p>The tempting "fixes" are traps. <code>tcp_tw_recycle</code> was removed from Linux because it broke NATed clients outright. <code>tcp_tw_reuse</code> is safe only for outbound connections with timestamps enabled. <strong>The real fix is to stop creating so many connections</strong> — keep-alive and connection pooling remove the problem instead of hiding it. And if a server is accumulating TIME_WAIT, ask why the <em>server</em> is closing first; usually a very short keep-alive timeout, or a <code>Connection: close</code> header sent on every response.</p></div>
 <h4 id="34-4-reset" class="theory-subheading">34.4 RST — the abrupt close<a class="headerlink" href="#34-4-reset" title="Permanent link">#</a></h4>
 <p>A <strong>RST</strong> tears a connection down immediately with no four-way exchange. You get one when connecting to a port with nothing listening (that is "connection refused"), when sending on a connection the peer has already forgotten, or when a firewall rejects rather than drops. In application code it surfaces as <code>ECONNRESET</code> — "connection reset by peer" — which almost always means the other side crashed, timed out, or closed while data was still in flight.</p>
-                        </div>
+                        <h4 id="34-tcp-connections-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#34-tcp-connections-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>CLOSE_WAIT</code> in the thousands?</strong> Fix the code so every socket is closed, on error paths too. No kernel setting will do it.</li>
+<li><strong>Many <code>TIME_WAIT</code> sockets?</strong> See which side closes first, then add keep-alive or a connection pool.</li>
+<li><strong>Tempted to copy a <code>tcp_tw</code> setting?</strong> <code>tcp_tw_reuse</code> is safe only for outbound connections with timestamps enabled.</li>
+<li><strong>The connection ended with a reset?</strong> It was aborted, not closed. Treat unread data as lost and check the other side.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="34-tcp-connections-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-34-tcp-connections-questions">
@@ -3353,7 +3628,14 @@ a jittery path  -&gt; large RTTVAR -&gt; patient RTO, avoids spurious resends</d
 <li><strong>Tail loss probe</strong> — if the end of a message gets no reply within about two round trips, resend the last segment. The ACK it provokes reveals the gap, and fast recovery takes over instead of a full timeout.</li>
 </ol>
 <p>Together they turn many 200 ms stalls into one or two round trips. A timeout on a modern kernel therefore tells you more than it used to: nearly everything in flight was lost, or the path is gone.</p>
-                        </div>
+                        <h4 id="35-tcp-reliability-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#35-tcp-reliability-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A stall that lasts longer than one round trip?</strong> Check whether duplicate ACKs could arrive at all. If not, the timer had to fire.</li>
+<li><strong>Estimating the timeout?</strong> Take the smoothed RTT plus four times the variation. On Linux it is at least 200 ms above it.</li>
+<li><strong>Jittery path?</strong> Expect a longer timeout, because the variation term grows.</li>
+<li><strong>Loss also slows the sender afterwards.</strong> See how the window reacts in <a href="#37-tcp-congestion-control">topic 37</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="35-tcp-reliability-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-35-tcp-reliability-questions">
@@ -3430,7 +3712,14 @@ console.log("jumping 50-250 ms  :", Math.round(last(Array.from({ length: 30 }, (
 <div class="callout callout-key"><p>Two windows constrain every sender: <strong>rwnd</strong> (what the receiver can absorb) and <strong>cwnd</strong> (what the network can absorb). In-flight data is capped by <code>min(rwnd, cwnd)</code>. Diagnosing throughput starts with identifying which one is binding — <code>ss -ti</code> prints both.</p></div>
 <p>The window field is only 16 bits, capping it at 65,535 bytes — hopeless on modern paths. <strong>Window scaling</strong> negotiates a shift factor during the handshake, allowing windows up to 1 GB. It is negotiated in the SYN <em>only</em>, so a middlebox that strips the option silently caps the connection at 64 KB for its whole life.</p>
 <div class="callout callout-tip"><p>Reading <code>ss -tim</code>: a large <code>Send-Q</code> with a small <code>cwnd</code> means the <em>network</em> is the limit; a large <code>Send-Q</code> with a small advertised window means the <em>receiver</em> is the limit; a large <code>Recv-Q</code> on the receiving side means <em>your application</em> is too slow to read. Three different bugs, three different fixes, distinguished in one command.</p></div>
-                        </div>
+                        <h4 id="36-tcp-flow-control-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#36-tcp-flow-control-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong><code>send()</code> blocks while the network is idle?</strong> Look at the receiver. A full buffer there closes the window all the way back to you.</li>
+<li><strong>Which of three is slow?</strong> Run <code>ss -tim</code>: small <code>cwnd</code> means network, small advertised window means receiver, large <code>Recv-Q</code> means a slow reader.</li>
+<li><strong>Stuck near 64 KB in flight?</strong> Check that window scaling was agreed in the SYN and that no middlebox strips it.</li>
+<li><strong>Slow consumer?</strong> Fix how it reads. A bigger buffer only delays the same stall.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="36-tcp-flow-control-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-36-tcp-flow-control-questions">
@@ -3483,10 +3772,12 @@ console.log("jumping 50-250 ms  :", Math.round(last(Array.from({ length: 30 }, (
 <h4 id="37-1-the-classic-algorithm" class="theory-subheading">37.1 Slow start and congestion avoidance<a class="headerlink" href="#37-1-the-classic-algorithm" title="Permanent link">#</a></h4>
 <p><strong>Slow start</strong> is exponential despite the name: the congestion window doubles every round trip until loss occurs or a threshold is reached. It is how a new connection reaches full speed in a handful of round trips rather than hundreds.</p>
 <p>After that, <strong>congestion avoidance</strong> adds roughly one segment per round trip and halves the window on loss (CUBIC cuts it by 30%) — <strong>additive increase, multiplicative decrease</strong>. AIMD is the reason independent TCP flows converge on a fair share of a bottleneck without any coordination, and the reason a cwnd graph is a sawtooth.</p>
-<table>
-<thead><tr><th>Algorithm</th><th>Signal</th><th>Best for</th><th>Weakness</th></tr></thead>
-<tbody><tr><td>Reno / NewReno</td><td>packet loss</td><td>historical baseline</td><td>recovers far too slowly on high-BDP paths</td></tr><tr><td>CUBIC (Linux default)</td><td>packet loss</td><td>general purpose, long fat pipes</td><td>still fills queues; still confuses loss with congestion</td></tr><tr><td>BBR</td><td>bandwidth + RTT model</td><td>lossy or bufferbloated paths, CDNs</td><td>can be unfair to loss-based flows sharing a link</td></tr><tr><td>DCTCP</td><td>ECN marks</td><td>data centres with ECN-capable switches</td><td>requires switch support end to end</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Reno / NewReno</strong> &mdash; <em>Signal:</em> packet loss; <em>Best for:</em> historical baseline; <em>Weakness:</em> recovers far too slowly on high-BDP paths</li>
+<li><strong>CUBIC (Linux default)</strong> &mdash; <em>Signal:</em> packet loss; <em>Best for:</em> general purpose, long fat pipes; <em>Weakness:</em> still fills queues; still confuses loss with congestion</li>
+<li><strong>BBR</strong> &mdash; <em>Signal:</em> bandwidth + RTT model; <em>Best for:</em> lossy or bufferbloated paths, CDNs; <em>Weakness:</em> can be unfair to loss-based flows sharing a link</li>
+<li><strong>DCTCP</strong> &mdash; <em>Signal:</em> ECN marks; <em>Best for:</em> data centres with ECN-capable switches; <em>Weakness:</em> requires switch support end to end</li>
+</ol>
 <h4 id="37-2-bbr-and-bufferbloat" class="theory-subheading">37.2 Why BBR exists<a class="headerlink" href="#37-2-bbr-and-bufferbloat" title="Permanent link">#</a></h4>
 <p>Loss-based control rests on an assumption that is no longer safe: <em>loss means congestion</em>. On wireless links, loss is often interference — backing off makes things worse for no reason. And on links with oversized buffers, congestion arrives with <em>no loss at all</em>: the sender keeps filling the buffer, adding hundreds of milliseconds of queueing delay to every flow sharing the link. That is <strong>bufferbloat</strong>, and the classic symptom is a large download destroying video-call quality while packet loss stays at zero.</p>
 <div class="cs-diagram" data-cs-diagram="bufferbloat-full-buffer"></div>
@@ -3532,7 +3823,14 @@ print("rtt(us):", fields[23], "cwnd:", fields[26])   # e.g. rtt(us): 84210 cwnd:
 <li><strong>Fair queueing (<code>fq_codel</code>, <code>cake</code>)</strong> — the router gives each flow its own queue and drops from the one that is building a delay. This is the real cure for bufferbloat, and home routers increasingly ship with it.</li>
 <li><strong>L4S</strong> — a newer scheme that marks early and often, so senders can hold queues at about a millisecond. It is being rolled out by cable operators and mobile platforms.</li>
 </ol>
-                        </div>
+                        <h4 id="37-tcp-congestion-control-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#37-tcp-congestion-control-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Short transfers feel slow on a fast link?</strong> They end while the window is still growing. Reuse a warm connection.</li>
+<li><strong>Loss on a wireless link?</strong> It may not mean congestion. A loss-based sender backs off anyway, which is where BBR helps.</li>
+<li><strong>Delay rises but loss stays at zero?</strong> A buffer is filling somewhere. That is bufferbloat.</li>
+<li><strong>Two flows with unequal shares?</strong> Under additive increase and multiplicative decrease they drift towards equal. Give it several loss cycles.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="37-tcp-congestion-control-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-37-tcp-congestion-control-questions">
@@ -3600,13 +3898,23 @@ for (let rtt = 1; rtt &lt;= 200; rtt++) {
                         </div>
                         <div class="part-body" id="body-38-tcp-tuning-theory">
 <p>Tuning follows one rule: <strong>identify the binding constraint first</strong>. Almost every TCP performance problem is one of five, and each has a distinct signature.</p>
-<table>
-<thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
-<tbody><tr><td>Throughput plateaus far below the link</td><td>window &lt; bandwidth-delay product</td><td>raise <code>tcp_rmem</code>/<code>tcp_wmem</code>; confirm window scaling</td></tr><tr><td>Sporadic multi-hundred-ms latency</td><td>retransmission timeouts</td><td>find the loss; enable SACK; consider BBR</td></tr><tr><td>Exactly ~40 ms stalls on small writes</td><td>Nagle + delayed ACK</td><td><code>TCP_NODELAY</code>, or write the message in one call</td></tr><tr><td>High latency <em>and</em> zero loss</td><td>bufferbloat</td><td>fq_codel on the bottleneck; BBR on the sender</td></tr><tr><td>Connection setup dominates</td><td>too many short connections</td><td>keep-alive, pooling, HTTP/2, TLS resumption</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Throughput plateaus far below the link</strong> &mdash; <em>Cause:</em> window &lt; bandwidth-delay product; <em>Fix:</em> raise <code>tcp_rmem</code>/<code>tcp_wmem</code>; confirm window scaling</li>
+<li><strong>Sporadic multi-hundred-ms latency</strong> &mdash; <em>Cause:</em> retransmission timeouts; <em>Fix:</em> find the loss; enable SACK; consider BBR</li>
+<li><strong>Exactly ~40 ms stalls on small writes</strong> &mdash; <em>Cause:</em> Nagle + delayed ACK; <em>Fix:</em> <code>TCP_NODELAY</code>, or write the message in one call</li>
+<li><strong>High latency <em>and</em> zero loss</strong> &mdash; <em>Cause:</em> bufferbloat; <em>Fix:</em> fq_codel on the bottleneck; BBR on the sender</li>
+<li><strong>Connection setup dominates</strong> &mdash; <em>Cause:</em> too many short connections; <em>Fix:</em> keep-alive, pooling, HTTP/2, TLS resumption</li>
+</ol>
 <div class="cs-diagram" data-cs-diagram="tcp-tuning-symptom-to-fix"></div>
 <div class="callout callout-warn"><p><strong>Do not copy sysctl blogs.</strong> Every one of these settings is a trade — bigger buffers cost memory per connection and can worsen bufferbloat; a wider ephemeral range delays rather than prevents exhaustion; disabling Nagle increases packet count. Measure the actual constraint, change one thing, measure again. The most valuable optimisation in this whole section is not a sysctl at all: it is <strong>reusing connections</strong>.</p></div>
-                        </div>
+                        <h4 id="38-tcp-tuning-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#38-tcp-tuning-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Before you change a <code>sysctl</code>:</strong> name the limit that binds. Change one thing and measure again.</li>
+<li><strong>New connections take many more round trips than warm ones?</strong> That is setup plus slow start. Keep connections open and reuse them.</li>
+<li><strong>Bigger buffers?</strong> They cost memory per connection and can add queueing delay.</li>
+<li><strong>Throughput capped on a long path?</strong> Work out the bandwidth-delay product first, as in <a href="#18-latency-and-bandwidth">topic 18</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="38-tcp-tuning-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-38-tcp-tuning-questions">
@@ -3671,10 +3979,16 @@ for (let rtt = 1; rtt &lt;= 200; rtt++) {
 <li><strong>Authoritative server</strong> — Actually holds the zone. Whoever controls it controls the name — which is why registrar and DNS account security is a top-tier concern.</li>
 </ul>
 <h4 id="39-2-record-types" class="theory-subheading">39.2 Record types that matter<a class="headerlink" href="#39-2-record-types" title="Permanent link">#</a></h4>
-<table>
-<thead><tr><th>Type</th><th>Maps to</th><th>Gotcha</th></tr></thead>
-<tbody><tr><td>A / AAAA</td><td>IPv4 / IPv6 address</td><td>Multiple records = crude round robin with no health checking</td></tr><tr><td>CNAME</td><td>another name</td><td>Cannot coexist with any other record at the same name — so never at the zone apex</td></tr><tr><td>ALIAS / ANAME</td><td>another name, resolved server-side</td><td>Vendor-specific workaround for the apex problem</td></tr><tr><td>MX</td><td>mail servers, with priority</td><td>Must point at a name, never an IP address</td></tr><tr><td>TXT</td><td>arbitrary text</td><td>SPF, DKIM, DMARC, domain verification — deleting one breaks email</td></tr><tr><td>NS</td><td>delegation</td><td>Must match what the parent zone publishes, or resolution is erratic</td></tr><tr><td>SRV</td><td>service + port</td><td>Used by service discovery, SIP, Kubernetes headless services</td></tr><tr><td>PTR</td><td>reverse lookup</td><td>Lives in <code>in-addr.arpa</code>; controlled by whoever owns the address block</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>A / AAAA</strong> &mdash; <em>Maps to:</em> IPv4 / IPv6 address; <em>Gotcha:</em> Multiple records = crude round robin with no health checking</li>
+<li><strong>CNAME</strong> &mdash; <em>Maps to:</em> another name; <em>Gotcha:</em> Cannot coexist with any other record at the same name — so never at the zone apex</li>
+<li><strong>ALIAS / ANAME</strong> &mdash; <em>Maps to:</em> another name, resolved server-side; <em>Gotcha:</em> Vendor-specific workaround for the apex problem</li>
+<li><strong>MX</strong> &mdash; <em>Maps to:</em> mail servers, with priority; <em>Gotcha:</em> Must point at a name, never an IP address</li>
+<li><strong>TXT</strong> &mdash; <em>Maps to:</em> arbitrary text; <em>Gotcha:</em> SPF, DKIM, DMARC, domain verification — deleting one breaks email</li>
+<li><strong>NS</strong> &mdash; <em>Maps to:</em> delegation; <em>Gotcha:</em> Must match what the parent zone publishes, or resolution is erratic</li>
+<li><strong>SRV</strong> &mdash; <em>Maps to:</em> service + port; <em>Gotcha:</em> Used by service discovery, SIP, Kubernetes headless services</li>
+<li><strong>PTR</strong> &mdash; <em>Maps to:</em> reverse lookup; <em>Gotcha:</em> Lives in <code>in-addr.arpa</code>; controlled by whoever owns the address block</li>
+</ol>
 <h4 id="39-3-caching-and-ttl" class="theory-subheading">39.3 Caching, TTLs and the migration procedure<a class="headerlink" href="#39-3-caching-and-ttl" title="Permanent link">#</a></h4>
 <p>Caching happens at every level — authoritative TTL, recursive resolver, OS, library, browser, and application runtime. The consequence is absolute: <strong>a record you have already served cannot be recalled</strong>. "DNS propagation" is a misleading phrase; nothing propagates, entries simply expire at different times because each cache started its countdown at a different moment.</p>
 <div class="cs-diagram" data-cs-diagram="dns-caches-expire-apart"></div>
@@ -3688,7 +4002,7 @@ for (let rtt = 1; rtt &lt;= 200; rtt++) {
 <li><strong>It lists the protocols</strong> — <code>alpn="h3,h2"</code> lets the very first connection use HTTP/3.</li>
 <li><strong>It implies HTTPS</strong> — a browser that sees the record skips the insecure first request.</li>
 <li><strong>It works at the apex</strong> — it can point the bare domain at another name, which <code>CNAME</code> cannot.</li>
-<li><strong>It carries encryption keys</strong> — the ones needed to hide the site name inside the TLS handshake (<a href="#43-tls">§43</a>).</li>
+<li><strong>It carries encryption keys</strong> — the ones needed to hide the site name inside the TLS handshake (<a href="#43-tls">topic 43</a>).</li>
 </ol>
 <div class="code-tabs" data-label="Asking for it, and building a query by hand">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
@@ -3712,7 +4026,14 @@ console.log(packet.subarray(12).toString("hex"));
 // 03777777076578616d706c6503636f6d0000010001
 </code></pre></div>
 </div>
-                        </div>
+                        <h4 id="39-dns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#39-dns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A lookup takes exactly 5 seconds?</strong> A round number points to a timeout. Look for a lost packet or a server that does not answer.</li>
+<li><strong>Changing a record?</strong> Lower the TTL, wait out the old one, change, and keep the old endpoint serving for hours.</li>
+<li><strong>Answers differ between machines?</strong> Query the authoritative server, then compare with each cache on the way.</li>
+<li><strong>Protecting a domain?</strong> Secure the registrar and DNS accounts. Whoever controls the zone controls the name.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="39-dns-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-39-dns-questions">
@@ -3859,7 +4180,14 @@ const server = http.createServer((req, res) =&gt; {
 </code></pre></div>
 </div>
 <div class="callout callout-warn"><p>A <code>304</code> saves <em>bytes</em>, not a <em>round trip</em>. For a small file on a distant server it costs almost as much as sending the file again. Long <code>max-age</code> plus hashed file names beats validation whenever you control the name.</p></div>
-                        </div>
+                        <h4 id="40-http11-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#40-http11-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A page shows private data after logout?</strong> Send <code>Cache-Control: private, no-store</code> on personal responses.</li>
+<li><strong>Body length not known in advance?</strong> Use chunked encoding. Never let it and <code>Content-Length</code> disagree.</li>
+<li><strong>Many requests to one host?</strong> Keep connections alive. On HTTP/1.1 one slow response still blocks the next on that connection.</li>
+<li><strong>Workarounds for six connections?</strong> Drop them when you move to HTTP/2, covered in <a href="#41-http2">topic 41</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="40-http11-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-40-http11-questions">
@@ -3917,7 +4245,14 @@ const server = http.createServer((req, res) =&gt; {
 <div class="cs-diagram" data-cs-diagram="http2-streams-interleaved"></div>
 <div class="callout callout-warn"><p><strong>HTTP/1.1 optimisations become anti-optimisations.</strong> Domain sharding splits the single connection that multiplexing depends on. Giant bundles defeat granular caching. Inlining prevents caching entirely. If you moved to HTTP/2 and performance did not improve, the usual reason is that the old workarounds were left in place.</p></div>
 <p>Server push — the ability to send resources the client had not requested — was the headline feature and has been removed from Chrome and largely abandoned: it usually pushed things the client already had. <code>103 Early Hints</code> with <code>preload</code> achieves the intent without the waste.</p>
-                        </div>
+                        <h4 id="41-http2-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#41-http2-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Many small files from one host?</strong> HTTP/2 fits well: one connection, many streams.</li>
+<li><strong>Slower on a bad mobile network?</strong> One lost packet stalls all streams there. Measure with loss, not only on a clean link.</li>
+<li><strong>Just upgraded?</strong> Remove domain sharding, giant bundles and inlining, or the gain may not show.</li>
+<li><strong>Relying on server push?</strong> Use <code>103 Early Hints</code> with preload instead.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="41-http2-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-41-http2-questions">
@@ -3969,13 +4304,20 @@ const server = http.createServer((req, res) =&gt; {
 <p>Why UDP rather than a new protocol number? Because <strong>middleboxes</strong> — NATs, firewalls, load balancers — drop anything that is not TCP or UDP, and would take a decade to update. Building on UDP made QUIC deployable immediately. Putting it in user space means it can be updated with a browser release rather than a kernel release, which is why it has evolved faster in five years than TCP did in twenty.</p>
 <ul class="theory-list">
 <li><strong>Per-stream loss recovery</strong> — A lost packet stalls only its own stream. This is the fix HTTP/2 could not make.</li>
-<li><strong>1-RTT handshake, 0-RTT resumption</strong> — Transport and TLS 1.3 handshakes are merged. 0-RTT early data is replayable, so it must be restricted to idempotent requests (<a href="#43-tls">§43</a>).</li>
+<li><strong>1-RTT handshake, 0-RTT resumption</strong> — Transport and TLS 1.3 handshakes are merged. 0-RTT early data is replayable, so it must be restricted to idempotent requests (<a href="#43-tls">topic 43</a>).</li>
 <li><strong>Connection migration</strong> — A connection is identified by a connection ID carried in every packet, not the four-tuple — so switching from Wi-Fi to mobile does not break the download.</li>
 <li><strong>Costs</strong> — Higher per-packet CPU than kernel TCP, UDP sometimes throttled or blocked, and far less operator visibility since almost the entire header is encrypted.</li>
 </ul>
 <div class="cs-diagram" data-cs-diagram="quic-connection-migration"></div>
 <div class="callout callout-tip"><p>Deployment is by negotiation, not switchover: a server advertises HTTP/3 with an <code>Alt-Svc</code> header (or an HTTPS DNS record), and clients that can use it will, falling back to HTTP/2 when UDP is blocked. Verify with <code>curl --http3 -sSI</code>, and confirm the protocol actually used rather than the one offered.</p></div>
-                        </div>
+                        <h4 id="42-http3-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#42-http3-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Users switch networks or see loss?</strong> HTTP/3 is worth trying: streams recover separately and connections can migrate.</li>
+<li><strong>First visit still on HTTP/2?</strong> That can be normal. The client may only learn about HTTP/3 from the <code>Alt-Svc</code> header.</li>
+<li><strong>Turning on 0-RTT?</strong> Allow only requests that are safe to repeat, because early data can be replayed.</li>
+<li><strong>Some networks block UDP?</strong> Keep HTTP/2 as the fallback and check which protocol was actually used.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="42-http3-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-42-http3-questions">
@@ -4034,10 +4376,13 @@ const server = http.createServer((req, res) =&gt; {
 <h4 id="43-2-certificates" class="theory-subheading">43.2 Certificates and chains<a class="headerlink" href="#43-2-certificates" title="Permanent link">#</a></h4>
 <p>A certificate binds a public key to a set of names, signed by a certificate authority. Validation checks the name against the <strong>SAN</strong> list (the old Common Name field is ignored by modern clients), the validity dates, the signature chain up to a trusted root, and revocation status.</p>
 <div class="callout callout-key"><p>The most common production TLS bug is a <strong>missing intermediate</strong>. Browsers hide it by fetching the missing certificate via the AIA extension; libraries do not, so the same site works in Chrome and fails in your service with "unable to get local issuer certificate". The fix is on the server: serve the leaf plus every intermediate (never the root).</p></div>
-<table>
-<thead><tr><th>Error</th><th>Real cause</th><th>Correct fix</th></tr></thead>
-<tbody><tr><td>unable to get local issuer certificate</td><td>server omits an intermediate</td><td>fix the server's chain file</td></tr><tr><td>hostname mismatch</td><td>name not in the SAN list</td><td>reissue with the right names, or connect by the right name</td></tr><tr><td>certificate has expired</td><td>expiry, or a wrong system clock</td><td>renew — and check NTP before assuming</td></tr><tr><td>self-signed certificate in chain</td><td>corporate TLS-inspecting proxy</td><td>add the corporate root to the trust store, not <code>verify=False</code></td></tr><tr><td>handshake failure</td><td>no shared cipher or version</td><td>modernise the older side; do not re-enable TLS 1.0</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>unable to get local issuer certificate</strong> &mdash; <em>Real cause:</em> server omits an intermediate; <em>Correct fix:</em> fix the server's chain file</li>
+<li><strong>hostname mismatch</strong> &mdash; <em>Real cause:</em> name not in the SAN list; <em>Correct fix:</em> reissue with the right names, or connect by the right name</li>
+<li><strong>certificate has expired</strong> &mdash; <em>Real cause:</em> expiry, or a wrong system clock; <em>Correct fix:</em> renew — and check NTP before assuming</li>
+<li><strong>self-signed certificate in chain</strong> &mdash; <em>Real cause:</em> corporate TLS-inspecting proxy; <em>Correct fix:</em> add the corporate root to the trust store, not <code>verify=False</code></li>
+<li><strong>handshake failure</strong> &mdash; <em>Real cause:</em> no shared cipher or version; <em>Correct fix:</em> modernise the older side; do not re-enable TLS 1.0</li>
+</ol>
 <h4 id="43-3-mtls-and-termination" class="theory-subheading">43.3 mTLS and termination<a class="headerlink" href="#43-3-mtls-and-termination" title="Permanent link">#</a></h4>
 <p><strong>Mutual TLS</strong> makes the client present a certificate too, so both ends are authenticated cryptographically. It is the foundation of service-to-service authentication in a service mesh, where identity comes from a certificate rather than a shared secret in an environment variable.</p>
 <p><strong>Termination</strong> is where TLS ends. If it ends at the load balancer, everything behind is plaintext unless you re-encrypt. That may be an acceptable decision — but make it deliberately, and remember that the padlock in a browser says nothing whatsoever about your internal network.</p>
@@ -4046,7 +4391,7 @@ const server = http.createServer((req, res) =&gt; {
 <ol class="theory-ordered-list">
 <li><strong>Post-quantum key exchange</strong> — a future quantum computer could decrypt traffic <em>recorded today</em>. Browsers and large CDNs therefore already combine classical X25519 with ML-KEM (<code>X25519MLKEM768</code>). The cost is about 2 KB more in the handshake, enough to split the ClientHello over two packets, which a few old middleboxes mishandle.</li>
 <li><strong>Shorter certificates</strong> — the maximum lifetime of a public certificate dropped to 200 days in March 2026, falls to 100 in March 2027 and to 47 in March 2029. Renewal by hand is no longer realistic: automate it with <strong>ACME</strong>, as Let's Encrypt does.</li>
-<li><strong>Encrypted ClientHello (ECH)</strong> — ordinary TLS sends the site name (SNI) in the clear. ECH encrypts it with a key taken from the site's HTTPS DNS record (<a href="#39-dns">§39</a>), so an observer sees only the CDN's name.</li>
+<li><strong>Encrypted ClientHello (ECH)</strong> — ordinary TLS sends the site name (SNI) in the clear. ECH encrypts it with a key taken from the site's HTTPS DNS record (<a href="#39-dns">topic 39</a>), so an observer sees only the CDN's name.</li>
 <li><strong>Revocation has mostly given up</strong> — checking online whether a certificate was revoked was slow, leaked browsing history and was ignored on failure. Short lifetimes solve the same problem by expiry.</li>
 </ol>
 <div class="code-tabs" data-label="Checking a server">
@@ -4061,7 +4406,14 @@ openssl s_client -connect cloudflare.com:443 -groups X25519MLKEM768 &lt;/dev/nul
 # Negotiated TLS1.3 group: X25519MLKEM768
 </code></pre></div>
 </div>
-                        </div>
+                        <h4 id="43-tls-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#43-tls-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A library says <code>unable to get local issuer certificate</code>?</strong> Make the server send the full chain, intermediate included.</li>
+<li><strong>Allowing 0-RTT?</strong> Assume an attacker can send the recorded data again. Keep it to requests that change nothing.</li>
+<li><strong>Service to service and both sides must prove who they are?</strong> Use mTLS, and plan how certificates get renewed.</li>
+<li><strong>Where TLS ends matters.</strong> A proxy that terminates it can read the request. See <a href="#45-proxies">topic 45</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="43-tls-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-43-tls-questions">
@@ -4213,7 +4565,14 @@ console.log(accept("dGhlIHNhbXBsZSBub25jZQ=="));   // the example key from the R
 <li><strong>Hedging</strong> — for reads, send a second copy if the first has not returned by the usual p95. It trims the slowest tail for a few percent of extra load.</li>
 </ol>
 <div class="viz" data-viz="circuit-breaker"></div>
-                        </div>
+                        <h4 id="44-network-code-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#44-network-code-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Every network call:</strong> set a connect timeout and a read timeout, and give inner calls a smaller budget than outer ones.</li>
+<li><strong>Adding retries?</strong> Do it at one layer only, with backoff. Retries at several layers multiply.</li>
+<li><strong>The server has news to push?</strong> Start with the simplest option that works: polling, then long polling or SSE.</li>
+<li><strong>Long-lived connection pool?</strong> Give connections a maximum lifetime, so new DNS answers are picked up. See <a href="#39-dns">topic 39</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="44-network-code-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-44-network-code-questions">
@@ -4271,17 +4630,27 @@ console.log(accept("dGhlIHNhbXBsZSBub25jZQ=="));   // the example key from the R
 <p>A <strong>forward proxy</strong> sits in front of clients (corporate egress filtering, caching). A <strong>reverse proxy</strong> sits in front of servers and is what almost everyone means: TLS termination, load balancing, routing, rate limiting, compression, and a single place to apply policy.</p>
 <div class="viz" data-viz="load-balancing" data-option="rr"></div>
 <h4 id="45-1-l4-versus-l7" class="theory-subheading">45.1 Layer 4 versus layer 7<a class="headerlink" href="#45-1-l4-versus-l7" title="Permanent link">#</a></h4>
-<table>
-<thead><tr><th></th><th>Layer 4</th><th>Layer 7</th></tr></thead>
-<tbody><tr><td>Decides on</td><td>IP addresses and ports</td><td>path, headers, cookies, method</td></tr><tr><td>TLS</td><td>passes through untouched</td><td>must terminate it to read anything</td></tr><tr><td>Cost</td><td>very low; can be hardware or kernel-bypass</td><td>higher — parses every request</td></tr><tr><td>Can do</td><td>any TCP/UDP protocol</td><td>retries, rewriting, canaries, per-route limits</td></tr><tr><td>Typical</td><td>NLB, IPVS, HAProxy in TCP mode</td><td>ALB, nginx, Envoy, Traefik</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Decides on</strong> &mdash; <em>Layer 4:</em> IP addresses and ports; <em>Layer 7:</em> path, headers, cookies, method</li>
+<li><strong>TLS</strong> &mdash; <em>Layer 4:</em> passes through untouched; <em>Layer 7:</em> must terminate it to read anything</li>
+<li><strong>Cost</strong> &mdash; <em>Layer 4:</em> very low; can be hardware or kernel-bypass; <em>Layer 7:</em> higher — parses every request</li>
+<li><strong>Can do</strong> &mdash; <em>Layer 4:</em> any TCP/UDP protocol; <em>Layer 7:</em> retries, rewriting, canaries, per-route limits</li>
+<li><strong>Typical</strong> &mdash; <em>Layer 4:</em> NLB, IPVS, HAProxy in TCP mode; <em>Layer 7:</em> ALB, nginx, Envoy, Traefik</li>
+</ol>
 <h4 id="45-2-algorithms-and-health" class="theory-subheading">45.2 Algorithms and health checking<a class="headerlink" href="#45-2-algorithms-and-health" title="Permanent link">#</a></h4>
 <p>Choose by <strong>how variable request cost is</strong>. Uniform work → round robin. Variable work → least connections, so slow backends stop attracting more. Cache locality or sticky sessions → consistent hashing, which moves only the affected keys when a backend leaves, instead of reshuffling everything as <code>hash % n</code> would.</p>
 <p>But the feature that actually keeps you online is <strong>health checking</strong>. Two rules: check something meaningful (an endpoint that touches the dependencies you need, not just an open port), and <strong>never let the health check cascade</strong> — if the shared database hiccups and every backend fails its check simultaneously, the load balancer removes the entire fleet and turns a slow minute into a total outage.</p>
 <div class="callout callout-warn"><p>Size for failure: <strong>when one of three backends dies, the survivors each take 50% more load</strong>. A pool running at 70% utilisation has no headroom for a single failure, so the removal of one node cascades into the removal of the rest. This is the single most common shape of a self-inflicted outage.</p></div>
 <div class="cs-diagram" data-cs-diagram="one-backend-dies-overload"></div>
 <div class="callout callout-tip"><p>Behind any proxy your application sees the <em>proxy's</em> address. The client's real IP arrives in <code>X-Forwarded-For</code> or the <code>Forwarded</code> header — and you must only trust it when it comes from your own proxies, otherwise anyone can forge their apparent origin and bypass IP-based rate limits or allow-lists.</p></div>
-                        </div>
+                        <h4 id="45-proxies-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#45-proxies-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Choosing a health check?</strong> Test something real, but do not let one shared dependency remove every backend at once.</li>
+<li><strong>Can you lose a node?</strong> Check the load on the survivors. One of three failing adds 50% to each of the others.</li>
+<li><strong>Backends hold a cache?</strong> Use consistent hashing. With <code>hash % n</code>, removing one node moves most keys.</li>
+<li><strong>Need the client IP?</strong> Accept <code>X-Forwarded-For</code> only from proxies you trust.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="45-proxies-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-45-proxies-questions">
@@ -4368,7 +4737,14 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <li><strong>Invalidation and correctness</strong> — Purges take time to reach every edge; a wrong <code>Vary</code> header or a cached <code>Set-Cookie</code> can serve one user's data to another.</li>
 </ul>
 <div class="callout callout-key"><p><strong>Content hashing beats invalidation.</strong> Name assets <code>app.9f2a1c.js</code> and serve them with <code>Cache-Control: public, max-age=31536000, immutable</code>. A deploy is then a new URL, old objects can be cached forever, and no purge is ever required. Reserve short TTLs for the HTML that references them.</p></div>
-                        </div>
+                        <h4 id="46-cdns-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#46-cdns-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Static files for users far away?</strong> Put a content hash in the name and cache them for a year. A deploy is then a new URL.</li>
+<li><strong>A purge did not help some users?</strong> Check outward from the user: browser cache first, then proxies, edge and origin.</li>
+<li><strong>Personalised pages?</strong> Check <code>Vary</code> and <code>Set-Cookie</code> before you cache, or one user may get another user's data.</li>
+<li><strong>Need to set the headers?</strong> The cache rules are in <a href="#40-http11">topic 40</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="46-cdns-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-46-cdns-questions">
@@ -4416,10 +4792,16 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
                         </div>
                         <div class="part-body" id="body-47-cloud-networking-theory">
 <p>Cloud networking is the same set of concepts with new names and one important difference: everything is an API call, and almost everything is <strong>deny by default</strong>.</p>
-<table>
-<thead><tr><th>Cloud concept</th><th>Is really</th><th>Watch out for</th></tr></thead>
-<tbody><tr><td>VPC</td><td>a private address space you own</td><td>CIDR cannot be shrunk; overlapping ranges block peering forever</td></tr><tr><td>Subnet</td><td>a per-AZ slice of the VPC</td><td>Cannot be resized; the provider reserves ~5 addresses in each</td></tr><tr><td>Route table</td><td>a routing table</td><td>"Public subnet" simply means it has a route to the internet gateway</td></tr><tr><td>Security group</td><td>a stateful per-instance firewall</td><td>Stateful: allow inbound and the reply is automatically permitted</td></tr><tr><td>Network ACL</td><td>a stateless per-subnet filter</td><td><strong>Stateless</strong>: you must also allow the ephemeral return ports</td></tr><tr><td>NAT gateway</td><td>source NAT for private subnets</td><td>Per-destination port limits; and you pay per GB processed</td></tr><tr><td>VPC endpoint / PrivateLink</td><td>a private path to a managed service</td><td>Bypasses NAT entirely — cheaper and removes a shared bottleneck</td></tr><tr><td>Peering / Transit Gateway</td><td>routing between VPCs</td><td>Peering is not transitive; overlapping CIDRs cannot be peered</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>VPC</strong> &mdash; <em>Is really:</em> a private address space you own; <em>Watch out for:</em> CIDR cannot be shrunk; overlapping ranges block peering forever</li>
+<li><strong>Subnet</strong> &mdash; <em>Is really:</em> a per-AZ slice of the VPC; <em>Watch out for:</em> Cannot be resized; the provider reserves ~5 addresses in each</li>
+<li><strong>Route table</strong> &mdash; <em>Is really:</em> a routing table; <em>Watch out for:</em> "Public subnet" simply means it has a route to the internet gateway</li>
+<li><strong>Security group</strong> &mdash; <em>Is really:</em> a stateful per-instance firewall; <em>Watch out for:</em> Stateful: allow inbound and the reply is automatically permitted</li>
+<li><strong>Network ACL</strong> &mdash; <em>Is really:</em> a stateless per-subnet filter; <em>Watch out for:</em> <strong>Stateless</strong>: you must also allow the ephemeral return ports</li>
+<li><strong>NAT gateway</strong> &mdash; <em>Is really:</em> source NAT for private subnets; <em>Watch out for:</em> Per-destination port limits; and you pay per GB processed</li>
+<li><strong>VPC endpoint / PrivateLink</strong> &mdash; <em>Is really:</em> a private path to a managed service; <em>Watch out for:</em> Bypasses NAT entirely — cheaper and removes a shared bottleneck</li>
+<li><strong>Peering / Transit Gateway</strong> &mdash; <em>Is really:</em> routing between VPCs; <em>Watch out for:</em> Peering is not transitive; overlapping CIDRs cannot be peered</li>
+</ol>
 <div class="callout callout-key"><p>The stateful/stateless distinction causes more cloud debugging time than anything else. <strong>Security groups are stateful</strong> — allow inbound 443 and responses flow back automatically. <strong>Network ACLs are stateless</strong> — allow inbound 443 and the reply from an ephemeral port is still blocked unless you allow 1024–65535 outbound. A connection that establishes but returns nothing is very often exactly this.</p></div>
 <div class="cs-diagram" data-cs-diagram="security-group-vs-nacl-reply"></div>
 <div class="viz" data-viz="sg-vs-nacl-walk"></div>
@@ -4430,14 +4812,21 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <ol class="theory-ordered-list">
 <li><strong>The outside world</strong> reaches a cloud load balancer, which forwards to the cluster's nodes.</li>
 <li><strong>Ingress or Gateway</strong> — a layer 7 proxy running in the cluster picks a service by host name and path. The newer Gateway API is where development now happens.</li>
-<li><strong>Service</strong> — a stable virtual IP (<code>ClusterIP</code>) that no machine owns. Rules on every node rewrite the destination to one healthy pod: destination NAT (<a href="#30-nat">§30</a>), done by <code>iptables</code>, <code>nftables</code> or eBPF.</li>
-<li><strong>The CNI plugin</strong> (Calico, Cilium and others) carries the packet to the right node, by plain routing or inside a tunnel such as VXLAN, which costs 50 bytes of MTU (<a href="#25-the-ip-header">§25</a>).</li>
+<li><strong>Service</strong> — a stable virtual IP (<code>ClusterIP</code>) that no machine owns. Rules on every node rewrite the destination to one healthy pod: destination NAT (<a href="#30-nat">topic 30</a>), done by <code>iptables</code>, <code>nftables</code> or eBPF.</li>
+<li><strong>The CNI plugin</strong> (Calico, Cilium and others) carries the packet to the right node, by plain routing or inside a tunnel such as VXLAN, which costs 50 bytes of MTU (<a href="#25-the-ip-header">topic 25</a>).</li>
 <li><strong>The pod</strong> receives it through a virtual cable into its own network namespace.</li>
 </ol>
 <div class="cs-diagram" data-cs-diagram="k8s-request-to-pod"></div>
 <div class="callout callout-warn"><p><strong><code>ndots:5</code> quietly multiplies DNS traffic.</strong> Inside a pod, a name with fewer than five dots is tried with each cluster suffix first, so <code>api.example.com</code> can cause several failed lookups before the real one. Write a trailing dot (<code>api.example.com.</code>) for outside names, or lower <code>ndots</code>.</p></div>
 <div class="callout callout-tip"><p>By default a <code>NetworkPolicy</code> does not exist, and every pod can talk to every other pod. The first policy that selects a pod flips it to <em>deny everything not listed</em>, so add the DNS rule (port 53) at the same time, or name resolution is the first thing to break.</p></div>
-                        </div>
+                        <h4 id="47-cloud-networking-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#47-cloud-networking-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>A connection opens but nothing returns?</strong> Check the network ACL. It is stateless, so allow the return ports too.</li>
+<li><strong>A private instance cannot reach the internet?</strong> Check its route to a NAT, the NAT's own public route, then both directions of the filters.</li>
+<li><strong>Before a packet capture:</strong> use flow logs or a reachability tool to see which rule denies the traffic.</li>
+<li><strong>A pod cannot reach a service?</strong> Check DNS, then routing, then the network policy.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="47-cloud-networking-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-47-cloud-networking-questions">
@@ -4486,10 +4875,16 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
                         </div>
                         <div class="part-body" id="body-48-security-theory">
 <p>Every protocol so far was designed for a network of trusted academics. Security has been retrofitted, which is why the assumption to work from is: <strong>the network is hostile, so authenticate and encrypt at the application layer</strong>.</p>
-<table>
-<thead><tr><th>Attack</th><th>Exploits</th><th>Defence</th></tr></thead>
-<tbody><tr><td>ARP spoofing</td><td>ARP has no authentication</td><td>Dynamic ARP inspection; TLS everywhere</td></tr><tr><td>DNS cache poisoning</td><td>UDP is trivially forged</td><td>Source-port randomisation, DNSSEC, DoT/DoH</td></tr><tr><td>SYN flood</td><td>half-open connections consume state</td><td>SYN cookies (state-free handshakes)</td></tr><tr><td>Amplification DDoS</td><td>UDP services reply larger than the query</td><td>Ingress filtering (BCP 38); do not expose open resolvers</td></tr><tr><td>BGP hijack</td><td>announcements are believed</td><td>RPKI origin validation, prefix filters</td></tr><tr><td>TLS stripping</td><td>the first request is plaintext</td><td>HSTS, and preload lists</td></tr><tr><td>Request smuggling</td><td>proxy and backend disagree on framing</td><td>Reject ambiguous length/chunked combinations</td></tr><tr><td>SSRF</td><td>the server will fetch any URL you give it</td><td>Allow-list destinations; block link-local metadata addresses</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>ARP spoofing</strong> &mdash; <em>Exploits:</em> ARP has no authentication; <em>Defence:</em> Dynamic ARP inspection; TLS everywhere</li>
+<li><strong>DNS cache poisoning</strong> &mdash; <em>Exploits:</em> UDP is trivially forged; <em>Defence:</em> Source-port randomisation, DNSSEC, DoT/DoH</li>
+<li><strong>SYN flood</strong> &mdash; <em>Exploits:</em> half-open connections consume state; <em>Defence:</em> SYN cookies (state-free handshakes)</li>
+<li><strong>Amplification DDoS</strong> &mdash; <em>Exploits:</em> UDP services reply larger than the query; <em>Defence:</em> Ingress filtering (BCP 38); do not expose open resolvers</li>
+<li><strong>BGP hijack</strong> &mdash; <em>Exploits:</em> announcements are believed; <em>Defence:</em> RPKI origin validation, prefix filters</li>
+<li><strong>TLS stripping</strong> &mdash; <em>Exploits:</em> the first request is plaintext; <em>Defence:</em> HSTS, and preload lists</li>
+<li><strong>Request smuggling</strong> &mdash; <em>Exploits:</em> proxy and backend disagree on framing; <em>Defence:</em> Reject ambiguous length/chunked combinations</li>
+<li><strong>SSRF</strong> &mdash; <em>Exploits:</em> the server will fetch any URL you give it; <em>Defence:</em> Allow-list destinations; block link-local metadata addresses</li>
+</ol>
 <div class="callout callout-warn"><p><strong>Firewalls: drop versus reject.</strong> A rejected packet produces an immediate "connection refused"; a dropped packet produces a timeout. Dropping hides the service from scanners but makes every client wait out its full timeout — including your own health checks. Choose deliberately, and remember the diagnostic value: <em>refused means something answered, timeout means silence</em>.</p></div>
 <p>The direction of travel is <strong>zero trust</strong>: stop treating "inside the network" as an authorisation decision. Authenticate every request with mTLS or a signed token, authorise per identity rather than per subnet, and encrypt internal traffic. Network position becomes one signal among several rather than the whole security model.</p>
 <h4 id="48-1-vpns-a-private-cable-made-of-encryption" class="theory-subheading">48.1 VPNs: a private cable made of encryption<a class="headerlink" href="#48-1-vpns-a-private-cable-made-of-encryption" title="Permanent link">#</a></h4>
@@ -4503,7 +4898,14 @@ console.log("consistent hash:", moved(ring(four), ring(three)), "of keys move");
 <li><strong>Mesh VPNs (Tailscale and similar)</strong> — WireGuard plus automatic key exchange and NAT hole punching, so machines connect directly instead of through a central server.</li>
 </ol>
 <div class="callout callout-key"><p>A VPN changes <em>who can see</em> your traffic, not <em>whether anybody can</em>. The VPN server sees what your ISP used to see. And being connected to a company VPN proves only that a laptop is connected, not that the request is legitimate — which is the argument for zero trust.</p></div>
-                        </div>
+                        <h4 id="48-security-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#48-security-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Deciding drop or reject?</strong> Drop hides the port but makes clients wait out the timeout. Reject answers at once.</li>
+<li><strong>Fetching a URL a user gave you?</strong> Resolve it once, check that the address is allowed, then connect to that same address.</li>
+<li><strong>Is traffic inside your network trusted?</strong> Do not assume so. Authenticate each request and encrypt internal calls.</li>
+<li><strong>Joining two private networks?</strong> Use a VPN, and watch the smaller payload described in <a href="#25-the-ip-header">topic 25</a>.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="48-security-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-48-security-questions">
@@ -4637,7 +5039,14 @@ phases("https://example.com/").then(console.log);
 </div>
 <div class="callout callout-key"><p>Read the phase numbers as a shape, not as values. <strong>DNS large</strong> → resolver, not your service. <strong>TCP ≈ TLS ≈ TTFB ≈ one RTT each</strong> → you are paying for distance; add a CDN or reuse connections. <strong>TTFB large, everything else small</strong> → it really is your application. <strong>Total large but TTFB small</strong> → transfer, so look at response size, slow start and window.</p></div>
 <div class="cs-diagram" data-cs-diagram="phase-timing-shapes"></div>
-                        </div>
+                        <h4 id="49-performance-debugging-when-to-use" class="theory-subheading">When to Use It &amp; How to Approach Problems with It<a class="headerlink" href="#49-performance-debugging-when-to-use" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list">
+<li><strong>Something is slow?</strong> Split the time into DNS, connect, TLS, server and transfer before you guess.</li>
+<li><strong>Median fine but the tail jumps by about 200 ms?</strong> Suspect packet loss and retransmission timeouts.</li>
+<li><strong>Each phase costs about one round trip?</strong> Distance is the cost. Reuse connections or add a CDN.</li>
+<li><strong>Only the first byte is slow?</strong> Look at the application, not the network.</li>
+</ol>
+</div>
                     </div>
                     <div class="part-section is-collapsed" id="49-performance-debugging-questions">
                         <div class="part-header" role="button" tabindex="0" aria-expanded="false" aria-controls="body-49-performance-debugging-questions">
@@ -4685,10 +5094,18 @@ phases("https://example.com/").then(console.log);
                             </div>
                         </div>
                         <div class="part-body" id="body-50-cheat-sheet-theory">
-<table>
-<thead><tr><th>Number</th><th>Value</th><th>Why it matters</th></tr></thead>
-<tbody><tr><td>Speed in fibre</td><td>~200 km/ms</td><td>The floor on any latency budget</td></tr><tr><td>Ethernet MTU</td><td>1500 B (TCP MSS 1460)</td><td>Tunnels reduce it; ICMP must not be blocked</td></tr><tr><td>Header overhead</td><td>54 B (Eth+IP+TCP)</td><td>Why small packets are inefficient</td></tr><tr><td>Initial cwnd</td><td>10 segments ≈ 14 KB</td><td>First response under 14 KB arrives in one RTT</td></tr><tr><td>Ephemeral ports</td><td>~28,000</td><td>Client-side connection limit per destination</td></tr><tr><td>TIME_WAIT</td><td>~60 s</td><td>Held by whoever closes first</td></tr><tr><td>Minimum RTO</td><td>200 ms (Linux)</td><td>The p99 spike you keep seeing</td></tr><tr><td>Delayed ACK</td><td>up to 40 ms</td><td>The Nagle interaction stall</td></tr><tr><td>Cloud NAT idle timeout</td><td>~350 s</td><td>Set keep-alives below it</td></tr><tr><td>TLS 1.3 handshake</td><td>1 RTT (0 resumed)</td><td>TLS 1.2 costs 2</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Speed in fibre</strong> &mdash; <em>Value:</em> ~200 km/ms; <em>Why it matters:</em> The floor on any latency budget</li>
+<li><strong>Ethernet MTU</strong> &mdash; <em>Value:</em> 1500 B (TCP MSS 1460); <em>Why it matters:</em> Tunnels reduce it; ICMP must not be blocked</li>
+<li><strong>Header overhead</strong> &mdash; <em>Value:</em> 54 B (Eth+IP+TCP); <em>Why it matters:</em> Why small packets are inefficient</li>
+<li><strong>Initial cwnd</strong> &mdash; <em>Value:</em> 10 segments ≈ 14 KB; <em>Why it matters:</em> First response under 14 KB arrives in one RTT</li>
+<li><strong>Ephemeral ports</strong> &mdash; <em>Value:</em> ~28,000; <em>Why it matters:</em> Client-side connection limit per destination</li>
+<li><strong>TIME_WAIT</strong> &mdash; <em>Value:</em> ~60 s; <em>Why it matters:</em> Held by whoever closes first</li>
+<li><strong>Minimum RTO</strong> &mdash; <em>Value:</em> 200 ms (Linux); <em>Why it matters:</em> The p99 spike you keep seeing</li>
+<li><strong>Delayed ACK</strong> &mdash; <em>Value:</em> up to 40 ms; <em>Why it matters:</em> The Nagle interaction stall</li>
+<li><strong>Cloud NAT idle timeout</strong> &mdash; <em>Value:</em> ~350 s; <em>Why it matters:</em> Set keep-alives below it</li>
+<li><strong>TLS 1.3 handshake</strong> &mdash; <em>Value:</em> 1 RTT (0 resumed); <em>Why it matters:</em> TLS 1.2 costs 2</li>
+</ol>
 <div class="code-tabs" data-label="Commands worth memorising">
 <div class="tab-pane" data-lang="bash"><pre><code data-lang="bash">
 ip -brief addr ; ip route ; ip neigh          # my address, my routes, my neighbours
@@ -4764,10 +5181,22 @@ openssl s_client -connect host:443 -servername host   # certificate chain as ser
                             </div>
                         </div>
                         <div class="part-body" id="body-51-pattern-playbook-theory">
-<table>
-<thead><tr><th>Symptom</th><th>Almost always</th><th>Confirm with</th></tr></thead>
-<tbody><tr><td>Connection refused, instantly</td><td>Nothing listening, or bound to 127.0.0.1</td><td><code>ss -tulpn</code> on the target</td></tr><tr><td>Connection timed out</td><td>Packets dropped — firewall, security group, wrong route</td><td><code>tcpdump</code> at both ends: did it arrive?</td></tr><tr><td>Works by IP, fails by name</td><td>DNS only</td><td><code>dig</code> authoritative vs resolver</td></tr><tr><td>Handshake fine, big responses hang</td><td>MTU black hole (tunnel + ICMP blocked)</td><td><code>ping -M do -s ...</code></td></tr><tr><td>p99 = 200 ms / 1 s / 3 s exactly</td><td>TCP retransmission timeout and backoff</td><td><code>ss -ti</code> retrans counters</td></tr><tr><td>Exactly 40 ms stalls</td><td>Nagle + delayed ACK</td><td>Two writes per message in the code</td></tr><tr><td>Throughput capped, link idle</td><td>Window &lt; bandwidth-delay product</td><td>Compute BDP; check window scaling</td></tr><tr><td>Idle connections die overnight</td><td>NAT or load-balancer idle timeout</td><td>Enable keep-alives below the timeout</td></tr><tr><td>"Cannot assign requested address"</td><td>Ephemeral port exhaustion from churn</td><td><code>ss -tan | grep -c TIME-WAIT</code></td></tr><tr><td>Random resets under load</td><td>Accept queue overflow</td><td><code>ss -lnt</code>, <code>ListenOverflows</code></td></tr><tr><td>Cert works in browser, fails in code</td><td>Missing intermediate in the served chain</td><td><code>openssl s_client -showcerts</code></td></tr><tr><td>Establishes but no data returns</td><td>Stateless NACL blocking the return ports</td><td>Check ephemeral range outbound</td></tr><tr><td>Fast download destroys call quality</td><td>Bufferbloat on the uplink</td><td>Latency under load; fq_codel</td></tr><tr><td>Slow only for one region</td><td>Distance / no local edge</td><td>Phase timings from that region</td></tr></tbody>
-</table>
+<ol class="theory-ordered-list">
+<li><strong>Connection refused, instantly</strong> &mdash; <em>Almost always:</em> Nothing listening, or bound to 127.0.0.1; <em>Confirm with:</em> <code>ss -tulpn</code> on the target</li>
+<li><strong>Connection timed out</strong> &mdash; <em>Almost always:</em> Packets dropped — firewall, security group, wrong route; <em>Confirm with:</em> <code>tcpdump</code> at both ends: did it arrive?</li>
+<li><strong>Works by IP, fails by name</strong> &mdash; <em>Almost always:</em> DNS only; <em>Confirm with:</em> <code>dig</code> authoritative vs resolver</li>
+<li><strong>Handshake fine, big responses hang</strong> &mdash; <em>Almost always:</em> MTU black hole (tunnel + ICMP blocked); <em>Confirm with:</em> <code>ping -M do -s ...</code></li>
+<li><strong>p99 = 200 ms / 1 s / 3 s exactly</strong> &mdash; <em>Almost always:</em> TCP retransmission timeout and backoff; <em>Confirm with:</em> <code>ss -ti</code> retrans counters</li>
+<li><strong>Exactly 40 ms stalls</strong> &mdash; <em>Almost always:</em> Nagle + delayed ACK; <em>Confirm with:</em> Two writes per message in the code</li>
+<li><strong>Throughput capped, link idle</strong> &mdash; <em>Almost always:</em> Window &lt; bandwidth-delay product; <em>Confirm with:</em> Compute BDP; check window scaling</li>
+<li><strong>Idle connections die overnight</strong> &mdash; <em>Almost always:</em> NAT or load-balancer idle timeout; <em>Confirm with:</em> Enable keep-alives below the timeout</li>
+<li><strong>"Cannot assign requested address"</strong> &mdash; <em>Almost always:</em> Ephemeral port exhaustion from churn; <em>Confirm with:</em> <code>ss -tan | grep -c TIME-WAIT</code></li>
+<li><strong>Random resets under load</strong> &mdash; <em>Almost always:</em> Accept queue overflow; <em>Confirm with:</em> <code>ss -lnt</code>, <code>ListenOverflows</code></li>
+<li><strong>Cert works in browser, fails in code</strong> &mdash; <em>Almost always:</em> Missing intermediate in the served chain; <em>Confirm with:</em> <code>openssl s_client -showcerts</code></li>
+<li><strong>Establishes but no data returns</strong> &mdash; <em>Almost always:</em> Stateless NACL blocking the return ports; <em>Confirm with:</em> Check ephemeral range outbound</li>
+<li><strong>Fast download destroys call quality</strong> &mdash; <em>Almost always:</em> Bufferbloat on the uplink; <em>Confirm with:</em> Latency under load; fq_codel</li>
+<li><strong>Slow only for one region</strong> &mdash; <em>Almost always:</em> Distance / no local edge; <em>Confirm with:</em> Phase timings from that region</li>
+</ol>
 <h4 id="51-1-how-to-approach-an-unfamiliar-network-problem" class="theory-subheading">51.1 How to approach an unfamiliar network problem<a class="headerlink" href="#51-1-how-to-approach-an-unfamiliar-network-problem" title="Permanent link">#</a></h4>
 <ol class="theory-ordered-list">
 <li><strong>Say exactly what fails, and for whom.</strong> One user or everyone? One site or all? Always or sometimes? Each answer removes half the map.</li>
