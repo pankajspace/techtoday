@@ -252,6 +252,7 @@ dis.dis(add_one)
 #             RETURN_VALUE
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-1-pyc-cache"></div>
 </div>
 
 <div class="worked">
@@ -428,6 +429,7 @@ rebind(nums)
 print(nums)   # [1, 2, 99]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-2-mutate-vs-rebind"></div>
 </div>
                         </div>
                     </div>
@@ -572,6 +574,7 @@ days = [&quot;Mon&quot;, &quot;Tue&quot;, &quot;Wed&quot;]
 print(days[(0 - 1) % len(days)])    # Wed
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-3-floor-division"></div>
 </div>
 
 <div class="worked">
@@ -738,6 +741,7 @@ print(first_unique(&quot;swiss&quot;))   # w
 print(first_unique(&quot;aabb&quot;))    # None
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-4-first-unique"></div>
 </div>
 
 <div class="worked">
@@ -891,6 +895,7 @@ def fizzbuzz(n):
 print([fizzbuzz(n) for n in (1, 3, 5, 15)])   # [&#x27;1&#x27;, &#x27;Fizz&#x27;, &#x27;Buzz&#x27;, &#x27;FizzBuzz&#x27;]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-5-fizzbuzz-order"></div>
 </div>
 
 <div class="worked">
@@ -1041,6 +1046,7 @@ odds = [n for n in nums if n % 2 != 0]
 print(odds)   # [1, 3, 5]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-6-remove-while-looping"></div>
 </div>
 
 <div class="worked">
@@ -1243,6 +1249,7 @@ print(merge([[1, 3], [2, 6], [8, 10]]))   # [[1, 6], [8, 10]]
 print(merge([[1, 9], [2, 3]]))            # [[1, 9]]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-7-merge-intervals"></div>
 </div>
                         </div>
                     </div>
@@ -1377,6 +1384,7 @@ def two_sum(nums, target):
 print(two_sum([2, 7, 11, 15], 9))   # [0, 1]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-8-two-sum"></div>
 </div>
 
 <div class="worked">
@@ -1549,6 +1557,7 @@ print([x for x in xs if x &gt; 0])          # [3, 5]
 </code></pre></div>
 </div>
 <div class="callout callout-tip"><p>Python 3.15 also allows unpacking inside a comprehension: <code>[*row for row in matrix]</code> flattens one level, the same as <code>[x for row in matrix for x in row]</code>.</p></div>
+<div class="viz" data-viz="q-9-if-position"></div>
 </div>
                         </div>
                     </div>
@@ -1711,6 +1720,7 @@ nested = [1, [2, [3, 4]], 5]
 print(deep_sum(nested), deep_sum_stack(nested))   # 15 15
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-10-recursive-sum"></div>
 </div>
 
 <div class="worked">
@@ -1897,6 +1907,7 @@ s.push(&quot;b&quot;)
 print(s.pop(), s.peek(), len(s))   # b a 1
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-11-stack-class"></div>
 </div>
 
 <div class="worked">
@@ -2095,6 +2106,7 @@ print(load_int({&quot;n&quot;: &quot;42&quot;}, &quot;n&quot;))   # 42
 print(load_int({}, &quot;n&quot;))            # 0
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-12-try-else"></div>
 </div>
 
 <div class="worked">
@@ -2262,6 +2274,7 @@ print(math is again)           # True
 print(&quot;math&quot; in sys.modules)   # True
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-13-module-cache"></div>
 </div>
 
 <div class="worked">
@@ -2399,6 +2412,7 @@ error_count = sum(1 for line in fake_log if &quot;ERROR&quot; in line)
 print(error_count)   # 2
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-14-stream-count"></div>
 </div>
 
 <div class="worked">
@@ -2569,6 +2583,7 @@ python3 -m pip --version                         # which site-packages this pip 
 python3 -m pip install requests                  # now they match
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-15-two-pythons"></div>
 </div>
                         </div>
                     </div>
@@ -2661,6 +2676,7 @@ print(a)   # [1, [2, 3, 99]]
 print(b)   # [1, [2, 3, 99], 4]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-16-shallow-copy"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2984,6 +3000,7 @@ print(top.size_diff &gt; 1_000_000)      # True
 tracemalloc.stop()
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-17-find-leak"></div>
 </div>
                         </div>
                     </div>
@@ -3171,6 +3188,7 @@ def square(n):
 print(square(4), square(4), calls)   # 16 16 [4]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-18-memoize"></div>
 </div>
                         </div>
                     </div>
@@ -3350,6 +3368,7 @@ print(update_user({&quot;nickname&quot;: &quot;Ace&quot;}))                  # {
 print(update_user({&quot;nickname&quot;: &quot;Ace&quot;}, nickname=None))   # {&#x27;nickname&#x27;: None}
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-19-sentinel"></div>
 </div>
                         </div>
                     </div>
@@ -3523,6 +3542,7 @@ print(evaluate((&quot;+&quot;, 1, (&quot;*&quot;, 2, 3))))   # 7
 evaluate((&quot;?&quot;, 1))                       # ValueError: unknown node: (&#x27;?&#x27;, 1)
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-20-expr-match"></div>
 </div>
                         </div>
                     </div>
@@ -3658,6 +3678,7 @@ corrupt = b&quot;ok-\xff-end&quot;
 print(corrupt.decode(&quot;utf-8&quot;, errors=&quot;replace&quot;))   # ok-�-end
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-21-decode-replace"></div>
 </div>
 
 <div class="worked">
@@ -3883,6 +3904,7 @@ class D(B, C):
 print(D().log)   # [&#x27;A&#x27;, &#x27;C&#x27;, &#x27;B&#x27;, &#x27;D&#x27;]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-22-cooperative-super"></div>
 </div>
 
 <div class="worked">
@@ -4111,6 +4133,7 @@ print(sum([Money(100), Money(250)]))   # Money(350)
 Money(100) + &quot;x&quot;   # TypeError: unsupported operand type(s) for +: &#x27;Money&#x27; and &#x27;str&#x27;
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-23-sum-radd"></div>
 </div>
                         </div>
                     </div>
@@ -4308,6 +4331,7 @@ print(p.words, p.words)
 # 3 3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-24-lazy-descriptor"></div>
 </div>
                         </div>
                     </div>
@@ -4480,6 +4504,7 @@ a.tags.add(&quot;python&quot;)
 print(sorted(a.tags), sorted(b.tags))   # [&#x27;python&#x27;] []
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-25-default-factory"></div>
 </div>
 
 <div class="worked">
@@ -4743,6 +4768,7 @@ b = iter([2, 3, 10])
 print(list(merge(a, b)))   # [1, 2, 3, 4, 9, 10]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-26-heap-merge"></div>
 </div>
                         </div>
                     </div>
@@ -4916,6 +4942,7 @@ def flaky():
 print(flaky())   # succeeded on try 3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-27-retry"></div>
 </div>
 
 <div class="worked">
@@ -5151,6 +5178,7 @@ async def main():
 print(asyncio.run(main()))   # [&#x27;begin&#x27;, &#x27;commit&#x27;, &#x27;begin&#x27;, &#x27;rollback&#x27;]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-28-async-transaction"></div>
 </div>
                         </div>
                     </div>
@@ -5287,6 +5315,7 @@ print(nsmallest(3, products, key=itemgetter(1)))
 # [(&#x27;pen&#x27;, 2), (&#x27;cup&#x27;, 7), (&#x27;cap&#x27;, 12)]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-29-three-cheapest"></div>
 </div>
                         </div>
                     </div>
@@ -5519,6 +5548,7 @@ def total(values: Iterable[int]) -&gt; int:   # reads only, so it accepts more
 print(total([True, True]), total((1, 2)), total({3, 4}))   # 2 3 7
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-30-invariance"></div>
 </div>
                         </div>
                     </div>
@@ -5716,6 +5746,7 @@ cache.put(&quot;c&quot;, 3)       # drops &quot;b&quot;
 print(list(cache.items))   # [&#x27;a&#x27;, &#x27;c&#x27;]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-31-lru-cache"></div>
 </div>
 
 <div class="worked">
@@ -5905,6 +5936,7 @@ print(re.findall(r&quot;(ab)+&quot;, &quot;ababab&quot;))     # [&#x27;ab&#x27;]
 print(re.findall(r&quot;(?:ab)+&quot;, &quot;ababab&quot;))   # [&#x27;ababab&#x27;]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-32-repeated-group"></div>
 </div>
                         </div>
                     </div>
@@ -6049,6 +6081,7 @@ print(age(date(2000, 12, 31), date(2026, 12, 30)))   # 25
 print(age(date(2000, 12, 31), date(2026, 12, 31)))   # 26
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-33-age"></div>
 </div>
 
 <div class="worked">
@@ -6329,6 +6362,7 @@ print([r[&quot;id&quot;] for r in records(stream)])
 # [1, 2]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-34-json-lines"></div>
 </div>
 
 <div class="worked">
@@ -6776,6 +6810,7 @@ with ThreadPoolExecutor(4) as pool:
 print(a.balance, b.balance)   # 1000 1000
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-36-deadlock"></div>
 </div>
 
 <div class="worked">
@@ -7011,6 +7046,7 @@ print(main(["buy milk"]))
 # 0
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-37-two-entry-points"></div>
 </div>
                             </div>
                     </div>
@@ -7231,6 +7267,7 @@ get = Mock(side_effect=[ConnectionError(&quot;down&quot;), ConnectionError(&quot
 print(fetch_with_retry(get), get.call_count)   # ok 3
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-38-mock-retry"></div>
 </div>
                         </div>
                     </div>
@@ -7410,6 +7447,7 @@ a, b = list(range(0, 3000, 2)), list(range(0, 3000, 3))
 print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 500
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-39-set-lookup"></div>
 </div>
 
 <div class="worked">
@@ -7868,6 +7906,7 @@ print([limiter.allow("mia", t) for t in (0, 1, 2, 3, 10, 11.5)])
 print(limiter.allow("ben", 3))   # True
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-41-sliding-window"></div>
 </div>
 <div class="worked">
 <b>Q3</b>

@@ -176,6 +176,8 @@ dis.dis(add_one)
 #             RETURN_VALUE
 ```
 
+> **Interactive animation:** `q-1-pyc-cache`
+
 2. What is the difference between Python and CPython?
 
 #### 1. Language Versus Implementation **Don't rely on internals**
@@ -318,6 +320,8 @@ rebind(nums)
 print(nums)   # [1, 2, 99]
 ```
 
+> **Interactive animation:** `q-2-mutate-vs-rebind`
+
 <a id="3-operators"></a>
 
 ## 3. Operators & Expressions
@@ -430,6 +434,8 @@ print((-7 // 2) * 2 + (-7 % 2))     # -7
 days = ["Mon", "Tue", "Wed"]
 print(days[(0 - 1) % len(days)])    # Wed
 ```
+
+> **Interactive animation:** `q-3-floor-division`
 
 3. What does `a = b = []` do, and why is it risky?
 
@@ -565,6 +571,8 @@ print(first_unique("swiss"))   # w
 print(first_unique("aabb"))    # None
 ```
 
+> **Interactive animation:** `q-4-first-unique`
+
 3. What is the difference between `split()` and `split(" ")`?
 
 #### 1. Split on Whitespace Runs **No empty pieces**
@@ -687,6 +695,8 @@ def fizzbuzz(n):
 print([fizzbuzz(n) for n in (1, 3, 5, 15)])   # ['1', 'Fizz', 'Buzz', 'FizzBuzz']
 ```
 
+> **Interactive animation:** `q-5-fizzbuzz-order`
+
 3. When is a dictionary better than a long `if` / `elif` chain?
 
 #### 1. Dictionary Lookup Table **New case, one line**
@@ -806,6 +816,8 @@ nums = [1, 2, 3, 4, 5, 6]
 odds = [n for n in nums if n % 2 != 0]
 print(odds)   # [1, 3, 5]
 ```
+
+> **Interactive animation:** `q-6-remove-while-looping`
 
 2. How do you leave two nested loops at once?
 
@@ -976,6 +988,8 @@ print(merge([[1, 3], [2, 6], [8, 10]]))   # [[1, 6], [8, 10]]
 print(merge([[1, 9], [2, 3]]))            # [[1, 9]]
 ```
 
+> **Interactive animation:** `q-7-merge-intervals`
+
 <a id="8-dicts-and-sets"></a>
 
 ## 8. Dictionaries & Sets
@@ -1085,6 +1099,8 @@ def two_sum(nums, target):
 
 print(two_sum([2, 7, 11, 15], 9))   # [0, 1]
 ```
+
+> **Interactive animation:** `q-8-two-sum`
 
 2. Group words that are anagrams of each other.
 
@@ -1228,6 +1244,8 @@ print([x for x in xs if x > 0])          # [3, 5]
 >
 > Python 3.15 also allows unpacking inside a comprehension: `[*row for row in matrix]` flattens one level, the same as `[x for row in matrix for x in row]`.
 
+> **Interactive animation:** `q-9-if-position`
+
 <a id="10-functions"></a>
 
 ## 10. Functions
@@ -1360,6 +1378,8 @@ def deep_sum_stack(data):
 nested = [1, [2, [3, 4]], 5]
 print(deep_sum(nested), deep_sum_stack(nested))   # 15 15
 ```
+
+> **Interactive animation:** `q-10-recursive-sum`
 
 3. What does this print: `def f(x): x + 1` followed by `print(f(2))`?
 
@@ -1516,6 +1536,8 @@ s.push("a")
 s.push("b")
 print(s.pop(), s.peek(), len(s))   # b a 1
 ```
+
+> **Interactive animation:** `q-11-stack-class`
 
 3. When should you not write a class?
 
@@ -1693,6 +1715,8 @@ print(load_int({"n": "42"}, "n"))   # 42
 print(load_int({}, "n"))            # 0
 ```
 
+> **Interactive animation:** `q-12-try-else`
+
 2. What is the difference between `raise` and `raise err` inside an `except` block?
 
 #### 1. Bare Re-Raise **No extra traceback line**
@@ -1828,6 +1852,8 @@ print(math is again)           # True
 print("math" in sys.modules)   # True
 ```
 
+> **Interactive animation:** `q-13-module-cache`
+
 3. You name your script `random.py` and `random.randint` stops working. What happened?
 
 #### 1. Script Folder Shadows Library **Rename your file**
@@ -1935,6 +1961,8 @@ fake_log = io.StringIO("INFO start\nERROR disk full\nINFO retry\nERROR timeout\n
 error_count = sum(1 for line in fake_log if "ERROR" in line)
 print(error_count)   # 2
 ```
+
+> **Interactive animation:** `q-14-stream-count`
 
 2. Find the three most common words in a large text file.
 
@@ -2076,6 +2104,8 @@ python3 -m pip --version                         # which site-packages this pip 
 python3 -m pip install requests                  # now they match
 ```
 
+> **Interactive animation:** `q-15-two-pythons`
+
 <a id="16-basic-recap"></a>
 
 ## 16. Basic Recap
@@ -2136,6 +2166,8 @@ b[1].append(99)
 print(a)   # [1, [2, 3, 99]]
 print(b)   # [1, [2, 3, 99], 4]
 ```
+
+> **Interactive animation:** `q-16-shallow-copy`
 
 2. Predict the output: `sorted()` and `list.sort()` in the same program.
 
@@ -2418,6 +2450,8 @@ print(top.size_diff > 1_000_000)      # True
 tracemalloc.stop()
 ```
 
+> **Interactive animation:** `q-17-find-leak`
+
 <a id="18-scope-and-closures"></a>
 
 ## 18. Scope, Namespaces & Closures
@@ -2574,6 +2608,8 @@ def square(n):
 print(square(4), square(4), calls)   # 16 16 [4]
 ```
 
+> **Interactive animation:** `q-18-memoize`
+
 <a id="19-advanced-functions"></a>
 
 ## 19. Advanced Functions: `*args`, `**kwargs`, `/` & `*`
@@ -2724,6 +2760,8 @@ print(update_user({"nickname": "Ace"}))                  # {'nickname': 'Ace'}
 print(update_user({"nickname": "Ace"}, nickname=None))   # {'nickname': None}
 ```
 
+> **Interactive animation:** `q-19-sentinel`
+
 <a id="20-unpacking-and-matching"></a>
 
 ## 20. Unpacking, Destructuring & Pattern Matching
@@ -2868,6 +2906,8 @@ print(evaluate(("+", 1, ("*", 2, 3))))   # 7
 evaluate(("?", 1))                       # ValueError: unknown node: ('?', 1)
 ```
 
+> **Interactive animation:** `q-20-expr-match`
+
 <a id="21-strings-and-encoding"></a>
 
 ## 21. Strings, Bytes & Encoding In Depth
@@ -2976,6 +3016,8 @@ Pass `errors="replace"` (substitutes the replacement character `�`, `U+FFFD`) 
 corrupt = b"ok-\xff-end"
 print(corrupt.decode("utf-8", errors="replace"))   # ok-�-end
 ```
+
+> **Interactive animation:** `q-21-decode-replace`
 
 2. Why do raw strings exist, and what can they not end with?
 
@@ -3167,6 +3209,8 @@ class D(B, C):
 
 print(D().log)   # ['A', 'C', 'B', 'D']
 ```
+
+> **Interactive animation:** `q-22-cooperative-super`
 
 2. How does Python handle "private" attributes (`_x` vs `__x`)?
 
@@ -3361,6 +3405,8 @@ print(sum([Money(100), Money(250)]))   # Money(350)
 Money(100) + "x"   # TypeError: unsupported operand type(s) for +: 'Money' and 'str'
 ```
 
+> **Interactive animation:** `q-23-sum-radd`
+
 <a id="24-descriptors"></a>
 
 ## 24. Descriptors & Attribute Lookup
@@ -3525,6 +3571,8 @@ print(p.words, p.words)
 # 3 3
 ```
 
+> **Interactive animation:** `q-24-lazy-descriptor`
+
 <a id="25-dataclasses-and-enums"></a>
 
 ## 25. Dataclasses & Enums
@@ -3666,6 +3714,8 @@ a, b = TagSet(), TagSet()
 a.tags.add("python")
 print(sorted(a.tags), sorted(b.tags))   # ['python'] []
 ```
+
+> **Interactive animation:** `q-25-default-factory`
 
 2. How does `Enum` differ from a plain class with uppercase constants?
 
@@ -3892,6 +3942,8 @@ b = iter([2, 3, 10])
 print(list(merge(a, b)))   # [1, 2, 3, 4, 9, 10]
 ```
 
+> **Interactive animation:** `q-26-heap-merge`
+
 <a id="27-decorators"></a>
 
 ## 27. Decorators
@@ -4039,6 +4091,8 @@ def flaky():
 
 print(flaky())   # succeeded on try 3
 ```
+
+> **Interactive animation:** `q-27-retry`
 
 2. In what order do `@A` and `@B` execute when stacked on `def f(): ...`?
 
@@ -4242,6 +4296,8 @@ async def main():
 print(asyncio.run(main()))   # ['begin', 'commit', 'begin', 'rollback']
 ```
 
+> **Interactive animation:** `q-28-async-transaction`
+
 <a id="29-functional-tools"></a>
 
 ## 29. Functional Tools: `map`, `filter`, `reduce` & `functools`
@@ -4347,6 +4403,8 @@ products = [("pen", 2), ("bag", 40), ("cup", 7), ("cap", 12)]
 print(nsmallest(3, products, key=itemgetter(1)))
 # [('pen', 2), ('cup', 7), ('cap', 12)]
 ```
+
+> **Interactive animation:** `q-29-three-cheapest`
 
 <a id="30-type-hints"></a>
 
@@ -4551,6 +4609,8 @@ def total(values: Iterable[int]) -> int:   # reads only, so it accepts more
 print(total([True, True]), total((1, 2)), total({3, 4}))   # 2 3 7
 ```
 
+> **Interactive animation:** `q-30-invariance`
+
 <a id="unit-7"></a>
 
 ## Unit 7 — The Standard Library Toolkit
@@ -4720,6 +4780,8 @@ cache.put("c", 3)       # drops "b"
 print(list(cache.items))   # ['a', 'c']
 ```
 
+> **Interactive animation:** `q-31-lru-cache`
+
 3. Keep the `k` largest numbers from a stream of unknown length.
 
 #### 1. Min-Heap of Size K **O(log k) per item**
@@ -4877,6 +4939,8 @@ print(re.findall(r"(ab)+", "ababab"))     # ['ab']
 print(re.findall(r"(?:ab)+", "ababab"))   # ['ababab']
 ```
 
+> **Interactive animation:** `q-32-repeated-group`
+
 <a id="33-datetime"></a>
 
 ## 33. Date, Time & Timezones (`datetime`, `zoneinfo`)
@@ -4991,6 +5055,8 @@ def age(born, today):
 print(age(date(2000, 12, 31), date(2026, 12, 30)))   # 25
 print(age(date(2000, 12, 31), date(2026, 12, 31)))   # 26
 ```
+
+> **Interactive animation:** `q-33-age`
 
 3. A meeting is every Monday at 09:00 in London. Should you store it in UTC?
 
@@ -5254,6 +5320,8 @@ print([r["id"] for r in records(stream)])
 # skipping line 2
 # [1, 2]
 ```
+
+> **Interactive animation:** `q-34-json-lines`
 
 3. How do you log an exception with its full traceback?
 
@@ -5641,6 +5709,8 @@ with ThreadPoolExecutor(4) as pool:
 print(a.balance, b.balance)   # 1000 1000
 ```
 
+> **Interactive animation:** `q-36-deadlock`
+
 3. Where did the error go when a submitted pool job fails?
 
 You `submit()` a job to a pool, it fails, and nothing is printed. Where did the error go?
@@ -5846,6 +5916,8 @@ print(main(["buy milk"]))
 # 0
 ```
 
+> **Interactive animation:** `q-37-two-entry-points`
+
 <a id="38-testing-and-debugging"></a>
 
 ## 38. Testing & Debugging
@@ -6035,6 +6107,8 @@ get = Mock(side_effect=[ConnectionError("down"), ConnectionError("down"), "ok"])
 print(fetch_with_retry(get), get.call_count)   # ok 3
 ```
 
+> **Interactive animation:** `q-38-mock-retry`
+
 <a id="39-pythonic-idioms"></a>
 
 ## 39. Pythonic Idioms, Pitfalls & Performance
@@ -6182,6 +6256,8 @@ def common_fast(first, second):
 a, b = list(range(0, 3000, 2)), list(range(0, 3000, 3))
 print(common_slow(a, b) == common_fast(a, b), len(common_fast(a, b)))   # True 500
 ```
+
+> **Interactive animation:** `q-39-set-lookup`
 
 3. Name the features that replace four manual patterns
 
@@ -6604,6 +6680,8 @@ print([limiter.allow("mia", t) for t in (0, 1, 2, 3, 10, 11.5)])
 # [True, True, True, False, True, True]
 print(limiter.allow("ben", 3))   # True
 ```
+
+> **Interactive animation:** `q-41-sliding-window`
 
 3. Flatten nested settings into dotted keys
 

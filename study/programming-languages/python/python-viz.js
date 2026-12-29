@@ -2826,4 +2826,1359 @@ VIZ["case-import-crash"] = {
         return frames;
     },
 };
+
+/* ---- question animations, batch 1 ---- */
+
+VIZ["q-1-pyc-cache"] = {
+    title: "Importing a module: compile once, reuse the cached bytecode",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "being checked"], ["lg-done", "ready / reused"], ["lg-out", "out of date"]],
+    build() {
+        const f = (event, src, cache, vm, note) => ({
+            stage: stackHTML(
+                rowHTML("now", [{ t: event, c: "is-act" }]),
+                panesHTML([
+                    { title: "Source (.py)", items: [src] },
+                    { title: "__pycache__ (.pyc)", items: cache ? [cache] : [], empty: "no .pyc yet" },
+                    { title: "CPython VM", items: vm ? [vm] : [], empty: "nothing loaded" },
+                ])
+            ),
+            note,
+        });
+        const src = { text: "def add_one(n)" };
+        const srcCmp = { text: "def add_one(n)", cls: "is-cmp" };
+        const srcNew = { text: "add_one, edited", cls: "is-act" };
+        const pyc = { text: "bytecode saved", cls: "is-done" };
+        return [
+            f("before import", src, null, null, "A module holds <code>add_one(n)</code>. CPython cannot run the source text directly, and no cached bytecode exists yet."),
+            f("first import", src, { text: "lookup: missing", cls: "is-cmp" }, null, "The first <code>import</code> looks in <code>__pycache__</code> for this module's bytecode and finds nothing."),
+            f("compile", { text: "def add_one(n)", cls: "is-act" }, null, { text: "bytecode in memory", cls: "is-act" }, "So CPython <b>compiles</b> the source into platform-independent bytecode: simple instructions such as <code>BINARY_OP</code>."),
+            f("cache", src, { text: "bytecode saved", cls: "is-act" }, { text: "bytecode in memory", cls: "is-done" }, "Because the module was imported, the bytecode is also written to a <code>.pyc</code> file in <code>__pycache__</code>."),
+            f("add_one(5)", src, pyc, { text: "interprets: 6", cls: "is-act" }, "The virtual machine <b>interprets</b> the bytecode one instruction at a time: load <code>n</code>, load <code>1</code>, add, return <code>6</code>."),
+            f("next run: import", srcCmp, { text: "bytecode saved", cls: "is-cmp" }, null, "In a later run, CPython finds the <code>.pyc</code> and checks the source file's timestamp and size against what the cache recorded."),
+            f("they match", src, pyc, { text: "loaded from .pyc", cls: "is-done" }, "Both match, so the cached bytecode is loaded. Parsing and compiling are skipped."),
+            f("add_one(5)", src, pyc, { text: "interprets: 6", cls: "is-done" }, "The VM interprets the same bytecode and gets <code>6</code>. The cache makes loading faster, not the running of the instructions."),
+            f("source edited", srcNew, { text: "stale bytecode", cls: "is-out" }, null, "Now you edit and save the source. Its timestamp or size no longer matches, so the old <code>.pyc</code> is out of date."),
+            f("recompile", srcNew, { text: "new bytecode", cls: "is-act" }, { text: "new bytecode", cls: "is-done" }, "The next import compiles again and overwrites the <code>.pyc</code>. You never have to delete it by hand."),
+            f("done", { text: "edited source", cls: "is-done" }, { text: "new bytecode", cls: "is-done" }, { text: "runs bytecode", cls: "is-done" }, "<b>Conclusion.</b> CPython is both: it compiles source to bytecode, then interprets it. <code>.pyc</code> files only cache the compile step for imported modules."),
+        ];
+    },
+};
+
+VIZ["q-2-mutate-vs-rebind"] = {
+    title: "Passing a list to a function: mutate or rebind",
+    legend: [["lg-act", "running now"], ["lg-out", "shared list changed"], ["lg-done", "result / unchanged"]],
+    build() {
+        const lines = [
+            "def mutate(items):",
+            "    items.append(99)",
+            "",
+            "def rebind(items):",
+            "    items = [0]",
+            "",
+            "nums = [1, 2]",
+            "mutate(nums)",
+            "rebind(nums)",
+            "print(nums)",
+        ];
+        const f = (m, names, objects, note) => ({
+            stage: codeHTML(lines, m) + panesHTML([
+                { title: "Names", items: names, empty: "no names yet" },
+                { title: "List objects", items: objects, empty: "no lists yet" },
+            ]),
+            note,
+        });
+        const nA = { text: "nums → list A", cls: "is-done" };
+        const iA = { text: "items → list A", cls: "is-act" };
+        const A = (v, c = "is-done") => ({ text: `list A: ${v}`, cls: c });
+        const B = { text: "list B: [0]", cls: "is-act" };
+        return [
+            f({ 6: "is-act" }, [{ text: "nums → list A", cls: "is-act" }], [A("[1, 2]", "is-act")], "<code>nums = [1, 2]</code> creates list A and gives it the name <code>nums</code>."),
+            f({ 7: "is-act", 0: "is-act" }, [nA, iA], [A("[1, 2]")], "<code>mutate(nums)</code>: the parameter <code>items</code> is a second label on the same list A. Nothing is copied."),
+            f({ 1: "is-act" }, [nA, iA], [A("[1, 2, 99]", "is-out")], "<code>items.append(99)</code> changes list A itself, so <code>nums</code> sees the new item too."),
+            f({ 7: "is-done" }, [nA], [A("[1, 2, 99]")], "<code>mutate</code> returns and its name <code>items</code> disappears. The change to list A stays."),
+            f({ 8: "is-act", 3: "is-act" }, [nA, iA], [A("[1, 2, 99]")], "<code>rebind(nums)</code>: a new local <code>items</code> starts, again as a second label on list A."),
+            f({ 4: "is-act" }, [nA, iA], [A("[1, 2, 99]"), B], "The right side of <code>items = [0]</code> runs first and builds a brand-new list B."),
+            f({ 4: "is-done" }, [nA, { text: "items → list B", cls: "is-act" }], [A("[1, 2, 99]"), B], "Then the label <code>items</code> moves to list B. <code>nums</code> is not touched: it still names list A."),
+            f({ 8: "is-done" }, [nA], [A("[1, 2, 99]")], "<code>rebind</code> returns. <code>items</code> is gone, and nothing else refers to list B."),
+            f({ 9: "is-act" }, [{ text: "nums → list A", cls: "is-act" }], [A("[1, 2, 99]", "is-act")], "<code>print(nums)</code> shows <code>[1, 2, 99]</code>."),
+            f({ 1: "is-done", 4: "is-cmp" }, [nA], [A("[1, 2, 99]")], "<b>Conclusion.</b> The caller sees changes made to the shared object, such as <code>append</code>. Rebinding the parameter with <code>=</code> only moves the function's own label."),
+        ];
+    },
+};
+
+VIZ["q-3-floor-division"] = {
+    title: "-7 // 2 and -7 % 2: round down, then find the remainder",
+    legend: [["lg-act", "current step"], ["lg-done", "result"], ["lg-out", "rejected"], ["lg-idle", "waiting"]],
+    build() {
+        const line = (marks) => ["-5", "-4", "-3.5", "-3", "-2"].map((t) => ({ t, c: marks[t] || "" }));
+        const f = (marks, calc, q, r, note) => ({
+            stage: stackHTML(
+                rowHTML("line", line(marks)),
+                rowHTML("working", [{ t: calc, c: "is-act" }]),
+                rowHTML("-7 // 2", [q === null ? { t: "?", c: "is-ghost" } : { t: q, c: "is-done" }]),
+                rowHTML("-7 % 2", [r === null ? { t: "?", c: "is-ghost" } : { t: r, c: "is-done" }])
+            ),
+            note,
+        });
+        const F = { "-3.5": "is-cmp", "-4": "is-done" };
+        return [
+            f({}, "a = -7, b = 2", null, null, "We need <code>-7 // 2</code> and <code>-7 % 2</code>. The number line runs from smaller on the left to larger on the right."),
+            f({ "-3.5": "is-act" }, "-7 / 2 = -3.5", null, null, "The exact quotient is <code>-3.5</code>. It lies between <code>-4</code> and <code>-3</code>."),
+            f({ "-3.5": "is-cmp", "-3": "is-out" }, "toward zero? no", null, null, "Cutting off <code>.5</code> would give <code>-3</code>. That rounds toward zero, which is not what <code>//</code> does."),
+            f(F, "round down", "-4", null, "<code>//</code> rounds <b>down</b>, toward negative infinity. The next whole number to the left is <code>-4</code>."),
+            f(F, "q*2 + r = -7", "-4", null, "The remainder must satisfy <code>(a // b) * b + a % b == a</code>."),
+            f(F, "-4 * 2 = -8", "-4", null, "Multiply the floored quotient by the divisor: <code>-4 * 2 = -8</code>."),
+            f(F, "-7 - (-8) = 1", "-4", "1", "The gap from <code>-8</code> up to <code>-7</code> is <code>1</code>, so <code>-7 % 2 == 1</code>. It is positive, like the divisor <code>2</code>."),
+            f(F, "-8 + 1 = -7", "-4", "1", "Check: <code>(-7 // 2) * 2 + (-7 % 2)</code> gives <code>-7</code>, the number we started with."),
+            f(F, "(0 - 1) % 3 = 2", "-4", "1", "The same rule wraps an index: with 3 days, <code>(0 - 1) % len(days)</code> is <code>2</code>, so <code>days[2]</code> is <code>\"Wed\"</code>."),
+            f(F, "floor, then rest", "-4", "1", "<b>Conclusion.</b> <code>//</code> rounds down, not toward zero, and <code>%</code> takes the sign of the right-hand side. That is why <code>(i - 1) % n</code> is never negative for a positive <code>n</code>."),
+        ];
+    },
+};
+
+VIZ["q-4-first-unique"] = {
+    title: "First unique character: count, then scan again",
+    legend: [["lg-act", "current character"], ["lg-out", "count above 1: skip"], ["lg-done", "answer"]],
+    build() {
+        const chars = ["s", "w", "i", "s", "s"];
+        const f = (pass, marks, counts, result, note) => ({
+            stage: stackHTML(
+                rowHTML("pass", [{ t: pass, c: "is-act" }]),
+                cellRowHTML("text", chars, marks),
+                rowHTML("counts", counts.length ? counts.map(([k, v, c]) => ({ t: `${k}: ${v}`, c })) : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("result", [result ? { t: result, c: "is-done" } : { t: "none yet", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const a = "is-active";
+        const d = "is-done";
+        const full = (s, w, i) => [["s", 3, s], ["w", 1, w], ["i", 1, i]];
+        return [
+            f("1. count", {}, [], "", "Find the first character in <code>\"swiss\"</code> that appears only once. Pass 1 counts every character."),
+            f("1. count", { 0: a }, [["s", 1, "is-act"]], "", "Read <code>s</code> at index 0: its count becomes <code>1</code>."),
+            f("1. count", { 1: a }, [["s", 1], ["w", 1, "is-act"]], "", "Read <code>w</code>: a new character, count <code>1</code>."),
+            f("1. count", { 2: a }, [["s", 1], ["w", 1], ["i", 1, "is-act"]], "", "Read <code>i</code>: also new, count <code>1</code>."),
+            f("1. count", { 3: a }, [["s", 2, "is-act"], ["w", 1], ["i", 1]], "", "Read <code>s</code> again: its count goes up to <code>2</code>. At index 0 we could not have known this yet."),
+            f("1. count", { 4: a }, full("is-act"), "", "Read the last <code>s</code>: count <code>3</code>. The counting pass is finished."),
+            f("2. scan", { 0: a }, full("is-cmp"), "", "Pass 2 walks the string again from the start. <code>s</code> has count <code>3</code>, not <code>1</code>."),
+            f("2. scan", { 0: "is-out", 1: a }, full("", "is-cmp"), "", "So <code>s</code> is skipped. Next is <code>w</code>, and its count is <code>1</code>."),
+            f("2. scan", { 0: "is-out", 1: d }, full("", d), "w", "<code>return ch</code> hands back <code>w</code> at once. The rest of the string is not needed."),
+            f("done", { 0: "is-dim", 1: d, 2: "is-dim", 3: "is-dim", 4: "is-dim" }, full("", d), "w", "<b>Conclusion.</b> Count first, then scan in the original order: two passes are still <code>O(n)</code>. If nothing has count 1, as in <code>\"aabb\"</code>, the function returns <code>None</code>."),
+        ];
+    },
+};
+
+VIZ["q-5-fizzbuzz-order"] = {
+    title: "FizzBuzz: the first true check wins",
+    legend: [["lg-act", "running now"], ["lg-done", "test is True"], ["lg-out", "test is False / wrong"]],
+    build() {
+        const good = [
+            "def fizzbuzz(n):",
+            "    if n % 15 == 0:",
+            '        return "FizzBuzz"',
+            "    if n % 3 == 0:",
+            '        return "Fizz"',
+            "    if n % 5 == 0:",
+            '        return "Buzz"',
+            "    return str(n)",
+        ];
+        const bad = [
+            "def fizzbuzz(n):   # wrong order",
+            "    if n % 3 == 0:",
+            '        return "Fizz"',
+            "    if n % 15 == 0:",
+            '        return "FizzBuzz"',
+        ];
+        const f = (code, n, m, out, note) => ({
+            stage: stackHTML(
+                codeHTML(code, m),
+                rowHTML("n", [{ t: n, c: "is-act" }]),
+                rowHTML("results", out.length ? out : [{ t: "nothing yet", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const d = (t) => ({ t, c: "is-done" });
+        const r1 = d("1");
+        const r3 = d("Fizz");
+        const r5 = d("Buzz");
+        const r15 = d("FizzBuzz");
+        return [
+            f(good, "1", { 0: "is-act" }, [], "We call <code>fizzbuzz(n)</code> for <code>1, 3, 5, 15</code>. The checks run from top to bottom, most specific first."),
+            f(good, "1", { 1: "is-out", 3: "is-out", 5: "is-out", 7: "is-act" }, [r1], "<code>1</code> fails all three checks, so the last line returns <code>str(n)</code>: <code>'1'</code>."),
+            f(good, "3", { 1: "is-out", 3: "is-done", 4: "is-act" }, [r1, r3], "<code>3 % 15</code> is not <code>0</code>, but <code>3 % 3</code> is. It returns <code>Fizz</code>."),
+            f(good, "5", { 1: "is-out", 3: "is-out", 5: "is-done", 6: "is-act" }, [r1, r3, r5], "<code>5</code> fails the checks for 15 and 3, then passes <code>n % 5 == 0</code>: <code>Buzz</code>."),
+            f(good, "15", { 1: "is-act" }, [r1, r3, r5], "Now <code>15</code>. It is divisible by 3, by 5 and by 15, so the order decides the answer."),
+            f(good, "15", { 1: "is-done", 2: "is-act" }, [r1, r3, r5, r15], "The 15 check is first and is true, so it returns <code>FizzBuzz</code> before the other checks are reached."),
+            f(bad, "15", { 1: "is-act" }, [], "Now swap the order: test <code>n % 3</code> before <code>n % 15</code>, and call it with <code>15</code> again."),
+            f(bad, "15", { 1: "is-done", 2: "is-act" }, [{ t: "Fizz", c: "is-out" }], "<code>15 % 3 == 0</code> is true, so it returns <code>Fizz</code> immediately."),
+            f(bad, "15", { 1: "is-done", 3: "is-out", 4: "is-out" }, [{ t: "Fizz", c: "is-out" }], "The 15 check below is never reached. In fact no number can reach it, because every multiple of 15 is also a multiple of 3."),
+            f(good, "1, 3, 5, 15", { 1: "is-done" }, [r1, r3, r5, r15], "<b>Conclusion.</b> Only the first true branch returns, so put the most specific check first: 15, then 3, then 5, then the number itself."),
+        ];
+    },
+};
+
+VIZ["q-6-remove-while-looping"] = {
+    title: "Removing during a loop: the hidden index skips items",
+    legend: [["lg-act", "iterator is here"], ["lg-out", "skipped, never visited"], ["lg-done", "kept in the new list"]],
+    build() {
+        const f = (label, arr, marks, idx, odds, note) => ({
+            stage: stackHTML(
+                cellRowHTML("nums", arr, marks),
+                rowHTML("iterator", [{ t: idx, c: "is-act" }]),
+                rowHTML(label, odds)
+            ),
+            note,
+        });
+        const a = "is-active";
+        const o = "is-out";
+        const none = [{ t: "nothing yet", c: "is-ghost" }];
+        const bad = "for n in nums: remove(n)";
+        const all = [1, 2, 3, 4, 5, 6];
+        const d = (v) => ({ t: String(v), c: "is-done" });
+        return [
+            f("loop", all, {}, "index 0 next", [{ t: bad }], "To see the bug, try to empty <code>nums</code> by calling <code>nums.remove(n)</code> inside <code>for n in nums</code>."),
+            f("loop", all, { 0: a }, "index 0 → 1", [{ t: bad }], "The iterator keeps a hidden index. At index <code>0</code> it hands out <code>n = 1</code>."),
+            f("loop", [2, 3, 4, 5, 6], { 0: o }, "moves to index 1", [{ t: bad }], "Removing <code>1</code> shifts everything left: <code>2</code> slides into index <code>0</code>, which the iterator has already passed."),
+            f("loop", [2, 3, 4, 5, 6], { 0: o, 1: a }, "index 1 → 2", [{ t: bad }], "Index <code>1</code> now holds <code>3</code>. The value <code>2</code> was skipped."),
+            f("loop", [2, 4, 5, 6], { 0: o, 1: o, 2: a }, "index 2 → 3", [{ t: bad }], "Removing <code>3</code> shifts again, so <code>4</code> is skipped. Index <code>2</code> now holds <code>5</code>."),
+            f("loop", [2, 4, 6], { 0: o, 1: o, 2: o }, "index 3: stop", [{ t: "left: 2, 4, 6", c: "is-out" }], "<code>5</code> is removed. Index <code>3</code> is past the end, so the loop stops. Half the items are still there."),
+            f("odds", all, { 0: a }, "index 0", [d(1)], "The fix leaves <code>nums</code> alone and builds a new list: <code>[n for n in nums if n % 2 != 0]</code>. <code>1</code> is odd, so it is kept."),
+            f("odds", all, { 1: a }, "index 1", [d(1)], "<code>2</code> is even, so it is not copied. Nothing shifts, because nothing is removed."),
+            f("odds", all, { 2: a }, "index 2", [d(1), d(3)], "<code>3</code> is at its original index and is visited normally. It is kept."),
+            f("odds", all, { 4: a }, "index 4", [d(1), d(3), d(5)], "<code>4</code> is dropped, then <code>5</code> is kept. <code>6</code> will be dropped too."),
+            f("odds", all, { 0: "is-done", 2: "is-done", 4: "is-done" }, "finished", [d(1), d(3), d(5)], "<b>Conclusion.</b> Never change the size of a list while looping over it: the hidden index no longer matches. Build a new list, here <code>[1, 3, 5]</code>."),
+        ];
+    },
+};
+
+VIZ["q-7-merge-intervals"] = {
+    title: "Merge intervals: sort by start, compare with the last one",
+    legend: [["lg-act", "current interval"], ["lg-cmp", "compared with it"], ["lg-done", "merged result"]],
+    build() {
+        const items = ["[1, 3]", "[2, 6]", "[8, 10]"];
+        const f = (input, cur, merged, test, note) => ({
+            stage: stackHTML(
+                rowHTML("sorted", input.map((t, i) => ({ t, c: i === cur ? "is-act" : i < cur ? "is-dim" : "" }))),
+                rowHTML("check", [test ? { t: test, c: "is-cmp" } : { t: "none yet", c: "is-ghost" }]),
+                rowHTML("merged", merged.length ? merged : [{ t: "empty", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const d = (t, c = "is-done") => ({ t, c });
+        return [
+            f(items, -1, [], "", "Merge <code>[[1, 3], [2, 6], [8, 10]]</code>. <code>sorted()</code> orders them by start; here they are already in that order."),
+            f(items, 0, [], "merged empty", "Take <code>[1, 3]</code>. <code>merged</code> is empty, so there is nothing to overlap with."),
+            f(items, 0, [d("[1, 3]")], "append", "Append <code>[1, 3]</code>. It is now the last merged interval."),
+            f(items, 1, [d("[1, 3]", "is-cmp")], "2 <= 3 ?", "Take <code>[2, 6]</code> and compare its start with the last end: <code>2 <= 3</code> is <code>True</code>, so they overlap."),
+            f(items, 1, [d("[1, 6]", "is-act")], "max(3, 6) = 6", "Stretch the last interval: its end becomes <code>max(3, 6) = 6</code>. No new item is added."),
+            f(items, 2, [d("[1, 6]", "is-cmp")], "8 <= 6 ?", "Take <code>[8, 10]</code>. Only the last merged interval needs checking: <code>8 <= 6</code> is <code>False</code>."),
+            f(items, 2, [d("[1, 6]"), d("[8, 10]", "is-act")], "append", "There is a gap, so <code>[8, 10]</code> is appended as a new interval."),
+            f(items, 3, [d("[1, 6]"), d("[8, 10]")], "", "The input is used up. The function returns <code>[[1, 6], [8, 10]]</code>."),
+            f(["[1, 9]", "[2, 3]"], 1, [d("[1, 9]", "is-cmp")], "max(9, 3) = 9", "Why <code>max</code>? For <code>[[1, 9], [2, 3]]</code>, <code>2 <= 9</code> overlaps, and <code>max(9, 3)</code> keeps the end at <code>9</code>."),
+            f(["[1, 9]", "[2, 3]"], 2, [d("[1, 9]")], "", "<b>Conclusion.</b> After sorting by start, one comparison with the last merged interval is enough. Sorting dominates, so the cost is <code>O(n log n)</code>."),
+        ];
+    },
+};
+
+VIZ["q-8-two-sum"] = {
+    title: "Two sum: remember the numbers already seen",
+    legend: [["lg-act", "current number"], ["lg-cmp", "looked up"], ["lg-done", "stored / answer"]],
+    build() {
+        const nums = [2, 7, 11, 15];
+        const f = (marks, work, seen, result, note) => ({
+            stage: stackHTML(
+                cellRowHTML("nums", nums, marks),
+                rowHTML("work", [{ t: work, c: "is-act" }]),
+                rowHTML("seen", seen ? [{ t: "2 → index 0", c: seen }] : [{ t: "{ } empty", c: "is-ghost" }]),
+                rowHTML("result", [result ? { t: result, c: "is-done" } : { t: "none yet", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const a = "is-active";
+        return [
+            f({}, "target = 9", "", "", "Find the indices of two numbers in <code>[2, 7, 11, 15]</code> that add up to <code>9</code>. <code>seen</code> maps each number to its index."),
+            f({ 0: a }, "i = 0, num = 2", "", "", "Start the single pass at index <code>0</code>, where <code>num = 2</code>."),
+            f({ 0: a }, "need = 9 - 2 = 7", "", "", "The partner of <code>2</code> must be <code>9 - 2 = 7</code>."),
+            f({ 0: a }, "7 in seen? no", "", "", "<code>seen</code> is empty, so <code>7</code> has not appeared before."),
+            f({ 0: "is-done" }, "seen[2] = 0", "is-done", "", "Remember <code>2</code> with its index <code>0</code>, for a later number to find."),
+            f({ 0: "is-done", 1: a }, "i = 1, num = 7", "is-done", "", "Move to index <code>1</code>, where <code>num = 7</code>."),
+            f({ 0: "is-done", 1: a }, "need = 9 - 7 = 2", "is-done", "", "The partner of <code>7</code> must be <code>2</code>."),
+            f({ 0: "is-cmp", 1: a }, "2 in seen? yes", "is-cmp", "", "<code>2</code> is in <code>seen</code>, at index <code>0</code>. One dictionary lookup, no second loop."),
+            f({ 0: "is-done", 1: "is-done" }, "seen[2] = 0, i = 1", "is-done", "[0, 1]", "Return <code>[seen[need], i]</code>, which is <code>[0, 1]</code>. <code>11</code> and <code>15</code> are never read."),
+            f({ 0: "is-done", 1: "is-done", 2: "is-dim", 3: "is-dim" }, "one pass, O(n)", "is-done", "[0, 1]", "<b>Conclusion.</b> Look up the partner before storing the current number. A dictionary lookup is <code>O(1)</code> on average, so one pass solves it in <code>O(n)</code>."),
+        ];
+    },
+};
+
+VIZ["q-9-if-position"] = {
+    title: "if before for changes values; if after for filters them",
+    legend: [["lg-act", "current item"], ["lg-done", "added to result"], ["lg-out", "replaced or dropped"]],
+    build() {
+        const xs = [3, -1, 5];
+        const A = "[x if x > 0 else 0 for x in xs]";
+        const B = "[x for x in xs if x > 0]";
+        const f = (which, marks, test, out, note) => ({
+            stage: stackHTML(
+                codeHTML([A, B], which < 0 ? {} : { [which]: "is-act" }),
+                cellRowHTML("xs", xs, marks),
+                rowHTML("test", [test ? { t: test, c: "is-cmp" } : { t: "none yet", c: "is-ghost" }]),
+                rowHTML("result", out.length ? out.map((v) => ({ t: String(v), c: "is-done" })) : [{ t: "[ ]", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const a = "is-active";
+        const d = "is-done";
+        const o = "is-out";
+        return [
+            f(-1, {}, "", [], "Both lines read <code>xs = [3, -1, 5]</code>. The difference is where the <code>if</code> sits."),
+            f(0, { 0: a }, "3 > 0: keep x", [3], "Line 1: <code>x if x > 0 else 0</code> is the expression. <code>3 > 0</code>, so it produces <code>3</code>."),
+            f(0, { 0: d, 1: a }, "-1 > 0: use 0", [3, 0], "<code>-1 > 0</code> is <code>False</code>, so the <code>else</code> value <code>0</code> is added. The item still produces an output."),
+            f(0, { 0: d, 1: o, 2: a }, "5 > 0: keep x", [3, 0, 5], "<code>5 > 0</code>, so <code>5</code> is added."),
+            f(0, { 0: d, 1: o, 2: d }, "3 in, 3 out", [3, 0, 5], "Line 1 gives <code>[3, 0, 5]</code>: the same length as <code>xs</code>, with one value changed."),
+            f(1, { 0: a }, "3 > 0: pass", [3], "Line 2 starts fresh. Here the <code>if</code> after <code>for</code> is a gate. <code>3</code> passes."),
+            f(1, { 0: d, 1: a }, "-1 > 0: blocked", [3], "<code>-1</code> fails the gate. Nothing at all is added for it."),
+            f(1, { 0: d, 1: o, 2: a }, "5 > 0: pass", [3, 5], "<code>5</code> passes the gate and is added."),
+            f(1, { 0: d, 1: o, 2: d }, "3 in, 2 out", [3, 5], "Line 2 gives <code>[3, 5]</code>: shorter than <code>xs</code>."),
+            f(-1, {}, "before: map, after: filter", [3, 5], "<b>Conclusion.</b> <code>if ... else</code> before <code>for</code> chooses a value for every item. A lone <code>if</code> after <code>for</code> chooses which items get in."),
+        ];
+    },
+};
+
+VIZ["q-10-recursive-sum"] = {
+    title: "Recursive sum of a nested list: the call stack",
+    legend: [["lg-act", "running call"], ["lg-cmp", "paused, waiting"], ["lg-done", "returned / result"]],
+    build() {
+        const lines = [
+            "def deep_sum(data):",
+            "    total = 0",
+            "    for item in data:",
+            "        total += deep_sum(item) if isinstance(item, list) else item",
+            "    return total",
+        ];
+        const f = (m, frames, event, note) => ({
+            stage: codeHTML(lines, m) + panesHTML([
+                { title: "Call stack (deepest last)", items: frames.map(([text, total], i) => ({ text: `${text}  total=${total}`, cls: i === frames.length - 1 ? "is-act" : "is-cmp" })), stack: true, empty: "all calls returned" },
+                { title: "Latest event", items: [{ text: event, cls: "is-done" }] },
+            ]),
+            note,
+        });
+        const L1 = "[1, [2, [3, 4]], 5]";
+        const L2 = "[2, [3, 4]]";
+        const L3 = "[3, 4]";
+        return [
+            f({ 0: "is-act", 1: "is-act" }, [[L1, 0]], "first call", "<code>deep_sum([1, [2, [3, 4]], 5])</code> starts with <code>total = 0</code>."),
+            f({ 3: "is-act" }, [[L1, 1]], "add number 1", "The first item <code>1</code> is a plain number, the base case. It is added directly."),
+            f({ 3: "is-act" }, [[L1, 1], [L2, 0]], "go one level down", "The next item is a list, so <code>deep_sum</code> calls itself on <code>[2, [3, 4]]</code>. The outer call pauses."),
+            f({ 3: "is-act" }, [[L1, 1], [L2, 2]], "add number 2", "The inner call adds <code>2</code> to its own <code>total</code>."),
+            f({ 3: "is-act" }, [[L1, 1], [L2, 2], [L3, 0]], "go one level down", "<code>[3, 4]</code> is a list too: a third call starts. Each call works on a smaller problem."),
+            f({ 3: "is-act" }, [[L1, 1], [L2, 2], [L3, 7]], "add 3, then 4", "This list holds only numbers, so its <code>total</code> becomes <code>3 + 4 = 7</code> with no further calls."),
+            f({ 4: "is-act" }, [[L1, 1], [L2, 9]], "returned 7", "It returns <code>7</code> and leaves the stack. The waiting call adds it: <code>2 + 7 = 9</code>."),
+            f({ 4: "is-act" }, [[L1, 10]], "returned 9", "That call returns <code>9</code>. The first call resumes: <code>1 + 9 = 10</code>."),
+            f({ 3: "is-act" }, [[L1, 15]], "add number 5", "The last item is the number <code>5</code>: <code>10 + 5 = 15</code>."),
+            f({ 4: "is-done" }, [], "result: 15", "The first call returns <code>15</code>, and the stack is empty. <code>deep_sum_stack</code> gets the same <code>15</code> using its own list as the stack."),
+            f({ 0: "is-done" }, [], "limit: about 1,000", "<b>Conclusion.</b> Recursion needs a base case and a smaller step. Python allows about 1,000 nested calls by default, so use an explicit stack for very deep data."),
+        ];
+    },
+};
+
+/* ---- question animations, batch 2 ---- */
+
+VIZ["q-11-stack-class"] = {
+    title: "A Stack class: push, pop, peek and len on a private list",
+    legend: [["lg-act", "running now"], ["lg-done", "result"], ["lg-out", "removed"]],
+    build() {
+        const lines = ["s = Stack()", 's.push("a")', 's.push("b")', "print(s.pop(), s.peek(), len(s))"];
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const f = (line, method, items, out, note) => ({
+            stage: codeHTML(lines, line < 0 ? {} : { [line]: "is-act" }) + panesHTML([
+                { title: "Method body", items: method, empty: "not running" },
+                { title: "s._items (top last)", items, empty: "[] empty" },
+                { title: "Values for print", items: out, empty: "none yet" },
+            ]),
+            note,
+        });
+        return [
+            f(-1, [], [], [], "The class hides a list in <code>self._items</code> and offers only stack operations: <code>push</code>, <code>pop</code>, <code>peek</code> and a length."),
+            f(0, [act("self._items = []")], [], [], "<code>Stack()</code> runs <code>__init__</code>, which gives this object its own empty list."),
+            f(1, [act('_items.append("a")')], [act('"a"')], [], '<code>push("a")</code> appends to the end of the list. The end is the top of the stack.'),
+            f(2, [act('_items.append("b")')], ['"a"', act('"b"')], [], '<code>push("b")</code> puts <code>"b"</code> on top of <code>"a"</code>.'),
+            f(3, [act("if not self._items")], ['"a"', { text: '"b"', cls: "is-cmp" }], [], "<code>pop()</code> is evaluated first. The list is not empty, so no <code>IndexError</code> is raised."),
+            f(3, [act("return _items.pop()")], ['"a"'], [ok("pop() -> b")], '<code>pop()</code> removes the top item and returns <code>"b"</code>. The last one in is the first one out.'),
+            f(3, [act("return _items[-1]")], [act('"a"')], [ok("pop() -> b"), ok("peek() -> a")], '<code>peek()</code> reads the top item, <code>"a"</code>, and leaves it in the list.'),
+            f(3, [act("return len(_items)")], ['"a"'], [ok("pop() -> b"), ok("peek() -> a"), ok("len(s) -> 1")], "<code>len(s)</code> calls <code>__len__</code>. One item is left."),
+            f(3, [], ['"a"'], [ok("b a 1")], "All three values are ready, so <code>print</code> shows <code>b a 1</code>."),
+            f(-1, [ok("push / pop / peek / len")], [ok('"a"')], [ok("b a 1")], "<b>Conclusion.</b> Keep the list private and expose only stack operations. Callers cannot insert in the middle by accident, and you can change the storage later."),
+        ];
+    },
+};
+
+VIZ["q-12-try-else"] = {
+    title: "try / except / else: which block runs?",
+    legend: [["lg-act", "running now"], ["lg-out", "exception"], ["lg-done", "returned"]],
+    build() {
+        const lines = [
+            "def load_int(mapping, key):",
+            "    try:",
+            "        raw = mapping[key]",
+            "    except KeyError:",
+            "        return 0",
+            "    else:",
+            "        return int(raw)",
+        ];
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        const f = (marks, call, state, out, note) => ({
+            stage: codeHTML(lines, marks) + panesHTML([
+                { title: "Call", items: [call] },
+                { title: "State", items: state, empty: "nothing yet" },
+                { title: "Returned", items: out, empty: "not yet" },
+            ]),
+            note,
+        });
+        const a = 'load_int({"n": "42"}, "n")';
+        const b = 'load_int({}, "n")';
+        return [
+            f({}, a, [], [], "Only <code>mapping[key]</code> sits inside <code>try</code>. The conversion with <code>int</code> waits in <code>else</code>. We run two calls."),
+            f({ 2: "is-act" }, a, [act('looking up "n"')], [], 'First call: the <code>try</code> block reads <code>mapping["n"]</code>.'),
+            f({ 2: "is-done" }, a, [ok('raw = "42"')], [], 'The key exists, so <code>raw</code> is <code>"42"</code> and no exception is raised.'),
+            f({ 3: "is-ghost", 4: "is-ghost", 5: "is-act" }, a, [ok('raw = "42"')], [], "The <code>try</code> block succeeded, so <code>except</code> is skipped and <code>else</code> runs."),
+            f({ 6: "is-act" }, a, [ok('raw = "42"')], [ok("42")], '<code>int("42")</code> returns <code>42</code>. It runs outside <code>try</code>, so a <code>ValueError</code> here would not be caught as a missing key.'),
+            f({ 2: "is-act" }, b, [act('looking up "n"')], [], "Second call: the mapping is empty."),
+            f({ 2: "is-out" }, b, [bad("KeyError")], [], '<code>mapping["n"]</code> raises <code>KeyError</code>, so <code>raw</code> is never set.'),
+            f({ 3: "is-act", 6: "is-ghost" }, b, [bad("KeyError")], [], "<code>except KeyError</code> matches. The <code>else</code> block will not run."),
+            f({ 4: "is-done", 6: "is-ghost" }, b, [bad("KeyError")], [ok("0")], "The handler returns the fallback value <code>0</code>."),
+            f({ 2: "is-cmp", 6: "is-done" }, "both calls", [ok("try: the risky line"), ok("else: success only")], [ok("42"), ok("0")], "<b>Conclusion.</b> <code>else</code> runs only when <code>try</code> raised nothing. It keeps <code>try</code> tiny, so you do not catch errors from the follow-up code by accident."),
+        ];
+    },
+};
+
+VIZ["q-13-module-cache"] = {
+    title: "Why a second import does not run the file again",
+    legend: [["lg-act", "current step"], ["lg-cmp", "looking up"], ["lg-done", "cached / new"], ["lg-out", "stale"]],
+    build() {
+        const act = (text) => ({ text, cls: "is-act" });
+        const cmp = (text) => ({ text, cls: "is-cmp" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        const f = (stmt, disk, cache, names, note) => ({
+            stage: codeHTML([stmt], { 0: "is-act" }) + panesHTML([
+                { title: "helpers.py on disk", items: [disk] },
+                { title: "sys.modules", items: cache, empty: "no helpers yet" },
+                { title: "Your names", items: names, empty: "none" },
+            ]),
+            note,
+        });
+        const v1 = "old code";
+        const v2 = "edited code";
+        return [
+            f("# REPL just opened", v1, [], [], "The REPL is open. <code>helpers</code> has not been imported yet, so <code>sys.modules</code> has no entry for it."),
+            f("import helpers", v1, [cmp("helpers? not found")], [], "Import checks <code>sys.modules</code> first. There is no entry, so Python has to load the file."),
+            f("import helpers", act(v1), [ok("helpers (old code)")], [ok("helpers -> old")], "The file runs once, top to bottom. The module object is stored in <code>sys.modules</code> and bound to the name."),
+            f("from helpers import x", v1, [ok("helpers (old code)")], [ok("helpers -> old"), ok("x -> old x")], "<code>x</code> is bound directly to the object that the module holds right now."),
+            f("# you edit helpers.py", act(v2), [ok("helpers (old code)")], [ok("helpers -> old"), ok("x -> old x")], "You save a change. Only the file on disk changes; the module in memory is untouched."),
+            f("import helpers", v2, [cmp("helpers? found")], [ok("helpers -> old"), ok("x -> old x")], "The second import finds the module in <code>sys.modules</code>."),
+            f("import helpers", bad("edited code: not read"), [act("helpers (old code)")], [bad("helpers -> old"), bad("x -> old x")], "It returns the cached module and does not run the file again. That is why nothing seems to change."),
+            f("importlib.reload(helpers)", act(v2), [ok("helpers (new code)")], [ok("helpers -> new"), bad("x -> old x")], "<code>reload</code> runs the file again inside the same module object, so <code>helpers</code> shows the new code."),
+            f("print(x)  # still old", v2, [ok("helpers (new code)")], [ok("helpers -> new"), bad("x -> old x")], "<code>x</code> was imported earlier and still points at the old object, even after the reload."),
+            f("# restart the interpreter", v2, [], [], "Restarting clears <code>sys.modules</code> and all your names. The next import reads the edited file."),
+            f("import helpers", v2, [ok("helpers (new code)")], [ok("helpers -> new")], "<b>Conclusion.</b> A module runs once per interpreter and is then served from <code>sys.modules</code>. Restart, or use <code>importlib.reload</code> while experimenting."),
+        ];
+    },
+};
+
+VIZ["q-14-stream-count"] = {
+    title: "Counting ERROR lines one line at a time",
+    legend: [["lg-act", "line in memory"], ["lg-done", "counted"], ["lg-idle", "not read yet"], ["lg-out", "avoid"]],
+    build() {
+        const file = ["INFO start", "ERROR disk full", "INFO retry", "ERROR timeout"];
+        const f = (cur, read, mem, count, note) => ({
+            stage: panesHTML([
+                { title: "Log file", items: file.map((text, i) => ({ text, cls: i === cur ? "is-act" : i < read ? "is-ghost" : "" })) },
+                { title: "In memory", items: mem, empty: "no line" },
+                { title: "Running count", items: [count] },
+            ]),
+            note,
+        });
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        return [
+            f(-1, 0, [], "0", "The real log is 5 GB. Here four lines stand in for it. <code>sum()</code> will pull them one at a time from a generator."),
+            f(-1, 0, [{ text: "f.read(): all 5 GB", cls: "is-out" }], "0", "<code>f.read()</code> or <code>f.readlines()</code> would load the whole file into RAM. We do not call them."),
+            f(0, 0, [act("INFO start")], "0", "<code>for line in f</code> reads only the first line."),
+            f(1, 1, [act("ERROR disk full")], "0", 'The first line has no <code>"ERROR"</code>, so it is dropped. The next line takes its place in memory.'),
+            f(-1, 2, [], ok("1"), 'This line contains <code>"ERROR"</code>, so the generator yields <code>1</code> and the sum becomes <code>1</code>.'),
+            f(2, 2, [act("INFO retry")], "1", "The third line is read. The previous one is no longer kept."),
+            f(3, 3, [act("ERROR timeout")], "1", '<code>"INFO retry"</code> does not match, so the count stays <code>1</code>. The last line is read.'),
+            f(-1, 4, [], ok("2"), 'The last line contains <code>"ERROR"</code>, so the sum becomes <code>2</code>. The file is finished.'),
+            f(-1, 4, [ok("one line at a time")], ok("error_count = 2"), "<b>Conclusion.</b> Iterate over the file inside <code>sum()</code>. Memory holds about one line, so it stays O(1) however big the log is."),
+        ];
+    },
+};
+
+VIZ["q-15-two-pythons"] = {
+    title: "pip installed it, but import fails: find the two Pythons",
+    legend: [["lg-act", "checking"], ["lg-out", "mismatch / error"], ["lg-done", "matching"]],
+    build() {
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        const f = (cmd, a, b, note) => ({
+            stage: codeHTML([cmd], { 0: "is-act" }) + panesHTML([
+                { title: "Python A (runs code)", items: a, empty: "no requests" },
+                { title: "Python B (bare pip)", items: b, empty: "no requests" },
+            ]),
+            note,
+        });
+        const inst = 'python3 -c "import sys; print(sys.executable)"';
+        return [
+            f("# start", [], [], "A likely setup: the machine has two Python installations. <code>python3</code> starts one, and the bare <code>pip</code> command belongs to the other."),
+            f("pip install requests", [], [act("installing requests")], "<code>pip install requests</code> succeeds, but it writes into Python B."),
+            f("python3 app.py  # import requests", [act("import requests")], [ok("requests")], "<code>python3</code> starts Python A, which searches only its own packages."),
+            f("python3 app.py  # import requests", [bad("ModuleNotFoundError")], [ok("requests")], "Python A has no <code>requests</code>, so the import raises <code>ModuleNotFoundError</code>."),
+            f(inst, [act("executable: A")], [ok("requests")], "Step 1: ask which interpreter runs your code. <code>sys.executable</code> points at Python A."),
+            f("pip --version", [act("executable: A")], [bad("pip writes here: B"), ok("requests")], "Step 2: ask where bare <code>pip</code> writes. It reports the site-packages of Python B. That is the cause."),
+            f("python3 -m pip --version", [act("pip writes here: A")], [ok("requests")], "<code>python3 -m pip</code> runs the pip that belongs to Python A, so it writes to A's site-packages."),
+            f("python3 -m pip install requests", [act("installing requests")], [ok("requests")], "Step 3: install through the interpreter you actually run."),
+            f("python3 app.py  # import requests", [ok("requests"), ok("import works")], [ok("requests")], "Now Python A has the package and the import succeeds."),
+            f("python3 -m pip install <name>", [ok("run = install")], [{ text: "not used", cls: "is-ghost" }], "<b>Conclusion.</b> When an installed package cannot be imported, compare the interpreter with pip's target. Install with <code>python3 -m pip</code> so they always match."),
+        ];
+    },
+};
+
+VIZ["q-16-shallow-copy"] = {
+    title: "b = a[:] copies the outer list only",
+    legend: [["lg-act", "changed now"], ["lg-cmp", "shared"], ["lg-done", "printed"]],
+    build() {
+        const lines = ["a = [1, [2, 3]]", "b = a[:]", "b.append(4)", "b[1].append(99)", "print(a)", "print(b)"];
+        const f = (line, a, b, inner, marks, out, note) => {
+            let stage = codeHTML(lines, line < 0 ? {} : { [line]: "is-act" });
+            const rows = [];
+            if (a) rows.push(cellRowHTML("a", a, marks.a || {}));
+            if (b) rows.push(cellRowHTML("b", b, marks.b || {}));
+            if (inner) rows.push(cellRowHTML("inner", inner, marks.inner || {}));
+            if (out) rows.push(rowHTML("output", out.map((t) => ({ t, c: "is-done" }))));
+            if (rows.length) stage += stackHTML(...rows);
+            return { stage, note };
+        };
+        const A = [1, "inner"];
+        const B = [1, "inner", 4];
+        const sh = { 1: "is-cmp" };
+        return [
+            f(-1, null, null, null, {}, null, "Predict what <code>print(a)</code> and <code>print(b)</code> show. A box that says <code>inner</code> holds a reference to the inner list."),
+            f(0, A, null, [2, 3], { a: sh }, null, "<code>a</code> is an outer list with two slots. Slot 1 does not contain the list <code>[2, 3]</code>; it points to it."),
+            f(1, A, A, [2, 3], { a: sh, b: sh }, null, "<code>a[:]</code> builds a new outer list and copies the two references. Both lists point to the same inner list."),
+            f(2, A, B, [2, 3], { a: sh, b: { 1: "is-cmp", 2: "is-act" } }, null, "<code>b.append(4)</code> changes only the new outer list. <code>a</code> still has two slots."),
+            f(3, A, B, [2, 3], { a: sh, b: { 1: "is-act" }, inner: { 0: "is-cmp", 1: "is-cmp" } }, null, "<code>b[1]</code> follows the reference in slot 1 of <code>b</code> to the shared inner list."),
+            f(3, A, B, [2, 3, 99], { a: sh, b: sh, inner: { 2: "is-act" } }, null, "<code>append(99)</code> changes that one inner list. <code>a[1]</code> sees it too."),
+            f(4, A, B, [2, 3, 99], { a: sh, b: sh }, ["[1, [2, 3, 99]]"], "<code>print(a)</code> shows <code>[1, [2, 3, 99]]</code>: the <code>99</code> appeared, the <code>4</code> did not."),
+            f(5, A, B, [2, 3, 99], { a: sh, b: sh }, ["[1, [2, 3, 99]]", "[1, [2, 3, 99], 4]"], "<code>print(b)</code> shows <code>[1, [2, 3, 99], 4]</code>."),
+            f(-1, A, B, [2, 3, 99], { a: sh, b: sh, inner: { 0: "is-cmp", 1: "is-cmp", 2: "is-cmp" } }, ["[1, [2, 3, 99]]", "[1, [2, 3, 99], 4]"], "<b>Conclusion.</b> A slice is a <b>shallow</b> copy. Changing the new outer list is private, but changing a nested object shows up in both."),
+        ];
+    },
+};
+
+VIZ["q-17-find-leak"] = {
+    title: "Finding a leak by comparing tracemalloc snapshots",
+    legend: [["lg-act", "current step"], ["lg-out", "keeps growing"], ["lg-done", "evidence"]],
+    build() {
+        const act = (text) => ({ text, cls: "is-act" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        const f = (line, store, snaps, result, note) => ({
+            stage: codeHTML([line], { 0: "is-act" }) + panesHTML([
+                { title: "store (module level)", items: [store] },
+                { title: "Snapshots", items: snaps, empty: "none" },
+                { title: "Findings", items: result, empty: "none yet" },
+            ]),
+            note,
+        });
+        const B = ok("before: store empty");
+        const AF = ok("after: 1000 blocks");
+        return [
+            f("store = []", "0 items", [], [], "The service grows every hour. In this small model, the module-level list <code>store</code> is the leak: it only ever grows."),
+            f("tracemalloc.start()", "0 items", [], [act("tracing on")], "Start tracing, so Python records which line allocated each block of memory."),
+            f("before = tracemalloc.take_snapshot()", "0 items", [act("before: store empty")], [], "Take a first snapshot as the baseline."),
+            f("store.append(bytes(2000))  # pass 1", act("1 item"), [B], [], "The loop starts. Each pass creates 2000 bytes and keeps a reference in <code>store</code>."),
+            f("store.append(bytes(2000))  # pass 500", bad("500 items"), [B], [], "After 500 passes none of the blocks can be freed, because the list still points to all of them."),
+            f("store.append(bytes(2000))  # pass 1000", bad("1000 items"), [B], [], "1000 passes of 2000 bytes: about 2,000,000 bytes are held."),
+            f("after = tracemalloc.take_snapshot()", "1000 items", [B, act("after: 1000 blocks")], [], "Take a second snapshot while the objects are still alive."),
+            f('top = after.compare_to(before, "lineno")[0]', "1000 items", [B, AF], [act("top line: the append")], "Comparing by line sorts the differences. The biggest growth is at the line that appends <code>bytes(2000)</code>."),
+            f("print(top.size_diff > 1_000_000)", "1000 items", [B, AF], [ok("top line: the append"), ok("True")], "The growth is over 1,000,000 bytes, so this prints <code>True</code>."),
+            f("# who keeps the reference?", bad("still holds all 1000"), [B, AF], [ok("top line: the append"), bad("keeper: store")], "The snapshot shows where memory was allocated. Next, find who still points to it: here it is <code>store</code>."),
+            f("tracemalloc.stop()", "bound it or clear it", [B, AF], [ok("cause found")], "<b>Conclusion.</b> A Python leak is nearly always something still holding a reference. Compare two snapshots to find the line, then find the keeper: a cache, a growing list or a callback."),
+        ];
+    },
+};
+
+VIZ["q-18-memoize"] = {
+    title: "memoize: the closure keeps the cache between calls",
+    legend: [["lg-act", "current step"], ["lg-cmp", "looking up"], ["lg-done", "stored / returned"], ["lg-out", "miss"]],
+    build() {
+        const act = (text) => ({ text, cls: "is-act" });
+        const cmp = (text) => ({ text, cls: "is-cmp" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        const f = (line, cache, calls, out, note) => ({
+            stage: codeHTML([line], { 0: "is-act" }) + panesHTML([
+                { title: "cache (enclosing)", items: cache, empty: "{}" },
+                { title: "calls", items: calls, empty: "[]" },
+                { title: "Values returned", items: out, empty: "none yet" },
+            ]),
+            note,
+        });
+        const e = ok("(4,) -> 16");
+        return [
+            f("def memoize(fn): cache = {}", [], [], [], "<code>memoize</code> creates a dictionary and an inner function <code>wrapper</code> that uses it."),
+            f("@memoize  # square = wrapper", [act("new empty dict")], [], [], "Decorating replaces <code>square</code> with <code>wrapper</code>. <code>memoize</code> has returned, but the closure keeps <code>cache</code> and <code>fn</code> alive."),
+            f("square(4)  # first call", [cmp("(4,) in cache?")], [], [], "The first call arrives at <code>wrapper</code> with <code>args = (4,)</code>."),
+            f("if args not in cache:", [bad("(4,) missing")], [], [], "The cache is empty, so this is a miss."),
+            f("cache[args] = fn(*args)", [], [act("4")], [], "The real <code>square</code> runs. It records <code>4</code> in <code>calls</code> and computes <code>16</code>."),
+            f("cache[args] = fn(*args)", [act("(4,) -> 16")], ["4"], [], "The result is saved in the cache under the key <code>(4,)</code>."),
+            f("return cache[args]", [e], ["4"], [ok("16")], "The first call returns <code>16</code>."),
+            f("square(4)  # second call", [cmp("(4,) in cache?"), "(4,) -> 16"], ["4"], [ok("16")], "The same dictionary is still there for the second call."),
+            f("return cache[args]", [act("(4,) -> 16: hit")], ["4"], [ok("16"), ok("16")], "It is a hit, so <code>square</code> does not run and <code>calls</code> does not grow."),
+            f("print(..., calls)  # 16 16 [4]", [e], [ok("[4]")], [ok("16 16")], "<b>Conclusion.</b> The cache lives in the enclosing scope: private, and kept between calls. In real code, <code>functools.cache</code> does this job."),
+        ];
+    },
+};
+
+VIZ["q-19-sentinel"] = {
+    title: 'A sentinel tells "not passed" from "passed None"',
+    legend: [["lg-act", "current step"], ["lg-cmp", "comparing"], ["lg-done", "result"], ["lg-out", "skipped"]],
+    build() {
+        const lines = [
+            "_MISSING = object()",
+            "def update_user(user, *, nickname=_MISSING):",
+            "    if nickname is not _MISSING:",
+            '        user["nickname"] = nickname',
+            "    return user",
+        ];
+        const act = (text) => ({ text, cls: "is-act" });
+        const cmp = (text) => ({ text, cls: "is-cmp" });
+        const ok = (text) => ({ text, cls: "is-done" });
+        const bad = (text) => ({ text, cls: "is-out" });
+        const f = (marks, nick, user, out, note) => ({
+            stage: codeHTML(lines, marks) + panesHTML([
+                { title: "nickname is", items: nick, empty: "not bound" },
+                { title: "user", items: user, empty: "no call yet" },
+                { title: "Returned", items: out, empty: "nothing yet" },
+            ]),
+            note,
+        });
+        const ace = "nickname: 'Ace'";
+        const r1 = ok("{'nickname': 'Ace'}");
+        return [
+            f({}, [], [], [], "<code>None</code> is a real value here: it means clear the nickname. So the default must be something else."),
+            f({ 0: "is-act" }, [], [], [], "<code>object()</code> creates a private marker. No caller can pass it by accident."),
+            f({ 1: "is-act" }, [act("_MISSING")], [ace], [], "First call: <code>update_user({\"nickname\": \"Ace\"})</code>. No nickname is given, so the parameter gets the marker."),
+            f({ 2: "is-cmp", 3: "is-ghost" }, [cmp("_MISSING")], [ace], [], "<code>nickname is not _MISSING</code> is <code>False</code>: it is the very same object. The assignment is skipped."),
+            f({ 4: "is-act" }, ["_MISSING"], [ok(ace)], [r1], "The user comes back unchanged."),
+            f({ 1: "is-act" }, [act("None")], [ace], [r1], "Second call: a fresh dict, and <code>nickname=None</code> is passed on purpose."),
+            f({ 2: "is-cmp" }, [cmp("None")], [ace], [r1], "<code>None is not _MISSING</code> is <code>True</code>, because <code>None</code> is a different object."),
+            f({ 3: "is-act" }, [act("None")], [act("nickname: None")], [r1], "The assignment runs and stores <code>None</code>, which clears the nickname."),
+            f({ 4: "is-act" }, ["None"], [ok("nickname: None")], [r1, ok("{'nickname': None}")], "The second call returns the cleared value."),
+            f({ 0: "is-done", 2: "is-done" }, [ok("omitted: _MISSING"), ok("passed: None")], [], [ok("kept"), ok("cleared")], "<b>Conclusion.</b> When <code>None</code> is meaningful, default to a private <code>object()</code> and compare with <code>is</code>."),
+        ];
+    },
+};
+
+VIZ["q-20-expr-match"] = {
+    title: 'match on ("+", 1, ("*", 2, 3))',
+    legend: [["lg-act", "evaluating"], ["lg-cmp", "waiting"], ["lg-done", "value known"], ["lg-idle", "not visited"]],
+    build() {
+        const nodes = {
+            plus: { x: 100, y: 10, w: 90, h: 40, label: "+" },
+            one: { x: 20, y: 90, w: 90, h: 40, label: "1" },
+            times: { x: 180, y: 90, w: 90, h: 40, label: "*" },
+            two: { x: 100, y: 170, w: 90, h: 40, label: "2" },
+            three: { x: 250, y: 170, w: 90, h: 40, label: "3" },
+        };
+        const edges = [
+            { a: "plus", b: "one", id: "l" },
+            { a: "plus", b: "times", id: "r" },
+            { a: "times", b: "two", id: "tl" },
+            { a: "times", b: "three", id: "tr" },
+        ];
+        const f = (n, e, label, stack, note) => ({
+            stage: scene(360, 220, nodes, edges, { n, e, label }) + panesHTML([
+                { title: "Call stack", items: stack, stack: true, empty: "no calls" },
+            ]),
+            note,
+        });
+        const W = "n-cmp", A = "n-act", D = "n-done";
+        const act = (text) => ({ text, cls: "is-act" });
+        const top = { text: 'evaluate("+")', cls: "is-cmp" };
+        const mid = { text: 'evaluate("*")', cls: "is-cmp" };
+        return [
+            f({}, {}, {}, [], "The tuple is a tree. The tag <code>+</code> or <code>*</code> says which operation, and the other two items are its parts."),
+            f({ plus: A }, {}, {}, [act('evaluate("+")')], 'The root matches <code>case ("+", left, right)</code>. <code>left</code> is <code>1</code> and <code>right</code> is the <code>*</code> tuple.'),
+            f({ plus: W, one: A }, { l: "e-act" }, {}, [top, act("evaluate(1)")], "Evaluate the left part first. <code>1</code> matches <code>case int() | float()</code>."),
+            f({ plus: W, one: D }, { l: "e-done" }, {}, [top], "A number is the base case: it returns itself, <code>1</code>."),
+            f({ plus: W, one: D, times: A }, { l: "e-done", r: "e-act" }, {}, [top, act('evaluate("*")')], 'Now the right part. It matches <code>case ("*", left, right)</code> with <code>2</code> and <code>3</code>.'),
+            f({ plus: W, one: D, times: W, two: A }, { l: "e-done", r: "e-act", tl: "e-act" }, {}, [top, mid, act("evaluate(2)")], "Go one level deeper: <code>evaluate(2)</code> is a number."),
+            f({ plus: W, one: D, times: W, two: D, three: A }, { l: "e-done", r: "e-act", tl: "e-done", tr: "e-act" }, {}, [top, mid, act("evaluate(3)")], "<code>2</code> is returned. Then <code>evaluate(3)</code> runs."),
+            f({ plus: W, one: D, times: D, two: D, three: D }, { l: "e-done", r: "e-act", tl: "e-done", tr: "e-done" }, { times: "6" }, [top], "Both parts of <code>*</code> are known, so that call returns <code>2 * 3 = 6</code>."),
+            f({ plus: D, one: D, times: D, two: D, three: D }, { l: "e-done", r: "e-done", tl: "e-done", tr: "e-done" }, { times: "6", plus: "7" }, [], "The root adds its parts: <code>1 + 6 = 7</code>, which is printed."),
+            f({ plus: "n-out", times: "hide", two: "hide", three: "hide" }, {}, { plus: "?" }, [{ text: "ValueError: unknown node", cls: "is-out" }], 'The next call, <code>evaluate(("?", 1))</code>, fits no tagged case. <code>case _</code> raises <code>ValueError</code>.'),
+            f({ plus: D, one: D, times: D, two: D, three: D }, { l: "e-done", r: "e-done", tl: "e-done", tr: "e-done" }, {}, [{ text: "result: 7", cls: "is-done" }], "<b>Conclusion.</b> Each <code>case</code> states a shape and names its parts, and the recursion follows the structure of the data."),
+        ];
+    },
+};
+
+/* ---- question animations, batch 3 ---- */
+
+VIZ["q-21-decode-replace"] = {
+    title: "Decoding b\"ok-\\xff-end\" with errors=\"replace\"",
+    legend: [["lg-act", "byte being decoded"], ["lg-done", "decoded"], ["lg-out", "invalid byte"]],
+    build() {
+        const bytes = ["o", "k", "-", "\\xff", "-", "e", "n", "d"];
+        const f = (done, cur, mode, note) => {
+            const chips = (from, to) => bytes.slice(from, to).map((t, j) => {
+                const i = from + j;
+                return { t, c: i === cur ? (i === 3 ? "is-out" : "is-act") : i < done ? (i === 3 ? "is-out" : "is-done") : "" };
+            });
+            const text = bytes.slice(0, done).map((t) => (t === "\\xff" ? "\uFFFD" : t)).join("");
+            return {
+                stage: stackHTML(
+                    rowHTML("bytes", chips(0, 4)),
+                    rowHTML("", chips(4, 8)),
+                    rowHTML("on error", [mode]),
+                    panesHTML([{ title: "Decoded text", items: text ? [{ text, cls: done === 8 ? "is-done" : "is-act" }] : [], empty: "empty" }])
+                ),
+                note,
+            };
+        };
+        const strict = { t: "strict (default)", c: "is-cmp" };
+        const rep = { t: "replace", c: "is-done" };
+        return [
+            f(0, -1, strict, "Eight bytes arrive from an untrusted source. The byte <code>\\xff</code> can never appear in valid UTF-8."),
+            f(0, -1, { t: "strict: would crash", c: "is-out" }, "A plain <code>.decode(\"utf-8\")</code> would raise <code>UnicodeDecodeError</code> at <code>\\xff</code>, and the parser would get no text at all."),
+            f(0, -1, rep, "So we pass <code>errors=\"replace\"</code>. This tells the decoder what to do with a bad byte."),
+            f(1, 0, rep, "The first byte is valid and becomes <code>o</code>."),
+            f(2, 1, rep, "The next byte becomes <code>k</code>."),
+            f(3, 2, rep, "The third byte becomes <code>-</code>."),
+            f(4, 3, rep, "<code>\\xff</code> is invalid. Instead of raising, the decoder writes <code>\uFFFD</code> (U+FFFD) in its place."),
+            f(5, 4, rep, "Decoding carries on with the next byte, <code>-</code>. One bad byte did not spoil the rest."),
+            f(8, -1, rep, "The last three bytes become <code>end</code>. The result is <code>ok-\uFFFD-end</code>."),
+            f(8, -1, { t: "ignore: drops it", c: "is-cmp" }, "<b>Conclusion.</b> For untrusted bytes, choose an error handler. <code>\"replace\"</code> marks the damage with <code>\uFFFD</code>; <code>\"ignore\"</code> silently drops the bad byte."),
+        ];
+    },
+};
+
+VIZ["q-22-cooperative-super"] = {
+    title: "super().__init__() in a diamond: each class runs once",
+    legend: [["lg-act", "running now"], ["lg-cmp", "waiting for super()"], ["lg-done", "finished"]],
+    build() {
+        const nodes = {
+            D: { x: 120, y: 14, w: 80, h: 38, label: "D" },
+            B: { x: 30, y: 90, w: 80, h: 38, label: "B" },
+            C: { x: 210, y: 90, w: 80, h: 38, label: "C" },
+            A: { x: 120, y: 166, w: 80, h: 38, label: "A" },
+        };
+        const edges = [{ a: "D", b: "B" }, { a: "D", b: "C" }, { a: "B", b: "A" }, { a: "C", b: "A" }];
+        const W = "n-cmp", R = "n-act", K = "n-done";
+        const f = (n, log, note, mro = "") => ({
+            stage: scene(320, 214, nodes, edges, { n }) +
+                stackHTML(
+                    rowHTML("MRO", ["D", "B", "C", "A", "object"].map((t) => ({ t, c: t === "object" ? "" : mro }))),
+                    rowHTML("self.log", log.length ? log.map((t) => ({ t, c: "is-done" })) : [{ t: "not set", c: "is-ghost" }])
+                ),
+            note,
+        });
+        return [
+            f({}, [], "<code>D</code> inherits from <code>B</code> and <code>C</code>, which both inherit from <code>A</code>. Python orders them as <code>D, B, C, A</code>: the <b>MRO</b>."),
+            f({ D: R }, [], "<code>D()</code> starts <code>D.__init__</code>. Its first line is <code>super().__init__()</code>."),
+            f({ D: W, B: R }, [], "<code>super()</code> goes to the next class in the MRO, <code>B</code>. <code>D</code> waits."),
+            f({ D: W, B: W, C: R }, [], "Inside <code>B</code>, <code>super()</code> goes to <code>C</code>, not to <code>A</code>. The MRO of the object decides, not <code>B</code>'s parent."),
+            f({ D: W, B: W, C: W, A: R }, [], "<code>C</code> calls <code>super()</code> too, and only now do we reach <code>A</code>."),
+            f({ D: W, B: W, C: W, A: K }, ["A"], "<code>A.__init__</code> creates <code>self.log = [\"A\"]</code>. It ran exactly once."),
+            f({ D: W, B: W, C: K, A: K }, ["A", "C"], "Back in <code>C</code>, the line after <code>super()</code> appends <code>\"C\"</code>."),
+            f({ D: W, B: K, C: K, A: K }, ["A", "C", "B"], "Back in <code>B</code>, it appends <code>\"B\"</code>."),
+            f({ D: K, B: K, C: K, A: K }, ["A", "C", "B", "D"], "Finally <code>D</code> appends <code>\"D\"</code>, so <code>D().log</code> is <code>['A', 'C', 'B', 'D']</code>."),
+            f({ D: K, B: K, C: K, A: K }, ["A", "C", "B", "D"], "<b>Conclusion.</b> Use <code>super()</code> so the MRO runs every class once. Naming <code>Parent.__init__(self)</code> skips the MRO: the base can run twice, or a sibling is skipped.", "is-done"),
+        ];
+    },
+};
+
+VIZ["q-23-sum-radd"] = {
+    title: "sum() of Money objects: why __radd__ is needed",
+    legend: [["lg-act", "method tried now"], ["lg-done", "result"], ["lg-out", "refused"]],
+    build() {
+        const f = (total, step, tries, note) => ({
+            stage: stackHTML(
+                rowHTML("items", ["Money(100)", "Money(250)"]),
+                rowHTML("step", [step]),
+                panesHTML([
+                    { title: "Methods tried", items: tries, empty: "none yet" },
+                    { title: "Running total", items: [total] },
+                ])
+            ),
+            note,
+        });
+        const zero = { text: "0", cls: "is-cmp" };
+        const one = { text: "Money(100)", cls: "is-done" };
+        const all = { text: "Money(350)", cls: "is-done" };
+        const s1 = { t: "0 + Money(100)", c: "is-act" };
+        const s2 = { t: "Money(100) + Money(250)", c: "is-act" };
+        const s3 = { t: "Money(100) + \"x\"", c: "is-act" };
+        const no = { text: "int: NotImplemented", cls: "is-out" };
+        return [
+            f(zero, { t: "sum(...)" }, [], "<code>sum()</code> starts from <code>0</code>, not from the first item of the list."),
+            f(zero, s1, [{ text: "int.__add__", cls: "is-act" }], "So its first step is <code>0 + Money(100)</code>. Python asks the left side, the <code>int</code>, first."),
+            f(zero, s1, [no], "The <code>int</code> does not know your class and returns <code>NotImplemented</code>. Without <code>__radd__</code> this would end in <code>TypeError</code>."),
+            f(zero, s1, [no, { text: "Money.__radd__(0)", cls: "is-act" }], "Python now tries the right side: <code>__radd__(0)</code>, which is the same function as <code>__add__</code>."),
+            f(one, s1, [no, { text: "other == 0: self", cls: "is-done" }], "<code>0</code> is not a <code>Money</code>, but <code>other == 0</code> is true. It returns <code>self</code>, so the total is <code>Money(100)</code>."),
+            f(one, s2, [{ text: "Money.__add__", cls: "is-act" }], "The next step has <code>Money</code> on the left, so <code>__add__</code> is called directly."),
+            f(all, s2, [{ text: "100 + 250 cents", cls: "is-done" }], "Both sides are <code>Money</code>, so it adds the cents and returns <code>Money(350)</code>. That is what gets printed."),
+            f(all, s3, [{ text: "Money: NotImplemented", cls: "is-out" }], "For <code>Money(100) + \"x\"</code>, <code>\"x\"</code> is neither <code>Money</code> nor <code>0</code>, so your method returns <code>NotImplemented</code>."),
+            f(all, s3, [{ text: "Money: NotImplemented", cls: "is-out" }, { text: "TypeError", cls: "is-out" }], "The <code>str</code> cannot handle it either, so Python raises <code>TypeError: unsupported operand type(s)</code>."),
+            f(all, { t: "sum works", c: "is-done" }, [{ text: "__radd__ = __add__", cls: "is-done" }], "<b>Conclusion.</b> <code>sum()</code> begins with <code>0 + item</code>. Define <code>__radd__</code> (or pass a proper start value), and return <code>NotImplemented</code> for types you do not support."),
+        ];
+    },
+};
+
+VIZ["q-24-lazy-descriptor"] = {
+    title: "A lazy descriptor: compute once, then read the instance dict",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "being checked"], ["lg-done", "stored / returned"]],
+    build() {
+        const f = (access, cls, dict, got, out, note) => ({
+            stage: stackHTML(
+                rowHTML("access", [access]),
+                panesHTML([
+                    { title: "class Page", items: [{ text: "words: lazy", cls }] },
+                    { title: "p.__dict__", items: dict ? [dict] : [], empty: "{}" },
+                    { title: "Values read", items: got ? [{ text: got, cls: "is-done" }] : [], empty: "none yet" },
+                    { title: "Printed", items: out.map((text) => ({ text, cls: "is-done" })), empty: "nothing yet" },
+                ])
+            ),
+            note,
+        });
+        const none = { t: "none yet" };
+        const a1 = { t: "1st p.words", c: "is-act" };
+        const a2 = { t: "2nd p.words", c: "is-act" };
+        const stored = { text: "words: 3", cls: "is-done" };
+        const c = ["counting..."];
+        return [
+            f(none, "", null, "", [], "<code>Page.words</code> is a <code>lazy</code> object. It defines only <code>__get__</code>, so it is a <b>non-data</b> descriptor. <code>p.__dict__</code> is empty."),
+            f(a1, "is-cmp", null, "", [], "The first <code>p.words</code> finds the descriptor on the class. It has no <code>__set__</code>, so the instance dict gets the next chance."),
+            f(a1, "", { text: "no 'words'", cls: "is-cmp" }, "", [], "<code>p.__dict__</code> has no <code>words</code> entry, so Python calls <code>lazy.__get__(p, Page)</code>."),
+            f(a1, "is-act", null, "", c, "<code>obj</code> is not <code>None</code>, so <code>__get__</code> runs <code>self.fn(obj)</code>. The method prints <code>counting...</code> and returns <code>3</code>."),
+            f(a1, "is-act", { text: "words: 3", cls: "is-act" }, "", c, "It stores <code>3</code> in <code>p.__dict__</code> under the same name, <code>words</code>."),
+            f(a1, "", stored, "3", c, "<code>__get__</code> returns the value, so the first read gives <code>3</code>."),
+            f(a2, "is-cmp", stored, "3", c, "The second <code>p.words</code> again sees a non-data descriptor on the class, so it looks in the instance dict."),
+            f(a2, "", { text: "words: 3", cls: "is-act" }, "3, 3", c, "The instance value wins. <code>__get__</code> is <b>not</b> called, so nothing is counted again."),
+            f({ t: "print", c: "is-done" }, "", stored, "3, 3", ["counting...", "3 3"], "<code>print</code> now shows <code>3 3</code>. <code>counting...</code> appeared only once."),
+            f({ t: "later reads", c: "is-done" }, "", stored, "from the dict", ["counting...", "3 3"], "<b>Conclusion.</b> A descriptor with only <code>__get__</code> can save its result in the instance dict. From then on the instance value wins, so the work is done once."),
+        ];
+    },
+};
+
+VIZ["q-25-default-factory"] = {
+    title: "default_factory gives every instance its own set",
+    legend: [["lg-act", "happening now"], ["lg-done", "own set"], ["lg-out", "rejected"]],
+    build() {
+        const f = (event, factory, a, b, note) => ({
+            stage: stackHTML(
+                rowHTML("now", [event]),
+                rowHTML("tags field", [factory]),
+                panesHTML([
+                    { title: "a.tags", items: a ? [a] : [], empty: "no a yet" },
+                    { title: "b.tags", items: b ? [b] : [], empty: "no b yet" },
+                ])
+            ),
+            note,
+        });
+        const fac = { t: "default_factory=set", c: "is-done" };
+        const emptyA = { text: "set() number 1", cls: "is-done" };
+        const emptyB = { text: "set() number 2", cls: "is-done" };
+        const full = { text: "{'python'}", cls: "is-done" };
+        return [
+            f({ t: "tags = set()" }, { t: "one shared set?", c: "is-cmp" }, null, null, "Suppose you write a set directly as the default. That single object would be shared by every instance."),
+            f({ t: "class is built" }, { t: "ValueError", c: "is-out" }, null, null, "<code>@dataclass</code> refuses a mutable default such as a list, dict or set: it raises <code>ValueError</code> when the class is created."),
+            f({ t: "field(...)", c: "is-act" }, fac, null, null, "Instead we write <code>field(default_factory=set)</code>. We hand over the function <code>set</code>, not a set."),
+            f({ t: "a = TagSet()", c: "is-act" }, { t: "calls set()", c: "is-act" }, { text: "set() number 1", cls: "is-act" }, null, "The first <code>TagSet()</code> runs the generated <code>__init__</code>, which calls <code>set()</code> and gives <code>a</code> a new set."),
+            f({ t: "b = TagSet()", c: "is-act" }, { t: "calls set()", c: "is-act" }, emptyA, { text: "set() number 2", cls: "is-act" }, "The second <code>TagSet()</code> calls <code>set()</code> again. <code>b</code> gets a different set."),
+            f({ t: "a.tags.add(...)", c: "is-act" }, fac, { text: "{'python'}", cls: "is-act" }, emptyB, "<code>a.tags.add(\"python\")</code> changes only the set that <code>a</code> holds."),
+            f({ t: "sorted(a.tags)", c: "is-act" }, fac, { text: "['python']", cls: "is-act" }, emptyB, "Printing <code>sorted(a.tags)</code> gives <code>['python']</code>."),
+            f({ t: "sorted(b.tags)", c: "is-act" }, fac, full, { text: "[]", cls: "is-act" }, "<code>sorted(b.tags)</code> gives <code>[]</code>. Nothing leaked from <code>a</code> into <code>b</code>."),
+            f({ t: "done", c: "is-done" }, fac, full, emptyB, "<b>Conclusion.</b> For a mutable default, use <code>default_factory</code>. It runs once per instance, so no two objects share the container."),
+        ];
+    },
+};
+
+VIZ["q-26-heap-merge"] = {
+    title: "heapq.merge: one item per stream in a small heap",
+    legend: [["lg-act", "just read into the heap"], ["lg-cmp", "waiting in the heap"], ["lg-done", "yielded"]],
+    build() {
+        const f = (a, b, heap, out, note) => ({
+            stage: stackHTML(
+                rowHTML("a unread", a.length ? a : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("b unread", b.length ? b : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("heap", heap.length ? heap.map(([t, act]) => ({ t, c: act ? "is-act" : "is-cmp" })) : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("output", out.length ? out.map((t) => ({ t, c: "is-done" })) : [{ t: "nothing yet", c: "is-ghost" }])
+            ),
+            note,
+        });
+        return [
+            f(["1", "4", "9"], ["2", "3", "10"], [], [], "Two sorted streams: <code>a</code> gives 1, 4, 9 and <code>b</code> gives 2, 3, 10. Nothing has been read yet."),
+            f(["4", "9"], ["3", "10"], [["a: 1", 1], ["b: 2", 1]], [], "<code>merge</code> reads just the first item of each stream into a heap."),
+            f(["9"], ["3", "10"], [["b: 2"], ["a: 4", 1]], ["1"], "The smallest is <code>1</code>, so it is yielded. It came from <code>a</code>, so the next item of <code>a</code>, <code>4</code>, is read."),
+            f(["9"], ["10"], [["b: 3", 1], ["a: 4"]], ["1", "2"], "Now <code>2</code> is smallest. It is yielded and <code>b</code> supplies <code>3</code>."),
+            f(["9"], [], [["a: 4"], ["b: 10", 1]], ["1", "2", "3"], "<code>3</code> is yielded and <code>b</code> supplies <code>10</code>. The heap still holds only two items."),
+            f([], [], [["a: 9", 1], ["b: 10"]], ["1", "2", "3", "4"], "<code>4</code> is smaller than <code>10</code>, so it is yielded. <code>a</code> supplies <code>9</code>."),
+            f([], [], [["b: 10"]], ["1", "2", "3", "4", "9"], "<code>9</code> is yielded. Stream <code>a</code> is exhausted, so nothing replaces it."),
+            f([], [], [], ["1", "2", "3", "4", "9", "10"], "<code>10</code> is the last item. <code>list()</code> has collected <code>[1, 2, 3, 4, 9, 10]</code>."),
+            f([], [], [["at most 2 items"]], ["1", "2", "3", "4", "9", "10"], "<b>Conclusion.</b> The heap holds one item per stream, so memory grows with the number of streams, not their length. That handles sorted files larger than RAM."),
+        ];
+    },
+};
+
+VIZ["q-27-retry"] = {
+    title: "@retry(max_attempts=3) around a flaky function",
+    legend: [["lg-act", "running now"], ["lg-done", "succeeded"], ["lg-out", "raised ValueError"]],
+    build() {
+        const f = (event, attempts, calls, result, note) => ({
+            stage: stackHTML(
+                rowHTML("now", [event]),
+                rowHTML("attempts", [1, 2, 3].map((n) => ({ t: `${n} of 3`, c: attempts[n - 1] || "" }))),
+                panesHTML([
+                    { title: "Global calls", items: [String(calls)] },
+                    { title: "Caller gets", items: result ? [{ text: result, cls: "is-done" }] : [], empty: "nothing yet" },
+                ])
+            ),
+            note,
+        });
+        const x = "is-out", r = "is-act";
+        const ok = "succeeded on try 3";
+        return [
+            f({ t: "@retry(3)" }, [], 0, "", "The decorator replaces <code>flaky</code> with <code>wrapper</code>, which may call the original up to 3 times."),
+            f({ t: "flaky()", c: "is-act" }, [r], 0, "", "Calling <code>flaky()</code> really runs <code>wrapper</code>. The loop starts with attempt 1."),
+            f({ t: "ValueError", c: "is-out" }, [x], 1, "", "The function sets <code>calls</code> to 1. Since <code>1 &lt; 3</code>, it raises <code>ValueError(\"not ready\")</code>."),
+            f({ t: "1 == 3? no", c: "is-cmp" }, [x, r], 1, "", "The wrapper catches it. This was not the last attempt, so the error is swallowed and attempt 2 begins."),
+            f({ t: "ValueError", c: "is-out" }, [x, x], 2, "", "<code>calls</code> becomes 2, still below 3, so it raises again."),
+            f({ t: "2 == 3? no", c: "is-cmp" }, [x, x, r], 2, "", "Again not the last attempt. The loop moves to attempt 3."),
+            f({ t: "returns", c: "is-done" }, [x, x, "is-done"], 3, "", "<code>calls</code> becomes 3, so <code>3 &lt; 3</code> is false and the function returns normally."),
+            f({ t: "print", c: "is-done" }, [x, x, "is-done"], 3, ok, "The wrapper passes the value back at once, and <code>print</code> shows <code>succeeded on try 3</code>."),
+            f({ t: "if 3 had failed", c: "is-cmp" }, [x, x, x], 3, "", "Had attempt 3 also raised, <code>attempt == max_attempts</code> would be true and the bare <code>raise</code> would send that last error to the caller."),
+            f({ t: "bounded retry", c: "is-done" }, [x, x, "is-done"], 3, ok, "<b>Conclusion.</b> Three layers: settings, function, call. Retry only the expected error, stop after a fixed number of attempts, and re-raise the last one."),
+        ];
+    },
+};
+
+VIZ["q-28-async-transaction"] = {
+    title: "Async transaction: commit on success, roll back on error",
+    legend: [["lg-act", "running now"], ["lg-done", "success path"], ["lg-out", "error path"]],
+    build() {
+        const f = (block, where, log, note) => ({
+            stage: stackHTML(
+                rowHTML("block", [block]),
+                rowHTML("at", [where]),
+                rowHTML("log", log.length ? log.map((t) => ({ t, c: t === "rollback" ? "is-out" : t === "commit" ? "is-done" : "" })) : [{ t: "[]", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const b1 = { t: "first: ok", c: "is-done" }, b2 = { t: "second: fails", c: "is-out" };
+        const at = (t, c = "is-act") => ({ t, c });
+        const l1 = ["begin", "commit"], l2 = ["begin", "commit", "begin"], l3 = [...l2, "rollback"];
+        return [
+            f({ t: "none yet" }, at("main()", ""), [], "<code>main()</code> creates an empty <code>log</code> and will use <code>transaction(log)</code> twice."),
+            f(b1, at("before yield"), ["begin"], "<code>async with</code> enters the generator. It appends <code>begin</code> and runs up to <code>yield</code>."),
+            f(b1, at("body: pass"), ["begin"], "At <code>yield</code> the generator pauses and the body runs. It finishes without an error."),
+            f(b1, at("else", "is-done"), l1, "No exception, so the <code>else</code> block runs and appends <code>commit</code>."),
+            f(b2, at("before yield"), l2, "The second <code>async with</code> starts a fresh generator, which appends <code>begin</code>."),
+            f(b2, at("raise", "is-out"), l2, "This time the body raises <code>ValueError(\"bad data\")</code>."),
+            f(b2, at("except", "is-out"), l3, "The error is thrown into the generator at <code>yield</code>. <code>except</code> catches it and appends <code>rollback</code>. <code>else</code> is skipped."),
+            f(b2, at("re-raise", "is-out"), l3, "The bare <code>raise</code> sends the same error on, so the caller still learns that the work failed."),
+            f({ t: "both ended" }, at("outer except"), l3, "The <code>try</code> around the second block catches the <code>ValueError</code>, and <code>main()</code> returns the log."),
+            f({ t: "both ended" }, at("print", "is-done"), l3, "<b>Conclusion.</b> Put <code>try</code>/<code>except</code>/<code>else</code> around <code>yield</code>: commit in <code>else</code>, roll back in <code>except</code>, and re-raise so the error is not hidden."),
+        ];
+    },
+};
+
+VIZ["q-29-three-cheapest"] = {
+    title: "nsmallest(3, ...): keep only three candidates",
+    legend: [["lg-act", "product being read"], ["lg-cmp", "compared"], ["lg-done", "kept"], ["lg-out", "dropped"]],
+    build() {
+        const names = ["pen 2", "bag 40", "cup 7", "cap 12"];
+        const f = (marks, kept, note) => ({
+            stage: stackHTML(
+                rowHTML("products", names.map((t, i) => ({ t, c: marks[i] || "" }))),
+                rowHTML("kept (k=3)", kept.length ? kept : [{ t: "empty", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const d = (t) => ({ t, c: "is-done" });
+        const a = "is-act", k = "is-done";
+        const three = [d("pen 2"), d("bag 40"), d("cup 7")];
+        return [
+            f({}, [], "We want the 3 cheapest of 4 products. <code>itemgetter(1)</code> makes the price the value to compare."),
+            f({ 0: a }, [d("pen 2")], "Read <code>pen</code>, price 2. There is room, so keep it."),
+            f({ 0: k, 1: a }, [d("pen 2"), d("bag 40")], "Read <code>bag</code>, price 40. Still room, so keep it for now."),
+            f({ 0: k, 1: k, 2: a }, three, "Read <code>cup</code>, price 7. Now three candidates are kept, so the list is full."),
+            f({ 0: k, 1: "is-cmp", 2: k, 3: a }, [d("pen 2"), { t: "bag 40", c: "is-cmp" }, d("cup 7")], "Read <code>cap</code>, price 12. A heap gives the most expensive kept item at once: <code>bag</code>, 40."),
+            f({ 0: k, 1: "is-out", 2: k, 3: k }, [d("pen 2"), d("cup 7"), d("cap 12")], "<code>12 &lt; 40</code>, so <code>cap</code> replaces <code>bag</code>. There are never more than three candidates."),
+            f({ 0: k, 1: "is-out", 2: k, 3: k }, [d("('pen', 2)"), d("('cup', 7)"), d("('cap', 12)")], "The scan ends. The three survivors are returned from cheapest to dearest."),
+            f({ 1: "is-out" }, [d("O(n log k)")], "Each product costs at most about <code>log k</code> work: <code>O(n log k)</code> in total, against <code>O(n log n)</code> for sorting everything."),
+            f({}, [d("small list:"), d("sorted()[:3]")], "<b>Conclusion.</b> To get a few smallest items from many, use <code>heapq.nsmallest</code>. For a small list, <code>sorted(...)[:3]</code> is just as good and more familiar."),
+        ];
+    },
+};
+
+VIZ["q-30-invariance"] = {
+    title: "Why list[bool] is not accepted as list[int]",
+    legend: [["lg-act", "current question"], ["lg-done", "accepted"], ["lg-out", "rejected / unsafe"]],
+    build() {
+        const f = (param, arg, verdict, list, note) => ({
+            stage: stackHTML(
+                rowHTML("parameter", [param]),
+                rowHTML("argument", [arg]),
+                rowHTML("checker", [verdict]),
+                panesHTML([{ title: "Caller's object", items: list }])
+            ),
+            note,
+        });
+        const li = { t: "list[int]", c: "is-act" }, it = { t: "Iterable[int]", c: "is-done" };
+        const lb = { t: "list[bool]" };
+        const q = { t: "safe?", c: "is-act" }, no = { t: "rejected", c: "is-out" }, yes = { t: "accepted", c: "is-done" };
+        const bools = [{ text: "True" }, { text: "True" }];
+        return [
+            f(li, lb, q, bools, "A function takes <code>list[int]</code> and you pass a list of booleans. Every <code>bool</code> is an <code>int</code>, so it looks fine."),
+            f(li, lb, q, [...bools, { text: "can read and write", cls: "is-act" }], "Ask what the function is allowed to do. A <code>list</code> can be read <b>and written</b>."),
+            f(li, lb, q, [...bools, { text: "append(5)", cls: "is-act" }], "Since it expects <code>list[int]</code>, it may call <code>values.append(5)</code>. That is perfectly legal there."),
+            f(li, lb, q, [...bools, { text: "5: not a bool", cls: "is-out" }], "But the caller's <code>list[bool]</code> would now hold <code>5</code>, which is not a boolean."),
+            f(li, lb, no, bools, "So the checker rejects the call. A writable type must match exactly: <code>list</code> is <b>invariant</b>."),
+            f(it, lb, q, bools, "If the function only reads, ask for <code>Iterable[int]</code>. It offers no <code>append</code>, so nothing wrong can be put in."),
+            f(it, { t: "[True, True]" }, yes, [{ text: "total = 2", cls: "is-done" }], "Now the list of booleans is accepted, and <code>sum()</code> gives <code>2</code>."),
+            f(it, { t: "(1, 2)" }, yes, [{ text: "total = 3", cls: "is-done" }], "A tuple is accepted too, with result <code>3</code>."),
+            f(it, { t: "{3, 4}" }, yes, [{ text: "total = 7", cls: "is-done" }], "So is a set, with result <code>7</code>. A read-only type accepts more kinds of input."),
+            f({ t: "read or write?", c: "is-act" }, { t: "decides it" }, { t: "read: widen", c: "is-done" }, [{ text: "writes: exact type", cls: "is-cmp" }, { text: "reads: Sequence", cls: "is-done" }], "<b>Conclusion.</b> Mutable containers are invariant. If you only read, declare <code>Sequence[int]</code> or <code>Iterable[int]</code> so subtypes and other containers are welcome."),
+        ];
+    },
+};
+
+/* ---- question animations, batch 4 ---- */
+
+VIZ["q-31-lru-cache"] = {
+    title: "LRU cache of capacity 2 with OrderedDict",
+    legend: [["lg-act", "just used"], ["lg-cmp", "being checked"], ["lg-done", "stored"], ["lg-out", "evicted"]],
+    build() {
+        const f = (call, items, size, out, note) => ({
+            stage: stackHTML(
+                rowHTML("call", [call]),
+                rowHTML("items, oldest first", items.length ? items : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("size", [size]),
+                rowHTML("result", [out])
+            ),
+            note,
+        });
+        const A = (c = "is-done") => ({ t: "a: 1", c });
+        const B = (c = "is-done") => ({ t: "b: 2", c });
+        const C = (c = "is-done") => ({ t: "c: 3", c });
+        const none = { t: "nothing yet", c: "is-ghost" };
+        return [
+            f("LRU(2)", [], "0 of 2", none, "The cache holds at most 2 items. The <code>OrderedDict</code> keeps them in order: oldest on the left, freshest on the right."),
+            f('put("a", 1)', [A("is-act")], "1 of 2", none, '<code>put("a", 1)</code> stores the item. One item is within the capacity of 2.'),
+            f('put("b", 2)', [A(), B("is-act")], "2 of 2", none, '<code>put("b", 2)</code> adds <code>b</code> at the fresh end. The cache is now full and <code>a</code> is the oldest.'),
+            f('get("a")', [A("is-cmp"), B()], "2 of 2", none, '<code>get("a")</code> first checks that the key exists. It does.'),
+            f('get("a")', [B(), A("is-act")], "2 of 2", "returns 1", '<code>move_to_end("a")</code> marks <code>a</code> as freshest and <code>1</code> is returned. Now <code>b</code> is the oldest.'),
+            f('put("c", 3)', [B(), A(), C("is-act")], { t: "3 of 2: too big", c: "is-cmp" }, none, '<code>put("c", 3)</code> adds <code>c</code> at the fresh end. For a moment there are 3 items.'),
+            f('put("c", 3)', [B("is-out"), A(), C()], { t: "3 > 2", c: "is-cmp" }, none, "<code>len(self.items) &gt; self.capacity</code> is true, so the item at the old end must go. That is <code>b</code>."),
+            f('put("c", 3)', [A(), C()], "2 of 2", { t: "b dropped", c: "is-out" }, "<code>popitem(last=False)</code> removes <code>b</code> from the old end in <code>O(1)</code>."),
+            f("list(cache.items)", [A("is-cmp"), C("is-cmp")], "2 of 2", { t: "['a', 'c']", c: "is-done" }, "Printing the keys gives <code>['a', 'c']</code>. <code>b</code> is gone because <code>a</code> was read more recently."),
+            f("done", [A(), C()], "2 of 2", { t: "['a', 'c']", c: "is-done" }, "<b>Conclusion.</b> Move a key to the end on every use and evict from the front. <code>OrderedDict</code> does both in <code>O(1)</code>."),
+        ];
+    },
+};
+
+VIZ["q-32-repeated-group"] = {
+    title: 'findall(r"(ab)+", "ababab") step by step',
+    legend: [["lg-act", "being matched"], ["lg-done", "matched"], ["lg-out", "overwritten"]],
+    build() {
+        const text = ["a", "b", "a", "b", "a", "b"];
+        const marks = (done, act) => {
+            const m = {};
+            for (let i = 0; i < done; i++) m[i] = "is-done";
+            if (act !== undefined) m[act] = m[act + 1] = "is-active";
+            return m;
+        };
+        const f = (pattern, m, group, result, note) => ({
+            stage: stackHTML(
+                rowHTML("pattern", [pattern]),
+                cellRowHTML("text", text, m),
+                rowHTML("group 1", [group]),
+                rowHTML("findall", [result])
+            ),
+            note,
+        });
+        const P = "(ab)+";
+        const N = "(?:ab)+";
+        const empty = { t: "empty", c: "is-ghost" };
+        const wait = { t: "not yet", c: "is-ghost" };
+        const noGroup = { t: "no group", c: "is-ghost" };
+        return [
+            f(P, {}, empty, wait, "The pattern <code>(ab)+</code> means: match <code>ab</code> one or more times. The brackets also <b>capture</b> into group 1."),
+            f(P, marks(0, 0), { t: "ab (0 to 2)", c: "is-act" }, wait, "Round 1 matches the first <code>ab</code>. Group 1 stores it."),
+            f(P, marks(2, 2), { t: "ab (2 to 4)", c: "is-act" }, wait, "Round 2 matches the next <code>ab</code>. Group 1 has room for one value, so round 1 is overwritten."),
+            f(P, marks(4, 4), { t: "ab (4 to 6)", c: "is-act" }, wait, "Round 3 matches the last <code>ab</code> and overwrites group 1 again."),
+            f(P, marks(6), { t: "ab (4 to 6)", c: "is-done" }, wait, "The text has ended. The whole match is <code>ababab</code>, but group 1 holds only the last round."),
+            f(P, marks(6), { t: "ab (4 to 6)", c: "is-cmp" }, { t: "['ab']", c: "is-out" }, "The pattern has a capturing group, so <code>findall</code> returns the group, not the whole match: <code>['ab']</code>."),
+            f(N, {}, noGroup, wait, "Fix: <code>(?:ab)+</code> groups the letters for <code>+</code> but captures nothing."),
+            f(N, marks(0, 0), noGroup, wait, "It matches the first <code>ab</code> in the same way. There is no group to fill."),
+            f(N, marks(6), noGroup, wait, "Two more rounds follow, and the match covers all of <code>ababab</code>."),
+            f(N, marks(6), noGroup, { t: "['ababab']", c: "is-done" }, "With no capturing group, <code>findall</code> returns the whole match: <code>['ababab']</code>."),
+            f("(?:ab)+ or .group(0)", marks(6), noGroup, { t: "whole match", c: "is-done" }, "<b>Conclusion.</b> A repeated capturing group keeps only its last round. Use <code>(?:...)</code>, or <code>finditer</code> with <code>.group(0)</code>."),
+        ];
+    },
+};
+
+VIZ["q-33-age"] = {
+    title: "Age from a birthday: years, then (month, day)",
+    legend: [["lg-act", "computed now"], ["lg-cmp", "being compared"], ["lg-done", "result"]],
+    build() {
+        const f = (today, years, t, b, cmp, result, note) => ({
+            stage: stackHTML(
+                rowHTML("born", ["2000-12-31"]),
+                rowHTML("today", [today]),
+                rowHTML("year difference", [years]),
+                rowHTML("compare", [t, "<", b]),
+                rowHTML("birthday pending?", [cmp]),
+                rowHTML("age", [result])
+            ),
+            note,
+        });
+        const q = { t: "?", c: "is-ghost" };
+        const act = (t) => ({ t, c: "is-act" });
+        const cmp = (t) => ({ t, c: "is-cmp" });
+        const done = (t) => ({ t, c: "is-done" });
+        const d1 = "2026-12-30";
+        const d2 = "2026-12-31";
+        return [
+            f(d1, q, q, q, q, q, "Born on 31 December 2000. How old is this person on 30 December 2026, one day before the birthday?"),
+            f(d1, act("2026 - 2000 = 26"), q, q, q, q, "First subtract the years: <code>2026 - 2000 = 26</code>. This is one too many if the birthday has not happened yet."),
+            f(d1, "26", cmp("(12, 30)"), cmp("(12, 31)"), q, q, "Build two <code>(month, day)</code> tuples: today is <code>(12, 30)</code>, the birthday is <code>(12, 31)</code>."),
+            f(d1, "26", cmp("(12, 30)"), cmp("(12, 31)"), act("True"), q, "The months are equal, and day 30 is before day 31. So the comparison is <code>True</code>: the birthday is still to come."),
+            f(d1, "26", "(12, 30)", "(12, 31)", "True = 1", done("26 - 1 = 25"), "In arithmetic <code>True</code> counts as 1, so the line gives <code>26 - 1 = 25</code>."),
+            f(d2, q, q, q, q, q, "Now the next day, 31 December 2026: the birthday itself."),
+            f(d2, act("2026 - 2000 = 26"), q, q, q, q, "The year difference is again 26."),
+            f(d2, "26", cmp("(12, 31)"), cmp("(12, 31)"), act("False"), q, "<code>(12, 31) &lt; (12, 31)</code> is <code>False</code>, because the two are equal. The birthday has arrived."),
+            f(d2, "26", "(12, 31)", "(12, 31)", "False = 0", done("26 - 0 = 26"), "<code>False</code> counts as 0, so the age is 26."),
+            f("any date", "subtract years", "today", "birthday", "0 or 1", done("leap-year safe"), "<b>Conclusion.</b> Subtract the years, then take off one if <code>(month, day)</code> is before the birthday. Dividing days by 365 drifts with leap years."),
+        ];
+    },
+};
+
+VIZ["q-34-json-lines"] = {
+    title: "Streaming JSON Lines past a broken line",
+    legend: [["lg-act", "being parsed"], ["lg-done", "record yielded"], ["lg-out", "broken, skipped"]],
+    build() {
+        const src = ['{"id": 1, "ok": true}', "not json", '{"id": 2, "ok": false}'];
+        const f = (marks, printed, ids, note) => ({
+            stage: stackHTML(
+                codeHTML(src, marks),
+                rowHTML("printed", [printed || { t: "nothing", c: "is-ghost" }]),
+                rowHTML("ids collected", ids.length ? ids : [{ t: "none", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const D = "is-done";
+        const O = "is-out";
+        const skip = { t: "skipping line 2", c: "is-out" };
+        const one = { t: "1", c: "is-done" };
+        const two = { t: "2", c: "is-done" };
+        return [
+            f({}, null, [], "Each line is its own JSON object. One big array would force <code>json.load</code> to read everything before giving you the first record."),
+            f({ 0: "is-act" }, null, [], "<code>records()</code> takes line 1 from the stream. Only this line needs to be in memory."),
+            f({ 0: D }, null, [{ t: "1", c: "is-act" }], "<code>json.loads</code> succeeds and the record is yielded. Its <code>id</code>, 1, is collected."),
+            f({ 0: D, 1: "is-act" }, null, [one], "The generator moves on to line 2, the text <code>not json</code>."),
+            f({ 0: D, 1: O }, null, [one], "<code>json.loads</code> raises <code>JSONDecodeError</code>. The <code>try</code> catches it, so the loop does not stop."),
+            f({ 0: D, 1: O }, skip, [one], "The handler prints <code>skipping line 2</code>. Only this one record is lost."),
+            f({ 0: D, 1: O, 2: "is-act" }, skip, [one], "The loop continues with line 3."),
+            f({ 0: D, 1: O, 2: D }, skip, [one, two], "Line 3 parses, so <code>id</code> 2 is collected."),
+            f({ 0: D, 1: O, 2: D }, skip, [{ t: "[1, 2]", c: "is-done" }], "The stream ends and the list prints as <code>[1, 2]</code>."),
+            f({ 0: D, 1: "is-cmp", 2: D }, skip, [{ t: "[1, 2]", c: "is-done" }], "<b>Conclusion.</b> With JSON Lines you can stream a 20 GB file, append to it, and skip a broken line without losing the rest."),
+        ];
+    },
+};
+
+VIZ["q-36-deadlock"] = {
+    title: "Two locks: deadlock, then a fixed lock order",
+    legend: [["lg-act", "takes or holds"], ["lg-cmp", "waiting"], ["lg-out", "deadlocked"], ["lg-done", "finished"]],
+    build() {
+        const nodes = {
+            t1: { x: 20,  y: 20,  w: 130, h: 44, label: "Thread 1", sub: "a to b" },
+            t2: { x: 250, y: 20,  w: 130, h: 44, label: "Thread 2", sub: "b to a" },
+            a:  { x: 20,  y: 140, w: 130, h: 44, label: "lock of a", sub: "id 1" },
+            b:  { x: 250, y: 140, w: 130, h: 44, label: "lock of b", sub: "id 2" },
+        };
+        const edges = [
+            { a: "t1", b: "a", id: "1a" },
+            { a: "t1", b: "b", id: "1b" },
+            { a: "t2", b: "a", id: "2a" },
+            { a: "t2", b: "b", id: "2b" },
+        ];
+        const f = (n, e, cap, note) => {
+            const es = { "1a": "hide", "1b": "hide", "2a": "hide", "2b": "hide", ...e };
+            return { stage: scene(400, 236, nodes, edges, { n, e: es, caps: [[200, 226, cap]] }), note };
+        };
+        const H = "e-done";
+        const W = "e-act";
+        return [
+            f({}, {}, "a = 1000   b = 1000", "Thread 1 moves money from <code>a</code> to <code>b</code>, thread 2 from <code>b</code> to <code>a</code>. Each needs both locks."),
+            f({ t1: "n-act", a: "n-act" }, { "1a": H }, "no fixed order", "Without a fixed order, each thread locks its source first. Thread 1 takes the lock of <code>a</code>."),
+            f({ t1: "n-act", a: "n-act", t2: "n-act", b: "n-act" }, { "1a": H, "2b": H }, "no fixed order", "Thread 2 takes its source too, the lock of <code>b</code>."),
+            f({ t1: "n-cmp", a: "n-act", t2: "n-act", b: "n-act" }, { "1a": H, "2b": H, "1b": W }, "thread 1 waits", "Thread 1 now asks for <code>b</code> and has to wait, because thread 2 holds it."),
+            f({ t1: "n-out", a: "n-out", t2: "n-out", b: "n-out" }, { "1a": H, "2b": H, "1b": W, "2a": W }, "deadlock", "Thread 2 asks for <code>a</code>, held by thread 1. Each waits for the other forever: a <b>deadlock</b>."),
+            f({ t1: "n-act", a: "n-act", t2: "n-cmp" }, { "1a": H, "2a": W }, "lower id first", "The fix: sort by <code>id</code>, so both threads ask for <code>a</code> first. Thread 1 gets it and thread 2 waits, holding nothing."),
+            f({ t1: "n-act", a: "n-act", b: "n-act", t2: "n-cmp" }, { "1a": H, "1b": H, "2a": W }, "lower id first", "Thread 1 takes <code>b</code> as well. Nobody else holds it, so there is no circle of waiting."),
+            f({ t1: "n-done", t2: "n-cmp" }, { "2a": W }, "a = 999   b = 1001", "Thread 1 moves 1 from <code>a</code> to <code>b</code> and releases both locks."),
+            f({ t1: "n-done", t2: "n-act", a: "n-act", b: "n-act" }, { "2a": H, "2b": H }, "a = 999   b = 1001", "Thread 2 wakes up and takes <code>a</code>, then <code>b</code>, in the same order."),
+            f({ t1: "n-done", t2: "n-done" }, {}, "a = 1000   b = 1000", "Thread 2 moves 1 back. After 100 such pairs the program prints <code>1000 1000</code>."),
+            f({ t1: "n-done", t2: "n-done", a: "n-done", b: "n-done" }, {}, "same order everywhere", "<b>Conclusion.</b> Take locks in one fixed order everywhere, here by account id. Then no circular wait can form."),
+        ];
+    },
+};
+
+VIZ["q-37-two-entry-points"] = {
+    title: "One main(), two ways to run the package",
+    legend: [["lg-act", "running now"], ["lg-cmp", "configured here"], ["lg-done", "done"]],
+    build() {
+        const nodes = {
+            m:    { x: 10,  y: 24,  w: 180, h: 42, label: "python3 -m todo" },
+            cmd:  { x: 210, y: 24,  w: 180, h: 42, label: "todo" },
+            file: { x: 10,  y: 124, w: 180, h: 42, label: "__main__.py" },
+            scr:  { x: 210, y: 124, w: 180, h: 42, label: "project.scripts" },
+            main: { x: 110, y: 224, w: 180, h: 42, label: "main(argv)" },
+        };
+        const edges = [
+            { a: "m",    b: "file", id: "e1" },
+            { a: "cmd",  b: "scr",  id: "e2" },
+            { a: "file", b: "main", id: "e3" },
+            { a: "scr",  b: "main", id: "e4" },
+        ];
+        const f = (n, e, cap, note) => ({ stage: scene(400, 310, nodes, edges, { n, e, caps: [[200, 296, cap]] }), note });
+        const D = "n-done";
+        const A = "n-act";
+        const E = "e-act";
+        const G = "e-done";
+        return [
+            f({}, {}, "goal: two commands, one function", "All the work lives in <code>main()</code>. We connect it in two places, so it can run as <code>python3 -m todo</code> or as <code>todo</code>."),
+            f({ file: "n-cmp", main: "n-cmp" }, {}, "raise SystemExit(main())", "A file <code>__main__.py</code> inside the package holds <code>raise SystemExit(main())</code>."),
+            f({ file: D, scr: "n-cmp", main: "n-cmp" }, {}, 'todo = "todo.cli:main"', "In <code>[project.scripts]</code>, the entry <code>todo = \"todo.cli:main\"</code> makes the installer create a <code>todo</code> command."),
+            f({ m: A, file: A }, { e1: E }, "python3 -m todo", "<code>python3 -m todo</code> finds the package and runs its <code>__main__.py</code>."),
+            f({ m: D, file: D, main: A }, { e1: G, e3: E }, "argv is None: use sys.argv", "That file calls <code>main()</code> with no argument, so <code>argparse</code> reads <code>sys.argv</code>."),
+            f({ cmd: A, scr: A }, { e2: E }, "todo", "The second route: typing <code>todo</code> runs the installed command, which points to <code>todo.cli:main</code>."),
+            f({ cmd: D, scr: D, main: A }, { e2: G, e4: E }, "the same main()", "It reaches the very same <code>main()</code>, so both commands behave alike."),
+            f({ main: A }, {}, 'main(["buy milk"])', 'A test skips both routes and calls <code>main(["buy milk"])</code> directly, without starting a new process.'),
+            f({ main: D }, {}, "added: buy milk", "<code>parser.parse_args</code> reads the list and <code>main</code> prints <code>added: buy milk</code>."),
+            f({ main: D }, {}, "exit code 0", "<code>main</code> returns 0. The test can check it, and <code>SystemExit</code> passes it to the shell."),
+            f({ m: D, cmd: D, file: D, scr: D, main: D }, { e1: G, e2: G, e3: G, e4: G }, "two entry points, one main", "<b>Conclusion.</b> Keep one <code>main(argv)</code> that returns an exit code, and point both <code>__main__.py</code> and <code>[project.scripts]</code> at it."),
+        ];
+    },
+};
+
+VIZ["q-38-mock-retry"] = {
+    title: "Testing a retry with a scripted Mock",
+    legend: [["lg-act", "current call"], ["lg-out", "raised"], ["lg-done", "succeeded"]],
+    build() {
+        const f = (attempt, items, count, out, note) => ({
+            stage: stackHTML(
+                rowHTML("side_effect", items.map((c, i) => ({ t: ["down", "down", "ok"][i], c }))),
+                rowHTML("attempt", [attempt]),
+                rowHTML("get.call_count", [count]),
+                rowHTML("outcome", [out])
+            ),
+            note,
+        });
+        const A = "is-act";
+        const O = "is-out";
+        const D = "is-done";
+        const none = { t: "none yet", c: "is-ghost" };
+        const err = { t: "ConnectionError", c: "is-out" };
+        return [
+            f("not started", ["", "", ""], "0", none, "<code>get</code> is a <code>Mock</code>. Its <code>side_effect</code> list says what each call does: two errors, then <code>\"ok\"</code>."),
+            f("1 of 3", [A, "", ""], "1", none, "Attempt 1 calls <code>get()</code>. The mock takes the first item of the list."),
+            f("1 of 3", [O, "", ""], "1", err, 'The item is an exception, so the mock raises <code>ConnectionError("down")</code>. No network was used.'),
+            f("2 of 3", [O, A, ""], "2", none, "1 is not the last attempt, so the error is swallowed and the loop calls <code>get()</code> again."),
+            f("2 of 3", [O, O, ""], "2", err, "The second item is also an error, and it is raised."),
+            f("3 of 3", [O, O, A], "3", none, "2 is still below <code>attempts=3</code>, so there is one more try."),
+            f("3 of 3", [O, O, D], "3", { t: "returns ok", c: "is-done" }, 'The third item is a plain value, so <code>get()</code> returns <code>"ok"</code> and the function returns it.'),
+            f("finished", [O, O, D], { t: "3", c: "is-cmp" }, { t: "ok 3", c: "is-done" }, "The test prints <code>ok 3</code>: the right result, after exactly 3 calls."),
+            f("finished", [O, O, D], { t: "3", c: "is-done" }, { t: "test passes", c: "is-done" }, "<b>Conclusion.</b> A list as <code>side_effect</code> scripts failures and success, so retry logic is tested without a real network."),
+        ];
+    },
+};
+
+VIZ["q-39-set-lookup"] = {
+    title: "Common items: list scan against set lookup",
+    legend: [["lg-act", "current item"], ["lg-cmp", "scanned"], ["lg-done", "found, kept"], ["lg-out", "not found"]],
+    build() {
+        const first = ["0", "2", "4", "6", "…"];
+        const second = ["0", "3", "6", "9", "…"];
+        const f = (label, m1, m2, work, result, note) => ({
+            stage: stackHTML(
+                cellRowHTML("first (1500)", first, m1),
+                cellRowHTML(label, second, m2),
+                rowHTML("work", [work]),
+                rowHTML("kept", result)
+            ),
+            note,
+        });
+        const A = "is-active";
+        const C = "is-cmp";
+        const D = "is-done";
+        const O = "is-out";
+        const L = "second (1000)";
+        const S = "lookup set";
+        const none = [{ t: "none", c: "is-ghost" }];
+        const k = (...v) => v.map((t) => ({ t, c: "is-done" }));
+        const all = { 0: C, 1: C, 2: C, 3: C, 4: C };
+        return [
+            f(L, {}, {}, "1500 × 1000", none, "<code>first</code> holds the even numbers below 3000, <code>second</code> the multiples of 3. We want the items found in both."),
+            f(L, { 1: A }, all, "up to 1000 per x", k("0"), "Slow way: for <code>x = 2</code>, <code>x in second</code> walks the whole list just to find that 2 is not there."),
+            f(L, { 2: A }, all, { t: "grows as n × m", c: "is-out" }, k("0"), "The next item, 4, scans the whole list again. Repeated for 1500 items, the work is <code>O(n × m)</code>."),
+            f(S, {}, all, { t: "1000 adds, once", c: "is-act" }, none, "Fast way: <code>set(second)</code> reads the 1000 items once and builds a hash table."),
+            f(S, { 0: A }, { 0: D }, "1 lookup", k("0"), "<code>x = 0</code>: one hash lookup finds it, so 0 is kept."),
+            f(S, { 1: O }, {}, "1 lookup", k("0"), "<code>x = 2</code>: one lookup says it is missing. Nothing is scanned."),
+            f(S, { 2: O }, {}, "1 lookup", k("0"), "<code>x = 4</code> is also missing, again after one lookup."),
+            f(S, { 3: A }, { 2: D }, "1 lookup", k("0", "6"), "<code>x = 6</code> is in the set and is kept. The order of <code>first</code> is preserved."),
+            f(S, { 0: D, 1: O, 2: O, 3: D }, {}, { t: "1000 + 1500", c: "is-done" }, [{ t: "500 items", c: "is-done" }], "After all 1500 lookups there are 500 common items, and both versions agree: the program prints <code>True 500</code>."),
+            f(S, { 0: D, 3: D }, { 0: D, 2: D }, { t: "O(n + m)", c: "is-done" }, [{ t: "500 items", c: "is-done" }], "<b>Conclusion.</b> When you test membership many times, turn the list into a set once. Each check is then <code>O(1)</code> on average."),
+        ];
+    },
+};
+
+VIZ["q-41-sliding-window"] = {
+    title: "Rate limit: 3 calls in any 10 seconds",
+    legend: [["lg-act", "added now"], ["lg-cmp", "age checked"], ["lg-out", "removed or refused"], ["lg-done", "allowed"]],
+    build() {
+        const f = (call, win, out, note) => ({
+            stage: stackHTML(
+                rowHTML("call", [call]),
+                rowHTML("window, oldest first", win.length ? win : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("result", [out])
+            ),
+            note,
+        });
+        const t = (v, c = "") => ({ t: v, c });
+        const yes = t("True", "is-done");
+        const no = t("False", "is-out");
+        const wait = t("checking", "is-ghost");
+        return [
+            f("limit 3 per 10 s", [], wait, "Each user gets a deque of the times of their allowed calls. <code>mia</code> starts with an empty one."),
+            f("mia, t = 0", [t("0", "is-act")], yes, "0 calls are in the window, fewer than 3, so time 0 is added."),
+            f("mia, t = 1", [t("0"), t("1", "is-act")], yes, "1 call in the window: allowed, and time 1 joins at the back."),
+            f("mia, t = 2", [t("0"), t("1"), t("2", "is-act")], yes, "2 calls in the window: allowed. The window now holds 3."),
+            f("mia, t = 3", [t("0", "is-cmp"), t("1"), t("2")], no, "The oldest is only 3 s old, so nothing leaves. There are already 3 calls: refused, and time 3 is <b>not</b> stored."),
+            f("mia, t = 10", [t("0", "is-out"), t("1"), t("2")], wait, "At time 10 the oldest call is <code>10 - 0 = 10</code> s old. That is at least 10, so <code>popleft()</code> removes it."),
+            f("mia, t = 10", [t("1"), t("2"), t("10", "is-act")], yes, "Only 2 calls remain, so time 10 is added and the call is allowed."),
+            f("mia, t = 11.5", [t("1", "is-out"), t("2"), t("10")], wait, "<code>11.5 - 1 = 10.5</code>, so time 1 is removed. Time 2 is only 9.5 s old and stays."),
+            f("mia, t = 11.5", [t("2"), t("10"), t("11.5", "is-act")], yes, "2 calls remain, so 11.5 is added: allowed."),
+            f("ben, t = 3", [t("3", "is-act")], yes, "<code>ben</code> has his own deque. Calls by <code>mia</code> do not count against him."),
+            f("sliding window", [t("old leave front"), t("new join back")], t("O(1) average", "is-done"), "<b>Conclusion.</b> Drop old times from the front, count what is left, then append. Each time is added and removed once, so a call costs <code>O(1)</code> on average."),
+        ];
+    },
+};
+
 });
