@@ -285,6 +285,7 @@ console.log(await settle(fails, fails));                    // UNKNOWN
 </code></pre></div>
 </div>
 <p>On the screen, <code>UNKNOWN</code> becomes &quot;We are confirming your payment&quot;, not an error with a &quot;Pay again&quot; button. One trap remains: <code>NOT_FOUND</code> right after a timeout may only mean that the first request is still on its way, so a repeat must carry the same payment id.</p>
+<div class="viz" data-viz="q-1-timeout-unknown"></div>
 </div>
             </div>
         </div>
@@ -412,6 +413,7 @@ console.log(&quot;queued events:&quot;, outbox.length);   // queued events: 1
 <li><strong>Do not read from a lagging replica</strong> straight after the write. Route the first reads of that user to the primary database, or return the full order in the <code>POST</code> response.</li>
 </ol>
 <p>The rule: everything the <em>next screen</em> reads must be committed before you answer. Everything else can go to the queue.</p>
+<div class="viz" data-viz="q-2-pending-order"></div>
 </div>
             </div>
         </div>
@@ -584,6 +586,7 @@ query {
 <li><strong>Client code</strong> — <code>fetch</code> users check <code>response.ok</code>, generated clients deserialize the success type. Every caller must know about your private rule, and somebody will forget it.</li>
 </ol>
 <p>The repair is a status code plus a machine-readable body: <code>400</code> invalid input, <code>401</code>/<code>403</code> identity and permission, <code>404</code> missing, <code>409</code> conflict with the current state, <code>422</code> understood but not acceptable, <code>429</code> slow down, <code>503</code> temporary. Add an RFC 9457 body with a stable <code>type</code>. Existing clients still parse <code>success: false</code>, so ship the change in a new version (<a href="#20-api-versioning">topic 20</a>), or keep the old field for a while.</p>
+<div class="viz" data-viz="q-3-hidden-errors"></div>
 </div>
             </div>
         </div>
@@ -722,6 +725,7 @@ spec:
         periodSeconds: 5
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-4-graceful-stop"></div>
 </div>
             </div>
         </div>
@@ -883,6 +887,7 @@ console.log(chooseTimeout(samples, { budgetMs: 500, attempts: 2, pauseMs: 50 }))
 </code></pre></div>
 </div>
 <p><code>fits: false</code> is a design message, not a tuning problem: use one attempt, make the dependency faster, or stop needing it on this page.</p>
+<div class="viz" data-viz="q-5-choose-timeout"></div>
 </div>
             </div>
         </div>
@@ -1037,6 +1042,7 @@ console.log(await withRetry(replies({ status: 503 }, { status: 429, retryAfter: 
 console.log(await withRetry(replies({ status: 400 }, { status: 200 }), fake));   // [ 400, 1 ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-6-retry-helper"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1182,6 +1188,7 @@ DELETE item 42                    gone            gone             yes: same fin
 <h4 id="7-idempotency-keys-q2-compare-server-state" class="theory-subheading">1. Compare Server State <span class="sol-complexity">Status code may differ</span><a class="headerlink" href="#7-idempotency-keys-q2-compare-server-state" title="Permanent link">#</a></h4>
 <p><code>DELETE</code> is idempotent, even though the second answer is <code>404</code>. Idempotent means that repeating the request leaves the <strong>server</strong> in the same state. It does not promise the same status code. A client that retries a <code>DELETE</code> should therefore treat <code>404</code> as &quot;already done&quot;.</p>
 <p>Two more traps. <code>PUT</code> is safe against a <em>repeat</em>, but not against an <em>old</em> request that arrives late and overwrites a newer value; for that you need a version check (<code>If-Match</code>, <a href="#21-rest-grpc-graphql-internals">topic 21</a>). And you can often change a relative call into an absolute one: <code>PATCH {&quot;qty&quot;: 4}</code> needs no key, <code>{&quot;add&quot;: 1}</code> does.</p>
+<div class="viz" data-viz="q-7-repeat-safe"></div>
 </div>
             </div>
         </div>
@@ -1357,6 +1364,7 @@ console.log(bucket.take(2), bucket.tokens);             // 200 1
 <li><strong>Batches</strong> — Each instance takes 20 tokens at a time from Redis and spends them locally. Far fewer calls, and an error of at most 20 per instance. Large systems usually end here.</li>
 </ol>
 <p>Then decide what happens when Redis is down. <strong>Fail open</strong> (allow everything, but keep a generous local limit) suits a limit that exists for fairness. <strong>Fail closed</strong> suits a limit that protects something expensive or dangerous, such as login attempts. Write the decision down, because the default is whatever your exception handler happens to do.</p>
+<div class="viz" data-viz="q-8-rate-limit"></div>
 </div>
             </div>
         </div>
@@ -1485,6 +1493,7 @@ console.log(&quot;topic subs:&quot;, topicSubs);
 <li><strong>Keep the handler idempotent anyway</strong>, for example by writing the result to a path derived from the job id and checking whether it exists. The delivery guarantee is still <em>at least once</em>.</li>
 <li><strong>Set a dead-letter queue with <code>maxReceiveCount</code></strong>, but notice the trap: with the wrong timeout, healthy long jobs land in the DLQ after a few &quot;failures&quot; that never happened.</li>
 </ol>
+<div class="viz" data-viz="q-9-visibility"></div>
 </div>
             </div>
         </div>
@@ -1629,6 +1638,7 @@ for (const key of [&quot;ord-42&quot;, &quot;ord-43&quot;, &quot;ord-44&quot;]) 
 <li><strong>Do it cleanly</strong> — Create a <em>new</em> topic with 12 partitions. Stop or pause the producers, let the consumers finish the old topic, then switch both sides over.</li>
 <li><strong>Survive it</strong> — Give each event a version per order and let the handler ignore or postpone events that arrive too early. This also protects you from redelivery, retry topics and the next person who changes the number.</li>
 </ol>
+<div class="viz" data-viz="q-10-repartition"></div>
 </div>
             </div>
         </div>
@@ -1771,6 +1781,7 @@ console.log(&quot;consumer handled:&quot;, handled);                  // consume
 <p>Why can&#x27;t you wrap a Postgres <code>INSERT</code> and a Kafka <code>produce()</code> in a single <code>try/except</code> block to keep them consistent?</p>
 <h4 id="11-dual-write-and-outbox-q1-transactional-outbox" class="theory-subheading">1. Transactional Outbox <span class="sol-complexity">One local transaction</span><a class="headerlink" href="#11-dual-write-and-outbox-q1-transactional-outbox" title="Permanent link">#</a></h4>
 <p>Because <code>try/except</code> only catches exceptions inside a live process; it cannot survive a SIGKILL, OOM, or network timeout after the first system commits. If Postgres commits and the pod dies before Kafka acks, the event is lost. If Kafka acks first and Postgres rolls back, downstream services act on phantom data. The <strong>Transactional Outbox</strong> collapses both writes into one local Postgres transaction.</p>
+<div class="viz" data-viz="q-11-dual-write"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -1923,6 +1934,7 @@ console.log(log.join(&quot; &quot;));
 <li><strong>Do not compensate the compensation.</strong> Charging the card again to &quot;undo a failed undo&quot; makes the ledger impossible to understand.</li>
 </ol>
 <p>Count sagas per state and alert on the age of the oldest <code>COMPENSATING</code> one. That single graph finds most saga bugs.</p>
+<div class="viz" data-viz="q-12-refund-retry"></div>
 </div>
             </div>
         </div>
@@ -2024,6 +2036,7 @@ average delay                                = 15 s</div>
 <p>A food-delivery app shows live order status (&quot;preparing&quot;, &quot;picked up&quot;, &quot;2 minutes away&quot;) to 2 million concurrent users. Would you choose polling, SSE, or WebSockets?</p>
 <h4 id="13-polling-sse-websockets-q1-server-sent-events-with-resume" class="theory-subheading">1. Server-Sent Events With Resume <span class="sol-complexity">One-way traffic only</span><a class="headerlink" href="#13-polling-sse-websockets-q1-server-sent-events-with-resume" title="Permanent link">#</a></h4>
 <p>Choose <strong>SSE</strong>. Traffic is strictly server → client, so WebSockets add unnecessary protocol complexity (custom heartbeats, acks, reconnect logic), while 5-second polling would create 400,000 req/s of mostly empty responses. Assign each order event a monotonic <code>id</code>, keep a short backlog for <code>Last-Event-ID</code> resume when phones enter tunnels, fan out across nodes via a pub/sub backplane, send <code>: keepalive</code> comments every 15 s, and jitter the <code>retry:</code> delay so deploys do not cause a thundering herd.</p>
+<div class="viz" data-viz="q-13-sse-order-status"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2185,6 +2198,7 @@ Object.assign(jobs[&quot;req-9&quot;], { status: &quot;succeeded&quot;, file: &q
 console.log(checkStatus(jobs[&quot;req-9&quot;]));       // [ 303, { Location: &#x27;/files/stmt-1.pdf&#x27; } ]
 </code></pre></div>
 </div>
+<div class="viz" data-viz="q-14-statement-job"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2372,6 +2386,7 @@ Shared database table      no            yes            hidden   through locks a
 <p>Service A publishes an event to Kafka and then blocks polling a Redis key until Service B processes it and writes a result. What coupling did this actually remove?</p>
 <h4 id="16-coupling-spectrum-q1-use-a-direct-synchronous-call" class="theory-subheading">1. Use a Direct Synchronous Call <span class="sol-complexity">Almost nothing removed</span><a class="headerlink" href="#16-coupling-spectrum-q1-use-a-direct-synchronous-call" title="Permanent link">#</a></h4>
 <p>Almost none. Spatial coupling is slightly looser, but temporal and failure coupling are still 100% present — if Service B is down or lagging, Service A still times out and fails. Worse, you added broker latency, Redis polling load, and harder tracing. If the caller genuinely cannot proceed without the answer, a direct synchronous RPC with a strict deadline is simpler and faster.</p>
+<div class="viz" data-viz="q-16-kafka-redis-wait"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2544,6 +2559,7 @@ server.headersTimeout = 66_000;      // and a little longer than keepAliveTimeou
 </code></pre></div>
 </div>
 <p>The same rule applies to every pair in the chain: CDN → load balancer → proxy → application. The symptom &quot;a few 502s, no logs, worse at <em>low</em> traffic&quot; is typical, because connections are idle more often when there is little traffic.</p>
+<div class="viz" data-viz="q-17-idle-timeout-502"></div>
 </div>
             </div>
         </div>
@@ -2680,6 +2696,7 @@ console.log(JSON.parse(&#x27;{&quot;order_id&quot;: &quot;9007199254740993&quot;
 <li><strong>Better: treat ids as opaque strings everywhere.</strong> Nobody adds two order ids. Then you can later move to UUIDs without breaking clients.</li>
 <li><strong>Amounts have the same risk</strong> when they are computed as floats. Use integer minor units, and check that the largest possible value stays below <code>2^53</code>.</li>
 </ol>
+<div class="viz" data-viz="q-18-int64-rounding"></div>
 </div>
             </div>
         </div>
@@ -2778,6 +2795,7 @@ console.log(checkBackward([&quot;id&quot;, &quot;total&quot;], [&quot;id&quot;, 
 <p>You need to rename <code>user_name</code> (string) to <code>full_name</code> (string) on a high-traffic Kafka topic with 14 downstream consumer teams. How do you ship this with zero downtime?</p>
 <h4 id="19-schema-evolution-q1-expand-and-contract-migration" class="theory-subheading">1. Expand and Contract Migration <span class="sol-complexity">Three deploys</span><a class="headerlink" href="#19-schema-evolution-q1-expand-and-contract-migration" title="Permanent link">#</a></h4>
 <p>Run an <strong>Expand-and-Contract</strong> migration across three deploys: (1) Expand the schema by adding optional <code>full_name</code> and update producers to dual-write both <code>user_name</code> and <code>full_name</code>; (2) Migrate all 14 consumer teams to read <code>full_name</code> (falling back to <code>user_name</code> during replay); (3) Once metrics confirm zero readers depend on <code>user_name</code> and retention has aged out old records, stop writing <code>user_name</code> and reserve its tag. With Protobuf there is a shortcut worth naming: the binary format carries only the tag number, so renaming the field <em>in the .proto file</em> and keeping its tag changes nothing on the wire. It breaks generated code at compile time and every consumer that reads the JSON form, so the shortcut is safe only when all 14 teams read binary messages. In Avro, the reader schema can declare the old name as an <code>alias</code>.</p>
+<div class="viz" data-viz="q-19-rename-field"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -2906,6 +2924,7 @@ for (const [name, value] of Object.entries(headers)) console.log(`${name}: ${val
 <p>How do you sunset <code>/v1/orders</code> when 3% of traffic still calls it and you don&#x27;t know which partner integrations own those keys?</p>
 <h4 id="20-api-versioning-q1-attribute-warn-then-scream-test" class="theory-subheading">1. Attribute, Warn, Then Scream Test <span class="sol-complexity">90/60/30 days of notice</span><a class="headerlink" href="#20-api-versioning-q1-attribute-warn-then-scream-test" title="Permanent link">#</a></h4>
 <p>First, attribute every <code>v1</code> request to an API key / client ID in metrics and logs. Second, attach <code>Deprecation</code>, <code>Sunset</code>, and <code>Link</code> headers to every <code>v1</code> response and email the mapped account owners 90/60/30 days out. Third, run announced 15-minute <strong>scream tests</strong> (returning <code>410 Gone</code> during business hours with a migration link) so unmonitored scripts surface while engineers are awake, before permanently disabling <code>v1</code>.</p>
+<div class="viz" data-viz="q-20-sunset-v1"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3083,6 +3102,7 @@ console.log(&quot;page 2 by cursor:&quot;, byCursor(8, 3));          // page 2 b
 <li><strong>It is faster too.</strong> <code>OFFSET 100000</code> reads and throws away 100,000 rows; the cursor jumps into the index.</li>
 <li><strong>What you give up</strong>: &quot;go to page 37&quot; and an exact page count. Most lists do not need them.</li>
 </ol>
+<div class="viz" data-viz="q-21-offset-vs-cursor"></div>
 </div>
             </div>
         </div>
@@ -3210,6 +3230,7 @@ console.log(&quot;consistent hash:&quot;, moved(ringLookup(four), ringLookup(fiv
 </code></pre></div>
 </div>
 <p>With <code>hash % N</code>, 80% of the keys point to a node that has never seen them. With a ring, only the keys that now belong to the new node move, about <code>1/5</code>. That still means 20% more misses than usual, so add nodes at a quiet time, one by one, and protect the database with request coalescing (<a href="#35-composition-and-caching">topic 35</a>).</p>
+<div class="viz" data-viz="q-22-modulo-remap"></div>
 </div>
             </div>
         </div>
@@ -3326,6 +3347,7 @@ spec:
 <li><strong>(f) One retry → mesh or client library, but only one of them.</strong> The service has to tell which reads are safe to repeat.</li>
 </ol>
 <p>A test for hard cases: <em>who has to change it, and what do they need to know?</em> If the rule needs business data, it belongs in the service.</p>
+<div class="viz" data-viz="q-23-place-rules"></div>
 </div>
             </div>
         </div>
@@ -3458,6 +3480,7 @@ console.log(&quot;93.184.216.34 safe?&quot;, isSafeWebhookIp(&quot;93.184.216.34
 <p>Your webhook delivery service checks that the user-supplied URL starts with <code>https://</code> and does not contain <code>localhost</code> or <code>169.254.169.254</code>. A penetration tester still reads your AWS IAM role credentials. How did they bypass it, and how do you fix it?</p>
 <h4 id="24-service-security-zero-trust-q1-isolate-the-egress-network" class="theory-subheading">1. Isolate the Egress Network <span class="sol-complexity">String matching fails</span><a class="headerlink" href="#24-service-security-zero-trust-q1-isolate-the-egress-network" title="Permanent link">#</a></h4>
 <p>String-matching URLs is trivially bypassed via HTTP <code>302</code> redirects to <code>http://169.254.169.254</code>, IPv6/decimal IP encodings (<code>http://2852039166/</code>), or a custom domain (<code>evil.example</code>) whose DNS A-record points to <code>169.254.169.254</code>. Fix it at the network layer: run webhook workers in an isolated egress subnet/proxy with zero route to VPC/metadata IPs, disable automatic redirects (or re-validate every hop), enforce IMDSv2 on cloud instances, and validate the <em>resolved</em> IP right before opening the socket.</p>
+<div class="viz" data-viz="q-24-ssrf-redirect"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -3611,6 +3634,7 @@ Incident       p50 = 300 ms    100% hedged    load x 2.00</div>
 <li><strong>A moving threshold.</strong> Recompute p95 from the last minute instead of using a constant from a dashboard.</li>
 <li><strong>Switch off under load.</strong> If the server returns &quot;overloaded&quot; (<code>503</code>, <code>RESOURCE_EXHAUSTED</code>), a hedge is the wrong answer. Hedging helps against <em>one</em> slow replica, never against a fleet that is slow as a whole.</li>
 </ol>
+<div class="viz" data-viz="q-25-hedge-budget"></div>
 </div>
             </div>
         </div>
@@ -3751,6 +3775,7 @@ Left:    800 - 200 = 600 requests/s with no connection</div>
 <li><strong>Limit the pool wait</strong> (for example 200 ms) separately from the query timeout. It is the first number that shows the problem.</li>
 <li><strong>Then find out why</strong> the query takes 500 ms.</li>
 </ol>
+<div class="viz" data-viz="q-26-pool-queue"></div>
 </div>
             </div>
         </div>
@@ -3887,6 +3912,7 @@ RETURNING key;
 <p>Your payment handler crashes right after Stripe charges the card, before saving <code>COMPLETED</code> to your local idempotency table. Walk through what happens when the client retries 5 seconds later.</p>
 <h4 id="27-idempotency-internals-q1-lease-and-replay-the-key" class="theory-subheading">1. Lease and Replay the Key <span class="sol-complexity">No second charge</span><a class="headerlink" href="#27-idempotency-internals-q1-lease-and-replay-the-key" title="Permanent link">#</a></h4>
 <p>With a 30-second lease, the retry at 5 seconds finds <code>IN_PROGRESS</code> and a lease that is still valid, so it gets <code>409</code> with <code>Retry-After</code>. The first retry <em>after</em> the lease ends takes the row over and calls Stripe again with the <strong>exact same <code>Idempotency-Key</code></strong>. Stripe recognizes the key, returns the original <code>ch_...</code> charge object without charging a second time, and your handler saves <code>COMPLETED</code> and returns <code>200 OK</code> to the client.</p>
+<div class="viz" data-viz="q-27-crash-retry"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4018,6 +4044,7 @@ readinessProbe:                  # &quot;am I warmed up, and am I not shutting d
 <p>During a 10-second Redis failover, all 40 pods of your stateless API entered <code>CrashLoopBackOff</code> and stayed down for 8 minutes after Redis recovered. What caused it?</p>
 <h4 id="28-breakers-and-health-checks-q1-keep-liveness-checks-local" class="theory-subheading">1. Keep Liveness Checks Local <span class="sol-complexity">Shared dependency killed all</span><a class="headerlink" href="#28-breakers-and-health-checks-q1-keep-liveness-checks-local" title="Permanent link">#</a></h4>
 <p>The API&#x27;s <code>livenessProbe</code> pinged Redis. When Redis failed over, all 40 pods failed liveness and Kubernetes killed them simultaneously. When they restarted, 40 cold JVM/Python processes hit the database and Redis at once, exhausting CPU and failing startup probes repeatedly. Remove Redis from <code>livenessProbe</code> (keep liveness strictly local to the process event loop) and handle Redis unavailability via circuit breakers and fallbacks.</p>
+<div class="viz" data-viz="q-28-liveness-redis"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4156,6 +4183,7 @@ acks = all                    the producer waits until all in-sync replicas have
 <p>Your Kafka topic has 12 partitions, 12 consumers, and consumer lag is growing steadily. Scaling from 12 to 24 pods did nothing. Why, and what are your options?</p>
 <h4 id="29-log-based-streaming-q1-raise-parallelism-past-partitions" class="theory-subheading">1. Raise Parallelism Past Partitions <span class="sol-complexity">12 pods stay idle</span><a class="headerlink" href="#29-log-based-streaming-q1-raise-parallelism-past-partitions" title="Permanent link">#</a></h4>
 <p>Each partition can only be owned by one consumer in a consumer group, so pods 13–24 are idle. Your options: (1) Increase partition count (note: changing partition count breaks key-to-partition hashing for in-flight ordering, so do it carefully); (2) Parallelize <em>within</em> a consumer by partitioning work in-memory by key across worker goroutines/threads while committing offsets only after contiguous sequences finish (the Confluent Parallel Consumer pattern); (3) Optimize batching/I/O per record.</p>
+<div class="viz" data-viz="q-29-idle-consumers"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4318,6 +4346,7 @@ console.log(tracker.done(101));                      // 105
 <li><strong>One stuck record blocks the commit</strong> while the distance grows. Limit the distance, and send a record to a retry topic after a few attempts.</li>
 <li><strong>Order per key is your job now.</strong> Route records with the same key to the same worker, or two events of one order overtake each other inside your own process.</li>
 </ol>
+<div class="viz" data-viz="q-30-commit-offset"></div>
 </div>
             </div>
         </div>
@@ -4454,6 +4483,7 @@ console.log(&quot;never more than&quot;, max, &quot;buffered&quot;);   // never 
 </div>
 <p>The fix is <code>await pipeline(source, client)</code>. It stops reading while the client is full, passes errors on, and closes both sides if one of them breaks. <code>source.pipe(client)</code> also handles the pausing, but leaves the source open when the client disconnects.</p>
 <p>The same signal exists in other places: <code>ws.bufferedAmount</code> for WebSockets (<a href="#38-websockets-at-scale">topic 38</a>), the return value of a gRPC stream&#x27;s <code>write()</code>, and <code>consumer.pause()</code> for Kafka.</p>
+<div class="viz" data-viz="q-31-write-backpressure"></div>
 </div>
             </div>
         </div>
@@ -4570,6 +4600,7 @@ print(&quot;claimed unlocked rows:&quot;, claimed)   # claimed unlocked rows: [2
 <p>You adopted Debezium on Postgres for your outbox table. Over the weekend, Kafka had a 6-hour outage and your primary Postgres database crashed with &quot;No space left on device&quot; even though table sizes barely grew. What happened?</p>
 <h4 id="32-outbox-and-cdc-internals-q1-cap-the-replication-slot" class="theory-subheading">1. Cap the Replication Slot <span class="sol-complexity">WAL kept for 6 hours</span><a class="headerlink" href="#32-outbox-and-cdc-internals-q1-cap-the-replication-slot" title="Permanent link">#</a></h4>
 <p>Because Kafka was unreachable, Debezium stopped advancing its Postgres logical replication slot LSN. Postgres retained every WAL segment generated during those 6 hours so Debezium wouldn&#x27;t miss data — filling the disk. Prevent this by setting <code>max_slot_wal_keep_size</code> in Postgres (above that size the slot is invalidated and the database survives), alerting on replication slot lag (bytes retained), and keeping a runbook to drop and re-snapshot a lost slot. PostgreSQL 18 adds a time limit too, <code>idle_replication_slot_timeout</code>, for slots nobody reads any more. Both settings trade a dead connector for a living database, so the alert must fire well before the limit.</p>
+<div class="viz" data-viz="q-32-slot-wal"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -4746,6 +4777,7 @@ console.log(&quot;now:&quot;, total(&quot;o1&quot;), &quot;at v2:&quot;, total(&
 <li><strong>Switch the alias</strong> from v1 to v2 in one step. Keep v1 for a few days as the way back, then delete it.</li>
 </ol>
 <p>Two things to check before you start. Is the whole history really in the log? With 7 days of retention you must first load a snapshot from the write database and then follow the events from that point. And does the projection cause side effects? A replay that sends three weeks of mails again is worse than the bug (<a href="#30-delivery-ordering-replay">topic 30</a>).</p>
+<div class="viz" data-viz="q-33-rebuild-read-model"></div>
 </div>
             </div>
         </div>
@@ -4894,6 +4926,7 @@ console.log(replay([&quot;reserve&quot;, &quot;fraudCheck&quot;, &quot;charge&qu
 <li><strong>Free changes</strong> — Everything <em>inside</em> an activity may change at any time, because activities are not replayed. So keep workflow code small and boring.</li>
 <li><strong>Test it</strong> — Save the histories of some real workflows and replay them against the new code in CI. That finds the error before the deploy.</li>
 </ol>
+<div class="viz" data-viz="q-34-patch-marker"></div>
 </div>
             </div>
         </div>
@@ -5049,6 +5082,7 @@ console.log(results.length, &quot;callers,&quot;, dbHits, &quot;query, still in 
 <li><strong>Properly</strong>: write to the cache only if the version is newer than the cached one, and keep a small &quot;deleted at version 18&quot; marker for some seconds instead of deleting the key.</li>
 <li><strong>Where it matters most</strong>: do not trust the cache at checkout. Read the price from the database in the transaction that creates the order, and show the customer if it has changed.</li>
 </ol>
+<div class="viz" data-viz="q-35-stale-price"></div>
 </div>
             </div>
         </div>
@@ -5184,6 +5218,7 @@ LIMIT 100;
 <li><strong>Find the slow transaction.</strong> Often it calls another service while the transaction is open, which is a problem of its own.</li>
 <li><strong>Repair the past</strong>: offer <code>GET /orders?updated_since=...</code> for a daily comparison. Every sync that matters needs a second, slower path that finds what the fast path missed.</li>
 </ol>
+<div class="viz" data-viz="q-36-late-commit"></div>
 </div>
             </div>
         </div>
@@ -5317,6 +5352,7 @@ function openLiveUpdates(url, onMessage, attempt = 0) {
 <p>Users complain that opening 7 tabs of your live dashboard freezes the entire web app — even clicking logout hangs. What is happening?</p>
 <h4 id="37-sse-internals-q1-share-or-multiplex-the-stream" class="theory-subheading">1. Share or Multiplex the Stream <span class="sol-complexity">6 connections per origin</span><a class="headerlink" href="#37-sse-internals-q1-share-or-multiplex-the-stream" title="Permanent link">#</a></h4>
 <p>Your site is serving SSE over HTTP/1.1. Browsers enforce a hard cap of 6 concurrent HTTP/1.1 connections per origin; 6 open SSE tabs consume all 6 slots, starving every subsequent <code>fetch()</code> call. Fix it by enabling <strong>HTTP/2</strong> (multiplexing streams on one connection) and/or sharing a single SSE stream across tabs using a browser <code>BroadcastChannel</code> or <code>SharedWorker</code>.</p>
+<div class="viz" data-viz="q-37-six-connections"></div>
 </div>
 <div class="worked">
 <b>Q2</b>
@@ -5475,6 +5511,7 @@ console.log([1, 2, 3].map((seq) =&gt; slow.send({ type: &quot;chat&quot;, seq })
 <li><strong>Events</strong> (chat, orders): never drop in silence. Close the socket; the client reconnects and loads what it missed from the database by sequence number.</li>
 <li><strong>Measure</strong> the number of closed slow sockets and the largest buffer per pod. A rising number means that messages are too large or too frequent for phones.</li>
 </ol>
+<div class="viz" data-viz="q-38-slow-consumer"></div>
 </div>
             </div>
         </div>
@@ -5590,6 +5627,7 @@ Pool is full after  50 / 10 per second = about 5 seconds</div>
 <li><strong>Pause an endpoint that keeps failing</strong> (circuit breaker) and move its events to a delayed queue. Test it with one event per minute.</li>
 <li><strong>Show the customer</strong> a delivery log with the reason and a &quot;send again&quot; button. Most of these incidents are solved on the other side, and people solve them faster when they can see them.</li>
 </ol>
+<div class="viz" data-viz="q-39-pool-stall"></div>
 </div>
             </div>
         </div>
@@ -5742,6 +5780,7 @@ A without power  B has 2 of 5               still a minority: the cluster is dow
 <li><strong>Two datacenters can never survive the loss of either one</strong> with majority voting, because one of them always holds the majority. Two nodes more in B would only turn the problem around.</li>
 <li><strong>Use three places</strong>: 2 + 2 + 1. The third place can be small, because it only has to vote and store the log. Now any one location can fail and 3 or more nodes remain.</li>
 </ol>
+<div class="viz" data-viz="q-40-split-datacenters"></div>
 </div>
             </div>
         </div>
@@ -5893,6 +5932,7 @@ console.log(&quot;y vs z:&quot;, compare(y, z));   // y vs z: concurrent
 </div>
 <p><code>x</code> can go: both others contain it. <code>y</code> and <code>z</code> are <strong>concurrent</strong>: B changed <code>x</code> in one place, A changed <code>x</code> in another. The store keeps both and gives them to the application, which merges them. For a cart, take the union of the items; for a price, ask a person or use a business rule. The merged version gets the clock <code>[3, 2, 0]</code> plus one for the replica that writes it.</p>
 <p>A Lamport clock could not answer this question. It would put <code>y</code> and <code>z</code> into <em>some</em> order, and one change would silently disappear.</p>
+<div class="viz" data-viz="q-41-vector-clocks"></div>
 </div>
             </div>
         </div>
@@ -6020,6 +6060,7 @@ orders       [===============================================]
 <li><strong>The second finding</strong>: <code>pricing</code>, <code>inventory</code> and <code>shipping</code> run one after the other, although none needs the result of the other. In parallel they would take as long as the slowest one and save about 200 ms.</li>
 </ol>
 <p>Reading a trace is looking for three shapes: long bars, stairs that could be parallel, and holes.</p>
+<div class="viz" data-viz="q-42-trace-gap"></div>
 </div>
             </div>
         </div>
@@ -6172,6 +6213,7 @@ for (const keyPerAttempt of [false, true]) {
 <li><strong>Prove that the test can fail.</strong> Running the buggy variant once shows that it really catches the bug.</li>
 <li>The same fault layer can duplicate messages, change their order or delay them. With a random choice and a stored seed, it becomes a small version of deterministic simulation testing.</li>
 </ol>
+<div class="viz" data-viz="q-43-lost-reply-test"></div>
 </div>
             </div>
         </div>

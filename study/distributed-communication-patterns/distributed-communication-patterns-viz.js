@@ -3269,4 +3269,1324 @@ VIZ["case-seat-order"] = {
         ];
     },
 };
+
+/* ---- question animations, batch 1 ---- */
+
+VIZ["q-1-timeout-unknown"] = {
+    title: "A timed-out payment is unknown, not failed",
+    legend: [["lg-act", "current step"], ["lg-cmp", "unknown"], ["lg-done", "settled"], ["lg-out", "wrong or lost"]],
+    build() {
+        const f = (svc, bank, screen, note) => ({
+            stage: panesHTML([
+                { title: "Checkout", items: svc, empty: "not started" },
+                { title: "Payment provider", items: bank, empty: "no charge" },
+                { title: "Screen", items: screen, empty: "waiting" },
+            ]),
+            note,
+        });
+        const id = { text: "payment id", cls: "is-act" };
+        const idk = "payment id";
+        const to = { text: "charge: timeout", cls: "is-cmp" };
+        const paid = { text: "PAID", cls: "is-done" };
+        return [
+            f([id], [], [], "Checkout mints the <b>payment id</b> before the first call. Every later call about this payment uses the same id."),
+            f([idk, { text: "charge()", cls: "is-act" }], [{ text: "arrived", cls: "is-act" }], [], "<code>charge()</code> is sent and reaches the provider."),
+            f([idk, "charge()"], [paid], [], "The provider takes the money. The answer is now <b>PAID</b>, but checkout does not know it yet."),
+            f([idk, to], [paid], [], "The reply does not come back in time. A timeout says nothing about what the provider did."),
+            f([idk, to, { text: "mark FAILED", cls: "is-out" }], [paid], [{ text: "Pay again", cls: "is-out" }], "The teammate's idea: set <b>FAILED</b> and show <em>Please try again</em>. The customer pays again with a new order."),
+            f([idk, "new order"], [paid, { text: "PAID again", cls: "is-out" }], [{ text: "Pay again", cls: "is-out" }], "Now there are <b>two charges</b>, and one of them has no order. So the catch block must not decide <b>FAILED</b>."),
+            f([idk, to, { text: "lookup(id)", cls: "is-act" }], [paid], [], "Back to the moment of the timeout. The correct code asks with <code>lookup()</code>: did the charge with this id arrive?"),
+            f([idk, { text: "state = PAID", cls: "is-done" }], [paid], [{ text: "Paid", cls: "is-done" }], "The lookup answers <b>PAID</b>. There is one charge, and the order is settled with the truth."),
+            f([idk, { text: "lookup: timeout", cls: "is-cmp" }, { text: "UNKNOWN", cls: "is-cmp" }], [{ text: "state unclear", cls: "is-cmp" }], [{ text: "Confirming…", cls: "is-cmp" }], "If lookups also time out for all 3 attempts, the result is <b>UNKNOWN</b>. The screen says the payment is being confirmed."),
+            f([idk, { text: "background job", cls: "is-act" }, { text: "settles later", cls: "is-done" }], [{ text: "real answer", cls: "is-done" }], [{ text: "Confirming…", cls: "is-cmp" }], "<b>Conclusion.</b> A timeout means <b>unknown</b>, never FAILED. Look up with the same payment id, and repeat only with that id, because the first request may still be on its way."),
+        ];
+    },
+};
+
+VIZ["q-2-pending-order"] = {
+    title: "Why the order page says \"Order not found\"",
+    legend: [["lg-act", "current step"], ["lg-cmp", "waiting"], ["lg-done", "committed"], ["lg-out", "error"]],
+    build() {
+        const f = (page, db, queue, note) => ({
+            stage: panesHTML([
+                { title: "Browser", items: page, empty: "idle" },
+                { title: "Orders table", items: db, empty: "no row 123" },
+                { title: "Queue", items: queue },
+            ]),
+            note,
+        });
+        const w = (t) => ({ text: t, cls: "is-cmp" });
+        const a = (t) => ({ text: t, cls: "is-act" });
+        const d = (t) => ({ text: t, cls: "is-done" });
+        const x = (t) => ({ text: t, cls: "is-out" });
+        return [
+            f([a("create order")], [], [], "The user creates order 123. The team has put the whole order creation behind a queue."),
+            f([w("waiting")], [], [a("create 123")], "The API only puts a message on the queue. No row for order 123 exists yet."),
+            f([a("GET /orders/123")], [], [w("create 123")], "The API answers in <code>20 ms</code> and the browser goes straight to <code>/orders/123</code>."),
+            f([x("Order not found")], [], [w("create 123")], "The browser is faster than the worker, so the page finds nothing."),
+            f([x("Order not found")], [d("123 created")], [], "The worker writes the row perhaps <code>300 ms</code> later. Too late: the wrong half was made asynchronous."),
+            f([a("create order")], [], [], "The fix: start again, and decide what the <em>next screen</em> must read. It needs the order row."),
+            f([w("waiting")], [d("123 PENDING")], [d("event in outbox")], "In one transaction, the API writes order 123 as <b>PENDING</b> and records the event. Neither can exist without the other."),
+            f([d("sees PENDING")], [d("123 PENDING")], [a("charge"), a("stock"), a("mail")], "The page shows <em>We are processing your order</em>. Only the slow work goes through the queue: charge, stock, mail."),
+            f([w("polling / SSE")], [d("123 updated")], [], "Workers finish and the status changes. The page picks it up by polling or SSE."),
+            f([d("new status")], [d("read primary")], [], "<b>Conclusion.</b> Commit everything the next screen reads before you answer; queue the rest. Read it from the primary, or return the order in the POST response, not from a lagging replica."),
+        ];
+    },
+};
+
+VIZ["q-3-hidden-errors"] = {
+    title: "What 200 OK with an error inside breaks",
+    legend: [["lg-act", "looking here"], ["lg-out", "fooled"], ["lg-done", "repaired"], ["lg-idle", "not yet checked"]],
+    build() {
+        const names = ["Retries", "Monitoring", "Caching", "Client code"];
+        const f = (status, seen, note, cls) => ({
+            stage: panesHTML([
+                { title: "Response", items: [{ text: status, cls: cls || "is-act" }, "insufficient funds"] },
+                { title: "Who reads the status", items: names.map((n, i) => ({ text: seen[i] ? `${n}: ${seen[i][0]}` : n, cls: seen[i] ? seen[i][1] : "" })) },
+            ]),
+            note,
+        });
+        const r = ["no retry", "is-out"];
+        const m = ["0% errors", "is-out"];
+        const c = ["may store it", "is-out"];
+        const k = ["looks ok", "is-out"];
+        const g = (t) => [t, "is-done"];
+        return [
+            f("200 OK", [], "The API answers with <code>200 OK</code> and puts <code>\"success\": false</code> in the body. Four readers only look at the status."),
+            f("200 OK", [r], "<b>Retries.</b> Clients, gateways and meshes see success, so they never retry a temporary failure."),
+            f("200 OK", [r, m], "<b>Monitoring.</b> The error graph stays at 0% during an outage. Circuit breakers and outlier detection count 5xx, so they stay quiet too."),
+            f("200 OK", [r, m, c], "<b>Caching.</b> A 200 to a GET may be stored, so a CDN can serve <em>insufficient funds</em> to everybody for a minute."),
+            f("200 OK", [r, m, c, k], "<b>Client code.</b> <code>response.ok</code> is true and the success type is deserialized. Every caller must learn your private rule."),
+            f("409 Conflict", [r, m, c, k], "The repair starts with a real status. Insufficient funds as a conflict with current state is <code>409</code>; <code>422</code> fits if understood but not acceptable."),
+            f("409 Conflict", [g("sees truth"), m, c, k], "<b>Retries</b> now decide from a true status. Temporary problems use <code>503</code> or <code>429</code>.", "is-done"),
+            f("409 Conflict", [g("sees truth"), g("counts it"), c, k], "<b>Monitoring</b> now counts failures. 5xx codes also feed breakers and outlier detection.", "is-done"),
+            f("409 Conflict", [g("sees truth"), g("counts it"), g("not a 200"), k], "<b>Caching</b> no longer treats the failure as a normal 200 answer.", "is-done"),
+            f("409 Conflict", [g("sees truth"), g("counts it"), g("not a 200"), g("not ok")], "<b>Client code</b> sees <code>ok</code> is false. Add an RFC 9457 body with a stable <code>type</code> for the machine to read.", "is-done"),
+            f("new version", [g("sees truth"), g("counts it"), g("not a 200"), g("not ok")], "<b>Conclusion.</b> The status code is the contract every generic tool reads. Fix it in a new API version, or keep the old <code>success</code> field for a while, because clients still parse it.", "is-done"),
+        ];
+    },
+};
+
+VIZ["q-4-graceful-stop"] = {
+    title: "Removing a pod without 502s",
+    legend: [["lg-act", "changing now"], ["lg-cmp", "out of date"], ["lg-done", "safe"], ["lg-out", "502 errors"]],
+    build() {
+        const f = (time, pod, lb, req, note) => ({
+            stage: panesHTML([
+                { title: `Pod, ${time}`, items: [pod] },
+                { title: "Load balancers", items: [lb] },
+                { title: "New request", items: [req] },
+            ]),
+            note,
+        });
+        const i = (text, cls) => ({ text, cls: cls || "" });
+        const stale = i("pod in list", "is-cmp");
+        return [
+            f("before", i("serving", "is-done"), i("pod in list"), i("200", "is-done"), "A new pod is ready and the old pod is about to be removed. The old one still serves traffic."),
+            f("0.0 s", i("SIGTERM", "is-act"), stale, i("on its way", "is-act"), "No sleep: <code>SIGTERM</code> arrives and, at the same moment, the removal news starts travelling. The balancers do not know yet."),
+            f("0.1 s", i("exited", "is-out"), stale, i("502", "is-out"), "The process exits first. Requests still arrive at a closed port: <b>502</b>."),
+            f("2.0 s", i("exited", "is-out"), i("pod removed", "is-done"), i("other pods", "is-done"), "Only now is the list updated and the errors stop. Those seconds are what users saw on every deploy."),
+            f("0.0 s", i("preStop 10 s", "is-act"), stale, i("200", "is-done"), "Now with a graceful stop. A <code>preStop</code> sleep of 10 s keeps the pod serving while the news travels."),
+            f("2.0 s", i("still serving", "is-done"), i("pod removed", "is-done"), i("other pods", "is-done"), "The list is updated. No new requests reach the old pod, and it is still running."),
+            f("10 s", i("SIGTERM: drain", "is-act"), i("pod removed", "is-done"), i("none new"), "The sleep ends and <code>SIGTERM</code> arrives. The pod stops accepting connections and closes idle keep-alive ones."),
+            f("10 to 11 s", i("finish open", "is-act"), i("pod removed", "is-done"), i("none new"), "It finishes the requests that are already open before it exits."),
+            f("11 s", i("exit", "is-done"), i("pod removed", "is-done"), i("no 502", "is-done"), "The process exits. Nobody is sending to it, so nothing fails."),
+            f("limit 45 s", i("grace period", "is-done"), i("pod removed", "is-done"), i("no 502", "is-done"), "<b>Conclusion.</b> Wait, drain, then exit. <code>terminationGracePeriodSeconds</code> (45) must exceed the sleep plus your slowest request, or <code>SIGKILL</code> cuts it short."),
+        ];
+    },
+};
+
+VIZ["q-5-choose-timeout"] = {
+    title: "Choosing a timeout from two sides",
+    legend: [["lg-act", "computing"], ["lg-done", "fits"], ["lg-out", "does not fit"], ["lg-idle", "input"]],
+    build() {
+        const f = (vals, marks, note) => ({
+            stage: dataGridHTML([["quantity", "value"],
+                ["budget", vals[0]], ["p99.9 + 20%", vals[1]], ["allowed / try", vals[2]], ["timeout", vals[3]]],
+                { "0,0": "is-head", "0,1": "is-head", ...marks }),
+            note,
+        });
+        const row = (r, c) => ({ [`${r},0`]: c, [`${r},1`]: c });
+        return [
+            f(["?", "?", "?", "30 s ?"], row(4, "is-out"), "A new dependency. <em>30 seconds to be safe</em> is not safe: while you wait you hold a connection, memory and a place in the pool."),
+            f(["700 ms", "?", "?", "?"], row(1, "is-act"), "<b>From above.</b> The page must answer in 1,000 ms and other work needs 300 ms, so all attempts together get <code>700 ms</code>."),
+            f(["700 ms", "276 ms", "?", "?"], row(2, "is-act"), "<b>From below.</b> From 1,000 measured calls, p99.9 plus 20% gives <code>276 ms</code>."),
+            f(["700 ms", "276 ms", "325 ms", "?"], row(3, "is-act"), "Two attempts with a 50 ms pause: <code>(700 - 50) / 2 = 325 ms</code> allowed per attempt."),
+            f(["700 ms", "276 ms", "325 ms", "276 ms"], { ...row(4, "is-done"), ...row(2, "is-done") }, "Take the smaller: <code>min(276, 325) = 276 ms</code>. The need fits the budget, so <code>fits: true</code>."),
+            f(["500 ms", "276 ms", "?", "?"], row(1, "is-act"), "Now the budget is only <code>500 ms</code>. The dependency is just as slow as before."),
+            f(["500 ms", "276 ms", "225 ms", "?"], row(3, "is-act"), "Allowed per attempt: <code>(500 - 50) / 2 = 225 ms</code>."),
+            f(["500 ms", "276 ms", "225 ms", "225 ms"], { ...row(4, "is-out"), ...row(2, "is-out") }, "<code>min(276, 225) = 225 ms</code>, below the measured need: <code>fits: false</code>. Healthy calls would be cut off."),
+            f(["500 ms", "276 ms", "one try", "redesign"], { ...row(3, "is-act"), ...row(4, "is-act") }, "This is a design message: use one attempt, make the dependency faster, or stop needing it on this page."),
+            f(["yours", "measured", "per attempt", "the smaller"], row(4, "is-done"), "<b>Conclusion.</b> Bound the timeout by real latency from below and your remaining budget from above, counting all attempts. Set a short connect timeout (100–300 ms) separately."),
+        ];
+    },
+};
+
+VIZ["q-6-retry-helper"] = {
+    title: "The retry helper, run step by step",
+    legend: [["lg-act", "running line"], ["lg-done", "returned"], ["lg-out", "not retryable"]],
+    build() {
+        const code = [
+            "for attempt in range(4):",
+            "  status, retry_after = send()",
+            "  if status < 400 or not retryable or last:",
+            "    return status, attempt + 1",
+            "  window = min(5.0, 0.2 * 2 ** attempt)",
+            "  sleep(retry_after or 0.5 * window)",
+        ];
+        const f = (line, cls, state, note) => ({
+            stage: codeHTML(code, line < 0 ? {} : { [line]: cls }) + panesHTML([
+                { title: "Server replies", items: state[0] },
+                { title: "waits", items: state[1], empty: "[ ]" },
+            ]),
+            note,
+        });
+        const a = (t) => ({ text: t, cls: "is-act" });
+        const d = (t) => ({ text: t, cls: "is-done" });
+        const r = ["503", "429, Retry-After 3", "200"];
+        return [
+            f(-1, "", [r, []], "The fake server answers 503, then 429 with <code>Retry-After</code> 3, then 200. <code>rand</code> always returns 0.5 (code shortened)."),
+            f(1, "is-act", [[a(r[0]), r[1], r[2]], []], "Attempt 1 gets <b>503</b>."),
+            f(4, "is-act", [[a(r[0]), r[1], r[2]], []], "503 is on the allow-list and attempts remain. The window is <code>0.2 × 2^0 = 0.2</code>."),
+            f(5, "is-act", [[r[0], r[1], r[2]], [a("0.1")]], "No <code>Retry-After</code>, so it sleeps a random part of the window: <code>0.5 * 0.2 = 0.1</code>."),
+            f(1, "is-act", [[r[0], a(r[1]), r[2]], ["0.1"]], "Attempt 2 gets <b>429</b> with <code>Retry-After</code> 3."),
+            f(5, "is-act", [[r[0], r[1], r[2]], ["0.1", a("3")]], "429 is retryable. The server's <code>Retry-After</code> wins over jitter, so it waits 3."),
+            f(3, "is-done", [[r[0], r[1], d(r[2])], ["0.1", "3"]], "Attempt 3 gets <b>200</b>, below 400, so it returns <code>(200, 3)</code> with waits <code>[0.1, 3]</code>."),
+            f(1, "is-act", [[a("400"), "200"], []], "Second run: the first reply is <b>400</b>."),
+            f(3, "is-out", [[{ text: "400", cls: "is-out" }, "200"], []], "<b>Conclusion.</b> 400 is not on the allow-list, so it returns <code>(400, 1)</code> at once. Retry only listed codes, with capped full jitter, and honour <code>Retry-After</code>."),
+        ];
+    },
+};
+
+VIZ["q-7-repeat-safe"] = {
+    title: "Send each cart call twice",
+    legend: [["lg-act", "call sent"], ["lg-done", "safe to repeat"], ["lg-out", "not safe"]],
+    build() {
+        const f = (call, cart, reply, note, cls) => ({
+            stage: panesHTML([
+                { title: "Call", items: [{ text: call, cls: "is-act" }] },
+                { title: "Cart on server", items: cart, empty: "item 42 gone" },
+                { title: "Result", items: [{ text: reply, cls: cls || "" }] },
+            ]),
+            note,
+        });
+        return [
+            f("PUT qty 3", ["item 42: old qty"], "not sent", "<code>PUT /cart/items/42 {\"qty\": 3}</code> states a final value."),
+            f("PUT qty 3", ["item 42: qty 3"], "after 1 call", "After the first call the quantity is 3."),
+            f("PUT again", ["item 42: qty 3"], "safe", "The repeat sets 3 again. Same state, so no key is needed.", "is-done"),
+            f("POST sku 42", ["1 new line"], "after 1 call", "<code>POST /cart/items {\"sku\": 42}</code> creates a new line."),
+            f("POST again", ["new line", "another line"], "not safe", "The repeat creates again: now <b>2 lines</b>.", "is-out"),
+            f("PATCH add 1", ["item 42: qty + 1"], "after 1 call", "<code>PATCH {\"add\": 1}</code> changes the value relative to what is there."),
+            f("PATCH again", ["item 42: qty + 2"], "not safe", "The repeat adds again. Sending an absolute <code>{\"qty\": 4}</code> instead would need no key.", "is-out"),
+            f("DELETE 42", [], "after 1 call", "<code>DELETE /cart/items/42</code> removes the item."),
+            f("DELETE again", [], "404, safe", "The repeat answers 404, but the server state is the same. A retrying client treats this as <em>already done</em>.", "is-done"),
+            f("late PUT", ["newer value lost"], "needs version", "One trap: an <em>old</em> PUT arriving late can overwrite a newer value. A version check with <code>If-Match</code> stops it.", "is-out"),
+            f("compare state", ["same state = safe"], "PUT, DELETE", "<b>Conclusion.</b> Idempotent means a repeat leaves the same <b>server state</b>, not the same status code. PUT and DELETE are; this POST and relative PATCH need a key.", "is-done"),
+        ];
+    },
+};
+
+VIZ["q-8-rate-limit"] = {
+    title: "A per-instance limit grows with the fleet",
+    legend: [["lg-act", "changing now"], ["lg-out", "limit is wrong"], ["lg-done", "shared limit"]],
+    build() {
+        const f = (inst, instCls, total, totalCls, store, note) => ({
+            stage: panesHTML([
+                { title: "API instances", items: [{ text: inst, cls: instCls }] },
+                { title: "Customer gets", items: [{ text: total, cls: totalCls }] },
+                { title: "Shared store", items: store, empty: "none" },
+            ]),
+            note,
+        });
+        const red = (t) => [{ text: t, cls: "is-act" }];
+        const ok = [{ text: "Redis bucket", cls: "is-done" }];
+        return [
+            f("1 × 100/s", "is-act", "100/s", "", [], "Each instance limits every customer to 100 requests per second, counted in its own memory."),
+            f("5 × 100/s", "is-act", "about 500/s", "is-out", [], "With 5 instances and an even balancer, each sees one fifth of the traffic. The customer really gets about <b>500/s</b>."),
+            f("10 × 100/s", "is-act", "about 1,000/s", "is-out", [], "Scale to 10 and it becomes <b>1,000/s</b>. A deployment change moved the limit."),
+            f("uneven balancer", "is-act", "100 to 400/s", "is-out", [], "If traffic is uneven, one customer may be blocked at 100 while others get 400."),
+            f("10 instances", "", "not yet fixed", "", red("read, write"), "Move the count to Redis. A separate read, compute and write from two instances would lose updates."),
+            f("10 instances", "", "global limit", "is-done", [{ text: "atomic script", cls: "is-done" }], "A small Lua script updates the bucket in <b>one atomic step</b>. The cost is one network call per request."),
+            f("take 20 tokens", "is-act", "global limit", "is-done", ok, "Batching: each instance takes <b>20 tokens</b> at a time and spends them locally. Far fewer calls, error at most 20 per instance."),
+            f("Redis down", "is-out", "fail open?", "is-act", [{ text: "down", cls: "is-out" }], "For a fairness limit, fail open but keep a generous local limit."),
+            f("Redis down", "is-out", "fail closed?", "is-act", [{ text: "down", cls: "is-out" }], "For something dangerous, such as login attempts, fail closed."),
+            f("any count", "is-done", "one limit", "is-done", ok, "<b>Conclusion.</b> A limit kept per instance changes with the number of instances. Keep it in a shared store, and decide in writing what happens when the store is down."),
+        ];
+    },
+};
+
+VIZ["q-9-visibility"] = {
+    title: "One video job, processed four times",
+    legend: [["lg-act", "receives job-7"], ["lg-cmp", "also working"], ["lg-done", "done"], ["lg-out", "wasted work"]],
+    build() {
+        const f = (time, queue, qCls, workers, note) => ({
+            stage: panesHTML([
+                { title: `Queue, ${time}`, items: [{ text: queue, cls: qCls }] },
+                { title: "Workers on job-7", items: workers, empty: "none" },
+            ]),
+            note,
+        });
+        const w = (t, cls) => ({ text: t, cls });
+        const a = w("A", "is-cmp"), b = w("B", "is-cmp"), c = w("C", "is-cmp");
+        return [
+            f("before 0 s", "job-7 waiting", "is-cmp", [], "A video job takes <b>2 minutes</b>. The queue uses the default visibility timeout of 30 s."),
+            f("0 s", "hidden to 30 s", "", [w("A", "is-act")], "Worker A receives job-7, which is hidden from others until second 30."),
+            f("30 s", "hidden to 60 s", "is-act", [a, w("B", "is-act")], "A is still busy, but the queue assumes it died and gives job-7 to B."),
+            f("60 s", "hidden to 90 s", "is-act", [a, b, w("C", "is-act")], "The same happens again: C receives the job."),
+            f("90 s", "hidden to 120 s", "is-act", [a, b, c, w("D", "is-act")], "And again for D. Four workers now render one video, though nothing crashed."),
+            f("120 s", "job-7 deleted", "is-done", [w("A done", "is-done"), w("B", "is-out"), w("C", "is-out"), w("D", "is-out")], "A finishes and deletes the job. B, C and D still burn CPU on the same video."),
+            f("fix, 0 s", "hidden to 30 s", "", [w("A", "is-act")], "The fix: keep a short timeout and have the worker <b>extend</b> it while it works."),
+            f("every 10-20 s", "timeout extended", "is-done", [w("A heartbeat", "is-act")], "A sends <code>ChangeMessageVisibility</code> as a heartbeat, so job-7 stays hidden."),
+            f("120 s", "job-7 deleted", "is-done", [w("A done", "is-done")], "A finishes and deletes. The job ran once."),
+            f("if A dies", "visible again", "is-act", [w("B takes over", "is-act")], "After a real crash the heartbeats stop and the job returns within seconds."),
+            f("always", "at least once", "is-cmp", [w("idempotent", "is-done")], "<b>Conclusion.</b> Fit the visibility timeout to the work with heartbeats, and keep the handler idempotent. A wrong timeout can even send healthy long jobs to the dead-letter queue."),
+        ];
+    },
+};
+
+VIZ["q-10-repartition"] = {
+    title: "Adding partitions moves a key",
+    legend: [["lg-act", "current step"], ["lg-cmp", "waiting"], ["lg-done", "unchanged"], ["lg-out", "wrong order"]],
+    build() {
+        const f = (p42, p43, p0, p6, note) => ({
+            stage: panesHTML([
+                { title: "Partition 4", items: p42 },
+                { title: "Partition 5", items: p43 },
+                { title: "Partition 0", items: p0 },
+                { title: "Partition 6", items: p6, empty: p6 === null ? "none" : "empty" },
+            ].map((p) => ({ ...p, items: p.items || [] }))),
+            note,
+        });
+        const i = (text, cls) => ({ text, cls: cls || "" });
+        const fix = (title, items, cls, note) => ({ stage: panesHTML([{ title, items: items.map((t) => i(t, cls)) }]), note });
+        const o42 = i("ord-42"), o43 = i("ord-43");
+        const s42 = i("ord-42", "is-done"), s43 = i("ord-43", "is-done");
+        return [
+            f([o42], [o43], [], null, "6 partitions. The partition is <code>hash(key) % 6</code>: ord-42 goes to 4, ord-43 to 5."),
+            f([o42], [o43], [i("ord-44 created", "is-act")], null, "ord-44 goes to partition <b>0</b>."),
+            f([o42], [o43], [i("ord-44 created", "is-cmp"), i("ord-44 paid", "is-act")], null, "Its payment event also goes to partition 0, behind the earlier event. The consumer has not reached it yet."),
+            f([s42], [s43], [i("ord-44 paid", "is-cmp")], [], "The topic grows to <b>12 partitions</b>. ord-42 and ord-43 still map to 4 and 5."),
+            f([s42], [s43], [i("ord-44 paid", "is-cmp")], [i("ord-44 ship", "is-act")], "ord-44 now maps to <b>6</b>. Its shipping event goes there, while the payment still waits in partition 0."),
+            f([s42], [s43], [i("ord-44 paid", "is-cmp")], [i("ord-44 ship", "is-out")], "Another consumer reads partition 6 at once: the order <b>ships before it is paid</b>."),
+            f([s42], [s43], [i("ord-44 paid", "is-done")], [i("ord-44 shipped", "is-out")], "The payment is handled afterwards. Kafka keeps order only inside one partition."),
+            fix("Avoid", ["24 or 48", "partitions"], "is-act", "To avoid it, create topics with room to grow, such as 24 or 48 partitions. The number can only go up."),
+            fix("Do it cleanly", ["new topic", "drain old", "switch both"], "is-act", "To change cleanly: make a new topic, pause producers, let consumers finish the old one, then switch both."),
+            fix("Survive it", ["version per order", "early: wait"], "is-cmp", "To survive it, give each event a version per order, so the handler can postpone one that arrives too early."),
+            fix("Takeaway", ["same count", "same partition"], "is-done", "<b>Conclusion.</b> A key keeps its partition only while the partition count stays the same. When the count doubles, about half of all keys move."),
+        ];
+    },
+};
+
+VIZ["q-11-dual-write"] = {
+    title: "Where a dual write breaks, and the outbox",
+    legend: [["lg-act", "current step"], ["lg-cmp", "waiting"], ["lg-done", "committed"], ["lg-out", "lost or wrong"]],
+    build() {
+        const f = (app, pg, kafka, note) => ({
+            stage: panesHTML([
+                { title: "Service pod", items: app },
+                { title: "Postgres", items: pg },
+                { title: "Kafka", items: kafka },
+            ]),
+            note,
+        });
+        const a = (t) => ({ text: t, cls: "is-act" });
+        const c = (t) => ({ text: t, cls: "is-cmp" });
+        const d = (t) => ({ text: t, cls: "is-done" });
+        const x = (t) => ({ text: t, cls: "is-out" });
+        return [
+            f([a("try block")], [], [], "One <code>try/except</code> holds an <code>INSERT</code> and a <code>produce()</code>. These are two separate systems."),
+            f([a("INSERT")], [d("row")], [], "Postgres commits the row first."),
+            f([x("SIGKILL / OOM")], [d("row")], [], "The pod dies before Kafka acks. No <code>except</code> block runs in a dead process."),
+            f([x("dead")], [d("row")], [x("no event")], "The row exists but the event is <b>lost</b>."),
+            f([a("produce first")], [], [d("event")], "Swap the order: Kafka acks first."),
+            f([c("error")], [x("rolled back")], [d("event")], "Then Postgres rolls back. The event cannot be taken back."),
+            f([c("error")], [x("no row")], [x("phantom event")], "Downstream services now act on <b>phantom data</b>."),
+            f([a("one transaction")], [d("row"), d("outbox event")], [], "<b>Outbox:</b> write the row and the event into Postgres in one local transaction. Both commit or neither does."),
+            f([x("pod dies")], [d("row"), c("outbox event")], [], "Even if the pod dies now, the event is safely stored in the outbox table."),
+            f([a("relay")], [d("row"), d("outbox event")], [d("event")], "A relay later reads the outbox and publishes to Kafka. It can try again until Kafka acks."),
+            f([d("no dual write")], [d("source of truth")], [d("follows")], "<b>Conclusion.</b> Catching exceptions cannot make two systems atomic, because a crash or timeout can fall between them. The transactional outbox turns two writes into one local transaction."),
+        ];
+    },
+};
+
+/* ---- question animations, batch 2 ---- */
+
+VIZ["q-12-refund-retry"] = {
+    title: "The refund fails during compensation",
+    legend: [["lg-act", "current step"], ["lg-done", "done"], ["lg-out", "failed"], ["lg-cmp", "waiting"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, db, provider, ops) => ({
+            note,
+            stage: panesHTML([
+                { title: "saga state (database)", items: db, stack: true },
+                { title: "payment provider", items: provider, empty: "no call" },
+                { title: "stock and alerts", items: ops },
+            ]),
+        });
+        const pend = it("refund: pending", "is-cmp");
+        const comp = it("saga-88: COMPENSATING", "is-cmp");
+        const held = it("stock: reserved");
+        const free = it("stock: released", "is-done");
+        return [
+            f("Step 3 of saga <code>saga-88</code> fails. Stock was reserved and the customer has paid.", [it("saga-88: step 3 failed", "is-out")], [], [held]),
+            f("<b>Save the state first:</b> <code>COMPENSATING</code>, refund pending. A restart can continue from here.", [it("saga-88: COMPENSATING", "is-act"), it("refund: pending", "is-act")], [], [held]),
+            f("The orchestrator calls refund with the key <code>saga-88:refund</code>.", [comp, pend], [it("saga-88:refund", "is-act")], [held]),
+            f("The call times out. A timeout does <b>not</b> mean the refund failed, so it stays pending.", [comp, pend], [it("timeout: unknown", "is-out")], [held]),
+            f("Releasing the stock is independent of the refund, so it runs now and does not wait.", [comp, pend], [it("timeout: unknown")], [it("stock: released", "is-act")]),
+            f("Retry with backoff, for hours if needed, with the <b>same</b> key, so the money cannot go back twice.", [comp, it("refund: retrying", "is-act")], [it("saga-88:refund", "is-act")], [free]),
+            f("Now the provider says the card account is closed. That is <b>never</b>, not <b>not now</b>: no retry will help.", [comp, pend], [it("account closed", "is-out")], [free]),
+            f("The saga moves to <code>NEEDS_ATTENTION</code>.", [it("saga-88: NEEDS_ATTENTION", "is-act"), pend], [it("account closed", "is-out")], [free]),
+            f("A person is alerted and offers another way, such as a bank transfer. Nobody charges the card again to undo a failed undo.", [it("saga-88: NEEDS_ATTENTION", "is-cmp"), pend], [it("account closed", "is-out")], [free, it("alert a person", "is-act")]),
+            f("<b>Conclusion.</b> A compensation may not give up: save state, retry with one key, and hand over to a person when retrying cannot work. Alert on the oldest <code>COMPENSATING</code> saga.", [it("state saved", "is-done"), it("same key retries", "is-done")], [it("manual fallback", "is-done")], [free, it("person owns it", "is-done")]),
+        ];
+    },
+};
+
+VIZ["q-13-sse-order-status"] = {
+    title: "Live order status over SSE with resume",
+    legend: [["lg-act", "current step"], ["lg-done", "delivered"], ["lg-out", "lost or rejected"], ["lg-cmp", "kept for resume"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, server, link, phone) => ({
+            note,
+            stage: panesHTML([
+                { title: "server backlog", items: server, empty: "no events", stack: true },
+                { title: "connection", items: link },
+                { title: "phone", items: phone, empty: "nothing yet" },
+            ]),
+        });
+        const a = "1: preparing", b = "2: picked up", c = "3: 2 min away";
+        return [
+            f("2 million users want live order status. Data goes only from server to client.", [], [it("which channel?", "is-act")], []),
+            f("Polling every 5 seconds would mean 2,000,000 / 5 = <b>400,000 req/s</b>, mostly empty answers.", [], [it("poll every 5 s", "is-out"), it("400,000 req/s", "is-out")], []),
+            f("WebSockets would add two-way protocol work: heartbeats, acks, reconnect logic. Choose <b>SSE</b>: one long one-way response.", [], [it("WebSocket: too much", "is-out"), it("SSE stream", "is-act")], []),
+            f("A pub/sub backplane delivers the order event to the node holding this phone. It has id <code>1</code>.", [it(a, "is-cmp")], [it("SSE: event 1", "is-act")], [it("preparing", "is-done")]),
+            f("Every 15 s the server sends a <code>: keepalive</code> comment, so the idle connection stays open.", [it(a, "is-cmp")], [it(": keepalive", "is-act")], [it("preparing", "is-done")]),
+            f("The phone enters a tunnel and the stream breaks.", [it(a, "is-cmp")], [it("disconnected", "is-out")], [it("preparing")]),
+            f("Event <code>2</code> happens meanwhile. It cannot be sent, but the short backlog keeps it.", [it(a, "is-cmp"), it(b, "is-act")], [it("disconnected", "is-out")], [it("preparing")]),
+            f("The phone reconnects after a jittered <code>retry:</code> delay and sends <code>Last-Event-ID: 1</code>.", [it(a, "is-cmp"), it(b, "is-cmp")], [it("Last-Event-ID: 1", "is-act")], [it("preparing")]),
+            f("The server replays everything after id <code>1</code>. Nothing is lost.", [it(a), it(b, "is-act")], [it("replay event 2", "is-act")], [it("picked up", "is-done")]),
+            f("Live events continue on the same stream with id <code>3</code>.", [it(a), it(b), it(c, "is-act")], [it("SSE: event 3", "is-act")], [it("2 minutes away", "is-done")]),
+            f("<b>Conclusion.</b> For one-way updates use SSE: ids plus a backlog for resume, a backplane for fan-out, keepalives, and jittered retry so a deploy does not cause a reconnect stampede.", [it("ids + backlog", "is-done")], [it("SSE + jitter", "is-done")], [it("2 minutes away", "is-done")]),
+        ];
+    },
+};
+
+VIZ["q-14-statement-job"] = {
+    title: "From a 3-minute request to a job",
+    legend: [["lg-act", "current step"], ["lg-done", "done"], ["lg-out", "broken"], ["lg-cmp", "waiting"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, client, api, worker) => ({
+            note,
+            stage: panesHTML([
+                { title: "client", items: client },
+                { title: "API and job table", items: api, empty: "no job", stack: true },
+                { title: "worker and storage", items: worker, empty: "idle" },
+            ]),
+        });
+        const running = it("job-1: running", "is-cmp");
+        return [
+            f("Today one request builds the PDF for 3 minutes. The load balancer times out first.", [it("waits 3 minutes", "is-cmp")], [it("timeout", "is-out")], [it("building PDF")]),
+            f("The user clicks again, and a duplicate job starts.", [it("clicks twice", "is-act")], [it("2 requests", "is-out")], [it("2 PDF builds", "is-out")]),
+            f("New design: <code>POST /statements</code> must carry an <code>Idempotency-Key</code>, here <code>req-9</code>.", [it("POST key req-9", "is-act")], [], []),
+            f("One transaction creates the job row and an outbox event.", [it("POST key req-9")], [it("job-1: running", "is-act"), it("outbox event", "is-act")], []),
+            f("The API answers at once: <code>202 Accepted</code>, <code>Location: /jobs/job-1</code>, <code>Retry-After: 5</code>.", [it("202 /jobs/job-1", "is-done")], [running], []),
+            f("A second click with the same key finds <code>req-9</code>. It gets the same job, and no second one starts.", [it("POST key req-9", "is-act"), it("202 /jobs/job-1", "is-done")], [running, it("key req-9 known", "is-done")], []),
+            f("A background worker picks up the event and builds the PDF. No request is held open.", [it("waits, then polls")], [running], [it("build PDF", "is-act")]),
+            f("The client calls <code>GET /jobs/job-1</code> and gets <code>200</code> with status <code>running</code> and <code>Retry-After: 10</code>.", [it("GET /jobs/job-1", "is-act")], [it("200 running", "is-cmp")], [it("build PDF", "is-cmp")]),
+            f("The worker uploads the file to object storage and marks the job <code>succeeded</code>.", [it("waits 10 s")], [it("job-1: succeeded", "is-act")], [it("stmt-1.pdf", "is-done")]),
+            f("The next poll gets <code>303 See Other</code> with a signed download URL.", [it("303 signed URL", "is-act")], [it("job-1: succeeded", "is-done")], [it("stmt-1.pdf", "is-done")]),
+            f("<b>Conclusion.</b> Split submit from completion: an idempotent POST returns <code>202</code>, a status URL reports progress, and <code>303</code> points to the finished file.", [it("downloads PDF", "is-done")], [it("one job only", "is-done")], [it("stmt-1.pdf", "is-done")]),
+        ];
+    },
+};
+
+VIZ["q-16-kafka-redis-wait"] = {
+    title: "Publish, then poll: what coupling is left?",
+    legend: [["lg-act", "happening now"], ["lg-done", "works"], ["lg-out", "broken"], ["lg-cmp", "coupling that stays"]],
+    build() {
+        const draw = (s = {}, e = {}, cap = "") => svgHTML(340, 300,
+            boxHTML(20, 20, 110, 44, "Service A", s.a || "n-idle") +
+            boxHTML(210, 20, 110, 44, "Kafka", s.k || "n-idle") +
+            boxHTML(210, 190, 110, 44, "Service B", s.b || "n-idle") +
+            boxHTML(20, 190, 110, 44, "Redis key", s.r || "n-idle") +
+            arrowHTML(130, 42, 208, 42, e.pub || "e-idle") +
+            arrowHTML(265, 66, 265, 188, e.sub || "e-idle") +
+            arrowHTML(208, 212, 132, 212, e.write || "e-idle") +
+            arrowHTML(75, 66, 75, 188, e.poll || "e-idle") +
+            capHTML(170, 275, cap));
+        return [
+            { stage: draw({ a: "n-act" }, {}, "A needs B's answer"), note: "Service A cannot continue without a result from Service B." },
+            { stage: draw({ a: "n-act", k: "n-act" }, { pub: "e-act" }, "publish event"), note: "A publishes an event to Kafka. A no longer needs B's address." },
+            { stage: draw({ a: "n-cmp", k: "n-done" }, { pub: "e-done", poll: "e-act" }, "A blocks, polling"), note: "But A then blocks and polls a Redis key. It is still waiting inside the same request." },
+            { stage: draw({ a: "n-cmp", b: "n-act", k: "n-done" }, { sub: "e-act", poll: "e-act" }, "B consumes"), note: "B reads the event and starts work. A keeps polling, adding load on Redis." },
+            { stage: draw({ a: "n-cmp", b: "n-done", r: "n-act" }, { write: "e-act", poll: "e-act" }, "B writes the result"), note: "B writes the result to Redis, and A's next poll finds it. The happy path works, with extra hops." },
+            { stage: draw({ a: "n-cmp", b: "n-out" }, { pub: "e-done", poll: "e-act" }, "B is down"), note: "Now B is down or lagging. The event sits in Kafka and no result appears." },
+            { stage: draw({ a: "n-out", b: "n-out" }, {}, "A times out"), note: "A times out and fails. <b>Temporal and failure coupling</b> are still 100% there." },
+            { stage: draw({ a: "n-cmp", k: "n-out", r: "n-out", b: "n-idle" }, {}, "more to run, harder to trace"), note: "What was added: broker latency, Redis polling load and harder tracing. Only spatial coupling got slightly looser." },
+            { stage: draw({ a: "n-act", b: "n-done" }, { sub: "e-idle" }, "direct RPC with a deadline"), note: "If A truly needs the answer to proceed, call B directly with a strict deadline. It is simpler and faster." },
+            { stage: draw({ a: "n-done", b: "n-done" }, {}, "honest synchronous call"), note: "<b>Conclusion.</b> A broker does not remove coupling while the caller still blocks for the reply. Either stop waiting, or use a direct RPC with a deadline." },
+        ];
+    },
+};
+
+VIZ["q-17-idle-timeout-502"] = {
+    title: "Two idle timers cause a rare 502",
+    legend: [["lg-act", "happening now"], ["lg-done", "works"], ["lg-out", "fails"], ["lg-cmp", "idle"]],
+    build() {
+        const f = (note, lbState, nodeState, lb, node, msg, dir, state) => ({
+            note,
+            stage: svgHTML(340, 190,
+                boxHTML(10, 20, 130, 44, "Load balancer", lbState, lb) +
+                boxHTML(200, 20, 130, 44, "Node.js", nodeState, node) +
+                (dir ? arrowHTML(dir > 0 ? 20 : 320, 130, dir > 0 ? 320 : 20, 130, state) : "") +
+                capHTML(170, 115, msg)),
+        });
+        return [
+            f("The ALB keeps connections to the server open and reuses them.", "n-done", "n-done", "idle limit 60 s", "idle limit 5 s", "one open connection"),
+            f("A request travels over that connection and gets its answer. All is well.", "n-act", "n-act", "idle limit 60 s", "idle limit 5 s", "GET /orders", 1, "e-done"),
+            f("Traffic is low, so the connection sits idle. Both timers count.", "n-cmp", "n-cmp", "idle 4.99 s", "idle 4.99 s", "nothing is sent"),
+            f("At that moment the ALB sends a request: by its own 60 s rule the connection is fine.", "n-act", "n-cmp", "sends request", "idle 5.00 s", "GET /orders", 1, "e-act"),
+            f("Node's 5 s timer fires and it closes the socket while the request is still on the way.", "n-cmp", "n-out", "waiting", "closes socket", "request in flight", 1, "e-act"),
+            f("The request hits a closed connection and gets a reset. The application never sees it, so no log line.", "n-cmp", "n-out", "waiting", "no request seen", "RST", -1, "e-act"),
+            f("The ALB can only answer <b>502</b> to the user.", "n-out", "n-idle", "returns 502", "log is empty", "502 to the user"),
+            f("Fix: set <code>keepAliveTimeout = 65_000</code> and <code>headersTimeout = 66_000</code>. The receiver now waits longer than the sender.", "n-idle", "n-act", "idle limit 60 s", "idle limit 65 s", "change the server"),
+            f("Now the ALB closes an idle connection first, at 60 s, so it never reuses a socket the server is closing.", "n-done", "n-done", "closes at 60 s", "keeps 65 s", "no race"),
+            f("<b>Conclusion.</b> The side that receives requests must keep idle connections longer than the side that sends them, at every hop of the chain.", "n-done", "n-done", "sender: shorter", "receiver: longer", "CDN to app: same rule"),
+        ];
+    },
+};
+
+VIZ["q-18-int64-rounding"] = {
+    title: "Where a 64-bit id changes",
+    legend: [["lg-act", "current step"], ["lg-done", "correct"], ["lg-out", "wrong"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, back, wire, web) => ({
+            note,
+            stage: panesHTML([
+                { title: "backend (int64)", items: back },
+                { title: "JSON text", items: wire, empty: "not sent", stack: true },
+                { title: "browser", items: web, empty: "nothing yet" },
+            ]),
+        });
+        const good = "9007199254740993", bad = "9007199254740992";
+        return [
+            f("The gRPC service returns <code>order_id</code> as int64. The backend log is correct.", [it(good, "is-act")], [], []),
+            f("The JSON step writes it as a number. The text is still exact.", [it(good, "is-done")], [it(good, "is-act")], []),
+            f("A JavaScript number has 53 bits for the integer part. The largest safe integer is <code>9007199254740991</code>.", [it(good, "is-done")], [it(good)], [it("max safe ...991", "is-act")]),
+            f("<code>JSON.parse</code> rounds silently: the value becomes <code>9007199254740992</code>.", [it(good, "is-done")], [it(good)], [it(bad, "is-out")]),
+            f("Opening the order sends the rounded id, which does not exist: <b>404</b>.", [it("id not found", "is-out")], [it(good)], [it(bad, "is-out"), it("404", "is-out")]),
+            f("A Python client reads the same JSON exactly. So the backend is not wrong; the JSON step for the browser is.", [it(good, "is-done")], [it(good)], [it("Python: ...993", "is-done"), it("JS: ...992", "is-out")]),
+            f("Fix: send the id as a <b>string</b>. The official Protobuf JSON mapping already does this for int64.", [it(good, "is-done")], [it('"' + good + '"', "is-act")], []),
+            f("The browser keeps every digit of the string.", [it(good, "is-done")], [it('"' + good + '"')], [it('"' + good + '"', "is-done")]),
+            f("<b>Conclusion.</b> Send 64-bit ids as strings and treat ids as opaque. For amounts use integer minor units and keep them below 2^53.", [it("int64 id", "is-done")], [it("string id", "is-done")], [it("exact id", "is-done")]),
+        ];
+    },
+};
+
+VIZ["q-19-rename-field"] = {
+    title: "Rename a field with expand and contract",
+    legend: [["lg-act", "changing now"], ["lg-done", "on the new field"], ["lg-cmp", "old field still used"], ["lg-idle", "removed"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, schema, producer, consumers) => ({
+            note,
+            stage: panesHTML([
+                { title: "schema", items: schema, stack: true },
+                { title: "producers write", items: producer, stack: true },
+                { title: "14 teams read", items: consumers },
+            ]),
+        });
+        const oldR = it("14 on user_name", "is-cmp");
+        const newR = it("14 on full_name", "is-done");
+        return [
+            f("<code>user_name</code> must become <code>full_name</code>. 14 teams read the topic, so an in-place rename breaks them.", [it("user_name")], [it("user_name")], [oldR]),
+            f("<b>Deploy 1, expand:</b> add <code>full_name</code> to the schema as an optional field.", [it("user_name"), it("full_name (optional)", "is-act")], [it("user_name")], [oldR]),
+            f("Producers now write <b>both</b> fields. Old readers see no change.", [it("user_name"), it("full_name (optional)")], [it("user_name", "is-cmp"), it("full_name", "is-act")], [oldR]),
+            f("<b>Deploy 2, migrate:</b> teams switch to <code>full_name</code> one by one.", [it("user_name"), it("full_name")], [it("user_name", "is-cmp"), it("full_name", "is-done")], [it("some on full_name", "is-act"), it("rest on user_name", "is-cmp")]),
+            f("When replaying old records, a reader falls back to <code>user_name</code>, because those records lack the new field.", [it("user_name"), it("full_name")], [it("user_name", "is-cmp"), it("full_name", "is-done")], [newR, it("fallback: user_name", "is-act")]),
+            f("Metrics confirm that no reader depends on <code>user_name</code> any more.", [it("user_name"), it("full_name", "is-done")], [it("user_name", "is-cmp"), it("full_name", "is-done")], [newR, it("old readers: 0", "is-act")]),
+            f("Wait until retention has aged out the old records.", [it("user_name"), it("full_name", "is-done")], [it("user_name", "is-cmp"), it("full_name", "is-done")], [newR, it("old records gone", "is-act")]),
+            f("<b>Deploy 3, contract:</b> stop writing <code>user_name</code> and reserve its tag.", [it("old tag reserved", "is-act"), it("full_name", "is-done")], [it("full_name", "is-done")], [newR]),
+            f("<b>Conclusion.</b> Expand, migrate, contract: no moment has a reader without its field. Renaming only in the <code>.proto</code> is safe only if all 14 teams read binary.", [it("full_name", "is-done")], [it("full_name", "is-done")], [newR, it("zero downtime", "is-done")]),
+        ];
+    },
+};
+
+VIZ["q-20-sunset-v1"] = {
+    title: "Retiring /v1/orders safely",
+    legend: [["lg-act", "current step"], ["lg-done", "done"], ["lg-out", "fails"], ["lg-cmp", "still on v1"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (note, v1, owners, signals) => ({
+            note,
+            stage: panesHTML([
+                { title: "/v1/orders", items: v1 },
+                { title: "partners behind the keys", items: owners, empty: "unknown", stack: true },
+                { title: "signals", items: signals, empty: "none", stack: true },
+            ]),
+        });
+        const on = it("3% of traffic", "is-cmp");
+        return [
+            f("3% of traffic still calls v1, and nobody knows which partners own those keys.", [on], [], []),
+            f("<b>Attribute first:</b> record an API key or client ID for every v1 request in metrics and logs.", [on], [it("keys counted", "is-act")], [it("metrics + logs", "is-act")]),
+            f("Map the keys to account owners, so there is someone to contact.", [on], [it("owners mapped", "is-act")], [it("metrics + logs")]),
+            f("Add <code>Deprecation</code>, <code>Sunset</code> and <code>Link</code> headers to every v1 response.", [on], [it("owners mapped")], [it("3 headers", "is-act")]),
+            f("Email the owners 90 days out.", [on], [it("notice: 90 days", "is-act")], [it("3 headers")]),
+            f("Remind them 60 and then 30 days out.", [on], [it("notice: 60 days", "is-done"), it("notice: 30 days", "is-act")], [it("3 headers")]),
+            f("Run an announced 15-minute <b>scream test</b> in business hours: v1 returns <code>410 Gone</code> with a migration link.", [it("410 Gone, 15 min", "is-out")], [it("owners notified", "is-done")], [it("migration link", "is-act")]),
+            f("Forgotten scripts fail while engineers are awake. Their owners show up and can be helped.", [it("v1 back on", "is-cmp")], [it("hidden script found", "is-act")], [it("complaint arrives", "is-act")]),
+            f("Once they have moved, disable v1 for good.", [it("disabled", "is-done")], [it("moved to new API", "is-done")], [it("sunset date", "is-done")]),
+            f("<b>Conclusion.</b> Attribute, warn, then scream test: you cannot retire what you cannot name, and a short planned failure is better than a surprise permanent one.", [it("v1 retired", "is-done")], [it("no one surprised", "is-done")], [it("90/60/30 notice", "is-done")]),
+        ];
+    },
+};
+
+VIZ["q-21-offset-vs-cursor"] = {
+    title: "Why paging by offset repeats rows",
+    legend: [["lg-act", "being read"], ["lg-done", "already shown"], ["lg-out", "shown twice or skipped"], ["lg-cmp", "new row"]],
+    build() {
+        const list = (arr, marks, label) => `<div>${esc(label)}</div>` + [0, 6].map((from) => {
+            const row = arr.slice(from, from + 6);
+            const m = {};
+            row.forEach((v, i) => { if (marks[v]) m[i] = marks[v]; });
+            /* number the positions across both rows, so they match the offset */
+            return row.length ? cellsHTML(row, m).replace(/(class="cell-idx">)(\d+)/g, (all, tag, i) => tag + (from + Number(i))) : "";
+        }).join("");
+        const base = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+        const more = [11, ...base];
+        const del = base.filter((v) => v !== 9);
+        const g = (vals, cls) => Object.fromEntries(vals.map((v) => [v, cls]));
+        const p1 = g([10, 9, 8], "is-done");
+        return [
+            { stage: list(base, {}, "orders, newest first"), note: "Ten orders, newest first. We use pages of 3 to keep it small; the app uses 50." },
+            { stage: list(base, g([10, 9, 8], "is-act"), "page 1: offset 0"), note: "Page 1 returns <code>10, 9, 8</code>." },
+            { stage: list(more, { ...p1, 11: "is-cmp" }, "order 11 arrives"), note: "A new order arrives at the top. Every older row moves down one position." },
+            { stage: list(more, { ...p1, 11: "is-cmp", 8: "is-out", 7: "is-act", 6: "is-act" }, "page 2: skip 3"), note: "Page 2 skips 3 rows from the <b>new</b> top and returns <code>8, 7, 6</code>. Order 8 is shown twice." },
+            { stage: list(base, p1, "again: page 1 shown"), note: "Now the other case. Page 1 again showed <code>10, 9, 8</code>." },
+            { stage: list(del, g([10, 8], "is-done"), "order 9 deleted"), note: "Order 9 is deleted, so every later row moves up one position." },
+            { stage: list(del, { ...g([10, 8], "is-done"), 7: "is-out", 6: "is-act", 5: "is-act", 4: "is-act" }, "page 2: skip 3"), note: "Skipping 3 returns <code>6, 5, 4</code>. Order 7 is never shown, without any error." },
+            { stage: list(more, { ...p1, 11: "is-cmp" }, "cursor = 8, new order 11"), note: "Cursor paging instead: remember the last id shown, <code>8</code>. Order 11 has arrived again." },
+            { stage: list(more, { ...p1, 11: "is-cmp", ...g([7, 6, 5], "is-act") }, "3 orders older than 8"), note: "Ask for 3 orders older than <code>8</code>: the answer is <code>7, 6, 5</code>. No repeat and no gap." },
+            { stage: list(more, { ...g([10, 9, 8, 7, 6, 5], "is-done"), 11: "is-cmp" }, "next cursor = 5"), note: "<b>Conclusion.</b> Offsets count from a moving top; a cursor anchors to a row. Sort by <code>(created_at, id)</code>, return an opaque <code>next_cursor</code>, and give up page numbers." },
+        ];
+    },
+};
+
+VIZ["q-22-modulo-remap"] = {
+    title: "Adding a fifth cache node",
+    legend: [["lg-act", "key being checked"], ["lg-done", "stays"], ["lg-out", "moves"], ["lg-cmp", "compared"]],
+    build() {
+        const keys = (from, n, cls, top) => cellsHTML(Array.from({ length: n }, (_, i) => from + i),
+            Object.fromEntries(Array.from({ length: n }, (_, i) => [i, cls(from + i)])), top ? { 0: top } : {})
+            .replace(/<div class="cell-idx">\d+<\/div>/g, "");
+        const grid = (upto) => [0, 5, 10, 15].map((from) => keys(from, 5, (h) => (h < upto ? (h % 4 === h % 5 ? "is-done" : "is-out") : "is-dim"))).join("");
+        const one = (h) => panesHTML([
+            { title: `hash = ${h}, 4 nodes`, items: [{ text: `${h} % 4 = node ${h % 4}`, cls: "is-cmp" }] },
+            { title: `hash = ${h}, 5 nodes`, items: [{ text: `${h} % 5 = node ${h % 5}`, cls: h % 4 === h % 5 ? "is-done" : "is-out" }] },
+        ]);
+        return [
+            { stage: panesHTML([{ title: "cache nodes", items: ["a", "b", "c", "d"] }, { title: "hit rate", items: [{ text: "95%", cls: "is-done" }] }]), note: "Four cache nodes pick a key's node with <code>hash(key) % N</code>. The hit rate is 95%." },
+            { stage: panesHTML([{ title: "cache nodes", items: ["a", "b", "c", "d", { text: "e (new)", cls: "is-act" }] }, { title: "N", items: [{ text: "4 to 5", cls: "is-act" }] }]), note: "At noon a fifth node joins. <code>N</code> changes from 4 to 5 for every key." },
+            { stage: one(2), note: "Take a hash of 2. Both remainders are 2, so this key stays and still hits." },
+            { stage: one(7), note: "A hash of 7 goes from node 3 to node 2. That node has never seen the key: a miss." },
+            { stage: grid(5), note: "Small hashes 0 to 4: the first four stay, but 4 moves." },
+            { stage: grid(10), note: "Hashes 5 to 9 all move." },
+            { stage: grid(20), note: "Over 20 hashes only 4 stay. 16 of 20, or <b>80%</b>, move, so the misses hit the database and it nearly dies." },
+            { stage: panesHTML([{ title: "measured on 10,000 keys", items: [{ text: "hash % N: 0.7975", cls: "is-out" }] }, { title: "hit rate", items: [{ text: "about 20%", cls: "is-out" }] }]), note: "The measured run agrees: <code>0.7975</code> of the keys move, and the hit rate falls from 95% to about 20%." },
+            { stage: panesHTML([{ title: "consistent hash ring", items: [{ text: "only e takes keys", cls: "is-act" }, { text: "a b c d keep rest", cls: "is-done" }] }]), note: "On a ring, each node owns arcs. The new node takes only the keys that now belong to it." },
+            { stage: panesHTML([{ title: "keys that move", items: [{ text: "hash % N: 0.7975", cls: "is-out" }, { text: "ring: 0.2182", cls: "is-done" }] }]), note: "<b>Conclusion.</b> A ring moves about 1/5 of keys instead of 4/5. Still add nodes at a quiet time, one by one, and coalesce requests to protect the database." },
+        ];
+    },
+};
+
+VIZ["q-23-place-rules"] = {
+    title: "Where does each rule belong?",
+    legend: [["lg-act", "rule being placed"], ["lg-done", "placed"]],
+    build() {
+        const names = ["gateway", "BFF", "mesh", "service"];
+        const placed = [
+            ["a: valid token", 0, "<b>(a)</b> A valid token is the same check for every route, so the <b>gateway</b> rejects bad requests before they reach your network. Services still check the token was made for them."],
+            ["b: own orders", 3, "<b>(b)</b> Only the order service knows who owns order 7. Keep it in the <b>service</b>; at the gateway, internal callers and new routes could walk around it."],
+            ["c: home screen", 1, "<b>(c)</b> Combining order, invoice and delivery changes with the screen. It goes in the <b>BFF</b>, owned by the screen's team."],
+            ["d: 600 per min", 0, "<b>(d)</b> 600 requests per minute per API key is about the outside caller and needs a shared counter: <b>gateway</b>."],
+            ["e: who may pay", 2, "<b>(e)</b> Only checkout may call payments: a <b>mesh</b> policy on workload identity. For money, a second check in the service helps."],
+            ["f: retry once", 2, "<b>(f)</b> One retry of a failed read goes in the <b>mesh</b> or the client library, never both. The service must say which reads are safe."],
+        ];
+        const stage = (count, act) => panesHTML(names.map((title, i) => ({
+            title,
+            stack: true,
+            empty: "no rules",
+            items: placed.slice(0, count).map((p, k) => ({ p, k })).filter((x) => x.p[1] === i).map((x) => ({ text: x.p[0], cls: x.k === act ? "is-act" : "is-done" })),
+        })));
+        return [
+            { stage: stage(0, -1), note: "Six rules, four homes. Ask for each: who has to change it, and what must they know?" },
+            ...placed.map((p, i) => ({ stage: stage(i + 1, i), note: p[2] })),
+            { stage: stage(6, -1) + panesHTML([{ title: "test", items: [{ text: "needs business data? service", cls: "is-act" }] }]), note: "A test for hard cases: if the rule needs business data, it belongs in the service." },
+            { stage: stage(6, -1), note: "<b>Conclusion.</b> Place each rule where the knowledge lives: edge checks in the gateway, screen shaping in the BFF, service-to-service policy in the mesh, ownership in the service." },
+        ];
+    },
+};
+
+/* ---- question animations, batch 3 ---- */
+
+VIZ["q-24-ssrf-redirect"] = {
+    title: "How a URL string check is bypassed, and the network fix",
+    legend: [["lg-act", "this step"], ["lg-done", "safe"], ["lg-out", "bypassed or blocked"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (url, worker, meta, note) => ({
+            stage: panesHTML([
+                { title: "user's webhook URL", items: url },
+                { title: "webhook worker", items: worker, empty: "idle" },
+                { title: "metadata 169.254.169.254", items: meta, empty: "not contacted" },
+            ]),
+            note,
+        });
+        const creds = it("IAM role credentials");
+        return [
+            f([it("https://...", "is-act")], [], [creds],
+                "The check accepts a URL that starts with <code>https://</code> and does not contain <code>localhost</code> or <code>169.254.169.254</code>."),
+            f([it("https://evil.example", "is-act")], [it("string check: pass", "is-act")], [creds],
+                "The tester registers <code>https://evil.example</code>. The text looks harmless, so it passes."),
+            f([it("https://evil.example")], [it("request sent", "is-act")], [creds],
+                "The worker calls the URL. The check only read the first address, not where the request will end up."),
+            f([it("302 to http://169.254.169.254", "is-out")], [it("follows redirect", "is-out")], [creds],
+                "The server answers with a <code>302</code> redirect to <code>http://169.254.169.254</code>. The worker follows it without a new check."),
+            f([it("302 redirect")], [it("has the credentials", "is-out")], [it("credentials read", "is-out")],
+                "The metadata service returns the IAM role credentials. The tester reads them."),
+            f([it("http://2852039166/", "is-out"), it("DNS A-record to 169.254", "is-out")], [it("string check: pass", "is-out")], [creds],
+                "Other ways in: a decimal or IPv6 form of the IP, or a domain whose DNS record points to it. Matching strings cannot list them all."),
+            f([it("any URL")], [it("isolated egress subnet", "is-done")], [it("no route", "is-done")],
+                "<b>Fix at the network layer.</b> Run the workers in an isolated egress subnet or proxy with no route to VPC or metadata IPs."),
+            f([it("302 redirect", "is-out")], [it("redirects off", "is-done")], [it("no route", "is-done")],
+                "Turn off automatic redirects, or check every hop again."),
+            f([it("evil.example")], [it("check resolved IP", "is-done"), it("then open socket", "is-done")], [it("IMDSv2 enforced", "is-done")],
+                "Check the resolved IP right before opening the socket, and enforce <code>IMDSv2</code> on cloud instances."),
+            f([it("any URL")], [it("isolated egress", "is-done")], [it("unreachable", "is-done")],
+                "<b>Conclusion.</b> Do not trust a string check against SSRF. Make the internal address unreachable from the worker, and check where each request really goes."),
+        ];
+    },
+};
+VIZ["q-25-hedge-budget"] = {
+    title: "A fixed hedge delay doubles load in an incident",
+    legend: [["lg-act", "this step"], ["lg-done", "capped"], ["lg-out", "overload"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (day, delay, calls, note) => ({
+            stage: panesHTML([
+                { title: "shard latency", items: day },
+                { title: "hedge rule", items: delay },
+                { title: "shard calls per 100 requests", items: calls },
+            ]),
+            note,
+        });
+        const fixed = it("after 40 ms");
+        return [
+            f([it("normal day"), it("p95 = 40 ms")], [it("fixed 40 ms", "is-act")], [it("100 first calls")],
+                "Hedging sends a second copy when a call takes longer than <code>40 ms</code>, the p95 of a normal day."),
+            f([it("95% under 40 ms", "is-done")], [fixed], [it("100 first calls"), it("+ 5 hedges", "is-act")],
+                "On a normal day only 5% of the calls pass 40 ms. The load on the shards is x 1.05."),
+            f([it("incident", "is-out"), it("p50 = 300 ms", "is-out")], [fixed], [it("100 first calls")],
+                "Every shard becomes slow. The median is now <code>300 ms</code>."),
+            f([it("p50 = 300 ms", "is-out")], [it("nearly all pass 40 ms", "is-out")], [it("100 first calls"), it("+ 100 hedges", "is-out")],
+                "Nearly 100% of the calls pass the 40 ms mark, and each one sends a second copy."),
+            f([it("shards even slower", "is-out")], [fixed], [it("200 calls: x 2.00", "is-out")],
+                "The shards get twice the load because they are slow, and this makes them slower."),
+            f([it("p50 = 300 ms", "is-out")], [it("budget: 5%", "is-act")], [it("100 first calls"), it("at most 5 hedges", "is-done")],
+                "<b>Add a hedge budget.</b> Hedges are allowed for at most 5% of recent requests. When it is used up, no hedge is sent."),
+            f([it("p95 of last minute", "is-done")], [it("moving threshold", "is-act")], [it("at most 105", "is-done")],
+                "Recompute p95 from the last minute. A constant copied from a dashboard goes out of date."),
+            f([it("503 overloaded", "is-out")], [it("hedging off", "is-done")], [it("100 calls", "is-done")],
+                "If a server answers <code>503</code> or <code>RESOURCE_EXHAUSTED</code>, switch hedging off. A second copy is the wrong answer."),
+            f([it("one slow replica", "is-done"), it("slow fleet", "is-out")], [it("hedge only the first")], [it("capped load", "is-done")],
+                "<b>Conclusion.</b> Hedging helps against one slow replica, never against a fleet that is slow as a whole. Always cap it with a budget."),
+        ];
+    },
+};
+VIZ["q-26-pool-queue"] = {
+    title: "A slow database turns the pool into an endless queue",
+    legend: [["lg-act", "changed now"], ["lg-done", "healthy"], ["lg-out", "failing"]],
+    build() {
+        const f = (vals, marks, note) => ({
+            stage: dataGridHTML([["measure", "value"], ["query time", vals[0]], ["connections needed", vals[1]], ["pool size", vals[2]], ["served per s", vals[3]], ["waiting", vals[4]]], { "0,0": "is-head", "0,1": "is-head", ...marks }),
+            note,
+        });
+        return [
+            f(["50 ms", "40", "100", "800", "0"], { "2,1": "is-done", "4,1": "is-done" },
+                "800 requests per second, each holding a connection for 50 ms: <code>800 x 0.05 = 40</code> connections. A pool of 100 is fine."),
+            f(["500 ms", "?", "100", "?", "0"], { "1,1": "is-out" },
+                "The database slows down to <code>500 ms</code> per query."),
+            f(["500 ms", "400", "100", "?", "0"], { "2,1": "is-out" },
+                "Now <code>800 x 0.50 = 400</code> connections are needed. The pool has 100."),
+            f(["500 ms", "400", "100", "200", "600 / s more"], { "4,1": "is-out", "5,1": "is-act" },
+                "It serves <code>100 / 0.50 = 200</code> requests per second. The other 600 each second wait in the pool's queue."),
+            f(["500 ms", "400", "100", "200", "6,000 (10 s)"], { "5,1": "is-out" },
+                "After 10 seconds 6,000 requests wait. The newest needs 30 seconds to get a connection. Its caller is gone by then."),
+            f(["even slower", "400", "400", "under 800", "moves into DB"], { "3,1": "is-act", "1,1": "is-out", "5,1": "is-out" },
+                "A pool of 400 only moves the queue into the database: more lock waits and context switches, so queries get slower still."),
+            f(["500 ms", "400", "100", "200", "max 200"], { "5,1": "is-act" },
+                "<b>Bound the queue.</b> At 200 per second and a 1 s deadline, at most 200 waiting requests make sense."),
+            f(["500 ms", "400", "100", "200", "rest get 503"], { "5,1": "is-done" },
+                "Refuse the rest at once with <code>503</code> and <code>Retry-After</code>. Keep checkout, and drop recommendations and exports first."),
+            f(["500 ms", "400", "100", "200", "wait max 200 ms"], { "5,1": "is-act" },
+                "Give the pool wait its own limit, for example <code>200 ms</code>, separate from the query timeout. This number shows the problem first."),
+            f(["find the cause", "400", "100", "200", "bounded"], { "1,1": "is-act", "5,1": "is-done" },
+                "<b>Conclusion.</b> A bigger pool cannot add database capacity. Bound the queue, refuse early, then find out why the query takes 500 ms."),
+        ];
+    },
+};
+VIZ["q-27-crash-retry"] = {
+    title: "Retry after a crash between the charge and the save",
+    legend: [["lg-act", "this step"], ["lg-done", "completed"], ["lg-out", "crash or rejected"]],
+    build() {
+        const f = (t, row, stripe, reply, marks, note) => ({
+            stage: dataGridHTML([["item", "state"], ["time", t], ["key row", row], ["Stripe", stripe], ["client gets", reply]], { "0,0": "is-head", "0,1": "is-head", ...marks }),
+            note,
+        });
+        return [
+            f("0 s", "no row", "no charge", "-", {},
+                "The client sends a payment with an <code>Idempotency-Key</code>. The local table has no row for it."),
+            f("0 s", "IN_PROGRESS", "no charge", "-", { "2,1": "is-act" },
+                "The handler saves the key as <code>IN_PROGRESS</code> with a <b>30 s lease</b>."),
+            f("0 s", "IN_PROGRESS", "charged ch_...", "-", { "3,1": "is-act" },
+                "Stripe charges the card."),
+            f("0 s", "IN_PROGRESS", "charged ch_...", "no answer", { "4,1": "is-out", "2,1": "is-out" },
+                "The handler crashes before it saves <code>COMPLETED</code>. The row stays <code>IN_PROGRESS</code>."),
+            f("5 s", "IN_PROGRESS", "charged ch_...", "409 Retry-After", { "1,1": "is-act", "4,1": "is-out" },
+                "The client retries. The lease is still valid, so it gets <code>409</code> with <code>Retry-After</code>. Stripe is not called."),
+            f("after 30 s", "lease ended", "charged ch_...", "-", { "1,1": "is-act", "2,1": "is-act" },
+                "The lease ends. The next retry is allowed to take the row over."),
+            f("after 30 s", "taken over", "same key sent", "-", { "2,1": "is-act", "3,1": "is-act" },
+                "The retry takes over and calls Stripe again with the <b>exact same</b> <code>Idempotency-Key</code>."),
+            f("after 30 s", "taken over", "same ch_...", "-", { "3,1": "is-done" },
+                "Stripe recognizes the key and returns the original <code>ch_...</code> charge. The card is not charged again."),
+            f("after 30 s", "COMPLETED", "one charge", "200 OK", { "2,1": "is-done", "3,1": "is-done", "4,1": "is-done" },
+                "<b>Conclusion.</b> The handler saves <code>COMPLETED</code> and returns <code>200 OK</code>. The lease lets a retry finish the work, and the shared key stops a second charge."),
+        ];
+    },
+};
+VIZ["q-28-liveness-redis"] = {
+    title: "A liveness probe on Redis takes down all 40 pods",
+    legend: [["lg-act", "this step"], ["lg-done", "healthy"], ["lg-out", "failing"]],
+    build() {
+        const f = (redis, probe, pods, podCls, redisCls, probeCls, note) => ({
+            stage: panesHTML([
+                { title: "Redis", items: [{ text: redis, cls: redisCls }] },
+                { title: "livenessProbe", items: [{ text: probe, cls: probeCls }] },
+                { title: "40 API pods", items: [{ text: pods, cls: podCls }] },
+            ]),
+            note,
+        });
+        return [
+            f("up", "pings Redis", "40 serving", "is-done", "is-done", "",
+                "A stateless API runs 40 pods. Each pod's <code>livenessProbe</code> pings Redis."),
+            f("failover (10 s)", "pings Redis", "40 serving", "", "is-out", "",
+                "Redis starts a 10-second failover."),
+            f("failover (10 s)", "fails on all", "40 unhealthy", "is-out", "is-out", "is-out",
+                "All 40 probes fail together, although the API processes themselves are fine."),
+            f("failover (10 s)", "fails on all", "40 killed", "is-out", "is-out", "is-out",
+                "Kubernetes kills all 40 pods at the same time."),
+            f("recovered", "pings Redis", "40 cold starts", "is-act", "is-done", "",
+                "The pods restart. 40 cold processes hit the database and Redis at once and use up the CPU."),
+            f("recovered", "startup fails", "CrashLoopBackOff", "is-out", "is-done", "is-out",
+                "Startup probes fail again and again. The pods stay down for 8 minutes after Redis recovered."),
+            f("up", "local only", "40 serving", "is-done", "is-done", "is-act",
+                "<b>Fix.</b> Liveness checks only the local process event loop. Redis is removed from it."),
+            f("failover (10 s)", "passes", "40 still alive", "is-done", "is-out", "is-done",
+                "In the next failover the probes pass, so no pod is killed."),
+            f("failover (10 s)", "passes", "breaker + fallback", "is-act", "is-out", "is-done",
+                "The API handles the missing Redis itself, with a circuit breaker and a fallback."),
+            f("recovered", "passes", "40 serving", "is-done", "is-done", "is-done",
+                "<b>Conclusion.</b> A liveness probe answers only one question: would a restart help? A shared dependency in it can kill the whole fleet."),
+        ];
+    },
+};
+VIZ["q-29-idle-consumers"] = {
+    title: "12 partitions cannot feed 24 consumers",
+    legend: [["lg-act", "owns a partition"], ["lg-done", "parallel work"], ["lg-out", "idle"]],
+    build() {
+        const pods = (from) => Array.from({ length: 6 }, (_, i) => `pod ${from + i}`);
+        const f = (rows, lag, note) => {
+            const marks = {};
+            const grid = rows.map(([from, cls], r) => {
+                for (let c = 0; c < 6; c++) marks[`${r},${c}`] = cls;
+                return pods(from);
+            });
+            return { stage: dataGridHTML(grid, marks) + panesHTML([{ title: "consumer lag", items: [lag] }]), note };
+        };
+        const grow = { text: "growing", cls: "is-out" };
+        return [
+            f([[1, ""], [7, ""]], grow,
+                "A topic has <b>12 partitions</b> and 12 consumer pods. The lag grows steadily."),
+            f([[1, "is-act"], [7, "is-act"]], grow,
+                "In a consumer group each partition has exactly one owner, so each of the 12 pods owns one."),
+            f([[1, "is-act"], [7, "is-act"], [13, ""], [19, ""]], grow,
+                "The team scales to 24 pods."),
+            f([[1, "is-act"], [7, "is-act"], [13, "is-out"], [19, "is-out"]], grow,
+                "No partition is left. Pods 13 to 24 are idle, and the lag keeps growing."),
+            f([[1, "is-act"], [7, "is-act"]], { text: "add partitions?", cls: "is-cmp" },
+                "Option 1: add partitions. Be careful: it changes which partition a key goes to, so order for in-flight events can break."),
+            f([[1, "is-done"], [7, "is-done"]], { text: "work split by key", cls: "is-cmp" },
+                "Option 2: inside each pod, give records to parallel workers by key, so records of one key stay in order."),
+            f([[1, "is-done"], [7, "is-done"]], { text: "commit without gaps", cls: "is-act" },
+                "Commit an offset only when every record before it is finished."),
+            f([[1, "is-done"], [7, "is-done"]], { text: "batched I/O", cls: "is-act" },
+                "Option 3: make each record cheaper, with batching and better I/O."),
+            f([[1, "is-done"], [7, "is-done"]], { text: "12 pods busy", cls: "is-done" },
+                "<b>Conclusion.</b> The partition count caps the parallelism of a consumer group. Beyond it, add work per pod or partitions, not pods."),
+        ];
+    },
+};
+VIZ["q-30-commit-offset"] = {
+    title: "Committing only up to the first gap",
+    legend: [["lg-act", "just finished"], ["lg-done", "finished"], ["lg-cmp", "in progress"], ["lg-out", "lost"]],
+    build() {
+        const f = (cls, commit, commitCls, note) => ({
+            stage: dataGridHTML([["100", "101", "102", "103", "104"]], Object.fromEntries(cls.map((c, i) => [`0,${i}`, c]))) +
+                panesHTML([{ title: "committed offset", items: [{ text: commit, cls: commitCls }] }]),
+            note,
+        });
+        const c = "is-cmp", d = "is-done", a = "is-act", o = "is-out";
+        return [
+            f([c, c, c, c, c], "100", "",
+                "Records 100 to 104 are with parallel workers. The committed offset <code>100</code> means: everything before 100 is done."),
+            f([c, c, c, a, c], "100", "",
+                "103 finishes first. 100 is still running, so the safe offset stays <code>100</code>."),
+            f([c, c, c, d, a], "100", "",
+                "104 finishes. The safe offset is still <code>100</code>."),
+            f([o, o, o, d, d], "105 (wrong)", o,
+                "Committing the newest finished one (105) also declares 100 to 102 done. A crash now loses them with no error."),
+            f([a, c, c, d, d], "101", a,
+                "Back to the safe way. 100 finishes, so the commit moves to <code>101</code>."),
+            f([d, c, a, d, d], "101", "",
+                "102 finishes, but 101 is a gap. The commit stays at <code>101</code>."),
+            f([d, a, d, d, d], "105", d,
+                "101 finishes. No gap is left, so the commit jumps to <code>105</code>."),
+            f([d, c, d, d, d], "101 after crash", o,
+                "Had the process crashed while 101 was running, the finished 102 to 104 would run again. That is at-least-once, so handlers must be idempotent."),
+            f([d, d, d, d, d], "105", d,
+                "<b>Conclusion.</b> Commit only up to the first unfinished record. Limit how far ahead you work, and send a stuck record to a retry topic."),
+        ];
+    },
+};
+VIZ["q-31-write-backpressure"] = {
+    title: "What write() returning false is telling you",
+    legend: [["lg-act", "this step"], ["lg-done", "within limit"], ["lg-out", "over limit"]],
+    build() {
+        const f = (n, src, ans, note) => ({
+            stage: cellsHTML(Array.from({ length: 6 }, (_, i) => (i < n ? "x" : "")), Object.fromEntries(Array.from({ length: n }, (_, i) => [i, i < 3 ? "is-done" : "is-out"]))) +
+                panesHTML([{ title: "source", items: [src] }, { title: "write() answer", items: [ans] }]),
+            note,
+        });
+        const run = { text: "reading", cls: "is-act" };
+        const yes = { text: "true", cls: "is-done" };
+        const no = { text: "false", cls: "is-out" };
+        return [
+            f(0, run, { text: "no write yet" },
+                "A slow client with <code>highWaterMark: 3</code>: it says full from 3 bytes on. The source reads fast."),
+            f(1, run, yes, "First 1-byte chunk: buffered 1. <code>write()</code> returns <code>true</code>."),
+            f(2, run, yes, "Second chunk: buffered 2. Still <code>true</code>."),
+            f(3, run, no, "Third chunk: buffered 3. <code>write()</code> returns <code>false</code>, meaning please wait."),
+            f(4, run, no, "The code ignores the answer and writes again. <code>write()</code> never blocks, so the chunk goes into memory."),
+            f(6, run, no, "After six writes, 6 bytes are buffered. With a 10 GB export and a phone at 1 MB per second, the process grows to 4 GB and dies."),
+            f(3, { text: "paused", cls: "is-cmp" }, no,
+                "<b>Fix:</b> <code>await pipeline(source, client)</code>. When the client is full, it stops reading the source."),
+            f(1, run, yes, "The client drains its buffer, and <code>pipeline</code> reads on. The buffer never holds more than 3."),
+            f(3, { text: "paused again", cls: "is-cmp" }, no,
+                "<b>Conclusion.</b> Respect the full signal. <code>pipeline()</code> pauses the source, passes errors on and closes both sides."),
+        ];
+    },
+};
+VIZ["q-32-slot-wal"] = {
+    title: "A stopped connector makes Postgres keep its WAL",
+    legend: [["lg-act", "this step"], ["lg-done", "healthy"], ["lg-out", "failing"]],
+    build() {
+        const f = (kafka, slot, wal, db, note) => ({
+            stage: panesHTML([
+                { title: "Kafka", items: [kafka] },
+                { title: "replication slot", items: [slot] },
+                { title: "WAL kept on disk", items: wal, empty: "very little" },
+                { title: "Postgres", items: [db] },
+            ]),
+            note,
+        });
+        const it = (text, cls) => ({ text, cls });
+        const up = it("up", "is-done"), down = it("down", "is-out"), ok = it("running", "is-done");
+        const w = (n) => Array.from({ length: n }, (_, i) => it(`hours ${2 * i}-${2 * i + 2}`, "is-cmp"));
+        return [
+            f(up, it("advancing", "is-done"), [], ok,
+                "Debezium reads the WAL through a replication slot and publishes to Kafka. The slot position keeps moving, so old WAL is removed."),
+            f(down, it("advancing", "is-act"), [], ok, "Kafka has an outage. Debezium cannot publish."),
+            f(down, it("stuck", "is-out"), [], ok, "Debezium stops advancing the slot position (the LSN)."),
+            f(down, it("stuck", "is-out"), w(1), ok,
+                "Postgres keeps every WAL segment from that point, so that Debezium misses nothing."),
+            f(down, it("stuck", "is-out"), w(3), ok,
+                "After 6 hours all that WAL is still there. Table sizes barely grew, but the disk fills."),
+            f(down, it("stuck", "is-out"), w(3), it("No space left", "is-out"), "The disk is full and the primary database crashes."),
+            f(down, it("max_slot_wal_keep_size", "is-act"), w(2), ok,
+                "<b>Fix.</b> Set <code>max_slot_wal_keep_size</code>. It limits how much WAL a slot may hold."),
+            f(down, it("invalidated", "is-out"), [], ok,
+                "Above that size the slot is invalidated and the WAL is freed. The connector is lost, but the database lives."),
+            f(up, it("new slot", "is-act"), [], ok, "Follow the runbook: drop the lost slot and take a new snapshot."),
+            f(up, it("lag alert set", "is-done"), [], ok,
+                "<b>Conclusion.</b> A slot keeps WAL for as long as its reader is stuck. Cap it, and alert on retained bytes well before the limit."),
+        ];
+    },
+};
+VIZ["q-33-rebuild-read-model"] = {
+    title: "Rebuild the search index beside the old one",
+    legend: [["lg-act", "this step"], ["lg-done", "correct, serving"], ["lg-out", "wrong prices"], ["lg-cmp", "building"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (search, v1, v2, note) => ({
+            stage: panesHTML([
+                { title: "searches go to", items: [search] },
+                { title: "index v1", items: v1, empty: "deleted" },
+                { title: "orders-search-v2", items: v2, empty: "not created" },
+            ]),
+            note,
+        });
+        const s1 = it("v1", "is-cmp"), bad = [it("prices without tax", "is-out")];
+        return [
+            f(s1, bad, [], "Version 1 has stored prices without tax for three weeks. The events in the log are correct."),
+            f(s1, bad, [it("fixed code", "is-act"), it("new index, new group", "is-act")],
+                "Create a second read model: fixed projection code, a new index and a new consumer group that starts at the beginning of the log."),
+            f(s1, bad, [it("replaying, throttled", "is-cmp")],
+                "Replay, throttled, while v1 keeps answering all searches. Check first that the replay sends no side effects such as mails."),
+            f(s1, bad, [it("group lag near 0", "is-act")], "Wait until the new consumer group has caught up."),
+            f(s1, bad, [it("compare counts", "is-act"), it("sample and queries", "is-act")],
+                "Compare both indexes: document count, a sample of a few thousand orders, and the queries of the last day."),
+            f(it("alias to v2", "is-act"), bad, [it("serving", "is-done")], "Switch the alias from v1 to v2 in one step."),
+            f(it("v2", "is-done"), [it("kept as way back", "is-cmp")], [it("correct prices", "is-done")], "Keep v1 for a few days, in case you must switch back."),
+            f(it("v2", "is-done"), [], [it("correct prices", "is-done")], "Then delete v1."),
+            f(it("v2", "is-done"), [], [it("rebuilt from log", "is-done")],
+                "<b>Conclusion.</b> A read model can be thrown away: rebuild it beside the old one and switch. If the log keeps only 7 days, load a snapshot from the write database first."),
+        ];
+    },
+};
+VIZ["q-34-patch-marker"] = {
+    title: "Replaying an old history with new workflow code",
+    legend: [["lg-act", "comparing"], ["lg-done", "matches"], ["lg-out", "mismatch"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (hist, code, result, note) => ({
+            stage: panesHTML([
+                { title: "recorded history", items: hist },
+                { title: "steps the code asks for", items: code },
+                { title: "result", items: result, empty: "not replayed yet" },
+            ]),
+            note,
+        });
+        const h = (a, b) => [it("1: reserve", a), it("2: charge", b)];
+        const neu = (a, b) => [it("reserve", a), it("fraudCheck", b), it("charge")];
+        return [
+            f(h(), [it("reserve"), it("charge")], [],
+                "A workflow waits for delivery confirmation. Its history records <code>reserve</code>, then <code>charge</code>."),
+            f(h(), neu(), [it("new version deployed", "is-act")],
+                "The new version calls <code>fraudCheck</code> between reserve and charge."),
+            f(h("is-act"), neu("is-act"), [],
+                "The waiting workflow continues. The engine replays the new code from the first line. Step 1 is compared."),
+            f(h("is-done", "is-act"), neu("is-done", "is-act"), [], "Step 1 matches. Now step 2 is compared."),
+            f(h("is-done", "is-out"), neu("is-done", "is-out"), [it("non-determinism", "is-out")],
+                "The history says step 2 was <code>charge</code>, but the code asks for <code>fraudCheck</code>. The workflow stops with an error."),
+            f(h("is-done"), [it("reserve", "is-done"), it("patched? no", "is-act")], [],
+                "<b>Fix: a patch marker.</b> <code>patched(\"add-fraud-check\")</code> asks whether to use the new path. For this old history the answer is no."),
+            f(h("is-done", "is-done"), [it("reserve", "is-done"), it("charge", "is-done")], [it("replay ok", "is-done")],
+                "The old workflow takes the old path. Both steps match and it goes on."),
+            f([it("empty: new workflow")], [it("reserve"), it("fraudCheck", "is-done"), it("charge")], [it("new path", "is-done")],
+                "A new workflow gets yes, so it runs <code>fraudCheck</code>. Remove the old path only when no old workflow is left."),
+            f([it("saved real histories")], [it("replay in CI", "is-act")], [it("error before deploy", "is-done")],
+                "<b>Conclusion.</b> Never change the order of steps for running workflows without a patch marker or worker versioning, and replay real histories in CI."),
+        ];
+    },
+};
+
+/* ---- question animations, batch 4 ---- */
+
+VIZ["q-35-stale-price"] = {
+    title: "How a deleted cache key gets the old price back",
+    legend: [["lg-act", "current step"], ["lg-done", "correct"], ["lg-out", "stale or refused"], ["lg-cmp", "waiting"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (reader, writer, db, cache, note) => ({
+            stage: panesHTML([
+                { title: "Reader", items: reader, empty: "idle" },
+                { title: "Writer", items: writer, empty: "idle" },
+                { title: "Database", items: db },
+                { title: "Cache", items: cache, empty: "no key" },
+            ]),
+            note,
+        });
+        const v17 = it("v17: old price");
+        const v18 = it("v18: new price", "is-done");
+        return [
+            f([], [], [v17], [], "The database holds the price at version <code>17</code>. On a busy day many readers ask for this product."),
+            f([it("cache miss", "is-act")], [], [v17], [], "One reader finds no key in the cache. This is a <b>miss</b>, so it must load from the database."),
+            f([it("holds v17", "is-cmp")], [], [v17], [], "The reader loads the old price, version <code>17</code>. It has not written it to the cache yet."),
+            f([it("holds v17", "is-cmp")], [it("update price", "is-act")], [it("v18: new price", "is-act")], [], "Now the price changes. The database holds version <code>18</code>."),
+            f([it("holds v17", "is-cmp")], [it("delete key", "is-act")], [v18], [], "The writer deletes the cache key, as the code says. There is nothing to delete yet."),
+            f([it("set v17", "is-act")], [], [v18], [it("v17: old price", "is-out")], "The slow reader now stores what it loaded. The <b>old price lands after the delete</b>."),
+            f([], [], [v18], [it("v17 until TTL", "is-out")], "Every later read is a hit on the old price, for up to an hour: the TTL. To prove it, log the version on each cache write."),
+            f([], [], [v18], [it("TTL 60 s", "is-cmp"), it("v17", "is-out")], "<b>Now:</b> lower the price TTL to <code>60 s</code>. The race can still happen, but the bug lives 60 times shorter."),
+            f([it("holds v17", "is-cmp")], [it("mark: v18", "is-act")], [v18], [it("deleted at v18", "is-act")], "<b>Proper fix:</b> replay the race, but the writer keeps a marker <code>deleted at version 18</code> for some seconds."),
+            f([it("v17 refused", "is-out")], [], [v18], [it("deleted at v18", "is-done")], "The reader tries to store <code>17</code>. It is not newer than <code>18</code>, so the cache rejects the write."),
+            f([it("loads v18", "is-done")], [it("checkout: DB", "is-done")], [v18], [v18], "The next reader stores version <code>18</code>. Checkout does not trust the cache: it reads the price in the order transaction."),
+            f([], [], [v18], [v18], "<b>Conclusion.</b> Deleting a key cannot stop a late write. Cache only <b>newer versions</b>, and read money values from the database when the order is created."),
+        ];
+    },
+};
+
+VIZ["q-36-late-commit"] = {
+    title: "How a cursor by id skips order 5001",
+    legend: [["lg-act", "current step"], ["lg-done", "delivered"], ["lg-out", "missed"], ["lg-cmp", "not committed"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (open, rows, cursor, partner, note) => ({
+            stage: panesHTML([
+                { title: "Open transaction", items: open, empty: "none" },
+                { title: "Committed orders", items: rows, empty: "none new" },
+                { title: "Partner cursor", items: [cursor] },
+                { title: "Partner has", items: partner, empty: "nothing new" },
+            ]),
+            note,
+        });
+        const c0 = it("after_id=5000");
+        const c2 = it("after_id=5002");
+        const got = it("5002", "is-done");
+        return [
+            f([], [], c0, [], "The partner asks once per second for orders after its last id. Here that is <code>5000</code>."),
+            f([it("order 5001", "is-cmp")], [], c0, [], "A transaction takes id <code>5001</code> and stays open longer than one second."),
+            f([it("order 5001", "is-cmp")], [it("5002", "is-act")], c0, [], "A second order takes id <code>5002</code> and commits first. Id order is not commit order."),
+            f([it("order 5001", "is-cmp")], [it("5002")], it("after_id=5002", "is-act"), [got], "The partner polls, sees only <code>5002</code> and moves its cursor to <code>5002</code>."),
+            f([], [it("5001", "is-act"), it("5002")], c2, [got], "Now <code>5001</code> commits. It appears a moment later, <b>behind the cursor</b>."),
+            f([], [it("5001", "is-out"), it("5002")], c2, [got, it("5001 missing", "is-out")], "Every later poll asks for ids above <code>5002</code>. Compare <code>created_at</code> with the polling log to prove it."),
+            f([it("order 5001", "is-cmp")], [it("5002")], c0, [], "<b>Fix the endpoint.</b> Replay it: <code>5002</code> is committed while the older <code>5001</code> is still open."),
+            f([it("order 5001", "is-cmp")], [it("5002 held back", "is-cmp")], it("after_id=5000", "is-act"), [], "The endpoint returns only rows below the line where nothing older is still open. So the cursor does not move."),
+            f([], [it("5001", "is-act"), it("5002", "is-act")], c0, [], "<code>5001</code> commits. Both rows are now below the line."),
+            f([], [it("5001"), it("5002")], it("opaque cursor", "is-act"), [it("5001", "is-done"), got], "The next poll returns both. Make the cursor an opaque string so it can hold two numbers, and fix the slow transaction."),
+            f([], [it("5001"), it("5002")], it("opaque cursor"), [it("5001", "is-done"), got, it("daily compare", "is-act")], "Repair the past with <code>?updated_since=...</code> for a daily comparison, a second and slower path."),
+            f([], [it("5001", "is-done"), it("5002", "is-done")], it("opaque cursor", "is-done"), [it("5001", "is-done"), got], "<b>Conclusion.</b> Ids are handed out before commit. Never let a cursor pass an <b>open transaction</b>, and back the fast sync with a slow check."),
+        ];
+    },
+};
+
+VIZ["q-37-six-connections"] = {
+    title: "Seven SSE tabs and only six connections",
+    legend: [["lg-act", "current step"], ["lg-done", "working"], ["lg-out", "blocked"], ["lg-cmp", "waiting"]],
+    build() {
+        const slots = (vals, marks, side, note) => ({
+            stage: cellsHTML(vals, marks) + panesHTML([{ title: "Waiting requests", items: side, empty: "none" }]),
+            note,
+        });
+        const it = (text, cls) => ({ text, cls });
+        const open = (n) => Array.from({ length: 6 }, (_, i) => (i < n ? "SSE" : "free"));
+        const all = (n, cls) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, cls]));
+        const tab7 = it("tab 7 stream", "is-cmp");
+        const out = it("logout", "is-out");
+        return [
+            slots(open(0), {}, [], "Over HTTP/1.1 a browser allows at most <code>6</code> connections to one origin. All six slots are free."),
+            slots(open(1), { 0: "is-act" }, [], "Tab 1 opens its live stream. An SSE response never ends, so it keeps the slot."),
+            slots(open(3), { 0: "is-done", 1: "is-act", 2: "is-act" }, [], "Tabs 2 and 3 each take one more slot."),
+            slots(open(6), { ...all(3, "is-done"), 3: "is-act", 4: "is-act", 5: "is-act" }, [], "With six tabs, all six slots hold streams."),
+            slots(open(6), all(6, "is-done"), [it("tab 7 stream", "is-act")], "Tab 7 wants a stream too. There is no slot, so it waits."),
+            slots(open(6), all(6, "is-out"), [tab7, it("logout", "is-act")], "The user clicks logout. That <code>fetch()</code> needs a connection to the same origin, so it queues behind streams that never end."),
+            slots(open(6), all(6, "is-out"), [tab7, out], "The whole app looks frozen, although the server is healthy."),
+            slots(["HTTP/2"], { 0: "is-act" }, [tab7, out], "<b>Fix 1: enable HTTP/2.</b> Many streams share one connection instead of taking a slot each."),
+            slots(["HTTP/2"], { 0: "is-done" }, [], "The seven streams and the logout call are multiplexed on that connection. Nothing waits."),
+            slots(["1 SSE", "free", "free", "free", "free", "free"], { 0: "is-act" }, [], "<b>Fix 2: share one stream.</b> A <code>SharedWorker</code> or <code>BroadcastChannel</code> setup lets one connection feed all seven tabs."),
+            slots(["1 SSE", "logout", "free", "free", "free", "free"], { 0: "is-done", 1: "is-done" }, [], "<b>Conclusion.</b> Long-lived streams use up the <b>six HTTP/1.1 slots</b>. Use HTTP/2, share one stream across tabs, or both."),
+        ];
+    },
+};
+
+VIZ["q-38-slow-consumer"] = {
+    title: "A bounded buffer for each slow socket",
+    legend: [["lg-act", "current step"], ["lg-done", "within limit"], ["lg-out", "too much"], ["lg-cmp", "waiting"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (channel, buffer, client, note) => ({
+            stage: panesHTML([
+                { title: "Channel", items: [channel] },
+                { title: "Pod buffer, one socket", items: buffer, empty: "empty" },
+                { title: "Phone", items: [client] },
+            ]),
+            note,
+        });
+        const busy = it("200 msg/s", "is-act");
+        const slow = it("5 msg/s", "is-cmp");
+        const price = (v) => it("price " + v);
+        const chat = (n, cls) => it("chat " + n, cls);
+        return [
+            f(it("200 msg/s"), [], it("5 msg/s"), "A popular channel produces <code>200</code> messages per second. A phone on a bad network accepts <code>5</code>."),
+            f(busy, [it("195 more each s", "is-out")], slow, "<code>socket.send()</code> never fails, so <code>195</code> messages per second pile up in the pod's memory."),
+            f(busy, [it("400 slow sockets", "is-out"), it("78,000 msg/s", "is-out")], slow, "With 2% of 20,000 sockets slow, 400 buffers grow together: about <code>78,000</code> messages per second. Memory runs out."),
+            f(it("price 1"), [it("price 1", "is-act")], slow, "<b>Fix: give each socket a limit</b>, here <code>LIMIT = 3</code>. The first price for <code>ACME</code> waits in the buffer."),
+            f(it("price 2"), [it("price 2", "is-act")], slow, "Price 2 <b>replaces</b> price 1. Only the newest price matters."),
+            f(it("price 100"), [it("price 100", "is-done")], slow, "After 100 price updates the buffer still holds one message: the price with value <code>100</code>."),
+            f(it("chat 1"), [price(100), chat(1, "is-act")], slow, "Chat messages are events and cannot replace each other. <code>chat 1</code> is queued."),
+            f(it("chat 2"), [price(100), chat(1), chat(2, "is-act")], slow, "<code>chat 2</code> is queued. The buffer is now at the limit of 3."),
+            f(it("chat 3"), [price(100), chat(1), chat(2), chat(3, "is-out")], slow, "<code>chat 3</code> makes 4 waiting messages, which is over the limit."),
+            f(it("chat 3"), [], it("closed 1013", "is-out"), "The pod empties the buffer and closes the socket with <code>1013 try again later</code>. Nothing is dropped in silence."),
+            f(it("database"), [], it("resume from seq", "is-done"), "The client reconnects and loads the missed messages from the database, starting after its last sequence number."),
+            f(it("200 msg/s", "is-done"), [it("bounded", "is-done")], it("caught up", "is-done"), "<b>Conclusion.</b> Bound every socket's buffer: <b>replace state, never silently drop events</b>. Watch closed slow sockets and the largest buffer per pod."),
+        ];
+    },
+};
+
+VIZ["q-39-pool-stall"] = {
+    title: "One hanging endpoint fills a pool of 50 workers",
+    legend: [["lg-act", "current step"], ["lg-done", "free or healthy"], ["lg-out", "stuck"], ["lg-cmp", "idle"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (time, stuck, free, others, note) => ({
+            stage: panesHTML([
+                { title: "Clock", items: [time] },
+                { title: "Stuck on big customer", items: [it(stuck + " of 50", stuck === 50 ? "is-out" : stuck ? "is-act" : "is-cmp")] },
+                { title: "Free workers", items: [it(String(free), free ? "is-done" : "is-out")] },
+                { title: "Other customers", items: [others] },
+            ]),
+            note,
+        });
+        const ok = it("delivered", "is-done");
+        const stall = it("nothing moves", "is-out");
+        return [
+            f("healthy", 0, 50, ok, "50 workers share one pool. At <code>10</code> events per second and <code>0.2 s</code> each, a healthy large endpoint needs only <b>2</b> workers."),
+            f("0 s", 0, 50, ok, "The endpoint starts to hang. Each call now holds a worker until the <code>30 s</code> timeout."),
+            f("1 s", 10, 40, ok, "After 1 second, 10 events have arrived and 10 workers are waiting."),
+            f("3 s", 30, 20, ok, "After 3 seconds, 30 workers are stuck."),
+            f("5 s", 50, 0, stall, "After about <b>5 seconds</b> the pool is full. Nobody receives webhooks any more."),
+            f("5 to 30 s", 50, 0, stall, "Little's Law: <code>10/s x 30 s = 300</code> workers are wanted, but only 50 exist. Retries add even more load."),
+            f(it("timeout 5 s", "is-act"), 50, 0, stall, "A <code>5 s</code> timeout lowers the need to <code>10 x 5 = 50</code> workers. Better, but that is still the whole pool."),
+            f(it("limit 5", "is-act"), 5, 45, ok, "<b>Limit each endpoint</b> to 5 deliveries at once. The large customer fills 5 workers and 45 stay free."),
+            f(it("breaker open", "is-act"), 0, 50, ok, "An endpoint that keeps failing is paused by a <b>circuit breaker</b>. Its events move to a delayed queue."),
+            f(it("1 test per min"), 1, 49, ok, "One test event per minute checks whether the endpoint has recovered."),
+            f(it("delivery log"), 0, 50, ok, "<b>Conclusion.</b> A shared pool lets one slow endpoint stall everyone. <b>Cap concurrency per endpoint</b>, add a breaker, and show customers a delivery log."),
+        ];
+    },
+};
+
+VIZ["q-40-split-datacenters"] = {
+    title: "A 5-node cluster across two, then three locations",
+    legend: [["lg-act", "current step"], ["lg-done", "has majority"], ["lg-out", "down or refused"], ["lg-cmp", "minority"]],
+    build() {
+        const nodes = (n, cls, extra) => [{ text: n + (n === 1 ? " node" : " nodes"), cls }, ...(extra ? [extra] : [])];
+        const it = (text, cls) => ({ text, cls });
+        const f = (panes, note) => ({ stage: panesHTML(panes), note });
+        const two = (a, b) => [{ title: "Datacenter A", items: a }, { title: "Datacenter B", items: b }];
+        const three = (a, b, c) => [{ title: "Location A", items: a }, { title: "Location B", items: b }, { title: "Location C", items: c }];
+        return [
+            f(two(nodes(3, "is-done"), nodes(2, "is-done")), "Five etcd nodes: 3 in A and 2 in B. A majority is <code>3</code>."),
+            f(two(nodes(3, "is-act", it("link broken", "is-out")), nodes(2, "is-act", it("link broken", "is-out"))), "The link breaks. Each side sees only its own nodes and cannot tell whether the other side is dead."),
+            f(two(nodes(3, "is-done", it("has a leader", "is-done")), nodes(2, "is-cmp")), "A has 3 of 5. It elects or keeps a leader, so reads and writes work there."),
+            f(two(nodes(3, "is-done", it("has a leader", "is-done")), nodes(2, "is-cmp", it("writes fail", "is-out"))), "B has 2 of 5: no leader, so writes and strict reads fail. This prevents <b>split brain</b>."),
+            f(two(nodes(3, "is-done", it("has a leader", "is-done")), nodes(2, "is-cmp", it("stale reads ok", "is-act"))), "Clients in B can still ask for <code>serializable</code> reads and get old values. That is enough for service discovery."),
+            f(two(nodes(3, "is-out", it("no power", "is-out")), nodes(2, "is-cmp", it("cluster down", "is-out"))), "Now A loses power. B still has only 2 of 5, so the whole cluster is down."),
+            f(two(nodes(3, "is-cmp"), nodes(4, "is-act")), "Adding two nodes to B only turns the problem around: B would then always hold the majority."),
+            f(three(nodes(2, "is-act"), nodes(2, "is-act"), nodes(1, "is-act", it("vote + log"))), "Use <b>three places: 2 + 2 + 1</b>. The third can be small, because it only votes and stores the log."),
+            f(three(nodes(2, "is-out", it("lost", "is-out")), nodes(2, "is-done"), nodes(1, "is-done")), "Lose A: B and C give 3 of 5. The cluster keeps working."),
+            f(three(nodes(2, "is-done"), nodes(2, "is-done"), nodes(1, "is-out", it("lost", "is-out"))), "Lose C: A and B give 4 of 5. Any one location can fail."),
+            f(three(nodes(2, "is-done"), nodes(2, "is-done"), nodes(1, "is-done")), "<b>Conclusion.</b> Only the majority side writes. Two datacenters cannot survive the loss of either one, so place nodes in <b>three locations</b>."),
+        ];
+    },
+};
+
+VIZ["q-41-vector-clocks"] = {
+    title: "Comparing three carts by vector clock",
+    legend: [["lg-act", "comparing"], ["lg-done", "kept"], ["lg-out", "discarded"], ["lg-cmp", "concurrent"]],
+    build() {
+        const head = ["cart", "A", "B", "C"];
+        const x = ["x", 2, 1, 0];
+        const y = ["y", 2, 2, 0];
+        const z = ["z", 3, 1, 0];
+        const f = (rows, marks, note) => ({ stage: dataGridHTML([head, ...rows], { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head", ...marks }), note });
+        const row = (r, cls) => ({ [`${r},0`]: cls, [`${r},1`]: cls, [`${r},2`]: cls, [`${r},3`]: cls });
+        const all = [x, y, z];
+        return [
+            f(all, {}, "Three cart versions with clocks <code>[A, B, C]</code>. Compare them position by position."),
+            f(all, { ...row(1, "is-act"), ...row(2, "is-act") }, "First <code>y</code> against <code>x</code>: <code>[2, 2, 0]</code> and <code>[2, 1, 0]</code>."),
+            f(all, { ...row(1, "is-out"), "2,2": "is-done" }, "<code>y</code> is ahead at B and behind nowhere. So <code>y</code> has seen <code>x</code> and is <b>newer</b>."),
+            f(all, { ...row(1, "is-out"), ...row(3, "is-act") }, "Now <code>z = [3, 1, 0]</code> against <code>x</code>. It is ahead at A and behind nowhere."),
+            f(all, { ...row(1, "is-out"), "3,1": "is-done" }, "So <code>z</code> is also newer than <code>x</code>. Both others contain <code>x</code>: <b>throw it away</b>."),
+            f([y, z], { ...row(1, "is-act"), ...row(2, "is-act") }, "Compare <code>y</code> with <code>z</code>."),
+            f([y, z], { "2,1": "is-done", "1,1": "is-act" }, "At A, <code>z</code> is ahead: 3 against 2."),
+            f([y, z], { "1,2": "is-done", "2,1": "is-done" }, "At B, <code>y</code> is ahead: 2 against 1."),
+            f([y, z], { ...row(1, "is-cmp"), ...row(2, "is-cmp") }, "Each is ahead somewhere, so neither has seen the other. They are <b>concurrent</b>: keep both."),
+            f([y, z, ["merge", 3, 2, 0]], { ...row(1, "is-cmp"), ...row(2, "is-cmp"), ...row(3, "is-act") }, "The application merges them, for a cart by union of the items. The clock takes the larger number at each position: <code>[3, 2, 0]</code>."),
+            f([y, z, ["merge", 4, 2, 0]], { ...row(3, "is-done"), "3,1": "is-act" }, "Then the writing replica adds one to its own position. If replica A writes the merge, the clock becomes <code>[4, 2, 0]</code>."),
+            f([["merge", 4, 2, 0]], row(1, "is-done"), "<b>Conclusion.</b> Discard a version only if another is at least as large everywhere. Otherwise it is a <b>conflict to merge</b>; a Lamport clock would hide it."),
+        ];
+    },
+};
+
+VIZ["q-42-trace-gap"] = {
+    title: "Reading the holes in a slow trace",
+    legend: [["lg-act", "looking here"], ["lg-done", "accounted for"], ["lg-out", "unmeasured gap"], ["lg-idle", "span"]],
+    build() {
+        const names = ["gateway", "orders", "pricing", "inventory", "shipping", "db query"];
+        const serial = [[0, 900], [20, 880], [40, 140], [145, 245], [250, 350], [750, 820]];
+        const at = (t) => 90 + t * 0.29;
+        const draw = (marks, extra, spans = serial, gap = "") => {
+            let s = capHTML(90, 16, "0 ms", "start") + capHTML(351, 16, "900 ms", "end");
+            spans.forEach(([a, b], i) => {
+                const y = 28 + i * 34;
+                s += capHTML(80, y + 14, names[i], "end");
+                s += boxHTML(at(a), y, at(b) - at(a), 22, "", marks[i] || "n-idle");
+            });
+            if (gap) s += boxHTML(at(355), 232, at(745) - at(355), 26, "400 ms", gap);
+            if (extra) s += capHTML(200, 282, extra);
+            return svgHTML(360, 294, s);
+        };
+        const f = (note, marks, extra, gap, spans) => ({ stage: draw(marks, extra, spans, gap), note });
+        const kids = { 2: "n-done", 3: "n-done", 4: "n-done" };
+        return [
+            f("A slow checkout trace of about <code>900 ms</code>. The claim is that the database query is slow.", {}, "six spans"),
+            f("Look at the accused span first. The query takes only about <code>70 ms</code>.", { 5: "n-act" }, "db query: about 70 ms"),
+            f("The <code>orders</code> span is long, so check what its children explain.", { 1: "n-act" }, "orders is running"),
+            f("Pricing, inventory and shipping account for the early part.", kids, "three short calls"),
+            f("Then comes <b>400 ms</b> with no child span at all. Time passes in something nobody measured.", { 1: "n-act", 5: "n-done" }, "a hole in the trace", "n-out"),
+            f("The most common suspect is waiting for a free database connection. Others: a lock, a GC pause, CPU limits or an uninstrumented library.", { 1: "n-act" }, "waiting for a connection?", "n-out"),
+            f("Add a span around <code>pool.acquire()</code> and watch the pool's waiting metric. A gap that appears only under load is a queue.", { 1: "n-act" }, "span: pool.acquire()", "n-act"),
+            f("Second finding: the three calls run one after another, although none needs another's result. This is a <b>staircase</b>.", { 2: "n-act", 3: "n-act", 4: "n-act" }, "stairs"),
+            f("Run them in parallel. Together they take as long as the slowest one, saving about <code>200 ms</code>.", kids, "about 200 ms saved", "", [[0, 700], [20, 680], [40, 140], [40, 140], [40, 140], [550, 620]]),
+            f("<b>Conclusion.</b> Do not blame the named span first. Read a trace for three shapes: <b>long bars, stairs and holes</b>.", { 1: "n-done", ...kids, 5: "n-done" }, "bars, stairs, holes", "n-out"),
+        ];
+    },
+};
+
+VIZ["q-43-lost-reply-test"] = {
+    title: "A test that drops the reply, not the request",
+    legend: [["lg-act", "current step"], ["lg-done", "pass"], ["lg-out", "lost or fail"], ["lg-idle", "unchanged"]],
+    build() {
+        const it = (text, cls) => ({ text, cls });
+        const f = (client, fault, charges, note) => ({
+            stage: panesHTML([
+                { title: "pay()", items: client },
+                { title: "fault layer", items: [fault] },
+                { title: "fake provider charges", items: charges, empty: "none" },
+            ]),
+            note,
+        });
+        const k = (t, cls) => it(t, cls || "is-act");
+        const c = (n, cls) => it("8210 (" + n + ")", cls);
+        const lost = it("reply lost", "is-out");
+        return [
+            f([it("amount 8210")], it("drop 2 replies"), [], "A fake provider honours idempotency keys. A fault layer lets each call through but loses the first <code>2</code> replies."),
+            f([k("try 1: K1")], lost, [c("K1", "is-act")], "Attempt 1 charges <code>8210</code>. The work is done, but the client gets a timeout."),
+            f([k("try 2: K1")], lost, [c("K1")], "Attempt 2 reuses key <code>K1</code>. The provider finds it and does not charge again."),
+            f([k("try 3: K1")], it("reply passes"), [c("K1")], "Attempt 3 uses <code>K1</code> again, and this time the reply arrives."),
+            f([it("same key", "is-done")], it("assert: 1", "is-done"), [c("K1", "is-done")], "The test checks the effect: exactly <code>1</code> charge. <b>PASS</b>."),
+            f([it("new key each try", "is-out")], it("drop 2 replies"), [], "Prove the test can fail. Run the buggy version, which makes a new key for every attempt."),
+            f([k("try 1: K1")], lost, [c("K1", "is-act")], "Attempt 1 charges with <code>K1</code> and its reply is lost."),
+            f([k("try 2: K2")], lost, [c("K1"), c("K2", "is-out")], "Key <code>K2</code> is unknown to the provider, so it charges a second time."),
+            f([k("try 3: K3")], it("reply passes"), [c("K1"), c("K2", "is-out"), c("K3", "is-out")], "<code>K3</code> charges a third time. The call returns a valid charge id, so the return value looks fine."),
+            f([it("new key each try", "is-out")], it("assert: 1", "is-out"), [it("3 charges", "is-out")], "The assertion counts <code>3</code> charges instead of 1: <b>FAIL</b>. The test catches the bug, with no network and in milliseconds."),
+            f([it("same key", "is-done")], it("drop replies", "is-done"), [it("1 charge", "is-done")], "<b>Conclusion.</b> Simulate the dangerous case, <b>work done but reply lost</b>, and assert on the effect: the number of charges."),
+        ];
+    },
+};
+
 });

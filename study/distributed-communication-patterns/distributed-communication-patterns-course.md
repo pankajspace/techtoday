@@ -230,7 +230,7 @@ console.log(await settle(fails, fails));                    // UNKNOWN
 
 On the screen, `UNKNOWN` becomes "We are confirming your payment", not an error with a "Pay again" button. One trap remains: `NOT_FOUND` right after a timeout may only mean that the first request is still on its way, so a repeat must carry the same payment id.
 
----
+> **Interactive animation:** `q-1-timeout-unknown`
 
 <a id="2-sync-vs-async"></a>
 
@@ -353,7 +353,7 @@ The API returned before anything the user can look at existed. The row for order
 
 The rule: everything the *next screen* reads must be committed before you answer. Everything else can go to the queue.
 
----
+> **Interactive animation:** `q-2-pending-order`
 
 <a id="3-rest-grpc-graphql"></a>
 
@@ -523,7 +523,7 @@ An API answers every request with `200 OK` and puts problems into the body: `{"s
 
 The repair is a status code plus a machine-readable body: `400` invalid input, `401`/`403` identity and permission, `404` missing, `409` conflict with the current state, `422` understood but not acceptable, `429` slow down, `503` temporary. Add an RFC 9457 body with a stable `type`. Existing clients still parse `success: false`, so ship the change in a new version ([topic 20](#20-api-versioning)), or keep the old field for a while.
 
----
+> **Interactive animation:** `q-3-hidden-errors`
 
 <a id="4-discovery-and-load-balancing"></a>
 
@@ -658,7 +658,7 @@ spec:
         periodSeconds: 5
 ```
 
----
+> **Interactive animation:** `q-4-graceful-stop`
 
 <a id="unit-2"></a>
 
@@ -809,7 +809,7 @@ console.log(chooseTimeout(samples, { budgetMs: 500, attempts: 2, pauseMs: 50 }))
 
 `fits: false` is a design message, not a tuning problem: use one attempt, make the dependency faster, or stop needing it on this page.
 
----
+> **Interactive animation:** `q-5-choose-timeout`
 
 <a id="6-retries-and-backoff"></a>
 
@@ -956,6 +956,8 @@ console.log(await withRetry(replies({ status: 503 }, { status: 429, retryAfter: 
 console.log(await withRetry(replies({ status: 400 }, { status: 200 }), fake));   // [ 400, 1 ]
 ```
 
+> **Interactive animation:** `q-6-retry-helper`
+
 2. Find the worst case of 4 attempts against a 3 s promise and fix it
 
 A helper makes up to 4 attempts, each with a 2 s timeout, and full jitter with `base = 0.2 s`. The page has promised an answer within 3 s. What is the worst case, and how do you fix the design?
@@ -976,8 +978,6 @@ The user gave up long ago, and three more attempts still hit the slow dependency
 2. **Shorten the single attempt.** If the dependency's p99.9 is 400 ms, a 500 ms timeout leaves room for two or three real attempts instead of one long wait.
 3. **Count the layers.** If a gateway above this helper also makes 3 attempts, the dependency sees up to 12 calls for one click. Retry in one layer only.
 4. **Prepare the fallback now.** After 2.8 s, show the cached value or leave the box out. A late answer has no value here.
-
----
 
 <a id="7-idempotency-keys"></a>
 
@@ -1098,7 +1098,7 @@ DELETE item 42                    gone            gone             yes: same fin
 
 Two more traps. `PUT` is safe against a *repeat*, but not against an *old* request that arrives late and overwrites a newer value; for that you need a version check (`If-Match`, [topic 21](#21-rest-grpc-graphql-internals)). And you can often change a relative call into an absolute one: `PATCH {"qty": 4}` needs no key, `{"add": 1}` does.
 
----
+> **Interactive animation:** `q-7-repeat-safe`
 
 <a id="8-circuit-breakers-and-bulkheads"></a>
 
@@ -1270,7 +1270,7 @@ With an even load balancer, each instance sees one fifth of the traffic, so the 
 
 Then decide what happens when Redis is down. **Fail open** (allow everything, but keep a generous local limit) suits a limit that exists for fairness. **Fail closed** suits a limit that protects something expensive or dangerous, such as login attempts. Write the decision down, because the default is whatever your exception handler happens to do.
 
----
+> **Interactive animation:** `q-8-rate-limit`
 
 <a id="unit-3"></a>
 
@@ -1390,7 +1390,7 @@ The queue hides a received message for 30 seconds. The worker is still busy at s
 3. **Keep the handler idempotent anyway**, for example by writing the result to a path derived from the job id and checking whether it exists. The delivery guarantee is still *at least once*.
 4. **Set a dead-letter queue with `maxReceiveCount`**, but notice the trap: with the wrong timeout, healthy long jobs land in the DLQ after a few "failures" that never happened.
 
----
+> **Interactive animation:** `q-9-visibility`
 
 <a id="10-delivery-and-ordering"></a>
 
@@ -1524,7 +1524,7 @@ for (const key of ["ord-42", "ord-43", "ord-44"]) {
 2. **Do it cleanly** — Create a *new* topic with 12 partitions. Stop or pause the producers, let the consumers finish the old topic, then switch both sides over.
 3. **Survive it** — Give each event a version per order and let the handler ignore or postpone events that arrive too early. This also protects you from redelivery, retry topics and the next person who changes the number.
 
----
+> **Interactive animation:** `q-10-repartition`
 
 <a id="11-dual-write-and-outbox"></a>
 
@@ -1659,6 +1659,8 @@ Why can't you wrap a Postgres `INSERT` and a Kafka `produce()` in a single `try/
 
 Because `try/except` only catches exceptions inside a live process; it cannot survive a SIGKILL, OOM, or network timeout after the first system commits. If Postgres commits and the pod dies before Kafka acks, the event is lost. If Kafka acks first and Postgres rolls back, downstream services act on phantom data. The **Transactional Outbox** collapses both writes into one local Postgres transaction.
 
+> **Interactive animation:** `q-11-dual-write`
+
 2. Does publishing to Kafka first solve the dual write?
 
 A colleague suggests: "Forget the outbox. We publish `OrderPlaced` to Kafka first, and our own service consumes that event and writes the order row." Does this solve the dual write? When would you accept it?
@@ -1674,8 +1676,6 @@ But look at what you pay:
 3. **The broker is now in the critical path.** If Kafka is down, you cannot take orders. With an outbox you can: events simply wait in the table.
 
 Accept it for facts that need no validation: page views, sensor readings, audit records. For orders and money, keep the outbox.
-
----
 
 <a id="12-sagas"></a>
 
@@ -1803,7 +1803,7 @@ A compensation is not allowed to give up, because then the customer has paid for
 
 Count sagas per state and alert on the age of the oldest `COMPENSATING` one. That single graph finds most saga bugs.
 
----
+> **Interactive animation:** `q-12-refund-retry`
 
 <a id="unit-4"></a>
 
@@ -1899,6 +1899,8 @@ A food-delivery app shows live order status ("preparing", "picked up", "2 minute
 
 Choose **SSE**. Traffic is strictly server → client, so WebSockets add unnecessary protocol complexity (custom heartbeats, acks, reconnect logic), while 5-second polling would create 400,000 req/s of mostly empty responses. Assign each order event a monotonic `id`, keep a short backlog for `Last-Event-ID` resume when phones enter tunnels, fan out across nodes via a pub/sub backplane, send `: keepalive` comments every 15 s, and jitter the `retry:` delay so deploys do not cause a thundering herd.
 
+> **Interactive animation:** `q-13-sse-order-status`
+
 2. Pick a channel for five live features and defend each choice
 
 Pick a channel for each feature and defend it in one sentence: (a) a shared text editor, (b) progress of a file import, (c) a stock ticker on a public page, (d) "new version available, please reload", (e) tokens from a language model.
@@ -1912,8 +1914,6 @@ Pick a channel for each feature and defend it in one sentence: (a) a shared text
 5. **(e) Model tokens → a streamed HTTP response**, usually in SSE format and read with `fetch()`. The answer belongs to one `POST` request, so there is nothing to subscribe to. `EventSource` cannot send a `POST`.
 
 The pattern behind the answers: who sends, how often, how late may it be, and does it have to survive a reconnect.
-
----
 
 <a id="14-webhooks-and-async-request-reply"></a>
 
@@ -2052,6 +2052,8 @@ Object.assign(jobs["req-9"], { status: "succeeded", file: "/files/stmt-1.pdf" })
 console.log(checkStatus(jobs["req-9"]));       // [ 303, { Location: '/files/stmt-1.pdf' } ]
 ```
 
+> **Interactive animation:** `q-14-statement-job`
+
 2. The 202 response is lost. How does the client find the job?
 
 The client sends `POST /statements` and the `202` response gets lost. Now a job is running and the client has no `Location`. How does it find the job?
@@ -2063,8 +2065,6 @@ It repeats the `POST` with the **same `Idempotency-Key`**. The server finds the 
 There is a second design that avoids the problem completely: let the **client choose the job id**. It creates a UUID and sends `PUT /jobs/6f1c...`. `PUT` is idempotent by definition, the client always knows the address of its job, and no extra header is needed.
 
 What does not work is a search such as "give me my latest job". Two tabs or two retries make "latest" ambiguous, and the user downloads the wrong statement.
-
----
 
 <a id="15-basic-recap"></a>
 
@@ -2231,6 +2231,8 @@ Service A publishes an event to Kafka and then blocks polling a Redis key until 
 
 Almost none. Spatial coupling is slightly looser, but temporal and failure coupling are still 100% present — if Service B is down or lagging, Service A still times out and fails. Worse, you added broker latency, Redis polling load, and harder tracing. If the caller genuinely cannot proceed without the answer, a direct synchronous RPC with a strict deadline is simpler and faster.
 
+> **Interactive animation:** `q-16-kafka-redis-wait`
+
 2. Three services must be released together. Untangle them
 
 Three "independent" services must always be released together on Friday evening, in a fixed order. Which couplings cause this, and how do you remove them one at a time?
@@ -2245,8 +2247,6 @@ This is a **distributed monolith**: the cost of a network without the benefit of
 4. **Meaning** — B relies on "status 3 comes only after the invoice exists". No schema check sees this. Fix: write such rules down as contract tests ([topic 43](#43-testing-contracts-chaos)).
 
 Start with number 1, because it is cheap and removes most of the Friday problem within a sprint. Merging services back together is a valid result, not a defeat.
-
----
 
 <a id="17-transports-deep-dive"></a>
 
@@ -2404,7 +2404,7 @@ server.headersTimeout = 66_000;      // and a little longer than keepAliveTimeou
 
 The same rule applies to every pair in the chain: CDN → load balancer → proxy → application. The symptom "a few 502s, no logs, worse at *low* traffic" is typical, because connections are idle more often when there is little traffic.
 
----
+> **Interactive animation:** `q-17-idle-timeout-502`
 
 <a id="18-serialization-formats"></a>
 
@@ -2539,7 +2539,7 @@ console.log(JSON.parse('{"order_id": "9007199254740993"}').order_id);   // 90071
 2. **Better: treat ids as opaque strings everywhere.** Nobody adds two order ids. Then you can later move to UUIDs without breaking clients.
 3. **Amounts have the same risk** when they are computed as floats. Use integer minor units, and check that the largest possible value stays below `2^53`.
 
----
+> **Interactive animation:** `q-18-int64-rounding`
 
 <a id="19-schema-evolution"></a>
 
@@ -2622,6 +2622,8 @@ You need to rename `user_name` (string) to `full_name` (string) on a high-traffi
 
 Run an **Expand-and-Contract** migration across three deploys: (1) Expand the schema by adding optional `full_name` and update producers to dual-write both `user_name` and `full_name`; (2) Migrate all 14 consumer teams to read `full_name` (falling back to `user_name` during replay); (3) Once metrics confirm zero readers depend on `user_name` and retention has aged out old records, stop writing `user_name` and reserve its tag. With Protobuf there is a shortcut worth naming: the binary format carries only the tag number, so renaming the field *in the .proto file* and keeping its tag changes nothing on the wire. It breaks generated code at compile time and every consumer that reads the JSON form, so the shortcut is safe only when all 14 teams read binary messages. In Avro, the reader schema can declare the old name as an `alias`.
 
+> **Interactive animation:** `q-19-rename-field`
+
 2. Why does a new enum value make an old consumer ship refunded orders?
 
 You add a new value `REFUNDED` to the `OrderStatus` enum. The schema check is green. After the release, an old consumer starts shipping refunded orders. How is that possible?
@@ -2639,8 +2641,6 @@ How to prevent it:
 1. **Reserve `0` for `STATUS_UNSPECIFIED`** and treat it, and every unknown value, as "do nothing and report", never as a normal case.
 2. **Teach consumers first, produce later.** Release the readers with the new value, wait, then let the producer send it.
 3. **Test it.** One contract test per consumer that sends an unknown status and expects "no side effect" finds this bug in seconds ([topic 43](#43-testing-contracts-chaos)).
-
----
 
 <a id="20-api-versioning"></a>
 
@@ -2733,6 +2733,8 @@ How do you sunset `/v1/orders` when 3% of traffic still calls it and you don't k
 
 First, attribute every `v1` request to an API key / client ID in metrics and logs. Second, attach `Deprecation`, `Sunset`, and `Link` headers to every `v1` response and email the mapped account owners 90/60/30 days out. Third, run announced 15-minute **scream tests** (returning `410 Gone` during business hours with a migration link) so unmonitored scripts surface while engineers are awake, before permanently disabling `v1`.
 
+> **Interactive animation:** `q-20-sunset-v1`
+
 2. Which API changes need a new version?
 
 Which of these changes need a new API version, and which can go into the current one: add an optional response field, add an optional request parameter, rename a field, make a field `null` that was never `null`, reject names longer than 50 characters that were accepted before, change the default page size from 100 to 20, return errors as RFC 9457 instead of a private format?
@@ -2753,8 +2755,6 @@ new error format                         YES         error handling is part of t
 The star matters: "additive changes are safe" is true only if clients ignore what they do not know. Say so in the documentation from day one, because strict parsers and generated clients with "fail on unknown field" exist.
 
 The lines people miss are the last three. The *shape* did not change, only the behaviour did, and no schema diff will warn you. A good habit is to replay a day of recorded production requests against the new build and compare the status codes and page sizes.
-
----
 
 <a id="unit-6"></a>
 
@@ -2912,7 +2912,7 @@ Order 8 is shown twice, because the new row pushed it down. When a row is *delet
 3. **It is faster too.** `OFFSET 100000` reads and throws away 100,000 rows; the cursor jumps into the index.
 4. **What you give up**: "go to page 37" and an exact page count. Most lists do not need them.
 
----
+> **Interactive animation:** `q-21-offset-vs-cursor`
 
 <a id="22-discovery-and-lb-internals"></a>
 
@@ -3032,7 +3032,7 @@ console.log("consistent hash:", moved(ringLookup(four), ringLookup(five)));     
 
 With `hash % N`, 80% of the keys point to a node that has never seen them. With a ring, only the keys that now belong to the new node move, about `1/5`. That still means 20% more misses than usual, so add nodes at a quiet time, one by one, and protect the database with request coalescing ([topic 35](#35-composition-and-caching)).
 
----
+> **Interactive animation:** `q-22-modulo-remap`
 
 <a id="23-gateways-bff-mesh"></a>
 
@@ -3135,7 +3135,7 @@ Put each rule into the gateway, the BFF, the mesh or the service itself: (a) rej
 
 A test for hard cases: *who has to change it, and what do they need to know?* If the rule needs business data, it belongs in the service.
 
----
+> **Interactive animation:** `q-23-place-rules`
 
 <a id="24-service-security-zero-trust"></a>
 
@@ -3260,6 +3260,8 @@ Your webhook delivery service checks that the user-supplied URL starts with `htt
 
 String-matching URLs is trivially bypassed via HTTP `302` redirects to `http://169.254.169.254`, IPv6/decimal IP encodings (`http://2852039166/`), or a custom domain (`evil.example`) whose DNS A-record points to `169.254.169.254`. Fix it at the network layer: run webhook workers in an isolated egress subnet/proxy with zero route to VPC/metadata IPs, disable automatic redirects (or re-validate every hop), enforce IMDSv2 on cloud instances, and validate the *resolved* IP right before opening the socket.
 
+> **Interactive animation:** `q-24-ssrf-redirect`
+
 2. Why are some valid webhooks rejected as "bad signature"?
 
 Your receiver verifies webhook signatures. It works for most events, but events with an accented name or with an amount such as `10.0` are rejected as "bad signature". The secret is correct. What is wrong?
@@ -3284,8 +3286,6 @@ Spaces, `\u00eb` against `ë`, `10.0` against `10` and the order of keys all cha
 1. **Keep the raw body** and verify it *before* parsing. In Express, use `express.raw({ type: "application/json" })` for this route, or save the buffer in the `verify` option of `express.json()`.
 2. **Verify first, parse second** also protects you: a parser never sees unauthenticated input.
 3. **If you are the sender**, follow an existing scheme, for example *Standard Webhooks* (headers `webhook-id`, `webhook-timestamp`, `webhook-signature`), so that receivers can use a ready library.
-
----
 
 <a id="unit-7"></a>
 
@@ -3403,7 +3403,7 @@ Incident       p50 = 300 ms    100% hedged    load x 2.00
 2. **A moving threshold.** Recompute p95 from the last minute instead of using a constant from a dashboard.
 3. **Switch off under load.** If the server returns "overloaded" (`503`, `RESOURCE_EXHAUSTED`), a hedge is the wrong answer. Hedging helps against *one* slow replica, never against a fleet that is slow as a whole.
 
----
+> **Interactive animation:** `q-25-hedge-budget`
 
 <a id="26-retry-budgets-and-shedding"></a>
 
@@ -3543,7 +3543,7 @@ A pool of 400 would only move the queue into the database. It was slow with 100 
 3. **Limit the pool wait** (for example 200 ms) separately from the query timeout. It is the first number that shows the problem.
 4. **Then find out why** the query takes 500 ms.
 
----
+> **Interactive animation:** `q-26-pool-queue`
 
 <a id="27-idempotency-internals"></a>
 
@@ -3664,6 +3664,8 @@ Your payment handler crashes right after Stripe charges the card, before saving 
 
 With a 30-second lease, the retry at 5 seconds finds `IN_PROGRESS` and a lease that is still valid, so it gets `409` with `Retry-After`. The first retry *after* the lease ends takes the row over and calls Stripe again with the **exact same `Idempotency-Key`**. Stripe recognizes the key, returns the original `ch_...` charge object without charging a second time, and your handler saves `COMPLETED` and returns `200 OK` to the client.
 
+> **Interactive animation:** `q-27-crash-retry`
+
 2. How long must you keep dedup keys, and how do you delete them?
 
 Your deduplication table gets 50 million keys per day and is now the biggest table in the database. How long must you keep the keys, and how do you delete them without hurting production?
@@ -3687,8 +3689,6 @@ Take the longest one that applies to this handler. If it is 7 days, with about 1
 2. **Partition the table by day** and drop the oldest partition. That is a change of metadata and takes milliseconds. The unique constraint must then include the day, so look up a key in today's *and* the previous partitions, or put the creation day into the key itself.
 3. **Or use a store with built-in expiry** (DynamoDB TTL, Redis with persistence). But then the key and the business change are no longer in one transaction. This is acceptable for the three-phase flow with an external provider, not for a balance update.
 4. **Ask whether you need the table at all.** If the effect itself has a unique key, for example `UNIQUE (order_id, 'capture')` on the payments table, the business table is the deduplication table, and it never expires.
-
----
 
 <a id="28-breakers-and-health-checks"></a>
 
@@ -3784,6 +3784,8 @@ During a 10-second Redis failover, all 40 pods of your stateless API entered `Cr
 
 The API's `livenessProbe` pinged Redis. When Redis failed over, all 40 pods failed liveness and Kubernetes killed them simultaneously. When they restarted, 40 cold JVM/Python processes hit the database and Redis at once, exhausting CPU and failing startup probes repeatedly. Remove Redis from `livenessProbe` (keep liveness strictly local to the process event loop) and handle Redis unavailability via circuit breakers and fallbacks.
 
+> **Interactive animation:** `q-28-liveness-redis`
+
 2. Stop a circuit breaker from flapping after a dependency recovers
 
 A dependency recovered, but your circuit breaker now flips between OPEN and CLOSED every 30 seconds, and each time it closes the dependency falls over again. What is happening, and how do you stop the flapping?
@@ -3797,8 +3799,6 @@ The half-open test is too weak and the closing is too sudden. After the cool-dow
 3. **Grow the cool-down** after each failed attempt (30 s, 60 s, 120 s) and **add jitter**. Your 40 instances otherwise all test at the same second.
 4. **Count slow calls as failures.** A dependency that answers `200` after 8 seconds has not recovered.
 5. **Check who retries.** If the callers of your service retry each rejected call, the wave after closing is several times the normal load. A retry budget ([topic 26](#26-retry-budgets-and-shedding)) removes it.
-
----
 
 <a id="unit-8"></a>
 
@@ -3917,6 +3917,8 @@ Your Kafka topic has 12 partitions, 12 consumers, and consumer lag is growing st
 
 Each partition can only be owned by one consumer in a consumer group, so pods 13–24 are idle. Your options: (1) Increase partition count (note: changing partition count breaks key-to-partition hashing for in-flight ordering, so do it carefully); (2) Parallelize *within* a consumer by partitioning work in-memory by key across worker goroutines/threads while committing offsets only after contiguous sequences finish (the Confluent Parallel Consumer pattern); (3) Optimize batching/I/O per record.
 
+> **Interactive animation:** `q-29-idle-consumers`
+
 2. One tenant makes 40% of events and its partition lags. What can you do?
 
 Orders are keyed by `tenant_id`, so that each customer's events stay in order. One tenant produces 40% of all events. Its partition has a lag of two hours, the other 31 partitions are empty. What are your options?
@@ -3943,8 +3945,6 @@ console.log(keyFor("small-shop", "ord-7"));                               // sma
 2. **Work in parallel inside the consumer**, per `order_id`, and commit only up to the oldest unfinished record ([topic 30](#30-delivery-ordering-replay)).
 
 For the lag that exists now: the old records keep their old key, so let a temporary consumer read them with parallel workers while new events already use the new key.
-
----
 
 <a id="30-delivery-ordering-replay"></a>
 
@@ -4062,7 +4062,7 @@ console.log(tracker.done(101));                      // 105
 2. **One stuck record blocks the commit** while the distance grows. Limit the distance, and send a record to a retry topic after a few attempts.
 3. **Order per key is your job now.** Route records with the same key to the same worker, or two events of one order overtake each other inside your own process.
 
----
+> **Interactive animation:** `q-30-commit-offset`
 
 <a id="31-backpressure-flow-control"></a>
 
@@ -4183,7 +4183,7 @@ The fix is `await pipeline(source, client)`. It stops reading while the client i
 
 The same signal exists in other places: `ws.bufferedAmount` for WebSockets ([topic 38](#38-websockets-at-scale)), the return value of a gRPC stream's `write()`, and `consumer.pause()` for Kafka.
 
----
+> **Interactive animation:** `q-31-write-backpressure`
 
 <a id="32-outbox-and-cdc-internals"></a>
 
@@ -4291,6 +4291,8 @@ You adopted Debezium on Postgres for your outbox table. Over the weekend, Kafka 
 #### 1. Cap the Replication Slot **WAL kept for 6 hours**
 
 Because Kafka was unreachable, Debezium stopped advancing its Postgres logical replication slot LSN. Postgres retained every WAL segment generated during those 6 hours so Debezium wouldn't miss data — filling the disk. Prevent this by setting `max_slot_wal_keep_size` in Postgres (above that size the slot is invalidated and the database survives), alerting on replication slot lag (bytes retained), and keeping a runbook to drop and re-snapshot a lost slot. PostgreSQL 18 adds a time limit too, `idle_replication_slot_timeout`, for slots nobody reads any more. Both settings trade a dead connector for a living database, so the alert must fire well before the limit.
+
+> **Interactive animation:** `q-32-slot-wal`
 
 2. Explain out-of-order parcel mails after scaling the outbox relay
 
@@ -4462,7 +4464,7 @@ Do not repair rows one by one. A read model can be thrown away, so build a **sec
 
 Two things to check before you start. Is the whole history really in the log? With 7 days of retention you must first load a snapshot from the write database and then follow the events from that point. And does the projection cause side effects? A replay that sends three weeks of mails again is worse than the bug ([topic 30](#30-delivery-ordering-replay)).
 
----
+> **Interactive animation:** `q-33-rebuild-read-model`
 
 <a id="34-sagas-2pc-durable-execution"></a>
 
@@ -4602,7 +4604,7 @@ console.log(replay(["reserve", "fraudCheck", "charge", "ship"]));
 3. **Free changes** — Everything *inside* an activity may change at any time, because activities are not replayed. So keep workflow code small and boring.
 4. **Test it** — Save the histories of some real workflows and replay them against the new code in CI. That finds the error before the deploy.
 
----
+> **Interactive animation:** `q-34-patch-marker`
 
 <a id="35-composition-and-caching"></a>
 
@@ -4751,7 +4753,7 @@ How to prove it: log the row version on every cache write. You will find a write
 2. **Properly**: write to the cache only if the version is newer than the cached one, and keep a small "deleted at version 18" marker for some seconds instead of deleting the key.
 3. **Where it matters most**: do not trust the cache at checkout. Read the price from the database in the transaction that creates the order, and show the customer if it has changed.
 
----
+> **Interactive animation:** `q-35-stale-price`
 
 <a id="unit-9"></a>
 
@@ -4872,7 +4874,7 @@ Proof: compare `created_at` of the missing order with the partner's polling log.
 2. **Find the slow transaction.** Often it calls another service while the transaction is open, which is a problem of its own.
 3. **Repair the past**: offer `GET /orders?updated_since=...` for a daily comparison. Every sync that matters needs a second, slower path that finds what the fast path missed.
 
----
+> **Interactive animation:** `q-36-late-commit`
 
 <a id="37-sse-internals"></a>
 
@@ -4994,6 +4996,8 @@ Users complain that opening 7 tabs of your live dashboard freezes the entire web
 
 Your site is serving SSE over HTTP/1.1. Browsers enforce a hard cap of 6 concurrent HTTP/1.1 connections per origin; 6 open SSE tabs consume all 6 slots, starving every subsequent `fetch()` call. Fix it by enabling **HTTP/2** (multiplexing streams on one connection) and/or sharing a single SSE stream across tabs using a browser `BroadcastChannel` or `SharedWorker`.
 
+> **Interactive animation:** `q-37-six-connections`
+
 2. Why do some dashboards never reconnect after a deploy?
 
 After every deploy, about 3% of the open dashboards stop updating until the user reloads the page. The server logs show no errors, and the other 97% reconnect as expected. What is different for the 3%?
@@ -5005,8 +5009,6 @@ They reconnected in the short moment when the load balancer had no healthy serve
 1. **In the client**: on `error`, check `readyState`. If it is `CLOSED`, create a new `EventSource` after a random wait (the code above).
 2. **In the deploy**: start new servers before the old ones stop, so that the balancer always has a healthy target ([topic 4](#4-discovery-and-load-balancing)).
 3. **As a safety net**: the server sends a heartbeat *event* every 15–30 seconds, not only a comment, because comments are invisible to JavaScript. If the page has seen nothing for 60 seconds, it closes the stream and opens a new one. That also finds connections that died silently.
-
----
 
 <a id="38-websockets-at-scale"></a>
 
@@ -5137,7 +5139,7 @@ console.log([1, 2, 3].map((seq) => slow.send({ type: "chat", seq })).join(" | ")
 2. **Events** (chat, orders): never drop in silence. Close the socket; the client reconnects and loads what it missed from the database by sequence number.
 3. **Measure** the number of closed slow sockets and the largest buffer per pod. A rising number means that messages are too large or too frequent for phones.
 
----
+> **Interactive animation:** `q-38-slow-consumer`
 
 <a id="39-webhooks-and-async-reply-prod"></a>
 
@@ -5244,7 +5246,7 @@ Five seconds after one customer has a problem, all customers have it. Retries ma
 3. **Pause an endpoint that keeps failing** (circuit breaker) and move its events to a delayed queue. Test it with one event per minute.
 4. **Show the customer** a delivery log with the reason and a "send again" button. Most of these incidents are solved on the other side, and people solve them faster when they can see them.
 
----
+> **Interactive animation:** `q-39-pool-stall`
 
 <a id="unit-10"></a>
 
@@ -5395,7 +5397,7 @@ A without power  B has 2 of 5               still a minority: the cluster is dow
 3. **Two datacenters can never survive the loss of either one** with majority voting, because one of them always holds the majority. Two nodes more in B would only turn the problem around.
 4. **Use three places**: 2 + 2 + 1. The third place can be small, because it only has to vote and store the log. Now any one location can fail and 3 or more nodes remain.
 
----
+> **Interactive animation:** `q-40-split-datacenters`
 
 <a id="41-time-clocks-causality"></a>
 
@@ -5536,7 +5538,7 @@ console.log("y vs z:", compare(y, z));   // y vs z: concurrent
 
 A Lamport clock could not answer this question. It would put `y` and `z` into *some* order, and one change would silently disappear.
 
----
+> **Interactive animation:** `q-41-vector-clocks`
 
 <a id="42-observability-tracing"></a>
 
@@ -5658,7 +5660,7 @@ No. The query takes about 70 ms. The interesting part is the **empty space**: fo
 
 Reading a trace is looking for three shapes: long bars, stairs that could be parallel, and holes.
 
----
+> **Interactive animation:** `q-42-trace-gap`
 
 <a id="43-testing-contracts-chaos"></a>
 
@@ -5791,7 +5793,7 @@ for (const keyPerAttempt of [false, true]) {
 3. **Prove that the test can fail.** Running the buggy variant once shows that it really catches the bug.
 4. The same fault layer can duplicate messages, change their order or delay them. With a random choice and a stored seed, it becomes a small version of deterministic simulation testing.
 
----
+> **Interactive animation:** `q-43-lost-reply-test`
 
 <a id="44-case-study"></a>
 
