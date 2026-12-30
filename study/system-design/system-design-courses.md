@@ -1,7 +1,7 @@
 <!--
 Source: system-design-courses.html
 Title: TechToday - System Design Courses
-Description: System design courses: Software Architecture, High Level Design, Distributed Communication Patterns, Low Level Design and Design Patterns.
+Description: System design courses: Design Patterns, Low Level Design, High Level Design, Distributed Communication Patterns and Software Architecture.
 Stylesheets: ../../style.css
 -->
 
@@ -9,13 +9,19 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 # System Design
 
-From the big picture down to code: architecture, high level design, service communication, low level design and design patterns
+From code up to whole systems: design patterns, low level design, high level design, service communication and architecture
 
-### Software Architecture Course
+### Design Patterns My Course
 
-60 topics (16 Basic, 44 Advanced) with 165 worked questions, 147 animations, 24 architecture diagrams and runnable Python & JavaScript code — covering quality scenarios, bounded contexts, layered to microservices and event-driven styles, C4 diagrams, ADRs, data ownership, sagas, fitness functions, legacy modernisation, team topologies, 8 case studies, playbooks, 40 practice tasks, and a cheat sheet.
+42 topics (15 Basic, 27 Advanced) and 119 worked questions, with class diagrams, animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability.
 
-[Start learning →](../software-architecture/software-architecture-course.html)
+[Start learning →](../design-patterns/design-patterns-course.html)
+
+### Low Level Design Course
+
+42 topics (15 Basic, 27 Advanced) with 111 worked questions, 84 animations, class diagrams and runnable Python & JavaScript code — covering modularity, SOLID, DDD, concurrency, real-world LLD case studies, playbooks, and a cheat sheet.
+
+[Start learning →](../lld/lld-course.html)
 
 ### High Level Design Course
 
@@ -29,17 +35,11 @@ From the big picture down to code: architecture, high level design, service comm
 
 [Start learning →](../distributed-communication-patterns/distributed-communication-patterns-course.html)
 
-### Low Level Design Course
+### Software Architecture Course
 
-42 topics (15 Basic, 27 Advanced) with 111 worked questions, 84 animations, class diagrams and runnable Python & JavaScript code — covering modularity, SOLID, DDD, concurrency, real-world LLD case studies, playbooks, and a cheat sheet.
+60 topics (16 Basic, 44 Advanced) with 165 worked questions, 147 animations, 24 architecture diagrams and runnable Python & JavaScript code — covering quality scenarios, bounded contexts, layered to microservices and event-driven styles, C4 diagrams, ADRs, data ownership, sagas, fitness functions, legacy modernisation, team topologies, 8 case studies, playbooks, 40 practice tasks, and a cheat sheet.
 
-[Start learning →](../lld/lld-course.html)
-
-### Design Patterns My Course
-
-42 topics (15 Basic, 27 Advanced) and 119 worked questions, with class diagrams, animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability.
-
-[Start learning →](../design-patterns/design-patterns-course.html)
+[Start learning →](../software-architecture/software-architecture-course.html)
 
 ---
 
