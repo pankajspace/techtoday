@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Database Systems Courses](data
 
 # Database Systems
 
+Updated on 29 Dec 2026
+
 Application code comes and goes every deploy; the database holds everything your business cannot afford to lose, corrupt, or stall. Start with **Basic** (16 topics) for the everyday relational mental models, SQL query mechanics, indexing rules, `EXPLAIN` plans, ACID transactions, connection pooling, and workload choices you use every week, then continue to **Advanced** (34 topics) for slotted-page storage, buffer pools, B+Tree and LSM-Tree internals, columnar and vector indexes, cost-based optimizers, WAL and ARIES crash recovery, MVCC and serializable isolation, distributed replication, sharding, Raft consensus, and production debugging. Expand any topic, solution approach, or animation to step through how the engine moves bytes and locks rows.
 
 > **Key idea**

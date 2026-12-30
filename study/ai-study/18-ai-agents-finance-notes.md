@@ -6,6 +6,8 @@ Description: Deterministic financial tools, analyst workflows, compliance guardr
 
 # 18. AI Agents in Finance & NPS Analyst in a Box
 
+Updated on 28 Dec 2026
+
 A fast, conceptual revision guide for `02-ai-agents-finance-notes`. Focused on building trustworthy, auditable AI agents in financial services — covering model selection, financial ratio literacy, working and episodic memory, reasoning and verification loops, sequential JSON pipelines, and a multi-agent NPS analytics capstone with deterministic fact-checking.
 
 ## Table of Contents

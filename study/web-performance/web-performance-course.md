@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Web Performance Courses](web-p
 
 # Web Performance
 
+Updated on 29 Dec 2026
+
 A fast page shows what people came for quickly, answers when they tap, and holds still while they read. This course teaches you to find out *why* a page is slow and to fix the cause, not to work through a list of tricks. Start with **Basic** (16 topics) to read a waterfall, understand the Core Web Vitals and fix the most common problems, then continue to **Advanced** (36 topics) for the network, the inside of the browser, real user data, application architecture, keeping a site fast, a full case study and a problem-solving toolkit. All code is JavaScript. The outputs next to the code come from real runs (browser examples: Chrome 159), and the times in the examples are models that make the arithmetic easy to follow. Browser support is as of December 2026. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>

@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # DSA A2Z
 
+Updated on 26 Dec 2026
+
 Follow Striver’s A2Z DSA Sheet from the first loop to graphs, dynamic programming and number theory, in the same order and with the same units. Open any topic, solution or animation: every solution is written in JavaScript and Python, and every animation replays a real run of that code line by line.
 
 <a id="table-of-contents"></a>

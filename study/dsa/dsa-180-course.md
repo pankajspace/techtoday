@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # DSA 180
 
+Updated on 26 Dec 2026
+
 Follow Striver’s 180 in the same order and with the same sections: the interview problems that go one step deeper, grouped by pattern. Open any topic, solution or animation: every solution is written in JavaScript and Python, and every animation replays a real run of that code line by line.
 
 <a id="table-of-contents"></a>

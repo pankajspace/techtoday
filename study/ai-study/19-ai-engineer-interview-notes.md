@@ -6,6 +6,8 @@ Description: System design cases, RAG and agent failure modes, evals, security, 
 
 # 19. AI Engineering — Interview Workshop
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `03-ai-engineer-interview-notes`. Synthesizes all four end-to-end interview project walkthroughs (24 follow-ups) and 50 practice Q&As — covering foundations, RAG, memory and checkpoints, multi-agent coordination, MCP/A2A protocols, AWS deployment trade-offs, and governance/observability — without code bloat.
 
 ## Table of Contents

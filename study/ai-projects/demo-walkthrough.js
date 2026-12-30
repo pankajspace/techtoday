@@ -202,6 +202,13 @@
             ? `<a class="dw-link dw-side-link" href="${esc(cfg.docLink.href)}">${esc(cfg.docLink.label)} <span aria-hidden="true">&rarr;</span></a>`
             : "";
 
+        // "Updated on" date: .github/scripts/stamp-course-dates.js writes it on the app element.
+        const updated = /^(\d{4})-(\d{2})-(\d{2})$/.exec(root.dataset.updated || "");
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const updatedHTML = updated
+            ? `<p class="dw-project-updated">Updated on <time datetime="${updated[0]}">${Number(updated[3])} ${months[updated[2] - 1]} ${updated[1]}</time></p>`
+            : "";
+
         root.innerHTML = `
             <header class="dw-site-header">
                 <div class="dw-container dw-site-nav">
@@ -220,6 +227,7 @@
                         <h1 class="dw-project-title">${esc(cfg.title)}</h1>
                     </div>
                     <p class="dw-project-tagline">${esc(cfg.tagline)}</p>
+                    ${updatedHTML}
                     ${pickerHTML}
                     ${docLinkHTML}
                 </aside>

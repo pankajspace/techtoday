@@ -6,6 +6,8 @@ Description: Multi-tool travel assistant combining structured planning, memory p
 
 # 16. Trip Buddy (End-to-End AI Agent Capstone)
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `16-trip-buddy`. Traces the complete progression of a travel-planning AI system across 15 incremental lessons — from SQLite and embeddings to RAG, tool calling, ReAct agents, MCP, persistent multi-type memory, and Agent-to-Agent (A2A) collaboration — without boilerplate code clutter.
 
 ## Table of Contents

@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Blind 75
 
+Updated on 28 Dec 2026
+
 All questions of the original [Blind 75 list](https://www.teamblind.com/post/new-year-gift-curated-list-of-top-75-leetcode-questions-to-save-your-time-oam1oreu), in the same order and with the same sections. Each question shows its LeetCode samples and constraints, explains how to find the idea, and has tested solutions in JavaScript and Python. Every animation replays a real run of the code line by line.
 
 <a id="table-of-contents"></a>

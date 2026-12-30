@@ -6,6 +6,8 @@ Description: Financial reasoning agents, deterministic calculators, SEC/filing r
 
 # 10. AI Agents in Finance
 
+Updated on 28 Dec 2026
+
 A fast, conceptual revision guide for `10-ai-agents-in-finance`. Covers the full arc of building regulator-ready financial AI agents — from LLM selection, financial ratios, and memory, through frameworks, fundamental analysis, deep search, reasoning paradigms, multi-agent committees, and agentic RAG, to model-risk evaluation and production hardening.
 
 ## Table of Contents

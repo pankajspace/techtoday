@@ -6,6 +6,8 @@ Description: Async ingestion, OCR, chunking, hybrid BM25+vector RRF search, rera
 
 # 21. Production RAG from Scratch — Revision Guide
 
+Updated on 15 Dec 2026
+
 *Course by Shivank Agrawal (Future with Shivank). Concept-first revision notes for fast review.* **Overview:** This guide distills how to evolve a 60-line "chat with your PDF" demo into a trustworthy **production RAG system** — illustrated through a Q&A assistant for **Nimbu Mart** (a fictional Indian online store). It covers messy documents (scanned PDFs, tables, Indic scripts), asynchronous ingestion, chunking, embeddings, hybrid search with reranking, grounded generation, citations, permissions, PII redaction, prompt-injection defence, evaluation, observability, cost control, and zero-downtime model upgrades.
 
 ## Table of Contents

@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Advanced Data Structures & Algorithms
 
+Updated on 28 Dec 2026
+
 The complete Scaler DSA curriculum from first principles: comprehensive theory, worked questions, assignments, and problem sets with Python and JavaScript solutions, test cases, and time and space complexity analysis.
 
 <a id="table-of-contents"></a>

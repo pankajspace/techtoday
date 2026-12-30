@@ -6,6 +6,8 @@ Description: End-to-end serverless AI code generator using API Gateway HTTP API,
 
 # 25.1 Serverless AI Code Generator on Bedrock — Conceptual Revision Guide
 
+Updated on 15 Dec 2026
+
 A concept-first revision guide for **Section 4** of `09-bedrock-agents` (`section4_code_generation_guide.html`, `s04_code_generation/`). Builds a zero-idle-cost serverless backend that accepts a JSON coding prompt over HTTPS (`POST /code-generation`), invokes **Claude Haiku 4.5** via Amazon Bedrock's unified **`Converse` API**, strips reasoning blocks and markdown fences defensively, and stores runnable `.py` artifacts in **Amazon S3**.
 
 ## Table of Contents

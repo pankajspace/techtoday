@@ -160,14 +160,15 @@ projects/techtoday/
 
 ## "Updated on" Dates on Catalogue Tiles
 
-Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with one line: "Updated on 29 Dec 2026". It shows the date only, with no description of the change. Do not type it by hand:
+Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with one line: "Updated on 29 Dec 2026". It shows the date only, with no description of the change. The page a tile opens shows the same date in small print under its title. Do not type either by hand:
 
-1. The dates are written by `.github/scripts/stamp-course-dates.js`. A new tile needs no date line; the script adds it.
+1. The dates are written by `.github/scripts/stamp-course-dates.js`. A new tile or page needs no date line; the script adds it.
 2. **Which date is shown.** The day of the last update that changed what the course teaches. Updates that only fixed layout, styles or page scripts are skipped: the script goes back one day of changes at a time until it finds one that changed the content. A course that has not changed since it was added shows the day it was added.
 3. **What counts as content.** The visible text of the page from the first topic heading on, the animations, diagrams, questions and code examples placed in it, and the animations and diagrams in the page's own scripts. The script compares the files as they were before a day with what they were at the end of it; commit messages play no part.
 4. **Which files count.** For a tile that opens a page: the page and the scripts and stylesheets that only that page loads. Files shared by several pages do not count. For a tile that opens a project folder (`index.html`): the pages and the walkthrough data in that folder. A tile that opens another catalogue page shows the newest date among that page's tiles.
-5. The deploy workflow runs the script on every deploy, so the live site is always up to date even when the committed pages lag behind.
-6. To refresh the committed pages and their Markdown twins, run this from the repository:
+5. **On the page itself.** The script adds `<p class="page-updated">Updated on …</p>` right after the page's first `<h1>`, and an `Updated on …` line under the first heading of its Markdown twin. Its small, dimmed look comes from `site-header.css`. A demo walkthrough has no title in its markup, so there the script writes `data-updated` on `<div id="dw-app">` and `demo-walkthrough.js` shows it under the tagline. A page that redraws its own title in script carries `data-updated-stamp="off"` on its `<body>` and gets no line (today only the AI Bootcamp interview workshop).
+6. The deploy workflow runs the script on every deploy, so the live site is always up to date even when the committed pages lag behind.
+7. To refresh the committed pages and their Markdown twins, run this from the repository:
 
 ```bash
 node .github/scripts/stamp-course-dates.js          # write the dates

@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← MERN Stack Courses](mern-stack
 
 # MERN Stack
 
+Updated on 29 Dec 2026
+
 MERN is four tools that together make a complete web app: MongoDB stores the data, Express and Node.js answer requests, and React draws the page. The whole course builds one app, an online bookshop. Start with **Basic** (18 topics) to build and deploy a full app with login, then continue to **Advanced** (38 topics) for how Node and MongoDB work inside, production-ready APIs, security, real time, caching, queues, testing and operations, a checkout case study and a problem-solving toolkit. The examples use Node.js 26, Express 5, MongoDB 9, Mongoose 9 and React 19, and their output comes from real runs. The database examples were run on MongoDB 8.0 as well. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>

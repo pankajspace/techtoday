@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← High Level Design Courses](hld
 
 # High Level Design
 
+Updated on 29 Dec 2026
+
 High Level Design (HLD) decides which services, datastores, caches and queues a system needs, how data moves between them, and what happens when one of them is slow or dead. Start with **Basic** (16 topics) to learn requirements, estimation, the core building blocks and one full design end to end, then continue to **Advanced** (42 topics) for distributed-data trade-offs, reliability at scale, 21 worked case studies and a problem-solving toolkit with 40 practice prompts. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>

@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← HTML & CSS Courses](html-css-c
 
 # HTML & CSS
 
+Updated on 29 Dec 2026
+
 HTML gives a document meaning and structure; CSS turns that tree of meaning into responsive geometry, color, typography, and motion. Start with **Basic** (16 topics) for the everyday mental models, layout engines, and responsive workflows you touch every week, then continue to **Advanced** (32 topics) for HTML5 parser internals, WCAG accessibility engineering, modern cascade control, formatting and stacking contexts, container queries, compositor performance, perceptual color, and production architecture. Expand any topic, solution approach, or animation to step through how the browser actually computes pixels.
 
 > **Key idea**

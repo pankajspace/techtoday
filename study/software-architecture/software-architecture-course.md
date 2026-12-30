@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Software Architecture Courses]
 
 # Software Architecture
 
+Updated on 29 Dec 2026
+
 Software architecture is the set of decisions about a system that are hard to change later: how it is divided, what each part may know about the others, and which qualities it must protect. Start with **Basic** (16 topics) to learn trade-offs, drivers, boundaries, the everyday styles and how to record decisions, then continue to **Advanced** (44 topics) for measurable structure, every major style in depth, distributed decisions, safe evolution, eight case studies and a problem-solving toolkit with 40 practice tasks. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>

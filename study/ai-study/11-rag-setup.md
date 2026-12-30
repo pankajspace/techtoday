@@ -6,6 +6,8 @@ Description: Environment setup, API keys, local embeddings/vector stores, and ve
 
 # 11. RAG & Tool Calling Environment Setup
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `11-rag-setup`. Focused on *why* the RAG and tool-calling environment is structured the way it is — virtual environment isolation, secret management, the four-layer dependency stack, local vs. cloud model roles, and fail-fast pre-flight verification — without boilerplate setup commands.
 
 ## Table of Contents

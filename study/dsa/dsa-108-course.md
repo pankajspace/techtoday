@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # DSA 108
 
+Updated on 27 Dec 2026
+
 Work through 20 interview patterns and 108 problems, one pattern per topic. The topics build on each other, so follow them in order. After topic 11 you can already solve most questions on arrays, strings and lists; topics 12 to 20 add trees, graphs, backtracking, dynamic programming and more, and the last six help you to review and to solve new problems. Every solution comes in JavaScript and Python, and every animation replays a real run of that code line by line.
 
 <a id="table-of-contents"></a>

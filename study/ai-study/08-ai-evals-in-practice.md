@@ -6,6 +6,8 @@ Description: Error taxonomies, reference metrics, precision@k, calibrated LLM ju
 
 # 08. AI Evals in Practice
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `08-ai-evals-in-practice`. Focused on the full AI evaluation lifecycle — from why leaderboards and vibe checks fail, through qualitative error taxonomies, calibrated LLM judges, statistically sized test sets, release gates, post-launch pilots and monitoring, to governance, multi-turn/agent simulation, and the companion adaptive-learning system design case study.
 
 ## Table of Contents

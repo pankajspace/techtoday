@@ -6,6 +6,8 @@ Description: Short-term vs. long-term agent memory, Mem0 persistence, FastMCP se
 
 # 05. Memory and Model Context Protocol (MCP)
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `05-memory-and-mcp`. Focused on how agents remember and evolve (short-term context management, semantic/episodic/procedural long-term memory, hot-path updates) and how they connect to external tools and data cleanly and safely through the Model Context Protocol (MCP) — without boilerplate code clutter.
 
 ## Table of Contents

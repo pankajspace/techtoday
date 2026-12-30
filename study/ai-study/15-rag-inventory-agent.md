@@ -6,6 +6,8 @@ Description: Combining SQL inventory databases with policy RAG and tool calling 
 
 # 15. RAG Inventory Planning Agent
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `15-rag-inventory-agent`. Traces how a production-style Inventory Planning Agent is built incrementally across 8 progressive steps — from SQLite relational storage, local embeddings, and ChromaDB retrieval to LCEL chains, RAG, tool-calling agent loops, deterministic pipelines, and a Gradio chat app.
 
 ## Table of Contents

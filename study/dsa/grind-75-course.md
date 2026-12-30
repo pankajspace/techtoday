@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Grind 75
 
+Updated on 28 Dec 2026
+
 The standard [Grind 75 plan](https://www.techinterviewhandbook.org/grind75/) by the author of Blind 75: 75 questions in 8 weeks, with about 8 hours per week. The order is the original one, so start at the top. Each question shows its LeetCode samples and constraints, the suggested time, and tested solutions in JavaScript and Python with an animation of the real run.
 
 <a id="table-of-contents"></a>

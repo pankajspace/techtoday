@@ -6,6 +6,8 @@ Description: Containerizing an AI agent, FastAPI serving, AWS App Runner / ECS d
 
 # 09. Inventory Planning Agent — AWS Deployment
 
+Updated on 28 Dec 2026
+
 A fast, conceptual revision guide for `09-inventory-agent-aws-deployment`. Covers how a multi-container AI agent (Gradio + FastAPI + LangChain + SQLite) is architected, containerized, deployed declaratively to AWS ECS Fargate via CloudFormation, and automated end-to-end with keyless GitHub Actions CI/CD (OIDC).
 
 ## Table of Contents

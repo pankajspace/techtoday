@@ -13,6 +13,8 @@ Navigation: [TechToday](../../index.html) · [← AWS Courses](aws-courses.html)
 
 # Amazon Web Services
 
+Updated on 29 Dec 2026
+
 Start with **Basic** to master the fifteen everyday building blocks that carry 90% of real AWS work, then move into **Advanced** for internals, edge cases, multi-account governance, networking, databases, serverless, generative AI on Bedrock, and multi-Region disaster recovery. Every non-obvious mechanism is an interactive animation — press **Play** and step through it at your own pace.
 
 > **Key idea**

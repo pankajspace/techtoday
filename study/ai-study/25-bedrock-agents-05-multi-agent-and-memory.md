@@ -6,6 +6,8 @@ Description: Production 3-agent Strands travel assistant using Agents as Tools, 
 
 # 25.5 Multi-Agent Travel Team & STM/LTM Memory — Conceptual Revision Guide
 
+Updated on 28 Dec 2026
+
 A concept-first revision guide for **Sections 11 & 12** of `09-bedrock-agents` (`sections9-12_agents_teaching_guide.html` Parts C–E, `concepts/`, `s11_travel_assistant/`, `s12_memory/`). Scales to a **3-agent production Travel Team** (`Agents as Tools`) reading S3 CSV datasets, ships via Docker-free **`direct_code_deploy`**, fronts AgentCore safely behind **API Gateway + AWS Lambda**, and adds durable cross-session personalization with **AgentCore Short-Term & Long-Term Memory** hooks.
 
 ## Table of Contents

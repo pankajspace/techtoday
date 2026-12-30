@@ -6,6 +6,8 @@ Description: Strands Agents, Amazon Bedrock, Mem0 memory, multi-agent patterns, 
 
 # 17. Agentic AI on AWS (Weekend Sessions)
 
+Updated on 28 Dec 2026
+
 A fast, conceptual revision guide for `01-weekend-sessions` covering the full lifecycle of production AI agents on AWS — from a first Strands/LangGraph agent and tool design to memory, multi-agent architectures, MCP/A2A protocols, cloud deployment, and evaluation, observability, and governance.
 
 ## Table of Contents

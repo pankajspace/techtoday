@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Data Structures
 
+Updated on 28 Dec 2026
+
 This course shows how data structures work inside and how to build them: how each one stores its values, what each operation costs, and how to implement, change and check it. It has 22 topics and 130 questions, all about the structures themselves. Problems that only *use* a structure are in the other courses, such as the [DSA My All Course](dsa-my-advanced-course.md) and the [DSA 108 Course](dsa-108-course.md).
 
 <a id="table-of-contents"></a>

@@ -6,6 +6,8 @@ Description: LangGraph risk workflow combining policy RAG, vendor research, requ
 
 # 24. AI Vendor Risk Assessor — Conceptual Revision Guide
 
+Updated on 15 Dec 2026
+
 A concept-first revision guide for the **AI Vendor Risk Assessor** capstone (by Shivank Agrawal), which unifies three prior systems — **Production RAG**, **Agentic RAG**, and **Deep Search** — into one auditable compliance product. Given a request such as *"Can our support team use this AI tool with customer data?"*, the system produces a **review file** checking every internal policy requirement against dated, sourced web evidence and drafting vendor follow-up questions for every gap. **A human approves; the system never does.** - **Core mantra:** *"AI reads and finds facts; code judges; a human decides."* - **Scope & setup:** Solo 2–3 weeks (team of 3–4: 4 weeks). Runs offline on day one with Python 3.10+, a free LLM key (Gemini or Groq) or local Ollama, and keyless web search (`ddgs`). - **New capstone glue:** A deterministic **requirement matcher**, a **questionnaire drafter**, a **human approval gate**, and a **reviewer UI**.
 
 ## Table of Contents

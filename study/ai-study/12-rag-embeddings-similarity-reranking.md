@@ -6,6 +6,8 @@ Description: Dense embeddings, cosine vs. dot-product similarity, bi-encoder ret
 
 # 12. RAG Foundations — Embeddings, Similarity Search & Reranking
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `12-rag-embeddings-similarity-reranking`. Focused on the **"R" (Retrieval) in RAG** — how text becomes meaning-preserving vectors, why cosine similarity measures direction rather than length, how Top-K semantic search beats keyword matching, and why production systems pair fast bi-encoders with precise cross-encoder rerankers.
 
 ## Table of Contents

@@ -9,6 +9,8 @@ Navigation: [TechToday](../../index.html) · [← AI Demos](ai-projects.html)
 
 # AI Reusable Code Snippets & Quick Revision Guide
 
+Updated on 28 Dec 2026
+
 A domain-agnostic, copy-paste-ready catalog of reusable Python & AI engineering templates covering core Python idioms, LLM clients, LCEL chains, local RAG pipelines, agents, reliability testing, and evaluation patterns. All domain-specific business logic has been replaced with generic, plug-and-play skeletons.
 
 ---

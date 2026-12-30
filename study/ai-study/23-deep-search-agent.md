@@ -6,6 +6,8 @@ Description: Planner-executor-validator loops, parallel web/MCP search, evidence
 
 # 23. Deep Search Agents — Fast Revision Guide
 
+Updated on 28 Dec 2026
+
 *Course by Shivank Agrawal (Future with Shivank) — 13 modules, 12 runnable labs, and a capstone.* **Overview:** A **deep search agent** is a multi-agent research system that behaves like a disciplined analyst rather than a single-pass search box. Given a complex, open-ended question (such as vendor due diligence on a fictional Indian payment gateway, **NimbusPay**), it **plans** targeted sub-questions, **searches in parallel**, **validates** every source for identity, authority, freshness, duplication, and prompt-injection attacks, **merges** evidence into confidence-scored claims with full provenance, and **iterates** on remaining gaps until evidence is strong enough or a hard budget is reached. > **Core Mental Model:** Deep search is not "better search." It is an **agentic research workflow**: *plan → collect → validate → compare → merge → repeat on gaps until good enough → synthesise with citations.*
 
 ## Table of Contents

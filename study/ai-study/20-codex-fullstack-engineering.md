@@ -6,6 +6,8 @@ Description: Plan mode, concurrency defects, Socket.io + Redis real-time updates
 
 # 20. Fullstack Backend Engineering with Codex
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `04-codex`. Covers both **how to direct an AI coding agent with engineering discipline** (grilling, vertical slices, `AGENTS.md`, context hygiene, cross-model reviews, `/goal`, worktrees) and **the real backend architecture** built across Parts 1–8 of the Auction House app (PostgreSQL row locking, Redis + Socket.IO real-time fan-out, RabbitMQ transactional outbox, Stripe-style webhooks, and OpenTelemetry + Jaeger tracing).
 
 ## Table of Contents

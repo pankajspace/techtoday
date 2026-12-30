@@ -8,6 +8,8 @@ Description: A complete Python course from everyday fundamentals (variables, col
 
 # Python
 
+Updated on 29 Dec 2026
+
 This course runs from everyday Python fundamentals to CPython internals and production engineering on one page. Start with **Basic** (Topics 1–16) to get productive quickly, then move into **Advanced** (Topics 17–42) once the core syntax feels natural. Every teaching topic ends with worked questions, so try to answer before you open the solution. Press **Play** on the interactive animations to watch each mechanism step through in real time. The code was run with Python 3.14.
 
 <a id="table-of-contents"></a>

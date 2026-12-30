@@ -6,6 +6,8 @@ Description: Serverless meeting transcript summariser handling binary multipart/
 
 # 25.2 Multipart Meeting Notes Summariser — Conceptual Revision Guide
 
+Updated on 15 Dec 2026
+
 A concept-first revision guide for **Section 5** of `09-bedrock-agents` (`section5_meeting_summary_guide.html`, `s05_meeting_summary/`). Extends the serverless Bedrock architecture to accept real file uploads (`curl -F "document=@Tesla_meeting.txt"` or Postman `form-data`), parse **base64-encoded `multipart/form-data`** in AWS Lambda using **zero external packages** (`email.message_from_bytes`), generate structured executive summaries with **Claude Haiku 4.5**, and clean up all AWS resources idempotently via `s5_cleanup.sh`.
 
 ## Table of Contents
