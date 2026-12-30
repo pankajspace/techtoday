@@ -10075,6 +10075,34 @@ VIZ["t79-q-throttle"] = {
         });
     },
 };
+
+VIZ["t79-q-twotimes"] = {
+    title: "One complaint, two sets of readings",
+    legend: [["lg-act", "checking now"], ["lg-done", "cleared"], ["lg-out", "the cause"]],
+    build() {
+        const rows = ["CPU thread", "disk", "seatLock"];
+        const seen = {}, st = {};
+        const frame = (note) => ({
+            stage: stackHTML(
+                dataGridHTML([["read", "18:20", "02:00"], ...rows.map((n, i) => [n, seen[i + ",1"] || "?", seen[i + ",2"] || "?"])],
+                    Object.assign({ "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" },
+                        ...Object.keys(st).map((k) => { const [r, c] = k.split(",").map(Number); return { [(r + 1) + "," + c]: st[k] }; }))),
+            ),
+            note,
+        });
+        const f = [frame("<b>Same words, twice.</b> Customers say bookings are slow at 18:20 and at 02:00. Story figures throughout.")];
+        const step = (row, col, text, cls, note) => { seen[row + "," + col] = text; st[row + "," + col] = cls; f.push(frame(note)); };
+        step(0, 1, "1890 of 1000 ms", "is-out", "<b>18:20, event-loop thread.</b> It is asked for 1,890 ms of work in each second, so requests queue.");
+        step(1, 1, "fsync 2 ms", "is-done", "<b>18:20, disk.</b> <code>30 × 2 = 60 ms</code> of <code>fsync</code> per second and low I/O pressure. Cleared.");
+        step(2, 1, "at most 21%", "is-done", "<b>18:20, lock.</b> <code>30 × 7 ms</code> holds it at most 21% of the time. A decoy, not the cause.");
+        step(0, 2, "5 of 47 ms", "is-done", "<b>02:00, CPU.</b> A booking runs for only 5 of its 47 ms. Cleared.");
+        step(1, 2, "fsync 42 ms", "is-out", "<b>02:00, disk.</b> <code>fsync</code> takes 42 ms and I/O pressure is up: it waits behind the backup.");
+        step(2, 2, "not the source", "is-done", "<b>02:00, lock.</b> A booking may hold <code>seatLock</code> longer now, but the added time comes from <code>fsync</code>.");
+        Object.keys(st).forEach((k) => { if (st[k] === "is-done") delete st[k]; });   // leave only the two causes
+        f.push(frame("<b>Conclusion.</b> Two causes behind one sentence: add workers for 18:20, and calm the backup's writes for 02:00."));
+        return f;
+    },
+};
     }
 
     // ── Topic 80: Crashes and Hangs: Core Dumps, gdb, Oops and Panics ──
@@ -10309,68 +10337,72 @@ VIZ["t82-evening-steps"] = {
             frame("22:20", s(5, 5), ["SIGTERM", "Mira: error"], "<b>6.</b> Fixed: a bounded cache. The deploy of that fix cuts a booking in half."),
             frame("02:00", s(6, 6), ["booking 47 ms", "fsync 42 ms"], "<b>7.</b> Fixed: drain and flush on <code>SIGTERM</code>. Now <code>nightly</code> fills the disk queue."),
             frame("02:05", s(7, 7), ["booking waits", "refund waits"], "<b>8.</b> Fixed: I/O class and weights. A refund takes the locks in the other order."),
-            frame("02:30", names.map(() => D), ["3 workers at 63%", "one lock order"], "Every limit now has a number and an owner."),
+            frame("later", names.map(() => D), ["3 workers at 63%", "one lock order"], "Every limit now has a number and an owner."),
             frame("next week", names.map(() => D), ["load test", "measure 02:00"], "<b>Conclusion.</b> Each fix moved the pressure to the next shared thing. Check the chain, not one part."),
         ];
     },
 };
 
-VIZ["t82-q-slow"] = {
-    title: "Where Do the 47 ms Go?",
-    legend: [["lg-act", "running on CPU"], ["lg-out", "waiting"], ["lg-done", "found"]],
-    options: [{ value: "worker", label: "Add a worker" }, { value: "queues", label: "Read the queues" }],
-    build(option = "worker") {
-        const frame = (chips, checked, note) => ({ stage: stackHTML(rowHTML("one booking", chips), rowHTML("seen so far", checked)), note });
-        const bar = [{ t: "CPU 5 ms", c: "is-act" }, { t: "waiting 42 ms", c: "is-out" }];
-        const head = [
-            frame([{ t: "47 ms", c: "is-out" }], ["nothing yet"], "A booking takes <b>47 ms</b> instead of about 7 ms."),
-            frame(bar, ["CPU 90% idle"], "<code>top</code> shows a mostly idle CPU."),
-        ];
-        if (option === "worker") {
-            return head.concat([
-                frame(bar, ["CPU 90% idle", "start worker 4"], "A fourth worker is added."),
-                frame(bar, ["CPU 90% idle", "4 workers waiting"], "The new worker joins the same single writer and the same disk."),
-                frame(bar, ["flush still 42 ms"], "The flush does not get faster because more processes exist."),
-                frame(bar, [{ t: "still 47 ms", c: "is-out" }], "<b>Conclusion.</b> More CPU cannot shorten time spent off the CPU."),
-            ]);
-        }
-        return head.concat([
-            frame(bar, ["5 ms on CPU", "42 ms unexplained"], "Subtract the running time from the total."),
-            frame(bar, ["strace: fdatasync 42 ms"], "The time is inside one system call."),
-            frame(bar, ["pressure/io rising", "pidstat: nightly"], "The disk has a queue, and <code>nightly</code> is writing."),
-            frame(bar, [{ t: "idle I/O class, flushed pieces", c: "is-done" }], "<b>Conclusion.</b> Fix the competitor for the disk, then measure the booking again."),
-        ]);
-    },
-};
-
-VIZ["t82-q-lock"] = {
-    title: "What Is Left After a Worker Dies?",
-    legend: [["lg-act", "working"], ["lg-out", "stuck or dead"], ["lg-done", "free"]],
-    options: [{ value: "file", label: "Lock file" }, { value: "writer", label: "One writer" }],
-    build(option = "file") {
-        const writer = option === "writer";
-        const frame = (w, lock, other, note) => ({
-            stage: stackHTML(rowHTML("Mira's worker", [w]), rowHTML(writer ? "writer" : "F7.lock", [lock]), rowHTML("Dev's worker", [other])),
+VIZ["t82-q-flush"] = {
+    title: "A Slow Disk, With and Without Group Commit",
+    legend: [["lg-act", "being flushed"], ["lg-out", "waiting"], ["lg-done", "answered"]],
+    options: [{ value: "each", label: "One flush each" }, { value: "group", label: "Group commit" }],
+    build(option = "each") {
+        const A = (t) => ({ t, c: "is-act" }), W = (t) => ({ t, c: "is-out" }), D = (t) => ({ t, c: "is-done" });
+        const none = [{ t: "none", c: "is-ghost" }];
+        const frame = (time, disk, wait, done, note) => ({
+            stage: stackHTML(rowHTML("time", [{ t: time, c: "" }]), rowHTML("flushing", disk), rowHTML("waiting", wait), rowHTML("answered", done)),
             note,
         });
-        const idle = { t: "waiting", c: "is-ghost" }, run = { t: "working", c: "is-act" }, dead = { t: "killed", c: "is-out" };
-        if (!writer) {
+        if (option === "each") {
             return [
-                frame(idle, { t: "no file", c: "is-done" }, idle, "Nobody holds F7."),
-                frame(run, { t: "no file", c: "is-done" }, idle, "Mira's worker asks to create the file with <code>'wx'</code>."),
-                frame(run, { t: "exists", c: "is-act" }, idle, "It is created. Mira's worker holds the seat."),
-                frame(run, { t: "exists", c: "is-act" }, { t: "EEXIST", c: "is-cmp" }, "Dev's worker is refused, which is correct."),
-                frame(dead, { t: "exists", c: "is-out" }, idle, "The OOM killer ends Mira's worker before it deletes the file."),
-                frame(dead, { t: "exists", c: "is-out" }, { t: "EEXIST for ever", c: "is-out" }, "<b>Conclusion.</b> A lock file outlives its owner. Someone must clean it up."),
+                frame("0 ms", [A("B1")], none, none, "A flush takes 42 ms. A booking arrives about every 33 ms."),
+                frame("33 ms", [A("B1")], [W("B2")], none, "B2 arrives and waits."),
+                frame("42 ms", [A("B2")], none, [D("B1")], "B1 is answered. B2 gets its own flush."),
+                frame("100 ms", [A("B3")], [W("B4")], [D("B1"), D("B2")], "B4 arrived at 100 ms and waits for B3."),
+                frame("133 ms", [A("B4")], [W("B5")], [D("B1"), D("B2"), D("B3")], "Each booking now starts later than the one before."),
+                frame("60 s", [A("B1429")], [W("371 bookings")], [D("1,428")], "<b>Conclusion.</b> About 23 flushes a second cannot serve 30 bookings one by one. After a minute, 371 wait."),
             ];
         }
         return [
-            frame(idle, { t: "idle", c: "is-done" }, idle, "Only the writer touches the seat map."),
-            frame({ t: "sends claim F7", c: "is-act" }, { t: "idle", c: "is-done" }, idle, "Mira's worker sends a message. It holds no lock."),
-            frame(idle, { t: "check and claim", c: "is-act" }, idle, "The writer checks and claims with no <code>await</code> between."),
-            frame(dead, { t: "seat F7 = X", c: "is-done" }, idle, "Mira's worker is killed. The claim is complete and nothing is left locked."),
-            frame(dead, { t: "answers Dev", c: "is-act" }, { t: "F7 sold", c: "is-cmp" }, "Dev's worker gets a normal refusal. Other seats are unaffected."),
-            frame(dead, { t: "idle", c: "is-done" }, { t: "books F8", c: "is-done" }, "<b>Conclusion.</b> A worker that owns no lock cannot leave one behind."),
+            frame("0 ms", [A("B1")], none, none, "The same disk and the same arrivals."),
+            frame("33 ms", [A("B1")], [W("B2")], none, "B2 arrives during the flush and waits."),
+            frame("42 ms", [A("B2")], none, [D("B1")], "The next flush takes everything waiting: here only B2."),
+            frame("67 ms", [A("B2")], [W("B3")], [D("B1")], "B3 waits for the rest of this flush."),
+            frame("167 ms", [A("B4")], [W("B5"), W("B6")], [D("B1 to B3")], "B6 arrives while B4 is still being flushed. B5 is already waiting."),
+            frame("200 ms", [A("B5"), A("B6")], [W("B7")], [D("B1 to B4")], "One flush now carries two records. B7 waits for the next one."),
+            frame("60 s", [A("a small batch")], [W("1 or 2")], [D("nearly all")], "<b>Conclusion.</b> Nobody waits more than two flushes, so the queue never grows."),
+        ];
+    },
+};
+
+VIZ["t82-q-handover"] = {
+    title: "Two Primaries and One Seat",
+    legend: [["lg-act", "working"], ["lg-out", "wrong"], ["lg-done", "correct"]],
+    options: [{ value: "both", label: "Both run" }, { value: "turns", label: "One after the other" }],
+    build(option = "both") {
+        const A = (t) => ({ t, c: "is-act" }), B = (t) => ({ t, c: "is-out" }), D = (t) => ({ t, c: "is-done" }), G = (t) => ({ t, c: "is-ghost" });
+        const frame = (oldP, seat, newP, note) => ({
+            stage: stackHTML(rowHTML("old primary", [oldP]), rowHTML("seat F7", [seat]), rowHTML("new primary", [newP])),
+            note,
+        });
+        if (option === "both") {
+            return [
+                frame(A("serving"), D("free"), A("serving"), "Two processes listen on port 8080."),
+                frame(A("Mira: reads ."), D("free"), G("idle"), "The old primary checks F7 for Mira."),
+                frame(A("Mira: reads ."), D("free"), A("Dev: reads ."), "Before it writes, the new one checks F7 for Dev."),
+                frame(A("writes X"), B("X"), A("Dev: reads ."), "Mira's seat is written."),
+                frame(D("tells Mira: yours"), B("X"), A("writes X"), "Dev's answer was already decided."),
+                frame(D("tells Mira: yours"), B("sold twice"), B("tells Dev: yours"), "<b>Conclusion.</b> Each process was alone inside itself, not on the seat."),
+            ];
+        }
+        return [
+            frame(A("draining"), D("free"), G("not started"), "New requests wait in a socket queue held by the service manager."),
+            frame(A("Mira: claims F7"), A("X"), G("not started"), "The old primary finishes Mira's claim."),
+            frame(D("tells Mira: yours"), D("X"), G("not started"), "Mira gets her answer. Dev's request is still waiting."),
+            frame(G("exited"), D("X"), G("starting"), "The old primary has exited."),
+            frame(G("exited"), D("X"), A("Dev: reads X"), "The new primary takes Dev's waiting request."),
+            frame(G("exited"), D("sold once"), D("tells Dev: taken"), "<b>Conclusion.</b> One writer at a time, and no connection refused."),
         ];
     },
 };

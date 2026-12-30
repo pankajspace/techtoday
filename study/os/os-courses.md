@@ -1,7 +1,7 @@
 <!--
 Source: os-courses.html
 Title: TechToday - Operating Systems Courses
-Description: Complete Operating Systems course — Basic mental models and animations (processes, scheduling, virtual memory, locks, file systems, containers) through Advanced kernel internals, page tables, allocators, journalling, SSDs, security and Linux performance debugging.
+Description: Complete Operating Systems course: 86 topics across Basic (system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, permissions, pipes, signals, Linux tools) and Advanced (kernel entry, boot, lock internals, EEVDF, page tables, reclaim, allocators, file-system internals, epoll, io_uring, containers, virtualisation, tracing), a booking-server case study, playbooks, and a cheat sheet with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code.
 Stylesheets: ../../style.css
 -->
 
@@ -9,13 +9,13 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 # Operating Systems
 
-Processes, scheduling, virtual memory, concurrency, file systems & I/O — explained with animations and Linux you can run
+Processes, scheduling, memory, files, I/O and containers: how the kernel works, shown on a live Linux machine
 
 ### Operating Systems Course
 
-50 topics (14 Basic, 36 Advanced) with 59 worked questions, 92 animations and runnable JavaScript, Python, C and shell — covering syscalls, processes, threads, CPU scheduling, virtual memory, locks, deadlocks, IPC, file systems, page tables, futexes, `io_uring`, containers, and Linux debugging.
+86 topics (24 Basic, 62 Advanced) with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code — covering system calls, processes, threads, scheduling, locks, memory, files, pipes and signals, then kernel internals, file systems, I/O, containers and tracing, a cinema booking-server case study, playbooks, and a cheat sheet.
 
-[Start learning →](os-course.html) · Updated on 29 Dec 2026
+[Start learning →](os-course.html) · Updated on 30 Dec 2026
 
 ---
 

@@ -6342,9 +6342,9 @@ DIAGRAMS["t82-oom-victim"] = diagram("The Limit Decides Who May Die", 270, () =>
     let s = panel(20, 14, 330, 190, "GROUP LIMIT 1536M (22:03)", "a");
     s += card2(40, 62, 130, 48, "primary", "996 MiB, leaks", "r") + card2(200, 62, 130, 48, "3 workers", "180 MiB each", "b");
     s += mid(105, 130, "← killed", "r") + mid(185, 162, "nightly and sshd are outside:", "") + mid(185, 178, "not candidates", "");
-    s += panel(370, 14, 330, 190, "NO GROUP LIMIT, RAM FULL", "p");
+    s += panel(370, 14, 330, 190, "NO LIMIT, RAM FILLED", "p");
     s += card2(390, 62, 140, 48, "nightly +200", "977,200 pages", "r") + card2(542, 62, 140, 48, "leak 840 MiB", "215,040 pages", "b");
-    s += mid(460, 130, "← killed", "r") + mid(535, 162, "sshd at -1000 is never chosen;", "") + mid(535, 178, "the leak stays", "");
+    s += mid(460, 130, "← killed", "r") + mid(535, 162, "sshd at -1000 is never chosen;", "") + mid(535, 178, "the small leak stays", "");
     return s;
 }, "oom_score_adj orders the candidates; a group limit chooses who is a candidate", "a");
 
@@ -6363,14 +6363,14 @@ DIAGRAMS["t82-before-after"] = diagram("lantern-01 Before and After", 345, () =>
     s += card2(40, 62, 230, 46, "boxoffice: one loop", "1,890 ms/s, leaks", "r");
     s += card2(40, 128, 230, 46, "ticketd: one thread", "25 tickets/s", "r");
     s += card2(40, 194, 230, 46, "nightly: nice 10 only", "shares the disk queue", "s");
-    s += mid(155, 262, "no group limits, no stop handler", "r");
+    s += mid(155, 262, "no stop handler, no I/O class", "r");
     s += panel(310, 14, 390, 265, "AFTER", "g");
     for (let i = 0; i < 3; i++) s += card2(330 + i * 120, 62, 110, 46, "worker " + (i + 1), "630 ms/s", "g");
     for (let i = 0; i < 3; i++) s += arr(385 + i * 120, 111, 505, 130, "a");
     s += card2(360, 134, 290, 46, "primary: the only seat writer", "rank order, group commit", "a");
     s += card2(330, 194, 170, 46, "ticketd: 2 threads", "84 of 128 MiB", "g");
     s += card2(510, 194, 170, 46, "nightly: weight 20", "idle I/O class", "g");
-    s += mid(505, 262, "MemoryMax, KillMode=mixed, 8,000 ms stop", "g");
+    s += mid(505, 262, "65,536 fds, KillMode=mixed, 8,000 ms stop", "g");
     return s;
 }, "More processes, but each shared thing now has one owner and a limit", "g");
     }

@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Operating Systems Courses](os-
 
 # Operating Systems
 
+Updated on 30 Dec 2026
+
 An operating system is the program that runs all the other programs: it shares the CPU, the memory and the disk among them and keeps them from harming each other. The whole course follows one small machine, **lantern-01**, the booking server of the Lantern Cinema, and the three programs that run on it. Start with **Basic** (24 topics) to learn what the kernel does for every program and how to read a live Linux system, then continue to **Advanced** (62 topics) for how locks, schedulers, page tables, file systems, containers and virtual machines work inside, and how to trace and fix a system in trouble. Open any topic, solution or animation to go step by step.
 
 <a id="table-of-contents"></a>
@@ -39481,7 +39483,7 @@ grep -H '^some' /proc/pressure/* | awk '{print $1, $2}'
 
 Most cases look like one of four pictures.
 
-1. **CPU-bound.** `us` or `sy` high on at least one CPU, `r` above the CPU count or one thread at 100%, CPU pressure up. CPU time is close to wall-clock time. Fix: less work per request, or spread it over more cores.
+1. **CPU-bound.** `us` or `sy` high on at least one CPU, and either `r` above the CPU count with CPU pressure up, or one thread at 100% while other cores are idle. In the second case `r` and CPU pressure stay low, because no thread waits for a core: the queue is inside the program. CPU time is close to wall-clock time. Fix: less work per request, or spread it over more cores.
 2. **Memory-bound.** `available` low, `si` and `so` busy, memory pressure with `full` above zero, major page faults. The CPU may look idle because it waits for [reclaim and swap](#53-linux-reclaim-and-swap). Fix: use less memory, limit the greedy job, add RAM.
 3. **I/O-bound.** `b` above zero, `await` high, I/O pressure up, tasks in state `D`. `wa` (iowait) is often high, but it is only idle time with I/O outstanding. The manual calls it unreliable, and busy CPUs hide it.
 4. **Waiting on a lock or on someone else.** Everything looks idle and requests are still slow. This is **off-CPU** time: the thread sleeps. Fix: shorten the time a [lock](#9-race-conditions-and-locks) is held, or the call being waited for.
@@ -39735,33 +39737,53 @@ The job waited although cores were free. Fixes, in order: raise or remove the li
 
 > **Interactive animation:** `t79-q-throttle`
 
-4. Bookings are slow at 02:00
+4. Bookings are slow at 18:20 and again at 02:00
 
-While `nightly` writes its backup, a booking takes 47 ms instead of about 7 ms (5 ms of CPU plus a 2 ms `fsync`). CPU use is low. Story figures: the booking still uses 5 ms of CPU, and `/proc/pressure/io` shows `some avg10` far above its daytime level. Dev, the customer, only sees a spinning button. What do you check?
+The same complaint arrives twice: "bookings are slow". You get only these readings (story figures). Is it one fault or two, and which resource is it each time?
 
-#### 1. Profile the CPU **Explains 5 ms**
+1. **18:20, the rush.** The CPU total is 47% idle, load is 2.40 on 4 CPUs, CPU and I/O pressure stay low, and an `fsync` takes its usual 2 ms. The event-loop thread of `boxoffice` fills one core and is asked for 1,890 ms of work each second. `seatLock` is held at most 21% of the time.
+2. **02:00, the backup.** CPU use is low. A booking takes 47 ms, of which 5 ms is CPU. `some avg10` in `/proc/pressure/io` is far above its daytime level, and so is `w_await` on `vda`.
 
-A CPU profile samples code that is running. It will show the booking code, correctly, and account for 5 ms. The other 42 ms are invisible, because the thread is asleep.
+#### 1. Apply One Fix to Both **Helps only once**
 
-#### 2. Subtract, Then Ask the Disk **Finds 42 ms**
+"It was the CPU last time, so add `boxoffice` workers." At 18:20 that works, because 3 workers split the 1,890 ms into 630 ms each. At 02:00 the CPU is not short of time. The new workers would wait for the same disk.
 
-Picture the request as one bar and colour only the running part. What is left uncoloured is waiting: `47 − 5 = 42 ms`. Then name what was waited for.
+#### 2. Fill the USE Table Twice **Two different causes**
 
-1. `/proc/pressure/io` is up, so tasks are losing time on I/O.
-2. `sudo strace -f -tt -T -e trace=fsync -p 4100` shows one `fsync` taking about 42 ms instead of 2 ms. Keep the trace short: `strace` slows the program it watches.
-3. `iostat -x 1` shows a long queue (`aqu-sz`) and a higher `w_await` on `vda`.
-4. `sudo pidstat -d 1` shows that `nightly` is doing the writing.
+Picture two sheets side by side with the same rows. For each row ask: is it full, and is work waiting for it?
 
-The disk is saturated by the backup, and each booking's `fsync` waits behind it. Remedies: let the backup write more slowly, run it under an I/O limit, or move it to another device. Then measure the booking's time again.
+1. **18:20, one CPU thread.** It is full and requests queue for it. The kernel sees no shortage: other cores are idle, so CPU pressure stays low. The queue is inside Node.js, so only a per-thread or event-loop reading shows it.
+2. **18:20, disk.** 30 bookings × 2 ms is 60 ms of `fsync` per second. Nothing points here.
+3. **18:20, lock.** 30 × 7 ms is at most 21%. It is in use, but it is not what fills the second. This is the reading that tempts you to rewrite the locking.
+4. **02:00, CPU.** Of 47 ms, 42 ms is spent off the CPU. That is 89%.
+5. **02:00, disk.** `w_await` and I/O pressure are up: the `fsync` waits behind the backup. How requests queue there is explained in [the block layer](#63-block-layer).
 
 ```javascript
-const total = 47, cpu = 5, usualSync = 2;      // story figures, ms
-console.log(`waiting ${total - cpu} ms`);      // waiting 42 ms
-console.log(`off CPU ${Math.round(((total - cpu) / total) * 100)}% of the request`);  // off CPU 89% of the request
-console.log(`fsync is ${(total - cpu) / usualSync}x slower than usual`);              // fsync is 21x slower than usual
+const verdict = (name, r) => console.log(`${name}: ${r.loop > 1000 ? "event loop" : r.off > 50 ? "disk wait" : "look further"}`);
+const demand = 870 * 2 + 30 * 5;                       // ms of CPU asked per second at 18:20
+const off = Math.round(((47 - 5) / 47) * 100);         // % of a 02:00 booking off the CPU
+
+console.log(`loop ${demand} ms/s, disk ${30 * 2} ms/s, lock ${(30 * 7) / 10}%`);  // loop 1890 ms/s, disk 60 ms/s, lock 21%
+console.log(`off CPU ${off}%`);                        // off CPU 89%
+verdict("18:20", { loop: demand, off: 0 });            // 18:20: event loop
+verdict("02:00", { loop: 0, off });                    // 02:00: disk wait
 ```
 
-- **Watch out:** `nice` lowers the CPU share of `nightly` only against tasks in the same scheduling group. It never limits how much the job writes.
+The two rules in `verdict` fit only these two cases. Confirm each with a tool: `top -H` at 18:20, and at 02:00 `strace -f -T -e trace=fsync`, which shows about 42 ms instead of 2 ms.
+
+#### 3. Price Each Fix Before You Make It **Rejects useless fixes**
+
+Ask what a perfect fix for one part could gain. This is the thinking behind Amdahl's law: the part you leave alone sets the floor.
+
+```javascript
+// The 02:00 booking: 47 ms in all, 5 ms CPU, 42 ms fsync (usual fsync: 2 ms)
+console.log(`free CPU: ${47 - 5} ms, ${(47 / (47 - 5)).toFixed(2)}x`);              // free CPU: 42 ms, 1.12x
+console.log(`usual fsync: ${47 - 42 + 2} ms, ${(47 / (47 - 42 + 2)).toFixed(1)}x`); // usual fsync: 7 ms, 6.7x
+```
+
+So at 02:00 you work on the disk: slow the backup down, limit its I/O, or move it to another device. At 18:20 a faster disk could save at most 2 ms of a booking and none of the 1,890 ms of demand, so you add workers. After each change, measure booking time again at the hour that was slow. [The case study](#82-case-study) puts both events into one evening.
+
+> **Interactive animation:** `t79-q-twotimes`
 
 ---
 
@@ -40680,7 +40702,9 @@ Every incident has the same five parts: what Asha sees, what she runs, the cause
 
 The one rule that holds the whole topic together: **every shared thing has a limit and an owner**. A descriptor table, a seat byte, a CPU core, a disk, a memory budget and a lock all have both. An incident happens when nobody has said what they are.
 
-Real teams would load-test before 18:00. Here each fix is written and released during the story, so that you can see one problem at a time.
+Friday's sale covers the whole run of the film: two weeks on Screen 1 at four showings a day, which is 56 showings × 120 seats = 6,720 seats. The first is Saturday's premiere. The sharp peak is the first minute: 60 × 30 = 1,800 bookings.
+
+One simplification runs through the story. Real teams would load-test before 18:00, and a real peak would be over before anyone had written a fix. Here each fix is written and released during the evening, and the rush figures (900 requests a second) are kept for every incident, so that you can study one problem at a time. Read the clock times as the order of events.
 
 > **Diagram:** `t82-evening` — One Evening, Eight Limits. 18:00 descriptors → race → CPU → disk → 22:03 memory → deploy → 02:00 disk queue → lock cycle.
 
@@ -40814,7 +40838,7 @@ $ wc -l < /var/lib/lantern/bookings.log ; ls /var/lib/lantern-tickets | wc -l
 
 **Cause.** The machine is 47% idle, yet the site is slow. One JavaScript thread runs on one core at a time, so idle cores do not help it. The rush is 870 seat maps at 2 ms and 30 bookings at 5 ms every second: 870 × 2 + 30 × 5 = **1,890 ms of CPU each second**, and one loop has 1,000 ([event loops](#41-event-loops-and-thread-pools)). The extra 890 ms piles up every second. After 60 s that is 53.4 s of unfinished work in front of a new request.
 
-`ticketd` is saturated too. One render thread makes 1000 / 40 = 25 tickets a second, and 30 paid bookings arrive. The queue of 8 jobs is full after 8 / 5 = 1.6 s. After a minute 300 tickets, 12 s of rendering, are still waiting (their bookings are safe in the log). The sale covers the whole run of the film, so bookings keep coming.
+`ticketd` is saturated too. One render thread makes 1000 / 40 = 25 tickets a second, and 30 paid bookings arrive. The queue of 8 jobs is full after 8 / 5 = 1.6 s. After a minute 300 tickets, 12 s of rendering, are still waiting. Only 8 fit in the queue; the other bookings are safe in the log and are sent later ([event loops](#41-event-loops-and-thread-pools)).
 
 [Nice values](#8-linux-scheduling) do not help: nothing is competing with the loop for its core. The work has to be spread.
 
@@ -40824,10 +40848,10 @@ $ wc -l < /var/lib/lantern/bookings.log ; ls /var/lib/lantern-tickets | wc -l
 
 1. Run `boxoffice` as a **cluster** of 3 worker processes: 1,890 / 3 = 630 ms each, 63% of a core.
 2. Render on 2 threads in `ticketd` ([worker threads](#41-event-loops-and-thread-pools)): 50 tickets a second, using 30 × 40 = 1.2 cores on average.
-3. The total is 1.89 + 1.2 = 3.09 of 4 cores.
-4. Move the seat lock. Workers share no memory, so the **primary process** becomes the only writer of the seat map. Workers ask it through the message channel. A claim is a few synchronous calls with no `await`, so no other message can cut in.
+3. The total is 1.89 + 1.2 = 3.09 of 4 cores, not counting the primary's own small share.
+4. Move the seat lock. Workers share no memory, so the **primary process** becomes the only writer of the seat map. Workers ask it through the message channel. A claim is a few synchronous calls with no `await`, so no other message can cut in and the claim needs no lock. Jobs with several steps and an `await` between them, such as a refund that calls the payment provider, still need `seatLock` and `paymentLock` inside the primary.
 
-The other way is a byte-range lock on the seat's byte ([file locking](#61-file-locking-and-notification)). Node has no `fcntl` in its standard library, so one writer is the simpler choice here.
+The other way is a lock that the kernel holds for all processes: a byte-range lock on the seat's byte ([file locking](#61-file-locking-and-notification)). Node has no `fcntl` in its standard library, so one writer is the simpler choice here. A lock file is a poor seat lock, because it stays behind when its owner is killed.
 
 ```javascript
 const cluster = require("node:cluster");
@@ -40883,38 +40907,40 @@ The average, 30 bookings × 2 ms = 60 ms a second, is harmless. The burst is the
 > **Diagram:** `t82-group-commit` — 120 Flushes Become 15. 240 ms of flushing → 30 ms; the limit rises from 500 to 4,000 bookings a second.
 
 ```javascript
-const fs = require("node:fs/promises");
+const fs = require("node:fs");
+const { promisify } = require("node:util");
+const datasync = promisify(fs.fdatasync);        // runs off the event loop
 
+const fd = fs.openSync("bookings.log", "a");
+const waiting = [];                              // replies owed, one per record
+let flushes = 0;
+
+function book(i) {
+  // the write only copies 64 bytes into the page cache
+  fs.writeSync(fd, `B-${String(417 + i).padStart(6, "0")}`.padEnd(63) + "\n");
+  return new Promise((reply) => waiting.push(reply));
+}
+async function flushLoop() {
+  while (waiting.length > 0) {
+    // capped at 8 to match the story; real code takes everything waiting
+    const batch = waiting.splice(0, 8);          // written before this flush
+    try { await datasync(fd); }
+    catch (e) { console.error(e); process.exit(1); }   // never retry, never reply
+    flushes++;
+    batch.forEach((reply) => reply());
+  }
+}
 (async () => {
-  const log = await fs.open("bookings.log", "a");
-  let waiting = [], flushing = false, flushes = 0;
-
-  async function flushLoop() {
-    while (waiting.length > 0) {
-      // capped at 8 to match the story; real code takes everything waiting
-      const batch = waiting.splice(0, 8);
-      try { await log.datasync(); }              // off the event loop
-      catch (e) { console.error(e); process.exit(1); }   // never retry, never reply
-      flushes++;
-      batch.forEach((reply) => reply());
-    }
-    flushing = false;
-  }
-  async function book(i) {
-    await log.write(`B-${String(417 + i).padStart(6, "0")}`.padEnd(63) + "\n");
-    await new Promise((reply) => waiting.push(reply));
-  }
-  const all = Array.from({ length: 120 }, (_, i) => book(i));
-  while (waiting.length < 120) await new Promise((r) => setImmediate(r));
-  flushing = true; await flushLoop();
+  const all = Array.from({ length: 120 }, (_, i) => book(i));   // the burst
+  await flushLoop();
   await Promise.all(all);
-  console.log("flushes:", flushes, "for", (await log.stat()).size / 64, "records");
+  console.log("flushes:", flushes, "for", fs.fstatSync(fd).size / 64, "records");
   // flushes: 15 for 120 records
-  await log.close();
+  fs.closeSync(fd);
 })();
 ```
 
-In the server, start `flushLoop` when the first record joins an idle queue. The log is the truth: after a crash, rebuild the seat map from it.
+In the server, start `flushLoop` when a record joins an idle queue, and never run two loops at once. The log is the truth: after a crash, rebuild the seat map from it.
 
 **What it cost.** A booking may wait for the flush already running and then for its own. Under light load most batches hold one record, so nothing is gained there.
 
@@ -40929,21 +40955,21 @@ $ free -m       (next morning)  total 16000  used 2000  free 300  buff/cache 145
 $ ps -o pid,ppid,rss,cmd -C node          (watch one RSS rise while the others stay flat)
 $ sudo dmesg -T | grep -i 'out of memory'
 Memory cgroup out of memory: Killed process 4100 (node) ...
-$ cat /sys/fs/cgroup/lantern.slice/boxoffice.service/memory.events    (oom_kill 1)
+$ cat /sys/fs/cgroup/lantern.slice/memory.events    (oom_kill 1)
 $ sudo journalctl -u boxoffice.service     (unit result: oom-kill, then restarted)
 ```
 
-**Cause.** A small `free` is not the problem: most of it is page cache, which the kernel drops when needed. `available` says so ([memory](#14-memory-in-practice)). The growing figure is one process's private memory (here `Buffer`s, outside Node's heap), and that cannot be dropped. There is no swap.
+**Cause.** Asha reads the counter of the parent group, `lantern.slice`: it includes its children, while the service's own group may have been made afresh by the restart. A small `free` is not the problem: most of it is page cache, which the kernel drops when needed. `available` says so ([memory](#14-memory-in-practice)). The growing figure is one process's private memory (here `Buffer`s, outside Node's heap), and that cannot be dropped. There is no swap.
 
-`boxoffice.service` has `MemoryMax=1536M`. With three workers at about 180 MiB each (assumed), the primary may hold 1,536 − 540 = 996 MiB. From 180 MiB at 220 MiB an hour that takes 3.71 hours after 18:20: **22:03**. Then the kernel looks only at processes **inside that group** and takes the one with the highest score: resident pages, plus swap and page tables, plus the adjustment ([overcommit and OOM](#55-overcommit-and-oom)). The primary wins easily.
+`boxoffice.service` has `MemoryMax=1536M`. With three workers at about 180 MiB each (assumed), the primary may hold 1,536 − 540 = 996 MiB. From 180 MiB at 220 MiB an hour that takes 3.71 hours after 18:20: **22:03**. This sum leaves out page cache, which the kernel drops first, and kernel memory. Then the kernel looks only at processes **inside that group** and takes the one with the highest score: resident pages, plus swap and page tables, plus the adjustment ([overcommit and OOM](#55-overcommit-and-oom)). The primary wins easily.
 
 The default `OOMPolicy=stop` then stops the whole unit, and `Restart=on-failure` starts it again.
 
 > **Diagram:** `t82-oom-victim` — The Limit Decides Who May Die. With a group limit the leaker dies; machine-wide, `nightly` with +200 dies first.
 
-Without the limit, nothing would die at 840 MiB: 14,000 MiB are available. The leak would run on until the machine ran out. Then every process competes. `nightly` with 600 MiB and `oom_score_adj` +200 scores 977,200 pages, while an 840 MiB leak scores 215,040. So the innocent job dies first. `sshd` at −1000 is never chosen. An adjustment changes the order among candidates. It creates no memory and lifts no group limit.
+Without the limit, nothing would die at 840 MiB: 14,000 MiB are available. Suppose something else filled the machine at that moment, while `nightly` was running. Then every process competes. `nightly` with 600 MiB and `oom_score_adj` +200 scores 977,200 pages, while the 840 MiB leak scores 215,040. So the innocent job dies first. `sshd` at −1000 is never chosen. Left alone for many more hours, the leak itself would become the largest score. An adjustment changes the order among candidates. It creates no memory and lifts no group limit.
 
-**Fix.** Release the buffers, and give the cache a fixed size so that the worst case is known. Keep the limit. Add `MemoryHigh` below it, which slows the group and leaves a warning to see. Mark `nightly` as the preferred victim with `OOMScoreAdjust=200`.
+**Fix.** Release the buffers, and give the cache a fixed size so that the worst case is known. Keep the limit. Add `MemoryHigh` below it, which throttles the group and counts `high` events, a warning to see. With no swap, a leak above that line runs very slowly, so alert on it. Mark `nightly` as the preferred victim with `OOMScoreAdjust=200`.
 
 **What it cost.** A limit kills the service that exceeds it, so it must come from a measured peak with room to spare. A bounded cache misses more often.
 
@@ -40956,44 +40982,55 @@ Without the limit, nothing would die at 840 MiB: 14,000 MiB are available. The l
 ```text
 $ sudo journalctl -u boxoffice.service -n 20     (Stopping ... Started, within the same second)
 $ grep ' G4 ' /var/lib/lantern/bookings.log
-$ grep SigCgt /proc/4100/status            (which signals the process catches)
+$ grep -n SIGTERM /opt/lantern/boxoffice.js    (is there a listener at all?)
 ```
+
+The `SigCgt` line of `/proc/4100/status` would not answer this: Node catches `SIGTERM` even when your code has no listener.
 
 **Cause.** systemd stops a service with `SIGTERM`. The default `KillMode` sends it to every process in the unit. Node without a listener ends at once ([signals](#21-signals), [signals in depth](#71-signals-in-depth)). Written data survives in the page cache, but requests in progress and replies waiting for a flush are gone. A kill between the two writes of a claim can also leave the log and the map disagreeing.
 
-**Fix.** Set `KillMode=mixed`, so that only the primary gets `SIGTERM`. It tells the workers to stop accepting and finish, flushes the last batch, then exits 0. A deadline of 8,000 ms stops a stuck request from holding the deploy.
+**Fix.** Set `KillMode=mixed`, so that only the primary gets `SIGTERM`. It tells the workers to stop accepting and finish. A worker finishes only when the primary has flushed its record and replied, so when the last worker is gone the log is flushed, and the primary exits 0. A deadline of 8,000 ms stops a stuck request from holding the deploy.
 
 ```javascript
 const cluster = require("node:cluster");
 const http = require("node:http");
+const fs = require("node:fs");
 
 if (process.argv[2] !== "serve") {              // plays the service manager and Mira
   const { spawn } = require("node:child_process");
   const s = spawn(process.execPath, [__filename, "serve"]);
   s.stdout.once("data", (port) => {
-    http.get({ port: Number(port), path: "/book?seat=G4", agent: false }, (res) => {
+    http.get({ port: Number(port), path: "/book", agent: false }, (res) => {
       res.on("data", (d) => console.log("Mira got:", String(d)));  // Mira got: booked
     });
   });
   s.on("exit", (code) => console.log("exit code:", code));         // exit code: 0
   s.stderr.once("data", () => s.kill("SIGTERM"));  // deploy while the booking runs
-} else if (cluster.isPrimary) {
+} else if (cluster.isPrimary) {                  // the writer
+  const log = fs.openSync("bookings.log", "a");
   cluster.on("listening", (w, a) => process.stdout.write(String(a.port)));
-  cluster.on("message", () => process.stderr.write("booking started"));
+  cluster.on("message", (worker, seat) => {
+    fs.writeSync(log, seat.padEnd(63) + "\n");
+    process.stderr.write("appended");
+    setTimeout(() => fs.fdatasync(log, (err) => {   // the delay stands for a slow step
+      if (err) process.exit(1);
+      worker.send("on disk");
+    }), 200);
+  });
   process.on("SIGTERM", () => {
     setTimeout(() => process.exit(1), 8000).unref();     // deadline
-    cluster.disconnect(() => process.exit(0));  // flush the last batch before this
+    cluster.disconnect(() => process.exit(0));   // every reply is already out
   });
   cluster.fork();
 } else {
   http.createServer((req, res) => {
-    process.send("started");
-    setTimeout(() => res.end("booked"), 200);   // payment and flush take a moment
+    process.once("message", () => res.end("booked"));    // one request at a time here
+    process.send("G4");
   }).listen(0);
 }
 ```
 
-**What it cost.** A stop now takes as long as the slowest request, up to 8 s. While the service restarts, new connections are refused. Avoiding that needs a rolling restart or a socket held by the service manager ([booting in depth](#27-booting-in-depth)). A booking also needs a request ID, so that a retry cannot charge twice.
+**What it cost.** A stop now takes as long as the slowest request, up to 8 s. While the service restarts, new connections are refused. Avoiding that needs a rolling restart or a socket held by the service manager ([booting in depth](#27-booting-in-depth)). The demo handles one request at a time; a real server puts an ID in each message to match the answer to its request. The same ID, kept with the booking, stops a customer's retry from charging twice.
 
 #### Incident 7: The 02:00 Job Slows a Late Booking
 
@@ -41006,20 +41043,22 @@ $ sudo pidstat -d 1                      (nightly is the one writing)
 $ iostat -xy 1                           (wait per request and queue length of the disk)
 $ cat /proc/pressure/io
 $ cat /sys/block/vda/queue/scheduler     (on the course's test machine)
-[mq-deadline] kyber none
+none [mq-deadline] kyber
 ```
 
-**Cause.** 89% of the booking is spent off the CPU, so CPU settings cannot fix it. `nightly` reads about 2 GB and writes a backup, and its requests share the disk queue with the booking's flush. `nice 10` does little here: `mq-deadline` looks only at the I/O class, and buffered writes are sent later by kernel threads ([block layer](#63-block-layer)).
+**Cause.** 89% of the booking is spent off the CPU, so CPU settings cannot fix it. `nightly` reads about 2 GB and writes a backup, and its requests share the disk queue with the booking's flush. `nice 10` changes nothing at this disk: `mq-deadline` looks only at the I/O class, and buffered writes are sent later by kernel threads ([block layer](#63-block-layer)).
 
-**Fix.** Treat CPU and disk separately.
+**Fix.** Treat CPU and disk separately. The disk steps cure the 47 ms; the CPU weight protects evening bookings if `nightly` ever runs while they do.
 
 1. **CPU:** `CPUWeight=20` for `nightly`, against 200 for `boxoffice` and 100 for `ticketd`. When all three want one CPU the shares are 62.5%, 31.25% and 6.25% ([CPU limits](#46-cpu-cgroups-and-sched-ext)). This holds because the three services are sibling groups ([EEVDF](#43-eevdf)).
 2. **Disk reads:** run it in the idle I/O class.
 3. **Disk writes:** write the backup in pieces and call `fdatasync` after each, so that the pile of dirty pages stays small.
 
 ```ini
+# nightly.service (the lines that matter)
 [Service]
-# nightly.service
+Slice=lantern.slice
+TasksMax=64
 Nice=10
 CPUWeight=20
 IOSchedulingClass=idle
@@ -41039,17 +41078,17 @@ Group commit already helps: with 8 records per 42 ms flush the limit is about 19
 **What Asha runs.**
 
 ```text
-$ top -H -p 4100            (all threads sleep, about 0 %CPU)
+$ top -H -p 4100            (all threads of the primary sleep, about 0 %CPU)
 $ sudo tail /var/log/lantern/boxoffice.log
 booking: holds seatLock(1), waiting for paymentLock
 refund:  holds paymentLock, waiting for seatLock(1)
 ```
 
-**Cause.** The booking path takes `seatLock` then `paymentLock`. The refund path takes them the other way round. Each holds what the other needs: a [deadlock](#11-deadlock). These are promise locks inside one process, so the **kernel sees nothing wrong**: the thread waits for events, just like an idle server. Only the program's own log can show the cycle.
+**Cause.** The booking path takes `seatLock` then `paymentLock`. The refund path takes them the other way round. Both run in the primary and hold the locks across their `await`s. Each holds what the other needs: a [deadlock](#11-deadlock). These are promise locks inside one process, so the **kernel sees nothing wrong**: the thread waits for events, just like an idle server. Only the program's own log can show the cycle.
 
 > **Diagram:** `t82-deadlock` — Two Paths, Two Orders, One Cycle. booking holds `seatLock`, wants `paymentLock`; refund holds `paymentLock`, wants `seatLock`.
 
-**Fix.** Capture the log, restart, and then give every lock a rank: `seatLock` of Screen 1, 2, 3, then `paymentLock`. Always lock in rising rank ([deadlock avoidance](#38-deadlock-avoidance-and-detection)). Better still, do not hold a lock across the payment call: hold the seat for 5 minutes, pay, then confirm.
+**Fix.** Capture the log and restart (the stuck requests make the stop use its whole 8,000 ms deadline). Then give every lock a rank: `seatLock` of Screen 1, 2, 3, then `paymentLock`. Always lock in rising rank ([deadlock avoidance](#38-deadlock-avoidance-and-detection)). Better still, do not hold a lock across the payment call: hold the seat for 5 minutes, pay, then confirm.
 
 ```javascript
 const mutex = () => {
@@ -41086,20 +41125,40 @@ async function trial(label, order) {
 
 > **Diagram:** `t82-before-after` — lantern-01 Before and After. one loop, one render thread, no limits → three workers, one writer, two render threads, limits.
 
+The service file of `boxoffice` now carries the limits. `ticketd.service` has `MemoryMax=128M`, `TasksMax=64` and the default `CPUWeight` of 100.
+
+```ini
+# boxoffice.service (the lines that matter)
+[Unit]
+After=ticketd.service
+
+[Service]
+Slice=lantern.slice
+User=lantern
+ExecStart=/usr/bin/node /opt/lantern/boxoffice.js
+Restart=on-failure
+KillMode=mixed
+LimitNOFILE=65536
+CPUWeight=200
+MemoryHigh=1280M
+MemoryMax=1536M
+```
+
 The numbers, with their arithmetic:
 
 1. **CPU per loop.** Before: 870 × 2 + 30 × 5 = 1,890 ms a second on 1,000 (189%). After: 1,890 / 3 = 630 ms (63%) per worker.
 2. **Backlog after 60 s.** Before: (1,890 − 1,000) × 60 = 53,400 ms of unfinished work. After: none expected, since 630 is below 1,000.
 3. **Tickets.** Before: 25 a second against 30, so 300 waiting after a minute. After: 2 × 25 = 50 a second.
 4. **CPU total.** 1.89 + 30 × 0.040 = 3.09 of 4 cores.
-5. **Descriptors.** Before: failure after about 23 s. After: no leak; about 2,020 in use across all processes, against a limit of 65,536 each.
+5. **Descriptors.** Before: failure after about 23 s. After: no leak; about 2,000 connections spread over three workers, against a limit of 65,536 per process.
 6. **Seat F7.** Before: 12 of 20 interleavings sell it twice. After: one writer, none.
 7. **Flushing 120 bookings.** Before: 120 × 2 = 240 ms. After: 15 × 2 = 30 ms; disk limit 500 → 4,000 a second.
 8. **`ticketd` memory.** 60 + 2 × 12 = 84 MiB, under its 128 MiB limit.
-9. **Stop.** Before: at once, replies lost. After: within 8,000 ms, inside systemd's 90 s.
-10. **02:00.** Before: 47 ms. After: not computed; measure it.
+9. **Memory.** Before: the primary grows by 220 MiB an hour and reaches the 1,536 MiB group limit at 22:03. After: a fixed-size cache; measure the peak.
+10. **Stop.** Before: at once, replies lost. After: within 8,000 ms, inside systemd's 90 s.
+11. **02:00.** Before: 47 ms. After: not computed; measure it.
 
-One limit remains. The CPU limit for bookings themselves (5 ms each) is spread over three workers, but every booking still passes through one writer and one disk. Asha's next test is a load test well above 900 requests a second.
+One limit remains. The CPU work of bookings is spread over three workers, but every booking still passes through one writer and one disk. Asha's next test is a load test well above 900 requests a second.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -41143,74 +41202,103 @@ When something is already wrong:
 
 ### Questions
 
-1. Slow again, but nothing is at 100%
+1. Group commit is on. Why remove it, or why not?
 
-A week later, at 02:00, bookings are slow. Story figures: `top` shows the CPU 90% idle, no process above 10 %CPU. A booking takes 47 ms instead of about 7 ms. Someone proposes four cluster workers instead of three. What would you check first, and what would you change?
+At 02:00 `nightly` is writing and each `fdatasync` takes 42 ms. Suppose bookings arrive at the rush rate of 30 a second. Most flushes carry only one or two records, and a booking takes between 47 and 89 ms. A colleague says group commit is doing nothing and wants one flush per booking again.
 
-#### 1. Add a Fourth Worker **Changes nothing**
+#### 1. Judge It by Batch Size **Queue grows without end**
 
-The idea comes from incident 3. That fix worked because one thread had more work than one second holds. Here the threads are not busy: 90% of the CPU is idle. A fourth worker adds a process that waits for the same disk.
-
-```text
-on CPU     5 ms of 47
-off CPU   42 ms of 47   = 89%
-```
-
-- **Watch out:** "slow" does not mean "needs more CPU". Look for where the time goes.
-
-#### 2. Subtract, Then Read the Queues **Finds the disk**
-
-Picture the request as one bar and colour only the running part. The rest is waiting. Then find what it waits for.
-
-1. `sudo strace -f -tt -T -e trace=fdatasync -p 4100`: one flush takes about 42 ms.
-2. `cat /proc/pressure/io`: tasks lose time waiting for I/O.
-3. `sudo pidstat -d 1`: `nightly` is writing.
+Small batches look like no gain. But count flushes, not records. One flush takes 42 ms, so the disk can finish only 1000 / 42 = about 23 flushes a second. With one flush per booking, 7 bookings a second are left over, and each waits behind all the earlier ones.
 
 ```javascript
-const total = 47, cpu = 5;                       // story figures, ms
-console.log("waiting ms:", total - cpu);         // waiting ms: 42
-console.log("off CPU %:", Math.round((total - cpu) / total * 100));  // off CPU %: 89
-const perSecond = (flushMs, batch) => Math.floor(1000 / flushMs) * batch;
-console.log(perSecond(42, 1), perSecond(42, 8));  // 23 184
+const flush = 42, gap = 1000 / 30, n = 1800;      // one minute of bookings, ms
+function worstWait(batching) {
+  let free = 0, worst = 0, i = 0;                 // free: when the disk is idle
+  while (i < n) {
+    const start = Math.max(free, i * gap);
+    let last = i + 1;
+    while (batching && last < n && last * gap <= start) last++;   // all written by now
+    free = start + flush;
+    worst = Math.max(worst, free - i * gap);      // the oldest record waited longest
+    i = last;
+  }
+  return worst;
+}
+console.log("one each:", (worstWait(false) / 1000).toFixed(1), "s");   // one each: 15.6 s
+console.log("group, under two flushes:", worstWait(true) <= 2 * flush);  // group, under two flushes: true
 ```
 
-The last line counts whole flushes (23 in a second, so 184 bookings); the exact rate 1000 / 42 × 8 is about 190. Fix `nightly`: idle I/O class, backup written in flushed pieces.
+- **Watch out:** the 15.6 s is for one minute. It keeps growing while the disk stays slow.
 
-> **Interactive animation:** `t82-q-slow`
+#### 2. Follow One Record **At most two flushes**
 
-2. Should the seat lock be a lock file?
+A record written while a flush is running cannot use that flush. It waits for the rest of it, then shares the next one with everything else that arrived. So the wait is between 42 and 84 ms here, plus 5 ms of CPU: 47 to 89 ms.
 
-Dev, a developer friend of Asha's, suggests: "for the cluster, create `F7.lock` with flag `'wx'`, book, then delete it." Is that enough? A worker may be killed by the OOM killer at any moment.
+Group commit does not make a flush faster. It stops the queue from growing. Keep it, and cure the slow flush at its cause, which is `nightly`.
 
-#### 1. Lock File per Seat **Stays after a crash**
+> **Interactive animation:** `t82-q-flush`
 
-Creating with `'wx'` is atomic: only one process succeeds. The trouble is release. If the holder is killed between create and delete, the file stays, and F7 can never be booked until someone removes it.
+2. Can two primaries each be the only writer?
+
+To avoid refused connections during a deploy, a colleague proposes starting the new `boxoffice` while the old one is still draining, both listening on port 8080 with `reusePort`. Each has a primary that claims seats with no `await` between check and write. Mira reaches the old one and Dev the new one. Is F7 safe?
+
+#### 1. Trust the Rule **F7 sold twice**
+
+"No `await`" protects only against other messages in the same process. The kernel can run the other process between the check and the write. The demo forces that moment: both check before either writes.
+
+```javascript
+const { fork } = require("node:child_process");
+const fs = require("node:fs");
+
+if (process.argv[2] === "writer") {
+  const fd = fs.openSync("screen1.map", "r+"), b = Buffer.alloc(1);
+  fs.readSync(fd, b, 0, 1, 66);                  // check seat F7
+  const free = b.toString() === ".";
+  process.once("message", () => {                // claim, a moment later
+    if (free) fs.writeSync(fd, "X", 66);
+    process.send(free ? "sold" : "refused", () => process.exit());
+  });
+  process.send("checked");
+} else {
+  fs.writeFileSync("screen1.map", ".".repeat(120));
+  const writers = [0, 1].map(() => fork(__filename, ["writer"]));
+  let checked = 0;
+  const answers = [];
+  writers.forEach((w) => w.on("message", (m) => {
+    if (m === "checked") { if (++checked === 2) writers.forEach((x) => x.send("claim")); }
+    else if (answers.push(m) === 2) console.log(answers.join(" "));   // sold sold
+  }));
+}
+```
+
+- **Watch out:** a test with one deploy and no traffic never shows this.
+
+#### 2. Hand the Writer Role Over **Sold once**
+
+There is one seat map, so there may be only one writer at any time. The new process must not claim until the old one has exited. The plain `systemctl restart` does this: stop, then start. To refuse no connection, let the service manager hold the listening socket, so that requests wait in its queue between the two ([booting in depth](#27-booting-in-depth)).
 
 ```javascript
 const fs = require("node:fs");
-const take = () => {
-  try { fs.closeSync(fs.openSync("F7.lock", "wx")); return "taken"; }
-  catch (e) { return e.code; }
-};
-console.log("Mira's worker:", take());           // Mira's worker: taken
-console.log("Dev's worker:", take());            // Dev's worker: EEXIST
-// Mira's worker is killed here and never deletes the file.
-console.log("any later booking:", take());       // any later booking: EEXIST
+fs.writeFileSync("screen1.map", ".".repeat(120));
+function claim() {                               // one writer's whole life
+  const fd = fs.openSync("screen1.map", "r+"), b = Buffer.alloc(1);
+  fs.readSync(fd, b, 0, 1, 66);
+  const free = b.toString() === ".";
+  if (free) fs.writeSync(fd, "X", 66);
+  fs.closeSync(fd);
+  return free ? "sold" : "refused";
+}
+const old = claim();                             // the old writer finishes and exits
+console.log(old, claim());                       // sold refused
 ```
 
-- **Watch out:** guessing whether a lock file is stale needs a PID check, and PIDs are reused.
+Running both for a while needs a lock that the kernel holds across processes, around every claim.
 
-#### 2. One Writer Process **Nothing left behind**
-
-Picture one clerk with the only pen. Workers hand in requests. The check and the claim run on one thread with no `await` between them. A dead worker leaves no lock, because it never held one. If the writer dies, it is restarted and rebuilds the map from the log.
-
-An OFD byte-range lock or `flock` is also released by the kernel when the holder dies. Use it when there is no natural writer process.
-
-> **Interactive animation:** `t82-q-lock`
+> **Interactive animation:** `t82-q-handover`
 
 3. The descriptor count climbs again, now with three workers
 
-After the cluster release, the leak of incident 1 returns by mistake. Refusals are 90 a second, spread evenly over 3 workers. Each worker holds about 2,000 / 3 = 667 connections and 20 descriptors of its own, with a limit of 4,096. What fails, when, and how do you find it?
+After the cluster release, the leak of incident 1 returns by mistake. Refusals are 90 a second, spread evenly over 3 workers. Each worker holds about 2,000 / 3 = 667 connections and 20 descriptors of its own, with the new limit of 65,536. In the new release each worker opens the seat map to check a seat before it asks the primary, and returns early without `close`. What fails, when, and how do you find it?
 
 #### 1. Watch the Primary **Misses the leak**
 
@@ -41222,53 +41310,49 @@ sudo ls /proc/4100/fd | wc -l      a small, steady number
 
 - **Watch out:** descriptor limits and tables are per process. One process's count says nothing about another's.
 
-#### 2. Count Every Process **About 114 seconds**
+#### 2. Count Every Process **About 36 minutes**
 
-List each Node process of `lantern`, then count each table.
+List each Node process of `lantern` (`ticketd` will show up too), then count each table.
 
 ```text
 for p in $(pgrep -u lantern node); do echo "$p $(sudo ls /proc/$p/fd | wc -l)"; done
 ```
 
 ```javascript
-const limit = 4096, sockets = Math.round(2000 / 3), own = 20;
+const limit = 65536, sockets = Math.round(2000 / 3), own = 20;
 const free = limit - sockets - own;
-console.log("free per worker:", free);                  // free per worker: 3409
-console.log("seconds:", Math.round(free / (90 / 3)));   // seconds: 114
+console.log("free per worker:", free);                  // free per worker: 64849
+console.log("minutes:", Math.round(free / (90 / 3) / 60));   // minutes: 36
 ```
 
 The cluster did not fix the leak. It only made it slower, and all three workers now fail at about the same time.
 
 - **Tip:** alert on the count of every process, as a share of its own limit.
 
-4. Tickets stop, but the site still works
+4. Would a bigger limit have saved the night?
 
-A release raises `ticketd` from 4 renders at once to 6, on 6 threads. The group limit is 128 MiB, and `ticketd` uses 60 MiB at rest plus 12 MiB per render. Seat maps and bookings work. Tickets stop arriving. What is happening?
+The morning after, a colleague says: "The fix for 22:03 is `MemoryMax=3G`. There is plenty of RAM." The primary grows by 220 MiB an hour from 180 MiB at 18:20, and the three workers stay at about 180 MiB each. When would the kill have come?
 
-#### 1. Add RAM to lantern-01 **Changes nothing**
+#### 1. Raise the Limit **Kill moves to 05:01**
 
-The machine has 14,000 MiB available. The shortage is not the machine's. It is the group's.
-
-```text
-free -m      plenty available
-dmesg        Memory cgroup out of memory: Killed process ... (node)
-```
-
-#### 2. Compute the Peak, Then Bound It **132 over 128**
-
-Add up the worst case before raising any limit.
+A limit is a level and a leak is a slope. A higher level is reached later, and it is still reached.
 
 ```javascript
-const peak = (renders) => 60 + renders * 12;       // MiB
-for (const n of [2, 4, 6]) console.log(n, peak(n), peak(n) <= 128 ? "fits" : "killed");
-// 2 84 fits
-// 4 108 fits
-// 6 132 killed
+function killedAt(limitMiB) {
+  const hours = (limitMiB - 3 * 180 - 180) / 220;      // room left for the primary
+  const m = 18 * 60 + 20 + Math.round(hours * 60);
+  return [Math.floor(m / 60) % 24, m % 60].map((x) => String(x).padStart(2, "0")).join(":");
+}
+console.log(killedAt(1536), killedAt(3072));           // 22:03 05:01
 ```
 
-Read the group's `memory.events` to confirm the kill. Then set the number of renders back. Two renders already give 50 tickets a second against 30 arriving. The kill stayed inside `ticketd`'s group, which is why `boxoffice` kept working: the limit did its job.
+- **Watch out:** a kill at 05:01 wakes nobody, and the morning staff see only a restarted service.
 
-- **Tip:** write the peak sum next to `MemoryMax` in the unit file.
+#### 2. Watch the Slope, Then Size the Limit **Leak visible early**
+
+Picture the memory of each process as a line over time. A healthy cache rises and then turns flat. A leak keeps the same slope at quiet hours too. Compare two readings of `ps -o pid,rss,cmd -C node` an hour apart, find the growing process, and fix the code. Then set `MemoryMax` from the measured flat level plus room for a peak.
+
+- **Tip:** alert on the `high` count in `memory.events`. It fires before anything is killed.
 
 5. A deploy lands with eight bookings waiting for a flush
 
@@ -41290,9 +41374,11 @@ const answered = [];
 const flush = () => new Promise((r) => setTimeout(r, 2));
 
 async function shutdown() {
-  const batch = waiting.splice(0);
-  await flush();                       // reply only after the flush
-  answered.push(...batch);
+  while (waiting.length > 0) {         // also what was appended meanwhile
+    const batch = waiting.splice(0);
+    await flush();                     // reply only after the flush
+    answered.push(...batch);
+  }
   console.log("answered:", answered.length, "left:", waiting.length);
   // answered: 8 left: 0
 }

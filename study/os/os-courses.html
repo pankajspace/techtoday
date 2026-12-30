@@ -2,12 +2,11 @@
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TechToday - Operating Systems Courses</title>
     <meta name="description"
-        content="Complete Operating Systems course — Basic mental models and animations (processes, scheduling, virtual memory, locks, file systems, containers) through Advanced kernel internals, page tables, allocators, journalling, SSDs, security and Linux performance debugging." />
+        content="Complete Operating Systems course: 86 topics across Basic (system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, permissions, pipes, signals, Linux tools) and Advanced (kernel entry, boot, lock internals, EEVDF, page tables, reclaim, allocators, file-system internals, epoll, io_uring, containers, virtualisation, tracing), a booking-server case study, playbooks, and a cheat sheet with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code." />
     <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../style.css" />
 </head>
@@ -30,37 +29,36 @@
                     <div class="brand-wrapper">
                         <div class="brand-icon" aria-hidden="true">
                             <svg class="os-icon" viewBox="0 0 24 24" width="24" height="24" fill="none"
-                                xmlns="http://www.w3.org/2000/svg">
-                                <defs>
-                                    <linearGradient id="osHeaderBorder" x1="2" y1="2" x2="22" y2="22"
-                                        gradientUnits="userSpaceOnUse">
-                                        <stop offset="0%" stop-color="#38bdf8" />
-                                        <stop offset="100%" stop-color="#0284c7" />
-                                    </linearGradient>
-                                    <linearGradient id="osHeaderFill" x1="5" y1="5" x2="19" y2="19"
-                                        gradientUnits="userSpaceOnUse">
-                                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25" />
-                                        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.08" />
-                                    </linearGradient>
-                                    <filter id="osHeaderGlow" x="-20%" y="-20%" width="140%" height="140%">
-                                        <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#38bdf8"
-                                            flood-opacity="0.5" />
-                                    </filter>
-                                </defs>
-                                <rect x="5" y="5" width="14" height="14" rx="2.5" fill="url(#osHeaderFill)"
-                                    stroke="url(#osHeaderBorder)" stroke-width="1.6" filter="url(#osHeaderGlow)" />
-                                <rect x="8.5" y="8.5" width="7" height="7" rx="1.5" stroke="#38bdf8"
-                                    stroke-width="1.2" stroke-opacity="0.9" />
-                                <circle cx="12" cy="12" r="1.2" fill="#38bdf8" />
-                                <path
-                                    d="M8.5 2V5M12 2V5M15.5 2V5M8.5 19V22M12 19V22M15.5 19V22M2 8.5H5M2 12H5M2 15.5H5M19 8.5H22M19 12H22M19 15.5H22"
-                                    stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
-                            </svg>
+                                        xmlns="http://www.w3.org/2000/svg">
+                                        <defs>
+                                            <linearGradient id="osHeaderGrad" x1="2" y1="2" x2="22" y2="22"
+                                                gradientUnits="userSpaceOnUse">
+                                                <stop offset="0%" stop-color="#38bdf8" />
+                                                <stop offset="100%" stop-color="#0284c7" />
+                                            </linearGradient>
+                                            <linearGradient id="osHeaderFill" x1="5" y1="5" x2="19" y2="19"
+                                                gradientUnits="userSpaceOnUse">
+                                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25" />
+                                                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.08" />
+                                            </linearGradient>
+                                            <filter id="osHeaderGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                                <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#38bdf8"
+                                                    flood-opacity="0.5" />
+                                            </filter>
+                                        </defs>
+                                        <rect x="5" y="5" width="14" height="14" rx="2.5" fill="url(#osHeaderFill)"
+                                            stroke="url(#osHeaderGrad)" stroke-width="1.6" filter="url(#osHeaderGlow)" />
+                                        <rect x="8.5" y="8.5" width="7" height="7" rx="1.5" stroke="#38bdf8"
+                                            stroke-width="1.2" stroke-opacity="0.9" />
+                                        <circle cx="12" cy="12" r="1.2" fill="#38bdf8" />
+                                        <path
+                                            d="M8.5 2V5M12 2V5M15.5 2V5M8.5 19V22M12 19V22M15.5 19V22M2 8.5H5M2 12H5M2 15.5H5M19 8.5H22M19 12H22M19 15.5H22"
+                                            stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+                                    </svg>
                         </div>
                         <div>
                             <h1 class="brand-title">Operating Systems</h1>
-                            <p class="brand-tagline">Processes, scheduling, virtual memory, concurrency, file systems &amp; I/O —
-                                explained with animations and Linux you can run</p>
+                            <p class="brand-tagline">Processes, scheduling, memory, files, I/O and containers: how the kernel works, shown on a live Linux machine</p>
                         </div>
                     </div>
                 </div>
@@ -73,40 +71,41 @@
                     <div class="card">
                         <div class="card-header">
                             <span class="icon" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
-                                    xmlns="http://www.w3.org/2000/svg">
-                                    <defs>
-                                        <linearGradient id="osDetGrad" x1="2" y1="2" x2="22" y2="22"
-                                            gradientUnits="userSpaceOnUse">
-                                            <stop offset="0%" stop-color="#38bdf8" />
-                                            <stop offset="100%" stop-color="#818cf8" />
-                                        </linearGradient>
-                                        <linearGradient id="osDetFill" x1="4" y1="4" x2="20" y2="20"
-                                            gradientUnits="userSpaceOnUse">
-                                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2" />
-                                            <stop offset="100%" stop-color="#818cf8" stop-opacity="0.08" />
-                                        </linearGradient>
-                                        <filter id="osDetGlow" x="-20%" y="-20%" width="140%" height="140%">
-                                            <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#818cf8"
-                                                flood-opacity="0.45" />
-                                        </filter>
-                                    </defs>
-                                    <rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="url(#osDetFill)"
-                                        stroke="url(#osDetGrad)" stroke-width="1.5" filter="url(#osDetGlow)" />
-                                    <rect x="7" y="7" width="10" height="10" rx="1.5" stroke="#38bdf8"
-                                        stroke-width="1.3" />
-                                    <circle cx="12" cy="12" r="2" fill="#818cf8" />
-                                    <path d="M12 2V3.5M12 20.5V22M2 12H3.5M20.5 12H22M7 10H17M7 14H17M10 7V17M14 7V17"
-                                        stroke="#818cf8" stroke-width="0.9" stroke-linecap="round" opacity="0.75" />
-                                </svg>
+                                <svg class="os-icon" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                        xmlns="http://www.w3.org/2000/svg">
+                                        <defs>
+                                            <linearGradient id="osCardGrad" x1="2" y1="2" x2="22" y2="22"
+                                                gradientUnits="userSpaceOnUse">
+                                                <stop offset="0%" stop-color="#38bdf8" />
+                                                <stop offset="100%" stop-color="#0284c7" />
+                                            </linearGradient>
+                                            <linearGradient id="osCardFill" x1="5" y1="5" x2="19" y2="19"
+                                                gradientUnits="userSpaceOnUse">
+                                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25" />
+                                                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.08" />
+                                            </linearGradient>
+                                            <filter id="osCardGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                                <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#38bdf8"
+                                                    flood-opacity="0.5" />
+                                            </filter>
+                                        </defs>
+                                        <rect x="5" y="5" width="14" height="14" rx="2.5" fill="url(#osCardFill)"
+                                            stroke="url(#osCardGrad)" stroke-width="1.6" filter="url(#osCardGlow)" />
+                                        <rect x="8.5" y="8.5" width="7" height="7" rx="1.5" stroke="#38bdf8"
+                                            stroke-width="1.2" stroke-opacity="0.9" />
+                                        <circle cx="12" cy="12" r="1.2" fill="#38bdf8" />
+                                        <path
+                                            d="M8.5 2V5M12 2V5M15.5 2V5M8.5 19V22M12 19V22M15.5 19V22M2 8.5H5M2 12H5M2 15.5H5M19 8.5H22M19 12H22M19 15.5H22"
+                                            stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+                                    </svg>
                             </span>
                             <h3>Operating Systems Course</h3>
                         </div>
                         <p>
-                            50 topics (14 Basic, 36 Advanced) with 59 worked questions, 92 animations and runnable JavaScript, Python, C and shell &mdash; covering syscalls, processes, threads, CPU scheduling, virtual memory, locks, deadlocks, IPC, file systems, page tables, futexes, <code>io_uring</code>, containers, and Linux debugging.
+                            86 topics (24 Basic, 62 Advanced) with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code &mdash; covering system calls, processes, threads, scheduling, locks, memory, files, pipes and signals, then kernel internals, file systems, I/O, containers and tracing, a cinema booking-server case study, playbooks, and a cheat sheet.
                         </p>
                         <a href="os-course.html">Start learning &rarr;</a>
-                        <p class="card-updated">Updated on <time datetime="2026-12-29">29 Dec 2026</time></p>
+                        <p class="card-updated">Updated on <time datetime="2026-12-30">30 Dec 2026</time></p>
                     </div>
                 </div>
             </div>
