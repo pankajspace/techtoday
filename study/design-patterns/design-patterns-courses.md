@@ -5,7 +5,7 @@ Description: Design Patterns course — Basic everyday patterns (coupling, compo
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← Low Level Design](../lld/lld-courses.html)
 
 # Design Patterns
 
