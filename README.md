@@ -160,7 +160,7 @@ projects/techtoday/
 
 ## "Updated on" Lines on Catalogue Tiles
 
-Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with two short lines: "Updated on 29 Dec 2026:" and what changed in that course, such as "+4 topics". The second line is green. A click on them opens a short list of changes, four lines at most. Do not type any of this by hand:
+Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with two short lines: "Updated on 29 Dec 2026:" and what changed in that course, such as "+4 topics". The second line is in the site's dimmer text colour, as it matters less than the rest of the tile. A click on them opens a short list of changes, four lines at most. Do not type any of this by hand:
 
 1. The lines are written by `.github/scripts/stamp-course-dates.js`. A new tile needs no such line; the script adds it.
 2. **Which update is shown.** The last one that changed what the course teaches. Updates that only fixed layout, styles or page scripts are skipped: the script goes back one day of changes at a time until it finds one that changed the content. A course that has not changed since it was added shows "New: N topics" with the day it was added.

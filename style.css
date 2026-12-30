@@ -452,11 +452,11 @@ section {
     overflow: hidden;
 }
 
-/* What changed, on its own line under the date, in green so it stands
-   apart from the date and the tile's description */
+/* What changed, on its own line under the date, in the site's dimmer text
+   colour: it matters less than the date and the tile's description */
 .card-updated-note {
     display: block;
-    color: #81c784;
+    color: var(--text-faint);
 }
 
 details.card-updated > summary {
