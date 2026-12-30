@@ -429,7 +429,7 @@ section {
 
 /* "Updated on <date>: <what changed>" at the foot of a tile, written by
    .github/scripts/stamp-course-dates.js. The tile shows the date and one line
-   on what changed; a click on them opens the full list of changes. */
+   on what changed; a click on them opens a short list of changes. */
 .card .card-updated {
     margin-top: auto;
     padding-top: 0.55rem;
@@ -452,9 +452,11 @@ section {
     overflow: hidden;
 }
 
-/* What changed, on its own line under the date */
+/* What changed, on its own line under the date, in green so it stands
+   apart from the date and the tile's description */
 .card-updated-note {
     display: block;
+    color: #81c784;
 }
 
 details.card-updated > summary {
