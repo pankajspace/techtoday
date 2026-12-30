@@ -5,7 +5,7 @@ Description: One complete Distributed Communication Patterns course — Basic fu
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← System Design](../system-design/system-design-courses.html)
 
 # Distributed Communication Patterns
 

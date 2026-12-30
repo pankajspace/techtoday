@@ -5,7 +5,7 @@ Description: Complete Software Architecture course: 60 topics across Basic (trad
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← System Design](../system-design/system-design-courses.html)
 
 # Software Architecture
 

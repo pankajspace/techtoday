@@ -5,7 +5,7 @@ Description: Complete Low Level Design (LLD) course: 42 topics across Basic foun
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← System Design](../system-design/system-design-courses.html)
 
 # Low Level Design
 

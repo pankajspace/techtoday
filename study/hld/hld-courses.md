@@ -5,7 +5,7 @@ Description: Complete High Level Design (HLD) course: 58 topics across Basic fou
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← System Design](../system-design/system-design-courses.html)
 
 # High Level Design
 
