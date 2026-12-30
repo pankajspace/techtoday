@@ -427,7 +427,7 @@ section {
     line-height: 1.5;
 }
 
-/* "Updated on" line at the foot of a tile, written by
+/* "Updated on <date>: <what changed>" at the foot of a tile, written by
    .github/scripts/stamp-course-dates.js */
 .card .card-updated {
     margin-top: auto;
@@ -435,6 +435,17 @@ section {
     border-top: 1px solid var(--border);
     font-size: 0.8125rem;
     line-height: 1.4;
+}
+
+.card-updated time {
+    color: var(--text);
+    font-weight: 500;
+}
+
+/* What changed in that update, on its own line under the date */
+.card-updated-note {
+    display: block;
+    margin-top: 0.15rem;
 }
 
 .card .status {

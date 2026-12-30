@@ -15,7 +15,7 @@ Semantic document engineering, cascade & layout solver internals, accessibility,
 
 48 topics (16 Basic, 32 Advanced) — covering semantic HTML, forms, accessibility, cascade, Flexbox, Grid, container queries, `@layer`, `:has()`, animations, Core Web Vitals, Shadow DOM, defensive CSS, and what is safe to use at the end of 2026. 134 worked questions, 18 diagrams, 92 animations.
 
-[Start learning →](html-css-course.html) · Updated on 29 Dec 2026
+[Start learning →](html-css-course.html) · Updated on 29 Dec 2026: Remove the strike-through from red chips in all non-DSA courses
 
 ---
 

@@ -11,8 +11,8 @@ Navigation: [TechToday](../../index.html) · [← AI Bootcamp](ai-bootcamp-cours
 
 Hands-on RAG module 4: exercises first, then the step-by-step solution
 
-1. **[01. Exercises](rag-lab-4-inventory-agent-exercises.html)** — Eight steps from SQLite, embeddings and ChromaDB retrieval to RAG chains, an agent tool loop, a multi-chain pipeline and the full agent app. · Updated on 28 Dec 2026
-2. **[02. Solution Explainer](rag-lab-4-inventory-agent-solution.html)** — Step-by-step solutions for all eight steps, the inventory maths with real numbers, and answers to the discussion questions. · Updated on 28 Dec 2026
+1. **[01. Exercises](rag-lab-4-inventory-agent-exercises.html)** — Eight steps from SQLite, embeddings and ChromaDB retrieval to RAG chains, an agent tool loop, a multi-chain pipeline and the full agent app. · Updated on 28 Dec 2026: Fix sideways scrolling on phones in AI Bootcamp and the AI project apps
+2. **[02. Solution Explainer](rag-lab-4-inventory-agent-solution.html)** — Step-by-step solutions for all eight steps, the inventory maths with real numbers, and answers to the discussion questions. · Updated on 28 Dec 2026: Fix sideways scrolling on phones in AI Bootcamp and the AI project apps
 
 ---
 
