@@ -1,7 +1,7 @@
 <!--
 Source: ai-bootcamp-courses.html
 Title: TechToday - AI Bootcamp
-Description: Hands-on AI Bootcamp covering LLM system basics, memory, MCP, observability, guardrails and evals, RAG labs, Agentic AI on AWS with Strands Agents, Bedrock, AgentCore and A2A, Codex for backend engineering, and financial AI agent projects.
+Description: Hands-on AI Bootcamp: 26 modules and 3 projects covering Agentic AI on AWS, LLM building blocks, memory, MCP, A2A, observability, guardrails, evals, RAG labs, Codex for backend engineering, and financial AI agents.
 Stylesheets: ../../style.css
 -->
 
