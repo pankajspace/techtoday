@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # DSA 150
 
+Updated on 26 Dec 2026
+
 Follow Striver’s 150 in the same order and with the same sections: every topic is one pattern, from a first linear scan to partition DP. Open any topic, solution or animation: every solution is written in JavaScript and Python, and every animation replays a real run of that code line by line.
 
 <a id="table-of-contents"></a>

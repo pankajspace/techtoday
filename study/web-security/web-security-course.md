@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Web Security Courses](web-secu
 
 # Web Security
 
+Updated on 30 Dec 2026
+
 Web security means that your application does only what it should do, even when someone tries to make it do something else. This course takes the defender's side: safe settings, clear rules and good habits. Start with **Basic** for the rules of the browser and the settings every site needs, then continue to **Advanced** for browser policies in depth, the classic attacks and their defences, login and permissions, APIs, AI features, planning, dependencies, monitoring and a review toolkit. Attacks are shown only in small local examples, always together with the repair. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>

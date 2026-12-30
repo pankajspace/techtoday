@@ -6,6 +6,8 @@ Description: Stateless LLM calls, rules vs. ML, embeddings, prompt roles, ASTs, 
 
 # 01. LLM System Building Blocks
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `01-llm-system-building-blocks`. Focused on mental models, *why* each building block exists, how the pieces fit together, and key trade-offs — without boilerplate code clutter. Refer to the linked Python files when you want to see exact syntax.
 
 ## Table of Contents

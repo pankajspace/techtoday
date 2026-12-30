@@ -40,6 +40,7 @@
         </script>
         <article class="study">
             <h1 id="25-bedrock-agents-02-meeting-summariser">25.2 Multipart Meeting Notes Summariser — Conceptual Revision Guide<a class="headerlink" href="#25-bedrock-agents-02-meeting-summariser" title="Permanent link">#</a></h1>
+            <p class="page-updated">Updated on <time datetime="2026-12-15">15 Dec 2026</time></p>
             <p class="lede">A concept-first revision guide for <strong>Section 5</strong> of <code>09-bedrock-agents</code> (<code>section5_meeting_summary_guide.html</code>, <code>s05_meeting_summary/</code>). Extends the serverless Bedrock architecture to accept real file uploads (<code>curl -F &quot;document=@Tesla_meeting.txt&quot;</code> or Postman <code>form-data</code>), parse <strong>base64-encoded <code>multipart/form-data</code></strong> in AWS Lambda using <strong>zero external packages</strong> (<code>email.message_from_bytes</code>), generate structured executive summaries with <strong>Claude Haiku 4.5</strong>, and clean up all AWS resources idempotently via <code>s5_cleanup.sh</code>.</p>
 
             <div class="course-toolbar">

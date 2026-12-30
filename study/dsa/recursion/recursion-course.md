@@ -16,6 +16,8 @@ Navigation: [TechToday](../../../index.html) · [← DSA Courses](../dsa-courses
 
 # Recursion
 
+Updated on 25 Dec 2026
+
 Start with **Basic** (Topics 1–16) to build rock-solid mental models, visualize call stacks and recursion trees effortlessly, and solve linear, array, list, tree, and divide-and-conquer problems with a repeatable 5-step blueprint. Continue into **Advanced** (Topics 17–44) to master backtracking decision trees, graph/tree DP, recursive descent parsing, memoization-to-DP conversion, tail-call internals, trampolines, and a complete pattern-recognition playbook.
 
 <a id="table-of-contents"></a>

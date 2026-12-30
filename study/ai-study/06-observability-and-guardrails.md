@@ -6,6 +6,8 @@ Description: LangSmith tracing, spans and latency budgets, NeMo Guardrails rails
 
 # 06. Observability & Guardrails for AI Agents
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `06-observability-and-guardrails`. Focused on seeing inside non-deterministic AI agents (MELT, tracing, LangSmith, two-tier caching), defending them against attacks and policy failures (prompt hacking, layered guardrails, NeMo Guardrails), and evolving a single prompt into a production-style agent (`v0`–`v7`).
 
 ## Table of Contents

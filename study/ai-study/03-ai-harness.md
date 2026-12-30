@@ -6,6 +6,8 @@ Description: The ReAct loop, placeholder and Tavily web search tools, built-in t
 
 # 03. Your First Agent (AI Harness)
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `03-ai-harness`. Focused on how agents work — the ReAct loop, tool schemas, live search, custom vs. vendor tools, parallel tool calls, and validated structured outputs — without boilerplate code clutter.
 
 ## Table of Contents

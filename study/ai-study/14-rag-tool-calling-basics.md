@@ -6,6 +6,8 @@ Description: JSON function schemas, parallel tool calls, error recovery, and wir
 
 # 14. Tool Calling Basics
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `14-rag-tool-calling-basics` (Module 3). Focused on how LLM tool calling works under the hood — the 4-step message-passing protocol, raw OpenAI SDK wiring vs. LangChain abstractions, multi-tool routing, single-round limits, and tool safety — without boilerplate code clutter.
 
 ## Table of Contents

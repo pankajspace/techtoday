@@ -8,6 +8,8 @@ Description: One complete course in distributed communication — Basic fundamen
 
 # Distributed Communication Patterns
 
+Updated on 29 Dec 2026
+
 The moment your code makes a call that leaves the process, everything you knew about function calls stops being true. Start with **Basic** (Topics 1–15) for the everyday patterns every backend engineer reaches for weekly, then move to **Advanced** (Topics 16–46) for wire internals, production failure modes, zero-trust security, consensus, and operations. Press **Play** on any animation to watch the mechanism move step by step.
 
 > **Key idea**

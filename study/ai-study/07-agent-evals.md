@@ -6,6 +6,8 @@ Description: Prompt, RAG, tool, and router component evals, human annotation, an
 
 # 07. Evaluating Your Agent (Agent Evals)
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `07-agent-evals`. Focused on how to prove with evidence that an agent works — the three gulfs, reference-based vs. reference-free metrics, component-wise evaluation (prompt, RAG, tools, routing), synthetic test data, grounded-theory error analysis, human annotation, and calibrating LLM judges with Cohen's kappa.
 
 ## Table of Contents

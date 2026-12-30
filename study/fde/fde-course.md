@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← FDE Courses](fde-courses.html)
 
 # Forward Deployed Engineer
 
+Updated on 30 Dec 2026
+
 A forward deployed engineer is a software engineer who works inside a customer's organisation until the system runs in production there. The whole course follows one engagement: you are an engineer at the software company Kestrel, and you build the Fault Desk Assistant with the water utility Tarn Valley Water. Start with **Basic** (17 topics) for the role, the engagement loop and the working parts of a system built on a customer's data, then continue to **Advanced** (40 topics) for field economics, integration, model engineering, identity, security, governance, deployment, reliability and the hiring loop. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>

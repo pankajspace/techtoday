@@ -6,6 +6,8 @@ Description: Serverless AI image synthesis on Amazon Bedrock using InvokeModel, 
 
 # 25.3 Style-Transfer Image Generator on Bedrock — Conceptual Revision Guide
 
+Updated on 15 Dec 2026
+
 A concept-first revision guide for **Section 6** of `09-bedrock-agents` (`section6_image_generation_guide.html`, `s06_image_generation/`). Completes Stage 1 by moving beyond text chat (`Converse`) to **multimodal binary image synthesis** via `bedrock.invoke_model()` and Stability AI's **Stable Image Style Guide** (`us.stability.stable-image-style-guide-v1:0`), painting new prompts in the visual style of a reference S3 image while handling model retirement (`Legacy` status), content-safety filters, and PNG MIME metadata.
 
 ## Table of Contents

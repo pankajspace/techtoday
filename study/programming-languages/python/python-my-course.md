@@ -10,6 +10,8 @@ Navigation: [TechToday](../../../index.html) · [← Programming Languages](../p
 
 # Python My Course
 
+Updated on 29 Dec 2026
+
 The high-yield Python course reference, ordered from everyday essentials to advanced techniques: core syntax, type hints, keywords, collections, functions, error handling, practical OOP, modules & imports, virtual environments, environment variables, logging, the collections module, custom containers, generics, generators, context managers, decorators, regex, async/await concurrency, and parallel processing with threads and processes.
 
 <a id="table-of-contents"></a>

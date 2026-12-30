@@ -1059,3 +1059,12 @@ body.is-ai .snippet-sublist > li {
     line-height: 1.55;
     color: #cbd5e1;
 }
+
+/* "Updated on" line at the foot of a tile: keep it small and at the bottom,
+   since the description above already takes the free space. */
+.card .card-updated {
+    flex: 0 0 auto;
+    margin: 0.9rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}

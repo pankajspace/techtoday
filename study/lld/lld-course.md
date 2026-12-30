@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Low Level Design Courses](lld-
 
 # Low Level Design
 
+Updated on 30 Dec 2026
+
 Low Level Design (LLD) is the discipline of turning ambiguous product requirements into clean, modular, bug-resistant code whose invariants hold under real traffic and shifting business rules. Start with **Basic** (15 topics) for first-principles modularity, domain modeling, contracts, API ergonomics and starter systems, then continue to **Advanced** (27 topics) for concurrency design, resilience, infrastructure libraries, contention-heavy case studies, refactoring and a complete problem-solving toolkit. Every teaching topic has three worked questions, and Topic 39 lists 42 common design prompts to practise on. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>

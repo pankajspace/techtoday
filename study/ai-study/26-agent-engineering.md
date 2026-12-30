@@ -6,6 +6,8 @@ Description: Why the AI bill is high and how to cut it: token billing, agent con
 
 # 26. AI Cost Optimization — Foundations (Agent Engineering) — Conceptual Revision Guide
 
+Updated on 28 Dec 2026
+
 A concept-first revision guide for `10-agent-engineering` (by Shivank Agrawal). Prices are from the lesson's pricing boards and change often; re-check live pages.
 
 > **Core Mental Model:** *Bill = input tokens × input price + output tokens × output price.* Every optimisation shrinks one of those four numbers. Measure first, then fix the one or two biggest features.

@@ -6,6 +6,8 @@ Description: Fixed-size, recursive, semantic, and document-aware chunking plus H
 
 # 13. RAG Chunking Strategies & HyDE
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `13-rag-chunking-strategies`. Focused on how chunk size, fixed-length splitting, semantic chunking, structure-based Markdown splitting, and HyDE (Hypothetical Document Embeddings) shape retrieval quality in RAG pipelines — without boilerplate code clutter.
 
 ## Table of Contents

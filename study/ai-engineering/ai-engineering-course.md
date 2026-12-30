@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← AI Engineering Courses](ai-eng
 
 # AI Engineering
 
+Updated on 30 Dec 2026
+
 AI engineering is building dependable software on top of large language models: you do not train the model, you give it the right words, documents and tools, and you measure what comes back. The whole course builds one product: **Ranger**, the assistant of the Cedar Bay Campground, which answers guests from the handbook, looks up and changes bookings, and sorts the campground's email. Start with **Basic** (18 topics) for the everyday mental models and core workflows: tokens, prompts, structured outputs, retrieval, tools, a first agent and a first eval. Then continue to **Advanced** (48 topics) for internals, cost and latency, retrieval in depth, MCP, agent design, evaluation, security and running models yourself. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>

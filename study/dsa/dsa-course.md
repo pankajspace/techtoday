@@ -17,6 +17,8 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # Data Structures & Algorithms
 
+Updated on 28 Dec 2026
+
 The complete course: 87 topics and 957 questions, with everything from the other DSA courses in one place and in teaching order. Start with **Basic** (17 topics) for the everyday structures and first problems, then continue to **Advanced** (70 topics) for memory internals, every core technique, trees, graphs, dynamic programming and string algorithms. Press **Play** on any animation to watch the idea move.
 
 > **Key idea**

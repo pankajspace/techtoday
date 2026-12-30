@@ -13,6 +13,8 @@ Navigation: [TechToday](../../index.html) · [← Design Patterns Courses](desig
 
 # Design Patterns
 
+Updated on 29 Dec 2026
+
 A design pattern is a named, reusable answer to a design problem that keeps coming back — usually when one part of the code keeps changing and you want each change to touch one place instead of twenty. Start with **Basic** (15 topics) for the core principles and the everyday patterns working engineers use every week, then continue to **Advanced** (27 topics) for UML, SOLID, the remaining thirteen Gang of Four patterns, architecture-level patterns, refactoring and testability. Each pattern has a class diagram, a short guide to when it fits, and worked questions, so try to answer before you open a solution. Press **Play** on any animation to watch the objects move. The code was run with Python 3.14 and Node.js 22, and the TypeScript passes strict type checking.
 
 <a id="table-of-contents"></a>

@@ -6,6 +6,8 @@ Description: Autonomous code debugging loops, safe tool sandboxing, test-driven 
 
 # 04. Agentic Bug Fixing
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `04-agentic-bug-fixing`. Focused on how a self-healing coding agent works in LangGraph — the execute–fix–retest loop, shared Pydantic state, defensive handling of LLM-generated code, diff visualization, silent bugs, sandboxing, and inference-cost trade-offs — without boilerplate code clutter.
 
 ## Table of Contents

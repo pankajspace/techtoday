@@ -6,6 +6,8 @@ Description: Reproducible setup, LCEL chains, cloud vs. local Ollama models, AIM
 
 # 02. LangChain Foundations
 
+Updated on 15 Dec 2026
+
 A fast, conceptual revision guide for `02-langchain-foundation`. Focused on the core LangChain mental models — prompt templates, provider-agnostic chat models, LCEL chains, cloud vs. local trade-offs, `AIMessage` anatomy, and zero-code observability — without boilerplate code clutter.
 
 ## Table of Contents

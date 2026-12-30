@@ -13,6 +13,8 @@ Navigation: [TechToday](../../index.html) · [← OS Courses](os-courses.html)
 
 # Operating Systems
 
+Updated on 29 Dec 2026
+
 An operating system is the program that lies to every other program — and the lies are so consistent that we call them abstractions. Start with **Basic** (14 topics) for the everyday mental models, animations and Linux commands you meet every week, then continue to **Advanced** (36 topics) for kernel internals, edge cases, performance and production debugging. Press **Play** on any animation to watch the idea move.
 
 > **Key idea**

@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← AWS Courses](aws-courses.html)
 
 # AWS
 
+Updated on 30 Dec 2026
+
 Amazon Web Services (AWS) rents you computers, storage, databases and about two hundred other services over the internet, and you pay for what you use. This course follows one company, **Kitepost**, a parcel-delivery service that tracks 40,000 parcels on a normal day and 200,000 in peak season, and builds its systems on AWS one service at a time. Start with **Basic** (19 topics) for the services and habits you use every week, then continue to **Advanced** (56 topics) for how each service works inside, how it fails, what it costs and how to design with it. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>

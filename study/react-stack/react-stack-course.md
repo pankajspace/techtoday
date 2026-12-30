@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← React Stack Courses](react-sta
 
 # React Stack
 
+Updated on 29 Dec 2026
+
 React builds a screen from data: you describe what the page should look like, and React changes it when the data changes. The *stack* is everything around it: routing, server data, stores, forms, styling, tests and Next.js. Start with **Basic** (16 topics) to build and ship a normal React app, then continue to **Advanced** (40 topics) for how React works inside, state and data at scale with Zustand and Redux, quality, server rendering, production and a problem-solving toolkit. The examples use React 19.3, Next.js 16, React Router 8 and TanStack Query 5. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>

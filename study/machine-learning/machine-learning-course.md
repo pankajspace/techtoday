@@ -16,6 +16,8 @@ Navigation: [TechToday](../../index.html) · [← Machine Learning Courses](mach
 
 # Machine Learning
 
+Updated on 30 Dec 2026
+
 Machine learning lets a program learn a rule from examples instead of being given the rule. The whole course works on one small business: **Nestly**, a website for renting flats that wants to know what rent a flat should have and whether it will be rented within a week. Start with **Basic** (18 topics) to build, test and tune your first models on a table of data, then continue to **Advanced** (45 topics) for how each model family works inside, boosting, features, text, imbalanced data, leakage, honest evaluation, interpretation, unsupervised learning, time series, neural networks and production, a case study and a problem-solving toolkit. The examples use Python 3.13, scikit-learn 1.10, NumPy 2.6 and pandas 3.1, with XGBoost 3.5 and LightGBM 4.7, and every output comes from a real run. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>

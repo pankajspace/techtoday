@@ -10,6 +10,8 @@ Scripts: javascript-diagrams.js, javascript-viz.js, javascript-study.js
 
 # JavaScript
 
+Updated on 29 Dec 2026
+
 This course runs from everyday JavaScript fundamentals to engine internals and production engineering on one page. Start with **Basic** (Topics 1–16) to become productive in browsers and Node.js, then continue into **Advanced** (Topics 17–46) once the everyday syntax feels natural. Every teaching topic ends with worked questions, so try to answer before you open the solution. Press **Play** on the interactive animations to watch each mechanism step through in real time. The code was run with Node.js 26; features that are newer than Node.js 22 are marked.
 
 <a id="table-of-contents"></a>

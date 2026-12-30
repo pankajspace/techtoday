@@ -202,6 +202,15 @@ body.dw-page {
     line-height: 1.55;
 }
 
+/* "Updated on <date>" in small print under the tagline */
+.dw-project-updated {
+    margin: 0.6rem 0 0;
+    color: var(--dw-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    opacity: 0.8;
+}
+
 .dw-picker {
     margin-top: 2.25rem;
 }

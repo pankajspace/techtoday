@@ -13,6 +13,8 @@ Navigation: [TechToday](../../index.html) · [← Networking Courses](networking
 
 # Computer Networking
 
+Updated on 29 Dec 2026
+
 A network is a machine you can never see all of at once, which is why it is usually taught as a list of acronyms. Start with **Basic** (14 topics) for the everyday mental models, animations and commands you meet every week, then continue to **Advanced** (40 topics) for protocol internals, IPv6, OSPF and BGP, TCP tuning, HTTP/2 and QUIC, cloud networking, security and production debugging. Press **Play** on any animation to watch the idea move, and switch the language tabs to read the code in Python, JavaScript or the shell.
 
 > **Key idea**

@@ -6,6 +6,8 @@ Description: Strands Agents fundamentals, why Bedrock Agents Classic closed in f
 
 # 25.4 AgentCore Fundamentals & Single-Agent Runtime — Conceptual Revision Guide
 
+Updated on 15 Dec 2026
+
 A concept-first revision guide for **Sections 9 & 10** of `09-bedrock-agents` (`sections9-12_agents_teaching_guide.html` Parts 0–B, `00_check_account.ipynb`, `s10_agentcore_runtime/`). Bridges the transition from fixed serverless pipelines to **autonomous Strands Agents** (`Model + System Prompt + @tool + Loop`), maps the **6-service Amazon Bedrock AgentCore** platform, and deploys a local Strands agent onto **AgentCore Runtime** hardware-isolated session **microVMs**.
 
 ## Table of Contents

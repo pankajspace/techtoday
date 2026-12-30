@@ -15,7 +15,7 @@ Amazon Web Services: compute, storage, networks, databases, serverless and the c
 
 75 topics (19 Basic, 56 Advanced) with 293 worked questions, 306 animations, 561 diagrams and runnable JavaScript code — covering Regions and accounts, IAM, the CLI and SDK, EC2, EBS, VPC, load balancing, S3, RDS, DynamoDB, Lambda, SQS and SNS, Route 53, CloudFront, CloudWatch and costs, then policy evaluation, cross-account roles, Organizations, KMS, VPC design, CloudFront and WAF, ECS, EKS, Lambda in depth, API Gateway, Aurora, DynamoDB design, EventBridge, Step Functions, Kinesis, analytics, Bedrock, CloudFormation and the CDK, observability, reliability, disaster recovery and cost optimisation, a parcel-delivery peak-season case study, playbooks, and a cheat sheet.
 
-[Start learning →](aws-course.html)
+[Start learning →](aws-course.html) · Updated on 30 Dec 2026
 
 ---
 

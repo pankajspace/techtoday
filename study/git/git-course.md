@@ -13,6 +13,8 @@ Navigation: [TechToday](../../index.html) · [← Git Courses](git-courses.html)
 
 # Git
 
+Updated on 29 Dec 2026
+
 Start with **Basic** to build a solid mental model of everyday Git — three trees, immutable snapshot commits, lightweight branch pointers, merging, rebasing, remotes, and safe recovery — then move to **Advanced** once those workflows feel natural to master the object database, plumbing, history surgery, team workflows, scaling, and security. Press **Play** on any animation to watch the commit graph and trees move step by step, and read the output comments on every snippet to see what Git prints. Commit hashes in your own repository will be different, because they contain your name and the time. The outputs were checked with Git 2.98 (December 2026); where an older version behaves differently, the text says so.
 
 > **Key idea**
