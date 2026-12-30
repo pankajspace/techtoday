@@ -29,6 +29,12 @@ Building dependable software on large language models: prompts, structured outpu
 
 [Start learning →](../ai-study/ai-study-courses.html)
 
+### AI Demos
+
+Small, hands-on projects that show big AI ideas, plus reusable AI code snippets.
+
+[Explore demos →](../ai-projects/ai-projects.html)
+
 ---
 
 © 2026 TechToday.

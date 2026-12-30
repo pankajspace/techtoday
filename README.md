@@ -108,7 +108,7 @@ The `techtoday` project is the public-facing home page and study site for [techt
 ```
 projects/techtoday/
 ├── README.md
-├── index.html                   ← Software and AI Engineering homepage (23 hub tiles)
+├── index.html                   ← Software and AI Engineering homepage (22 hub tiles)
 ├── style.css                    ← home-page & hub tile styles
 ├── site-header.css              ← shared Study nav header
 ├── css/
@@ -117,7 +117,7 @@ projects/techtoday/
 │   └── info.js                  ← scripts for project explanation pages
 └── study/
     ├── ai-bootcamp/             ← ai-bootcamp-courses.html catalog (26 numbered topics + 3 projects): 7 Agentic AI on AWS sections, 13 basics topics (LLM building blocks, memory & MCP, observability & guardrails, evals, Inventory Agent on AWS, AI Agents in Finance, RAG labs), interview workshop, Codex for Backend Engineering (codex-*.html), RAG & Deep Search sections + revision notes (ai-bootcamp-study.css/js), and 3 hands-on projects; multi-page topics open a topic catalog page (e.g. memory-and-mcp.html, codex-for-backend-engineering.html) with one tile per inner page; pages without their own theme switch load ai-bootcamp-theme.js for a light/dark "Theme" button in the TechToday header (follows the system setting, choice shared via localStorage `fws-theme`)
-    ├── ai-engineering/          ← ai-engineering-courses.html catalog + course (Basic + Advanced, 66 topics incl. 1 case study); also lists the AI Bootcamp and AI Study catalogs, which share the AI Engineering homepage tile
+    ├── ai-engineering/          ← ai-engineering-courses.html catalog + course (Basic + Advanced, 66 topics incl. 1 case study); also lists the AI Bootcamp, AI Study and AI Demos catalogs, which share the AI Engineering homepage tile
     ├── ai-projects/             ← ai-projects.html catalog (10 container projects) + shared study theme/scripts; each NN-project/index.html is a step-by-step demo walkthrough (one demo at a time, plain "what happens" / "why it matters" text per step) rendered by demo-walkthrough.js/.css from that project's walkthrough-data.js
     ├── ai-study/                ← ai-study-courses.html catalog + 26 revision modules (including 25-bedrock-agents.html inner catalog with 5 Bedrock & AgentCore guides, from ai-bootcamp/all-study-material Revision.md) with curated reference code snippets, SVG architecture diagrams, and collapsible self-check Q&As (ai-study-study.css/js)
     ├── aws/                     ← aws-courses.html catalog + course (Basic + Advanced, 54 topics incl. 1 case study)
@@ -151,7 +151,7 @@ projects/techtoday/
 
 1. **Dark theme** — background `#121212`, elevated surfaces `#1e1e1e`, accent `#90caf9` (Material Blue 200), with blue (`#90caf9`) accents and borders on homepage course tiles.
 2. **No frameworks** — zero runtime dependencies; no Node.js, no bundler.
-3. **Hub Tile Grid** — 23 category tiles on the homepage (Operating Systems, Networking, Programming, DSA, Design Patterns, LLD, HLD, Git, DevOps, AWS, Machine Learning, Databases, HTML & CSS, React Stack, MERN, Distributed Communication Patterns, Software Architecture, Software Projects, Web Performance, Web Security, AI Engineering, AI Demos, Forward Deployed Engineer). Twenty-two are populated with crash/detailed courses, revision guides, or active projects; the rest are placeholders awaiting content.
+3. **Hub Tile Grid** — 22 category tiles on the homepage (Operating Systems, Networking, Programming, DSA, Design Patterns, LLD, HLD, Git, DevOps, AWS, Machine Learning, Databases, HTML & CSS, React Stack, MERN, Distributed Communication Patterns, Software Architecture, Software Projects, Web Performance, Web Security, AI Engineering, Forward Deployed Engineer). Twenty-one are populated with crash/detailed courses, revision guides, or active projects; the rest are placeholders awaiting content.
 4. **Responsive** — grid reorganizes cleanly from 3 columns on desktop to 2 columns on tablet and 1 column on mobile devices.
 5. **Accessible** — semantic HTML5 landmarks and structured hierarchy.
 
@@ -162,4 +162,3 @@ projects/techtoday/
 1. Open `study/ai-projects/ai-projects.html`.
 2. Inside the `<div class="grid">` section, copy an existing `<div class="card">` block.
 3. Update the icon, heading, description, link `href`, and theory/explanation link.
-4. Update `index.html` under the **AI Demos** tile's `.hub-bullet-list` to include the new project shortcut.
