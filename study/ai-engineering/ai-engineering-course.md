@@ -1227,7 +1227,7 @@ Ask Ranger "Are dogs allowed in the cabins?" twice and the two replies can be wo
 1. **A random draw.** With temperature above 0, each step rolls the dice.
 2. **Paths split.** One different token changes the input of every later step, so two replies can drift far apart.
 3. **Temperature 0 is not a promise.** Anthropic's glossary says that identical inputs can still give different outputs at temperature 0, on its own service and on cloud providers.
-4. **Seeds are limited.** A **seed** fixes the random numbers. Ollama documents that a fixed seed gives the same text for the same prompt. vLLM does not guarantee it by default, and OpenAI marks its `seed` field as deprecated. The Claude API reference lists no seed.
+4. **Seeds are limited.** A **seed** fixes the random numbers. Ollama documents that a fixed seed gives the same text for the same prompt. vLLM does not guarantee it by default, and OpenAI's JavaScript SDK marks its `seed` field as deprecated. The Claude API reference lists no seed.
 5. **The serving side can change.** Weights of a model id stay fixed, but changes in serving software can cause small differences in behaviour.
 6. **Test for facts, not strings.** A test that expects one exact sentence will fail at random. Check that the reply says "no pets in cabins" ([topic 16](#16-evals-basics)).
 
@@ -6067,7 +6067,7 @@ A language model can only write text. It cannot open your bookings database, and
 4. **You report back.** The result goes into the conversation, and the model continues from there.
 5. **The invariant.** Every tool request must be answered by one result with the same id, in the very next message.
 
-The idea is the same across providers. This course uses the Anthropic API because it needs one concrete API. OpenAI calls it function calling. In its Chat Completions API the schema field is `parameters`, the arguments arrive as a JSON string, and a result is a message with role `tool`.
+The idea is the same across providers. This course uses the Anthropic API because it needs one concrete API. OpenAI calls it function calling. In its Chat Completions API the schema field is `parameters`, the arguments arrive as a JSON string, and a result is a message with role `tool`. OpenAI recommends its newer Responses API for new projects, and [its reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) says that some of its newest models cannot call functions through Chat Completions.
 
 #### The Round Trip, Step by Step
 
@@ -7403,7 +7403,7 @@ A citations feature helps here: the Claude API can return the exact passage it u
 2. **Indirect injection:** the instruction sits inside content that Ranger reads for someone else: an email, a web page, a file, a tool result. The staff member who asked for a summary did nothing wrong.
 3. **Jailbreak:** a related word. It usually means getting the model to drop its own safety rules.
 4. **The text need not be visible to people.** It only has to reach the model.
-5. **There is no known sure fix.** OWASP (a non-profit that publishes application security guidance) says it is unclear whether fool-proof prevention exists. Retrieval and fine-tuning do not solve it.
+5. **There is no known sure fix.** OWASP (a non-profit that publishes application security guidance) says, in its 2026 list of risks for LLM applications, that no reliable prevention mechanism exists today.
 6. **Retries raise the odds.** Anthropic reports that on Gray Swan's Agent Red Teaming benchmark, Claude Opus 4.7 was fooled about 0.1% of the time in a single attempt and about 5-6% after 100 attempts that adapt. A rare failure is still a failure.
 
 ```text
@@ -8188,7 +8188,7 @@ One attention step is a small part. A model stacks many blocks, and each decoder
 2. **A feed-forward network.** In the original design, two matrix multiplications with a simple non-linear function between them, applied to each position on its own. Llama-style models use a three-matrix variant.
 3. **Shortcut connections and normalisation.** Each part adds its result to its input, and the numbers are rescaled to stay in a steady range.
 
-The original transformer had 6 layers in its encoder, 6 in its decoder, and 8 heads. The Llama-style 7B shape above has 32 layers and 32 heads.
+The original transformer, from the 2017 paper [Attention Is All You Need](https://arxiv.org/abs/1706.03762), had 6 layers in its encoder, 6 in its decoder, and 8 heads. The Llama-style 7B shape above has 32 layers and 32 heads.
 
 After the last block, a final matrix (the **language modelling head**) turns each position's vector into logits, one per vocabulary entry. That 7B configuration has a vocabulary of 32,000. To write the next token, only the logits of the last position are needed. Softmax makes them probabilities, and one token is picked ([topic 21](#21-decoding) covers how to pick).
 
@@ -8242,7 +8242,7 @@ This cache lives inside one generation. Reusing the work on a shared prompt star
 2. **FlashAttention** computes the same result in small blocks in fast on-chip memory. Memory then grows in a straight line, and it runs faster in practice.
 3. **The KV cache still grows** with every token and every conversation served at once. **Grouped-query attention** (GQA) lets several query heads share one key and value head, so the cache shrinks. **Multi-query attention** uses a single one and can lose quality.
 4. **Quality is a separate problem.** Anthropic's documentation says accuracy and recall degrade as the token count grows, and calls it **context rot**.
-5. **Position in the input may matter.** This is often called **lost in the middle**. Haystack, a retrieval framework, ships a [ranker](https://github.com/deepset-ai/haystack/blob/main/haystack/components/rankers/lost_in_the_middle.py) that puts the most relevant documents at the start and end of the context and the least relevant in the middle, citing a 2023 paper with that name. Treat it as something to test on your model, not a fixed law.
+5. **Position in the input may matter.** The 2023 paper [Lost in the Middle](https://arxiv.org/abs/2307.03172) (Liu and others) tested GPT-3.5-Turbo, Claude-1.3, MPT-30B-Instruct and LongChat-13B on answering from many documents and on key-value lookup. It reports that accuracy was often highest when the needed text was at the start or end of the input and dropped significantly when it was in the middle. Treat that as something to test on your model, not a fixed law.
 6. **What to do.** Send less: from a large knowledge base, retrieve only the passages the question needs ([topic 13](#13-rag-basics)). Cedar Bay's handbook is only about 1,000 tokens, small enough to send whole. For long documents (20,000 tokens or more), Anthropic advises putting them near the top and your question at the end. It reports up to 30% better response quality in its tests.
 
 A **context window** is everything the model can use in one request, including the answer it is writing. Anthropic lists 1M tokens for its current models (Fable 5.2, Opus 5.6, Sonnet 5.6 and Haiku 5.5). That is a ceiling, not a target ([topic 25](#25-context-engineering)).
@@ -9211,7 +9211,7 @@ A **seed** fixes the random numbers used by sampling. It does not fix the rest o
 1. **Ollama** documents that a fixed `seed` gives the same text for the same prompt.
 2. **vLLM** does not guarantee it by default. For a running server you enable batch invariance, and even then it holds only on the same hardware and vLLM version.
 3. **llama.cpp** warns that cached prompt parts can make results differ, because logits are not guaranteed to be bit-for-bit equal for different batch sizes. The `cache_prompt` field is on by default.
-4. **OpenAI** describes its `seed` as best effort and now marks it deprecated.
+4. **OpenAI** describes its `seed` as best effort, and its JavaScript SDK marks the field as deprecated.
 5. **Claude** has no seed parameter in the Messages API reference. Anthropic says that even temperature 0, where it can still be set, is not fully deterministic.
 6. **What to do.** Log the model id, the server version, every decoding setting and the output. Test for facts, not for exact strings ([topic 16](#16-evals-basics)).
 
@@ -10307,7 +10307,7 @@ How to choose:
 These are different jobs, often done by different models. The Messages API content blocks in the Anthropic SDK (1.25.0) include no audio block, and Claude does not generate or edit images. Other tools cover them:
 
 1. **Speech to text:** turn a voicemail into text, then treat it like any message. Examples: `audio.transcriptions.create` in the OpenAI SDK, or the open-source Whisper model.
-2. **Text to speech:** read an answer aloud (`audio.speech.create` in the OpenAI SDK).
+2. **Text to speech:** read an answer aloud (`audio.speech.create` in the OpenAI SDK). Check the [deprecations page](https://developers.openai.com/api/docs/deprecations) first: `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` are scheduled to shut down on 2027-01-06, and the listed replacement does not run on this call.
 3. **Image generation:** make a picture from a description (`images.generate` in the OpenAI SDK). Ranger has no use for it.
 4. **Realtime voice:** a live spoken conversation over a connection that stays open. OpenAI's Realtime API supports WebRTC and SIP (the protocols of web calls and phone calls).
 
@@ -11482,7 +11482,7 @@ A model has to process your whole prompt before it writes the first word of the 
 The general idea is **prefix caching**. A **prefix** is everything from the first byte of the prompt up to some point. It is not special to one provider:
 
 1. **Self-hosted servers** such as vLLM do it automatically. They reuse whole blocks of tokens, and one different token means that block and all later ones are computed again ([topic 59](#59-serving)).
-2. **OpenAI** caches prefixes automatically. You can add a `prompt_cache_key`, and GPT-5.6 and later models also accept explicit breakpoints. The count appears in `usage.prompt_tokens_details.cached_tokens`.
+2. **OpenAI** caches prefixes automatically. You can add a `prompt_cache_key`, and GPT-5.6 and later models also accept explicit breakpoints. The count appears in `usage.input_tokens_details.cached_tokens` (Responses API) or `usage.prompt_tokens_details.cached_tokens` (Chat Completions).
 3. **Anthropic** caches only when you ask with a `cache_control` field. The rest of this topic gives the exact rules of the Claude API. Check another provider's rules before you carry one over.
 
 The core rules:
@@ -14075,12 +14075,12 @@ Then decide with your own data: label each of the 50 guest questions in the eval
 Current families (December 2026). Names change often, so check the provider's page:
 
 1. **Voyage:** `voyage-4-large` (best quality, $0.12 per million tokens), `voyage-4` (balanced, $0.06), `voyage-4-lite` (fastest and cheapest, $0.02), `voyage-code-4` for code ($0.12). Each of these four includes 200 million free tokens and has 1024 dimensions by default, with 256, 512 and 2048 as options. A fifth model, `voyage-4-nano`, has open weights you run yourself.
-2. **OpenAI:** `text-embedding-3-small` (general use) and `text-embedding-3-large` (higher quality). Each input is at most 8,192 tokens.
+2. **OpenAI:** `text-embedding-3-small` (general use, $0.02 per million tokens) and `text-embedding-3-large` (higher quality, $0.13). By default they return 1536 and 3072 dimensions, and `dimensions` asks for fewer ([embeddings guide](https://developers.openai.com/api/docs/guides/embeddings), [price page](https://developers.openai.com/api/docs/pricing)). Each input is at most 8,192 tokens.
 3. **Cohere:** `embed-v5.0-pro` and `embed-v5.0-fast` share one space, so you can index with Pro and query with Fast.
 4. **Google:** `gemini-embedding-2`, and `gemini-embedding-001` for text only.
 5. **Open weights:** for example `BAAI/bge-large-en-v1.5`, `intfloat/multilingual-e5-large`, `mixedbread-ai/mxbai-embed-large-v1` and the small `all-MiniLM-L6-v2`. You pay for hardware instead of tokens.
 
-For OpenAI, Cohere and Google prices, check the provider's price page.
+For Cohere and Google prices, check the provider's price page.
 
 **Fine-tuning** an embedding model means training it further on your own pairs of questions and right passages, with the contrastive recipe above. It is possible with open-weight models, for example in Sentence Transformers. Try it only after cheaper fixes (input types, chunking, hybrid search, reranking) fail on your eval set. It adds a training job, hosting and a full re-embed for every new version ([topic 56](#56-adaptation-choice)).
 
@@ -14499,8 +14499,8 @@ The first link towards `G` goes through `B`, which looks worse than the nodes ar
 
 Three settings control HNSW. Two shape the graph when you build it, one controls each search.
 
-1. **`M`** is the number of links per vector. Higher `M` gives better recall, and costs memory and build time. hnswlib calls 2 to 100 reasonable and 12 to 48 fine for most cases. (pgvector spells it `m`.)
-2. **`ef_construction`** is the candidate list used while building. Higher gives a better graph and a slower build. You must rebuild to change the graph.
+1. **`M`** is the number of links per vector. In the [HNSW paper](https://arxiv.org/abs/1603.09320) (Malkov and Yashunin) it is the number of neighbours a new vector is linked to on a layer, and the paper suggests letting the bottom layer hold up to `2 × M`. Higher `M` gives better recall, and costs memory and build time. hnswlib calls 2 to 100 reasonable and 12 to 48 fine for most cases. (pgvector spells it `m`.)
+2. **`ef_construction`** is the candidate list used while building. Higher gives a better graph and a slower build; the paper found that past a certain size it adds little quality for much more build time. You must rebuild to change the graph.
 3. **`ef_search`** (also `ef`) is the candidate list used by a query. You can set it per query. In hnswlib it cannot be lower than k, and it is not saved with the index, so set it after loading.
 4. **Rough rule** from hnswlib when you change `M`: keep `M × ef_construction` about constant.
 
@@ -16123,7 +16123,7 @@ Example 2: dependent sub-questions for Maya
 3. search_handbook "campfires"  -> fire rings only, banned on "high" days
 ```
 
-**Step-back** goes the other way: up instead of apart. You ask a model for a more general question about the rule behind the specific one, then search for **both**. LangChain has a cookbook for it, which links the research paper (arXiv 2310.06117).
+**Step-back** goes the other way: up instead of apart. You ask a model for a more general question about the rule behind the specific one, then search for **both**. The paper that names it, [Zheng and others, 2023](https://arxiv.org/abs/2310.06117), proposes that the model first asks about the higher-level concept or principle and then reasons from it about the original question. LangChain has a cookbook for it.
 
 ```text
 Example 3: step back from a narrow question
@@ -16136,7 +16136,7 @@ search both, then answer the question that was asked
 
 #### HyDE: Search With a Made-Up Answer
 
-**HyDE** stands for Hypothetical Document Embeddings. A model writes a passage that could answer the question, and you embed **that passage** and search with it. The idea: an answer looks more like your documents than a question does. It needs no labelled relevance data.
+**HyDE** stands for Hypothetical Document Embeddings. A model writes a passage that could answer the question, and you embed **that passage** and search with it. The idea: an answer looks more like your documents than a question does. It needs no labelled relevance data. [Gao and others, 2022](https://arxiv.org/abs/2212.10496), propose it this way: a model writes a hypothetical document, which may contain false details, and an encoder embeds it to find similar real documents.
 
 1. Ask a model to write a short passage that answers the question. LlamaIndex's default prompt starts "Please write a passage to answer the question".
 2. Embed the passage and search. LlamaIndex's `HyDEQueryTransform` can also keep the original query (`include_original`).
@@ -17270,8 +17270,8 @@ Bookings are rows, not paragraphs. "How many nights are booked in August?" needs
 
 1. **Text-to-SQL.** The model reads the schema in the prompt and writes SQL. It can see an error message and try again, with a cap on attempts. It handles new questions, but the model now writes code that runs against your data.
 2. **Allow-listed queries.** You write a few queries. The model picks one by name and fills in typed parameters. It cannot express anything you did not write. Use this for guests.
-3. **Validate the parameters.** Treat model output like user input. Pass values as query parameters, never by gluing strings (OWASP LLM05).
-4. **Use a read-only identity with few columns.** The database, not the prompt, must refuse writes. OWASP LLM06 gives the example of a read tool whose database account can also update and delete.
+3. **Validate the parameters.** Treat model output like user input. Pass values as query parameters, never by gluing strings (OWASP calls this risk Improper Output Handling).
+4. **Use a read-only identity with few columns.** The database, not the prompt, must refuse writes. The Excessive Agency entry of OWASP's 2025 list gives the example of a read tool whose database account can also update and delete.
 5. **Scope rows to the user.** A guest sees only their own booking. Your code adds that filter from the session.
 6. **Cap the output.** Set a row limit and a time limit, and log every query.
 
@@ -21315,7 +21315,7 @@ console.log("to Priya:", best.failed.join(", "));       // to Priya: over 20 wor
 
 #### The ReAct Loop: Think, Act, Observe
 
-**ReAct** is short for "reason and act". Its authors' repository shows the pattern as repeating `Thought`, `Action` and `Observation` steps:
+**ReAct** is short for "reason and act". The 2022 paper [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629) has a model interleave reasoning with actions. Its authors' repository shows the pattern as repeating `Thought`, `Action` and `Observation` steps:
 
 1. **Thought:** reason about the current situation.
 2. **Action:** call one operation. The original setup had three: search Wikipedia, look up a word on the page, and finish with an answer.
@@ -21375,7 +21375,7 @@ The loop is flexible because the next action is chosen after the last result. Th
 
 #### Plan, Then Execute
 
-A second design splits the work. First the model writes a **plan**, a list of steps. Then your code carries out the steps one by one. The idea appears in the Plan-and-Solve prompting work: first understand the problem and devise a plan, then carry it out step by step. Its authors' repository says LangChain took it up under the name "Plan-and-Execute".
+A second design splits the work. First the model writes a **plan**, a list of steps. Then your code carries out the steps one by one. The idea appears in the 2023 paper [Plan-and-Solve Prompting](https://arxiv.org/abs/2305.04091): first understand the problem and devise a plan, then carry it out step by step. Its authors' repository says LangChain took it up under the name "Plan-and-Execute".
 
 1. **The plan is data.** Ask for JSON that matches a schema (see [topic 8](#8-structured-outputs)), so code can read it.
 2. **Code checks the plan before anything runs:** known tools only, required order, nothing irreversible.
@@ -21438,7 +21438,7 @@ console.log(response.parsed_output.steps.map((s) => s.tool)); // (the model's pl
 
 #### Reflection: A Second Look
 
-**Reflection** means the agent looks back at an attempt and writes down what to do differently. In **Reflexion**, the authors' repository has the model diagnose why a failed attempt failed, write a short new plan, and receive that text on the next attempt. LangChain's memory docs use the word for a related idea: an agent rewrites its own instructions from recent conversations and feedback.
+**Reflection** means the agent looks back at an attempt and writes down what to do differently. In **Reflexion** ([Reflexion: Language Agents with Verbal Reinforcement Learning](https://arxiv.org/abs/2303.11366), 2023), the model writes a reflection on the feedback from an attempt, keeps that text in memory and uses it on later attempts. Its weights do not change. LangChain's memory docs use the word for a related idea: an agent rewrites its own instructions from recent conversations and feedback.
 
 1. **Reflection needs a signal.** A failed test, an error message or a rejected price says that something is wrong. Without a signal the model only has its own opinion.
 2. **Self-praise is a known problem.** Anthropic reports that agents tend to praise their own work, most of all on subjective tasks.
@@ -23799,7 +23799,7 @@ console.log(`naive SE ${(100 * naive).toFixed(1)} points`);     // naive SE 2.9 
 console.log(`per-case SE ${(100 * bySample).toFixed(1)} points`); // per-case SE 4.9 points
 ```
 
-**Where these formulas come from.** An Anthropic research post advises reporting standard errors, pairing the cases, clustering related ones and planning the sample size. The formulas in this topic are standard textbook statistics, not a recipe from a model vendor. The sample-size ones are simple approximations: a statistics library that uses a finer version gives a slightly different number, so treat a planning figure as a rough one.
+**Where these formulas come from.** [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) (Evan Miller, Anthropic, 2024) recommends reporting standard errors, clustering related questions, averaging repeated answers per question, comparing two models on per-question differences and using power analysis. Its standard error, 1.96 interval, paired difference and sample-size formula are the ones used here; the Wilson interval is separate textbook statistics. All of them rest on a normal approximation, so treat a planning figure as a rough one.
 
 #### Put Evals in CI
 
@@ -23812,7 +23812,7 @@ CI (continuous integration) runs your checks automatically on every change. For 
 5. **Repeat flaky cases** and set the rule in advance, for example "3 of 3 for must-pass cases".
 6. **Watch the bill.** One email call is about 600 input and 100 output tokens: 40 cases on Opus 5.6 cost about $0.18, 306 cases about $1.35, and 306 on Haiku 5.5, which does the sorting, about $0.03. A large nightly run can use the Batch API at half price ([topic 28](#28-cost)).
 
-Open-source runners do the plumbing: Promptfoo, Inspect AI and others, and hosted services such as LangSmith and Langfuse. (OpenAI's hosted Evals service shut down on 2026-11-30, so older tutorials that use it no longer work.) With Promptfoo, `eval` exits with code 100 when the pass rate is below a threshold, which stops the build. The default threshold is 100%, so any failure stops it. The command below allows 5% to fail. A pass rate knows nothing about must-pass cases, so check those separately:
+Open-source runners do the plumbing: Promptfoo, Inspect AI and others, and hosted services such as LangSmith and Langfuse. (OpenAI's hosted Evals API and dashboard [shut down on 2026-11-30](https://developers.openai.com/api/docs/guides/evals), so older tutorials that use them no longer work. OpenAI's migration guide moves you to Promptfoo.) With Promptfoo, `eval` exits with code 100 when the pass rate is below a threshold, which stops the build. The default threshold is 100%, so any failure stops it. The command below allows 5% to fail. A pass rate knows nothing about must-pass cases, so check those separately:
 
 ```bash
 PROMPTFOO_PASS_RATE_THRESHOLD=95 npx promptfoo@latest eval -c eval/promptfooconfig.yaml --repeat 3
@@ -23926,7 +23926,7 @@ Plan for the usual settings: 5% false alarms, 80% chance of seeing a true differ
 
 #### 1. Treat the Versions as Separate Samples **432 cases each**
 
-This textbook approximation adds the variance of both rates and divides by the squared difference. The constant 2.8 is 1.96 (for the 95% level) plus 0.84 (for 80% power). The squared difference is why small gains are so costly.
+This is the sample-size formula of Adding Error Bars to Evals for two sets of answers with no correlation: add the variance of both rates and divide by the squared difference. The constant 2.8 is 1.96 (for the 95% level) plus 0.84 (for 80% power). The squared difference is why small gains are so costly.
 
 ```javascript
 const [p1, p2] = [0.9, 0.95];
@@ -24266,9 +24266,9 @@ The idea is the same with any provider, and tools wrap it: Promptfoo calls it `l
 
 A judge is a model, so it leans. Know these four and test for each:
 
-1. **Position.** In a pairwise comparison it can favour the answer shown first, or last. Run both orders.
-2. **Length.** It can prefer longer answers. Say in the rubric that extra length earns nothing. AlpacaEval, a public benchmark with a model as judge, added length-controlled win rates because raw ones could be gamed by writing more.
-3. **Self-preference.** A model can favour output from its own family. Judge with a different model.
+1. **Position.** In a pairwise comparison it can favour the answer shown first, or last. Run both orders. [Zheng and others (2023)](https://arxiv.org/abs/2306.05685) swapped pairs of similar answers and found strong position bias in GPT-4, GPT-3.5 and Claude-v1 judges; most favoured the first.
+2. **Length.** It can prefer longer answers. Say in the rubric that extra length earns nothing. AlpacaEval, a public benchmark with a model as judge, added length-controlled win rates because raw ones could be gamed by writing more. Zheng and others padded 23 answers with a rephrased list that added nothing: GPT-3.5 and Claude-v1 judges preferred the padded one 91% of the time, GPT-4 about 9%.
+3. **Self-preference.** A model can score its own output higher than people would. [Panickssery and others (2024)](https://arxiv.org/abs/2404.13076) found that GPT-4 and Llama 2 could often recognise their own text, and that stronger self-recognition went with stronger self-preference. Judge with a different model.
 4. **Confident tone.** It can be swayed by how sure an answer sounds. Point the rubric at the facts.
 
 A fifth problem is not a lean but noise: the same input can get another verdict on a second run, and current Claude models reject `temperature`, so you cannot turn that down. A sharper rubric reduces it. Several judges with a unanimous or 2 of 3 vote reduce it too, at 3 times the price for 3 judges.
@@ -25646,7 +25646,7 @@ A screen costs little. Take about 600 input tokens and about 20 output tokens on
 **Moderation** means labelling content as allowed or not by a policy. You have three broad choices.
 
 1. **A general model with your own categories.** Anthropic's guide suggests writing categories from real examples, with a definition for each. Include edge cases: "the actor killed it" is praise, and "you better hide, I am coming after you" is a threat with no violent word in it. Block high-risk cases automatically and send repeated medium ones to a person.
-2. **A dedicated safety model that you run.** **Llama Guard** is a language model that answers `safe` or `unsafe` plus the violated categories, for prompts or for responses. Its latest version in Meta's PurpleLlama repository is Llama Guard 4.
+2. **A dedicated safety model that you run.** **Llama Guard** is a language model that answers `safe` or `unsafe` plus the violated categories, for prompts or for responses. Its latest version is Llama Guard 4. Its [model card](https://huggingface.co/meta-llama/Llama-Guard-4-12B) lists 14 hazard categories, `S1` to `S14`. The last one, code interpreter abuse, is for text-only tool calls.
 3. **A hosted moderation endpoint.** OpenAI offers `POST /v1/moderations` (default model `omni-moderation-latest`), which returns `flagged`, yes or no `categories` and `category_scores`.
 4. **Expect misses.** Meta's own figures for Llama Guard 4 on output filtering in English are 69% recall (the share of bad items it catches) and an 11% false positive rate (the share of good items it flags). Multilingual recall is 43%.
 5. **Know your categories.** A safety model knows violence and hate. It does not know that Cedar Bay forbids guests' own firewood. Write that rule yourself.
@@ -26080,12 +26080,12 @@ The Luhn check removes two false alarms. The serial number that happens to pass 
 
 ### Theory
 
-- **OWASP LLM list** `10 risks, 2025` <!-- ok -->
+- **OWASP LLM list** `10 risks, 2026` <!-- ok -->
 - **Prompt injection** `No sure fix` <!-- bad -->
 - **Data theft needs** `3 ingredients` <!-- ok -->
 - **Limits in code** `Hold when fooled` <!-- good -->
 
-[Topic 17](#17-safety-basics) gave you the first rules: treat model output as untrusted, offer few tools, and let a person approve what cannot be undone. This topic turns them into a review you can run on a whole application. It uses the **OWASP Top 10 for LLM Applications**, a list of the most important risks published by OWASP, a non-profit for application security. The current edition is called "2025".
+[Topic 17](#17-safety-basics) gave you the first rules: treat model output as untrusted, offer few tools, and let a person approve what cannot be undone. This topic turns them into a review you can run on a whole application. It uses the **OWASP Top 10 for LLM Applications**, a list of the most important risks published by OWASP, a non-profit for application security. The current edition is the "2026" one, which OWASP announced in September 2026. It replaces the 2025 list that many articles still use.
 
 1. **Text is the attack surface.** Instructions and data reach the model in one context, so any text it reads may steer it.
 2. **Assume an injection will succeed one day.** Ask what it can reach when it does.
@@ -26097,22 +26097,33 @@ The Luhn check removes two false alarms. The serial number that happens to pass 
 
 The titles below are OWASP's own. After each one is a short description and one concrete control for Ranger, Cedar Bay Campground's assistant. One control is a start, not the whole answer.
 
-1. **LLM01:2025 Prompt Injection.** Input changes what the model does in unintended ways. *Ranger:* `cancel_booking` returns "no approval yet" until Priya approves, whatever the text says.
-2. **LLM02:2025 Sensitive Information Disclosure.** Personal, financial or confidential data comes out. *Ranger:* `get_booking` returns a record only to the signed-in guest who owns it.
-3. **LLM03:2025 Supply Chain.** A third-party model, package, dataset or platform is compromised or unsuitable. *Ranger:* use only sources you can verify, pin exact versions, and keep an inventory of every model, package and server.
-4. **LLM04:2025 Data and Model Poisoning.** Manipulated training or embedding data adds errors, bias or a hidden trigger. *Ranger:* the handbook index changes only through a reviewed commit by staff.
-5. **LLM05:2025 Improper Output Handling.** Output reaches a page, query or command without checks. *Ranger:* escape for the destination and remove links and images before rendering.
-6. **LLM06:2025 Excessive Agency.** The app has more functions, permissions or freedom than the job needs. *Ranger:* the email sorter is a single classification call with no tools.
-7. **LLM07:2025 System Prompt Leakage.** The system prompt holds something that must not get out, or is trusted to enforce a rule. *Ranger:* no codes, keys or permission rules in the prompt.
-8. **LLM08:2025 Vector and Embedding Weaknesses.** Retrieval returns poisoned content, or content this user may not see. *Ranger:* filter by permission in code before the search results reach the model ([topic 13](#13-rag-basics)).
-9. **LLM09:2025 Misinformation.** Output is false but believable, and people rely on it. *Ranger:* answer from the handbook, and compute refunds in code.
-10. **LLM10:2025 Unbounded Consumption.** Uncontrolled use of the model causes outages, large bills or copying of the model. *Ranger:* caps per user and for the whole site, checked before each call.
+1. **LLM01:2026 Prompt Injection.** Input changes what the model does in unintended ways. *Ranger:* `cancel_booking` returns "no approval yet" until Priya approves, whatever the text says.
+2. **LLM02:2026 Sensitive Information Disclosure.** Confidential, regulated or private data leaves through a channel nobody authorized. *Ranger:* `get_booking` returns a record only to the signed-in guest who owns it.
+3. **LLM03:2026 Excessive Agency.** The app has more functions, permissions or freedom than the job needs. *Ranger:* the email sorter is a single classification call with no tools.
+4. **LLM04:2026 Supply Chain.** A third-party model, package, dataset or platform is compromised or unsuitable. *Ranger:* use only sources you can verify, pin exact versions, and keep an inventory of every model, package and server.
+5. **LLM05:2026 Data and Model Poisoning.** Manipulated data or model files add errors, bias or a hidden trigger. *Ranger:* the handbook index changes only through a reviewed commit by staff.
+6. **LLM06:2026 Unbounded Consumption.** Uncontrolled use of the model causes outages, large bills or copying of the model. *Ranger:* caps per user and for the whole site, checked before each call.
+7. **LLM07:2026 Misinformation.** Output is false but believable, and someone or something acts on it. *Ranger:* answer from the handbook, and compute refunds in code.
+8. **LLM08:2026 Hidden Context Exposure.** Text the user should not see (system prompt, tool schemas, retrieved rules) is drawn out, and it holds a secret or enforces a rule. *Ranger:* no codes, keys or permission rules in the prompt.
+9. **LLM09:2026 Vector and Embedding Weaknesses.** Similarity search returns poisoned content, or content this user may not see. *Ranger:* filter by permission in code before the search results reach the model ([topic 13](#13-rag-basics)).
+10. **LLM10:2026 Improper Output Handling.** Output reaches a page, query or command without checks. *Ranger:* escape for the destination and remove links and images before rendering.
 
 > **Diagram:** `ae54-owasp-map` — Each Risk Has a Place in Ranger Where You Stop It. Inputs → app → model → output and tools, with the data and suppliers underneath.
 
-If you learned the 2023/24 list, note what moved. System Prompt Leakage and Vector and Embedding Weaknesses are new. Misinformation replaced Overreliance. Unbounded Consumption replaced Model Denial of Service. Insecure Plugin Design and Model Theft are no longer separate entries.
+If you learned the 2025 list, the numbers moved, so always cite the year. Excessive Agency rose from 6 to 3 and Unbounded Consumption from 10 to 6. Improper Output Handling fell from 5 to 10. System Prompt Leakage is now Hidden Context Exposure, a wider entry, at number 8.
 
-OWASP also publishes a separate **Top 10 for Agentic Applications 2026**, for systems that plan and act on their own. Its entries are numbered ASI01 to ASI10 and include Agent Goal Hijack, Tool Misuse and Exploitation, and Memory and Context Poisoning. Read the official page before you cite it in a review.
+OWASP also publishes a separate list, the **OWASP Top 10 for Agentic Applications 2026** ([official page](https://genai.owasp.org/top-10-for-agentic-applications-2026/), read 30 December 2026). It is a companion to the LLM list: it covers agents that plan and act on their own, and the 2026 LLM list maps its entries to it.
+
+1. **ASI01:** Agent Goal Hijack
+2. **ASI02:** Tool Misuse and Exploitation
+3. **ASI03:** Identity and Privilege Abuse
+4. **ASI04:** Agentic Supply Chain Vulnerabilities
+5. **ASI05:** Unexpected Code Execution (RCE)
+6. **ASI06:** Memory & Context Poisoning
+7. **ASI07:** Insecure Inter-Agent Communication
+8. **ASI08:** Cascading Failures
+9. **ASI09:** Human-Agent Trust Exploitation
+10. **ASI10:** Rogue Agents
 
 #### Direct and Indirect Injection, and Why Filters Are Not Enough
 
@@ -26129,7 +26140,7 @@ A **filter** or **classifier** is a check that reads text and says "looks like a
 
 1. It gives a probability, not a guarantee. Meta reports that Prompt Guard 2 (86M), its small detector, catches 97.5% of attacks in its English test at a 1% false alarm rate, and says it is open to adaptive attacks, meaning attempts changed until one gets through.
 2. Retries help the attacker. On Gray Swan's Agent Red Teaming benchmark, Anthropic reports Claude Opus 4.7 fooled about 0.1% of the time in a single attempt and about 5-6% after 100 adaptive attempts.
-3. OWASP says it is unclear whether any fool-proof prevention exists. Retrieval and fine-tuning do not solve it either.
+3. OWASP's 2026 entry says that no reliable prevention mechanism exists today. It asks you to design as if the model will sooner or later follow an injected instruction.
 
 Still use the model-side steps from [topic 17](#17-safety-basics). When Ranger reads an email during a task, `read_email` returns it as JSON inside a `tool_result`. When your code puts outside text in the user message itself, as the one-call email sorter does, encode it inside `<guest_email>` tags. In both cases say in the system prompt that it is data. For high-risk input, add a screening call. This one follows Anthropic's guide; [topic 53](#53-guardrails) covers guardrails in full.
 
@@ -26272,7 +26283,7 @@ console.log(failures[0]);              // read_mail/cancel_booking: want deny, g
 
 #### System Prompt Leakage
 
-The **system prompt** is the text of standing instructions you send with every request. Assume a user can get it out, or work out its rules by trying.
+The **system prompt** is the text of standing instructions you send with every request. Assume a user can get it out, or work out its rules by trying. OWASP now files this under LLM08:2026 Hidden Context Exposure, which also covers tool schemas and retrieved text.
 
 1. **The leak is rarely the real risk.** The risk is what the prompt holds, or what you asked it to enforce.
 2. **Keep out** API keys, connection strings, internal limits and role descriptions.
@@ -26331,10 +26342,10 @@ Run this review before a release, and again when you add a tool, a data source o
 
 1. **"The assistant reads things strangers wrote"** → indirect injection (LLM01).
 2. **"It can also look up private records and send or render something"** → the trifecta. Remove one part.
-3. **"It can change things"** → excessive agency (LLM06).
-4. **"Its text goes into a page, query or command"** → output handling (LLM05).
-5. **"Anyone can call it and each call costs money"** → unbounded consumption (LLM10).
-6. **"We added documents, a model or a server from somewhere"** → LLM03, LLM04, LLM08.
+3. **"It can change things"** → excessive agency (LLM03).
+4. **"Its text goes into a page, query or command"** → output handling (LLM10).
+5. **"Anyone can call it and each call costs money"** → unbounded consumption (LLM06).
+6. **"We added documents, a model or a server from somewhere"** → LLM04, LLM05, LLM09.
 
 The recipe:
 
@@ -26345,7 +26356,7 @@ The recipe:
 5. Walk the ten titles and name the control for each, or write "accepted" with a reason and an owner.
 6. Add attack cases to the tests.
 
-- **Strength — A shared vocabulary.** "This is LLM06" is quick to say and to track.
+- **Strength — A shared vocabulary.** "This is LLM03" is quick to say and to track.
 - **Strength — Design controls are testable.** A matrix test fails the build when a permission creeps in.
 - **Weakness — Not a proof.** Passing ten items does not show the app is secure, and normal web security still applies.
 - **Weakness — Costs usefulness.** Separation and approvals add steps, delay and work for staff.
@@ -26543,7 +26554,7 @@ Which risks does this add, and how do you design it?
 
 #### 1. Mix Reviews with the Handbook **Strangers write your rules**
 
-Now anyone can write text that Ranger retrieves. A review can carry instructions (LLM01), false "rules" that outrank the handbook (LLM04 and LLM09), or a neighbour's name and phone number (LLM02, LLM08). It looks like a data task, but it changes who can write into the context.
+Now anyone can write text that Ranger retrieves. A review can carry instructions (LLM01), false "rules" that outrank the handbook (LLM05 and LLM07), or a neighbour's name and phone number (LLM02, LLM09). It looks like a data task, but it changes who can write into the context.
 
 #### 2. Separate, Label and Filter **Reviews stay opinions**
 
@@ -26632,13 +26643,13 @@ Apply this where data enters the request. A tool such as `get_booking` should re
 
 #### What the Provider Keeps
 
-Read the terms of the exact route you call: provider, platform, plan and feature. The facts below are for Anthropic's API, read on 29 December 2026. Other providers have their own.
+Read the terms of the exact route you call: provider, platform, plan and feature. The facts below are for Anthropic's API, read on 30 December 2026. Other providers have their own.
 
-1. **Standard retention.** According to Anthropic's [API and data retention page](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), standard data retention on the Claude API is 30-day retention. Some features keep data longer, and law or safety flags can too. The deletion rules and exceptions are in the commercial data retention policy that the page links to. Check the current text, and your contract.
+1. **Standard retention.** Anthropic's [commercial retention article](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (dated 1 July 2026) says API inputs and outputs are deleted from its backend within 30 days of receipt or generation. It lists exceptions: a service with longer retention under your control (such as the Files API), a different agreement (such as zero data retention), Usage Policy enforcement, and the law. The [API data retention page](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) words it differently: among its rules for API features, it says prompts and outputs are not retained by default, except for Covered Models (item 6), and it calls the Console setting "Standard data retention (30-day retention)". Plan on copies existing for up to 30 days, longer in the exceptions, and confirm with your contract.
 2. **Training.** The [API data retention page](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) says retained data is never used for model training without your express permission.
 3. **Zero data retention (ZDR).** An arrangement you request for your organization. Under it, prompts and responses are not stored at rest after the response is returned, except to comply with law or combat misuse. The page calls it "Legacy ZDR". A newer beta arrangement, Enterprise Frontier Safeguards, stores safety data in your own storage.
 4. **HIPAA readiness.** HIPAA is a US health privacy law. Health data needs a signed agreement (a BAA) and a HIPAA-enabled organization. Turning it on cannot be undone.
-5. **Flagged content.** Even with these arrangements, content flagged by Anthropic's safety systems may be kept for up to 2 years.
+5. **Flagged content.** Even with these arrangements, content flagged by Anthropic's safety systems may be kept for up to 2 years. The retention article adds that trust and safety classification scores for flagged chats are kept for up to 7 years.
 6. **Covered Models.** Claude Opus 5.6 and the Fable and Mythos 5 models require 30-day retention unless your organization qualifies for zero retention with them.
 7. **Cloud platforms.** On Amazon Bedrock and on the Google-managed offering, the cloud provider processes your data. Read its terms, not Anthropic's.
 
@@ -26721,12 +26732,36 @@ after   {"guestKey":"g_81f2","bookingId":"CB-1042","text":"[GUEST_1] here, is CB
 Three kinds of rule apply, and they bind in different ways.
 
 1. **The provider's usage policy** is a condition of using the service. Anthropic's (effective 8 December 2026) says consumer-facing chatbots must tell users they are talking to AI, at least at the start of each session or in the interface. For what the policy calls high-risk recommendations, in areas such as health, finances or housing, a qualified person must review the advice before it is delivered, and the person who receives it must be told AI was used. Read the current policy for the exact list.
-2. **Voluntary frameworks** give you a structure. According to the US [NIST AI Risk Management Framework](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/), its core has four functions: **Govern**, **Map**, **Measure** and **Manage**. Check the current text. A simple way to start, in this course's words: name who is accountable, describe the use and who can be harmed, test the risks, and act on what you find.
-3. **Law.** According to the European Commission's [pages on the EU AI Act](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai), the Act sorts AI uses by risk. Some uses are banned. High-risk uses carry the heaviest duties. Some uses carry transparency duties, such as telling people they are talking to AI. Minimal-risk uses are left mostly alone. Check the current text.
+2. **Voluntary frameworks** give you a structure. The US standards institute NIST publishes the AI Risk Management Framework (AI RMF 1.0, January 2023), which is for voluntary use.
+3. **Law.** The EU AI Act (Regulation (EU) 2024/1689) sorts AI uses by risk, and other places have their own laws.
+
+The [core of the NIST framework](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/) has four functions (read 30 December 2026):
+
+1. **Govern:** build a culture, rules and responsibilities for managing AI risk. It runs through the other three.
+2. **Map:** set out the context of the system, so that its risks can be framed.
+3. **Measure:** analyze, test and monitor those risks.
+4. **Manage:** put resources on the mapped and measured risks, and plan how to respond and recover.
+
+NIST also publishes a [Generative AI Profile](https://airc.nist.gov/technical-reports/) (NIST AI 600-1), a companion to the framework that applies it to the risks of generative AI and suggests actions for them. On 9 December 2026, NIST's site says, it released a draft of a 2.0 version under a new name, the Super Intelligence Risk Management Framework. Check which text is current before you cite one.
+
+The European Commission's [AI Act page](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai) (read 30 December 2026) defines four levels of risk:
+
+1. **Unacceptable risk:** banned. Social scoring is one example.
+2. **High risk:** strict obligations. CV-sorting software for recruitment is one example.
+3. **Transparency risk:** disclosure duties. A chatbot must make people aware that they are talking to a machine.
+4. **Minimal or no risk:** the Act introduces no rules. Spam filters are one example.
+
+The same page gives these dates. The Act entered into force on 1 August 2024:
+
+1. **2 February 2025:** bans on prohibited practices and AI literacy duties apply. A ninth ban, added later, applies from 2 December 2026.
+2. **2 August 2025:** rules for general-purpose AI models and governance rules apply.
+3. **2 August 2026:** the Act becomes applicable, with exceptions. The transparency rules take effect in August 2026.
+4. **2 December 2027:** high-risk uses in listed areas, such as employment and education.
+5. **2 August 2028:** high-risk AI built into regulated products, such as lifts or toys.
 
 > **Diagram:** `ae55-eu-tiers` — The EU AI Act Asks More as the Risk Rises. banned → high → transparency → minimal.
 
-Duties under a law may start at different times, and schedules can change. Which level your product is in, which duties apply and from when, and what other laws cover your data (data protection law, for example) are questions for counsel.
+Schedules can change, and the Commission's page shows that some of these dates were already moved in 2026. Check the current text. Which level your product is in, which duties apply and from when, and what other laws cover your data (data protection law, for example) are questions for counsel.
 
 #### Things You Did Not Write: Models, Servers, Packages
 
@@ -27201,7 +27236,7 @@ The bill is not the whole burden. With your own tuned model you also own:
 **Open weights** means you can download the model files and run them yourself. The situation on 29 December 2026:
 
 1. **Claude API:** offers no fine-tuning. The documentation says to ask your Anthropic contact if you are interested.
-2. **OpenAI:** self-serve fine-tuning shut down on 2026-12-15, according to the comments in its official SDK. Fine-tuned models that already exist serve until their base model shuts down.
+2. **OpenAI:** the self-serve fine-tuning API and the Fine-tuning tab in its dashboard shut down on 2026-12-15 ([deprecations page](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning)). You can still run inference on a model you already tuned, until its base model shuts down.
 3. **Open weights:** you can tune them yourself, often with LoRA, which trains a small set of extra weights and leaves the base frozen ([topic 57](#57-fine-tuning-lora)). "Open" is not one licence, so read the licence of the exact checkpoint ([topic 58](#58-local-models)).
 
 Offers change, as 2026 showed. Keep your dataset and your eval set in your own repository, in a plain format, so you can move.
@@ -27448,7 +27483,7 @@ A layer of a model multiplies its input by a weight matrix `W` with `d` rows and
 1. **Two matrices.** `A` has `r` rows and `k` columns. `B` has `d` rows and `r` columns. Their product `B × A` has the shape of `W`.
 2. **Rank.** `r` is the **rank**: the width of the narrow middle. It is small, often 8 to 64.
 3. **Forward pass.** The output is `W x + (alpha / r) × B(A x)`. The input goes through the frozen path and the adapter path, and the two results are added.
-4. **Scaling.** `lora_alpha / r` is a fixed multiplier on the adapter path.
+4. **Scaling.** `lora_alpha / r` is a fixed multiplier on the adapter path. The [LoRA paper](https://arxiv.org/abs/2106.09685) (Hu and others, 2021) defines this: the pre-trained `W` is frozen, only `A` and `B` are trained, and the update `B × A` is scaled by `alpha / r`.
 5. **Starting point.** By default `B` starts as all zeros, so a new adapter changes nothing. Training moves it away from zero.
 6. **Dropout.** `lora_dropout` randomly zeroes part of the adapter's input during training to reduce memorisation. It is off by default.
 
@@ -27546,7 +27581,7 @@ then: model = prepare_model_for_kbit_training(model)
 
 What the settings and the technique give you:
 
-1. **NF4** is a 4-bit number format with more values near zero, where most weights are.
+1. **NF4** (NormalFloat) is a 4-bit number format that the [QLoRA paper](https://arxiv.org/abs/2305.14314) introduces, designed for weights that are normally distributed: more values near zero, where most weights are.
 2. **Weight arithmetic.** A 7-billion-parameter model needs about 14 GB for weights at 16 bits and about 3.5 GB at 4 bits (the stored numbers alone, before any bookkeeping). Activations, gradients and the optimizer come on top.
 3. **Evidence.** The QLoRA authors report training a 65B model on one 48 GB GPU while keeping the quality of 16-bit training. TRL's guide says QLoRA can cut memory up to 4 times compared with plain LoRA.
 
@@ -27621,7 +27656,7 @@ console.log(JSON.stringify(restored) === JSON.stringify(W)); // true
 Check this before you plan, because it changed recently.
 
 1. **Claude API.** It does not offer fine-tuning. Anthropic's documentation says to ask your Anthropic contact if you are interested.
-2. **OpenAI.** Its SDK marks creating fine-tuning jobs as shut down for self-serve users since 15 December 2026. Models tuned earlier keep serving until their base model is shut down.
+2. **OpenAI.** The self-serve fine-tuning API and the Fine-tuning tab in the dashboard shut down on 15 December 2026 ([deprecations page](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning)). You can no longer create jobs or look up past ones. A model you tuned earlier still answers until its base model shuts down: for models tuned from `gpt-4.1` or `gpt-4.1-mini` that is 14 January 2027. You can still download a job's files if you saved their IDs.
 3. **Open-weight models.** You download the weights, train with PEFT and TRL on your own or rented GPUs, and serve the result. Check the licence of the exact model you pick ([topic 58](#58-local-models)).
 4. **Keep your assets portable.** Your JSONL files and eval sets outlive any one service. A hosted product can be withdrawn.
 
@@ -28164,10 +28199,14 @@ console.log(output[0].generated_text.at(-1).content);
 "Open-weight" does not mean one licence, or open training data. Read the licence of the **exact** model file you ship.
 
 1. **gpt-oss** (OpenAI): 20b and 120b, **Apache 2.0**. The 20b runs within 16 GB, so not on the 8 GB kiosk laptop.
-2. **Qwen3** (Alibaba): sizes such as 8B and 30B-A3B, **Apache 2.0** for all open-weight Qwen3 models. For newer Qwen releases, read the licence file that comes with the weights.
-3. **Llama** (Meta): 1B to 405B across versions, under Meta's **own community licence**. It has an acceptable use policy, asks you to show "Built with Llama" when you distribute it or a product containing it, and needs a separate licence above 700 million monthly users.
-4. **Mistral**: the licence **differs per model**. Codestral 22B is for non-production use, and Mistral Large 2 is for research.
-5. **DeepSeek-V3**: the code is MIT, and the model has its own licence that allows commercial use.
+2. **Qwen** (Alibaba): **Apache 2.0** on the cards of [Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B), [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) and [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). The largest model, [Qwen3.8-2.4T-A95B](https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B), has its own licence.
+3. **Gemma** (Google): **Apache 2.0** for [Gemma 4](https://huggingface.co/google/gemma-4-E2B-it). [Gemma 3](https://huggingface.co/google/gemma-3-1b-it) is under Google's **own Gemma terms**.
+4. **Phi** (Microsoft): **MIT** for [phi-4](https://huggingface.co/microsoft/phi-4) and [Phi-4-mini](https://huggingface.co/microsoft/Phi-4-mini-instruct).
+5. **Llama** (Meta): 1B to 405B across versions, under Meta's **own community licence** (see the [Llama 4 card](https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct)). It has an acceptable use policy, asks you to show "Built with Llama" when you distribute it or a product containing it, and needs a separate licence above 700 million monthly users.
+6. **Mistral**: the licence **differs per model**. [Small 4](https://huggingface.co/mistralai/Mistral-Small-4-119B-2603) is Apache 2.0. [Medium 3.5](https://huggingface.co/mistralai/Mistral-Medium-3.5-128B) uses a modified MIT licence with exceptions for companies with large revenue. [Large 4](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B) has Mistral's own licence, which requires a separate agreement to sell the model as a service.
+7. **DeepSeek**: **MIT** for code and weights on the [V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash) and [V4-Pro](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro) cards.
+
+These are the cards read on 30 December 2026. Check the model card of the exact model you use.
 
 A name such as `30B-A3B` means a **mixture of experts**: about 30 billion parameters in total, about 3 billion used per token. All of them still have to sit in memory, so size by the first number.
 
@@ -31671,7 +31710,7 @@ Official sources this course was built from:
 
 1. [Claude developer documentation](https://platform.claude.com/docs/en/get-started): exact parameters, limits and prices.
 2. [MCP specification repository](https://github.com/modelcontextprotocol/modelcontextprotocol): the protocol and its revisions.
-3. [OWASP Top 10 for LLM Applications](https://github.com/OWASP/www-project-top-10-for-large-language-model-applications): the security review list.
+3. [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/): the security review list, in its current edition.
 4. [OpenTelemetry GenAI conventions](https://github.com/open-telemetry/semantic-conventions-genai): names for spans and metrics.
 5. [pgvector README](https://github.com/pgvector/pgvector): vector search inside Postgres.
 6. [Building effective agents](https://www.anthropic.com/research/building-effective-agents): choosing between workflows and agents.

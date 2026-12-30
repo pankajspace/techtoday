@@ -3099,18 +3099,18 @@ D["ae53-errors"] = diagram("The Checksum Removes Two False Alarms, Not the Misse
     /* ---- Topic 54: Prompt Injection & the OWASP LLM Top 10 */
     {
 D["ae54-owasp-map"] = diagram("Each Risk Has a Place in Ranger Where You Stop It", 300, () => {
-    let s = card2(16, 46, 128, 54, "Guests, email", "LLM01 LLM10", "r");
+    let s = card2(16, 46, 128, 54, "Guests, email", "LLM01 LLM06", "r");
     s += arr(146, 73, 182, 73, "b");
-    s += card2(186, 46, 128, 54, "App + prompt", "LLM07", "b");
+    s += card2(186, 46, 128, 54, "App + prompt", "LLM08", "b");
     s += arr(316, 73, 352, 73, "b");
-    s += card2(356, 46, 128, 54, "Model", "LLM09", "p");
+    s += card2(356, 46, 128, 54, "Model", "LLM07", "p");
     s += arr(486, 73, 556, 73, "b") + mid(521, 62, "reply", "");
-    s += card2(560, 46, 144, 54, "Page, query", "LLM05 LLM02", "a");
+    s += card2(560, 46, 144, 54, "Page, query", "LLM10 LLM02", "a");
     s += arr(420, 102, 420, 150, "b") + note(430, 130, "tool call", "");
-    s += card2(356, 154, 128, 54, "Tools", "LLM06 LLM02", "a");
-    s += card2(186, 154, 128, 54, "Search index", "LLM08 LLM04", "g");
+    s += card2(356, 154, 128, 54, "Tools", "LLM03 LLM02", "a");
+    s += card2(186, 154, 128, 54, "Search index", "LLM09 LLM05", "g");
     s += arr(250, 152, 250, 104, "g") + note(260, 130, "passages", "");
-    s += card2(16, 154, 128, 54, "Suppliers", "LLM03 LLM04", "s");
+    s += card2(16, 154, 128, 54, "Suppliers", "LLM04 LLM05", "s");
     s += mid(360, 236, "suppliers: models, packages, datasets, tool servers", "");
     return s;
 }, "Walk the ten titles: each needs a named control at a named place", "g");
