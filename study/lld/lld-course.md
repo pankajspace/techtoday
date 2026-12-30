@@ -3940,7 +3940,7 @@ Design patterns are **not** a checklist to cram into every problem. In real LLD,
 5. **Chain of Responsibility:** a request passes through handlers until one deals with it. Web middleware and approval levels work this way.
 6. **Singleton:** one shared instance. Create one object at start-up and pass it in, instead of a global `getInstance()` that hides the dependency.
 
-For all 23 classic patterns with diagrams, see the [Design Patterns course](../design-patterns/design-patterns-course.html).
+For all 23 classic patterns with diagrams, see the [Design Patterns My Course](../design-patterns/design-patterns-course.html).
 
 #### When to Use It & How to Approach Problems with It
 
@@ -15724,7 +15724,7 @@ console.log(repo.findByIndex("ana"), repo.findByIndex("ben"));  // [ { id: 2, us
 
 #### Where to Go Next
 
-1. Browse all courses in the [Low Level Design Catalog](lld-courses.html) and pair this course with [Design Patterns](../design-patterns/design-patterns-course.html) for an exhaustive tour of all 23 Gang of Four patterns.
+1. Browse all courses in the [Low Level Design Catalog](lld-courses.html) and pair this course with [Design Patterns My Course](../design-patterns/design-patterns-course.html) for an exhaustive tour of all 23 Gang of Four patterns.
 2. Read the foundational primary sources behind this curriculum:
    - David L. Parnas (1972), *"On the Criteria To Be Used in Decomposing Systems into Modules"* — the origin of information hiding.
    - John Ousterhout, *A Philosophy of Software Design* (2nd ed.) — deep modules, complexity, and defining errors out of existence.

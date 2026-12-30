@@ -35,7 +35,7 @@ From the big picture down to code: architecture, high level design, service comm
 
 [Start learning →](../lld/lld-course.html)
 
-### Design Patterns Course
+### Design Patterns My Course
 
 42 topics (15 Basic, 27 Advanced) and 119 worked questions, with class diagrams, animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability.
 

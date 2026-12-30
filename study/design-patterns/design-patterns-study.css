@@ -141,7 +141,7 @@ body {
 }
 
 .study>h1:first-child::before {
-    content: "Design Patterns course";
+    content: "Design Patterns My Course";
     display: block;
     margin-bottom: 14px;
     color: var(--accent);

@@ -131,7 +131,7 @@ projects/techtoday/
     ├── git/                     ← git-courses.html catalog + course (Basic + Advanced, 45 topics incl. 1 case study)
     ├── hld/                     ← hld-courses.html catalog + course (Basic + Advanced, 58 topics incl. 21 case studies); listed under the System Design homepage tile
     ├── html-css/                ← html-css-courses.html catalog + course (Basic + Advanced)
-    ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced); also lists the Design Patterns course; listed under the System Design homepage tile
+    ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced); also lists the Design Patterns My Course; listed under the System Design homepage tile
     ├── networking/              ← networking-courses.html catalog + course (Basic + Advanced, 54 topics incl. 1 case study)
     ├── os/                      ← os-courses.html catalog + course (Basic + Advanced, 50 topics incl. 1 case study)
     ├── programming-languages/   ← programming-languages.html catalog (3 cards)
