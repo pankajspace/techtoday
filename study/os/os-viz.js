@@ -22,6 +22,305 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         `<div class="viz-code-head"><span>${esc(title)}</span>${pill ? `<span class="viz-code-pill ${pill[1]}">${esc(pill[0])}</span>` : ""}</div>` +
         `${codeHTML(lines, marks)}</div></div></div>`;
 
+    // ── Topic 1: What an Operating System Does ──
+    {
+const t01Nodes = {
+    bo: { x: 40, y: 40, w: 130, h: 40, label: "boxoffice" },
+    td: { x: 420, y: 40, w: 130, h: 40, label: "ticketd" },
+    net: { x: 30, y: 190, w: 130, h: 40, label: "socket" },
+    file: { x: 190, y: 190, w: 140, h: 40, label: "files" },
+    pipe: { x: 360, y: 190, w: 100, h: 40, label: "pipe" },
+    cpu: { x: 480, y: 190, w: 100, h: 40, label: "4 cores" },
+};
+const t01Edges = [{ a: "net", b: "bo" }, { a: "bo", b: "file" }, { a: "bo", b: "pipe" }, { a: "pipe", b: "td" }];
+const t01Scene = (n, e, sub = {}) => scene(600, 270, t01Nodes, t01Edges, {
+    n, e, sub,
+    caps: [[300, 18, "user space: programs"], [300, 140, "- - - - - - - - - - the line: every request is checked - - - - - - - - - -"], [300, 170, "kernel space"]],
+});
+
+VIZ["t01-booking-flow"] = {
+    title: "Mira Books Seat F7: Who Does What",
+    legend: [["lg-act", "working now"], ["lg-done", "finished"], ["lg-cmp", "waiting"]],
+    build() {
+        const f = (n, e, note, sub) => ({ stage: t01Scene(n, e, sub), note });
+        return [
+            f({}, {}, "Two programs run above the line. The kernel and what it offers sit below."),
+            f({ bo: "n-cmp", td: "n-cmp", net: "n-idle" }, {}, "Both programs are asleep. They use no CPU while they wait for work.", { bo: "asleep", td: "asleep" }),
+            f({ bo: "n-cmp", td: "n-cmp", net: "n-act" }, {}, "Mira's request arrives. The network card tells the kernel, which holds the bytes in a <b>socket</b>.", { net: "request: F7" }),
+            f({ bo: "n-act", td: "n-cmp", net: "n-done", cpu: "n-act" }, { "net>bo": "e-act" }, "The kernel wakes <code>boxoffice</code>, gives it a core and copies the request to it.", { bo: "running", cpu: "1 in use" }),
+            f({ bo: "n-act", td: "n-cmp", file: "n-act", cpu: "n-act" }, { "bo>file": "e-act" }, "<code>boxoffice</code> asks to read the seat map. The kernel checks its permission, then returns byte <code>.</code> for F7: free.", { file: "screen1.map" }),
+            f({ bo: "n-act", td: "n-cmp", file: "n-act", cpu: "n-act" }, { "bo>file": "e-act" }, "It writes <code>X</code> and appends the booking record. It asks the kernel to make sure the record is on the disk.", { file: "bookings.log" }),
+            f({ bo: "n-act", td: "n-cmp", pipe: "n-act", file: "n-done", cpu: "n-act" }, { "bo>pipe": "e-act", "bo>file": "e-done" }, "It writes a ticket job into a <b>pipe</b>, a small queue of bytes inside the kernel.", { pipe: "job 417" }),
+            f({ bo: "n-done", td: "n-act", pipe: "n-done", cpu: "n-act" }, { "pipe>td": "e-act" }, "The job wakes <code>ticketd</code>. The kernel gives it a core to render the ticket, 40 ms of CPU.", { td: "rendering", cpu: "shared" }),
+            f({ bo: "n-act", td: "n-act", net: "n-act", cpu: "n-act" }, { "net>bo": "e-act" }, "Meanwhile <code>boxoffice</code> sends Mira her answer through the socket. Both programs can run at once, on different cores.", { cpu: "2 in use", net: "reply" }),
+            f({ bo: "n-done", td: "n-done", net: "n-done", file: "n-done", pipe: "n-done", cpu: "n-done" }, {}, "<b>Conclusion.</b> The programs decide <i>what</i> to do. The kernel carries out every touch of hardware, shares the cores and checks each request.", { bo: "asleep again", td: "asleep again" }),
+        ];
+    },
+};
+
+VIZ["t01-q-crash"] = {
+    title: "Where the Bad Pointer Is Decides What Dies",
+    legend: [["lg-act", "running"], ["lg-out", "failed"], ["lg-idle", "stopped"]],
+    options: [
+        { value: "user", label: "Bug in ticketd (user space)" },
+        { value: "kernel", label: "Bug in a disk driver (kernel space)" },
+    ],
+    build(option = "user") {
+        const user = option === "user";
+        const frame = (bo, td, ni, kern, note) => ({
+            stage: stackHTML(
+                rowHTML("user space", [{ t: "boxoffice: " + bo[0], c: bo[1] }, { t: "ticketd: " + td[0], c: td[1] }, { t: "nightly: " + ni[0], c: ni[1] }]),
+                rowHTML("kernel space", [{ t: "kernel: " + kern[0], c: kern[1] }])
+            ),
+            note,
+        });
+        const run = ["running", "is-act"];
+        const ok = ["healthy", "is-done"];
+        const stop = ["stopped", "is-ghost"];
+        if (user) return [
+            frame(run, run, ["asleep", ""], ok, "Friday, 18:00:30. The sale is on."),
+            frame(run, ["bad pointer", "is-out"], ["asleep", ""], ok, "<code>ticketd</code> uses an address it has no right to use."),
+            frame(run, ["stopped by CPU", "is-out"], ["asleep", ""], ["takes control", "is-act"], "The processor refuses the access and hands control to the kernel."),
+            frame(run, ["SIGSEGV", "is-out"], ["asleep", ""], ["ends ticketd", "is-act"], "The kernel ends that one process with signal 11."),
+            frame(run, stop, ["asleep", ""], ["frees memory", "is-act"], "The kernel takes back its memory and open files. No other process is touched."),
+            frame(run, stop, ["asleep", ""], ok, "<b>Conclusion.</b> The website stays up. Only ticket making stops until <code>ticketd</code> is started again."),
+        ];
+        return [
+            frame(run, run, ["asleep", ""], ok, "Friday, 18:00:30. The sale is on."),
+            frame(run, run, ["asleep", ""], ["driver runs", "is-act"], "A write reaches the disk driver, which is part of the kernel."),
+            frame(run, run, ["asleep", ""], ["bad pointer", "is-out"], "The driver uses a bad address while in kernel mode. No layer below it can contain this."),
+            frame(["may hang", "is-out"], ["may hang", "is-out"], ["asleep", ""], ["oops logged", "is-out"], "Linux logs an oops and may try to go on, with data it can no longer trust."),
+            frame(stop, stop, stop, ["panic", "is-out"], "If the damage is fatal, the kernel panics and the machine stops."),
+            frame(stop, stop, stop, ["panic", "is-out"], "<b>Conclusion.</b> A fault below the line can take every program with it, so kernel code needs far more care."),
+        ].map((fr, i) => (i === 5 ? { stage: stackHTML(fr.stage, chipsHTML(["all three programs stopped"], { 0: "is-out" })), note: fr.note } : fr));
+    },
+};
+
+VIZ["t01-q-cores"] = {
+    title: "30 Ticket Jobs a Second, One Thread or Two",
+    legend: [["lg-done", "within capacity"], ["lg-out", "over capacity"]],
+    options: [
+        { value: "one", label: "One render thread" },
+        { value: "two", label: "Two render threads" },
+    ],
+    build(option = "one") {
+        const two = option === "two";
+        const rate = two ? 50 : 25;
+        const frames = [0, 0.4, 0.8, 1.2, 1.6, 2].map((t, i) => {
+            const waiting = Math.min(8, Math.round(Math.max(0, 30 - rate) * t));
+            const cells = Array.from({ length: 8 }, (_, k) => (k < waiting ? String(417 + k) : "-"));
+            const marks = Object.fromEntries(cells.map((c, k) => [k, c === "-" ? "is-ghost" : waiting === 8 ? "is-out" : "is-active"]));
+            const notes = two
+                ? ["The sale starts. Jobs arrive at 30 per second and two threads can render 50.", "After 0.4 s about 12 jobs have arrived. Two threads keep up.", "After 0.8 s nothing has piled up.", "After 1.2 s the queue is still empty of backlog.", "After 1.6 s each thread is busy only 60% of the time.", "<b>Conclusion.</b> Capacity 50 per second beats arrivals of 30, so no backlog forms."]
+                : ["The sale starts. Jobs arrive at 30 per second and one thread can render 25.", "After 0.4 s the backlog is 5 × 0.4 = <b>2</b> jobs.", "After 0.8 s the backlog is <b>4</b> jobs.", "After 1.2 s the backlog is <b>6</b> jobs.", "After 1.6 s the backlog is <b>8</b>: the queue is full.", "<b>Conclusion.</b> One thread is too slow even though other cores are idle. New jobs must now wait in <code>boxoffice</code>."];
+            const busy = two ? [{ t: "core 0: render", c: "is-done" }, { t: "core 1: render", c: "is-done" }] : [{ t: "core 0: render", c: "is-out" }, { t: "core 1: no render", c: "is-ghost" }];
+            return {
+                stage: stackHTML(
+                    rowHTML("time", [t.toFixed(1) + " s"]),
+                    rowHTML("queue of 8", cellsHTML(cells, marks)),
+                    rowHTML("ticketd", busy)
+                ),
+                note: notes[i],
+            };
+        });
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 2: User Mode, Kernel Mode and System Calls ──
+    {
+VIZ["t02-call-steps"] = {
+    title: "Follow One write() Into the Kernel and Back",
+    legend: [["lg-act", "active now"], ["lg-done", "finished"]],
+    build() {
+        const code = ["write(fd, record, 64);", "// load number 1 and arguments", "syscall", "// kernel: look up number 1", "// kernel: check fd and buffer", "// kernel: copy 64 bytes", "// return to ring 3"];
+        const frame = (mode, line, where, regs, result, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("CPU mode", [{ t: mode, c: mode === "ring 0" ? "is-act" : "is-cmp" }]),
+                rowHTML("running", [{ t: where, c: "is-act" }]),
+                rowHTML("registers", regs),
+                rowHTML("result", [result])
+            ), "one call", code, line < 0 ? {} : { [line]: "is-act" }),
+            note,
+        });
+        const empty = ["not loaded"];
+        const loaded = ["number 1", "fd", "buffer address", "64"];
+        const none = "none yet";
+        return [
+            frame("ring 3", -1, "boxoffice", empty, none, "<code>boxoffice</code> has a 64-byte record for seat F7 in its own memory."),
+            frame("ring 3", 0, "boxoffice", empty, none, "It calls <code>write()</code>. This is an ordinary function call into the C library."),
+            frame("ring 3", 1, "library wrapper", loaded, none, "The wrapper puts the call number and the three arguments into registers."),
+            frame("ring 0", 2, "kernel entry code", loaded, none, "<code>syscall</code> switches to <b>ring 0</b> and jumps to the address the kernel chose at start-up."),
+            frame("ring 0", 3, "table lookup", loaded, none, "The kernel finds entry 1 in its table: <code>write</code>."),
+            frame("ring 0", 4, "write checks", loaded, none, "Is <code>fd</code> open for writing? Is the buffer really the caller's memory?"),
+            frame("ring 0", 5, "file system code", loaded, { t: "64 bytes accepted", c: "is-done" }, "The bytes are copied into kernel memory. They reach the disk later."),
+            frame("ring 3", 6, "library wrapper", ["64 returned"], { t: "64", c: "is-done" }, "The CPU drops back to <b>ring 3</b> with one number. A negative one would mean an error."),
+            frame("ring 3", 0, "boxoffice", empty, { t: "write() returned 64", c: "is-done" }, "<b>Conclusion.</b> One program, two mode changes, one result. No other thread had to run."),
+        ];
+    },
+};
+
+VIZ["t02-q-buffer"] = {
+    title: "Where Is the Line When the Program Crashes?",
+    legend: [["lg-act", "running"], ["lg-out", "lost"], ["lg-done", "safe"]],
+    options: [{ value: "full", label: "Pipe, default buffering" }, { value: "line", label: "Line buffered (setvbuf)" }],
+    build(option = "full") {
+        const line = option === "line";
+        const code = [line ? "setvbuf(stdout, NULL, _IOLBF, 0);" : "// default: fully buffered in a pipe", 'printf("seat F7 sold\\n");', "*broken = 1;   // crash", "// exit flush would be here"];
+        const text = "seat F7 sold";
+        const frame = (l, buf, kern, note) => ({
+            stage: splitHTML(stackHTML(rowHTML("process buffer", [buf]), rowHTML("pipe in kernel", [kern])), "report.c", code, l < 0 ? {} : { [l]: "is-act" }),
+            note,
+        });
+        const held = { t: text, c: "is-act" }, safe = { t: text, c: "is-done" };
+        const frames = [
+            frame(-1, "empty", "empty", "The output goes into a pipe, not a terminal."),
+            frame(0, "empty", "empty", line ? "The stream is told to flush at every newline." : "Nothing is changed, so the library waits for a full buffer."),
+            frame(1, "empty", "empty", "<code>printf</code> builds the text."),
+            frame(1, held, "empty", "The text is placed in the buffer, inside the process."),
+        ];
+        if (line) {
+            frames.push(frame(1, "empty", safe, "It ends with a newline, so the library calls <code>write</code> now."));
+            frames.push(frame(2, "gone with the process", safe, "The crash destroys the process memory, but the line is already in the kernel."));
+            frames.push(frame(-1, "gone with the process", safe, "<b>Conclusion.</b> What reached the kernel survives the crash of the program."));
+        } else {
+            frames.push(frame(2, held, "empty", "The buffer is not full, so no <code>write</code> has happened when the bug strikes."));
+            frames.push(frame(2, { t: "gone with the process", c: "is-out" }, { t: "empty", c: "is-out" }, "The kernel ends the process. The exit flush never runs."));
+            frames.push(frame(3, { t: "gone with the process", c: "is-out" }, { t: "empty", c: "is-out" }, "<b>Conclusion.</b> The pipe lost nothing: it never received the line."));
+        }
+        return frames;
+    },
+};
+
+VIZ["t02-q-blocks"] = {
+    title: "Crossings for the Same Bytes",
+    legend: [["lg-act", "this call"], ["lg-done", "already read"]],
+    options: [{ value: "record", label: "One record per call" }, { value: "block", label: "64 KiB per call" }],
+    build(option = "record") {
+        const block = option === "block";
+        const per = block ? 1024 : 1;
+        const calls = block ? "30,519" : "31,250,001";
+        const cost = block ? "about 3 ms" : "about 3.1 s";
+        const frame = (done, active, note, work = "waiting") => ({
+            stage: stackHTML(
+                rowHTML("log, first records", cellsHTML(["r1", "r2", "r3", "r4"], Object.fromEntries([0, 1, 2, 3].filter((i) => i < done || active.includes(i)).map((i) => [i, i < done ? "is-done" : "is-active"])))),
+                rowHTML("calls so far", [String(done === 0 ? 0 : block ? 1 : done)]),
+                rowHTML("records received", [String(done === 0 ? 0 : block ? per : done)]),
+                rowHTML("program", [work])
+            ),
+            note,
+        });
+        const start = frame(0, [], "The log holds 31,250,000 records of 64 bytes. Four are drawn.");
+        const end = (done) => [
+            { stage: stackHTML(rowHTML("whole file", [{ t: calls + " calls", c: "is-act" }]), rowHTML("crossing overhead", [{ t: cost, c: block ? "is-done" : "is-out" }])), note: "Counting the final read that returns 0, at about 100 ns each." },
+            { stage: stackHTML(rowHTML("per call", [block ? "1,024 records" : "1 record"]), rowHTML("total overhead", [{ t: cost, c: block ? "is-done" : "is-out" }])), note: block ? "<b>Conclusion.</b> Larger reads cut the crossings about a thousand times." : "<b>Conclusion.</b> Tiny reads spend seconds just going in and out of the kernel." },
+        ];
+        if (block) {
+            return [start, frame(0, [0, 1, 2, 3], "One <code>read</code> asks for 65,536 bytes."), frame(4, [], "It returns 1,024 records at once; the four drawn are among them."),
+                frame(4, [], "The program splits the block in its own memory: no system call.", { t: "splitting records", c: "is-act" }), ...end()];
+        }
+        return [start, frame(0, [0], "<code>read</code> asks for 64 bytes: one crossing."), frame(1, [], "One record arrives."), frame(2, [], "A second crossing brings the second record."), frame(3, [], "A third for the third."), frame(4, [], "Four records have cost four crossings."), ...end()];
+    },
+};
+    }
+
+    // ── Topic 3: Interrupts, the Timer and Start-Up ──
+    {
+VIZ["t03-interrupt-steps"] = {
+    title: "A Disk Read on One CPU",
+    legend: [["lg-act", "running"], ["lg-cmp", "asleep or waiting"], ["lg-done", "ready"]],
+    build() {
+        const frame = (cpu, box, tic, disk, note) => ({
+            stage: stackHTML(
+                rowHTML("CPU runs", [cpu]),
+                rowHTML("boxoffice", [box]),
+                rowHTML("ticketd", [tic]),
+                rowHTML("SSD", [disk]),
+            ),
+            note,
+        });
+        const A = (t) => ({ t, c: "is-act" }), W = (t) => ({ t, c: "is-cmp" }), R = (t) => ({ t, c: "is-done" });
+        return [
+            frame(A("boxoffice"), A("running"), R("ready"), "idle", "One CPU. <code>boxoffice</code> runs and <code>ticketd</code> is ready."),
+            frame(A("kernel: read()"), A("in system call"), R("ready"), "idle", "<code>boxoffice</code> calls <code>read()</code>. This is a <b>system call</b>."),
+            frame(A("kernel: read()"), A("in system call"), R("ready"), A("fetching"), "The data is not in memory, so the kernel asks the SSD for it."),
+            frame(A("kernel: switch"), W("asleep"), R("ready"), A("fetching"), "The kernel puts the thread to sleep instead of waiting."),
+            frame(A("ticketd"), W("asleep"), A("running"), A("fetching"), "<code>ticketd</code> renders a ticket while the SSD works."),
+            frame(A("kernel: timer tick"), W("asleep"), W("paused"), A("fetching"), "A <b>timer interrupt</b> arrives. The kernel updates its accounts."),
+            frame(A("ticketd"), W("asleep"), A("running"), A("fetching"), "Nobody else is ready, so <code>ticketd</code> continues."),
+            frame(A("kernel: disk handler"), W("asleep"), W("paused"), R("done"), "The SSD raises an <b>interrupt</b>. The CPU jumps to its handler."),
+            frame(A("kernel: disk handler"), R("ready"), W("paused"), R("done"), "The handler marks <code>boxoffice</code> ready. It does not sleep or do long work."),
+            frame(A("kernel: switch"), R("ready"), R("ready"), "idle", "On the way out, the scheduler may pick either thread. Here it picks <code>boxoffice</code>."),
+            frame(A("boxoffice"), A("running"), R("ready"), "idle", "<code>read()</code> returns with the bytes."),
+            frame(A("boxoffice"), A("running"), R("ready"), "idle", "<b>Conclusion.</b> A thread sleeps through the wait, and the interrupt tells the kernel when to wake it."),
+        ].map((f, i) => (i === 11 ? { stage: stackHTML(f.stage, chipsHTML(["CPU never waited for the SSD"], { 0: "is-done" })), note: f.note } : f));
+    },
+};
+
+VIZ["t03-q-loop"] = {
+    title: "Can Mira's Request Run?",
+    legend: [["lg-act", "running"], ["lg-out", "stuck"], ["lg-done", "served"]],
+    options: [
+        { value: "coop", label: "The CPU is lost (cooperative)" },
+        { value: "timer", label: "The timer takes it back" },
+    ],
+    build(option = "coop") {
+        const frame = (cpu, box, mira, note) => ({
+            stage: stackHTML(rowHTML("CPU0", [cpu]), rowHTML("boxoffice", [box]), rowHTML("Mira's request", [mira])),
+            note,
+        });
+        const loop = { t: "ticketd loop", c: "is-out" };
+        const ready = { t: "ready", c: "is-cmp" };
+        const start = [
+            frame({ t: "ticketd", c: "is-act" }, ready, "waiting", "<code>ticketd</code> starts job 417."),
+            frame(loop, ready, "waiting", "It enters <code>while (true)</code> and never calls the kernel."),
+        ];
+        if (option === "coop") {
+            return start.concat([
+                frame(loop, ready, { t: "waiting for CPU0", c: "is-cmp" }, "Suppose the kernel waits for the program to give up the CPU."),
+                frame(loop, ready, { t: "still waiting", c: "is-cmp" }, "<code>ticketd</code> never does."),
+                frame(loop, { t: "starved", c: "is-out" }, { t: "timed out", c: "is-out" }, "<code>boxoffice</code> is ready but never runs."),
+                frame(loop, { t: "starved", c: "is-out" }, { t: "lost", c: "is-out" }, "<b>Conclusion.</b> Under cooperative scheduling one loop can hang the machine. Linux does not work this way."),
+            ]);
+        }
+        return start.concat([
+            frame({ t: "kernel: timer tick", c: "is-act" }, ready, "waiting", "The timer interrupts. The kernel is in control again."),
+            frame({ t: "boxoffice", c: "is-act" }, { t: "running", c: "is-act" }, { t: "being booked", c: "is-act" }, "The scheduler picks <code>boxoffice</code>."),
+            frame({ t: "boxoffice", c: "is-act" }, { t: "running", c: "is-act" }, { t: "F7 booked", c: "is-done" }, "Mira's booking completes."),
+            frame(loop, ready, { t: "F7 booked", c: "is-done" }, "<b>Conclusion.</b> The loop still burns CPU time, but the timer stops it from keeping the CPU."),
+        ]);
+    },
+};
+
+VIZ["t03-q-boot"] = {
+    title: "Which Start-Up Stage Stopped?",
+    legend: [["lg-done", "proven to work"], ["lg-act", "checking"], ["lg-out", "failed"]],
+    build() {
+        const names = ["firmware", "boot loader", "kernel", "initramfs", "PID 1", "sshd", "boxoffice"];
+        const frame = (cls, note) => ({
+            stage: stackHTML(chipsHTML(names, cls)),
+            note,
+        });
+        const upTo = (n, extra = {}) => {
+            const m = {};
+            for (let i = 0; i < n; i++) m[i] = "is-done";
+            return Object.assign(m, extra);
+        };
+        return [
+            frame({}, "The website refuses connections. Nothing is proven yet."),
+            frame({ 5: "is-act" }, "Asha logs in with <code>ssh</code>."),
+            frame({ 5: "is-done" }, "So <code>sshd</code> is running."),
+            frame(upTo(3, { 5: "is-done" }), "Firmware, boot loader and kernel must have worked."),
+            frame(upTo(6), "The initramfs reached the real disk and PID 1 started the services."),
+            frame(upTo(6, { 6: "is-act" }), "One stage is left: <code>systemctl status boxoffice.service</code>."),
+            frame(upTo(6, { 6: "is-out" }), "It is not running. The journal for this boot says why, or shows nothing because it was never enabled."),
+            frame(upTo(7), "<b>Conclusion.</b> Fix and enable the service. Cross off proven stages before touching anything."),
+        ];
+    },
+};
+    }
+
     // ── Topic 4: Processes ──
     {
 VIZ["t04-states-life"] = {
@@ -51,7 +350,7 @@ VIZ["t04-states-life"] = {
             at("st", "rn>st", "Someone sends <code>SIGSTOP</code>. It is frozen."),
             at("rd", "st>rd", "<code>SIGCONT</code> makes it ready again (it was stopped while it had work)."),
             at("rn", "rd>rn", "It runs, finishes and calls <code>exit</code>."),
-            at("zb", "rn>zb", "<b>Conclusion.</b> It stays a zombie until its parent collects the exit status. A process waiting for anything passes through ready before it runs again."),
+            at("zb", "rn>zb", "<b>Conclusion.</b> It stays a zombie until its parent, <code>boxoffice</code>, collects the exit status. A process waiting for anything passes through ready before it runs again."),
         ];
     },
 };
@@ -212,14 +511,14 @@ VIZ["t05-q-zombies"] = {
         ];
         if (option === "kill") {
             return start.concat([
-                frame(live, [z(1), z(2), z(3)].map((j, i) => (i === 0 ? { t: "kill -9 → job 1", c: "is-act" } : j)), "Dev sends <code>SIGKILL</code> to job 1."),
+                frame(live, [z(1), z(2), z(3)].map((j, i) => (i === 0 ? { t: "kill -9 → job 1", c: "is-act" } : j)), "Asha sends <code>SIGKILL</code> to job 1 with <code>sudo</code>."),
                 frame(live, [z(1), z(2), z(3)], "Nothing changes: a zombie is already dead."),
                 frame({ t: "launcher, still not waiting", c: "is-out" }, [z(1), z(2), z(3)], "<b>Conclusion.</b> Signals cannot remove a zombie. Only a wait can."),
             ]);
         }
         if (option === "parent") {
             return start.concat([
-                frame({ t: "launcher exits", c: "is-act" }, [z(1), z(2), z(3)], "Dev stops the launcher."),
+                frame({ t: "launcher exits", c: "is-act" }, [z(1), z(2), z(3)], "Asha stops the launcher with <code>sudo</code>."),
                 frame({ t: "PID 1 or subreaper", c: "is-act" }, [z(1), z(2), z(3)], "The zombies are handed to a new parent."),
                 frame({ t: "PID 1 or subreaper", c: "is-done" }, [ok(1), ok(2), ok(3)], "<b>Conclusion.</b> The new parent waits and they vanish, but the bug returns with the next launcher."),
             ]);
@@ -287,7 +586,7 @@ VIZ["t06-q-render"] = {
             [{ label: "main thread", marks: mainMarks }, { label: worker ? "worker" : "no worker", marks: wMarks }],
             [{ at: 0, label: "0 ms" }, { at: 0.1, label: "5 ms" }, { at: 0.8, label: "40 ms" }, { at: 1, label: "50 ms" }], now);
         const render = (w) => ({ at: 0, width: w, label: "ticket", state: "n-act" });
-        const map = (at, state) => ({ at, width: 0.12, label: "map", state });
+        const map = (at, state) => ({ at, width: 0.05, label: "map", state });
         const arrive = { at: 0.1, label: "!", state: "n-out" };
         const first = option === "async" ? "The handler calls an <code>async</code> render function." : worker ? "The handler sends the job to a worker." : "The handler calls <code>render()</code> directly.";
         const out = [
@@ -351,6 +650,254 @@ VIZ["t06-q-pool"] = {
             out.push({ stage: view(8, false), note: "<b>Conclusion.</b> 320 ms for eight tickets: 25 per second, however large the libuv pool is." });
         }
         return out;
+    },
+};
+    }
+
+    // ── Topic 7: CPU Scheduling: The Classic Algorithms ──
+    {
+(() => {
+    const JOBS = ["report", "seatmap", "ticket", "booking"];
+    const BURST = { report: 8, seatmap: 4, ticket: 9, booking: 5 };
+    const bar = (parts, cls = "n-done") => timelineHTML(640,
+        JOBS.map((job) => ({ label: job, marks: parts.filter((p) => p[0] === job).map(([, a, b], i, all) => ({ at: a / 26, width: (b - a) / 26, label: String(b - a), state: cls === "n-act" && parts[parts.length - 1][1] !== a ? "n-done" : cls })) })),
+        [0, 4, 8, 12, 16, 20, 26].map((t) => ({ at: t / 26, label: t + " ms" })), parts.length ? parts[parts.length - 1][2] / 26 : 0);
+
+    const play = (slices, notes, queues) => {
+        const frames = [{ stage: stackHTML(bar([]), rowHTML("ready queue", ["report"]), rowHTML("time left", JOBS.map((j) => `${j} ${BURST[j]}`))), note: notes[0] }];
+        slices.forEach((_, i) => {
+            const done = slices.slice(0, i + 1);
+            const left = JOBS.map((j) => {
+                const rest = BURST[j] - done.filter((p) => p[0] === j).reduce((s, p) => s + p[2] - p[1], 0);
+                return { t: `${j} ${rest}`, c: rest === 0 ? "is-done" : slices[i][0] === j ? "is-act" : "" };
+            });
+            frames.push({ stage: stackHTML(bar(done, "n-act"), rowHTML("ready queue", queues[i].length ? queues[i] : ["empty"]), rowHTML("time left", left)), note: notes[i + 1] });
+        });
+        frames.push({ stage: stackHTML(bar(slices), rowHTML("all finished", JOBS.map((j) => ({ t: j, c: "is-done" })))), note: notes[slices.length + 1] });
+        return frames;
+    };
+
+    VIZ["t07-rr-steps"] = {
+        title: "Round Robin With a 4 ms Quantum",
+        legend: [["lg-done", "time on the CPU"], ["lg-act", "ran in this step"]],
+        build() {
+            return play(
+                [["report", 0, 4], ["seatmap", 4, 8], ["ticket", 8, 12], ["booking", 12, 16], ["report", 16, 20], ["ticket", 20, 24], ["booking", 24, 25], ["ticket", 25, 26]],
+                [
+                    "Time 0: only <code>report</code> has arrived. The others arrive at 1, 2 and 3 ms.",
+                    "0–4: <code>report</code> runs one quantum. The others arrived meanwhile and queued ahead of it.",
+                    "4–8: <code>seatmap</code> needs exactly 4 ms, so it finishes. Turnaround 7.",
+                    "8–12: <code>ticket</code> runs 4 of 9 ms and goes to the back.",
+                    "12–16: <code>booking</code> gets its first turn. Response 9.",
+                    "16–20: <code>report</code> uses its last 4 ms. Turnaround 20.",
+                    "20–24: <code>ticket</code> runs again and still has 1 ms left.",
+                    "24–25: <code>booking</code> needs 1 ms only and gives up the rest of its slice.",
+                    "25–26: <code>ticket</code> finishes. Turnaround 24.",
+                    "<b>Conclusion.</b> Average response 4.50 ms, but average turnaround 18.25 ms: everyone starts soon and finishes late.",
+                ],
+                [["seatmap", "ticket", "booking", "report"], ["ticket", "booking", "report"], ["booking", "report", "ticket"], ["report", "ticket", "booking"], ["ticket", "booking"], ["booking", "ticket"], ["ticket"], []]);
+        },
+    };
+
+    VIZ["t07-q-srtf"] = {
+        title: "Two Policies, Decision by Decision",
+        legend: [["lg-done", "time on the CPU"], ["lg-act", "ran in this step"]],
+        options: [{ value: "first", label: "Count to the first run" }, { value: "srtf", label: "Turnaround minus burst (SRTF)" }],
+        build(option = "first") {
+            const slices = [["report", 0, 1], ["seatmap", 1, 5], ["booking", 5, 10], ["report", 10, 17], ["ticket", 17, 26]];
+            const queues = [["report"], ["report", "ticket", "booking"], ["report", "ticket"], ["ticket"], []];
+            const notes = option === "first" ? [
+                "Count only the time before each first run.",
+                "<code>report</code> starts at 0: counted wait 0.",
+                "<code>seatmap</code> starts at 1, on arrival: counted wait 0.",
+                "<code>booking</code> starts at 5: counted wait 2.",
+                "<code>report</code> runs again. Its 9 ms in the queue were never counted.",
+                "<code>ticket</code> starts at 17: counted wait 15.",
+                "<b>Conclusion.</b> 0 + 0 + 15 + 2 gives 4.25, which is the response time. The 9 ms of <code>report</code> are missing.",
+            ] : [
+                "SRTF runs the job with the least time left.",
+                "0–1: <code>report</code> is alone. At 1 <code>seatmap</code> (4 ms) beats 7 ms left.",
+                "1–5: <code>seatmap</code> finishes. Turnaround 4, waiting 0.",
+                "5–10: <code>booking</code> finishes. Turnaround 7, waiting 2.",
+                "10–17: <code>report</code> finishes. Turnaround 17, waiting 9.",
+                "17–26: <code>ticket</code> finishes. Turnaround 24, waiting 15.",
+                "<b>Conclusion.</b> (9 + 0 + 15 + 2) / 4 = 6.50 ms average waiting.",
+            ];
+            return play(slices, notes, queues);
+        },
+    };
+
+    VIZ["t07-q-convoy"] = {
+        title: "A 40 ms Render and Three 2 ms Seat Maps",
+        legend: [["lg-act", "on the CPU"], ["lg-done", "finished"], ["lg-cmp", "waiting"]],
+        options: [{ value: "inline", label: "Render inline" }, { value: "pieces", label: "4 ms pieces" }, { value: "process", label: "Separate process" }],
+        build(option = "inline") {
+            const show = (main, other, queue, done, note) => ({
+                stage: stackHTML(rowHTML("event loop", [main]), rowHTML("another core", [other]), rowHTML("waiting", queue.length ? queue.map((t) => ({ t, c: "is-cmp" })) : ["nobody"]), rowHTML("finished", done.length ? done.map((t) => ({ t, c: "is-done" })) : ["none yet"])),
+                note,
+            });
+            const run = (t) => ({ t, c: "is-act" });
+            const maps = ["map A", "map B", "map C"];
+            if (option === "inline") return [
+                show(run("render 40 ms"), "idle", [], [], "Time 0: the render starts on the main thread."),
+                show(run("render"), "idle", ["map A"], [], "1 ms: <code>map A</code> arrives and must queue."),
+                show(run("render"), "idle", maps, [], "3 ms: all three maps are queued behind the render."),
+                show(run("render (half done)"), "idle", maps, [], "20 ms: still rendering. The loop cannot interrupt a function."),
+                show(run("map A"), "idle", ["map B", "map C"], ["render at 40"], "40 ms: the render ends. <code>map A</code> has waited 39 ms."),
+                show(run("map B"), "idle", ["map C"], ["render at 40", "A at 42"], "42 ms: <code>map B</code> starts after 40 ms of waiting."),
+                show(run("map C"), "idle", [], ["render at 40", "A at 42", "B at 44"], "44 ms: <code>map C</code> starts after 41 ms of waiting."),
+                show("idle", "idle", [], ["render at 40", "A at 42", "B at 44", "C at 46"], "<b>Conclusion.</b> One long burst in front: 40 ms average wait for 2 ms requests."),
+            ];
+            if (option === "pieces") return [
+                show(run("render piece 1"), "idle", [], [], "Time 0: the first 4 ms piece starts."),
+                show(run("render piece 1"), "idle", maps, [], "By 3 ms all three maps have arrived."),
+                show(run("map A"), "idle", ["map B", "map C", "render (36 left)"], [], "4 ms: the render yields. <code>map A</code> waited 3 ms."),
+                show(run("map B"), "idle", ["map C", "render (36 left)"], ["A at 6"], "6 ms: <code>map B</code> waited 4 ms."),
+                show(run("map C"), "idle", ["render (36 left)"], ["A at 6", "B at 8"], "8 ms: <code>map C</code> waited 5 ms."),
+                show(run("render piece 2"), "idle", [], ["A at 6", "B at 8", "C at 10"], "10 ms: the render goes on with its remaining 36 ms."),
+                show("idle", "idle", [], ["A at 6", "B at 8", "C at 10", "render at 46"], "<b>Conclusion.</b> Maps wait 4 ms on average; the render ends 6 ms later."),
+            ];
+            return [
+                show("idle", run("render 40 ms"), [], [], "Time 0: the render runs in <code>ticketd</code> on another core."),
+                show(run("map A"), run("render"), [], [], "1 ms: <code>map A</code> starts at once."),
+                show(run("map A"), run("render"), ["map B"], [], "2 ms: <code>map B</code> arrives while A runs."),
+                show(run("map B"), run("render"), ["map C"], ["A at 3"], "3 ms: B starts after 1 ms of waiting; C arrives."),
+                show(run("map C"), run("render"), [], ["A at 3", "B at 5"], "5 ms: C starts after 2 ms of waiting."),
+                show("idle", run("render"), [], ["A at 3", "B at 5", "C at 7"], "7 ms: all maps are done. The render is still going."),
+                show("idle", "idle", [], ["A at 3", "B at 5", "C at 7", "render at 40"], "<b>Conclusion.</b> Maps wait 1 ms on average and the render still ends at 40 ms."),
+            ];
+        },
+    };
+
+    VIZ["t07-q-aging"] = {
+        title: "Which Job Does ticketd Pick Next?",
+        legend: [["lg-act", "picked"], ["lg-cmp", "waiting"], ["lg-done", "started"]],
+        options: [{ value: "strict", label: "Strict priority" }, { value: "aging", label: "With aging" }],
+        build(option = "strict") {
+            const aging = option === "aging";
+            const steps = [0, 1, 2, 3, 4, 5];
+            const frames = steps.map((sec) => {
+                const level = aging ? Math.max(1, 5 - sec) : 5;
+                const picked = aging && sec === 4;
+                const started = aging && sec > 4;
+                return {
+                    stage: stackHTML(
+                        rowHTML("time", [`${sec} s`]),
+                        rowHTML("tickets waiting", [sec ? { t: `about ${5 * sec} at level 1`, c: "is-cmp" } : "none yet"]),
+                        rowHTML("summary", [{ t: started ? "already started" : `level ${level}`, c: started ? "is-done" : picked ? "is-act" : "is-cmp" }]),
+                        rowHTML("CPU", [{ t: picked ? "summary" : "a ticket", c: "is-act" }])),
+                    note: aging
+                        ? ["The summary joins at level 5.", "After 1 s it has risen to level 4. Tickets still win.", "After 2 s: level 3.", "After 3 s: level 2.", "After 4 s it is level 1 and older than every waiting ticket, so it is picked.", "Tickets carry on. The summary had its turn."][sec]
+                        : ["The summary joins at level 5.", "30 tickets arrived and 25 were rendered: 5 are waiting.", "The queue has grown to about 10.", "About 15 wait. There is always a level 1 job.", "About 20 wait. The summary has not moved.", "About 25 wait."][sec],
+                };
+            });
+            frames.push({
+                stage: stackHTML(rowHTML("rule", [aging ? "level improves while waiting" : "level never changes"]), rowHTML("summary", [{ t: aging ? "started at 4 s" : "never starts", c: aging ? "is-done" : "is-out" }])),
+                note: aging ? "<b>Conclusion.</b> Aging guarantees that a waiting job reaches the best level in bounded time." : "<b>Conclusion.</b> While level 1 work arrives faster than it is served, level 5 never runs.",
+            });
+            return frames;
+        },
+    };
+})();
+    }
+
+    // ── Topic 8: Scheduling on Linux: Priorities, Time Slices and Load ──
+    {
+VIZ["t08-turns"] = {
+    title: "Turns on One Core (Simplified Model)",
+    legend: [["lg-act", "on the CPU"], ["lg-cmp", "runnable"], ["lg-idle", "sleeping"]],
+    build() {
+        const frame = (on, box, counts, note) => {
+            const state = (name) => (on === name ? { t: name + " (running)", c: "is-act" }
+                : name === "boxoffice" && !box ? { t: name + " (sleeping)", c: "is-ghost" }
+                : { t: name + " (runnable)", c: "is-cmp" });
+            return {
+                stage: stackHTML(
+                    rowHTML("core 0", [state("boxoffice"), state("ticketd"), state("nightly")]),
+                    rowHTML("turns had", [`boxoffice ${counts[0]}`, `ticketd ${counts[1]}`, `nightly ${counts[2]}`])),
+                note,
+            };
+        };
+        return [
+            frame("", false, [0, 0, 0], "<code>ticketd</code> (nice 0, weight 1024) and <code>nightly</code> (nice 10, weight 110) both want core 0. <code>boxoffice</code> sleeps. This model ignores timer ticks."),
+            frame("ticketd", false, [0, 1, 0], "Both start with nothing owed. <code>ticketd</code> takes a turn of one slice."),
+            frame("nightly", false, [0, 1, 1], "Now <code>nightly</code> has had less than its share, so it gets a turn."),
+            frame("ticketd", false, [0, 2, 1], "A light task is charged heavily for a turn: <code>nightly</code> is now far ahead of its share."),
+            frame("ticketd", false, [0, 4, 1], "<code>ticketd</code> keeps winning turns while <code>nightly</code> waits."),
+            frame("ticketd", true, [0, 5, 1], "Mira opens the seat map. <code>boxoffice</code> wakes up and becomes runnable."),
+            frame("boxoffice", true, [1, 5, 1], "<code>boxoffice</code> is owed CPU, so it is picked at the next chance."),
+            frame("ticketd", false, [1, 6, 1], "<code>boxoffice</code> sends the reply and sleeps: a <b>voluntary</b> switch."),
+            frame("ticketd", false, [1, 8, 1], "Back to two runnable tasks. Each time <code>ticketd</code>'s turn ends while <code>nightly</code> is owed, the switch is <b>involuntary</b>."),
+            frame("ticketd", false, [1, 10, 1], "<code>ticketd</code> has had ten turns to <code>nightly</code>'s one, close to 1024 : 110."),
+            frame("nightly", false, [1, 10, 2], "<code>nightly</code> is behind its share again and gets another turn. It is never shut out."),
+            frame("ticketd", false, [1, 11, 2], "<b>Conclusion.</b> Weights set how often each runnable task gets a turn. A sleeper costs nothing and is served soon after it wakes."),
+        ];
+    },
+};
+
+VIZ["t08-q-ticket"] = {
+    title: "One 40 ms Ticket on a Shared Core",
+    legend: [["lg-act", "ticket in progress"], ["lg-done", "ticket finished"]],
+    options: [
+        { value: "ten", label: "nightly at nice 10" },
+        { value: "zero", label: "nightly at nice 0" },
+    ],
+    build(option = "ten") {
+        const ten = option === "ten";
+        const weights = [1024, 1024, ten ? 110 : 1024];
+        const total = weights.reduce((a, b) => a + b, 0);
+        const share = 1024 / total;
+        const end = 40 / share;
+        const times = [0];
+        for (let t = 20; t < end - 0.5; t += 20) times.push(t);
+        times.push(end);
+        const frames = times.map((t) => {
+            const got = Math.min(40, t * share);
+            const done = t === end;
+            return {
+                stage: stackHTML(
+                    rowHTML("weights", ["ticketd 1024", "boxoffice 1024", `nightly ${weights[2]}`]),
+                    rowHTML("wall time", [`${done ? t.toFixed(1) : t} ms`]),
+                    rowHTML("ticket CPU", [{ t: `${got.toFixed(1)} of 40 ms`, c: done ? "is-done" : "is-act" }])),
+                note: t === 0 ? `All three are busy on one core. <code>ticketd</code>'s share is 1024 / ${total} = ${(100 * share).toFixed(1)}%.`
+                    : done ? `<b>Conclusion.</b> The ticket needs ${end.toFixed(1)} ms of wall time, against 40 ms on a free core.`
+                    : `After ${t} ms of wall time, <code>ticketd</code> has had about ${got.toFixed(1)} ms of CPU.`,
+            };
+        });
+        return frames;
+    },
+};
+
+VIZ["t08-q-load"] = {
+    title: "The 1-Minute Load Climbs After a Disk Stall",
+    legend: [["lg-out", "stuck in D"], ["lg-act", "runnable"]],
+    build() {
+        const frame = (t, note) => {
+            const load = 9 - 8 * Math.exp(-t / 60);
+            return {
+                stage: stackHTML(
+                    rowHTML("tasks", [{ t: "1 runnable", c: "is-act" }, { t: "8 in D", c: "is-out" }]),
+                    rowHTML("seconds since stall", [String(t)]),
+                    rowHTML("1-min load", [load.toFixed(2)])),
+                note,
+            };
+        };
+        const before = {
+            stage: stackHTML(
+                rowHTML("tasks", [{ t: "1 runnable", c: "is-act" }, { t: "0 in D", c: "is-ghost" }]),
+                rowHTML("seconds since stall", ["-"]),
+                rowHTML("1-min load", ["1.00"])),
+            note: "Before the stall one task is busy and the load has settled at <code>1.00</code>.",
+        };
+        return [
+            before,
+            frame(0, "Eight tasks block on the disk and enter <code>D</code>. The count is now 9, but the average has not moved yet."),
+            frame(30, "After 30 s the average has covered about 39% of the gap."),
+            frame(60, "After 60 s it has covered about 63%: the load shows 6.06, not 9."),
+            frame(120, "After 2 minutes it is close."),
+            frame(180, "The CPUs are still idle. Only the count of waiting tasks is high."),
+            frame(300, "<b>Conclusion.</b> The load approaches 9.00 over minutes. It measures demand including disk waits, not CPU use."),
+        ];
     },
 };
     }
@@ -473,26 +1020,27 @@ VIZ["t10-buffer-run"] = {
     title: "The Queue Fills and Drains",
     legend: [["lg-act", "changing now"], ["lg-done", "job waiting"], ["lg-out", "asleep"]],
     build() {
-        const frame = (jobs, hot, prod, cons, note) => {
+        // free / waiting are the two semaphore values; by default they follow the queue.
+        const frame = (jobs, hot, prod, cons, note, free = 8 - jobs.length, waiting = jobs.length) => {
             const cells = Array.from({ length: 8 }, (_, i) => (jobs[i] === undefined ? "-" : String(jobs[i])));
             const marks = {};
             jobs.forEach((_, i) => { marks[i] = "is-done"; });
             if (hot >= 0) marks[hot] = "is-active";
             const chip = (p) => ({ t: p[0], c: p[1] });
-            return { stage: stackHTML(rowHTML("boxoffice", [chip(prod)]), rowHTML("queue (head on the left)", cellsHTML(cells, marks)), rowHTML("ticketd", [chip(cons)]), rowHTML("semaphores", ["empty = " + (8 - jobs.length), "full = " + jobs.length])), note };
+            return { stage: stackHTML(rowHTML("boxoffice", [chip(prod)]), rowHTML("queue (head on the left)", cellsHTML(cells, marks)), rowHTML("ticketd", [chip(cons)]), rowHTML("semaphores", ["empty = " + free, "full = " + waiting])), note };
         };
         const run = ["running", "is-act"], idle = ["busy elsewhere", ""], sleepFull = ["asleep on full", "is-out"], sleepEmpty = ["asleep on empty", "is-out"];
         const q = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
         return [
             frame([], -1, idle, ["starting", ""], "The queue is empty: <code>empty = 8</code>, <code>full = 0</code>."),
             frame([], -1, idle, sleepFull, "<code>ticketd</code> calls <code>wait(full)</code>. The value is 0, so it sleeps."),
-            frame([417], 0, run, sleepFull, "A booking is paid. <code>boxoffice</code> takes a free slot, locks, writes job 417 and unlocks."),
+            frame([417], 0, run, sleepFull, "A booking is paid. <code>boxoffice</code> takes a free slot, locks, writes job 417 and unlocks.", 7, 0),
             frame([417], -1, idle, ["woken", "is-act"], "<code>post(full)</code> wakes <code>ticketd</code>."),
             frame([], -1, idle, ["renders 417", "is-act"], "<code>ticketd</code> removes job 417, then posts <code>empty</code>. Rendering takes 40 ms of CPU."),
             frame(q(418, 420), 2, run, ["renders 417", "is-act"], "The premiere sale starts. Jobs 418 to 420 arrive during that render."),
             frame(q(418, 425), 7, run, ["renders 417", "is-act"], "Jobs keep coming. All 8 slots are taken: <code>empty = 0</code>."),
             frame(q(418, 425), -1, sleepEmpty, ["renders 417", "is-act"], "<code>boxoffice</code>'s producer thread calls <code>wait(empty)</code> for job 426 and sleeps. This is back-pressure."),
-            frame(q(419, 425), -1, sleepEmpty, ["takes 418", "is-act"], "<code>ticketd</code> finishes 417 and takes job 418 from the head."),
+            frame(q(419, 425), -1, sleepEmpty, ["takes 418", "is-act"], "<code>ticketd</code> finishes 417 and takes job 418 from the head.", 0, 7),
             frame(q(419, 425), -1, ["woken", "is-act"], ["renders 418", "is-act"], "<code>post(empty)</code> wakes the producer."),
             frame(q(419, 426), 7, run, ["renders 418", "is-act"], "The producer writes job 426 into the freed slot."),
             frame(q(419, 426), -1, idle, ["renders 418", "is-act"], "<b>Conclusion.</b> Each side sleeps only when it cannot make progress, and each post wakes the other side."),
@@ -729,6 +1277,340 @@ VIZ["t11-q-pool"] = {
 };
     }
 
+    // ── Topic 12: Virtual Memory and Address Spaces ──
+    {
+const regions = ["kernel half", "stack", "libc.so.6", "large mapping", "heap", "data + BSS", "text (code)", "address 0"];
+
+/* one row per region, high addresses first; st: { region: [perms, state, cls] } */
+function spaceTable(st) {
+    const rows = [["region", "may", "now"]];
+    const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
+    regions.forEach((name, i) => {
+        const [perms, state, cls] = st[name] || ["", "not mapped", "is-empty"];
+        rows.push([name, perms || "-", state]);
+        for (let c = 0; c < 3; c++) if (cls) marks[(i + 1) + "," + c] = cls;
+    });
+    return dataGridHTML(rows, marks);
+}
+
+VIZ["t12-life"] = {
+    title: "The Life of One Address Space",
+    legend: [["lg-act", "changing now"], ["lg-done", "usable"], ["lg-out", "fault"]],
+    build() {
+        const st = { "kernel half": ["kernel only", "out of reach", ""] };
+        const frames = [];
+        const snap = (note, change = {}) => {
+            const view = Object.assign({}, st, change);
+            frames.push({ stage: spaceTable(view), note });
+        };
+        const set = (name, perms, state, note) => {
+            snap(note, { [name]: [perms, state, "is-act"] });
+            st[name] = [perms, state, "is-done"];
+        };
+        snap("A new program is about to start. Only the kernel half is there.");
+        set("text (code)", "r x", "program file", "<code>exec</code> maps the machine code of the program: read and execute, no writing.");
+        set("data + BSS", "r w", "globals", "Global variables get their own region: read and write.");
+        set("stack", "r w", "main()", "A stack region is made near the top. <code>main()</code> gets the first frame.");
+        set("libc.so.6", "r x, r w", "shared code", "The dynamic loader maps the C library. Its code pages are shared with other processes.");
+        set("stack", "r w", "main() → draw()", "A function call pushes a frame. The stack grows <b>down</b>.");
+        set("heap", "r w", "64 B used", "A small <code>malloc(64)</code> is served from the heap.");
+        set("large mapping", "r w", "4 MiB, 1 page in RAM", "<code>malloc</code> of 4 MiB gets its own region. Only the page with <code>malloc</code>'s own small header is in RAM.");
+        set("large mapping", "r w", "4 MiB, 2 pages in RAM", "A write far into the region causes a page fault. The kernel gives a frame and the write goes on.");
+        snap("The program now reads through a <code>NULL</code> pointer: address 0.", { "address 0": ["-", "read attempted", "is-act"] });
+        snap("No region holds address 0, so the kernel sends <code>SIGSEGV</code>.", { "address 0": ["-", "SIGSEGV", "is-out"] });
+        snap("<b>Conclusion.</b> The process is a list of regions with permissions. Touching inside the rules works; anything else ends in SIGSEGV (status 139).", { "address 0": ["-", "killed: 139", "is-out"] });
+        return frames;
+    },
+};
+
+VIZ["t12-q-fork"] = {
+    title: "Where Does the Child's Write Go?",
+    legend: [["lg-act", "changing"], ["lg-done", "result"], ["lg-out", "wrong"]],
+    options: [
+        { value: "wrong", label: "Same address, same memory (wrong)" },
+        { value: "right", label: "Each process has its own map" },
+    ],
+    build(option = "wrong") {
+        const frame = (p, c, ram, note) => ({
+            stage: stackHTML(
+                rowHTML("parent map", p),
+                rowHTML("child map", c),
+                rowHTML("RAM", ram)),
+            note,
+        });
+        const none = [{ t: "no child yet", c: "is-ghost" }];
+        const toOne = ["address A → frame 1"];
+        const one = (v, c = "") => [{ t: "frame 1: " + v, c }];
+        if (option === "wrong") {
+            const shared = [{ t: "address A", c: "is-act" }];
+            return [
+                frame(["address A"], none, one("."), "Seat F7 is free. The guess: <code>A</code> is one place in RAM."),
+                frame(["address A"], shared, one("."), "<code>fork()</code> makes the child. It sees <code>A</code> too."),
+                frame(["address A"], shared, one(".", "is-act"), "The child is about to write <code>X</code> at <code>A</code>."),
+                frame(["address A"], shared, one("X", "is-act"), "The guess says the one box changes."),
+                frame([{ t: "expects X", c: "is-out" }], shared, one("X"), "So the parent should read <code>X</code>."),
+                frame([{ t: "really reads .", c: "is-out" }], shared, one("X"), "The real program prints a dot. The picture is wrong."),
+                frame([{ t: "guess failed", c: "is-out" }], shared, [{ t: "one box was never true", c: "is-out" }], "<b>Conclusion.</b> An address is not a place in RAM. It needs a process to have a meaning."),
+            ];
+        }
+        const two = (child, cls = "") => [{ t: "frame 1: ." }, { t: "frame 2: " + child, c: cls }];
+        return [
+            frame(toOne, none, one("."), "Seat F7 is free. The parent's table maps <code>A</code> to frame 1."),
+            frame(toOne, [{ t: "address A → frame 1", c: "is-act" }], one("."), "<code>fork()</code> copies the map. Both point at frame 1, read-only for now."),
+            frame(toOne, [{ t: "writes X at A", c: "is-act" }], one(".", "is-cmp"), "The child writes. The CPU stops because the page is read-only."),
+            frame(toOne, [{ t: "address A → frame 1", c: "is-cmp" }], two(".", "is-act"), "The kernel copies the page into a new frame."),
+            frame(toOne, [{ t: "address A → frame 2", c: "is-act" }], two("."), "Only the child's table changes. The address is still <code>A</code>."),
+            frame(toOne, [{ t: "address A → frame 2", c: "is-done" }], two("X", "is-act"), "The write now lands in frame 2."),
+            frame([{ t: "reads . at A", c: "is-done" }], [{ t: "reads X at A", c: "is-done" }], two("X", "is-done"), "<b>Conclusion.</b> Same address, two maps, two frames. The parent still sees a dot."),
+        ];
+    },
+};
+
+VIZ["t12-q-access"] = {
+    title: "Check Six Accesses Against the Map",
+    legend: [["lg-act", "checking"], ["lg-done", "allowed"], ["lg-out", "SIGSEGV"]],
+    build() {
+        const map = [["code", "r x"], ["data", "r w"], ["heap", "r w"], ["libc", "r x"], ["stack", "r w"]];
+        const cases = [
+            ["read 0x0", -1, "SEGV_MAPERR", "No region holds address 0."],
+            ["write 0x00401000", 0, "SEGV_ACCERR", "It is in the code region, which has no <code>w</code>."],
+            ["write 0x03000010", 2, "ok", "It is in the heap, which has <code>w</code>."],
+            ["execute 0x03000010", 2, "SEGV_ACCERR", "Same place, but the heap has no <code>x</code>."],
+            ["read 0x05000000", -1, "SEGV_MAPERR", "It lies above the heap and in no other region."],
+            ["write 0x7ffbfffffff8", 4, "ok, stack grows", "It is just below the stack and within the limit."],
+        ];
+        const done = [];
+        const draw = (cur, row, cls) => stackHTML(
+            rowHTML("access", [{ t: cur, c: "is-act" }]),
+            dataGridHTML([["region", "may"], ...map], Object.assign({ "0,0": "is-head", "0,1": "is-head" },
+                row < 0 ? {} : { [(row + 1) + ",0"]: cls, [(row + 1) + ",1"]: cls })),
+            rowHTML("results", done.length ? done.map((d) => ({ t: d[0], c: d[1] })) : [{ t: "none yet", c: "is-ghost" }]));
+        const frames = [{ stage: draw("start", -1, ""), note: "Five regions. Every access needs a region and the right letter." }];
+        cases.forEach(([name, row, result, why], i) => {
+            const good = result.startsWith("ok");
+            frames.push({ stage: draw(name, row, "is-act"), note: "Access " + (i + 1) + ": <code>" + name + "</code>. Find its region." });
+            done.push([(i + 1) + ": " + result, good ? "is-done" : "is-out"]);
+            frames.push({ stage: draw(name, row, good ? "is-done" : "is-out"), note: why + " Result: <b>" + result + "</b>." });
+        });
+        frames.push({ stage: draw("all checked", -1, ""), note: "<b>Conclusion.</b> Two checks decide every case: is there a region, and does it allow this action?" });
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 13: Paging, the TLB and Page Faults ──
+    {
+VIZ["t13-access"] = {
+    title: "Three Memory Accesses Through the MMU",
+    legend: [["lg-act", "being used"], ["lg-done", "found"], ["lg-out", "fault"]],
+    build() {
+        const f = (va, tlb, table, ram, note, pill) => ({
+            stage: stackHTML(
+                rowHTML("address", [va]),
+                rowHTML("TLB", tlb),
+                rowHTML("page table", table),
+                rowHTML("result", [pill || ram])
+            ),
+            note,
+        });
+        const t = (hl = {}, p2 = "–") => [0, 1, 2, 3].map((p) => ({ t: `page ${p} → ${p === 2 ? p2 : "frame " + [5, 2, 0, 9][p]}`, c: hl[p] || "" }));
+        const e3 = { t: "3 → 9", c: "" };
+        const empty = [{ t: "empty", c: "is-ghost" }];
+        const wait = { t: "waiting", c: "is-ghost" };
+        return [
+            f("none yet", empty, t(), wait, "The toy machine: 4 KiB pages, an empty TLB and a table with page 2 not present."),
+            f({ t: "0x3A7C", c: "is-act" }, empty, t(), wait, "The program reads <code>0x3A7C</code>: <b>page 3</b>, offset <code>0xA7C</code>."),
+            f({ t: "0x3A7C", c: "is-act" }, [{ t: "no page 3: miss", c: "is-cmp" }], t(), wait, "The MMU looks in the TLB first. Page 3 is not there: a <b>TLB miss</b>."),
+            f({ t: "0x3A7C", c: "is-act" }, empty, t({ 3: "is-act" }), wait, "The hardware walks the page table and finds page 3 → frame 9."),
+            f({ t: "0x3A7C", c: "is-act" }, [{ ...e3, c: "is-done" }], t({ 3: "is-done" }), { t: "0x9A7C", c: "is-done" }, "The answer goes into the TLB. The read goes to <code>0x9A7C</code>."),
+            f({ t: "0x3A80", c: "is-act" }, [{ ...e3, c: "is-done" }], t(), { t: "0x9A80", c: "is-done" }, "Next, <code>0x3A80</code>: same page. A <b>TLB hit</b>, so the table is not read."),
+            f({ t: "0x2010", c: "is-act" }, [e3, { t: "no page 2: miss", c: "is-cmp" }], t({ 2: "is-act" }), wait, "Now the program <b>writes</b> to <code>0x2010</code>: page 2. The TLB misses, so the table is walked."),
+            f({ t: "0x2010", c: "is-act" }, [e3], t({ 2: "is-out" }), { t: "page fault", c: "is-out" }, "Page 2 is not present. The CPU cannot continue and enters the kernel."),
+            f({ t: "0x2010", c: "is-cmp" }, [e3], t({ 2: "is-act" }, "frame 7"), { t: "kernel fixes the entry", c: "is-act" }, "Suppose page 2 is allowed memory, never touched. The kernel takes a free frame (here 7), zeroes it and fills the entry."),
+            f({ t: "0x2010", c: "is-act" }, [e3, { t: "2 → 7", c: "is-done" }], t({ 2: "is-done" }, "frame 7"), { t: "0x7010", c: "is-done" }, "The same write instruction runs again. It now translates to <code>0x7010</code>."),
+            f("done", [e3, { t: "2 → 7", c: "" }], t({}, "frame 7"), { t: "program continues", c: "is-done" }, "<b>Conclusion.</b> TLB first, then the page table, and only if that fails, the kernel."),
+        ];
+    },
+};
+
+VIZ["t13-q-translate"] = {
+    title: "Where Do the Three Addresses Go?",
+    legend: [["lg-act", "current"], ["lg-done", "translated"], ["lg-out", "fails"]],
+    options: [
+        { value: "half", label: "Split in half" },
+        { value: "bits", label: "Cut at 12 bits" },
+    ],
+    build(option = "half") {
+        const good = option === "bits";
+        const rows = good
+            ? [["0x3A7C", "3", "A7C", "0x9A7C"], ["0x1FFF", "1", "FFF", "0x2FFF"], ["0x2010", "2", "010", "page fault"]]
+            : [["0x3A7C", "0x3A", "7C", "no such page"], ["0x1FFF", "0x1F", "FF", "no such page"], ["0x2010", "0x20", "10", "no such page"]];
+        const frame = (done, step, note) => {
+            const data = [["address", "page", "offset", "result"]];
+            const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" };
+            rows.forEach((r, i) => {
+                const cur = i === done;
+                data.push([r[0], i < done || (cur && step > 0) ? r[1] : "?", i < done || (cur && step > 0) ? r[2] : "?", i < done || (cur && step > 1) ? r[3] : "?"]);
+                if (cur) marks[`${i + 1},0`] = "is-act";
+                if (i < done || (cur && step > 1)) marks[`${i + 1},3`] = !good || r[3] === "page fault" ? "is-out" : "is-done";
+            });
+            return { stage: dataGridHTML(data, marks), note };
+        };
+        const out = [frame(-1, 0, good ? "Cut each address after the top 4 bits: 12 offset bits stay." : "Try cutting each address into two hex digits and two hex digits.")];
+        rows.forEach((r, i) => {
+            out.push(frame(i, 1, `<code>${r[0]}</code> gives page <b>${r[1]}</b> and offset <b>${r[2]}</b>.`));
+            out.push(frame(i, 2, good ? (r[3] === "page fault" ? "Page 2 is not present, so the CPU raises a <b>page fault</b>." : `The frame replaces the page number: <code>${r[3]}</code>.`) : `Page <code>${r[1]}</code> is beyond the last page, <code>0x0F</code>.`));
+        });
+        out.push(frame(3, 0, good ? "<b>Conclusion.</b> Page size fixes the cut: 4 KiB means 12 offset bits." : "<b>Conclusion.</b> This cut is for 256-byte pages, so every lookup is wrong."));
+        return out;
+    },
+};
+
+VIZ["t13-q-prefault"] = {
+    title: "When Are the Faults Paid?",
+    legend: [["lg-act", "faulting now"], ["lg-done", "has a frame"], ["lg-idle", "no frame"]],
+    options: [
+        { value: "wait", label: "Allocate and wait" },
+        { value: "touch", label: "Touch at start-up" },
+    ],
+    build(option = "wait") {
+        const early = option === "touch";
+        const frame = (phase, have, now, note, outcome) => ({
+            stage: stackHTML(
+                rowHTML("time", [{ t: phase, c: phase === "18:00 rush" ? "is-cmp" : "" }]),
+                rowHTML("cache", cellsHTML(Array.from({ length: 8 }, (_, i) => "p" + i), Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i, now.includes(i) ? "is-active" : i < have ? "is-done" : "is-dim"])))),
+                rowHTML("faults paid", [now.length ? { t: "now", c: "is-act" } : { t: have + " of 8", c: have === 8 ? "is-done" : "" }]),
+                rowHTML("outcome", [outcome || { t: "not yet known", c: "is-ghost" }])
+            ),
+            note,
+        });
+        const list = [frame("start-up", 0, [], "Eight boxes stand for the pages of the cache. <code>Buffer.alloc</code> gives none a frame.")];
+        if (early) {
+            list.push(frame("start-up", 0, [0, 1], "<code>fill()</code> writes the first pages: each first write faults."));
+            list.push(frame("start-up", 2, [2, 3, 4], "It moves on through the buffer."));
+            list.push(frame("start-up", 5, [5, 6, 7], "The last pages get their frames."));
+            list.push(frame("start-up", 8, [], "All frames exist before the server listens."));
+            list.push(frame("18:00 rush", 8, [], "Mira opens the seat map. No fault on the cache."));
+            list.push(frame("18:00 rush", 8, [], "Dev opens it too: still no fault.", { t: "Dev: served", c: "is-done" }));
+            list.push(frame("18:00 rush", 8, [], "<b>Conclusion.</b> Touching early moves the faults to a quiet time.", { t: "no customer waits on a cache fault", c: "is-done" }));
+        } else {
+            list.push(frame("start-up", 0, [], "The server starts listening at once. Memory use looks tiny.", { t: "server listening", c: "is-done" }));
+            list.push(frame("18:00 rush", 0, [0, 1], "Mira's request writes new pages. It stops for faults first."));
+            list.push(frame("18:00 rush", 2, [2, 3], "Dev's request reaches more new pages: more faults."));
+            list.push(frame("18:00 rush", 4, [4, 5], "Later requests keep finding untouched pages."));
+            list.push(frame("18:00 rush", 6, [6, 7], "RSS keeps climbing during the rush."));
+            list.push(frame("18:00 rush", 8, [], "Now every page has a frame."));
+            list.push(frame("18:00 rush", 8, [], "<b>Conclusion.</b> Demand paging made customers pay the faults.", { t: "same faults, worse moment", c: "is-out" }));
+        }
+        return list;
+    },
+};
+    }
+
+    // ── Topic 14: Memory in Practice: Page Cache, Swap and the OOM Killer ──
+    {
+// A toy machine: 8 RAM slots and 3 swap slots.
+const t14Cls = { file: "is-cmp", dirty: "is-active", anon: "is-done", out: "is-out" };
+function t14Mem(ram, swap, log) {
+    const cells = (list, n) => {
+        const values = [], marks = {};
+        for (let i = 0; i < n; i++) {
+            const v = list[i];
+            values.push(v ? v[0] : "free");
+            marks[i] = v ? t14Cls[v[1]] : "is-ghost";
+        }
+        return cellsHTML(values, marks);
+    };
+    return stackHTML(rowHTML("RAM", cells(ram, 8)), rowHTML("swap", cells(swap, 3)), rowHTML("kernel", [log]));
+}
+
+VIZ["t14-memory-runs-short"] = {
+    title: "A Toy Machine Runs Out of Memory",
+    legend: [["lg-cmp", "clean file cache"], ["lg-act", "dirty file page"], ["lg-done", "program data"], ["lg-out", "being removed"]],
+    build() {
+        const B = ["box", "anon"], T = ["tkt", "anon"], N = ["night", "anon"], F = ["file", "file"], D = ["log", "dirty"];
+        const f = (ram, swap, log, note) => ({ stage: t14Mem(ram, swap, log), note });
+        return [
+            f([B, T], [], "idle", "A toy machine has 8 slots of RAM and 3 slots of swap. <code>boxoffice</code> (box) and <code>ticketd</code> (tkt) hold one slot each."),
+            f([B, T, F, F, F, F, D], [], "caching", "Files are read and one log line is written. The <b>page cache</b> fills slots that were free."),
+            f([B, T, F, F, F, F, D, N], [], "RAM full", "<code>nightly</code> (night) starts and takes the last slot. A full RAM is normal."),
+            f([B, T, ["file", "out"], ["file", "out"], F, F, D, N], [], "reclaim: drop clean", "<code>nightly</code> needs more. The kernel picks clean file pages first: the disk still has them."),
+            f([B, T, N, N, F, F, D, N], [], "2 slots reused", "Two cache pages are gone and <code>nightly</code> got their slots. Nothing was written."),
+            f([B, T, N, N, N, N, ["log", "out"], N], [], "write, then drop", "More demand: the other clean pages go too. The dirty page must be written to disk before its slot is free."),
+            f([B, ["tkt", "out"], N, N, N, N, N, N], [], "swap out", "No file pages are left. <code>ticketd</code> has been idle, so its page is moved to swap to make room."),
+            f([B, N, N, N, N, N, N, N], [T], "tkt is in swap", "<code>ticketd</code>'s data is safe on disk, and <code>nightly</code> has the slot."),
+            f([T, N, N, N, N, N, N, N], [B], "box pushed out", "<code>ticketd</code> wakes and must read its page back from disk. To make room, the kernel pushes <code>boxoffice</code> out."),
+            f([B, ["night", "out"], N, N, N, N, N, N], [T], "thrashing", "Now <code>boxoffice</code> gets a request and needs its page back. Each program waits for the disk in turn: this is <b>thrashing</b>."),
+            f([B, T, N, N, N, N, N, N], [N, N, N], "swap full", "<code>nightly</code> keeps asking. Its own pages go to swap until swap is full."),
+            f([B, T, ["night", "out"], ["night", "out"], ["night", "out"], ["night", "out"], ["night", "out"], ["night", "out"]], [["night", "out"], ["night", "out"], ["night", "out"]], "OOM: kill night", "RAM and swap are full and <code>nightly</code> still asks. It has the highest score, so the kernel sends it <code>SIGKILL</code>."),
+            f([B, T], [], "free again", "<b>Conclusion.</b> The kernel drops cache first, then writes, then swaps, and kills only when nothing else works."),
+        ];
+    },
+};
+
+VIZ["t14-q-free"] = {
+    title: "Where Would a 2,048 MiB Job Get Its Memory?",
+    legend: [["lg-act", "being looked at"], ["lg-done", "enough"], ["lg-out", "not enough"]],
+    options: [
+        { value: "free", label: "Judge by free" },
+        { value: "available", label: "Judge by available" },
+    ],
+    build(option = "free") {
+        const wrong = option === "free";
+        const f = (marks, chips, note) => ({
+            stage: stackHTML(rowHTML("MiB", ["free 300", "cache 14500", "available 14000"].map((t, i) => ({ t, c: marks[i] || "" }))), rowHTML("verdict", chips)),
+            note,
+        });
+        const start = f({}, ["job needs 2048"], "A job needs 2,048 MiB. There is no swap.");
+        if (wrong) {
+            return [
+                start,
+                f({ 0: "is-act" }, ["job needs 2048"], "This reading looks only at <code>free</code>."),
+                f({ 0: "is-out" }, [{ t: "300 < 2048", c: "is-out" }], "300 MiB is far too little, so the machine seems full."),
+                f({ 0: "is-out" }, [{ t: "restart boxoffice", c: "is-act" }], "Someone restarts <code>boxoffice</code>, which holds about 180 MiB."),
+                f({ 0: "is-out" }, [{ t: "free about 480", c: "is-out" }], "<code>free</code> rises to about 480 MiB, still too little by this rule."),
+                f({ 0: "is-out", 1: "is-ghost" }, [{ t: "false alarm", c: "is-out" }], "<b>Conclusion.</b> The rule ignores the cache, so it reports a problem that does not exist."),
+            ];
+        }
+        return [
+            start,
+            f({ 2: "is-act" }, ["job needs 2048"], "This reading looks at <code>available</code>: 14,000 MiB."),
+            f({ 2: "is-done" }, [{ t: "14000 >= 2048", c: "is-done" }], "The job fits without swapping."),
+            f({ 0: "is-act", 2: "is-done" }, [{ t: "job starts", c: "is-act" }], "It first takes the free pages: 300 MiB."),
+            f({ 1: "is-act", 2: "is-done" }, [{ t: "1748 from cache", c: "is-act" }], "The other <code>2048 - 300 = 1748</code> MiB come from clean cache that the kernel drops."),
+            f({ 2: "is-done" }, [{ t: "no restart needed", c: "is-done" }], "<b>Conclusion.</b> <code>available</code> answers the question; <code>free</code> does not."),
+        ];
+    },
+};
+
+VIZ["t14-q-oom"] = {
+    title: "Renders Against a 128 MiB Limit",
+    legend: [["lg-done", "within the limit"], ["lg-out", "over the limit"], ["lg-act", "waiting in the queue"]],
+    options: [
+        { value: "raise", label: "Unbounded renders" },
+        { value: "bound", label: "At most 4 at once" },
+    ],
+    build(option = "raise") {
+        const bound = option === "bound";
+        const f = (jobs, note) => {
+            const running = bound ? Math.min(jobs, 4) : jobs;
+            const mib = 60 + 12 * running;
+            const over = mib > 128;
+            return {
+                stage: stackHTML(
+                    rowHTML("jobs", [`arrived ${jobs}`, { t: `rendering ${running}`, c: over ? "is-out" : "is-done" }, { t: `waiting ${jobs - running}`, c: jobs > running ? "is-act" : "" }]),
+                    rowHTML("memory", [{ t: `60 + 12 × ${running} = ${mib} MiB`, c: over ? "is-out" : "is-done" }, "limit 128 MiB"])),
+                note,
+            };
+        };
+        const notes = bound
+            ? ["At rest <code>ticketd</code> uses 60 MiB.", "One render adds 12 MiB.", "Two renders: 84 MiB.", "Four renders: 108 MiB, 20 MiB under the limit.", "A fifth job arrives and <b>waits</b>. Memory stays at 108 MiB.", "Six jobs: two wait. Memory does not move.", "<b>Conclusion.</b> Eight jobs, still 108 MiB. The queue grows instead of the memory."]
+            : ["At rest <code>ticketd</code> uses 60 MiB.", "One render adds 12 MiB.", "Two renders: 84 MiB.", "Four renders: 108 MiB. Still fine.", "Five renders: 120 MiB, only 8 MiB to spare.", "Six renders would need 132 MiB. The kernel cannot reclaim enough, so it sends <code>SIGKILL</code>.", "<b>Conclusion.</b> The process is dead with status 137. Eight renders would have needed 156 MiB."];
+        return [0, 1, 2, 4, 5, 6, 8].map((jobs, i) => f(jobs, notes[i]));
+    },
+};
+    }
+
     // ── Topic 15: Files, Directories and Inodes ──
     {
 VIZ["t15-life-of-a-file"] = {
@@ -762,7 +1644,7 @@ VIZ["t15-life-of-a-file"] = {
 };
 
 VIZ["t15-q-full-disk"] = {
-    title: "Where Did the 30 GB Go?",
+    title: "Where Did the 180 GB Go?",
     legend: [["lg-act", "changing now"], ["lg-out", "not helping"], ["lg-done", "solved"]],
     options: [
         { value: "delete", label: "Delete more files" },
@@ -778,22 +1660,22 @@ VIZ["t15-q-full-disk"] = {
                 step ? rowHTML("clue", [step]) : ""),
             note,
         });
-        const held = { t: "holds log, 30 GB, no name", c: "is-act" };
+        const held = { t: "holds log, 180 GB, no name", c: "is-act" };
         const start = [
-            frame(236, 206, held, "is-out", "<code>df</code> says 236 GB are used. <code>du</code> can account for only 206 GB."),
-            frame(236, 206, held, "is-out", "The difference is 30 GB: the size the log had when it was deleted.", "gap: 236 − 206 = 30 GB"),
+            frame(200, 20, held, "is-out", "<code>df</code> says 200 GB are used. <code>du</code> can account for only 20 GB."),
+            frame(200, 20, held, "is-out", "The difference is 180 GB: the size the log had when it was deleted.", "gap: 200 − 20 = 180 GB"),
         ];
         if (!release) return start.concat([
-            frame(236, 206, held, "is-act", "Asha looks for something else to delete, say 2 GB of old reports.", "removing 2 GB of reports"),
-            frame(234, 204, held, "is-out", "Both numbers fall by 2 GB. The gap is still 30 GB.", "gap: 234 − 204 = 30 GB"),
-            frame(234, 204, held, "is-out", "<code>boxoffice</code> keeps writing into the nameless file, so <code>df</code> would climb again.", { t: "the hidden log keeps growing", c: "is-out" }),
-            frame(234, 204, held, "is-out", "<b>Conclusion.</b> Deleting other files never frees a file that is deleted but open.", "wrong target: the space has no name"),
+            frame(200, 20, held, "is-act", "Asha looks for something else to delete, say 2 GB of old reports.", "removing 2 GB of reports"),
+            frame(198, 18, held, "is-out", "Both numbers fall by 2 GB. The gap is still 180 GB.", "gap: 198 − 18 = 180 GB"),
+            frame(198, 18, held, "is-out", "<code>boxoffice</code> keeps writing into the nameless file, so <code>df</code> would climb again.", { t: "the hidden log keeps growing", c: "is-out" }),
+            frame(198, 18, held, "is-out", "<b>Conclusion.</b> Deleting other files never frees a file that is deleted but open.", "wrong target: the space has no name"),
         ]);
         return start.concat([
-            frame(236, 206, { t: "PID 4100: log (deleted)", c: "is-cmp" }, "is-out", "<code>lsof +L1</code> lists open files with no name left, and shows PID 4100."),
-            frame(236, 206, { t: "restart requested", c: "is-act" }, "is-act", "Restart <code>boxoffice</code>, or empty the file through <code>/proc/4100/fd</code>."),
-            frame(236, 206, { t: "old descriptor closed", c: "is-act" }, "is-act", "The last descriptor closes: links 0 and opens 0."),
-            frame(206, 206, { t: "writes a new log", c: "is-done" }, "is-done", "<b>Conclusion.</b> 30 GB come back, and <code>df</code> agrees with <code>du</code> again."),
+            frame(200, 20, { t: "PID 4100: log (deleted)", c: "is-cmp" }, "is-out", "<code>lsof +L1</code> lists open files with no name left, and shows PID 4100."),
+            frame(200, 20, { t: "restart requested", c: "is-act" }, "is-act", "Restart <code>boxoffice</code>, or empty the file through <code>/proc/4100/fd</code>."),
+            frame(200, 20, { t: "old descriptor closed", c: "is-act" }, "is-act", "The last descriptor closes: links 0 and opens 0."),
+            frame(20, 20, { t: "writes a new log", c: "is-done" }, "is-done", "<b>Conclusion.</b> 180 GB come back, and <code>df</code> agrees with <code>du</code> again."),
         ]);
     },
 };
@@ -922,6 +1804,7 @@ VIZ["t16-q-leak"] = {
                 ? (fixed ? "<b>Conclusion.</b> With <code>close</code> in <code>finally</code> the count stays near 2,020, far below 4,096."
                     : "<b>Conclusion.</b> A limit of 65,536 lasts about 706 seconds, then <code>EMFILE</code> returns. The leak is still there.")
                 : i === 0 ? "The rush starts: about 2,000 connections plus 20 descriptors of Node's own."
+                    : !fixed && s === 23 ? `At <code>23</code> seconds the process holds <code>${held}</code>. Under the old limit of <code>4096</code> it would be about to fail; now it goes on leaking.`
                     : `After <code>${s}</code> seconds the process holds <code>${held}</code> of <code>${limit}</code>.`;
             return {
                 stage: stackHTML(
@@ -1035,20 +1918,24 @@ VIZ["t18-read-flow"] = {
             { a: "app", b: "fs" }, { a: "fs", b: "pc" }, { a: "pc", b: "bl" },
             { a: "bl", b: "drv" }, { a: "drv", b: "ssd" },
         ];
-        const at = (n, e = {}, sub = {}) => scene(600, 215, nodes, edges, { n, e, sub });
+        // The page cache text goes inside its box, so it does not sit on the line below it.
+        const at = (n, e = {}, sub = {}) => {
+            const { pc, ...rest } = sub;
+            return scene(600, 215, nodes, edges, { n, e, sub: rest, label: pc ? { pc } : {} });
+        };
         return [
             { stage: at({}), note: "<code>boxoffice</code> wants the seat map of Screen 1. The page cache does not hold it yet." },
             { stage: at({ app: "n-act" }, { "app>fs": "e-act" }, { app: "read(fd)" }), note: "A pool thread calls <code>read()</code> and enters the kernel." },
             { stage: at({ fs: "n-act" }, { "fs>pc": "e-act" }, { fs: "screen1.map" }), note: "The kernel finds the file and looks in the page cache." },
-            { stage: at({ pc: "n-out", app: "n-cmp" }, {}, { pc: "miss", app: "asleep" }), note: "<b>Miss.</b> The data is not in RAM. The thread will have to sleep." },
-            { stage: at({ fs: "n-act", app: "n-cmp" }, { "fs>pc": "e-done" }, { fs: "which blocks?", app: "asleep" }), note: "The file system translates the file position into disk blocks." },
-            { stage: at({ bl: "n-act", app: "n-cmp" }, { "pc>bl": "e-act" }, { bl: "queued", app: "asleep" }), note: "The block layer queues the request." },
-            { stage: at({ drv: "n-act", app: "n-cmp" }, { "bl>drv": "e-act" }, { drv: "submit", app: "asleep" }), note: "The driver hands the request to the device." },
-            { stage: at({ ssd: "n-act", app: "n-cmp" }, { "drv>ssd": "e-act" }, { ssd: "copying (DMA)", app: "asleep" }), note: "The SSD copies the blocks into RAM by itself. The CPU runs other work." },
+            { stage: at({ pc: "n-out", app: "n-act" }, {}, { pc: "cache: miss", app: "in the kernel" }), note: "<b>Miss.</b> The data is not in RAM, so the device must be asked." },
+            { stage: at({ fs: "n-act", app: "n-act" }, { "fs>pc": "e-done" }, { fs: "which blocks?", app: "in the kernel" }), note: "The file system translates the file position into disk blocks." },
+            { stage: at({ bl: "n-act", app: "n-act" }, { "pc>bl": "e-act" }, { bl: "queued", app: "in the kernel" }), note: "The block layer queues the request." },
+            { stage: at({ drv: "n-act", app: "n-act" }, { "bl>drv": "e-act" }, { drv: "submit", app: "in the kernel" }), note: "The driver hands the request to the device." },
+            { stage: at({ ssd: "n-act", app: "n-cmp" }, { "drv>ssd": "e-act" }, { ssd: "copying (DMA)", app: "asleep" }), note: "The SSD copies the blocks into RAM by itself. The thread sleeps and the CPU runs other work." },
             { stage: at({ drv: "n-act", ssd: "n-done", app: "n-cmp" }, { "drv>ssd": "e-done" }, { drv: "interrupt!", app: "asleep" }), note: "An interrupt says the request is finished. The driver handles it." },
-            { stage: at({ pc: "n-done", app: "n-act" }, { "fs>pc": "e-done" }, { pc: "holds the data", app: "woken" }), note: "The page is now in the cache and the thread is woken." },
+            { stage: at({ pc: "n-done", app: "n-act" }, { "fs>pc": "e-done" }, { pc: "data cached", app: "woken" }), note: "The page is now in the cache and the thread is woken." },
             { stage: at({ pc: "n-done", app: "n-done" }, { "app>fs": "e-done", "fs>pc": "e-done" }, { app: "got 120 bytes" }), note: "The kernel copies the 120 bytes into the program's buffer." },
-            { stage: at({ app: "n-act", pc: "n-done", bl: "n-idle" }, { "app>fs": "e-act", "fs>pc": "e-act" }, { app: "read again", pc: "hit" }), note: "A second <code>read()</code> finds the data in the page cache: a <b>hit</b>." },
+            { stage: at({ app: "n-act", pc: "n-done", bl: "n-idle" }, { "app>fs": "e-act", "fs>pc": "e-act" }, { app: "read again", pc: "cache: hit" }), note: "A second <code>read()</code> finds the data in the page cache: a <b>hit</b>." },
             { stage: at({ app: "n-done", pc: "n-done" }, {}, { app: "done", ssd: "not touched" }), note: "<b>Conclusion.</b> A miss travels down every layer and waits for an interrupt. A hit is only a memory copy." },
         ];
     },
@@ -1317,7 +2204,7 @@ VIZ["t20-q-close"] = {
 };
 
 VIZ["t20-q-backlog"] = {
-    title: "125 Jobs In, 25 Tickets Out, Every Second",
+    title: "30 Jobs In, 25 Tickets Out, Every Second",
     legend: [["lg-act", "filling"], ["lg-out", "blocked or refused"], ["lg-done", "within limit"]],
     options: [{ value: "pipe", label: "Let the pipe absorb it" }, { value: "limit", label: "Queue limit of 8" }],
     build(option = "pipe") {
@@ -1328,12 +2215,12 @@ VIZ["t20-q-backlog"] = {
             });
             return [
                 q(0, 0, 0, "The queue between the programs holds 8 jobs."),
-                q(16, 2, 0, "A booking arrives every 8 ms. <code>ticketd</code> needs 40 ms for one."),
-                q(40, 4, 0, "At 40 ms five jobs have arrived and one ticket is done: 4 wait."),
-                q(72, 8, 0, "At 72 ms the queue is full."),
-                q(88, 8, 1, "At 80 ms one place frees up and is taken at once. The booking at 88 ms is told to retry."),
-                q(1000, 8, 92, "After one second: 33 accepted, 92 refused, still only 8 waiting."),
-                q(1000, 8, 92, "<b>Conclusion.</b> The wait stays at most 8 × 40 = <b>320 ms</b>, and overload is visible at once."),
+                q(100, 1, 0, "A booking arrives about every 33 ms. <code>ticketd</code> needs 40 ms for one."),
+                q(800, 4, 0, "Arrivals are a little faster than tickets. At 800 ms, 4 jobs wait."),
+                q(1600, 8, 0, "At about 1.6 s the queue is full."),
+                q(1700, 8, 1, "The booking that found no free place is told that its ticket will follow later."),
+                q(60000, 8, 292, "After one minute: 1508 accepted, 292 refused, still only 8 waiting."),
+                q(60000, 8, 292, "<b>Conclusion.</b> The wait stays at most 8 × 40 = <b>320 ms</b>, and overload is visible at once."),
             ].map((f, i) => i === 6 ? { stage: stackHTML(f.stage, rowHTML("longest wait", [{ t: "320 ms", c: "is-done" }])), note: f.note } : f);
         }
         const p = (sec, jobs, state, wait, note) => ({
@@ -1342,12 +2229,12 @@ VIZ["t20-q-backlog"] = {
         });
         return [
             p("0 s", 0, "is-done", "0 s", "The pipe is empty."),
-            p("1 s", 100, "is-act", "4 s", "After one second 125 jobs went in and 25 came out: <b>100</b> wait."),
-            p("2 s", 200, "is-act", "8 s", "Every second adds 100 more."),
-            p("5 s", 500, "is-act", "20 s", "Half a thousand jobs. Each needs 40 ms, so a new one waits 20 s."),
-            p("8 s", 800, "is-act", "32 s", "Nobody has seen an error yet."),
-            p("10.24 s", 1024, "is-out", "about 41 s", "The pipe is full. <code>boxoffice</code> now sleeps inside <code>write()</code>."),
-            p("after that", 1024, "is-out", "about 41 s", "<b>Conclusion.</b> The pipe only delayed the problem by 10 s. Bookings now move at 25 per second."),
+            p("1 s", 5, "is-act", "0.2 s", "After one second 30 jobs went in and 25 came out: <b>5</b> wait."),
+            p("10 s", 50, "is-act", "2 s", "Every second adds 5 more."),
+            p("60 s", 300, "is-act", "12 s", "After a minute a new job waits 12 s."),
+            p("120 s", 600, "is-act", "24 s", "Still nobody has seen an error."),
+            p("204.8 s", 1024, "is-out", "about 41 s", "The pipe is full. <code>boxoffice</code> now sleeps inside <code>write()</code>."),
+            p("after that", 1024, "is-out", "about 41 s", "<b>Conclusion.</b> The pipe only delayed the problem. Bookings now move at 25 per second."),
         ];
     },
 };
@@ -1425,9 +2312,9 @@ VIZ["t21-delivery"] = {
         const f = (s, k, p, note) => ({ stage: sigPanes([s], k, p), note });
         return [
             f([], [], ["serving Mira"], "<code>boxoffice</code> (PID 4100) has a <code>SIGTERM</code> listener and is busy with a request."),
-            f([act("kill 4100")], [], ["serving Mira"], "Dev runs <code>kill 4100</code>. With no signal named, that is <code>SIGTERM</code> (15)."),
-            f([done("kill 4100")], [act("check user IDs")], ["serving Mira"], "The kernel checks that the sender may signal this process."),
-            f([done("kill 4100")], [cmp("SIGTERM pending")], ["serving Mira"], "The signal is now <b>pending</b>. <code>kill</code> is finished: it does not wait for any reaction."),
+            f([act("sudo kill 4100")], [], ["serving Mira"], "Asha runs <code>sudo kill 4100</code>. With no signal named, that is <code>SIGTERM</code> (15)."),
+            f([done("sudo kill 4100")], [act("check user IDs")], ["serving Mira"], "The kernel checks that the sender may signal this process."),
+            f([done("sudo kill 4100")], [cmp("SIGTERM pending")], ["serving Mira"], "The signal is now <b>pending</b>. <code>kill</code> is finished: it does not wait for any reaction."),
             f([], [act("disposition: handler")], ["serving Mira"], "Before the process runs its own code again, the kernel looks up the disposition of signal 15: a handler."),
             f([], [], [act("Node's C handler"), "serving Mira"], "The pending mark is cleared. A small handler inside Node runs first, not your JavaScript."),
             f([], [], [done("C handler wrote a note"), cmp("loop busy")], "The C handler writes a note into an internal pipe that the event loop watches."),
@@ -1501,7 +2388,7 @@ VIZ["t21-q-pid1"] = {
             f({ i: "n-act" }, {}, { i: "still serving" }, "The server keeps serving, unaware that it should stop."),
             f({ d: "n-cmp", i: "n-act" }, {}, { d: "waiting 10 s" }, "Docker waits for the grace period."),
             f({ d: "n-act" }, { "d>i": "e-act" }, { d: "10 s: SIGKILL" }, "Docker sends <code>SIGKILL</code>, which is forced on PID 1 from outside."),
-            f({ i: "n-out" }, { "d>i": "e-done" }, { i: "exit 137" }, "<b>Conclusion.</b> Ten slow seconds, then a forced kill with no cleanup."),
+            f({ i: "n-out" }, {}, { i: "exit 137" }, "<b>Conclusion.</b> Ten slow seconds, then a forced kill with no cleanup."),
         ];
         return [
             f({}, {}, {}, "A small init program is PID 1. Node is its child and has a listener."),
@@ -1542,7 +2429,7 @@ VIZ["t22-first-look"] = {
             frame("df -h ; df -i", ["20% of bytes, 2% of inodes"], [n, d, d, n], "The disk is not full either."),
             frame("top", ["boxoffice 104%", "ticketd 99.7%", "id 47"], [a, d, d, n], "The total says half idle. Two processes each use about one whole CPU."),
             frame("top -H -p 4100", ["main thread near 100%", "pool threads only a few %"], [x, d, d, n], "The event-loop thread is pinned. It runs on one CPU at a time, so the idle CPUs cannot help it."),
-            frame("top -H -p 4100", ["requests queue behind one thread"], [x, d, d, d], "<b>Conclusion.</b> The suspect is CPU, in <b>one thread</b>. The fix is more processes or workers, or cheaper requests."),
+            frame("top -H -p 4100", ["requests queue behind one thread"], [x, d, d, d], "<b>Conclusion.</b> The suspect is CPU, in <b>one thread</b>. The thread is busy, so it is not waiting. The fix is more processes or workers, or cheaper requests."),
         ];
     },
 };
@@ -1756,9 +2643,9 @@ VIZ["t23-q-throttle"] = {
                 { stage: at(both, { c1: "e-act" }, { f1: "read-only, 2 users" }), note: "Both tables point at frame A, now read-only for both." },
                 { stage: at(Object.assign({}, both, { c: "n-act" }), { c1: "e-act" }, { c: "writes to page", f1: "read-only" }), note: "The child writes. The hardware refuses and raises a <b>page fault</b>." },
                 { stage: at(Object.assign({}, both, { f2: "n-act" }), { c2: "e-act", c1: "hide" }, { f2: "private to child" }), note: "The kernel copies that one page and points the child at the copy." },
-                { stage: at({ c: "n-act", ct: "n-act" }, {}, { c: "calls exec", ct: "new, empty" }, { ct: "new mapping" }), note: "The child calls <code>exec</code>. Its old mappings are thrown away and the new program is mapped. Same PID." },
-                { stage: at({ p: "n-cmp", c: "n-act", ct: "n-idle" }, {}, { p: "waitpid()", c: "runs renderer" }, { ct: "new mapping" }), note: "The parent waits. The child runs the new program." },
-                { stage: at({ p: "n-cmp", c: "n-out", ct: "hide" }, {}, { p: "waitpid()", c: "zombie, status 0" }), note: "The child calls <code>_exit</code>. Its memory goes; a zombie keeps the status." },
+                { stage: at({ c: "n-act", ct: "n-act" }, {}, { c: "calls exec", ct: "for the new program" }, { ct: "new table" }), note: "The child calls <code>exec</code>. Its old mappings are thrown away and a new page table maps the new program. Same PID." },
+                { stage: at({ p: "n-cmp", c: "n-act", ct: "n-idle" }, {}, { p: "waitpid()", c: "runs renderer" }, { ct: "new table" }), note: "The parent waits. The child runs the new program." },
+                { stage: at({ p: "n-cmp", c: "n-idle", ct: "hide" }, {}, { p: "waitpid()", c: "zombie, status 0" }), note: "The child calls <code>_exit</code>. Its memory goes; a zombie keeps the status." },
                 { stage: at({ p: "n-done" }, {}, { p: "got status 0" }), note: "<b>Conclusion.</b> <code>waitpid</code> collects the status and the zombie disappears." },
             ];
         },
@@ -1784,8 +2671,8 @@ VIZ["t29-q-spawn-cost"] = {
             frame(work, ["booking 2", "booking 3", wait], ms(1), sp ? "Booking 1: <code>spawn</code> forks on the main thread and copies the page tables." : "Booking 1: one small message goes to <code>ticketd</code>."),
             frame(work, ["booking 3", wait], ms(2), sp ? "Booking 2 forks again. Nothing else can run." : "Booking 2: the same short write."),
             frame(work, [wait], ms(3), sp ? "Booking 3: the seat map is still waiting." : "Booking 3: done at once."),
-            frame(done, [sp ? "100 bookings a second" : "jobs queue in ticketd (8)"], ms(3), sp ? "At 100 bookings a second this adds up to about 350 ms of every second." : "The queue of 8 jobs limits how much work piles up."),
-            frame({ t: "idle", c: "is-ghost" }, [], sp ? "about 350 ms per second" : "no fork per booking", sp ? "<b>Conclusion.</b> Spawning from a large process on the main thread steals time from every request." : "<b>Conclusion.</b> A long-lived worker is created once, so bookings pay no fork."),
+            frame(done, [sp ? "30 bookings a second" : "jobs queue in ticketd (8)"], ms(3), sp ? "At 30 paid bookings a second this adds up to about 105 ms of every second." : "The queue of 8 jobs limits how much work piles up."),
+            frame({ t: "idle", c: "is-ghost" }, [], sp ? "about 105 ms per second" : "no fork per booking", sp ? "<b>Conclusion.</b> Spawning from a large process on the main thread steals time from every request." : "<b>Conclusion.</b> A long-lived worker is created once, so bookings pay no fork."),
         ];
     },
 };
@@ -1862,6 +2749,143 @@ VIZ["t29-q-stale-pid"] = {
             f(free, act("holds pidfd"), "The process exits and is reaped."),
             f(night, act("holds pidfd"), "The number goes to <code>nightly</code>. The descriptor does not follow it."),
             f(night, { t: "send_signal: ESRCH", c: "is-done" }, "<b>Conclusion.</b> The signal fails harmlessly, and <code>nightly</code> keeps running."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 30: Sessions, Terminals and Job Control ──
+    {
+VIZ["t30-jobcontrol"] = {
+    title: "Ctrl-Z, bg, fg, Ctrl-C: the Terminal Changes Hands",
+    legend: [["lg-act", "holds the terminal"], ["lg-cmp", "running in background"], ["lg-out", "stopped or ended"]],
+    build() {
+        const nodes = {
+            tty: { x: 250, y: 44, w: 140, h: 40, label: "pts/0" },
+            sh: { x: 60, y: 150, w: 170, h: 44, label: "bash 3900" },
+            job: { x: 400, y: 150, w: 180, h: 44, label: "nightly | tee" },
+        };
+        const edges = [{ a: "tty", b: "sh" }, { a: "tty", b: "job" }];
+        const f = (fg, shState, jobState, sub, note) => ({
+            stage: scene(640, 230, nodes, edges, {
+                n: { sh: shState, job: jobState, tty: "n-idle" },
+                e: fg === "sh" ? { "tty>sh": "e-act", "tty>job": "hide" } : { "tty>job": "e-act", "tty>sh": "hide" },
+                sub: { job: sub },
+                caps: [[320, 26, "foreground: group " + (fg === "sh" ? "3900" : "5300")]],
+            }),
+            note,
+        });
+        return [
+            f("sh", "n-act", "n-ghost", "not started", "The shell waits at its prompt. Its group, 3900, is the foreground group."),
+            f("sh", "n-act", "n-idle", "group 5300", "Asha runs <code>nightly | tee</code>. The shell forks two children and puts both in group <b>5300</b> with <code>setpgid()</code>."),
+            f("job", "n-idle", "n-act", "running", "The shell calls <code>tcsetpgrp()</code>: group 5300 now holds the terminal. The shell waits."),
+            f("job", "n-idle", "n-act", "gets SIGTSTP", "Asha presses <b>Ctrl-Z</b>. The line discipline sends <code>SIGTSTP</code> to every member of group 5300."),
+            f("job", "n-idle", "n-out", "stopped (T)", "Both processes stop. The shell's <code>waitpid()</code> returns and reports the stop."),
+            f("sh", "n-act", "n-out", "stopped (T)", "The shell takes the terminal back and prints <code>Stopped</code>."),
+            f("sh", "n-act", "n-cmp", "running, background", "<code>bg</code> sends <code>SIGCONT</code>. The job runs, but the shell keeps the terminal."),
+            f("job", "n-idle", "n-act", "running", "<code>fg</code> gives the terminal to group 5300 again."),
+            f("job", "n-idle", "n-out", "gets SIGINT", "<b>Ctrl-C</b> sends <code>SIGINT</code> to group 5300. The shell is in another group and is not hit."),
+            f("sh", "n-act", "n-out", "ended", "<b>Conclusion.</b> The shell moves groups, the terminal signals whichever group is in front, and the shell takes the terminal back."),
+        ];
+    },
+};
+
+VIZ["t30-q-logout"] = {
+    title: "What Happens When the ssh Connection Drops",
+    legend: [["lg-act", "signalled"], ["lg-out", "ended"], ["lg-done", "keeps running"]],
+    options: [
+        { value: "amp", label: "Trust the ampersand" },
+        { value: "nohup", label: "Ignore the hang-up" },
+        { value: "unit", label: "Service manager" },
+    ],
+    build(option = "amp") {
+        const unit = option === "unit";
+        const cmd = { amp: "./export.sh &", nohup: "nohup ./export.sh &", unit: "systemd-run export.sh" }[option];
+        const owner = unit ? "started by systemd" : "job of bash, session 3900";
+        const nohup = option === "nohup";
+        const f = (sshd, bash, job, jobText, note) => ({
+            stage: stackHTML(
+                rowHTML("command", [cmd]),
+                rowHTML("sshd", [sshd]),
+                rowHTML("bash 3900", [bash]),
+                rowHTML("export", [job, jobText])),
+            note,
+        });
+        const up = { t: "holds pty master", c: "is-done" };
+        const run = { t: "running", c: "is-done" };
+        const end = unit ? { t: "running", c: "is-done" } : nohup ? { t: "running", c: "is-done" } : { t: "ended", c: "is-out" };
+        return [
+            f(up, "waiting at prompt", { t: "not started", c: "is-ghost" }, owner, "Asha is logged in. <code>sshd</code> holds the pty master."),
+            f(up, "starts the export", run, owner, unit ? "systemd starts the export. It is <b>not</b> in Asha's session." : nohup ? "The job starts with <code>SIGHUP</code> ignored." : "The job starts in the background, in Asha's session."),
+            f({ t: "connection lost", c: "is-out" }, "waiting at prompt", run, owner, "The laptop sleeps and the connection is torn down."),
+            f({ t: "closes master", c: "is-act" }, { t: "gets SIGHUP", c: "is-act" }, run, owner, "Closing the master hangs up the terminal. The kernel sends <code>SIGHUP</code> to the session leader, bash."),
+            f("gone", { t: "resends SIGHUP to jobs", c: "is-act" }, unit ? run : { t: "gets SIGHUP", c: "is-act" }, unit ? "not in bash's job table" : owner, unit ? "Bash signals its jobs. The export is not one of them." : "Bash resends <code>SIGHUP</code> to every job."),
+            f("gone", { t: "exited", c: "is-out" }, end, nohup ? "SIGHUP ignored" : unit ? "output in the journal" : "sales.csv half written", unit ? "<b>Conclusion.</b> A service does not depend on any terminal. systemd keeps its output." : nohup ? "<b>Conclusion.</b> Ignoring the signal saves the job, but nothing restarts it if it fails." : "<b>Conclusion.</b> <code>&amp;</code> gives no protection: the job dies with the terminal."),
+        ];
+    },
+};
+
+VIZ["t30-q-ctrlc"] = {
+    title: "Finding Who Receives Ctrl-C",
+    legend: [["lg-act", "checked"], ["lg-done", "gets SIGINT"], ["lg-idle", "not signalled"]],
+    options: [
+        { value: "guess", label: "Guess by command" },
+        { value: "group", label: "Select by group" },
+        { value: "kill", label: "Signal the group" },
+    ],
+    build(option = "group") {
+        const rows = [["bash", "3900"], ["tail", "4310"], ["grep", "4310"], ["nightly", "5300"], ["tee", "5300"], ["gzip", "5300"], ["boxoffice", "4100"]];
+        const guess = option === "guess";
+        const want = (i) => guess ? i === 3 : rows[i][1] === "5300";
+        const stage = (upto, act) => {
+            const cells = [["command", "PGID", "gets SIGINT?"]];
+            const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
+            rows.forEach((r, i) => {
+                cells.push([r[0], r[1], i < upto ? (want(i) ? "yes" : "no") : "…"]);
+                if (i < upto && want(i)) marks[(i + 1) + ",2"] = "is-done";
+                if (i === act) marks[(i + 1) + ",0"] = "is-act";
+            });
+            const head = option === "kill" ? "kill(-5300, SIGINT)" : "TPGID = 5300";
+            return stackHTML(rowHTML("rule", [head]), dataGridHTML(cells, marks));
+        };
+        const why = (i) => guess
+            ? (i === 3 ? "This is the command Asha has in mind, so the guess says yes." : "The guess says no.")
+            : (want(i) ? "PGID 5300 matches: <b>signalled</b>." : "PGID " + rows[i][1] + " does not match 5300.");
+        const frames = [{ stage: stage(0, -1), note: guess ? "The guess: Ctrl-C stops the command I typed." : option === "kill" ? "A negative PID addresses a whole group." : "The terminal knows one number: the foreground group, 5300." }];
+        rows.forEach((r, i) => frames.push({ stage: stage(i + 1, i), note: "<code>" + r[0] + "</code>: " + why(i) }));
+        frames.push({ stage: stackHTML(stage(rows.length, -1), capRow(guess ? "tee and gzip missed" : "3 processes signalled")), note: guess ? "<b>Conclusion.</b> The guess misses <code>tee</code> and <code>gzip</code>: the kernel signals a group, not a command." : "<b>Conclusion.</b> Three processes get the signal: <code>nightly</code>, <code>tee</code> and <code>gzip</code>." });
+        return frames;
+        function capRow(t) { return rowHTML("result", [{ t, c: guess ? "is-out" : "is-done" }]); }
+    },
+};
+
+VIZ["t30-q-buffer"] = {
+    title: "Where the Bytes Are When the Process Is Killed",
+    legend: [["lg-act", "moving"], ["lg-out", "lost"], ["lg-done", "safe"]],
+    options: [
+        { value: "block", label: "Blame the pipe (default buffering)" },
+        { value: "line", label: "Line buffered" },
+    ],
+    build(option = "block") {
+        const line = option === "line";
+        const f = (buf, pipe, file, state, note) => ({
+            stage: stackHTML(rowHTML("process", [state]), rowHTML("C buffer", [buf]), rowHTML("pipe", [pipe]), rowHTML("render.log", [file])),
+            note,
+        });
+        const empty = { t: "empty", c: "is-ghost" };
+        const msg = { t: "rendering", c: "is-act" };
+        const ok = { t: "rendering", c: "is-done" };
+        const run = "running";
+        const dead = { t: "killed", c: "is-out" };
+        return [
+            f(empty, empty, empty, run, "stdout is a pipe, not a terminal." + (line ? " The program asked for line buffering." : " C chooses block buffering.")),
+            f(msg, empty, empty, "in printf()", "<code>printf()</code> copies the line into the buffer inside the process."),
+            line ? f(empty, msg, empty, "in write()", "The line ends with a newline, so C calls <code>write()</code> at once.")
+                 : f(msg, empty, empty, "working on the ticket", "The buffer is not full, so nothing is written yet."),
+            line ? f(empty, empty, ok, "working on the ticket", "<code>tee</code> reads the pipe and writes the file.")
+                 : f(msg, empty, { t: "tee waiting", c: "is-ghost" }, "working on the ticket", "<code>tee</code> waits on an empty pipe."),
+            f(line ? empty : { t: "rendering", c: "is-out" }, empty, line ? ok : empty, dead, "<code>SIGKILL</code> ends the process. Its memory, including any buffer, is gone."),
+            f(empty, empty, line ? ok : { t: "nothing", c: "is-out" }, { t: "gone", c: "is-out" }, line ? "<b>Conclusion.</b> Bytes already handed to the kernel survive the process." : "<b>Conclusion.</b> The pipe lost nothing: the bytes never reached it."),
         ];
     },
 };
@@ -1997,8 +3021,107 @@ VIZ["t31-q-fork"] = {
             f(counts[3], idle, user ? "The user's total reaches 100." : "<code>ticketd</code> reaches its own ceiling of 64."),
             f(counts[3], idle, "<code>ticketd</code> now gets <code>EAGAIN</code> from <code>fork</code>.", "EAGAIN"),
             f(counts[3], last, user ? "<code>boxoffice</code> asks for a thread and is refused too." : "<code>boxoffice</code> asks for a thread and gets it.", "EAGAIN"),
-            f(counts[3], user ? { t: "seats not sold", c: "is-out" } : { t: "keeps selling", c: "is-done" }, user ? "<b>Conclusion.</b> A per-user limit lets one service starve its neighbours." : "<b>Conclusion.</b> A per-service limit keeps the damage inside the faulty service.", "EAGAIN"),
+            f(counts[3], user ? { t: "EAGAIN: no seats sold", c: "is-out" } : { t: "works: keeps selling", c: "is-done" }, user ? "<b>Conclusion.</b> A per-user limit lets one service starve its neighbours." : "<b>Conclusion.</b> A per-service limit keeps the damage inside the faulty service.", "EAGAIN"),
         ];
+    },
+};
+    }
+
+    // ── Topic 32: Programs on Disk: ELF, Linking and Loading ──
+    {
+VIZ["t32-exec-main"] = {
+    title: "From execve to main()",
+    legend: [["lg-act", "happening now"], ["lg-done", "in place"]],
+    build() {
+        const steps = [
+            ["call", "boxoffice starts", "The service manager's child calls <code>execve</code> on the <code>node</code> binary. It still holds the old program's memory."],
+            ["check", "permission, 256 bytes", "The kernel checks the execute permission and reads the first <b>256 bytes</b>."],
+            ["format", "handler: ELF", "The bytes <code>7f 45 4c 46</code> select the ELF handler. A <code>#!</code> would select the script handler."],
+            ["headers", "PT_INTERP found", "The program headers name the loader, <code>/lib64/ld-linux-x86-64.so.2</code>."],
+            ["no return", "old memory dropped", "<b>Point of no return.</b> The old image, other threads and caught signal handlers are gone."],
+            ["stack", "argv, envp, auxv", "A new stack gets the arguments, the environment and the auxiliary vector."],
+            ["map", "program, loader, vDSO", "<code>PT_LOAD</code> segments, the loader and the vDSO are mapped. Little is read yet."],
+            ["ld.so", "maps libraries", "User space starts in <code>ld.so</code>. It finds and maps each needed library."],
+            ["ld.so", "patches addresses", "Relocations fill in addresses (all of them with <code>BIND_NOW</code>). RELRO becomes read-only."],
+            ["ld.so", "constructors", "Thread-local storage is set up and library constructors run."],
+            ["_start", "calls libc start", "<code>_start</code> calls <code>__libc_start_main</code>."],
+            ["main", "V8 and libuv start", "<b>Conclusion.</b> <code>main</code> runs only after the file is mapped and the libraries are loaded; with lazy binding, a function gets its address at its first call."],
+        ];
+        return steps.map(([who, what, note], i) => ({
+            stage: stackHTML(
+                rowHTML("kernel", chipsHTML(steps.slice(0, 7).map((s) => s[0]), Object.fromEntries(steps.slice(0, 7).map((s, j) => [j, j === i ? "is-act" : j < i ? "is-done" : "is-ghost"])))),
+                rowHTML("user space", chipsHTML(["libraries", "addresses", "constructors", "_start", "main"], Object.fromEntries([7, 8, 9, 10, 11].map((n, j) => [j, n === i ? "is-act" : n < i ? "is-done" : "is-ghost"])))),
+                rowHTML("now", [{ t: who + ": " + what, c: "is-act" }]),
+            ),
+            note,
+        }));
+    },
+};
+
+VIZ["t32-q-search"] = {
+    title: "Who Finds libqr.so.1?",
+    legend: [["lg-act", "searching"], ["lg-done", "found"], ["lg-out", "failed"]],
+    options: [
+        { value: "program", label: "RUNPATH on program only" },
+        { value: "env", label: "LD_LIBRARY_PATH=lib" },
+        { value: "library", label: "RUNPATH on libtkt" },
+    ],
+    build(option = "program") {
+        const env = option === "env", own = option === "library";
+        const list = env ? "LD_LIBRARY_PATH: lib" : own ? "libtkt RUNPATH: $ORIGIN" : "libtkt has no RUNPATH";
+        const frame = (tkt, qr, looking, note) => ({
+            stage: stackHTML(
+                rowHTML("render", [{ t: "needs libtkt.so.1", c: tkt }]),
+                rowHTML("libtkt", [{ t: "needs libqr.so.1", c: qr }]),
+                rowHTML("searching", [looking]),
+            ),
+            note,
+        });
+        const first = env ? "LD_LIBRARY_PATH: lib" : "render RUNPATH: $ORIGIN/lib";
+        const out = [
+            frame("is-ghost", "is-ghost", "nothing yet", "<code>render</code> needs one library, which needs another."),
+            frame("is-act", "is-ghost", { t: first, c: "is-act" }, "The loader looks for <code>libtkt.so.1</code>."),
+            frame("is-done", "is-ghost", { t: "found in lib", c: "is-done" }, "The direct dependency is found."),
+            frame("is-done", "is-act", "reading libtkt", "Now <code>libtkt</code> asks for <code>libqr.so.1</code>."),
+            frame("is-done", "is-act", { t: list, c: "is-act" }, env ? "The variable applies to <b>every</b> dependency." : own ? "<code>libtkt</code>'s own list is used; <code>$ORIGIN</code> is its folder." : "The program's <code>RUNPATH</code> does <b>not</b> apply here."),
+        ];
+        if (env || own) {
+            out.push(frame("is-done", "is-done", { t: "found in lib", c: "is-done" }, "<code>libqr</code> is found."));
+            out.push(frame("is-done", "is-done", { t: "main() runs: prints 25", c: "is-done" }, env ? "<b>Conclusion.</b> It works only while the variable is set." : "<b>Conclusion.</b> Each file names the folder of its own needs, so it works anywhere."));
+        } else {
+            out.push(frame("is-done", "is-act", { t: "ld.so.cache: no", c: "is-out" }, "The cache does not know this private library."));
+            out.push(frame("is-done", "is-out", { t: "default folders: no", c: "is-out" }, "<b>Conclusion.</b> The start fails with exit 127, before <code>main</code>."));
+        }
+        return out;
+    },
+};
+
+VIZ["t32-q-pages"] = {
+    title: "Pages of the RW Segment",
+    legend: [["lg-act", "being counted"], ["lg-done", "from file"], ["lg-out", "missed"]],
+    options: [
+        { value: "file", label: "File bytes only" },
+        { value: "mem", label: "MemSiz and boundaries" },
+    ],
+    build(option = "file") {
+        const full = option === "mem";
+        const pages = ["0x21000", "0x22000", "0x23000", "0x24000"];
+        const frame = (marks, fact, note) => ({ stage: stackHTML(rowHTML("pages", pages.map((t, i) => ({ t, c: marks[i] || "" }))), rowHTML("so far", [fact])), note });
+        const out = [
+            frame({}, "start 0x21f30", "The segment starts near the end of a page, at <code>0x21f30</code>."),
+            frame({ 0: "is-act" }, "208 bytes in page 1", "Only <code>0x1000 - 0xf30</code> = 208 bytes of the segment are on the first page."),
+            frame({ 0: "is-done", 1: "is-act" }, "4304 file bytes placed", "The second page is full of file bytes: 208 + 4096 = 4304."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-act" }, "632 more file bytes", "The file part is 4936 bytes, so 632 spill onto <code>0x23000</code>."),
+        ];
+        if (full) {
+            out.push(frame({ 0: "is-done", 1: "is-done", 2: "is-cmp" }, "rest of page: zeros", "<code>MemSiz</code> goes further: the rest of this page is zeroed."));
+            out.push(frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-act" }, "ends at 0x24517", "The segment's last byte is <code>0x24517</code>, on a fourth page."));
+            out.push(frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-cmp" }, "4 pages, 4768 zero bytes", "<b>Conclusion.</b> Count from <code>MemSiz</code> and round to page boundaries: 4 pages."));
+        } else {
+            out.push(frame({ 0: "is-done", 1: "is-done", 2: "is-done" }, "guess: 2 pages", "The guess said 2 pages, but the file bytes already touch 3."));
+            out.push(frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out" }, "4th page missed", "<b>Conclusion.</b> Zeroed variables reach a fourth page that <code>FileSiz</code> never mentions."));
+        }
+        return out;
     },
 };
     }
@@ -2030,8 +3153,8 @@ VIZ["t33-handoff"] = {
             f(["G5"], blk("M0: G1 blocked, no P"), ["G4"], run("M1 (P1): runs G2"), run("M2 (P0): runs G3"), "M2 runs <code>G3</code>. The blocked call costs one thread, not the queue."),
             f(["G5"], blk("M0: G1 blocked, no P"), [], run("M1 (P1): runs G4"), run("M2 (P0): runs G3"), "<code>G2</code> finishes on M1, which moves on to <code>G4</code>."),
             f([], blk("M0: G1 blocked, no P"), [], run("M1 (P1): runs G4"), run("M2 (P0): runs G5"), "<code>G3</code> finishes and M2 starts <code>G5</code>."),
-            f(["G1"], { text: "M0: asleep, no P", cls: "is-ghost" }, [], run("M1 (P1): runs G4"), run("M2 (P0): runs G5"), "The read returns. <code>G1</code> is runnable again and waits in a queue. M0 has no P, so it sleeps."),
-            f([], { text: "M0: asleep, no P", cls: "is-ghost" }, [], fin("M1: G4 done"), run("M2 (P0): runs G1"), "M2 picks up <code>G1</code>. It continues on a different thread than before."),
+            f(["G1"], { text: "M0: asleep, no P", cls: "is-ghost" }, [], run("M1 (P1): runs G4"), run("M2 (P0): runs G5"), "The read returns. No P is free, so <code>G1</code> waits in a queue (in Go, the global one; drawn under P0) and M0 sleeps."),
+            f([], { text: "M0: asleep, no P", cls: "is-ghost" }, [], fin("M1: G4 done"), run("M2 (P0): runs G1"), "<code>G5</code> and <code>G4</code> are done. M2 picks up <code>G1</code>, which continues on a different thread than before."),
             f([], { text: "M0: asleep, no P", cls: "is-ghost" }, [], fin("M1: idle"), fin("M2: all done"), "<b>Conclusion.</b> The P, not the thread, carries the queue, so it can be moved away from a blocked thread."),
         ];
     },
@@ -2218,7 +3341,7 @@ VIZ["t34-q-count"] = {
 };
 
 VIZ["t34-q-permits"] = {
-    title: "Two render permits for five workers",
+    title: "Three render permits for five workers",
     legend: [["lg-act", "acting"], ["lg-done", "rendering"], ["lg-out", "rule broken"]],
     options: [{ value: "cas", label: "CAS the count" }, { value: "read", label: "Read, then subtract" }],
     build(option = "cas") {
@@ -2226,27 +3349,201 @@ VIZ["t34-q-permits"] = {
             rowHTML("rendering", inside.length ? inside.map((t) => ({ t, c: cls })) : [{ t: "nobody", c: "is-ghost" }]),
             rowHTML("waiting", wait.length ? wait : [{ t: "nobody", c: "is-ghost" }])), note });
         if (option === "read") return [
-            s(2, [], ["W1", "W2", "W3"], "Two permits, three workers shown."),
-            s(1, ["W1"], ["W2", "W3"], "W1 takes a permit."),
-            s(1, ["W1"], ["W2 saw 1", "W3"], "W2 reads 1: there is a permit."),
-            s(1, ["W1"], ["W2 saw 1", "W3 saw 1"], "W3 reads 1 before W2 subtracts."),
-            s(0, ["W1", "W2"], ["W3 saw 1"], "W2 subtracts."),
-            s(-1, ["W1", "W2", "W3"], [], "<b>Conclusion.</b> W3 subtracts too: count -1 and three renders at once.", "is-out"),
+            s(3, [], ["W1", "W2", "W3", "W4"], "Three permits, four of the workers shown."),
+            s(1, ["W1", "W2"], ["W3", "W4"], "W1 and W2 each take a permit. One is left."),
+            s(1, ["W1", "W2"], ["W3 saw 1", "W4"], "W3 reads 1: there is a permit."),
+            s(1, ["W1", "W2"], ["W3 saw 1", "W4 saw 1"], "W4 reads 1 before W3 subtracts."),
+            s(0, ["W1", "W2", "W3"], ["W4 saw 1"], "W3 subtracts."),
+            s(-1, ["W1", "W2", "W3", "W4"], [], "<b>Conclusion.</b> W4 subtracts too: count -1 and four renders at once.", "is-out"),
         ];
         return [
-            s(2, [], ["W1", "W2", "W3", "W4", "W5"], "Five workers, two permits."),
-            s(1, ["W1"], ["W2", "W3", "W4", "W5"], "W1 swaps 2 for 1."),
-            s(0, ["W1", "W2"], ["W3", "W4", "W5"], "W2 swaps 1 for 0."),
-            s(0, ["W1", "W2"], ["W3 asleep", "W4 asleep", "W5 asleep"], "The others see 0 and sleep."),
-            s(1, ["W2"], ["W3 asleep", "W4 asleep", "W5 asleep"], "W1 releases: add 1, wake one."),
-            s(0, ["W2", "W3"], ["W4 asleep", "W5 asleep"], "W3 wakes and swaps 1 for 0."),
-            s(0, ["W3", "W4"], ["W5 asleep"], "W2 releases and W4 gets in."),
-            s(0, ["W4", "W5"], [], "W3 releases and W5 gets in."),
-            s(2, [], [], "<b>Conclusion.</b> All five rendered, never more than two at once."),
+            s(3, [], ["W1", "W2", "W3", "W4", "W5"], "Five workers, three permits."),
+            s(2, ["W1"], ["W2", "W3", "W4", "W5"], "W1 swaps 3 for 2."),
+            s(1, ["W1", "W2"], ["W3", "W4", "W5"], "W2 swaps 2 for 1."),
+            s(0, ["W1", "W2", "W3"], ["W4", "W5"], "W3 swaps 1 for 0."),
+            s(0, ["W1", "W2", "W3"], ["W4 asleep", "W5 asleep"], "W4 and W5 see 0 and sleep."),
+            s(1, ["W2", "W3"], ["W4 asleep", "W5 asleep"], "W1 releases: add 1, wake one."),
+            s(0, ["W2", "W3", "W4"], ["W5 asleep"], "W4 wakes and swaps 1 for 0."),
+            s(1, ["W3", "W4"], ["W5 asleep"], "W2 releases: add 1, wake one."),
+            s(0, ["W3", "W4", "W5"], [], "W5 wakes and swaps 1 for 0."),
+            s(3, [], [], "<b>Conclusion.</b> All five rendered, never more than three at once."),
         ];
     },
 };
 })();
+    }
+
+    // ── Topic 35: Memory Ordering, False Sharing and Lock-Free Code ──
+    {
+const t35Frame = (rows, lines, mark, note, title = "code") => ({
+    stage: splitHTML(stackHTML(...rows.map(([label, ...chips]) => rowHTML(label, chips))), title, lines, mark),
+    note,
+});
+const t35c = (t, c) => ({ t, c });
+
+VIZ["t35-sb-steps"] = {
+    title: "Two Stores Wait, Two Loads Run",
+    legend: [["lg-act", "running"], ["lg-out", "stale read"], ["lg-done", "in memory"]],
+    build() {
+        const code = ["core 0:  x = 1", "core 0:  r0 = y", "core 1:  y = 1", "core 1:  r1 = x"];
+        const f = (b0, b1, mem, r0, r1, line, note) => t35Frame([["buffer of core 0", b0], ["buffer of core 1", b1], ["shared memory", ...mem], ["core 0 got", r0], ["core 1 got", r1]],
+            code, line < 0 ? {} : { [line]: "is-act" }, note, "two threads");
+        const zero = ["x = 0", "y = 0"], empty = "empty", none = "nothing yet";
+        const x1 = t35c("x = 1", "is-act"), y1 = t35c("y = 1", "is-act"), bad0 = t35c("r0 = 0", "is-out"), bad1 = t35c("r1 = 0", "is-out");
+        return [
+            f(empty, empty, zero, none, none, -1, "Both flags start at 0. Each core has its own store buffer."),
+            f(x1, empty, zero, none, none, 0, "Core 0 runs <code>x = 1</code>. The store goes into its buffer."),
+            f(x1, y1, zero, none, none, 2, "Core 1 runs <code>y = 1</code>. That store waits in the other buffer."),
+            f(x1, y1, zero, bad0, none, 1, "Core 0 reads <code>y</code>. It cannot see core 1's buffer, so it gets 0."),
+            f(x1, y1, zero, bad0, bad1, 3, "Core 1 reads <code>x</code> and gets 0 too."),
+            f(empty, y1, [t35c("x = 1", "is-done"), "y = 0"], bad0, bad1, -1, "Only now does <code>x = 1</code> reach memory."),
+            f(empty, empty, [t35c("x = 1", "is-done"), t35c("y = 1", "is-done")], bad0, bad1, -1, "Then <code>y = 1</code> arrives. Too late for both reads."),
+            f(empty, empty, ["x = 1", "y = 1"], bad0, bad1, -1, "A full fence between each store and load would force the buffer to drain first."),
+            f(empty, empty, ["x = 1", "y = 1"], bad0, bad1, 1, "<b>Conclusion.</b> <code>r0 = 0</code> and <code>r1 = 0</code> is allowed on x86, although no order of the four lines gives it."),
+        ];
+    },
+};
+
+VIZ["t35-q-peterson"] = {
+    title: "Peterson's Lock Under Three Memory Orders",
+    legend: [["lg-act", "waiting in buffer"], ["lg-out", "failure"], ["lg-done", "safe"]],
+    options: [{ value: "relaxed", label: "relaxed" }, { value: "acqrel", label: "release / acquire" }, { value: "seqcst", label: "seq_cst" }],
+    build(option = "relaxed") {
+        const safe = option === "seqcst";
+        const st = option === "relaxed" ? "relaxed" : option === "acqrel" ? "release" : "seq_cst";
+        const ld = option === "relaxed" ? "relaxed" : option === "acqrel" ? "acquire" : "seq_cst";
+        const code = [`store flag[me] = 1  (${st})`, `store turn = other  (${st})`, `load flag[other]    (${ld})`, "enter if it is 0 or turn == me"];
+        const f = (a, b, mem, where, line, note) => t35Frame([["thread 0", a], ["thread 1", b], ["shared memory", ...mem], ["inside", where]],
+            code, line < 0 ? {} : { [line]: "is-act" }, note, "lock()");
+        const start = ["flag0 = 0", "flag1 = 0"], both = ["flag0 = 1", "flag1 = 1"];
+        const first = [
+            f("outside", "outside", start, "nobody", -1, "Both threads want the critical section. Both flags are 0."),
+            f(t35c("flag0 = 1", "is-act"), "outside", safe ? ["flag0 = 1", "flag1 = 0"] : start, "nobody", 0, safe ? "Thread 0 stores its flag. A seq_cst store is visible to all before the thread's next seq_cst load." : "Thread 0 stores its flag. It waits in the store buffer."),
+            f(t35c("flag0 = 1", "is-act"), t35c("flag1 = 1", "is-act"), safe ? both : start, "nobody", 0, "Thread 1 stores its flag too."),
+            f("turn = 1", "turn = 0", safe ? [...both, "turn = 0"] : start, "nobody", 1, "Each gives the turn to the other. Say thread 1 writes <code>turn</code> last."),
+        ];
+        const rest = safe ? [
+            f(t35c("sees flag1 = 1", "is-cmp"), "turn = 0", [...both, "turn = 0"], "nobody", 2, "Thread 0 must see <code>flag1 = 1</code>."),
+            f(t35c("turn is 0: go", "is-done"), "turn = 0", [...both, "turn = 0"], "thread 0", 3, "The turn is 0, so thread 0 enters."),
+            f(t35c("in section", "is-done"), t35c("sees flag0 = 1, waits", "is-cmp"), [...both, "turn = 0"], "thread 0", 3, "Thread 1 sees the flag up and the turn not its own. It waits."),
+            f("flag0 = 0", t35c("enters", "is-done"), ["flag0 = 0", "flag1 = 1"], "thread 1", 3, "Thread 0 leaves. Now thread 1 enters."),
+            f("outside", t35c("in section", "is-done"), ["flag0 = 0", "flag1 = 1"], "thread 1", -1, "<b>Conclusion.</b> With <code>seq_cst</code> all threads agree on one order, so only one is ever inside."),
+        ] : [
+            f(t35c("reads flag1 = 0", "is-out"), "turn = 0", start, "nobody", 2, "Thread 0 loads <code>flag1</code> while that store is still hidden in the other buffer."),
+            f(t35c("reads flag1 = 0", "is-out"), t35c("reads flag0 = 0", "is-out"), start, "nobody", 2, option === "acqrel" ? "Thread 1 does the same. Release and acquire do not stop a load passing an earlier store." : "Thread 1 does the same. Relaxed operations order nothing."),
+            f(t35c("in section", "is-out"), t35c("in section", "is-out"), both, t35c("both threads", "is-out"), 3, "Both conditions are false, so both enter."),
+            f("adds 1", "adds 1", both, t35c("both threads", "is-out"), -1, "Both read the same total and write it back. One ticket is lost."),
+            f(t35c("left", "is-out"), t35c("left", "is-out"), ["flag0 = 0", "flag1 = 0"], t35c("lock failed", "is-out"), -1, "<b>Conclusion.</b> " + (option === "acqrel" ? "Release and acquire are too weak for this lock." : "Relaxed atomics are indivisible but give no order, so the lock does not lock.")),
+        ];
+        return [...first, ...rest];
+    },
+};
+
+VIZ["t35-q-false-sharing"] = {
+    title: "Who Holds the Cache Line?",
+    legend: [["lg-act", "writing"], ["lg-out", "line taken away"], ["lg-done", "no conflict"]],
+    options: [{ value: "packed", label: "Counters packed" }, { value: "local", label: "Count locally" }],
+    build(option = "packed") {
+        const local = option === "local";
+        const code = local ? ["mine++            // private", "...5,000,000 times", "Atomics.add(total, 0, mine)"] : ["Atomics.add(counters, cpu, 1)", "counters[0..3]: bytes 0 to 15", "all in cache line 0"];
+        const f = (cpus, extra, line, note) => t35Frame([...cpus.map((c, i) => ["cpu" + i, c]), extra], code, { [line]: "is-act" }, note, "worker");
+        const idle = (t) => [t, t, t, t];
+        if (!local) {
+            const owner = (n) => [0, 1, 2, 3].map((i) => (i === n ? t35c("owns line, writes", "is-act") : t35c("no copy", "is-out")));
+            const moves = (n) => ["line transfers", t35c(String(n), "is-cmp")];
+            return [
+                f(idle("waiting"), moves(0), 1, "Four counters, one per CPU, all inside one 64-byte line."),
+                f(owner(0), moves(1), 0, "cpu0 must own the line before it can add 1."),
+                f(owner(1), moves(2), 0, "cpu1 writes a different counter, yet must take the whole line from cpu0."),
+                f(owner(2), moves(3), 0, "cpu2 takes it from cpu1."),
+                f(owner(3), moves(4), 0, "cpu3 takes it from cpu2."),
+                f(owner(0), moves(5), 0, "cpu0 wants it back. In this worst case every add moves the line."),
+                f(owner(1), moves(6), 2, "<b>Conclusion.</b> No value is shared, but the line is, so the cores take turns."),
+            ];
+        }
+        const n = (v) => idle(t35c("mine = " + v, "is-done"));
+        const total = (v) => ["shared total", v];
+        return [
+            f(n("0"), total("0"), 0, "Each worker has a private variable. Nothing hot is shared."),
+            f(n("1"), total("0"), 0, "All four add 1 at the same time."),
+            f(n("5,000,000"), total("0"), 1, "They finish their counting without touching each other's lines."),
+            f([t35c("published", "is-act"), "mine = 5,000,000", "mine = 5,000,000", "mine = 5,000,000"], total("5,000,000"), 2, "cpu0 publishes once."),
+            f([t35c("published", "is-done"), t35c("published", "is-act"), "mine = 5,000,000", "mine = 5,000,000"], total("10,000,000"), 2, "cpu1 publishes."),
+            f([t35c("published", "is-done"), t35c("published", "is-done"), t35c("published", "is-act"), "mine = 5,000,000"], total("15,000,000"), 2, "cpu2 publishes."),
+            f(idle(t35c("published", "is-done")), total(t35c("20,000,000", "is-done")), 2, "<b>Conclusion.</b> Four shared writes replace twenty million."),
+        ];
+    },
+};
+
+VIZ["t35-q-aba"] = {
+    title: "A Stale CAS on a Lock-Free Stack",
+    legend: [["lg-act", "acting"], ["lg-out", "wrong"], ["lg-done", "safe"]],
+    options: [{ value: "plain", label: "Head index only" }, { value: "tag", label: "Head with tag" }],
+    build(option = "plain") {
+        const tag = option === "tag";
+        const code = ["old = head", "after = old.next", "...paused...", "CAS(head, old, after)"];
+        const h = (n, v) => (tag ? `${n} (tag ${v})` : n);
+        const f = (head, list, w1, w2, line, note) => t35Frame([["head", head], ["stack", ...list], ["worker 1", w1], ["worker 2 holds", w2]], code, line < 0 ? {} : { [line]: "is-act" }, note, "worker 1: pop()");
+        const frames = [
+            f(h("A", 0), ["A", "B", "C"], "idle", "nothing", -1, "Three free buffers: A, then B, then C."),
+            f(h("A", 0), ["A", "B", "C"], t35c("old = " + h("A", 0), "is-act"), "nothing", 0, "Worker 1 reads the head."),
+            f(h("A", 0), ["A", "B", "C"], t35c("after = B", "is-act"), "nothing", 1, "It reads <code>A.next</code>, then the scheduler pauses it."),
+            f(h("B", 1), ["B", "C"], "paused", t35c("A", "is-act"), 2, "Worker 2 pops A."),
+            f(h("C", 2), ["C"], "paused", t35c("A, B", "is-act"), 2, "Worker 2 pops B as well."),
+            f(h("A", 3), ["A", "C"], "paused", t35c("B", "is-act"), 2, "Worker 2 returns A. The head is A again, and B is still in use."),
+        ];
+        return frames.concat(tag ? [
+            f(h("A", 3), ["A", "C"], t35c("CAS fails: tag 0 is not 3", "is-done"), "B", 3, "Worker 1 compares index and tag together. The swap is refused."),
+            f(h("C", 4), ["C"], t35c("retries, gets A", "is-done"), "B", 0, "It reads again, sees <code>A.next = C</code>, and takes A."),
+            f(h("C", 4), ["C"], t35c("holds A", "is-done"), t35c("B", "is-done"), -1, "<b>Conclusion.</b> The tag records that the head changed, so stale work is thrown away."),
+        ] : [
+            f(h("B", 0), [t35c("B", "is-out"), "C"], t35c("CAS succeeds, gets A", "is-out"), "B", 3, "The head still says A, so the swap works and installs B."),
+            f("C", ["C"], "holds A", t35c("B, and so does the next pop", "is-out"), -1, "The next <code>pop</code> returns B, which worker 2 already holds."),
+            f("C", ["C"], "holds A", t35c("B (shared by two)", "is-out"), -1, "<b>Conclusion.</b> Comparing one value cannot show that the list changed and changed back."),
+        ]);
+    },
+};
+
+VIZ["t35-q-booking"] = {
+    title: "Mira and Dev Go for F7",
+    legend: [["lg-act", "acting"], ["lg-out", "double booking"], ["lg-done", "correct"]],
+    options: [{ value: "check", label: "load then store" }, { value: "cas", label: "compareExchange" }, { value: "lock", label: "Lock for F7 and F8" }],
+    build(option = "check") {
+        const code = {
+            check: ["free = load(F7) == 0", "if (free) store(F7, 1)"],
+            cas: ["compareExchange(F7, 0, 1)", "won if it returned 0"],
+            lock: ["lock()", "if F7 and F8 free: take both", "unlock()"],
+        }[option];
+        const f = (mira, dev, seats, line, note) => t35Frame([["Mira", mira], ["Dev", dev], ["seats", ...seats]], code, line < 0 ? {} : { [line]: "is-act" }, note, "worker");
+        const free = ["F7 = 0", "F8 = 0"], a = (t) => t35c(t, "is-act"), ok = (t) => t35c(t, "is-done"), no = (t) => t35c(t, "is-out");
+        const one = [ok("F7 = 1"), "F8 = 0"], two = [ok("F7 = 1"), ok("F8 = 1")];
+        if (option === "check") return [
+            f("ready", "ready", free, -1, "F7 is free and both workers are about to book it."),
+            f(a("sees 0"), "ready", free, 0, "Mira's worker reads F7."),
+            f("free = true", a("sees 0"), free, 0, "Dev's worker reads it before Mira writes."),
+            f(a("stores 1"), "free = true", one, 1, "Mira's worker writes 1."),
+            f("booked", a("stores 1"), one, 1, "Dev's worker acts on its old answer and writes 1 too."),
+            f(no("booked"), no("booked"), one, -1, "<b>Conclusion.</b> Every access was atomic, yet one seat has two bookings."),
+        ];
+        if (option === "cas") return [
+            f("ready", "ready", free, -1, "The check and the write are now one instruction."),
+            f(a("swaps 0 to 1"), "ready", free, 0, "Mira's worker gets there first."),
+            f("got back 0", "ready", one, 1, "The call returned 0, so the seat is hers."),
+            f(ok("booked"), a("tries 0 to 1"), one, 0, "Dev's worker tries the same swap."),
+            f(ok("booked"), "got back 1", one, 1, "The value was not 0, so nothing is written."),
+            f(ok("booked"), "told: sold", one, -1, "<b>Conclusion.</b> Exactly one swap can change 0 into 1."),
+        ];
+        return [
+            f("ready", "ready", free, -1, "Each buyer wants both F7 and F8."),
+            f(a("takes lock"), "ready", free, 0, "Mira's worker gets the lock."),
+            f("holds lock", t35c("sleeps", "is-cmp"), free, 0, "Dev's worker finds it taken and sleeps."),
+            f(a("takes F7, F8"), t35c("sleeps", "is-cmp"), two, 1, "Mira's worker checks and writes both seats."),
+            f(ok("unlocks"), "wakes", two, 2, "It releases the lock and wakes one waiter."),
+            f(ok("has both"), a("checks seats"), two, 1, "Dev's worker sees both sold."),
+            f(ok("has both"), "told: sold", two, 2, "<b>Conclusion.</b> A lock keeps several changes together. Nobody ends up with half a pair."),
+        ];
+    },
+};
     }
 
     // ── Topic 36: Reader–Writer Locks, Seqlocks and RCU ──
@@ -2489,36 +3786,43 @@ VIZ["t36-q-seq"] = {
         },
     };
 
-    VIZ["t37-q-readers"] = {
-        title: "A Writer Arrives at 5,000 µs",
-        legend: [["lg-act", "reading"], ["lg-cmp", "waiting"], ["lg-done", "writing"]],
-        options: [{ value: "readers", label: "Readers preferred" }, { value: "block", label: "New readers blocked" }],
-        build(option = "readers") {
-            const block = option === "block";
-            const f = (now, inside, waitingW, waitingR, writing, note) => ({
-                stage: stackHTML(rowHTML("time", [`${now} µs`]), rowHTML("reading", inside.length ? inside.map((t) => ({ t: `from ${t}`, c: "is-act" })) : ["nobody"]),
-                    rowHTML("writer", [writing ? { t: "writing", c: "is-done" } : waitingW ? { t: "waiting", c: "is-cmp" } : "not here"]),
-                    rowHTML("held back", waitingR.length ? waitingR.map((t) => ({ t: `from ${t}`, c: "is-cmp" })) : ["nobody"])),
+    VIZ["t37-q-room"] = {
+        title: "Who Is in the Room With the Writer?",
+        legend: [["lg-act", "reading"], ["lg-cmp", "waiting"], ["lg-done", "writing"], ["lg-out", "bug"]],
+        options: [{ value: "each", label: "Each reader releases" }, { value: "last", label: "Last one releases" }, { value: "gate", label: "Turnstile" }],
+        build(option = "each") {
+            const rd = (t) => ({ t, c: "is-act" }), w = (t) => ({ t, c: "is-cmp" }), wr = { t: "W writing", c: "is-done" }, none = { t: "nobody", c: "is-ghost" };
+            const f = (inside, waiting, room, note) => ({
+                stage: stackHTML(rowHTML("inside", inside.length ? inside : [none]), rowHTML("waiting", waiting.length ? waiting : [none]), rowHTML("semaphore room", [room])),
                 note,
             });
+            const free = { t: "1: free", c: "is-done" }, taken = { t: "0: taken", c: "is-cmp" };
             const head = [
-                f("3,333", ["2222", "3333"], false, [], false, "A read starts every 1,111 µs and lasts 2,000 µs."),
-                f("4,444", ["3333", "4444"], false, [], false, "Two reads overlap. The count is not 0."),
-                f("5,000", ["3333", "4444"], true, [], false, "A booking arrives and must wait."),
+                f([], [], free, "The map is free. <code>room</code> is 1."),
+                f([rd("R1")], [], taken, "R1 is the first reader, so it takes <code>room</code>."),
+                f([rd("R1"), rd("R2")], [], taken, "R2 is not the first. It only counts itself in."),
+                f([rd("R1"), rd("R2")], [w("W")], taken, "The booking W asks for <code>room</code> and sleeps."),
             ];
-            if (!block) return head.concat([
-                f("5,333", ["4444"], true, [], false, "One reader leaves; one remains."),
-                f("5,555", ["4444", "5555"], true, [], false, "A new reader is let in, because readers are already reading."),
-                f("6,666", ["5555", "6666"], true, [], false, "The same pattern repeats."),
-                f("59,999,555", ["59999555"], true, [], false, "Still waiting when the last read of the rush starts."),
-                f("60,001,555", [], false, [], true, "<b>Conclusion.</b> The writer runs only when the rush ends: it starved for about 60 seconds."),
+            if (option === "each") return head.concat([
+                f([rd("R2"), { t: "W writing", c: "is-out" }], [], taken, "R1 leaves and releases <code>room</code>. W walks in while R2 is still reading."),
+                f([rd("R2"), { t: "W writing", c: "is-out" }, rd("R3")], [], taken, "R3 enters too: the reader count was already above 0."),
+                f([rd("R3"), { t: "W writing", c: "is-out" }], [], { t: "1: free", c: "is-out" }, "R2 leaves and releases <code>room</code> again, although W is inside."),
+                f([], [], { t: "3: broken", c: "is-out" }, "<b>Conclusion.</b> Extra releases let a writer share the room and leave the count at 3."),
+            ]);
+            const one = f([rd("R2")], [w("W")], taken, "R1 leaves. R2 is still inside, so <code>room</code> stays taken.");
+            if (option === "last") return head.concat([
+                one,
+                f([rd("R2"), rd("R3")], [w("W")], taken, "R3 arrives and walks past the waiting writer."),
+                f([rd("R3")], [w("W")], taken, "R2 leaves. R3 is now the one keeping W out."),
+                f([wr], [], taken, "Only when R3, the last reader, leaves does W get in."),
+                f([], [], free, "<b>Conclusion.</b> No torn page, but readers that keep arriving can starve W."),
             ]);
             return head.concat([
-                f("5,333", ["4444"], true, [], false, "One reader leaves."),
-                f("5,555", ["4444"], true, ["5555"], false, "The new reader is held back behind the writer."),
-                f("6,444", [], false, ["5555"], true, "The last old reader leaves. The writer starts after 1,444 µs."),
-                f("after the write", ["5555"], false, [], false, "Then the held reader goes in."),
-                f("steady state", ["new reads"], false, [], false, "<b>Conclusion.</b> Blocking new readers bounds the writer's wait to the reads already inside."),
+                one,
+                f([rd("R2")], [w("W"), w("R3 at turnstile")], taken, "W holds the turnstile, so R3 must queue there."),
+                f([wr], [w("R3 at turnstile")], taken, "R2 is the last one out. It releases <code>room</code> and W enters."),
+                f([rd("R3")], [], taken, "W opens the turnstile and frees <code>room</code>. R3 enters and takes it."),
+                f([], [], free, "<b>Conclusion.</b> No torn page, and W goes before readers that came after it."),
             ]);
         },
     };
@@ -2529,11 +3833,11 @@ VIZ["t36-q-seq"] = {
         options: [{ value: "source", label: "Source first" }, { value: "lower", label: "Lower screen first" }, { value: "gate", label: "Admit two" }],
         build(option = "source") {
             const f = (a, b, c, locks, note) => ({
-                stage: stackHTML(rowHTML("A: 1 to 2", [a]), rowHTML("B: 2 to 3", [b]), rowHTML("C: 3 to 1", [c]), rowHTML("locks 1, 2, 3", cellsHTML(locks, Object.fromEntries(locks.map((v, i) => [i, v === "-" ? "is-ghost" : "is-active"]))))),
+                stage: stackHTML(rowHTML("A: 1 to 2", [a]), rowHTML("B: 2 to 3", [b]), rowHTML("C: 3 to 1", [c]), rowHTML("screen locks", locks.map((v, i) => ({ t: `lock ${i + 1}: ${v === "-" ? "free" : v}`, c: v === "-" ? "is-ghost" : "is-act" })))),
                 note,
             });
             const h = (t) => ({ t, c: "is-act" }), w = (t) => ({ t, c: "is-cmp" }), o = (t) => ({ t, c: "is-out" }), d = { t: "done", c: "is-done" };
-            const start = f("ready", "ready", "ready", ["-", "-", "-"], "A cell shows which job holds that screen's lock.");
+            const start = f("ready", "ready", "ready", ["-", "-", "-"], "Each lock chip shows which job holds that screen's lock.");
             if (option === "source") return [
                 start,
                 f(h("holds 1"), "ready", "ready", ["A", "-", "-"], "A locks its source."),
@@ -2658,43 +3962,50 @@ VIZ["t38-q-request"] = {
 };
 
 VIZ["t38-q-gdb"] = {
-    title: "What Each Action Tells You",
+    title: "Mutex Owners Alone Miss One Edge",
     legend: [["lg-act", "looking"], ["lg-out", "blocked"], ["lg-done", "explained"]],
     options: [
-        { value: "restart", label: "Restart and raise the timeout" },
-        { value: "stacks", label: "Read stacks and follow owners" },
+        { value: "owners", label: "Ask only the mutexes" },
+        { value: "stacks", label: "Read every stack" },
     ],
-    build(option = "restart") {
+    build(option = "owners") {
         const nodes = {
             b: { x: 30, y: 40, w: 120, h: 40, label: "booking" },
-            p: { x: 250, y: 40, w: 140, h: 40, label: "paymentLock" },
-            r: { x: 490, y: 40, w: 120, h: 40, label: "refund" },
-            s: { x: 260, y: 170, w: 120, h: 40, label: "seatLock" },
+            c: { x: 260, y: 40, w: 120, h: 40, label: "receipt" },
+            p: { x: 480, y: 40, w: 140, h: 40, label: "paymentLock" },
+            r: { x: 490, y: 180, w: 120, h: 40, label: "refund" },
+            s: { x: 30, y: 180, w: 120, h: 40, label: "seatLock" },
         };
-        const edges = [{ a: "b", b: "p" }, { a: "p", b: "r" }, { a: "r", b: "s" }, { a: "s", b: "b" }];
-        const at = (n, e, sub, cap) => scene(640, 260, nodes, edges, { n, e, sub, caps: [[320, 248, cap]] });
-        const hidden = { "b>p": "hide", "p>r": "hide", "r>s": "hide", "s>b": "hide" };
-        const stuck = { b: "n-out", r: "n-out" };
-        const loop = { "b>p": "e-act", "p>r": "e-act", "r>s": "e-act", "s>b": "e-act" };
-        if (option === "restart") {
+        const edges = [
+            { a: "b", b: "c", label: "joins" }, { a: "c", b: "p", label: "wants" },
+            { a: "p", b: "r", label: "held by" }, { a: "r", b: "s", label: "wants" },
+            { a: "s", b: "b", label: "held by" },
+        ];
+        const all = ["b>c", "c>p", "p>r", "r>s", "s>b"];
+        const show = (on) => Object.fromEntries(all.map((k) => [k, on.includes(k) ? "e-act" : "hide"]));
+        const f = (n, on, cap, note) => ({ stage: scene(640, 260, nodes, edges, { n, e: show(on), caps: [[320, 248, cap]] }), note });
+        const stuck = { b: "n-out", c: "n-out", r: "n-out" };
+        const start = f(stuck, [], "no CPU, no errors", "Three threads sleep. Nothing is known yet about why.");
+        if (option === "owners") {
             return [
-                { stage: at(stuck, hidden, {}, "requests time out"), note: "The service answers nothing and the CPU is idle." },
-                { stage: at(stuck, hidden, { b: "asleep", r: "asleep" }, "cause unknown"), note: "Two threads sleep, but nobody has looked at what they wait for." },
-                { stage: at({ b: "n-idle", r: "n-idle" }, hidden, {}, "restarted"), note: "A restart clears the memory, and with it the evidence." },
-                { stage: at({ b: "n-done", r: "n-done" }, hidden, {}, "works again"), note: "Requests succeed. It looks fixed." },
-                { stage: at({ b: "n-act", r: "n-act", p: "n-cmp", s: "n-cmp" }, hidden, { b: "holds seat", r: "holds payment" }, "the two paths overlap again"), note: "Later a booking and a refund overlap once more." },
-                { stage: at(stuck, hidden, { b: "asleep", r: "asleep" }, "requests time out"), note: "<b>Conclusion.</b> The same hang returns, because the lock order never changed." },
+                start,
+                f({ ...stuck, s: "n-act" }, ["s>b"], "print seatLock.__data.__owner", "<code>seatLock</code> is held by <b>booking</b>."),
+                f({ ...stuck, p: "n-act" }, ["s>b", "p>r"], "print paymentLock.__data.__owner", "<code>paymentLock</code> is held by <b>refund</b>."),
+                f({ ...stuck, r: "n-act" }, ["s>b", "p>r", "r>s"], "stack of refund", "<b>refund</b> waits for <code>seatLock</code>."),
+                f({ ...stuck, c: "n-act" }, ["s>b", "p>r", "r>s", "c>p"], "stack of receipt", "<b>receipt</b> waits for <code>paymentLock</code>."),
+                f({ ...stuck, b: "n-cmp" }, ["s>b", "p>r", "r>s", "c>p"], "no loop visible", "<b>booking</b> waits for no mutex, so the chain stops at it."),
+                f({ ...stuck, b: "n-cmp" }, ["s>b", "p>r", "r>s", "c>p"], "cause still unknown", "<b>Conclusion.</b> Mutex owners cannot show a wait for a thread to end."),
             ];
         }
-        const to = (k) => ({ ...hidden, ...Object.fromEntries(Object.entries(loop).slice(0, k)) });
+        const chain = ["c>p", "p>r", "r>s", "s>b"];
         return [
-            { stage: at(stuck, hidden, {}, "process state S, CPU idle"), note: "Do not restart yet. <code>ps -L</code> shows threads asleep in <code>futex_wait</code>." },
-            { stage: at({ ...stuck, b: "n-act" }, to(1), {}, "thread apply all bt"), note: "The stack of <b>booking</b> ends in <code>__lll_lock_wait</code> on <code>paymentLock</code>." },
-            { stage: at({ ...stuck, p: "n-act" }, to(2), {}, "print paymentLock.__data.__owner"), note: "The owner field says <b>refund</b> holds <code>paymentLock</code>." },
-            { stage: at({ ...stuck, r: "n-act" }, to(3), {}, "thread apply all bt"), note: "<b>refund</b> itself sleeps on <code>seatLock</code>." },
-            { stage: at({ ...stuck, s: "n-act" }, to(4), {}, "print seatLock.__data.__owner"), note: "<code>seatLock</code> is held by <b>booking</b>, where we started." },
-            { stage: at({ b: "n-out", r: "n-out", p: "n-out", s: "n-out" }, loop, {}, "a closed loop"), note: "Four arrows form a cycle with one instance of each lock: a deadlock." },
-            { stage: at({ b: "n-done", r: "n-done", p: "n-done", s: "n-done" }, hidden, { b: "seat, then payment", r: "seat, then payment" }, "one order for both paths"), note: "<b>Conclusion.</b> The refund path now takes <code>seatLock</code> first, so the loop cannot form." },
+            start,
+            f({ ...stuck, c: "n-act" }, chain.slice(0, 1), "thread apply all bt", "<b>receipt</b> sleeps on <code>paymentLock</code>."),
+            f({ ...stuck, r: "n-act" }, chain.slice(0, 3), "owner of paymentLock, stack of refund", "<b>refund</b> holds <code>paymentLock</code> and wants <code>seatLock</code>."),
+            f({ ...stuck, s: "n-act" }, chain, "owner of seatLock", "<code>seatLock</code> is held by <b>booking</b>."),
+            f({ ...stuck, b: "n-act" }, all, "stack of booking", "The stack of <b>booking</b> shows <code>pthread_join</code> on <b>receipt</b>."),
+            f({ b: "n-out", c: "n-out", p: "n-out", r: "n-out", s: "n-out" }, all, "a closed loop", "Five arrows form a cycle: a deadlock with one join in it."),
+            f({ b: "n-done", c: "n-done", p: "n-done", r: "n-done", s: "n-done" }, [], "seat before payment, join after unlock", "<b>Conclusion.</b> Refund takes <code>seatLock</code> first, and booking unlocks before it joins."),
         ];
     },
 };
@@ -2733,6 +4044,1390 @@ VIZ["t38-q-pipe"] = {
             f({ c: "n-done", p: "n-act" }, { "q>p": "e-act" }, { c: "exit 0", q: "last bytes" }, "child is done", "After many such rounds the child has written everything and exits."),
             f({ c: "n-done", p: "n-done", q: "n-done" }, {}, { c: "exit 0", q: "closed", p: "4194304 bytes" }, "all read", "<b>Conclusion.</b> Reading while the child runs means neither side can block for ever."),
         ];
+    },
+};
+    }
+
+    // ── Topic 39: Priority Inversion and Real-Time Locking ──
+    {
+VIZ["t39-inversion"] = {
+    title: "Three Threads, One Lock, One CPU",
+    legend: [["lg-act", "on the CPU"], ["lg-out", "waiting for the lock"], ["lg-done", "finished"], ["lg-idle", "not running"]],
+    options: [
+        { value: "none", label: "No protocol" },
+        { value: "inherit", label: "Priority inheritance" },
+        { value: "ceiling", label: "Immediate ceiling 30" },
+    ],
+    build(option = "none") {
+        const chip = (text, c) => ({ t: text, c });
+        const frame = (now, owner, h, m, l, note) => ({
+            stage: stackHTML(rowHTML("time", [now]), rowHTML("seatLock", [owner]), rowHTML("H", [h]), rowHTML("M", [m]), rowHTML("L", [l])),
+            note,
+        });
+        const off = chip("not awake yet", "");
+        const start = [
+            frame("0 ms", "free", off, off, chip("priority 10, on CPU", "is-act"), "Only <b>L</b> is awake. H is priority 30, M is 20, L is 10."),
+            option === "ceiling"
+                ? frame("0 ms", "owner L", off, off, chip("priority 30, on CPU", "is-act"), "L takes <code>seatLock</code> and is raised to the ceiling, 30, at once. It needs 50 ms.")
+                : frame("0 ms", "owner L", off, off, chip("priority 10, on CPU", "is-act"), "L takes <code>seatLock</code>. It needs 50 ms of CPU under it."),
+        ];
+        const done = chip("finished", "is-done");
+        if (option === "none") return start.concat([
+            frame("10 ms", "owner L", chip("asks for the lock", "is-act"), off, chip("priority 10, preempted", ""), "H wakes and preempts L. It wants the lock."),
+            frame("10 ms", "owner L", chip("asleep on lock", "is-out"), off, chip("priority 10, on CPU", "is-act"), "H sleeps. L runs again. So far the wait is <b>bounded</b>."),
+            frame("20 ms", "owner L", chip("asleep on lock", "is-out"), chip("priority 20, on CPU", "is-act"), chip("30 ms left, preempted", ""), "M wakes. It needs no lock, but it outranks L."),
+            frame("220 ms", "owner L", chip("asleep on lock", "is-out"), chip("priority 20, on CPU", "is-act"), chip("30 ms left, preempted", ""), "M keeps running. H waits for a thread ranked below it."),
+            frame("420 ms", "owner L", chip("asleep on lock", "is-out"), done, chip("priority 10, on CPU", "is-act"), "M ends after 400 ms. Only now does L get the CPU back."),
+            frame("450 ms", "owner H", chip("has the lock", "is-act"), done, done, "<b>Conclusion.</b> H waited 440 ms from its arrival, mostly for M."),
+        ]);
+        const inherit = option === "inherit";
+        return start.concat([
+            inherit
+                ? frame("10 ms", "owner L", chip("asks for the lock", "is-act"), off, chip("priority 10, preempted", ""), "H wakes and preempts L. It wants the lock.")
+                : frame("10 ms", "owner L", chip("ready, not running", ""), off, chip("priority 30, on CPU", "is-act"), "H wakes. It does not outrank L, which is at 30, so L keeps the CPU."),
+            inherit
+                ? frame("10 ms", "owner L", chip("asleep on lock", "is-out"), off, chip("priority 30, on CPU", "is-act"), "H sleeps. L <b>borrows</b> priority 30 and runs.")
+                : frame("15 ms", "owner L", chip("ready, not running", ""), off, chip("priority 30, on CPU", "is-act"), "H never has to block on the lock."),
+            frame("20 ms", "owner L", inherit ? chip("asleep on lock", "is-out") : chip("ready, not running", ""), chip("ready, not running", ""), chip("priority 30, on CPU", "is-act"), "M wakes, but 20 is below 30. It cannot preempt L."),
+            frame("50 ms", "free", chip("ready", ""), chip("ready, not running", ""), chip("back to 10", ""), "L unlocks and drops to 10."),
+            frame("50 ms", "owner H", chip("on CPU", "is-act"), chip("ready, not running", ""), chip("done with lock", "is-done"), "H takes the lock."),
+            frame("60 ms", "free", done, chip("priority 20, on CPU", "is-act"), chip("done with lock", "is-done"), "<b>Conclusion.</b> H waited 40 ms: only the rest of L's critical section."),
+        ]);
+    },
+};
+
+VIZ["t39-q-chain"] = {
+    title: "How Long Does booking Wait?",
+    legend: [["lg-act", "on the CPU"], ["lg-out", "asleep on a lock"], ["lg-done", "finished"]],
+    options: [
+        { value: "none", label: "No inheritance" },
+        { value: "direct", label: "Direct owner only" },
+        { value: "chain", label: "Whole chain" },
+    ],
+    build(option = "none") {
+        const full = option === "chain";
+        const sleep = (t) => ({ t, c: "is-out" });
+        const run = (t) => ({ t, c: "is-act" });
+        const ok = (t) => ({ t, c: "is-done" });
+        const frame = (now, b, rep, ref, log, note) => ({
+            stage: stackHTML(rowHTML("time", [now]), rowHTML("booking", [b]), rowHTML("report", [rep]), rowHTML("refund", [ref]), rowHTML("logger", [log])),
+            note,
+        });
+        const first = [
+            frame("0 ms", "30, asks seatLock", "25, ready", "20, holds seatLock", "10, holds paymentLock", "Who owns what, before anyone moves."),
+            frame("0 ms", sleep("30, asleep"), "25, ready", sleep("20, waits paymentLock"), "10, ready", "<code>booking</code> and <code>refund</code> are both asleep."),
+        ];
+        const ref = option === "none" ? "20" : "30";
+        const boost = frame("0 ms", sleep("30, asleep"), "25, ready", sleep(`${ref}, waits paymentLock`), full ? { t: "30, borrowed", c: "is-act" } : { t: "10, not raised", c: "" },
+            option === "none" ? "Nothing is lent. <code>report</code> is the most urgent runnable thread." : full ? "The loan follows the chain: <code>logger</code> also gets 30." : "Only <code>refund</code> gets 30. It is asleep, so this changes nothing.");
+        if (full) return first.concat([boost,
+            frame("0 ms", sleep("asleep"), "25, ready", sleep("30, waits paymentLock"), run("30, on CPU"), "<code>logger</code> outranks <code>report</code> and runs."),
+            frame("30 ms", sleep("asleep"), "25, ready", run("30, on CPU"), ok("unlocked, back to 10"), "<code>logger</code> unlocks <code>paymentLock</code>. <code>refund</code> runs."),
+            frame("50 ms", run("has seatLock"), "25, ready", ok("unlocked, back to 20"), ok("done"), "<b>Conclusion.</b> The wait is 30 + 20 = 50 ms."),
+        ]);
+        return first.concat([boost,
+            frame("0 ms", sleep("asleep"), run("25, on CPU"), sleep(`${ref}, asleep`), "10, ready", "<code>report</code> starts its 300 ms."),
+            frame("300 ms", sleep("asleep"), ok("done"), sleep(`${ref}, asleep`), run("10, on CPU"), "Now <code>logger</code> can do its last 30 ms."),
+            frame("330 ms", sleep("asleep"), ok("done"), run(`${ref}, on CPU`), ok("done"), "<code>refund</code> gets <code>paymentLock</code> and needs 20 ms."),
+            frame("350 ms", run("has seatLock"), ok("done"), ok("unlocked"), ok("done"), "<b>Conclusion.</b> The wait is 300 + 30 + 20 = 350 ms."),
+        ]);
+    },
+};
+
+VIZ["t39-q-nice"] = {
+    title: "10 ms of Work Under the Lock",
+    legend: [["lg-act", "working"], ["lg-out", "waiting"], ["lg-done", "served"]],
+    options: [
+        { value: "pi", label: "Turn on inheritance" },
+        { value: "weight", label: "Run the export at nice 0" },
+        { value: "snapshot", label: "Lock only for the size" },
+    ],
+    build(option = "pi") {
+        const frame = (now, booking, holder, note) => ({
+            stage: stackHTML(rowHTML("time", [now]), rowHTML("booking", [booking]), rowHTML("export", [holder])),
+            note,
+        });
+        const wait = { t: "asleep on lock", c: "is-out" };
+        const served = { t: "has the lock", c: "is-done" };
+        if (option === "snapshot") return [
+            frame("before", "not yet asking", "starts, nice 19", "The log is append-only, so old records never change."),
+            frame("lock", "not yet asking", { t: "holds lock", c: "is-act" }, "The export takes the lock."),
+            frame("lock", "not yet asking", { t: "reads file size", c: "is-act" }, "It only reads the size."),
+            frame("unlock", "not yet asking", "lock released", "It unlocks before doing the work."),
+            frame("later", served, { t: "copies, unlocked", c: "is-act" }, "A booking arrives. The lock is free."),
+            frame("later", { t: "served", c: "is-done" }, { t: "still copying", c: "is-act" }, "<b>Conclusion.</b> The slow work no longer blocks anyone."),
+        ];
+        const fixed = option === "weight";
+        const holder = { t: fixed ? "nice 0, share 50%" : "nice 19, share 1.4%", c: "is-act" };
+        const end = fixed ? 20 : 693;
+        return [
+            frame("0 ms", "not yet asking", { t: "holds lock", c: "is-act" }, "The export holds the lock. One nice-0 thread is busy on the same CPU."),
+            frame("0 ms", wait, { t: "holds lock", c: "is-act" }, "A booking asks for the lock and sleeps."),
+            frame("0 ms", wait, holder, fixed ? "At nice 0 the export has the same weight as the busy thread." : "Inheritance is on, but no <code>nice</code> value is lent. The share stays 1.4%."),
+            frame(`${Math.round(end / 3)} ms`, wait, holder, "About a third of the 10 ms of work is done."),
+            frame(`${Math.round((2 * end) / 3)} ms`, wait, holder, "About two thirds are done."),
+            frame(`${end} ms`, served, "unlocked", fixed ? "<b>Conclusion.</b> 20 ms instead of 693 ms, but the export now competes harder." : "<b>Conclusion.</b> Inheritance changed nothing: the booking waited about 693 ms."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 40: Concurrency Bugs and How to Find Them ──
+    {
+VIZ["t40-happens-before"] = {
+    title: "How a Race Detector Decides: Happens-Before",
+    legend: [["lg-act", "current step"], ["lg-done", "ordered"], ["lg-out", "race"]],
+    options: [{ value: "lock", label: "Both lock seatLock" }, { value: "nolock", label: "T2 skips the lock" }],
+    build(option = "lock") {
+        const ok = option === "lock";
+        const lines = ["T1: lock(seatLock)", "T1: seat = 'h'", "T1: unlock(seatLock)", ok ? "T2: lock(seatLock)" : "T2: (no lock)", "T2: seat = 'X'", ok ? "T2: unlock(seatLock)" : "T2: (no unlock)"];
+        const f = (i, t1, t2, lock, last, verdict, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("T1 knows", [{ t: t1, c: i >= 0 && i < 3 ? "is-act" : "" }]),
+                rowHTML("T2 knows", [{ t: t2, c: i >= 3 ? "is-act" : "" }]),
+                rowHTML("seatLock carries", [{ t: lock, c: "" }]),
+                rowHTML("last write of seat", [{ t: last, c: "" }]),
+                rowHTML("verdict", [verdict])), "steps", lines, i < 0 ? {} : { [i]: "is-act" }),
+            note,
+        });
+        const none = { t: "nothing yet", c: "is-ghost" };
+        const fine = { t: "ordered", c: "is-done" };
+        const frames = [
+            f(-1, "T1=1 T2=0", "T1=0 T2=1", "nothing", "none", none, "Each thread keeps a counter per thread: how much of each it <b>knows about</b>."),
+            f(0, "T1=1 T2=0", "T1=0 T2=1", "nothing", "none", none, "T1 takes the lock. Nobody has left knowledge in it yet."),
+            f(1, "T1=1 T2=0", "T1=0 T2=1", "nothing", "T1 at step 1", none, "T1 writes the seat. The detector records <code>T1 at 1</code>."),
+            f(2, "T1=2 T2=0", "T1=0 T2=1", "T1=1", "T1 at step 1", none, "Unlock copies T1's knowledge into the lock. T1 moves to its next count."),
+        ];
+        const t2 = ok ? "T1=1 T2=1" : "T1=0 T2=1";
+        frames.push(f(3, "T1=2 T2=0", t2, "T1=1", "T1 at step 1", none, ok ? "T2 locks and <b>picks up</b> what the lock carries. It now knows T1's step 1." : "T2 takes no lock, so it picks up nothing. It still knows <code>T1=0</code>."));
+        frames.push(f(4, "T1=2 T2=0", t2, "T1=1", "T1 at step 1", { t: ok ? "compare: 1 ≤ 1" : "compare: 1 > 0", c: "is-act" }, "T2 writes. The detector asks: does T2 know about the last write?"));
+        frames.push(f(4, "T1=2 T2=0", t2, "T1=1", "T2 at step 1", ok ? fine : { t: "data race", c: "is-out" }, ok ? "It does. T1's write <b>happens before</b> T2's write. No report." : "It does not. The two writes are unordered, so this is a <b>data race</b>."));
+        frames.push(f(5, "T1=2 T2=0", ok ? "T1=1 T2=2" : t2, ok ? "T1=1 T2=1" : "T1=1", "T2 at step 1", ok ? fine : { t: "report printed", c: "is-out" }, ok ? "<b>Conclusion.</b> A release and a later acquire of the same lock form an ordering chain, even if the threads ran far apart." : "<b>Conclusion.</b> The detector reports the race even if this run produced the right data. It judges ordering, not results."));
+        return frames;
+    },
+};
+
+VIZ["t40-q-await"] = {
+    title: "Two Requests Across an await",
+    legend: [["lg-act", "running"], ["lg-done", "success"], ["lg-out", "wrong"]],
+    options: [{ value: "bad", label: "Check, then await" }, { value: "claim", label: "Claim before await" }],
+    build(option = "bad") {
+        const claim = option === "claim";
+        const lines = claim ? ["if (seat !== '.') return", "seat = 'h'", "await pay()", "seat = 'X'"] : ["if (seat !== '.') return", "await pay()", "seat = 'X'"];
+        const pay = claim ? 2 : 1, write = claim ? 3 : 2;
+        const f = (line, mira, dev, seat, tickets, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("Mira", [mira]), rowHTML("Dev", [dev]),
+                rowHTML("seat F7", cellsHTML([seat], { 0: seat === "X" ? "is-done" : seat === "h" ? "is-active" : "" })),
+                rowHTML("tickets", [{ t: String(tickets), c: tickets > 1 ? "is-out" : "" }])), "book()", lines, line < 0 ? {} : { [line]: "is-act" }),
+            note,
+        });
+        const idle = { t: "waiting to start", c: "is-ghost" };
+        const run = (t) => ({ t, c: "is-act" });
+        const wait = { t: "paused at await", c: "is-cmp" };
+        const done = { t: "has a ticket", c: "is-done" };
+        const start = f(-1, idle, idle, ".", 0, "Both requests are queued on the one JavaScript thread.");
+        const check = f(0, run("sees free"), idle, ".", 0, "Mira's function checks the seat and finds <code>.</code>");
+        if (!claim) return [
+            start, check,
+            f(pay, wait, idle, ".", 0, "Mira reaches <code>await</code> and gives up the thread. The seat still says free."),
+            f(0, wait, run("sees free"), ".", 0, "Dev checks. He also sees <code>.</code>"),
+            f(pay, wait, wait, ".", 0, "Both payments are in progress for the same seat."),
+            f(write, done, wait, "X", 1, "Mira resumes and writes <code>X</code> without looking again."),
+            f(write, done, { t: "has a ticket", c: "is-out" }, "X", 2, "<b>Conclusion.</b> Dev acted on an answer that was no longer true: two tickets for one seat."),
+        ];
+        return [
+            start, check,
+            f(1, run("claims the seat"), idle, "h", 0, "Still in the same step, Mira marks the seat held."),
+            f(pay, wait, idle, "h", 0, "Now she pauses. The claim stays visible."),
+            f(0, wait, run("sees h"), "h", 0, "Dev checks and finds the seat taken."),
+            f(0, wait, { t: "told: held", c: "" }, "h", 0, "Dev's function returns at once. He can try another seat."),
+            f(write, done, { t: "told: held", c: "" }, "X", 1, "<b>Conclusion.</b> Check and claim with no <code>await</code> between them, so only one request wins."),
+        ];
+    },
+};
+
+VIZ["t40-q-lockfile"] = {
+    title: "Three Ways to Allow One nightly",
+    legend: [["lg-act", "acting"], ["lg-done", "correct"], ["lg-out", "wrong"]],
+    options: [{ value: "look", label: "Look, then create" }, { value: "excl", label: "O_EXCL" }, { value: "flock", label: "flock" }],
+    build(option = "look") {
+        const f = (a, b, file, next, note) => ({
+            stage: stackHTML(rowHTML("copy A", [a]), rowHTML("copy B", [b]), rowHTML("nightly.lock", [file]), rowHTML("next night", [next])),
+            note,
+        });
+        const c = (t, k = "") => ({ t, c: k });
+        const start = c("starting"), none = c("no file", "is-ghost"), later = c("not yet", "is-ghost");
+        if (option === "look") return [
+            f(start, start, none, later, "Two copies start at 02:00."),
+            f(c("looks: no file", "is-act"), start, none, later, "A checks for the lock file."),
+            f(c("looks: no file"), c("looks: no file", "is-act"), none, later, "B checks before A has created it."),
+            f(c("creates it", "is-act"), c("about to create"), c("made by A"), later, "A creates the file and starts."),
+            f(c("running"), c("creates it", "is-act"), c("overwritten by B"), later, "B creates it too. Writing over a file is not an error."),
+            f(c("running", "is-out"), c("running", "is-out"), c("B's"), later, "<b>Conclusion.</b> Both copies write the report: the check and the create were two steps."),
+        ];
+        if (option === "excl") return [
+            f(start, start, none, later, "Two copies start at 02:00."),
+            f(c("open with O_EXCL", "is-act"), start, c("made by A"), later, "A's single call checks and creates."),
+            f(c("running"), c("gets EEXIST", "is-act"), c("made by A"), later, "B's call fails because the name exists."),
+            f(c("running"), c("stopped", "is-done"), c("made by A"), later, "Exactly one copy runs."),
+            f(c("killed", "is-out"), c("stopped"), c("left behind", "is-out"), later, "A is killed before it can remove the file."),
+            f(c("gone"), c("gone"), c("still there", "is-out"), c("refuses to start", "is-out"), "<b>Conclusion.</b> Mutual exclusion works, but a crash leaves a stale lock."),
+        ];
+        return [
+            f(start, start, none, later, "Two copies start at 02:00."),
+            f(c("flock -n: granted", "is-act"), start, c("locked by A"), later, "A opens the file and asks the kernel for a lock on it."),
+            f(c("running"), c("flock -n: refused", "is-act"), c("locked by A"), later, "B opens the same file. The lock is refused without waiting."),
+            f(c("running"), c("stopped", "is-done"), c("locked by A"), later, "Exactly one copy runs."),
+            f(c("killed", "is-act"), c("stopped"), c("exists, unlocked"), later, "A is killed. The kernel closes its descriptors, which drops the lock."),
+            f(c("gone"), c("gone"), c("locked by new run"), c("starts normally", "is-done"), "<b>Conclusion.</b> The file may stay. What matters is the lock, and the kernel releases it."),
+        ];
+    },
+};
+
+VIZ["t40-q-schedules"] = {
+    title: "Which Orders of R, W, A Sell F7 Twice?",
+    legend: [["lg-act", "current step"], ["lg-done", "safe"], ["lg-out", "sold twice"]],
+    options: [{ value: "bad", label: "Overlapping order" }, { value: "safe", label: "Write before the other reads" }],
+    build(option = "bad") {
+        const order = option === "bad" ? "MDMDMD" : "MMDMDD";
+        const names = ["R", "W", "A"];
+        const step = { M: 0, D: 0 }, free = {};
+        let seat = ".", sold = 0;
+        const marks = () => order.split("");
+        const view = (i, note) => {
+            const n = { M: 0, D: 0 };
+            const chips = marks().map((w, j) => ({ t: (w === "M" ? "Mira " : "Dev ") + names[n[w]++], c: j === i ? "is-act" : j < i ? "" : "is-ghost" }));
+            return {
+                stage: stackHTML(rowHTML("schedule", chips), rowHTML("seat F7", cellsHTML([seat], { 0: seat === "X" ? "is-done" : "" })), rowHTML("times sold", [{ t: String(sold), c: sold > 1 ? "is-out" : sold === 1 ? "is-done" : "" }])),
+                note,
+            };
+        };
+        const frames = [view(-1, "One of the 20 schedules. Each booking does <b>R</b>ead, <b>W</b>rite, <b>A</b>ppend in that order.")];
+        order.split("").forEach((w, i) => {
+            const who = w === "M" ? "Mira" : "Dev";
+            const s = step[w]++;
+            let note;
+            if (s === 0) { free[w] = seat === "."; note = who + " reads the seat: " + (free[w] ? "it looks <b>free</b>." : "it is <b>sold</b>, so " + who + " will not write."); }
+            else if (s === 1) {
+                if (free[w]) { seat = "X"; sold++; note = who + " writes <code>X</code>, trusting the earlier read."; }
+                else note = who + " skips the write: the seat was already sold at the read.";
+            } else note = who + (free[w] ? " appends the booking to the log." : " has nothing to append.");
+            frames.push(view(i, note));
+        });
+        frames.push(view(order.length, sold > 1 ? "<b>Conclusion.</b> Both read before either wrote, so F7 was sold twice. 12 of the 20 schedules do this." : "<b>Conclusion.</b> Mira wrote before Dev read, so F7 was sold once. Only 8 of the 20 schedules are safe."));
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 41: Event Loops, Thread Pools and Async Runtimes ──
+    {
+const LOOP = ["poll", "check", "close", "timers"];
+const turn = (on, queues, js, pool) => stackHTML(
+    rowHTML("phase", LOOP.map((p) => ({ t: p, c: p === on ? "is-act" : "" }))),
+    panesHTML([
+        { title: "running JavaScript", items: js ? [{ text: js, cls: "is-act" }] : [], empty: "nothing" },
+        { title: "waiting callbacks", items: queues, empty: "none" },
+        { title: "libuv pool", items: pool, empty: "idle" },
+    ]));
+
+VIZ["t41-loop-turn"] = {
+    title: "boxoffice: one booking through the event loop",
+    legend: [["lg-act", "running now"], ["lg-done", "finished"]],
+    build() {
+        return [
+            { stage: turn("poll", [], "", []), note: "<code>boxoffice</code> sleeps in the <b>poll</b> phase inside <code>epoll_pwait</code>." },
+            { stage: turn("poll", ["poll: Mira's request"], "", []), note: "Mira's request arrives on a socket. <code>epoll</code> reports it." },
+            { stage: turn("poll", [], "handle Mira's request", []), note: "The handler runs on the one JavaScript thread. Nothing else can run until it returns." },
+            { stage: turn("poll", [], "handle Mira's request", ["read screen1.map"]), note: "It calls <code>fs.readFile</code>. The work goes to a pool thread; the call returns at once." },
+            { stage: turn("poll", ["poll: Dev's request"], "", ["read screen1.map"]), note: "The handler returns. Dev's request is already waiting." },
+            { stage: turn("poll", [], "handle Dev's request", ["read screen1.map"]), note: "Dev is served while the file is being read. Two waits overlap, one callback runs." },
+            { stage: turn("poll", ["poll: file data"], "", []), note: "The pool thread finishes and wakes the loop through an <code>eventfd</code> that <code>epoll</code> watches." },
+            { stage: turn("poll", [], "use the seat map, call setImmediate", []), note: "The read callback runs. It answers Mira and schedules a small log task with <code>setImmediate</code>." },
+            { stage: turn("check", [], "write the log line task", []), note: "<b>Check</b> phase: the <code>setImmediate</code> callback runs, right after poll." },
+            { stage: turn("close", [], "socket close handler", []), note: "<b>Close</b> phase: Mira's browser closed its connection." },
+            { stage: turn("timers", [], "release an expired seat hold", []), note: "<b>Timers</b> phase: a hold that ran out is released." },
+            { stage: turn("poll", [], "", []), note: "<b>Conclusion.</b> The loop goes round again. Waiting happens outside JavaScript; each callback runs alone and must be short." },
+        ];
+    },
+};
+
+VIZ["t41-q-starve"] = {
+    title: "Four pool threads, six logins, one seat map read",
+    legend: [["lg-act", "hashing"], ["lg-out", "stuck"], ["lg-done", "finished"]],
+    options: [{ value: "all", label: "All hashes to the pool" }, { value: "cap", label: "At most 3 hashes" }],
+    build(option = "all") {
+        const h = (n) => ({ t: "hash " + n, c: "is-act" });
+        const ok = (t) => ({ t, c: "is-done" });
+        const bad = (t) => ({ t, c: "is-out" });
+        const view = (pool, queue, parked, done) => stackHTML(
+            rowHTML("4 pool threads", pool),
+            rowHTML("pool queue", queue.length ? queue : ["empty"]),
+            rowHTML("JavaScript list", parked.length ? parked : ["empty"]),
+            rowHTML("finished", done.length ? done : ["none"]));
+        const free = { t: "free", c: "" };
+        let f;
+        if (option === "all") {
+            f = [
+                [[free, free, free, free], [], [], [], "Six customers log in, then one seat map is read."],
+                [[h(1), h(2), free, free], [], [], [], "The first hashes take threads."],
+                [[h(1), h(2), h(3), h(4)], [], [], [], "Four hashes fill all four threads."],
+                [[h(1), h(2), h(3), h(4)], ["hash 5", "hash 6"], [], [], "Hashes 5 and 6 wait in libuv's single queue."],
+                [[h(1), h(2), h(3), h(4)], ["hash 5", "hash 6", bad("readFile")], [], [], "<code>readFile</code> joins the back of the queue, although it needs almost no time."],
+                [[h(5), h(2), h(3), h(4)], ["hash 6", bad("readFile")], [], [ok("hash 1")], "Hash 1 ends. The thread takes the next task in line: hash 5."],
+                [[h(5), h(6), h(3), h(4)], [bad("readFile")], [], [ok("hash 1"), ok("hash 2")], "Hash 2 ends. Hash 6 goes first too."],
+                [[h(5), h(6), ok("readFile"), h(4)], [], [], [ok("hash 1"), ok("hash 2"), ok("hash 3")], "Only now does a thread reach the read."],
+                [[h(5), h(6), free, h(4)], [], [], [ok("hash 1"), ok("hash 2"), ok("hash 3"), ok("readFile")], "<b>Conclusion.</b> The read waited for slow work it has nothing to do with. That is pool starvation."],
+            ];
+        } else {
+            f = [
+                [[free, free, free, free], [], [], [], "Six customers log in, then one seat map is read. The limit is 3 hashes."],
+                [[h(1), h(2), free, free], [], [], [], "The first hashes take threads."],
+                [[h(1), h(2), h(3), free], [], [], [], "Three run. That is the limit."],
+                [[h(1), h(2), h(3), free], [], ["hash 4", "hash 5", "hash 6"], [], "The others wait in a JavaScript list and hold no thread."],
+                [[h(1), h(2), h(3), ok("readFile")], [], ["hash 4", "hash 5", "hash 6"], [], "<code>readFile</code> finds the fourth thread free and runs at once."],
+                [[h(1), h(2), h(3), free], [], ["hash 4", "hash 5", "hash 6"], [ok("readFile")], "The seat map is answered while all hashing goes on."],
+                [[h(4), h(2), h(3), free], [], ["hash 5", "hash 6"], [ok("readFile"), ok("hash 1")], "Hash 1 ends and its callback starts hash 4."],
+                [[h(4), h(5), h(6), free], [], [], [ok("readFile"), ok("hash 1"), ok("hash 2"), ok("hash 3")], "The rest follow, never more than three at once."],
+                [[free, free, free, free], [], [], [ok("readFile"), "6 hashes done"], "<b>Conclusion.</b> The logins finish a little later; file reads never queue behind them."],
+            ];
+        }
+        return f.map(([p, q, l, d, note]) => ({ stage: view(p, q, l, d), note }));
+    },
+};
+
+VIZ["t41-q-offload"] = {
+    title: "A 300 ms report while seat maps arrive",
+    legend: [["lg-act", "report"], ["lg-done", "seat map served"], ["lg-out", "seat map waiting"]],
+    options: [{ value: "promise", label: "Inside a promise" }, { value: "pieces", label: "In pieces" }, { value: "worker", label: "Worker thread" }],
+    build(option = "promise") {
+        const lanes = (main, worker, seats, now) => timelineHTML(640, [
+            { label: "loop", marks: main },
+            { label: "worker", marks: worker },
+            { label: "requests", marks: seats },
+        ], [{ at: 0, label: "0 ms" }, { at: 0.5, label: "150 ms" }, { at: 0.96, label: "300 ms+" }], now);
+        const frames = [];
+        const arrivals = [0.1, 0.3, 0.5, 0.7, 0.9];
+        for (let k = 0; k <= 5; k++) {
+            const t = arrivals[k - 1] || 0;
+            const main = [], worker = [], seats = [];
+            if (option === "promise" && k) main.push({ at: 0, width: t, label: "report", state: "n-act" });
+            if (option === "pieces" && k) for (let i = 0; i < k; i++) main.push({ at: i * 0.2, width: 0.13, label: "part", state: "n-act" });
+            if (option === "worker" && k) worker.push({ at: 0, width: t, label: "report", state: "n-act" });
+            arrivals.slice(0, k).forEach((a, i) => seats.push({ at: a, width: 0.06, label: "s" + (i + 1), state: option === "promise" ? "n-out" : "n-done" }));
+            const notes = {
+                promise: k ? "Seat map " + k + " arrives, but the loop thread is still inside the report." : "Asha opens the report. Wrapped in a promise, it starts on the loop thread.",
+                pieces: k ? "A short piece of the report runs, then the loop serves seat map " + k + "." : "Asha opens the report. It is cut into short pieces (drawn larger than 10 ms).",
+                worker: k ? "Seat map " + k + " is served at once; the worker computes on another core." : "Asha opens the report. The loop sends it to a worker thread.",
+            };
+            frames.push({ stage: lanes(main, worker, seats, t), note: notes[option] });
+        }
+        const end = {
+            promise: [[{ at: 0, width: 0.92, label: "report", state: "n-act" }, { at: 0.93, width: 0.07, label: "s1-5", state: "n-done" }], [], "<b>Conclusion.</b> All five seat maps are answered only after the report ends. A promise did not move the work."],
+            pieces: [[0, 1, 2, 3, 4].map((i) => ({ at: i * 0.2, width: 0.13, label: "part", state: "n-act" })), [], "<b>Conclusion.</b> Each seat map waits at most about one piece. Still one core, so the report takes slightly longer."],
+            worker: [[], [{ at: 0, width: 1, label: "report", state: "n-done" }], "<b>Conclusion.</b> The loop stays free and two cores work at the same time."],
+        }[option];
+        frames.push({ stage: lanes(end[0], end[1], arrivals.map((a, i) => ({ at: a, width: 0.06, label: "s" + (i + 1), state: "n-done" })), 1), note: end[2] });
+        return frames;
+    },
+};
+
+VIZ["t41-q-queue"] = {
+    title: "The ticket queue during one minute of rush",
+    legend: [["lg-act", "in memory"], ["lg-done", "safe in the log"], ["lg-out", "over the limit"]],
+    options: [{ value: "endless", label: "No limit" }, { value: "bounded", label: "Limit of 8" }],
+    build(option = "endless") {
+        const times = [0, 1.6, 5, 10, 20, 30, 45, 60];
+        const frames = times.map((s) => {
+            const backlog = Math.round(5 * s);
+            const mem = option === "endless" ? backlog : Math.min(8, backlog);
+            const disk = backlog - mem;
+            const stage = stackHTML(
+                rowHTML("time", [s + " s"]),
+                rowHTML("queue in memory", [{ t: mem + " jobs", c: mem > 8 ? "is-out" : mem ? "is-act" : "" }]),
+                rowHTML("waiting in bookings.log", [{ t: disk + " jobs", c: disk ? "is-done" : "" }]),
+                rowHTML("rendering time queued", [(backlog * 40 / 1000) + " s"]));
+            let note;
+            if (s === 0) note = "The rush starts: 30 jobs a second arrive, 25 are rendered.";
+            else if (s === 1.6) note = "After 1.6 s the difference of 5 a second has made <b>8</b> waiting jobs.";
+            else if (option === "endless") note = "The list in memory now holds <b>" + mem + "</b> jobs. Nothing tells the sender to stop.";
+            else note = "Memory stays at 8 jobs. The other <b>" + disk + "</b> are bookings on disk, fed in as room appears.";
+            return { stage, note };
+        });
+        frames.push({
+            stage: stackHTML(rowHTML("after the rush", ["no new jobs"]), rowHTML("time to catch up", [{ t: "300 / 25 = 12 s", c: "is-done" }]),
+                rowHTML("lost if the process restarts", [option === "endless" ? { t: "all jobs in memory", c: "is-out" } : { t: "nothing: the log has them", c: "is-done" }])),
+            note: option === "endless" ? "<b>Conclusion.</b> The work is the same, but it sat in memory, where it grows without limit and dies with the process." : "<b>Conclusion.</b> The limit keeps memory flat and the waiting work durable. It does not make rendering faster.",
+        });
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 42: Feedback Queues and Proportional-Share Scheduling ──
+    {
+function panes42(q2, q1, q0, cpu) {
+    const items = (a) => a.map((x) => (typeof x === "string" ? x : x));
+    return stackHTML(
+        rowHTML("CPU", [cpu || { t: "idle", c: "is-ghost" }]),
+        panesHTML([
+            { title: "Q2 (top, 2 ms)", items: items(q2), empty: "empty" },
+            { title: "Q1 (4 ms)", items: items(q1), empty: "empty" },
+            { title: "Q0 (8 ms)", items: items(q0), empty: "empty" },
+        ]),
+    );
+}
+
+VIZ["t42-mlfq-play"] = {
+    title: "A Feedback Queue Learns Who Is Long",
+    legend: [["lg-act", "running"], ["lg-done", "finished"]],
+    build() {
+        const run = (t) => ({ t, c: "is-act" });
+        const done = (t) => ({ t, c: "is-done" });
+        const f = (q2, q1, q0, cpu, note) => ({ stage: panes42(q2, q1, q0, cpu), note });
+        return [
+            f([], [], [], null, "Three queues. A job enters at the top. The allotment is one slice. A boost comes every 20 ms (far too often for real use)."),
+            f([], [], [], run("nightly Q2 0/2"), "<b>t = 0.</b> <code>nightly</code> arrives and starts in Q2."),
+            f([], [], [], run("nightly Q1 0/4"), "<b>t = 2.</b> It used its 2 ms, so it moves down to Q1 and keeps running: nobody else is ready."),
+            f([], [], [], run("nightly Q0 0/8"), "<b>t = 6.</b> Another 4 ms used: down to Q0."),
+            f([], [], ["nightly 4/8"], run("seat map Q2 0/2"), "<b>t = 10.</b> A seat-map request (2 ms) arrives in Q2 and preempts. <code>nightly</code> keeps its count of 4 ms."),
+            f([], [], [], run("nightly Q0 4/8"), "<b>t = 12.</b> " + "The request finished inside its first slice. <code>nightly</code> resumes."),
+            f([], [], ["nightly 5/8"], run("log tail Q2 0/2"), "<b>t = 13.</b> A log follower arrives. It runs 1 ms, then sleeps."),
+            f([], [], [], run("nightly Q0 5/8"), "<b>t = 14.</b> The follower sleeps with <code>1/2</code> used. The count is kept."),
+            f([], [], ["nightly 7/8"], run("log tail Q2 1/2"), "<b>t = 16.</b> It wakes, preempts and runs 1 ms more."),
+            f([], ["log tail (asleep) 0/4"], [], run("nightly Q0 7/8"), "<b>t = 17.</b> Total used is 2 ms, so it drops to Q1, although it never ran a full slice at once."),
+            f([], ["log tail (asleep) 0/4"], [], run("nightly Q0 0/8"), "<b>t = 18.</b> <code>nightly</code> used 8 ms. There is no lower queue, so it stays in Q0."),
+            f(["log tail 0/2"], [], [], run("nightly Q2 0/2"), "<b>t = 20.</b> Boost: every job returns to Q2 with a fresh count."),
+            f([], [], [], done("boost over"), "<b>Conclusion.</b> Short jobs finish near the top, long jobs sink, added-up time stops tricks, and the boost stops starvation."),
+        ];
+    },
+};
+
+VIZ["t42-q-trace"] = {
+    title: "Four Jobs Through Three Queues",
+    legend: [["lg-act", "running"], ["lg-done", "finished"]],
+    build() {
+        const run = (t) => ({ t, c: "is-act" });
+        const f = (q2, q1, q0, cpu, note) => ({ stage: panes42(q2, q1, q0, cpu), note });
+        return [
+            f([], [], [], null, "Nothing has arrived yet. Each job starts in Q2."),
+            f([], [], [], run("report 8 left"), "<b>t = 0.</b> <code>report</code> runs from Q2."),
+            f(["ticket 9"], ["report 6"], [], run("seatmap 4 left"), "<b>t = 2.</b> <code>report</code> drops to Q1. <code>seatmap</code> runs; <code>ticket</code> has arrived."),
+            f(["booking 5"], ["report 6", "seatmap 2"], [], run("ticket 9 left"), "<b>t = 4.</b> <code>seatmap</code> drops to Q1. <code>ticket</code> runs; <code>booking</code> arrived at 3."),
+            f([], ["report 6", "seatmap 2", "ticket 7"], [], run("booking 5 left"), "<b>t = 6.</b> <code>booking</code> gets its first 2 ms."),
+            f([], ["seatmap 2", "ticket 7", "booking 3"], [], run("report 6 left"), "<b>t = 8.</b> Q2 is empty, so Q1 runs, 4 ms each."),
+            f([], ["ticket 7", "booking 3"], ["report 2"], run("seatmap 2 left"), "<b>t = 12.</b> <code>report</code> drops to Q0. <code>seatmap</code> runs."),
+            f([], ["booking 3"], ["report 2"], run("ticket 7 left"), "<b>t = 14.</b> <code>seatmap</code> is done. <code>ticket</code> runs."),
+            f([], [], ["report 2", "ticket 3"], run("booking 3 left"), "<b>t = 18.</b> <code>ticket</code> drops to Q0. <code>booking</code> runs."),
+            f([], [], ["ticket 3"], run("report 2 left"), "<b>t = 21.</b> <code>booking</code> is done. Only Q0 is left."),
+            f([], [], [], run("ticket 3 left"), "<b>t = 23.</b> <code>report</code> is done."),
+            f([], [], [], { t: "all done at 26", c: "is-done" }, "<b>Conclusion.</b> Average turnaround 19.5 ms, average response 1.5 ms."),
+        ];
+    },
+};
+
+VIZ["t42-q-gaming"] = {
+    title: "Who Keeps the Top Queue?",
+    legend: [["lg-act", "running"], ["lg-out", "exploits the rule"], ["lg-done", "demoted"]],
+    options: [
+        { value: "old", label: "Count reset on sleep" },
+        { value: "new", label: "Count adds up" },
+    ],
+    build(option = "old") {
+        const old = option === "old";
+        // [start, end, job, greedy level, greedy used at end, note]
+        const rows = old
+            ? [[0, 10, "honest", 2, 0, "<code>honest</code> runs its 10 ms slice and drops to Q1."], [10, 19, "greedy", 2, 0, "<code>greedy</code> runs 9 ms and sleeps. Its count is reset to 0."], [19, 20, "honest", 2, 0, "<code>honest</code> gets the 1 ms gap."], [20, 29, "greedy", 2, 0, "<code>greedy</code> wakes into Q2, above <code>honest</code>, and preempts."], [29, 30, "honest", 2, 0, "Again 1 ms for <code>honest</code>."], [30, 39, "greedy", 2, 0, "Again 9 ms for <code>greedy</code>. The pattern repeats."]]
+            : [[0, 10, "honest", 2, 0, "<code>honest</code> runs its 10 ms slice and drops to Q1."], [10, 19, "greedy", 2, 9, "<code>greedy</code> runs 9 ms and sleeps. Its count stays 9."], [19, 20, "honest", 2, 9, "<code>honest</code> gets the 1 ms gap."], [20, 21, "greedy", 1, 0, "One more millisecond makes 10: <code>greedy</code> drops to Q1."], [21, 30, "honest", 1, 0, "<code>honest</code> finishes its own slice in Q1."], [30, 38, "greedy", 1, 8, "Now both are in Q1 and take turns."]];
+        const stage = (i) => {
+            const r = i >= 0 ? rows[i] : null;
+            const level = r ? r[3] : 2, used = r ? r[4] : 0;
+            return stackHTML(
+                rowHTML("CPU", [r ? { t: `${r[2]} ${r[0]}-${r[1]} ms`, c: "is-act" } : { t: "idle", c: "is-ghost" }]),
+                rowHTML("greedy", [{ t: `queue Q${level}`, c: level === 2 ? (old ? "is-out" : "is-act") : "is-done" }, { t: `used ${used} of 10 ms` }]),
+                rowHTML("finishes", [r && i === rows.length - 1 ? { t: old ? "greedy at 121 ms" : "greedy at 280 ms", c: old ? "is-out" : "is-done" } : { t: "not yet", c: "is-ghost" }]),
+            );
+        };
+        const frames = [{ stage: stage(-1), note: "Both jobs start in Q2 with a 10 ms slice. <code>greedy</code> sleeps 1 ms after every 9 ms." }];
+        rows.forEach((r, i) => frames.push({ stage: stage(i), note: (i === rows.length - 1 ? (old ? "<b>Conclusion.</b> " : "<b>Conclusion.</b> ") : "") + r[5] + (i === rows.length - 1 ? (old ? " <code>greedy</code> never leaves Q2." : " The sleep trick no longer pays.") : "") }));
+        return frames;
+    },
+};
+
+VIZ["t42-q-newcomer"] = {
+    title: "Where Does a Newcomer Start?",
+    legend: [["lg-act", "chosen"], ["lg-out", "monopolising"], ["lg-done", "fair"]],
+    options: [
+        { value: "zero", label: "Start at pass 0" },
+        { value: "lowest", label: "Start at lowest pass" },
+    ],
+    build(option = "zero") {
+        const zero = option === "zero";
+        const stride = [40, 100, 200], names = ["boxoffice", "ticketd", "nightly"];
+        const pass = [2000, 2000, zero ? 0 : 2000];
+        const frames = [];
+        const table = (chosen) => dataGridHTML([["job", "stride", "pass"], ...names.map((n, i) => [n, String(stride[i]), String(pass[i])])],
+            Object.assign({ "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" }, chosen < 0 ? {} : { [`${chosen + 1},0`]: "is-act", [`${chosen + 1},2`]: chosen === 2 && zero ? "is-out" : "is-done" }));
+        frames.push({ stage: table(-1), note: "<code>nightly</code> joins after 70 slices. " + (zero ? "Its pass starts at 0." : "Its pass starts at 2000, the lowest present.") });
+        const count = zero ? 11 : 8;
+        for (let k = 0; k < count; k++) {
+            let c = 0;
+            for (let i = 1; i < 3; i++) if (pass[i] < pass[c]) c = i;
+            pass[c] += stride[c];
+            const last = k === count - 1;
+            frames.push({ stage: table(c), note: (last ? "<b>Conclusion.</b> " : "") + `Slice ${k + 1}: <code>${names[c]}</code> had the lowest pass and now has ${pass[c]}.` + (last ? (zero ? " <code>nightly</code> took the first 10 slices in a row." : " The three now share in ratio 5 : 2 : 1.") : "") });
+        }
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 43: The Linux Scheduler Inside: Classes, CFS and EEVDF ──
+    {
+// A tiny EEVDF stepper used by two animations (equal weights: lag = V - vruntime).
+function t43Trace(slices, turns) {
+    const names = ["boxoffice", "ticketd", "nightly"];
+    const q = names.map((name, i) => ({ name, slice: slices[i], v: 0, ran: 0, dl: slices[i] }));
+    const avg = () => q.reduce((s, t) => s + t.v, 0) / q.length;
+    const steps = [{ q: q.map((t) => ({ ...t })), V: 0, pick: -1 }];
+    for (let i = 0; i < turns; i++) {
+        const V = avg();
+        let pick = -1;
+        q.forEach((t, j) => {
+            if (t.v <= V + 1e-9 && (pick < 0 || t.dl < q[pick].dl - 1e-9)) pick = j;
+        });
+        steps.push({ q: q.map((t) => ({ ...t })), V, pick, choosing: true });
+        const t = q[pick];
+        t.v += t.slice;
+        t.ran += t.slice;
+        t.dl = t.v + t.slice;
+        steps.push({ q: q.map((x) => ({ ...x })), V: avg(), pick });
+    }
+    return steps;
+}
+
+function t43Table(step) {
+    const n = (x) => String(Math.round(x * 100) / 100);
+    const rows = [["task", "slice", "vruntime", "lag", "deadline", "ran"]];
+    const marks = {};
+    for (let c = 0; c < 6; c++) marks["0," + c] = "is-head";
+    step.q.forEach((t, i) => {
+        const lag = step.V - t.v;
+        rows.push([t.name, n(t.slice), n(t.v), (lag > 0.001 ? "+" : "") + n(lag), n(t.dl), n(t.ran)]);
+        if (lag < -0.001) marks[`${i + 1},3`] = "is-out";
+        if (i === step.pick) marks[`${i + 1},0`] = step.choosing ? "is-act" : "is-done";
+    });
+    return stackHTML(dataGridHTML(rows, marks), rowHTML("average V", [n(step.V) + " ms"]));
+}
+
+VIZ["t43-eevdf-pick"] = {
+    title: "EEVDF Picks: Eligible First, Then Earliest Deadline",
+    legend: [["lg-act", "picked"], ["lg-done", "just ran"], ["lg-out", "not eligible"]],
+    build() {
+        const names = ["boxoffice", "ticketd", "nightly"];
+        const steps = t43Trace([1, 3, 3], 5);
+        const frames = [{ stage: t43Table(steps[0]), note: "Three tasks of equal weight. <code>boxoffice</code> asks for 1 ms slices, the others for 3 ms. Deadline = vruntime + slice." }];
+        for (let i = 1; i < steps.length; i++) {
+            const s = steps[i];
+            const who = `<code>${names[s.pick]}</code>`;
+            frames.push({
+                stage: t43Table(s),
+                note: s.choosing
+                    ? `Cross out tasks with negative lag. Of the rest, ${who} has the earliest deadline.`
+                    : `${who} runs its slice. Its vruntime and deadline move on, and V rises.`,
+            });
+        }
+        frames.push({ stage: t43Table({ ...steps[steps.length - 1], pick: -1 }), note: "<b>Conclusion.</b> The short request gets more turns. Over time each task still gets one third, because eligibility holds back whoever is ahead." });
+        return frames;
+    },
+};
+
+VIZ["t43-q-trace"] = {
+    title: "Three Picks, Then the Short-Slice Variant",
+    legend: [["lg-act", "picked"], ["lg-done", "just ran"], ["lg-out", "not eligible"]],
+    options: [
+        { value: "cfs", label: "Smallest vruntime" },
+        { value: "eevdf", label: "EEVDF, boxoffice asks 1 ms" },
+    ],
+    build(option = "cfs") {
+        const names = ["boxoffice", "ticketd", "nightly"];
+        const short = option === "eevdf";
+        const steps = t43Trace(short ? [1, 3, 3] : [3, 3, 3], 3);
+        const frames = [{ stage: t43Table(steps[0]), note: short ? "Now <code>boxoffice</code> asks for 1 ms: its deadline is 1." : "Equal slices. All vruntimes are 0, so the tie order decides." }];
+        for (let i = 1; i < steps.length; i++) {
+            const s = steps[i];
+            const who = `<code>${names[s.pick]}</code>`;
+            frames.push({
+                stage: t43Table(s),
+                note: s.choosing
+                    ? (short ? `${who} is eligible and has the earliest deadline.` : `${who} has the smallest vruntime.`)
+                    : `${who} has run. The lags still add up to zero.`,
+            });
+        }
+        frames.push({
+            stage: t43Table({ ...steps[steps.length - 1], pick: -1 }),
+            note: short
+                ? "<b>Conclusion.</b> <code>boxoffice</code> used 1 ms and got back in line early. It will be served sooner, but not more in total."
+                : "<b>Conclusion.</b> Each ran once and every lag is zero. With equal requests both rules agree.",
+        });
+        return frames;
+    },
+};
+
+VIZ["t43-q-autogroup"] = {
+    title: "Where the Nice Value Is Compared",
+    legend: [["lg-act", "being split"], ["lg-done", "result"], ["lg-out", "no effect"]],
+    options: [
+        { value: "renice", label: "Renice the task to 19" },
+        { value: "group", label: "Weigh the session" },
+    ],
+    build(option = "renice") {
+        const group = option === "group";
+        const nodes = {
+            cpu: { x: 240, y: 20, w: 150, h: 40, label: "CPU 3" },
+            a: { x: 80, y: 110, w: 170, h: 40, label: "session A" },
+            b: { x: 380, y: 110, w: 170, h: 40, label: "session B" },
+            t: { x: 80, y: 200, w: 170, h: 40, label: "ticketd" },
+            n: { x: 380, y: 200, w: 170, h: 40, label: "nightly" },
+        };
+        const edges = [{ a: "cpu", b: "a" }, { a: "cpu", b: "b" }, { a: "a", b: "t" }, { a: "b", b: "n" }];
+        // The group weight goes inside the box, so that no line crosses it.
+        const at = (n, e, sub) => scene(630, 270, nodes, edges, {
+            n, e, sub: { t: sub.t, n: sub.n }, label: { a: "A: " + sub.a, b: "B: " + sub.b },
+        });
+        const base = { a: "nice 0", b: "nice 0", t: "nice 0", n: "nice 10" };
+        const changed = group ? { ...base, b: "nice 10" } : { ...base, n: "nice 19" };
+        const result = group ? { ...changed, t: "about 90%", n: "about 10%" } : { ...changed, t: "about 50%", n: "about 50%" };
+        return [
+            { stage: at({}, {}, base), note: "Two sessions, one CPU. Each session is its own autogroup." },
+            { stage: at({ cpu: "n-act" }, { "cpu>a": "e-act", "cpu>b": "e-act" }, base), note: "The CPU is split between the groups first. Both groups have the same weight." },
+            { stage: at({ b: "n-cmp" }, { "b>n": "e-act" }, base), note: "Inside session B, <code>nightly</code> competes with nobody." },
+            group
+                ? { stage: at({ b: "n-act" }, { "cpu>b": "e-act" }, changed), note: "Write 10 to <code>/proc/&lt;pid&gt;/autogroup</code>: the weight of session B drops." }
+                : { stage: at({ n: "n-out" }, { "b>n": "e-act" }, changed), note: "<code>renice -n 19</code> lowers the task inside its group." },
+            { stage: at({ a: "n-act", b: "n-act" }, { "cpu>a": "e-act", "cpu>b": "e-act" }, changed), note: group ? "The groups now weigh 1024 and 110." : "The groups still weigh the same." },
+            { stage: at(group ? { t: "n-done", n: "n-done" } : { t: "n-done", n: "n-out" }, {}, result), note: group ? "<b>Conclusion.</b> Set the weight at the level where the two tasks meet." : "<b>Conclusion.</b> Nice is compared only inside a group, so the split stays even." },
+        ];
+    },
+};
+
+VIZ["t43-q-latency"] = {
+    title: "boxoffice Wakes While ticketd Runs",
+    legend: [["lg-act", "running"], ["lg-cmp", "waiting"], ["lg-out", "shut out"]],
+    options: [
+        { value: "fifo", label: "SCHED_FIFO" },
+        { value: "nice", label: "nice -5" },
+        { value: "slice", label: "0.5 ms slice" },
+    ],
+    build(option = "fifo") {
+        const view = (box, tick, extra, state) => stackHTML(
+            rowHTML("CPU", [box === "run" ? { t: "boxoffice", c: "is-act" } : { t: "ticketd", c: "is-act" }]),
+            rowHTML("waiting", [
+                ...(box === "wait" ? [{ t: "boxoffice", c: "is-cmp" }] : []),
+                ...(box === "run" ? [{ t: "ticketd", c: tick }] : []),
+                ...(box === "asleep" ? ["nobody"] : []),
+            ]),
+            rowHTML("setting", [extra]),
+            rowHTML("request", [state]),
+        );
+        const setting = { fifo: "SCHED_FIFO priority 1", nice: "weight 3121, slice 2.1 ms", slice: "weight 1024, slice 0.5 ms" }[option];
+        const f = (box, state, note, tick = "is-cmp") => ({ stage: view(box, tick, setting, state), note });
+        const start = [
+            f("asleep", "none", "<code>ticketd</code> is rendering. <code>boxoffice</code> sleeps, waiting for a request."),
+            f("wait", "2 ms to do", "A seat-map request arrives. <code>boxoffice</code> wakes and needs 2 ms."),
+        ];
+        if (option === "fifo") return [...start,
+            f("run", "running", "A real-time task outranks the fair class: it runs at once."),
+            f("run", "almost done", "The request is served quickly."),
+            f("run", "looping", "Now suppose a bug makes it loop.", "is-out"),
+            f("run", "looping for ever", "<b>Conclusion.</b> Fast, but a looping real-time task leaves the others only the small reserved share.", "is-out")];
+        if (option === "nice") return [...start,
+            f("wait", "not started", "Same slice as <code>ticketd</code>, so the running task keeps its protection."),
+            f("wait", "still not started", "<code>ticketd</code> goes on until its protected time ends."),
+            f("run", "running", "Then <code>boxoffice</code> is picked: its deadline is near."),
+            f("run", "served", "<b>Conclusion.</b> More weight buys a bigger share, about 75% under load. It is not a promise to start at once.")];
+        return [...start,
+            f("run", "running", "Eligible and with a shorter slice: the protection is cancelled and it cuts in."),
+            f("run", "0.5 ms done", "It runs a short turn."),
+            f("wait", "1.5 ms left", "Its slice is used up. <code>ticketd</code> may take a turn before the request is finished."),
+            f("run", "2 of 2 ms done", "<code>boxoffice</code> returns and finishes."),
+            f("asleep", "done, asleep again", "<b>Conclusion.</b> It started sooner and its weight never changed, at the price of more switches.")];
+    },
+};
+    }
+
+    // ── Topic 47: Segmentation, Fragmentation and Free-Space Management ──
+    {
+/* blocks: [label, size, state]; drawn as one row of memory to scale */
+const memRow = (blocks, total, y = 34) => {
+    let x = 20;
+    return blocks.map(([label, size, state]) => {
+        const w = 600 * size / total;
+        const out = rectSVG(x, y, w - 3, 40, state) + textSVG(x + w / 2, y + 20, label);
+        x += w;
+        return out;
+    }).join("");
+};
+
+VIZ["t47-heap-life"] = {
+    title: "A Free List Splits and Merges",
+    legend: [["lg-act", "just changed"], ["lg-done", "free"], ["lg-cmp", "allocated"], ["lg-out", "request fails"]],
+    build() {
+        const pic = (blocks, extra) => svgHTML(640, 120, capHTML(320, 20, "toy heap: 12 units (like a row of 12 seats)") + memRow(blocks, 12) + headlineHTML(320, 100, extra));
+        const U = (n, s, c = "is-cmp") => [n + " " + s, s, c];
+        const F = (s, c = "is-done") => ["free " + s, s, c];
+        return [
+            { stage: pic([F(12)], "one hole of 12"), note: "The whole region is one free block." },
+            { stage: pic([U("A", 3, "is-act"), F(9)], "free 9, largest 9"), note: "<code>alloc(3)</code> <b>splits</b> the hole: A gets 3, the rest stays free." },
+            { stage: pic([U("A", 3), U("B", 3, "is-act"), F(6)], "free 6, largest 6"), note: "B takes 3 more, from the front of what is left." },
+            { stage: pic([U("A", 3), U("B", 3), U("C", 2, "is-act"), F(4)], "free 4, largest 4"), note: "C takes 2." },
+            { stage: pic([U("A", 3), U("B", 3), U("C", 2), U("D", 3, "is-act"), F(1)], "free 1, largest 1"), note: "D takes 3. One unit is left." },
+            { stage: pic([F(3, "is-act"), U("B", 3), U("C", 2), U("D", 3), F(1)], "free 4, largest 3"), note: "A is freed. Its neighbour B is in use, so there is nothing to merge with." },
+            { stage: pic([F(3), U("B", 3), F(2, "is-act"), U("D", 3), F(1)], "free 6, largest 3"), note: "C is freed. Now there are three separate holes." },
+            { stage: pic([["free 3", 3, "is-out"], U("B", 3), ["free 2", 2, "is-out"], U("D", 3), ["1", 1, "is-out"]], "alloc(4) fails: 6 free, largest 3"), note: "<b>External fragmentation:</b> 6 units are free, but no 4 are neighbours." },
+            { stage: pic([F(8, "is-act"), U("D", 3), F(1)], "free 9, largest 8"), note: "B is freed. It <b>coalesces</b> with the hole on each side: 3 + 3 + 2 = 8." },
+            { stage: pic([U("E", 4, "is-act"), F(4), U("D", 3), F(1)], "free 5, largest 4"), note: "Now <code>alloc(4)</code> succeeds." },
+            { stage: pic([U("E", 4), F(8, "is-act")], "free 8, largest 8"), note: "D is freed and merges with both neighbours." },
+            { stage: pic([F(12, "is-act")], "one hole of 12 again"), note: "<b>Conclusion.</b> Splitting serves requests; coalescing rebuilds large holes. Without merging the heap would decay into small pieces." },
+        ];
+    },
+};
+
+VIZ["t47-q-translate"] = {
+    title: "Translating a Segmented Address",
+    legend: [["lg-act", "this step"], ["lg-done", "access allowed"], ["lg-out", "wrong or fault"]],
+    options: [{ value: "wrong", label: "Add the base to the whole address" }, { value: "right", label: "Split, check, then add" }],
+    build(option = "wrong") {
+        const table = (hl) => dataGridHTML([["segment", "base", "size", "perms"], ["code (00)", "32768", "2048", "r-x"], ["heap (01)", "34816", "3072", "rw-"], ["stack (11)", "28672", "2048", "rw-"]], Object.assign({ "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" }, hl));
+        const frame = (hl, chips, note) => ({ stage: stackHTML(table(hl), chipsHTML(chips.map(c => c[0]), Object.fromEntries(chips.map((c, i) => [i, c[1]])))), note });
+        const heap = { "2,0": "is-act", "2,1": "is-act", "2,2": "is-act" };
+        if (option === "wrong") return [
+            frame({}, [["read 4200", "is-act"]], "The program reads virtual address 4200."),
+            frame({ "2,0": "is-act" }, [["read 4200", "is-act"]], "4200 is in the heap, because the heap starts at 4096."),
+            frame({ "2,1": "is-act" }, [["34816 + 4200", "is-act"]], "The wrong step: add the base to the <b>whole</b> address."),
+            frame({ "2,1": "is-act" }, [["= 39016", "is-out"]], "The result is 39016."),
+            frame(heap, [["= 39016", "is-out"], ["heap ends at 37888", "is-cmp"]], "The heap occupies 34816 up to 37888 in RAM. 39016 is outside it."),
+            frame(heap, [["4096 counted twice", "is-out"]], "<b>Conclusion.</b> The segment bits are not part of the offset. Adding them to the base gives someone else's memory."),
+        ];
+        return [
+            frame({}, [["read 4200", "is-act"]], "The program reads virtual address 4200."),
+            frame({ "2,0": "is-act" }, [["segment 4200 >> 12 = 1", "is-act"]], "The top two bits are <code>01</code>: the heap."),
+            frame({ "2,0": "is-act" }, [["offset 4200 & 0xFFF = 104", "is-act"]], "The low 12 bits are the offset."),
+            frame({ "2,2": "is-act", "2,3": "is-act" }, [["104 < 3072", "is-done"], ["read allowed", "is-done"]], "The size check and the permission check both pass."),
+            frame({ "2,1": "is-done" }, [["34816 + 104 = 34920", "is-done"]], "Only now is the base added."),
+            frame({ "1,0": "is-act" }, [["write 100", "is-act"], ["segment 0, offset 100", "is-cmp"]], "Next, a write to address 100: the code segment."),
+            frame({ "1,2": "is-act", "1,3": "is-out" }, [["100 < 2048", "is-done"], ["write refused: r-x", "is-out"]], "In range, but code is not writable."),
+            frame({ "1,3": "is-out" }, [["fault", "is-out"]], "<b>Conclusion.</b> Split, check size and permission, then add. A failed check faults before RAM is touched."),
+        ];
+    },
+};
+
+VIZ["t47-q-fits"] = {
+    title: "Placing 212, 417, 112 and 426 KiB",
+    legend: [["lg-act", "chosen hole"], ["lg-out", "nothing fits"]],
+    options: [{ value: "first", label: "First fit" }, { value: "best", label: "Best fit" }],
+    build(option = "first") {
+        const frame = (holes, hit, text, note, cls = "is-act") => {
+            const marks = {};
+            const cell = cls === "is-act" ? "is-active" : cls;
+            if (hit === "all") holes.forEach((_, i) => { marks[i] = cell; }); else if (hit >= 0) marks[hit] = cell;
+            return { stage: stackHTML(rowHTML("holes", cellsHTML(holes, marks)), chipsHTML([text], { 0: hit === "all" ? cls : "is-act" })), note };
+        };
+        const start = frame([100, 500, 200, 300, 600], -1, "4 requests waiting", "Five free holes, in address order. Sizes are in KiB.");
+        if (option === "first") return [
+            start,
+            frame([100, 500, 200, 300, 600], 1, "212 goes to 500", "The first hole that holds 212 is the 500."),
+            frame([100, 288, 200, 300, 600], 1, "288 left", "The hole shrinks to 288."),
+            frame([100, 288, 200, 300, 600], 4, "417 goes to 600", "Only the 600 holds 417."),
+            frame([100, 288, 200, 300, 183], 4, "183 left", "It shrinks to 183."),
+            frame([100, 288, 200, 300, 183], 1, "112 goes to 288", "The first hole that holds 112 is the 288."),
+            frame([100, 176, 200, 300, 183], 1, "176 left", "It shrinks to 176."),
+            frame([100, 176, 200, 300, 183], "all", "426 fits nowhere", "<b>Conclusion.</b> 959 KiB are free but the largest hole is 300 KiB, so 426 fails.", "is-out"),
+        ];
+        return [
+            start,
+            frame([100, 500, 200, 300, 600], 3, "212 goes to 300", "300 is the smallest hole that holds 212."),
+            frame([100, 500, 200, 88, 600], 3, "88 left", "A small sliver remains."),
+            frame([100, 500, 200, 88, 600], 1, "417 goes to 500", "500 is the smallest hole that holds 417."),
+            frame([100, 83, 200, 88, 600], 1, "83 left", "Another sliver."),
+            frame([100, 83, 200, 88, 600], 2, "112 goes to 200", "200 is the smallest hole that holds 112."),
+            frame([100, 83, 88, 88, 600], 2, "88 left", "The 600 is still whole."),
+            frame([100, 83, 88, 88, 600], 4, "426 goes to 600", "Only the 600 holds 426."),
+            frame([100, 83, 88, 88, 174], 4, "all four placed", "<b>Conclusion.</b> Best fit serves all four here because it saved the largest hole. Other inputs make it lose.", "is-done"),
+        ];
+    },
+};
+
+VIZ["t47-q-buddy"] = {
+    title: "Buddy Allocator on 1024 KiB",
+    legend: [["lg-act", "just changed"], ["lg-cmp", "allocated"], ["lg-done", "free"]],
+    build() {
+        /* each block: "name:size", name "-" means free; a trailing * marks the change */
+        const frame = (spec, text, note) => {
+            const blocks = spec.split(" ").map(t => {
+                const [name, rest] = t.split(":");
+                const size = parseInt(rest, 10);
+                const label = size <= 64 ? (name === "-" ? "64" : name) : (name === "-" ? "" : name + " ") + size;
+                return [label, size, rest.endsWith("*") ? "is-act" : name === "-" ? "is-done" : "is-cmp"];
+            });
+            return { stage: svgHTML(640, 120, capHTML(320, 20, "offsets 0 to 1024 KiB, sizes shown in KiB") + memRow(blocks, 1024) + headlineHTML(320, 100, text)), note };
+        };
+        return [
+            frame("-:1024", "all free", "One block of 1024."),
+            frame("A:128* -:128 -:256 -:512", "A = 100 gets 128 at 0", "Split 1024, 512, 256. A takes the first 128."),
+            frame("A:128 -:128 B:256* -:512", "B = 240 gets 256 at 256", "A free 256 already exists, so no split is needed."),
+            frame("A:128 C:64* -:64 B:256 -:512", "C = 64 gets 64 at 128", "Split the free 128 into two halves of 64."),
+            frame("A:128 C:64 -:64 B:256 D:256* -:256", "D = 256 gets 256 at 512", "Split the free 512."),
+            frame("A:128 C:64 -:64 -:256* D:256 -:256", "free B: no merge", "B's buddy is at 256 XOR 256 = 0, which is split. No merge."),
+            frame("-:128* C:64 -:64 -:256 D:256 -:256", "free A: no merge", "A's buddy is at 0 XOR 128 = 128. It is split, because C uses half of it."),
+            frame("E:128* C:64 -:64 -:256 D:256 -:256", "E = 75 gets 128 at 0", "E reuses A's block. 53 KiB are wasted inside it."),
+            frame("E:128 -:128* -:256 D:256 -:256", "free C: 128 + 192", "C's buddy 128 XOR 64 = 192 is free, so they become a 128 at 128."),
+            frame("-:512* D:256 -:256", "free E: 0 + 128, then 0 + 256", "E merges with 128, and the new 256 merges with the free 256 at 256."),
+            frame("-:1024*", "free D: back to 1024", "<b>Conclusion.</b> D merges with 768, then with 0. Each merge needed only one XOR to find the partner."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 48: Multi-Level Page Tables and the x86-64 Address Space ──
+    {
+{
+    const walkNodes = {
+        cr3: { x: 10, y: 60, w: 70, h: 40, label: "CR3" },
+        pgd: { x: 115, y: 60, w: 70, h: 40, label: "PGD" },
+        pud: { x: 220, y: 60, w: 70, h: 40, label: "PUD" },
+        pmd: { x: 325, y: 60, w: 70, h: 40, label: "PMD" },
+        pte: { x: 430, y: 60, w: 70, h: 40, label: "PTE" },
+        ram: { x: 535, y: 60, w: 80, h: 40, label: "frame" },
+    };
+    const ids = Object.keys(walkNodes);
+    const walkEdges = ids.slice(1).map((b, i) => ({ a: ids[i], b }));
+    const idx = { pgd: "255", pud: "500", pmd: "145", pte: "330" };
+    const walk = (upto, reads, extra = "") => {
+        const n = {}, e = {}, sub = {};
+        ids.forEach((id, i) => {
+            if (i <= upto) { n[id] = i === upto ? "n-act" : "n-done"; if (idx[id]) sub[id] = "[" + idx[id] + "]"; }
+            if (i > 0 && i <= upto) e[ids[i - 1] + ">" + id] = i === upto ? "e-act" : "e-done";
+        });
+        return scene(630, 150, walkNodes, walkEdges, { n, e, sub, caps: [[315, 28, "0x00007ffd1234abcd"], [315, 140, "memory reads so far: " + reads + extra]] });
+    };
+    VIZ["t48-walk-steps"] = {
+        title: "The Hardware Walks Four Tables",
+        legend: [["lg-act", "being read"], ["lg-done", "already read"]],
+        build() {
+            return [
+                { stage: walk(-1, 0), note: "A load uses a virtual address, and the TLB does not know it." },
+                { stage: walk(0, 0), note: "<code>CR3</code> holds the physical address of this process's top table." },
+                { stage: walk(1, 1), note: "Bits 47-39 are <b>255</b>. Entry 255 of the PGD points to a PUD table." },
+                { stage: walk(2, 2), note: "Bits 38-30 are <b>500</b>. Entry 500 of the PUD points to a PMD table." },
+                { stage: walk(3, 3), note: "Bits 29-21 are <b>145</b>. Entry 145 of the PMD points to a PTE table." },
+                { stage: walk(4, 4), note: "Bits 20-12 are <b>330</b>. Entry 330 is the PTE: it holds the frame number and the flags." },
+                { stage: walk(5, 4, ", offset 0xbcd"), note: "The frame number is joined with offset <code>0xbcd</code>. The offset was never translated." },
+                { stage: walk(5, 5, " (data included)"), note: "The data is read. The TLB now remembers page to frame." },
+                { stage: walk(5, 5, "; next access: 1"), note: "<b>Conclusion.</b> A miss costs extra reads, one per level. A TLB hit skips them all." },
+            ];
+        },
+    };
+}
+
+VIZ["t48-q-toy"] = {
+    title: "Flat Table and Two Levels on the Toy Machine",
+    legend: [["lg-act", "looked at"], ["lg-done", "translated"], ["lg-out", "fault"]],
+    options: [{ value: "flat", label: "Flat table" }, { value: "two", label: "Two levels" }],
+    build(option = "flat") {
+        const two = option === "two";
+        const leaf = ["5", "2", "-", "9"];
+        const draw = (dirMark, rowMark, result, cls = "is-done") => {
+            const rows = [];
+            if (two) {
+                rows.push(rowHTML("directory", cellsHTML(["table", "-", "-", "-"], dirMark, { 0: "0", 1: "1", 2: "2", 3: "3" })));
+                rows.push(rowHTML("table 0", cellsHTML(leaf, rowMark, { 0: "0", 1: "1", 2: "2", 3: "3" })));
+            } else {
+                const all = leaf.concat(Array(12).fill("-"));
+                [0, 8].forEach((from) => {
+                    const tags = {}, marks = {};
+                    for (let i = 0; i < 8; i++) { tags[i] = String(from + i); if (rowMark[from + i]) marks[i] = rowMark[from + i]; }
+                    rows.push(rowHTML("pages " + from + "-" + (from + 7), cellsHTML(all.slice(from, from + 8), marks, tags)));
+                });
+            }
+            rows.push(rowHTML("result", [{ t: result, c: cls }]));
+            return stackHTML(...rows);
+        };
+        return [
+            { stage: draw({}, {}, "waiting", ""), note: two ? "Directory of 4 entries plus one table of 4: <b>8 entries</b>." : "One table of <b>16 entries</b>, 12 of them empty." },
+            { stage: draw({}, {}, "0x3A7C: page 3, offset 0xA7C", "is-act"), note: "Split <code>0x3A7C</code>: page 3, offset <code>0xA7C</code>." },
+            { stage: draw(two ? { 0: "is-active" } : {}, two ? {} : { 3: "is-active" }, two ? "directory index 0" : "read entry 3", "is-act"), note: two ? "Page 3 is <code>0011</code> in binary. The top two bits, 0, pick the directory entry." : "Page 3 picks entry 3 directly." },
+            { stage: draw(two ? { 0: "is-done" } : {}, { 3: "is-done" }, "0x9A7C"), note: two ? "The low two bits, 3, pick entry 3 of table 0: frame 9. Physical <code>0x9A7C</code>." : "Frame 9. Physical <code>0x9A7C</code>." },
+            { stage: draw(two ? { 0: "is-active" } : {}, two ? {} : { 2: "is-active" }, "0x2010: page 2", "is-act"), note: "Now <code>0x2010</code>: page 2, offset <code>0x010</code>." },
+            { stage: draw(two ? { 0: "is-done" } : {}, { 2: "is-out" }, "page fault", "is-out"), note: "<b>Conclusion.</b> Page 2 is not present: page fault. " + (two ? "Two levels give the same answers with half the entries and one more read." : "A flat table answers in one read but stores every row.") },
+        ];
+    },
+};
+
+VIZ["t48-q-split"] = {
+    title: "Cutting 48 Bits Into Four Indexes",
+    legend: [["lg-act", "current group"], ["lg-done", "done"]],
+    build() {
+        const bits = ["011111111", "111110100", "010010001", "101001010", "101111001101"];
+        const names = ["PGD", "PUD", "PMD", "PTE", "offset"];
+        const vals = ["255", "500", "145", "330", "0xbcd"];
+        const draw = (cur) => {
+            const state = (i) => (i < cur ? "is-done" : i === cur ? "is-act" : "");
+            return stackHTML(...names.map((n, i) => rowHTML(n, [{ t: bits[i], c: state(i) }, { t: i <= cur ? "= " + vals[i] : "= ?", c: state(i) }])));
+        };
+        return [
+            { stage: draw(-1), note: "The low 48 bits of <code>0x00007ffd1234abcd</code>, cut as 9+9+9+9+12." },
+            { stage: draw(0), note: "First group: <code>011111111</code> = <b>255</b>. It skips 255 blocks of 512 GiB." },
+            { stage: draw(1), note: "Second group: <b>500</b>, in steps of 1 GiB." },
+            { stage: draw(2), note: "Third group: <b>145</b>, in steps of 2 MiB." },
+            { stage: draw(3), note: "Fourth group: <b>330</b>, in steps of 4 KiB." },
+            { stage: draw(4), note: "The last 12 bits are the offset, <code>0xbcd</code> = 3021." },
+            { stage: draw(5), note: "<b>Conclusion.</b> Four table reads plus one data read: five reads when nothing is cached." },
+        ];
+    },
+};
+
+VIZ["t48-q-tables"] = {
+    title: "Who Pays for the Page Tables",
+    legend: [["lg-act", "building tables"], ["lg-done", "shared"], ["lg-out", "cost"]],
+    options: [
+        { value: "rss", label: "Add up RSS" },
+        { value: "pte", label: "Count page tables" },
+        { value: "fix", label: "Threads or huge pages" },
+    ],
+    build(option = "rss") {
+        const draw = (workers, cells, total, cls) => stackHTML(
+            rowHTML("RAM", [{ t: "1 GiB file, one copy", c: "is-done" }]),
+            rowHTML("workers", workers.map((w, i) => ({ t: w, c: cells[i] || "" }))),
+            rowHTML("total", [{ t: total, c: cls }]));
+        const w = ["W1", "W2", "W3 ... W100"];
+        if (option === "rss") {
+            const g = ["W1 1 GiB", "W2 1 GiB", "W3 ... W100 1 GiB each"];
+            return [
+                { stage: draw(w, [], "not counted yet", ""), note: "100 workers map the same 1 GiB file." },
+                { stage: draw([g[0], w[1], w[2]], ["is-act"], "1 GiB", "is-act"), note: "Worker 1 reads it all, so its RSS shows 1 GiB." },
+                { stage: draw([g[0], g[1], w[2]], ["is-act", "is-act"], "2 GiB?", "is-act"), note: "Worker 2 shows 1 GiB too, though these are the same frames." },
+                { stage: draw(g, ["is-act", "is-act", "is-act"], "100 GiB?", "is-out"), note: "The sum is 100 GiB." },
+                { stage: draw(g, ["is-out", "is-out", "is-out"], "impossible: RAM is 16 GiB", "is-out"), note: "A 16 GiB machine cannot hold that. Shared pages were counted 100 times." },
+                { stage: draw(w, [], "page tables are missing from RSS", "is-out"), note: "<b>Conclusion.</b> RSS counts shared data many times and page tables not at all." },
+            ];
+        }
+        if (option === "pte") {
+            const t = ["W1 2 MiB tables", "W2 2 MiB tables", "W3 ... W100 2 MiB each"];
+            return [
+                { stage: draw(w, [], "0 MiB of tables", ""), note: "The data is in RAM once. Each process has its own page tables." },
+                { stage: draw([t[0], w[1], w[2]], ["is-act"], "about 2 MiB", "is-act"), note: "Worker 1: 512 PTE tables of 4 KiB, plus a few upper tables, about 2,060 KiB." },
+                { stage: draw([t[0], t[1], w[2]], ["is-act", "is-act"], "about 4 MiB", "is-act"), note: "Worker 2 builds the same tables again." },
+                { stage: draw(t, ["is-act", "is-act", "is-act"], "about 201 MiB", "is-out"), note: "100 workers: about <b>201 MiB</b> of tables." },
+                { stage: draw(t, ["is-out", "is-out", "is-out"], "PageTables in /proc/meminfo", "is-out"), note: "It appears in <code>PageTables</code>, and per process in <code>VmPTE</code>." },
+                { stage: draw(t, ["is-out", "is-out", "is-out"], "about 201 MiB beside 1 GiB of data", "is-out"), note: "<b>Conclusion.</b> Many processes over one large region multiply the tables." },
+            ];
+        }
+        const h = ["W1 12 KiB", "W2 12 KiB", "W3 ... W100 12 KiB each"];
+        return [
+            { stage: draw(w, [], "about 201 MiB today", "is-out"), note: "Two ways to stop paying 100 times." },
+            { stage: draw(["thread 1", "thread 2", "threads 3 ... 100"], ["is-done", "is-done", "is-done"], "one set of tables", "is-done"), note: "Threads share one address space, so one set of tables." },
+            { stage: draw(["thread 1", "thread 2", "threads 3 ... 100"], ["is-done", "is-done", "is-done"], "about 2 MiB", "is-done"), note: "The total falls to about 2 MiB." },
+            { stage: draw([h[0], w[1], w[2]], ["is-act"], "12 KiB so far", "is-act"), note: "Or keep processes and use 2 MiB pages: about 3 tables each." },
+            { stage: draw(h, ["is-done", "is-done", "is-done"], "about 1.2 MiB", "is-done"), note: "100 workers then need about 1.2 MiB." },
+            { stage: draw(h, ["is-done", "is-done", "is-done"], "from about 201 MiB to 1.2 MiB", "is-done"), note: "<b>Conclusion.</b> Share the tables with threads, or need fewer of them with huge pages." },
+        ];
+    },
+};
+    }
+
+    // ── Topic 49: The TLB, PCID and Huge Pages ──
+    {
+const t49table = (rows, marks = {}) => dataGridHTML([["CPU", "ASID", "page", "frame"], ...rows], Object.assign({ "0,0": "is-head", "0,1": "is-head", "0,2": "is-head", "0,3": "is-head" }, marks));
+const t49row = (i, cls) => ({ [`${i},0`]: cls, [`${i},1`]: cls, [`${i},2`]: cls, [`${i},3`]: cls });
+
+VIZ["t49-life"] = {
+    title: "The Life of One Translation",
+    legend: [["lg-act", "working"], ["lg-done", "hit or done"], ["lg-out", "stale or removed"]],
+    build() {
+        const e = ["-", "-", "-", "-"];
+        const a = ["0", "1", "0x12", "5"], t = ["0", "2", "0x12", "9"], b = ["1", "1", "0x12", "5"];
+        const f = (rows, marks, status, note) => ({ stage: stackHTML(rowHTML("now", [status]), t49table(rows, marks)), note });
+        return [
+            f([e, e, e], {}, "TLBs are empty", "<code>boxoffice</code> runs on CPU 0 with ASID 1. Its page <code>0x12</code> is in frame 5 (example numbers)."),
+            f([e, e, e], {}, { t: "CPU 0: miss on 0x12", c: "is-act" }, "The first read of page <code>0x12</code> finds nothing: a <b>miss</b>."),
+            f([e, e, e], {}, { t: "walk: 4 table reads", c: "is-act" }, "The hardware walks the four levels and finds frame 5."),
+            f([a, e, e], t49row(1, "is-act"), "entry filled", "The answer is stored with the tag of <code>boxoffice</code>."),
+            f([a, e, e], t49row(1, "is-done"), { t: "CPU 0: hit", c: "is-done" }, "The next read of the same page is a <b>hit</b>. No walk."),
+            f([a, t, e], t49row(2, "is-act"), "CPU 0 switches to ticketd", "<code>ticketd</code> gets ASID 2. Its page <code>0x12</code> is frame 9. Both entries stay: no flush."),
+            f([a, t, e], t49row(1, "is-done"), { t: "back to boxoffice: hit", c: "is-done" }, "The tag 1 entry is still there, so <code>boxoffice</code> hits at once."),
+            f([a, t, b], t49row(3, "is-act"), "a boxoffice thread runs on CPU 1", "CPU 1 has its own TLB. After one miss it holds the same translation."),
+            f([a, t, b], { ...t49row(1, "is-out"), ...t49row(3, "is-out") }, { t: "CPU 0 unmaps page 0x12", c: "is-act" }, "The page table changes. Both cached copies are now <b>stale</b>."),
+            f([e, t, b], t49row(3, "is-out"), { t: "IPI to CPU 1", c: "is-act" }, "CPU 0 flushes its own entry and interrupts CPU 1."),
+            f([e, t, e], {}, { t: "CPU 1 flushed, acknowledged", c: "is-done" }, "This was a <b>shootdown</b>. Now the frame may be reused."),
+            f([e, t, e], t49row(2, "is-done"), "ticketd untouched", "<b>Conclusion.</b> Tags keep entries across switches. Changes to a page table still have to be chased on every CPU that may hold them."),
+        ];
+    },
+};
+
+VIZ["t49-q-switch"] = {
+    title: "Three Time Slices, With and Without Tags",
+    legend: [["lg-act", "running"], ["lg-done", "hit"], ["lg-out", "miss"]],
+    options: [{ value: "flush", label: "Flush on switch" }, { value: "tag", label: "Tagged entries" }],
+    build(option = "flush") {
+        const tagged = option === "tag";
+        const names = ["boxoffice", "ticketd", "boxoffice"];
+        const frames = [];
+        let tlb = [], misses = 0;
+        const push = (running, status, note) => {
+            const slots = Array.from({ length: 8 }, (_, i) => tlb[i] || "-");
+            frames.push({ stage: stackHTML(rowHTML("running", [running]), rowHTML("TLB", cellsHTML(slots)), rowHTML("result", [status]), rowHTML("misses", [String(misses)])), note });
+        };
+        push("nobody", "start", tagged ? "Each entry carries an owner: <code>B</code> or <code>T</code>." : "Entries carry no owner.");
+        names.forEach((name, i) => {
+            const k = name[0].toUpperCase();
+            if (!tagged && i > 0) tlb = [];
+            push({ t: name, c: "is-act" }, "switch", !tagged && i > 0 ? `Switch to <code>${name}</code>: the TLB is <b>wiped</b>.` : `Slice ${i + 1}: <code>${name}</code> starts.`);
+            for (const half of [[0, 1], [2, 3]]) {
+                let missed = 0;
+                for (const p of half) {
+                    const key = `${k}${p}`;
+                    if (!tlb.includes(key)) { tlb.push(key); missed++; }
+                }
+                misses += missed;
+                push({ t: name, c: "is-act" }, missed ? { t: `pages ${half[0]},${half[1]}: ${missed} misses`, c: "is-out" } : { t: `pages ${half[0]},${half[1]}: hits`, c: "is-done" }, missed ? "A walk fills each missing entry." : "The entries from slice 1 are still here.");
+            }
+        });
+        push("done", { t: `${misses} misses`, c: "is-done" }, `<b>Conclusion.</b> ${tagged ? "With tags the third slice is free: 8 misses." : "Without tags every slice starts cold: 12 misses."}`);
+        return frames;
+    },
+};
+
+VIZ["t49-q-pool"] = {
+    title: "4 GiB of Cache for 100 Processes",
+    legend: [["lg-act", "working"], ["lg-done", "good"], ["lg-out", "problem"]],
+    options: [{ value: "thp", label: "THP set to always" }, { value: "pool", label: "Reserved pool" }],
+    build(option = "thp") {
+        const pool = option === "pool";
+        const f = (chips, note) => ({ stage: stackHTML(...chips.map(([l, t, c]) => rowHTML(l, [{ t, c }]))), note });
+        if (pool) return [
+            f([["cache", "4 GiB", ""], ["pool", "0 pages", ""]], "Nothing is reserved yet."),
+            f([["cache", "4 GiB", ""], ["pool", "2,100 pages reserved", "is-act"]], "The administrator sets 2,100 pages of 2 MiB aside."),
+            f([["cache", "asks for MAP_HUGETLB", "is-act"], ["pool", "2,100 free", ""]], "The server asks for its shared memory from the pool."),
+            f([["cache", "2,048 huge pages", "is-done"], ["pool", "52 free", ""]], "4 GiB / 2 MiB = 2,048 pages."),
+            f([["per process", "16 KiB of entries", "is-done"], ["100 processes", "about 1.6 MiB", "is-done"]], "Each process needs 2,048 entries of 8 bytes."),
+            f([["boxoffice", "unchanged", "is-done"], ["ticketd", "unchanged", "is-done"]], "<b>Conclusion.</b> The pool is guaranteed and affects only the programs that ask for it."),
+        ];
+        return [
+            f([["cache", "4 GiB", ""], ["mode", "madvise", ""]], "The machine starts in <code>madvise</code> mode."),
+            f([["cache", "4 GiB", ""], ["mode", "always", "is-act"]], "The switch changes for <b>every</b> program."),
+            f([["cache", "shared memory", "is-act"], ["mode", "always", ""]], "The database cache is shared memory, which has its own <code>shmem_enabled</code> switch (here <code>never</code>)."),
+            f([["per process", "8 MiB of entries", "is-out"], ["100 processes", "up to 800 MiB", "is-out"]], "The cache stays on 4 KiB pages: 1,048,576 entries of 8 bytes per process."),
+            f([["boxoffice", "now gets 2 MiB pages", "is-out"], ["ticketd", "now gets 2 MiB pages", "is-out"]], "Other programs are changed instead, with possible bloat and stalls."),
+            f([["result", "cost moved, problem stays", "is-out"]], "<b>Conclusion.</b> <code>always</code> does not do the job that the reserved pool does."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 50: Page Faults, Demand Paging and Copy-on-Write in Depth ──
+    {
+const lineStage = (nodes, edges, st, w = 640, h = 250) => scene(w, h, nodes, edges, st);
+
+VIZ["t50-fault-path"] = {
+    title: "One Write to an Untouched Page",
+    legend: [["lg-act", "working now"], ["lg-done", "done"]],
+    build() {
+        const nodes = {
+            cpu: { x: 20, y: 40, w: 130, h: 40, label: "CPU: write" },
+            exc: { x: 250, y: 40, w: 140, h: 40, label: "exception" },
+            vma: { x: 480, y: 40, w: 140, h: 40, label: "find VMA" },
+            perm: { x: 480, y: 160, w: 140, h: 40, label: "check rights" },
+            frame: { x: 250, y: 160, w: 140, h: 40, label: "zeroed frame" },
+            pte: { x: 20, y: 160, w: 130, h: 40, label: "set entry" },
+        };
+        const edges = [{ a: "cpu", b: "exc" }, { a: "exc", b: "vma" }, { a: "vma", b: "perm" }, { a: "perm", b: "frame" }, { a: "frame", b: "pte" }, { a: "pte", b: "cpu" }];
+        const order = ["cpu", "exc", "vma", "perm", "frame", "pte"];
+        const at = (i, sub = {}, caps = []) => {
+            const n = {}, e = {};
+            order.forEach((id, k) => { n[id] = k < i ? "n-done" : k === i ? "n-act" : "n-idle"; });
+            order.forEach((id, k) => { const next = order[(k + 1) % 6]; e[id + ">" + next] = k + 1 === i ? "e-act" : k < i ? "e-done" : "e-idle"; });
+            return lineStage(nodes, edges, { n, e, sub, caps: [[320, 20, "address in a read-write VMA, no entry yet"], ...caps] });
+        };
+        return [
+            { stage: at(-1), note: "<code>boxoffice</code> has mapped a region. Its page table has <b>no entry</b> for this page." },
+            { stage: at(0), note: "An instruction writes to the address. The CPU walks the page table and finds nothing." },
+            { stage: at(1, { exc: "CR2 = address" }), note: "The CPU raises a page fault. The address goes to <code>CR2</code>; the error code says: write, user mode, page not present." },
+            { stage: at(2, {}, [[320, 135, "VMA found"]]), note: "The kernel looks up the VMA that covers the address, using the per-VMA lock when it can." },
+            { stage: at(3, { perm: "write allowed" }), note: "The VMA allows writing, so this is a fault to repair, not a signal." },
+            { stage: at(4, { frame: "all zeroes" }), note: "First touch by a write: the kernel takes a free frame and fills it with zeroes. No disk is involved, so it is a <b>minor</b> fault." },
+            { stage: at(5, { pte: "present, writable" }), note: "The page-table entry now points at the frame and is writable." },
+            { stage: at(6, {}, [[320, 135, "same instruction runs again"], [320, 232, "minor fault count +1"]]), note: "The kernel returns and the CPU runs <b>the same instruction</b> again. It succeeds." },
+            { stage: lineStage(nodes, edges, { n: { cpu: "n-done", pte: "n-done", frame: "n-done" }, e: {}, sub: {}, caps: [[320, 20, "the second write to this page"], [320, 135, "next write: no fault"]] }), note: "<b>Conclusion.</b> The fault happened once, on first touch. Later accesses go straight to the frame." },
+        ];
+    },
+};
+
+VIZ["t50-q-snapshot"] = {
+    title: "Fork, Then the Parent Writes",
+    legend: [["lg-act", "written now"], ["lg-done", "private copy"], ["lg-cmp", "shared"]],
+    build() {
+        const pages = ["p0", "p1", "p2", "p3", "p4", "p5"];
+        const frame = (parent, child, extra, note) => {
+            const row = (vals) => cellsHTML(vals.map(v => v[0]), Object.fromEntries(vals.map((v, i) => [i, v[1]])));
+            return { stage: stackHTML(rowHTML("parent", row(parent)), rowHTML("child", child ? row(child) : ["not yet"]), rowHTML("extra memory", [extra])), note };
+        };
+        const own = pages.map(p => [p, "is-done"]);
+        const sh = pages.map(p => [p, "is-cmp"]);
+        const after = (w) => sh.map((v, i) => w.includes(i) ? [v[0] + "'", "is-done"] : v);
+        const act = (base, i) => base.map((v, k) => k === i ? [v[0], "is-active"] : v);
+        return [
+            frame(own, null, "0 KiB", "Six pages stand for the 46,080 pages of the 180 MiB process."),
+            frame(sh, sh, "0 KiB", "<code>fork()</code>: the child gets a page table with the same frames. All entries become read-only."),
+            frame(act(sh, 1), sh, "0 KiB", "The parent writes page 1. The entry is read-only, so the CPU faults."),
+            frame(after([1]), sh, "4 KiB", "The kernel copies that one page. The parent gets the writable copy; the child keeps the old frame."),
+            frame(act(after([1]), 1), sh, "4 KiB", "The parent writes page 1 again. It already owns the copy, so there is <b>no fault</b>."),
+            frame(act(after([1]), 4), sh, "4 KiB", "The parent writes page 4: a second fault."),
+            frame(after([1, 4]), sh, "8 KiB", "A second copy. Pages that nobody writes stay shared."),
+            frame(after([1, 4]), sh, "18 MiB at full size", "At full size, 10% of 46,080 pages is 4,608 pages, so 4,608 × 4 KiB = 18 MiB."),
+            frame(after([1, 4]), sh, "18 MiB, not 180 MiB", "<b>Conclusion.</b> Extra memory follows the pages written while the child lives, not the size of the process."),
+        ];
+    },
+};
+
+VIZ["t50-q-six-touches"] = {
+    title: "Judge Each Touch in Turn",
+    legend: [["lg-act", "judged now"], ["lg-done", "repaired"], ["lg-out", "signal"]],
+    build() {
+        const rows = [
+            ["(a) read heap", "VMA allows read, nothing attached", "minor: zero page", "is-done"],
+            ["(b) write heap", "VMA allows write, zero page attached", "minor: new frame", "is-done"],
+            ["(c) write code", "VMA is read-only", "SEGV_ACCERR", "is-out"],
+            ["(d) read 0", "no VMA covers it", "SEGV_MAPERR", "is-out"],
+            ["(e) read file p0", "page not cached", "major: disk read", "is-done"],
+            ["(f) read file p1", "wholly past end of file", "SIGBUS", "is-out"],
+        ];
+        const table = (shown, active) => dataGridHTML(
+            [["touch", "what the kernel sees", "outcome"], ...rows.map((r, i) => [r[0], i < shown || i === active ? r[1] : "?", i < shown ? r[2] : "?"])],
+            Object.assign({ "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" },
+                active >= 0 ? { [(active + 1) + ",0"]: "is-act" } : {},
+                Object.fromEntries(rows.slice(0, shown).map((r, i) => [(i + 1) + ",2", r[3]]))));
+        const out = [{ stage: table(0, -1), note: "Two questions for each touch: does a VMA allow it, and what is attached now?" }];
+        const notes = [
+            "Reading untouched anonymous memory maps the shared zero page.",
+            "The zero page is read-only, so the first write faults again and gets a private frame.",
+            "The area exists but forbids writing.",
+            "Nothing is mapped at address 0.",
+            "Allowed, but the data is only on disk, so the thread sleeps.",
+            "The address is inside the mapping, but the file has no data for that page.",
+        ];
+        rows.forEach((r, i) => {
+            out.push({ stage: table(i, i), note: "Judge <b>" + r[0] + "</b>: " + r[1] + "." });
+            out.push({ stage: table(i + 1, -1), note: notes[i] });
+        });
+        out.push({ stage: stackHTML(table(6, -1), chipsHTML(["2 minor", "1 major", "3 signals"])), note: "<b>Conclusion.</b> Permission decides between fault and signal. What is attached decides the kind of fault." });
+        return out;
+    },
+};
+
+VIZ["t50-q-prefault"] = {
+    title: "When Are the Faults Paid?",
+    legend: [["lg-act", "faulting"], ["lg-done", "resident"], ["lg-idle", "not attached"]],
+    options: [{ value: "lazy", label: "Leave it lazy" }, { value: "populate", label: "Populate at start-up" }, { value: "lock", label: "Lock the range" }],
+    build(option = "lazy") {
+        const n = 6;
+        const pages = (map) => cellsHTML(Array.from({ length: n }, (_, i) => "p" + i), map);
+        const fill = (k, cls) => Object.fromEntries(Array.from({ length: k }, (_, i) => [i, cls]));
+        const f = (map, when, faultsAt, note) => ({ stage: stackHTML(rowHTML("time", [when]), rowHTML("seat data", pages(map)), rowHTML("faults during requests", [faultsAt])), note });
+        if (option === "lazy") {
+            const out = [f({}, "17:55", "0", "The service maps the data. Nothing is attached yet. These six cells stand for all the pages.")];
+            out.push(f({}, "17:59", "0", "Start-up took almost no time. The pages are still missing."));
+            for (let i = 1; i <= n / 2; i++) {
+                out.push(f(Object.assign(fill(i - 1, "is-done"), { [i - 1]: "is-active" }), "18:00", { t: String(i), c: "is-out" }, "A visitor asks for a row on page " + (i - 1) + ". The single thread faults while everyone waits."));
+            }
+            out.push(f(fill(3, "is-done"), "18:01", { t: "grows", c: "is-out" }, "Every new page costs a visitor a fault, possibly a disk read."));
+            out.push(f(fill(3, "is-done"), "18:01", { t: "on live traffic", c: "is-out" }, "<b>Conclusion.</b> Lazy attaching saves start-up time and charges it to the busiest minute."));
+            return out;
+        }
+        const lock = option === "lock";
+        const call = lock ? "mlock()" : "MADV_POPULATE_READ";
+        const done = fill(n, "is-done");
+        return [
+            f({}, "17:55", "0", "The service maps the data. Nothing is attached yet."),
+            f(fill(2, "is-active"), "17:55", "0", "It calls <code>" + call + "</code>. The kernel starts attaching pages."),
+            f(Object.assign(fill(2, "is-done"), { 2: "is-active", 3: "is-active" }), "17:55", "0", "Reads from disk happen now, with no visitor waiting."),
+            f(done, "17:56", "0", "All pages are attached. Only now does the service say it is ready."),
+            f(done, "18:00", { t: "0", c: "is-done" }, "The rush arrives and finds every page in place."),
+            f(done, "18:01", { t: "0", c: "is-done" }, lock ? "Even if memory gets tight, locked pages stay in RAM." : "If memory gets tight later, the kernel may still take pages back."),
+            f(done, "18:01", { t: "none expected", c: "is-done" }, "<b>Conclusion.</b> " + (lock ? "Locking guarantees residence, at the price of RAM nothing else can use and a limit to raise." : "Populating moves the cost to start-up without promising that pages stay forever.")),
+        ];
+    },
+};
+    }
+
+    // ── Topic 52: Page Replacement Algorithms ──
+    {
+const refsT52 = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5];
+const stripT52 = (items, at) => {
+    const marks = {};
+    items.forEach((_, i) => { if (i < at) marks[i] = "is-dim"; if (i === at) marks[i] = "is-active"; });
+    return cellsHTML(items, marks);
+};
+
+VIZ["t52-clock"] = {
+    title: "Clock Replacement with 3 Frames",
+    legend: [["lg-act", "current reference"], ["lg-done", "hit"], ["lg-out", "fault"]],
+    build() {
+        const frames = [null, null, null];
+        let hand = 0, faults = 0;
+        const draw = (at, pill) => stackHTML(
+            rowHTML("references", stripT52(refsT52, at)),
+            rowHTML("frames", frames.map((f, i) => ({ t: (i === hand ? "hand: " : "") + (f ? "page " + f.p + " R=" + f.r : "empty"), c: i === hand ? "is-cmp" : "" }))),
+            rowHTML("faults", [{ t: String(faults), c: "" }, pill])
+        );
+        const out = [{ stage: draw(-1, { t: "start", c: "" }), note: "Three empty frames. The hand points at the first. A newly loaded page gets <code>R = 1</code>." }];
+        refsT52.forEach((p, t) => {
+            const found = frames.find((f) => f && f.p === p);
+            let text;
+            if (found) {
+                found.r = 1;
+                text = "Page " + p + " is in RAM. The hardware sets its bit; the hand does not move.";
+            } else {
+                faults++;
+                const empty = frames.indexOf(null);
+                if (empty >= 0) {
+                    frames[empty] = { p, r: 1 };
+                    hand = (empty + 1) % 3;
+                    text = "Page " + p + " faults and takes a free frame.";
+                } else {
+                    const cleared = [];
+                    while (frames[hand].r) { frames[hand].r = 0; cleared.push(frames[hand].p); hand = (hand + 1) % 3; }
+                    const victim = frames[hand].p;
+                    frames[hand] = { p, r: 1 };
+                    hand = (hand + 1) % 3;
+                    text = "Page " + p + " faults. " + (cleared.length ? "The hand clears the bit of " + (cleared.length > 1 ? "pages " : "page ") + cleared.join(", ") + ", then " : "The hand ") + "finds <code>R = 0</code> on page " + victim + " and replaces it.";
+                }
+            }
+            out.push({ stage: draw(t, found ? { t: "hit", c: "is-done" } : { t: "fault", c: "is-out" }), note: text });
+        });
+        out.push({ stage: draw(12, { t: "done", c: "is-done" }), note: "<b>Conclusion.</b> Clock faults 9 times here, using one bit per page and no work on hits." });
+        return out;
+    },
+};
+
+VIZ["t52-q-belady"] = {
+    title: "3 Frames Against 4 Frames",
+    legend: [["lg-done", "hit"], ["lg-out", "fault"]],
+    options: [{ value: "fifo", label: "FIFO" }, { value: "lru", label: "LRU" }],
+    build(option = "fifo") {
+        const sets = [{ n: 3, list: [], f: 0 }, { n: 4, list: [], f: 0 }];
+        const draw = (at, hits) => stackHTML(
+            rowHTML("references", stripT52(refsT52, at)),
+            ...sets.map((s, i) => rowHTML(s.n + " frames", [...s.list.map((p) => ({ t: String(p), c: "" })), { t: s.f + " faults", c: hits[i] === null ? "" : hits[i] ? "is-done" : "is-out" }]))
+        );
+        const order = option === "fifo" ? "oldest load first" : "least recently used first";
+        const out = [{ stage: draw(-1, [null, null]), note: "Both memories start empty. Each row is listed " + order + "." }];
+        refsT52.forEach((p, t) => {
+            const hits = sets.map((s) => {
+                const hit = s.list.includes(p);
+                if (hit && option === "lru") s.list.splice(s.list.indexOf(p), 1);
+                if (!hit) { s.f++; if (s.list.length === s.n) s.list.shift(); }
+                if (!hit || option === "lru") s.list.push(p);
+                return hit;
+            });
+            out.push({ stage: draw(t, hits), note: "Reference " + (t + 1) + ", page " + p + ": 3 frames <b>" + (hits[0] ? "hit" : "fault") + "</b>, 4 frames <b>" + (hits[1] ? "hit" : "fault") + "</b>." });
+        });
+        out.push({ stage: draw(12, [null, null]), note: option === "fifo" ? "<b>Conclusion.</b> FIFO: 9 faults with 3 frames, 10 with 4. This is Belady's anomaly." : "<b>Conclusion.</b> LRU: 10 faults with 3 frames, 8 with 4. More frames cannot hurt a stack algorithm." });
+        return out;
+    },
+};
+
+VIZ["t52-q-scan"] = {
+    title: "A One-Off Scan Meets Two Hot Pages",
+    legend: [["lg-done", "hit"], ["lg-out", "fault"]],
+    options: [{ value: "one", label: "One LRU List" }, { value: "two", label: "Two Lists: Inactive and Active" }],
+    build(option = "one") {
+        const refs = "H1 H2 H1 H2 S1 S2 S3 S4 S5 S6 H1 H2".split(" ");
+        const two = option === "two";
+        const inactive = [], active = [];
+        let faults = 0;
+        const chips = (list) => (list.length ? list.map((p) => ({ t: p, c: p[0] === "H" ? "is-cmp" : "" })) : [{ t: "empty", c: "is-ghost" }]);
+        const draw = (at, pill) => stackHTML(
+            rowHTML("references", stripT52(refs, at)),
+            ...(two ? [rowHTML("active (2)", chips(active)), rowHTML("inactive (2)", chips(inactive))] : [rowHTML("LRU list (4)", chips(inactive))]),
+            rowHTML("faults", [{ t: String(faults), c: "" }, pill])
+        );
+        const out = [{ stage: draw(-1, { t: "start", c: "" }), note: two ? "Two short lists. A new page enters the inactive one." : "One list of 4 frames, least recently used on the left." }];
+        refs.forEach((p, t) => {
+            let hit = true, text = p + " is found.";
+            const i = inactive.indexOf(p);
+            if (two && active.includes(p)) {
+                text = p + " is in the active list: a hit, and the scan could not touch it.";
+            } else if (i >= 0) {
+                inactive.splice(i, 1);
+                (two ? active : inactive).push(p);
+                text = two ? "Second use of " + p + ": promoted to the active list." : p + " is a hit and moves to the recent end.";
+            } else {
+                hit = false;
+                faults++;
+                const size = two ? 2 : 4;
+                const victim = inactive.length === size ? inactive.shift() : null;
+                inactive.push(p);
+                text = p + " faults" + (victim ? " and evicts " + victim + "." : " and takes a free frame.");
+            }
+            out.push({ stage: draw(t, hit ? { t: "hit", c: "is-done" } : { t: "fault", c: "is-out" }), note: text });
+        });
+        out.push({ stage: draw(refs.length, { t: "done", c: "is-done" }), note: two ? "<b>Conclusion.</b> 8 faults: the hot pages stayed because they had been used twice." : "<b>Conclusion.</b> 10 faults: pages read once pushed out pages that were in constant use." });
+        return out;
+    },
+};
+
+VIZ["t52-q-dirty"] = {
+    title: "Victim Choice with Dirty Pages",
+    legend: [["lg-done", "hit"], ["lg-out", "fault"]],
+    options: [{ value: "plain", label: "Plain Clock" }, { value: "enhanced", label: "Enhanced Second Chance" }],
+    build(option = "plain") {
+        const ops = "1 2w 3 4 2 5w 1 4 3".split(" ");
+        const enhanced = option === "enhanced";
+        const f = [];
+        let hand = 0, faults = 0, writes = 0;
+        const draw = (at, pill) => stackHTML(
+            rowHTML("references", stripT52(ops, at)),
+            rowHTML("frames (RM)", [0, 1, 2].map((i) => ({ t: (i === hand ? "hand: " : "") + (f[i] ? f[i].page + ":" + f[i].R + f[i].M : "empty"), c: i === hand ? "is-cmp" : "" }))),
+            rowHTML("count", [{ t: faults + " faults", c: "" }, { t: writes + " writes", c: "" }, pill])
+        );
+        const out = [{ stage: draw(-1, { t: "start", c: "" }), note: "Each frame shows <code>page:RM</code>: referenced bit, then modified bit." }];
+        ops.forEach((op, t) => {
+            const page = parseInt(op), dirty = op.endsWith("w") ? 1 : 0;
+            const hit = f.find((x) => x.page === page);
+            let text;
+            if (hit) {
+                hit.R = 1;
+                hit.M |= dirty;
+                text = "Page " + page + " is a hit; its referenced bit is set.";
+            } else {
+                faults++;
+                const entry = { page, R: 1, M: dirty };
+                if (f.length < 3) {
+                    f.push(entry);
+                    text = "Page " + page + " faults into a free frame" + (dirty ? " and is written to." : ".");
+                } else {
+                    let v = -1;
+                    if (!enhanced) {
+                        while (f[hand].R) { f[hand].R = 0; hand = (hand + 1) % 3; }
+                        v = hand;
+                    }
+                    while (v < 0) {
+                        for (let k = 0; k < 3 && v < 0; k++) { const i = (hand + k) % 3; if (!f[i].R && !f[i].M) v = i; }
+                        for (let k = 0; k < 3 && v < 0; k++) { const i = (hand + k) % 3; if (!f[i].R && f[i].M) v = i; else f[i].R = 0; }
+                    }
+                    const old = f[v];
+                    writes += old.M;
+                    f[v] = entry;
+                    hand = (v + 1) % 3;
+                    text = "Page " + page + " faults and replaces page " + old.page + (old.M ? ", which is dirty and must be written out." : ", which is clean.");
+                }
+            }
+            out.push({ stage: draw(t, hit ? { t: "hit", c: "is-done" } : { t: "fault", c: "is-out" }), note: text });
+        });
+        out.push({ stage: draw(ops.length, { t: "done", c: "is-done" }), note: "<b>Conclusion.</b> " + (enhanced ? "Enhanced second chance: 8 faults and 2 writes. Preferring clean pages cost one fault here." : "Plain Clock: 7 faults and 2 writes, deciding on the referenced bit alone.") });
+        return out;
     },
 };
     }
@@ -2849,6 +5544,674 @@ VIZ["t56-q-create"] = {
 };
     }
 
+    // ── Topic 57: The VFS, Caches and Mounts ──
+    {
+VIZ["t57-walk"] = {
+    title: "One Path, Looked Up Twice",
+    legend: [["lg-act", "being looked up"], ["lg-done", "found in cache"], ["lg-out", "asked ext4"]],
+    build() {
+        const names = ["/", "var", "lib", "lantern", "seats", "screen1.map"];
+        const frame = (marks, cache, asked, note) => ({
+            stage: stackHTML(
+                rowHTML("path", chipsHTML(asked === 4 ? names.slice(0, 5).concat("screen4.map") : names, marks)),
+                rowHTML("dentry cache", cache.length ? chipsHTML(cache) : "empty of these names"),
+                rowHTML("ext4 asked", [String(asked) + " times"]),
+            ),
+            note,
+        });
+        const c = ["/", "var", "lib"];
+        return [
+            frame({}, c, 0, "<code>boxoffice</code> opens a seat map. The root, <code>var</code> and <code>lib</code> are already cached."),
+            frame({ 0: "is-act" }, c, 0, "The path starts with <code>/</code>, so the walk starts at the process's root."),
+            frame({ 0: "is-done", 1: "is-done" }, c, 0, "<code>var</code> is a <b>hit</b>. Search permission is checked and the walk goes on."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done" }, c, 0, "<code>lib</code> is a hit too."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-out" }, c.concat("lantern"), 1, "<code>lantern</code> is a <b>miss</b>. ext4's <code>lookup</code> searches the directory and the answer is cached."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-out" }, c.concat("lantern", "seats"), 2, "<code>seats</code> is a miss: ext4 is asked again."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-out" }, c.concat("lantern", "seats", "screen1.map"), 3, "<code>screen1.map</code> is the last miss. Its inode is loaded and a file object is created."),
+            frame({}, c.concat("lantern", "seats", "screen1.map"), 3, "The next request opens the same path."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }, c.concat("lantern", "seats", "screen1.map"), 3, "Every directory is now a hit."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" }, c.concat("lantern", "seats", "screen1.map"), 3, "The file is found without asking ext4 at all."),
+            frame({ 5: "is-out" }, c.concat("lantern", "seats", "screen1.map", "screen4.map: none"), 4, "A request for <code>screen4.map</code> misses once. ext4 says no, and a <b>negative</b> dentry is stored."),
+            frame({ 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done" }, c.concat("lantern", "seats", "screen1.map", "screen4.map: none"), 4, "<b>Conclusion.</b> The file system is asked only for names the cache has not seen, including names that do not exist."),
+        ];
+    },
+};
+
+VIZ["t57-q-hidden"] = {
+    title: "A Forgotten Mount Hides the Seat Map",
+    legend: [["lg-act", "visible on top"], ["lg-idle", "hidden"], ["lg-done", "restored"]],
+    build() {
+        const frame = (top, under, sees, note) => ({
+            stage: stackHTML(
+                rowHTML("mounted on seats/", top),
+                rowHTML("ext4 directory seats/", under),
+                rowHTML("boxoffice sees", [sees]),
+            ),
+            note,
+        });
+        const map = { t: "screen1.map", c: "is-done" };
+        const hid = { t: "screen1.map (hidden)", c: "is-ghost" };
+        const tmp = { t: "empty tmpfs", c: "is-act" };
+        return [
+            frame(["nothing"], [map], map, "Before the test, <code>seats/</code> is a plain ext4 directory."),
+            frame([tmp], [map], map, "Somebody runs <code>mount -t tmpfs</code> on the directory."),
+            frame([tmp], [hid], { t: "empty directory", c: "is-out" }, "Every lookup of <code>seats</code> now crosses into the tmpfs."),
+            frame([tmp], [hid], { t: "no seat map", c: "is-out" }, "<code>boxoffice</code> reports that the map is missing."),
+            frame([tmp], [hid], { t: "type: tmpfs", c: "is-act" }, "<code>findmnt -T seats</code> shows the wrong file system type. The cause is a mount."),
+            frame(["nothing"], [map], map, "<code>umount seats</code> removes the cover."),
+            frame(["nothing"], [map], { t: "screen1.map, 120 bytes", c: "is-done" }, "<b>Conclusion.</b> The file was never touched. A mount changes what a path means, not what is on disk."),
+        ];
+    },
+};
+
+VIZ["t57-q-overlay"] = {
+    title: "Where Do the Writes Go?",
+    legend: [["lg-act", "being written"], ["lg-done", "stored"], ["lg-out", "large copy or hidden"]],
+    options: [
+        { value: "guess", label: "Only changed bytes (wrong)" },
+        { value: "copyup", label: "Whole-file copy-up" },
+        { value: "volume", label: "Data on a volume" },
+    ],
+    build(option = "guess") {
+        const vol = option === "volume";
+        const frame = (upper, data, note) => ({
+            stage: stackHTML(
+                rowHTML("upper layer", upper),
+                rowHTML(vol ? "volume (ordinary directory)" : "lower layers (read-only)", data),
+            ),
+            note,
+        });
+        const base = ["boxoffice.conf", "bookings.log 2 GB", "screen3.map"];
+        const none = [{ t: "empty", c: "is-ghost" }];
+        if (option === "guess") {
+            const rec = { t: "64 bytes?", c: "is-act" };
+            return [
+                frame(none, base, "The guess: upper stores only what changed."),
+                frame(none, [{ t: base[0], c: "is-act" }, base[1], base[2]], "Reading <code>boxoffice.conf</code> writes nothing."),
+                frame([rec], base, "The guess says one 64-byte piece lands in upper."),
+                frame([{ t: "a piece of a file?", c: "is-out" }], base, "But a file in upper is a complete file. overlayfs has no format for a piece of one."),
+                frame([{ t: "bookings.log: 64 bytes only", c: "is-out" }], base, "Such a file would hide the whole log below it and lose 2 GB of bookings."),
+                frame([{ t: "bookings.log 2 GB + 64 B", c: "is-done" }], base, "<b>Conclusion.</b> The real system must copy the whole file first."),
+            ];
+        }
+        if (option === "copyup") {
+            const log = { t: "bookings.log 2 GB + 64 B", c: "is-done" };
+            const white = { t: "whiteout screen3.map", c: "is-out" };
+            return [
+                frame(none, base, "The container starts with an empty upper layer."),
+                frame(none, [{ t: base[0], c: "is-act" }, base[1], base[2]], "A read is served from the lower layer. Nothing is copied."),
+                frame([{ t: "copying 2 GB", c: "is-out" }], [base[0], { t: base[1], c: "is-act" }, base[2]], "Opening the log to append triggers <b>copy-up</b> of the whole file."),
+                frame([log], base, "Then the 64-byte record is added to the upper copy."),
+                frame([log, white], [base[0], base[1], { t: "screen3.map (hidden)", c: "is-ghost" }], "The delete adds a whiteout. The lower file stays."),
+                frame([{ t: "about 2 GB copied", c: "is-out" }, white], [base[0], base[1], { t: "screen3.map (hidden)", c: "is-ghost" }], "<b>Conclusion.</b> Upper holds about 2 GB plus a tiny marker, for a 64-byte change."),
+            ];
+        }
+        const data = (x) => ["bookings.log " + x, "screen3.map"];
+        return [
+            frame(none, data("2 GB"), "The log and seat maps live on a volume mounted at <code>/var/lib/lantern</code>."),
+            frame([{ t: "empty: config read from image", c: "is-act" }], data("2 GB"), "Reading the config still comes from the image."),
+            frame(none, [{ t: "bookings.log 2 GB", c: "is-act" }, "screen3.map"], "The append goes straight to the volume. No copy-up."),
+            frame(none, [{ t: "bookings.log 2 GB + 64 B", c: "is-done" }, "screen3.map"], "Only 64 bytes are added."),
+            frame(none, [{ t: "bookings.log 2 GB + 64 B", c: "is-done" }], "The delete removes the file for real. No whiteout."),
+            frame([{ t: "still empty", c: "is-done" }], [{ t: "bookings.log 2 GB + 64 B", c: "is-done" }], "<b>Conclusion.</b> Changing data on a volume costs what you write and survives the container."),
+        ];
+    },
+};
+
+VIZ["t57-q-beneath"] = {
+    title: "Three Ways to Open a Poster Name",
+    legend: [["lg-act", "current step"], ["lg-out", "unsafe or refused"], ["lg-done", "safe result"]],
+    options: [
+        { value: "text", label: "Check the text" },
+        { value: "real", label: "Resolve, then open" },
+        { value: "beneath", label: "RESOLVE_BENEATH" },
+    ],
+    build(option = "text") {
+        const frame = (link, step, result, note) => ({
+            stage: stackHTML(
+                rowHTML("posters/new.png", [link]),
+                rowHTML("boxoffice", [step]),
+                rowHTML("result", [result]),
+            ),
+            note,
+        });
+        const evil = { t: "link to ../secret.conf", c: "is-out" };
+        const fine = { t: "regular file", c: "is-done" };
+        const wait = "not yet";
+        if (option === "text") {
+            return [
+                frame(evil, "receives the name", wait, "The request asks for <code>new.png</code>."),
+                frame(evil, { t: "joins the strings", c: "is-act" }, wait, "The program builds <code>posters/new.png</code>."),
+                frame(evil, { t: "prefix test", c: "is-act" }, "passes", "The string starts with the folder's path, so the test passes."),
+                frame(evil, { t: "open()", c: "is-act" }, "walking", "<code>open</code> walks the path and meets the link."),
+                frame(evil, { t: "open()", c: "is-act" }, { t: "secret.conf opened", c: "is-out" }, "The link leads outside the folder."),
+                frame(evil, "replies", { t: "config sent", c: "is-out" }, "<b>Conclusion.</b> Testing the string says nothing about where the walk ends."),
+            ];
+        }
+        if (option === "real") {
+            return [
+                frame(fine, "receives the name", wait, "This time <code>new.png</code> is an ordinary file at first."),
+                frame(fine, { t: "realpath()", c: "is-act" }, "inside posters", "Walk 1 finds it inside the folder."),
+                frame(fine, { t: "prefix test", c: "is-act" }, "passes", "The check is correct at this moment."),
+                frame(evil, "between two calls", "passes (stale)", "Before the open, another process replaces the file with a link."),
+                frame(evil, { t: "open()", c: "is-act" }, { t: "secret.conf opened", c: "is-out" }, "Walk 2 follows the new link."),
+                frame(evil, "replies", { t: "config sent", c: "is-out" }, "<b>Conclusion.</b> Two walks leave a gap between check and use."),
+            ];
+        }
+        return [
+            frame(evil, "opens posters/ once", wait, "The folder is opened first and becomes the fence."),
+            frame(evil, { t: "openat2()", c: "is-act" }, wait, "The name is resolved beneath that descriptor, in one call."),
+            frame(evil, { t: "kernel reads the link", c: "is-act" }, "walking", "The walk meets <code>../secret.conf</code>."),
+            frame(evil, { t: "step would leave posters", c: "is-out" }, "stopped", "The kernel sees the step go above the starting directory."),
+            frame(evil, "gets EXDEV", { t: "refused", c: "is-done" }, "No descriptor is created."),
+            frame(evil, "replies 404", { t: "nothing leaked", c: "is-done" }, "<b>Conclusion.</b> The check happens during the walk, so there is no gap."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 58: Crash Consistency: fsck, Journaling, Copy-on-Write and Log-Structured Designs ──
+    {
+VIZ["t58-journal"] = {
+    title: "An Append Through the Journal (data=ordered)",
+    legend: [["lg-act", "being written"], ["lg-done", "safely stored"], ["lg-out", "lost"]],
+    build() {
+        const d = v => ({ t: v, c: "is-done" }), a = v => ({ t: v, c: "is-act" });
+        const f = (mem, log, home, verdict, note) => ({
+            stage: stackHTML(rowHTML("memory", mem), rowHTML("journal", log), rowHTML("home", home), rowHTML("crash now gives", [verdict])),
+            note,
+        });
+        const old = { t: "old file", c: "is-cmp" }, neu = { t: "new file", c: "is-done" };
+        const oldHome = ["I[v1]", "B[v1]", "block free"];
+        return [
+            f(["record 449"], ["empty"], oldHome, old, "The log has 448 records, 28,672 bytes. Mira's record is in memory only."),
+            f([a("Db"), a("I[v2]"), a("B[v2]")], ["empty"], oldHome, old, "Three blocks must change: data, inode and bitmap."),
+            f(["I[v2]", "B[v2]"], ["empty"], ["I[v1]", "B[v1]", a("Db")], old, "Ordered mode writes the data block to its home first."),
+            f(["I[v2]", "B[v2]"], [a("begin"), a("I[v2]"), a("B[v2]")], ["I[v1]", "B[v1]", d("Db")], old, "The new inode and bitmap go to the journal."),
+            f(["I[v2]", "B[v2]"], [d("begin"), d("I[v2]"), d("B[v2]")], ["I[v1]", "B[v1]", d("Db")], old, "No commit block yet. Replay would throw this transaction away."),
+            f(["I[v2]", "B[v2]"], [d("begin"), d("I[v2]"), d("B[v2]"), a("commit")], ["I[v1]", "B[v1]", d("Db")], old, "After a flush, the commit block is written. Until it is stored, the old state still counts."),
+            f(["I[v2]", "B[v2]"], [d("begin"), d("I[v2]"), d("B[v2]"), d("commit")], ["I[v1]", "B[v1]", d("Db")], neu, "The commit block is stored. From here on, replay produces the new file."),
+            f(["nothing pending"], [d("begin"), d("I[v2]"), d("B[v2]"), d("commit")], [a("I[v2]"), "B[v1]", d("Db")], neu, "Checkpoint begins. A half-done checkpoint is fine: replay writes both again."),
+            f(["nothing pending"], [d("begin"), d("I[v2]"), d("B[v2]"), d("commit")], [d("I[v2]"), d("B[v2]"), d("Db")], neu, "Both metadata blocks are home."),
+            f(["nothing pending"], ["free"], [d("I[v2]"), d("B[v2]"), d("Db")], neu, "<b>Conclusion.</b> The journal space is reused. The commit block was the single write that decided."),
+        ];
+    },
+};
+
+VIZ["t58-q-fsck"] = {
+    title: "Reading the Sign in a Bitmap Difference",
+    legend: [["lg-act", "being compared"], ["lg-out", "disagrees"], ["lg-done", "repaired"]],
+    options: [{ value: "a", label: "Image a: +1292" }, { value: "b", label: "Image b: -1292" }],
+    build(option = "a") {
+        const a = option === "a";
+        const f = (ptr, bit, extra, note) => ({
+            stage: stackHTML(rowHTML("inode points to", ptr), rowHTML("bitmap says", [bit]), rowHTML("e2fsck", [extra])),
+            note,
+        });
+        const ptr = a ? ["1291", "1292"] : ["1291"];
+        const hot = a ? ["1291", { t: "1292", c: "is-act" }] : [{ t: "1291", c: "is-act" }];
+        const bad = a ? { t: "1292 free", c: "is-out" } : { t: "1292 used", c: "is-out" };
+        const good = a ? { t: "1292 used", c: "is-done" } : { t: "1292 free", c: "is-done" };
+        return [
+            f(ptr, "not read yet", "starts", "The power failed between the writes of one append."),
+            f(hot, "not read yet", "pass 1", "The check first collects every block that an inode points to."),
+            f(ptr, bad, "compare", a ? "The bitmap calls 1292 free, yet the file points to it." : "The bitmap calls 1292 used, yet no inode points to it."),
+            f(ptr, bad, { t: a ? "+1292" : "-1292", c: "is-act" }, a ? "A plus sign: the bit should be set." : "A minus sign: the bit should be cleared."),
+            f(ptr, bad, a ? "risk: given out twice" : "harm: space leak", a ? "Left alone, another file could receive the same block." : "Left alone, the block is never used again."),
+            f(ptr, good, { t: "fixed", c: "is-done" }, "The repair changes the bitmap and leaves the inode's pointers as they are."),
+            f(ptr, good, { t: "exit 1", c: "is-done" }, a ? "<b>Conclusion.</b> Metadata now agrees. Whether block 1292 holds Mira's record must be checked in the file itself." : "<b>Conclusion.</b> The leaked block is free again. The file never received the append."),
+        ];
+    },
+};
+
+VIZ["t58-q-modes"] = {
+    title: "Power Fails: Which File Comes Back?",
+    legend: [["lg-act", "just stored"], ["lg-done", "old or new, correct"], ["lg-out", "stale bytes"]],
+    options: [{ value: "writeback", label: "data=writeback" }, { value: "ordered", label: "data=ordered" }, { value: "journal", label: "data=journal" }],
+    build(option = "writeback") {
+        const steps = { writeback: ["J", "C", "Db"], ordered: ["Db", "J", "C"], journal: ["J+Db", "C", "Db home"] }[option];
+        const names = { "J": "inode and bitmap logged", "C": "commit block", "Db": "data block home", "J+Db": "data and metadata logged", "Db home": "data copied home" };
+        const frames = [{ stage: stackHTML(rowHTML("order", steps), rowHTML("stored", ["nothing"])), note: `Mode <code>${option}</code>. The append is about to start.` }];
+        for (let done = 0; done <= steps.length; done++) {
+            const have = steps.slice(0, done);
+            const committed = have.includes("C");
+            const data = option === "journal" ? committed : have.includes("Db");
+            const res = !committed ? { t: "old file", c: "is-done" } : data ? { t: "new file", c: "is-done" } : { t: "new size, stale bytes", c: "is-out" };
+            const view = stackHTML(rowHTML("order", steps.map((s, i) => ({ t: s, c: i === done - 1 ? "is-act" : i < done ? "is-done" : "is-ghost" }))), rowHTML("stored", [done ? names[steps[done - 1]] : "nothing"]), rowHTML("after reboot", [res]));
+            frames.push({ stage: view, note: done ? `Crash after ${done} step${done > 1 ? "s" : ""}: ${committed ? "the transaction is replayed." : "no commit, so the old file remains."}` : "Crash before anything is stored: the old file remains." });
+        }
+                const final = { t: "new file", c: "is-done" };
+        const end = { writeback: "Because the commit may beat the data, a crash in between shows stale bytes.", ordered: "The data is always home before the commit, so you get the old or the new file.", journal: "One commit covers data and metadata, at the price of writing the data twice." }[option];
+        frames.push({ stage: stackHTML(rowHTML("order", steps.map(s => ({ t: s, c: "is-done" }))), rowHTML("after reboot", [final]), rowHTML("verdict", [option === "writeback" ? { t: "can show stale data", c: "is-out" } : { t: "old or new", c: "is-done" }])), note: `<b>Conclusion.</b> ${end}` });
+        return frames;
+    },
+};
+
+VIZ["t58-q-clean"] = {
+    title: "What Does One Free Segment Cost?",
+    legend: [["lg-act", "victim"], ["lg-done", "free or copied"]],
+    options: [{ value: "even", label: "6, 6, 6, 6 live" }, { value: "mixed", label: "2, 1, 6, 7 live" }],
+    build(option = "even") {
+        const live = option === "even" ? [6, 6, 6, 6] : [2, 1, 6, 7];
+        const k = option === "even" ? 4 : 2;
+        const order = live.map((n, i) => [n, i]).sort((x, y) => x[0] - y[0]).slice(0, k).map(x => x[1]);
+        const freed = new Set();
+        let copied = 0;
+        const view = (active, ...extra) => {
+            const seg = live.map((n, i) => rowHTML(`segment ${i + 1}`, [freed.has(i) ? { t: "free", c: "is-done" } : { t: `${n} of 8 live`, c: i === active ? "is-act" : "" }]));
+            return stackHTML(...seg, rowHTML("copied so far", [`${copied} blocks`]), ...extra);
+        };
+        const frames = [{ stage: view(-1), note: "Four segments of 8 blocks. None is free." }];
+        frames.push({ stage: view(-1, rowHTML("victims", order.map(i => ({ t: `segment ${i + 1}`, c: "is-act" })))), note: `The cleaner picks the emptiest first: ${k} victims.` });
+        order.forEach(i => {
+            frames.push({ stage: view(i), note: `Read segment ${i + 1}. Its ${live[i]} live blocks must be kept.` });
+            copied += live[i];
+            freed.add(i);
+            frames.push({ stage: view(-1), note: `Its live blocks join the end of the log, and segment ${i + 1} is free.` });
+        });
+        const used = Math.ceil(copied / 8);
+        frames.push({ stage: view(-1, rowHTML("new segments used", [`${used}`])), note: `The copies fill ${used} segment${used > 1 ? "s" : ""}.` });
+        frames.push({ stage: view(-1, rowHTML("net gain", [{ t: `${k - used} segment`, c: "is-done" }])), note: `<b>Conclusion.</b> ${copied} blocks were copied to gain ${k - used} free segment.` });
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 59: Durable Writes: fsync, rename and I/O Errors ──
+    {
+const t59Layers = (cache, disk, lines, at, pill) => splitHTML(
+    stackHTML(rowHTML("page cache", cache.length ? cache : [{ t: "empty", c: "is-ghost" }]), rowHTML("disk", disk)),
+    "steps", lines, at < 0 ? {} : { [at]: "is-act" }, pill || null);
+const t59Old = { t: "name → old map", c: "is-done" };
+const t59Tmp = { t: "tmp: new data", c: "is-act" };
+
+VIZ["t59-replace-crash"] = {
+    title: "Atomic Replace, Step by Step, With a Power Cut in Mind",
+    legend: [["lg-act", "changing"], ["lg-done", "safe on disk"], ["lg-out", "lost if power fails"]],
+    build() {
+        const L = ["open screen1.map.tmp", "write new map", "fsync(tmp)", "rename(tmp, map)", "fsync(directory)", "reply OK"];
+        const f = (cache, disk, at, note, pill) => ({ stage: t59Layers(cache, disk, L, at, pill), note });
+        const newIno = { t: "tmp data", c: "is-done" };
+        return [
+            f([], [t59Old], -1, "The old map is on disk. We want to replace it."),
+            f([{ t: "tmp: empty", c: "is-act" }], [t59Old], 0, "<code>open</code> creates a second file beside it, in the same directory."),
+            f([t59Tmp], [t59Old], 1, "<code>write()</code> returns. The new bytes are only in RAM.", ["cut now: old map", "is-done"]),
+            f([t59Tmp], [t59Old], 2, "<code>fsync</code> starts: data and size go to the drive and its cache is flushed."),
+            f([], [t59Old, newIno], 2, "The new data is stable, but the real name still points to the old file."),
+            f([{ t: "name → new map", c: "is-out" }], [t59Old, newIno], 3, "<code>rename</code> switches the name at once for every running program.", ["cut now: old or new", "is-cmp"]),
+            f([{ t: "name → new map", c: "is-out" }], [t59Old, newIno], 4, "The directory change is still only in RAM, so <code>fsync</code> the directory.", ["cut now: old or new", "is-cmp"]),
+            f([], [{ t: "name → new map", c: "is-done" }], 4, "The new name is on disk. The old data can be freed."),
+            f([], [{ t: "name → new map", c: "is-done" }], 5, "Only now does <code>boxoffice</code> answer.", ["cut now: new", "is-done"]),
+            f([], [{ t: "name → new map", c: "is-done" }], -1, "<b>Conclusion.</b> Data first, then the name, then the directory, then the reply."),
+        ];
+    },
+};
+
+VIZ["t59-q-power"] = {
+    title: "What Does Each Crash Test Lose?",
+    legend: [["lg-act", "in RAM"], ["lg-done", "on disk"], ["lg-out", "lost"]],
+    options: [{ value: "kill", label: "kill -9, no flush" }, { value: "cut", label: "Power cut, no flush" }, { value: "flush", label: "Power cut, flushed" }],
+    build(option = "kill") {
+        const L = {
+            kill: ["write(record)", "reply 200 OK", "kill -9", "restart program"],
+            cut: ["write(record)", "reply 200 OK", "power cut", "reboot"],
+            flush: ["write(record)", "fdatasync", "reply 200 OK", "power cut", "reboot"],
+        }[option];
+        const rec = { t: "B-000417", c: "is-act" }, done = { t: "B-000417", c: "is-done" };
+        const empty = { t: "older records", c: "is-ghost" };
+        const f = (c, d, at, note) => ({ stage: t59Layers(c, [d], L, at), note });
+        const start = [f([], empty, -1, "The test books F7."), f([rec], empty, 0, "The record is in the page cache.")];
+        if (option === "kill") return start.concat([
+            f([rec], empty, 1, "The reply goes out. The disk has nothing yet."),
+            f([rec], empty, 2, "The process dies. The page cache belongs to the kernel and stays."),
+            f([rec], empty, 3, "The restarted program reads the file and finds the record in the cache."),
+            f([], done, -1, "<b>Conclusion.</b> Later the kernel writes it back anyway. The test passes with or without a flush."),
+        ]);
+        if (option === "cut") return start.concat([
+            f([rec], empty, 1, "The reply goes out. The disk has nothing yet."),
+            f([{ t: "erased", c: "is-out" }], empty, 2, "In this run the power fails before writeback."),
+            f([], { t: "no record", c: "is-out" }, 3, "After the reboot the booking does not exist."),
+            f([], { t: "answered: yes, stored: no", c: "is-out" }, -1, "<b>Conclusion.</b> This test fails, as it should."),
+        ]);
+        return start.concat([
+            f([rec], empty, 1, "<code>fdatasync</code> waits for the drive."),
+            f([], done, 2, "The record is stable. Only now does the reply go out."),
+            f([], done, 3, "The power fails. RAM is erased."),
+            f([], done, 4, "After the reboot the record is there."),
+            f([], done, -1, "<b>Conclusion.</b> The promise was made after the flush, so it holds."),
+        ]);
+    },
+};
+
+VIZ["t59-q-replace"] = {
+    title: "Which Order: Log or Seat Map First?",
+    legend: [["lg-act", "only in RAM"], ["lg-done", "on disk"], ["lg-out", "bad state"]],
+    options: [{ value: "none", label: "Map first, no flush" }, { value: "both", label: "Map first, flush both" }, { value: "log", label: "Log, flush, map" }],
+    build(option = "none") {
+        const map = (c) => ({ t: "map: F7 sold", c }), log = (c) => ({ t: "log: B-000417", c });
+        const ghost = { t: "nothing new", c: "is-ghost" };
+        const L = {
+            none: ["write map", "write log", "power cut"],
+            both: ["write map", "fdatasync map", "write log", "fdatasync log"],
+            log: ["write log", "fdatasync log", "write map"],
+        }[option];
+        const f = (c, d, at, note) => ({ stage: t59Layers(c, d.length ? d : [ghost], L, at), note });
+        if (option === "none") return [
+            f([], [], -1, "Neither change is made yet."),
+            f([map("is-act")], [], 0, "The map byte changes in RAM."),
+            f([map("is-act"), log("is-act")], [], 1, "The record is appended in RAM."),
+            f([log("is-act")], [map("is-out")], -1, "Writeback happens to write the map page first."),
+            f([], [map("is-out")], 2, "The power fails before the log page is written."),
+            f([], [map("is-out")], -1, "<b>Conclusion.</b> A seat is sold and no record says to whom."),
+        ];
+        if (option === "both") return [
+            f([], [], -1, "Neither change is made yet."),
+            f([map("is-act")], [], 0, "The map byte changes in RAM."),
+            f([], [map("is-out")], 1, "The map is now durable, and alone. A cut here leaves a seat with no owner."),
+            f([log("is-act")], [map("is-out")], 2, "The record is appended in RAM. The bad window is still open."),
+            f([], [map("is-done"), log("is-done")], 3, "Both are durable."),
+            f([], [map("is-done"), log("is-done")], -1, "<b>Conclusion.</b> Two flushes, and there is still a moment when the files disagree for good."),
+        ];
+        return [
+            f([], [], -1, "Neither change is made yet."),
+            f([log("is-act")], [], 0, "The record is appended in RAM."),
+            f([], [log("is-done")], 1, "The booking now exists. This is the commit point."),
+            f([map("is-act")], [log("is-done")], 2, "The map is updated in RAM, with no flush."),
+            f([{ t: "erased", c: "is-out" }], [log("is-done")], -1, "A power cut loses the map update only."),
+            f([], [log("is-done"), map("is-done")], -1, "<b>Conclusion.</b> Start-up rebuilds the map from the log. One flush, and every crash state can be repaired."),
+        ];
+    },
+};
+
+VIZ["t59-q-group"] = {
+    title: "How Many Flushes for Eight Bookings?",
+    legend: [["lg-act", "flushing"], ["lg-done", "answered"], ["lg-cmp", "written, waiting"]],
+    options: [{ value: "sync", label: "fsyncSync each" }, { value: "async", label: "async each" }, { value: "group", label: "group of 8" }],
+    build(option = "sync") {
+        const each = option !== "group";
+        const row = (done, act, wait) => Array.from({ length: 8 }, (_, i) => ({ t: "B" + (i + 1), c: i < done ? "is-done" : act.includes(i) ? "is-act" : i < wait ? "is-cmp" : "is-ghost" }));
+        const f = (cells, info, note) => ({ stage: stackHTML(rowHTML("bookings", cells), rowHTML("so far", [info])), note });
+        if (!each) return [
+            f(row(0, [], 0), "0 flushes", "Eight bookings arrive together."),
+            f(row(0, [], 2), "0 flushes", "Two records are appended and wait."),
+            f(row(0, [], 5), "0 flushes", "Three more join."),
+            f(row(0, [], 8), "0 flushes", "All eight are written. Nobody is answered yet."),
+            f(row(0, [0, 1, 2, 3, 4, 5, 6, 7], 8), "flush 1 running", "One <code>datasync</code> starts after all eight writes returned."),
+            f(row(8, [], 8), "1 flush, 2 ms", "All eight are answered."),
+            f(row(8, [], 8), "120 seats: 15 flushes, 30 ms", "<b>Conclusion.</b> Group commit shares the flush without weakening the promise."),
+        ];
+        const sync = option === "sync";
+        const cost = sync ? 7 : 2;
+        const frames = [f(row(0, [], 0), "0 flushes", "Eight bookings arrive together.")];
+        for (const n of [1, 2, 3, 4, 8]) {
+            frames.push(f(row(n, [], sync ? n : 8), n + " flushes, " + n * cost + (sync ? " ms blocked" : " ms of disk"),
+                sync ? "Booking " + n + " is done. The event loop stood still during each flush." : "Flush " + n + " is done. Meanwhile the event loop was free to compute."));
+        }
+        frames.push(f(row(8, [], 8), sync ? "120 seats: 840 ms blocked" : "120 seats: 240 ms of flushing", sync ? "<b>Conclusion.</b> CPU time and flush time add up on one thread: about 142 bookings per second." : "<b>Conclusion.</b> The loop is free, but the disk still does one flush per booking."));
+        return frames;
+    },
+};
+
+VIZ["t59-q-eio"] = {
+    title: "Retry or Give Up After EIO?",
+    legend: [["lg-act", "current"], ["lg-done", "good copy"], ["lg-out", "bad or lost"]],
+    options: [{ value: "retry", label: "Retry fsync" }, { value: "fail", label: "Fail the job" }],
+    build(option = "retry") {
+        const retry = option === "retry";
+        const L = retry ? ["write backup.new", "fsync: EIO", "fsync: 0", "rename over backup"] : ["write backup.new", "fsync: EIO", "remove backup.new", "exit 1 and alert"];
+        const good = { t: "old, good", c: "is-done" };
+        const f = (tmp, bak, at, note) => ({ stage: splitHTML(stackHTML(rowHTML("backup.new", [tmp]), rowHTML("backup", [bak])), "nightly", L, at < 0 ? {} : { [at]: "is-act" }), note });
+        const none = { t: "not there", c: "is-ghost" }, ram = { t: "in page cache", c: "is-act" }, lost = { t: "page lost", c: "is-out" };
+        const start = [
+            f(none, good, -1, "Last night's backup is good."),
+            f(ram, good, 0, "Tonight's copy is written to RAM."),
+            f(lost, good, 1, "The disk rejects the write. <code>fsync</code> returns <code>EIO</code>, once."),
+        ];
+        return start.concat(retry ? [
+            f(lost, good, 2, "The retry has nothing to write, so it returns 0."),
+            f(none, { t: "damaged", c: "is-out" }, 3, "The damaged file replaces the good one."),
+            f(none, { t: "damaged", c: "is-out" }, -1, "<b>Conclusion.</b> A successful retry proves nothing."),
+        ] : [
+            f(none, good, 2, "The temporary file cannot be trusted, so it goes."),
+            f(none, good, 3, "A person is told, and the next run starts from the source."),
+            f(none, good, -1, "<b>Conclusion.</b> Keep the old copy until a new one is flushed without error."),
+        ]);
+    },
+};
+    }
+
+    // ── Topic 60: File Systems Compared: ext4, XFS, Btrfs, ZFS, NTFS and APFS ──
+    {
+VIZ["t60-cow-write"] = {
+    title: "Copy-on-Write Overwrite With a Snapshot",
+    legend: [["lg-act", "being written"], ["lg-done", "live tree"], ["lg-cmp", "kept by the snapshot"]],
+    build() {
+        const nodes = {
+            snap: { x: 20, y: 30, w: 100, h: 40, label: "snapshot" },
+            live: { x: 20, y: 100, w: 100, h: 40, label: "live" },
+            r1: { x: 190, y: 30, w: 110, h: 40, label: "root v1" },
+            r2: { x: 190, y: 170, w: 110, h: 40, label: "root v2" },
+            b: { x: 400, y: 30, w: 150, h: 40, label: "B: F7 free" },
+            a: { x: 400, y: 100, w: 150, h: 40, label: "A: F6 free" },
+            b2: { x: 400, y: 170, w: 150, h: 40, label: "B2: F7 sold" },
+        };
+        const edges = [{ a: "live", b: "r1" }, { a: "live", b: "r2" }, { a: "snap", b: "r1" }, { a: "r1", b: "a" }, { a: "r1", b: "b" }, { a: "r2", b: "a" }, { a: "r2", b: "b2" }];
+        const none = { "live>r2": "hide", "snap>r1": "hide", "r2>a": "hide", "r2>b2": "hide" };
+        const at = (n, e) => scene(570, 230, nodes, edges, { n: { r2: "hide", b2: "hide", snap: "hide", ...n }, e: { ...none, ...e } });
+        const snapOn = { snap: "n-cmp" };
+        const kept = { "snap>r1": "e-idle" };
+        return [
+            { stage: at({}, { "live>r1": "e-done", "r1>a": "e-done", "r1>b": "e-done" }), note: "A small tree: the root points to two data blocks, A and B." },
+            { stage: at(snapOn, { "live>r1": "e-done", "r1>a": "e-done", "r1>b": "e-done", ...kept }), note: "Take a <b>snapshot</b>: one more pointer to the same root. No data is copied." },
+            { stage: at({ ...snapOn, b2: "n-act" }, { "live>r1": "e-done", "r1>a": "e-done", "r1>b": "e-done", ...kept }), note: "F7 is sold. Block B is in use, so the new contents go to a free block, B2." },
+            { stage: at({ ...snapOn, b2: "n-done", r2: "n-act" }, { "live>r1": "e-done", "r1>a": "e-done", "r1>b": "e-done", "r2>a": "e-act", "r2>b2": "e-act", ...kept }), note: "The parent changed, so it is copied too: <b>root v2</b> points to A and B2." },
+            { stage: at({ ...snapOn, b2: "n-done", r2: "n-done" }, { "live>r1": "e-done", "r2>a": "e-idle", "r2>b2": "e-idle", ...kept }), note: "A crash now is harmless: <code>live</code> still points to the complete old tree." },
+            { stage: at({ ...snapOn, b2: "n-done", r2: "n-done", live: "n-act" }, { "live>r1": "hide", "live>r2": "e-act", "r2>a": "e-done", "r2>b2": "e-done", ...kept }), note: "One pointer switch makes the whole change visible at once." },
+            { stage: at({ ...snapOn, b2: "n-done", r2: "n-done", r1: "n-cmp", b: "n-cmp" }, { "live>r1": "hide", "live>r2": "e-done", "r2>a": "e-done", "r2>b2": "e-done", "r1>a": "e-idle", "r1>b": "e-idle", ...kept }), note: "The snapshot still reaches root v1 and B, so they are not freed." },
+            { stage: at({ b2: "n-done", r2: "n-done", r1: "hide", b: "hide" }, { "live>r1": "hide", "live>r2": "e-done", "r2>a": "e-done", "r2>b2": "e-done", "r1>a": "hide", "r1>b": "hide" }), note: "Delete the snapshot: nothing points to root v1 or B any more, so their space is free." },
+            { stage: at({ b2: "n-done", r2: "n-done", r1: "hide", b: "hide", a: "n-done" }, { "live>r1": "hide", "live>r2": "e-done", "r2>a": "e-done", "r2>b2": "e-done", "r1>a": "hide", "r1>b": "hide" }), note: "<b>Conclusion.</b> CoW never overwrites a live block, so crash safety and cheap snapshots come from the same rule." },
+        ];
+    },
+};
+
+VIZ["t60-q-choose"] = {
+    title: "Choosing for lantern-01",
+    legend: [["lg-act", "checking"], ["lg-done", "met"], ["lg-out", "problem"]],
+    options: [{ value: "list", label: "Longest feature list" }, { value: "needs", label: "Start from needs" }],
+    build(option = "list") {
+        const needs = option === "needs";
+        const rows = needs
+            ? [["survive a power cut", "fsync"], ["survive a dead SSD", "backup elsewhere"], ["undo a delete", "kept backups"], ["clone, shrink", "not needed"]]
+            : [["checksums", "no second copy"], ["snapshots", "nobody manages them"], ["compression", "not asked for"], ["seat map bytes", "CoW on every write"]];
+        const frames = [];
+        const draw = (shown, active, choice, note) => frames.push({
+            stage: stackHTML(...rows.map(([k, v], i) => rowHTML(k, i < shown ? [{ t: v, c: needs ? "is-done" : "is-out" }] : [{ t: i === active ? "checking" : "?", c: i === active ? "is-act" : "is-ghost" }])), rowHTML("choice", [choice])),
+            note,
+        });
+        const open = { t: "not yet", c: "is-ghost" };
+        draw(0, -1, open, needs ? "Start with what must not happen." : "Start with everything Btrfs offers.");
+        rows.forEach(([k], i) => {
+            draw(i, i, open, "Look at <b>" + k + "</b>.");
+            draw(i + 1, -1, open, needs ? "This is covered without any special file system feature." : "The feature brings a gap or a cost here.");
+        });
+        draw(4, -1, needs ? { t: "ext4", c: "is-done" } : { t: "Btrfs, unmanaged", c: "is-out" }, needs ? "<b>Conclusion.</b> ext4 meets every need, so the default stays." : "<b>Conclusion.</b> A long feature list is not a reason: choose from needs.");
+        return frames;
+    },
+};
+
+VIZ["t60-q-extents"] = {
+    title: "Mapping a 2 GB File",
+    legend: [["lg-act", "new step"], ["lg-done", "counted"]],
+    options: [{ value: "map", label: "Block map" }, { value: "ext", label: "Extents" }],
+    build(option = "map") {
+        const steps = option === "map"
+            ? [["data blocks", "488,282", "0", "Cut 2,000,000,000 bytes into 4 KiB blocks."], ["direct", "12 mapped", "0", "The inode holds 12 pointers itself."], ["single indirect", "1,024 mapped", "1", "One indirect block maps the next 1,024."], ["left over", "487,246", "1", "The rest needs a double indirect tree."], ["second level", "476 blocks", "477", "487,246 / 1,024 rounds up to 476 blocks."], ["double root", "1 block", "478", "One more block points at those 476."]]
+            : [["data blocks", "488,282", "0", "Cut 2,000,000,000 bytes into 4 KiB blocks."], ["one extent", "32,768 blocks", "0", "One extent covers up to 128 MiB."], ["extents needed", "15", "0", "488,282 / 32,768 rounds up to 15."], ["inline room", "4", "0", "15 do not fit in the inode."], ["leaf block", "holds 340", "1", "ext4 adds one leaf block and lists all 15 there."], ["inode", "points to leaf", "1", "The inode now holds a pointer to the leaf."]];
+        const frames = [{ stage: stackHTML(rowHTML("file", ["2 GB"]), rowHTML("metadata blocks", ["0"])), note: "How much bookkeeping does this file need?" }];
+        steps.forEach((st, i) => frames.push({
+            stage: stackHTML(rowHTML("file", ["2 GB"]), ...steps.slice(0, i + 1).map((p, j) => rowHTML(p[0], [{ t: p[1], c: j === i ? "is-act" : "is-done" }])), rowHTML("metadata blocks", [st[2]])),
+            note: st[3],
+        }));
+        const last = steps[steps.length - 1];
+        frames.push({ stage: stackHTML(rowHTML("file", ["2 GB"]), rowHTML("metadata blocks", [{ t: last[2], c: "is-done" }])), note: "<b>Conclusion.</b> " + (option === "map" ? "One pointer per block costs 478 blocks." : "Extents need 1 block, if the runs are long.") });
+        return frames;
+    },
+};
+
+VIZ["t60-q-reflink"] = {
+    title: "What a Copy Costs on Disk",
+    legend: [["lg-act", "copying"], ["lg-done", "shared"], ["lg-out", "refused or wasted"]],
+    options: [{ value: "plain", label: "Plain copy" }, { value: "auto", label: "reflink=auto on XFS" }],
+    build(option = "plain") {
+        const clone = option === "auto";
+        const s = (names, blocks, use, note) => ({ stage: stackHTML(rowHTML("files", names), rowHTML("disk blocks", blocks), rowHTML("space used", [use])), note });
+        const one = [{ t: "data 1", c: "is-done" }];
+        const src = "cache/app.tar";
+        const dst = "work/app.tar";
+        const two = [{ t: "data 1", c: "is-done" }, { t: "data 1 again", c: "is-out" }];
+        return [
+            s([src], one, "1 copy", "One cached archive, one set of blocks."),
+            s([src, { t: dst, c: "is-act" }], one, "1 copy", "<code>cp</code> creates the new name."),
+            clone ? s([src, dst], one, "1 copy", "XFS points the new file at the <b>same blocks</b>.")
+                : s([src, dst], two, "copying", "Every block is read and written again."),
+            clone ? s([src, dst], one, { t: "still 1 copy", c: "is-done" }, "Disk use for data has not grown.")
+                : s([src, dst], two, { t: "2 copies", c: "is-out" }, "Disk use for this data has doubled."),
+            s([src, { t: dst + " changed", c: "is-act" }], clone ? [{ t: "data 1", c: "is-done" }, { t: "new block", c: "is-act" }] : two, clone ? "1 copy + changed block" : "2 copies", clone ? "A change writes only the changed block elsewhere. The source is untouched." : "A change overwrites part of the second copy."),
+            s([src, dst], clone ? [{ t: "data 1", c: "is-done" }, { t: "new block", c: "is-done" }] : two, clone ? { t: "only the difference extra", c: "is-done" } : { t: "full size twice", c: "is-out" }, "<b>Conclusion.</b> " + (clone ? "A reflink costs space only for what differs." : "A plain copy works everywhere but pays the full size each time.")),
+        ];
+    },
+};
+    }
+
+    // ── Topic 61: File Locking, Change Notification and Quotas ──
+    {
+VIZ["t61-flock-life"] = {
+    title: "Who Holds the flock on nightly.lock",
+    legend: [["lg-act", "acting"], ["lg-done", "holds the lock"], ["lg-out", "refused"]],
+    build() {
+        const frame = (a, b, c, lock, note) => ({
+            stage: stackHTML(rowHTML("run 1", [a]), rowHTML("its child", [b]), rowHTML("run 2", [c]), rowHTML("kernel lock", [lock])),
+            note,
+        });
+        const none = { t: "not started", c: "is-ghost" };
+        const free = "free";
+        const held1 = { t: "held by description 1", c: "is-done" };
+        const holds = { t: "fd 9 → description 1", c: "is-done" };
+        const gone = { t: "exited", c: "is-ghost" };
+        return [
+            frame({ t: "open()", c: "is-act" }, none, none, free, "Run 1 opens the file. This makes open file description 1."),
+            frame({ t: "flock LOCK_EX", c: "is-act" }, none, none, held1, "The lock hangs on description 1, not on the process."),
+            frame(holds, none, { t: "open()", c: "is-act" }, held1, "Run 2 opens the same file and gets its own description 2."),
+            frame(holds, none, { t: "LOCK_NB: refused", c: "is-out" }, held1, "Description 2 conflicts with description 1: <code>EWOULDBLOCK</code>."),
+            frame(holds, holds, gone, held1, "Run 1 forks. The child's <code>fd 9</code> points at the <b>same</b> description."),
+            frame(gone, holds, none, held1, "Run 1 exits. One descriptor is still open, so the lock stays."),
+            frame(gone, holds, { t: "LOCK_NB: refused", c: "is-out" }, held1, "A new run is still refused, although the script has ended."),
+            frame(gone, gone, none, free, "The child exits. The last descriptor closes and the lock is released."),
+            frame(gone, gone, { t: "flock: granted", c: "is-done" }, { t: "held by description 3", c: "is-done" }, "<b>Conclusion.</b> A <code>flock</code> lives as long as any descriptor of its open file description."),
+        ];
+    },
+};
+
+VIZ["t61-q-nightly"] = {
+    title: "Two Nightly Runs and a Crash",
+    legend: [["lg-act", "acting"], ["lg-done", "running alone"], ["lg-out", "wrong"]],
+    options: [
+        { value: "check", label: "Check, then create" },
+        { value: "excl", label: "O_EXCL lock file" },
+        { value: "flock", label: "flock" },
+    ],
+    build(option = "check") {
+        const f = (a, b, state, note) => ({ stage: stackHTML(rowHTML("run A", [a]), rowHTML("run B", [b]), rowHTML("on disk / kernel", [state])), note });
+        const idle = { t: "waiting", c: "is-ghost" };
+        const run = { t: "running", c: "is-done" };
+        const dead = { t: "killed", c: "is-out" };
+        if (option === "check") {
+            return [
+                f(idle, idle, "no marker", "No marker file exists."),
+                f({ t: "exists? no", c: "is-act" }, idle, "no marker", "A asks whether the marker exists."),
+                f({ t: "exists? no", c: "is-act" }, { t: "exists? no", c: "is-act" }, "no marker", "B asks before A has created anything."),
+                f({ t: "create", c: "is-act" }, "believes it is alone", "marker A", "A creates the marker."),
+                f("believes it is alone", { t: "create", c: "is-act" }, "marker B", "B overwrites it. No error is raised."),
+                f({ t: "running", c: "is-out" }, { t: "running", c: "is-out" }, "marker B", "<b>Conclusion.</b> Check and create are two steps, so both runs go on."),
+            ];
+        }
+        if (option === "excl") {
+            const file = { t: "nightly.lock exists", c: "is-act" };
+            return [
+                f(idle, idle, "no lock file", "No lock file exists."),
+                f({ t: "open 'wx'", c: "is-act" }, idle, file, "A creates the file in one step."),
+                f(run, { t: "open 'wx'", c: "is-act" }, file, "B tries the same call."),
+                f(run, { t: "EEXIST, exits", c: "is-ghost" }, file, "B is refused. So far so good."),
+                f(dead, idle, { t: "nightly.lock stays", c: "is-out" }, "A is killed. Its cleanup never runs."),
+                f(dead, { t: "next night: EEXIST", c: "is-out" }, { t: "stale file", c: "is-out" }, "<b>Conclusion.</b> No backup until a person removes the stale file."),
+            ];
+        }
+        const held = { t: "locked by A", c: "is-done" };
+        return [
+            f(idle, idle, "unlocked", "The lock file exists and is never deleted."),
+            f({ t: "flock -n", c: "is-act" }, idle, held, "A takes the lock."),
+            f(run, { t: "flock -n", c: "is-act" }, held, "B asks for it."),
+            f(run, { t: "refused, exits", c: "is-ghost" }, held, "B is refused at once and exits."),
+            f(dead, idle, { t: "unlocked", c: "is-act" }, "A is killed. The kernel closes its descriptors, which releases the lock."),
+            f(dead, { t: "next night: running", c: "is-done" }, { t: "locked by B", c: "is-done" }, "<b>Conclusion.</b> <code>flock</code> survives crashes with no repair."),
+        ];
+    },
+};
+
+VIZ["t61-q-close"] = {
+    title: "What close(fdB) Does to the Lock",
+    legend: [["lg-act", "this step"], ["lg-done", "protected"], ["lg-out", "unprotected"]],
+    options: [
+        { value: "posix", label: "F_SETLK (classic)" },
+        { value: "ofd", label: "F_OFD_SETLK" },
+    ],
+    build(option = "posix") {
+        const ofd = option === "ofd";
+        const set = ofd ? "F_OFD_SETLK" : "F_SETLK";
+        const lines = ["fdA = open(map)", set + "(fdA, byte 66)", "fdB = open(map)", "close(fdB)", "write seat via fdA", set + " unlock"];
+        const owner = ofd ? "lock on fdA's description" : "lock owned by process";
+        const f = (step, lock, cls, fds, note) => ({
+            stage: splitHTML(stackHTML(rowHTML("open fds", fds), rowHTML("byte 66 (F7)", [{ t: lock, c: cls }])), "transfer tool", lines, { [step]: "is-act" }),
+            note,
+        });
+        const later = ofd ? [owner, "is-done"] : ["not locked", "is-out"];
+        return [
+            f(0, "not locked", "is-ghost", ["fdA"], "The tool opens the seat map."),
+            f(1, owner, "is-done", ["fdA"], ofd ? "The lock belongs to the open file description behind <code>fdA</code>." : "The lock belongs to the process."),
+            f(2, owner, "is-done", ["fdA", "fdB"], "A helper opens the same file again."),
+            f(3, later[0], later[1], ["fdA"], ofd ? "Only <code>fdB</code>'s description goes away. The lock stays." : "Any close of this file drops all of the process's locks on it."),
+            f(4, later[0], later[1], ["fdA"], ofd ? "The seat is written under the lock." : "The seat is written while another process may hold the byte."),
+            f(5, "unlocked on purpose", "is-ghost", ["fdA"], ofd ? "<b>Conclusion.</b> An OFD lock ends at unlock or at the last close of its description." : "<b>Conclusion.</b> The classic lock was gone at step 4, and no call reported it."),
+        ];
+    },
+};
+
+VIZ["t61-q-watch"] = {
+    title: "Two Saves by Rename, Two Kinds of Watch",
+    legend: [["lg-act", "changing"], ["lg-done", "reloaded"], ["lg-out", "missed"]],
+    options: [
+        { value: "file", label: "Watch the file" },
+        { value: "dir", label: "Watch the directory" },
+    ],
+    build(option = "file") {
+        const dir = option === "dir";
+        const watched = dir ? "directory /etc/lantern" : "inode 5211";
+        const f = (name, app, cls, note) => ({
+            stage: stackHTML(rowHTML("boxoffice.conf →", [name]), rowHTML("watch is on", [watched]), rowHTML("boxoffice", [{ t: app, c: cls }])),
+            note,
+        });
+        return [
+            f("inode 5211", "seats=120 loaded", "is-done", "The watch is set on " + (dir ? "the directory." : "the inode that the name leads to now.")),
+            f({ t: "inode 5211 (.tmp is 5388)", c: "is-act" }, "seats=120 loaded", "is-done", "The editor writes the new content into a temporary file."),
+            f({ t: "inode 5388", c: "is-act" }, "event arrives", "is-act", "It renames the temporary file over the name. One event arrives."),
+            f("inode 5388", "seats=80 loaded", "is-done", "The handler reads the name again and loads the new content."),
+            f({ t: "inode 5440", c: "is-act" }, dir ? "event arrives" : "no event", dir ? "is-act" : "is-out", dir ? "The second save replaces the name again. The directory reports it." : "The second save replaces 5388. Nothing touches 5211, so nothing is reported."),
+            f("inode 5440", dir ? "seats=40 loaded" : "still seats=80", dir ? "is-done" : "is-out", dir ? "<b>Conclusion.</b> A directory watch keeps following the name." : "<b>Conclusion.</b> A file watch follows one inode and goes deaf."),
+        ];
+    },
+};
+    }
+
     // ── Topic 62: Disks, SSDs and Disk Scheduling ──
     {
 const QUEUE = [98, 183, 37, 122, 14, 124, 65, 67];
@@ -2860,9 +6223,9 @@ function line(head, waiting, served, prev = null) {
     if (prev !== null && prev !== head) s += arrowHTML(X(prev), 46, X(head), 46, "e-act");
     const marks = [...waiting.map((c) => [c, "n-cmp"]), ...served.map((c) => [c, "n-done"])];
     marks.forEach(([c, state]) => {
-        const i = QUEUE.indexOf(c);
+        const low = c === 67 || c === 124;          // its close neighbour sits on the upper row
         s += nodeHTML(X(c), 80, "", c === head ? "n-act" : state, 5);
-        s += capHTML(X(c), (i % 2 ? 130 : 108) , String(c));
+        s += capHTML(X(c), low ? 130 : 108, String(c));
     });
     s += nodeHTML(X(head), 80, "", "n-act", 8) + headlineHTML(Math.min(560, Math.max(60, X(head))), 24, "head " + head);
     return svgHTML(620, 144, s);
@@ -2998,9 +6361,622 @@ VIZ["t62-q-trim"] = {
         const allDone = { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done", 6: "is-done", 7: "is-done" };
         frames.push(show(empty, allDone, after, {}, String(copies), "Block A is erased and can take new writes."));
         frames.push(show(empty, allDone, after, {}, { t: `${copies} of 8`, c: trim ? "is-done" : "is-out" },
-            trim ? "<b>Conclusion.</b> With TRIM only 2 pages were copied and 6 pages of new room appeared in the spare block."
+            trim ? "<b>Conclusion.</b> With TRIM only 2 pages were copied: erasing block A gained a net 6 pages of room."
                 : "<b>Conclusion.</b> Without TRIM all 8 pages were copied, so this cleaning gained no room at all."));
         return frames;
+    },
+};
+    }
+
+    // ── Topic 63: The Block Layer, I/O Schedulers and iostat ──
+    {
+VIZ["t63-journey"] = {
+    title: "One Read of bookings.log, from read() to Wake-Up",
+    legend: [["lg-act", "working now"], ["lg-cmp", "waiting"], ["lg-done", "finished"]],
+    build() {
+        const at = (where, cache, items, note) => {
+            const names = ["nightly", "page cache", "plug", "scheduler", "hardware queue", "vda"];
+            return {
+                stage: stackHTML(
+                    rowHTML("path", names.map((n) => ({ t: n, c: where[n] || "" }))),
+                    rowHTML("128 KiB of pages", [{ t: cache[0], c: cache[1] }]),
+                    rowHTML("in the block layer", items)),
+                note,
+            };
+        };
+        const none = [{ t: "nothing", c: "is-ghost" }];
+        const two = [{ t: "bio A: 64 KiB", c: "is-act" }, { t: "bio B: 64 KiB", c: "is-act" }];
+        const req = (c, tag) => [{ t: "request: 128 KiB" + tag, c }];
+        return [
+            at({ nightly: "is-act" }, ["not cached", ""], none, "<code>nightly</code> calls <code>read()</code> on the bookings log."),
+            at({ nightly: "is-cmp", "page cache": "is-act" }, ["miss", "is-out"], none, "The <b>page cache</b> does not have the data. <code>nightly</code> must wait."),
+            at({ nightly: "is-cmp", "page cache": "is-act" }, ["being filled", "is-act"], none, "<b>Readahead</b> allocates pages for 128 KiB, the limit on <code>vda</code>."),
+            at({ nightly: "is-cmp", plug: "is-act" }, ["being filled", "is-cmp"], two, "Suppose ext4 sends the range as <b>two bios</b> for neighbouring sectors."),
+            at({ nightly: "is-cmp", plug: "is-act" }, ["being filled", "is-cmp"], req("is-act", ""), "They touch and have the same direction, so they <b>merge</b> into one request."),
+            at({ nightly: "is-cmp", scheduler: "is-act" }, ["being filled", "is-cmp"], req("is-act", ""), "The plug is released. <code>mq-deadline</code> gives the read a deadline 500 ms ahead."),
+            at({ nightly: "is-cmp", "hardware queue": "is-act" }, ["being filled", "is-cmp"], req("is-act", ", tag 17"), "The request is dispatched to the hardware queue with a <b>tag</b> (17 is an example)."),
+            at({ nightly: "is-cmp", vda: "is-act" }, ["being filled", "is-cmp"], req("is-cmp", ", tag 17"), "The virtio driver passes it to the device. The CPU is free to run other tasks."),
+            at({ nightly: "is-cmp", vda: "is-done", "hardware queue": "is-act" }, ["filled", "is-done"], req("is-done", ", tag 17"), "The data is in the pages. An <b>interrupt</b> returns tag 17."),
+            at({ nightly: "is-act", "page cache": "is-done" }, ["up to date", "is-done"], none, "<code>nightly</code> wakes and the bytes are copied into its buffer."),
+            at({ nightly: "is-done", "page cache": "is-done" }, ["cached", "is-done"], none, "<b>Conclusion.</b> A miss travels bio → request → queue → device. The next read of these bytes can stop at the page cache."),
+        ];
+    },
+};
+
+VIZ["t63-q-nightly"] = {
+    title: "A Booking fsync Arrives While nightly Uses the Disk",
+    legend: [["lg-act", "at the disk"], ["lg-cmp", "waiting"], ["lg-done", "done"]],
+    options: [
+        { value: "nice", label: "nice 10 only" },
+        { value: "gentle", label: "Idle class and small flushes" },
+        { value: "cgroup", label: "cgroup io.max" },
+    ],
+    build(option = "nice") {
+        const q = (disk, waiting, done, note) => ({
+            stage: stackHTML(rowHTML("at the disk", disk), rowHTML("waiting", waiting), rowHTML("booking", [done])),
+            note,
+        });
+        const R = (c) => ({ t: "nightly read", c });
+        const W = (c) => ({ t: "backup write", c });
+        const B = (c) => ({ t: "booking write", c });
+        const idle = { t: "not arrived", c: "is-ghost" };
+        const wait = { t: "waiting", c: "is-cmp" };
+        const ok = { t: "fsync returned", c: "is-done" };
+        const empty = [{ t: "nothing", c: "is-ghost" }];
+        if (option === "nice") return [
+            q([R("is-act")], empty, idle, "<code>nightly</code> reads at nice 10. Its I/O class is still best effort."),
+            q([R("is-act")], [W("is-cmp"), W("is-cmp"), W("is-cmp")], idle, "Its buffered writes pile up. Writeback threads queue them."),
+            q([R("is-act"), W("is-act")], [W("is-cmp"), W("is-cmp"), B("is-cmp")], wait, "The booking write arrives and joins the queue."),
+            q([W("is-act"), W("is-act")], [B("is-cmp"), R("is-cmp")], wait, "Nice did not mark the writeback writes as less important."),
+            q([W("is-act")], [B("is-cmp")], wait, "The booking still waits for earlier work."),
+            q([B("is-act")], empty, wait, "Now the booking write is served."),
+            q(empty, empty, ok, "<b>Conclusion.</b> Nice mainly shapes CPU time. The queue of writes still delays the booking."),
+        ];
+        if (option === "gentle") return [
+            q([R("is-act")], empty, idle, "<code>nightly</code> starts under <code>ionice -c 3</code>: its reads are in the idle class."),
+            q([R("is-act")], [W("is-cmp")], idle, "It writes one small piece and calls <code>fdatasync</code>, so little writeback can queue."),
+            q([W("is-act")], empty, idle, "The piece goes to disk while <code>nightly</code> waits."),
+            q([W("is-act")], [B("is-cmp")], wait, "The booking arrives. Only one small piece is ahead."),
+            q([B("is-act")], [R("is-cmp")], wait, "The idle-class read gives way to the best-effort booking."),
+            q(empty, [R("is-cmp")], ok, "The <code>fsync</code> returns."),
+            q([R("is-act")], empty, ok, "<b>Conclusion.</b> A short queue and a low class keep the booking fast; the night job takes longer."),
+        ];
+        return [
+            q([R("is-act")], empty, idle, "<code>nightly</code> runs in a group limited to 50 MiB/s each way."),
+            q([R("is-act")], [{ t: "throttled: nightly", c: "is-cmp" }], idle, "Above the ceiling, its next requests are held back before they reach the disk."),
+            q(empty, [{ t: "throttled: nightly", c: "is-cmp" }], idle, "The disk has idle gaps, although <code>nightly</code> wants more."),
+            q([B("is-act")], [{ t: "throttled: nightly", c: "is-cmp" }], wait, "The booking is in another group with no limit. It goes straight in."),
+            q(empty, [{ t: "throttled: nightly", c: "is-cmp" }], ok, "The <code>fsync</code> returns."),
+            q([R("is-act")], empty, ok, "<b>Conclusion.</b> A ceiling protects the booking, but holds <code>nightly</code> back even on an idle disk."),
+        ];
+    },
+};
+
+VIZ["t63-q-diskstats"] = {
+    title: "From Counter Differences to iostat Columns",
+    legend: [["lg-act", "computing"], ["lg-done", "known"]],
+    build() {
+        const rows = [
+            ["r/s", "2000 / 10", "200"], ["rkB/s", "512000 / 2 / 10", "25600"], ["rareq-sz", "256000 / 2000", "128"],
+            ["r_await", "4000 / 2000", "2 ms"], ["w_await", "5000 / 500", "10 ms"], ["aqu-sz", "9000 / 10000", "0.9"], ["%util", "3000 / 10000", "30%"],
+        ];
+        const frame = (n, note) => {
+            const marks = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
+            if (n > 0) marks[`${n},2`] = "is-act";
+            for (let i = 1; i < n; i++) marks[`${i},2`] = "is-done";
+            return { stage: dataGridHTML([["column", "difference", "value"], ...rows.map((r, i) => (i < n ? r : [r[0], "?", "?"]))], marks), note };
+        };
+        return [
+            frame(0, "Two samples, 10 s apart. Every column is one division."),
+            frame(1, "Requests per second: completed reads over the interval."),
+            frame(2, "A sector is 512 bytes, so 512000 sectors are 256000 KiB."),
+            frame(3, "Average size: 128 KiB per read. These are large, sequential-looking reads."),
+            frame(4, "<code>r_await</code>: milliseconds spent reading, per completed read."),
+            frame(5, "Writes wait longer: 10 ms each."),
+            frame(6, "Weighted milliseconds over the interval give the average queue length."),
+            frame(7, "Busy time over the interval gives <code>%util</code>."),
+            { stage: frame(7, "").stage + chipsHTML(["250 req/s × 3.6 ms = 0.9 in flight"], { 0: "is-done" }), note: "<b>Conclusion.</b> Little's law agrees with <code>aqu-sz</code>. The disk has idle time." },
+        ];
+    },
+};
+
+VIZ["t63-q-util"] = {
+    title: "Load Rises on a Drive with 32 Lanes",
+    legend: [["lg-act", "busy"], ["lg-cmp", "queued"]],
+    options: [
+        { value: "util", label: "Watch %util only" },
+        { value: "all", label: "Watch throughput and await" },
+    ],
+    build(option = "util") {
+        const full = option === "all";
+        const loads = [0, 1, 8, 32, 48, 64];
+        const frames = loads.map((n, i) => {
+            const busy = Math.min(n, 32);
+            const chips = [{ t: `lanes busy: ${busy} of 32`, c: busy ? "is-act" : "" }, { t: `queued: ${n - busy}`, c: n > 32 ? "is-cmp" : "" }];
+            const metrics = [{ t: `%util ${n ? 100 : 0}`, c: n ? "is-out" : "" }];
+            if (full) metrics.push({ t: `${busy * 10000}/s`, c: "is-done" }, { t: `await ${n ? (Math.max(n, 32) / 320).toFixed(2) : "0"} ms`, c: n > 32 ? "is-out" : "is-done" });
+            const texts = full
+                ? ["No load yet.", "One request: 10,000 per second, 0.10 ms each.", "Eight: throughput grows 8 times, await is unchanged.", "All lanes busy: 320,000 per second. This is the limit.", "More load adds no throughput, only waiting.", "Twice the lanes' worth of load: await doubles."]
+                : ["No load yet.", "One request already shows <code>%util</code> 100.", "Still 100.", "Still 100.", "Still 100, although requests now queue.", "Still 100."];
+            return { stage: stackHTML(rowHTML(`load ${n}`, chips), rowHTML("you see", metrics)), note: texts[i] };
+        });
+        const last = frames[frames.length - 1];
+        frames.push({
+            stage: last.stage + chipsHTML([full ? "saturated past 32" : "cannot tell 1 from 64"], { 0: full ? "is-done" : "is-out" }),
+            note: full ? "<b>Conclusion.</b> Saturation shows where throughput stops and await rises." : "<b>Conclusion.</b> <code>%util</code> alone cannot tell a lightly used drive from a full one.",
+        });
+        return frames;
+    },
+};
+    }
+
+    // ── Topic 64: RAID, Checksums and Backups ──
+    {
+VIZ["t64-raid5-life"] = {
+    title: "One RAID 5 Stripe: Write, Lose a Disk, Rebuild",
+    legend: [["lg-act", "being read or written"], ["lg-done", "rebuilt or finished"], ["lg-out", "failed"]],
+    build() {
+        const f = (vals, marks, rows, note) => ({
+            stage: stackHTML(rowHTML("disks: D0, D1, D2, parity", cellsHTML(vals, marks, { 0: "D0", 1: "D1", 2: "D2", 3: "P" })), rowHTML("working", rows)),
+            note,
+        });
+        const ok = ["0x0A", "0x0C", "0x05", "0x03"];
+        const neu = ["0x0A", "0x07", "0x05", "0x08"];
+        const gone = ["0x0A", "gone", "0x05", "0x08"];
+        return [
+            f(ok, {}, ["0x0A ⊕ 0x0C ⊕ 0x05 = 0x03"], "One stripe: three data chunks and their parity."),
+            f(ok, { 1: "is-active", 3: "is-active" }, ["read old D1 = 0x0C", "read old P = 0x03"], "A small write to <code>D1</code> starts with <b>two reads</b>."),
+            f(ok, {}, ["0x03 ⊕ 0x0C ⊕ 0x07 = 0x08"], "The new parity is computed in memory."),
+            f(neu, { 1: "is-active", 3: "is-active" }, ["write D1", "write P"], "Then <b>two writes</b>: four disk I/Os in total."),
+            f(gone, { 1: "is-out" }, ["array is degraded"], "The disk holding <code>D1</code> dies. No data is lost yet, but nothing spare remains."),
+            f(gone, { 0: "is-active", 1: "is-out", 2: "is-active", 3: "is-active" }, ["read D1: read the three others"], "A read of <code>D1</code> now costs three disk reads."),
+            f(gone, { 1: "is-out" }, ["0x0A ⊕ 0x05 ⊕ 0x08 = 0x07"], "XOR gives the lost chunk back."),
+            f(["0x0A", "empty", "0x05", "0x08"], { 1: "is-window" }, ["spare disk fitted"], "A replacement disk joins. The rebuild must visit <b>every</b> stripe."),
+            f(["0x0A", "empty", "0x05", "0x08"], { 0: "is-active", 2: "is-active", 3: "is-active" }, ["rebuilding stripe 0"], "A second failure or unreadable sector now would lose data."),
+            f(neu, { 1: "is-done" }, ["redundancy restored"], "<b>Conclusion.</b> RAID 5 hides one failed disk, and it is unprotected until the rebuild finishes."),
+        ];
+    },
+};
+
+VIZ["t64-q-write-hole"] = {
+    title: "Power Cut During a Stripe Update",
+    legend: [["lg-act", "being written"], ["lg-out", "wrong or lost"], ["lg-done", "correct"]],
+    options: [{ value: "plain", label: "Trust the resync" }, { value: "journal", label: "Write journal" }],
+    build(option = "plain") {
+        const j = option === "journal";
+        const f = (vals, marks, log, note) => ({
+            stage: stackHTML(rowHTML("stripe", cellsHTML(vals, marks, { 0: "D0", 1: "D1", 2: "D2", 3: "P" })), rowHTML("journal", [log])),
+            note,
+        });
+        const empty = j ? "empty" : "not used";
+        const rec = { t: j ? "D1=0x07, P=0x08" : "not used", c: j ? "is-done" : "" };
+        const frames = [
+            f(["0x0A", "0x0C", "0x05", "0x03"], {}, empty, "The stripe is consistent."),
+            f(["0x0A", "0x0C", "0x05", "0x03"], j ? {} : { 1: "is-cmp" }, rec, j ? "The new data and parity are made durable in the journal <b>first</b>." : "The program asks for <code>D1 = 0x07</code>. Nothing is logged."),
+            f(["0x0A", "0x07", "0x05", "0x03"], { 1: "is-active" }, rec, "<code>D1</code> reaches its disk."),
+            f(["0x0A", "0x07", "0x05", "0x03"], { 3: "is-out" }, rec, "<b>Power fails.</b> The parity is still old."),
+        ];
+        if (j) {
+            frames.push(f(["0x0A", "0x07", "0x05", "0x08"], { 3: "is-active" }, rec, "At start-up the journal is replayed: parity becomes <code>0x08</code>."));
+            frames.push(f(["gone", "0x07", "0x05", "0x08"], { 0: "is-out" }, rec, "Later the disk holding <code>D0</code> dies."));
+            frames.push(f(["0x0A", "0x07", "0x05", "0x08"], { 0: "is-done" }, rec, "<b>Conclusion.</b> Logging first keeps data and parity in step, so <code>D0</code> rebuilds correctly."));
+        } else {
+            frames.push(f(["gone", "0x07", "0x05", "0x03"], { 0: "is-out", 3: "is-out" }, "not used", "The disk holding <code>D0</code> dies before any resync. There is nothing to recompute parity from."));
+            frames.push(f(["0x01", "0x07", "0x05", "0x03"], { 0: "is-out" }, "not used", "<code>0x07 ⊕ 0x05 ⊕ 0x03 = 0x01</code> is returned as <code>D0</code>."));
+            frames.push(f(["0x01", "0x07", "0x05", "0x03"], { 0: "is-out", 3: "is-out" }, "no error", "<b>Conclusion.</b> An untouched chunk is now silently wrong: this is the write hole."));
+        }
+        return frames;
+    },
+};
+
+VIZ["t64-q-recovery"] = {
+    title: "Friday 20:00: What Is Left?",
+    legend: [["lg-act", "working"], ["lg-out", "lost"], ["lg-done", "safe"]],
+    options: [{ value: "mirror", label: "Mirror the disk" }, { value: "nightly", label: "Nightly copy" }, { value: "ship", label: "Mirror, copy and shipping" }],
+    build(option = "mirror") {
+        const mirror = option !== "nightly";
+        const off = option !== "mirror";
+        const ship = option === "ship";
+        const f = (a, b, c, note) => {
+            const rows = [rowHTML("SSD 1", [a])];
+            if (mirror) rows.push(rowHTML("SSD 2", [b]));
+            if (off) rows.push(rowHTML("other machine", c));
+            return { stage: stackHTML(...rows), note };
+        };
+        const log = (t, c = "") => ({ t, c });
+        const old = log("copy of 02:00", "is-done");
+        const sold = log("4-min copy: to 19:56", "is-done");
+        const remote = ship ? [old, sold] : [old];
+        const before = [old];
+        return [
+            f(log("log up to 02:00"), log("same"), before, "02:00 on Friday. " + (off ? "A full copy has just left the machine." : "Both disks hold the same log.")),
+            f(log("sales growing", "is-act"), log("same", "is-act"), before, "18:00: the sale opens. New bookings are appended."),
+            f(log("log up to 20:00", "is-act"), log("same", "is-act"), remote, ship ? "By 20:00 the shipped records reach 19:56." : "20:00: the log holds all of tonight's sales."),
+            f(log("dead", "is-out"), log("log up to 20:00", "is-done"), remote, mirror ? "<b>Disaster 1:</b> SSD 1 dies. The mirror carries on." : "<b>Disaster 1:</b> the only SSD dies. The machine is down."),
+            f(log("file deleted", "is-out"), log("file deleted", "is-out"), remote, mirror ? "<b>Disaster 2,</b> taken on its own with a healthy pair: a wrong <code>rm</code> reaches both disks at once." : "<b>Disaster 2,</b> taken on its own with a healthy SSD: a wrong <code>rm</code> removes the only live copy."),
+            f(log(off ? "restoring" : "nothing to restore", off ? "is-act" : "is-out"), log(off ? "restoring" : "nothing to restore", off ? "is-act" : "is-out"), remote, off ? "Restore from the other machine onto good disks." : "No older copy exists anywhere."),
+            f(log(ship ? "back to 19:56" : off ? "back to 02:00" : "empty", ship ? "is-done" : "is-out"), log(ship ? "back to 19:56" : off ? "back to 02:00" : "empty", ship ? "is-done" : "is-out"), remote,
+                ship ? "<b>Conclusion.</b> The dead SSD costs nothing and the deletion at most 4 minutes, inside the 5-minute RPO." : off ? "<b>Conclusion.</b> The data is back, but 18 hours of bookings are missing." : "<b>Conclusion.</b> A mirror survives a dead disk, never a deletion."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 65: I/O Models: Blocking, Non-Blocking, select, poll and epoll ──
+    {
+function t65Loop(interest, ready, app, extra) {
+    return stackHTML(
+        panesHTML([
+            { title: "interest list (kernel)", items: interest },
+            { title: "ready list (kernel)", items: ready, empty: "empty" },
+            { title: "boxoffice", items: app },
+        ]),
+        rowHTML("sockets", extra),
+    );
+}
+
+VIZ["t65-loop"] = {
+    title: "One Turn and a Half of an epoll Loop",
+    legend: [["lg-act", "active"], ["lg-done", "handled"], ["lg-cmp", "waiting"]],
+    build() {
+        const act = (t) => ({ text: t, cls: "is-act" });
+        const done = (t) => ({ text: t, cls: "is-done" });
+        const wait = (t) => ({ text: t, cls: "is-cmp" });
+        const all = ["Mira", "Dev", "Asha"];
+        const quiet = ["Mira: quiet", "Dev: quiet", "Asha: quiet"];
+        const f = (i, r, a, s, note) => ({ stage: t65Loop(i, r, a, s), note });
+        return [
+            f([], [], ["start"], quiet, "Three browsers are connected: Mira's, Dev's and Asha's. <code>boxoffice</code> has made an epoll instance."),
+            f(["Mira"], [], [act("ADD Mira")], quiet, "<code>epoll_ctl(ADD)</code> puts Mira's socket on the interest list. This is done once."),
+            f(all, [], [act("ADD Dev, Asha")], quiet, "Dev and Asha are added the same way."),
+            f(all, [], [wait("asleep")], quiet, "<code>epoll_wait</code> finds the ready list empty, so the thread sleeps and uses no CPU."),
+            f(all, [act("Dev")], [wait("asleep")], ["Mira: quiet", { t: "Dev: data", c: "is-act" }, "Asha: quiet"], "Dev's request arrives. A callback adds Dev to the <b>ready list</b>."),
+            f(all, [act("Dev")], [act("got [Dev]")], ["Mira: quiet", { t: "Dev: data", c: "is-act" }, "Asha: quiet"], "The thread wakes. <code>epoll_wait</code> returns one event, not three."),
+            f(all, [], [act("read(Dev)")], ["Mira: quiet", { t: "Dev: read", c: "is-done" }, "Asha: quiet"], "<code>boxoffice</code> reads all of Dev's bytes itself. Nothing is left, so Dev is not reported again."),
+            f(all, [act("Mira"), act("Asha")], [done("replied to Dev")], [{ t: "Mira: data", c: "is-act" }, "Dev: quiet", { t: "Asha: data", c: "is-act" }], "While it replied, two more requests arrived. They queue on the ready list."),
+            f(all, [], [act("got [Mira, Asha]")], [{ t: "Mira: data", c: "is-act" }, "Dev: quiet", { t: "Asha: data", c: "is-act" }], "The next <code>epoll_wait</code> returns both at once, without sleeping."),
+            f(all, [], [done("served Mira"), done("served Asha")], [{ t: "Mira: read", c: "is-done" }, "Dev: quiet", { t: "Asha: read", c: "is-done" }], "Each is handled in turn, on one thread."),
+            f(all, [], [wait("asleep")], quiet, "<b>Conclusion.</b> You register once, then receive only what is ready. The interest list stays in the kernel between calls."),
+        ];
+    },
+};
+
+VIZ["t65-q-drain"] = {
+    title: "192 Bytes Under Edge-Triggered epoll",
+    legend: [["lg-act", "being read"], ["lg-done", "handled"], ["lg-out", "stranded"]],
+    options: [{ value: "once", label: "One read per event" }, { value: "drain", label: "Read until EAGAIN" }],
+    build(option = "once") {
+        const jobs = ["417", "418", "419"];
+        const lines = option === "once"
+            ? ["epoll_wait()", "read(fd, rec, 64)", "handle(rec)", "// back to wait"]
+            : ["epoll_wait()", "while (read(fd, rec, 64) == 64)", "    handle(rec)", "// EAGAIN: wait"];
+        const frame = (left, done, line, pill, note, marks = {}) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("in socket", left.length ? cellsHTML(left, marks) : chipHTML("empty")),
+                rowHTML("handled", done.length ? cellsHTML(done, Object.fromEntries(done.map((_, i) => [i, "is-done"]))) : chipHTML("none")),
+            ), "ticketd", lines, { [line]: "is-act" }, pill),
+            note,
+        });
+        const start = [
+            frame([], [], 0, ["asleep", "is-cmp"], "<code>ticketd</code> waits with <code>EPOLLET</code>."),
+            frame(jobs, [], 0, ["1 event", "is-act"], "Three records arrive in one write. That is one change, so one event."),
+            frame(jobs, [], 1, ["reading 417", "is-act"], "The handler reads the first 64 bytes.", { 0: "is-active" }),
+            frame(["418", "419"], ["417"], 2, ["job 417 done", "is-done"], "Job 417 is handled. 128 bytes remain."),
+        ];
+        if (option === "once") {
+            const stuck = { 0: "is-out", 1: "is-out" };
+            return start.concat([
+                frame(["418", "419"], ["417"], 3, ["to sleep", "is-cmp"], "The handler returns to <code>epoll_wait</code> with data still buffered.", stuck),
+                frame(["418", "419"], ["417"], 0, ["no event", "is-out"], "Nothing changes on the socket, so no new event comes.", stuck),
+                frame(["418", "419"], ["417"], 0, ["stalled", "is-out"], "<b>Conclusion.</b> Both sides wait: <code>boxoffice</code> for tickets, <code>ticketd</code> for an event.", stuck),
+            ]);
+        }
+        return start.concat([
+            frame(["418", "419"], ["417"], 1, ["reading 418", "is-act"], "The loop reads again at once.", { 0: "is-active" }),
+            frame(["419"], ["417", "418"], 1, ["reading 419", "is-act"], "Job 418 is handled, then 419 is read.", { 0: "is-active" }),
+            frame([], ["417", "418", "419"], 1, ["EAGAIN", "is-cmp"], "One more <code>read</code> finds nothing and returns <code>EAGAIN</code>."),
+            frame([], ["417", "418", "419"], 3, ["asleep", "is-done"], "<b>Conclusion.</b> Draining to <code>EAGAIN</code> leaves nothing behind, so the next arrival is a new edge."),
+        ]);
+    },
+};
+
+VIZ["t65-q-closed"] = {
+    title: "Why a Closed Descriptor Still Reports Events",
+    legend: [["lg-act", "changing"], ["lg-out", "ghost"], ["lg-done", "gone"]],
+    options: [{ value: "close", label: "close() only" }, { value: "del", label: "DEL, then close()" }],
+    build(option = "close") {
+        const frame = (parent, helper, file, watch, note) => ({
+            stage: stackHTML(rowHTML("parent fd 7", [parent]), rowHTML("helper fd 7", [helper]), rowHTML("open file", [file]), rowHTML("epoll watch", [watch])),
+            note,
+        });
+        const open = { t: "open", c: "is-done" };
+        const none = { t: "none", c: "is-ghost" };
+        const shut = { t: "closed", c: "is-ghost" };
+        const start = [
+            frame(open, none, "1 reference", "watching 7", "The connection is fd 7, and epoll watches it."),
+            frame(open, { t: "copied", c: "is-act" }, { t: "2 references", c: "is-act" }, "watching 7", "<code>fork()</code> gives the helper a copy that points to the same open file."),
+        ];
+        if (option === "close") {
+            return start.concat([
+                frame({ t: "close(7)", c: "is-act" }, open, "2 references", "watching 7", "The parent closes its descriptor and frees the connection state."),
+                frame(shut, open, { t: "1 reference", c: "is-act" }, { t: "still there", c: "is-out" }, "The open file survives, so the watch survives."),
+                frame(shut, open, "data arrives", { t: "event for 7", c: "is-out" }, "Data arrives. <code>epoll_wait</code> reports fd 7, which the parent no longer has."),
+                frame(shut, open, "data unread", { t: "event again", c: "is-out" }, "<b>Conclusion.</b> The parent cannot read it away, so a level-triggered watch reports it again and again."),
+            ]);
+        }
+        return start.concat([
+            frame({ t: "DEL 7", c: "is-act" }, open, "2 references", { t: "removed", c: "is-done" }, "While fd 7 is still valid, the parent removes the watch."),
+            frame({ t: "close(7)", c: "is-act" }, open, "2 references", none, "Only then does it close the descriptor."),
+            frame(shut, open, "1 reference", none, "The open file lives on in the helper, but nothing watches it."),
+            frame(shut, open, "data arrives", { t: "no event", c: "is-done" }, "<b>Conclusion.</b> Delete first, then close. No ghost events."),
+        ]);
+    },
+};
+    }
+
+    // ── Topic 66: io_uring, Asynchronous I/O and Zero Copy ──
+    {
+const sq66 = (items, marks = {}) => rowHTML("SQ", cellsHTML(items, marks));
+const cq66 = (items, marks = {}) => rowHTML("CQ", cellsHTML(items, marks));
+
+VIZ["t66-rings-steps"] = {
+    title: "Two Reads Through the Rings",
+    legend: [["lg-act", "being handled"], ["lg-done", "completed"], ["lg-idle", "free slot"]],
+    build() {
+        const f = (sq, sm, cq, cm, who, note) => ({
+            stage: stackHTML(rowHTML("running", [who]), sq66(sq, sm), cq66(cq, cm)),
+            note,
+        });
+        const e = ["-", "-", "-", "-"];
+        return [
+            f(e, {}, e, {}, { t: "program", c: "is-act" }, "Both rings are empty and shared between the program and the kernel."),
+            f(["A", "-", "-", "-"], { 0: "is-active" }, e, {}, { t: "program", c: "is-act" }, "The program fills SQE <b>A</b>: read record 417, with <code>user_data = A</code>."),
+            f(["A", "B", "-", "-"], { 1: "is-active" }, e, {}, { t: "program", c: "is-act" }, "It fills SQE <b>B</b>: read record 418. No system call yet."),
+            f(["A", "B", "-", "-"], { 0: "is-window", 1: "is-window" }, e, {}, { t: "program", c: "is-act" }, "It moves the SQ tail by 2. The entries are now published."),
+            f(["A", "B", "-", "-"], { 0: "is-active", 1: "is-active" }, e, {}, { t: "kernel", c: "is-cmp" }, "One <code>io_uring_enter</code> call: the kernel takes both."),
+            f(e, {}, e, {}, "program and disk", "The SQ slots are free again. The program can do other work while the disk reads."),
+            f(e, {}, ["B", "-", "-", "-"], { 0: "is-done" }, { t: "kernel", c: "is-cmp" }, "<b>B</b> finishes first and its CQE is posted with <code>res = 64</code>."),
+            f(e, {}, ["B", "A", "-", "-"], { 0: "is-done", 1: "is-done" }, { t: "kernel", c: "is-cmp" }, "<b>A</b> follows. Order of completion differs from order of submission."),
+            f(e, {}, ["B", "A", "-", "-"], { 0: "is-active" }, { t: "program", c: "is-act" }, "The program reads CQE <b>B</b> and uses <code>user_data</code> to find the request."),
+            f(e, {}, ["-", "A", "-", "-"], { 1: "is-active" }, { t: "program", c: "is-act" }, "It reads <b>A</b> and moves the CQ head past each entry."),
+            f(e, {}, e, {}, { t: "program", c: "is-done" }, "<b>Conclusion.</b> Two reads, one system call, and the results matched by label, not by order."),
+        ];
+    },
+};
+
+VIZ["t66-q-epoll"] = {
+    title: "Who Waits for the Disk?",
+    legend: [["lg-act", "working"], ["lg-out", "stuck"], ["lg-done", "served"]],
+    options: [
+        { value: "sock", label: "1. Like a socket" },
+        { value: "pool", label: "2. Pool thread" },
+        { value: "ring", label: "3. Ring" },
+    ],
+    build(option = "sock") {
+        const f = (loop, helper, map, note) => ({
+            stage: stackHTML(rowHTML("event loop", [loop]), rowHTML(option === "ring" ? "kernel" : "pool thread", [helper]), rowHTML("seat-map request", [map])),
+            note,
+        });
+        const act = (t) => ({ t, c: "is-act" }), out = (t) => ({ t, c: "is-out" }), ok = (t) => ({ t, c: "is-done" }), idle = (t) => ({ t, c: "is-ghost" });
+        const start = f(act("needs old bookings"), idle("idle"), idle("not yet here"), "The log page is not in memory: the disk must be read.");
+        if (option === "sock") return [
+            start,
+            f(act("epoll_ctl(file)"), idle("unused"), idle("not yet here"), "The loop tries to watch the file."),
+            f(out("EPERM"), idle("unused"), idle("not yet here"), "epoll refuses a regular file."),
+            f(act("poll(file)"), idle("unused"), idle("not yet here"), "<code>poll</code> answers <b>readable</b> at once."),
+            f(out("asleep in read()"), idle("unused"), idle("not yet here"), "The read sleeps until the disk answers."),
+            f(out("asleep in read()"), idle("unused"), out("waiting"), "A seat-map request arrives. Nobody can take it."),
+            f(ok("read returns"), idle("unused"), act("served late"), "<b>Conclusion.</b> A file cannot be waited for by readiness: the whole loop paid for the disk."),
+        ];
+        const who = option === "pool" ? "a pool thread" : "the kernel";
+        return [
+            start,
+            f(act(option === "pool" ? "queues a job" : "fills an SQE"), idle("idle"), idle("not yet here"), "The loop describes the read and hands it to " + who + "."),
+            f(ok("free"), act(option === "pool" ? "asleep in read()" : "reading"), idle("not yet here"), "The wait happens away from the event loop."),
+            f(act("takes request"), act("reading"), act("arrived"), "A seat-map request arrives while the disk is still busy."),
+            f(ok("free"), act("reading"), ok("served"), "The seat map is served at once."),
+            f(act("gets result"), ok("finished"), ok("served"), option === "pool" ? "The thread reports back to the loop." : "The loop finds a CQE with the byte count."),
+            f(ok("free"), idle("idle"), ok("served"), "<b>Conclusion.</b> " + (option === "pool" ? "It works, but at most as many file reads wait at once as there are pool threads." : "The read completes without a pool in your program.")),
+        ];
+    },
+};
+
+VIZ["t66-q-copies"] = {
+    title: "Follow One 64 KiB Chunk",
+    legend: [["lg-act", "data arrives here"], ["lg-done", "holds the data"]],
+    options: [
+        { value: "rw", label: "1. read + write" },
+        { value: "sf", label: "2. sendfile" },
+    ],
+    build(option = "rw") {
+        const names = ["disk", "page cache", "your buffer", "socket buffer", "card"];
+        const f = (at, have, calls, copies, note) => {
+            const marks = {};
+            have.forEach((i) => (marks[i] = "is-done"));
+            if (at >= 0) marks[at] = "is-act";
+            return { stage: stackHTML(chipsHTML(names, marks), rowHTML("calls", [String(calls)]), rowHTML("CPU copies", [copies + " x 64 KiB"])), note };
+        };
+        if (option === "rw") return [
+            f(-1, [0], 0, 0, "The chunk is on disk."),
+            f(1, [0], 1, 0, "<code>read()</code> starts. The disk copies into the page cache by DMA."),
+            f(2, [0, 1], 1, 1, "The CPU copies it into your buffer."),
+            f(3, [0, 1, 2], 2, 2, "<code>write()</code>: the CPU copies it into the socket buffer."),
+            f(4, [0, 1, 2, 3], 2, 2, "The card takes it by DMA."),
+            f(-1, [0, 1, 4], 61036, 2, "Over 30,518 chunks that is 61,036 calls."),
+            f(-1, [4], 61036, 2, "<b>Conclusion.</b> Two calls and two CPU copies per chunk: 4 GB copied for 2 GB."),
+        ];
+        return [
+            f(-1, [0], 0, 0, "The chunk is on disk."),
+            f(0, [0], 1, 0, "<code>sendfile()</code> is called once for a very large range."),
+            f(1, [0], 1, 0, "The disk copies into the page cache by DMA."),
+            f(3, [0, 1], 1, 1, "Without scatter-gather the CPU copies into the socket buffer. With it, only references are passed."),
+            f(4, [0, 1, 3], 1, 1, "The card takes the data by DMA. Your buffer was never used."),
+            f(-1, [0, 1, 4], 1, 1, "All 2 GB fits under the per-call limit of 2,147,479,552 bytes."),
+            f(-1, [4], 1, 1, "<b>Conclusion.</b> 1 call instead of 61,036, and at most one CPU copy (none with a gathering card)."),
+        ];
+    },
+};
+
+VIZ["t66-q-link"] = {
+    title: "Write and fsync in One Batch",
+    legend: [["lg-act", "running"], ["lg-done", "succeeded"], ["lg-out", "unsafe"]],
+    options: [
+        { value: "free", label: "1. Not linked" },
+        { value: "link", label: "2. Linked" },
+    ],
+    build(option = "free") {
+        const linked = option === "link";
+        const f = (w, s, mem, disk, note) => ({
+            stage: stackHTML(rowHTML("write", [w]), rowHTML("fsync", [s]), rowHTML("page cache", [mem]), rowHTML("disk", [disk])),
+            note,
+        });
+        const wait = { t: "waiting", c: "is-ghost" }, run = { t: "running", c: "is-act" }, ok = { t: "done", c: "is-done" }, no = "no record";
+        const rec = { t: "B-000417", c: "is-done" };
+        if (linked) return [
+            f(wait, wait, no, no, "Two SQEs, with <code>IOSQE_IO_LINK</code> on the write."),
+            f(run, wait, no, no, "Only the write starts."),
+            f(ok, wait, rec, no, "It succeeds: the record is in memory."),
+            f(ok, run, rec, no, "Now the fsync starts."),
+            f(ok, run, rec, rec, "The record reaches the disk."),
+            f(ok, ok, rec, rec, "<b>Conclusion.</b> Both succeeded, so confirming seat F7 is now safe."),
+        ];
+        return [
+            f(wait, wait, no, no, "Two SQEs, no link."),
+            f(run, run, no, no, "Both may start at once."),
+            f(run, ok, no, no, "The fsync finds nothing of this record and finishes."),
+            f(run, { t: "seat confirmed", c: "is-out" }, no, no, "The program sees the fsync CQE and tells Mira her seat is booked."),
+            f(ok, ok, rec, no, "The write finishes. The record is only in memory."),
+            f(ok, ok, { t: "power cut", c: "is-out" }, { t: "no record", c: "is-out" }, "<b>Conclusion.</b> Order in the queue is not order of execution: the booking is gone."),
+        ];
+    },
+};
+    }
+
+    // ── Topic 67: Network File Systems and RPC ──
+    {
+VIZ["t67-stateless"] = {
+    title: "Retry Carries a Client Through a Server Crash",
+    legend: [["lg-act", "in flight"], ["lg-done", "done"], ["lg-out", "server down"]],
+    build() {
+        const frame = (client, server, msg, note) => ({
+            stage: stackHTML(
+                panesHTML([{ title: "client memory", items: client, empty: "nothing" }, { title: "server memory about this client", items: [], empty: "nothing" }]),
+                rowHTML("on the wire", [msg]),
+                rowHTML("server", [server])),
+            note,
+        });
+        const up = { t: "running", c: "is-done" };
+        const down = { t: "crashed", c: "is-out" };
+        const idle = { t: "quiet", c: "is-ghost" };
+        const act = (t) => ({ t, c: "is-act" });
+        const ok = (t) => ({ t, c: "is-done" });
+        const lost = (t) => ({ t, c: "is-out" });
+        const fh = "handle of screen1.map";
+        return [
+            frame([], up, idle, "The client wants to read and change <code>screen1.map</code>. The server keeps no notes about clients."),
+            frame([], up, act("LOOKUP(dir, screen1.map)"), "<code>open()</code> turns into a <code>LOOKUP</code> of the name in its directory."),
+            frame([fh], up, ok("reply: handle"), "The server returns a <b>file handle</b>. The client stores it."),
+            frame([fh, "position 0"], up, act("READ(handle, 0, 64)"), "Each <code>READ</code> names the handle, offset and count."),
+            frame([fh, "position 64"], up, ok("reply: 64 bytes"), "The <b>client</b> moves its file position. The server does not know it."),
+            frame([fh, "position 64"], down, idle, "The server crashes. It had no open-file table to lose."),
+            frame([fh, "position 64", "WRITE pending"], down, lost("WRITE(handle, 66, 1, X): no reply"), "A write gets no reply. The client cannot tell why."),
+            frame([fh, "position 64", "WRITE pending"], down, act("same WRITE again"), "A <code>hard</code> mount keeps retrying, waiting longer each time."),
+            frame([fh, "position 64", "WRITE pending"], up, act("same WRITE again"), "The server restarts. The handle still names the same inode."),
+            frame([fh, "position 64"], up, ok("reply: written"), "Writing <code>X</code> at byte 66 is idempotent, so it does not matter whether an earlier copy ran."),
+            frame([fh, "position 64"], up, idle, "<b>Conclusion.</b> No server state plus idempotent requests means crash recovery is just retry."),
+        ];
+    },
+};
+
+VIZ["t67-q-retry"] = {
+    title: "The Reply Is Lost: What Does the Retry Do?",
+    legend: [["lg-act", "in flight"], ["lg-done", "correct"], ["lg-out", "wrong"]],
+    options: [
+        { value: "blind", label: "Just send it again" },
+        { value: "check", label: "Refuse if sold" },
+        { value: "id", label: "Request ID" },
+    ],
+    build(option = "blind") {
+        const lines = {
+            blind: ["map[66] = 'X'", "append record"],
+            check: ["if sold: reply 'sold out'", "map[66] = 'X'; append record", "reply 'booked'"],
+            id: ["if id seen: replay answer", "map[66] = 'X'; append record", "save id -> answer"],
+        }[option];
+        const frame = (wire, seat, records, answer, line, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("wire", [wire]),
+                rowHTML("seat F7", [{ t: seat, c: seat === "X" ? "is-done" : "is-ghost" }]),
+                rowHTML("log records", [{ t: String(records), c: records > 1 ? "is-out" : "is-done" }]),
+                rowHTML("outcome for Mira", [answer])), "lantern-01", lines, line < 0 ? {} : { [line]: "is-act" }),
+            note,
+        });
+        const none = { t: "nothing yet", c: "is-ghost" };
+        const act = (t) => ({ t, c: "is-act" });
+        const req = option === "id" ? "book(F7, id mira-1)" : "book(F7)";
+        const first = option === "blind" ? 0 : 1;
+        const out = [
+            frame({ t: "idle", c: "is-ghost" }, ".", 0, none, -1, "Seat F7 is free and the log has no record for Mira."),
+            frame(act(req), ".", 0, none, -1, "<code>lantern-02</code> sends the booking."),
+            frame({ t: "running", c: "is-act" }, "X", 1, none, first, "lantern-01 sells the seat and appends one record."),
+            frame({ t: "reply lost", c: "is-out" }, "X", 1, none, -1, "The reply never arrives. The work is already done."),
+            frame(act("retry: " + req), "X", 1, none, -1, "The timer fires and the client sends again."),
+        ];
+        if (option === "blind") {
+            out.push(frame(act("running again"), "X", 2, none, 1, "The procedure runs a second time. The byte is unchanged, but a second record appears."));
+            out.push(frame(act("reply: booked"), "X", 2, { t: "booked", c: "is-done" }, -1, "Mira sees success and does not know about the extra record."));
+            out.push(frame({ t: "idle", c: "is-ghost" }, "X", 2, { t: "charged twice", c: "is-out" }, -1, "<b>Conclusion.</b> Retrying a non-idempotent call duplicates its effect."));
+        } else if (option === "check") {
+            out.push(frame(act("checking"), "X", 1, none, 0, "The server finds <code>X</code> and cannot know who bought it."));
+            out.push(frame(act("reply: sold out"), "X", 1, { t: "sold out", c: "is-out" }, 0, "Mira is told the seat is gone."));
+            out.push(frame({ t: "idle", c: "is-ghost" }, "X", 1, { t: "wrong answer", c: "is-out" }, -1, "<b>Conclusion.</b> One record, but the retry gets a different answer from the first call."));
+        } else {
+            out.push(frame(act("id mira-1 seen"), "X", 1, none, 0, "The server finds the ID and does not run the booking again."));
+            out.push(frame(act("reply: booked"), "X", 1, { t: "booked", c: "is-done" }, 0, "It replays the saved answer."));
+            out.push(frame({ t: "idle", c: "is-ghost" }, "X", 1, { t: "booked once", c: "is-done" }, -1, "<b>Conclusion.</b> A remembered ID gives at-most-once execution with the same answer."));
+        }
+        return out;
+    },
+};
+
+VIZ["t67-q-stale"] = {
+    title: "When Does lantern-02 See the Sale?",
+    legend: [["lg-act", "acting"], ["lg-done", "fresh"], ["lg-out", "stale"]],
+    options: [
+        { value: "open", label: "Keep the file open" },
+        { value: "reopen", label: "Open per request" },
+        { value: "owner", label: "One owner sells" },
+    ],
+    build(option = "open") {
+        const frame = (server, cache, action, note) => ({
+            stage: stackHTML(
+                rowHTML("files-01 byte 66", [{ t: server, c: server === "X" ? "is-done" : "is-ghost" }]),
+                rowHTML("lantern-02 sees", [cache]),
+                rowHTML("step", [action])),
+            note,
+        });
+        const act = (t) => ({ t, c: "is-act" });
+        const fresh = (t) => ({ t, c: "is-done" });
+        const stale = (t) => ({ t, c: "is-out" });
+        const out = [
+            frame(".", { t: "nothing", c: "is-ghost" }, act("18:00 start"), "F7 is free on the server."),
+            frame(".", fresh("."), act("lantern-02 reads"), "<code>lantern-02</code> opens the map and reads <code>.</code>, which it caches."),
+            frame(".", fresh("."), act("lantern-01 writes X"), "lantern-01 has <code>X</code> in its own memory only."),
+            frame("X", stale("."), act("lantern-01 closes"), "<code>close()</code> pushes the byte to the server. The other cache is now old."),
+        ];
+        if (option === "open") {
+            out.push(frame("X", stale("."), act("read again, same open"), "No new <code>open()</code>, so no promise of a check."));
+            out.push(frame("X", stale("still may be ."), act("waiting"), "It stays possible until the client revalidates."));
+            out.push(frame("X", stale("."), act("shows F7 as free"), "<b>Conclusion.</b> A file held open can show old data after another machine has closed its write."));
+        } else if (option === "reopen") {
+            out.push(frame("X", stale("."), act("open()"), "The new <code>open()</code> asks the server for attributes."));
+            out.push(frame("X", fresh("X"), act("cache dropped, read"), "The file changed, so the client fetches the byte again."));
+            out.push(frame("X", fresh("X"), act("shows F7 as sold"), "<b>Conclusion.</b> Open after close sees the write, at the cost of a round trip."));
+        } else {
+            out.push(frame("X", stale("."), act("Dev asks for F7"), "<code>lantern-02</code> does not decide from its cache."));
+            out.push(frame("X", act("asks the owner"), act("request to lantern-01"), "The owner checks and writes under <code>seatLock</code>."));
+            out.push(frame("X", fresh("sold out"), act("reply to Dev"), "<b>Conclusion.</b> With one owner of the seat data, a stale cache cannot sell a seat twice."));
+        }
+        return out;
     },
 };
     }
@@ -3025,9 +7001,9 @@ VIZ["t71-delivery"] = {
         const blk = { t: "SIGTERM blocked", c: "is-out" };
         const open = { t: "nothing blocked" };
         return [
-            f("main code", open, none, "no signal yet", "<code>boxoffice</code> (PID 4100) has a handler for <code>SIGTERM</code>."),
+            f("main code", open, none, "no signal yet", "A C booking helper has a handler for <code>SIGTERM</code>."),
             f({ t: "sigprocmask()", c: "is-act" }, blk, none, "no signal yet", "It blocks <code>SIGTERM</code> while it writes a booking."),
-            f("writing a booking", blk, term, { t: "generated", c: "is-act" }, "Asha runs <code>kill 4100</code>. The kernel marks the signal <b>pending</b>."),
+            f("writing a booking", blk, term, { t: "generated", c: "is-act" }, "Asha runs <code>sudo kill</code> with the helper's PID. The kernel marks the signal <b>pending</b>."),
             f("writing a booking", blk, term, "handler has not run", "A blocked signal is not lost. It waits."),
             f("writing a booking", blk, term, { t: "second send: merged", c: "is-out" }, "A second <code>kill</code> finds the bit already set. Nothing is added."),
             f({ t: "sigprocmask()", c: "is-act" }, open, term, "about to return to user code", "The booking is done. It unblocks the signal."),
@@ -3127,7 +7103,7 @@ VIZ["t74-build-box"] = {
         const host = [{ t: "host PIDs" }, { t: "host net" }, { t: "host name" }];
         const pid = { t: "own PIDs", c: "is-done" }, net = { t: "own net", c: "is-done" }, uts = { t: "own name", c: "is-done" };
         const none = [{ t: "no limit" }];
-        const mem = { t: "memory.max 512M", c: "is-done" }, tasks = { t: "pids.max 64", c: "is-done" };
+        const mem = { t: "memory.max 128M", c: "is-done" }, tasks = { t: "pids.max 64", c: "is-done" };
         const act = (x) => ({ t: x.t, c: "is-act" });
         return [
             frame(host, none, ["ticketd", ""], "A new process sees what its parent sees and has no extra limit."),
@@ -3169,7 +7145,9 @@ VIZ["t74-q-pid1"] = {
             { stage: at({ t: "n-act" }, { "k>t": "e-done" }, { t: "finish ticket" }), note: "The handler finishes the current ticket." },
             { stage: at({ t: "n-done" }, { "k>t": "e-done" }, { t: "exit 0" }), note: "<b>Conclusion.</b> A handler gives PID 1 a clean, quick stop." },
         ] : [
-            { stage: at({ k: "n-out" }, {}, { k: "dropped", t: h }), note: "No. The signal is thrown away, and the sender gets no error." },
+            { stage: at({ k: "n-done", t: "n-act" }, { "k>t": "e-act" }, { t: "Node's own handler" }), note: "Yes: Node has a small built-in handler, so the signal is delivered to it." },
+            { stage: at({ k: "n-act", t: "n-act" }, { "k>t": "e-done" }, { t: "default, resends" }), note: "That handler switches back to the default action and sends <code>SIGTERM</code> to itself again." },
+            { stage: at({ k: "n-out" }, {}, { k: "dropped", t: h }), note: "PID 1 is now on the default action, so the kernel throws the signal away. No error is reported." },
             { stage: at({ t: "n-cmp" }, {}, { t: "still running" }), note: "<code>ticketd</code> carries on and the script waits." },
             { stage: at({ t: "n-out" }, {}, { t: "SIGKILL" }), note: "<b>Conclusion.</b> Only <code>SIGKILL</code> from outside stops it, with no clean-up." },
         ];
@@ -3218,7 +7196,7 @@ VIZ["t74-q-ebusy"] = {
         const t = "ticketd: empty";
         return [
             frame(["4100"], [], [t], "<code>lantern</code> holds <code>boxoffice</code> itself and has one empty child."),
-            frame(["4100"], [{ text: "+memory ?", cls: "is-act" }], [t], "Dev writes <code>+memory</code>."),
+            frame(["4100"], [{ text: "+memory ?", cls: "is-act" }], [t], "Asha writes <code>+memory</code>."),
             frame([{ text: "4100", cls: "is-act" }], [{ text: "EBUSY", cls: "is-out" }], [t], "The group has its own process, so the write fails."),
             frame(["4100"], [], [t, { text: "boxoffice: empty", cls: "is-act" }], "Fix, step 1: make a leaf for <code>boxoffice</code>."),
             frame([], [], [t, { text: "boxoffice: 4100", cls: "is-act" }], "Step 2: write 4100 to the leaf's <code>cgroup.procs</code>."),
@@ -3373,7 +7351,7 @@ VIZ["t75-q-copyup"] = {
 };
 
 VIZ["t75-q-memory"] = {
-    title: "Filling a Cache Under a 256 MiB Limit",
+    title: "Filling a Cache Under a 128 MiB Limit",
     legend: [["lg-act", "allocating"], ["lg-out", "killed"], ["lg-done", "fits"]],
     options: [
         { value: "host", label: "From os.totalmem()" },
@@ -3381,23 +7359,23 @@ VIZ["t75-q-memory"] = {
     ],
     build(option = "host") {
         const host = option === "host";
-        const goal = host ? "about 4 GB" : "64 MiB";
-        const f = (budget, used, cl, note) => ({ stage: stackHTML(rowHTML("cgroup limit", ["256 MiB"]), rowHTML("cache budget", [budget]), rowHTML("cache so far", [{ t: used, c: cl }])), note });
-        const ask = host ? "<code>os.totalmem()</code> answers with the host: about 16 GB." : "<code>constrainedMemory()</code> answers with the limit: 256 MiB.";
+        const goal = host ? "about 4 GB" : "20 MiB";
+        const f = (budget, used, cl, note) => ({ stage: stackHTML(rowHTML("cgroup limit", ["128 MiB"]), rowHTML("cache budget", [budget]), rowHTML("cache so far", [{ t: used, c: cl }])), note });
+        const ask = host ? "<code>os.totalmem()</code> answers with the host: about 16 GB." : "<code>constrainedMemory()</code> answers with the limit: 128 MiB.";
         const start = [
-            f("not set", "0", "", "<code>ticketd</code> starts inside a 256 MiB cgroup."),
+            f("not set", "0", "", "<code>ticketd</code> starts inside a 128 MiB cgroup."),
             f("asking...", "0", "", ask),
-            f(goal, "0", "", "A quarter of that answer becomes the budget."),
-            f(goal, "8 MiB", "is-act", "Buffers of 8 MiB are filled one by one, outside the V8 heap."),
-            f(goal, "32 MiB", "is-act", "Resident memory grows and is charged to the cgroup."),
+            f(goal, "0", "", host ? "A quarter of that answer becomes the budget." : "The budget is the limit minus <code>ticketd</code>'s peak: 128 − 108 = 20 MiB."),
+            f(goal, "4 MiB", "is-act", "Buffers of 4 MiB are filled one by one, outside the V8 heap."),
+            f(goal, "12 MiB", "is-act", "Resident memory grows and is charged to the cgroup."),
         ];
         return start.concat(host ? [
-            f(goal, "128 MiB", "is-act", "Still allowed, and far below the budget."),
-            f(goal, "near 256 MiB", "is-out", "Node's own memory plus the cache reaches the limit. Nothing can be reclaimed."),
+            f(goal, "48 MiB", "is-act", "Still allowed, and far below the budget."),
+            f(goal, "near the limit", "is-out", "Node's own memory plus the cache reaches 128 MiB. Without swap nothing can be freed."),
             f(goal, "killed: 137", "is-out", "<b>Conclusion.</b> The budget came from the host, the limit from the cgroup: the kernel enforces the limit."),
         ] : [
-            f(goal, "64 MiB", "is-done", "The budget is reached and the loop ends."),
-            f(goal, "64 MiB, exit 0", "is-done", "<b>Conclusion.</b> Size from the limit and leave room for everything else."),
+            f(goal, "20 MiB", "is-done", "The budget is reached and the loop ends."),
+            f(goal, "20 MiB, exit 0", "is-done", "<b>Conclusion.</b> Size from the limit and leave room for everything else."),
         ]);
     },
 };
@@ -3501,27 +7479,25 @@ VIZ["t76-q-walk"] = {
 };
 
 VIZ["t76-q-steal"] = {
-    title: "30% Steal Turns Enough CPU Into Too Little",
-    legend: [["lg-act", "demand"], ["lg-out", "lost or queued"], ["lg-done", "delivered"]],
+    title: "30% Steal Leaves One Render Thread Too Slow",
+    legend: [["lg-act", "arriving"], ["lg-out", "slowed or full"], ["lg-done", "keeps up"]],
     build() {
-        const frame = (demand, cap, queue, note) => ({
+        const frame = (rate, queued, note) => ({
             stage: stackHTML(
-                rowHTML("demand per second", [{ t: demand, c: "is-act" }]),
-                rowHTML("4 vCPUs deliver", [{ t: cap[0], c: cap[1] }]),
-                rowHTML("work waiting", [{ t: queue, c: queue === "0.0 s" ? "is-done" : "is-out" }])),
+                rowHTML("bookings per second", [{ t: "20", c: "is-act" }]),
+                rowHTML("thread renders per second", [{ t: rate, c: rate === "25" ? "is-done" : "is-out" }]),
+                rowHTML("queue (8 places)", cellsHTML([1, 2, 3, 4, 5, 6, 7, 8],
+                    Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i, i < queued ? (queued === 8 ? "is-out" : "is-active") : "is-ghost"]))))),
             note,
         });
-        const full = ["4.0 CPU s", "is-done"];
-        const less = ["2.8 CPU s", "is-out"];
         return [
-            frame("1.8 CPU s", full, "0.0 s", "Seat maps alone: <code>900 × 2 ms = 1.8</code> CPU-seconds each second."),
-            frame("3.0 CPU s", full, "0.0 s", "Tickets add <code>30 × 40 ms = 1.2</code>. Total 3.0, which fits in 4."),
-            frame("3.0 CPU s", less, "0.0 s", "The host takes 30% away: <code>4 × 0.70 = 2.8</code>."),
-            frame("3.0 CPU s", less, "0.2 s", "After 1 second, 0.2 CPU-seconds of work is waiting."),
-            frame("3.0 CPU s", less, "1.0 s", "After 5 seconds, a full CPU-second is waiting."),
-            frame("3.0 CPU s", less, "12.0 s", "After a minute, 12 CPU-seconds wait. Requests feel slower and slower."),
-            frame("3.0 CPU s", full, "12.0 s", "Moved to a quiet host: steal drops to 0 and capacity returns."),
-            frame("3.0 CPU s", full, "0.0 s", "<b>Conclusion.</b> Spare capacity of 1.0 CPU clears the backlog in 12 s. Check <code>st</code> before blaming code."),
+            frame("25", 0, "No steal: one thread renders <code>1000 / 40 = 25</code> tickets per second, enough for 20."),
+            frame("17.5", 0, "The host takes 30%: the thread gets 0.70 CPU s per second, so <code>17.5</code> tickets."),
+            frame("17.5", 2, "20 arrive and 17.5 leave: the backlog grows by 2.5 jobs each second."),
+            frame("17.5", 5, "After 2 s, 5 jobs wait."),
+            frame("17.5", 8, "After 3.2 s all 8 places are full. Further jobs have to wait outside the queue."),
+            frame("25", 8, "Moved to a quiet host: the thread renders 25 per second again."),
+            frame("25", 0, "<b>Conclusion.</b> The spare 5 per second clears 8 jobs in 1.6 s. Check <code>st</code> before blaming code."),
         ];
     },
 };
