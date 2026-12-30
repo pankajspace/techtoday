@@ -158,24 +158,23 @@ projects/techtoday/
 
 ---
 
-## "Updated on" Lines on Catalogue Tiles
+## "Updated on" Dates on Catalogue Tiles
 
-Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with two short lines: "Updated on 29 Dec 2026:" and what changed in that course, such as "+4 topics". The second line is in the site's dimmer text colour, as it matters less than the rest of the tile. A click on them opens a short list of changes, four lines at most. Do not type any of this by hand:
+Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with one line: "Updated on 29 Dec 2026". It shows the date only, with no description of the change. Do not type it by hand:
 
-1. The lines are written by `.github/scripts/stamp-course-dates.js`. A new tile needs no such line; the script adds it.
-2. **Which update is shown.** The last one that changed what the course teaches. Updates that only fixed layout, styles or page scripts are skipped: the script goes back one day of changes at a time until it finds one that changed the content. A course that has not changed since it was added shows "New: N topics" with the day it was added.
-3. **Which files count.** For a tile that opens a page: the page and the scripts and stylesheets that only that page loads. Files shared by several pages do not count. For a tile that opens a project folder (`index.html`): every file in that folder. A tile that opens another catalogue page shows the newest update among that page's tiles and how many of its pages changed that day.
-4. **What changed.** The script does not copy commit messages. It compares the course's own files as they were before that day with what they were at the end of it, and reports for that one course: topics added, removed, rewritten or edited, how the number of questions, animations, diagrams and code examples moved, and animations or diagrams that were redone.
-5. **On the tile.** The tile shows the date and the one biggest change. The list behind the click is kept short: the next few changes, the first new or changed topics by name, and the counts before and after. It quotes a commit message only when that commit touched this course and no other, and only when there is room.
-6. The deploy workflow runs the script on every deploy, so the live site is always up to date even when the committed pages lag behind.
-7. To refresh the committed pages and their Markdown twins, run this from the repository:
+1. The dates are written by `.github/scripts/stamp-course-dates.js`. A new tile needs no date line; the script adds it.
+2. **Which date is shown.** The day of the last update that changed what the course teaches. Updates that only fixed layout, styles or page scripts are skipped: the script goes back one day of changes at a time until it finds one that changed the content. A course that has not changed since it was added shows the day it was added.
+3. **What counts as content.** The visible text of the page from the first topic heading on, the animations, diagrams, questions and code examples placed in it, and the animations and diagrams in the page's own scripts. The script compares the files as they were before a day with what they were at the end of it; commit messages play no part.
+4. **Which files count.** For a tile that opens a page: the page and the scripts and stylesheets that only that page loads. Files shared by several pages do not count. For a tile that opens a project folder (`index.html`): the pages and the walkthrough data in that folder. A tile that opens another catalogue page shows the newest date among that page's tiles.
+5. The deploy workflow runs the script on every deploy, so the live site is always up to date even when the committed pages lag behind.
+6. To refresh the committed pages and their Markdown twins, run this from the repository:
 
 ```bash
-node .github/scripts/stamp-course-dates.js          # write the lines
+node .github/scripts/stamp-course-dates.js          # write the dates
 node .github/scripts/stamp-course-dates.js --check  # only report what would change
 ```
 
-A file with changes that are not committed yet counts as changed today. In a shallow clone, tiles whose history is outside the clone keep the line they already show.
+A file with changes that are not committed yet counts as changed today. In a shallow clone, tiles whose history is outside the clone keep the date they already show.
 
 The create-one-course skill tells the author of a new course to run the script and which markup it relies on.
 

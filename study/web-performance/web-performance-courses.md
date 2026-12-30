@@ -15,7 +15,7 @@ Waterfalls, Core Web Vitals, caching, rendering & the craft of keeping a site fa
 
 52 topics (16 Basic, 36 Advanced) with 160 worked questions, 174 animations, 22 diagrams and runnable JavaScript code — covering waterfalls, Core Web Vitals, critical path, caching, images, fonts, JavaScript cost and CDNs, then HTTP/3, resource hints, Service Workers, speculation rules, the rendering pipeline, scheduling, V8, memory, workers, LCP, INP and CLS in depth, real user monitoring, statistics, DevTools profiling, bundles, rendering strategies, React, third-party scripts, budgets, experiments, a shop case study, playbooks, and a cheat sheet.
 
-[Start learning →](web-performance-course.html) · Updated on 29 Dec 2026: +30 diagrams
+[Start learning →](web-performance-course.html) · Updated on 29 Dec 2026
 
 ---
 

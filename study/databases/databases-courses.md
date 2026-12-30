@@ -15,7 +15,7 @@ Relational & SQL fundamentals, storage engine internals, cost-based query optimi
 
 50 topics (16 Basic, 34 Advanced) with 114 worked questions, 97 animations, 20 diagrams, and runnable SQL, JavaScript, and Python — covering relational modeling, joins, window functions, B+Trees, LSM-Trees, EXPLAIN, ACID, MVCC, WAL, Raft, sharding, and operations. Updated for PostgreSQL 19.
 
-[Start learning →](databases-course.html) · Updated on 29 Dec 2026: +36 diagrams
+[Start learning →](databases-course.html) · Updated on 29 Dec 2026
 
 ---
 
