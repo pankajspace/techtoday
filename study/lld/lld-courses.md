@@ -15,7 +15,7 @@ First-principles modularity, domain modeling, contracts, concurrency, real-world
 
 42 topics (15 Basic, 27 Advanced) and 119 worked questions, with class diagrams, animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability.
 
-[Start learning →](../design-patterns/design-patterns-course.html) · Updated on 29 Dec 2026: +3 topics, +43 animations
+[Start learning →](../design-patterns/design-patterns-course.html) · Updated on 29 Dec 2026: +3 topics
 
 ### Low Level Design Course
 

@@ -15,7 +15,7 @@ Frames, addresses, routing, TCP, DNS, HTTP and TLS — explained with animations
 
 54 topics (14 Basic, 40 Advanced) with 64 worked questions, 104 animations and runnable JavaScript, Python and shell — covering encapsulation, ARP, subnets, routing, NAT, sockets, TCP internals, DNS, HTTP/1.1–3, QUIC, TLS/PKI, load balancers, and debugging.
 
-[Start learning →](networking-course.html) · Updated on 29 Dec 2026: +4 topics, +56 animations
+[Start learning →](networking-course.html) · Updated on 29 Dec 2026: +4 topics
 
 ---
 

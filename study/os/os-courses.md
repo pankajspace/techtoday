@@ -15,7 +15,7 @@ Processes, scheduling, virtual memory, concurrency, file systems & I/O — expla
 
 50 topics (14 Basic, 36 Advanced) with 59 worked questions, 92 animations and runnable JavaScript, Python, C and shell — covering syscalls, processes, threads, CPU scheduling, virtual memory, locks, deadlocks, IPC, file systems, page tables, futexes, `io_uring`, containers, and Linux debugging.
 
-[Start learning →](os-course.html) · Updated on 29 Dec 2026: +4 topics, +59 animations
+[Start learning →](os-course.html) · Updated on 29 Dec 2026: +4 topics
 
 ---
 
