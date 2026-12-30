@@ -133,17 +133,17 @@ DIAGRAMS["t01-lantern"] = diagram("One Server, Three Programs, One Kernel", 320,
     s += card2(190, 66, 150, 52, "boxoffice", "port 8080", "a") + arr(344, 92, 394, 92, "a") + card2(398, 66, 130, 52, "ticketd", "40 ms/ticket", "b");
     s += card2(560, 66, 130, 52, "nightly", "02:00", "b");
     s += card2(300, 134, 200, 46, "bookings.log", "one line per booking", "g");
-    s += arr(270, 122, 320, 132, "g") + arr(580, 122, 504, 140, "g", "5 4");
+    s += arr(270, 122, 320, 132, "g") + arr(504, 140, 580, 122, "g", "5 4");
     s += card(178, 204, 526, 34, "Linux kernel: schedules, maps memory, checks permissions", "p", 11);
     s += card(178, 244, 526, 28, "4 cores · 16 GB RAM · 256 GB SSD · network card", "s", 10.6);
     return s;
 }, "boxoffice serves, ticketd prints, nightly reports: the kernel shares it all", "g");
 
 DIAGRAMS["t01-history"] = diagram("From One Job at a Time to Linux", 220, () => {
-    let s = seg(30, 92, 690, 92, "s", "", 2.4);
+    let s = seg(30, 62, 690, 62, "s", "", 2.4);
     const marks = [[70, "1950s", "batch", "one job after", "another", "s"], [215, "1961", "time-sharing", "CTSS: many", "users at once", "p"], [360, "1969", "UNIX", "started at", "Bell Labs", "b"], [505, "1973", "UNIX in C", "easier to move", "to new machines", "b"], [650, "1991", "Linux", "a new kernel,", "UNIX-like", "g"]];
     marks.forEach(([x, year, name, a, b, k]) => {
-        s += mid(x, 40, year, "w", 12) + pill(x - 62, 80, 124, 24, name, k) + mid(x, 128, a) + mid(x, 144, b);
+        s += mid(x, 40, year, "w", 12) + seg(x, 56, x, 76, k, "", 2.4) + pill(x - 62, 80, 124, 24, name, k) + mid(x, 128, a) + mid(x, 144, b);
     });
     return s;
 }, "Each step shared the machine better: in turn, then at once, then everywhere", "b");
@@ -1095,6 +1095,7 @@ DIAGRAMS["t14-pressure"] = diagram("Cheap Ways to Free Memory Come First", 300, 
     s += card2(30, 130, 200, 48, "no swap at all?", "step 3 is skipped", "s");
     s += card2(260, 130, 200, 48, "thrashing", "same pages in and out", "r");
     s += mid(360, 210, "Thrashing can last a long time before anything is killed", "w");
+    s += mid(360, 232, "An order of cost: with swap on, the kernel mixes steps 1 to 3", "");
     return s;
 }, "Own data of a program has no copy on disk: without swap it cannot leave RAM", "a");
 
@@ -1113,9 +1114,10 @@ DIAGRAMS["t14-oom-score"] = diagram("oom_score_adj Can Outweigh Real Memory Use"
 
 DIAGRAMS["t14-leak-cache"] = diagram("Watch the Shape, Not One Reading", 280, () => {
     let s = panel(20, 14, 330, 205, "BOUNDED CACHE", "g") + panel(370, 14, 330, 205, "LEAK", "r");
-    const col = (x, h, label, k) => box(x, 190 - h, 56, h, k) + mid(x + 28, 184 - h, label, "w");
-    s += col(45, 40, "180", "g") + col(120, 90, "300", "g") + col(195, 100, "320", "g") + col(270, 100, "320", "g");
-    s += col(395, 40, "180", "r") + col(470, 70, "400", "r") + col(545, 100, "620", "r") + col(620, 130, "840", "r");
+    // bar height is proportional to the value: 840 MiB = 130 px
+    const col = (x, v, k) => { const h = Math.round(v * 130 / 840); return box(x, 190 - h, 56, h, k) + mid(x + 28, 184 - h, String(v), "w"); };
+    s += col(45, 180, "g") + col(120, 300, "g") + col(195, 320, "g") + col(270, 320, "g");
+    s += col(395, 180, "r") + col(470, 400, "r") + col(545, 620, "r") + col(620, 840, "r");
     ["h0", "h1", "h2", "h3"].forEach((t, i) => {
         s += mid(73 + i * 75, 208, t) + mid(423 + i * 75, 208, t);
     });
@@ -1809,6 +1811,308 @@ DIAGRAMS["t23-layers"] = diagram("Changes Land in the Upper Layer Only", 300, ()
     s += card(20, 206, 320, 38, "screen1.conf: seats=120", "b") + card(360, 206, 320, 38, "notes.txt: draft", "b");
     return s + arr(300, 204, 300, 168, "a") + mid(340, 190, "copy-up", "a");
 }, "The image never changes; delete the container and the upper layer goes", "g");
+    }
+
+    // ── Topic 25: System Calls in Depth ──
+    {
+DIAGRAMS["t25-registers"] = diagram("Six Arguments, One Number, One Answer", 250, () => {
+    let s = note(30, 34, "boxoffice calls write(21, record, 64)", "w");
+    const slots = [["rax", "1", "number: write", "p"], ["rdi", "21", "arg 1: fd", "b"], ["rsi", "record", "arg 2: address", "b"], ["rdx", "64", "arg 3: count", "b"], ["r10", "unused", "arg 4", "s"], ["r8", "unused", "arg 5", "s"], ["r9", "unused", "arg 6", "s"]];
+    slots.forEach(([r, v, sub, k], i) => {
+        const x = 20 + i * 98;
+        s += card(x, 48, 90, 32, r, k, 12) + card(x, 84, 90, 32, v, k, 11.5) + mid(x + 45, 132, sub);
+    });
+    s += arr(360, 140, 360, 156, "a") + pill(300, 160, 120, 26, "syscall", "a");
+    return s + arr(296, 173, 204, 173, "g") + card(60, 158, 140, 32, "rax = 64", "g") + note(434, 177, "rcx and r11 are overwritten", "r");
+}, "The number and up to six values go in registers; one value comes back in rax");
+
+DIAGRAMS["t25-pt-regs"] = diagram("The CPU Saves Two Values, the Kernel Saves the Rest", 260, () => {
+    let s = panel(20, 20, 250, 176, "syscall instruction", "a");
+    s += card2(36, 68, 218, 46, "return address → rcx", "where to come back to", "a");
+    s += card2(36, 124, 218, 46, "flags → r11", "stack pointer unchanged", "a");
+    s += arr(274, 108, 340, 108, "a");
+    s += panel(344, 20, 356, 176, "pt_regs on the kernel stack", "p");
+    s += card(360, 64, 156, 30, "user stack pointer", "p") + card(528, 64, 156, 30, "flags and segments", "p");
+    s += card(360, 102, 156, 30, "return address", "p") + card(528, 102, 156, 30, "orig_ax = 1", "g");
+    s += card(360, 140, 324, 30, "general registers (args included)", "b");
+    return s + mid(522, 188, "floating-point and vector registers are not in it");
+}, "orig_ax remembers the call number so a restart or tracer can use it", "p");
+
+DIAGRAMS["t25-dispatch"] = diagram("A Number Picks the Handler", 260, () => {
+    let s = card2(20, 76, 120, 50, "rax = 1", "from the user", "b") + arr(144, 101, 186, 101, "a");
+    s += card2(190, 76, 140, 50, "nr < limit?", "range check", "p");
+    s += arr(334, 101, 386, 101, "a") + mid(360, 92, "yes", "g");
+    s += panel(390, 22, 156, 170, "switch (nr)", "p");
+    s += card(404, 66, 128, 26, "0 → read", "s") + card(404, 98, 128, 26, "1 → write", "a") + card(404, 130, 128, 26, "257 → openat", "s") + mid(468, 176, "386 cases at 7.4");
+    s += arr(550, 111, 586, 111, "g") + card2(590, 86, 116, 50, "sys_write", "handler", "g");
+    s += arr(260, 130, 260, 160, "r") + mid(276, 150, "no", "r") + card(184, 164, 152, 30, "-ENOSYS (-38)", "r");
+    return s;
+}, "A table in your head; in the built x86-64 kernel it is a switch");
+
+DIAGRAMS["t25-errno-range"] = diagram("One Register Carries Success and Failure", 240, () => {
+    let s = note(30, 36, "every possible value of rax, read as a signed number", "w");
+    s += card2(30, 56, 190, 52, "large negative", "still a result", "g");
+    s += card2(230, 56, 170, 52, "-4095 … -1", "error codes", "r");
+    s += card2(410, 56, 280, 52, "0, 1, 2 … upwards", "counts, descriptors, addresses", "g");
+    s += arr(315, 112, 315, 138, "r") + card2(200, 142, 230, 40, "wrapper returns -1", "errno = -rax", "r");
+    return s + arr(550, 112, 550, 138, "g") + card2(458, 142, 184, 40, "returned as is", "errno untouched", "g");
+}, "Test the range -4095..-1, not just the sign");
+
+DIAGRAMS["t25-vdso"] = diagram("Two Ways to Ask the Time", 270, () => {
+    let s = panel(20, 16, 680, 98, "USER MODE", "b");
+    s += card2(38, 56, 130, 46, "boxoffice", "needs the time", "b") + arr(172, 79, 246, 79, "g") + mid(209, 70, "call", "g");
+    s += card2(250, 56, 170, 46, "vDSO function", "about 23 ns", "g") + arr(424, 79, 520, 79, "g") + mid(472, 70, "read", "g");
+    s += card2(524, 56, 160, 46, "time data", "mapped read-only", "g");
+    s += panel(20, 126, 680, 80, "KERNEL MODE", "p");
+    s += card(250, 162, 170, 32, "entry + handler", "a") + card(524, 162, 160, 32, "timekeeping", "p");
+    s += arr(104, 106, 246, 176, "a") + mid(110, 168, "system call: 100+ ns", "a");
+    return s + arr(520, 178, 424, 178, "p") + arr(604, 160, 604, 106, "p") + mid(650, 122, "updates");
+}, "The vDSO answers in user mode; the system call is the fallback", "g");
+
+DIAGRAMS["t25-cost"] = diagram("A Kernel Crossing Costs About a Hundred Function Calls", 240, () => {
+    let s = note(30, 34, "captured runs on the test machine, ns per call (lengths to scale)", "w");
+    const rows = [["function call", 0.5, "0.5", "s"], ["vDSO clock read", 23, "23", "g"], ["getpid system call", 70, "70", "a"], ["clock system call", 115, "115", "r"]];
+    rows.forEach(([label, v, text, k], i) => { s += bar(170, 50 + i * 34, v, 4, label, text + " ns", k); });
+    return s;
+}, "Measured without KPTI: an affected CPU pays more for every crossing", "a");
+
+DIAGRAMS["t25-restart"] = diagram("A Restart Is the Same Instruction Run Again", 270, () => {
+    let s = card2(20, 34, 180, 50, "read() sleeping", "a signal arrives", "b") + arr(204, 59, 262, 59, "a");
+    s += card2(266, 34, 200, 50, "ERESTARTSYS", "private code, not errno", "p") + arr(470, 59, 516, 59, "a");
+    s += card2(520, 34, 180, 50, "handler?", "SA_RESTART?", "p");
+    s += arr(560, 88, 450, 128, "g") + mid(452, 100, "restart", "g");
+    s += arr(660, 88, 660, 128, "r") + mid(682, 112, "no", "r");
+    s += card2(246, 132, 270, 50, "rax = orig_ax", "rip = rip - 2 (length of syscall)", "g");
+    s += card2(560, 132, 140, 50, "rax = -EINTR", "you decide", "r");
+    s += arr(242, 157, 204, 157, "g") + card2(20, 132, 180, 50, "syscall runs again", "after the handler", "g");
+    return s + mid(360, 204, "with no handler at all, the call is restarted");
+}, "The kernel rewinds the saved instruction pointer; the program never notices", "g");
+
+DIAGRAMS["t25-hooks"] = diagram("Entry Work Runs Before the Handler", 230, () => {
+    const steps = [["ptrace", "strace stops it", "a"], ["seccomp", "allow or deny", "r"], ["tracepoint", "for tracers", "p"], ["audit", "record it", "s"], ["handler", "does the work", "g"]];
+    let s = note(20, 38, "after entry, in this order, each only if switched on for the thread", "w");
+    steps.forEach(([a, b, k], i) => {
+        const x = 20 + i * 142;
+        s += card2(x, 62, 112, 52, a, b, k);
+        if (i < 4) s += arr(x + 116, 88, x + 138, 88, "a");
+    });
+    s += arr(218, 118, 218, 146, "r") + card(128, 150, 180, 30, "-EPERM or kill", "r");
+    return s + note(326, 169, "a refused call never reaches the handler");
+}, "seccomp runs after ptrace, so it judges what a tracer may have changed", "p");
+
+DIAGRAMS["t25-arches"] = diagram("Three Doors, One Idea", 260, () => {
+    const col = [[20, "x86-64 Linux", "syscall", "number in rax", "args rdi … r9"], [253, "ARM64 Linux", "svc #0", "number in w8", "args x0 … x5"], [486, "Windows NT", "Ntdll.dll Nt call", "reached via Win32", "library is the contract"]];
+    let s = "";
+    col.forEach(([x, t, a, b, c], i) => {
+        s += panel(x, 20, 214, 132, t, i === 2 ? "p" : "b");
+        s += card(x + 14, 62, 186, 30, a, "a") + mid(x + 107, 116, b, "w") + mid(x + 107, 136, c);
+        s += arr(x + 107, 156, x + 107, 174, "a");
+    });
+    return s + card(20, 178, 680, 30, "kernel mode: fixed entry point, checks, handler, return", "p");
+}, "User code names a service; only the kernel decides where execution goes");
+    }
+
+    // ── Topic 26: Interrupts, Deferred Work and Kernel Preemption ──
+    {
+DIAGRAMS["t26-exception-kinds"] = diagram("The Kind of Event Decides Where Execution Resumes", 300, () => {
+    let s = note(30, 30, "ticketd runs instructions 1, 2, 3. The event happens at instruction 2.", "w");
+    const rows = [["interrupt", "timer fires during 2", "resume at 3", "b"], ["fault", "2 touches a missing page", "run 2 again", "a"], ["trap", "2 is a breakpoint", "resume at 3", "p"], ["abort", "double fault", "no safe restart", "r"]];
+    rows.forEach((r, i) => {
+        const y = 42 + i * 50;
+        s += card(30, y, 130, 38, r[0], r[3]) + card(196, y, 250, 38, r[1], "s") + arr(450, y + 19, 500, y + 19, r[3]) + card(504, y, 186, 38, r[2], r[3] === "r" ? "r" : "g");
+    });
+    return s;
+}, "Fault repeats the instruction; trap and interrupt go on; abort cannot restart");
+
+DIAGRAMS["t26-irq-path"] = diagram("A Disk Interrupt Finds Its Handler by Number", 270, () => {
+    let s = card2(20, 30, 130, 48, "vda", "write finished", "b") + arr(152, 54, 196, 54, "a");
+    s += card2(200, 30, 140, 48, "APIC", "picks a CPU", "p") + arr(342, 54, 386, 54, "a");
+    s += card2(390, 30, 130, 48, "vector", "a number 32-255", "a") + arr(522, 54, 566, 54, "a");
+    s += card2(570, 30, 130, 48, "IDT", "256 entries", "p") + arr(635, 80, 635, 126, "a");
+    s += card2(560, 130, 140, 48, "entry code", "save state", "p") + arr(556, 154, 512, 154, "a");
+    s += card2(370, 130, 138, 48, "handler", "virtio driver", "a") + arr(366, 154, 322, 154, "a");
+    s += card2(190, 130, 128, 48, "EOI", "ready for next", "p") + arr(186, 154, 154, 154, "g");
+    s += card2(20, 130, 130, 48, "return", "maybe switch", "g");
+    return s;
+}, "The CPU knows only a number; the IDT turns it into code to run");
+
+DIAGRAMS["t26-split"] = diagram("A Split Handler Keeps Interrupts Off Only Briefly", 250, () => {
+    let s = note(20, 34, "One long handler", "r");
+    s += card(150, 18, 470, 30, "acknowledge + process every request + wake", "r");
+    s += note(150, 66, "interrupts off the whole time: a second device must wait", "r");
+    s += note(20, 108, "Split handler", "g");
+    s += card(150, 92, 90, 30, "ack", "a") + card(244, 92, 376, 30, "softirq: process + wake", "g");
+    s += note(150, 140, "off only here", "a") + note(244, 140, "interrupts on: others can get in", "g");
+    s += seg(150, 164, 620, 164, "s") + note(150, 180, "time", "") + arr(184, 176, 260, 176, "s");
+    return s;
+}, "Top half: the urgent minimum. Bottom half: everything else", "g");
+
+DIAGRAMS["t26-irq-spin"] = diagram("A Handler Waits for a Lock Its Own CPU Holds", 280, () => {
+    let s = card(105, 20, 170, 30, "write() on cpu1", "b") + card(435, 20, 170, 30, "handler on cpu1", "a");
+    s += arr(190, 52, 190, 64, "s") + card(105, 68, 170, 30, "1. spin_lock(q_lock)", "b");
+    s += arr(277, 83, 431, 124, "a") + note(354, 84, "2. printer interrupt", "a", "middle");
+    s += card2(435, 110, 170, 46, "3. spin_lock again", "loops: lock taken", "r");
+    s += arr(190, 100, 190, 154, "s") + card2(105, 158, 170, 46, "paused", "under the handler", "r");
+    s += card(400, 174, 240, 30, "4. neither can ever move", "r");
+    return s;
+}, "Turn interrupts off on this CPU before taking a lock a handler also takes", "r");
+
+DIAGRAMS["t26-tick"] = diagram("Tickless Kernels Drop Ticks Nobody Needs", 270, () => {
+    let s = note(150, 30, "idle", "") + note(342, 30, "one task", "") + note(534, 30, "two tasks", "");
+    const rows = [["periodic", [1, 1, 1]], ["NO_HZ_IDLE", [0, 1, 1]], ["NO_HZ_FULL", [0, 0, 1]]];
+    rows.forEach((r, i) => {
+        const y = 44 + i * 52;
+        s += note(20, y + 20, r[0], "w");
+        if (i === 2) s += note(134, y + 49, "NO_HZ_FULL applies only to the CPUs named in nohz_full=", "a");
+        for (let j = 0; j < 3; j++) {
+            const x = 134 + j * 192;
+            s += card(x, y, 180, 34, r[1][j] ? "|   |   |   |   |" : "no tick", r[1][j] ? "a" : "s");
+        }
+    });
+    return s;
+}, "The test machine uses NO_HZ_IDLE: each busy CPU ticks every 4 ms");
+
+DIAGRAMS["t26-preempt"] = diagram("The Model Sets How Long a Woken Task Waits", 280, () => {
+    const x = (ms) => 120 + ms * 50;
+    let s = note(20, 30, "woken at 1 ms", "w");
+    [0, 1, 4, 10].forEach((t) => { s += seg(x(t), 40, x(t), 196, "s", "4 4") + mid(x(t), 210, t + " ms", ""); });
+    [["full", 1, "g"], ["lazy", 4, "a"], ["none", 10, "r"]].forEach((r, i) => {
+        const y = 48 + i * 50;
+        s += note(20, y + 20, r[0], "w");
+        if (r[1] > 1) s += card(x(1), y, x(r[1]) - x(1) - 2, 32, "waits " + (r[1] - 1) + " ms", r[2]);
+        else s += note(x(1) + 84, y + 20, "no wait", "g");
+        s += card(x(r[1]) + 2, y, 74, 32, "runs", r[2]);
+    });
+    return s;
+}, "Kernel-mode code only: full switches at once, lazy by the next tick, none at return");
+    }
+
+    // ── Topic 27: Booting in Depth: Firmware to PID 1 ──
+    {
+DIAGRAMS["t27-boot-chain"] = diagram("Five Stages, Each Loads the Next", 250, () => {
+    const stages = [["firmware", "finds a loader", "s"], ["boot loader", "kernel + initramfs", "b"], ["kernel", "starts itself", "p"], ["initramfs /init", "finds the root", "a"], ["systemd", "PID 1", "g"]];
+    let s = "";
+    stages.forEach(([a, b, k], i) => {
+        const x = 16 + i * 142;
+        s += card2(x, 40, 120, 50, a, b, k);
+        if (i < 4) s += arr(x + 122, 65, x + 138, 65, "a");
+    });
+    s += arr(644, 92, 644, 128, "g") + card2(500, 132, 100, 46, "ticketd", "service", "g") + card2(612, 132, 94, 46, "boxoffice", "service", "g");
+    s += note(16, 150, "Each hand-over is a jump or an exec.", "w") + note(16, 170, "initramfs /init and systemd are the same PID 1.");
+    return s;
+}, "A stage can use only what the stages before it set up");
+
+DIAGRAMS["t27-bios-uefi"] = diagram("BIOS Runs a Sector, UEFI Runs a File", 270, () => {
+    let s = panel(16, 14, 336, 196, "BIOS", "s") + panel(368, 14, 336, 196, "UEFI", "b");
+    s += card2(36, 62, 130, 52, "MBR, 512 B", "code + table", "r") + arr(168, 88, 196, 88, "a") + card2(200, 62, 132, 52, "second stage", "bigger loader", "s");
+    s += arr(266, 116, 266, 140, "a") + card2(200, 144, 132, 48, "kernel", "in memory", "p");
+    s += card2(388, 62, 140, 52, "ESP (FAT)", "files on disk", "b") + arr(530, 88, 552, 88, "a") + card2(556, 62, 128, 52, "BOOTX64.EFI", "or an entry", "a");
+    s += arr(620, 116, 620, 140, "a") + card2(556, 144, 128, 48, "kernel", "in memory", "p");
+    s += note(36, 168, "No file system known.") + note(388, 168, "Reads FAT itself.");
+    return s;
+}, "UEFI understands files, so no code has to hide in the first sector");
+
+DIAGRAMS["t27-measured"] = diagram("Secure Boot Blocks, Measured Boot Records", 280, () => {
+    let s = note(16, 28, "Secure Boot: check before each jump", "w");
+    ["shim", "loader", "kernel"].forEach((n, i) => {
+        const x = 30 + i * 230;
+        s += card2(x, 40, 160, 46, n, "signature ok?", "b");
+        if (i < 2) s += arr(x + 162, 63, x + 226, 63, "g");
+    });
+    s += note(16, 116, "Measured Boot: extend a TPM register with each hash", "w");
+    ["0", "A", "B", "C"].forEach((n, i) => {
+        const x = 30 + i * 180;
+        s += card2(x, 150, 120, 46, i ? "PCR = " + n : "PCR = 0", i ? "old + next" : "at reset", "p");
+        if (i < 3) s += arr(x + 122, 173, x + 176, 173, "p") + mid(x + 150, 142, ["shim", "loader", "kernel"][i]);
+    });
+    s += note(30, 216, "Change one stage and every later value differs.");
+    return s;
+}, "One refuses unknown code; the other leaves evidence of what ran");
+
+DIAGRAMS["t27-root-switch"] = diagram("The initramfs Hands Over and Disappears", 270, () => {
+    let s = panel(16, 14, 334, 190, "RAM: initramfs", "a") + panel(370, 14, 334, 190, "SSD: real root", "g");
+    s += card2(46, 60, 270, 44, "/init (PID 1)", "load disk driver", "a") + arr(181, 106, 181, 136, "a");
+    s += card2(46, 140, 270, 44, "mount the disk", "then switch the root", "p") + arr(320, 162, 396, 162, "g");
+    s += card2(400, 140, 276, 44, "exec /sbin/init", "still PID 1", "g") + arr(538, 138, 538, 108, "g");
+    s += card2(400, 60, 276, 44, "services start", "boxoffice, ticketd", "g");
+    return s;
+}, "It exists only to make the real root reachable");
+
+DIAGRAMS["t27-unit-graph"] = diagram("Targets Are Milestones; Units Start in Parallel", 300, () => {
+    let s = card2(16, 100, 110, 48, "local-fs", "mounts", "b") + arr(128, 124, 148, 124, "a");
+    s += card2(150, 100, 100, 48, "sysinit", "target", "p") + arr(252, 124, 272, 124, "a");
+    s += card2(274, 100, 100, 48, "basic", "target", "p");
+    s += arr(376, 110, 416, 58, "a") + arr(376, 124, 416, 124, "a") + arr(376, 138, 416, 192, "a");
+    s += card2(420, 30, 140, 46, "ticketd", "service", "g") + card2(420, 101, 140, 46, "boxoffice", "service", "g") + card2(420, 170, 140, 46, "ssh", "service", "g");
+    s += arr(562, 58, 596, 110, "g") + arr(562, 124, 596, 124, "g") + arr(562, 192, 596, 138, "g");
+    s += card2(600, 100, 104, 48, "multi-user", "target", "p");
+    s += note(16, 232, "Side by side = no After= between them.");
+    return s;
+}, "Only the order you declare is guaranteed");
+
+DIAGRAMS["t27-shutdown"] = diagram("Stop in Reverse, Then Cut the Power", 210, () => {
+    const steps = [["boxoffice", "stops first", "a"], ["ticketd", "stops next", "a"], ["file systems", "unmounted", "b"], ["leftovers", "killed", "s"], ["reboot()", "kernel restarts", "r"]];
+    let s = note(16, 30, "Start order was: ticketd, then boxoffice", "w");
+    steps.forEach(([a, b, k], i) => {
+        const x = 16 + i * 142;
+        s += card2(x, 60, 120, 50, a, b, k);
+        if (i < 4) s += arr(x + 122, 85, x + 138, 85, "a");
+    });
+    s += note(16, 140, "Each service: SIGTERM, then SIGKILL after the stop timeout.");
+    return s;
+}, "Who depends on another stops before it");
+    }
+
+    // ── Topic 28: Kernel Architectures: Monolithic, Microkernel and Beyond ──
+    {
+DIAGRAMS["t28-layouts"] = diagram("The Question Is Which Code Sits Above and Below the Line", 340, () => {
+    let s = "";
+    const col = (x, title, above, below, k) => {
+        s += mid(x + 76, 26, title, "w", 12.5);
+        above.forEach((t, i) => { s += card(x, 40 + i * 34, 152, 28, t, "b"); });
+        s += seg(x, 148, x + 152, 148, "a", "5 4", 2);
+        below.forEach((t, i) => { s += card(x, 158 + i * 28, 152, 23, t, k, 10.6); });
+    };
+    col(20, "Monolithic", ["boxoffice"], ["file system", "network stack", "drivers", "scheduler, memory"], "a");
+    col(196, "Microkernel", ["boxoffice", "file server", "driver server"], ["IPC", "scheduler, memory"], "g");
+    col(372, "Hybrid", ["boxoffice", "some drivers"], ["file system", "network stack", "drivers", "kernel core"], "a");
+    s += mid(624, 26, "Unikernel", "w", 12.5);
+    s += panel(548, 40, 152, 182, "ONE IMAGE", "p");
+    s += card(560, 90, 128, 30, "application", "b") + card(560, 130, 128, 30, "OS libraries", "p") + card(560, 170, 128, 30, "drivers", "p");
+    s += note(20, 284, "dashed line: user mode above, kernel mode below", "a");
+    return s;
+}, "Moving code above the line protects it, and adds messages", "a");
+
+DIAGRAMS["t28-blast-radius"] = diagram("A Driver Bug Reaches as Far as Its Address Space", 260, () => {
+    let s = panel(20, 14, 330, 180, "DRIVER IN THE KERNEL", "r");
+    s += card(40, 64, 130, 32, "printer driver", "r") + card(200, 64, 130, 32, "file system", "r");
+    s += card(40, 128, 130, 32, "network stack", "r") + card(200, 128, 130, 32, "scheduler", "r");
+    s += mid(185, 182, "one bad write can hit any of these", "r", 11);
+    s += panel(370, 14, 330, 180, "DRIVER IN A PROCESS", "g");
+    s += card(390, 64, 130, 32, "printer driver", "r") + card(550, 64, 130, 32, "boxoffice", "g");
+    s += card(390, 128, 130, 32, "supervisor", "p") + card(550, 128, 130, 32, "kernel", "g");
+    s += arr(455, 126, 455, 100, "a") + note(463, 116, "restarts", "a");
+    s += mid(535, 182, "the driver dies; the supervisor restarts it", "g", 11);
+    return s;
+}, "Isolation limits what a bug can break; it does not remove the bug", "r");
+
+DIAGRAMS["t28-sel4-proof"] = diagram("A Proof Has Edges", 290, () => {
+    let s = card2(120, 18, 480, 52, "Not covered", "drivers, file systems, apps, timing channels", "r");
+    s += card2(120, 88, 480, 58, "Proved: seL4 C code matches its specification", "for verified configurations; security proofs on some CPUs only", "g");
+    s += card2(120, 164, 480, 52, "Assumed", "hardware, assembly and boot code, caches and TLB, DMA devices", "a");
+    s += note(20, 48, "above", "r") + note(20, 121, "inside", "g") + note(20, 194, "below", "a");
+    return s;
+}, "Ask of any verified system: which code, which hardware, which property?", "g");
+
+DIAGRAMS["t28-verifier"] = diagram("The Kernel Checks an eBPF Program Before Running It", 250, () => {
+    let s = card2(20, 60, 140, 52, "your program", "bytecode", "b");
+    s += arr(164, 86, 236, 86, "a") + mid(200, 76, "load", "a");
+    s += card2(240, 56, 200, 60, "verifier", "walks every path", "p");
+    s += arr(444, 76, 536, 46, "g") + card2(540, 20, 160, 52, "run at a hook", "checked code", "g");
+    s += arr(444, 96, 536, 130, "r") + card2(540, 106, 160, 52, "refused", "never runs", "r");
+    s += note(240, 148, "registers set before use", "w") + note(240, 166, "memory access in bounds", "w") + note(240, 184, "program always finishes", "w");
+    return s;
+}, "Safety comes from a check at load time, not from a separate address space", "p");
     }
 
     // ── Topic 29: Process Creation in Depth: clone, vfork, posix_spawn and pidfd ──
@@ -2911,9 +3215,9 @@ DIAGRAMS["t41-stealing"] = diagram("An Idle Worker Steals Half a Neighbour's Que
     // ── Topic 42: Feedback Queues and Proportional-Share Scheduling ──
     {
 DIAGRAMS["t42-queues"] = diagram("A Job Sinks as It Uses CPU and Is Lifted by the Boost", 320, () => {
-    let s = panel(170, 14, 380, 66, "Q2 — top, 2 ms slice", "a") + card2(300, 34, 150, 38, "seat map", "2 ms, just arrived", "a");
-    s += panel(170, 94, 380, 66, "Q1 — middle, 4 ms slice", "b") + card2(300, 114, 150, 38, "report", "used 1 of 4 ms", "b");
-    s += panel(170, 174, 380, 66, "Q0 — bottom, 8 ms slice", "s") + card2(300, 194, 150, 38, "nightly", "long CPU job", "s");
+    let s = box(170, 14, 380, 66, "a") + note(184, 44, "Q2 — top", "a") + note(184, 60, "2 ms slice", "a") + card2(340, 28, 180, 38, "seat map", "2 ms, just arrived", "a");
+    s += box(170, 94, 380, 66, "b") + note(184, 124, "Q1 — middle", "b") + note(184, 140, "4 ms slice", "b") + card2(340, 108, 180, 38, "report", "used 1 of 4 ms", "b");
+    s += box(170, 174, 380, 66, "s") + note(184, 204, "Q0 — bottom", "w") + note(184, 220, "8 ms slice", "w") + card2(340, 188, 180, 38, "nightly", "long CPU job", "s");
     s += arr(96, 47, 166, 47, "a") + note(20, 51, "new job", "a");
     s += arr(553, 60, 590, 60, "b") + curve("M590 60 C610 70 610 110 556 122", "r");
     s += note(610, 92, "allotment", "r") + note(610, 106, "used: down", "r");
@@ -3007,7 +3311,7 @@ DIAGRAMS["t43-lag-eligibility"] = diagram("Only Tasks Behind the Average May Run
     s += seg(x(1.333), 44, x(1.333), 196, "p", "5 4") + mid(x(1.333), 212, "V = (1 + 3 + 0) / 3 = 1.33", "p");
     [["boxoffice", 1, "g", "lag +0.33: eligible"], ["ticketd", 3, "r", "lag -1.67: must wait"], ["nightly", 0, "g", "lag +1.33: eligible"]].forEach(([n, v, k, t], i) => {
         const y = 56 + i * 48;
-        s += note(18, y + 17, n, "w") + seg(x(0), y + 13, x(v), y + 13, k, "", 3) + pill(x(v) - 16, y, 32, 26, String(v), k);
+        s += note(18, y + 17, n, "w") + (v ? seg(x(0), y + 13, x(v) - 18, y + 13, k, "", 3) : "") + pill(x(v) - 16, y, 32, 26, String(v), k);
         s += note(590, y + 17, t, k);
     });
     return s;
@@ -3039,6 +3343,222 @@ DIAGRAMS["t43-autogroup"] = diagram("Nice Is Compared Only Inside a Group", 280,
     s += card2(450, 142, 160, 48, "nightly nice 10", "gets all of B", "a");
     return s;
 }, "To change the split, weigh the groups, not the tasks inside them", "a");
+    }
+
+    // ── Topic 44: Multiprocessor Scheduling: Affinity, Balancing, NUMA and Power ──
+    {
+DIAGRAMS["t44-queues"] = diagram("One Shared Queue Contends, One Queue per CPU Needs Balancing", 300, () => {
+    let s = panel(16, 14, 334, 222, "ONE SHARED QUEUE", "r") + panel(370, 14, 334, 222, "ONE QUEUE PER CPU", "g");
+    s += card2(108, 56, 150, 46, "queue + 1 lock", "T1 T2 T3 T4", "r");
+    for (let i = 0; i < 4; i++) {
+        const x = 34 + i * 78;
+        s += card(x, 166, 64, 30, `cpu${i}`, "b") + arr(x + 32, 162, 153 + i * 20, 106, "r");
+    }
+    s += mid(183, 218, "every pick waits for the same lock", "r");
+    ["boxoffice", "T1", "idle", "T2"].forEach((t, i) => {
+        const x = 386 + i * 78;
+        s += card(x, 66, 70, 30, t, i === 2 ? "s" : "b") + arr(x + 35, 100, x + 35, 162, "s") + card(x, 166, 70, 30, `cpu${i}`, "g");
+    });
+    return s + mid(537, 218, "four locks, but cpu2 can sit empty", "a");
+}, "Linux keeps a queue per CPU and moves tasks between queues when they drift apart", "g");
+
+DIAGRAMS["t44-domains"] = diagram("Scheduling Domains Follow the Hardware", 320, () => {
+    let s = card2(232, 20, 256, 46, "whole machine", "groups: memory nodes", "p");
+    s += card2(92, 108, 220, 46, "node 0: shared L3", "groups: cores", "a") + card2(408, 108, 220, 46, "node 1: shared L3", "groups: cores", "a");
+    s += seg(300, 68, 210, 104, "s") + seg(420, 68, 510, 104, "s");
+    [24, 188, 382, 546].forEach((x, i) => {
+        s += card2(x, 196, 150, 46, `core ${i}`, `CPU ${i * 2} + CPU ${i * 2 + 1}`, "b");
+        s += seg(x + 75, 192, i < 2 ? 202 : 518, 158, "s");
+    });
+    return s + mid(360, 260, "example: 2 nodes, 2 cores each, 2 hardware threads per core", "w");
+}, "Low moves keep caches warm; a move between nodes also leaves the memory behind");
+
+DIAGRAMS["t44-mask"] = diagram("A Task Runs on the Overlap of All Limits", 290, () => {
+    const row = (y, label, on, k) => note(30, y + 21, label, "w") +
+        [0, 1, 2, 3].map((c) => card(250 + c * 106, y, 90, 32, `cpu${c}`, on.includes(c) ? k : "s")).join("");
+    let s = row(24, "online CPUs: 0-3", [0, 1, 2, 3], "b") + row(72, "cpuset: 2-3", [2, 3], "a");
+    s += row(120, "affinity mask: 0,2", [0, 2], "p") + seg(30, 168, 694, 168, "s", "5 4") + row(182, "may run on: 2", [2], "g");
+    return s + mid(360, 232, "grey = not allowed by that limit");
+}, "The narrowest combination wins, and most of the narrowing is silent", "g");
+
+DIAGRAMS["t44-smt"] = diagram("Core Scheduling Leaves a Sibling Idle Rather Than Mix Groups", 270, () => {
+    let s = panel(16, 14, 334, 188, "SAME COOKIE", "g") + panel(370, 14, 334, 188, "DIFFERENT COOKIES", "r");
+    s += card2(34, 64, 140, 50, "thread 0", "task, cookie A", "g") + card2(192, 64, 140, 50, "thread 1", "task, cookie A", "g");
+    s += card(34, 140, 298, 36, "one core: shared caches", "b") + seg(104, 116, 104, 136, "g") + seg(262, 116, 262, 136, "g");
+    s += card2(388, 64, 140, 50, "thread 0", "task, cookie A", "g") + card2(546, 64, 140, 50, "thread 1", "forced idle", "s");
+    s += card(388, 140, 298, 36, "one core: shared caches", "b") + seg(458, 116, 458, 136, "g") + seg(616, 116, 616, 136, "s", "4 4");
+    return s + mid(537, 193, "a cookie B task waits", "r");
+}, "Isolation between groups is paid for with idle hardware threads", "r");
+
+DIAGRAMS["t44-numa"] = diagram("First Touch Decides Where a Page Lives", 280, () => {
+    let s = panel(16, 14, 290, 208, "NODE 0", "b") + panel(414, 14, 290, 208, "NODE 1", "p");
+    s += card2(70, 56, 180, 46, "thread A", "writes the page first", "a") + card2(70, 154, 180, 46, "memory 0", "the page is here", "g");
+    s += arr(160, 106, 160, 150, "a");
+    s += card2(470, 56, 180, 46, "thread B", "reads it later", "r") + card2(470, 154, 180, 46, "memory 1", "not used", "s");
+    s += curve("M466 84 C380 90 340 170 256 176", "r");
+    return s + mid(360, 112, "remote read", "r") + mid(360, 214, "interconnect");
+}, "Let the thread that will use the data be the one that fills it", "g");
+
+DIAGRAMS["t44-power"] = diagram("A Deep Sleep Adds Its Exit Latency to the Next Request", 250, () => {
+    let s = note(30, 40, "busy CPU, full speed", "w") + note(30, 122, "quiet CPU, deep idle and half speed", "w");
+    s += box(30, 52, 270, 32, "g") + txt(165, 72, "run 2 ms", "#e8eef5");
+    s += box(30, 134, 22, 32, "r") + box(56, 134, 540, 32, "a") + txt(326, 154, "run 4 ms", "#e8eef5");
+    s += note(30, 188, "wake-up 0.1 ms", "r") + note(596, 188, "total 4.1 ms", "a", "end") + note(300, 104, "total 2 ms", "g", "end");
+    return s;
+}, "Assumed figures: less load can mean a slower answer", "a");
+
+DIAGRAMS["t44-cost"] = diagram("Moving Wins While the Refill Is Shorter Than the Wait", 240, () => {
+    let s = note(30, 46, "wait for cpu1", "w") + bar(200, 30, 2.1, 130, "", "2.1 ms", "a");
+    s += note(30, 92, "move, 1 MiB to refill", "w") + bar(200, 76, 1.64, 130, "", "1.64 ms", "g");
+    s += note(30, 138, "move, 2 MiB to refill", "w") + bar(200, 122, 3.28, 130, "", "3.28 ms", "r");
+    s += seg(473, 22, 473, 168, "s", "5 4");
+    return s + mid(473, 182, "waiting time");
+}, "Break-even here is 1.28 MiB of data (assumed 100 ns per 64-byte line)", "g");
+    }
+
+    // ── Topic 45: Real-Time Scheduling: FIFO, RR, DEADLINE, RM and EDF ──
+    {
+DIAGRAMS["t45-latency-jitter"] = diagram("Latency Is the Delay, Jitter Is Its Spread", 280, () => {
+    let s = note(40, 30, "A timer is due every 10 ms. How late does the thread wake? (illustrative)", "w");
+    const late = [["due 10 ms", 0.1, "g"], ["due 20 ms", 0.1, "g"], ["due 30 ms", 4.0, "r"], ["due 40 ms", 0.2, "g"]];
+    late.forEach(([label, v, k], i) => { s += bar(130, 48 + i * 40, v, 110, label, v.toFixed(1) + " ms late", k); });
+    s += note(130, 220, "worst case = 4.0 ms (wake-up 3).  Jitter here = 4.0 − 0.1 = 3.9 ms", "a");
+    return s;
+}, "Quote the worst latency; the average hides the one miss that matters", "a");
+
+DIAGRAMS["t45-task-model"] = diagram("One Job: Arrival, Running Time and Deadline", 250, () => {
+    const x = (ms) => 90 + ms * 85;
+    let s = seg(x(0), 130, x(6.6), 130, "s");
+    for (let i = 0; i <= 6; i++) s += seg(x(i), 126, x(i), 134, "s") + mid(x(i), 150, i + " ms");
+    s += box(x(0), 92, 170, 34, "a") + mid(x(1), 113, "runs C = 2 ms", "w");
+    s += arr(x(0), 46, x(0), 86, "b") + note(x(0) + 8, 58, "job arrives", "b");
+    s += arr(x(5), 46, x(5), 122, "r") + note(x(5) - 8, 58, "deadline D = 5 ms", "r", "end") + note(x(5) + 8, 72, "next job", "b");
+    s += seg(x(0), 172, x(5), 172, "p") + mid(x(2.5), 190, "period T = 5 ms, so U = 2/5 = 0.4", "p");
+    return s;
+}, "Each task is three numbers: worst CPU time C, period T, deadline D", "p");
+
+DIAGRAMS["t45-ll-bound"] = diagram("The RM Safe Bound Falls Towards 69%", 330, () => {
+    let s = "";
+    const rows = [["1 task", 1.0], ["2 tasks", 0.828], ["3 tasks", 0.78], ["4 tasks", 0.757], ["5 tasks", 0.743], ["very many", 0.693]];
+    rows.forEach(([label, v], i) => { s += bar(130, 24 + i * 34, v, 420, label, v.toFixed(3), i === 1 ? "a" : "b"); });
+    s += note(130, 246, "cues set: U = 0.971, above the 2-task bound 0.828 → not proven", "a");
+    return s;
+}, "Below the bar: safe. Above it: trace the worst case before deciding", "b");
+
+DIAGRAMS["t45-class-order"] = diagram("A Higher Class Always Runs First", 310, () => {
+    let s = card2(60, 22, 420, 40, "stop", "kernel only", "s") + card2(60, 70, 420, 40, "deadline", "SCHED_DEADLINE, earliest deadline", "p");
+    s += card2(60, 118, 420, 46, "rt: priority 99 down to 1", "SCHED_FIFO, SCHED_RR", "a");
+    s += card2(60, 172, 420, 46, "fair", "boxoffice, ticketd, your shell (priority 0)", "b");
+    s += card2(60, 226, 206, 34, "ext", "BPF schedulers", "s") + card2(274, 226, 206, 34, "idle", "nothing to do", "s");
+    s += arr(530, 30, 530, 250, "g") + note(546, 130, "picked in", "g") + note(546, 146, "this order", "g");
+    return s;
+}, "A runnable FIFO thread beats every ordinary thread on that CPU", "a");
+
+DIAGRAMS["t45-cbs-budget"] = diagram("CBS Stops a Task That Overruns Its Budget", 250, () => {
+    const x = (ms) => 60 + ms * 46;
+    let s = note(60, 30, "runtime 4 ms, deadline = period = 10 ms; this job wants 6 ms", "w");
+    s += box(x(0), 70, 184, 40, "a") + mid(x(2), 95, "runs 4 ms", "w");
+    s += box(x(4), 70, 276, 40, "r") + mid(x(7), 95, "throttled: budget is empty", "w");
+    s += box(x(10), 70, 92, 40, "g") + mid(x(11), 95, "last 2 ms", "w");
+    s += seg(x(0), 130, x(13), 130, "s");
+    [0, 4, 10, 12].forEach((t) => { s += seg(x(t), 126, x(t), 134, "s") + mid(x(t), 150, t + " ms"); });
+    s += arr(x(10), 178, x(10), 158, "g") + mid(x(10), 192, "budget refilled to 4 ms", "g");
+    return s;
+}, "Other reservations keep their time, whatever this task asks for", "p");
+
+DIAGRAMS["t45-preempt-rt"] = diagram("PREEMPT_RT Lets the Urgent Thread Cut In", 300, () => {
+    let s = panel(20, 16, 330, 220, "NORMAL KERNEL", "s") + panel(370, 16, 330, 220, "PREEMPT_RT", "g");
+    s += card2(45, 66, 280, 44, "interrupt handler", "runs to the end, cannot be preempted", "r");
+    s += arr(185, 112, 185, 140, "s") + card2(45, 144, 280, 44, "priority-80 thread runs", "after waiting for the handler", "a");
+    s += card2(395, 66, 280, 44, "tiny first stage", "only wakes the handler thread", "s");
+    s += arr(535, 112, 535, 140, "g") + card2(395, 144, 280, 44, "priority-80 thread runs", "handler thread is only priority 50", "g");
+    s += mid(185, 214, "longer, less predictable delay", "r") + mid(535, 214, "short, more predictable delay", "g");
+    return s;
+}, "Spinlocks also become preemptible locks with priority inheritance", "g");
+    }
+
+    // ── Topic 46: CPU Limits for Containers: cgroups, Throttling and sched_ext ──
+    {
+DIAGRAMS["t46-group-vs-task"] = diagram("Groups Stop Thread Count From Buying CPU Time", 290, () => {
+    let s = panel(20, 16, 330, 208, "PER TASK (NO GROUPS)", "r");
+    s += bar(130, 76, 20, 2.2, "boxoffice x1", "20 %", "b");
+    s += bar(130, 116, 80, 2.2, "nightly x4", "80 %", "a");
+    s += mid(185, 176, "5 tasks, 20 % each", "w") + mid(185, 198, "more threads = more CPU", "r");
+    s += panel(370, 16, 330, 208, "PER GROUP, EQUAL WEIGHT", "g");
+    s += bar(480, 76, 50, 2.2, "boxoffice x1", "50 %", "b");
+    s += bar(480, 116, 50, 2.2, "nightly x4", "50 %", "a");
+    s += mid(535, 176, "4 tasks share one half", "w") + mid(535, 198, "12.5 % each", "g");
+    return s;
+}, "Weight is divided between groups first, then between the tasks of each group", "g");
+
+DIAGRAMS["t46-tree"] = diagram("Weights Divide Only Among Siblings", 270, () => {
+    let s = card2(270, 18, 180, 48, "lantern.slice", "one CPU to divide", "p");
+    const kids = [[20, "boxoffice.service", "200 / 320 = 62.5 %", "a"], [270, "ticketd.service", "100 / 320 = 31.25 %", "b"], [520, "nightly.service", "20 / 320 = 6.25 %", "s"]];
+    for (const [x, name, share, k] of kids) {
+        s += arr(360, 68, x + 90, 120, "s");
+        s += card2(x, 124, 180, 52, name, share, k);
+    }
+    s += mid(110, 200, "cpu.weight 200", "a") + mid(360, 200, "cpu.weight 100", "b") + mid(610, 200, "cpu.weight 20", "");
+    return s;
+}, "All three busy: parts follow the weights. One asleep: the others split its part", "p");
+
+DIAGRAMS["t46-translate"] = diagram("A Request Becomes a Weight, a Limit a Quota", 260, () => {
+    let s = card2(20, 40, 150, 52, "requests.cpu", "500m", "b");
+    s += arr(174, 66, 226, 66, "p") + card2(230, 40, 190, 52, "512 shares", "500 x 1024 / 1000", "p");
+    s += arr(424, 66, 486, 66, "g") + card2(490, 40, 210, 52, "cpu.weight", "20 or 59, by runtime", "g");
+    s += card2(20, 138, 150, 52, "limits.cpu", "2000m", "b");
+    s += arr(174, 164, 226, 164, "p") + card2(230, 138, 190, 52, "200000 us", "2000 x 100000 / 1000", "p");
+    s += arr(424, 164, 486, 164, "g") + card2(490, 138, 210, 52, "cpu.max", "200000 100000", "g");
+    return s;
+}, "Weight acts only under competition. Quota acts always", "g");
+
+DIAGRAMS["t46-timeline"] = diagram("Four Threads Spend a One-CPU Limit in 25 ms", 300, () => {
+    const x = (ms) => 80 + ms * 3;
+    let s = "";
+    ["T1", "T2", "T3", "T4"].forEach((name, i) => {
+        const y = 40 + i * 40;
+        s += note(30, y + 18, name, "w");
+        for (const p of [0, 100]) {
+            s += box(x(p), y, 73, 28, "a") + txt(x(p) + 37, y + 18, "run", "#fbbf24", 11);
+            s += box(x(p + 25) + 2, y, 221, 28, "r") + txt(x(p + 25) + 112, y + 18, "throttled", "#fca5a5", 11);
+        }
+    });
+    for (const [ms, label] of [[0, "0"], [25, "25"], [100, "100"], [125, "125"], [200, "200 ms"]]) s += mid(x(ms), 222, label);
+    return s + mid(360, 24, "quota 100 ms per 100 ms period, 4 threads");
+}, "Average use is exactly 1 CPU, yet the group is stopped 75 ms in every 100", "r");
+
+DIAGRAMS["t46-views"] = diagram("A Quota Is Invisible to a CPU Count", 250, () => {
+    let s = card2(20, 78, 170, 56, "64 CPU host", "limit 2.5 CPUs", "p");
+    const rows = [[20, "os.cpus().length", "64: the machine", "r"], [84, "availableParallelism()", "2: rounds down", "g"], [148, "Go 1.25 GOMAXPROCS", "3: rounds up", "g"]];
+    for (const [y, name, value, k] of rows) {
+        s += arr(194, 106, 296, y + 24, "s");
+        s += card(300, y, 200, 48, name, "b");
+        s += arr(504, y + 24, 536, y + 24, k);
+        s += card(540, y, 164, 48, value, k);
+    }
+    return s;
+}, "Size thread pools from the limit, not from the number of CPUs you can see", "b");
+
+DIAGRAMS["t46-psi"] = diagram("Pressure Counts Waiting, Not Running", 270, () => {
+    let s = panel(20, 16, 330, 186, "4 CPUs, 4 RUNNABLE TASKS", "g");
+    for (let i = 0; i < 4; i++) s += card(36 + i * 76, 66, 68, 34, "runs", "a");
+    s += mid(185, 138, "nobody waits", "w") + mid(185, 168, "usage 100 %, some = 0 %", "g");
+    s += panel(370, 16, 330, 186, "4 CPUs, 6 RUNNABLE TASKS", "r");
+    for (let i = 0; i < 4; i++) s += card(386 + i * 76, 66, 68, 34, "runs", "a");
+    for (let i = 0; i < 2; i++) s += card(386 + i * 76, 112, 68, 34, "waits", "r");
+    s += mid(620, 132, "queue", "r") + mid(535, 178, "usage 100 %, some close to 100 %", "w");
+    return s;
+}, "Same utilisation, different pressure: only the second machine is short of CPU", "b");
+
+DIAGRAMS["t46-scx"] = diagram("A Broken BPF Scheduler Cannot Take the Machine With It", 280, () => {
+    let s = card2(30, 44, 180, 56, "fair scheduler", "the normal one", "g");
+    s += card2(510, 44, 180, 56, "BPF scheduler", "your policy decides", "a");
+    s += arr(214, 58, 506, 58, "a") + mid(360, 46, "load", "a");
+    s += arr(506, 88, 214, 88, "r") + mid(360, 108, "unload, or abort", "r");
+    s += card(510, 152, 180, 40, "error in scheduler", "r") + card(310, 152, 180, 40, "runnable task stalls", "r") + card(110, 152, 180, 40, "SysRq-S", "r");
+    s += mid(360, 218, "any of these sends every task back to the fair scheduler", "w");
+    return s;
+}, "The kernel keeps the last word: the fallback needs no help from the BPF program", "g");
     }
 
     // ── Topic 47: Segmentation, Fragmentation and Free-Space Management ──
@@ -3157,7 +3677,7 @@ DIAGRAMS["t48-sparse"] = diagram("Three Small Islands Need Ten Tables", 320, () 
     const cols = [[130, "code", "entry 171"], [360, "library", "entry 254"], [590, "stack", "entry 255"]];
     cols.forEach(([x, name, e]) => {
         s += arr(360 + (x - 360) * 0.15, 52, x, 82, "a");
-        s += card2(x - 70, 86, 140, 40, "PUD table", e, "b");
+        s += card2(x - 70, 86, 140, 40, "PUD table", "from PGD " + e, "b");
         s += arr(x, 128, x, 142, "s");
         s += card(x - 70, 146, 140, 32, "PMD table", "b");
         s += arr(x, 180, x, 194, "s");
@@ -3210,7 +3730,7 @@ DIAGRAMS["t49-lookup"] = diagram("A Miss Costs a Walk, a Hit Does Not", 290, () 
         s += card2(x, 140, 88, 46, n, "1 read", "a");
         if (i < 3) s += arr(x + 90, 163, x + 108, 163, "a");
     });
-    s += arr(620, 138, 620, 92, "g") + note(632, 112, "fill TLB", "g");
+    s += seg(620, 138, 620, 116, "g") + seg(620, 116, 330, 116, "g") + arr(330, 116, 330, 92, "g") + note(440, 108, "fill the TLB", "g");
     s += mid(360, 214, "walk caches can skip upper levels", "");
     return s;
 }, "Hit: 1 memory read. Full walk: 4 table reads, then the data read", "a");
@@ -3268,7 +3788,7 @@ DIAGRAMS["t49-sizes"] = diagram("Bigger Pages: Fewer Faults, More Waste", 270, (
 
     // ── Topic 50: Page Faults, Demand Paging and Copy-on-Write in Depth ──
     {
-DIAGRAMS["t50-fault-tree"] = diagram("One Fault, Five Possible Endings", 320, () => {
+DIAGRAMS["t50-fault-tree"] = diagram("Permission First, Then What Is Attached", 320, () => {
     let s = card2(24, 30, 140, 46, "page fault", "write at address A", "a");
     s += arr(168, 53, 200, 53, "a");
     s += card2(204, 30, 140, 46, "VMA holds A?", "look in maple tree", "p");
@@ -3285,7 +3805,7 @@ DIAGRAMS["t50-fault-tree"] = diagram("One Fault, Five Possible Endings", 320, ()
         s += arr(x + 56, 190, x + 56, 208, i === 4 ? "r" : "g") + card2(x, 212, 112, 46, a, b, i === 4 ? "r" : "g");
     });
     return s;
-}, "Permission first, then what is attached: repair and retry, or send a signal", "g");
+}, "A fault is repaired and retried, or it ends in a signal", "g");
 
 DIAGRAMS["t50-minor-major"] = diagram("A Major Fault Waits for the Disk", 240, () => {
     let s = note(24, 42, "minor: the data is in memory, or the page is new", "g");
@@ -3321,7 +3841,7 @@ DIAGRAMS["t50-private-file"] = diagram("A Private Write Copies, a Shared Write C
 
 DIAGRAMS["t50-stack-guard"] = diagram("The Stack Grows by Faulting, Then Hits a Wall", 310, () => {
     let s = card2(220, 20, 220, 44, "stack VMA", "in use", "g");
-    s += box(220, 68, 220, 40, "a") + mid(330, 92, "touched just below: grows", "w");
+    s += box(220, 68, 220, 40, "a") + mid(330, 92, "touch below it: VMA grows", "w");
     s += box(220, 112, 220, 52, "s") + mid(330, 142, "free, up to ulimit -s (8 MiB)", "");
     s += box(220, 168, 220, 38, "r") + mid(330, 191, "guard gap: 256 pages = 1 MiB", "w");
     s += card(220, 210, 220, 36, "next mapping below", "b");
@@ -3337,6 +3857,98 @@ DIAGRAMS["t50-uffd"] = diagram("Your Thread Acts as the Pager", 300, () => {
     s += msg(610, 360, 164, "UFFDIO_COPY", "g") + msg(360, 110, 204, "page installed, wake", "g");
     return s;
 }, "The kernel only forwards the fault; your code supplies the page", "p");
+    }
+
+    // ── Topic 51: mmap, Shared Mappings and Process Memory Maps ──
+    {
+DIAGRAMS["t51-four-kinds"] = diagram("Two Choices Give Four Kinds of Mapping", 270, () => {
+    let s = mid(290, 28, "MAP_PRIVATE: my writes stay mine", "w", 11) + mid(560, 28, "MAP_SHARED: others see my writes", "w", 11);
+    s += note(20, 77, "file-backed", "b", "start", 11) + note(20, 165, "anonymous", "p", "start", 11);
+    s += card2(160, 46, 260, 62, "libc code and data", "writes make a private copy", "b");
+    s += card2(430, 46, 260, 62, "screen1.map", "writes reach the file", "a");
+    s += card2(160, 132, 260, 62, "heap growth, stacks", "zero pages, copy on write", "p");
+    s += card2(430, 132, 260, 62, "shared memory", "parent and children see it", "g");
+    return s;
+}, "Pick the backing first, then decide who must see a write", "b");
+
+DIAGRAMS["t51-fixed"] = diagram("MAP_FIXED Overwrites, NOREPLACE Refuses", 250, () => {
+    let s = card2(30, 38, 190, 50, "seat map page", "already mapped", "b") + arr(222, 63, 306, 63, "r");
+    s += card2(310, 38, 190, 50, "MAP_FIXED", "same address", "r") + arr(502, 63, 536, 63, "r");
+    s += card2(540, 38, 150, 50, "empty page", "data gone", "r");
+    s += card2(30, 130, 190, 50, "seat map page", "already mapped", "b") + arr(222, 155, 306, 155, "a");
+    s += card2(310, 130, 190, 50, "FIXED_NOREPLACE", "same address", "a") + arr(502, 155, 536, 155, "g");
+    s += card2(540, 130, 150, 50, "EEXIST", "data kept", "g");
+    return s;
+}, "Use NOREPLACE unless you reserved the whole range yourself", "a");
+
+DIAGRAMS["t51-split"] = diagram("One mprotect Call Can Turn One VMA into Three", 250, () => {
+    let s = note(20, 34, "before: 1 VMA", "w");
+    s += cells(["rw", "rw", "rw", "rw", "rw", "rw", "rw", "rw"], 160, 40, 60, { k: "b", idx: true });
+    s += arr(400, 98, 400, 124, "a") + note(412, 116, "mprotect(page 3, PROT_READ)", "a");
+    s += note(20, 130, "after: 3 VMAs", "w");
+    s += cells(["rw", "rw", "rw", "r-", "rw", "rw", "rw", "rw"], 160, 136, 60, { k: "b", hl: { 3: "a" } });
+    s += mid(250, 188, "VMA 1: pages 0-2") + mid(370, 188, "VMA 2", "a") + mid(520, 188, "VMA 3: pages 4-7");
+    return s;
+}, "A VMA has one set of permissions, so a change in the middle splits it", "a");
+
+DIAGRAMS["t51-advice"] = diagram("DONTNEED Drops the Page Now, FREE Only Offers It", 260, () => {
+    let s = note(20, 45, "MADV_DONTNEED", "a", "start", 11.5);
+    s += card2(160, 28, 150, 46, "page holds X", "in RAM", "b") + arr(312, 51, 366, 51, "a");
+    s += card2(370, 28, 150, 46, "page freed", "at once", "r") + arr(522, 51, 556, 51, "s");
+    s += card2(560, 28, 140, 46, "read gives 0", "new zero page", "s");
+    s += note(20, 140, "MADV_FREE", "p", "start", 11.5);
+    s += card2(160, 122, 150, 46, "page holds X", "in RAM", "b") + arr(312, 145, 366, 145, "p");
+    s += card2(370, 122, 150, 46, "marked lazy", "still in RAM", "p");
+    s += arr(522, 134, 556, 122, "r") + card2(560, 96, 140, 46, "short of memory", "dropped: reads 0", "r");
+    s += arr(522, 156, 556, 170, "g") + card2(560, 154, 140, 46, "you write Y first", "page is kept", "g");
+    return s;
+}, "After DONTNEED the old data is gone; after FREE it may or may not be", "p");
+
+DIAGRAMS["t51-ticketd-map"] = diagram("A Toy Memory Map of ticketd", 310, () => {
+    let s = note(20, 30, "high addresses", "") + note(20, 248, "low addresses", "");
+    const row = (y, addr, name, what, k) => note(250, y + 22, addr, "", "end") + card(264, y, 170, 36, name, k) + note(450, y + 22, what, "");
+    s += row(26, "0x7ffc00000000", "stack", "rw-p, anonymous", "p");
+    s += row(82, "0x7f0000000000", "libc.so.6", "r-xp code, file-backed", "g");
+    s += row(158, "0x03000000", "heap", "rw-p, anonymous", "a");
+    s += row(214, "0x00400000", "program code", "r-xp, file-backed", "b");
+    s += seg(349, 122, 349, 154, "s", "4 4") + note(362, 142, "unmapped: a touch is SIGSEGV", "r");
+    return s;
+}, "Each line of /proc/PID/maps is one of these boxes", "b");
+
+DIAGRAMS["t51-libc"] = diagram("One Copy of libc Code Serves Three Processes", 260, () => {
+    let s = card2(30, 26, 190, 48, "boxoffice", "page table", "b") + card2(265, 26, 190, 48, "ticketd", "page table", "b") + card2(500, 26, 190, 48, "nightly", "page table", "b");
+    s += arr(125, 76, 290, 134, "g") + arr(360, 76, 360, 134, "g") + arr(595, 76, 430, 134, "g");
+    s += card2(230, 138, 260, 52, "libc code frames", "one copy in the page cache", "g");
+    s += note(510, 160, "RSS counts it 3 times", "r") + note(510, 178, "PSS gives a third to each", "g");
+    return s;
+}, "Read-only code is shared; written data gets a private copy", "g");
+
+DIAGRAMS["t51-read-mmap"] = diagram("read() Copies, mmap Points", 270, () => {
+    let s = card2(30, 90, 170, 56, "page cache", "bookings.log", "b");
+    s += arr(202, 103, 296, 60, "a") + card2(300, 30, 170, 52, "copy by kernel", "one system call", "a");
+    s += arr(472, 56, 516, 56, "a") + card2(520, 30, 170, 52, "your buffer", "second copy in RAM", "a");
+    s += arr(202, 132, 296, 176, "g") + card2(300, 154, 170, 52, "page fault", "fills the page table", "p");
+    s += arr(472, 180, 516, 180, "g") + card2(520, 154, 170, 52, "your address", "the same frame", "g");
+    s += note(20, 45, "read()", "a", "start", 12) + note(20, 196, "mmap()", "g", "start", 12);
+    return s;
+}, "mmap saves the copy and pays for it with faults and TLB work", "g");
+
+DIAGRAMS["t51-q-pss"] = diagram("RSS Counts the Shared Part Four Times", 230, () => {
+    let s = bar(170, 34, 256, 1.8, "sum of RSS", "256 MiB", "r") + bar(170, 82, 184, 1.8, "sum of PSS", "184 MiB", "g");
+    s += bar(170, 130, 160, 1.8, "sum of USS", "160 MiB", "b");
+    s += note(170, 172, "184 = 4 x 40 private + 24 shared once", "");
+    return s;
+}, "PSS adds up to real use; USS leaves the shared 24 MiB out", "g");
+
+DIAGRAMS["t51-q-guard"] = diagram("mprotect Guards Split the Area, Guard Regions Do Not", 250, () => {
+    let s = note(20, 52, "mprotect", "a", "start", 11.5);
+    s += cells(["buf", "none", "buf", "none", "buf", "none"], 170, 32, 80, { k: "b", hl: { 1: "r", 3: "r", 5: "r" } });
+    s += mid(410, 84, "6 pages = 6 VMAs", "w");
+    s += note(20, 142, "guard region", "g", "start", 11.5);
+    s += cells(["buf", "guard", "buf", "guard", "buf", "guard"], 170, 122, 80, { k: "b", hl: { 1: "r", 3: "r", 5: "r" } });
+    s += box(166, 118, 488, 40, "g", 8, 2) + mid(410, 180, "6 pages = 1 VMA", "g");
+    return s;
+}, "40,000 buffers: about 80,000 VMAs one way, one VMA the other", "g");
     }
 
     // ── Topic 52: Page Replacement Algorithms ──
@@ -3420,6 +4032,262 @@ DIAGRAMS["t52-thrash"] = diagram("Fewer Programs, More Progress", 290, () => {
     s += mid(535, 212, "both working sets fit: they run", "g");
     return s;
 }, "When working sets exceed RAM, run fewer at once instead of sharing thinner", "g");
+    }
+
+    // ── Topic 53: Linux Reclaim: LRU Lists, MGLRU, Swap and zswap ──
+    {
+DIAGRAMS["t53-page-kinds"] = diagram("Where Each Kind of Page Goes When RAM Is Needed", 300, () => {
+    const rows = [
+        ["clean file page", "program code", "drop it", "g", "free at once"],
+        ["dirty file page", "new log lines", "write to disk, then drop", "a", "free after I/O"],
+        ["anonymous page", "boxoffice heap", "copy to swap", "p", "needs swap"],
+        ["locked page", "mlock() secret", "nothing", "r", "stays in RAM"],
+    ];
+    let s = "";
+    rows.forEach(([kind, ex, act, k, out], i) => {
+        const y = 40 + i * 52;
+        s += card2(20, y, 170, 42, kind, ex, "b") + arr(194, y + 21, 246, y + 21, k);
+        s += card(250, y, 220, 42, act, k) + arr(474, y + 21, 526, y + 21, k) + card(530, y, 170, 42, out, k);
+    });
+    return s;
+}, "A page can leave RAM only if its content can be found again", "g");
+
+DIAGRAMS["t53-watermarks"] = diagram("Free Pages in the Normal Zone: Three Levels", 270, () => {
+    let s = txt(110, 34, "free pages", "var(--muted)", 10.4);
+    const lv = [["high 15607", 52, "g", "kswapd goes to sleep"], ["low 13006", 112, "a", "kswapd is woken"], ["min 10405", 172, "r", "caller must reclaim"]];
+    lv.forEach(([l, y, k, t]) => {
+        s += pill(30, y, 160, 28, l, k) + seg(196, y + 14, 470, y + 14, k, "5 4") + card(476, y, 220, 28, t, k);
+    });
+    s += note(212, 96, "enough free: nobody works", "g");
+    s += note(212, 156, "kswapd reclaims in background", "a");
+    s += note(212, 212, "allocation stalls", "r");
+    return s;
+}, "Below low a helper works; below min the program that asked has to wait", "a");
+
+DIAGRAMS["t53-swappiness"] = diagram("swappiness Sets the Split, Not a Starting Point", 260, () => {
+    let s = note(170, 34, "scan pressure with equal recent costs", "");
+    [["swappiness 0", 0], ["swappiness 60", 30], ["swappiness 100", 50], ["swappiness 200", 100]].forEach(([l, a], i) => {
+        const y = 46 + i * 38, w = 460;
+        s += txt(150, y + 17, l, "var(--text)", 11, "end");
+        if (a > 0) s += card(170, y, w * a / 100, 28, a >= 20 ? "anon " + a + "%" : "", "p");
+        if (a < 100) s += card(170 + w * a / 100, y, w * (100 - a) / 100, 28, "file " + (100 - a) + "%", "b");
+    });
+    return s;
+}, "The default 60 presses file cache harder than program memory", "p");
+
+DIAGRAMS["t53-dirty-marks"] = diagram("Dirty Memory With 14,000 MiB Available", 240, () => {
+    const x = (m) => 40 + m * 0.2;
+    let s = card(40, 90, x(1400) - 40, 40, "writes are free", "g");
+    s += card(x(1400), 90, x(2100) - x(1400), 40, "flushing", "b");
+    s += card(x(2100), 90, x(2800) - x(2100), 40, "paced", "a");
+    s += card(x(2800), 90, 80, 40, "held", "r");
+    [[1400, "10%: 1400 MiB", 66], [2100, "15%: 2100 MiB", 156], [2800, "20%: 2800 MiB", 66]].forEach(([m, l, y]) => {
+        s += seg(x(m), y < 90 ? y + 8 : 132, x(m), y < 90 ? 88 : y - 14, "s", "3 3") + mid(x(m), y, l, "w", 10.6);
+    });
+    s += note(40, 178, "dirty memory grows to the right", "");
+    return s;
+}, "Flushers start early; a fast writer is slowed before it reaches the hard mark", "a");
+
+DIAGRAMS["t53-zswap-zram"] = diagram("zswap Has a Disk Behind It, zram Does Not", 280, () => {
+    let s = panel(16, 24, 688, 92, "ZSWAP", "b");
+    s += card2(34, 62, 150, 42, "cold page", "anonymous", "b") + arr(188, 83, 268, 83, "a");
+    s += card2(272, 62, 180, 42, "compressed pool", "in RAM, max 20%", "p") + arr(456, 83, 536, 83, "a");
+    s += card2(540, 62, 150, 42, "swap on SSD", "oldest overflow", "g");
+    s += panel(16, 128, 688, 92, "ZRAM", "b");
+    s += card2(34, 166, 150, 42, "cold page", "anonymous", "b") + arr(188, 187, 268, 187, "a");
+    s += card2(272, 166, 180, 42, "/dev/zram0", "compressed, in RAM", "p");
+    s += card2(540, 166, 150, 42, "no disk", "full means full", "r");
+    return s;
+}, "zswap is a cache for swap; zram is itself the swap device", "b");
+    }
+
+    // ── Topic 54: Allocators: Buddy, SLUB and malloc ──
+    {
+DIAGRAMS["t54-layers"] = diagram("Each Layer Buys in Bulk and Sells Small", 300, () => {
+    let s = card2(30, 30, 200, 46, "boxoffice JavaScript", "seat objects", "b");
+    s += card2(490, 30, 200, 46, "C and C++ code", "Buffer bytes", "b");
+    s += card2(30, 112, 200, 46, "V8 heap", "garbage collected", "p");
+    s += card2(490, 112, 200, 46, "glibc malloc", "chunks and arenas", "p");
+    s += card2(230, 190, 260, 46, "kernel: buddy allocator", "4 KiB page frames", "g");
+    s += arr(130, 78, 130, 108, "a") + arr(590, 78, 590, 108, "a");
+    s += arr(150, 160, 260, 188, "a") + arr(570, 160, 460, 188, "a");
+    s += note(138, 98, "objects") + note(600, 98, "malloc(n)");
+    s += note(40, 196, "mmap, page faults") + note(548, 196, "brk, mmap, faults");
+    return s;
+}, "A free() goes back to the layer that handed the block out.", "g");
+
+DIAGRAMS["t54-split"] = diagram("One Page Out of an 8-Page Block Leaves Three Buddies", 280, () => {
+    const row = (y, parts, label) => {
+        let s = note(30, y + 20, label), x = 170;
+        for (const [n, k, t] of parts) { s += card(x, y, n * 64 - 6, 32, t, k, 10.6); x += n * 64; }
+        return s;
+    };
+    return row(30, [[8, "b", "free: 8 pages (order 3)"]], "start")
+        + row(78, [[4, "a", "split again"], [4, "g", "free 4 @ page 4"]], "halve")
+        + row(126, [[2, "a", "split"], [2, "g", "free 2 @ 2"], [4, "g", "free 4 @ 4"]], "halve again")
+        + row(174, [[1, "r", "used"], [1, "g", "free"], [2, "g", "free 2 @ 2"], [4, "g", "free 4 @ 4"]], "halve again");
+}, "Three splits, one page used, free blocks of 1, 2 and 4 pages left.", "g");
+
+DIAGRAMS["t54-migrate"] = diagram("Grouping by Type Keeps Whole Regions Mergeable", 270, () => {
+    let s = panel(20, 16, 330, 190, "MIXED", "r") + panel(370, 16, 330, 190, "GROUPED BY TYPE", "g");
+    const region = (x, y, kinds) => kinds.map((k, i) => card(x + i * 50, y, 46, 30, k === "U" ? "kern" : k === "M" ? "proc" : "free", k === "U" ? "r" : k === "M" ? "b" : "s", 9.6)).join("");
+    s += note(34, 66, "pageblock 1") + region(34, 72, ["M", "F", "U", "F", "M", "F"]);
+    s += note(34, 126, "pageblock 2") + region(34, 132, ["F", "U", "F", "M", "F", "F"]);
+    s += mid(185, 190, "kern pages keep both blocks split", "r");
+    s += note(384, 66, "unmovable block") + region(384, 72, ["U", "U", "F", "F", "F", "F"]);
+    s += note(384, 126, "movable block") + region(384, 132, ["M", "F", "M", "F", "F", "F"]);
+    s += mid(535, 190, "move 2 proc pages: block is free", "g");
+    return s;
+}, "Compaction can move process pages, but not most kernel pages.", "b");
+
+DIAGRAMS["t54-slub"] = diagram("SLUB: CPUs Allocate from Sheaves, Objects Live in Slabs", 300, () => {
+    let s = card2(30, 30, 190, 46, "CPU 0 sheaf", "ready pointers", "a");
+    s += card2(500, 30, 190, 46, "CPU 1 sheaf", "ready pointers", "a");
+    s += card2(265, 30, 190, 46, "node barn", "full and empty", "p");
+    s += arr(224, 53, 261, 53, "s") + arr(496, 53, 459, 53, "s");
+    s += note(40, 108, "slab: one page, 21 slots of 192 bytes");
+    for (let i = 0; i < 21; i++) s += box(40 + i * 30, 118, 26, 30, i % 4 === 1 ? "s" : "b", 4);
+    s += note(40, 166, "blue: in use, grey: free slot");
+    s += card2(265, 184, 190, 46, "buddy allocator", "gives whole pages", "g");
+    s += arr(360, 182, 360, 154, "g") + arr(360, 114, 360, 80, "a");
+    return s;
+}, "21 slots × 192 bytes = 4,032 of 4,096. Sheaves avoid locks on most calls.", "g");
+
+DIAGRAMS["t54-chunk"] = diagram("A Request Is Rounded Up to a Chunk", 240, () => {
+    let s = note(30, 46, "malloc(24)") + card(150, 26, 80, 34, "size 8", "p") + card(232, 26, 240, 34, "24 bytes you asked for", "b");
+    s += note(486, 46, "chunk 32 bytes", "g");
+    s += note(30, 108, "malloc(25)") + card(150, 88, 80, 34, "size 8", "p") + card(232, 88, 250, 34, "25 bytes you asked for", "b") + card(484, 88, 150, 34, "15 spare", "s");
+    s += note(150, 142, "chunk 48 bytes: 40 usable", "g");
+    s += note(30, 172, "one byte more in the request cost 16 bytes more");
+    return s;
+}, "Chunk = request + 8-byte header, rounded up to 16, at least 32.", "b");
+
+DIAGRAMS["t54-path"] = diagram("malloc Tries the Cheapest Source First", 320, () => {
+    const steps = [["1 tcache", "per thread, no lock", "g"], ["2 fastbin, small bin", "arena lock", "b"], ["3 unsorted, large", "sort, then split", "b"], ["4 top chunk", "cut a new piece", "a"], ["5 kernel", "brk or mmap", "r"]];
+    let s = "";
+    steps.forEach(([a, b, k], i) => {
+        const y = 14 + i * 50;
+        s += card2(230, y, 260, 38, a, b, k);
+        if (i < 4) s += arr(360, y + 39, 360, y + 48, "s");
+    });
+    s += note(504, 38, "cheapest", "g") + note(504, 238, "dearest", "r") + note(60, 138, "a miss goes down");
+    return s;
+}, "Order for glibc 2.39; 2.43 removed the fastbins.", "b");
+
+DIAGRAMS["t54-pinned"] = diagram("One Live Block at the Top Pins the Whole Heap", 270, () => {
+    let s = note(30, 34, "after free()");
+    s += card(30, 46, 540, 40, "99,999 free chunks: still resident", "s") + card(574, 46, 110, 40, "1 in use", "r");
+    s += note(574, 104, "↑ end of heap", "a");
+    s += note(30, 128, "after malloc_trim(0)");
+    s += card(30, 140, 540, 40, "free pages released with madvise: not resident", "g") + card(574, 140, 110, 40, "1 in use", "r");
+    s += note(574, 198, "↑ still high", "a");
+    return s;
+}, "brk shrinks only from the end; madvise can empty pages in the middle.", "a");
+
+DIAGRAMS["t54-v8"] = diagram("A Node Process Holds More Than Its V8 Heap", 270, () => {
+    let s = panel(20, 16, 680, 194, "PROCESS MEMORY (rss)", "b");
+    s += panel(40, 50, 330, 100, "V8 HEAP (heapTotal)", "p");
+    s += card2(52, 96, 140, 44, "new space", "young objects", "a");
+    s += card2(206, 96, 150, 44, "old space", "survivors", "g");
+    s += card2(390, 56, 140, 46, "Buffers", "external", "b");
+    s += card2(544, 56, 140, 46, "native malloc", "C++ objects", "b");
+    s += card2(390, 110, 294, 40, "code and thread stacks", "not in any heap", "s");
+    s += note(176, 184, "--max-old-space-size caps old space only", "r");
+    s += arr(281, 170, 281, 144, "r");
+    return s;
+}, "Compare heapUsed, external and rss to see which part grew.", "g");
+    }
+
+    // ── Topic 55: Overcommit, the OOM Killer and Memory Cgroups ──
+    {
+DIAGRAMS["t55-commit"] = diagram("Mode 2 Checks Promises, Not Free Memory", 270, () => {
+    let s = note(40, 56, "lantern-01, mode 2, ratio 50 (Committed_AS is a supposed reading), in kB", "w");
+    s += box(40, 70, 640, 40, "s");
+    s += box(40, 70, 466, 40, "b") + mid(273, 95, "promised: 6,000,000", "w", 11.5);
+    s += box(506, 70, 174, 40, "g") + mid(593, 95, "room: 2,236,608", "w", 11.5);
+    s += note(680, 130, "CommitLimit 8,236,608", "", "end");
+    s += card2(80, 150, 240, 48, "malloc(3 GiB)", "3,145,728 kB requested", "a");
+    s += arr(322, 174, 396, 174, "r");
+    s += card2(400, 150, 240, 48, "ENOMEM", "bigger than the room left", "r");
+    return s;
+}, "Free RAM does not enter this check: only promises against the ceiling", "b");
+
+DIAGRAMS["t55-oom-path"] = diagram("The Killer Is the Last Step, Not the First", 270, () => {
+    let s = card2(20, 60, 150, 48, "page fault", "needs a page", "b") + arr(172, 84, 196, 84, "a");
+    s += card2(200, 60, 150, 48, "reclaim", "drop or swap", "p") + arr(352, 84, 376, 84, "a");
+    s += card2(380, 60, 150, 48, "compaction", "join free blocks", "p") + arr(532, 84, 556, 84, "r");
+    s += card2(560, 60, 140, 48, "no progress", "out of memory", "r");
+    s += arr(630, 110, 630, 148, "r");
+    s += card2(560, 152, 140, 48, "select victim", "highest badness", "a") + arr(556, 176, 532, 176, "a");
+    s += card2(380, 152, 150, 48, "SIGKILL", "cannot be caught", "r") + arr(376, 176, 352, 176, "g");
+    s += card2(200, 152, 150, 48, "memory freed", "reaper helps", "g") + arr(196, 176, 172, 176, "g");
+    s += card2(20, 152, 150, 48, "retry", "the fault succeeds", "g");
+    return s;
+}, "With enough reclaimable cache, the path stops at the second box", "r");
+
+DIAGRAMS["t55-score"] = diagram("A Smaller Process Can Lose to a Bigger One", 260, () => {
+    const k = 0.00045;
+    let s = note(20, 58, "badness in pages on lantern-01 (one adj step = 4,118 pages)", "w");
+    s += bar(190, 76, 215040, k, "boxoffice, adj 0", "215,040", "b");
+    s += bar(190, 112, 153600, k, "nightly pages", "153,600", "b");
+    s += bar(190, 148, 977200, k, "nightly, adj +200", "977,200 dies", "r");
+    s += bar(190, 184, 15360, k, "ticketd, adj 0", "15,360", "b");
+    return s;
+}, "nightly's +200 adds 823,600 pages, more than its own memory", "r");
+
+DIAGRAMS["t55-report"] = diagram("Four Questions, Four Places in the Report", 290, () => {
+    const rows = [
+        ["Who asked?", "hog invoked oom-killer, order=0", "b"],
+        ["What was short?", "usage 102400kB, limit 102400kB", "p"],
+        ["Who was eligible?", "task table: node 9762, hog 23853 pages", "a"],
+        ["Who died, and why?", "CONSTRAINT_MEMCG, Killed process (hog)", "r"],
+    ];
+    let s = "";
+    rows.forEach(([q, line, k], i) => {
+        const y = 52 + i * 46;
+        s += card(40, y, 180, 36, q, k) + arr(222, y + 18, 258, y + 18, "s") + card(262, y, 418, 36, line, "s");
+    });
+    return s;
+}, "The first line names the trigger; only the last lines name the victim", "b");
+
+DIAGRAMS["t55-pressure"] = diagram("some Counts Any Waiter, full Counts Everybody", 270, () => {
+    const x = (t) => 130 + t * 55;
+    let s = note(20, 80, "boxoffice", "w") + note(20, 124, "ticketd", "w");
+    s += box(x(0), 62, 550, 28, "s") + box(x(0), 106, 550, 28, "s");
+    s += box(x(2), 62, x(5) - x(2), 28, "r") + mid(x(3.5), 81, "stalled", "w");
+    s += box(x(3), 106, x(7) - x(3), 28, "r") + mid(x(5), 125, "stalled", "w");
+    s += note(x(0), 156, "0 s") + note(x(10), 156, "10 s", "", "end");
+    s += card2(100, 170, 250, 46, "some = 50%", "2 s to 7 s: someone waits", "a");
+    s += card2(390, 170, 250, 46, "full = 20%", "3 s to 5 s: both wait", "r");
+    return s;
+}, "full is time with no useful work at all: alert on it first", "a");
+
+DIAGRAMS["t55-cg-knobs"] = diagram("Two Protections Below, Two Limits Above", 280, () => {
+    let s = note(20, 58, "usage of one group, from empty (left) to the limit (right)", "w");
+    s += box(30, 76, 130, 46, "g") + mid(95, 104, "safe", "w", 11.5);
+    s += box(160, 76, 130, 46, "g") + mid(225, 104, "mostly safe", "w", 11.5);
+    s += box(290, 76, 230, 46, "b") + mid(405, 104, "normal reclaim", "w", 11.5);
+    s += box(520, 76, 160, 46, "a") + mid(600, 104, "throttled", "w", 11.5);
+    const marks = [[160, "memory.min", "never taken", "g"], [290, "memory.low", "taken last", "g"],
+        [520, "memory.high", "slow down", "a"], [680, "memory.max", "OOM kill", "r"]];
+    marks.forEach(([x, name, sub, k]) => {
+        const left = Math.min(x - 60, 580);
+        s += seg(x, 70, x, 150, k, "4 4", 2) + card2(left, 154, 120, 46, name, sub, k);
+    });
+    return s;
+}, "Set high below max to get a slow, visible stage before the kill", "a");
+
+DIAGRAMS["t55-two-ooms"] = diagram("Same Signal, Different Shortage", 300, () => {
+    let s = panel(20, 44, 330, 200, "CGROUP OOM", "a");
+    s += card2(50, 96, 270, 46, "ticketd at 128 MiB", "its own memory.max is reached", "a");
+    s += card2(50, 156, 270, 46, "only this group is eligible", "host still has gigabytes free", "g");
+    s += mid(185, 228, "CONSTRAINT_MEMCG", "a");
+    s += panel(370, 44, 330, 200, "SYSTEM OOM", "r");
+    s += card2(400, 96, 270, 46, "16 GB used up", "reclaim finds nothing more", "r");
+    s += card2(400, 156, 270, 46, "every process is eligible", "a quiet service may be hit", "r");
+    s += mid(535, 228, "CONSTRAINT_NONE", "r");
+    return s;
+}, "Read the constraint first: it says whether to fix a limit or the machine", "b");
     }
 
     // ── Topic 56: Inside a File System: Layout, Inodes, Extents and Directories ──
@@ -3817,13 +4685,14 @@ DIAGRAMS["t61-owner"] = diagram("Where the Lock Hangs Decides Who Shares It", 29
     return s;
 }, "flock travels with the descriptor; a classic record lock stays with the process", "g");
 
-DIAGRAMS["t61-close-trap"] = diagram("One Innocent close() Drops a POSIX Lock", 280, () => {
-    let s = lanes([[190, "transfer tool", "a"], [530, "kernel: screen1.map", "p"]], 14, 220, 170);
-    s += msg(190, 530, 72, "fd A: F_SETLK seat F7 byte", "a");
-    s += msg(190, 530, 108, "fd B: open (count seats)", "b");
-    s += msg(190, 530, 144, "fd B: close", "r");
-    s += pill(448, 156, 164, 26, "lock: released", "r");
-    s += msg(530, 190, 208, "another process: granted", "r", "5 4");
+DIAGRAMS["t61-close-trap"] = diagram("One Innocent close() Drops a POSIX Lock", 290, () => {
+    let s = lanes([[120, "transfer tool", "a"], [360, "kernel: screen1.map", "p"], [600, "second tool", "b"]], 14, 230, 170);
+    s += msg(120, 360, 72, "fd A: lock F7 byte", "a");
+    s += msg(120, 360, 108, "fd B: open", "b");
+    s += msg(120, 360, 144, "fd B: close", "r");
+    s += pill(158, 156, 164, 26, "lock: released", "r");
+    s += msg(600, 360, 206, "F_SETLK same byte", "b");
+    s += msg(360, 600, 228, "granted", "r", "5 4");
     return s;
 }, "The lock belongs to the process, so any close of the file releases it", "r");
 
@@ -3852,7 +4721,7 @@ DIAGRAMS["t61-inode-watch"] = diagram("The Watch Follows the Inode, Not the Name
     s += card2(520, 140, 170, 48, "inode 5388", "new content", "a");
     s += arr(202, 90, 266, 90, "g");
     s += arr(452, 80, 516, 62, "s", "5 4") + arr(452, 102, 516, 160, "a");
-    s += mid(470, 48, "old link", "") + mid(466, 150, "after rename", "a");
+    s += mid(470, 48, "old link", "") + mid(440, 150, "after rename", "a");
     s += note(30, 150, "reports: a new file arrived under this name", "g");
     s += note(30, 204, "the file watch never hears of inode 5388", "r");
     return s;
@@ -4217,7 +5086,7 @@ DIAGRAMS["t66-gates"] = diagram("Three Gates Before a Ring Exists", 250, () => {
     s += card2(572, 40, 128, 50, "ring fd", "rings mapped", "g");
     s += arr(264, 94, 264, 136, "r") + arr(453, 94, 453, 136, "r");
     s += card2(194, 140, 140, 46, "EPERM", "call not listed", "r");
-    s += card2(378, 140, 150, 46, "EPERM", "value 1 or 2", "r");
+    s += card2(378, 140, 150, 46, "EPERM", "2, or 1 unprivileged", "r");
     return s;
 }, "The same error can come from two places: check both, and keep a fallback", "r");
 
@@ -4326,6 +5195,244 @@ DIAGRAMS["t67-storage-kinds"] = diagram("Three Shapes of Remote Storage", 270, (
 }, "Pick by who must understand the files: the client, the server or your code", "b");
     }
 
+    // ── Topic 68: Sockets and the Kernel Network Path ──
+    {
+DIAGRAMS["t68-calls"] = diagram("One Listener, a New Descriptor per Client", 300, () => {
+    let s = panel(20, 14, 330, 224, "boxoffice (server)", "b");
+    s += card(40, 56, 92, 34, "socket()", "s") + arr(134, 73, 156, 73) + card(160, 56, 70, 34, "bind()", "s") + arr(232, 73, 252, 73) + card(256, 56, 82, 34, "listen()", "s");
+    s += card2(40, 108, 190, 46, "fd 21: listening", "port 8080, stays open", "p");
+    s += card2(40, 176, 140, 46, "fd 22", "Mira's connection", "a") + card2(196, 176, 140, 46, "fd 23", "Dev's connection", "a");
+    s += arr(100, 156, 100, 172, "a") + arr(220, 156, 250, 172, "a");
+    s += note(240, 135, "accept() → new fd", "a");
+    s += panel(510, 14, 190, 224, "clients", "g");
+    s += card2(530, 84, 150, 46, "Mira's browser", "connect()", "g") + card2(530, 164, 150, 46, "Dev's browser", "connect()", "g");
+    s += arr(526, 100, 354, 100, "g") + arr(526, 180, 354, 150, "g");
+    return s + mid(430, 90, "handshake", "w");
+}, "accept() hands out one new descriptor per connection; the listener stays", "b");
+
+DIAGRAMS["t68-two-queues"] = diagram("Two Queues Sit Between SYN and accept()", 300, () => {
+    let s = card2(20, 60, 110, 50, "client", "sends SYN", "b");
+    s += panel(172, 30, 160, 116, "SYN queue", "p");
+    s += card(188, 76, 128, 30, "half-open", "p") + mid(252, 128, "tcp_max_syn_backlog");
+    s += panel(374, 30, 190, 116, "accept queue", "a");
+    s += cells(["c1", "c2", "c3"], 396, 76, 48, { k: "a" }) + mid(469, 128, "min(backlog, somaxconn)");
+    s += card2(596, 60, 104, 50, "accept()", "new fd", "g");
+    s += arr(132, 85, 168, 85, "b") + arr(334, 85, 370, 85, "a") + arr(566, 85, 592, 85, "g");
+    s += mid(353, 165, "final ACK moves it right", "w");
+    s += card2(250, 190, 290, 46, "queue full: handshake dropped", "ListenOverflows + 1, client retries", "r");
+    return s + arr(469, 148, 440, 186, "r", "5 4");
+}, "The backlog limits the right-hand queue; backlog 2 holds 3 connections", "a");
+
+DIAGRAMS["t68-backpressure"] = diagram("A Slow Reader Fills Every Buffer Back to the Writer", 260, () => {
+    let s = card2(20, 70, 140, 54, "boxoffice", "write() → false", "a");
+    s += card2(196, 70, 140, 54, "Node's buffer", "waits for drain", "a");
+    s += card2(372, 70, 140, 54, "send buffer", "full", "r");
+    s += card2(548, 70, 152, 54, "phone's buffer", "full, not read", "r");
+    s += arr(162, 97, 192, 97, "a") + arr(338, 97, 368, 97, "a") + arr(514, 97, 544, 97, "r", "5 4");
+    s += mid(360, 44, "data flows to the right", "w");
+    s += curve("M624 128 C600 190 480 190 446 130", "r") + mid(540, 196, "1. window 0: stop sending", "w");
+    s += curve("M430 128 C360 190 160 190 94 130", "r") + mid(262, 196, "2. no room: stop producing", "w");
+    return s;
+}, "write() returning true or false never means the other side has the bytes", "r");
+
+DIAGRAMS["t68-path"] = diagram("Receive Climbs Up, Send Goes Down", 372, () => {
+    let s = mid(150, 26, "RECEIVE", "w") + mid(570, 26, "SEND", "w");
+    const rx = [["NIC ring (DMA)", "b"], ["IRQ → NAPI softirq", "a"], ["IP → TCP", "p"], ["socket receive queue", "a"], ["read() in boxoffice", "g"]];
+    const tx = [["NIC ring (DMA)", "b"], ["qdisc → driver", "a"], ["TCP → IP", "p"], ["socket send queue", "a"], ["write() in boxoffice", "g"]];
+    for (let i = 0; i < 5; i++) {
+        const y = 264 - i * 54;
+        s += card(60, y, 180, 36, rx[i][0], rx[i][1]) + card(480, y, 180, 36, tx[i][0], tx[i][1]);
+        if (i < 4) s += arr(150, y - 2, 150, y - 16, "a") + arr(570, y - 16, 570, y - 2, "a");
+    }
+    s += note(252, 258, "XDP runs here (driver)", "a") + note(252, 228, "GRO merges segments");
+    s += note(252, 180, "netfilter: prerouting, input", "a") + note(468, 156, "netfilter: output, postrouting", "a", "end");
+    s += note(468, 282, "GSO / TSO split large buffers", "", "end");
+    return s;
+}, "Each step is a queue or a function call; drops happen where a queue is full", "p");
+
+DIAGRAMS["t68-reuse"] = diagram("Reuse Address Permits a Restart, Reuse Port a Group", 300, () => {
+    let s = panel(20, 14, 320, 222, "SO_REUSEADDR", "b");
+    s += card2(50, 70, 260, 46, "old connections", "TIME_WAIT on port 8080", "s");
+    s += card2(50, 150, 260, 46, "new boxoffice", "bind() and listen() succeed", "g");
+    s += mid(180, 140, "do not block the restart", "w") + mid(180, 222, "still only one active listener");
+    s += panel(380, 14, 320, 222, "SO_REUSEPORT", "a");
+    s += card(470, 58, 140, 34, "port 8080", "b");
+    for (let i = 0; i < 4; i++) {
+        const x = 392 + i * 76;
+        s += arr(540, 96, x + 34, 132, "a") + card2(x, 136, 68, 46, "sock " + (i + 1), "queue", "a");
+    }
+    s += mid(540, 208, "kernel spreads new connections") + mid(540, 224, "same user ID, set before bind()");
+    return s;
+}, "REUSEADDR: restart at once. REUSEPORT: several accept queues on one port", "b");
+
+DIAGRAMS["t68-veth"] = diagram("A veth Pair Is a Cable Between Two Stacks", 260, () => {
+    let s = panel(20, 24, 220, 160, "container namespace", "a");
+    s += card2(44, 78, 172, 46, "ticketd", "its own lo", "b") + card(44, 136, 172, 32, "eth0 (veth end A)", "a");
+    s += panel(300, 24, 400, 160, "host namespace", "b");
+    s += card(316, 136, 104, 32, "veth end B", "a") + card(452, 136, 80, 32, "bridge", "p") + card(564, 136, 120, 32, "host NIC", "b");
+    s += card2(470, 70, 180, 40, "netfilter NAT", "rewrites address", "p");
+    s += arr(218, 152, 312, 152, "a") + arr(422, 152, 448, 152, "a") + arr(534, 152, 560, 152, "a");
+    s += seg(560, 112, 548, 148, "p", "4 4");
+    return s + mid(268, 140, "cable", "w");
+}, "What goes into one veth end comes out of the other, across the namespace wall", "a");
+    }
+
+    // ── Topic 69: Pipes in Depth, FIFOs and UNIX Domain Sockets ──
+    {
+DIAGRAMS["t69-ring"] = diagram("A Pipe Is a Ring of Page Slots", 250, () => {
+    let s = note(40, 30, "16 slots, each pointing to one 4 KiB page", "w");
+    s += cells([" ", " ", " ", "4K", "4K", "4K", "904", " ", " ", " ", " ", " ", " ", " ", " ", " "], 40, 90, 40, { hl: { 3: "a", 4: "b", 5: "b", 6: "g" } });
+    s += card(100, 40, 120, 28, "read(): tail", "a") + arr(160, 70, 178, 86, "a");
+    s += card(300, 40, 150, 28, "write(): head", "g") + arr(345, 70, 340, 86, "g");
+    s += mid(360, 146, "slot 15 is followed by slot 0 again");
+    s += curve("M660 126 C640 172 80 172 60 128", "s", "5 4");
+    return s;
+}, "Capacity is 16 page slots. With no free slot, the writer must wait.", "b");
+
+DIAGRAMS["t69-limits"] = diagram("The Same pipe() Call Can Give Very Different Buffers", 220, () => {
+    const k = 400 / 1024;
+    return bar(210, 40, 8, k, "over the soft limit", "2 pages = 8 KiB", "r")
+        + bar(210, 80, 64, k, "default", "16 pages = 64 KiB", "b")
+        + bar(210, 120, 1024, k, "F_SETPIPE_SZ, no privilege", "1 MiB", "a");
+}, "Read the real size with F_GETPIPE_SZ. Never assume 64 KiB.", "a");
+
+DIAGRAMS["t69-atomic"] = diagram("Only Writes of at Most 4,096 Bytes Stay in One Piece", 260, () => {
+    let s = panel(20, 14, 330, 190, "4,000-BYTE WRITES", "g");
+    s += cells(["A A A A", "B B B B", "A A A A"], 40, 80, 96, { hl: { 0: "b", 1: "p", 2: "b" } });
+    s += mid(185, 140, "each record arrives whole", "g") + mid(185, 164, "order between writers may vary");
+    s += panel(370, 14, 330, 190, "6,000-BYTE WRITES", "r");
+    s += cells(["A A", "B", "A", "B B"], 392, 80, 72, { hl: { 0: "b", 1: "p", 2: "b", 3: "p" } });
+    s += mid(535, 140, "pieces of A and B can mix", "r") + mid(535, 164, "the reader sees broken records");
+    return s;
+}, "PIPE_BUF protects one write() call from other writers. It does not frame reads.", "b");
+
+DIAGRAMS["t69-deadlock"] = diagram("Both Sides Asleep in write()", 270, () => {
+    let s = card2(30, 90, 150, 60, "parent", "not reading yet", "r");
+    s += card2(285, 24, 160, 56, "input pipe", "65,536 full", "a");
+    s += card2(540, 90, 150, 60, "child", "holds 4,096", "r");
+    s += card2(285, 164, 160, 56, "result pipe", "65,536 full", "a");
+    s += curve("M110 86 C130 50 200 52 281 52", "r") + curve("M449 52 C530 52 600 50 612 86", "s");
+    s += curve("M612 154 C600 192 530 192 449 192", "r") + curve("M281 192 C200 192 130 192 110 154", "s");
+    s += note(96, 40, "write sleeps", "r") + note(560, 206, "write sleeps", "r");
+    return s;
+}, "65,536 + 4,096 + 65,536 = 135,168 bytes, then neither side can move.", "r");
+
+DIAGRAMS["t69-fifo"] = diagram("open() on a FIFO Waits for the Other End", 260, () => {
+    let s = lanes([[120, "writer", "b"], [360, "kernel FIFO", "p"], [600, "reader", "g"]], 16, 200, 150);
+    s += msg(120, 360, 80, "open for writing", "b");
+    s += note(132, 104, "asleep in open()", "a");
+    s += msg(600, 360, 126, "open for reading", "g");
+    s += msg(360, 120, 154, "both opens return", "g", "5 4");
+    s += msg(120, 360, 188, "write bytes", "a");
+    return s;
+}, "The name is a meeting point. No bytes are stored in the file.", "b");
+
+DIAGRAMS["t69-addresses"] = diagram("Three Ways to Reach the Other Socket", 240, () => {
+    let s = panel(20, 14, 218, 168, "PATHNAME", "g");
+    s += mid(129, 76, "/run/lantern/tickets.sock", "w") + mid(129, 108, "file permissions apply", "g") + mid(129, 134, "you must unlink it") + mid(129, 160, "survives a crash");
+    s += panel(251, 14, 218, 168, "ABSTRACT", "r");
+    s += mid(360, 76, "\\0tickets", "w") + mid(360, 108, "no file permissions", "r") + mid(360, 134, "gone with last close") + mid(360, 160, "Linux only");
+    s += panel(482, 14, 218, 168, "SOCKETPAIR", "b");
+    s += mid(591, 76, "no name", "w") + mid(591, 108, "born connected") + mid(591, 134, "inherit or pass it") + mid(591, 160, "nobody else can dial");
+    return s;
+}, "Use a pathname socket in a private directory for services.", "g");
+
+DIAGRAMS["t69-fdpass"] = diagram("Passing a Descriptor Shares One Open File", 260, () => {
+    let s = panel(20, 20, 190, 150, "SENDER TABLE", "b");
+    s += card(50, 90, 130, 34, "fd 5", "b");
+    s += panel(510, 20, 190, 150, "RECEIVER TABLE", "g");
+    s += card(540, 90, 130, 34, "fd 3 (new)", "g");
+    s += card2(280, 76, 160, 62, "open file", "offset, flags", "p");
+    s += arr(184, 107, 276, 107, "b") + arr(536, 107, 444, 107, "g");
+    s += mid(360, 190, "SCM_RIGHTS message over a UNIX socket", "a") + arr(214, 190, 232, 190, "a") + arr(488, 190, 506, 190, "a");
+    return s;
+}, "The numbers differ; the offset and flags are shared, as after dup().", "p");
+
+DIAGRAMS["t69-design"] = diagram("boxoffice Reaches ticketd Through One Guarded Socket", 250, () => {
+    let s = card2(24, 70, 140, 56, "boxoffice", "user lantern", "b");
+    s += panel(208, 20, 304, 160, "/run/lantern  mode 750", "p");
+    s += card2(270, 74, 180, 56, "tickets.sock", "mode 600", "a");
+    s += card2(552, 70, 140, 56, "ticketd", "listens", "g");
+    s += arr(168, 102, 266, 102, "a") + arr(454, 102, 548, 102, "g");
+    s += mid(360, 158, "bruno (UID 1003): permission denied", "r");
+    return s;
+}, "The file system decides who may connect; 64-byte records carry the jobs.", "g");
+    }
+
+    // ── Topic 70: Shared Memory, Message Queues and Semaphores Between Processes ──
+    {
+DIAGRAMS["t70-copy-vs-share"] = diagram("Message Passing Copies, Shared Memory Does Not", 290, () => {
+    let s = panel(20, 14, 330, 210, "MESSAGE PASSING", "b");
+    s += card2(34, 62, 86, 46, "boxoffice", "job 417", "b") + card2(142, 62, 86, 46, "kernel", "buffer", "p") + card2(250, 62, 86, 46, "ticketd", "job 417", "g");
+    s += arr(122, 85, 138, 85, "a") + arr(230, 85, 246, 85, "a");
+    s += note(34, 140, "1. write(): copy into the kernel", "a") + note(34, 162, "2. read(): copy out of the kernel", "a");
+    s += note(34, 196, "3 places hold the record", "w");
+    s += panel(370, 14, 330, 210, "SHARED MEMORY", "g");
+    s += card2(384, 62, 86, 46, "boxoffice", "store", "b") + card2(492, 62, 86, 46, "one page", "job 417", "g") + card2(600, 62, 86, 46, "ticketd", "load", "g");
+    s += arr(472, 85, 488, 85, "a") + arr(596, 85, 582, 85, "a");
+    s += note(384, 140, "1. a normal store, no system call", "g") + note(384, 162, "2. a normal load, no system call", "g");
+    return s + note(384, 196, "1 place holds the record", "w");
+}, "Sharing removes the copies, but then you must say when the data is ready");
+
+DIAGRAMS["t70-same-frames"] = diagram("One Set of Pages, Two Addresses", 280, () => {
+    let s = panel(20, 14, 200, 190, "boxoffice", "b");
+    s += card2(40, 70, 160, 46, "its code and heap", "private", "s") + card2(40, 140, 160, 46, "region at 0x7f10...", "offset 0: job", "a");
+    s += panel(500, 14, 200, 190, "ticketd", "g");
+    s += card2(520, 70, 160, 46, "region at 0x7f9a...", "offset 0: job", "a") + card2(520, 140, 160, 46, "its code and heap", "private", "s");
+    s += panel(270, 50, 180, 154, "PHYSICAL RAM", "p");
+    s += card2(290, 108, 140, 56, "shared frames", "one copy", "p");
+    s += arr(202, 163, 286, 140, "a") + arr(518, 93, 434, 124, "a");
+    return s;
+}, "Addresses differ per process, so store offsets in shared memory, not pointers");
+
+DIAGRAMS["t70-futex"] = diagram("The Kernel Is Asked Only When Someone Must Wait", 290, () => {
+    let s = card2(30, 30, 150, 52, "lock word = 0", "free", "g") + arr(182, 56, 276, 56, "g");
+    s += card2(280, 30, 190, 52, "atomic change 0 to 1", "user space only", "g") + arr(472, 56, 536, 56, "g");
+    s += card2(540, 30, 150, 52, "lock is yours", "0 system calls", "g");
+    s += card2(30, 140, 150, 52, "lock word held", "1 or 2", "a") + arr(182, 166, 276, 166, "a");
+    s += card2(280, 140, 190, 52, "FUTEX_WAIT", "sleep if unchanged", "a") + arr(472, 166, 536, 166, "a");
+    s += card2(540, 140, 150, 52, "holder unlocks", "FUTEX_WAKE", "p");
+    s += note(280, 222, "kernel: a queue of sleepers for that page", "");
+    return s;
+}, "No contention, no system call: that is why futex-based locks are cheap");
+
+DIAGRAMS["t70-mq-priority"] = diagram("The Refund Overtakes the Tickets", 250, () => {
+    let s = note(20, 30, "Sent in this order", "w");
+    s += card2(20, 44, 130, 48, "1st: job 417", "priority 1", "b") + card2(160, 44, 130, 48, "2nd: job 418", "priority 1", "b") + card2(300, 44, 130, 48, "3rd: refund 409", "priority 9", "a");
+    s += note(20, 126, "Received in this order", "w");
+    s += card2(20, 140, 130, 48, "refund 409", "priority 9", "a") + card2(160, 140, 130, 48, "job 417", "priority 1", "g") + card2(300, 140, 130, 48, "job 418", "priority 1", "g");
+    s += panel(470, 30, 230, 160, "LIMITS BY DEFAULT", "r");
+    s += note(486, 92, "10 messages per queue", "w") + note(486, 118, "8192 bytes per message", "w") + note(486, 144, "256 queues", "w");
+    return s;
+}, "Highest priority first; equal priorities keep their sending order");
+
+DIAGRAMS["t70-node-three"] = diagram("Clone, Transfer or Share", 300, () => {
+    let s = note(20, 40, "Clone", "w");
+    s += card2(150, 20, 150, 44, "T1: 8 MiB", "keeps it", "b") + arr(302, 42, 396, 42, "a") + card2(400, 20, 150, 44, "worker: 8 MiB", "a second copy", "a");
+    s += note(570, 46, "16 MiB in use", "a");
+    s += note(20, 112, "Transfer", "w");
+    s += card2(150, 92, 150, 44, "T1: 0 bytes", "detached", "s") + arr(302, 114, 396, 114, "a") + card2(400, 92, 150, 44, "worker: 8 MiB", "new owner", "g");
+    s += note(570, 118, "8 MiB in use", "g");
+    s += note(20, 190, "Share", "w");
+    s += card2(150, 170, 110, 44, "T1", "view", "b") + card2(295, 170, 110, 44, "8 MiB", "one block", "p") + card2(440, 170, 110, 44, "worker", "view", "g");
+    s += arr(262, 192, 291, 192, "p") + arr(438, 192, 409, 192, "p");
+    s += note(570, 196, "8 MiB in use", "g");
+    return s + note(150, 240, "Sharing needs Atomics or a message to say when it is ready", "");
+}, "Transfer when the sender is done; share only when both need it at once");
+
+DIAGRAMS["t70-choose"] = diagram("Ask About Reach First, Speed Last", 330, () => {
+    const rows = [["Past this boot or host?", "socket, RPC or a file"], ["Only a wake-up?", "eventfd, signal, pidfd"], ["Parent to child bytes?", "pipe"], ["Two-way or unrelated?", "UNIX socket"], ["Messages with priority?", "POSIX queue"], ["Large and frequent?", "shared memory"]];
+    let s = "";
+    rows.forEach(([q, a], i) => {
+        const y = 14 + i * 43;
+        s += card(60, y, 230, 32, (i + 1) + ". " + q, i === 3 ? "a" : "b") + arr(292, y + 16, 396, y + 16, "g") + note(314, y + 11, "yes", "g");
+        s += card(400, y, 250, 32, a, i === 3 ? "a" : "g");
+        if (i < 5) s += arr(80, y + 33, 80, y + 42, "s");
+    });
+    return s;
+}, "lantern-01 stops at question 4: two services, one UNIX socket");
+    }
+
     // ── Topic 71: Signals in Depth ──
     {
 DIAGRAMS["t71-pending-bits"] = diagram("One Bit for a Standard Signal, a Queue for a Real-Time One", 290, () => {
@@ -4390,6 +5497,159 @@ DIAGRAMS["t71-threads"] = diagram("One Thread Takes the Signals, the Others Neve
     s += mid(218, 176, "pthread_create, so inherited", "w");
     return s;
 }, "Block first, then create threads: no handler and no interrupted calls", "g");
+    }
+
+    // ── Topic 72: Protection and Access Control: DAC, MAC, Capabilities, seccomp and Landlock ──
+    {
+DIAGRAMS["t72-matrix"] = diagram("One Matrix, Two Ways to Store It", 280, () => {
+    const cols = [["bookings.log", 250], ["screen1.map", 400], ["tickets/", 550]];
+    const rows = [["boxoffice", 84, ["rw", "rw", "—"]], ["ticketd", 128, ["—", "—", "w"]], ["nightly", 172, ["r", "r", "—"]]];
+    let s = "";
+    cols.forEach(([name, x]) => { s += card(x, 40, 130, 32, name, "s"); });
+    rows.forEach(([name, y, cells], i) => {
+        s += card(90, y, 140, 34, name, "s");
+        cells.forEach((c, j) => {
+            const k = j === 0 ? "a" : i === 1 ? "p" : c === "—" ? "s" : "b";
+            s += card(cols[j][1], y, 130, 34, c, k);
+        });
+    });
+    s += note(90, 222, "amber column = ACL of bookings.log", "a");
+    s += note(440, 222, "purple row = capability list of ticketd", "p");
+    return s;
+}, "ACL: the object lists its users. Capability list: the program holds its rights", "b");
+
+DIAGRAMS["t72-acl-check"] = diagram("An ACL Check Stops at the First Matching Class", 270, () => {
+    let s = card2(20, 40, 150, 48, "bruno reads", "uid 1003", "b");
+    s += arr(174, 64, 206, 64, "a");
+    s += card2(210, 40, 140, 48, "owner?", "owner is lantern", "s");
+    s += arr(354, 64, 386, 64, "a");
+    s += card2(390, 40, 140, 48, "named user?", "user:bruno:r--", "a");
+    s += card2(560, 40, 140, 48, "groups, others", "never reached", "s");
+    s += arr(460, 90, 460, 122, "a");
+    s += card2(360, 126, 200, 48, "entry AND mask", "r-- AND r--", "p");
+    s += arr(358, 150, 274, 150, "g");
+    s += card2(120, 126, 150, 48, "read allowed", "result r--", "g");
+    s += note(360, 204, "after chmod 600 the mask is --- and the result is ---", "r");
+    return s;
+}, "Named users and groups never get more than the mask allows", "a");
+
+DIAGRAMS["t72-exec-caps"] = diagram("execve Builds New Sets from Old Sets and the File", 280, () => {
+    let s = panel(20, 30, 200, 160, "BEFORE (systemd)", "b");
+    s += card(40, 76, 160, 30, "inheritable {N}", "b") + card(40, 112, 160, 30, "ambient {N}", "a") + card(40, 148, 160, 30, "bounding {N}", "b");
+    s += card2(270, 86, 170, 56, "/usr/bin/node", "no file capabilities", "p");
+    s += panel(500, 30, 200, 160, "AFTER execve", "g");
+    s += card(520, 76, 160, 30, "permitted {N}", "g") + card(520, 112, 160, 30, "effective {N}", "g") + card(520, 148, 160, 30, "ambient {N}", "a");
+    s += arr(222, 114, 266, 114, "a") + arr(442, 114, 496, 114, "a");
+    s += note(160, 214, "N = net_bind_service. A privileged file would clear ambient.", "a");
+    return s;
+}, "Ambient capabilities survive execve of an ordinary, unprivileged file", "g");
+
+DIAGRAMS["t72-mac-styles"] = diagram("SELinux Judges Labels, AppArmor Judges Paths", 270, () => {
+    let s = panel(14, 24, 340, 190, "SELINUX: TYPE TO TYPE", "p");
+    s += card2(30, 70, 130, 48, "ticketd", "type ticketd_t", "b");
+    s += card2(208, 70, 130, 48, "bookings.log", "type bookings_t", "b");
+    s += arr(164, 94, 204, 94, "r");
+    s += card(30, 140, 308, 30, "rule: ticketd_t may write ticket_t", "p");
+    s += note(36, 194, "no rule for bookings_t: denied", "r");
+    s += panel(366, 24, 340, 190, "APPARMOR: PROFILE AND PATH", "a");
+    s += card2(382, 70, 130, 48, "ticketd", "has a profile", "b");
+    s += card2(560, 70, 130, 48, "bookings.log", "/var/lib/...", "b");
+    s += arr(516, 94, 556, 94, "r");
+    s += card(382, 140, 308, 30, "rule: rw only under tickets/**", "a");
+    s += note(388, 194, "path not allowed: denied", "r");
+    return s;
+}, "Both only remove access: the file's mode bits are checked first", "p");
+
+DIAGRAMS["t72-sandbox"] = diagram("Each Layer Answers a Different Question", 300, () => {
+    let s = card2(20, 100, 140, 56, "ticketd", "asks the kernel", "b");
+    const layers = [[40, "capabilities", "which root powers?", "none held"], [100, "seccomp", "which system calls?", "no new socket"], [160, "Landlock / MAC", "which objects?", "tickets/ only"]];
+    layers.forEach(([y, name, q, a]) => {
+        s += card2(250, y, 200, 48, name, q, "p");
+        s += card(510, y + 7, 190, 34, a, "g");
+        s += arr(452, y + 24, 506, y + 24, "g");
+        s += arr(164, 128, 246, y + 24, "a");
+    });
+    s += note(250, 228, "no_new_privs: execve can grant nothing new", "a");
+    return s;
+}, "One layer missing leaves its own door open", "b");
+
+DIAGRAMS["t72-toctou"] = diagram("A Name Can Change Between Check and Use", 290, () => {
+    let s = lanes([[130, "helper (root)", "p"], [380, "name: note", "b"], [600, "other user", "r"]], 20, 230, 150);
+    s += msg(130, 380, 90, "1 lstat: plain file", "b");
+    s += msg(600, 380, 135, "2 swap for a link", "r");
+    s += msg(130, 380, 180, "3 open by name", "a");
+    s += note(392, 210, "follows the link to secret", "r");
+    return s;
+}, "Look a name up once: open it, then check the descriptor", "r");
+    }
+
+    // ── Topic 73: Memory-Safety Attacks and Kernel Defences ──
+    {
+DIAGRAMS["t73-stack-frame"] = diagram("A Long Name Runs Upwards Into the Return Address", 310, () => {
+    let s = note(150, 30, "higher addresses", "", "middle");
+    s += card2(60, 40, 180, 40, "return address", "where to go back", "r");
+    s += card2(60, 88, 180, 40, "canary", "secret, checked", "p");
+    s += card(60, 136, 180, 34, "padding (may exist)", "s");
+    s += card2(60, 178, 180, 44, "label[16]", "the local array", "b");
+    s += note(150, 242, "lower addresses", "", "middle");
+    s += arr(285, 216, 285, 46, "a") + note(298, 134, "a copy writes upwards", "a");
+    s += card2(450, 178, 240, 44, "up to 15 characters", "fits, with the ending zero", "g");
+    s += card2(450, 116, 240, 44, "a few bytes more", "may hit only padding", "a");
+    s += card2(450, 54, 240, 44, "far more", "canary changes: abort", "r");
+    return s;
+}, "The canary stands between the array and the address the function returns to");
+DIAGRAMS["t73-defence-layers"] = diagram("Each Defence Breaks a Different Step", 260, () => {
+    const step = (x, a, b) => card2(x, 40, 148, 48, a, b, "r");
+    let s = step(20, "write past end", "the bug") + step(198, "change return", "overwrite") + step(376, "find code", "needs addresses") + step(554, "run it", "take control");
+    s += arr(170, 64, 194, 64, "r") + arr(348, 64, 372, 64, "r") + arr(526, 64, 550, 64, "r");
+    const stop = (x, a, b) => arr(x + 74, 136, x + 74, 94, "g") + card2(x, 140, 148, 48, a, b, "g");
+    s += stop(20, "FORTIFY, Rust", "check the size") + stop(198, "canary, shadow", "detect the change") + stop(376, "ASLR, PIE", "hide the address") + stop(554, "NX, IBT", "limit what runs");
+    return s;
+}, "NX stops injected bytes; reused code needs the other layers", "g");
+DIAGRAMS["t73-aslr"] = diagram("A New Layout per Run, Until an Address Leaks", 280, () => {
+    let s = panel(20, 20, 220, 200, "RUN 1", "b");
+    s += card(40, 66, 180, 30, "stack at A", "b") + card(40, 108, 180, 30, "libraries at B", "b") + card(40, 150, 180, 30, "program at C", "b");
+    s += panel(260, 20, 220, 200, "RUN 2 (new exec)", "p");
+    s += card(280, 66, 180, 30, "stack at D", "p") + card(280, 108, 180, 30, "libraries at E", "p") + card(280, 150, 180, 30, "program at F", "p");
+    s += panel(500, 20, 200, 200, "ONE LEAK", "r");
+    s += card2(516, 70, 168, 44, "a library pointer", "shown in a log", "r") + arr(600, 118, 600, 144, "r");
+    s += card2(516, 148, 168, 44, "E = pointer - offset", "whole region known", "r");
+    return s;
+}, "Offsets inside a library never change, so one pointer reveals its base", "r");
+DIAGRAMS["t73-kernel-walls"] = diagram("What the Kernel Refuses, Even When Asked", 290, () => {
+    let s = panel(20, 20, 200, 210, "USER MEMORY", "b");
+    s += card2(36, 72, 168, 44, "bytes a process", "has prepared", "b");
+    s += panel(290, 20, 180, 210, "KERNEL", "p");
+    s += card2(304, 72, 152, 44, "kernel code", "not writable", "p");
+    s += card2(304, 150, 152, 44, "kernel data", "not executable", "p");
+    s += arr(286, 82, 224, 82, "r") + note(255, 70, "SMEP", "r", "middle") + arr(286, 110, 224, 110, "r") + note(255, 128, "SMAP", "r", "middle");
+    s += panel(510, 20, 190, 210, "ROOT ASKS", "a");
+    s += card2(524, 66, 162, 44, "load a module", "signature checked", "a");
+    s += card2(524, 118, 162, 44, "open /dev/mem", "lockdown refuses", "r");
+    s += card2(524, 170, 162, 44, "kexec a kernel", "must be signed", "a");
+    s += arr(506, 90, 474, 90, "a");
+    return s;
+}, "SMEP: no running user pages. SMAP: no touching them except at marked places");
+DIAGRAMS["t73-kpti"] = diagram("KPTI: The User Page Tables Hardly Know the Kernel", 270, () => {
+    let s = panel(30, 20, 260, 185, "TABLES USED IN USER MODE", "b");
+    s += card(50, 70, 220, 36, "the program's memory", "b") + card(50, 118, 220, 36, "tiny kernel entry code", "a");
+    s += note(160, 180, "rest of kernel: not mapped", "r", "middle");
+    s += panel(430, 20, 260, 185, "TABLES USED IN KERNEL MODE", "p");
+    s += card(450, 70, 220, 36, "the program's memory", "b") + card(450, 118, 220, 36, "the whole kernel", "p");
+    s += arr(294, 92, 426, 92, "a") + note(360, 80, "system call", "a", "middle");
+    s += arr(426, 140, 294, 140, "g") + note(360, 160, "return", "g", "middle");
+    return s;
+}, "Each crossing switches tables: about a hundred cycles each way", "a");
+DIAGRAMS["t73-dirty-pipe"] = diagram("Dirty Pipe: One Stale Flag", 260, () => {
+    let s = card2(30, 40, 180, 48, "file opened", "read-only", "b") + arr(214, 64, 266, 64, "b");
+    s += card2(270, 40, 180, 48, "page cache page", "shared by everyone", "b");
+    s += card2(270, 140, 180, 48, "pipe buffer slot", "old flag: CAN_MERGE", "r");
+    s += arr(360, 136, 360, 92, "r") + note(372, 118, "points at", "r");
+    s += card2(30, 140, 180, 48, "write to the pipe", "appends to the slot", "a") + arr(214, 164, 266, 164, "a");
+    s += card2(510, 40, 180, 48, "cached file changed", "without permission", "r") + arr(454, 64, 506, 64, "r");
+    s += card2(510, 140, 180, 48, "fix: flags = 0", "set on every new slot", "g");
+    return s;
+}, "One missing initialisation broke the meaning of a read-only file", "r");
     }
 
     // ── Topic 74: Namespaces and Control Groups ──
@@ -4763,6 +6023,231 @@ DIAGRAMS["t78-offcpu"] = diagram("A CPU Profile Sees Only the Running Part", 230
     s += mid(110, 160, "0 ms", "") + mid(681, 160, "47 ms", "");
     return s;
 }, "Slow with an idle CPU? Measure the waiting, not the running", "a");
+    }
+
+    // ── Topic 79: A Method for Slow Systems: USE, Pressure and Saturation ──
+    {
+DIAGRAMS["t79-percentiles"] = diagram("One Average, Two Different Experiences", 270, () => {
+    let s = note(24, 46, "100 seat-map requests on lantern-01", "w");
+    s += panel(20, 58, 330, 144, "THE REQUESTS", "b");
+    s += card2(40, 108, 130, 56, "98 requests", "10 ms each", "g") + card2(200, 108, 130, 56, "2 requests", "1000 ms each", "r");
+    s += mid(185, 186, "(98 × 10 + 2 × 1000) / 100 = 29.8", "w");
+    s += panel(368, 58, 332, 144, "THE SUMMARIES", "p");
+    s += bar(450, 108, 10, 0.16, "p50", "10 ms", "g") + bar(450, 138, 29.8, 0.16, "mean", "29.8 ms", "s") + bar(450, 168, 1000, 0.16, "p99", "1000 ms", "r");
+    return s;
+}, "No request took 29.8 ms. Report p50 and p99, not one average.", "g");
+
+DIAGRAMS["t79-use-grid"] = diagram("Six Resources, Three Questions Each", 330, () => {
+    const rows = [
+        ["CPU", "mpstat per CPU", "vmstat r, pressure/cpu", "dmesg"],
+        ["memory", "free: available", "si, so, pressure/memory", "OOM kills"],
+        ["disk", "iostat %util", "aqu-sz, await, pressure/io", "I/O errors"],
+        ["network", "bytes / link speed", "drops, retransmits", "net/dev errs"],
+        ["descriptors", "fd count / limit", "no queue", "EMFILE"],
+        ["locks", "hold time × rate", "sleeping waiters", "timeouts"],
+    ];
+    let s = pill(150, 34, 160, 24, "Utilisation", "b") + pill(318, 34, 220, 24, "Saturation (queue)", "a") + pill(546, 34, 150, 24, "Errors", "r");
+    rows.forEach((r, i) => {
+        const y = 66 + i * 36;
+        s += card(24, y, 114, 30, r[0], "p");
+        s += card(150, y, 160, 30, r[1], "b") + card(318, y, 220, 30, r[2], r[2] === "no queue" ? "s" : "a") + card(546, y, 150, 30, r[3], "r");
+    });
+    return s;
+}, "Look at all three boxes of a row before you clear that resource.", "a");
+
+DIAGRAMS["t79-psi-some-full"] = diagram("some Means Anyone Waits, full Means Everyone", 300, () => {
+    const x = (t) => 130 + t * 54;
+    let s = note(24, 44, "a 10-second window with two tasks, A and B", "w");
+    const lane = (y, name, a, b) => {
+        let o = note(24, y + 17, name, "w");
+        o += box(x(0), y, 540, 26, "s", 4);
+        o += card(x(a), y, (b - a) * 54, 26, "stalled " + a + "–" + b + " s", "r", 10.6);
+        return o;
+    };
+    s += lane(58, "task A", 1, 4) + lane(92, "task B", 2, 6);
+    s += note(24, 151, "some", "a") + card(x(1), 134, 270, 26, "1–6 s: 5 s = 50%", "a");
+    s += note(24, 187, "full", "r") + card(x(2), 170, 108, 26, "2–4 s: 20%", "r");
+    [0, 2, 4, 6, 8, 10].forEach((t) => { s += mid(x(t), 222, t + " s"); });
+    return s;
+}, "full is the part of some where nothing useful ran at all.", "r");
+
+DIAGRAMS["t79-first-minute"] = diagram("Wide and Cheap First, Deep and Costly Last", 260, () => {
+    let s = card2(24, 60, 150, 70, "errors and load", "uptime, dmesg", "b");
+    s += card2(206, 60, 150, 70, "queues", "vmstat, pressure", "a");
+    s += card2(388, 60, 150, 70, "who and where", "mpstat, pidstat", "a");
+    s += card2(570, 60, 126, 70, "one suspect", "strace, perf", "p");
+    s += arr(176, 95, 202, 95, "a") + arr(358, 95, 384, 95, "a") + arr(540, 95, 566, 95, "a");
+    s += mid(269, 156, "also free, iostat, sar") + mid(633, 156, "one tool, one target");
+    s += seg(24, 176, 538, 176, "g") + mid(281, 194, "read-only, seconds each", "g");
+    s += seg(570, 176, 696, 176, "r") + mid(633, 194, "can slow the target", "r");
+    return s;
+}, "Do not trace anything before the cheap checks have named a suspect.", "g");
+
+DIAGRAMS["t79-four-shapes"] = diagram("Four Shapes, Four Signatures", 310, () => {
+    const p = (x, y, title, k, a, b, c) => panel(x, y, 332, 108, title, k) + mid(x + 166, y + 52, a, "w", 11) + mid(x + 166, y + 72, b, "", 11) + mid(x + 166, y + 92, c, "", 11);
+    let s = p(24, 34, "CPU-BOUND", "a", "a thread at 100% or r above 4", "CPU pressure up", "CPU time ≈ wall time");
+    s += p(364, 34, "MEMORY-BOUND", "p", "available low, si and so busy", "memory full above 0", "major page faults");
+    s += p(24, 150, "I/O-BOUND", "b", "b above 0, await high", "I/O pressure up", "tasks in state D");
+    s += p(364, 150, "LOCK OR OFF-CPU", "r", "CPUs and disk look idle", "requests still slow", "CPU time far below wall time");
+    return s;
+}, "Name the shape before you choose a tool or a fix.", "a");
+
+DIAGRAMS["t79-amdahl"] = diagram("The Serial Part Sets the Floor", 280, () => {
+    const px = 12;
+    let s = note(24, 44, "one 40 ms ticket; only rsEncode (18 ms) is made parallel", "w");
+    const row = (y, label, par, total) => {
+        let o = note(24, y + 20, label, "w");
+        o += card(120, y, 22 * px, 30, "serial 22 ms", "s");
+        o += card(120 + 22 * px, y, par * px, 30, par >= 8 ? "parallel 18 ms" : "", "a");
+        o += note(120 + (22 + par) * px + 10, y + 20, total, "g");
+        return o;
+    };
+    s += row(62, "1 core", 18, "40 ms") + row(104, "4 cores", 4.5, "26.5 ms") + row(146, "16 cores", 1.125, "23.1 ms");
+    s += seg(120 + 22 * px, 56, 120 + 22 * px, 196, "r", "5 4") + mid(120 + 22 * px, 212, "floor: 22 ms, speed-up at most 1.82", "r");
+    return s;
+}, "More cores shrink only the amber part; the grey part stays.", "a");
+
+DIAGRAMS["t79-ladder"] = diagram("Each Step Down Costs Far More", 300, () => {
+    const rows = [["L1 cache", "0.5 ns", 0.5, "g"], ["L2 cache", "7 ns", 7, "g"], ["RAM", "100 ns", 100, "b"], ["SSD read", "0.1 ms", 1e5, "a"], ["data-centre trip", "0.5 ms", 5e5, "a"], ["disk seek", "10 ms", 1e7, "r"]];
+    let s = note(24, 42, "typical values; bar length grows by equal steps for each ×10", "w");
+    rows.forEach(([name, label, ns, k], i) => {
+        s += bar(170, 56 + i * 32, Math.log10(ns * 10), 56, name, label, k, 22);
+    });
+    return s;
+}, "A miss in RAM costs about 200 L1 hits; an SSD read costs 1,000 RAM reads.", "b");
+
+DIAGRAMS["t79-throttle"] = diagram("Throttled, Not Busy", 250, () => {
+    const x = (t) => 40 + t * 4.6;
+    let s = note(40, 46, "ticketd: 40 ms of work, quota 20 ms in each 100 ms period", "w");
+    s += card(x(0), 70, 92, 40, "runs 20", "g") + card(x(20), 70, 368, 40, "throttled for 80 ms (CPUs idle)", "r") + card(x(100), 70, 92, 40, "runs 20", "g");
+    [0, 20, 100, 120].forEach((t) => { s += seg(x(t), 114, x(t), 124, "s") + mid(x(t), 138, t + " ms"); });
+    s += seg(x(100), 58, x(100), 178, "a", "5 4") + mid(x(100), 192, "quota refilled", "a");
+    s += note(x(0), 172, "wall 120 ms, CPU 40 ms", "r");
+    return s;
+}, "Evidence: nr_throttled rises in the group's cpu.stat.", "r");
+    }
+
+    // ── Topic 80: Crashes and Hangs: Core Dumps, gdb, Oops and Panics ──
+    {
+DIAGRAMS["t80-death-path"] = diagram("A Fatal Signal Ends in One of Three Places", 300, () => {
+    let s = card2(16, 96, 124, 48, "bad pointer", "read NULL", "b") + arr(142, 120, 166, 120, "a");
+    s += card2(170, 96, 116, 48, "SIGSEGV", "action: core", "r") + arr(288, 120, 312, 120, "a");
+    s += card2(316, 96, 140, 48, "core_pattern", "decides where", "p");
+    s += arr(458, 108, 498, 56, "g") + arr(458, 120, 498, 120, "g") + arr(458, 132, 498, 188, "g");
+    s += card2(502, 30, 200, 48, "core", "file in working folder", "g");
+    s += card2(502, 96, 200, 48, "|/path/helper", "program reads stdin", "g");
+    s += card2(502, 164, 200, 48, "@/path.sock", "socket, since 6.16", "g");
+    s += mid(228, 176, "parent sees signal 11", "w") + mid(228, 196, "shell shows 139", "");
+    s += seg(228, 146, 228, 162, "s", "4 4");
+    return s;
+}, "File form obeys ulimit -c; the pipe form ignores it", "b");
+
+DIAGRAMS["t80-hang-tree"] = diagram("Sort a Hang by State and CPU First", 300, () => {
+    let s = card2(280, 16, 160, 46, "no progress", "read state + CPU", "b");
+    s += arr(300, 64, 130, 110, "a") + arr(360, 64, 360, 110, "a") + arr(420, 64, 590, 110, "a");
+    s += card2(40, 114, 180, 46, "R, high CPU", "it is running", "r");
+    s += card2(270, 114, 180, 46, "S, no CPU", "it waits", "a");
+    s += card2(500, 114, 180, 46, "D", "waits in kernel", "p");
+    s += arr(130, 162, 130, 190, "s") + arr(360, 162, 360, 190, "s") + arr(590, 162, 590, 190, "s");
+    s += card2(40, 194, 180, 46, "loop or livelock", "gdb, perf", "g");
+    s += card2(270, 194, 180, 46, "lock or peer", "gdb bt, strace", "g");
+    s += card2(500, 194, 180, 46, "disk or NFS", "/proc/PID/stack", "g");
+    return s;
+}, "Save the stacks before you restart anything", "a");
+
+DIAGRAMS["t80-oops-panic"] = diagram("An Oops Kills One Task, a Panic Stops the Machine", 290, () => {
+    let s = panel(16, 14, 336, 214, "OOPS (panic_on_oops = 0)", "a");
+    s += card2(40, 62, 288, 40, "bad pointer in a driver", "while PID 4200 runs", "b") + arr(184, 104, 184, 118, "a");
+    s += card2(40, 120, 288, 40, "kill that task", "log the trace", "r") + arr(184, 162, 184, 176, "a");
+    s += card2(40, 178, 288, 40, "kernel goes on", "tainted D (128)", "a");
+    s += panel(368, 14, 336, 214, "PANIC", "r");
+    s += card2(392, 62, 288, 40, "kernel cannot go on", "not syncing: reason", "r") + arr(536, 104, 536, 118, "r");
+    s += card2(392, 120, 288, 40, "kdump kernel or pstore", "keep the evidence", "p") + arr(536, 162, 536, 176, "r");
+    s += card2(392, 178, 288, 40, "stop or reboot", "kernel.panic = seconds", "s");
+    return s;
+}, "panic_on_oops = 1 turns the left path into the right one", "r");
+
+DIAGRAMS["t80-detectors"] = diagram("How Long Before the Kernel Complains", 250, () => {
+    let s = bar(170, 24, 10, 3.8, "hard lockup", "10 s", "r");
+    s += bar(170, 62, 20, 3.8, "soft lockup", "20 s", "a");
+    s += bar(170, 100, 21, 3.8, "RCU stall", "21 s", "p");
+    s += bar(170, 138, 120, 3.8, "hung task (D)", "120 s", "b");
+    s += note(170, 180, "lock deadlock in state S: never reported", "r");
+    return s;
+}, "Default thresholds; only the hung-task check looks at sleeping tasks", "p");
+    }
+
+    // ── Topic 81: Windows, macOS, BSD, Android and Real-Time Systems ──
+    {
+DIAGRAMS["t81-nt-layers"] = diagram("A Windows Call Crosses One Boundary", 330, () => {
+    let s = panel(20, 14, 680, 92, "USER MODE", "b");
+    s += card(50, 56, 170, 36, "boxoffice (Node)", "b") + card(275, 56, 170, 36, "Windows API DLLs", "b") + card(500, 56, 170, 36, "Ntdll.dll", "b");
+    s += arr(222, 74, 271, 74, "a") + arr(447, 74, 496, 74, "a");
+    s += panel(20, 140, 680, 134, "KERNEL MODE, one shared address space", "p");
+    s += card(300, 182, 370, 32, "Executive: objects, memory, processes, I/O", "p");
+    s += card(300, 228, 180, 32, "Kernel: scheduling", "p") + card(490, 228, 180, 32, "HAL: hardware", "p");
+    s += card2(50, 196, 200, 50, "Drivers", "a bug can crash all", "r");
+    s += arr(585, 94, 585, 178, "a");
+    return s + note(575, 126, "system call", "a", "end");
+}, "Programs are written against the API, and Ntdll.dll does the trap into the kernel");
+
+DIAGRAMS["t81-nt-priority"] = diagram("Class and Level Together Make One Number", 250, () => {
+    let s = note(40, 34, "thread", "", "start") + note(250, 34, "class + level", "", "start") + note(480, 34, "base priority (0 to 31)", "", "start");
+    const rows = [["nightly", "HIGH + BELOW_NORMAL", 12, "r"], ["boxoffice", "NORMAL + NORMAL", 8, "b"], ["ticketd", "NORMAL + BELOW_NORMAL", 7, "b"]];
+    rows.forEach(([n, c, v, k], i) => {
+        const y = 50 + i * 46;
+        s += card(40, y, 150, 34, n, k) + card(250, y, 190, 34, c, "p");
+        s += arr(192, y + 17, 246, y + 17, "s") + arr(442, y + 17, 476, y + 17, "s");
+        s += bar(480, y + 6, v, 14, "", String(v), k);
+    });
+    return s;
+}, "The highest ready number runs, so a batch job in the HIGH class beats the web server", "r");
+
+DIAGRAMS["t81-reserve-commit"] = diagram("Reserve Holds Addresses, Commit Makes a Promise", 240, () => {
+    let s = card2(24, 58, 136, 56, "Free", "no claim", "s") + card2(204, 58, 136, 56, "Reserved", "addresses only", "b");
+    s += card2(384, 58, 136, 56, "Committed", "charged", "a") + card2(564, 58, 136, 56, "Resident", "real page", "g");
+    s += arr(162, 86, 200, 86, "s") + arr(342, 86, 380, 86, "a") + arr(522, 86, 560, 86, "g");
+    s += mid(181, 140, "reserve", "b") + mid(361, 140, "commit", "a") + mid(541, 140, "first touch", "g");
+    return s + mid(360, 172, "commit fails when charges would pass RAM + page files", "r");
+}, "The limit is checked at commit time, long before the pages are used", "a");
+
+DIAGRAMS["t81-iocp"] = diagram("Completion Ports Report Finished Work", 250, () => {
+    let s = card2(24, 40, 150, 52, "start a read", "returns at once", "b") + card2(214, 40, 150, 52, "driver stack", "does the read", "p");
+    s += card2(404, 40, 130, 52, "port queue", "done packets", "a") + card2(574, 40, 126, 52, "waiting thread", "wakes", "g");
+    s += arr(176, 66, 210, 66, "a") + arr(366, 66, 400, 66, "a") + arr(536, 66, 570, 66, "g");
+    s += panel(24, 116, 676, 72, "LINUX epoll, for contrast", "s");
+    return s + mid(362, 170, "wait until a socket is ready, then call read() yourself", "w");
+}, "Completion says the work is done; readiness says you may now do it", "g");
+
+DIAGRAMS["t81-xnu"] = diagram("XNU Is Mach and BSD in One Address Space", 290, () => {
+    let s = card(60, 24, 180, 36, "apps", "b") + card(270, 24, 180, 36, "daemons", "b") + card(480, 24, 180, 36, "launchd", "b");
+    s += panel(20, 94, 680, 134, "XNU KERNEL", "p");
+    s += card2(40, 146, 205, 60, "BSD", "processes, files, sockets", "p");
+    s += card2(258, 146, 205, 60, "Mach", "tasks, memory, messages", "a");
+    s += card2(476, 146, 205, 60, "I/O Kit", "drivers", "p");
+    s += arr(150, 62, 150, 90, "a") + arr(360, 62, 360, 90, "a") + arr(570, 62, 570, 90, "a");
+    return s;
+}, "Mach gives the building blocks, BSD gives the UNIX face, one kernel holds both");
+
+DIAGRAMS["t81-zygote"] = diagram("Zygote Loads Once and Forks Many", 270, () => {
+    let s = card2(270, 24, 180, 54, "zygote", "common classes loaded", "p");
+    s += card2(40, 138, 180, 54, "app A", "own Linux UID", "b") + card2(270, 138, 180, 54, "app B", "own Linux UID", "b") + card2(500, 138, 180, 54, "app C", "own Linux UID", "b");
+    s += arr(300, 80, 160, 134, "a") + arr(360, 80, 360, 134, "a") + arr(420, 80, 560, 134, "a");
+    s += note(180, 104, "fork", "a") + note(540, 104, "fork", "a");
+    return s + mid(360, 212, "unchanged pages stay shared (copy-on-write)", "g");
+}, "A warm parent makes each app start faster and share memory", "g");
+
+DIAGRAMS["t81-tick"] = diagram("A Delayed Task Wakes on a Tick, Not in Between", 230, () => {
+    let s = seg(60, 110, 660, 110, "s");
+    for (let i = 0; i <= 4; i++) {
+        const x = 60 + i * 150;
+        s += seg(x, 100, x, 120, "s") + mid(x, 140, i * 10 + " ms", "");
+    }
+    s += pill(62, 70, 110, 26, "task runs", "a");
+    s += curve("M120 68 C160 20 320 20 358 96", "g");
+    s += mid(236, 176, "sleeps 2 ticks, from 0 ms to 20 ms", "g") + mid(430, 60, "tick wakes it", "w");
+    return s;
+}, "At 100 ticks per second the steps are 10 ms: finer timing needs another tool");
     }
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */
