@@ -1,7 +1,7 @@
 <!--
 Source: fde-courses.html
 Title: TechToday - Forward Deployed Engineer Courses
-Description: Courses on forward deployed engineering — the engagement loop, customer discovery, ontologies, grounding, evaluation harnesses, deployment topologies, handover, the decomposition interview, and the advanced technical stack from context engineering and retrieval to agents, guardrails and cost.
+Description: One course on forward deployed engineering in 57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations and 330 diagrams: the role, the engagement loop, discovery, scoping, data access, grounding, tools and human approval, evals, permissions, the security review, deployment and handover, then economics, integration, model engineering, identity, security, governance, operations and the hiring loop.
 Stylesheets: ../../style.css
 -->
 
@@ -9,11 +9,11 @@ Navigation: [TechToday](../../index.html) · [← AI Engineering](../ai-engineer
 
 # Forward Deployed Engineer
 
-Embedded delivery, customer discovery, production AI inside someone else's constraints & the interview loop
+Embedded delivery, customer discovery, production AI inside someone else's constraints & the hiring loop
 
 ### FDE Course
 
-64 topics (15 Basic, 49 Advanced) — covering customer discovery, rapid prototyping, ontologies, hybrid/graph RAG, agents, MCP, evals, guardrails, entitlements, the EU AI Act, on-call and adoption, with more than 110 worked customer situations, diagrams, animations and copy-ready templates.
+57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations, 330 diagrams and runnable JavaScript code — covering the role, the engagement loop, discovery, scoping, the first demo, data access, domain modelling, model calls, grounding, tools and human approval, evals, permissions, the security review, deployment options, monitoring and handover, then engagement economics, stakeholders, change data capture, pipelines, the Model Context Protocol, model choice and cost, retrieval, agent patterns, eval statistics, OAuth and access models, prompt injection, the OWASP lists, data handling, governance, Kubernetes, private model access, releases, telemetry, SLOs, overload, incidents, capacity and the hiring loop, a water-utility go-live case study, playbooks, and a cheat sheet.
 
 [Start learning →](fde-course.html)
 

@@ -115,100 +115,324 @@ updateScroll();
 const esc = (s) =>
     String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
-const PY_KW = new Set(
-    ("False None True and as assert async await break class continue def del elif else except " +
-        "finally for from global if import in is lambda nonlocal not or pass raise return try " +
-        "while with yield match case self cls").split(" ")
-);
-const PY_BUILTIN = new Set(
-    ("abs all any bin bool chr dict divmod enumerate filter float format frozenset getattr hash " +
-        "hex id input int isinstance issubclass iter len list map max min next object ord pow print " +
-        "range repr reversed round set setattr slice sorted str sum super tuple type zip " +
-        "deque defaultdict Counter heappush heappop heapify").split(" ")
-);
 const JS_KW = new Set(
     ("await break case catch class const continue debugger default delete do else export extends " +
         "finally for function if import in instanceof let new of return static super switch this " +
         "throw try typeof var void while yield async get set null undefined true false").split(" ")
 );
 const JS_BUILTIN = new Set(
-    ("Array Object Map Set WeakMap WeakSet Math JSON Number String Boolean Symbol Promise Infinity " +
-        "NaN console parseInt parseFloat isNaN BigInt Int32Array Uint8Array structuredClone").split(" ")
+    ("Array Object Map Set WeakMap WeakSet Math JSON Number String Boolean Symbol Promise " +
+        "Infinity NaN globalThis console parseInt parseFloat isNaN isFinite Reflect Date " +
+        "RegExp Error TypeError RangeError SyntaxError ReferenceError structuredClone queueMicrotask " +
+        "setTimeout setInterval clearTimeout clearInterval requestAnimationFrame getComputedStyle " +
+        "matchMedia IntersectionObserver ResizeObserver MutationObserver CustomEvent Event Element " +
+        "HTMLElement Document CSSStyleSheet document window navigator localStorage performance").split(" ")
 );
-
+const TS_KW = new Set([
+    ...JS_KW,
+    ...("interface implements type enum abstract private protected public readonly declare namespace " +
+        "keyof is as satisfies override infer asserts").split(" "),
+]);
+const TS_BUILTIN = new Set([
+    ...JS_BUILTIN,
+    ...("string number boolean void never unknown any object bigint symbol Record Partial Readonly Required Pick Omit").split(" "),
+]);
 const SH_KW = new Set(
-    ("case do done elif else esac fi for function if in select then time until while export local " +
-        "readonly return set unset source sudo trap exec").split(" ")
+    ("if then else elif fi for in do done while until case esac function return exit export local readonly set unset").split(" ")
 );
 const SH_BUILTIN = new Set(
-    ("echo cat grep awk sed cut sort uniq head tail wc curl jq mkdir cd ls rm cp mv chmod touch xargs " +
-        "docker compose kubectl helm terraform git gh make brew python python3 pip pip3 uv uvicorn node " +
-        "npm npx pytest ruff aws ollama ssh scp rsync watch base64 openssl date env printenv kill nc " +
-        "id groups ps top df du free ss lsof strace").split(" ")
-);
-/* Dockerfiles are labelled "bash": their instructions (FROM, RUN, COPY…) render as types. */
-const YAML_KW = new Set("true false null yes no on off".split(" "));
-const YAML_BUILTIN = new Set(
-    ("services build context dockerfile image ports environment env_file depends_on volumes networks " +
-        "healthcheck restart command entrypoint condition test interval timeout retries " +
-        "name on jobs steps uses with run runs-on needs permissions env strategy matrix " +
-        "apiVersion kind metadata spec containers resources requests limits replicas " +
-        "model_list model_name litellm_params router_settings").split(" ")
+    ("echo printf cat grep sed awk curl head tail wc sort uniq tr cut find xargs ls cd mkdir rm cp mv node npm npx docker mongosh kill").split(" ")
 );
 const JSON_KW = new Set("true false null".split(" "));
-const JSON_BUILTIN = new Set();
-const SQL_KW = new Set(
-    ("select from where and or not in is null as on join left right full outer inner group by order having limit " +
-        "with recursive union all distinct create view index concurrently using set alter role grant usage to schema " +
-        "tables connection login nologin insert update delete into values case when then else end explain analyze " +
-        "buffers interval between asc desc over at time zone").split(" ").flatMap((w) => [w, w.toUpperCase()])
-);
-const SQL_BUILTIN = new Set("COUNT SUM AVG ROUND MIN MAX COALESCE now date_trunc hnsw vector_cosine_ops int".split(" "));
-const LANG_SPEC = {
-    python: [PY_KW, PY_BUILTIN],
-    javascript: [JS_KW, JS_BUILTIN],
-    bash: [SH_KW, SH_BUILTIN],
-    yaml: [YAML_KW, YAML_BUILTIN],
-    json: [JSON_KW, JSON_BUILTIN],
-    sql: [SQL_KW, SQL_BUILTIN],
-};
-const LANG_ALIAS = { js: "javascript", py: "python", sh: "bash", shell: "bash", dockerfile: "bash", yml: "yaml" };
 
-const buildTokenizer = (lang) => {
-    const hashComment = lang === "python" || lang === "bash" || lang === "yaml";
-    /* JSON has no comment syntax - "(?!)" is a group that can never match. */
-    const comment = lang === "json" ? "(?!)" : lang === "sql" ? "--[^\\n]*" : hashComment ? "#[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
-    const strings =
-        lang === "python"
-            ? "[rbfu]{0,2}\"\"\"[\\s\\S]*?\"\"\"|[rbfu]{0,2}'''[\\s\\S]*?'''|[rbfu]{0,2}\"(?:\\\\.|[^\"\\\\])*\"|[rbfu]{0,2}'(?:\\\\.|[^'\\\\])*'"
-            : "`(?:\\\\.|[^`\\\\])*`|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'";
-    return new RegExp(
-        `(${comment})|(${strings})` +
-        "|(\\b0[xXbBoO][0-9a-fA-F_]+\\b|\\b\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b)" +
-        "|(@?[A-Za-z_$][\\w$]*)" +
-        "|([{}()\\[\\],;])" +
-        "|([+\\-*/%=<>!&|^~?:.]+)",
-        "g"
+const CSS_PROPS = new Set(
+    ("display position top right bottom left inset inset-inline inset-block inset-inline-start inset-inline-end " +
+        "inset-block-start inset-block-end z-index float clear isolation box-sizing width height min-width max-width " +
+        "min-height max-height inline-size block-size min-inline-size max-inline-size min-block-size max-block-size " +
+        "margin margin-top margin-right margin-bottom margin-left margin-inline margin-block margin-inline-start " +
+        "margin-inline-end margin-block-start margin-block-end padding padding-top padding-right padding-bottom " +
+        "padding-left padding-inline padding-block padding-inline-start padding-inline-end padding-block-start " +
+        "padding-block-end border border-width border-style border-color border-top border-right border-bottom " +
+        "border-left border-inline border-block border-radius outline outline-offset overflow overflow-x overflow-y " +
+        "overflow-inline overflow-block overscroll-behavior clip-path mask mask-image mask-mode mask-size mask-repeat " +
+        "aspect-ratio object-fit object-position visibility opacity filter backdrop-filter mix-blend-mode " +
+        "background background-color background-image background-size background-position background-repeat " +
+        "background-clip background-origin background-blend-mode color accent-color caret-color color-scheme " +
+        "forced-color-adjust box-shadow text-shadow font font-family font-size font-weight font-style font-stretch " +
+        "font-display font-variant font-variant-numeric font-feature-settings font-variation-settings font-size-adjust " +
+        "src unicode-range line-height letter-spacing word-spacing text-align text-transform text-decoration " +
+        "text-decoration-line text-decoration-color text-decoration-thickness text-underline-offset text-indent " +
+        "text-overflow text-wrap white-space word-break overflow-wrap hyphens writing-mode direction vertical-align " +
+        "list-style list-style-type content counter-reset counter-increment quotes cursor pointer-events user-select " +
+        "touch-action resize appearance scroll-behavior scroll-margin scroll-margin-top scroll-padding " +
+        "scroll-snap-type scroll-snap-align flex flex-direction flex-wrap flex-flow flex-grow flex-shrink flex-basis " +
+        "justify-content align-items align-self align-content place-items place-content place-self order gap row-gap " +
+        "column-gap grid grid-template grid-template-columns grid-template-rows grid-template-areas grid-auto-columns " +
+        "grid-auto-rows grid-auto-flow grid-column grid-column-start grid-column-end grid-row grid-row-start " +
+        "grid-row-end grid-area columns column-count column-width break-inside break-before break-after " +
+        "container container-type container-name anchor-name position-anchor position-area position-try " +
+        "position-try-fallbacks position-visibility transform transform-origin transform-style translate rotate scale " +
+        "perspective perspective-origin backface-visibility transition transition-property transition-duration " +
+        "transition-timing-function transition-delay transition-behavior animation animation-name animation-duration " +
+        "animation-timing-function animation-delay animation-iteration-count animation-direction animation-fill-mode " +
+        "animation-play-state animation-timeline animation-range view-transition-name will-change contain " +
+        "content-visibility contain-intrinsic-size syntax inherits initial-value").split(" ")
+);
+
+const CSS_VALUES = new Set(
+    ("none auto block inline inline-block flex inline-flex grid inline-grid subgrid flow-root contents table " +
+        "list-item static relative absolute fixed sticky border-box content-box hidden visible clip scroll " +
+        "overlay inherit initial unset revert revert-layer currentColor transparent solid dashed dotted double " +
+        "row row-reverse column column-reverse wrap nowrap wrap-reverse start end flex-start flex-end center " +
+        "stretch baseline space-between space-around space-evenly dense min-content max-content fit-content " +
+        "auto-fill auto-fit balance pretty stable break-word anywhere ellipsis uppercase lowercase capitalize " +
+        "bold normal italic tabular-nums swap optional fallback cover contain isolate multiply screen darken " +
+        "lighten linear ease ease-in ease-out ease-in-out infinite forwards backwards both paused running " +
+        "allow-discrete inline-size size style layout paint strict proximity mandatory smooth portrait landscape " +
+        "screen print all and not only dark light reduce no-preference high active preserve-3d flat").split(" ")
+);
+
+/* Compose files, CI workflows and Dockerfiles. */
+const YAML_KW = new Set("true false null yes no on off".split(" "));
+const YAML_BUILTIN = new Set(
+    ("apiVersion kind metadata spec status name namespace labels annotations selector matchLabels " +
+        "template containers image ports containerPort env envFrom valueFrom configMapKeyRef " +
+        "secretKeyRef resources requests limits cpu memory replicas strategy type rollingUpdate " +
+        "maxSurge maxUnavailable livenessProbe readinessProbe startupProbe httpGet path port " +
+        "initialDelaySeconds periodSeconds failureThreshold volumes volumeMounts mountPath " +
+        "serviceAccountName securityContext runAsNonRoot imagePullPolicy nodeSelector tolerations " +
+        "affinity data stringData rules host http backend service targetPort clusterIP " +
+        "jobs steps uses with runs-on needs permissions concurrency strategy matrix " +
+        "services build context dockerfile depends_on healthcheck restart networks").split(" ")
+);
+const DOCKERFILE_KW = new Set("FROM AS RUN CMD ENTRYPOINT COPY ADD WORKDIR ENV ARG EXPOSE USER VOLUME HEALTHCHECK LABEL".split(" "));
+const DOCKERFILE_BUILTIN = new Set("npm node".split(" "));
+const PY_KW = new Set(
+    ("False None True and as assert async await break class continue def del elif else except " +
+        "finally for from global if import in is lambda nonlocal not or pass raise return try " +
+        "while with yield match case self cls").split(" ")
+);
+const PY_BUILTIN = new Set(
+    ("abs all any bin bool bytes bytearray chr dict divmod enumerate filter float format frozenset getattr hash " +
+        "hex id input int isinstance issubclass iter len list map max memoryview min next object ord pow print " +
+        "range repr reversed round set setattr slice sorted str sum super tuple type zip " +
+        "sqlite3 bisect heapq struct hashlib json math time collections deque defaultdict OrderedDict Counter dataclass field").split(" ")
+);
+const SQL_KW = new Set(
+    ("SELECT FROM WHERE JOIN LEFT RIGHT INNER OUTER FULL CROSS NATURAL ON USING AS AND OR NOT IN IS NULL " +
+        "GROUP BY ORDER ASC DESC NULLS FIRST LAST LIMIT OFFSET FETCH NEXT ONLY HAVING INSERT INTO VALUES " +
+        "UPDATE SET DELETE MERGE RETURNING UPSERT CONFLICT DO NOTHING EXCLUDED " +
+        "CREATE ALTER DROP TRUNCATE TABLE TEMP TEMPORARY INDEX CONCURRENTLY UNIQUE VIEW MATERIALIZED REFRESH " +
+        "SCHEMA DATABASE EXTENSION SEQUENCE TYPE DOMAIN TRIGGER FUNCTION PROCEDURE POLICY ROLE USER " +
+        "PRIMARY FOREIGN KEY REFERENCES CONSTRAINT CHECK DEFAULT GENERATED ALWAYS IDENTITY STORED VIRTUAL AUTOINCREMENT " +
+        "WITH RECURSIVE UNION INTERSECT EXCEPT ALL DISTINCT CASE WHEN THEN ELSE END FILTER OVER PARTITION WINDOW " +
+        "ROWS RANGE GROUPS BETWEEN UNBOUNDED PRECEDING FOLLOWING CURRENT ROW TIES EXCLUDE " +
+        "EXISTS ANY SOME SIMILAR LIKE ILIKE GLOB ESCAPE LATERAL TABLESAMPLE " +
+        "BEGIN START TRANSACTION WORK COMMIT ROLLBACK SAVEPOINT RELEASE ISOLATION LEVEL " +
+        "READ UNCOMMITTED COMMITTED REPEATABLE SERIALIZABLE SNAPSHOT DEFERRABLE DEFERRED IMMEDIATE EXCLUSIVE " +
+        "FOR SHARE NO KEY SKIP LOCKED NOWAIT " +
+        "EXPLAIN ANALYZE BUFFERS COSTS VERBOSE FORMAT QUERY PLAN PRAGMA VACUUM REINDEX CLUSTER CHECKPOINT " +
+        "GRANT REVOKE TO PUBLIC ENABLE ROW SECURITY LEVEL FORCE ATTACH DETACH CASCADE RESTRICT IF").split(" ")
+);
+const SQL_BUILTIN = new Set(
+    ("COUNT SUM AVG MIN MAX TOTAL GROUP_CONCAT STRING_AGG ARRAY_AGG JSON_AGG JSONB_AGG BOOL_AND BOOL_OR " +
+        "ROW_NUMBER RANK DENSE_RANK PERCENT_RANK CUME_DIST NTILE LAG LEAD FIRST_VALUE LAST_VALUE NTH_VALUE " +
+        "COALESCE NULLIF GREATEST LEAST IIF CAST CONVERT TYPEOF " +
+        "LOWER UPPER LENGTH OCTET_LENGTH TRIM LTRIM RTRIM SUBSTR SUBSTRING REPLACE CONCAT PRINTF FORMAT " +
+        "ROUND ABS CEIL CEILING FLOOR MOD POWER SQRT EXP LN LOG RANDOM " +
+        "NOW CURRENT_TIMESTAMP CURRENT_DATE CURRENT_TIME DATE TIME DATETIME STRFTIME DATE_TRUNC AGE EXTRACT EPOCH " +
+        "JSON JSONB JSON_EXTRACT JSON_OBJECT JSON_ARRAY JSON_EACH JSON_TREE JSONB_BUILD_OBJECT JSONB_SET " +
+        "TO_TSVECTOR TO_TSQUERY PLAINTO_TSQUERY WEBSEARCH_TO_TSQUERY TS_RANK " +
+        "HEX UNHEX ENCODE DECODE MD5 SHA256 GEN_RANDOM_UUID " +
+        "INT INTEGER SMALLINT BIGINT SERIAL BIGSERIAL REAL FLOAT DOUBLE PRECISION NUMERIC DECIMAL " +
+        "TEXT VARCHAR CHAR CHARACTER BOOLEAN BOOL BLOB BYTEA UUID DATE TIME TIMESTAMP TIMESTAMPTZ INTERVAL VECTOR").split(" ")
+);
+const HTTP_KW = new Set("GET POST PUT PATCH DELETE OPTIONS HEAD HTTP".split(" "));
+/* postgresql.conf, .env and .ini files */
+const INI_KW = new Set("true false on off yes no replica logical minimal".split(" "));
+const INI_BUILTIN = new Set(
+    ("shared_buffers effective_cache_size work_mem maintenance_work_mem max_connections wal_level max_wal_size " +
+        "checkpoint_timeout synchronous_commit random_page_cost seq_page_cost autovacuum pool_mode max_client_conn default_pool_size").split(" ")
+);
+/* Terraform / HCL. */
+const HCL_KW = new Set(
+    ("resource data provider variable output module locals terraform backend true false null " +
+        "for_each count depends_on lifecycle dynamic provisioner required_providers if else").split(" ")
+);
+const HCL_BUILTIN = new Set(
+    ("var local each type default description sensitive value source version tags name " +
+        "file templatefile jsonencode lookup merge concat length toset tolist coalesce try").split(" ")
+);
+
+const LANG_SPEC = {
+    javascript: [JS_KW, JS_BUILTIN],
+    jsx: [JS_KW, JS_BUILTIN],
+    typescript: [TS_KW, TS_BUILTIN],
+    tsx: [TS_KW, TS_BUILTIN],
+    bash: [SH_KW, SH_BUILTIN],
+    json: [JSON_KW, new Set()],
+    yaml: [YAML_KW, YAML_BUILTIN],
+    dockerfile: [DOCKERFILE_KW, DOCKERFILE_BUILTIN],
+    html: [new Set(), new Set()],
+    css: [CSS_PROPS, CSS_VALUES],
+    python: [PY_KW, PY_BUILTIN],
+    sql: [SQL_KW, SQL_BUILTIN],
+    http: [HTTP_KW, new Set()],
+    ini: [INI_KW, INI_BUILTIN],
+    hcl: [HCL_KW, HCL_BUILTIN],
+};
+
+const highlightCSS = (code) => {
+    const re =
+        /(\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(@[A-Za-z_-][A-Za-z0-9_-]*|!important)|(--[A-Za-z0-9_-]+)|(#[0-9a-fA-F]{3,8}\b|-?\b\d+(?:\.\d+)?(?:%|[a-zA-Z]+)?\b)|([A-Za-z_-][A-Za-z0-9_-]*)|([{}()\[\]:;,>+~*])/g;
+    let out = "";
+    let last = 0;
+    let match;
+    while ((match = re.exec(code)) !== null) {
+        out += esc(code.slice(last, match.index));
+        last = match.index + match[0].length;
+        const [, com, str, atOrImp, customProp, num, word, pun] = match;
+        if (com !== undefined) {
+            out += `<span class="tok-com">${esc(com)}</span>`;
+        } else if (str !== undefined) {
+            out += `<span class="tok-str">${esc(str)}</span>`;
+        } else if (atOrImp !== undefined) {
+            const cls = atOrImp === "!important" ? "tok-kw" : "tok-fn";
+            out += `<span class="${cls}">${esc(atOrImp)}</span>`;
+        } else if (customProp !== undefined) {
+            out += `<span class="tok-typ">${esc(customProp)}</span>`;
+        } else if (num !== undefined) {
+            out += `<span class="tok-num">${esc(num)}</span>`;
+        } else if (word !== undefined) {
+            const nextChar = code.slice(last).match(/^\s*([(:])/);
+            let cls = "";
+            if (nextChar && nextChar[1] === "(") cls = "tok-fn";
+            else if (CSS_PROPS.has(word)) cls = "tok-kw";
+            else if (CSS_VALUES.has(word)) cls = "tok-bui";
+            out += cls ? `<span class="${cls}">${esc(word)}</span>` : esc(word);
+        } else if (pun !== undefined) {
+            const cls = /[>+~*]/.test(pun) ? "tok-op" : "tok-pun";
+            out += `<span class="${cls}">${esc(pun)}</span>`;
+        }
+    }
+    out += esc(code.slice(last));
+    return out;
+};
+
+const highlightHTMLAttrs = (attrChunk) => {
+    const re = /([A-Za-z_:][A-Za-z0-9_.:-]*)|(=)|("[^"]*"|'[^']*')/g;
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = re.exec(attrChunk)) !== null) {
+        out += esc(attrChunk.slice(last, m.index));
+        last = m.index + m[0].length;
+        const [, name, eq, val] = m;
+        if (name !== undefined) out += `<span class="tok-bui">${esc(name)}</span>`;
+        else if (eq !== undefined) out += `<span class="tok-op">=</span>`;
+        else if (val !== undefined) out += `<span class="tok-str">${esc(val)}</span>`;
+    }
+    out += esc(attrChunk.slice(last));
+    return out;
+};
+
+const highlightHTMLTag = (tagText) => {
+    const m = tagText.match(/^(<\/?)([A-Za-z][A-Za-z0-9-]*)([\s\S]*?)(\/?>)$/);
+    if (!m) return esc(tagText);
+    const [, open, name, attrs, close] = m;
+    return (
+        `<span class="tok-pun">${esc(open)}</span>` +
+        `<span class="tok-kw">${esc(name)}</span>` +
+        highlightHTMLAttrs(attrs) +
+        `<span class="tok-pun">${esc(close)}</span>`
     );
 };
 
-const highlight = (code, lang) => {
+const highlightHTML = (code) => {
+    const re =
+        /(<!--[\s\S]*?-->)|(<!DOCTYPE[^>]*>)|(<style\b[^>]*>)([\s\S]*?)(<\/style>)|(<script\b[^>]*>)([\s\S]*?)(<\/script>)|(<\/?[A-Za-z][A-Za-z0-9-]*(?:[^>"']|"[^"]*"|'[^']*')*>)|(&[A-Za-z0-9#]+;)/gi;
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = re.exec(code)) !== null) {
+        out += esc(code.slice(last, m.index));
+        last = m.index + m[0].length;
+        const [, com, doctype, stOpen, stBody, stClose, scOpen, scBody, scClose, tag, entity] = m;
+        if (com !== undefined) {
+            out += `<span class="tok-com">${esc(com)}</span>`;
+        } else if (doctype !== undefined) {
+            out += `<span class="tok-kw">${esc(doctype)}</span>`;
+        } else if (stOpen !== undefined) {
+            out += highlightHTMLTag(stOpen) + highlightCSS(stBody) + highlightHTMLTag(stClose);
+        } else if (scOpen !== undefined) {
+            out += highlightHTMLTag(scOpen) + highlightGeneric(scBody, "javascript") + highlightHTMLTag(scClose);
+        } else if (tag !== undefined) {
+            out += highlightHTMLTag(tag);
+        } else if (entity !== undefined) {
+            out += `<span class="tok-num">${esc(entity)}</span>`;
+        }
+    }
+    out += esc(code.slice(last));
+    return out;
+};
+
+const buildTokenizer = (lang) => {
+    const hashComment = ["python", "bash", "yaml", "dockerfile", "ini", "hcl"].includes(lang);
+    const comment = lang === "json" ? "(?!)" : lang === "sql" ? "--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/" : lang === "http" ? "^#[^\\n]*" : hashComment ? "#[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
+    /* Template literals may nest one level: `<tr>${cells.map((c) => `<td>${c}</td>`)}</tr>`. */
+    const tplInner = "`(?:\\\\[\\s\\S]|[^`\\\\])*`";
+    const tpl = "`(?:\\\\[\\s\\S]|\\$\\{(?:" + tplInner + "|\\{[^{}]*\\}|[^{}`])*\\}|[^`\\\\])*`";
+    const strings =
+        lang === "python"
+            ? "[rbfu]{0,2}\"\"\"[\\s\\S]*?\"\"\"|[rbfu]{0,2}'''[\\s\\S]*?'''|[rbfu]{0,2}\"(?:\\\\.|[^\"\\\\])*\"|[rbfu]{0,2}'(?:\\\\.|[^'\\\\])*'"
+            : tpl + "|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'";
+    /* JS/TS regex literals, so quotes inside /[&<>"']/g don't open a string. "(?!)" never matches. */
+    const regex = hashComment || ["json", "sql", "http"].includes(lang) ? "(?!)" : "\\/(?![*/])(?:\\\\.|\\[(?:\\\\.|[^\\]\\\\\\n])*\\]|[^/\\\\\\n\\[])+\\/[dgimsuvy]*";
+    /* JSX tags: "<Card", "</Card", "/>" and the fragment "<>". Longest first, and before regex literals. */
+    const tag = lang === "jsx" || lang === "tsx" ? "<\\/?[A-Za-z][\\w.]*(?=[\\s/>])|<\\/?>|\\/>" : "(?!)";
+    return new RegExp(
+        `(${comment})|(${strings})|(${tag})` +
+        "|(\\b0[xXbBoO][0-9a-fA-F_]+\\b|\\b\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b)" +
+        "|(@?[A-Za-z_$][\\w$]*)" +
+        "|([{}()\\[\\],;])" +
+        `|(${regex})` +
+        "|([+\\-*%=<>!&|^~?:.]+|\\/=?)",
+        "gm"
+    );
+};
+
+const highlightGeneric = (code, lang) => {
     const [kw, builtin] = LANG_SPEC[lang] || LANG_SPEC.javascript;
     const re = buildTokenizer(lang);
     let out = "";
     let last = 0;
     let previous = "";
+    /* True after a value (name, number, string, ")" or "]"), where "/" means division. */
+    let afterValue = false;
     let match;
 
     while ((match = re.exec(code)) !== null) {
+        if (match[7] !== undefined && afterValue) {
+            re.lastIndex = match.index + 1;
+            match = ["/", undefined, undefined, undefined, undefined, undefined, undefined, undefined, "/"];
+            match.index = re.lastIndex - 1;
+        }
         out += esc(code.slice(last, match.index));
         last = match.index + match[0].length;
-        const [, com, str, num, word, pun, op] = match;
+        const [, com, str, tag, num, word, pun, rx, op] = match;
+        if (com === undefined) {
+            afterValue = str !== undefined || num !== undefined || rx !== undefined ||
+                (word !== undefined && (!kw.has(word) || /^(this|super|true|false|null|undefined)$/.test(word))) ||
+                pun === ")" || pun === "]";
+        }
 
         if (com !== undefined) {
             out += `<span class="tok-com">${esc(com)}</span>`;
         } else if (str !== undefined) {
             out += `<span class="tok-str">${esc(str)}</span>`;
+        } else if (tag !== undefined) {
+            const name = tag.match(/[A-Za-z][\w.]*/)?.[0] ?? "";
+            out += `<span class="${/^[A-Z]/.test(name) || name.includes(".") ? "tok-typ" : "tok-kw"}">${esc(tag)}</span>`;
         } else if (num !== undefined) {
             out += `<span class="tok-num">${esc(num)}</span>`;
         } else if (word !== undefined) {
@@ -226,6 +450,8 @@ const highlight = (code, lang) => {
             continue;
         } else if (pun !== undefined) {
             out += `<span class="tok-pun">${esc(pun)}</span>`;
+        } else if (rx !== undefined) {
+            out += `<span class="tok-str">${esc(rx)}</span>`;
         } else if (op !== undefined) {
             out += `<span class="tok-op">${esc(op)}</span>`;
         }
@@ -242,8 +468,14 @@ const dedent = (text) => {
     return lines.map((l) => l.slice(pad)).join("\n");
 };
 
+const highlight = (code, lang) => {
+    if (lang === "html") return highlightHTML(code);
+    if (lang === "css") return highlightCSS(code);
+    return highlightGeneric(code, lang);
+};
+
 document.querySelectorAll("pre > code").forEach((block) => {
-    const lang = LANG_ALIAS[block.dataset.lang] || block.dataset.lang || "text";
+    const lang = block.dataset.lang || "text";
     const source = dedent(block.textContent);
     block.dataset.source = source;
     block.innerHTML = LANG_SPEC[lang] ? highlight(source, lang) : esc(source);
@@ -272,7 +504,24 @@ document.querySelectorAll("pre").forEach((block) => {
 
 /* -------------------------------------------------------------- code tabs */
 
-const LANG_LABEL = { python: "Python", javascript: "JavaScript", text: "Output" };
+const LANG_LABEL = {
+    jsx: "JSX",
+    javascript: "JavaScript",
+    tsx: "TSX",
+    typescript: "TypeScript",
+    bash: "Bash",
+    json: "JSON",
+    yaml: "YAML",
+    dockerfile: "Dockerfile",
+    html: "HTML",
+    css: "CSS",
+    python: "Python",
+    sql: "SQL",
+    http: "HTTP",
+    ini: "Config",
+    hcl: "HCL",
+    text: "Output",
+};
 const LANG_KEY = "tt-fde-lang";
 const tabGroups = [];
 
@@ -326,12 +575,12 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
     };
 
     tabGroups.push(apply);
-    apply("python");
+    apply("javascript");
 });
 
-let storedLang = "python";
+let storedLang = "javascript";
 try {
-    storedLang = localStorage.getItem(LANG_KEY) || "python";
+    storedLang = localStorage.getItem(LANG_KEY) || "javascript";
 } catch {
     /* ignore */
 }
@@ -397,7 +646,7 @@ const edgeHTML = (x1, y1, x2, y2, state = "e-idle") =>
 
 const clone = (a) => a.slice();
 
-/* ---- extra render helpers ---- */
+/* ---- shared shapes ---- */
 
 const boxHTML = (x, y, w, h, label, state = "n-idle", sub = "") => {
     const dark = state !== "n-idle" ? " n-label-dark" : "";
@@ -408,42 +657,220 @@ const boxHTML = (x, y, w, h, label, state = "n-idle", sub = "") => {
     );
 };
 
-const arrowHTML = (x1, y1, x2, y2, state = "e-idle") => {
+const capHTML = (x, y, text, anchor = "middle") =>
+    `<text x="${x}" y="${y}" class="n-sub" style="text-anchor:${anchor}">${esc(text)}</text>`;
+
+const bandHTML = (x, y, w, h, label) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="none" stroke="#28303a" stroke-dasharray="5 5"/>` +
+    capHTML(x + 12, y + 18, label, "start");
+
+const pathHTML = (d, state = "e-idle") => `<path d="${d}" class="${state}"/>`;
+
+const dataGridHTML = (rows, marks = {}) =>
+    `<div class="gridviz is-text" style="grid-template-columns:repeat(${rows[0].length},auto)">${rows
+        .map((row, r) =>
+            row
+                .map((value, c) => {
+                    const cls = marks[`${r},${c}`] || "";
+                    const empty = value === "" || value === null ? " is-empty" : "";
+                    return `<div class="gcell ${cls}${empty}">${esc(value ?? "")}</div>`;
+                })
+                .join("")
+        )
+        .join("")}</div>`;
+
+const arrowHTML = (x1, y1, x2, y2, state = "e-idle", label = "") => {
     const a = Math.atan2(y2 - y1, x2 - x1);
-    const t = (n) => n.toFixed(1);
-    const hx = (o) => t(x2 - 9 * Math.cos(a + o));
-    const hy = (o) => t(y2 - 9 * Math.sin(a + o));
+    const hx = x2 - 9 * Math.cos(a);
+    const hy = y2 - 9 * Math.sin(a);
+    const wing = 5;
+    const p1x = hx - wing * Math.sin(a);
+    const p1y = hy + wing * Math.cos(a);
+    const p2x = hx + wing * Math.sin(a);
+    const p2y = hy - wing * Math.cos(a);
     return (
-        edgeHTML(t(x1), t(y1), t(x2), t(y2), state) +
-        edgeHTML(hx(-0.45), hy(-0.45), t(x2), t(y2), state) +
-        edgeHTML(hx(0.45), hy(0.45), t(x2), t(y2), state)
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${state}"/>` +
+        `<path d="M${p1x.toFixed(1)} ${p1y.toFixed(1)} L${x2} ${y2} L${p2x.toFixed(1)} ${p2y.toFixed(1)}" class="${state}"/>` +
+        (label ? capHTML((x1 + x2) / 2, Math.min(y1, y2) - 8, label) : "")
     );
 };
 
-const captionHTML = (text) => `<div class="viz-caption">${text}</div>`;
-
-/* A row of N evenly spaced labelled boxes across the 640-wide stage.
-   Font size shrinks to fit, so word labels never clip the way .cell-box does. */
-const laneHTML = (items, y, h = 46, pad = 10, gap = 8) => {
-    const n = items.length;
-    const w = Math.floor((640 - pad * 2 - gap * (n - 1)) / n);
-    return items
-        .map((it, i) => {
-            const x = pad + i * (w + gap);
-            const state = it.state || "n-idle";
-            const dark = state !== "n-idle" ? " n-label-dark" : "";
-            const size = Math.max(8, Math.min(13, Math.floor((w - 10) / (it.label.length * 0.62))));
-            return (
-                `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" class="${state}" stroke-width="2"/>` +
-                `<text x="${x + w / 2}" y="${y + h / 2}" class="n-label${dark}" style="font-size:${size}px">${esc(it.label)}</text>` +
-                (it.tag ? `<text x="${x + w / 2}" y="${y - 8}" class="n-sub">${esc(it.tag)}</text>` : "") +
-                (it.sub ? `<text x="${x + w / 2}" y="${y + h + 14}" class="n-sub">${esc(it.sub)}</text>` : "")
-            );
-        })
-        .join("");
+const seqHTML = (W, H, lanes, msgs, marks = []) => {
+    let s = "";
+    lanes.forEach((ln) => {
+        s += `<line x1="${ln.x}" y1="80" x2="${ln.x}" y2="${H - 10}" class="e-idle" stroke-dasharray="4 6"/>`;
+        s += boxHTML(ln.x - 84, 14, 168, 40, ln.label, ln.state || "n-idle", ln.sub || "");
+    });
+    msgs.forEach((m) => {
+        const x1 = lanes[m.from].x;
+        const x2 = lanes[m.to].x;
+        const dir = x2 > x1 ? 1 : -1;
+        s += arrowHTML(x1 + 4 * dir, m.y, x2 - 6 * dir, m.y, m.state || "e-idle", m.text);
+    });
+    marks.forEach((k) => {
+        s += capHTML(k.x, k.y, k.text, k.anchor || "middle");
+    });
+    return svgHTML(W, H, s);
 };
 
-const laneLabel = (text, x, y) => `<text x="${x}" y="${y}" class="n-sub">${esc(text)}</text>`;
+const codeHTML = (lines, marks = {}) =>
+    `<div class="codeviz">${lines
+        .map((src, i) => {
+            const cls = marks[i] ? ` ${marks[i]}` : "";
+            return `<div class="cline${cls}"><span class="cline-no">${i + 1}</span><span class="cline-src">${esc(src)}</span></div>`;
+        })
+        .join("")}</div>`;
+
+const panesHTML = (panes) =>
+    `<div class="panes">${panes
+        .map((p) => {
+            const items = (p.items || []).map((it) => (typeof it === "string" ? { text: it } : it));
+            const body = items.length
+                ? `<div class="pane-items">${items
+                    .map((it) => `<div class="pane-item${it.cls ? ` ${it.cls}` : ""}">${esc(it.text)}</div>`)
+                    .join("")}</div>`
+                : `<div class="pane-empty">${esc(p.empty || "empty")}</div>`;
+            return `<div class="pane${p.stack ? " is-stack" : ""}"><div class="pane-title">${esc(p.title)}</div>${body}</div>`;
+        })
+        .join("")}</div>`;
+
+const timelineHTML = (W, lanes, ticks, now) => {
+    const H = 44 + lanes.length * 54;
+    const x0 = 92;
+    const x1 = W - 24;
+    const at = (t) => x0 + (x1 - x0) * t;
+    let s = `<line x1="${x0}" y1="${H - 20}" x2="${x1}" y2="${H - 20}" class="e-idle"/>`;
+    ticks.forEach((t) => {
+        s += `<line x1="${at(t.at)}" y1="${H - 26}" x2="${at(t.at)}" y2="${H - 14}" class="e-idle"/>`;
+        s += capHTML(at(t.at), H - 2, t.label);
+    });
+    lanes.forEach((lane, i) => {
+        const y = 30 + i * 54;
+        s += capHTML(x0 - 10, y + 20, lane.label, "end");
+        s += `<line x1="${x0}" y1="${y + 15}" x2="${x1}" y2="${y + 15}" class="e-idle" stroke-dasharray="3 6"/>`;
+        (lane.marks || []).forEach((m) => {
+            const w = m.width ? (x1 - x0) * m.width : 0;
+            if (w) s += `<rect x="${at(m.at)}" y="${y + 2}" width="${w}" height="26" rx="5" class="${m.state || "n-idle"}" stroke-width="2"/>`;
+            else s += nodeHTML(at(m.at), y + 15, m.label || "", m.state || "n-idle", 12);
+            if (w) s += `<text x="${at(m.at) + w / 2}" y="${y + 15}" class="n-label${m.state && m.state !== "n-idle" ? " n-label-dark" : ""}">${esc(m.label || "")}</text>`;
+        });
+    });
+    if (now !== undefined) s += `<line x1="${at(now)}" y1="14" x2="${at(now)}" y2="${H - 14}" class="e-act"/>`;
+    return svgHTML(W, H, s);
+};
+
+/* ---- scene diagram helpers ---- */
+
+const edgeId = (e) => e.id || `${e.a}>${e.b}`;
+
+const borderPt = (a, b, pad = 0) => {
+    const ax = a.x + a.w / 2;
+    const ay = a.y + a.h / 2;
+    const dx = b.x + b.w / 2 - ax;
+    const dy = b.y + b.h / 2 - ay;
+    if (Math.abs(dx) * a.h >= Math.abs(dy) * a.w) {
+        const sx = Math.sign(dx) || 1;
+        return [ax + sx * (a.w / 2 + pad), ay + (dy * (a.w / 2 + pad)) / Math.abs(dx || 1)];
+    }
+    const sy = Math.sign(dy) || 1;
+    return [ax + (dx * (a.h / 2 + pad)) / Math.abs(dy || 1), ay + sy * (a.h / 2 + pad)];
+};
+
+const linkHTML = (A, B, state = "e-idle", label = "", off = 0, dash = false) => {
+    let [x1, y1] = borderPt(A, B, 2);
+    let [x2, y2] = borderPt(B, A, 4);
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    let ny = 0;
+    if (off) {
+        const nx = (-(y2 - y1) / len) * off;
+        ny = ((x2 - x1) / len) * off;
+        x1 += nx;
+        x2 += nx;
+        y1 += ny;
+        y2 += ny;
+    }
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    const hx = x2 - 9 * Math.cos(a);
+    const hy = y2 - 9 * Math.sin(a);
+    const wing = 5;
+    const da = dash ? ' stroke-dasharray="6 5"' : "";
+    let s =
+        `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="${state}"${da}/>` +
+        `<path d="M${(hx - wing * Math.sin(a)).toFixed(1)} ${(hy + wing * Math.cos(a)).toFixed(1)} ` +
+        `L${x2.toFixed(1)} ${y2.toFixed(1)} L${(hx + wing * Math.sin(a)).toFixed(1)} ${(hy - wing * Math.cos(a)).toFixed(1)}" class="${state}"/>`;
+    if (label) {
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        const flat = Math.abs(x2 - x1) >= Math.abs(y2 - y1);
+        const below = ny > 0 && flat;
+        s += flat
+            ? capHTML(mx, below ? my + 15 : my - 7, label)
+            : capHTML(mx + 8, my + 4, label, "start");
+    }
+    return s;
+};
+
+const classHTML = (n, state = "n-idle", sub = "", label = n.label) => {
+    const { x, y, w, h } = n;
+    const ghost = state === "n-ghost";
+    const cls = ghost ? "n-idle" : state;
+    const dash = n.iface || ghost ? ' stroke-dasharray="6 4"' : "";
+    const dark = !ghost && state !== "n-idle" ? " n-label-dark" : "";
+    let s = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" class="${cls}" stroke-width="2"${dash}/>`;
+    if (n.iface) {
+        s += `<text x="${x + w / 2}" y="${y + 13}" class="n-label${dark}" style="font-size:10px">\u00abinterface\u00bb</text>`;
+        s += `<text x="${x + w / 2}" y="${y + h / 2 + 7}" class="n-label${dark}">${esc(label)}</text>`;
+    } else if (ghost) {
+        s += `<text x="${x + w / 2}" y="${y + h / 2 + 4}" class="n-sub">${esc(label)}</text>`;
+    } else {
+        s += `<text x="${x + w / 2}" y="${y + h / 2}" class="n-label${dark}">${esc(label)}</text>`;
+    }
+    if (sub) s += `<text x="${x + w / 2}" y="${y + h + 15}" class="n-sub">${esc(sub)}</text>`;
+    return s;
+};
+
+const headlineHTML = (x, y, text, anchor = "middle") =>
+    `<text x="${x}" y="${y}" class="vz-text" style="text-anchor:${anchor}">${esc(text)}</text>`;
+
+const scene = (W, H, nodes, edges, st = {}) => {
+    const ns = st.n || {};
+    const es = st.e || {};
+    const shown = (id) => (ns[id] ?? nodes[id].state ?? "n-idle") !== "hide";
+    let s = "";
+    edges.forEach((e) => {
+        const key = edgeId(e);
+        const state = es[key] ?? e.state ?? "e-idle";
+        if (state === "hide" || !shown(e.a) || !shown(e.b)) return;
+        const label = st.elabel?.[key] ?? e.label ?? "";
+        s += linkHTML(nodes[e.a], nodes[e.b], state, label, e.off || 0, e.dash);
+    });
+    Object.entries(nodes).forEach(([id, n]) => {
+        const state = ns[id] ?? n.state ?? "n-idle";
+        if (state === "hide") return;
+        s += classHTML(n, state, st.sub?.[id] ?? n.sub ?? "", st.label?.[id] ?? n.label);
+    });
+    (st.caps || []).forEach(([x, y, text, anchor]) => (s += headlineHTML(x, y, text, anchor)));
+    return svgHTML(W, H, s);
+};
+
+const chipHTML = (item) => {
+    const it = typeof item === "string" ? { t: item } : item;
+    return `<span class="chip${it.c ? ` ${it.c}` : ""}">${esc(it.t)}</span>`;
+};
+const chipsHTML = (items, marks = {}) =>
+    `<div class="chips">${items.length
+        ? items.map((t, i) => `<span class="chip ${marks[i] || ""}">${esc(t)}</span>`).join("")
+        : '<span class="chip is-ghost">empty</span>'
+    }</div>`;
+const rowHTML = (label, items) =>
+    Array.isArray(items)
+        ? `<div class="vrow"><span class="vrow-label">${esc(label)}</span><div class="chips">${items.map(chipHTML).join("")}</div></div>`
+        : `<div class="vrow"><span class="vrow-label">${esc(label)}</span>${items}</div>`;
+const stackHTML = (...parts) => `<div class="vstack">${parts.join("")}</div>`;
+const rectSVG = (x, y, w, h, cls = "", rx = 4) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="vz-rect ${cls}"/>`;
+const textSVG = (x, y, t, cls = "") => `<text x="${x}" y="${y}" class="vz-text ${cls}">${esc(t)}</text>`;
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {
@@ -631,53 +1058,35 @@ const mountViz = (root) => {
 };
 
 const VIZ_API = {
-    progress,
-    backToTop,
-    toc,
-    article,
-    main,
-    desktopMenu,
-    reduceMotion,
-    setupTopicMenu,
-    copyText,
-    updateScroll,
-    esc,
-    PY_KW,
-    PY_BUILTIN,
-    JS_KW,
-    JS_BUILTIN,
-    SH_KW,
-    SH_BUILTIN,
-    YAML_KW,
-    YAML_BUILTIN,
-    JSON_KW,
-    JSON_BUILTIN,
-    SQL_KW,
-    SQL_BUILTIN,
-    LANG_SPEC,
-    LANG_ALIAS,
-    buildTokenizer,
-    highlight,
-    dedent,
-    LANG_LABEL,
-    LANG_KEY,
-    tabGroups,
-    selectLang,
-    storedLang,
     VIZ,
+    esc,
+    clone,
     cellsHTML,
     barsHTML,
     gridHTML,
+    dataGridHTML,
     svgHTML,
     nodeHTML,
     edgeHTML,
-    clone,
     boxHTML,
+    capHTML,
+    bandHTML,
+    pathHTML,
     arrowHTML,
-    captionHTML,
-    laneHTML,
-    laneLabel,
-    mountViz,
+    seqHTML,
+    codeHTML,
+    panesHTML,
+    timelineHTML,
+    linkHTML,
+    classHTML,
+    headlineHTML,
+    scene,
+    chipHTML,
+    chipsHTML,
+    rowHTML,
+    stackHTML,
+    rectSVG,
+    textSVG,
 };
 
 if (Array.isArray(window.COURSE_VIZ_PLUGINS)) {
@@ -697,7 +1106,6 @@ document.querySelectorAll("[data-viz]").forEach(mountViz);
         card.querySelector(":scope > .worked-q").setAttribute("aria-expanded", String(open));
         const body = card.querySelector(":scope > .worked-body");
         if (open) body.removeAttribute("hidden");
-        // "until-found" lets the browser's find-in-page reveal collapsed answers.
         else body.setAttribute("hidden", "until-found");
     };
 
@@ -959,6 +1367,7 @@ document.querySelectorAll(".code-tabs").forEach((wrap) => {
         html: "HTML",
         css: "CSS",
         sql: "SQL",
+        http: "HTTP",
         python: "Python",
         javascript: "JavaScript",
         typescript: "TypeScript",
