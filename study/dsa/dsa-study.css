@@ -1604,9 +1604,10 @@ pre.mermaid {
 }
 
 .viz-code-col {
-    flex: 1 1 400px;
-    max-width: 500px;
-    min-width: 300px;
+    flex: 1 1 380px;
+    max-width: 520px;
+    min-width: min(300px, 100%);
+    width: 100%;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1637,6 +1638,11 @@ pre.mermaid {
     color: var(--muted);
 }
 
+.viz-code-head > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .viz-code-pill {
     padding: 2px 7px;
     border-radius: 4px;
@@ -1645,6 +1651,7 @@ pre.mermaid {
     letter-spacing: 0.02em;
     text-transform: none;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .viz-code-pill.is-act {
@@ -1669,10 +1676,15 @@ pre.mermaid {
 
 .viz-code-panel .codeviz {
     max-width: none;
+    max-height: 360px;
+    overflow: auto;
     margin: 0;
     border: none;
     border-radius: 0;
     padding: 6px 0;
+    color-scheme: dark;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
 }
 
 .viz-code-panel .cline {
@@ -1681,6 +1693,15 @@ pre.mermaid {
     padding: 1px 10px 1px 4px;
     font-size: 11.5px;
     line-height: 1.56;
+}
+
+.viz-code-panel .cline.is-done {
+    background: rgba(115, 201, 145, 0.14);
+    border-left-color: var(--green);
+}
+
+.viz-code-panel .cline.is-done .cline-src {
+    color: #e6f4ea;
 }
 
 .viz-cond-list {
@@ -1710,6 +1731,7 @@ pre.mermaid {
 
 .viz-cond-expr {
     color: #e6edf3;
+    overflow-wrap: anywhere;
 }
 
 .viz-cond-res {
