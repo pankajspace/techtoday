@@ -158,6 +158,25 @@ projects/techtoday/
 
 ---
 
+## "Updated on" Dates on Catalogue Tiles
+
+Every tile on a catalogue page (`*-courses.html`, `programming-languages.html`, `ai-projects.html` and the topic catalogues inside AI Bootcamp and AI Study) ends with an "Updated on 29 Dec 2026" line. Do not type these by hand:
+
+1. The dates are written by `.github/scripts/stamp-course-dates.js`, which reads them from git history. A new tile needs no date line; the script adds it.
+2. A tile that opens a page gets the date of the newest commit that touched the page, or a script or stylesheet that only that page loads. Files shared by several pages do not count.
+3. A tile that opens a project folder (`index.html`) gets the newest commit in that folder. A tile that opens another catalogue page gets the newest date of that page's tiles.
+4. The deploy workflow runs the script on every deploy, so the live site is always up to date even when the committed pages lag behind.
+5. To refresh the committed pages and their Markdown twins, run this from the repository:
+
+```bash
+node .github/scripts/stamp-course-dates.js          # write the dates
+node .github/scripts/stamp-course-dates.js --check  # only report what would change
+```
+
+A file with changes that are not committed yet counts as changed today. In a shallow clone, tiles whose history is outside the clone keep the date they already show.
+
+---
+
 ## Adding a New Project Card
 
 1. Open `study/ai-projects/ai-projects.html`.

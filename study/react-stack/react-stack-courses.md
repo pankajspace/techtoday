@@ -15,7 +15,7 @@ Components, state, data, Redux, Next.js & the craft of building fast, reliable i
 
 56 topics (16 Basic, 40 Advanced) with 189 worked questions, 19 whiteboard diagrams, 180 animations and runnable JavaScript code — covering components, state, forms, effects, React Router and TanStack Query, then React internals, the React Compiler, Suspense, Actions, Zustand, Redux Toolkit and RTK Query, TypeScript, accessibility, testing, Server Components, the Next.js App Router, caching, performance, security, a task board case study, playbooks, and a cheat sheet.
 
-[Start learning →](react-stack-course.html)
+[Start learning →](react-stack-course.html) · Updated on 29 Dec 2026
 
 ---
 

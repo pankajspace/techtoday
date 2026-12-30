@@ -15,7 +15,7 @@ Requirements, estimation, data, scaling, reliability, 21 end-to-end case studies
 
 58 topics (16 Basic, 42 Advanced) with 159 worked questions, 125 animations, 22 architecture diagrams and runnable Python & JavaScript code — covering estimation, caching, queues, sharding, consistency, reliability, 21 case studies from rate limiter to LLM serving and a stock exchange, playbooks, 40 practice prompts, and a cheat sheet.
 
-[Start learning →](hld-course.html)
+[Start learning →](hld-course.html) · Updated on 29 Dec 2026
 
 ---
 

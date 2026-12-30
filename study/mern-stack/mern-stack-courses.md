@@ -15,7 +15,7 @@ MongoDB, Express, React, Node.js & the craft of building, securing and running c
 
 56 topics (18 Basic, 38 Advanced) with 150 worked questions, 114 animations, 21 diagrams and runnable JavaScript code — covering Node.js, Express 5, MongoDB, Mongoose, data modelling, React with an API, login and deployment, then the event loop, streams, aggregation, indexes, transactions, replication, sharding, JWT and refresh rotation, OAuth and passkeys, API security, uploads, real time, Redis, queues, testing, observability, Docker, CI/CD, scaling, a bookshop checkout case study, playbooks, and a cheat sheet.
 
-[Start learning →](mern-stack-course.html)
+[Start learning →](mern-stack-course.html) · Updated on 29 Dec 2026
 
 ---
 
