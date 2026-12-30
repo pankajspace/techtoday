@@ -6381,12 +6381,13 @@ Take any small HTTP service you have written and do these steps in order. Each s
 #### Sources worth your time
 
 1. [DevOps Course Catalog](devops-courses.html) — return to the TechToday DevOps hub.
-2. [Kubernetes Official Documentation](https://kubernetes.io/docs/concepts/) — authoritative reference for workloads, networking, probes, and security contexts.
-3. [Docker Build Best Practices](https://docs.docker.com/build/building/best-practices/) — BuildKit caches, multi-stage builds, and secret mounts straight from Docker.
-4. [OpenTelemetry Documentation](https://opentelemetry.io/docs/) — language SDKs and Collector guides for traces, metrics, and structured logs.
-5. [Google SRE Book (Free Online)](https://sre.google/sre-book/table-of-contents/) — the original reference on SLIs, SLOs, error budgets, and blameless postmortems.
-6. [DORA — software delivery metrics](https://dora.dev/guides/dora-metrics/) — the current definition of the five metrics and how they changed over time.
-7. [Gateway API](https://gateway-api.sigs.k8s.io/) — concepts, the list of implementations, and the guide for moving away from Ingress.
-8. [GitHub Actions — secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) — the rules from [topic 30](#30-github-actions-deep), maintained by GitHub.
-9. [SLSA specification](https://slsa.dev/spec/) — levels for build and source integrity.
+2. [AWS Course](../aws/aws-course.html) — the cloud these pipelines deploy to: IAM, VPC, ECS and EKS, CloudFormation and CloudWatch.
+3. [Kubernetes Official Documentation](https://kubernetes.io/docs/concepts/) — authoritative reference for workloads, networking, probes, and security contexts.
+4. [Docker Build Best Practices](https://docs.docker.com/build/building/best-practices/) — BuildKit caches, multi-stage builds, and secret mounts straight from Docker.
+5. [OpenTelemetry Documentation](https://opentelemetry.io/docs/) — language SDKs and Collector guides for traces, metrics, and structured logs.
+6. [Google SRE Book (Free Online)](https://sre.google/sre-book/table-of-contents/) — the original reference on SLIs, SLOs, error budgets, and blameless postmortems.
+7. [DORA — software delivery metrics](https://dora.dev/guides/dora-metrics/) — the current definition of the five metrics and how they changed over time.
+8. [Gateway API](https://gateway-api.sigs.k8s.io/) — concepts, the list of implementations, and the guide for moving away from Ingress.
+9. [GitHub Actions — secure use reference](https://docs.github.com/en/actions/reference/security/secure-use) — the rules from [topic 30](#30-github-actions-deep), maintained by GitHub.
+10. [SLSA specification](https://slsa.dev/spec/) — levels for build and source integrity.
 

@@ -120,6 +120,7 @@ projects/techtoday/
     ├── ai-engineering/          ← ai-engineering-courses.html catalog + course (Basic + Advanced, 66 topics incl. 1 case study); also lists the AI Bootcamp, AI Study and AI Demos catalogs and the FDE course, which share the AI Engineering homepage tile
     ├── ai-projects/             ← ai-projects.html catalog (10 container projects) + shared study theme/scripts; each NN-project/index.html is a step-by-step demo walkthrough (one demo at a time, plain "what happens" / "why it matters" text per step) rendered by demo-walkthrough.js/.css from that project's walkthrough-data.js
     ├── ai-study/                ← ai-study-courses.html catalog + 26 revision modules (including 25-bedrock-agents.html inner catalog with 5 Bedrock & AgentCore guides, from ai-bootcamp/all-study-material Revision.md) with curated reference code snippets, SVG architecture diagrams, and collapsible self-check Q&As (ai-study-study.css/js)
+    ├── aws/                     ← aws-courses.html catalog + course (Basic + Advanced, 75 topics incl. 1 case study)
     ├── databases/               ← databases-courses.html catalog + course (Basic + Advanced)
     ├── design-patterns/         ← design-patterns-courses.html catalog + course (Basic + Advanced, 42 topics incl. 1 case study); listed under the System Design homepage tile
     ├── devops/                  ← devops-courses.html catalog + course (Basic + Advanced, 46 topics incl. 1 case study)
@@ -151,7 +152,7 @@ projects/techtoday/
 
 1. **Dark theme** — background `#121212`, elevated surfaces `#1e1e1e`, accent `#90caf9` (Material Blue 200), with blue (`#90caf9`) accents and borders on homepage course tiles.
 2. **No frameworks** — zero runtime dependencies; no Node.js, no bundler.
-3. **Hub Tile Grid** — 17 category tiles on the homepage (Operating Systems, Networking, Programming, DSA, System Design, Git, DevOps, AWS, Machine Learning, Databases, HTML & CSS, React Stack, MERN, Software Projects, Web Performance, Web Security, AI Engineering). Fifteen are populated with crash/detailed courses, revision guides, or active projects; the rest are placeholders awaiting content.
+3. **Hub Tile Grid** — 17 category tiles on the homepage (Operating Systems, Networking, Programming, DSA, System Design, Git, DevOps, AWS, Machine Learning, Databases, HTML & CSS, React Stack, MERN, Software Projects, Web Performance, Web Security, AI Engineering). Sixteen are populated with crash/detailed courses, revision guides, or active projects; the rest are placeholders awaiting content.
 4. **Responsive** — grid reorganizes cleanly from 3 columns on desktop to 2 columns on tablet and 1 column on mobile devices.
 5. **Accessible** — semantic HTML5 landmarks and structured hierarchy.
 

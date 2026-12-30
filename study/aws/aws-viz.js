@@ -1549,7 +1549,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 ]);
             }
             return steps({
-                nodes: { fn: [0, 1, "Function"], topic: [1, 1, "Topic", "parcel-delivered"], billing: [2.1, 0, "Billing queue"], notify: [2.1, 1, "Notify queue"], oakline: [2.1, 2, "Oakline queue", "M-1042 only"] },
+                nodes: { fn: [0, 1, "Function", "confirm-delivery"], topic: [1, 1, "Topic", "parcel-delivered"], billing: [2.1, 0, "Billing queue"], notify: [2.1, 1, "Notify queue"], oakline: [2.1, 2, "Oakline queue", "M-1042 only"] },
                 edges: ["fn>topic:publish", "topic>billing", "topic>notify", "topic>oakline"],
                 px: 190,
             }, [
@@ -8636,6 +8636,266 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 view([old, { t: "new ones", c: "is-done" }], [old, fresh], { t: "writes stopped", c: "is-cmp" }, "The totals are wrong. Stop writes and let the lag reach zero."),
                 view([old, { t: "new ones", c: "is-done" }], [old, fresh], { t: "set sequences", c: "is-cmp" }, "Set Oracle's sequences past the new ids."),
                 view([old, { t: "new ones", c: "is-done" }], [old, fresh], onOracle, "<b>Conclusion.</b> The name points to Oracle and every invoice is there. The way back was built before it was needed."),
+            ];
+        },
+    };
+
+    /* ==== 71. Case Study: Kitepost in Peak Season */
+    VIZ["t71-day"] = {
+        title: "Monday 13 December 2027, the busiest day of peak season",
+        legend: legend("act:happening now", "done:already set", "cmp:waiting"),
+        build() {
+            const view = (cursor, servers, scans, lookups, queue, photos, note) => frame(stackHTML(
+                timelineHTML(640, [
+                    { label: "portal floor", marks: [{ at: 0, width: 0.333, label: "6", state: "n-cmp" }, { at: 0.333, width: 0.5, label: "15 in busy hours", state: "n-act" }, { at: 0.833, width: 0.167, label: "6", state: "n-cmp" }] },
+                    { label: "busiest hour", marks: [{ at: 0.458, width: 0.042, label: "", state: "n-done" }] },
+                ], [{ at: 0, label: "00:00" }, { at: 0.333, label: "08:00" }, { at: 0.458, label: "11:00" }, { at: 0.833, label: "20:00" }, { at: 1, label: "24:00" }], cursor),
+                rowHTML("Portal", [servers]), rowHTML("Scans", [scans]), rowHTML("Lookups", [lookups]), rowHTML("scan-ingest", [queue]), rowHTML("Photos", [photos]),
+            ), note);
+            const idle = (t) => ({ t, c: "is-ghost" });
+            const now = (t) => ({ t, c: "is-act" });
+            const ok = (t) => ({ t, c: "is-done" });
+            return [
+                view(0.02, ok("floor 6"), idle("night"), idle("night"), idle("idle"), idle("none"), "Peak season started on 27 November. The scheduled floor of 6 servers holds all night."),
+                view(0.3, ok("6 running"), now("vans set out"), now("rising"), idle("keeping up"), idle("few"), "Depots start scanning. Target tracking watches CPU, and the queue takes each scan."),
+                view(0.333, now("floor 15"), ok("rising"), ok("rising"), ok("keeping up"), idle("few"), "At 08:00 `busy-start` raises the minimum to 15: 5 servers in each zone, before the load."),
+                view(0.458, ok("15, 10 needed"), now("44 /s"), ok("rising"), ok("keeping up"), ok("rising"), "The busiest hour begins. 44 scans a second arrive, about 4.4 batches for `scan-ingest`."),
+                view(0.47, ok("15, 10 needed"), ok("44 /s"), ok("rising"), now("1 of 10 busy"), ok("rising"), "About 1 copy of `scan-ingest` is busy out of 10, so the queue stays almost empty. The table writes 132 units a second."),
+                view(0.48, ok("15, 10 needed"), ok("44 /s"), now("67 /s"), ok("1 of 10 busy"), ok("rising"), "67 lookups a second. Plan for all of them to reach `get-parcel`: about 3 copies, 67 read units."),
+                view(0.49, ok("15, 10 needed"), ok("44 /s"), ok("67 /s"), ok("1 of 10 busy"), now("about 6 /s"), "Drivers upload about 6 photos a second straight to S3. No server handles the files."),
+                view(0.6, ok("15 running"), ok("easing"), ok("easing"), ok("keeping up"), ok("80 GB today"), "After the busiest hour the rates fall. The floor of 15 stays until the busy hours end."),
+                view(0.833, now("floor 6"), ok("low"), ok("low"), ok("idle"), ok("80 GB today"), "At 20:00 `busy-end` lowers the minimum to 6. Target tracking removes servers slowly."),
+                view(1, ok("floor 6"), ok("1.6 million"), ok("2.4 million"), ok("queue empty"), ok("200,000"), "<b>Conclusion.</b> The queue and serverless tiers needed no action on the day. On the request paths, only the portal fleet was planned ahead."),
+            ];
+        },
+    };
+
+    VIZ["t71-q-stall"] = {
+        title: "Writes to Parcels fail for 10 minutes at 44 scans a second",
+        legend: legend("act:this step", "done:safe", "out:dead-lettered", "cmp:waiting"),
+        options: [
+            { value: "running", label: "Queue keeps running" },
+            { value: "paused", label: "Mapping paused" },
+        ],
+        build(opt = "running") {
+            const view = (time, mapping, queue, dlq, table, note) => frame(rowsFor(time, mapping, queue, dlq, table), note);
+            function rowsFor(time, mapping, queue, dlq, table) {
+                return stackHTML(rowHTML("Time", [time]), rowHTML("Mapping", [mapping]), rowHTML("scan-events", [queue]), rowHTML("scan-events-dlq", [dlq]), rowHTML("Parcels", [table]));
+            }
+            const c = (t, state) => ({ t, c: state });
+            if (opt === "running") {
+                return [
+                    view("11:10", c("on", "is-done"), c("near empty", "is-done"), c("0", "is-done"), c("writes fail", "is-out"), "Writes start to fail. The handler reports each failed message."),
+                    view("11:11", c("on", "is-act"), c("2,640 waiting", "is-cmp"), c("0", "is-done"), c("writes fail", "is-out"), "Each scan is hidden for 60 s, comes back, and fails again. Each time counts as a receive."),
+                    view("11:13", c("on", "is-act"), c("7,920 waiting", "is-cmp"), c("0", "is-done"), c("writes fail", "is-out"), "The oldest scans have used 3 or 4 of their 5 receives."),
+                    view("11:15", c("on", "is-act"), c("oldest used 5", "is-act"), c("starts to fill", "is-out"), c("writes fail", "is-out"), "About five minutes in, the first scans have no receives left and move to the dead-letter queue."),
+                    view("11:21", c("on", "is-act"), c("draining", "is-act"), c("about 15,840", "is-out"), c("writes work", "is-done"), "Writes recovered at 11:20. Within a minute the newer scans come back and are processed. 15,840 older ones are in the dead-letter queue."),
+                    view("11:25", c("on", "is-done"), c("empty", "is-done"), c("about 15,840", "is-out"), c("writes work", "is-done"), "<b>Conclusion.</b> Nothing is lost, but healthy scans wait in the dead-letter queue until someone redrives them."),
+                ];
+            }
+            return [
+                view("11:10", c("on", "is-done"), c("near empty", "is-done"), c("0", "is-done"), c("writes fail", "is-out"), "Writes start to fail. The alarms fire."),
+                view("11:11", c("switched off", "is-act"), c("2,640 waiting", "is-cmp"), c("0", "is-done"), c("writes fail", "is-out"), "The on-call engineer disables the event source mapping. Nobody receives from the queue now."),
+                view("11:15", c("off", "is-cmp"), c("13,200 waiting", "is-cmp"), c("0", "is-done"), c("writes fail", "is-out"), "The backlog grows by 2,640 a minute. No receive is used up."),
+                view("11:20", c("off", "is-cmp"), c("26,400 waiting", "is-cmp"), c("0", "is-done"), c("writes work", "is-done"), "Writes work again. 26,400 scans wait, untouched."),
+                view("11:20", c("on again", "is-act"), c("draining", "is-act"), c("0", "is-done"), c("1,500 units/s", "is-act"), "Enabled again. Ten batches at once drain 500 scans a second, 1,500 write units a second."),
+                view("11:21", c("on", "is-done"), c("empty", "is-done"), c("0", "is-done"), c("132 units/s", "is-done"), "<b>Conclusion.</b> After about a minute the backlog is gone and the dead-letter queue is still empty."),
+            ];
+        },
+    };
+
+    VIZ["t71-q-zone"] = {
+        title: "Zone us-east-1a is lost while the portal needs 10 servers",
+        legend: legend("act:this step", "done:serving", "out:lost or short", "cmp:starting"),
+        options: [
+            { value: "max12", label: "Maximum 12" },
+            { value: "max15", label: "15 in busy hours" },
+        ],
+        build(opt = "max12") {
+            const zone = (count, state, word) => ({ t: `${count} ${word}`, c: state });
+            const view = (a, b, c, serving, state, note) => frame(stackHTML(
+                rowHTML("us-east-1a", [a]), rowHTML("us-east-1b", [b]), rowHTML("us-east-1c", [c]),
+                rowHTML("serving / needed", [{ t: `${serving} / 10`, c: state }]),
+            ), note);
+            if (opt === "max12") {
+                return [
+                    view(zone(4, "is-done", "serving"), zone(4, "is-done", "serving"), zone(4, "is-done", "serving"), 12, "is-done", "The busiest hour: 12 servers, 4 in each zone."),
+                    view(zone(4, "is-out", "lost"), zone(4, "is-done", "serving"), zone(4, "is-done", "serving"), 8, "is-out", "Zone 1a fails. The load balancer stops using its 4 servers."),
+                    view(zone(4, "is-out", "lost"), zone(4, "is-act", "busier"), zone(4, "is-act", "busier"), 8, "is-out", "Eight servers carry the work of ten. CPU rises from about 50% to 62.5%."),
+                    view(zone(4, "is-out", "lost"), zone("4 + 2", "is-cmp", "starting"), zone("4 + 2", "is-cmp", "starting"), 8, "is-out", "The group asks EC2 for 4 replacements in 1b and 1c. They need capacity and about 90 s to start."),
+                    view(zone(4, "is-out", "lost"), zone("4 + 2", "is-cmp", "booting"), zone("4 + 2", "is-cmp", "booting"), 8, "is-out", "The new servers boot. Each takes requests after one passing health check, and counts for scaling after 300 s of warm-up."),
+                    view(zone(4, "is-out", "lost"), zone(6, "is-done", "serving"), zone(6, "is-done", "serving"), 12, "is-done", "<b>Conclusion.</b> It recovers only if the launches succeed. Until then the portal runs two servers short."),
+                ];
+            }
+            return [
+                view(zone(5, "is-done", "serving"), zone(5, "is-done", "serving"), zone(5, "is-done", "serving"), 15, "is-done", "The busiest hour: 15 servers, 5 in each zone, started before the load."),
+                view(zone(5, "is-out", "lost"), zone(5, "is-done", "serving"), zone(5, "is-done", "serving"), 10, "is-done", "Zone 1a fails. The load balancer stops using its 5 servers."),
+                view(zone(5, "is-out", "lost"), zone(5, "is-act", "busier"), zone(5, "is-act", "busier"), 10, "is-done", "Ten servers remain, which is what the hour needs. No person and no launch is required."),
+                view(zone(5, "is-out", "lost"), zone("5 + 2 or 3", "is-cmp", "starting"), zone("5 + 2 or 3", "is-cmp", "starting"), 10, "is-done", "The group replaces the lost servers in its own time. Nothing waits for them."),
+                view(zone(5, "is-out", "lost"), zone("7 or 8", "is-cmp", "warming up"), zone("7 or 8", "is-cmp", "warming up"), 10, "is-done", "The replacements warm up for 300 s. The 10 that were already there keep serving."),
+                view(zone(5, "is-out", "lost"), zone("7 or 8", "is-done", "serving"), zone("7 or 8", "is-done", "serving"), 15, "is-done", "<b>Conclusion.</b> The spare was already running, so the failure changed nothing for merchants."),
+            ];
+        },
+    };
+
+    VIZ["t71-q-dup"] = {
+        title: "Four messages: new scan, repeat, late scan, broken scan",
+        legend: legend("act:being handled", "done:deleted from queue", "out:returned as failed"),
+        options: [
+            { value: "fail", label: "Every error fails" },
+            { value: "done", label: "Lost condition is done" },
+        ],
+        build(opt = "fail") {
+            const names = ["m1 new", "m2 repeat", "m3 late", "m4 no id"];
+            const view = (states, meta, dlq, note) => frame(stackHTML(
+                rowHTML("messages", names.map((name, index) => ({ t: name, c: states[index] }))),
+                rowHTML("META status", [meta]), rowHTML("end in DLQ", [dlq]),
+            ), note);
+            const strict = opt === "fail";
+            const second = strict ? "is-out" : "is-done";
+            return [
+                view(["", "", "", ""], "none", "none", "One batch holds four messages for `KP-7F3K9Q`."),
+                view(["is-act", "", "", ""], "AT_DEPOT", "none", "`m1` writes the scan item and sets `META` to `AT_DEPOT`."),
+                view(["is-done", "is-act", "", ""], "AT_DEPOT", "none", "`m2` is the same scan again. The condition on `lastScanAt` is false."),
+                view(["is-done", second, "is-act", ""], "AT_DEPOT", "none", "`m3` is an older scan. The condition is false too, so `META` keeps `AT_DEPOT`."),
+                view(["is-done", second, second, "is-act"], "AT_DEPOT", "none", "`m4` has no parcel id and cannot be stored."),
+                strict
+                    ? view(["is-done", "is-out", "is-out", "is-out"], "AT_DEPOT", { t: "m2 m3 m4", c: "is-out" }, "<b>Conclusion.</b> Three messages fail 5 times and are dead-lettered, and two of them were healthy.")
+                    : view(["is-done", "is-done", "is-done", "is-out"], "AT_DEPOT", { t: "m4", c: "is-out" }, "<b>Conclusion.</b> Only the broken scan is dead-lettered, so the alarm points at a real fault."),
+            ];
+        },
+    };
+
+    /* ==== 72. How to Approach Different Kinds of AWS Problems */
+    VIZ["t72-walk"] = {
+        title: "\"Too many connections\": one trip round the loop",
+        legend: legend("act:current step", "done:settled", "out:refused or fails", "cmp:compared"),
+        build: () => steps({
+            nodes: {
+                loop1: [0, 0, "Clarify"], loop2: [1, 0, "Baseline"], loop3: [2, 0, "Bottleneck"], loop4: [3, 0, "Choose"], loop5: [4, 0, "Verify"],
+                makers: [0, 1.3, "label-maker", "idle"], portal: [0, 2.5, "portal", "12 servers"],
+                proxy: [2, 1.1, "RDS Proxy", "pool"], db: [4, 1.9, "kitepost-billing", "max 900"],
+            },
+            edges: ["makers>db", "portal>db", "makers>proxy~", "proxy>db"],
+        }, [
+            { cap: "A large Oakline batch arrives", ghost: "proxy", hide: "makers>proxy proxy>db", act: "makers makers>db", out: "db", sub: { makers: "800 copies" }, note: "Symptom: new database connections are refused with \"too many connections\". This is the slow-or-throttled kind: something is full." },
+            { cap: "1 Clarify", act: "loop1", idle: "makers>db", note: "Who needs what? Labels must be made for the batch, and the portal must keep its connections. Nothing may be lost, and a short wait is acceptable for labels." },
+            { cap: "2 Baseline", act: "loop2 portal portal>db", sub: { portal: "12 x 20 = 240" }, note: "Normal demand: each portal server keeps 20 pooled connections, 240 at 12 servers. The parameter group allows `max_connections=900`." },
+            { cap: "3 Bottleneck", act: "loop3", idle: "portal>db", out: "db makers", sub: { db: "wanted 1,040" }, note: "Each of 800 function copies opens its own connection. 800 + 240 = 1,040 wanted. An 8 GiB instance allows at most 901. Connections are the full thing." },
+            { cap: "4 First idea: raise the limit", act: "loop4", cmp: "db", sub: { db: "raise max?" }, note: "Tempting: set `max_connections` higher. But each connection uses memory, and too high a value can leave the instance in `incompatible-parameters`." },
+            { cap: "The idea hits a limit", out: "loop4", act: "loop3", sub: { db: "at most ~901" }, note: "Pivot. The number cannot move far, and a bigger batch would fail again. Go back: the real problem is many short-lived clients, each doing a little work." },
+            { cap: "4 Choose again: a pool", act: "loop4 proxy makers>proxy proxy>db", idle: "proxy", hide: "makers>db", sub: { proxy: "borrow, give back", db: "pool ~450", makers: "800 copies" }, note: "Put **RDS Proxy** in front. `label-maker` connects to the proxy, which lends a database connection for one transaction. Its pool is capped at 50%, about 450." },
+            { cap: "Room for the portal", done: "db proxy makers", act: "portal portal>db", sub: { db: "450 + 240" }, note: "450 for the proxy plus 240 for the portal stays under 900. When the pool is busy, clients wait before an error: the borrow timeout, 120 seconds by default." },
+            { cap: "5 Verify: pinning", act: "loop5 proxy", note: "Edge case 1: session settings **pin** a connection, and sharing stops. Watch `DatabaseConnectionsCurrentlySessionPinned`. Keep the function free of `SET` and temporary tables." },
+            { cap: "5 Verify: the whole price", act: "loop5", cmp: "makers db", note: "Edge case 2: cap the function's concurrency to protect the database. Test with a batch as large as the real one. The proxy costs $21.90 a month." },
+            { cap: "Solved", done: "loop1 loop2 loop3 loop4 loop5 makers proxy db portal", note: "The fix came from the numbers: the first idea failed at a memory limit, and that limit pointed to the right pattern." },
+        ]),
+    };
+
+    /* ==== 73. Mental Models & Visualisation Guide */
+    VIZ["t73-slow-lookup"] = {
+        title: "Narrowing down one slow lookup of KP-7F3K9Q",
+        legend: legend("act:being examined", "out:the delay", "done:small", "cmp:still to split"),
+        build() {
+            const hops = ["Browser", "HTTP API", "get-parcel", "Parcels"];
+            const view = (states, rows) => {
+                let body = hops.map((name, i) => boxHTML(20 + i * 162, 16, 124, 46, name, states[i] || "n-idle")).join("") +
+                    [0, 1, 2].map((i) => arrowHTML(146 + i * 162, 39, 180 + i * 162, 39, "e-idle")).join("");
+                rows.forEach((row, r) => {
+                    const y = 92 + r * 58;
+                    body += textSVG(325, y - 8, row.title, "is-muted");
+                    row.parts.forEach(([x, width, label, state]) => {
+                        body += rectSVG(x, y, width - 3, 30, state) + textSVG(x + width / 2, y + 20, label);
+                    });
+                });
+                return svgHTML(650, 305, body);
+            };
+            const scale = 610 / 1900;
+            const whole = (state) => ({ title: "get-parcel took 1,900 ms (normally about 40 ms)", parts: [[20, 610, "1,900 ms", state]] });
+            const split = (a, b, c) => ({ title: "inside the function", parts: [[20, 620 * scale, "init 620", a], [20 + 620 * scale, 1270 * scale, "handler 1,270", b], [20 + 1890 * scale, Math.max(10 * scale, 10), "", c]] });
+            const inner = (a, b) => ({ title: "inside the handler", parts: [[20 + 620 * scale, 1210 * scale, "DynamoDB Query 1,210", a], [20 + 1830 * scale, 60 * scale + 14, "60", b]] });
+            const causes = { title: "where to look next", parts: [[20, 300, "init: a cold start", "is-cmp"], [330, 300, "Query: throttles and retries?", "is-out"]] };
+            return [
+                frame(view([], []), "A merchant reports that one lookup was very slow. Draw the path first: every hop the request passes, left to right."),
+                frame(view(["n-act", "n-act", "n-act", "n-act"], []), "The invariant: the time the browser waited is the sum of the hops. The delay sits in one of them."),
+                frame(view(["", "n-cmp", "", ""], []), "At the HTTP API, compare `Latency` with `IntegrationLatency`. A large gap would be time inside the gateway. HTTP APIs have no X-Ray, so the trace starts in the function."),
+                frame(view(["", "", "n-act", ""], [whole("is-act")]), "The trace of this request shows `get-parcel` took 1,900 ms. The function is normally done in about 40 ms. Split it."),
+                frame(view(["", "", "n-act", ""], [whole("is-cmp"), split("is-act", "is-cmp", "is-done")]), "620 ms is initialisation: this was a cold start. It matters, but 1,270 ms is still in the handler."),
+                frame(view(["", "", "n-cmp", "n-act"], [whole("is-cmp"), split("is-cmp", "is-cmp", "is-done"), inner("is-act", "is-done")]), "Split the handler. The DynamoDB `Query` took 1,210 ms and the handler's own code only 60 ms."),
+                frame(view(["", "", "n-cmp", "n-out"], [whole("is-cmp"), split("is-cmp", "is-cmp", "is-done"), inner("is-out", "is-done")]), "The parts add up: 620 + 1,210 + 60 + 10 = 1,900 ms. Nothing is unexplained."),
+                frame(view(["", "", "n-cmp", "n-out"], [whole("is-cmp"), split("is-cmp", "is-cmp", "is-done"), inner("is-out", "is-done"), causes]), "Each large part now has a question. Did the SDK retry after throttling? Check the table's throttle metrics and the logs for that minute."),
+                frame(view(["", "", "n-cmp", "n-out"], [whole("is-cmp"), split("is-cmp", "is-cmp", "is-done"), inner("is-out", "is-done"), causes]).replace("normally about 40 ms", "change one thing: a warm function would skip the 620"), "<b>Conclusion.</b> The query is the main delay and the cold start the second. Draw the path, then split the slowest part until it has a name."),
+            ];
+        },
+    };
+
+    /* ==== 74. Tips, Heuristics & Common Pitfalls */
+    VIZ["t74-review"] = {
+        title: "A pre-go-live review of Kitepost finds five problems",
+        legend: legend("out:problem found", "done:fixed", "cmp:not yet checked"),
+        build: () => steps({
+            nodes: {
+                tls: [0, 0, "portal-alb", "HTTPS listener"],
+                asg: [1, 0, "portal-asg", "Auto Scaling"],
+                fn: [2, 0, "label-maker", "Lambda"],
+                table: [0.5, 1, "Parcels", "DynamoDB"],
+                logs: [1.5, 1, "Log groups", "CloudWatch"],
+            },
+            edges: [],
+            px: 200,
+            py: 110,
+        }, [
+            { cmp: "tls asg fn table logs", cap: "Friday review", note: "The design works in tests. The team now checks what nobody typed: the defaults and the failure paths." },
+            { out: "tls", sub: { tls: "accepts TLS 1.0" }, cap: "Problem 1", note: "The template has no `SslPolicy`, so the listener still accepts TLS 1.0." },
+            { done: "tls", sub: { tls: "TLS 1.2 and 1.3", asg: "grace period 0" }, out: "asg", cap: "Problem 2", note: "Fixed: a policy is named. Next, the group was made by CLI: its grace period is `0`, so slow starters get replaced." },
+            { done: "asg", sub: { asg: "grace 300 s", fn: "timeout 3 s" }, out: "fn", cap: "Problem 3", note: "Fixed: grace 300 s. Next, the label function has the defaults, 128 MB and 3 s, but a label there takes about 10.5 s." },
+            { done: "fn", sub: { fn: "1,024 MB, more time", table: "no PITR" }, out: "table", cap: "Problem 4", note: "Fixed: 1,024 MB and a longer timeout. Next, the table has point-in-time recovery and deletion protection off." },
+            { done: "table", sub: { table: "PITR + protected", logs: "never expire" }, out: "logs", cap: "Problem 5", note: "Fixed: both switched on. Last, the log groups keep every line for ever, and the bill only grows." },
+            { done: "logs", sub: { logs: "keep 30 days" }, cap: "Five fixed", note: "Fixed: 30 days of retention. None of the five would have failed a happy-path test." },
+            { done: "tls asg fn table logs", cap: "Ready", note: "Each fix is now written in a template, so the next copy of the system starts right." },
+        ]),
+    };
+
+    /* ==== 75. Cheat Sheet, Templates & Where to Go Next */
+    VIZ["t75-jitter"] = {
+        title: "Four clients refused at 0 s, with room for two calls in each half second",
+        legend: legend("act:retrying now", "done:stored", "out:refused", "cmp:waiting"),
+        options: [
+            { value: "none", label: "Fixed backoff" },
+            { value: "full", label: "Full jitter" },
+        ],
+        build(opt = "none") {
+            const names = ["A", "B", "C", "D"];
+            const view = (when, states, note) => frame(stackHTML(
+                rowHTML("Time", [when]),
+                ...names.map((name, i) => rowHTML(`Client ${name}`, [{ t: states[i][0], c: states[i][1] }])),
+            ), note);
+            const refused = ["refused", "is-out"];
+            const stored = ["stored", "is-done"];
+            const waits = (text) => [`at ${text}`, "is-cmp"];
+            const sending = ["sends", "is-act"];
+            const start = view("0 s", [refused, refused, refused, refused],
+                "All four calls are throttled at the same moment. Each may now wait up to `1 s` before the first retry.");
+            if (opt === "none") {
+                return [
+                    start,
+                    view("0 s", [waits("1 s"), waits("1 s"), waits("1 s"), waits("1 s")], "Fixed backoff: every client waits exactly `1 s`."),
+                    view("0.5 s", [waits("1 s"), waits("1 s"), waits("1 s"), waits("1 s")], "For a whole second the service has room, and nobody calls."),
+                    view("1 s", [sending, sending, sending, sending], "All four come back together."),
+                    view("1 s", [stored, stored, refused, refused], "There is room for two. `C` and `D` are refused again."),
+                    view("1 s", [stored, stored, waits("3 s"), waits("3 s")], "The next wait is `2 s`, the same for both."),
+                    view("3 s", [stored, stored, sending, sending], "`C` and `D` return together."),
+                    view("3 s", [stored, stored, stored, stored], "<b>Conclusion.</b> Equal waits keep clients in step. The last call is stored after 3 s."),
+                ];
+            }
+            return [
+                start,
+                view("0 s", [waits("0.2 s"), waits("0.45 s"), waits("0.7 s"), waits("0.95 s")], "Full jitter: each client picks a random wait between 0 and `1 s`."),
+                view("0.2 s", [sending, waits("0.45 s"), waits("0.7 s"), waits("0.95 s")], "`A` comes back alone."),
+                view("0.45 s", [stored, sending, waits("0.7 s"), waits("0.95 s")], "`A` is stored. `B` takes the second place of this half second."),
+                view("0.7 s", [stored, stored, sending, waits("0.95 s")], "A new half second has begun, so there is room for `C`."),
+                view("0.95 s", [stored, stored, stored, sending], "`D` takes the last place."),
+                view("1 s", [stored, stored, stored, stored], "<b>Conclusion.</b> Random waits spread the calls out. All four are stored within 1 s, with no second refusal."),
             ];
         },
     };

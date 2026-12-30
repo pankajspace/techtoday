@@ -125,6 +125,11 @@ Amazon Web Services (AWS) rents you computers, storage, databases and about two 
 68. [Disaster Recovery and Multi-Region Design](#68-disaster-recovery)
 69. [Cost Optimisation in Depth](#69-cost-optimisation)
 70. [Migration and Hybrid Cloud](#70-migration-hybrid)
+71. [Case Study: Kitepost in Peak Season](#71-case-study)
+72. [How to Approach Different Kinds of AWS Problems](#72-how-to-approach)
+73. [Mental Models & Visualisation Guide](#73-mental-models)
+74. [Tips, Heuristics & Common Pitfalls](#74-tips-pitfalls)
+75. [Cheat Sheet, Templates & Where to Go Next](#75-cheat-sheet)
 
 ---
 
@@ -412,7 +417,7 @@ for (const [service, awsLayers] of Object.entries(runsOnAws)) {
 
 2. Should the portal have twelve servers all year?
 
-The portal runs on `m7g.large` servers at $0.0816 per hour each. It needs 3 normally. Assume it needs all 12 for the four peak weeks (672 hours). Priya asks what a year of servers costs with each plan.
+The portal runs on `m7g.large` servers at $0.0816 per hour each. It needs 3 normally. As a simple upper bound, assume it needs all 12 around the clock for the four peak weeks (672 hours); [topic 35](#35-buying-compute) models a daily shape. Priya asks what a year of servers costs with each plan.
 
 #### 1. Size for the Peak and Leave It **Simple but idle**
 
@@ -1606,7 +1611,7 @@ console.log("delete photo:", await attempt(new DeleteObjectCommand({ Bucket: pho
 
 3. Tomas has full S3 access, so why can he not delete a photo?
 
-Tomas is, for this test, an IAM user in the group `Developers`. His own policy allows `s3:*` on everything. The group has one Deny: nobody may delete objects from the photo bucket.
+Tomas is, for this test, an IAM user in the group `Developers`. His own policy allows `s3:*` on everything. The group has one Deny: nobody may delete objects from the photo bucket. This user and IAM group are a teaching example; at Kitepost people really sign in through IAM Identity Center, where `Developers` is a group.
 
 #### 1. Apply the Three Rules **Deny wins**
 
@@ -2321,7 +2326,7 @@ disks and addresses are extra
 
 Cheaper ways to pay for steady use are in [topic 35](#35-buying-compute).
 
-Two launch errors are worth knowing. `InstanceLimitExceeded` means you reached your account's quota, which is counted in vCPUs. The listed default for the standard families is 5, and EC2 raises it as you use more. `InsufficientInstanceCapacity` means AWS has no free capacity of that type there right now: retry, or choose another type or zone.
+Two launch errors are worth knowing. `VcpuLimitExceeded` means you reached your account's quota, which is counted in vCPUs (older text, and the user guide's troubleshooting page, say `InstanceLimitExceeded`). The listed default for the standard families is 5, and EC2 raises it as you use more. `InsufficientInstanceCapacity` means AWS has no free capacity of that type there right now: retry, or choose another type or zone.
 
 > **Analogy** 🚐
 >
@@ -4964,7 +4969,7 @@ aws rds create-db-instance-read-replica --db-instance-identifier kitepost-billin
 # Trade-off: one more instance to pay for, and reports can lag behind the primary.
 ```
 
-The report job connects to the replica's endpoint; the portal keeps the primary's. Keep the new master password in a secret of its own (not `prod/billing/db`), and alarm on the replica metric `ReplicaLag` (seconds). The replica costs about $134.14 a month.
+The report job connects to the replica's endpoint; the portal keeps the primary's. Keep the new master password in a secret that you manage yourself, `prod/billing/master` (not `prod/billing/db`), and alarm on the replica metric `ReplicaLag` (seconds). The replica costs about $134.14 a month.
 
 > **Interactive animation:** `t12-q-reports`
 
@@ -6125,7 +6130,7 @@ console.log("in DLQ:", await count(dlq.QueueUrl, "ApproximateNumberOfMessages"))
 
 #### SNS Topics: One Publish, Many Copies
 
-When a parcel is delivered, several parts of Kitepost want to know. The producer should not have to know who they are.
+When a parcel is delivered, several parts of Kitepost want to know. The producer should not have to know who they are. In Kitepost the function `confirm-delivery` publishes the `parcel-delivered` message when the driver's app reports a delivery.
 
 1. **Publish once** to the topic `parcel-delivered`. SNS pushes a copy to every **subscription**.
 2. **Subscribers** can be SQS queues, Lambda functions, HTTPS endpoints, email addresses, SMS, mobile push or Amazon Data Firehose.
@@ -6144,7 +6149,7 @@ A **filter policy** on a subscription says which messages it wants. Without one 
 
 This filter reads the message **attributes** (small named values sent beside the body), which is the default. It can read the body instead. A change to a filter policy can take up to 15 minutes to apply everywhere. Question 2 runs the whole fan-out.
 
-> **Diagram:** `t15-fanout` — One Publish Reaches Each Queue, Filtered per Subscription. lambda → topic parcel-delivered → three queues; delivered-oakline takes only merchant M-1042.
+> **Diagram:** `t15-fanout` — One Publish Reaches Each Queue, Filtered per Subscription. confirm-delivery → topic parcel-delivered → three queues; delivered-oakline takes only merchant M-1042.
 
 #### Queue or Topic, Standard or FIFO
 
@@ -7426,7 +7431,7 @@ The SQS line ($11.52 for 28.8 million requests) is an upper bound: it counts thr
 
 > **Diagram:** `t18-bill-bars` — Most of Kitepost's Bill Is Charged by the Hour. Five meters drawn to scale, then the four largest single lines.
 
-The estimate leaves out CloudFront, the database read replica, alarms and dashboards, the route planner, the other accounts and tax. The photo lines are for a full bucket: photos are kept 18 months, so it grows to 8,640 GB and then levels off. With the lifecycle rule photos cost $73.68 a month, and with everything in S3 Standard $204.72. See [topic 11](#11-s3) and [topic 44](#44-s3-data-management).
+The estimate leaves out CloudFront, the database read replica, DynamoDB index writes, the copies in `us-west-2`, alarms and dashboards, the route planner, the other accounts and tax. The photo lines are for a full bucket: photos are kept 18 months, so it grows to 8,640 GB and then levels off. With the lifecycle rule photos cost $73.68 a month, and with everything in S3 Standard $204.72. See [topic 11](#11-s3) and [topic 44](#44-s3-data-management).
 
 #### The Free Tier Today
 
@@ -8187,7 +8192,7 @@ console.log("throttled", retries.map((retry) => longestWait(1000, retry)).join("
 // throttled 1000 2000 4000 8000 16000 20000
 ```
 
-> **Diagram:** `t20-backoff` — Throttling Waits Start 20 Times Longer. Longest wait before each retry for base 50 ms and base 1,000 ms, capped at 20 seconds.
+> **Diagram:** `t20-backoff` — Throttling Waits Start 20 Times Longer. Longest wait before each retry under the newer, opt-in behaviour, for base 50 ms and base 1,000 ms, capped at 20 seconds.
 
 #### Idempotency: Safe to Send Twice
 
@@ -17146,7 +17151,7 @@ aws autoscaling create-auto-scaling-group --auto-scaling-group-name portal-asg \
 aws autoscaling put-scheduled-update-group-action --auto-scaling-group-name portal-asg \
   --scheduled-action-name peak-start --start-time 2027-11-27T00:00:00Z --min-size 6
 aws autoscaling put-scheduled-update-group-action --auto-scaling-group-name portal-asg \
-  --scheduled-action-name peak-end --start-time 2027-12-26T00:00:00Z --min-size 2
+  --scheduled-action-name peak-end --start-time 2027-12-25T00:00:00Z --min-size 2
 aws autoscaling describe-scheduled-actions --auto-scaling-group-name portal-asg \
   --query 'ScheduledUpdateGroupActions[].[ScheduledActionName,MinSize]' --output text
 # peak-start 6
@@ -17162,7 +17167,7 @@ after checking:    Mode ForecastAndScale, SchedulingBufferTime 600 (launch 10 mi
 also check:        maximum 12 is high enough, and the vCPU quota covers 12 x 2 = 24 vCPUs
 ```
 
-Extra cost of the floor: the group holds 4 instances more than its minimum of 2 for the 29 days, `4 × $0.0816 × 24 × 29 = $227.17`, at most. Instances the load would have needed anyway cost nothing extra.
+Extra cost of the floor: the group holds 4 instances more than its minimum of 2 for the 28 days, `4 × $0.0816 × 24 × 28 = $219.34`, at most. Instances the load would have needed anyway cost nothing extra.
 
 > **Diagram:** `t36-peak` — A Scheduled Floor Carries the Morning Before Any Alarm Fires. Instances over a peak morning: reactive scaling lags demand, a floor of 6 covers the first hours.
 
@@ -17759,7 +17764,7 @@ console.log(service.toFixed(2), nightly.toFixed(2), (service + nightly).toFixed(
 
 Six words first. A **cluster** is one Kubernetes system. A **node** is one machine in it. A **pod** is one or more containers that run together on one node. A **deployment** says how many copies of a pod must run. A **namespace** is a named folder for these objects. `kubectl` is the command-line tool that talks to the cluster.
 
-Kitepost runs its route planner on Amazon ECS (see [topic 37](#37-ecs-fargate)). In this topic Maya tries it on a second, separate cluster named `kitepost-eks`, to see what Kubernetes would cost and ask of the team.
+Kitepost runs its route planner on Amazon ECS (see [topic 37](#37-ecs-fargate)). In this topic Maya tries it on a second, separate cluster named `kitepost-eks` in the development account `111122223333`, to see what Kubernetes would cost and ask of the team.
 
 1. **AWS runs the control plane.** The control plane is the brain: the API server and `etcd`, the database that holds the cluster's state.
 2. **You still own the workloads.** Pods, their permissions, their settings and most upgrades are your job.
@@ -17780,10 +17785,10 @@ The **data plane** is the set of nodes that run your pods. The split between the
 ```text
 You run:   kubectl apply -f route-planner.yaml
 AWS part:  API server checks who you are, stores the object in etcd, picks a node
-Your part: the node in subnet 10.20.10.0/24 pulls the image and starts the pod
+Your part: the node in subnet 10.30.10.0/24 pulls the image and starts the pod
 ```
 
-> **Diagram:** `t38-planes` — AWS Runs the Brain, You Run the Machines. An AWS-managed control plane in three Availability Zones connects through network interfaces to nodes and pods inside the Kitepost VPC.
+> **Diagram:** `t38-planes` — AWS Runs the Brain, You Run the Machines. An AWS-managed control plane in three Availability Zones connects through network interfaces to nodes and pods inside the Kitepost development VPC.
 
 #### Choosing Where Pods Run
 
@@ -17809,14 +17814,14 @@ Here is the smallest version of the trial cluster, with one managed node group. 
 
 ```bash
 aws eks create-cluster --name kitepost-eks --kubernetes-version 1.37 \
-  --role-arn arn:aws:iam::123456789012:role/eks-cluster-role \
+  --role-arn arn:aws:iam::111122223333:role/eks-cluster-role \
   --resources-vpc-config subnetIds=subnet-0a,subnet-0b,subnet-0c \
   --upgrade-policy supportType=STANDARD \
   --query 'cluster.[name,version,status]' --output text
 # kitepost-eks 1.37 ACTIVE
 aws eks create-nodegroup --cluster-name kitepost-eks --nodegroup-name general \
   --subnets subnet-0a subnet-0b subnet-0c --instance-types m7g.large --ami-type AL2023_ARM_64_STANDARD \
-  --node-role arn:aws:iam::123456789012:role/eks-node-role \
+  --node-role arn:aws:iam::111122223333:role/eks-node-role \
   --scaling-config minSize=2,maxSize=6,desiredSize=3 \
   --query 'nodegroup.[nodegroupName,capacityType,scalingConfig.desiredSize]' --output text
 # general ON_DEMAND 3
@@ -18175,12 +18180,12 @@ await iam.send(new PutRolePolicyCommand({
         Statement: [{
             Effect: "Allow",
             Action: "dynamodb:Query",
-            Resource: "arn:aws:dynamodb:us-east-1:123456789012:table/Parcels",
+            Resource: "arn:aws:dynamodb:us-east-1:111122223333:table/Parcels",
         }],
     }),
 }));
 const { Role } = await iam.send(new GetRoleCommand({ RoleName }));
-console.log(Role.Arn);  // arn:aws:iam::123456789012:role/route-planner-pod-role
+console.log(Role.RoleName);  // route-planner-pod-role
 // Trade-off: one more role to manage, but other pods get nothing.
 ```
 
@@ -18188,7 +18193,7 @@ console.log(Role.Arn);  // arn:aws:iam::123456789012:role/route-planner-pod-role
 # Not run here: the emulator has no Pod Identity API
 aws eks create-pod-identity-association --cluster-name kitepost-eks \
   --namespace routing --service-account route-planner \
-  --role-arn arn:aws:iam::123456789012:role/route-planner-pod-role
+  --role-arn arn:aws:iam::111122223333:role/route-planner-pod-role
 ```
 
 > **Interactive animation:** `t38-q-identity`
@@ -18207,10 +18212,12 @@ IAM rights to call the EKS API do not give rights inside Kubernetes. First check
 
 ```bash
 # Not run here: the emulator has no access entry API
+# The principal is the role Identity Center created in the dev account; copy its real suffix.
+principal=arn:aws:iam::111122223333:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_KitepostDeveloper_1a2b
 aws eks create-access-entry --cluster-name kitepost-eks \
-  --principal-arn arn:aws:iam::123456789012:role/KitepostDeveloper
+  --principal-arn "$principal"
 aws eks associate-access-policy --cluster-name kitepost-eks \
-  --principal-arn arn:aws:iam::123456789012:role/KitepostDeveloper \
+  --principal-arn "$principal" \
   --policy-arn arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy \
   --access-scope type=namespace,namespaces=routing
 ```
@@ -18223,7 +18230,7 @@ Picture two gates. The first asks "do I know this identity?" and fails with `Una
 
 ```javascript
 // Approach: authentication first, then authorisation in the namespace.
-const entries = { "role/KitepostDeveloper": { verbs: ["get", "list"], namespaces: ["routing"] } };
+const entries = { KitepostDeveloper: { verbs: ["get", "list"], namespaces: ["routing"] } };
 
 function kubectl(role, verb, namespace) {
     const entry = entries[role];
@@ -18232,10 +18239,10 @@ function kubectl(role, verb, namespace) {
     return allowed ? "allowed" : "Forbidden";
 }
 
-console.log(kubectl("role/Intern", "get", "routing"));  // Unauthorized
-console.log(kubectl("role/KitepostDeveloper", "get", "routing"));  // allowed
-console.log(kubectl("role/KitepostDeveloper", "delete", "routing"));  // Forbidden
-console.log(kubectl("role/KitepostDeveloper", "get", "kube-system"));  // Forbidden
+console.log(kubectl("Intern", "get", "routing"));  // Unauthorized
+console.log(kubectl("KitepostDeveloper", "get", "routing"));  // allowed
+console.log(kubectl("KitepostDeveloper", "delete", "routing"));  // Forbidden
+console.log(kubectl("KitepostDeveloper", "get", "kube-system"));  // Forbidden
 // Trade-off: a simplified model; real Kubernetes rules are finer.
 ```
 
@@ -27029,7 +27036,7 @@ Lakes, Athena and Glue belong to [topic 59](#59-analytics).
 2. **Two ways to run it.** A **domain** is a cluster whose instances you size. **Serverless** has **collections** that scale their compute by themselves.
 3. **It is a copy, not the source.** Keep the record in your main database and feed a copy to the search service. You can then rebuild the copy.
 4. **The copy is late.** A Serverless search collection shows new data after about 10 seconds.
-5. **Feeding from DynamoDB.** OpenSearch Ingestion takes a first export, then follows DynamoDB Streams. It uses none of the table's read or write capacity. Point-in-time recovery must be on for the export.
+5. **Feeding from DynamoDB.** OpenSearch Ingestion takes a first export, then follows DynamoDB Streams. It uses none of the table's read or write capacity. Point-in-time recovery must be on for the export. Kitepost's `Parcels` stream already has its two readers ([topic 52](#52-dynamodb-streams-global)), so this proposed feed would be a third and needs another design first.
 6. **Old versions cost extra**, through Extended Support charges.
 
 ```text
@@ -27642,6 +27649,8 @@ Picture one queue that all 1,800 merchants share for label jobs. Oakline sends 2
 10. **FIFO topic limits:** 300 messages a second per group, and by default 3,000 a second or 20 MB a second per topic. The high-throughput scope `MessageGroup` cannot be undone.
 11. **A filter on a FIFO topic** changes the promise to "at most once", because messages can be filtered out.
 12. **Replay** exists only on FIFO topics with an archive of 1 to 365 days.
+
+Kitepost's Basic design fans "delivered" out with the SNS topic `parcel-delivered` ([topic 15](#15-sqs-sns)). The advanced design does it with rules on the EventBridge bus `kitepost`, fed by the pipe `parcel-delivered-pipe` ([topic 56](#56-eventbridge)).
 
 ```javascript
 import { SNSClient, CreateTopicCommand, SubscribeCommand, PublishCommand } from "@aws-sdk/client-sns";
@@ -29762,7 +29771,7 @@ s3://kitepost-lake-123456789012/
   athena-results/            query results
 ```
 
-> **Diagram:** `t59-lake` — One Copy in S3, Many Readers. Parcels stream → scan-archive → Firehose → raw zone → curated zone; the Glue Data Catalog describes both zones; Athena, Redshift and dashboards read them.
+> **Diagram:** `t59-lake` — One Copy in S3, Many Readers. Parcels stream → scan-archive → Firehose → raw zone → curated zone; the Glue Data Catalog describes both zones; Athena and dashboards read them, and a proposed Redshift warehouse could too.
 
 #### Partitions and Columnar Files Cut the Bytes
 
@@ -29979,7 +29988,7 @@ Results are data too. Anyone with `s3:GetObject` on the result location can read
 1. **Amazon Redshift** is a **data warehouse**: it stores data in its own columnar layout, spread over compute nodes, for repeated, complex joins over much history. [Topic 54](#54-choosing-database) shows how it works inside.
 2. **Serverless or provisioned.** Serverless is measured in **RPUs** (16 GB each), with a base of 128 by default and 4 at the lowest, and no charge when idle. Provisioned clusters use RG or RA3 nodes. Serverless suits occasional work, provisioned steady work.
 3. **Redshift Spectrum** queries files in S3 through external tables, so warehouse tables and lake files can join in one query.
-4. **Zero-ETL integrations** copy data from sources such as RDS for PostgreSQL or DynamoDB with no pipeline to write. Use Glue when the data must be transformed.
+4. **Zero-ETL integrations** copy data from sources such as RDS for PostgreSQL or DynamoDB with no pipeline to write. RDS for PostgreSQL must be version 15.11, 16.7, 17.3 or later, so `kitepost-billing` (version 14) would need its upgrade first. Use Glue when the data must be transformed.
 5. **Amazon EMR** runs Spark, Hive and other open-source tools. Choose it when you need your own code, versions or machines. **EMR Serverless** runs jobs without clusters and stops an idle application after 15 minutes by default. **EMR on EKS** shares an existing [EKS cluster](#38-eks).
 6. **EMR on EC2** has a primary node, core nodes (tasks and HDFS storage) and task nodes (compute only, the natural place for Spot). HDFS disappears with the cluster, so keep data in S3, and turn on auto-termination.
 
@@ -30198,7 +30207,7 @@ It is tempting to pick Athena for everything, because it is already there. It ca
 Ask how often, how many users, and what shape the question has.
 
 1. **Address words** → OpenSearch, fed with a copy. It returns parcel ids, and the table answers the rest.
-2. **Heavy repeated joins** → Redshift, with billing data arriving by zero-ETL and scan files through Spectrum or loaded. Start with Serverless and a low base capacity, and check that the repeated use is real first.
+2. **Heavy repeated joins** → Redshift, with billing data arriving by zero-ETL (only after `kitepost-billing` is upgraded from PostgreSQL 14) and scan files through Spectrum or loaded. Start with Serverless and a low base capacity, and check that the repeated use is real first.
 3. **A quarterly count** → Athena. It costs cents and nothing runs in between.
 
 - **Tip:** every extra engine is another copy to feed, secure and pay for. Add one only when a question really needs it.
@@ -31625,7 +31634,7 @@ Before the first deployment, each account and Region needs a few helper resource
 7. **Context** is a set of values given to the app. Values looked up in your account, such as Availability Zones or an AMI ID, are cached in `cdk.context.json`.
 8. Commit `cdk.json` and `cdk.context.json`. Without the cache, the same code can produce a different template on another day.
 
-> **Diagram:** `t62-bootstrap` — What Bootstrapping Puts in an Account. The CDKToolkit stack with its bucket, repository, parameter, key and roles.
+> **Diagram:** `t62-bootstrap` — What Bootstrapping Puts in an Account. The CDKToolkit stack with its bucket, repository, parameter and five roles, and no KMS key by default.
 
 #### Diff, Deploy and Drift
 
@@ -32001,7 +32010,7 @@ check("dangerous change:", { removalPolicy: cdk.RemovalPolicy.DESTROY });
 
 5. SAM or CDK for the tracking lookup?
 
-Tomas needs `GET /parcels/{parcelId}` on an HTTP API, a 256 MB arm64 function `get-parcel`, and read access to `Parcels`. He wants to see what each tool asks him to write. Throttles, CORS and the other routes are left out.
+Tomas needs `GET /parcels/{parcelId}` on an HTTP API, a 256 MB function `get-parcel` (here on `arm64`; production runs it on x86 today), and read access to `Parcels`. He wants to see what each tool asks him to write. Throttles, CORS and the other routes are left out.
 
 #### 1. SAM Template **Five resources after transform**
 
@@ -33928,7 +33937,7 @@ The **AWS Well-Architected Tool** (WA Tool) is a console and API that records re
 6. **Results:** HRIs, MRIs and an improvement plan, plus reports you can share.
 7. **Milestones** are read-only snapshots. Save one after the first review and after each round of fixes. Deleting the workload deletes them.
 8. **Lens upgrades cannot be undone.** AWS updates lenses; the tool saves a milestone before it upgrades one.
-9. **Trusted Advisor** (automated account checks, [topic 65](#65-systems-manager)) can be linked to a workload on Business and Enterprise support.
+9. **Trusted Advisor** (automated account checks, [topic 65](#65-systems-manager)) can be linked to a workload on Business Support+ or Enterprise Support.
 
 ```bash
 # Not run here: the local emulator has no Well-Architected service
@@ -34858,7 +34867,7 @@ The backup figure leaves out saved logs and copy traffic ($0.02 per GB). The who
 
 Every method below except one is **asynchronous**: the write succeeds first and travels later. What is still travelling when the Region fails is missing.
 
-1. **S3 Cross-Region Replication** copies new objects ([topic 44](#44-s3-data-management)). With **Replication Time Control**, most arrive in seconds and 99.9% within 15 minutes.
+1. **S3 Cross-Region Replication** copies new objects ([topic 44](#44-s3-data-management)); objects encrypted with a KMS key only when the rule opts in. With **Replication Time Control**, most arrive in seconds and 99.9% within 15 minutes.
 2. **DynamoDB global table, MREC** (multi-Region eventual consistency, the default). Changes arrive typically within a second or less. Every replica accepts writes. If two Regions change one item, the last writer wins. RPO above zero.
 3. **DynamoDB global table, MRSC** (multi-Region strong consistency). A write is confirmed only after a second Region has it. RPO zero. Writes are slower, it needs exactly three Regions, and it has no TTL and no transactions.
 4. **Aurora Global Database** (if you use Aurora, [topic 49](#49-aurora)). One writer Region and up to 10 read-only ones. RPO typically seconds, RTO in minutes.
@@ -35228,14 +35237,16 @@ await east.send(new PutBucketReplicationCommand({ Bucket: source, ReplicationCon
     Role: "arn:aws:iam::123456789012:role/pod-replication-role",
     Rules: [{ ID: "pod-dr", Status: "Enabled", Priority: 1, Filter: { Prefix: "" },
         DeleteMarkerReplication: { Status: "Disabled" },
-        Destination: { Bucket: `arn:aws:s3:::${copy}`, StorageClass: "GLACIER_IR" } }] } }));
+        SourceSelectionCriteria: { SseKmsEncryptedObjects: { Status: "Enabled" } },  // photos use SSE-KMS
+        Destination: { Bucket: `arn:aws:s3:::${copy}`, StorageClass: "GLACIER_IR", EncryptionConfiguration:
+            { ReplicaKmsKeyID: "arn:aws:kms:us-west-2:123456789012:alias/kitepost-photos" } } }] } }));
 const { ReplicationConfiguration } = await east.send(new GetBucketReplicationCommand({ Bucket: source }));
 console.log(ReplicationConfiguration.Rules[0].ID, ReplicationConfiguration.Rules[0].Status);
 // pod-dr Enabled
 // Trade-off: without Time Control there is no time promise. Version deletes are never copied.
 ```
 
-- **Tip:** the photos are encrypted with a KMS key, so the rule also needs a key in `us-west-2` and permission to use both keys.
+- **Tip:** the photos are encrypted with a KMS key. S3 skips such objects unless the rule opts in and names a key in `us-west-2`, and the role may use both keys.
 
 ---
 
@@ -36145,3 +36156,2195 @@ Go back  stop writes -> lag 0
 - **Trade-off:** extra work that you hope never to use. Turning on logical replication restarts `kitepost-billing`, which the portal also uses, so plan that restart. Never run both directions for writes at once: DMS does not detect conflicting changes.
 
 > **Interactive animation:** `t70-q-rollback`
+
+---
+
+<a id="71-case-study"></a>
+
+## 71. Case Study: Kitepost in Peak Season
+
+### Theory
+
+- **Scans, busiest hour** `44 per second` <!-- ok -->
+- **Lookups, busiest hour** `67 per second` <!-- ok -->
+- **Portal servers needed** `about 10 of 12` <!-- bad -->
+- **Peak month bill** `about $1,825` <!-- ok -->
+
+This topic puts the whole course on one problem. It is **Monday 13 December 2027**, the busiest day of **peak season** (the four weeks before 25 December). Kitepost moves 200,000 parcels instead of 40,000. You are on duty. The question is simple: **will it hold, and how do you know?**
+
+The facts and prices are those of 30 December 2026, when the course was written. The day itself is a rehearsal on paper.
+
+1. **Walk the request path, tier by tier.** A tier is one layer: the entry, the queue, the function, the table.
+2. **For each tier, write two numbers:** what arrives at the peak, and what the tier can take.
+3. **Look for the tier with the least room.** That one decides the day.
+4. **Then break things on purpose,** on paper: lose a zone, send a broken message, stall the database.
+5. **Price it.** A peak month is a different bill, and the budget alarm will notice.
+6. **Do the slow work early.** Quotas, upgrades and load tests cannot be done on the Monday.
+
+#### The Day in Numbers
+
+Start with arithmetic. Every later section uses these figures. The busiest hour carries 10% of the day.
+
+```javascript
+const day = { parcels: 200_000, scansPerParcel: 8, lookupsPerParcel: 12 };
+const scans = day.parcels * day.scansPerParcel;
+const lookups = day.parcels * day.lookupsPerParcel;
+const perSecond = (perDay) => Math.floor((perDay * 0.10) / 3600);
+
+console.log(scans, lookups);                         // 1600000 2400000
+console.log(perSecond(scans), "scans a second");     // 44 scans a second
+console.log(Math.round((lookups * 0.10) / 3600), "lookups a second");  // 67 lookups a second
+console.log(perSecond(scans) * 3, "write units a second");             // 132 write units a second
+console.log((day.parcels * 0.4) / 1000, "GB of photos");               // 80 GB of photos
+console.log((day.parcels * 0.10 / 3600).toFixed(1), "photo uploads a second");
+// 5.6 photo uploads a second
+```
+
+The diagram shows the path of each kind of request on that Monday.
+
+> **Diagram:** `t71-architecture` — The Peak Day in One Picture, With the Rate on Every Path. Lookups → CloudFront → HTTP API → get-parcel → Parcels; scans → API → queue → scan-ingest → Parcels; merchants → ALB → portal servers → database; drivers → S3.
+
+Now compare each rate with its limit. Most tiers are using a few percent of what they can take.
+
+```text
+Tier                         At the busiest hour          Limit                       Used
+lookup route throttle        67 requests a second         500 a second                13%
+scan route throttle          44 requests a second         1,000 a second              4%
+queue -> scan-ingest         4.4 batches, about 1 busy    10 at once                  9%
+Parcels writes (table)       132 units a second           4,000 (new on-demand)       3%
+photo uploads                5.6 a second                 3,500 writes per prefix     0.2%
+database connections         15 servers x 20 = 300        900                         33%
+portal servers               about 10                     group maximum 12            83%
+```
+
+> **Diagram:** `t71-headroom` — Only the Portal Fleet Runs Close to Its Limit. Share of each limit used in the busiest hour: scan route 4%, table writes 3%, lookup route 13%, database connections 33%, portal servers 83%.
+
+#### The Entry: DNS, CloudFront, WAF and Throttles
+
+The **entry** is everything a request meets before Kitepost's own code.
+
+1. **Route 53** answers for `track.`, `api.` and `portal.kitepost.example` ([topic 31](#31-route53)). The failover records and health checks are already in place, so no one edits DNS during an incident.
+2. **CloudFront** serves the tracking site. For peak season it also sits in front of `GET /parcels/{parcelId}`, and the function sends `Cache-Control: max-age=30` ([topic 32](#32-cloudfront)). An answer may be 30 seconds old.
+3. **Do not count on a high hit ratio.** A parcel is looked up 12 times over several days, so two lookups within 30 seconds are not the normal case. The cache helps when one parcel is suddenly popular. Plan `get-parcel` and the table for **all 67 lookups a second**.
+4. **AWS WAF** (the web firewall) has a rate rule: more than 300 lookups in 60 seconds from one IP address are blocked ([topic 33](#33-waf-shield)).
+5. **API throttles** are the last guard ([topic 41](#41-api-gateway)). The lookup route allows 500 requests a second with a burst of 1,000. Other routes get the default of 1,000 and 2,000. The account allows 10,000.
+6. **Why a route limit matters:** a runaway client on the lookup route then cannot use up the account's allowance and starve the scanners.
+7. **Scanners come in directly** to `POST /scans`. The route checks their token (a JWT authoriser) and puts the body into the queue. No function runs.
+
+```text
+10:58  one address sends 40 lookups a second, trying one parcel id after another
+       WAF rate rule      blocks it once it passes 300 in 60 seconds
+       lookup route       40 + 67 = 107 a second, far below 500
+       scanners           not affected
+```
+
+#### Scan Ingest
+
+A **scan** goes: scanner → `POST /scans` → queue `scan-events` → function `scan-ingest` → table `Parcels`. The queue is the shock absorber: the scanner only waits until the message is stored.
+
+1. **Batch size is 10.** One call of the function handles up to 10 scans ([topic 40](#40-lambda-events)). If every batch is full, 44 scans a second are 4.4 calls a second.
+2. **Each batch takes about 200 ms,** so about **1** call is busy at a time (4.4 × 0.2 = 0.89).
+3. **Maximum concurrency is 10,** so the queue can drain `10 × 10 ÷ 0.2 = 500` scans a second. That is 11 times the arrival rate. Even if every call carried only one scan and still took 200 ms, 9 calls would be enough.
+4. **The visibility timeout is 60 seconds,** 6 times the function timeout of 10 s. Long polling is 20 s ([topic 15](#15-sqs-sns)).
+5. **`ReportBatchItemFailures` is on,** so one bad message goes back alone.
+6. **After 5 receives** a message moves to `scan-events-dlq`, the dead-letter queue, which keeps it 14 days.
+7. **Repeats are harmless** ([topic 55](#55-queues-topics)). The scan item has the key `parcelId` + `SCAN#<scannedAt>`, so writing it twice writes one item. The update of the summary item `META` has the condition `attribute_not_exists(lastScanAt) OR lastScanAt < :at`, so an old scan cannot overwrite a newer one.
+8. **The table takes it easily.** One scan costs 3 write units, so 132 a second. The index `byMerchant` adds about 88. A new on-demand table already sustains 4,000 writes a second ([topic 51](#51-dynamodb-capacity)).
+9. **No pre-warming is needed.** On-demand instantly takes double the previous peak, and here even the first peak is far below the starting level. Pre-warming costs money and cannot be undone.
+
+```text
+arriving      44 scans/s   = 4.4 batches/s x 0.2 s  = 0.89 busy
+can drain     10 batches at once x 10 scans / 0.2 s = 500 scans/s
+table         44 x 3 = 132 write units/s    index byMerchant: 44 x 2 = 88
+```
+
+> **Diagram:** `t71-ingest` — The Queue Can Drain Eleven Times Faster Than Scans Arrive. 44 scans a second → queue (60 s hidden, DLQ after 5) → scan-ingest (batch 10, at most 10 at once, 500 a second) → Parcels (132 write units a second).
+
+#### Tracking Reads
+
+1. **`get-parcel` runs for about 40 ms** ([topic 39](#39-lambda-execution)). At 67 requests a second that is `67 × 0.04 = 2.7` running at once, out of 1,000 in the account.
+2. **One lookup is one `Query`** of at most 6 KB, eventually consistent: 1 read unit. So about 67 read units a second, against 12,000.
+3. **A slow database changes the picture.** If a lookup took 5 s instead of 40 ms, 335 environments would be busy. Watch duration, not only traffic.
+4. **The in-memory cache stays out.** ElastiCache pays for itself from about 61 million lookups a month ([topic 53](#53-elasticache)). A peak month has about 68 million, so even a hopeful 90% hit ratio would save less than $1. That is no reason to add a moving part before peak.
+5. **The target stays the same:** 99.9% of lookups without a 5xx error over 30 days, and 99% answered within 300 ms.
+6. **An estimate from the SLAs** puts this path (HTTP API, function, table) at about 99.89% ([topic 67](#67-reliability)). The estimate is below the target, so watch the measured error rate and do not assume.
+
+#### The Portal and Its Database
+
+This is the tier with the least room. The portal runs on EC2 servers in the group `portal-asg` behind `portal-alb` ([topic 36](#36-auto-scaling)).
+
+1. **A normal day needs 2 servers** and runs 3. **The busiest peak hour needs about 10.**
+2. **Target tracking** holds average CPU near 50%. It reacts after load arrives: a server takes about 90 s to start, and counts fully after a 300 s warm-up.
+3. **So a schedule sets the floor first.** `peak-start` raises the minimum to 6 for the four weeks.
+4. **Today the maximum is 12.** That is enough for the load, but not for a lost zone: 12 servers are 4 per zone, and 8 are left. **Static stability** means working through a failure without having to launch anything. Here it needs `10 ÷ 2 = 5` per zone, so **15** ([topic 67](#67-reliability)).
+5. **The fix for peak:** raise the maximum to 15, and set the minimum to 15 for the busy hours of each peak day. This is the plan of this case study, not today's setting.
+6. **Database connections** are no problem: each server keeps 20 pooled connections, so 15 servers use 300 of the 900 allowed ([topic 48](#48-rds-availability)).
+7. **Functions connect through RDS Proxy.** A burst of `label-maker` copies would otherwise open one connection each. The proxy `kitepost-billing-proxy` shares a small pool between them.
+8. **Month-end reports go to the read replica,** not to the writer.
+9. **Sessions are in the table `PortalSessions`,** so any server can serve any merchant.
+
+The commands below change the maximum and add the two daily actions. They run here against a fresh group.
+
+```bash
+aws ec2 create-launch-template --launch-template-name portal-lt \
+  --launch-template-data '{"ImageId":"ami-12c6146b","InstanceType":"m7g.large"}' >/dev/null
+aws autoscaling create-auto-scaling-group --auto-scaling-group-name portal-asg \
+  --launch-template LaunchTemplateName=portal-lt --min-size 6 --max-size 12 --availability-zones us-east-1a
+aws autoscaling update-auto-scaling-group --auto-scaling-group-name portal-asg --max-size 15
+aws autoscaling put-scheduled-update-group-action --auto-scaling-group-name portal-asg \
+  --scheduled-action-name busy-start --recurrence "0 8 * * *" --time-zone America/New_York \
+  --start-time 2027-11-27T00:00:00Z --end-time 2027-12-25T00:00:00Z --min-size 15
+aws autoscaling put-scheduled-update-group-action --auto-scaling-group-name portal-asg \
+  --scheduled-action-name busy-end --recurrence "0 20 * * *" --time-zone America/New_York \
+  --start-time 2027-11-27T00:00:00Z --end-time 2027-12-25T00:00:00Z --min-size 6
+aws autoscaling describe-scheduled-actions --auto-scaling-group-name portal-asg \
+  --query 'ScheduledUpdateGroupActions[].[ScheduledActionName,MinSize,Recurrence]' --output text
+# busy-start 15 0 8 * * *
+# busy-end 6 0 20 * * *
+```
+
+The busy hours `08:00` to `20:00` are this story's choice. Read your own from last season's graphs. Both daily actions end when `peak-end` runs (25 December, 00:00 UTC). A later one would undo it.
+
+#### Photos and the Delivered Message
+
+1. **The driver's phone uploads straight to S3** with a presigned URL that lasts 300 seconds. No portal server touches the file.
+2. **The rate is small:** 200,000 photos a day, about 6 a second in the busiest hour. S3 handles at least 3,500 writes a second for each partitioned prefix ([topic 46](#46-s3-performance-events)), so date keys such as `2027/12/13/KP-7F3K9Q.jpg` are fine.
+3. **Each upload starts `photo-resize`** (the thumbnail). It is called asynchronously: two retries, then the failed event goes to the queue `photo-resize-failed`.
+4. **The "delivered" message:** the driver app calls `POST /parcels/{parcelId}/delivered`, `confirm-delivery` publishes to the topic `parcel-delivered`, and three queues get a copy ([topic 15](#15-sqs-sns)). If the message provider is slow, only `delivered-notify` grows. In the advanced design, the pipe `parcel-delivered-pipe` announces the delivery on the bus `kitepost` instead ([topic 56](#56-eventbridge)).
+5. **The lifecycle rule** moves photos to S3 Glacier Instant Retrieval at day 30 and deletes them at day 548 ([topic 44](#44-s3-data-management)). Peak photos therefore move in **January**, and so does that charge.
+6. **Labels:** `label-maker` takes about 1.5 s per label, so 20,000 labels in the busiest hour keep about 8 copies busy.
+
+#### Watching the Peak
+
+A dashboard shows everything. An alarm should show only what needs a person now ([topic 64](#64-observability)). Five alarms page Maya's team through the topic `kitepost-alerts`.
+
+1. **`tracking-broken`** (composite): tracking lookups are slow (`tracking-p99-slow`, over 300 ms) or failing (`tracking-5xx`).
+2. **`scan-events-age`:** the oldest scan has waited over 60 seconds, in 3 of 5 minutes. Scans are late.
+3. **`scan-events-dlq-depth`:** anything in the dead-letter queue. The age metric leaves out messages received 3 or more times, so the first alarm can stay quiet while messages fail.
+4. **`portal-5xx`:** merchants get server errors from `portal-alb`.
+5. **`scan-events-silent`:** no scans are arriving in working hours. Silence raises no errors, so it needs its own alarm.
+
+Causes such as `scan-ingest-errors`, `parcels-throttles`, `billing-free-storage` and `kitepost-nat-port-errors` go on the dashboard or to a ticket. This code creates the two queue alarms that are easy to get wrong.
+
+```javascript
+import { CloudWatchClient, PutMetricAlarmCommand,
+    DescribeAlarmsCommand } from "@aws-sdk/client-cloudwatch";
+
+const cloudwatch = new CloudWatchClient({});
+const queueAlarm = (AlarmName, queue, MetricName, settings) => cloudwatch.send(new PutMetricAlarmCommand({
+    AlarmName, Namespace: "AWS/SQS", MetricName,
+    Dimensions: [{ Name: "QueueName", Value: queue }], Period: 60, ...settings,
+}));
+// Anything in the dead-letter queue needs a person
+await queueAlarm("scan-events-dlq-depth", "scan-events-dlq", "ApproximateNumberOfMessagesVisible", {
+    Statistic: "Maximum", EvaluationPeriods: 1, Threshold: 0,
+    ComparisonOperator: "GreaterThanThreshold", TreatMissingData: "notBreaching",
+});
+// No data counts as bad here: a silent queue is the problem
+await queueAlarm("scan-events-silent", "scan-events", "NumberOfMessagesSent", {
+    Statistic: "Sum", EvaluationPeriods: 10, Threshold: 1,
+    ComparisonOperator: "LessThanThreshold", TreatMissingData: "breaching",
+});
+const { MetricAlarms } = await cloudwatch.send(new DescribeAlarmsCommand({}));
+for (const alarm of MetricAlarms) console.log(alarm.AlarmName, alarm.TreatMissingData);
+// scan-events-dlq-depth notBreaching
+// scan-events-silent breaching
+```
+
+The silence alarm needs its actions muted at night, when no scanner is working.
+
+The **error budget** is the number of lookups that may fail. In the 28 peak days it is **67,200**.
+
+```text
+page when the burn rate is 14.4 over 1 hour and over 5 minutes = 1.44% errors
+15 minutes down in the busiest hour = 240,000 / 4 = 60,000 failed lookups
+that is 89% of the whole peak budget, in one quarter of an hour
+```
+
+As time, the same outage looks smaller: 15 of about 40 minutes. Count requests in peak, because the minutes are not equal.
+
+#### Failure Drills
+
+A **drill** is a failure that you walk through before it happens. Questions 1 to 3 work through them with numbers.
+
+1. **One Availability Zone is lost.** The load balancer stops using targets there. Lambda, DynamoDB, SQS and S3 carry on in the other zones. Each zone has its own NAT gateway. RDS fails over in 60 to 120 seconds if the primary was in that zone, and the portal must reconnect. `report-1` is lost if the zone is `us-east-1a`, which is accepted. The portal servers are the weak point.
+2. **A poison message** (one that fails every time), for example a scan with no parcel id from a faulty scanner. It returns after 60 seconds, five times, and reaches `scan-events-dlq` after about 5 minutes. The other 9 scans of its batch are not affected. The dead-letter alarm fires.
+3. **A throttled or broken downstream.** If writes to `Parcels` fail, scans pile up in the queue. That is safe only while each message has receives left. The right move for a long stall is to **switch off the event source mapping**, so that messages wait without being received. Question 1 shows why.
+
+For a zone, you can also use **zonal shift**, which moves load balancer traffic away from one zone ([topic 67](#67-reliability)). It adds no servers, and Oakline's `portal-nlb` needs its own shift. Practise the real thing beforehand with **AWS Fault Injection Service** in the development account.
+
+> **Diagram:** `t71-zone` — Twelve Servers Leave a Gap When a Zone Goes, Fifteen Do Not. Two panels across three zones: 4 per zone leaves 8 of the 10 needed; 5 per zone leaves 10.
+
+#### What the Peak Month Costs
+
+The normal month is **$828.04** ([topic 18](#18-costs-support)). For the peak month, take 30 days of use: the 28 peak days plus 2 normal days, and 730 hours for hourly items. That is 5.68 million parcels instead of 1.2 million.
+
+```text
+                        parcels      scans         lookups
+normal month            1,200,000    9,600,000     14,400,000
+peak month              5,680,000    45,440,000    68,160,000
+
+Time       portal servers 6,222 h x $0.0816      $507.72    (normal $178.70)
+           database db.m7g.large Multi-AZ        $246.01    (same)
+           3 NAT gateways                         $98.55    (same)
+           6 public IPv4 addresses                $21.90    (same)
+           load balancer + LCUs                   $43.77    (normal $22.27)
+           Lambda duration 1,136,000 GB-s         $18.93    (normal $4.00)
+Requests   HTTP API 113.6 million x $1.00        $113.60
+           Lambda 72.7 million x $0.20            $14.54
+           SQS 136.32 million x $0.40             $54.53    (upper bound)
+           DynamoDB writes 136.32 M x $0.625      $85.20
+           DynamoDB reads 68.16 M x $0.125         $8.52
+           photo and label uploads                $56.80
+           photo transitions (last month's)       $24.00
+Storage    portal disks 255.7 GB-month            $20.46
+           database disk                          $23.00
+           photos: Standard $31.65 + Glacier $32.64
+           labels $8.06, DynamoDB $9.35, logs $8.60
+Data       log ingestion 473 GB x $0.50          $236.67
+           internet out 1,420 GB less 100        $118.80
+           between zones $18.93, NAT $21.30
+Other      KMS key, secret, hosted zone            $1.90
+Total                                          $1,825.43
+```
+
+1. **The portal hours** follow [topic 35](#35-buying-compute): a floor of 6 and 12 servers for 12 hours a day on the 28 days. That is today's maximum.
+2. **Raising the floor to 15** in the busy hours takes the servers to $589.97 and their disks to $23.77. That is **$85.56 more**, so about **$1,911**. This is the price of static stability for one peak month.
+3. **Assumptions, not measurements:** 5 load balancer capacity units (LCUs) in the peak days instead of 1; logs, data transfer, labels and table storage grow with the parcels; every batch is full; no lookup is answered by CloudFront; the database disk and the Glacier amount stay the same; no free allowance except 100 GB of data out.
+4. **Parcels grow 4.7 times, the bill 2.2 times,** because the database, NAT gateways and addresses cost the same. Per 1,000 parcels the cost falls from $0.69 to about $0.32.
+5. **Logs are the biggest jump** after the servers. Changing the portal's request logs from debug to info level saves $25.44 in a normal month, and about $120 in the peak month ([topic 69](#69-cost-optimisation)). Do it before the freeze.
+6. **Not in this bill:** CloudFront, WAF, the read replica, index writes, the copies in `us-west-2`, RDS Proxy, the route planner, the van stream, alarms and tax, among others.
+
+CloudFront is the large item outside the bill. In the peak month all 68.16 million lookups go through it. Count each one as one visit to the tracking page (about 200 KB in 5 files, [topic 16](#16-route53-cloudfront)) plus one answer of at most 6 KB.
+
+```text
+data        68.16 M x 200 KB = 13,632 GB  +  68.16 M x 6 KB = 409 GB     = 14,041 GB
+requests    68.16 M x 5 files = 340.8 M   +  68.16 M answers             = 408.96 M
+data cost   14,041 - 1,024 free = 13,017 GB
+            10,240 x $0.085  +  2,777 x $0.080 (the price above 10 TB)   = $1,092.56
+requests    408.96 M - 10 M free = 398.96 M x $0.01 per 10,000           =   $398.96
+total                                                                      $1,491.52
+```
+
+That is **about $1,490**, against $219.76 in a normal month, when lookups do not pass through CloudFront (the $220.26 quoted elsewhere includes the $0.50 hosted zone). WAF, at the prices from February 2027, is `$7.30 + 68.16 × $0.60 = $48.20` if you count only the lookups, as [topic 33](#33-waf-shield) does. The page's files pass the same web ACL: counting all 409 million requests gives about $253.
+
+> **Diagram:** `t71-bill` — The Peak Month Costs 2.2 Times as Much for 4.7 Times the Parcels. Bars for time, requests, storage and data: $571 to $937, $94 to $357, $84 to $134, $77 to $396.
+
+#### The Pre-Peak Checklist
+
+The slow jobs come first. A **release freeze** runs from 20 November to 25 December: only fixes ship, each as a **canary**, which means a small share of traffic first ([topic 63](#63-cicd-deployments)).
+
+1. **Before the dates that pass anyway.** PostgreSQL 14 leaves standard support on 28 February 2027. Finish the upgrade to 17 (`billing-pg17`), or Extended Support adds $292 a month for the Multi-AZ database ([topic 48](#48-rds-availability)). `nodejs22.x` is due for deprecation on 30 May 2027, so move the functions on.
+2. **Quotas, in September.** A raise can take days and may be refused. Portal at 15, `report-1` and 10 invoice workers are `30 + 2 + 20 = 52` vCPUs, against a listed default of 5 ([topic 34](#34-ec2-instances)). Ask for 64. The route planner needs 24 Fargate vCPUs against a default of 6 ([topic 37](#37-ecs-fargate)).
+3. **Load test, in October.** Drive twice the forecast: 90 scans and 134 lookups a second. Use test parcel ids, so that no real recipient gets a message. The WAF rate rule blocks a single load generator, so exempt the test addresses.
+4. **Drill, in October.** Lose a zone in the development account. Send a broken scan. Pause and resume the queue's mapping.
+5. **Capacity, in early November.** Maximum 15 and the schedules. Four shards for the `van-locations` stream instead of 2 ([topic 58](#58-streaming)).
+6. **Money.** `monthly-cost` is $900 and alerts at $720. Raise it to $2,100 for December, and tell Priya why.
+7. **Freeze on 20 November.** New features are already deployed and switched off by a flag.
+8. **From 25 December.** `peak-end` lowers the floor on its own ([topic 36](#36-auto-scaling)). Set the shards, maximum and budget back, and write down what you measured. Those numbers are next year's plan.
+
+A quota is permission to ask, not a promise that AWS has spare servers. Running the 15 servers before the busy hour protects those hours. A **Capacity Reservation** is what guarantees the space ([topic 35](#35-buying-compute)). To guarantee 15, reserve all 15 (5 per zone), not only the extra ones: an `open` reservation is also used by servers already running. Held day and night for 28 days, its empty places would add about $247.
+
+> **Diagram:** `t71-checklist` — Do the Slow Work First, Then Freeze. February to May: upgrades; September: quotas; October: load test and drills; early November: capacity and budget; 20 November: freeze; 26 December: scale back.
+
+> **Analogy** 📮
+>
+> **Picture it — the depot the week before Christmas**
+>
+> The manager does not wait for the first full lorry. She hires the extra sorters in October and trains them on a quiet night. She asks what happens if one loading bay floods. She orders tape early, because the supplier is slow. In December nobody moves the shelves. And she knows the overtime bill before it arrives.
+
+> **Interactive animation:** `t71-day`
+
+#### When to Use It & How to Approach Problems with It
+
+Use this method for any sale day, launch or season.
+
+1. **Get the peak rate.** Daily total, share in the busiest hour, per second.
+2. **Follow one request** of each kind and list every tier it touches.
+3. **For each tier, ask:** what is the limit, who set it (AWS, you, or the hardware), and how fast can it be raised?
+4. **Find what is closest to its limit** and fix that first. Here it is the portal fleet, not the database table.
+5. **Ask what happens when each tier fails,** and where the work waits meanwhile.
+6. **Price the peak before it happens,** and set the budget to match.
+7. **Change nothing risky close to the date.**
+
+- **Strength — Buffers make the peak calm.** A queue and serverless tiers absorb 5 times the load with no change.
+- **Strength — Cost follows work.** Requests grow with the parcels, and fixed items do not.
+- **Weakness — Servers need planning.** The portal depends on schedules, quotas and spare capacity set in advance.
+- **Weakness — Paper is not proof.** These figures are estimates until a load test and a real peak confirm them.
+
+> **Key idea**
+>
+> For each tier, write the arriving rate next to the limit. The smallest gap is where you work.
+
+> **Tip**
+>
+> Put the busiest-hour figures on the dashboard as horizontal lines. Then anyone can see how far from the plan the day is.
+
+> **Warning**
+>
+> Do not raise every limit "to be safe". A higher concurrency can push a problem onto the database, and pre-warmed throughput cannot be lowered again.
+
+> **Interview**
+>
+> "How would you prepare for 5 times the traffic?" Give the arithmetic per tier, name the tier with the least room, say what happens when a zone or a dependency fails, and finish with quotas, a load test, a freeze and the cost.
+
+### Questions
+
+1. Writes to Parcels fail for ten minutes in the busiest hour
+
+At 11:10 on the busy Monday, every write from `scan-ingest` to `Parcels` starts to fail. It lasts 10 minutes. The function returns the failed message ids, as it should. Scans keep arriving at 44 a second.
+
+#### 1. Leave the Queue Running **Healthy scans dead-lettered**
+
+It feels safe: the queue is a buffer, so wait. But each failed attempt uses up one receive. A message comes back every 60 seconds, and after 5 receives it moves to the dead-letter queue. The model below assumes that every waiting message is received again as soon as it becomes visible.
+
+```javascript
+// Approach: count how often each second's scans are received while writes fail.
+const scansPerSecond = 44;
+const failureSeconds = 600;
+const visibilityTimeout = 60;
+const maxReceiveCount = 5;
+
+let deadLettered = 0, waiting = 0;
+for (let arrived = 0; arrived < failureSeconds; arrived++) {
+    let receives = 0;
+    for (let now = arrived; now < failureSeconds; now += visibilityTimeout) receives++;
+    if (receives >= maxReceiveCount) deadLettered += scansPerSecond;
+    else waiting += scansPerSecond;
+}
+console.log(`in scan-events-dlq: ${deadLettered}`);  // in scan-events-dlq: 15840
+console.log(`still in scan-events: ${waiting}`);     // still in scan-events: 10560
+
+// Trade-off: nothing is lost (the DLQ keeps 14 days), but someone has to redrive it.
+```
+
+- **Tip:** if the handler threw an error instead, Lambda would slow down its polling, and fewer messages would reach the limit ([topic 40](#40-lambda-events)). Do not rely on it.
+
+#### 2. Pause the Mapping, Then Resume **Nothing dead-lettered**
+
+Picture closing the sorting room door: parcels queue outside and nobody handles them. Disable the event source mapping of `scan-ingest`. Messages are not received, so no receive is used up, and the queue keeps them for 4 days. When writes work again, enable it.
+
+```javascript
+// Approach: the backlog waits untouched, then drains at the rate the concurrency allows.
+const scansPerSecond = 44, pausedSeconds = 600;
+const backlog = scansPerSecond * pausedSeconds;
+console.log(`backlog: ${backlog}`);  // backlog: 26400
+
+for (const maximumConcurrency of [10, 2]) {
+    const drain = maximumConcurrency * 10 / 0.2;      // scans a second
+    const seconds = Math.round(backlog / (drain - scansPerSecond));
+    console.log(`concurrency ${maximumConcurrency}: ${drain * 3} write units/s, ${seconds} s`);
+}
+// concurrency 10: 1500 write units/s, 58 s
+// concurrency 2: 300 write units/s, 471 s
+
+// Trade-off: tracking shows old statuses while paused, and someone must remember to resume.
+```
+
+- **Tip:** draining writes much faster than a normal hour. 1,500 table units a second is below a new on-demand table's 4,000, and the index takes its share on top. If somebody set a maximum throughput of 500 on the table, drain with concurrency 2.
+- **Tip:** the `scan-events-age` alarm will fire during the pause. That is correct: scans are late.
+
+> **Interactive animation:** `t71-q-stall`
+
+2. Zone us-east-1a fails at the busiest hour
+
+The portal needs about 10 servers. In the production account `us-east-1a` is the zone id `use1-az6`. Design review: is today's maximum of 12 enough?
+
+#### 1. Keep the Maximum at 12 **8 servers, then wait**
+
+Twelve covers the 10 that are needed, so it looks fine. But 4 of the 12 are in the lost zone. The group does try to replace them in the other two zones. Until those new servers are ready, 8 carry the load of 10. The launch needs the EC2 control plane and free capacity, just when others ask for the same.
+
+```javascript
+// Approach: servers left at the moment a zone is lost, spread evenly over three zones.
+const needed = 10;
+for (const running of [12, 15]) {
+    const left = running - running / 3;
+    const load = (needed * 50 / left).toFixed(1);
+    console.log(`${running} running: ${left} left, short ${Math.max(0, needed - left)}, CPU ${load}%`);
+}
+// 12 running: 8 left, short 2, CPU 62.5%
+// 15 running: 10 left, short 0, CPU 50.0%
+
+// Trade-off: 12 costs less, and relies on a launch succeeding during the failure.
+```
+
+- **Tip:** the CPU figures assume that 10 servers would sit at the 50% target. At 62.5% the portal is not down, but it has lost its room for surprises.
+
+#### 2. Run 15 in the Busy Hours **Nothing to launch**
+
+Pre-provision: run the spare before you need it. Each zone holds 5, so any two zones hold the 10 that are needed. Nobody has to act and nothing has to start. The group still replaces the lost servers later.
+
+```javascript
+// Approach: price a floor of 15 for 12 hours a day on the 28 peak days.
+const price = 0.0816;                       // m7g.large per hour
+const today = (12 * 12 + 6 * 12) * 28 + 3 * 58;
+const planned = (15 * 12 + 6 * 12) * 28 + 3 * 58;
+console.log(`server hours: ${today} -> ${planned}`);
+// server hours: 6222 -> 7230
+console.log(`$${(today * price).toFixed(2)} -> $${(planned * price).toFixed(2)}`);
+// $507.72 -> $589.97
+console.log(`extra: $${(planned * price - today * price).toFixed(2)}`);  // extra: $82.25
+
+// Cost: $82.25 for one peak month, plus $3.31 of disks, whether or not a zone fails.
+```
+
+- **Tip:** the database is the other thing to think about. If its primary is in the lost zone, the failover takes 60 to 120 seconds and every connection must be opened again.
+
+> **Interactive animation:** `t71-q-zone`
+
+3. The dead-letter queue fills with scans that look fine
+
+At 11:30 `scan-events-dlq-depth` fires. Most messages in the queue are ordinary scans that are already in the table. Scanners had sent some scans twice after a weak signal, and a few arrived late. One message has no parcel id.
+
+#### 1. Treat Every Error as a Failure **Good repeats dead-lettered**
+
+The handler catches any error and returns the message id. A repeated or late scan fails the condition on `META`, so it is returned too. It will fail every time, use its 5 receives and land in the dead-letter queue, next to the one scan that really is broken.
+
+```javascript
+// Approach: report every error as a failed message.
+import { DynamoDBClient, CreateTableCommand } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+
+const client = new DynamoDBClient({});
+const documents = DynamoDBDocumentClient.from(client);
+await client.send(new CreateTableCommand({
+    TableName: "Parcels", BillingMode: "PAY_PER_REQUEST",
+    AttributeDefinitions: [{ AttributeName: "parcelId", AttributeType: "S" },
+        { AttributeName: "sk", AttributeType: "S" }],
+    KeySchema: [{ AttributeName: "parcelId", KeyType: "HASH" }, { AttributeName: "sk", KeyType: "RANGE" }],
+}));
+async function save({ parcelId, status, scannedAt }) {
+    const Key = { parcelId, sk: `SCAN#${scannedAt}` };
+    await documents.send(new PutCommand({ TableName: "Parcels", Item: { ...Key, status } }));
+    await documents.send(new UpdateCommand({
+        TableName: "Parcels", Key: { parcelId, sk: "META" },
+        UpdateExpression: "SET #status = :status, lastScanAt = :at",
+        ConditionExpression: "attribute_not_exists(lastScanAt) OR lastScanAt < :at",
+        ExpressionAttributeNames: { "#status": "status" },
+        ExpressionAttributeValues: { ":status": status, ":at": scannedAt },
+    }));
+}
+const atDepot = { parcelId: "KP-7F3K9Q", status: "AT_DEPOT", scannedAt: "2027-12-13T11:00:00Z" };
+const pickedUp = { ...atDepot, status: "PICKED_UP", scannedAt: "2027-12-13T09:00:00Z" };
+const failed = [];
+for (const [id, scan] of [["m1", atDepot], ["m2", atDepot], ["m3", pickedUp], ["m4", { status: "?" }]]) {
+    await save(scan).catch(() => failed.push(id));
+}
+console.log(`reported as failed: ${failed.join(", ")}`);  // reported as failed: m2, m3, m4
+
+// Trade-off: short code, and a dead-letter alarm that cries about healthy scans.
+```
+
+#### 2. Count a Lost Condition as Done **Only m4 fails**
+
+Ask what the condition means: "the table already knows this, or something newer". There is nothing left to do, so the message can be deleted. The scan item is still written, so the history keeps the late scan.
+
+```javascript
+// Approach: a failed condition means the work is done; other errors still fail.
+import { DynamoDBClient, CreateTableCommand } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, PutCommand, UpdateCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
+
+const client = new DynamoDBClient({});
+const documents = DynamoDBDocumentClient.from(client);
+await client.send(new CreateTableCommand({
+    TableName: "Parcels", BillingMode: "PAY_PER_REQUEST",
+    AttributeDefinitions: [{ AttributeName: "parcelId", AttributeType: "S" },
+        { AttributeName: "sk", AttributeType: "S" }],
+    KeySchema: [{ AttributeName: "parcelId", KeyType: "HASH" }, { AttributeName: "sk", KeyType: "RANGE" }],
+}));
+async function save({ parcelId, status, scannedAt }) {
+    const Key = { parcelId, sk: `SCAN#${scannedAt}` };
+    await documents.send(new PutCommand({ TableName: "Parcels", Item: { ...Key, status } }));
+    try {
+        await documents.send(new UpdateCommand({
+            TableName: "Parcels", Key: { parcelId, sk: "META" },
+            UpdateExpression: "SET #status = :status, lastScanAt = :at",
+            ConditionExpression: "attribute_not_exists(lastScanAt) OR lastScanAt < :at",
+            ExpressionAttributeNames: { "#status": "status" },
+            ExpressionAttributeValues: { ":status": status, ":at": scannedAt },
+        }));
+    } catch (error) {
+        if (error.name !== "ConditionalCheckFailedException") throw error;
+    }
+}
+const atDepot = { parcelId: "KP-7F3K9Q", status: "AT_DEPOT", scannedAt: "2027-12-13T11:00:00Z" };
+const pickedUp = { ...atDepot, status: "PICKED_UP", scannedAt: "2027-12-13T09:00:00Z" };
+const failed = [];
+for (const [id, scan] of [["m1", atDepot], ["m2", atDepot], ["m3", pickedUp], ["m4", { status: "?" }]]) {
+    await save(scan).catch(() => failed.push(id));
+}
+console.log(`reported as failed: ${failed.join(", ")}`);  // reported as failed: m4
+const meta = await documents.send(new GetCommand({ TableName: "Parcels",
+    Key: { parcelId: "KP-7F3K9Q", sk: "META" } }));
+console.log(meta.Item.status);  // AT_DEPOT
+
+// Trade-off: a refused condition still costs write units.
+```
+
+- **Tip:** after the fix, redrive the dead-letter queue at a set rate ([topic 40](#40-lambda-events)). The one broken scan fails again and returns there, ready to be inspected.
+
+> **Interactive animation:** `t71-q-dup`
+
+4. The budget alarm fires in the second week of December
+
+Nobody raised the budget for December. Priya gets the 80% alert of `monthly-cost`: $720 of $900 is spent. She asks Maya to remove servers. Is something wrong?
+
+#### 1. Cut Capacity Until the Alert Stops **Saves little, risks much**
+
+The alert is real, so acting feels right. But a budget only warns. It knows nothing about the season. Removing the floor of 15 saves about $86 for the month and leaves the portal short when a zone fails.
+
+#### 2. Compare With the Planned Peak Bill **On plan**
+
+Work out what the month should cost before it starts. Then an alert has something to be compared with. This estimate builds each group of the bill, with the assumptions of the Theory and a maximum of 12.
+
+```javascript
+// Approach: compute the peak month line by line, then compare with the budget.
+const parcels = 5_680_000, scans = parcels * 8, lookups = parcels * 12;
+const grow = parcels / 1_200_000, batches = scans / 10;
+const cents = (value) => Math.round(value * 100) / 100;
+const sum = (...lines) => cents(lines.map(cents).reduce((total, line) => total + line, 0));
+
+const time = sum(6222 * 0.0816, 0.337 * 730, 3 * 0.045 * 730, 6 * 3.65,
+    16.43 + (672 * 5 + 58) * 0.008, (batches * 0.5 * 0.2 + lookups * 0.25 * 0.04) * 0.0000166667);
+const requests = sum(((scans + lookups) / 1e6) * 1.00, ((batches + lookups) / 1e6) * 0.20,
+    (scans * 3 / 1e6) * 0.40, (scans * 3 / 1e6) * 0.625, (lookups / 1e6) * 0.125,
+    parcels * 0.000005, parcels * 0.000005, 24);
+const storage = sum(6222 * 30 / 730 * 0.08, 23, ((480 + 2272) / 2) * 0.023, 32.64,
+    ((216 + 484.8) / 2) * 0.023, 7.9 * grow * 0.25, ((100 + 100 * grow) / 2) * 0.03);
+const data = sum(100 * grow * 0.50, (300 * grow - 100) * 0.09, 200 * grow * 0.02, 100 * grow * 0.045);
+const total = sum(time, requests, storage, data, 1.90);
+
+console.log({ time, requests, storage, data });
+// { time: 936.88, requests: 357.19, storage: 133.76, data: 395.7 }
+console.log(total);  // 1825.43
+console.log((total / 828.04).toFixed(1), "times the normal month");  // 2.2 times the normal month
+console.log(total > 900 ? "raise the budget for December" : "fits the budget");
+// raise the budget for December
+
+// Trade-off: an estimate with assumptions; correct it with this season's real figures.
+```
+
+- **Tip:** the budget watches only the lines of the $828.04 bill. CloudFront is watched by the second budget, `platform-extras`, and needs a higher December amount too.
+- **Tip:** a calendar month is not the peak month: the season starts on 27 November. Treat the model as a guide, and watch the daily cost.
+
+5. Review Tomas's plan to "be safe" on peak
+
+Tomas proposes three changes for the Friday before peak: pre-warm `Parcels` to 40,000 write units, add provisioned concurrency to `get-parcel`, and raise the maximum concurrency of `scan-ingest` to 1,000.
+
+#### 1. Approve Everything **Money for unused room**
+
+Each change sounds like care. None answers a measured problem. Pre-warmed throughput is charged and cannot be lowered. Provisioned concurrency costs money while it is on. A concurrency of 1,000 would let a backlog hit the table at 50,000 scans a second, which is 150,000 write units.
+
+#### 2. Ask for the Number Behind Each One **All three rejected**
+
+For each change, write the need beside what is already there. A change is justified when the need is near or above the capacity.
+
+```javascript
+// Approach: compare what the peak needs with what exists today.
+const checks = [
+    ["table write units/s", 132, 4000],
+    ["get-parcel environments", 67 * 0.04, 1000],
+    ["scan-ingest concurrency", 4.4 * 0.2, 10],
+    ["portal servers, one zone lost", 10, 12 * 2 / 3],
+];
+for (const [name, need, have] of checks) {
+    const used = Math.round((need / have) * 100);
+    console.log(`${name}: ${used}% ${used > 80 ? "-> act" : "-> leave it"}`);
+}
+// table write units/s: 3% -> leave it
+// get-parcel environments: 0% -> leave it
+// scan-ingest concurrency: 9% -> leave it
+// portal servers, one zone lost: 125% -> act
+
+// Trade-off: trusting the arithmetic needs a load test behind it.
+```
+
+- **Tip:** the one change worth making is the one Tomas did not list: more portal servers. And a change on the Friday before peak falls inside the release freeze.
+
+---
+
+<a id="72-how-to-approach"></a>
+
+## 72. How to Approach Different Kinds of AWS Problems
+
+### Theory
+
+- **Kinds of problem** `8` <!-- good -->
+- **Steps in the loop** `5` <!-- good -->
+- **First move** `measure, then change` <!-- great -->
+
+Most AWS problems belong to a small number of **kinds**. Each kind has its own signals, its own first places to look and its own usual fixes. This topic is a map: sort the problem, follow the steps, then open the topic that teaches the detail.
+
+1. **Name the kind before you touch anything.** "Cannot connect" and "access denied" look alike to a user and need different tools.
+2. **Look before you change.** The first three actions of every kind below only read.
+3. **Change one thing at a time,** and say in advance what you expect to see.
+4. **Read the exact message.** An error name, a status code or a `because ...` phrase often names the layer that refused.
+5. **Finish with the edge cases.** A fix that works once, on one server, in one zone, is not finished.
+
+#### One Loop for Every Problem
+
+The same five steps work for a broken call, a slow page, a high bill and a new design.
+
+1. **Clarify the constraints.** What must work, for whom, how much, and by when? Note the targets: latency, **RTO** (how long you may be down), **RPO** (how much data you may lose) and money.
+2. **Establish a baseline.** What does normal look like? Kitepost's busy hour is about 9 scans and 13 tracking lookups a second; at peak, 44 and 67. Without this you cannot say that anything changed.
+3. **Find the bottleneck.** One layer, one limit or one line of the bill is the cause. Keep halving the path until you find it.
+4. **Choose the pattern or tool.** Take the smallest one that removes the bottleneck, and write down its price.
+5. **Verify the edge cases.** Peak load, a lost zone, a repeated message, a second account, a rollback.
+
+> **Diagram:** `t72-loop` — Work in a Loop and Go Back When the Idea Fails. Clarify → baseline → bottleneck → choose → verify, with a way back from verify to bottleneck.
+
+**How to pivot.** A first idea often hits a limit. That is information, not failure.
+
+1. **Write down the limit you hit** and its number. "At most 901 connections" is a finding.
+2. **Ask if the limit can move.** An adjustable quota can be raised. A fixed limit must be designed around ([topic 20](#20-api-calls-retries)).
+3. **If it cannot, change the shape:** fewer callers, a queue, a pool, a cache, another key or another service.
+4. **Go back to the baseline.** Check that the new idea solves the original problem, not the one you made on the way.
+
+#### Sort the Problem First
+
+```text
+When you see ...                          -> it is this kind      -> because
+AccessDenied, AccessDeniedException, 403  -> access denied        -> a policy or a sign-in said no
+a timeout, "connection refused", 502, 504 -> cannot connect       -> a layer on the path is missing
+429, Throttling..., a backlog, high p99   -> slow or throttled    -> a rate, a quota or a resource is full
+"why is the bill up?", a budget alert     -> too expensive        -> some line grew or should not exist
+"what if the zone goes?", RTO, RPO        -> survive a failure    -> something exists only once
+"should we use X or Y?"                   -> choose a service     -> limits and load shape decide
+"we need a new feature that does ..."     -> design a new system  -> requirements come before services
+"we have this on our own server"          -> move something in    -> data and cut-over are the hard part
+```
+
+A 403 is not always a policy. S3 also answers 403 for `SignatureDoesNotMatch` and `RequestTimeTooSkewed`: check the clock and the headers ([topic 45](#45-s3-security)).
+
+#### Access Denied
+
+**Recognise it.**
+
+```text
+"because no ... policy allows"     -> add an Allow to that policy type   -> it is an implicit deny
+"with an explicit deny in a ..."   -> find that Deny statement           -> another Allow will not help
+"service control policy"           -> read the SCPs from root to account -> an SCP caps even an administrator
+another account is involved        -> check both sides                   -> each account must say yes
+the data is encrypted with KMS     -> check the key policy too           -> reading needs kms:Decrypt
+```
+
+**First three places.**
+
+1. `aws sts get-caller-identity`: who am I really? It needs no permission.
+2. The message itself: principal, action, resource ARN and the `because` part ([topic 4](#4-iam-basics)).
+3. The role's policies: `aws iam list-attached-role-policies --role-name <role>` and `aws iam list-role-policies --role-name <role>`. If the message carries an authorization id, `aws iam-toolbox get-request-authorization-details` can show every check ([topic 21](#21-policy-evaluation)).
+
+> **Diagram:** `t72-denied` — Let the Message Choose the Branch. Who is the caller → explicit deny or no allow → which policy type → other account or KMS key.
+
+**Workflow.** Clarify which principal must do which action on which resource. Baseline: did it ever work, and what changed? Bottleneck: the first of the checks in [topic 21](#21-policy-evaluation) without an Allow, or the one Deny. Choose the narrowest statement. Verify that the call works and that a call that should fail still fails.
+
+This small sorter turns a message into the next action.
+
+```javascript
+const nextStep = (message) => {
+    const type = message.match(/(?:in|no) (?:a |an )?([a-z -]+?) (?:policy )?allows/)?.[1]
+        ?? message.match(/explicit deny in a[n]? (.+?) policy/)?.[1];
+    if (message.includes("explicit deny")) return `edit the Deny in the ${type} policy`;
+    if (type) return `add an Allow to the ${type} policy`;
+    return "read the whole message again";
+};
+console.log(nextStep("... because no identity-based policy allows the s3:PutObject action"));
+// add an Allow to the identity-based policy
+console.log(nextStep("... with an explicit deny in a resource-based policy"));
+// edit the Deny in the resource-based policy
+```
+
+**Pivot.** The Allow is there and the call still fails. Look for a second layer: only one reason is shown at a time. Check the boundary, the SCP, the endpoint policy, the KMS key, and wait a moment if the policy is brand new (IAM is eventually consistent).
+
+**Walk-through: the auditor cannot read a photo** ([topic 45](#45-s3-security), [topic 24](#24-kms)).
+
+```text
+Symptom  claims-review in account 444455556666 gets 403 on a proof-of-delivery photo.
+Check    caller, bucket owner, who encrypted the object.
+Find     the bucket policy allows the role. The other three yeses are missing.
+Fix      bucket policy + key policy in prod; s3:GetObject + kms:Decrypt on the role.
+Verify   the read works; the role still cannot write or read the labels bucket.
+```
+
+**Read:** [4](#4-iam-basics), [21](#21-policy-evaluation), [22](#22-roles-sts), [23](#23-organizations-identity-center), [24](#24-kms), [45](#45-s3-security).
+
+#### Cannot Connect
+
+**Recognise it.**
+
+```text
+a timeout                        -> walk the network path        -> something dropped the packet
+"connection refused"             -> look at the program and port -> the packet arrived, nothing listens
+"Permission denied (publickey)"  -> check user name and key      -> the network works, login does not
+502 from the load balancer       -> look at the target           -> it refused, reset or answered badly
+503 from the load balancer       -> look at the target group     -> no registered targets
+504 from the load balancer       -> security group, ACL, app     -> no connection or no answer in time
+timeout to an AWS service        -> NAT route or VPC endpoint    -> a private subnet has no other way out
+```
+
+**First three places.**
+
+1. Route tables: `aws ec2 describe-route-tables --route-table-ids <id>`.
+2. Security groups and network ACLs: `aws ec2 describe-security-groups --group-ids <id>` and `aws ec2 describe-network-acls`.
+3. Evidence: VPC Flow Logs (`ACCEPT` or `REJECT`), Reachability Analyzer ([topic 27](#27-vpc-design)), and `aws elbv2 describe-target-health` behind a load balancer.
+
+> **Diagram:** `t72-connect` — Walk the Path Layer by Layer and Stop at the First Gap. Name → route → address → security group → network ACL → host firewall → program.
+
+**Workflow.** Clarify source, destination, port and protocol. Baseline: what can reach it, and from where? Bottleneck: the first layer on the path that fails. Choose the one missing rule or route, never "open everything". Verify both directions, and every zone.
+
+Here the check is for the billing database. It should let in port 5432 from the portal's group only.
+
+```bash
+vpcId=$(aws ec2 create-vpc --cidr-block 10.20.0.0/16 --query Vpc.VpcId --output text)
+portalSg=$(aws ec2 create-security-group --group-name portal-sg --description portal \
+    --vpc-id "$vpcId" --query GroupId --output text)
+dbSg=$(aws ec2 create-security-group --group-name db-sg --description database \
+    --vpc-id "$vpcId" --query GroupId --output text)
+aws ec2 authorize-security-group-ingress --group-id "$dbSg" --protocol tcp --port 5432 \
+    --source-group "$portalSg" --query Return
+# true
+aws ec2 describe-security-groups --group-ids "$dbSg" --output text \
+    --query 'SecurityGroups[0].IpPermissions[].[FromPort, length(UserIdGroupPairs), length(IpRanges)]'
+# 5432 1 0
+```
+
+**Pivot.** All the rules look right and it still hangs. Ask Flow Logs where the packet stops. Check the return path of the network ACL (ephemeral ports), the other side of a peering route, and whether the name resolves to a public address. Small requests that work while large ones hang point to the packet size ([topic 29](#29-connecting-networks)).
+
+**Walk-through: SSH to a test server times out** ([topic 9](#9-security-groups-nacls)).
+
+```text
+Symptom  ssh from the office to a new server in 10.20.0.0/24 gets "Connection timed out".
+Check    instance, internet gateway, route, public address, group, ACL, firewall, sshd.
+Find     the group allows 22 from 203.0.113.25/32, but the server has no public IPv4 address.
+Fix      give it a public address (an Elastic IP), or use an EC2 Instance Connect Endpoint.
+Verify   port 22 admits only the office address, or only the endpoint's group.
+```
+
+**Read:** [8](#8-vpc-basics), [9](#9-security-groups-nacls), [27](#27-vpc-design), [28](#28-vpc-endpoints), [29](#29-connecting-networks), [30](#30-load-balancers).
+
+#### Slow or Throttled
+
+**Throttled** means a service refused the call because a limit was reached. **Slow** means it answered late. A retry can get you past a short throttle. It never adds capacity.
+
+```text
+429 from API Gateway                 -> route and account throttles  -> the caller is too fast
+Lambda metric Throttles > 0          -> concurrency quota or cap     -> 1,000 per Region by default
+DynamoDB ThrottlingReasons           -> read the reason and the ARN  -> table, index or one hot key
+RequestLimitExceeded (EC2)           -> slow down the caller         -> the API token bucket is empty
+ThrottlingException from KMS         -> S3 Bucket Keys, data keys    -> the request quota is shared
+"too many connections" (database)    -> RDS Proxy                    -> many short-lived clients
+a queue grows, message age rises     -> consumers and their errors   -> work arrives faster than it leaves
+p99 high, averages fine              -> traces and cold starts       -> a few requests wait somewhere
+```
+
+**First three places.**
+
+1. Alarms and metrics: `aws cloudwatch describe-alarms`, then the graphs of latency, errors, throttles and message age. Find the first bad minute.
+2. Logs: `aws logs tail /aws/lambda/scan-ingest --since 1h --filter-pattern ERROR`, or a Logs Insights query with `aws logs start-query`.
+3. Where the time goes: a trace, `Latency` minus `IntegrationLatency` on the API, or Database Insights for the database ([topic 64](#64-observability), [topic 48](#48-rds-availability)).
+
+> **Diagram:** `t72-throttle` — Find Who Refused Before You Add Anything. Throttled or slow → which service said it → quota, hot key, capacity or slow dependency → matching fix.
+
+**Workflow.** Clarify the target, such as 99% of lookups within 300 ms. Baseline the normal rate and latency. Bottleneck: the one full thing. Choose between doing less (batch, cache, paginate), spreading it out (queue, jitter, more key values) and adding capacity. Verify at the peak rate, not at today's.
+
+**Retry rules** ([topic 20](#20-api-calls-retries)): retry only what can succeed next time, wait longer each time with a random spread, retry at one layer, and make the repeat harmless.
+
+**Pivot.** You raised a number and the throttle moved somewhere else. That is normal. Measure again. If one key is hot, more table capacity will not help, because one partition serves at most 1,000 write units a second ([topic 51](#51-dynamodb-capacity)).
+
+**Walk-through: scans pile up** ([topic 40](#40-lambda-events)).
+
+```text
+Symptom  the alarm scan-events-age fires: the oldest message is more than 60 s old.
+Check    errors and throttles of scan-ingest, the queue depth, the dead-letter queue.
+Find     the consumer failed for a while; 80,000 scans wait and 44 a second still arrive.
+Fix      repair the cause. Maximum concurrency 10 clears 500 a second: about 3 minutes.
+Verify   the age falls; redrive scan-events-dlq; duplicates change nothing.
+```
+
+**Read:** [20](#20-api-calls-retries), [39](#39-lambda-execution), [40](#40-lambda-events), [41](#41-api-gateway), [48](#48-rds-availability), [51](#51-dynamodb-capacity), [55](#55-queues-topics), [64](#64-observability).
+
+#### Too Expensive
+
+**Recognise it.**
+
+```text
+"cut the bill"                 -> sort the lines by size          -> the big lines hold the money
+"it jumped"                    -> Cost Explorer by day and service -> find the first day and the usage type
+a server or disk nobody uses   -> delete or stop it               -> the cheapest resource does not exist
+a large machine that idles     -> right-size from metrics         -> look at peaks, and memory needs the agent
+a steady base all month        -> Savings Plan                    -> only after clean-up
+data moving out or across      -> redesign the path               -> endpoints, CloudFront, same zone
+```
+
+**First three places.**
+
+1. Cost Explorer (console): group by service, then by usage type, then by account or tag ([topic 18](#18-costs-support)).
+2. Leftovers: `aws ec2 describe-volumes --filters Name=status,Values=available`, and unused public addresses and NAT gateways.
+3. Quiet growth: `aws logs describe-log-groups` for groups without retention, and `aws budgets describe-budgets --account-id 123456789012` for what you watch today.
+
+> **Diagram:** `t72-levers` — Pull the Cost Levers in This Order. See the spend → turn off → right-size → change the price → change the design.
+
+**Workflow.** Clarify what may not be cut (the third server, the NAT gateway per zone). Baseline: Kitepost's normal month is $828.04, or $0.69 per 1,000 parcels. Bottleneck: the biggest line that has waste in it. Choose a lever. Verify next month, per parcel, and check that nothing lost its spare.
+
+**Pivot.** Nothing idle is left and the target is not met. Move down one lever. When a change saves less than the work costs, stop: Lambda on `arm64` saves Kitepost $0.80 a month.
+
+**Walk-through: the debug logs** ([topic 69](#69-cost-optimisation)).
+
+```text
+Symptom  the portal writes debug-level request logs all month.
+Check    log volume by group: say 60 GB a month, which would be 12 GB at info level.
+Find     48 GB x ($0.50 ingest + $0.03 storage) = $25.44 a month.
+Fix      log at info level; set retention on the group.
+Verify   watch IncomingBytes with an alarm; switch debug on only while you need it.
+```
+
+**Read:** [18](#18-costs-support), [35](#35-buying-compute), [44](#44-s3-data-management), [69](#69-cost-optimisation).
+
+#### Must Survive a Failure
+
+**Recognise it.**
+
+```text
+one server, one disk, one zone    -> run two or three of it         -> it is a single point of failure
+"a zone fails"                    -> spare capacity already running -> launching during a failure may not work
+"the database must stay"          -> Multi-AZ                       -> synchronous standby, 60 to 120 s failover
+"someone deletes the data"        -> backups and locked copies      -> replicas copy the delete too
+"the Region fails"                -> a DR strategy from RTO and RPO -> more readiness costs more
+a dependency hangs                -> timeout, queue, fallback       -> waiting spreads the failure
+```
+
+**First three places.**
+
+1. `aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names portal-asg`: zones, minimum, maximum, health check type.
+2. `aws rds describe-db-instances --db-instance-identifier kitepost-billing`: `MultiAZ` and the backup retention.
+3. The drawing of each request: mark every box that exists once, including NAT gateways and routes ([topic 67](#67-reliability)).
+
+**Workflow.** Clarify RTO and RPO per workload: 15 minutes and 1 minute for tracking and scans, 4 hours and 15 minutes for the portal and billing. Baseline what one failure does today. Bottleneck: the single copy, or the step that needs a person. Choose Multi-AZ first, then a second Region only if the targets need it. Verify with a test: a failover, a restore, a fault injection.
+
+**Pivot.** Full readiness costs too much. Ask which workload really needs it. For the portal, backup and restore adds $9.50 a month and hot standby $597.63 ([topic 68](#68-disaster-recovery)).
+
+**Walk-through: a zone is lost at the peak hour** ([topic 67](#67-reliability)).
+
+```text
+Symptom  a design question: what if us-east-1a stops at the busiest hour?
+Check    servers needed (about 10), zones (3), group maximum (12).
+Find     12 is 4 per zone; losing a zone leaves 8, which is 2 short.
+Fix      before peak, raise the maximum to at least 15 and run 5 in each zone.
+Verify   about $893.52 for a 730-hour month; test with a zonal shift and watch.
+```
+
+**Read:** [48](#48-rds-availability), [67](#67-reliability), [68](#68-disaster-recovery), [65](#65-systems-manager).
+
+#### Choose a Service
+
+**Recognise it.** The question has "or" in it. Do not start with the names. Start with the work.
+
+```text
+runs under 30 minutes, spiky       -> Lambda                -> nothing to pay when idle
+a job that ends, over 30 minutes   -> Batch                 -> it starts, works and stops
+a web app that always waits        -> containers or EC2     -> steady load suits servers
+key known for every question       -> DynamoDB              -> fast key lookups, no server
+joins, totals, new questions       -> RDS or Aurora         -> relational fits unknown questions
+one worker per job                 -> SQS                   -> the message is removed after success
+one fact, many reactions           -> SNS or EventBridge    -> the sender does not know the readers
+ordered records, replay, many read -> Kinesis               -> a stream keeps history
+steps with undo                    -> Step Functions        -> the order is written down
+```
+
+**First three places.**
+
+1. The hard limits: run time, size, rate. A limit that rules a service out ends the discussion.
+2. Your quotas in the Region: `aws service-quotas list-service-quotas --service-code <code>` ([topic 20](#20-api-calls-retries)).
+3. The price at normal and at peak load, and whether the service is still open to new customers.
+
+> **Diagram:** `t72-chooser` — Three Choosers: Compute, Database, Messaging. Each column asks one question at a time and stops at the first yes.
+
+**Workflow.** Clarify duration, arrival pattern, state and special needs. Baseline the numbers. Cross out what cannot do it. Choose among the rest by price and by what the team already runs. Verify quotas, and write down what would make you choose again.
+
+**Pivot.** The winner hits a limit later. Keep the business logic apart from the service code, and keep one owner for each fact, so that moving is a small job ([topic 43](#43-choosing-compute), [topic 54](#54-choosing-database)).
+
+**Walk-through: where does the night re-plan run?** ([topic 43](#43-choosing-compute))
+
+```text
+Symptom  a proposed full re-plan job of about 40 minutes per depot needs a home.
+Check    duration, does it end, size (4 vCPU, 8 GB), how often.
+Find     40 minutes is over Lambda's 30; the work ends; it runs once a night.
+Fix      AWS Batch on Fargate with the route-planner image, one job per depot.
+Verify   the Fargate vCPU quota (6 by default) against jobs that run side by side.
+```
+
+**Read:** [43](#43-choosing-compute), [54](#54-choosing-database), [55](#55-queues-topics), [56](#56-eventbridge), [57](#57-step-functions), [58](#58-streaming).
+
+#### Design a New System
+
+**Recognise it.** Somebody describes a feature, not a fault.
+
+```text
+"users will upload ..."        -> presigned URL to S3        -> files should not pass through your server
+"it must not get lost"         -> a queue or a durable store -> the caller can leave; the work waits
+"traffic is unpredictable"     -> serverless, on demand      -> capacity follows the load
+"several teams react to it"    -> events                     -> add a reader without a change to the sender
+"it may be delivered twice"    -> idempotency key            -> retries and redeliveries happen
+```
+
+**First three places.**
+
+1. The numbers: how many a day, the busiest hour, the size of one item, how long it is kept.
+2. The questions of the six pillars ([topic 66](#66-well-architected)): security, what fails, the busiest rate, the price per unit, how you release and notice.
+3. What already runs: reuse the bus, the table and the pipeline before you add new ones.
+
+**Workflow.** Clarify what it must do and the targets. Baseline with arithmetic. Bottleneck: the number that is hardest to meet. Choose a simple design that meets it. Verify the edge cases: duplicates, a slow dependency, a full quota, the bill at peak. Write one line per choice: "I pay X to get Y, because Z."
+
+**Pivot.** The first design fails one requirement. Change the part that fails it, not the whole design, and say the new price.
+
+**Walk-through: proof-of-delivery photos** ([topic 46](#46-s3-performance-events), [topic 44](#44-s3-data-management)).
+
+```text
+Symptom  drivers must upload one 400 KB photo per parcel: 80 GB a day at peak.
+Check    who uploads, how often, how long it is kept (18 months), who reads it.
+Find     the files are the load; the portal servers add nothing by carrying them.
+Fix      a presigned PUT that lasts 300 seconds; lifecycle to Glacier IR at day 30.
+Verify   $73.68 a month instead of $204.72; a retried upload overwrites the same key.
+```
+
+**Read:** [11](#11-s3), [40](#40-lambda-events), [46](#46-s3-performance-events), [57](#57-step-functions), [66](#66-well-architected), [71](#71-case-study).
+
+#### Move Something In
+
+**Recognise it.**
+
+```text
+"nobody uses it"                  -> retire                        -> the cheapest migration
+"leave the data centre by a date" -> rehost with Transform MGN     -> change little, move fast
+"the licence costs too much"      -> replatform the database       -> Schema Conversion and DMS
+"we may stop for minutes only"    -> full load plus change capture -> copy early, switch briefly
+"terabytes and a slow line"       -> calculate the days first      -> the line may be the limit
+```
+
+**First three places.**
+
+1. An inventory: what runs, who uses it, what depends on it ([topic 70](#70-migration-hybrid)).
+2. The source's settings. For Oracle: `SELECT log_mode FROM v$database;` must say `ARCHIVELOG`.
+3. The transfer time: size in bits divided by about 80% of the line speed ([topic 47](#47-file-storage-backup)).
+
+**Workflow.** Clarify the allowed downtime and the way back. Baseline size, change rate and row counts. Bottleneck: the line, the converted code or the downtime. Choose one of the 7 Rs and its tool. Verify with a rehearsal, data validation and a written rollback.
+
+**Pivot.** A stopped weekend is not allowed, so export and import will not do. Switch to full load plus change data capture with AWS DMS. It costs more care and gives a shorter stop.
+
+**Walk-through: the invoicing database** ([topic 70](#70-migration-hybrid)).
+
+```text
+Symptom  about 300 GB of Oracle in the office must move to kitepost-billing.
+Check    100 Mbps at 80%: 300 GB x 8 / 80 Mbps = 30,000 s, about 8.3 hours.
+Find     too long to stop; and DMS cuts large objects at 32 KB unless you change it.
+Fix      Schema Conversion, then DMS full load + change capture; raise the LOB limit.
+Verify   data validation, sequences set, DNS name switched, the reverse task running.
+```
+
+**Read:** [47](#47-file-storage-backup), [54](#54-choosing-database), [70](#70-migration-hybrid).
+
+#### One Problem, Start to Finish
+
+Now one problem goes all the way round the loop, with a first idea that fails.
+
+```text
+Oakline Ceramics uploads a large batch. 800 copies of label-maker start,
+and each opens its own connection to kitepost-billing.
+New connections are refused with "too many connections".
+```
+
+> **Analogy** 🩺
+>
+> **Picture it — a doctor's visit**
+>
+> A good doctor asks what hurts and since when (clarify), takes your temperature and compares it with normal (baseline), examines until one cause is left (bottleneck), prescribes the mildest thing that works (choose), and books a second visit (verify). A doctor who hands out pills at the door is guessing.
+
+> **Interactive animation:** `t72-walk`
+
+- **Strength — Works under stress.** A fixed order stops random changes during an outage.
+- **Strength — Leaves a record.** Constraints, numbers and the chosen fix explain the decision later.
+- **Weakness — Feels slow.** Reading first takes a few minutes that a lucky guess would save.
+- **Weakness — Not a substitute for knowing the service.** The loop finds the layer; the linked topic explains it.
+- **Best practice — Measure, change one thing, measure again.**
+- **Anti-pattern — Widening a rule or a policy until the error goes away.**
+
+> **Key idea**
+>
+> Sort the problem, read before you change, find the one thing that is full, closed or missing, and test the fix where it would break.
+
+> **Tip**
+>
+> Keep a short note while you work: time, what you saw, what you changed. It is your incident record.
+
+> **Warning**
+>
+> "Open everything and retry" can hide the real fault and leave a hole behind. It fixes nothing when the cause is elsewhere, as with a missing public address.
+
+> **Interview**
+>
+> For any scenario question, say the loop out loud. Ask about scale and targets first. Name the bottleneck with a number. Give the choice and its price. End with what you would check at peak and during a failure.
+
+---
+
+<a id="73-mental-models"></a>
+
+## 73. Mental Models & Visualisation Guide
+
+### Theory
+
+- **Models** `12 pictures` <!-- good -->
+- **Each has** `one invariant` <!-- great -->
+- **Tool needed** `paper and a pen` <!-- great -->
+
+A **mental model** is a small picture in your head of how something works. This topic gives you one drawing for each kind of AWS problem. Each drawing has an **invariant**: the one thing that stays true, and that you keep checking while you work.
+
+1. **Pick the picture before the fix.** The symptom tells you which one.
+2. **Draw it with real names.** `10.20.10.25` shows more than "a server".
+3. **Track one invariant.** When it breaks in the drawing, you have found the fault or the design hole.
+4. **Change one thing and redraw.** That is how you test a design without building it.
+5. **Draw only what the question needs.** A picture of everything answers nothing.
+
+#### Pick the Picture From the Symptom
+
+1. **"Cannot connect"** or a timeout between two machines: the nested boxes.
+2. **"Slow"** or "errors": the request path.
+3. **`AccessDenied`:** the policy ladder, and the two-account lanes if two accounts are involved.
+4. **"It ran twice"** or "the message never gets done": the queue timeline.
+5. **Throttled on one table or stream:** the partition-key map or the shard lanes.
+6. **"The deployment is stuck":** the state machine.
+7. **Too few or too many servers:** the scaling chart.
+8. **"Too expensive":** the bill bars.
+9. **"Must survive":** the RTO and RPO axis, and the availability chain.
+
+> **Diagram:** `t73-choose` — The Symptom Chooses the Picture. Cannot connect, slow, denied, duplicated, throttled, stuck, scaling, expensive and failure each lead to a drawing.
+
+#### Nested Boxes: Network Problems
+
+**When to draw it:** something cannot reach something else, or you plan a new network.
+
+1. Draw the Region, and the VPC inside it with its address range `10.20.0.0/16`.
+2. Draw the Availability Zones inside the VPC, and the subnets inside the zones.
+3. Put the two ends of the connection in their subnets, with their addresses.
+4. For each subnet on the way, write the route that matches the destination.
+5. Mark every filter: the security group at each end and the network ACL at each subnet edge.
+
+> **Diagram:** `t73-nested` — A Network Problem Is a Walk Through Nested Boxes. The portal server 10.20.10.25 reaches the database by the local route and the partner API through nat-1a and the internet gateway.
+
+**Invariant:** a packet needs a route there, a route back, and permission at every filter. A security group remembers the connection, so the reply passes. A network ACL remembers nothing, so the reply needs its own rule.
+
+**Change one thing:** delete the `0.0.0.0/0` route of `kitepost-app-rt-1a`. The database still answers, because the `local` route stays. The partner API does not. Or point the app subnet in zone 1b at `nat-1a`: it works, but it now pays for traffic between zones and loses the internet with zone 1a.
+
+**Serves:** [topic 8](#8-vpc-basics), [topic 9](#9-security-groups-nacls), [topic 27](#27-vpc-design), [topic 28](#28-vpc-endpoints), [topic 29](#29-connecting-networks).
+
+#### The Request Path: Latency and Failures
+
+**When to draw it:** a request is slow, or fails, and more than one service touches it.
+
+1. Draw the caller on the left, then every hop from left to right.
+2. Under each hop write how long it normally takes and how long it may wait.
+3. Above each hop write the errors that this hop itself can send.
+4. Put the measured time on the hop that you can measure, and follow the largest one.
+
+> **Diagram:** `t73-path` — One Lookup, Three Hops, Each With Its Own Limit. Browser → HTTP API → get-parcel → Parcels, with timeouts, errors and the 300 ms target.
+
+**Invariant:** the time the caller waits is the sum of the hops. Every millisecond belongs to exactly one of them, so keep splitting the slowest part until you can name it.
+
+**Change one thing:** put a queue in the middle, as on the scan path. The caller now stops waiting once the queue has the message. A failure behind the queue no longer reaches the scanner, so you must watch the queue instead. For peak season, a CloudFront copy with `max-age=30` in front of the lookup lets a repeat request end at the edge.
+
+**Serves:** [topic 30](#30-load-balancers), [topic 32](#32-cloudfront), [topic 39](#39-lambda-execution), [topic 41](#41-api-gateway), [topic 64](#64-observability).
+
+#### The Policy Ladder: Access
+
+**When to draw it:** a call is denied, or you want to know whether it would be.
+
+1. Write the exact principal, action and resource at the top.
+2. Draw seven rungs: explicit deny, RCP, SCP, resource-based policy, identity-based policy, permissions boundary, session policy.
+3. Beside each rung write what your policy of that kind says, or "none".
+4. Walk down. Stop at the first rung that says no.
+
+> **Diagram:** `t73-ladder` — The Request Climbs Down Until One Rung Says No. A kitepost-fn-report role asks for a photo; the identity policy allows S3 but the boundary does not.
+
+**Invariant:** a matching Deny anywhere ends it. RCPs, SCPs, boundaries and session policies only set ceilings. Something must still say Allow: the identity policy, or a grant in the resource's policy.
+
+**Change one thing:** let the bucket policy name the role **session** ARN instead. Within one account that grant goes straight to the session, and the silent boundary no longer stops it. A grant to the **role** ARN would still be stopped.
+
+**Serves:** [topic 4](#4-iam-basics), [topic 21](#21-policy-evaluation), [topic 23](#23-organizations-identity-center), [topic 45](#45-s3-security).
+
+#### Two-Account Lanes: Assuming a Role
+
+**When to draw it:** a person or program of one account must work in another.
+
+1. Draw one vertical lane for the caller, one for STS and one for the target account.
+2. Draw the caller's permission to call `sts:AssumeRole`.
+3. Draw the trust policy at the role: who may assume it.
+4. Draw the temporary keys coming back, and then the real call made **as the role**.
+
+> **Diagram:** `t73-lanes` — Across Accounts Both Sides Say Yes, Then You Become the Role. Tomas in the dev account assumes photo-audit-role through STS and reads a photo in production.
+
+**Invariant:** at every arrow you can name one identity. Before the switch it is Tomas with his dev permissions. After it, it is `photo-audit-role` with the role's permissions only.
+
+**Change one thing:** the caller is the vendor RouteWatch, account `777788889999`. Add one condition to the trust policy: the external ID `kp-7Qd2-routewatch`. Without it, another customer of the vendor could trick the vendor into using your role. If instead the bucket policy lets the caller in directly, there is no switch and Tomas keeps his own identity.
+
+**Serves:** [topic 22](#22-roles-sts), [topic 23](#23-organizations-identity-center), [topic 24](#24-kms).
+
+#### The Queue Timeline: Visibility and Retries
+
+**When to draw it:** a message is processed twice, waits too long or lands in a dead-letter queue.
+
+1. Draw a time axis and mark the first receive at 0 seconds.
+2. Shade the visibility timeout: the stretch in which nobody else sees the message.
+3. Mark where the work ends. A delete inside the shade is success.
+4. If there is no delete, the message is visible again. Draw the next shade.
+5. Count the receives and compare with `maxReceiveCount`.
+
+> **Diagram:** `t73-queue` — A Message Nobody Deletes Comes Back Until It Is Set Aside. scan-events hides for 60 s, five times, then the message moves to the dead-letter queue; a job longer than its timeout runs twice.
+
+**Invariant:** a message exists until someone deletes it or its retention ends. The visibility timeout only hides it. So the work must be safe to repeat.
+
+**Change one thing:** make the job longer than the timeout. A 45-second run of `notify-recipient` against a 30-second timeout gives the same message to a second worker while the first still works.
+
+**Serves:** [topic 15](#15-sqs-sns), [topic 40](#40-lambda-events), [topic 55](#55-queues-topics).
+
+#### The Partition-Key Map: DynamoDB
+
+**When to draw it:** you choose a key or an index, or one table is throttled.
+
+1. Write the questions the table must answer.
+2. Draw the hash function, and behind it a few partitions.
+3. Place real items: the partition key picks the box, the sort key orders inside it.
+4. Arrow each question to the box it reads. A question that needs all boxes is a `Scan`.
+5. Draw an index as a second map with other keys.
+
+> **Diagram:** `t73-partition` — The Partition Key Picks the Box, the Sort Key Orders Inside. Items of KP-7F3K9Q and KP-2M8XTD go to their own partitions; the byMerchant index files them again by merchant.
+
+**Invariant:** all items with one partition key value stay together, and a `Query` needs that exact value. One partition serves at most 3,000 read units and 1,000 write units a second.
+
+**Change one thing:** make the parcel status the partition key. There are only a few values, so the peak writes (132 units a second) crowd into very few boxes. That is still under 1,000 today, but the 1,000 limit now applies to a large share of the whole table's writes, not to one parcel's.
+
+**Serves:** [topic 13](#13-dynamodb-basics), [topic 50](#50-dynamodb-modelling), [topic 51](#51-dynamodb-capacity).
+
+#### Shard Lanes: Streams
+
+**When to draw it:** you read a stream, size it or find a hot shard.
+
+1. Draw one horizontal lane per shard.
+2. Hash each partition key and place its records in one lane, oldest on the left.
+3. For each consumer, draw a marker at its position in each lane.
+4. Add up records and bytes per lane, and compare with 1,000 records and 1 MB a second.
+
+> **Diagram:** `t73-shards` — Records Stay in Their Lane; Each Reader Keeps Its Own Place. Pings of VAN-07 go to shard 1 and pings of VAN-01 to shard 0; three consumers hold separate positions.
+
+**Invariant:** one key, one lane, in order. Reading removes nothing, so every consumer moves its own marker.
+
+**Change one thing:** use the van's status as the key. In a peak second, 1,100 of 1,200 pings say `DRIVING`. They all enter one lane, which takes 1,000 records a second, and writes are refused while other lanes stay empty.
+
+**Serves:** [topic 52](#52-dynamodb-streams-global), [topic 58](#58-streaming), [topic 59](#59-analytics).
+
+#### The State Machine: Deployments and Stacks
+
+**When to draw it:** something changes in steps and may fail halfway: a stack update, a release, a workflow.
+
+1. Draw each stable state as a box: nothing happens there until you act.
+2. Draw each in-between state.
+3. Label every arrow with the event that causes it.
+4. For each box ask: what may I do from here?
+
+> **Diagram:** `t73-states` — Ask of Every Stack State: What May I Do From Here? Create ends complete or rolled back; update ends complete, rolled back or stuck.
+
+**Invariant:** the thing is in exactly one state, and only the arrows that leave it are allowed. `ROLLBACK_COMPLETE` allows only a delete. `UPDATE_ROLLBACK_FAILED` allows no update until you repair it.
+
+**Change one thing:** deploy with `--disable-rollback`. A failure now stops at `UPDATE_FAILED` with the successful parts kept, so the way out is to fix and retry, or to roll back yourself. A canary release of `get-parcel` is the same picture with other boxes: old version, 10% on the new one, then all new or all old.
+
+**Serves:** [topic 57](#57-step-functions), [topic 61](#61-cloudformation), [topic 63](#63-cicd-deployments).
+
+#### The Scaling Chart: Load, Capacity and Target
+
+**When to draw it:** a group is too slow to grow, grows too much or flaps.
+
+1. Draw time along the bottom.
+2. Draw the average metric as a line and the target as a flat line.
+3. Under it, draw the number of servers as steps.
+4. Mark the delay between a decision and a useful server: start-up and warm-up.
+
+> **Diagram:** `t73-scaling` — Capacity Chases the Metric Back to the Target. 3 servers at 80% CPU against a 50% target become 5 servers at 48%, after about 90 s of start-up.
+
+**Invariant:** with the same load, servers times average CPU stays about the same. So the needed count is current × metric ÷ target, rounded up: `3 × 80 ÷ 50 = 4.8`, so 5.
+
+**Change one thing:** raise the target to 70%. `3 × 80 ÷ 70 = 3.4`, so 4 servers. It is cheaper, and there is less room for the next spike. Or lose a zone at peak: of 12 servers only 8 remain, 2 short of the 10 needed, until replacements start in the other zones.
+
+**Serves:** [topic 10](#10-load-balancing-auto-scaling), [topic 36](#36-auto-scaling), [topic 67](#67-reliability).
+
+#### The Bill as Stacked Bars: Cost
+
+**When to draw it:** the bill is too high, or someone asks what a change will cost.
+
+1. Draw one bar for the month's total.
+2. Cut it by meter: time, requests, storage, data.
+3. Draw a second bar of the same total: what runs with no parcels, and what grows with them.
+4. Attack the tallest slice first.
+
+> **Diagram:** `t73-bill` — The Same $828.04 Cut Two Ways. By meter: time $571.43, requests $94.39, storage $83.82, data $76.50, other $1.90; fixed $593.68 and variable $234.36.
+
+**Invariant:** the slices add up to the total, to the cent. A cost you cannot place in a slice is one you do not yet understand.
+
+**Change one thing:** double the parcels. On the simple model of [topic 69](#69-cost-optimisation), the fixed $593.68 stays and the variable part doubles, so the bill is about $1,062 and not $1,656.
+
+**Serves:** [topic 18](#18-costs-support), [topic 35](#35-buying-compute), [topic 69](#69-cost-optimisation).
+
+#### RTO and RPO on a Time Axis
+
+**When to draw it:** someone asks what happens if a Region or a database is lost.
+
+1. Draw a time axis and put the failure in the middle.
+2. To the left, mark the newest copy of the data you could bring back.
+3. To the right, mark the moment the service works again.
+4. The left gap must fit the **RPO** (how much recent data you may lose) and the right gap the **RTO** (how long you may be down).
+
+> **Diagram:** `t73-recovery` — Look Back for Lost Data, Forward for Downtime. Tracking and scan ingest allow 1 minute back and 15 minutes forward; portal and billing allow 15 minutes back and 4 hours forward.
+
+**Invariant:** the clock starts at the failure, not when somebody notices. Finding out and deciding use up the RTO too.
+
+**Change one thing:** the disaster is a bad `DELETE`, not a lost Region. A replica copies the delete, so the left mark moves back to a point-in-time backup. A tighter RPO needs more frequent copies. A tighter RTO needs more running in advance, which costs more.
+
+**Serves:** [topic 47](#47-file-storage-backup), [topic 48](#48-rds-availability), [topic 68](#68-disaster-recovery).
+
+#### The Availability Chain: Series and Parallel
+
+**When to draw it:** someone asks how available a design is, or where its weakest part is.
+
+1. Draw the parts a request must pass, one after another.
+2. Draw spare copies side by side, as one link.
+3. Write an availability figure in each link. The ones here come from the service SLAs.
+4. Multiply along the chain.
+
+> **Diagram:** `t73-chain` — A Chain Is Weaker Than Its Weakest Link. The portal chain with a Multi-AZ database reaches about 99.93%; with a single database instance about 99.48%.
+
+```javascript
+// The portal's chain: load balancer, servers in several zones, database.
+const chain = (...parts) => parts.reduce((total, part) => total * part, 1);
+const hoursDownPerYear = (availability) => (1 - availability) * 8760;
+
+for (const [name, database] of [["Multi-AZ", 0.9995], ["single instance", 0.995]]) {
+    const total = chain(0.9999, 0.9999, database);
+    console.log(name, (total * 100).toFixed(2), hoursDownPerYear(total).toFixed(0));
+}
+// Multi-AZ 99.93 6
+// single instance 99.48 46
+```
+
+**Invariant:** hard dependencies multiply, so the chain is always lower than its weakest part. Spares multiply their chances of being **down**, but only if they fail independently.
+
+**Change one thing:** the database figure drops from 99.95% to 99.5% when the standby goes. The chain loses about 40 hours a year on paper. These are billing promises and not forecasts, so use them to compare designs.
+
+**Serves:** [topic 66](#66-well-architected), [topic 67](#67-reliability).
+
+> **Analogy** 🎬
+>
+> **Picture it — maps in a glovebox**
+>
+> A driver does not use one map for everything. A street map finds the house, a timetable shows when the ferry goes, and a fuel receipt shows where the money went. Each map leaves almost everything out, and that is why it is useful. Picking the right one comes first.
+
+The animation draws the request path for one real problem: a lookup of `KP-7F3K9Q` took 1.9 seconds. It splits the slowest part again and again until the time has a name.
+
+> **Interactive animation:** `t73-slow-lookup`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Say the problem in one sentence** with a real name in it: which parcel, which role, which subnet.
+2. **Pick the picture** from the symptom list above.
+3. **Draw it small,** with only the parts on the path of your sentence.
+4. **Write the invariant in a corner** and walk the drawing until it breaks.
+5. **Change one thing in the drawing** before you change it in AWS.
+6. **Two pictures are normal.** A denied cross-account read needs the lanes and then the ladder. A slow peak needs the path and then the scaling chart.
+
+- **Strength — Finds the gap early.** A missing route or a missing rung is visible before any command runs.
+- **Strength — Easy to share.** A colleague can point at the box that is wrong.
+- **Weakness — A picture leaves things out.** The network boxes say nothing about IAM. If the drawing shows no fault, try another one.
+- **Weakness — A drawing is not evidence.** Confirm each box with a metric, a log line or a command.
+
+> **Key idea**
+>
+> Choose the picture that fits the symptom, keep its one invariant in view, and change one thing at a time.
+
+> **Tip**
+>
+> Write the real values on the drawing as you find them. An empty space shows what you still need to look up.
+
+> **Warning**
+>
+> Do not draw the design you meant to build. Draw what is running, from `describe` calls and templates.
+
+> **Interview**
+>
+> "How would you debug this?" Draw while you talk: name the picture, its invariant and the first box you would check. That shows a method, not a lucky guess.
+
+---
+
+<a id="74-tips-pitfalls"></a>
+
+## 74. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+- **Rule areas** `9` <!-- good -->
+- **First move on an error** `read its exact name` <!-- great -->
+- **Riskiest source** `an old tutorial` <!-- bad -->
+- **Facts as of** `30 December 2026` <!-- ok -->
+
+A **heuristic** is a short rule that is right most of the time and fast to apply. A **pitfall** is a mistake that many people make because the obvious choice is the wrong one. This topic collects both from the whole course, in one place, for the evening before a launch or the minute after an alarm.
+
+Every line here is taught in an earlier topic, and the link at the end of the line leads to the reasoning. Five rules for using the list:
+
+1. **A rule of thumb is a first answer, not a proof.** Check it against your own numbers.
+2. **Defaults are choices somebody else made.** Write down every setting that matters, even when the default is right today.
+3. **Name the failure before the fix.** An exact error name, a metric or a log line beats a guess.
+4. **Check the date of any advice.** AWS changed many limits and defaults in 2025 and 2026.
+5. **Test the unhappy path.** A recovery, a rollback or a redrive that never ran is only a plan.
+
+#### Identity and Access Rules
+
+1. **Protect the root user, then stop using it.** Turn on MFA, create no root access keys, set contacts and budget alerts, and work through an admin identity. [topic 3](#3-accounts-root-console)
+2. **People sign in through Identity Center, programs assume roles.** A long-lived access key in a file, a repository or a phone app is a leak waiting to happen. [topic 5](#5-cli-sdk-credentials)
+3. **Grant exact actions on exact resources.** Start from a managed policy while you explore, then replace it with your own. [topic 4](#4-iam-basics)
+4. **An explicit Deny always wins.** An SCP, RCP, permissions boundary or session policy can cap even an administrator. [topic 21](#21-policy-evaluation)
+5. **Across accounts, both sides must allow.** The caller's policy and the resource's policy each need to say yes. [topic 22](#22-roles-sts)
+6. **Limit `iam:PassRole` to named roles.** Whoever can pass a strong role to their own function can become that role. [topic 22](#22-roles-sts)
+7. **Never name a bare `role/KitepostDeveloper` as a principal.** An Identity Center role is called `AWSReservedSSO_KitepostDeveloper_<suffix>`. Name the account and add an `aws:PrincipalArn` condition. [topic 23](#23-organizations-identity-center)
+8. **Test a new SCP on one OU first.** A mistake at the root stops every member account at once. [topic 23](#23-organizations-identity-center)
+9. **For encrypted data, check the key too.** `s3:GetObject` without `kms:Decrypt` still ends in a refusal. [topic 24](#24-kms)
+10. **"Own sessions only" in Session Manager is a tag condition.** Compare the session tag `aws:ssmmessages:session-id` with `${aws:userid}`, not the session name in the ARN. [topic 65](#65-systems-manager)
+
+#### Network Rules
+
+1. **Plan address ranges before the first VPC.** Overlapping blocks cannot be peered. [topic 27](#27-vpc-design)
+2. **A public subnet is a route to an internet gateway.** Over IPv4 the server also needs a public address and firewall rules that allow the traffic. [topic 8](#8-vpc-basics)
+3. **Security groups are stateful, network ACLs are not.** Point one group at another group instead of at IP ranges. [topic 9](#9-security-groups-nacls)
+4. **A connect timeout is usually a network problem.** Check route, address, security group, then network ACL in both directions. [topic 9](#9-security-groups-nacls)
+5. **One NAT gateway per zone, or one regional NAT gateway.** A single zonal gateway makes the other zones depend on one zone. [topic 27](#27-vpc-design)
+6. **Add the free gateway endpoints on day one.** S3 and DynamoDB traffic then skips the NAT gateway. Adding one later drops open connections. [topic 28](#28-vpc-endpoints)
+7. **Each NAT address carries 55,000 connections to one destination.** Reuse connections, or add addresses. [topic 27](#27-vpc-design)
+8. **Peering is not transitive.** For many networks use a transit gateway, and change its single default route table so dev cannot reach prod. [topic 29](#29-connecting-networks)
+9. **Read the load balancer code.** 502 is a bad or refused connection to the target, 503 an empty target group, 504 no answer in time. [topic 30](#30-load-balancers)
+10. **A private zone hides the public one, and takes no alias to CloudFront.** Give the private zone every name used inside the VPC, with a `CNAME` for `track`. [topic 31](#31-route53)
+
+#### Compute Rules
+
+1. **Treat every server as replaceable.** Keep sessions and files outside it. [topic 10](#10-load-balancing-auto-scaling)
+2. **Give every instance a role and use Session Manager.** No keys on disk and no open port 22. [topic 6](#6-ec2)
+3. **Require IMDSv2** in the launch template and as the account default. [topic 34](#34-ec2-instances)
+4. **Set ELB health checks, a grace period and a warm-up.** A group made with the CLI has a grace period of 0. [topic 10](#10-load-balancing-auto-scaling)
+5. **Keep the health check shallow.** If it fails when the database is down, the group replaces servers that are fine. [topic 10](#10-load-balancing-auto-scaling)
+6. **Create SDK clients outside the Lambda handler.** Warm calls then reuse them. [topic 14](#14-lambda)
+7. **Reserved concurrency is also a cap.** Provisioned concurrency is what keeps environments warm, and it costs money. [topic 39](#39-lambda-execution)
+8. **Give each build its own image tag and make tags immutable.** Then "what is running?" has one answer. [topic 37](#37-ecs-fargate)
+9. **Choose compute by run time, traffic shape, state and team skills.** Not by favourite. [topic 43](#43-choosing-compute)
+
+#### Storage Rules
+
+1. **Write `gp3` explicitly.** The console picks it, but the CLI, API and SDKs still create `gp2` when you leave the type out. [topic 7](#7-ebs)
+2. **Turn on EBS encryption by default in every Region you use.** It does not touch existing volumes. [topic 7](#7-ebs)
+3. **Give every bucket a lifecycle rule on day one,** at least to abort unfinished multipart uploads. [topic 11](#11-s3)
+4. **With versioning, expire old versions too.** `Expiration` alone only adds a delete marker. [topic 44](#44-s3-data-management)
+5. **Keep Block Public Access on and ACLs off.** Remember that a presigned URL is your own access, lent out. [topic 45](#45-s3-security)
+6. **Cold storage classes charge minimums.** Small objects and short stays can cost more than S3 Standard. [topic 44](#44-s3-data-management)
+7. **Replication is not a backup, and it skips SSE-KMS objects** until the rule opts in and names a destination key. [topic 44](#44-s3-data-management)
+8. **Never let an event write back to the prefix that raised it.** Filter the output prefix out. [topic 46](#46-s3-performance-events)
+9. **Volumes grow but do not shrink.** To get a smaller one, copy the data. [topic 69](#69-cost-optimisation)
+
+#### Database Rules
+
+1. **Multi-AZ is for failover, a read replica is for reads.** The standby of a Multi-AZ instance serves nothing. [topic 12](#12-rds)
+2. **Set encryption, retention and deletion protection in code.** The defaults differ between console and CLI. [topic 12](#12-rds)
+3. **Design DynamoDB from the questions you will ask.** Write the access patterns first, then the keys and indexes. [topic 50](#50-dynamodb-modelling)
+4. **`Query`, do not `Scan`.** A filter changes the answer, not the cost. [topic 13](#13-dynamodb-basics)
+5. **Start on demand and set a maximum throughput.** It bounds the bill. [topic 51](#51-dynamodb-capacity)
+6. **Turn on point-in-time recovery and deletion protection** when you create a table. Both are off until you do. [topic 52](#52-dynamodb-streams-global)
+7. **Put RDS Proxy between many functions and one database.** Do not let each new environment open its own connection. [topic 48](#48-rds-availability)
+8. **A cache needs a TTL and a database that survives without it.** When the cache empties, all traffic arrives at once. [topic 53](#53-elasticache)
+9. **Six copies, a standby or a global table do not undo a `DELETE`.** Only copies with history do. [topic 68](#68-disaster-recovery)
+
+#### Messaging and Serverless Rules
+
+1. **Assume every message can arrive twice.** Make the effect happen once, with a business key and a conditional write. [topic 40](#40-lambda-events)
+2. **Set the visibility timeout to at least 6 times the function timeout,** and raise it before you raise the function timeout. [topic 40](#40-lambda-events)
+3. **Give every queue and async function a place for failures,** and an alarm on it. [topic 55](#55-queues-topics)
+4. **Alarm on age and depth.** The age metric leaves out messages received three or more times, so the DLQ needs its own alarm. [topic 17](#17-cloudwatch)
+5. **Return partial batch failures.** Otherwise one bad record sends the whole batch round again. [topic 40](#40-lambda-events)
+6. **FIFO is not exactly once.** It drops duplicate sends for 5 minutes; a consumer that dies before deleting still gets the message again. [topic 55](#55-queues-topics)
+7. **Plan for at most two readers per DynamoDB stream shard.** Fan out from an event bus instead of adding a third. [topic 52](#52-dynamodb-streams-global)
+8. **A gateway timeout does not stop the function.** The write may still happen after the client saw an error. [topic 41](#41-api-gateway)
+9. **In workflows, retry by precise error names.** Keep `States.ALL` as the last catcher. [topic 57](#57-step-functions)
+
+#### Operations Rules
+
+1. **Set a retention period on every log group.** The default is to keep logs for ever. [topic 17](#17-cloudwatch)
+2. **Put the next step in the alarm description,** such as a runbook link. [topic 17](#17-cloudwatch)
+3. **Never use a parcel id, user id or request id as a metric dimension.** Each new value is a new billed metric. [topic 64](#64-observability)
+4. **Change infrastructure through templates,** and keep `DeletionPolicy` and `UpdateReplacePolicy` set to `Retain` on data. [topic 61](#61-cloudformation)
+5. **Release in small steps with a way back,** and add a check of the answer itself. Error alarms miss a wrong answer sent with code 200. [topic 63](#63-cicd-deployments)
+6. **Trail the data you must answer for.** Event history shows 90 days of management events, not who deleted a photo. [topic 26](#26-audit-threat-detection)
+7. **Patch in groups, never the whole fleet at once.** `Install` reboots by default. [topic 65](#65-systems-manager)
+
+#### Cost Rules
+
+1. **A budget is an alarm, not a brake.** Its data is hours old and spending goes on. [topic 18](#18-costs-support)
+2. **Tag `project`, `env` and `owner` from the first day.** You cannot label usage from before the tag existed, beyond a limited backfill. [topic 69](#69-cost-optimisation)
+3. **Read the bill by service, then by usage type,** and find the line that grew. [topic 18](#18-costs-support)
+4. **Delete idle things first, right-size second, commit third,** redesign last. [topic 69](#69-cost-optimisation)
+5. **Commit only to the steady base,** in several small Savings Plans. They cannot simply be cancelled. [topic 35](#35-buying-compute)
+6. **Watch data transfer.** Internet out is $0.09 per GB after 100 GB, traffic between zones is $0.01 per GB in each direction, and NAT adds $0.045 per GB. [topic 18](#18-costs-support)
+7. **Turn debug logging off again.** Kitepost's review found $25.44 a month in request logs left at debug. [topic 69](#69-cost-optimisation)
+
+#### Reliability Rules
+
+1. **Write RTO and RPO per workload before you name a service.** [topic 68](#68-disaster-recovery)
+2. **Have the spare capacity before the failure.** To lose one of three zones and still serve 10 servers' worth of load needs 15, not 12. [topic 67](#67-reliability)
+3. **Recovery should need no new servers, IAM changes or manual DNS edits.** [topic 67](#67-reliability)
+4. **Retry with backoff and jitter, at one layer, and only what is safe to repeat.** [topic 20](#20-api-calls-retries)
+5. **Alarm on healthy targets.** A load balancer whose targets all fail sends traffic to all of them, so the site can look fine. [topic 30](#30-load-balancers)
+6. **A Global Accelerator traffic dial is not a wall.** Failover ignores it: a Region at 0 still receives traffic when nothing else is healthy. [topic 33](#33-waf-shield)
+7. **Restore a backup and force a failover on a quiet day,** and time both. [topic 48](#48-rds-availability)
+8. **Quotas, images, secrets, keys and certificates are per Region.** Copy them and raise them before you need them. [topic 68](#68-disaster-recovery)
+
+#### Debugging Shortcuts: the First Move for Each Symptom
+
+Do not change anything yet. Run the one command or open the one view that splits the problem in half.
+
+1. **"Who am I, and where?"** `aws sts get-caller-identity`, then `aws configure list` for the source of the keys and the Region. [topic 5](#5-cli-sdk-credentials)
+2. **`AccessDenied`.** Read the end of the message: "explicit deny" means edit a Deny, "no ... policy allows" means add an Allow to that policy type. [topic 21](#21-policy-evaluation)
+3. **A call fails for an unclear reason.** Log `error.name`, the request id and `attempts`; in the CLI add `--debug`. [topic 20](#20-api-calls-retries)
+4. **A connection times out.** Reachability Analyzer for the configuration, VPC Flow Logs for `ACCEPT` and `REJECT`. [topic 27](#27-vpc-design)
+5. **The load balancer returns 5xx or targets are out.** `aws elbv2 describe-target-health` and read the reason code. [topic 30](#30-load-balancers)
+6. **The group keeps launching and terminating.** `aws autoscaling describe-scaling-activities --auto-scaling-group-name portal-asg`. [topic 36](#36-auto-scaling)
+7. **ECS tasks will not stay up.** `aws ecs list-tasks --desired-status STOPPED`, then `describe-tasks` for `stopCode` and `stoppedReason`. [topic 37](#37-ecs-fargate)
+8. **A function misbehaves.** `aws logs tail /aws/lambda/scan-ingest --since 1h --filter-pattern ERROR`. [topic 17](#17-cloudwatch)
+9. **A queue grows.** Compare visible and in-flight message counts with the age of the oldest, then look in the DLQ. [topic 55](#55-queues-topics)
+10. **A stack failed.** `aws cloudformation describe-stack-events`, and find the first failure, not the last. [topic 61](#61-cloudformation)
+11. **DNS gives the wrong answer.** `dig` for what you get, `aws route53 test-dns-answer` for what Route 53 would say. [topic 31](#31-route53)
+12. **Something was deleted or changed.** CloudTrail Event history in the right Region, searched by event name or resource name. [topic 26](#26-audit-threat-detection)
+13. **DynamoDB throttles.** Read the `reason` in the error first, then the matching metric, then the hot keys. [topic 51](#51-dynamodb-capacity)
+14. **The bill jumped.** Cost Explorer, grouped by service and then by usage type. [topic 18](#18-costs-support)
+
+> **Diagram:** `t74-symptom` — Start from the Symptom and Run One Check. Refused → read the message; timeout → Reachability Analyzer; 5xx → target health; backlog → queue counts and DLQ.
+
+#### Sanity Checks Before Go-Live
+
+Walk this as a path, in order. A "no" stops the release.
+
+1. **Access.** Root has MFA and no keys. Every program uses a role. No policy allows more than its job. [topic 4](#4-iam-basics)
+2. **Network.** Only the front doors (CloudFront, the load balancer, the API) take traffic from the internet; the data subnets have no internet route. [topic 8](#8-vpc-basics)
+3. **Encryption.** Data is encrypted at rest, and listeners name a modern `SslPolicy`: the CLI and CloudFormation default still accepts TLS 1.0. [topic 25](#25-secrets-certificates)
+4. **Defaults.** Function timeout, group grace period, volume type, table billing mode and log retention are written down. [topic 19](#19-basic-recap)
+5. **Failure paths.** Each queue and async call has a DLQ or destination with an alarm, and each consumer is idempotent. [topic 40](#40-lambda-events)
+6. **Protection.** Backups and point-in-time recovery on, deletion protection on, one restore rehearsed. [topic 68](#68-disaster-recovery)
+7. **Capacity.** Quotas checked against the peak, in this Region and the recovery Region. [topic 34](#34-ec2-instances)
+8. **Signals.** Alarms on error share and latency reach a person, and you have seen one fire. [topic 64](#64-observability)
+9. **Way back.** The previous version can be restored, and somebody has tried it. [topic 63](#63-cicd-deployments)
+10. **Money.** A budget with alerts, tags on everything, and a written estimate to compare the first bill with. [topic 18](#18-costs-support)
+
+> **Diagram:** `t74-golive` — Go-Live Is a Path With Ten Gates. Access, network, encryption, defaults, failure paths, protection, capacity, signals, way back, money.
+
+#### Edge-Case Checklists
+
+Ask these of a design before users do. Each line is a case that a happy-path test does not reach.
+
+**Requests and data**
+
+1. A reply has `LastEvaluatedKey` or a next-page token. An empty page with a key is not the end. [topic 13](#13-dynamodb-basics)
+2. A batch call succeeds but returns `UnprocessedItems`. [topic 51](#51-dynamodb-capacity)
+3. An item would pass 400 KB, or a message 1 MiB: store it in S3 and pass a pointer. [topic 55](#55-queues-topics)
+4. A read right after a write uses an eventually consistent read or a global secondary index. [topic 50](#50-dynamodb-modelling)
+5. A TTL item is still there days after it expired. Filter it in the query. [topic 52](#52-dynamodb-streams-global)
+
+**Events and time**
+
+1. Two copies of one event arrive, or an old one arrives after a new one. [topic 55](#55-queues-topics)
+2. A consumer is broken for longer than the stream or queue retention. The records are gone. [topic 58](#58-streaming)
+3. One poison message is retried until a FIFO group or a shard stands still. [topic 40](#40-lambda-events)
+4. A callback or `.sync` step never answers: it has no default timeout. [topic 57](#57-step-functions)
+5. A clock is wrong: `Signature expired`. [topic 20](#20-api-calls-retries)
+
+**Infrastructure**
+
+1. A new target needs only one passing check before it gets traffic. The healthy threshold applies after a target has failed. [topic 30](#30-load-balancers)
+2. Scale-in-protected instances during an instance refresh: by default the CLI and SDK wait and the console ignores them. [topic 36](#36-auto-scaling)
+3. An `open` Capacity Reservation is also used by servers already running. To guarantee 12, reserve 12, not the 9 extra. [topic 35](#35-buying-compute)
+4. `VcpuLimitExceeded` is your own quota (older text says `InstanceLimitExceeded`); `InsufficientInstanceCapacity` is AWS's supply. [topic 35](#35-buying-compute)
+5. A stack's first creation failed: `ROLLBACK_COMPLETE` cannot be updated, only deleted. [topic 61](#61-cloudformation)
+6. A renamed CDK construct gets a new logical ID, so the resource is replaced. [topic 62](#62-cdk-sam)
+
+#### Outdated Advice: What Changed in 2025–2026
+
+Each line gives the old belief, then what is true on 30 December 2026. When a blog post, an exam dump or an old runbook disagrees, check the date first.
+
+**Limits that grew**
+
+1. **"An S3 object stops at 5 TB."** It can be 50 TB; one upload still stops at 5 GB. [topic 11](#11-s3)
+2. **"100 buckets per account."** The default is 10,000. [topic 11](#11-s3)
+3. **"5,500 reads a second per prefix."** At least 11,000 reads and 3,500 writes per partitioned prefix. [topic 46](#46-s3-performance-events)
+4. **"Lambda stops at 15 minutes."** A Lambda Event Function can run 30. [topic 14](#14-lambda)
+5. **"Async events and SQS messages stop at 256 KB."** Lambda async takes 1 MB and SQS 1 MiB. SNS goes to 1 MiB if you set `MaximumMessageSize`. [topic 55](#55-queues-topics)
+6. **"`PutEvents` stops at 256 KB."** It takes under 1 MB per request. [topic 56](#56-eventbridge)
+7. **"10 message attributes."** SQS allows 100. [topic 55](#55-queues-topics)
+8. **"`gp3` stops at 16 TiB and 16,000 IOPS."** 64 TiB, 80,000 IOPS, 2,000 MiB/s. [topic 7](#7-ebs)
+9. **"Wait 6 hours between volume changes."** Up to 4 changes in 24 hours, one after the other. [topic 7](#7-ebs)
+10. **"A VPN tunnel stops at 1.25 Gbps."** On a transit gateway, 5 Gbps tunnels exist. [topic 29](#29-connecting-networks)
+11. **"An SCP holds 5,120 characters, 5 per entity."** 10,240 and 10. [topic 23](#23-organizations-identity-center)
+12. **"A template holds 200 resources and 60 parameters."** 500 and 200, and 1 MB from S3. [topic 61](#61-cloudformation)
+13. **"Switch DynamoDB capacity mode once a day."** Up to 4 switches to on-demand in 24 hours. [topic 51](#51-dynamodb-capacity)
+14. **"Aurora Serverless runs 0.5 to 128 ACUs."** 0 to 384, with conditions on the version. [topic 49](#49-aurora)
+15. **"A Kinesis record stops at 1 MB and is kept 7 days at most."** Up to 10 MiB, if you raise the 1 MiB default, and 365 days. [topic 58](#58-streaming)
+
+> **Diagram:** `t74-limits` — Six Limits That Grew. Old and new: object size, Lambda timeout, async payload, gp3 IOPS, S3 reads per prefix, SCP characters.
+
+**Defaults and behaviour that flipped**
+
+1. **"S3 is eventually consistent."** Reads and lists are strongly consistent. [topic 11](#11-s3)
+2. **"New buckets are unencrypted."** SSE-S3 is the default since January 2023. [topic 45](#45-s3-security)
+3. **"SSE-C works out of the box."** New buckets refuse SSE-C writes since April 2026. [topic 45](#45-s3-security)
+4. **"Re-encrypting means copying."** `UpdateObjectEncryption` changes SSE-S3 to SSE-KMS in place. [topic 45](#45-s3-security)
+5. **"Lifecycle moves every object."** Objects under 128 KB are not moved by default. [topic 44](#44-s3-data-management)
+6. **"Lambda init is free."** Init time is billed. [topic 39](#39-lambda-execution)
+7. **"Lambda bursts 500 to 3,000."** Each function adds up to 1,000 environments every 10 seconds. [topic 39](#39-lambda-execution)
+8. **"The STS global endpoint always goes to `us-east-1`."** In default Regions, with Amazon DNS, it is now answered in your own Region. [topic 22](#22-roles-sts)
+9. **"Zone names differ between all accounts."** Accounts created from November 2025 share one mapping; older ones may not. [topic 2](#2-regions-zones-edge)
+10. **"A security group belongs to one VPC."** It can be used in several VPCs and shared. [topic 9](#9-security-groups-nacls)
+11. **"An ALB cannot rewrite URLs" and "an NLB has no security groups."** Both can, the NLB if you attach one at creation. [topic 30](#30-load-balancers)
+12. **"A private zone never falls back to public DNS."** An option of the `ADVANCED` tier can. [topic 31](#31-route53)
+13. **"ECS logging blocks by default."** The default is `non-blocking`, which drops logs when the buffer is full. [topic 37](#37-ecs-fargate)
+14. **"EKS upgrades are one-way."** You can roll back one minor version within 7 days, with conditions. [topic 38](#38-eks)
+15. **"Aurora encryption must be switched on."** New clusters are encrypted by default. RDS through the CLI is still not. [topic 49](#49-aurora)
+16. **"Global tables are only eventually consistent, in one account."** There is a strong mode (MRSC), and eventual-mode replicas can span accounts. [topic 52](#52-dynamodb-streams-global)
+17. **"ElastiCache is never durable."** Node-based Valkey 9.0 or later can be, with the right settings. [topic 53](#53-elasticache)
+18. **"Ask for Bedrock model access first."** In commercial Regions most models are enabled on first use. [topic 60](#60-bedrock-ai)
+19. **"Exports are the only way to share stack outputs."** `Fn::GetStackOutput` reads them without an export. [topic 61](#61-cloudformation)
+20. **"A new EFS file system may be unencrypted, and big workloads want Max I/O."** All new ones are encrypted from December 2026; keep General Purpose. [topic 47](#47-file-storage-backup)
+21. **"SDKs now retry the new way."** The newer timing and retry quota are still opt-in: set `AWS_NEW_RETRIES_2026=true`. The default is 3 attempts. [topic 20](#20-api-calls-retries)
+22. **"CDK bootstrap creates a KMS key."** Not by default any more; `--bootstrap-customer-key` adds one that you pay for. [topic 62](#62-cdk-sam)
+
+**Renamed**
+
+1. **AWS SSO** is IAM Identity Center; the CLI commands still say `sso`. [topic 23](#23-organizations-identity-center)
+2. **Customer master key (CMK)** is now "KMS key". [topic 24](#24-kms)
+3. **Performance Insights** became Database Insights. [topic 48](#48-rds-availability)
+4. **Infrequent Access log class** is now called `Essentials`. [topic 17](#17-cloudwatch)
+5. **Fault Injection Simulator** is Fault Injection Service. [topic 67](#67-reliability)
+6. **Personal Health Dashboard** is the Health Dashboard. [topic 65](#65-systems-manager)
+7. **Serverless v2** is now called Aurora serverless. [topic 49](#49-aurora)
+8. **The classic Lambda function** is officially a Lambda Event Function. [topic 43](#43-choosing-compute)
+
+**Closed to new customers, or gone**
+
+1. **AWS App Runner:** closed to new customers; ECS Express Mode is the suggested replacement. [topic 37](#37-ecs-fargate)
+2. **Launch configurations:** legacy, and new accounts cannot create them. Use launch templates. [topic 36](#36-auto-scaling)
+3. **S3 Select and S3 Object Lambda:** closed to new customers. [topic 46](#46-s3-performance-events)
+4. **CloudTrail Lake:** closed to new customers. [topic 26](#26-audit-threat-detection)
+5. **Snowball Edge:** closed to new customers; look at AWS Data Transfer Terminal. [topic 70](#70-migration-hybrid)
+6. **Route 53 ARC readiness check:** closed; use Region switch plan evaluation. [topic 68](#68-disaster-recovery)
+7. **Bedrock Agents (now Agents Classic), Kendra, Amazon Q Business:** closed; agents go to AgentCore. [topic 60](#60-bedrock-ai)
+8. **Timestream for LiveAnalytics** is closed, and **QLDB** is gone. [topic 54](#54-choosing-database)
+9. **Cognito Sync:** closed to new customers. [topic 42](#42-cognito)
+10. **Systems Manager Incident Manager and Change Manager:** closed to new customers. [topic 65](#65-systems-manager)
+11. **CloudWatch Evidently:** discontinued; use AppConfig for flags. [topic 63](#63-cicd-deployments)
+12. **WAF Classic:** support ended on 30 September 2025. [topic 33](#33-waf-shield)
+13. **X-Ray SDKs and daemon:** maintenance mode; instrument with OpenTelemetry. [topic 64](#64-observability)
+
+**New prices, plans and ways of working**
+
+1. **"A public address is free while attached."** Every public IPv4 address costs $3.65 a month. [topic 8](#8-vpc-basics)
+2. **"12 months free."** New accounts get credits: $100, plus up to $100 more. [topic 18](#18-costs-support)
+3. **"Buy Developer or Business support."** Developer, Business and Enterprise On-Ramp end on 1 January 2027 (not in GovCloud). [topic 18](#18-costs-support)
+4. **"Buy Reserved Instances for EC2."** AWS now recommends Savings Plans. [topic 35](#35-buying-compute)
+5. **"Every account has a root user."** The newer sign-up path gives a project account without one. [topic 3](#3-accounts-root-console)
+6. **"Run `aws configure` with access keys."** Use `aws login` or `aws configure sso`. [topic 5](#5-cli-sdk-credentials)
+7. **"Certificates last 13 months."** A public ACM certificate is valid for 198 days. [topic 25](#25-secrets-certificates)
+8. **"Blue/green on ECS needs CodeDeploy."** ECS has it built in. [topic 37](#37-ecs-fargate)
+9. **"Edit `aws-auth` to give people EKS access."** Use access entries. [topic 38](#38-eks)
+10. **"Only HTTP APIs check JWTs, and REST reaches private backends only through an NLB."** REST APIs have both options now. [topic 41](#41-api-gateway)
+11. **"A transit gateway cannot join overlapping ranges."** 1:1 NAT on the gateway can, for IPv4. [topic 29](#29-connecting-networks)
+12. **"One NAT gateway per zone is the only design."** A regional NAT gateway spreads by itself. [topic 27](#27-vpc-design)
+13. **"Write Step Functions in JSONPath."** JSONata with variables is the newer way; JSONPath still applies if you set nothing. [topic 57](#57-step-functions)
+14. **"Use the legacy cost report."** Use CUR 2.0 through Data Exports. [topic 69](#69-cost-optimisation)
+15. **"The Framework has separate pillar papers, and Cost has five areas."** It is one document since November 2026, and Cost has four. [topic 69](#69-cost-optimisation)
+
+**Dates still ahead**
+
+1. **28 February 2027:** RDS for PostgreSQL 14 leaves standard support, and Extended Support charges start unless you upgraded. `kitepost-billing` runs 14 today. [topic 48](#48-rds-availability)
+2. **1 February 2027:** AWS WAF moves to a new price list. [topic 33](#33-waf-shield)
+
+#### Common Myths
+
+1. **"Serverless means nothing to operate."** You still own code, permissions, data, limits and failures. [topic 1](#1-what-aws-is)
+2. **"AWS secures my data for me."** AWS secures the cloud; what you put in it and who may read it are yours. [topic 1](#1-what-aws-is)
+3. **"Multi-AZ is a backup."** A wrong `DELETE` reaches the standby at once. [topic 67](#67-reliability)
+4. **"Durable means always available."** 11 nines is the chance the object still exists, not that you can fetch it now. [topic 11](#11-s3)
+5. **"Private subnet means secure."** It only removes the inbound route; groups, IAM and patching still matter. [topic 8](#8-vpc-basics)
+6. **"On-demand never throttles."** Hot partitions, sudden growth and quotas still do. [topic 51](#51-dynamodb-capacity)
+7. **"A filter saves read cost."** Items are read, billed, then dropped. [topic 50](#50-dynamodb-modelling)
+8. **"Exactly-once delivery solves duplicates."** Make the effect idempotent instead. [topic 56](#56-eventbridge)
+9. **"Key rotation re-encrypts my data."** KMS keeps the old material and uses it to decrypt. [topic 24](#24-kms)
+10. **"A lower TTL fixes the cache now."** Stored copies keep their old lifetime; invalidate, and use versioned file names. [topic 32](#32-cloudfront)
+11. **"Zero high-risk issues in a review means the system works."** Only load tests, restores and game days show that. [topic 66](#66-well-architected)
+12. **"Migration is done when the full load completes."** Check data, indexes, sequences, users and jobs. [topic 70](#70-migration-hybrid)
+
+#### Traps That Cost Money
+
+List prices, 730 hours a month, `us-east-1`.
+
+1. **A forgotten NAT gateway:** $32.85 plus $3.65 for its address = $36.50 a month before any data. [topic 18](#18-costs-support)
+2. **An idle load balancer in three zones:** $16.43 plus three addresses $10.95 = $27.38. [topic 30](#30-load-balancers)
+3. **An unattached 500 GB `gp3` volume:** $40. Old snapshots go on billing too. [topic 18](#18-costs-support)
+4. **An EKS cluster left in extended support:** $438 a month instead of $73. A cluster made by CLI or template without an upgrade policy goes there silently. [topic 38](#38-eks)
+5. **A stopped RDS instance:** AWS starts it again after 7 days. [topic 12](#12-rds)
+6. **A stopped server:** disks and Elastic IPs still bill. [topic 6](#6-ec2)
+7. **Unlimited burstable mode with a runaway process:** it never slows, so it shows on the bill. [topic 34](#34-ec2-instances)
+8. **Debug logs kept for ever,** and custom metrics with an id as a dimension. [topic 64](#64-observability)
+9. **A function that writes into the bucket that triggers it.** Loop detection is a safety net, not a design. [topic 46](#46-s3-performance-events)
+10. **Old object versions and abandoned multipart uploads:** invisible in a plain listing, billed all the same. [topic 11](#11-s3)
+11. **A compliance-mode lock with no end date:** billed for ever. [topic 47](#47-file-storage-backup)
+12. **AI Provisioned Throughput and idle real-time endpoints:** billed by the hour even when nobody calls them. [topic 60](#60-bedrock-ai)
+13. **An ARC routing-control cluster:** $2.50 an hour, $1,825 a month. [topic 68](#68-disaster-recovery)
+14. **Big commitments:** Shield Advanced is $3,000 a month for a year, and a Savings Plan can be returned only within 7 days, in the same month, and only at $100 an hour or less. [topic 35](#35-buying-compute)
+
+> **Diagram:** `t74-billshock` — Idle Things Still Bill. Monthly list price of five forgotten resources, from a $27.38 load balancer to a $1,825 routing-control cluster.
+
+> **Analogy** 🎬
+>
+> **Picture it — the pilot's checklist**
+>
+> An experienced pilot still reads the checklist aloud before every take-off. It does not teach flying. It catches the one switch that was left in yesterday's position. This topic is the same kind of card: the flying is taught in the topics behind it.
+
+> **Interactive animation:** `t74-review`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Before a design review,** read the area you are about to change.
+2. **Before a release,** walk the go-live path and write an answer beside each gate.
+3. **During an incident,** use the debugging list, change one thing at a time and note what you saw.
+4. **After an incident,** add the case to your own edge-case list.
+5. **When two sources disagree,** check the date, then the current documentation page.
+6. **Do not** copy a rule into a system whose numbers differ. Recalculate.
+
+> **Diagram:** `t74-owner` — Who Answers for What Moves With the Service. EC2, RDS, Lambda and S3 side by side: AWS takes more of the stack each step, and your data and permissions stay yours.
+
+- **Strength — Fast.** A rule answers in seconds what would take an hour to derive.
+- **Strength — Shared.** A team that uses the same short rules reviews faster and argues less.
+- **Weakness — Ages.** This year's limits and prices will move again.
+- **Weakness — Blind to your case.** A rule does not know your traffic, your deadline or your budget.
+
+> **Key idea**
+>
+> Most AWS surprises come from three places: a default nobody chose, a failure path nobody tested and advice that was true two years ago.
+
+> **Tip**
+>
+> Keep your own list beside this one, one line per incident: what broke, the first signal and the rule you now follow.
+
+> **Warning**
+>
+> Do not apply a rule from this page to production without reading its topic. Several have conditions, such as a version, a Region or a pricing tier, that one line cannot carry.
+
+> **Interview**
+>
+> "What AWS mistakes have you seen or would you watch for?" Pick three from different areas, such as a log group with no retention, a consumer that is not idempotent and a single NAT gateway. For each, say how you would notice it and how you would prevent it.
+
+---
+
+<a id="75-cheat-sheet"></a>
+
+## 75. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+- **Templates to copy** `7` <!-- great -->
+- **Prices** `us-east-1, list price` <!-- ok -->
+- **A month of hourly billing** `730 hours` <!-- good -->
+- **Limits** `check before you design` <!-- good -->
+
+A **cheat sheet** is a page you return to while you work. It holds the commands, numbers and starting files that the course has already explained. It does not explain them again: each group links to the topic that does.
+
+1. **A number here is a starting point.** Limits and prices change. Check the official page before a large design.
+2. **Quotas are not all alike.** Some can be raised and some cannot. New accounts may start lower than the default.
+3. **A template is not finished work.** Change the names, the account id and the Region, then remove what you do not need.
+4. **Read the error before you change anything.** The error name usually tells you which layer refused.
+5. **Prices are per unit.** Multiply by your own count and hours, then round once.
+
+> **Diagram:** `t75-services` — Start From What You Need, Then Pick the Service. Eight everyday needs on the left, each joined to the service that Kitepost uses for it.
+
+#### The Commands You Use Most
+
+The names are Kitepost's. Replace a value in `<angle brackets>` with your own. A command without its required options is only a pointer: the linked topic shows the whole line.
+
+1. **Sign in and check** ([topic 5](#5-cli-sdk-credentials))
+   - `aws configure sso --profile kitepost-dev` sets up a profile once; `aws sso login --profile kitepost-dev` renews it.
+   - `aws login` signs in with your console credentials.
+   - `aws sts get-caller-identity` answers "who am I?". `aws configure list` shows where each setting comes from.
+2. **IAM** ([topic 4](#4-iam-basics), [topic 21](#21-policy-evaluation))
+   - `aws iam create-role --role-name <name> --assume-role-policy-document file://trust.json`
+   - `aws iam create-policy --policy-name <name> --policy-document file://policy.json`
+   - `aws iam attach-role-policy --role-name <name> --policy-arn <arn>`
+   - `aws accessanalyzer validate-policy --policy-type IDENTITY_POLICY --policy-document file://policy.json`
+3. **EC2, EBS and shells** ([topic 6](#6-ec2), [topic 7](#7-ebs), [topic 65](#65-systems-manager))
+   - `aws ec2 stop-instances --instance-ids <id> --dry-run` checks permission without stopping anything.
+   - `aws ec2 wait instance-stopped --instance-ids <id>`
+   - `aws ssm start-session --target <id>` opens a shell with no inbound port.
+   - `aws ec2 modify-volume --volume-id <id> --volume-type gp3 --iops 3000 --throughput 125`
+4. **VPC** ([topic 9](#9-security-groups-nacls), [topic 27](#27-vpc-design), [topic 28](#28-vpc-endpoints))
+   - `aws ec2 authorize-security-group-ingress --group-id <sg> --protocol tcp --port 443 --cidr 0.0.0.0/0`
+   - `aws ec2 create-vpc-endpoint --vpc-id <vpc> --vpc-endpoint-type Gateway --service-name com.amazonaws.us-east-1.s3 --route-table-ids <rtb>`
+   - `aws ec2 create-flow-logs --resource-type VPC --resource-ids <vpc> --traffic-type ALL --log-group-name /vpc/kitepost-prod --deliver-logs-permission-arn <role-arn>`
+5. **Load balancers and Auto Scaling** ([topic 30](#30-load-balancers), [topic 36](#36-auto-scaling))
+   - `aws elbv2 describe-target-health --target-group-arn <arn>` says why a target is out.
+   - `aws autoscaling update-auto-scaling-group --auto-scaling-group-name portal-asg --health-check-type ELB --health-check-grace-period 300`
+   - `aws autoscaling describe-instance-refreshes --auto-scaling-group-name portal-asg`
+6. **S3** ([topic 11](#11-s3), [topic 46](#46-s3-performance-events))
+   - `aws s3 cp <file> s3://<bucket>/<key>`, `aws s3 ls s3://<bucket>/`, `aws s3 sync <folder> s3://<bucket>`
+   - `aws s3 presign s3://<bucket>/<key>` makes a download link.
+   - `aws s3api list-objects-v2 --bucket <bucket> --query 'Contents[].[Key,Size]' --output text`
+   - `aws s3api list-multipart-uploads --bucket <bucket>` finds unfinished uploads.
+7. **RDS** ([topic 12](#12-rds), [topic 48](#48-rds-availability))
+   - `aws rds describe-db-instances`
+   - `aws rds create-db-snapshot --db-instance-identifier kitepost-billing --db-snapshot-identifier billing-before-change`
+   - `aws rds reboot-db-instance --db-instance-identifier kitepost-billing --force-failover` tests a failover.
+8. **DynamoDB** ([topic 13](#13-dynamodb-basics), [topic 52](#52-dynamodb-streams-global))
+   - `aws dynamodb describe-table --table-name Parcels`
+   - `aws dynamodb update-continuous-backups --table-name Parcels --point-in-time-recovery-specification PointInTimeRecoveryEnabled=true`
+   - `aws dynamodb update-time-to-live --table-name PortalSessions --time-to-live-specification Enabled=true,AttributeName=expireAt`
+9. **Lambda** ([topic 14](#14-lambda), [topic 39](#39-lambda-execution))
+   - `aws lambda update-function-code --function-name get-parcel --zip-file fileb://new.zip --publish`
+   - `aws lambda update-function-configuration --function-name label-maker --memory-size 1024 --timeout 10`
+   - `aws lambda put-function-concurrency --function-name label-maker --reserved-concurrent-executions 50`
+10. **Queues and events** ([topic 15](#15-sqs-sns), [topic 40](#40-lambda-events), [topic 56](#56-eventbridge))
+    - `aws sqs create-queue --queue-name scan-events --query QueueUrl --output text`
+    - `aws sqs start-message-move-task --source-arn <dlq-arn>` sends dead letters back.
+    - `aws events put-rule`, then `aws events put-targets`, then `aws events put-events`
+11. **Logs and alarms** ([topic 17](#17-cloudwatch), [topic 64](#64-observability))
+    - `aws logs tail /aws/lambda/scan-ingest --since 1h --filter-pattern ERROR`
+    - `aws logs put-retention-policy --log-group-name /aws/lambda/scan-ingest --retention-in-days 30`
+    - `aws logs start-query`, then `aws logs get-query-results --query-id <id>`
+    - `aws cloudwatch set-alarm-state --alarm-name scan-events-age --state-value ALARM --state-reason "wiring test"`
+12. **Stacks and containers** ([topic 61](#61-cloudformation), [topic 37](#37-ecs-fargate))
+    - `aws cloudformation deploy` creates or updates a stack through a change set.
+    - `aws cloudformation describe-stack-events --stack-name <stack>` shows why it failed.
+    - `aws ecs list-tasks --desired-status STOPPED`, then `aws ecs describe-tasks`
+    - `aws ecr get-login-password` gives a token for `docker login`.
+
+#### Limits and Defaults Worth Memorising
+
+1. **IAM and STS** ([topic 21](#21-policy-evaluation), [topic 22](#22-roles-sts))
+   - A managed policy holds 6,144 characters; an SCP 10,240.
+   - A role session lasts 1 hour by default and 12 hours at most; role chaining caps it at 1 hour.
+2. **Calls** ([topic 20](#20-api-calls-retries))
+   - SDKs try 3 times by default. The newer retry behaviour is opt-in with `AWS_NEW_RETRIES_2026=true`.
+   - A request must usually arrive within 5 minutes of its signature time. A presigned URL lasts 7 days at most.
+3. **EC2 and EBS** ([topic 34](#34-ec2-instances), [topic 7](#7-ebs))
+   - User data: 16 KB. Listed default On-Demand quota for standard families: 5 vCPUs.
+   - `gp3` includes 3,000 IOPS and 125 MiB/s. A volume lives in one Availability Zone.
+4. **VPC** ([topic 8](#8-vpc-basics), [topic 9](#9-security-groups-nacls), [topic 27](#27-vpc-design))
+   - A VPC or subnet is `/16` to `/28`. AWS keeps 5 addresses in every subnet.
+   - 60 rules each way per security group; 5 groups per network interface (up to 16).
+   - NAT gateway: 350 s idle timeout, and 55,000 connections per address to one destination.
+5. **Load balancers** ([topic 30](#30-load-balancers))
+   - ALB: idle timeout 60 s, deregistration delay 300 s, health check every 30 s.
+   - NLB: TCP idle timeout 350 s.
+6. **S3** ([topic 11](#11-s3), [topic 46](#46-s3-performance-events))
+   - Largest object 50 TB; largest single PUT 5 GB. Multipart parts are 5 MiB to 5 GiB, at most 10,000.
+   - At least 3,500 writes and 11,000 reads a second per partitioned prefix.
+   - 10,000 buckets per account by default. One list reply holds 1,000 keys.
+7. **RDS and Aurora** ([topic 12](#12-rds), [topic 49](#49-aurora))
+   - RDS backup retention 0 to 35 days: 1 day by default from the CLI and API, 7 in the console.
+   - Multi-AZ instance failover typically 60 to 120 s. Up to 15 read replicas.
+8. **DynamoDB** ([topic 50](#50-dynamodb-modelling), [topic 51](#51-dynamodb-capacity))
+   - Item: 400 KB. One partition: 3,000 read units and 1,000 write units a second.
+   - One `Query` or `Scan` page: 1 MB. A transaction: 100 items. `BatchWriteItem`: 25.
+9. **Lambda** ([topic 14](#14-lambda), [topic 39](#39-lambda-execution))
+   - Memory 128 MB to 10,240 MB. Timeout 3 s by default, 1,800 s at most.
+   - Payload 6 MB synchronous, 1 MB asynchronous. 1,000 concurrent executions per Region by default.
+10. **API Gateway** ([topic 41](#41-api-gateway))
+    - Integration wait: 29 s by default for REST, at most 30 s for HTTP APIs. Payload 10 MB.
+    - 10,000 requests a second per account and Region, burst 5,000; some newer Regions start lower.
+11. **SQS and SNS** ([topic 15](#15-sqs-sns), [topic 55](#55-queues-topics))
+    - Visibility timeout 30 s by default, 12 hours at most. Long polling up to 20 s.
+    - Retention 4 days by default, 14 at most. Message 1 MiB. Batches of 10.
+12. **Workflows, events and streams** ([topic 56](#56-eventbridge), [topic 57](#57-step-functions), [topic 58](#58-streaming))
+    - EventBridge: 5 targets per rule; 1 MB per `PutEvents` request.
+    - Step Functions: Standard runs up to 1 year, Express up to 5 minutes; 256 KiB between states.
+    - One Kinesis shard takes 1 MB/s or 1,000 records/s; records are kept 24 hours by default.
+13. **KMS, secrets and templates** ([topic 24](#24-kms), [topic 25](#25-secrets-certificates), [topic 61](#61-cloudformation))
+    - KMS encrypts up to 4,096 bytes directly. A secret holds 65,536 bytes; a standard parameter 4 KB.
+    - A CloudFormation template holds 500 resources.
+
+#### Price Points to Remember
+
+All are us-east-1 list prices, with 730 hours in a month. [Topic 18](#18-costs-support) explains the meters and [topic 69](#69-cost-optimisation) how to lower them.
+
+1. **Compute**
+   - `t3.micro` $0.0104 an hour ($7.59 a month); `m7g.large` $0.0816 an hour ($59.57 a month).
+   - Lambda $0.20 per million requests, plus $0.0000166667 per GB-second on x86 or $0.0000133334 on arm64.
+   - Fargate x86 $0.04048 per vCPU-hour and $0.004445 per GB-hour; arm64 $0.03238 and $0.00356.
+   - EKS $0.10 per cluster-hour, $0.60 in extended support.
+2. **Network**
+   - Data in free; out to the internet 100 GB a month free, then $0.09 per GB (first 10 TB).
+   - Between zones $0.01 per GB in each direction. us-east-1 to us-west-2 $0.02 per GB.
+   - NAT gateway $0.045 an hour ($32.85 a month) plus $0.045 per GB. Public IPv4 $0.005 an hour ($3.65 a month).
+   - Interface endpoint $0.01 per zone-hour plus $0.01 per GB. S3 and DynamoDB gateway endpoints are free.
+   - ALB $0.0225 an hour ($16.43 a month) plus $0.008 per LCU-hour.
+3. **Storage and databases**
+   - S3 Standard $0.023 per GB-month (first 50 TB). `gp3` $0.08 per GB-month.
+   - DynamoDB on demand $0.625 per million write units, $0.125 per million read units, $0.25 per GB-month.
+   - RDS `db.m7g.large` $0.168 an hour Single-AZ, $0.337 Multi-AZ. Aurora Serverless v2 $0.12 per ACU-hour.
+4. **Requests and edge**
+   - HTTP API $1.00 per million; REST API $3.50 per million. Step Functions Standard $0.000025 per transition.
+   - SQS $0.40 per million requests, FIFO $0.50; the first 1 million a month is free.
+   - CloudFront (US and Europe) $0.085 per GB (first 10 TB) and $0.01 per 10,000 HTTPS requests (US).
+   - Route 53 $0.50 per hosted zone a month and $0.40 per million standard queries.
+5. **Keys, logs and queries**
+   - KMS $1 per customer managed key a month, $0.03 per 10,000 requests.
+   - Secrets Manager $0.40 per secret a month, $0.05 per 10,000 calls.
+   - CloudWatch custom metric $0.30 a month; log ingestion $0.50 per GB; log storage $0.03 per GB-month.
+   - Athena $5 per TB scanned.
+
+```text
+Three portal servers for a month = 3 x $0.0816 x 730 = $178.70
+Three NAT gateways for a month   = 3 x $0.045  x 730 = $98.55
+The whole Basic bill, normal month                   = about $828
+```
+
+#### Templates You Can Copy
+
+Each template uses Kitepost's names. Change them, then tighten what you can.
+
+**Template 1: A least-privilege Lambda role.** It reads one queue, writes one table and writes its own logs. The role also needs a trust policy for `lambda.amazonaws.com` ([topic 14](#14-lambda)).
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"],
+      "Resource": "arn:aws:sqs:us-east-1:123456789012:scan-events"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["dynamodb:PutItem", "dynamodb:UpdateItem"],
+      "Resource": "arn:aws:dynamodb:us-east-1:123456789012:table/Parcels"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/scan-ingest:*"
+    }
+  ]
+}
+```
+
+**Template 2: A bucket policy that refuses plain HTTP.** It only denies, so it grants nothing ([topic 45](#45-s3-security)). Name both ARNs: the bucket and its objects.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "HttpsOnly",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::kitepost-pod-photos-123456789012",
+        "arn:aws:s3:::kitepost-pod-photos-123456789012/*"
+      ],
+      "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+    }
+  ]
+}
+```
+
+**Template 3: A cross-account trust policy with an external ID.** This is the trust policy of a role that the vendor RouteWatch may assume ([topic 22](#22-roles-sts)). The caller's side also needs permission for `sts:AssumeRole`.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::777788889999:root" },
+      "Action": "sts:AssumeRole",
+      "Condition": { "StringEquals": { "sts:ExternalId": "kp-7Qd2-routewatch" } }
+    }
+  ]
+}
+```
+
+**Template 4: A queue with a dead-letter queue** ([topic 61](#61-cloudformation)). This CloudFormation template creates both. A message received 5 times without being deleted moves to the second queue, which keeps it 14 days. Without the two `QueueName` lines, AWS chooses unique names.
+
+```yaml
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Scan queue with a dead-letter queue
+Resources:
+  ScanEventsDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: scan-events-dlq
+      MessageRetentionPeriod: 1209600
+  ScanEventsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: scan-events
+      VisibilityTimeout: 60
+      ReceiveMessageWaitTimeSeconds: 20
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ScanEventsDlq.Arn
+        maxReceiveCount: 5
+Outputs:
+  QueueUrl:
+    Value: !Ref ScanEventsQueue
+```
+
+> **Diagram:** `t75-queue-dlq` — A Message That Keeps Failing Leaves the Main Queue. Scanner to scan-events to scan-ingest; after 5 receives a message moves to scan-events-dlq.
+
+**Template 5: An SDK skeleton: every page, and errors by name** ([topic 5](#5-cli-sdk-credentials)). The client takes Region and keys from the environment. The paginator follows the continuation tokens. The `catch` handles the one error it expects and re-throws the rest.
+
+```javascript
+import { S3Client, CreateBucketCommand, PutObjectCommand, paginateListObjectsV2 } from "@aws-sdk/client-s3";
+
+const client = new S3Client({});
+const Bucket = "kitepost-labels-123456789012";
+await client.send(new CreateBucketCommand({ Bucket }));
+for (const parcelId of ["KP-7F3K9Q", "KP-2M8XTD", "KP-4HD8WN"]) {
+    await client.send(new PutObjectCommand({ Bucket, Key: `M-1042/${parcelId}.pdf`, Body: "label" }));
+}
+
+async function listKeys(bucket) {
+    const keys = [];
+    try {
+        const pages = paginateListObjectsV2({ client, pageSize: 2 }, { Bucket: bucket });
+        for await (const page of pages) keys.push(...(page.Contents ?? []).map((object) => object.Key));
+    } catch (error) {
+        if (error.name !== "NoSuchBucket") throw error;
+        console.log(`${error.name} (HTTP ${error.$metadata.httpStatusCode})`);
+    }
+    return keys;
+}
+
+console.log((await listKeys(Bucket)).length);  // 3
+console.log((await listKeys("kitepost-missing-123456789012")).length);
+// NoSuchBucket (HTTP 404)
+// 0
+```
+
+**Template 6: Retry with full jitter** ([topic 20](#20-api-calls-retries)). The SDK already retries AWS calls, so use a helper like this for other work, or set the client's `maxAttempts` to 1 first. Two layers of 3 attempts make 9 calls. Retry only what is safe to repeat. `random` and `sleep` are parameters so that the example gives the same result every time.
+
+```javascript
+const THROTTLED = ["ThrottlingException", "RequestLimitExceeded", "TooManyRequestsException",
+    "ProvisionedThroughputExceededException", "SlowDown"];
+const TRANSIENT = ["InternalError", "RequestTimeout", "TimeoutError"];
+
+async function withRetry(operation, { maxAttempts = 3, random = Math.random,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+    for (let retry = 0; ; retry += 1) {
+        try {
+            return await operation();
+        } catch (error) {
+            const throttled = THROTTLED.includes(error.name);
+            const transient = TRANSIENT.includes(error.name) || error.$metadata?.httpStatusCode >= 500;
+            if (!(throttled || transient) || retry + 1 >= maxAttempts) throw error;
+            const longest = Math.min(20000, (throttled ? 1000 : 50) * 2 ** retry);
+            await sleep(random() * longest);
+        }
+    }
+}
+
+const fail = (name) => Object.assign(new Error(name), { name });
+const waits = [];
+const options = { random: () => 0.5, sleep: async (ms) => waits.push(ms) };
+let calls = 0;
+const flaky = async () => { calls += 1; if (calls < 3) throw fail("ThrottlingException"); return "stored"; };
+
+console.log(await withRetry(flaky, options), calls, waits.join(", "));  // stored 3 500, 1000
+await withRetry(async () => { throw fail("AccessDenied"); }, options)
+    .catch((error) => console.log(`${error.name}: not retried`));  // AccessDenied: not retried
+```
+
+> **Interactive animation:** `t75-jitter`
+
+**Template 7: A Lambda handler for SQS that reports only the failures** ([topic 40](#40-lambda-events)). Turn on `ReportBatchItemFailures` on the event source mapping, or Lambda ignores the list. For a FIFO queue, stop at the first failure and return it with all the messages after it.
+
+```javascript
+const stored = [];
+async function saveScan(scanEvent) {
+    if (!scanEvent.parcelId) throw new Error("parcelId is missing");
+    stored.push(scanEvent.parcelId);
+}
+
+export const handler = async (event) => {
+    const batchItemFailures = [];
+    for (const record of event.Records) {
+        try {
+            await saveScan(JSON.parse(record.body));
+        } catch (error) {
+            console.log(`${record.messageId}: ${error.message}`);  // m-2: parcelId is missing
+            batchItemFailures.push({ itemIdentifier: record.messageId });
+        }
+    }
+    return { batchItemFailures };
+};
+
+const record = (messageId, body) => ({ messageId, body: JSON.stringify(body) });
+const result = await handler({ Records: [record("m-1", { parcelId: "KP-7F3K9Q" }), record("m-2", {})] });
+console.log(JSON.stringify(result));  // {"batchItemFailures":[{"itemIdentifier":"m-2"}]}
+console.log(stored.join(", "));  // KP-7F3K9Q
+```
+
+#### Decision Checklists
+
+Read each line as "when you see X, use Y, watch out for Z".
+
+1. **Work arrives in bursts and can wait** → [SQS](#15-sqs-sns) → duplicates, and a dead-letter queue.
+2. **Several teams need the same news** → [SNS with a queue each](#15-sqs-sns), or [EventBridge](#56-eventbridge) → a missing queue policy delivers nothing.
+3. **Order matters per parcel** → [FIFO queue](#55-queues-topics) with the parcel id as group → lower throughput, higher price.
+4. **Many readers must replay the same records** → [Kinesis](#58-streaming) → one busy key fills one shard.
+5. **Several steps with retries and undo** → [Step Functions](#57-step-functions) → 256 KiB between states.
+6. **A short job per event** → [Lambda](#14-lambda) → 30 minutes at most, and database connections.
+7. **A long-running container** → [ECS on Fargate](#37-ecs-fargate) → a health check grace period of 0 by default.
+8. **Software that needs its own server** → [EC2 in an Auto Scaling group](#10-load-balancing-auto-scaling) → turn on ELB health checks.
+9. **Files, photos, exports** → [S3](#11-s3) → lifecycle rules, or old data stays and costs.
+10. **Lookups by key at any scale** → [DynamoDB](#50-dynamodb-modelling) → hot keys, and `Scan` in production.
+11. **Joins and totals** → [RDS](#12-rds) or [Aurora](#49-aurora) → connections; consider RDS Proxy.
+12. **The same read again and again** → [a cache](#53-elasticache) or [CloudFront](#32-cloudfront) → stale answers for as long as the TTL.
+13. **Questions over months of files** → [Athena](#59-analytics) → you pay per byte scanned, so partition.
+14. **The database must survive a zone** → [Multi-AZ](#48-rds-availability) → it is not a backup.
+15. **HTTP routing by path or host** → [ALB](#30-load-balancers) → 504 at the idle timeout.
+16. **Fixed IP addresses or raw TCP** → [NLB](#30-load-balancers) → cross-zone balancing is off by default.
+17. **A public API in front of functions** → [API Gateway](#41-api-gateway) → the 29 or 30 second wait.
+18. **A server in a private subnet calls S3** → [gateway endpoint](#28-vpc-endpoints) → free, and it saves NAT processing.
+19. **A program needs AWS access** → [a role](#22-roles-sts) → never an access key in code.
+20. **A password or token** → [Secrets Manager or Parameter Store](#25-secrets-certificates) → read it at run time and cache it.
+21. **Steady compute for a year** → [a Savings Plan](#35-buying-compute) → you pay even when you use nothing.
+22. **Work that may be interrupted** → [Spot](#35-buying-compute) → a 2-minute warning.
+23. **A change to infrastructure** → [a template and a change set](#61-cloudformation) → "replacement" of a database or table.
+24. **A risky release** → [canary or blue/green](#63-cicd-deployments) → a rollback does not undo data changes.
+25. **A Region may be lost** → [a disaster recovery strategy](#68-disaster-recovery) → rehearse it, or it is only a plan.
+
+> **Diagram:** `t75-messaging` — Choose the Messaging Service by Who Reads. One worker: SQS. All subscribers: SNS. Routed by content: EventBridge. Replayed in order: Kinesis.
+
+#### Edge Cases and Debugging
+
+Start with the exact error name and time. Then find the layer that refused. For permissions, these are the layers, in the order of [topic 21](#21-policy-evaluation).
+
+> **Diagram:** `t75-policy-ladder` — Seven Checks, and Any One Can Refuse. Explicit deny, RCP, SCP, resource-based policy, identity-based policy, permissions boundary, session policy.
+
+1. **`AccessDenied`** → check who you are first, then look for a Deny, then for the missing Allow in every [layer](#21-policy-evaluation).
+2. **A connection times out** → route table, security group, network ACL, then the program ([topic 9](#9-security-groups-nacls)).
+3. **`502` from an ALB** → the target refused, reset or answered badly. Is its keep-alive shorter than the idle timeout?
+4. **`503` from an ALB** → no registered targets, or all unused. **`504`** → the target was too slow or unreachable ([topic 30](#30-load-balancers)).
+5. **`502` from API Gateway** → the function failed, timed out or returned the wrong shape ([topic 41](#41-api-gateway)).
+6. **`429` or a throttling name** → back off with jitter, then check quotas ([topic 20](#20-api-calls-retries)).
+7. **`503 Slow Down` from S3** → a sudden jump on one prefix. Retry and ramp up ([topic 46](#46-s3-performance-events)).
+8. **`403` for an object that should exist** → without `s3:ListBucket`, a missing key also answers 403 ([topic 45](#45-s3-security)).
+9. **The same message is processed twice** → expected. Make the work idempotent: doing it twice has the effect of once ([topic 55](#55-queues-topics)).
+10. **Messages vanish into the dead-letter queue** → visibility timeout too short, or a poison message (one that always fails) ([topic 55](#55-queues-topics)).
+11. **Old DNS answer, or "no such name"** → a cached answer. "No such name" is cached too ([topic 31](#31-route53)).
+12. **`Signature expired`** → the machine's clock is wrong ([topic 20](#20-api-calls-retries)).
+13. **`VcpuLimitExceeded`** (older text: `InstanceLimitExceeded`) → your own vCPU quota, not AWS's supply ([topic 35](#35-buying-compute)).
+14. **A stack in `ROLLBACK_COMPLETE`** → delete it and create it again. In `UPDATE_ROLLBACK_FAILED` → repair, then `continue-update-rollback` ([topic 61](#61-cloudformation)).
+15. **A container task stops at once** → read `stopCode` and `stoppedReason` ([topic 37](#37-ecs-fargate)).
+16. **The bill jumps** → look at NAT processing, log ingestion, data between zones and forgotten resources ([topic 69](#69-cost-optimisation)).
+
+> **Diagram:** `t75-status-codes` — The Status Code Points to the Layer. Client, load balancer and target, with what 502, 503 and 504 from the load balancer mean.
+
+```text
+Edge cases to test before release
+empty batch or empty list       a page with LastEvaluatedKey and no items
+the same event twice            an event that arrives late or out of order
+a payload just over the limit   one Availability Zone gone
+expired credentials             a quota reached in the recovery Region
+```
+
+#### Easily Confused Terms
+
+1. **Region / Availability Zone / edge location.** A Region is a separate geographic area with several zones; a zone is one or more data centres with their own power and network inside a Region; an edge location is a small site near users for caching and DNS; tell them apart by what one failure takes out: all your zones there, one zone, or one nearby entry point ([topic 2](#2-regions-zones-edge)).
+2. **Multi-AZ / read replica.** Multi-AZ keeps a copy in another zone for automatic failover; a read replica is an asynchronous copy for reads; tell them apart by who takes over by itself. A Multi-AZ DB instance has one synchronous standby that serves no reads; a Multi-AZ DB cluster has two semisynchronous readers that do ([topic 48](#48-rds-availability)).
+3. **Security group / network ACL.** A group sits on a network interface and remembers connections; an ACL sits on a subnet and remembers nothing; tell them apart by whether the reply needs its own rule ([topic 9](#9-security-groups-nacls)).
+4. **Role / user / permission set.** A role gives temporary keys to whoever may assume it; an IAM user is one identity with long-lived credentials; a permission set is an Identity Center template that becomes a role in an account; tell them apart by where the keys come from ([topic 23](#23-organizations-identity-center)).
+5. **Identity policy / resource policy / SCP / permissions boundary.** The first is attached to who calls; the second to what is called; an SCP is an organization's ceiling; a boundary is one identity's ceiling; tell them apart by whether they can grant: only the first two can ([topic 21](#21-policy-evaluation)).
+6. **SQS / SNS / EventBridge / Kinesis.** SQS holds work for a worker; SNS copies each message to all subscribers; EventBridge routes events by their content; Kinesis keeps an ordered stream to re-read; tell them apart by who receives and whether reading removes ([topic 55](#55-queues-topics), [topic 58](#58-streaming)).
+7. **ALB / NLB.** An ALB reads HTTP and routes by path or host; an NLB forwards connections and gives a fixed address per zone; tell them apart by the layer they understand ([topic 30](#30-load-balancers)).
+8. **CloudWatch / CloudTrail / Config.** CloudWatch shows how things behave; CloudTrail shows who called what; Config shows how a resource was set up and when it changed; tell them apart by the question ([topic 26](#26-audit-threat-detection)).
+9. **Savings Plan / Reserved Instance / Capacity Reservation.** A plan is a promise of spend per hour for a lower price; a reserved instance is a discount tied to an instance description; a capacity reservation holds room and is paid whether used or not; tell them apart by discount or guarantee. A zonal reserved instance gives both ([topic 35](#35-buying-compute)).
+10. **Gateway endpoint / interface endpoint.** A gateway endpoint is a route to S3 or DynamoDB and is free; an interface endpoint is a private IP address for a service and is billed; tell them apart by route or network card ([topic 28](#28-vpc-endpoints)).
+11. **RTO / RPO.** RTO is how long you may be down; RPO is how much recent data you may lose, in time; tell them apart by looking forward or back from the failure ([topic 68](#68-disaster-recovery)).
+12. **Internet gateway / NAT gateway.** The first lets a subnet with public addresses talk both ways; the second lets private servers start connections outwards; tell them apart by who may start the conversation ([topic 8](#8-vpc-basics)).
+13. **Trust policy / permissions policy.** One says who may assume the role; the other what the session may do ([topic 22](#22-roles-sts)).
+14. **Execution role / resource-based policy of a function.** The role is what the function may do; the policy is who may invoke it ([topic 14](#14-lambda)).
+15. **Reserved / provisioned concurrency.** Reserved caps and sets aside a share; provisioned keeps environments ready; tell them apart by limit or warmth ([topic 39](#39-lambda-execution)).
+16. **Alias record / CNAME.** An alias points at an AWS resource and works at the zone apex; a CNAME cannot sit at the apex ([topic 16](#16-route53-cloudfront)).
+17. **Snapshot / replica.** A snapshot is a point in the past you can return to; a replica follows every change, mistakes included ([topic 68](#68-disaster-recovery)).
+
+#### Practice Tasks
+
+Use a development account, set a budget first, and delete what you create.
+
+1. **A safe account.** MFA on root, an account alias, a budget with an alert. Done when `get-caller-identity` shows a role, not root ([topic 3](#3-accounts-root-console), [topic 18](#18-costs-support)).
+2. **A three-subnet network.** Public, app and data subnets in two zones. Done when the data subnets have no internet route ([topic 8](#8-vpc-basics), [topic 9](#9-security-groups-nacls)).
+3. **A private bucket.** Versioning, a lifecycle rule and the HTTPS-only policy. Done when a plain HTTP request is refused ([topic 11](#11-s3), [topic 45](#45-s3-security)).
+4. **A queue pipeline.** Queue, dead-letter queue, function with partial failures. Done when a bad message ends in the dead-letter queue and good ones do not repeat ([topic 40](#40-lambda-events)).
+5. **A least-privilege role.** Narrow a role until one more removal breaks the program. Done when Access Analyzer validation shows no findings you cannot explain ([topic 21](#21-policy-evaluation)).
+6. **A table from questions.** List the questions, then choose keys and one index. Done when no question needs a `Scan` ([topic 50](#50-dynamodb-modelling)).
+7. **A self-healing web tier.** Two zones, a load balancer, an Auto Scaling group. Done when you terminate a server and it is replaced without a failed request you cannot explain ([topic 10](#10-load-balancing-auto-scaling), [topic 36](#36-auto-scaling)).
+8. **One template for it all.** Put task 4 in a stack with parameters for dev and prod. Done when a change set shows no replacement you did not expect ([topic 61](#61-cloudformation)).
+9. **An alarm that reaches a person.** Age of the oldest message, and depth of the dead-letter queue. Done when a forced alarm state sends a notification ([topic 17](#17-cloudwatch), [topic 64](#64-observability)).
+10. **A restore rehearsal.** Restore a table or database into a new one. Done when you have timed it against the RTO ([topic 52](#52-dynamodb-streams-global), [topic 68](#68-disaster-recovery)).
+11. **A cost estimate.** Price your task 4 system at a normal and a peak day. Done when the sum shows each meter ([topic 69](#69-cost-optimisation)).
+12. **A failure drill.** Break one permission and one security group rule, and let a colleague find them. Done when they can name the layer from the symptom ([topic 72](#72-how-to-approach)).
+
+> **Analogy** 🎬
+>
+> **Picture it — the card in the van**
+>
+> A driver learned the job over weeks. What rides in the van is one card: the depot phone number, the weight limits, what to do when nobody answers the door. The card does not teach driving. It saves a mistake on a busy day.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Before you design**, read the limits group for each service you plan to use.
+2. **Before you estimate**, take the unit price, multiply by count and hours, and round once.
+3. **When something fails**, find the error name in the debugging list, then open the linked topic.
+4. **When two words blur**, read the "tell them apart by" part.
+5. **Do not copy blindly.** A template shows the shape. Your account ids, names and needs differ.
+
+- **Strength — Quick.** One place for the lines you look up most.
+- **Strength — Linked.** Each group leads to the full explanation.
+- **Weakness — Short.** Exceptions and conditions are left to the topics.
+- **Weakness — Dated.** It describes AWS as read on 30 December 2026.
+
+> **Key idea**
+>
+> Remember the shape of each answer and where to check the number. Both matter more than the number itself.
+
+> **Tip**
+>
+> Make your own card of ten lines: the limits and commands that surprised you.
+
+> **Warning**
+>
+> A snippet that runs is not a snippet that is safe for production. Review permissions, retention, encryption and cost before you use one.
+
+> **Interview**
+>
+> "What do you check when a request fails?" Name the error, the layer that produced it, the log or metric that would show it, and one limit that could cause it.
+
+#### Where to Go Next
+
+1. [AWS Courses](aws-courses.html): the catalog of AWS courses on TechToday.
+2. [DevOps Course](../devops/devops-course.html): pipelines, containers and delivery.
+3. [Networking Course](../networking/networking-course.html): how networks and protocols work.
+4. [High Level Design Course](../hld/hld-course.html): designing large systems.
+5. [AWS documentation home](https://docs.aws.amazon.com/): the user guides and API references for each service.
+6. [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html): questions for reviewing a design.
+7. [AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/): endpoints, quotas and shared reference material.
+8. [AWS CLI command reference](https://docs.aws.amazon.com/cli/latest/): every command and option.
+9. [SDK for JavaScript v3 developer guide](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/): clients, credentials, paginators and errors.
+10. [AWS pricing pages](https://aws.amazon.com/pricing/): current prices and the price lists.
+11. [What's New with AWS](https://aws.amazon.com/new/): announcements, for noticing what has changed.
+12. [AWS certification exam guides](https://docs.aws.amazon.com/aws-certification/latest/examguides/aws-certification-exam-guides.html): what each exam covers, as a study checklist.
+13. [AWS service lifecycle](https://docs.aws.amazon.com/general/latest/gr/service-lifecycle.html): services that are closing to new customers or ending.
