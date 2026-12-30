@@ -5460,6 +5460,7 @@ Example 1: Who has the last word?
 1. **A new AI feature?** Draw the triangle, and mark which of the three corners you need.
 2. **Which tools?** Start with tools that only read. Add one that writes when you know how it is approved.
 3. **Testing?** Put instructions into every place that the model reads: a file name, a review, a calendar entry. Check what the *tools* did, not only what the model said.
+4. **Want more depth?** The [AI Engineering course](../ai-engineering/ai-engineering-course.html) has own topics about guardrails and evaluation.
 
 ```javascript
 // A model answer is input. Links and images only to known hosts, everything else as text.
@@ -7512,6 +7513,7 @@ openssl s_client -connect shop.example:443 -servername shop.example </dev/null |
 8. [OWASP API Security Top 10](https://owasp.org/API-Security/): the list for APIs.
 9. [RFC 9700](https://www.rfc-editor.org/info/rfc9700): the security rules for OAuth 2.0.
 10. [MERN Stack](../mern-stack/mern-stack-courses.html) and [React](../react-stack/react-stack-courses.html): login, permissions and safe pages as working code in a full project.
+11. [AI Engineering](../ai-engineering/ai-engineering-courses.html): guardrails and tests for AI features.
 
 > **Tip**
 >

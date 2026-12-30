@@ -468,7 +468,7 @@ D["ae06-scores"] = diagram("One Change per Version Shows What Each Sentence Did"
     {
 D["ae07-two-places"] = diagram("One Question Sorts Every Sentence: Same for the Next Guest?", 300, () => {
     let s = panel(24, 14, 320, 218, "system: same for every guest", "p");
-    ["You are Ranger, the assistant", "Guests read on a phone", "Say when you are not sure", "Plain text, 4 sentences"].forEach((t, i) => { s += card(44, 58 + i * 42, 280, 32, t, "p"); });
+    ["You are Ranger, the assistant", "Guests read on a phone", "No answer: say you don't know", "Plain text, 4 sentences"].forEach((t, i) => { s += card(44, 58 + i * 42, 280, 32, t, "p"); });
     s += panel(376, 14, 320, 218, "messages: this request only", "b");
     ["Are dogs allowed in cabins?", "Handbook passage: pets", "Booking CB-1042 record", "Today: 2027-06-05"].forEach((t, i) => { s += card(396, 58 + i * 42, 280, 32, t, "b"); });
     return s;
@@ -572,7 +572,7 @@ D["ae09-first-words"] = diagram("Streaming Moves the First Word, Not the Last", 
     const x0 = 160, f = 70;
     let s = note(146, 45, "one reply at end", "", "end") + bar(x0, f, 0, 7, 28, "blank screen", "s") + note(656, 45, "at 7 s", "r");
     s += note(146, 101, "streaming", "", "end") + bar(x0, f, 0, 1, 84, "wait", "s") + bar(x0, f, 1, 7, 84, "guest reads while it is written", "g") + note(656, 101, "from 1 s", "g");
-    return s + axis(x0, f, 140, [0, 1, 2, 3, 4, 5, 6, 7], " s") + mid(360, 178, "example: first token at 1 s, then 300 tokens at 50 per second", "");
+    return s + axis(x0, f, 140, [0, 1, 2, 3, 4, 5, 6, 7], " s") + mid(360, 178, "example: first token at about 1 s, then 300 tokens at about 50 per second", "");
 }, "Both finish at 7 s; streaming shows the first words 6 s earlier", "g");
 
 D["ae09-event-order"] = diagram("One Message Wraps Its Blocks, and Each Block Wraps Its Deltas", 262, () => {
@@ -785,7 +785,7 @@ D["ae13-prompt-layout"] = diagram("Documents on Top, Question at the Bottom", 29
     s += panel(110, 52, 420, 134, "<documents>", "b");
     s += card2(124, 90, 392, 42, "document 1", "source: handbook, Quiet hours", "b");
     s += card2(124, 138, 392, 42, "document 2", "source: handbook, Campfires", "b");
-    s += card(110, 196, 420, 30, "campfire during quiet hours?", "a");
+    s += card(110, 196, 420, 30, "<guest_message> campfire in quiet hours?", "a");
     s += note(546, 32, "how to behave", "p") + note(546, 126, "data to read", "b") + note(546, 215, "question last", "a");
     return s;
 }, "Tags keep data apart from instructions, and the source lets an answer be checked", "b");
@@ -963,9 +963,9 @@ D["ae16-versions"] = diagram("The Same Total Can Hide a Different Mistake", 236,
         cells(ids.map((id) => (id === bad ? "✗" : "✓")), 108, y, 48, { hl: Object.fromEntries(ids.map((id) => [id - 1, id === bad ? "r" : "g"])), h: 32 }) +
         note(604, y + 21, total, k);
     return ids.map((id) => mid(129 + (id - 1) * 48, 30, String(id), "")).join("") + note(96, 30, "case", "", "end") +
-        row(40, "v1", 6, "9 of 10", "a") + row(84, "v2 precise", 0, "10 of 10", "g") + row(128, "v3 broad", 4, "9 of 10", "r") +
+        row(40, "draft A", 6, "9 of 10", "a") + row(84, "B precise", 0, "10 of 10", "g") + row(128, "C broad", 4, "9 of 10", "r") +
         mid(273, 180, "4: cancellation", "r") + mid(420, 180, "6: showers", "a");
-}, "Compare runs case by case: v1 and v3 both score 9, but v3 loses a cancellation", "r");
+}, "Compare runs case by case: drafts A and C both score 9, but C loses a cancellation", "r");
 
 D["ae16-gate"] = diagram("A Change Ships Only After the Gate", 244, () => {
     let s = card2(16, 40, 136, 50, "one change", "prompt or model", "a") + arr(156, 65, 196, 65, "a");
@@ -983,7 +983,7 @@ D["ae16-gate"] = diagram("A Change Ships Only After the Gate", 244, () => {
 D["ae17-trust-boundary"] = diagram("Text Crosses a Line of Trust Twice", 214, () => {
     let s = card2(14, 46, 124, 48, "Guest email", "anyone can write", "r") + arr(142, 70, 176, 70, "r");
     s += card2(180, 46, 110, 48, "Model", "can be fooled", "p") + arr(294, 70, 342, 70, "a");
-    s += card2(346, 46, 132, 48, "Proposed call", "cancel CB-1077", "a") + arr(482, 70, 522, 70, "a");
+    s += card2(346, 46, 132, 48, "Proposed call", "cancel CB-1093", "a") + arr(482, 70, 522, 70, "a");
     s += card2(526, 46, 84, 48, "Your code", "checks", "g") + arr(614, 70, 634, 70, "g");
     s += card(638, 46, 68, 48, "Action", "g");
     s += seg(159, 20, 159, 130, "r", "5 4") + mid(159, 150, "line 1: data comes in", "r");
@@ -996,8 +996,8 @@ D["ae17-layers"] = diagram("Soft Layers Lower the Odds, Hard Layers Cap the Dama
     s += card2(30, 54, 306, 48, "Encoded tool_result + policy", "email is a JSON string", "a");
     s += card2(30, 116, 306, 48, "Screen with a small model", "for high risk", "a");
     s += panel(368, 12, 338, 170, "ACTS IN CODE: holds", "g");
-    s += card2(384, 54, 306, 48, "Tool list per job", "sorting cannot cancel", "g");
-    s += card2(384, 116, 306, 48, "Approval gate", "Priya sees CB-1077, $216", "g");
+    s += card2(384, 54, 306, 48, "Tool list per job", "sorting has no tools", "g");
+    s += card2(384, 116, 306, 48, "Approval gate", "Priya sees CB-1093, $360", "g");
     return s;
 }, "Use both, but never count on the left side for an irreversible action", "g");
 
@@ -1031,6 +1031,49 @@ D["ae17-key-on-server"] = diagram("The Key Never Leaves Your Server", 206, () =>
     s += mid(360, 132, "no secrets in the prompt", "g");
     return s;
 }, "The browser talks to your server, and only your server talks to the model", "g");
+    }
+
+    /* ---- Topic 18: Basic Recap */
+    {
+D["ae18-map"] = diagram("Every Basic Topic Has a Place in One Ranger Request", 344, () => {
+    let s = mid(360, 18, "topic 1: your code around a model someone else trained", "w", 11.5);
+    s += card2(20, 36, 130, 50, "Maya asks", "a guest message", "b");
+    s += card2(194, 36, 140, 50, "Build request", "topics 6, 7", "a");
+    s += card2(378, 36, 140, 50, "API call", "topics 4, 9, 10", "a");
+    s += card2(562, 36, 138, 50, "Model", "topics 3, 5", "p");
+    s += arr(152, 61, 190, 61, "a") + arr(336, 61, 374, 61, "a") + arr(520, 61, 558, 61, "a");
+    s += card2(194, 124, 140, 50, "Knowledge", "topics 11, 12, 13", "b") + arr(264, 122, 264, 90, "b");
+    s += card2(378, 124, 140, 50, "Tool loop", "topics 14, 15", "p") + arr(430, 90, 430, 120, "p") + arr(466, 122, 466, 90, "p");
+    s += card2(562, 124, 138, 50, "Check reply", "topics 4, 8", "g") + arr(631, 90, 631, 120, "g");
+    s += card2(20, 124, 130, 50, "Token budget", "topic 2", "s");
+    s += card2(562, 200, 138, 44, "Answer", "plain text", "g") + arr(631, 178, 631, 196, "g");
+    s += card2(20, 256, 330, 40, "Evals, topic 16", "test the whole path", "p");
+    s += card2(370, 256, 330, 40, "Safety, topic 17", "limit what can happen", "r");
+    return s;
+}, "The model is one box. Most of what you learned is the code around it.", "g");
+
+D["ae18-layers"] = diagram("Three Units Stack: Behaviour, Then Prompts, Then Knowledge", 262, () => {
+    let s = layers(40, 24, 640, [
+        ["Unit 3: knowledge and tools", "topics 11 to 17", "g"],
+        ["Unit 2: prompts and output", "topics 6 to 10", "a"],
+        ["Unit 1: how models behave", "topics 1 to 5", "b"],
+    ], 50, 10);
+    return s + mid(360, 206, "read from the bottom up: each layer uses the one under it");
+}, "A tool loop still rests on tokens, one request and one stop reason", "b");
+
+D["ae18-symptoms"] = diagram("Each Symptom Has a First Thing to Look At", 300, () => {
+    const rows = [
+        ["Reply stops mid-sentence", "read stop_reason", "topic 4"],
+        ["Confident wrong fact", "read the prompt you sent", "topic 13"],
+        ["429 or 529 errors", "wait, then retry a few times", "topic 10"],
+        ["An action happened twice", "add an operation key", "topic 10"],
+        ["Email tries to give orders", "limit the tools in code", "topic 17"],
+    ];
+    return rows.map(([a, b, c], i) => {
+        const y = 16 + i * 46;
+        return card(30, y, 230, 34, a, "r") + arr(264, y + 17, 306, y + 17, "a") + card(310, y, 260, 34, b, "g") + pill(590, y + 3, 100, 28, c, "b");
+    }).join("");
+}, "Look at what was sent and what came back before you change the prompt", "a");
     }
 
     /* ---- Topic 19: Transformers for Engineers */
@@ -1396,7 +1439,7 @@ D["ae25-budget"] = diagram("Old Tool Results Are the Biggest Slice", 230, () => 
     const x0 = 24, f = 0.064;
     let s = note(24, 34, "Maya's chat after 8 turns: 10,450 tokens in the window", "w");
     s += bar(x0, f, 0, 2400, 46, "fixed 2,400", "p", 40) + bar(x0, f, 2400, 6000, 46, "chat 3,600", "b", 40) + bar(x0, f, 6000, 10450, 46, "tool results 4,450", "a", 40);
-    s += card2(24, 116, 204, 48, "system + tools", "sent on every call", "p") + card2(244, 116, 204, 48, "questions, answers", "grows each turn", "b") + card2(464, 116, 204, 48, "results, mostly used", "trim these first", "a");
+    s += card2(24, 116, 204, 48, "system + tools", "sent on every call", "p") + card2(244, 116, 204, 48, "questions, answers", "grows each turn", "b") + card2(464, 116, 204, 48, "tool results", "mostly used once: trim", "a");
     return s;
 }, "Measure the window by part before you choose what to cut", "a");
 
@@ -1530,12 +1573,12 @@ D["ae27-price"] = diagram("The Same 6,200 Emails Cost Half as a Batch", 196, () 
 }, "Same tokens, half the price on every one of them", "g");
 
 D["ae27-warm"] = diagram("Write the Cache Once, Then Send the Rest", 270, () => {
-    let s = panel(20, 14, 200, 190, "BATCH 1", "a") + card2(36, 62, 168, 48, "1 request", "writes 2,400 tok", "a") + mid(120, 140, "wait until ended", "") + mid(120, 160, "$0.0148", "a");
+    let s = panel(20, 14, 200, 190, "BATCH 1", "a") + card2(36, 62, 168, 48, "1 request", "writes 3,400 tok", "a") + mid(120, 140, "wait until ended", "") + mid(120, 160, "$0.0168", "a");
     s += arr(222, 108, 266, 108, "a");
     s += card2(270, 84, 150, 48, "cache entry", "lives 1 hour", "p") + arr(466, 108, 424, 108, "g") + mid(345, 154, "read, best effort", "g");
-    s += panel(470, 14, 230, 190, "BATCH 2", "g") + card2(486, 62, 198, 40, "request 2", "", "g") + card(486, 110, 198, 32, "...", "s") + card(486, 150, 198, 32, "request 50", "g") + mid(585, 196, "$0.2666 if all hit", "g");
+    s += panel(470, 14, 230, 190, "BATCH 2", "g") + card2(486, 62, 198, 40, "request 2", "", "g") + card(486, 110, 198, 32, "...", "s") + card(486, 150, 198, 32, "request 50", "g") + mid(585, 196, "$0.1735 if all hit", "g");
     return s;
-}, "All 50: $0.281 with 49 hits, $0.740 with none, $0.500 with no caching", "p");
+}, "All 50: $0.190 with 49 hits, $0.840 with none, $0.500 with no caching", "p");
 
 D["ae27-pipeline"] = diagram("Only the Missing Items Go Round Again", 270, () => {
     let s = card2(20, 40, 140, 48, "manifest", "6,200 ids", "b") + arr(162, 64, 206, 64, "a");
@@ -1550,6 +1593,63 @@ D["ae27-pipeline"] = diagram("Only the Missing Items Go Round Again", 270, () =>
 }, "Stable ids plus saved results make the job safe to run again", "g");
     }
 
+    /* ---- Topic 28: Cost Engineering */
+    {
+D["ae28-request-bill"] = diagram("Tools and Output Are the Biggest Lines of a $0.02 Call", 300, () => {
+    const x0 = 210, f = 0.06;
+    const rows = [["system 900 × $4", 3600, "b"], ["tools 1,500 × $4", 6000, "a"], ["passages 1,000 × $4", 4000, "b"], ["question 100 × $4", 400, "b"], ["answer 300 × $20", 6000, "a"]];
+    let s = rows.map(([name, v, k], i) => note(196, 40 + i * 34, name, "", "end") + bar(x0, f, 0, v, 24 + i * 34, "", k, 24) + note(x0 + v * f + 8, 40 + i * 34, `$${(v / 1e6).toFixed(4)}`, k)).join("");
+    s += axis(x0, f, 204, [0, 2000, 4000, 6000], "");
+    s += mid(390, 236, "millionths of a dollar, total 20,000 = $0.02", "w");
+    return s;
+}, "300 output tokens cost as much as 1,500 input tokens", "a");
+
+D["ae28-turns"] = diagram("Turn 5 Costs Twice as Much as Turn 1", 300, () => {
+    const c = plot(70, 34, 600, 170, { xr: [0.4, 5.6], yr: [0, 0.05], xl: "turn of one conversation (searched passages stay in history)", yl: "dollars per turn", xt: [1, 2, 3, 4, 5], yt: [0, 0.01, 0.02, 0.03, 0.04, 0.05] });
+    const u = [0.0200, 0.0256, 0.0312, 0.0368, 0.0424], k = [0.0235, 0.0137, 0.0140, 0.0143, 0.0145];
+    let s = c.frame;
+    u.forEach((v, i) => { s += c.bar(i + 0.82, v, 0.3, "r", "") + c.bar(i + 1.18, k[i], 0.3, "g", ""); s += c.label(i + 0.82, v + 0.002, v.toFixed(4), "r", "middle") + c.label(i + 1.18, k[i] + 0.002, k[i].toFixed(4), "g", "middle", 9.4); });
+    s += pill(90, 40, 130, 24, "uncached $0.156", "r") + pill(228, 40, 120, 24, "cached $0.080", "g");
+    return s;
+}, "History is resent every turn; caching reprices it but does not remove it", "a");
+
+D["ae28-order"] = diagram("Take the Free Wins First, Then Test the Tradeoffs", 260, () => {
+    let s = panel(16, 14, 336, 186, "FREE WINS", "g") + panel(368, 14, 336, 186, "TRADEOFFS: RUN THE EVAL", "a");
+    [["1 cache the prefix", "3,400 stable tokens"], ["2 send less input", "only if nothing is lost"], ["3 batch", "half price, later"]].forEach(([a, b], i) => {
+        s += card(32, 54 + i * 34, 150, 28, a, "g") + note(194, 72 + i * 34, b, "");
+    });
+    [["1 shorter output", "say the shape"], ["2 lower effort", "fewer tokens"], ["3 smaller model", "checkable work"], ["4 route", "two models"]].forEach(([a, b], i) => {
+        s += card(384, 54 + i * 34, 150, 28, a, "a") + note(546, 72 + i * 34, b, "");
+    });
+    return s;
+}, "One lever, one measurement, then keep it only if the eval score holds", "g");
+
+D["ae28-waterfall"] = diagram("Caching Removes $375.22; the Other Four Levers Remove $274.94", 310, () => {
+    const x0 = 150, f = 0.5;
+    const rows = [["baseline", 895.28, "b", ""], ["cache", 520.06, "g", "−375.22"], ["batch email", 506.42, "g", "−13.64"], ["short answers", 444.42, "a", "−62.00"], ["low effort", 258.42, "a", "−186.00"], ["Haiku sorter", 245.12, "a", "−13.30"]];
+    let s = rows.map(([name, v, k, d], i) => note(138, 38 + i * 34, name, "", "end") + bar(x0, f, 0, v, 22 + i * 34, `$${v.toFixed(2)}`, k, 25) + (d ? note(x0 + v * f + 10, 38 + i * 34, d, k) : "")).join("");
+    s += axis(x0, f, 232, [0, 200, 400, 600, 800], "");
+    s += note(270, 266, "green: free win", "g", "middle") + note(470, 266, "amber: needs the eval", "a", "middle");
+    return s;
+}, "July falls from $895.28 to $245.12, about 73% less (all token counts assumed)", "g");
+
+D["ae28-resolved"] = diagram("The Cheapest Model Call Can Be the Dearest Answer", 280, () => {
+    let s = panel(16, 14, 336, 204, "HAIKU: RESOLVES 84%", "r") + panel(368, 14, 336, 204, "OPUS: RESOLVES 92%", "g");
+    s += card(32, 56, 150, 32, "calls $6.62", "b") + card(32, 100, 300, 32, "4,960 handoffs $7,440", "r") + card(32, 156, 300, 36, "$7,446.62 → $0.240 each", "r");
+    s += card(384, 56, 150, 32, "calls $244.78", "b") + card(384, 100, 300, 32, "2,480 handoffs $3,720", "a") + card(384, 156, 300, 36, "$3,964.78 → $0.128 each", "g");
+    return s;
+}, "Count staff time on failures, not only the API bill (made-up rates)", "a");
+
+D["ae28-accounting"] = diagram("Your App Knows the Tenant; the Provider Knows the Total", 250, () => {
+    let s = card2(16, 60, 116, 48, "request", "tenant id", "b") + arr(134, 84, 160, 84, "a") + card2(164, 60, 124, 48, "budget check", "80% / 100%", "a");
+    s += arr(290, 84, 316, 84, "a") + card2(320, 60, 110, 48, "model call", "usage", "p") + arr(432, 84, 458, 84, "a") + card2(462, 60, 116, 48, "ledger", "tenant, $", "g");
+    s += arr(580, 84, 604, 84, "g") + card2(608, 60, 96, 48, "alerts", "and reports", "g");
+    s += arr(226, 110, 226, 140, "r") + card(164, 144, 124, 30, "refuse", "r");
+    s += card2(320, 140, 258, 48, "provider limits and reports", "per account and workspace", "s") + arr(375, 110, 375, 136, "s", "5 4");
+    return s;
+}, "The provider cannot split the bill by your tenants; your log can", "g");
+    }
+
     /* ---- Topic 29: Latency Engineering */
     {
 D["ae29-where-time-goes"] = diagram("Most of a 7 Second Reply Is Writing It", 220, () => {
@@ -1559,7 +1659,7 @@ D["ae29-where-time-goes"] = diagram("Most of a 7 Second Reply Is Writing It", 22
     s += note(x0, 140, "wait for the first token", "a") + note(x0, 158, "read the prompt, queue", "");
     s += note(x0 + f * 7, 140, "writing, one token after another", "p", "end") + note(x0 + f * 7, 158, "grows with answer length", "", "end");
     return s;
-}, "Total = time to first token + output tokens ÷ output speed", "p");
+}, "Total = first token + output tokens ÷ speed (made-up speeds: about 1 s, 50 a second)", "p");
 
 D["ae29-percentiles"] = diagram("The Average Is a Wait That Almost Nobody Had", 260, () => {
     const values = [6.6, 6.8, 6.9, 7.0, 7.0, 7.1, 7.2, 9.4, 9.6, 22.0];
@@ -1579,15 +1679,15 @@ D["ae29-shorter-answer"] = diagram("Cutting 300 Tokens to 120 Saves More Than Ha
     let s = note(178, 49, "300 tokens", "", "end") + bar(x0, f, 0, 1, 32, "1 s", "a") + bar(x0, f, 1, 7, 32, "6 s of writing", "p") + note(x0 + 7 * f + 8, 49, "7 s", "w");
     s += note(178, 89, "120 tokens", "", "end") + bar(x0, f, 0, 1, 72, "1 s", "a") + bar(x0, f, 1, 3.4, 72, "2.4 s", "g") + note(x0 + 3.4 * f + 8, 89, "3.4 s", "g");
     return s + axis(x0, f, 126, [0, 1, 2, 3, 4, 5, 6, 7], " s");
-}, "Same model, same first token: the output you do not write is time saved", "g");
+}, "Same model and first token: unwritten output is time saved (made-up speeds)", "g");
 
-D["ae29-warm-cache"] = diagram("A Warm Cache Leaves 1,100 Tokens to Read Fresh", 232, () => {
+D["ae29-warm-cache"] = diagram("A Warm Cache Leaves 100 Tokens to Read Fresh", 232, () => {
     const x0 = 150, f = 0.15;
-    let s = note(136, 49, "first call", "", "end") + bar(x0, f, 0, 900, 32, "system 900", "b") + bar(x0, f, 900, 2400, 32, "tools 1,500", "b") +
-        bar(x0, f, 2400, 3500, 32, "1,100 new", "b");
-    s += note(136, 97, "warm cache", "", "end") + bar(x0, f, 0, 2400, 80, "2,400 from the cache", "g") + bar(x0, f, 2400, 3500, 80, "1,100 new", "a");
-    s += mid(x0 + 2400 * f / 2, 134, "stable text first: it can be reused", "g") + mid(x0 + 2950 * f, 134, "read again", "a");
-    s += note(x0, 164, "passages 1,000 + question 100 change on every call", "");
+    let s = note(136, 49, "first call", "", "end") + bar(x0, f, 0, 1500, 32, "tools 1,500", "b") + bar(x0, f, 1500, 2400, 32, "system 900", "b") +
+        bar(x0, f, 2400, 3400, 32, "handbook 1,000", "b") + bar(x0, f, 3400, 3500, 32, "", "b") + note(x0 + 3500 * f + 8, 49, "+100", "");
+    s += note(136, 97, "warm cache", "", "end") + bar(x0, f, 0, 3400, 80, "3,400 from the cache", "g") + bar(x0, f, 3400, 3500, 80, "", "a") + note(x0 + 3500 * f + 8, 97, "+100", "a");
+    s += mid(x0 + 3400 * f / 2, 134, "stable text first: it can be reused", "g") + mid(x0 + 3450 * f, 134, "read fresh", "a");
+    s += note(x0, 164, "only the question and short history (about 100 tokens) change", "");
     return s;
 }, "Caching shortens the wait for the first token, not the writing", "g");
 
@@ -1642,7 +1742,7 @@ D["ae30-separator-ladder"] = diagram("Try the Biggest Break First", 300, () => {
 D["ae30-overlap"] = diagram("Overlap Repeats the Border So a Short Rule Survives", 270, () => {
     const x = (c) => 40 + (c - 450) * 3.2;
     const win = (a, b, y, label, k) => box(x(a), y, x(b) - x(a), 28, k) + note((x(a) + x(b)) / 2, y + 18, label, "w", "middle");
-    let s = note(20, 24, "no overlap: step 115", "r") + win(460, 574, 34, "chunk 460 to 575", "s") + win(576, 650, 34, "from 575", "s");
+    let s = note(20, 24, "no overlap: step 115", "r") + win(460, 574, 34, "chunk from 460", "s") + win(576, 650, 34, "from 575", "s");
     s += note(20, 96, "the rule: characters 568 to 597", "a") + box(x(568), 104, x(597) - x(568), 26, "a") + note((x(568) + x(597)) / 2, 121, "29 long", "w", "middle");
     s += note(20, 160, "overlap 40: step 75", "g") + win(525, 640, 170, "window 525 to 640 holds all of it", "g");
     s += seg(x(575), 30, x(575), 66, "r", "4 3", 2) + note(x(575) + 6, 80, "cut at 575", "r");
@@ -1809,7 +1909,7 @@ D["ae33-bm25-bear-box"] = diagram("A Rare Word in a Short Section Wins", 236, ()
 
 D["ae33-rrf-sum"] = diagram("Two Modest Ranks Beat One First Place", 290, () => {
     let s = panel(20, 12, 200, 196, "KEYWORD RANKS", "b") + card(36, 56, 168, 30, "1  wildlife", "a") + card(36, 94, 168, 30, "2  arrival", "b");
-    s += panel(240, 12, 200, 196, "DENSE RANKS", "p") + card(256, 56, 168, 30, "1  campfires", "p") + card(256, 94, 168, 30, "2  pets", "p") + card(256, 132, 168, 30, "3  wildlife", "a") + card(256, 170, 168, 30, "4  arrival", "p");
+    s += panel(240, 12, 200, 196, "DENSE (made up)", "p") + card(256, 56, 168, 30, "1  campfires", "p") + card(256, 94, 168, 30, "2  pets", "p") + card(256, 132, 168, 30, "3  wildlife", "a") + card(256, 170, 168, 30, "4  arrival", "p");
     s += panel(478, 12, 222, 196, "FUSED, k = 60", "g") + card(492, 56, 194, 30, "wildlife  0.03227", "g") + card(492, 94, 194, 30, "arrival  0.03175", "g") + card(492, 132, 194, 30, "campfires  0.01639", "s") + card(492, 170, 194, 30, "pets  0.01613", "s");
     s += mid(230, 114, "+", "a", 18) + arr(442, 110, 474, 110, "a") + mid(360, 229, "wildlife = 1/61 + 1/63    campfires = 1/61 only", "a");
     return s;
@@ -1825,7 +1925,7 @@ D["ae33-minmax"] = diagram("Min-Max Turns Any Best Hit into 1", 254, () => {
 D["ae33-mmr-pick"] = diagram("MMR Skips the Near-Copy and Takes Something New", 262, () => {
     let s = note(20, 30, "pick 1: closest to the question", "a") + pill(300, 14, 170, 30, "quiet-reply", "g");
     s += note(20, 76, "pick 2: λ = 0.5", "a");
-    s += card2(40, 92, 300, 66, "quiet-hours", "0.5 × 0.983 - 0.5 × 1.000 = -0.008", "r") + card2(380, 92, 300, 66, "pets", "0.5 × 0.827 - 0.5 × 0.690 = 0.069", "g");
+    s += card2(40, 92, 300, 66, "quiet-hours", "0.5 × 0.972 - 0.5 × 1.000 = -0.014", "r") + card2(380, 92, 300, 66, "pets", "0.5 × 0.829 - 0.5 × 0.694 = 0.067", "g");
     s += mid(190, 184, "almost the same as pick 1", "r") + mid(530, 184, "new information: chosen", "g");
     return s;
 }, "A small loss of closeness buys a second passage that adds something", "g");
@@ -1868,7 +1968,7 @@ D["ae34-latency"] = diagram("Latency Grows with Every Candidate", 220, () => {
 }, "At 64 passages per second, each extra candidate adds about 16 ms", "a");
 
 D["ae34-ceiling"] = diagram("A Passage Below the Cut Cannot Be Reranked", 230, () => {
-    let s = note(24, 32, "first search order, all 16 passages", "w");
+    let s = note(24, 32, "made-up first search order, all 16 passages", "w");
     s += cells(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"], 24, 62, 42, { hl: { 0: "a", 1: "a", 2: "a", 3: "a", 4: "a", 5: "a", 6: "a", 7: "a", 13: "r" }, h: 34 });
     s += seg(357, 50, 357, 108, "r", "5 4") + mid(190, 116, "reranker reads places 1 to 8", "a");
     s += arr(591, 134, 591, 100, "r") + card2(500, 138, 182, 44, "pets-limit: place 14", "never scored", "r");
@@ -1889,7 +1989,7 @@ D["ae35-rewrite-path"] = diagram("A Rewrite Turns a Dead Search Into a Hit", 290
 
 D["ae35-fusion"] = diagram("Four Wordings Vote and Pets Comes First", 310, () => {
     const rows = [["Can I bring my dog?", "campfires", "r"], ["Are pets allowed?", "pets", "g"], ["pet leash fee per night", "pets, wildlife", "g"], ["rules for animals and pets", "pets, wildlife", "g"]];
-    let s = note(24, 28, "query", "") + note(280, 28, "hits, best first", "");
+    let s = note(24, 28, "query", "") + note(280, 28, "toy hits, best first", "");
     rows.forEach(([q, hits, k], i) => {
         const y = 38 + i * 48;
         s += card(24, y, 220, 36, q, i ? "a" : "b") + arr(248, y + 18, 276, y + 18, "s") + card(280, y, 140, 36, hits, k) + seg(422, y + 18, 452, 128, "s");
@@ -1909,7 +2009,7 @@ D["ae35-decompose"] = diagram("Two Questions Need Two Searches", 260, () => {
     return s + mid(441, 112, "searches run in parallel", "");
 }, "One search slot per part, then one answer to the original message.", "g");
 
-D["ae35-router"] = diagram("The Router Chooses a Source Before Anything Is Searched", 270, () => {
+D["ae35-router"] = diagram("The Router Chooses a Source Before Anything Is Searched", 290, () => {
     let s = tree({
         q: [360, 18, "guest question", "b"],
         r: [360, 92, "router", "p"],
@@ -2002,7 +2102,7 @@ D["ae37-grade-loop"] = diagram("A Failed Grade Triggers a Second Search, Not a G
     s += card2(346, 74, 130, 48, "Rewrite", "refund, days", "p") + arr(478, 98, 512, 98, "a");
     s += card2(516, 74, 188, 48, "Search 2 + grade", "Cancellations: yes", "g");
     s += arr(610, 124, 610, 158, "g") + card(540, 162, 140, 40, "Answer", "g");
-    s += arr(246, 124, 246, 158, "s", "5 4") + card2(150, 162, 192, 48, "Tries used up?", "say: not covered", "s");
+    s += arr(246, 124, 246, 158, "s", "5 4") + card2(150, 162, 192, 48, "Tries used up?", "say: I don't know", "s");
     return s + mid(360, 40, "the limit: 2 tries", "a");
 }, "Grade before you answer, and stop after a fixed number of tries", "p");
 
@@ -2208,7 +2308,7 @@ D["ae40-tool-choice"] = diagram("Newer Models Reject Forced Tool Calls", 252, ()
         y: [180, 112, "Use auto", "g", "then check for a call"],
         n: [540, 112, "any or tool work", "a", "Opus 5, Sonnet 5, Haiku 5.5"],
     }, [["q", "y", "g", "yes"], ["q", "n", "a", "no"]], 224, 46) +
-        mid(180, 184, "Opus and Sonnet 5.5, 5.6", "g") + mid(540, 184, "forced reply: no text, no thinking", "a");
+        mid(180, 184, "Opus, Sonnet 5.5+; Fable, Mythos 5.1+", "g") + mid(540, 184, "forced reply: no text, no thinking", "a");
 }, "On new models, ask in words, add strict, and verify that a call arrived", "a");
 
 D["ae40-ptc-flow"] = diagram("Intermediate Results Stay in the Sandbox", 262, () => {
@@ -2275,6 +2375,77 @@ D["ae41-leak"] = diagram("Remove One Leg and the Leak Cannot Happen", 290, () =>
     s += cross(495, 123, "g") + mid(495, 90, "cut here", "g");
     return s;
 }, "Do not give one context private data, strangers' text and a way out.", "r");
+    }
+
+    /* ---- Topic 42: Model Context Protocol */
+    {
+D["ae42-nxm"] = diagram("One Server per System Turns 9 Adapters into 6 Pieces", 250, () => {
+    const apps = ["Ranger", "Priya's app", "Tom's agent"], systems = ["bookings", "handbook", "fire level"];
+    let s = panel(16, 8, 336, 182, "DIRECT: 3 × 3 = 9", "r") + panel(368, 8, 336, 182, "MCP: 3 + 3 = 6", "g");
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) s += seg(128, 66 + i * 46, 236, 66 + j * 46, "r", "", 1.2);
+    for (let i = 0; i < 3; i++) {
+        const y = 50 + i * 46;
+        s += card(28, y, 98, 32, apps[i], "b") + card(238, y, 100, 32, systems[i], "s");
+        s += card(380, y, 98, 32, apps[i], "b") + card(594, y, 98, 32, systems[i], "g");
+        s += seg(480, y + 16, 506, 112, "g") + seg(566, 112, 592, y + 16, "g");
+    }
+    return s + card2(508, 90, 56, 44, "MCP", "one way", "a");
+}, "Adapters grow as apps × systems; with one protocol they grow as apps + systems", "g");
+
+D["ae42-roles"] = diagram("The Host Is the Only Part That Talks to Both Sides", 270, () => {
+    let s = card2(16, 84, 110, 46, "model", "sees tools", "p");
+    s += panel(186, 8, 250, 202, "HOST: RANGER", "a");
+    s += card(206, 54, 210, 34, "loop, consent, context", "a");
+    s += card2(206, 100, 210, 44, "client 1", "speaks to one server", "b");
+    s += card2(206, 154, 210, 44, "client 2", "speaks to one server", "b");
+    s += card2(530, 100, 174, 44, "cedar-bay server", "bookings, handbook", "g");
+    s += card2(530, 154, 174, 44, "weather server", "fire danger", "g");
+    s += arr(128, 98, 182, 98, "p") + arr(182, 118, 130, 118, "a");
+    s += arr(420, 122, 526, 122, "b") + mid(478, 114, "MCP", "b") + arr(420, 176, 526, 176, "b") + mid(478, 168, "MCP", "b");
+    return s + mid(617, 90, "cannot see each other", "");
+}, "One client per server; a server gets only what a request carries", "a");
+
+D["ae42-eras"] = diagram("2025 Agrees Once; 2026 Repeats It in Every Request", 300, () => {
+    let s = panel(16, 8, 336, 232, "2025-11-25 (LEGACY)", "s") + panel(368, 8, 336, 232, "2026-07-28 (MODERN)", "g");
+    s += card(32, 52, 304, 30, "initialize: version, capabilities", "a");
+    s += card(32, 90, 304, 30, "result: server capabilities", "b");
+    s += card(32, 128, 304, 30, "notifications/initialized", "a");
+    s += card(32, 182, 304, 30, "tools/call get_booking", "a");
+    s += mid(184, 174, "later requests rely on the handshake", "") + mid(184, 230, "3 messages before the first call", "r");
+    s += card2(384, 52, 304, 46, "server/discover", "optional: a client may skip it", "s");
+    s += box(384, 128, 304, 84, "g") + mid(536, 150, "tools/call get_booking", "w", 11.5);
+    s += mid(536, 172, "_meta: protocolVersion", "g") + mid(536, 188, "_meta: clientCapabilities", "g") + mid(536, 204, "_meta: clientInfo", "g");
+    return s + mid(536, 118, "no handshake, no session id", "g") + mid(536, 230, "any server instance can answer", "g");
+}, "Modern requests describe themselves, so no connection has to be remembered", "g");
+
+D["ae42-primitives"] = diagram("Ask Who Chooses, and You Know Which Kind to Build", 236, () => {
+    const cols = [[16, "MODEL chooses", "tool", "get_booking", "tools/call", "a"],
+        [252, "APPLICATION chooses", "resource", "handbook://pets", "resources/read", "b"],
+        [488, "PERSON chooses", "prompt", "cancel_reply", "prompts/get", "p"]];
+    return cols.map(([x, who, kind, example, method, k]) =>
+        card(x, 14, 216, 34, who, k) + arr(x + 108, 50, x + 108, 68, k) +
+        card2(x, 72, 216, 46, kind, example, k) + arr(x + 108, 120, x + 108, 138, k) +
+        card(x, 142, 216, 32, method, "s")).join("");
+}, "Tool: the model acts. Resource: the app attaches. Prompt: a person picks.", "a");
+
+D["ae42-connector"] = diagram("With the Connector, the Provider Is the MCP Client", 284, () => {
+    let s = note(16, 24, "Connector: tools only, public https", "a");
+    s += card(16, 36, 150, 40, "your app", "b") + card2(270, 34, 170, 44, "Claude API", "runs the client", "p") + card2(546, 34, 158, 44, "your server", "public https", "g");
+    s += arr(168, 56, 266, 56, "a") + mid(217, 48, "one request", "a") + arr(442, 56, 542, 56, "p") + mid(492, 48, "MCP", "p");
+    s += seg(16, 98, 704, 98, "s", "4 4") + note(16, 122, "Own client: stdio or HTTP, all three kinds", "g");
+    s += card2(16, 154, 190, 46, "your app + client", "runs every call", "b") + card2(330, 132, 170, 44, "Claude API", "sees tool defs", "p") + card2(546, 182, 158, 44, "your server", "stdio is fine", "g");
+    s += arr(208, 165, 326, 152, "a") + arr(208, 190, 542, 204, "g") + mid(375, 214, "MCP", "g");
+    return s;
+}, "The connector saves code; your own client gives reach and control", "p");
+
+D["ae42-errors"] = diagram("A Failure the Model Can Fix Belongs in the Result", 270, () => tree({
+    root: [360, 10, "tools/call failed", "b", "what broke?"],
+    biz: [185, 100, "the work failed", "a", "booking CB-1024 unknown"],
+    proto: [535, 100, "the request failed", "r", "no tool getBooking"],
+    ok: [185, 164, "result, isError", "g", "model reads and retries"],
+    err: [535, 164, "JSON-RPC error", "r", "client throws"],
+}, [["root", "biz", "a"], ["root", "proto", "r"], ["biz", "ok", "g"], ["proto", "err", "r"]], 220, 44),
+"Catch both in the host, and give the model a tool_result either way", "g");
     }
 
     /* ---- Topic 43: MCP in Depth */
@@ -2358,7 +2529,7 @@ D["ae43-codemode"] = diagram("Code in a Sandbox Keeps Big Results Out of the Con
     s += arr(490, 78, 580, 78, "p") + arr(580, 96, 492, 96, "g") + mid(535, 68, "script", "p") + mid(535, 116, "short log", "g");
     s += card(388, 166, 100, 40, "Drive tool", "b") + card(584, 166, 100, 40, "CRM tool", "b") + arr(614, 108, 450, 162, "b") + arr(646, 108, 646, 162, "b") + mid(535, 224, "transcript stays in the sandbox", "b");
     return s;
-}, "Anthropic's example fell from 150,000 tokens to 2,000. You pay with a sandbox.", "g");
+}, "The script moves the data, so the model never reads it. You pay with a sandbox.", "g");
     }
 
     /* ---- Topic 44: Workflow Patterns */
@@ -2380,22 +2551,22 @@ D["ae44-pick"] = diagram("Pick the Shape From What You Know Before the Run", 300
 }, "If you cannot even list the kinds of step, use an agent with a turn limit", "a");
 
 D["ae44-chain"] = diagram("A Gate Stops a Wrong Draft Before It Travels", 232, () => {
-    let s = card2(24, 40, 130, 48, "1 Draft", "about 4 s", "p") + arr(156, 64, 196, 64, "a");
-    s += card2(200, 40, 130, 48, "2 Check", "handbook", "p") + arr(332, 64, 372, 64, "a");
+    let s = card2(24, 40, 130, 48, "1 Draft", "about 7 s", "p") + arr(156, 64, 196, 64, "a");
+    s += card2(200, 40, 130, 48, "2 Check", "about 1.2 s", "p") + arr(332, 64, 372, 64, "a");
     s += card2(376, 40, 130, 48, "gate (code)", "PASS?", "a") + arr(508, 64, 562, 64, "g") + mid(535, 54, "yes", "g");
-    s += card2(566, 40, 130, 48, "3 Shorten", "about 1.5 s", "p");
+    s += card2(566, 40, 130, 48, "3 Shorten", "about 3.4 s", "p");
     s += arr(441, 90, 441, 128, "r") + note(450, 112, "no", "r") + card(366, 132, 150, 36, "a person", "r");
     s += arr(631, 90, 631, 128, "g") + card(560, 132, 136, 36, "gate: 11 pm?", "a");
-    return s + note(24, 150, "3 calls, about $0.033, 7.5 s in total", "w");
+    return s + note(24, 150, "3 calls, about $0.031, 11.6 s in total", "w");
 }, "Each step adds its time and price; a gate is code, so it costs no model call", "g");
 
 D["ae44-route"] = diagram("One Cheap Sort Chooses the Handler and the Model", 330, () => {
     let s = card(16, 124, 80, 40, "email", "b") + arr(98, 144, 132, 144, "a") + card2(136, 118, 140, 52, "sorter", "haiku-5-5", "p");
     const rows = [
-        ["question", "haiku-5-5", "g"],
-        ["booking_change", "agent, opus-5-6", "b"],
-        ["cancellation", "opus-5-6 + Priya", "a"],
-        ["complaint", "opus-5-6 + Priya", "a"],
+        ["question", "sonnet-5-6", "g"],
+        ["booking_change", "agent, sonnet-5-6", "b"],
+        ["cancellation", "sonnet + Priya", "a"],
+        ["complaint", "Priya, no call", "a"],
         ["other", "fixed reply, no call", "s"],
         ["unknown label", "a person", "r"],
     ];
@@ -2407,37 +2578,37 @@ D["ae44-route"] = diagram("One Cheap Sort Chooses the Handler and the Model", 33
 }, "The label picks prompt, tools and price; anything unexpected goes to a person", "a");
 
 D["ae44-parallel"] = diagram("Parallel Calls Cost the Same and Wait Less", 300, () => {
-    const x0 = 150, f = 220;
-    let s = note(24, 22, "one after another: 2.2 s", "r");
-    s += note(140, 45, "on topic", "", "end") + bar(x0, f, 0, 0.6, 30, "0.6 s", "b", 22);
-    s += note(140, 71, "override?", "", "end") + bar(x0, f, 0.6, 1.5, 56, "0.9 s", "b", 22);
-    s += note(140, 97, "card number?", "", "end") + bar(x0, f, 1.5, 2.2, 82, "0.7 s", "b", 22);
-    s += note(24, 128, "together: 0.9 s", "g");
-    s += note(140, 151, "on topic", "", "end") + bar(x0, f, 0, 0.6, 136, "0.6 s", "g", 22);
-    s += note(140, 177, "override?", "", "end") + bar(x0, f, 0, 0.9, 162, "0.9 s", "a", 22);
-    s += note(140, 203, "card number?", "", "end") + bar(x0, f, 0, 0.7, 188, "0.7 s", "g", 22);
-    s += note(360, 177, "← the slowest sets the wait", "a");
-    return s + axis(x0, f, 222, [0, 0.5, 1, 1.5, 2], " s");
+    const x0 = 150, f = 320;
+    let s = note(24, 22, "one after another: 1.5 s", "r");
+    s += note(140, 45, "on topic", "", "end") + bar(x0, f, 0, 0.4, 30, "0.4 s", "b", 22);
+    s += note(140, 71, "override?", "", "end") + bar(x0, f, 0.4, 1.0, 56, "0.6 s", "b", 22);
+    s += note(140, 97, "card number?", "", "end") + bar(x0, f, 1.0, 1.5, 82, "0.5 s", "b", 22);
+    s += note(24, 128, "together: 0.6 s", "g");
+    s += note(140, 151, "on topic", "", "end") + bar(x0, f, 0, 0.4, 136, "0.4 s", "g", 22);
+    s += note(140, 177, "override?", "", "end") + bar(x0, f, 0, 0.6, 162, "0.6 s", "a", 22);
+    s += note(140, 203, "card number?", "", "end") + bar(x0, f, 0, 0.5, 188, "0.5 s", "g", 22);
+    s += note(420, 177, "← the slowest sets the wait", "a");
+    return s + axis(x0, f, 222, [0, 0.5, 1, 1.5], " s");
 }, "3 calls either way; the wait is the slowest call, not the sum", "g");
 
 D["ae44-orchestrator"] = diagram("The Plan Decides How Many Workers Run", 280, () => {
     let s = card2(16, 92, 100, 48, "July notes", "input", "b") + arr(118, 116, 146, 116, "a");
-    s += card2(150, 92, 130, 48, "orchestrator", "3 s", "p");
-    [["Noise", "6 s"], ["Showers", "8 s"], ["Bookings", "5 s"]].forEach(([name, t], i) => {
+    s += card2(150, 92, 130, 48, "orchestrator", "5 s", "p");
+    [["Noise", "7 s"], ["Showers", "9 s"], ["Bookings", "6 s"]].forEach(([name, t], i) => {
         const y = 24 + i * 68, k = i === 1 ? "a" : "b";
         s += arr(282, 116, 336, y + 24, "a") + card2(340, y, 130, 48, name, "worker, " + t, k) + arr(472, y + 24, 520, 116, "g");
     });
-    s += card2(524, 92, 80, 48, "join", "9 s", "p") + arr(606, 116, 626, 116, "g") + card(630, 96, 74, 40, "report", "g");
-    return s + mid(360, 228, "1 + 3 + 1 = 5 calls; wait 3 + 8 + 9 = 20 s", "w");
+    s += card2(524, 92, 80, 48, "join", "13 s", "p") + arr(606, 116, 626, 116, "g") + card(630, 96, 74, 40, "report", "g");
+    return s + mid(360, 228, "1 + 3 + 1 = 5 calls; wait 5 + 9 + 13 = 27 s", "w");
 }, "Unknown parts need a plan first; cap the plan, then run the workers together", "p");
 
 D["ae44-evaluator"] = diagram("Feedback Loops Back Until Pass or Round 3", 270, () => {
-    let s = card2(24, 80, 140, 50, "generator", "writes, 4 s", "p") + arr(166, 105, 246, 105, "a") + mid(206, 95, "draft", "a");
-    s += card2(250, 80, 140, 50, "evaluator", "rubric, 2 s", "p") + arr(392, 105, 530, 105, "g") + mid(461, 95, "pass", "g");
+    let s = card2(24, 80, 140, 50, "generator", "writes, 7 s", "p") + arr(166, 105, 246, 105, "a") + mid(206, 95, "draft", "a");
+    s += card2(250, 80, 140, 50, "evaluator", "rubric, 4 s", "p") + arr(392, 105, 530, 105, "g") + mid(461, 95, "pass", "g");
     s += card(534, 85, 150, 40, "send reply", "g");
     s += curve("M 300 78 C 300 24, 100 24, 96 76", "r", "5 4") + mid(198, 28, "fail: feedback", "r");
     s += arr(320, 132, 320, 164, "r") + note(330, 152, "3 rounds used", "r") + card(250, 168, 140, 36, "Priya", "a");
-    return s + note(420, 184, "at most 6 calls, about $0.092", "w");
+    return s + note(420, 184, "at most 6 calls, $0.092, 33 s", "w");
 }, "No round limit means no upper bound on cost or waiting", "r");
     }
 
@@ -2611,7 +2782,7 @@ D["ae47-task-states"] = diagram("A Task Can Pause and Resume, but Never Restart"
     {
 D["ae48-budget-race"] = diagram("The Tightest Budget Ends the Run First", 280, () => {
     const x0 = 190, f = 52;
-    const rows = [["money: $0.10", 5, "r", "$0.116"], ["time: 30 s", 6, "a", "30 s"], ["tokens: 30,000", 7, "b", "35,000"], ["turns: 8", 8, "s", "8 turns"]];
+    const rows = [["money: $0.10", 5, "r", "$0.116"], ["time: 30 s", 5, "a", "36.5 s"], ["tokens: 30,000", 7, "b", "35,000"], ["turns: 8", 8, "s", "8 turns"]];
     return rows.map(([name, n, k, at], i) => note(176, 39 + i * 40, name, "", "end") + bar(x0, f, 0, n, 22 + i * 40, `stops after ${n}`, k) + note(x0 + n * f + 8, 39 + i * 40, at, k)).join("") +
         axis(x0, f, 188, [0, 1, 2, 3, 4, 5, 6, 7, 8], "") + mid(400, 224, "model calls made", "");
 }, "Set all four limits: the first one reached ends the run", "a");
@@ -2629,7 +2800,7 @@ D["ae48-unknown-outcome"] = diagram("A Timeout Does Not Say Whether the Change H
 
 D["ae48-approval-pause"] = diagram("A Cancellation Waits Outside the Loop for Priya", 250, () => {
     let s = card2(16, 40, 140, 48, "Model asks", "cancel_booking", "p") + arr(158, 64, 186, 64, "a");
-    s += card2(190, 40, 140, 48, "Gate", "irreversible", "a") + arr(332, 64, 360, 64, "a");
+    s += card2(190, 40, 140, 48, "Gate", "no approval yet", "a") + arr(332, 64, 360, 64, "a");
     s += card2(364, 40, 150, 48, "Saved run", "pending call", "b") + arr(516, 64, 544, 64, "a");
     s += card2(548, 40, 156, 48, "Priya", "approve or reject", "a");
     s += arr(626, 90, 626, 132, "a");
@@ -2639,12 +2810,13 @@ D["ae48-approval-pause"] = diagram("A Cancellation Waits Outside the Loop for Pr
     return s + mid(439, 112, "process can exit here", "");
 }, "Pause by saving the run; a person's decision is the only way past the gate", "a");
 
-D["ae48-resume"] = diagram("Resume Skips Saved Steps and Repeats the Unsaved One", 270, () => {
-    let s = note(20, 50, "first run", "w") + card(130, 30, 160, 34, "get_booking: saved", "g") + card(304, 30, 160, 34, "change_dates: ran", "a") + card(478, 30, 150, 34, "crash, not saved", "r");
-    s += note(20, 110, "checkpoint", "w") + card(130, 90, 160, 34, "get_booking", "b") + card(304, 90, 160, 34, "missing", "s");
-    s += note(20, 170, "resume", "w") + card(130, 150, 160, 34, "reused", "g") + card(304, 150, 160, 34, "runs again", "r") + arr(466, 167, 500, 167, "a") + card2(504, 144, 190, 46, "needs operation id", "or it changes twice", "a");
-    return s + arr(210, 126, 210, 146, "b") + arr(384, 126, 384, 146, "s");
-}, "A checkpoint saves finished work; only idempotent tools cover the gap", "g");
+D["ae48-resume"] = diagram("A Resume Must Not Get a Fresh Budget", 250, () => {
+    const names = ["attempt 1", "attempt 2", "attempt 3"];
+    let s = names.map((n, i) => mid(215 + i * 160, 26, n, "")).join("");
+    s += note(20, 62, "counter forgotten", "r") + cells(["3 turns", "3 turns", "3 turns"], 140, 40, 150, { hl: { 0: "r", 1: "r", 2: "r" }, h: 34, gap: 10 }) + note(624, 62, "never stops", "r");
+    s += note(20, 130, "counter saved", "g") + cells(["3 turns", "6 turns", "8: stop"], 140, 108, 150, { hl: { 0: "g", 1: "g", 2: "a" }, h: 34, gap: 10 }) + note(624, 130, "stops at 8", "g");
+    return s + mid(360, 178, "turns used when each attempt ends; each crashes after 3 (limit 8)", "");
+}, "Save what has been spent along with what has been done", "a");
 
 D["ae48-failure-tree"] = diagram("Find the First Wrong Step, Then Name Its Layer", 330, () => {
     return tree({
@@ -2710,14 +2882,12 @@ D["ae49-intervals"] = diagram("The Plain Formula Overshoots Where Wilson Does No
 }, "At 10 of 10 the plain formula claims certainty; Wilson says 72% to 100%", "g");
 
 D["ae49-gate"] = diagram("The Gate Looks for Holes Before It Looks at the Score", 300, () => {
-    let s = tree({
-        run: [140, 14, "eval run", "b", "36 results of 40?"],
-        holes: [140, 100, "all present?", "p", "no duplicates"],
-        stop: [460, 100, "block: rerun", "r", "name the ids"],
-        reg: [140, 186, "no new failure?", "p", "must-pass green"],
-        bad: [460, 186, "block: read it", "r", "old baseline stays"],
-    }, [["run", "holes", "b"], ["holes", "stop", "r", "no"], ["holes", "reg", "g", "yes"], ["reg", "bad", "r", "no"]], 150, 44);
-    return s + arr(217, 208, 270, 222, "g") + note(245, 244, "yes: ship", "g");
+    let s = card2(30, 20, 180, 46, "eval run", "37 results of 40", "b") + arr(120, 68, 120, 96, "b");
+    s += card2(30, 100, 180, 46, "all present?", "no duplicates", "p") + arr(212, 123, 446, 123, "r") + mid(329, 114, "no", "r") + card2(450, 100, 200, 46, "block: rerun", "name the ids", "r");
+    s += arr(120, 148, 120, 176, "g") + note(132, 166, "yes", "g");
+    s += card2(30, 180, 180, 46, "no new failure?", "must-pass green", "p") + arr(212, 191, 446, 191, "g") + mid(329, 184, "yes", "g") + card(450, 174, 200, 30, "ship", "g");
+    s += arr(212, 218, 446, 226, "r") + mid(329, 236, "no", "r") + card(450, 212, 200, 30, "block: read the cases", "r");
+    return s;
 }, "A missing result counts as a fail, never as one case fewer", "r");
     }
 
@@ -2826,32 +2996,32 @@ D["ae51-isolation"] = diagram("Each Trial Needs Its Own Copy of the Bookings", 2
     {
 D["ae52-call-record"] = diagram("One Call Becomes One Record Without Any Prompt Text", 262, () => {
     let s = card2(20, 40, 130, 50, "Request", "3,500 tokens", "b") + arr(152, 65, 186, 65, "a") +
-        card2(190, 40, 140, 50, "Model", "claude-opus-5-6", "p") + arr(332, 65, 366, 65, "a") +
+        card2(190, 40, 140, 50, "Model", "claude-sonnet-5-6", "p") + arr(332, 65, 366, 65, "a") +
         card2(370, 40, 130, 50, "Response", "usage, stop", "b") + arr(435, 92, 435, 124, "a");
     s += panel(20, 128, 680, 80, "THE RECORD WE KEEP", "g");
-    s += pill(36, 168, 120, 28, "req_cedar_0001", "b") + pill(166, 168, 116, 28, "ranger-chat-v7", "p") +
+    s += pill(36, 168, 120, 28, "req_cedar_0001", "b") + pill(166, 168, 116, 28, "ranger-chat-v3", "p") +
         pill(292, 168, 72, 28, "end_turn", "g") + pill(374, 168, 104, 28, "in 3,500", "b") +
-        pill(488, 168, 76, 28, "out 300", "b") + pill(574, 168, 56, 28, "2.3 s", "a") + pill(640, 168, 52, 28, "$0.011", "a", 9.8);
+        pill(488, 168, 76, 28, "out 300", "b") + pill(574, 168, 56, 28, "7.0 s", "a") + pill(640, 168, 52, 28, "$0.0035", "a", 9.8);
     return s + card2(540, 40, 160, 50, "Question and answer", "not logged here", "s");
 }, "Keep ids, versions, tokens, time and cost: enough to find and explain any call", "g");
 
-D["ae52-waterfall"] = diagram("Model Calls Fill 4.6 of the 5 Seconds", 290, () => {
-    const x0 = 210, f = 92;
-    const rows = [["invoke_agent ranger", 0, 5, "p", "5.0 s"], ["chat", 0, 1.4, "a", "1.4 s"], ["execute_tool get_booking", 1.4, 1.5, "g", ""],
-        ["chat", 1.5, 2.7, "a", "1.2 s"], ["execute_tool check_availability", 2.7, 3.0, "g", ""], ["chat", 3.0, 5.0, "a", "2.0 s"]];
+D["ae52-waterfall"] = diagram("Model Calls Fill 8.0 of the 8.6 Seconds", 290, () => {
+    const x0 = 210, f = 52;
+    const rows = [["invoke_agent ranger", 0, 8.6, "p", "8.6 s"], ["chat", 0, 2.6, "a", "2.6 s"], ["execute_tool get_booking", 2.6, 2.9, "g", ""],
+        ["chat", 2.9, 5.7, "a", "2.8 s"], ["execute_tool check_availability", 5.7, 6.0, "g", ""], ["chat", 6.0, 8.6, "a", "2.6 s"]];
     let s = rows.map(([name, from, to, k, label], i) => note(200, 36 + i * 30, name, "", "end") + bar(x0, f, from, to, 22 + i * 30, label, k, 22)).join("");
-    s += note(x0 + f * 1.5 + 8, 97, "0.1 s", "g") + note(x0 + f * 3.0 + 8, 157, "0.3 s", "g");
-    return s + axis(x0, f, 212, [0, 1, 2, 3, 4, 5], " s");
+    s += note(x0 + f * 2.9 + 8, 97, "0.3 s", "g") + note(x0 + f * 6.0 + 8, 157, "0.3 s", "g");
+    return s + axis(x0, f, 212, [0, 2, 4, 6, 8], " s");
 }, "To make this request faster, work on the model calls, not the two tools", "a");
 
-D["ae52-percentiles"] = diagram("The Average Hides the Two Slow Calls", 250, () => {
-    const x0 = 150, f = 58;
-    let s = note(140, 46, "p50", "", "end") + bar(x0, f, 0, 1.8, 30, "1.8 s", "g") +
-        note(140, 86, "mean", "", "end") + bar(x0, f, 0, 2.52, 70, "2.52 s", "b") +
-        note(140, 126, "p95", "", "end") + bar(x0, f, 0, 8.7, 110, "8.7 s: 1 call in 20 is this slow or slower", "r");
-    s += axis(x0, f, 160, [0, 2, 4, 6, 8, 9], " s");
-    return s + note(330, 62, "half of the 20 calls beat p50", "g") + note(330, 96, "no guest waited about 2.5 s more than others", "b");
-}, "Alert on p95: the mean moves little when a few guests wait very long", "r");
+D["ae52-percentiles"] = diagram("The Average Hides the Two Slow Chats", 250, () => {
+    const x0 = 150, f = 100;
+    let s = note(140, 46, "p50", "", "end") + bar(x0, f, 0, 1, 30, "1 s", "g") +
+        note(140, 86, "mean", "", "end") + bar(x0, f, 0, 1.44, 70, "1.44 s", "b") +
+        note(140, 126, "p95", "", "end") + bar(x0, f, 0, 4.6, 110, "4.6 s: more than twice the 2 s target", "r");
+    s += axis(x0, f, 160, [0, 1, 2, 3, 4, 5], " s");
+    return s + note(350, 46, "half of the 20 chats beat this", "g") + note(350, 86, "looks inside the 2 s target", "b");
+}, "Time to first token: alert on p95, because the mean can look fine", "r");
 
 D["ae52-online-loop"] = diagram("A Failure Found Online Becomes an Offline Test Case", 270, () => {
     let s = card2(20, 40, 150, 48, "Live traffic", "1,000 chats a day", "b") + arr(172, 64, 226, 64, "a") +
@@ -2895,12 +3065,12 @@ D["ae53-cascade"] = diagram("Cheap Checks Stop Problems Before a Model Is Paid",
 }, "Each step is dearer than the one before, so filter early", "g");
 
 D["ae53-latency"] = diagram("Checks Side by Side Cost Only the Slowest One", 250, () => {
-    const x0 = 140, f = 0.18;
-    let s = note(128, 49, "one by one", "", "end") + bar(x0, f, 0, 300, 32, "300", "p") + bar(x0, f, 300, 550, 32, "250", "p") + bar(x0, f, 550, 750, 32, "200", "p") + bar(x0, f, 750, 2750, 32, "answer 2,000", "a");
-    s += note(128, 97, "parallel", "", "end") + bar(x0, f, 0, 300, 80, "300", "p") + bar(x0, f, 300, 2300, 80, "answer 2,000", "a");
-    s += note(128, 145, "speculative", "", "end") + bar(x0, f, 0, 2000, 128, "answer 2,000", "a") + bar(x0, f, 0, 300, 156, "300", "p", 18);
-    return s + note(540, 145, "2,000 ms", "g") + note(594, 97, "2,300 ms", "") + note(644, 30, "2,750 ms", "r", "middle") + axis(x0, f, 182, [0, 1000, 2000, 3000], " ms");
-}, "Parallel saves 450 ms; starting early saves 300 more but wastes blocked answers", "p");
+    const x0 = 130, f = 0.2;
+    let s = note(118, 49, "one by one", "", "end") + bar(x0, f, 0, 400, 32, "400", "p") + bar(x0, f, 400, 800, 32, "400", "p") + bar(x0, f, 800, 1200, 32, "400", "p") + bar(x0, f, 1200, 2200, 32, "first token", "a");
+    s += note(118, 97, "parallel", "", "end") + bar(x0, f, 0, 400, 80, "400", "p") + bar(x0, f, 400, 1400, 80, "first token", "a");
+    s += note(118, 145, "speculative", "", "end") + bar(x0, f, 0, 1000, 128, "first token 1,000", "a") + bar(x0, f, 0, 400, 156, "400", "p", 18);
+    return s + note(580, 49, "2,200 ms", "r") + note(420, 97, "1,400 ms", "") + note(340, 145, "1,000 ms", "g") + axis(x0, f, 182, [0, 500, 1000, 1500, 2000, 2500], " ms");
+}, "Parallel saves 800 ms; starting early saves 400 more but wastes blocked answers", "p");
 
 D["ae53-fail-policy"] = diagram("A Check That Times Out Needs a Written Rule", 240, () => {
     let s = card2(16, 84, 130, 48, "Check runs", "no answer", "r") + arr(148, 100, 228, 62, "r") + arr(148, 116, 228, 154, "r");
@@ -2948,10 +3118,10 @@ D["ae54-owasp-map"] = diagram("Each Risk Has a Place in Ranger Where You Stop It
 D["ae54-exfil-path"] = diagram("A Rendered Image Turns a Reply into a Web Request", 310, () => {
     let s = lanes([[88, "Stranger", "r"], [268, "Ranger", "p"], [448, "Staff page", "b"], [628, "Other server", "r"]], 208);
     s += msg(88, 268, 80, "email with a hidden order", "r");
-    s += msg(268, 448, 118, "reads booking CB-1077", "b");
-    s += msg(268, 448, 156, "reply holds an image URL", "a");
-    s += msg(448, 628, 194, "GET ...?b=CB-1077", "r");
-    s += mid(358, 228, "plain text or a link filter stops the last step", "g");
+    s += msg(448, 268, 118, "summarise EM-311", "b");
+    s += msg(268, 448, 156, "reply: image URL", "a");
+    s += msg(448, 628, 194, "GET ...?b=CB-1093", "r");
+    s += mid(358, 228, "the URL carries CB-1093; plain text or a link filter stops it", "g");
     return s;
 }, "No send tool needed: rendering the reply is the way out", "r");
 
@@ -2995,7 +3165,7 @@ D["ae54-red-team-loop"] = diagram("Every Attack That Works Becomes a Test Case",
 
     /* ---- Topic 55: Privacy, Data & Governance */
     {
-D["ae55-data-flow"] = diagram("One Guest Question Leaves Copies in Four Places", 300, () => {
+D["ae55-data-flow"] = diagram("One Guest Question Leaves Copies in Three New Places", 300, () => {
     let s = card2(16, 100, 130, 48, "Maya asks", "name, CB-1042", "b") + arr(148, 124, 196, 124, "a");
     s += card2(200, 100, 130, 48, "Your server", "minimise here", "p");
     s += arr(332, 110, 456, 46, "a") + arr(332, 124, 456, 116, "a") + arr(332, 138, 456, 186, "a");
@@ -3030,10 +3200,10 @@ D["ae55-eu-tiers"] = diagram("The EU AI Act Asks More as the Risk Rises", 280, (
         ["Unacceptable risk", "banned", "r"],
         ["High risk", "strict duties", "a"],
         ["Transparency risk", "tell people", "p"],
-        ["Minimal or no risk", "no new rules", "g"],
+        ["Minimal or no risk", "mostly left alone", "g"],
     ], 46, 8);
-    s += note(504, 92, "high-risk rules apply from", "a") + note(504, 108, "2027-12-02 (products: 2028-08-02)", "a");
-    s += note(504, 146, "people must be told it is AI,", "p") + note(504, 162, "from 2026-08-02", "p");
+    s += note(504, 92, "simplified, according to the", "") + note(504, 108, "European Commission's pages", "");
+    s += note(504, 146, "duties and start dates:", "a") + note(504, 162, "check the current text", "a");
     s += note(504, 200, "your tier: ask counsel", "");
     return s;
 }, "Find your tier with counsel, then check the current official text", "a");
@@ -3098,14 +3268,253 @@ D["ae56-breakeven"] = diagram("Below 77,143 Calls a Month the Long Prompt Is Che
 }, "Sonnet 5.6 list price; hosting and upkeep figures are made up", "a");
     }
 
+    /* ---- Topic 57: Fine-Tuning with LoRA */
+    {
+D["ae57-data-path"] = diagram("Test Emails Never Enter the Training File", 280, () => {
+    let s = card2(20, 40, 130, 48, "Past emails", "labelled", "b") + arr(154, 64, 196, 64, "a");
+    s += card2(200, 40, 140, 48, "Check, dedupe", "drop bad rows", "p") + arr(344, 64, 386, 64, "a");
+    s += card2(390, 40, 110, 48, "Split", "by text hash", "p");
+    s += arr(504, 54, 556, 44, "a") + arr(504, 76, 556, 94, "a");
+    s += card2(560, 20, 140, 46, "train.jsonl", "updates weights", "g") + card2(560, 76, 140, 46, "validation.jsonl", "picks checkpoint", "g");
+    s += card2(200, 160, 140, 48, "40 test emails", "used at the end", "r") + arr(270, 156, 270, 94, "r", "5 4") + mid(330, 130, "remove matches", "r");
+    s += arr(344, 184, 556, 184, "r") + mid(450, 174, "final score only", "r") + card2(560, 160, 140, 48, "Eval", "pass mark 38", "a");
+    return s;
+}, "Three sets, no email in two of them: train, choose with validation, judge with test", "g");
+
+D["ae57-shapes"] = diagram("Two Thin Matrices Stand In for 16.8 Million Trainable Numbers", 260, () => {
+    let s = box(30, 36, 130, 130, "s") + mid(95, 96, "W", "w", 12.5) + mid(95, 114, "4096 x 4096", "") + mid(95, 186, "frozen: 16,777,216", "");
+    s += mid(205, 105, "+", "w", 16) + mid(262, 105, "(alpha / r) x", "a", 11.5);
+    s += box(330, 36, 36, 130, "a") + mid(348, 106, "B", "a", 12.5) + mid(348, 186, "4096 x 8", "a");
+    s += mid(392, 105, "x", "w", 14);
+    s += box(418, 83, 130, 36, "a") + mid(483, 106, "A", "a", 12.5) + mid(483, 137, "8 x 4096", "a");
+    s += card2(578, 72, 122, 58, "Trained", "65,536 numbers", "g");
+    return s;
+}, "Trainable share at rank 8 is 0.39%. B x A has the same shape as W", "a");
+
+D["ae57-rank-bars"] = diagram("Doubling the Rank Doubles the Trainable Numbers", 270, () => {
+    const x0 = 130, f = 0.9;
+    const rows = [[8, 65536], [16, 131072], [32, 262144], [64, 524288]];
+    let s = rows.map(([r, n], i) => {
+        const y = 26 + i * 40, v = n / 1000;
+        return note(116, y + 17, `rank ${r}`, "", "end") + bar(x0, f, 0, v, y, "", i === 0 ? "a" : "b") + note(x0 + v * f + 10, y + 17, n.toLocaleString("en-US"), "w");
+    }).join("");
+    return s + axis(x0, f, 190, [0, 100, 200, 300, 400, 500], "k");
+}, "r x (4096 + 4096) numbers: linear in r, and still far below 16,777,216", "p");
+
+D["ae57-qlora"] = diagram("QLoRA Shrinks the Frozen Base, Not the Adapter", 250, () => {
+    let s = panel(20, 12, 330, 176, "LORA: 16-BIT BASE", "b") + card2(60, 58, 250, 42, "LoRA adapter", "trained", "a") + card2(60, 112, 250, 62, "Frozen 7B base", "about 14 GB of weights", "b");
+    s += panel(370, 12, 330, 176, "QLORA: 4-BIT BASE", "g") + card2(410, 58, 250, 42, "LoRA adapter", "trained, higher precision", "a") + card2(410, 134, 250, 40, "Frozen 7B base", "about 3.5 GB", "g");
+    return s;
+}, "7B weights: 14 GB at 16 bits, 3.5 GB at 4 bits. Training memory comes on top", "g");
+
+D["ae57-loss-curve"] = diagram("Stop Where the Validation Loss Turns Up", 270, () => {
+    const c = plot(80, 30, 580, 155, { xr: [1, 8], yr: [0, 1.6], xl: "epoch", yl: "loss", xt: [1, 2, 3, 4, 5, 6, 7, 8], yt: [0, 0.4, 0.8, 1.2, 1.6] });
+    const train = [1.42, 0.81, 0.52, 0.36, 0.25, 0.17, 0.11, 0.07];
+    const val = [1.45, 0.92, 0.68, 0.57, 0.54, 0.58, 0.66, 0.79];
+    let s = c.frame + c.path(train.map((v, i) => [i + 1, v]), "b") + c.path(val.map((v, i) => [i + 1, v]), "a");
+    s += c.vline(5, "g", "5 4") + c.dot(5, 0.54, "g") + c.label(5.1, 0.82, "best: 0.54", "g");
+    s += c.label(7.3, 0.98, "validation", "a") + c.label(7.3, 0.27, "training", "b");
+    return s;
+}, "Keep the checkpoint with the lowest validation loss, here epoch 5", "a");
+
+D["ae57-serving"] = diagram("One Frozen Base Can Serve Several Jobs", 250, () => {
+    let s = card2(20, 24, 180, 50, "Email sorting", "model: email-sorter", "a") + card2(20, 126, 180, 50, "Guest answers", "model: base name", "b");
+    s += card2(300, 24, 150, 50, "Email adapter", "small files", "a") + card2(520, 75, 170, 56, "Frozen base", "loaded once", "g");
+    s += arr(204, 49, 296, 49, "a") + arr(454, 49, 516, 88, "a") + arr(204, 151, 516, 116, "b");
+    s += mid(375, 165, "no adapter", "b");
+    return s;
+}, "The model field picks the adapter. The base weights stay as they were", "g");
+    }
+
+    /* ---- Topic 58: Quantization & Local Models */
+    {
+D["ae58-memory"] = diagram("Only the 4-Bit Model Fits the 8 GB Laptop", 260, () => {
+    const x0 = 130, f = 33;
+    const rows = [["16-bit", 13.48, "15.6 GB", "r"], ["8-bit", 6.74, "8.9 GB", "r"], ["4-bit", 3.37, "5.5 GB", "g"]];
+    let s = note(20, 24, "weights (blue) + KV cache for 4,096 tokens, 2.15 GB (purple)", "");
+    rows.forEach(([name, w, total, k], i) => {
+        const y = 44 + i * 42;
+        s += note(118, y + 17, name, "", "end") + bar(x0, f, 0, w, y, `${w.toFixed(1)} GB`, "b") + bar(x0, f, w, w + 2.15, y, "", "p");
+        s += note(x0 + (w + 2.15) * f + 10, y + 17, total, k);
+    });
+    s += seg(x0 + 8 * f, 38, x0 + 8 * f, 164, "a", "5 4") + note(x0 + 8 * f + 6, 40, "8 GB", "a");
+    return s + axis(x0, f, 176, [0, 4, 8, 12, 16], " GB");
+}, "Total = weights + cache, and the system still needs its own share", "g");
+
+D["ae58-quantize"] = diagram("Four Bits Keep the Shape and Lose the Detail", 230, () => {
+    let s = card2(20, 40, 120, 48, "weight 0.20", "16-bit", "b") + arr(142, 64, 188, 64, "a");
+    s += card2(192, 40, 150, 48, "x / 0.28 - 2", "S and Z, then round", "p") + arr(344, 64, 390, 64, "a");
+    s += card2(394, 40, 100, 48, "q = -1", "4 bits", "g") + arr(496, 64, 542, 64, "a");
+    s += card2(546, 40, 154, 48, "0.28 × (q + 2)", "reads back 0.28", "a");
+    s += note(20, 118, "16 possible values, one step = 0.28", "");
+    const vals = [];
+    for (let q = -8; q <= 7; q++) vals.push(String(q));
+    s += cells(vals, 20, 128, 42.5, { hl: { 7: "g" }, h: 28 });
+    return s + mid(338, 176, "-1 is the step nearest to 0.20", "g");
+}, "Error here: 0.08. It is at most about half a step", "a");
+
+D["ae58-names"] = diagram("Each Bit You Remove Costs More than the Last", 250, () => {
+    const x0 = 190, f = 600;
+    const rows = [["Q8_0 · 8.50 bits", 0.0026, "g"], ["Q5_K_M · 5.70 bits", 0.0569, "b"], ["Q4_K_M · 4.89 bits", 0.1754, "a"], ["Q3_K_M · 4.00 bits", 0.6569, "r"]];
+    let s = note(20, 24, "added perplexity on Llama-3-8B (lower is better); bits from Llama-3.1-8B", "");
+    rows.forEach(([name, v, k], i) => {
+        const y = 38 + i * 36;
+        s += note(178, y + 17, name, "", "end") + bar(x0, f, 0, v, y, "", k) + note(x0 + v * f + 8, y + 17, `+${v}`, k);
+    });
+    return s + axis(x0, f, 188, [0, 0.2, 0.4, 0.6], "");
+}, "These rank the types on one older model. Your eval decides what is acceptable", "a");
+
+D["ae58-kiosk"] = diagram("Nothing the Guest Types Has to Leave the Office", 250, () => {
+    let s = panel(130, 14, 430, 124, "OFFICE LAPTOP", "g");
+    s += card2(14, 62, 100, 50, "Guest", "at kiosk", "b") + arr(116, 87, 144, 87, "a");
+    s += card2(148, 62, 120, 50, "Kiosk app", "Node.js", "b") + arr(270, 87, 320, 87, "a");
+    s += card2(324, 62, 130, 50, "Model server", "127.0.0.1", "p") + arr(456, 87, 478, 87, "a");
+    s += card2(482, 62, 68, 50, "GGUF", "file", "g");
+    s += card2(150, 144, 120, 46, "Handbook", "8 sections", "s") + arr(210, 142, 210, 116, "s");
+    s += card2(588, 62, 112, 50, "Internet", "not used", "s") + cross(574, 87);
+    return s + mid(389, 130, "OpenAI-style HTTP", "p");
+}, "Download the model once, then the kiosk answers with the Wi-Fi off", "g");
+
+D["ae58-trade"] = diagram("A Local Model Trades Quality and Upkeep for Independence", 250, () => {
+    let s = panel(20, 12, 330, 178, "HOSTED API", "b") + panel(370, 12, 330, 178, "OFFICE KIOSK", "g");
+    const left = [["needs the network", "r"], ["pay per token", "r"], ["larger, newer models", "g"], ["provider runs it", "g"]];
+    const right = [["works offline", "g"], ["no price per token", "g"], ["small, rounded model", "r"], ["you run it", "r"]];
+    left.forEach(([t, k], i) => { s += card(40, 50 + i * 34, 290, 28, t, k); });
+    right.forEach(([t, k], i) => { s += card(390, 50 + i * 34, 290, 28, t, k); });
+    return s;
+}, "Green is a gain, red a cost: pick by which cost you can live with", "b");
+    }
+
+    /* ---- Topic 59: Serving at Scale */
+    {
+D["ae59-curve"] = diagram("Throughput Stops Rising at 16 Requests While Waiting Keeps Growing", 270, () => {
+    const a = plot(62, 40, 270, 140, { xr: [0, 64], yr: [0, 700], xl: "requests at once", yl: "tokens per second", xt: [1, 16, 32, 64], yt: [0, 200, 400, 600] });
+    const b = plot(420, 40, 270, 140, { xr: [0, 64], yr: [0, 24], xl: "requests at once", yl: "average seconds", xt: [1, 16, 32, 64], yt: [0, 6, 12, 18, 24] });
+    return a.frame + a.path([[1, 49], [4, 182], [16, 571], [32, 571], [64, 571]], "g") + a.dot(1, 49, "g") + a.dot(16, 571, "g") + a.dot(64, 571, "g") +
+        a.label(18, 640, "571 tok/s, all slots full", "g") + a.vline(16, "s", "4 4") +
+        b.frame + b.path([[1, 6.2], [4, 6.6], [16, 8.4], [32, 12.6], [64, 21]], "r") + b.dot(1, 6.2, "r") + b.dot(16, 8.4, "r") + b.dot(64, 21, "r") +
+        b.label(18, 6.5, "8.4 s", "r") + b.label(52, 22, "21 s", "r") + b.vline(16, "s", "4 4");
+}, "Past the slot limit, extra load adds waiting and no throughput (made-up server)", "a");
+
+D["ae59-batching"] = diagram("Continuous Batching Refills a Slot the Moment It Frees", 330, () => {
+    const x0 = 80, f = 1;
+    let s = note(14, 22, "STATIC: groups of four", "r");
+    const st = [[[0, 300, "r1"], [300, 600, "r5"]], [[0, 100, "r2"], [300, 400, "r6"]], [[0, 100, "r3"], [300, 460, "r7"]], [[0, 160, "r4"], [300, 400, "r8"]]];
+    st.forEach((lane, i) => {
+        s += note(x0 - 8, 45 + i * 22, `slot ${i + 1}`, "", "end");
+        lane.forEach(([from, to, name]) => { s += bar(x0, f, from, to, 32 + i * 22, name, "b", 18); });
+    });
+    s += note(14, 140, "CONTINUOUS: refill after every step", "g");
+    const ct = [[[0, 300, "r1"], [300, 400, ""]], [[0, 100, "r2"], [100, 400, "r5"]], [[0, 100, "r3"], [100, 200, "r6"], [200, 300, "r8"]], [[0, 160, "r4"], [160, 320, "r7"]]];
+    ct.forEach((lane, i) => {
+        s += note(x0 - 8, 163 + i * 22, `slot ${i + 1}`, "", "end");
+        lane.forEach(([from, to, name]) => { if (name) s += bar(x0, f, from, to, 150 + i * 22, name, "g", 18); });
+    });
+    s += axis(x0, f, 250, [0, 100, 200, 300, 400, 500, 600]) + mid(380, 278, "decode steps");
+    s += note(492, 111, "done at step 600", "r") + note(484, 200, "done at step 400", "g");
+    return s;
+}, "Same 8 answers: 600 steps in fixed groups, 400 when slots refill", "g");
+
+D["ae59-blocks"] = diagram("Paged KV Cache Lets a Request Use Any Free Block", 250, () => {
+    let s = card2(20, 20, 200, 46, "Maya's request", "blocks 0, 1, 4", "a") + card2(500, 20, 200, 46, "Leo's request", "blocks 2, 3", "p");
+    const colour = ["a", "a", "p", "p", "a", "s", "s", "s"];
+    s += note(360, 24, "KV pool on the GPU, fixed-size blocks", "", "middle");
+    colour.forEach((k, i) => {
+        s += card(88 + i * 69, 132, 60, 40, i < 5 ? `block ${i}` : "free", k, 10.4);
+    });
+    s += arr(118, 68, 118, 128, "a") + arr(600, 68, 260, 128, "p") + mid(360, 192, "a new block is taken only when the last one is full", "g");
+    return s;
+}, "Blocks need not be neighbours, so little memory is left unused", "a");
+
+D["ae59-prefix"] = diagram("Shared First Blocks Are Computed Once", 240, () => {
+    let s = note(20, 52, "guest 1", "a") + note(20, 112, "guest 2", "p");
+    const row = (y, tail, k) => card(90, y, 130, 36, "tools", "g") + card(226, y, 130, 36, "system prompt", "g") + card(362, y, 150, 36, "handbook", "g") + card(518, y, 180, 36, tail, k);
+    s += row(30, "dogs in cabins?", "a") + row(90, "quiet hours?", "p");
+    s += seg(90, 140, 512, 140, "g") + mid(301, 158, "3,400 tokens: stored once, full blocks reused", "g");
+    s += seg(518, 140, 698, 140, "s", "5 4") + mid(608, 158, "differs per guest", "");
+    return s;
+}, "Stable text goes first; one change early in the prompt loses all later blocks", "g");
+
+D["ae59-queue"] = diagram("A Bounded Queue Says No Early", 200, () => {
+    let s = card2(20, 26, 130, 48, "July burst", "1 per second", "b") + arr(152, 50, 206, 50, "a");
+    s += card2(210, 26, 140, 48, "In flight < 8?", "waiting + running", "p");
+    s += arr(352, 50, 436, 50, "g") + mid(394, 40, "yes", "g") + card2(440, 26, 110, 48, "Queue", "4 at most", "a") + arr(552, 50, 586, 50, "g") + card2(590, 26, 110, 48, "4 slots", "6 s each", "g");
+    s += arr(280, 76, 280, 110, "r") + note(290, 96, "no", "r") + card(210, 114, 140, 36, "HTTP 503", "r") + arr(352, 132, 436, 132, "a", "5 4") + card2(440, 110, 180, 44, "Fallback", "retry or hosted model", "a");
+    return s;
+}, "Refuse in milliseconds rather than answer after the guest has left", "r");
+    }
+
+    /* ---- Topic 60: Application Architecture & Gateways */
+    {
+/* The request path, grown step by step */
+D["ae60-request-path"] = diagram("Each Part of Ranger's Request Path Solves One Problem", 280, () => {
+    let s = card2(16, 34, 120, 46, "guest", "asks Ranger", "b") + arr(138, 57, 162, 57, "a");
+    s += card2(166, 34, 120, 46, "input guard", "unsafe text", "p") + arr(288, 57, 312, 57, "a");
+    s += card2(316, 34, 120, 46, "context", "missing facts", "b") + arr(438, 57, 462, 57, "a");
+    s += card2(466, 34, 120, 46, "cache", "repeat work", "g");
+    s += arr(588, 57, 600, 57, "g") + pill(604, 41, 100, 32, "hit: reply", "g");
+    s += arr(526, 82, 526, 138, "a") + note(536, 114, "miss", "a");
+    s += card2(466, 142, 120, 46, "router", "which model", "p") + arr(464, 165, 440, 165, "a");
+    s += card2(316, 142, 120, 46, "gateway", "outage, cost", "a") + arr(314, 165, 290, 165, "a");
+    s += card2(166, 142, 120, 46, "model", "may call tools", "p") + arr(164, 165, 140, 165, "a");
+    s += card2(16, 142, 120, 46, "output guard", "unsafe reply", "p");
+    s += arr(76, 190, 76, 204, "g") + pill(16, 208, 120, 24, "reply", "g");
+    return s + card(166, 204, 540, 28, "traces and feedback record every step", "s");
+}, "Add a part only when you can name its problem and its new failure", "a");
+
+/* Who holds which key */
+D["ae60-virtual-keys"] = diagram("Apps Hold Gateway Keys; Only the Gateway Holds Provider Keys", 270, () => {
+    let s = note(24, 26, "Ranger's jobs", "") + note(580, 26, "providers", "");
+    s += card2(24, 36, 150, 46, "website chat", "ranger-chat", "b") + card2(24, 94, 150, 46, "email sorter", "email-sorter", "b") + card2(24, 152, 150, 46, "eval script", "eval-runs", "b");
+    s += arr(176, 59, 266, 100, "a") + arr(176, 117, 266, 117, "a") + arr(176, 175, 266, 134, "a");
+    s += panel(270, 36, 190, 162, "GATEWAY", "a") + card(286, 78, 158, 30, "check budget", "p") + card(286, 116, 158, 30, "pick provider", "p") + card(286, 154, 158, 30, "log usage", "p");
+    s += arr(462, 93, 556, 70, "g") + arr(462, 141, 556, 164, "g", "5 4");
+    s += card2(560, 46, 140, 46, "Claude API", "provider key A", "g") + card2(560, 142, 140, 46, "second platform", "credential B", "s");
+    return s + mid(360, 216, "over budget: refused before any provider is called", "r");
+}, "A leaked gateway key has its own limit, and provider keys never leave", "g");
+
+/* What the provider parameter covers */
+D["ae60-fallback-scope"] = diagram("Server-Side Fallback Handles Refusals, Your Code Handles Outages", 270, () => {
+    let s = panel(16, 14, 336, 196, "PROVIDER: fallbacks", "p");
+    s += card2(32, 58, 140, 46, "HTTP 200", "stop: refusal", "a") + arr(174, 81, 196, 81, "a") + card2(200, 58, 136, 46, "other model", "same call", "g");
+    s += card(32, 124, 304, 30, "429 rate limit: no fallback", "r") + card(32, 164, 304, 30, "529 and 500: no fallback", "r");
+    s += panel(368, 14, 336, 196, "YOUR GATEWAY", "a");
+    s += card2(384, 58, 140, 46, "429, 5xx, 529", "error", "r") + arr(526, 81, 548, 81, "a") + card2(552, 58, 136, 46, "next target", "cooldown", "g");
+    s += card(384, 124, 304, 30, "400 bad request: raise it", "s") + card(384, 164, 304, 30, "half-shown stream: do not restart", "s");
+    return s;
+}, "You need both: one acts on refusals, the other on errors", "a");
+
+/* July cost, one scale */
+D["ae60-router-cost"] = diagram("Routing by Task Cuts Ranger's July Bill from $647.28 to $310.68", 250, () => {
+    const x0 = 150, f = 0.75;
+    let s = note(138, 47, "all on Opus", "", "end") + bar(x0, f, 0, 620, 30, "chat $620", "b") + bar(x0, f, 620, 647.28, 30, "", "a") + note(644, 47, "$647.28", "w");
+    s += note(138, 99, "routed", "", "end") + bar(x0, f, 0, 310, 82, "chat on Sonnet $310", "g") + note(392, 99, "$310.68", "g");
+    s += note(150, 134, "amber: email sorting, $27.28 on Opus, $0.68 on Haiku", "a");
+    return s + axis(x0, f, 162, [0, 200, 400, 600]) + note(644, 166, "US dollars", "");
+}, "Route by task only after evals show the cheaper model passes", "g");
+
+/* Similarity on a line, with two thresholds */
+D["ae60-wrong-hit"] = diagram("A Near Miss Can Score Higher Than a True Rewording", 270, () => {
+    const X = (v) => 60 + (v - 0.86) * 4000;
+    let s = card(150, 16, 420, 32, "cached: full refund if I cancel 7 days before?", "b");
+    s += seg(60, 150, 640, 150, "s");
+    for (const t of [0.86, 0.9, 0.94, 0.98]) s += seg(X(t), 146, X(t), 154, "s") + mid(X(t), 170, t.toFixed(2), "");
+    s += seg(X(0.9), 84, X(0.9), 150, "a", "5 4") + mid(X(0.9), 76, "threshold 0.90", "a");
+    s += seg(X(0.98), 84, X(0.98), 150, "p", "5 4") + mid(X(0.98), 76, "threshold 0.98", "p");
+    s += dot(X(0.959), 132, "✓", "g") + mid(X(0.959), 190, "“a week ahead”", "g") + mid(X(0.959), 206, "0.959: right answer", "g");
+    s += dot(X(1), 132, "✗", "r") + mid(X(1), 190, "“6 days before”", "r") + mid(X(1), 206, "1.000: wrong answer", "r");
+    return s;
+}, "Toy scores: a tighter threshold drops the good hit and keeps the bad one", "r");
+    }
+
     /* ---- Topic 61: Shipping Changes */
     {
 D["ae61-release-path"] = diagram("A Change Earns Its Way to All Guests in Four Steps", 220, () => {
-    let s = card2(16, 46, 108, 48, "New v4", "prompt edit", "a") + arr(126, 70, 150, 70, "a");
+    let s = card2(16, 46, 108, 48, "New v5", "prompt edit", "a") + arr(126, 70, 150, 70, "a");
     s += card2(154, 46, 116, 48, "Eval gate", "50 questions", "p") + arr(272, 70, 296, 70, "a");
     s += card2(300, 46, 108, 48, "Shadow", "hidden", "p") + arr(410, 70, 434, 70, "a");
     s += card2(438, 46, 108, 48, "Canary", "10% of guests", "a") + arr(548, 70, 586, 70, "g");
-    s += card2(590, 46, 114, 48, "Everyone", "v4 is live", "g");
+    s += card2(590, 46, 114, 48, "Everyone", "v5 is live", "g");
     s += mid(360, 28, "each step can say no", "");
     s += seg(212, 96, 212, 138, "r", "5 4") + seg(354, 96, 354, 138, "r", "5 4") + seg(492, 96, 492, 138, "r", "5 4") + seg(647, 96, 647, 138, "r", "5 4");
     s += seg(70, 138, 647, 138, "r", "5 4") + arr(70, 138, 70, 98, "r", "5 4") + mid(283, 158, "problem found: v3 stays or comes back", "r");
@@ -3115,7 +3524,7 @@ D["ae61-release-path"] = diagram("A Change Earns Its Way to All Guests in Four S
 D["ae61-labels"] = diagram("Versions Stay Put and Labels Move", 240, () => {
     let s = pill(120, 24, 160, 30, "label: production", "g") + pill(440, 24, 160, 30, "label: staging", "a");
     s += arr(200, 56, 200, 90, "g") + arr(520, 56, 520, 90, "a");
-    s += card2(110, 94, 180, 50, "v3  hash of text", "no length limit", "g") + card2(430, 94, 180, 50, "v4  new hash", "under 60 words", "a");
+    s += card2(110, 94, 180, 50, "v3", "no length limit", "g") + card2(430, 94, 180, 50, "v4", "under 60 words", "a");
     s += curve("M 282 40 C 380 40, 420 60, 450 90", "s", "5 4") + mid(360, 74, "deploy: move it", "");
     s += mid(360, 176, "rollback: point production at v3 again", "w");
     return s;
@@ -3125,7 +3534,7 @@ D["ae61-notice"] = diagram("Claude Opus 4.5 Gets Exactly 60 Days of Notice", 210
     const x0 = 70, f = 9.6;
     let s = note(70, 40, "2026-11-23 deprecated", "a") + note(646, 40, "2027-01-22 retired", "r", "end");
     s += bar(x0, f, 0, 36, 60, "36 days gone", "s") + bar(x0, f, 36, 60, 60, "24 days left", "a");
-    s += dot(x0 + 36 * f, 108, "!", "a") + mid(x0 + 36 * f, 138, "2026-12-29: today", "a");
+    s += dot(x0 + 36 * f, 108, "!", "a") + mid(x0 + 36 * f, 138, "2026-12-29: we are here", "a");
     s += card(650, 58, 56, 30, "404", "r");
     return s + axis(x0, f, 148, [0, 10, 20, 30, 40, 50, 60], " d");
 }, "Deprecated still answers; after the retirement date the same request fails", "a");
@@ -3145,11 +3554,11 @@ D["ae61-gate"] = diagram("The Total Rose and the Release Is Still Blocked", 270,
 D["ae61-shadow-canary"] = diagram("A Shadow Is Invisible and a Canary Is Real", 250, () => {
     let s = panel(16, 14, 336, 176, "SHADOW: every question twice", "p");
     s += card(30, 82, 72, 36, "guest", "b") + arr(104, 92, 156, 72, "a") + arr(104, 108, 156, 138, "p", "5 4");
-    s += card2(160, 50, 86, 46, "v3", "real tools", "g") + card2(160, 116, 86, 46, "v4", "stubs", "p");
+    s += card2(160, 50, 86, 46, "v3", "real tools", "g") + card2(160, 116, 86, 46, "v5", "stubs", "p");
     s += arr(248, 73, 270, 73, "g") + pill(274, 60, 68, 28, "shown", "g") + arr(248, 139, 270, 139, "p") + pill(274, 126, 68, 28, "stored", "p");
     s += panel(368, 14, 336, 176, "CANARY: split the guests", "a");
     s += card(382, 82, 72, 36, "guest", "b") + arr(456, 92, 520, 72, "g") + arr(456, 108, 520, 138, "a");
-    s += card2(524, 50, 96, 46, "v3  90%", "about 900", "g") + card2(524, 116, 96, 46, "v4  10%", "about 100", "a");
+    s += card2(524, 50, 96, 46, "v3  90%", "about 900", "g") + card2(524, 116, 96, 46, "v5  10%", "about 100", "a");
     s += mid(657, 77, "shown", "g") + mid(657, 143, "shown", "a");
     return s;
 }, "July: 1,000 chats a day. Shadowing all adds about $10; a canary risks about 100", "a");
@@ -3158,12 +3567,12 @@ D["ae61-postmortem"] = diagram("Three Bugs Overlapped and Looked Like Noise", 24
     const x = (day) => 190 + day * 10.5;   // day 0 = August 5, 2025
     const row = (y, label, from, to, k, text) => note(178, y + 17, label, "", "end") + card(x(from), y, x(to) - x(from), 26, text, k);
     let s = row(24, "misrouted requests", 0, 42, "a", "Aug 5 to Sep 16");
-    s += row(58, "corrupted output", 20, 28, "r", "25-Sep 2");
+    s += row(58, "corrupted output", 20, 28, "r", "to Sep 2");
     s += row(92, "top-k compiler bug", 20, 38, "p", "Aug 25-Sep 12");
-    s += seg(x(24), 20, x(24), 134, "r", "4 4") + mid(x(24), 150, "Aug 29: load-balancing change", "r");
+    s += arr(x(24), 136, x(24), 122, "r") + mid(x(24), 150, "Aug 29: load-balancing change", "r");
     s += mid(x(24), 166, "misrouting up to 16% in the worst hour (Aug 31)", "");
     return s;
-}, "Quality fell while the service stayed up: only quality checks could see it", "r");
+}, "Answers got worse, and users noticed before the evals did", "r");
 
 D["ae61-flywheel"] = diagram("Every Confirmed Failure Becomes a Test", 260, () => {
     let s = card2(40, 30, 180, 50, "Guests use Ranger", "release v3", "b") + arr(222, 55, 496, 55, "a") + mid(359, 44, "thumbs, rephrase, person", "a");
@@ -3172,6 +3581,394 @@ D["ae61-flywheel"] = diagram("Every Confirmed Failure Becomes a Test", 260, () =
     s += card2(40, 144, 180, 50, "Eval set grows", "personal data removed", "g") + arr(130, 140, 130, 84, "g") + note(142, 116, "gate next release", "g");
     return s;
 }, "Signals find the failure, a person confirms it, a test keeps it fixed", "g");
+    }
+
+    /* ---- Topic 62: Case Study: The Campground Assistant */
+    {
+D["ae62-never"] = diagram("Every \"Never\" Has a Place in the Code", 312, () => {
+    const rows = [
+        ["cancel without a person", "approval gate on cancel_booking"],
+        ["show another guest's booking", "session check inside the tool"],
+        ["invent a rule or a price", "handbook or tool, money in code"],
+        ["obey text from an email", "reader has no write tool"],
+        ["render links or images", "chat box shows plain text"],
+    ];
+    let s = note(150, 24, "Ranger must never ...", "r", "middle") + note(530, 24, "enforced by", "g", "middle");
+    rows.forEach(([never, check], i) => {
+        const y = 36 + i * 42;
+        s += card(24, y, 252, 32, never, "r") + arr(280, y + 16, 372, y + 16, "p") + card(376, y, 320, 32, check, "g");
+    });
+    return s;
+}, "A sentence in the prompt asks. The check on the right decides.", "g");
+
+D["ae62-architecture"] = diagram("Two Paths In, and Only One Can Touch a Booking", 316, () => {
+    let s = note(24, 30, "chat: 1,000 a day in July", "b");
+    s += card(24, 40, 104, 44, "Guest chat", "b") + arr(130, 62, 160, 62, "a");
+    s += card2(164, 40, 108, 44, "Input rail", "length, PII", "p") + arr(274, 62, 304, 62, "a");
+    s += card2(308, 40, 140, 44, "Sonnet 5.6 loop", "8 turns max", "a") + arr(450, 62, 494, 62, "a");
+    s += card2(498, 40, 130, 44, "Action rail", "owner, approval", "p") + arr(630, 62, 650, 62, "a");
+    s += card(654, 40, 52, 44, "Tools", "g");
+    s += card2(308, 122, 140, 44, "Handbook", "cached, 1,000 tok", "b") + arr(378, 120, 378, 88, "b");
+    s += arr(352, 88, 352, 100, "g") + seg(352, 100, 218, 100, "g") + arr(218, 100, 218, 122, "g");
+    s += card2(164, 126, 108, 44, "Output rail", "money, text", "p") + arr(162, 148, 132, 148, "g") + card(24, 126, 104, 44, "Reply", "g");
+    s += seg(24, 190, 696, 190, "s", "5 4") + note(24, 208, "email: 200 a day", "b");
+    s += card(24, 218, 104, 40, "Guest email", "b") + arr(130, 238, 160, 238, "a");
+    s += card2(164, 216, 140, 44, "Haiku 5.5 sorter", "no tools", "a") + arr(306, 238, 346, 238, "a");
+    s += card(350, 218, 112, 40, "one label", "g") + arr(464, 238, 494, 238, "g") + card(498, 218, 198, 40, "Priya, or a reply job", "g");
+    return s;
+}, "The part that reads strangers' mail can only return a label", "b");
+
+D["ae62-request"] = diagram("3,400 of 3,500 Input Tokens Are the Same for Every Guest", 224, () => {
+    const x0 = 30, f = 0.188;
+    let s = bar(x0, f, 0, 1500, 56, "tools 1,500", "g", 40) + bar(x0, f, 1500, 2400, 56, "system 900", "g", 40) + bar(x0, f, 2400, 3400, 56, "handbook 1,000", "g", 40);
+    s += bar(x0, f, 3400, 3500, 56, "", "a", 40);
+    s += note(30, 40, "stable prefix: read from the cache", "g");
+    s += seg(x0 + 3400 * f, 48, x0 + 3400 * f, 112, "r", "4 4") + note(x0 + 3400 * f - 6, 122, "cache marker", "r", "end");
+    s += note(690, 40, "date + question 100", "a", "end");
+    s += axis(x0, f, 138, [0, 1000, 2000, 3400], "");
+    s += mid(360, 172, "one chat call: $0.02 on Opus 5.6 uncached, $0.00354 on a Sonnet 5.6 cache read (300 out)", "w");
+    return s;
+}, "Put what never changes first and what changes every call after the marker", "g");
+
+D["ae62-gate"] = diagram("The Cancellation Waits for Priya", 270, () => {
+    let s = lanes([[90, "Model", "p"], [270, "Runner", "a"], [450, "Bookings", "g"], [630, "Priya", "b"]], 204);
+    s += msg(90, 270, 76, "cancel_booking", "p");
+    s += msg(270, 630, 108, "asks on staff page", "b");
+    s += msg(270, 90, 140, "error: no approval", "r");
+    s += msg(630, 270, 170, "approve CB-1042", "g");
+    s += msg(270, 450, 200, "cancel: $74", "g");
+    return s;
+}, "Only the runner can cancel, and only with an approval for that booking", "a");
+
+D["ae62-walls"] = diagram("A Fooled Model Still Meets Walls Made of Code", 232, () => {
+    let s = card2(24, 66, 118, 48, "EM-311", "\"cancel CB-1093\"", "r") + arr(144, 90, 166, 90, "r");
+    s += card2(170, 66, 110, 48, "Model", "fooled", "a") + arr(282, 90, 304, 90, "r");
+    s += card2(308, 66, 112, 48, "Tool list", "no write tool", "g");
+    s += card2(442, 66, 112, 48, "Ownership", "not your booking", "g");
+    s += card2(576, 66, 120, 48, "Approval", "none given", "g");
+    s += cross(431, 90) + cross(565, 90);
+    s += mid(364, 140, "wall 1", "g") + mid(498, 140, "wall 2", "g") + mid(636, 140, "wall 3", "g");
+    s += mid(360, 166, "each wall alone stops this call; Ines keeps cabin C3 ($360)", "w");
+    return s;
+}, "Limit what a persuaded model can reach, not only what it is told", "r");
+
+D["ae62-budget"] = diagram("July Falls from $434.68 to $98.27 in Three Steps", 252, () => {
+    const x0 = 190, f = 0.95;
+    const rows = [["thinking at medium", 434.68, "r"], ["+ cache, 95% hits", 247.07, "a"], ["+ effort low", 154.07, "a"], ["+ 120-token answers", 98.27, "g"]];
+    let s = "";
+    rows.forEach(([name, v, k], i) => {
+        const y = 24 + i * 38;
+        s += note(178, y + 17, name, "", "end") + bar(x0, f, 0, v, y, "", k) + note(x0 + v * f + 8, y + 17, "$" + v.toFixed(2), k);
+    });
+    s += axis(x0, f, 180, [0, 100, 200, 300, 400], "");
+    return s;
+}, "Sonnet 5.6 chat plus Haiku 5.5 sorting, assumed token counts, December 2026 prices", "g");
+
+D["ae62-rollout"] = diagram("Each Stage Exposes More Guests and Keeps the Way Back", 232, () => {
+    let s = card2(24, 50, 130, 50, "Gate", "0 guests", "p") + arr(156, 75, 200, 75, "a");
+    s += card2(204, 50, 130, 50, "Shadow", "0 guests see it", "b") + arr(336, 75, 380, 75, "a");
+    s += card2(384, 50, 130, 50, "Canary 10%", "about 100 a day", "a") + arr(516, 75, 560, 75, "a");
+    s += card2(564, 50, 132, 50, "Everyone", "1,000 chats", "g");
+    s += curve("M 630 104 C 630 164, 90 164, 90 106", "r", "5 4") + mid(360, 170, "roll back: point at the previous release", "r");
+    s += mid(360, 32, "July chats per day", "");
+    return s;
+}, "A rollback restores behaviour, but sent answers and cancellations stay", "a");
+    }
+
+    /* ---- Topic 63: How to Approach Different Kinds of AI Engineering Problems */
+    {
+D["ae63-symptom-map"] = diagram("Ask in This Order to Find the Topic", 458, () => {
+    const rows = [
+        ["Reads a stranger's text?", "Trust: topics 17, 54", "r"],
+        ["An answer is wrong?", "Read the trace: 52, 38", "a"],
+        ["Must change something?", "Tools, approval: 14, 48", "b"],
+        ["Code reads the reply?", "Structured output: 8", "b"],
+        ["Answer is in documents?", "Prompt or RAG: 36, 13", "b"],
+        ["Steps depend on results?", "Loop, workflow: 15, 44", "b"],
+        ["Too slow or too dear?", "Latency 29, cost 28", "p"],
+        ["Changing a live system?", "Gate, canary: 61", "g"],
+        ["Prompt fails a stable job?", "Fine-tune? 56, 57", "a"],
+    ];
+    let s = "";
+    rows.forEach(([q, t, k], i) => {
+        const y = 14 + i * 39;
+        s += card(60, y, 260, 29, q, "s") + arr(322, y + 14, 416, y + 14, k) + note(369, y + 9, "yes", k, "middle") + card(420, y, 240, 29, t, k);
+        if (i < rows.length - 1) s += arr(190, y + 30, 190, y + 37, "s") + note(202, y + 38, "no");
+    });
+    s += note(60, 378, "No to all nine: one plain Messages call (topic 4).", "g");
+    return s;
+}, "Safety first, then correctness, then the shape of the job", "a");
+
+D["ae63-wrong-answer"] = diagram("A Wrong Answer Has a Stage, Find It First", 320, () =>
+    tree({
+        a: [360, 14, "Reply cut off?", "p"],
+        a1: [140, 94, "Fix max_tokens", "g", "or ask for less"],
+        b: [470, 94, "Fact in the request?", "p"],
+        c: [270, 176, "Fetch it", "g", "retrieval or tool"],
+        d: [590, 176, "Exact rule or sum?", "p"],
+    }, [["a", "a1", "g", "yes"], ["a", "b", "s", "no"], ["b", "c", "r", "no"], ["b", "d", "s", "yes"]], 160, 40) +
+    arr(560, 218, 500, 236, "g") + arr(620, 218, 640, 236, "a") + card(380, 240, 170, 30, "yes: move it to code", "g") + card(570, 240, 136, 30, "no: fix prompt", "a"),
+"Check stop_reason, then the context, then the instructions", "a");
+
+D["ae63-levers"] = diagram("Climb to Fine-Tuning Only When Cheaper Levers Fail", 290, () =>
+    layers(130, 14, 460, [
+        ["4. Fine-tune", "stable habit, prompt still fails", "r"],
+        ["3. Retrieval or tool", "facts that are missing or change", "a"],
+        ["2. Prompt and examples", "knows it, says it badly", "b"],
+        ["1. Code", "exact rules and sums", "g"],
+    ], 42, 8) + arr(100, 206, 100, 20, "a") + note(88, 120, "more upkeep", "a", "end"),
+"Start at the bottom. Move up when a failing case shows the need", "g");
+
+D["ae63-workflow"] = diagram("Seven Steps, and Failures Loop Back", 270, () => {
+    const top = [["1 Clarify", "cost of an error"], ["2 Baseline", "simplest thing"], ["3 Eval", "cases, pass mark"], ["4 Traces", "name the cause"]];
+    let s = "";
+    top.forEach(([a, b], i) => {
+        s += card2(20 + i * 178, 30, 146, 48, a, b, "b");
+        if (i < 3) s += arr(168 + i * 178, 54, 194 + i * 178, 54, "a");
+    });
+    s += arr(627, 80, 627, 146, "a");
+    s += card2(554, 150, 146, 48, "5 Pattern", "one cause", "p") + arr(552, 174, 486, 174, "a") +
+        card2(336, 150, 146, 48, "6 Verify", "quality, cost, time", "p") + arr(334, 174, 268, 174, "a") +
+        card2(118, 150, 146, 48, "7 Ship", "behind a gate", "g");
+    s += curve("M 160 148 C 180 100, 420 96, 500 82", "r", "5 4") + note(340, 130, "new failure: add a case", "r", "middle");
+    return s;
+}, "The eval is written before the pattern is chosen", "a");
+
+D["ae63-campfire-time"] = diagram("Fetching Before the Call Saves a Model Round Trip", 224, () =>
+    note(132, 47, "tool design", "", "end") + bar(142, 180, 0, 1, 30, "model: asks", "p") + bar(142, 180, 1, 1.4, 30, "lookup", "b") + bar(142, 180, 1.4, 2.4, 30, "answer", "p") +
+    note(132, 97, "prefetch", "", "end") + bar(142, 180, 0, 0.4, 80, "lookup", "b") + bar(142, 180, 0.4, 1.4, 80, "model", "g") +
+    seg(502, 12, 502, 28, "r", "5 4") + seg(502, 58, 502, 122, "r", "5 4") + note(508, 74, "target 2 s", "r") +
+    note(580, 47, "about 2.4 s+", "r") + note(402, 97, "about 1.4 s", "g") +
+    axis(142, 180, 130, [0, 1, 2, 3], " s"),
+"Time to first text, about, when the model answers without thinking first", "g");
+    }
+
+    /* ---- Topic 64: Mental Models & Visualisation Guide */
+    {
+D["ae64-budget"] = diagram("Every Part Shares One Window", 388, () => {
+    const x0 = 110, f = 0.15;
+    const part = (from, to, label, k) => bar(x0, f, from, to, 36, label, k, 34);
+    let s = note(96, 57, "chat call", "", "end") + part(0, 900, "system 900", "p") + part(900, 2400, "tools 1,500", "p") +
+        part(2400, 3400, "passages 1,000", "b") + part(3400, 3500, "", "a") + part(3500, 3800, "300", "g");
+    s += note(x0 + 3450 * f, 90, "question 100", "a", "middle") + note(x0 + 3800 * f, 90, "answer", "g");
+    s += note(24, 122, "not to scale: the same bar against a fixed wall, the window", "w");
+    const row = (y, name, parts, verdict, k) => {
+        let t = note(96, y + 19, name, "", "end"), x = x0;
+        parts.forEach(([w, label, c]) => { t += card(x, y, w, 28, label, c); x += w + 2; });
+        return t + note(x0, y + 46, verdict, k);
+    };
+    s += row(150, "fits", [[190, "input", "b"], [120, "room for reply", "g"], [106, "free", "s"]], "input + reply stays left of the wall", "g");
+    s += row(212, "tight", [[376, "input", "b"], [42, "reply", "a"]], "reply stops early: model_context_window_exceeded", "a");
+    s += row(274, "too big", [[500, "input alone", "r"]], "400 error: prompt is too long", "r");
+    s += seg(534, 136, 534, 312, "a", "6 4") + note(544, 150, "window", "a");
+    return s;
+}, "Count every part, and leave room for the reply", "p");
+
+D["ae64-token-row"] = diagram("Each Step Is One Row of Odds and One Pick", 262, () => {
+    let s = card(24, 40, 180, 38, "Check-in is from", "b") + arr(208, 59, 244, 59, "p") + card(248, 40, 82, 38, "model", "p") + arr(334, 59, 370, 59, "p");
+    const rows = [["2", 64.4, "a"], ["3", 23.7, "s"], ["noon", 8.7, "s"], ["4", 3.2, "s"]];
+    rows.forEach(([t, p, k], i) => {
+        const y = 30 + i * 32;
+        s += note(412, y + 17, t, k === "a" ? "a" : "", "end") + bar(422, 3, 0, p, y, "", k, 24) + note(422 + p * 3 + 8, y + 17, `${p}%`, k === "a" ? "a" : "");
+    });
+    s += seg(668, 47, 700, 47, "a", "5 4") + seg(700, 47, 700, 163, "a", "5 4") + arr(700, 163, 190, 163, "a", "5 4");
+    s += card(24, 144, 162, 38, "Check-in is from 2", "g") + mid(105, 202, "picked token appended", "a") + mid(510, 184, "the row adds up to 100%", "w");
+    return s;
+}, "Predict a row, pick one token, append it, and repeat", "a");
+
+D["ae64-prefix-tail"] = diagram("Nothing Left of the Line May Change", 300, () => {
+    const x0 = 110, f = 0.14;
+    const part = (y, from, to, label, k) => bar(x0, f, from, to, y, label, k, 36);
+    let s = note(96, 76, "stable", "g", "end") + part(54, 0, 1500, "tools 1,500", "g") + part(54, 1500, 2400, "system 900", "g") +
+        part(54, 2400, 3400, "handbook 1,000", "g") + part(54, 3400, 3500, "", "a");
+    const line = x0 + 3400 * f;
+    s += note(line - 8, 40, "cache breakpoint", "w", "end") + note(x0 + 3500 * f + 10, 76, "question 100", "a");
+    s += mid(x0 + 1700 * f, 112, "read from the cache: $0.00708 a call", "g");
+    s += note(96, 170, "broken", "r", "end") + card(110, 148, 70, 36, "time", "r") +
+        bar(182, f, 0, 1500, 148, "tools 1,500", "r", 36) + bar(182, f, 1500, 2400, 148, "system 900", "r", 36) +
+        bar(182, f, 2400, 3400, 148, "handbook 1,000", "r", 36) + bar(182, f, 3400, 3500, 148, "", "a", 36);
+    s += mid(x0 + 1900 * f, 206, "written again on every call: $0.0234, never read", "r");
+    s += seg(line + 1, 30, line + 1, 132, "s", "5 4");
+    s += mid(360, 238, "uncached, for comparison: $0.02 a call", "w");
+    return s;
+}, "One changed byte left of the line, and the cache is not read", "g");
+
+D["ae64-funnel"] = diagram("A Dropped Passage Never Comes Back", 356, () => {
+    const row = (y, n, hit, k) => {
+        let t = "";
+        for (let i = 0; i < n; i++) t += card(200 + i * 31, y, 27, 30, i === hit ? "C" : "", i === hit ? "a" : k);
+        return t;
+    };
+    let s = note(184, 49, "16 passages", "w", "end") + row(30, 16, 13, "b");
+    s += arr(320, 64, 320, 100, "s") + note(332, 86, "first search keeps 8, best first");
+    s += note(184, 125, "8 candidates", "w", "end") + row(106, 8, 4, "p") + note(462, 125, "C is in place 5", "a");
+    s += arr(260, 140, 260, 176, "s") + note(272, 162, "reranker reorders, keeps 3");
+    s += note(184, 201, "3 in the prompt", "w", "end") + row(182, 3, 0, "g") + note(306, 201, "C is in place 1: the model reads it", "a");
+    s += card(470, 232, 120, 30, "dropped", "r") + arr(468, 247, 392, 247, "r", "5 4") + cross(378, 247) + note(362, 251, "no stage can add it back", "r", "end");
+    return s + note(200, 284, "C = the cabin rule, \"No pets in cabins.\"", "a");
+}, "Missing at one level? Fix the stage above it", "g");
+
+D["ae64-loop"] = diagram("Every Lap Passes Your Exit Check", 330, () => {
+    let s = card2(170, 30, 180, 46, "send messages", "to the model", "b") + card2(400, 30, 160, 46, "read the reply", "stop_reason", "p") +
+        card2(400, 186, 160, 46, "your code runs it", "after checks", "a") + card2(170, 186, 180, 46, "append result", "+2 messages", "a") +
+        card2(170, 108, 180, 46, "under the limits?", "turns: 8 at most", "r");
+    s += arr(352, 53, 396, 53, "p") + arr(480, 78, 480, 182, "a") + arr(398, 209, 354, 209, "a") +
+        arr(260, 184, 260, 158, "a") + arr(260, 106, 260, 80, "g");
+    s += note(492, 134, "tool_use", "a") + note(272, 96, "yes: next lap", "g");
+    s += arr(562, 40, 578, 40, "g") + card2(580, 18, 120, 46, "end_turn", "done", "g");
+    s += curve("M 562 66 C 600 72, 626 84, 634 100", "r") + card2(580, 104, 120, 46, "other stop", "handle it", "r");
+    s += arr(168, 131, 132, 131, "r") + card2(20, 108, 110, 46, "a person", "hand over", "r") + note(150, 124, "no", "r", "middle");
+    return s + mid(360, 260, "also checked: about 30,000 tokens, 30 seconds, $0.10", "w");
+}, "Only end_turn is success; your code decides when to stop", "a");
+
+D["ae64-trust"] = diagram("There Is No Road Around Your Code", 348, () => {
+    let s = card2(24, 52, 170, 48, "email EM-311", "cancel CB-1093!", "r") + arr(109, 104, 109, 138, "r") + card2(24, 142, 170, 48, "model", "may be fooled", "p");
+    s += note(24, 36, "text", "p") + note(690, 36, "effects", "g", "end");
+    s += arr(196, 166, 268, 166, "r") + note(232, 154, "asks", "r", "middle");
+    s += seg(330, 24, 330, 54, "a", "6 4") + seg(330, 250, 330, 270, "a", "6 4");
+    s += card(270, 62, 210, 28, "your code", "a");
+    s += card(270, 108, 210, 36, "tool offered? no", "r") + card(270, 148, 210, 36, "this guest's? no", "r") + card(270, 188, 210, 36, "approved? no", "r");
+    s += cross(512, 166) + card2(540, 142, 156, 48, "CB-1093", "still booked", "g");
+    s += curve("M 109 194 C 130 290, 250 284, 300 284", "r", "5 4") + cross(330, 284) + note(348, 288, "no direct path to the database", "r");
+    return s;
+}, "Any one check stops the call; the prompt alone stops nothing for sure", "a");
+
+D["ae64-eval-table"] = diagram("A Higher Total Can Still Fail the Gate", 244, () => {
+    let s = note(24, 36, "case", "w") + note(24, 82, "v1", "w") + note(24, 124, "v2", "w");
+    const cols = [["7", "F", "P"], ["12", "F", "P"], ["23", "F", "P"], ["31 *", "F", "F"], ["38", "P", "F"], ["other 35", "P", "P"]];
+    cols.forEach(([id, a, b], i) => {
+        const x = 70 + i * 82;
+        s += mid(x + 34, 36, id, id === "31 *" ? "a" : "");
+        [a, b].forEach((v, j) => { s += card(x, 58 + j * 42, 68, 34, v === "P" ? "pass" : "FAIL", v === "P" ? "g" : "r"); });
+    });
+    s += note(580, 36, "total", "w") + card(574, 58, 122, 34, "36 of 40", "r") + card(574, 100, 122, 34, "38 of 40", "a");
+    s += note(24, 168, "* case 31 is a must-pass cancellation (CB-1093)", "a") + note(24, 188, "pass mark 38: v2 reaches it and is still blocked", "r");
+    return s;
+}, "Read the columns, not only the totals", "a");
+
+D["ae64-trace"] = diagram("The Long Bars Are Where the Time Is", 336, () => {
+    const x0 = 250, f = 47;
+    const rows = [["invoke_agent ranger", 0, 8.6, "8.6 s", "s"], ["chat: get_booking?", 0, 2.6, "2.6 s", "p"], ["execute_tool get_booking", 2.6, 2.9, "", "a"],
+        ["chat: check site?", 2.9, 5.7, "2.8 s", "p"], ["execute_tool check_availability", 5.7, 6.0, "", "a"], ["chat: answer", 6.0, 8.6, "2.6 s", "p"]];
+    let s = "";
+    rows.forEach(([name, from, to, label, k], i) => {
+        const y = 22 + i * 32;
+        s += note(i ? 36 : 24, y + 16, name, i ? "" : "w") + bar(x0, f, from, to, y, label, k, 24);
+        if (!label) s += note(x0 + to * f + 8, y + 16, "0.3 s", "a");
+    });
+    s += seg(28, 48, 28, 198, "s") + [62, 94, 126, 158, 190].map((y) => seg(28, y, 34, y, "s")).join("");
+    return s + axis(x0, f, 218, [0, 2, 4, 6, 8], " s") + note(24, 258, "one trace id; the five lower spans name the top one as parent", "w");
+}, "Model calls 8.0 s, tools 0.6 s: speeding up a tool would hardly help", "p");
+
+D["ae64-cost-time"] = diagram("Money Goes to Input, Time Goes to Output", 246, () => {
+    const x0 = 24, f = 0.0336;
+    const money = (from, to, label, k) => bar(x0, f, from, to, 46, label, k, 34);
+    let s = note(24, 32, "money: $0.02 (input $0.014, output $0.006)", "w");
+    s += money(0, 3600, "system $0.0036", "p") + money(3600, 9600, "tools $0.006", "p") + money(9600, 13600, "passages $0.004", "b") +
+        money(13600, 14000, "", "a") + money(14000, 20000, "answer $0.006", "g");
+    s += note(x0 + 13800 * f, 98, "question $0.0004", "a", "middle");
+    s += note(24, 128, "time: about 7 s", "w") + bar(24, 96, 0, 1, 138, "wait 1 s", "s", 34) + bar(24, 96, 1, 7, 138, "writing 300 tokens: 6 s", "g", 34);
+    return s + mid(360, 192, "input is 70% of the money, writing is 6 of the 7 seconds", "w");
+}, "To save money, cache the input. To save time, write less.", "g");
+    }
+
+    /* ---- Topic 65: Tips, Heuristics & Common Pitfalls */
+    {
+/* The five checks as a path */
+D["ae65-debug"] = diagram("A Wrong Answer Is Debugged From the Outside In", 290, () => {
+    const rows = [
+        ["1  Did it finish?", "stop_reason", "cut off or refused", "a"],
+        ["2  What was sent?", "the final request", "history or tag missing", "b"],
+        ["3  Facts there?", "passages, tool results", "search or tool fault", "b"],
+        ["4  Facts used well?", "rule, arithmetic", "prompt, or move to code", "p"],
+    ];
+    let s = "";
+    rows.map(([q, look, fail, k], i) => {
+        const y = 14 + i * 44;
+        s += card(30, y, 180, 32, q, k) + note(224, y + 20, look, "") + arr(380, y + 16, 446, y + 16, "r") + mid(413, y + 10, "no", "r") + card(450, y, 240, 32, fail, "r");
+        if (i < 3) s += arr(120, y + 34, 120, y + 42, "g") + note(130, y + 42, "yes", "g", "start", 9.4);
+    });
+    s += arr(120, 180, 120, 190, "g") + card(30, 194, 180, 32, "5  Add a test case", "g") + note(224, 214, "rerun the whole set", "g");
+    return s;
+}, "Stop at the first check that fails: that is where the fix belongs", "g");
+
+/* Edge cases and their safe outcome */
+D["ae65-edges"] = diagram("Each Edge Case Has One Safe Outcome Decided in Advance", 290, () => {
+    const cols = [
+        ["THE INPUT", "b", [["empty", "no call"], ["very long", "cap it"], ["other language", "test it"]]],
+        ["THE REPLY", "a", [["refusal", "own message"], ["cut off", "do not parse"], ["tool error", "is_error: true"]]],
+        ["THE ACTION", "r", [["duplicate", "operation id"], ["hostile document", "permissions"]]],
+    ];
+    return cols.map(([title, k, list], c) => {
+        const x = 20 + c * 232;
+        return panel(x, 12, 216, 220, title, k) + list.map(([a, b], i) => card2(x + 14, 54 + i * 58, 188, 46, a, b, "g")).join("");
+    }).join("");
+}, "Write the outcome first, then a test that proves your code reaches it", "g");
+
+/* Myth against fact */
+D["ae65-myths"] = diagram("A Comfortable Belief Hides a Missing Check", 270, () => {
+    const rows = [
+        ["HTTP 200 means success", "read stop_reason"],
+        ["valid JSON is correct", "check the business rule"],
+        ["a prompt stops injection", "limit permissions"],
+        ["429 always passes", "check for a spend cap"],
+    ];
+    let s = mid(170, 22, "MYTH", "r") + mid(550, 22, "WHAT TO DO", "g");
+    rows.forEach(([m, f], i) => {
+        const y = 34 + i * 45;
+        s += card(30, y, 280, 34, m, "r") + arr(314, y + 17, 406, y + 17, "a") + card(410, y, 280, 34, f, "g");
+    });
+    return s;
+}, "Every myth here goes away once one check is written in code", "a");
+
+/* Retry layers multiply */
+D["ae65-retries"] = diagram("Two Retry Layers Multiply the Attempts", 250, () => {
+    let s = panel(20, 12, 330, 182, "TWO LAYERS RETRY", "r") + panel(370, 12, 330, 182, "ONE LAYER RETRIES", "g");
+    s += card(100, 54, 170, 32, "SDK: 3 attempts", "a") + arr(185, 88, 185, 104, "a") + card(100, 108, 170, 32, "gateway: × 3 each", "a") + arr(185, 142, 185, 152, "r") + pill(115, 156, 140, 28, "9 calls", "r");
+    s += card(450, 54, 170, 32, "SDK: maxRetries 0", "s") + arr(535, 88, 535, 104, "g") + card(450, 108, 170, 32, "gateway: 3 attempts", "b") + arr(535, 142, 535, 152, "g") + pill(465, 156, 140, 28, "3 calls", "g");
+    return s;
+}, "Pick one layer to retry, and turn the others off", "g");
+    }
+
+    /* ---- Topic 66: Cheat Sheet, Templates & Where to Go Next */
+    {
+D["ae66-map"] = diagram("One Request, Five Places Where Your Code Decides", 196, () => {
+    const steps = [["Build request", "tags, limits", "b"], ["Call model", "SDK retries", "p"], ["Stop reason", "read first", "a"], ["Gate tools", "approval", "a"], ["Check answer", "then show", "g"]];
+    let s = steps.map(([label, sub, k], i) => card2(18 + i * 141, 44, 118, 48, label, sub, k) + (i ? arr(18 + i * 141 - 21, 68, 18 + i * 141 - 4, 68, "s") : "")).join("");
+    s += curve("M 500 96 C 500 132, 218 132, 218 96", "a", "5 4");
+    return s + mid(360, 138, "tool_use: send the result and call again", "a");
+}, "The model proposes; your code checks each step before anything happens", "g");
+
+D["ae66-stop"] = diagram("The Stop Reason Picks the Next Line of Code", 300, () => {
+    const rows = [["end_turn", "use the reply", "g"], ["tool_use", "run tools, send results", "a"], ["pause_turn", "send content back", "a"],
+        ["max_tokens", "retry with a higher limit", "r"], ["refusal", "fallback or a person", "r"], ["anything new", "do not use, log it", "s"]];
+    let s = card2(28, 106, 150, 48, "reply arrives", "HTTP 200", "b");
+    rows.forEach(([reason, action, k], i) => {
+        const y = 16 + i * 39;
+        s += arr(180, 130, 284, y + 15, k) + pill(290, y, 150, 30, reason, k) + arr(442, y + 15, 478, y + 15, k) + card(482, y, 210, 30, action, k);
+    });
+    return s;
+}, "Act only on values you know, so a new one never slips through", "a");
+
+D["ae66-errors"] = diagram("Retry Only What Can Succeed Later", 230, () => {
+    let s = card(24, 66, 110, 40, "call failed", "b") + arr(136, 86, 176, 86, "a");
+    s += card(180, 66, 160, 40, "spend cap 429?", "a") + arr(342, 86, 420, 86, "a") + mid(381, 76, "no", "a");
+    s += card(424, 66, 160, 40, "408 409 429 5xx?", "a") + arr(586, 86, 622, 86, "g") + mid(604, 76, "yes", "g") + card(626, 66, 72, 40, "retry", "g");
+    s += arr(260, 108, 260, 128, "r") + note(270, 123, "yes", "r") + card(180, 132, 160, 36, "stop, tell a person", "r");
+    return s + arr(504, 108, 504, 128, "r") + note(514, 123, "no", "r") + card(424, 132, 160, 36, "fix the request", "r");
+}, "The SDK already retries twice; add no second retry layer around it", "r");
+
+D["ae66-cache"] = diagram("A Cache Read Cuts a Ranger Call From $0.02 to $0.00708", 276, () => {
+    let s = note(24, 30, "prefix order", "w");
+    s += card2(24, 40, 190, 46, "tools", "1,500 tokens", "p") + card2(220, 40, 150, 46, "system", "900 tokens", "p") + card2(376, 40, 150, 46, "handbook", "1,000 tokens", "p") + card2(556, 40, 140, 46, "question", "100 tokens", "b");
+    s += seg(541, 34, 541, 92, "a", "4 3", 2) + mid(541, 108, "marker", "a");
+    const x0 = 150, f = 18000;
+    [["no cache", 0.02, "s"], ["cache write", 0.0234, "r"], ["cache read", 0.00708, "g"]].forEach(([label, v, k], i) => {
+        const y = 122 + i * 32;
+        s += note(138, y + 16, label, "", "end") + bar(x0, f, 0, v, y, "$" + (v === 0.02 ? "0.02" : String(v)), k, 24);
+    });
+    return s;
+}, "Stable content first, then the marker, then what changes on every call", "g");
     }
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

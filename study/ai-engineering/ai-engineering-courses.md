@@ -1,0 +1,22 @@
+<!--
+Source: ai-engineering-courses.html
+Title: TechToday - AI Engineering Courses
+Description: Complete AI Engineering course: 66 topics across Basic (tokens, prompts, structured outputs, streaming, embeddings, vector search, RAG, tool use, the agent loop, evals, safety) and Advanced (transformers, context and cost engineering, prompt caching, retrieval in depth, MCP, agent design, multi-agent systems, evaluation, observability, guardrails, prompt injection, fine-tuning, local models, serving, gateways), a campground assistant case study, playbooks, and a cheat sheet with 233 animations, 336 diagrams and runnable JavaScript code.
+Stylesheets: ../../style.css
+-->
+
+Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+
+# AI Engineering
+
+Building dependable software on large language models: prompts, structured outputs, retrieval, tools, agents, evals, safety & running it in production
+
+### AI Engineering Course
+
+66 topics (18 Basic, 48 Advanced) with 239 worked questions, 233 animations, 336 diagrams and runnable JavaScript code — covering tokens and context windows, next-token prediction, the Messages API, choosing a model, prompts and system prompts, structured outputs, streaming, errors and retries, embeddings, vector search, RAG, tool use, the agent loop, evals and safety basics, then transformers, tokenizers, decoding, thinking and effort, images and PDFs, prompt patterns, context engineering, prompt caching, batch, cost and latency, chunking, embedding models, ANN indexes, hybrid search, reranking, query transformation, contextual retrieval and citations, agentic RAG and GraphRAG, RAG evaluation, tool design, server tools, MCP, workflow patterns, agent design, harnesses and skills, multi-agent systems and A2A, reliable agents, eval design, graders and judges, agent evals, observability, guardrails, prompt injection and the OWASP LLM Top 10, privacy and governance, fine-tuning with LoRA, quantization and local models, serving, gateways and shipping changes, a campground assistant case study, playbooks, and a cheat sheet.
+
+[Start learning →](ai-engineering-course.html)
+
+---
+
+© 2026 TechToday.
