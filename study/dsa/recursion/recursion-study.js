@@ -991,10 +991,498 @@ const rectSVG = (x, y, w, h, cls = "n-idle", rx = 6) =>
 const textSVG = (x, y, txt, cls = "n-label") =>
     `<text x="${x}" y="${y}" class="${cls}">${esc(txt)}</text>`;
 
+/* ------------------------------------------------- live Python code panel */
+
+const VIZ_PY_STOP = new Set([
+    "def", "class", "return", "if", "elif", "else", "for", "while", "in", "not",
+    "and", "or", "is", "none", "true", "false", "break", "continue", "pass",
+    "import", "from", "as", "range", "len", "int", "str", "list", "dict", "set",
+    "self", "float", "inf", "the", "this", "that", "with", "into", "from", "then",
+]);
+
+const decodeEntities = (s) =>
+    String(s || "")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&nbsp;/g, " ");
+
+const stripHtml = (s) => decodeEntities(String(s || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+
+const extractCodeSnips = (noteHtml) => {
+    const out = [];
+    const re = /<code[^>]*>([\s\S]*?)<\/code>/gi;
+    let m;
+    while ((m = re.exec(String(noteHtml || ""))) !== null) {
+        const txt = stripHtml(m[1]);
+        if (txt && !out.includes(txt)) out.push(txt);
+    }
+    return out;
+};
+
+const extractIdents = (s) => {
+    const set = new Set();
+    const re = /[a-z_][a-z0-9_]*/gi;
+    let m;
+    while ((m = re.exec(String(s || ""))) !== null) {
+        const w = m[0].toLowerCase();
+        if (w.length >= 2 && !VIZ_PY_STOP.has(w)) set.add(w);
+        else if (w.length === 1 && "ijklnrmpqsuvwhdxc".includes(w)) set.add(w);
+    }
+    return set;
+};
+
+const analyzePythonLines = (lines) => {
+    let fnName = "";
+    const parsed = lines.map((raw, idx) => {
+        const codeOnly = raw.replace(/\s+#.*$/, "");
+        const trim = codeOnly.trim();
+        const indent = raw.search(/\S|$/);
+        let role = "stmt";
+        if (!trim) role = "blank";
+        else if (/^(import|from)\s/.test(trim)) role = "import";
+        else if (/^(def|class)\s/.test(trim)) {
+            role = "def";
+            const dm = trim.match(/^def\s+([a-zA-Z_]\w*)/);
+            if (dm && !fnName) fnName = dm[1];
+        } else if (/^return\b/.test(trim)) role = "ret";
+        else if (/^(for|while)\b/.test(trim)) role = "loop";
+        else if (/^(if|elif)\b/.test(trim)) role = "cond";
+        else if (/^else\s*:/.test(trim)) role = "else";
+        else if (/^(break|continue)\b/.test(trim)) role = "break";
+
+        const idents = extractIdents(codeOnly);
+        return { idx, raw, codeOnly, trim, indent, role, idents, isInit: false, isBase: false, isRecurse: false };
+    });
+
+    let seenControl = false;
+    let seenDef = false;
+    for (let i = 0; i < parsed.length; i += 1) {
+        const p = parsed[i];
+        if (p.role === "def") {
+            seenDef = true;
+            continue;
+        }
+        if (p.role === "blank" || p.role === "import") continue;
+        if (p.role === "loop" || p.role === "cond" || p.role === "ret") {
+            if (p.role === "cond") {
+                const nxt = parsed[i + 1];
+                if (/\breturn\b/.test(p.trim) || (nxt && nxt.role === "ret" && nxt.indent > p.indent)) {
+                    p.isBase = true;
+                }
+            }
+            seenControl = true;
+        } else if (seenDef && !seenControl && p.role === "stmt") {
+            p.isInit = true;
+        }
+        if (fnName && p.role !== "def" && new RegExp(`\\b${fnName}\\s*\\(`).test(p.trim)) {
+            p.isRecurse = true;
+        }
+    }
+    return { fnName, parsed };
+};
+
+const resolveVizCodeSpec = (vizKey, optValue, spec) => {
+    const pick = (entry) => {
+        if (!entry) return null;
+        if (entry.options) {
+            if (optValue && entry.options[optValue]) return entry.options[optValue];
+            const first = Object.values(entry.options)[0];
+            return first || null;
+        }
+        return Array.isArray(entry.lines) && entry.lines.length ? entry : null;
+    };
+    return pick(spec.code) || pick(window.DSA_VIZ_CODE && window.DSA_VIZ_CODE[vizKey]);
+};
+
+const pyCodeHTML = (lines, marks = {}) =>
+    `<div class="codeviz">${lines
+        .map((src, i) => {
+            const cls = marks[i] ? ` ${marks[i]}` : "";
+            const hi = src.trim() ? highlight(src, "python") : " ";
+            return `<div class="cline${cls}"><span class="cline-no">${i + 1}</span><span class="cline-src">${hi}</span></div>`;
+        })
+        .join("")}</div>`;
+
+const findBodyIdx = (parsed, i) => {
+    const baseIndent = parsed[i].indent;
+    for (let j = i + 1; j < parsed.length; j += 1) {
+        if (parsed[j].role === "blank") continue;
+        return parsed[j].indent > baseIndent ? j : -1;
+    }
+    return -1;
+};
+
+const findElsePair = (parsed, i) => {
+    const baseIndent = parsed[i].indent;
+    for (let j = i + 1; j < parsed.length; j += 1) {
+        if (parsed[j].role === "blank") continue;
+        if (parsed[j].indent < baseIndent) return null;
+        if (parsed[j].indent === baseIndent) {
+            if (parsed[j].role === "else" || /^elif\b/.test(parsed[j].trim)) {
+                return { elseIdx: j, bodyIdx: findBodyIdx(parsed, j) };
+            }
+            return null;
+        }
+    }
+    return null;
+};
+
+const findParentControl = (parsed, i) => {
+    const curIndent = parsed[i].indent;
+    for (let j = i - 1; j >= 0; j -= 1) {
+        if (parsed[j].role === "blank") continue;
+        if (parsed[j].indent < curIndent) {
+            if (parsed[j].role === "cond" || parsed[j].role === "loop" || parsed[j].role === "else") {
+                return j;
+            }
+            if (parsed[j].role === "def") return -1;
+        }
+    }
+    return -1;
+};
+
+const computeStepTrace = (analysis, frame, index, total) => {
+    const { parsed } = analysis;
+    if (frame.codeMarks) {
+        return {
+            codeMarks: frame.codeMarks,
+            branch: frame.branch || `Step ${index + 1}`,
+            branchCls: frame.branchCls || "is-act",
+            checks: frame.checks || [],
+        };
+    }
+
+    const noteHtml = frame.note || "";
+    const plain = stripHtml(noteHtml);
+    const snips = extractCodeSnips(noteHtml);
+    const snipText = snips.join(" ");
+    const noteIdents = extractIdents(plain);
+    const snipIdents = extractIdents(snipText);
+
+    const codeMarks = {};
+    const checks = [];
+    const clip = (s, n = 54) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+    const executable = parsed.filter((p) => p.role !== "blank" && p.role !== "import");
+    const firstDef = parsed.find((p) => p.role === "def");
+    const initLines = parsed.filter((p) => p.isInit);
+    const retLines = parsed.filter((p) => p.role === "ret");
+
+    if (index === 0) {
+        if (firstDef) codeMarks[firstDef.idx] = "is-cmp";
+        if (initLines.length) {
+            initLines.slice(0, 3).forEach((p) => {
+                codeMarks[p.idx] = "is-act";
+            });
+            checks.push({
+                line: `L${initLines[0].idx + 1}`,
+                expr: clip(initLines[0].trim),
+                res: "INIT",
+                cls: "is-exec",
+            });
+        } else if (executable[1]) {
+            codeMarks[executable[1].idx] = "is-act";
+            checks.push({
+                line: `L${executable[1].idx + 1}`,
+                expr: clip(executable[1].trim),
+                res: "START",
+                cls: "is-exec",
+            });
+        } else if (firstDef) {
+            codeMarks[firstDef.idx] = "is-act";
+        }
+        if (snips.length) {
+            checks.push({
+                line: "state",
+                expr: clip(snips.slice(0, 2).join("  |  ")),
+                res: "START",
+                cls: "is-link",
+            });
+        }
+        return { codeMarks, branch: "Setup / Init", branchCls: "is-act", checks };
+    }
+
+    const isEnd = index === total - 1 || /\bconclusion\b/i.test(plain);
+    if (isEnd) {
+        const lastRet = retLines[retLines.length - 1] || executable[executable.length - 1];
+        if (lastRet) {
+            codeMarks[lastRet.idx] = "is-done";
+            checks.push({
+                line: `L${lastRet.idx + 1}`,
+                expr: clip(lastRet.trim),
+                res: "RETURN",
+                cls: "is-true",
+            });
+        }
+        if (snips.length) {
+            checks.push({
+                line: "out",
+                expr: clip(snips.slice(0, 2).join("  |  ")),
+                res: "DONE",
+                cls: "is-true",
+            });
+        }
+        return { codeMarks, branch: "Done / Return", branchCls: "is-done", checks };
+    }
+
+    const isBaseHit = /\b(base\s*case|hit\s+base|empty\s+.*return|leaf\s+.*return|stop\s+recursion)\b/i.test(plain);
+    const isFalse = /\b(false|skip|not\s+a\b|fails?|miss(ed)?|prune[ds]?|reject(ed)?|invalid|mismatch|else|exceed|overflow|duplicate|stale|discard|eliminat|shrink|does\s+not|cannot)\b|≠|!=/i.test(plain);
+    const isTrue = /\b(true|match(ed|es)?|found|divides|valid|hit|equal|accept(ed)?|push(ed)?|add(ed)?|insert(ed)?|relax(ed)?|update[ds]?|swap(ped)?|merge[ds]?|take|pick|choose|extend|expand|enqueue|visit(ed)?|settled)\b|===?\s*0\b/i.test(plain);
+    const isUnwind = /\b(unwind|backtrack|pop(ped)?|return(s|ed)?|combine|restore|undo)\b/i.test(plain);
+    const isRecurse = /\b(recurs(e|ive|ion)|descend|branch|explore|subproblem|dive|child|left\s+subtree|right\s+subtree)\b/i.test(plain);
+    const isCheck = /\b(check|test|compar|condition|whether|evaluate|probe|peek)\b|[<>]=?|==|!=|%/i.test(plain);
+
+    const candidates = executable.filter((p) => p.role !== "def");
+    const progress = total > 2 ? index / (total - 1) : 0.5;
+    let best = candidates[0] || executable[0];
+    let bestScore = -1e9;
+
+    const opHints = [
+        ["%", /%|\bmod\b|divis|remainder/i],
+        ["//", /\/\/|\bmid\b|\bhalf\b|divid/i],
+        ["append", /\bappend|\bpush|\benqueue|\badd\b|\brecord/i],
+        ["popleft", /\bpopleft|\bdequeue|\bfront\b/i],
+        ["pop", /\bpop|\bbacktrack|\bunwind|\bremove/i],
+        ["heappush", /\bheap|\bpush|\bpriority/i],
+        ["heappop", /\bheap|\bpop|\bextract|\bmin\b|\bcheapest/i],
+        ["max(", /\bmax\b|\bbest\b|\blongest\b|\blargest\b/i],
+        ["min(", /\bmin\b|\bbest\b|\bshortest\b|\bsmallest\b/i],
+        ["^", /\bxor\b|\btoggle|\^/i],
+        ["<<", /\bshift|<<|\bmask/i],
+        [">>", /\bshift|>>/i],
+        ["&", /\bbit|\band\b|&/i],
+        ["|", /\bset\s+.*bit|\bor\b|\|/i],
+    ];
+
+    candidates.forEach((p, ci) => {
+        let score = 0;
+        p.idents.forEach((id) => {
+            if (snipIdents.has(id)) score += 5;
+            else if (noteIdents.has(id)) score += 2.5;
+        });
+
+        for (const [tok, rx] of opHints) {
+            if (p.trim.includes(tok) && rx.test(plain)) score += 4;
+        }
+        if (/,\s*[^=]+=\s*[^,]+,/.test(p.trim) && /\bswap/i.test(plain)) score += 6;
+        if (/\+=/.test(p.trim) && /\b(add|accumulat|increment|sum|count|total|extend)\b|\+=/i.test(plain)) score += 3;
+        if (/-=/.test(p.trim) && /\b(subtract|decrement|shrink|reduce|deduct)\b|-=/i.test(plain)) score += 3;
+
+        if (isBaseHit && (p.isBase || (p.role === "ret" && p.idx < parsed.length * 0.6))) score += 12;
+        if (isRecurse && p.isRecurse) score += 8;
+        if (isUnwind && (p.role === "ret" || /\bpop\b/.test(p.trim))) score += 6;
+        if ((isCheck || isTrue || isFalse) && p.role === "cond") score += 3.5;
+        if (p.role === "loop" && /\b(loop|iterat|next|scan|pass|window|level|while|for)\b/i.test(plain)) score += 2.5;
+        if (p.isInit) score -= 3;
+
+        const relPos = candidates.length > 1 ? ci / (candidates.length - 1) : 0.5;
+        score -= Math.abs(relPos - progress) * 0.8;
+
+        if (score > bestScore) {
+            bestScore = score;
+            best = p;
+        }
+    });
+
+    if (!best) return { codeMarks, branch: `Step ${index + 1}`, branchCls: "is-act", checks };
+
+    let branch = "Execute Step";
+    let branchCls = "is-act";
+
+    if (best.role === "cond" || best.role === "loop") {
+        const bodyIdx = findBodyIdx(parsed, best.idx);
+        const elsePair = best.role === "cond" ? findElsePair(parsed, best.idx) : null;
+
+        if (isFalse && !isTrue) {
+            codeMarks[best.idx] = "is-out";
+            branch = best.role === "loop" ? "Loop Stop" : "Branch False";
+            branchCls = "is-out";
+            checks.push({
+                line: `L${best.idx + 1}`,
+                expr: clip(best.trim),
+                res: "False",
+                cls: "is-false",
+            });
+            if (elsePair) {
+                codeMarks[elsePair.elseIdx] = "is-cmp";
+                if (elsePair.bodyIdx >= 0) {
+                    codeMarks[elsePair.bodyIdx] = "is-act";
+                    checks.push({
+                        line: `L${elsePair.bodyIdx + 1}`,
+                        expr: clip(parsed[elsePair.bodyIdx].trim),
+                        res: "EXEC",
+                        cls: "is-exec",
+                    });
+                }
+            }
+        } else if (isTrue || isBaseHit) {
+            codeMarks[best.idx] = "is-cmp";
+            branch = isBaseHit ? "Base Case" : best.role === "loop" ? "Loop Active" : "Branch True";
+            branchCls = isBaseHit ? "is-done" : "is-cmp";
+            checks.push({
+                line: `L${best.idx + 1}`,
+                expr: clip(best.trim),
+                res: "True",
+                cls: "is-true",
+            });
+            if (bodyIdx >= 0) {
+                codeMarks[bodyIdx] = parsed[bodyIdx].role === "ret" ? "is-done" : "is-act";
+                checks.push({
+                    line: `L${bodyIdx + 1}`,
+                    expr: clip(parsed[bodyIdx].trim),
+                    res: parsed[bodyIdx].role === "ret" ? "RETURN" : "EXEC",
+                    cls: parsed[bodyIdx].role === "ret" ? "is-true" : "is-exec",
+                });
+            }
+        } else {
+            codeMarks[best.idx] = "is-act";
+            branch = best.role === "loop" ? "Loop Step" : "Evaluate Check";
+            branchCls = "is-act";
+            checks.push({
+                line: `L${best.idx + 1}`,
+                expr: clip(best.trim),
+                res: "CHECK",
+                cls: "is-exec",
+            });
+            if (bodyIdx >= 0) codeMarks[bodyIdx] = "is-cmp";
+        }
+    } else {
+        const isRet = best.role === "ret";
+        codeMarks[best.idx] = isRet ? "is-done" : "is-act";
+        const parentIdx = findParentControl(parsed, best.idx);
+        if (parentIdx >= 0) {
+            codeMarks[parentIdx] = "is-cmp";
+            checks.push({
+                line: `L${parentIdx + 1}`,
+                expr: clip(parsed[parentIdx].trim),
+                res: parsed[parentIdx].role === "else" ? "else" : "True",
+                cls: "is-true",
+            });
+        }
+        branch = isBaseHit
+            ? "Base Return"
+            : isRet
+            ? "Return Value"
+            : best.isRecurse
+            ? "Recursive Call"
+            : isUnwind
+            ? "Backtrack / Pop"
+            : "Update State";
+        branchCls = isRet ? "is-done" : best.isRecurse ? "is-cmp" : "is-act";
+        checks.push({
+            line: `L${best.idx + 1}`,
+            expr: clip(best.trim),
+            res: isRet ? "RETURN" : best.isRecurse ? "CALL" : "EXEC",
+            cls: isRet ? "is-true" : best.isRecurse ? "is-link" : "is-exec",
+        });
+    }
+
+    if (snips.length && checks.length < 3) {
+        checks.push({
+            line: "live",
+            expr: clip(snips.slice(0, 2).join("  |  ")),
+            res: isFalse && !isTrue ? "skip" : isTrue ? "hit" : `step ${index + 1}`,
+            cls: isFalse && !isTrue ? "is-false" : isTrue ? "is-true" : "is-link",
+        });
+    }
+
+    return { codeMarks, branch, branchCls, checks };
+};
+
+const renderVizCodeCol = (titleText, codeVizHtml, branch, branchCls, checks) => {
+    const pill = branch ? `<span class="viz-code-pill ${branchCls}">${esc(branch)}</span>` : "";
+    const codePanel =
+        `<div class="viz-code-panel">` +
+        `<div class="viz-code-head"><span>Python &mdash; ${esc(titleText)}</span>${pill}</div>` +
+        codeVizHtml +
+        `</div>`;
+
+    const rowsHtml = (checks || [])
+        .map(
+            ({ line, expr, res, cls = "is-exec" }) =>
+                `<div class="viz-cond-row">` +
+                `<span class="viz-cond-line">${esc(line)}</span>` +
+                `<span class="viz-cond-expr">${esc(expr)}</span>` +
+                `<span class="viz-cond-res ${cls}">${esc(res)}</span>` +
+                `</div>`
+        )
+        .join("");
+
+    const condBox = rowsHtml
+        ? `<div class="viz-cond-box">` +
+          `<div class="viz-code-head"><span>Condition &amp; Branch Trace</span></div>` +
+          `<div class="viz-cond-list">${rowsHtml}</div>` +
+          `</div>`
+        : "";
+
+    return `<div class="viz-code-col">${codePanel}${condBox}</div>`;
+};
+
+const upgradeEmbeddedCodeStage = (stageHtml, frame, titleText, index) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = stageHtml;
+    const codeEl = tmp.querySelector(".codeviz");
+    if (!codeEl) return null;
+
+    const checks = [];
+    let branch = `Step ${index + 1}`;
+    let branchCls = "is-act";
+    codeEl.querySelectorAll(".cline").forEach((row) => {
+        const noEl = row.querySelector(".cline-no");
+        const srcEl = row.querySelector(".cline-src");
+        if (!srcEl) return;
+        const rawText = srcEl.textContent || "";
+        srcEl.innerHTML = rawText.trim() ? highlight(rawText, "python") : " ";
+        if (checks.length < 2) {
+            if (row.classList.contains("is-act")) {
+                branch = "Executing Line";
+                branchCls = "is-act";
+                checks.push({ line: `L${noEl ? noEl.textContent : ""}`, expr: rawText.trim().slice(0, 52), res: "EXEC", cls: "is-exec" });
+            } else if (row.classList.contains("is-out")) {
+                branch = "Condition False";
+                branchCls = "is-out";
+                checks.push({ line: `L${noEl ? noEl.textContent : ""}`, expr: rawText.trim().slice(0, 52), res: "False", cls: "is-false" });
+            } else if (row.classList.contains("is-done")) {
+                branch = "Completed";
+                branchCls = "is-done";
+                checks.push({ line: `L${noEl ? noEl.textContent : ""}`, expr: rawText.trim().slice(0, 52), res: "DONE", cls: "is-true" });
+            } else if (row.classList.contains("is-cmp")) {
+                checks.push({ line: `L${noEl ? noEl.textContent : ""}`, expr: rawText.trim().slice(0, 52), res: "ACTIVE", cls: "is-true" });
+            }
+        }
+    });
+
+    const snips = extractCodeSnips(frame.note || "");
+    if (snips.length && checks.length < 3) {
+        checks.push({ line: "live", expr: snips.slice(0, 2).join("  |  ").slice(0, 52), res: `step ${index + 1}`, cls: "is-link" });
+    }
+
+    const codeVizHtml = codeEl.outerHTML;
+    codeEl.remove();
+    const visualHtml = tmp.innerHTML;
+    const codeCol = renderVizCodeCol(titleText, codeVizHtml, branch, branchCls, checks);
+    return `<div class="viz-split"><div class="viz-visual-col">${visualHtml}</div>${codeCol}</div>`;
+};
+
+const scrollActiveCodeLine = (stageEl) => {
+    const box = stageEl.querySelector(".viz-code-panel .codeviz");
+    if (!box || box.scrollHeight <= box.clientHeight + 4) return;
+    const active = box.querySelector(".cline.is-act, .cline.is-done, .cline.is-out, .cline.is-cmp");
+    if (!active) return;
+    const top = active.offsetTop;
+    if (top < box.scrollTop + 20 || top > box.scrollTop + box.clientHeight - 44) {
+        box.scrollTop = Math.max(0, top - box.clientHeight / 2 + 12);
+    }
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {
-    const spec = VIZ[root.dataset.viz];
+    const vizKey = root.dataset.viz;
+    const spec = VIZ[vizKey];
     if (!spec) return;
 
     const optValue = root.dataset.option;
@@ -1084,11 +1572,39 @@ const mountViz = (root) => {
     let frames = [];
     let index = 0;
     let timer = null;
+    let codeEntry = null;
+    let codeAnalysis = null;
+
+    const renderFrameStage = (frame) => {
+        const rawStage = frame.stage || "";
+        if (rawStage.includes("viz-split")) return rawStage;
+        if (rawStage.includes('class="codeviz"')) {
+            const upgraded = upgradeEmbeddedCodeStage(
+                rawStage,
+                frame,
+                (codeEntry && codeEntry.title) || spec.title || "Algorithm",
+                index
+            );
+            if (upgraded) return upgraded;
+        }
+        if (!codeEntry || !codeAnalysis) return rawStage;
+
+        const trace = computeStepTrace(codeAnalysis, frame, index, frames.length);
+        const codeCol = renderVizCodeCol(
+            codeEntry.title || spec.title || "Algorithm",
+            pyCodeHTML(codeEntry.lines, trace.codeMarks),
+            trace.branch,
+            trace.branchCls,
+            trace.checks
+        );
+        return `<div class="viz-split"><div class="viz-visual-col">${rawStage}</div>${codeCol}</div>`;
+    };
 
     const draw = () => {
         const frame = frames[index];
         if (!frame) return;
-        stage.innerHTML = frame.stage;
+        stage.innerHTML = renderFrameStage(frame);
+        scrollActiveCodeLine(stage);
         note.innerHTML = frame.note;
         counter.textContent = `step ${index + 1} / ${frames.length}`;
         scrub.value = String(index);
@@ -1115,7 +1631,10 @@ const mountViz = (root) => {
 
     const load = () => {
         stop();
-        frames = spec.build(picker ? picker.value : root.dataset.option);
+        const curOpt = picker ? picker.value : root.dataset.option;
+        codeEntry = resolveVizCodeSpec(vizKey, curOpt, spec);
+        codeAnalysis = codeEntry ? analyzePythonLines(codeEntry.lines) : null;
+        frames = spec.build(curOpt);
         index = 0;
         scrub.max = String(frames.length - 1);
         draw();

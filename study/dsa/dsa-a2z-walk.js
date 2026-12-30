@@ -163,7 +163,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     };
     const K = { ...api, range, cells, bars, grid, chips, kv, row, panes, tree, ntree, graph, list, fmt };
     const LANG = "tt-dsa-a2z-walk-lang";
-    const NAMES = { js: "JavaScript", py: "Python" };
+    const NAMES = { py: "Python", js: "JavaScript" };
     const store = { get: () => { try { return localStorage.getItem(LANG); } catch { return null; } }, set: (v) => { try { localStorage.setItem(LANG, v); } catch { /* private mode */ } } };
 
     /* ---- values: null, bool, number and string are plain; {S} set, {M} map, {R} object ---- */
@@ -473,7 +473,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         const codeCol = make("div", "viz-code-col walk-code-col");
         const codePanel = make("div", "viz-code-panel walk-code-panel");
         const codeHead = make("div", "viz-code-head");
-        const codeLangLabel = make("span", "", "JavaScript");
+        const codeLangLabel = make("span", "", "Python");
         codeHead.append(codeLangLabel);
         const code = make("div", "walk-code");
         code.setAttribute("tabindex", "0");
@@ -485,7 +485,7 @@ window.DSA_VIZ_PLUGINS.push((api) => {
         const legend = make("div", "viz-legend", '<span class="lg-act">current</span><span class="lg-done">changed or settled</span><span class="lg-cmp">considered</span>');
         root.append(head, bar, controls, note, stageBox, legend);
 
-        let data = null, views = [], cur = null, lang = store.get() || "js", frames = [], index = 0, timer = null, tall = 0;
+        let data = null, views = [], cur = null, lang = store.get() || "py", frames = [], index = 0, timer = null, tall = 0;
 
         const paintCode = (rec) => {
             codeLangLabel.textContent = NAMES[lang] || "Code";
