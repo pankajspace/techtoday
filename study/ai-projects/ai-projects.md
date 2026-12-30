@@ -5,7 +5,7 @@ Description: TechToday is a set of small, hands-on AI and software projects. Eac
 Stylesheets: ../../style.css, ai-projects.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← AI Engineering](../ai-engineering/ai-engineering-courses.html)
 
 # AI Demos
 

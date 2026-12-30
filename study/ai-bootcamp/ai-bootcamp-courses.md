@@ -5,7 +5,7 @@ Description: Hands-on AI Bootcamp: 26 modules and 3 projects covering Agentic AI
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← AI Engineering](../ai-engineering/ai-engineering-courses.html)
 
 # AI Bootcamp
 
