@@ -17,6 +17,12 @@ Building dependable software on large language models: prompts, structured outpu
 
 [Start learning →](ai-engineering-course.html)
 
+### FDE Course
+
+64 topics (15 Basic, 49 Advanced) — covering customer discovery, rapid prototyping, ontologies, hybrid/graph RAG, agents, MCP, evals, guardrails, entitlements, the EU AI Act, on-call and adoption, with more than 110 worked customer situations, diagrams, animations and copy-ready templates.
+
+[Start learning →](../fde/fde-course.html)
+
 ### AI Bootcamp
 
 26 hands-on modules and 3 projects on Agentic AI on AWS and real-world financial agent systems.

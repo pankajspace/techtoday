@@ -5,7 +5,7 @@ Description: Courses on forward deployed engineering — the engagement loop, cu
 Stylesheets: ../../style.css
 -->
 
-Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
+Navigation: [TechToday](../../index.html) · [← AI Engineering](../ai-engineering/ai-engineering-courses.html)
 
 # Forward Deployed Engineer
 
