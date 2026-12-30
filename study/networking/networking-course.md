@@ -16,7 +16,9 @@ Navigation: [TechToday](../../index.html) · [← Networking Courses](networking
 
 # Networking
 
-A network carries data between machines as small packets, and networking is the set of rules that gets each packet to the right place and makes sense of it when it arrives. The whole course follows one small business, **Lantern Cycles**, a bicycle repair and rental shop with a shop network, a second workshop site and a hosted website, and every command shown was run for real on a lab copy of that network (Ubuntu 24.04 LTS, Linux kernel 6.18). There is no programming here: you read explanations, pictures, real command output and worked problems. Start with **Basic** (24 topics) for the everyday picture and tools, then continue to **Advanced** (65 topics) for how each protocol works inside, how it fails and how real networks are built. Expand any topic, solution or animation to explore step by step.
+Updated on 30 Dec 2026
+
+A network carries data between machines as small packets, and networking is the set of rules that gets each packet to the right place and makes sense of it when it arrives. The whole course follows one small business, **Lantern Cycles**, a bicycle repair and rental shop with a shop network, a second workshop site and a hosted website, and every command shown was run for real on a test copy of that network (Ubuntu 24.04 LTS, Linux kernel 6.18). There is no programming here: you read explanations, pictures, real command output and worked problems. Start with **Basic** (24 topics) for the everyday picture and tools, then continue to **Advanced** (70 topics) for how each protocol works inside, how it fails and how real networks are built. Expand any topic, solution or animation to explore step by step.
 
 <a id="table-of-contents"></a>
 
@@ -116,6 +118,11 @@ A network carries data between machines as small packets, and networking is the 
 87. [The Linux Network Stack and Its Tools](#87-linux-network-stack)
 88. [Troubleshooting Method and Classic Failure Signatures](#88-troubleshooting-method)
 89. [Network Design, Capacity and Availability](#89-network-design)
+90. [Case Study: The Lantern Cycles Sale-Day Outage](#90-case-study)
+91. [How to Approach Different Kinds of Networking Problems](#91-how-to-approach-problems)
+92. [Mental Models & Visualisation Guide](#92-mental-models-guide)
+93. [Tips, Heuristics & Common Pitfalls](#93-tips-and-pitfalls)
+94. [Cheat Sheet, Templates & Where to Go Next](#94-cheat-sheet)
 
 ---
 
@@ -186,7 +193,7 @@ Every topic in this course uses one small business. **Lantern Cycles** repairs a
 
 The addresses come from ranges reserved for documentation, and the names end in `.example`. They never reach a real company.
 
-The command outputs were produced in a lab: a copy of this network built on one Linux machine, with delay added to the long links. The course was written in December 2026 and tested on these versions. Other versions can print slightly different text.
+The command outputs were produced in a test network: a copy of this network built on one Linux machine, with delay added to the long links. The course was written in December 2026 and tested on these versions. Other versions can print slightly different text.
 
 ```text
 Ubuntu            24.04 LTS (24.04.5)
@@ -194,10 +201,10 @@ Linux kernel      6.18
 iproute2 (ip, ss) 6.1.0
 ping (iputils)    20240117
 traceroute        2.1.5
-curl              8.5.0
+curl              8.5.0 (built with OpenSSL 3.5.10)
 dig (BIND)        9.18.39
 tcpdump           4.99.4
-OpenSSL           3.0.13
+OpenSSL (openssl) 3.0.13
 nginx             1.24.0
 ```
 
@@ -296,7 +303,7 @@ Routers handle each packet on its own and keep no record of your conversation. T
 
 Repair is the job of the two ends. **TCP**, a protocol that runs on the hosts, numbers the data, notices what is missing and sends it again ([topic 17](#17-tcp-basics)). Some programs prefer to skip what is lost, such as live voice ([topic 16](#16-udp-basics)).
 
-In the lab, the core link was set to drop 10% of packets in each direction. `ping` sends small test messages and counts the replies:
+In the test network, the core link was set to drop 10% of packets in each direction. `ping` sends small test messages and counts the replies:
 
 ```bash
 # On Asha's laptop: 20 test messages, one every 0.2 s
@@ -430,7 +437,7 @@ curl -s --cacert root.pem -o big.bin -w "%{http_code} %{size_download} bytes in 
 # 200 5242880 bytes in 52.415330 s
 ```
 
-(`root.pem` is the certificate of the lab's own certificate authority.)
+(`root.pem` is the certificate of the test network's own certificate authority.)
 
 1. All `5,242,880` bytes arrived, so TCP replaced every lost piece.
 2. The time rose from `0.61` s to `52.4` s, about 86 times longer.
@@ -789,7 +796,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" --cacert root.pem https://www.lanternc
 # 503
 ```
 
-(`root.pem` is the certificate of the lab's own certificate authority.) For each of the last three lines, say which layer reports the problem.
+(`root.pem` is the certificate of the test network's own certificate authority.) For each of the last three lines, say which layer reports the problem.
 
 #### 1. Call It a Network Fault **Too vague**
 
@@ -934,7 +941,7 @@ tls %{time_appconnect}  first byte %{time_starttransfer}  total %{time_total}\n"
 
 A router that receives data faster than it can send it keeps the extra in memory, the **queue**. A long queue means every new packet waits, including your small ones.
 
-For this test the shop router in the test network was set to send at only `20 Mbps`, like the real upload line. The laptop started a large upload and pinged the website during it:
+For this test the shop router in the test network was set to send at only `20 Mbps`, like the real upload line, and kept its default queue. These figures depend on that queue. The laptop started a large upload and pinged the website during it:
 
 ```bash
 # On Asha's laptop, while a 6-second upload runs (iperf3 -c 203.0.113.10 -t 6)
@@ -1169,7 +1176,7 @@ The two ends of a copper link agree on speed and **duplex** by themselves. Full 
 #### The Network Card and What Your Computer Shows
 
 1. A **NIC** (network interface card) is the part that connects a device to a network. Today it is usually a chip on the main board.
-2. The operating system calls each card an **interface** and gives it a name. In the lab, Asha's laptop calls it `eth0`.
+2. The operating system calls each card an **interface** and gives it a name. In the test network, Asha's laptop calls it `eth0`.
 3. The card puts frames on the cable and takes them off. It normally passes up only frames addressed to it, to everyone, or to a group it has joined.
 4. Each card has its own MAC address. A laptop with a cable port and Wi-Fi therefore has two.
 
@@ -1200,7 +1207,7 @@ ethtool eth0
 #   Link detected: yes
 ```
 
-The lab cable is virtual, so these values describe software, not copper. On a real laptop with a gigabit link you expect `1000Mb/s`, `Full`, and auto-negotiation `on`.
+The cable in the test network is virtual, so these values describe software, not copper. On a real laptop with a gigabit link you expect `1000Mb/s`, `Full`, and auto-negotiation `on`.
 
 #### The Frame: Five Fields
 
@@ -1245,7 +1252,7 @@ The **MTU** (maximum transmission unit) is the largest payload one frame may car
 
 1. The MTU counts the payload only. The frame around it adds 14 bytes of header and 4 bytes of FCS, so a full frame is **1518 bytes**.
 2. The smallest frame is **64 bytes**, so the payload must be at least 46. A shorter payload gets filler bytes, called **padding**.
-3. An ARP message is 28 bytes, so a real card adds 18 bytes of padding. The lab capture says `length 42` (14 + 28) because a virtual cable adds none.
+3. An ARP message is 28 bytes, so a real card adds 18 bytes of padding. The capture from the test network says `length 42` (14 + 28) because a virtual cable adds none.
 4. Some networks allow **jumbo frames** with an MTU near 9000. Every device on the local path must be set up for it ([topic 25](#25-ethernet-in-depth)).
 5. A switch does not cut a large frame into pieces. It drops a frame that is too big for its port.
 6. A tag that marks a virtual network adds 4 bytes, giving 1522 ([topic 27](#27-vlans-and-trunks)).
@@ -1326,7 +1333,7 @@ Phones and laptops often use such a chosen address on Wi-Fi. It is **randomised*
 
 > **Diagram:** `d04-bad-frame` — A Damaged Frame Disappears Without a Word. Laptop sends → switch finds a wrong FCS and drops it → TCP on the laptop sends the data again.
 
-The counters are on every Linux interface. These are from Asha's laptop in the lab, after only a few frames:
+The counters are on every Linux interface. These are from Asha's laptop in the test network, after only a few frames:
 
 ```bash
 ip -s link show eth0
@@ -1405,8 +1412,8 @@ $ ip -br link show eth0
 eth0@if12        UP             f2:9c:4a:11:7d:03 <BROADCAST,MULTICAST,UP,LOWER_UP>
 $ ip -br -4 addr show eth0
 eth0@if12        UP             192.168.10.100/24
-On the shop router (the lab's DHCP log, last two address grants)
-$ grep -i dhcpack $LAB_RUN/log/dnsmasq.log | tail -2
+On the shop router (the DHCP log, last two address grants)
+$ grep -i dhcpack /var/log/dnsmasq.log | tail -2
 ... dnsmasq-dhcp[17]: 555564104 DHCPACK(lan0) 192.168.10.37 00:00:5e:00:53:37 laptop
 ... dnsmasq-dhcp[17]: 3879167067 DHCPACK(lan0) 192.168.10.100 f2:9c:4a:11:7d:03 laptop
 ```
@@ -1426,7 +1433,7 @@ A reservation is tied to a MAC address, not to a name. Compare the two log lines
 2. The laptop now uses `f2:9c:4a:11:7d:03`.
 3. The second hex digit is `2`, so software chose this address. A "private" or randomised MAC setting is the likely reason.
 4. Fix: turn that setting off for the shop's own network, or record the new address in the reservation.
-5. In the lab we set the address by hand to reproduce the fault.
+5. In the test network we set the address by hand to reproduce the fault.
 
 > **Interactive animation:** `t04-q-reservation`
 
@@ -1939,10 +1946,10 @@ Signal strength is measured in **dBm**. The values are negative, and closer to z
 
 > **Diagram:** `d06-airtime` — One Slow Device Holds the Air Far Longer. Same 5 MB → 400 Mbps rate against 10 Mbps rate, without overhead.
 
-To test whether the radio is the problem, ping your own router. That reply crosses only your local network. The lab for this course has no Wi-Fi, so this output is from a **cabled** connection. It shows what a calm link looks like.
+To test whether the radio is the problem, ping your own router. That reply crosses only your local network. The test network for this course has no Wi-Fi, so this output is from a **cabled** connection. It shows what a calm link looks like.
 
 ```bash
-# On Asha's laptop (cabled in the lab): the router, then the website
+# On Asha's laptop (cabled in the test network): the router, then the website
 ping -c 20 -i 0.2 -q 192.168.10.1
 # ...
 # 20 packets transmitted, 20 received, 0% packet loss, time 3885ms
@@ -1986,7 +1993,7 @@ A **guest network** is a second SSID that leads to a separate network. Visitors 
 2. A second name alone separates nothing. The separation comes from a separate network and a **firewall** rule between the two ([topic 21](#21-firewalls-basics)).
 3. Guests get their own password, which you can change without touching staff devices.
 
-The lab has a wired stand-in for a guest device. The firewall rules behave as they would for a Wi-Fi guest.
+The test network has a wired stand-in for a guest device. The firewall rules behave as they would for a Wi-Fi guest.
 
 ```bash
 # On a guest device, address 192.168.20.100
@@ -2288,7 +2295,7 @@ ip addr
 #        valid_lft 43200sec preferred_lft 43200sec
 ```
 
-1. `lo` is the loopback interface. `eth0` is the cable. The `@if12` and `link-netnsid` pieces come from the lab.
+1. `lo` is the loopback interface. `eth0` is the cable. The `@if12` and `link-netnsid` pieces come from the test network.
 2. `UP` says the interface is switched on. `LOWER_UP` says the link under it works.
 3. `link/ether` is the MAC address ([topic 4](#4-ethernet-and-mac)). `inet` is the IPv4 address with its prefix.
 4. `brd` is the broadcast address of this network.
@@ -3490,7 +3497,7 @@ One answer carries everything a device needs to use the network.
 3. **Default gateway** `192.168.10.1`: the router for everything that is not local ([topic 9](#9-arp-and-default-gateway)). DHCP calls this option "router".
 4. **DNS server** `192.168.10.1`: who to ask to turn names into addresses ([topic 18](#18-dns-basics)).
 5. **Lease time** `43200` seconds, which is 12 hours.
-6. **Extras**, such as a domain name (`home.arpa` in the lab).
+6. **Extras**, such as a domain name (`home.arpa` in the test network).
 
 Each extra setting travels as a numbered **option**. The client lists the options it wants. You can see the result on Asha's laptop:
 
@@ -3558,7 +3565,7 @@ A lease has a clock. The client tries to extend it long before it ends.
 
 T1 and T2 are defaults from the standard. The server can send other values, and clients add a little randomness so that they do not all ask at once. The phone above chose 19690 seconds, a bit before 21600.
 
-To watch a whole lease die, the lab shop router was set to a lease of **2 minutes** (nominal T1 = 60 s, T2 = 105 s, shifted a little by that randomness). The server was then stopped just after an ACK. The times below count from that last ACK.
+To watch a whole lease die, the shop router in the test network was set to a lease of **2 minutes** (nominal T1 = 60 s, T2 = 105 s, shifted a little by that randomness). The server was then stopped just after an ACK. The times below count from that last ACK.
 
 ```text
 Phone 192.168.10.100 after the server stops (from a capture on the router)
@@ -3580,7 +3587,7 @@ Some devices should keep one address.
 
 > **Diagram:** `d11-reservation` — A Reservation Follows the MAC Address, Not the Machine. Known MAC → .37; unknown MAC → next free pool address.
 
-The lab router runs a small server program called dnsmasq. Its two key lines:
+The shop router in the test network runs a small server program called dnsmasq. Its two key lines:
 
 ```ini
 ; dnsmasq.conf on the shop router (extract)
@@ -3609,7 +3616,7 @@ Many phones and laptops can use a **randomised MAC address** on Wi-Fi to avoid b
 
 > **Diagram:** `d11-no-server` — A 169.254 Address Means That Nobody Answered. Server answers → full settings; silence → link-local only.
 
-With the server stopped, the Linux client in this lab takes no address at all:
+With the server stopped, the Linux client in the test network takes no address at all:
 
 ```bash
 # On the phone, with the DHCP server stopped
@@ -4336,7 +4343,7 @@ The website offers both. The name `api.lanterncycles.example` has `ANSWER: 0` fo
 
 #### Reading `ip -6 addr`
 
-`ip -6 addr show dev eth0` lists only the IPv6 addresses of one interface. The lab cannot run IPv6, so the block below is an **illustration written by hand**, not captured output. It shows how Asha's laptop could look after the advertisement above.
+`ip -6 addr show dev eth0` lists only the IPv6 addresses of one interface. The test network cannot run IPv6, so the block below is an **illustration written by hand**, not captured output. It shows how Asha's laptop could look after the advertisement above.
 
 ```text
 2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500
@@ -5310,7 +5317,7 @@ tcpdump -nn -ttttt -i eth0 port 53
 
 > **Diagram:** `d16-udp-vs-tcp` — One Lookup: 2 Packets over UDP, 10 over TCP. UDP answer at 24 ms; TCP handshake first, answer at 48 ms.
 
-The price appears when a datagram is lost. UDP does nothing, so `dig` itself must notice. In the lab the server was told to drop the first question. `+time=1` makes `dig` wait 1 second, and `+tries=3` allows three attempts.
+The price appears when a datagram is lost. UDP does nothing, so `dig` itself must notice. In the test network the server was told to drop the first question. `+time=1` makes `dig` wait 1 second, and `+tries=3` allows three attempts.
 
 ```bash
 dig +tries=3 +time=1 +noall +answer @203.0.113.53 api.lanterncycles.example
@@ -5351,7 +5358,7 @@ A program that uses UDP decides which of these it needs. [RFC 8085](https://www.
 
 If you need all of these for a file or a booking, use TCP. It already does them.
 
-A test tool can show what UDP leaves to you. `iperf3` sends a steady stream and counts what arrives. Here it is shaped like a voice call: 64 kbit/s in datagrams of 160 bytes. The lab was set to lose 5% of packets on the long link.
+A test tool can show what UDP leaves to you. `iperf3` sends a steady stream and counts what arrives. Here it is shaped like a voice call: 64 kbit/s in datagrams of 160 bytes. The test network was set to lose 5% of packets on the long link.
 
 ```bash
 # on Asha's laptop
@@ -5537,7 +5544,7 @@ tcpdump -nn -ttttt -i eth0 "udp portrange 9997-9999 or icmp"
 
 1. Port 9999 got an ICMP error after 23 ms. Nothing listens there, and `nc` reports failure.
 2. Port 9998 got nothing at all. `nc` reports success.
-3. In the lab, a firewall rule on the web server drops port 9998. The service could not be reached.
+3. In the test network, a firewall rule on the web server drops port 9998. The service could not be reached.
 4. Next step: capture on the server, then check the [firewall](#21-firewalls-basics) and `ss -uln`.
 
 > **Interactive animation:** `t16-q-silence`
@@ -5673,7 +5680,8 @@ tcpdump -nn -ttttt -i eth0 "host 203.0.113.10 and tcp port 80"
 
 > **Tip**
 >
-> Read the handshake first. If it is complete, the path and the port work, and your problem is higher up.
+> Read the handshake first. If it is complete, the port answers and small packets get through, so look higher up.
+> It does not prove that full-size packets get through ([topic 32](#32-ipv4-header-fragmentation-mtu)).
 
 #### ACKs and Retransmission
 
@@ -5750,7 +5758,7 @@ ss -tan "dport = :80"
 
 `ss` lists connections. The first line is the fetch shown above, the second an earlier one. The laptop closed first, so the laptop waits. TIME-WAIT is normal.
 
-A **RST** (reset) is different. It means "this connection does not exist, or I am dropping it now". There is no polite exchange. Data still on the way may be lost. In the lab, the server's connection was destroyed while Asha's laptop waited for a slow page:
+A **RST** (reset) is different. It means "this connection does not exist, or I am dropping it now". There is no polite exchange. Data still on the way may be lost. In the test network, the server's connection was destroyed while Asha's laptop waited for a slow page:
 
 ```bash
 curl -sS --cacert root.pem https://www.lanterncycles.example/slow
@@ -5770,7 +5778,7 @@ These three errors sound alike and point to different faults.
 2. **Connection timed out.** Your SYN got no answer at all. Packets are dropped, the computer is down, a route is wrong, or the server is too busy to accept.
 3. **Connection reset by peer.** The connection existed and then a RST arrived.
 
-In the lab, nothing listens on port 8080 of the web server, and a firewall silently drops port 8443. On Asha's laptop:
+In the test network, nothing listens on port 8080 of the web server, and a firewall silently drops port 8443. On Asha's laptop:
 
 ```bash
 nc -vz -w 3 203.0.113.10 80
@@ -5863,8 +5871,8 @@ nc: connect to 203.0.113.10 port 8443 (tcp) timed out: Operation now in progress
 
 Ask what arrived in reply to the SYN. A RST means somebody answered and said no. Silence means that either the SYN or the answer was dropped, so you need a capture on the server.
 
-1. Port 8080: check on the server with `ss -tln`. In the lab it lists ports 80, 443 and 5201, so nothing listens on 8080. Start the service or use the right port.
-2. Port 8443: capture on the server. In the lab the SYNs do arrive and no answer leaves.
+1. Port 8080: check on the server with `ss -tln`. In the test network it lists ports 80, 443 and 5201, so nothing listens on 8080. Start the service or use the right port.
+2. Port 8443: capture on the server. In the test network the SYNs do arrive and no answer leaves.
 3. So the server itself drops them. Look at its [firewall](#21-firewalls-basics) rules.
 
 ```bash
@@ -6146,7 +6154,7 @@ dig @192.168.10.99 www.lanterncycles.example
 # ;; no servers could be reached
 ```
 
-`badsig.example` is a test zone with a deliberately broken signature. `dig +cd` ("checking disabled") then returns `203.0.113.10`, which points at DNSSEC and not at a missing record. The last command gave up after 15 seconds: `dig` tried three times, 5 seconds each. Programs word the same failure differently:
+`badsig.example` is a test zone with deliberately broken DNSSEC: its parent says it is signed, but the zone has no keys or signatures. `dig +cd` ("checking disabled") then returns `203.0.113.10`, which points at DNSSEC and not at a missing record. The last command gave up after 15 seconds: `dig` tried three times, 5 seconds each. Programs word the same failure differently:
 
 ```bash
 curl -sS --max-time 5 https://nosuch.lanterncycles.example/
@@ -6794,7 +6802,7 @@ Why would the laptop believe the signer? Trust is a **chain**.
 
 > **Diagram:** `d20-chain` — Trust Flows From a Root You Already Have. Root in the trust store → issuing CA → www certificate.
 
-The lab uses its own private CA, so commands here add `--cacert root.pem` or `-CAfile root.pem`. A public website uses a public CA that browsers already trust. Many CAs issue certificates automatically with a protocol called **ACME**, and some, such as Let's Encrypt, do it free of charge.
+The test network uses its own private CA, so commands here add `--cacert root.pem` or `-CAfile root.pem`. A public website uses a public CA that browsers already trust. Many CAs issue certificates automatically with a protocol called **ACME**, and some, such as Let's Encrypt, do it free of charge.
 
 A public certificate may live **200 days** at most today. The limit drops to 100 days from 15 March 2027 and 47 days from 15 March 2029. Renewal therefore has to be automatic.
 
@@ -6898,7 +6906,7 @@ The client makes several checks. Each failed check has its own message.
 
 > **Diagram:** `d20-error-checks` — Four Checks, Four Different Errors. Self-signed → chain → dates → name; the first failure stops the connection.
 
-The lab server has a broken site for some of these. Here are the messages on Asha's laptop. Only the error line of each is shown, and the last one is wrapped to fit.
+The test web server has a broken site for some of these. Here are the messages on Asha's laptop. Only the error line of each is shown, and the last one is wrapped to fit.
 
 ```bash
 curl -sS https://www.lanterncycles.example/
@@ -6912,7 +6920,7 @@ curl -sS --cacert root.pem https://wronghost.lanterncycles.example/
 #   target host name 'wronghost.lanterncycles.example'
 ```
 
-The first command fails only because it was not told about the lab's private root.
+The first command fails only because it was not told about the test network's private root.
 
 Some errors are not about the certificate at all.
 
@@ -7005,7 +7013,7 @@ Set the till's date correctly and keep it synchronised over the network. The `-a
 
 2. The Test Server Fails Although the Certificate Is Fine
 
-Chen starts a test TLS server on the web machine, port `4443`, with the website's certificate. Asha's laptop has the lab root.
+Chen starts a test TLS server on the web machine, port `4443`, with the website's certificate. Asha's laptop has the test network's root certificate.
 
 ```text
 curl -sS --cacert root.pem https://www.lanterncycles.example:4443/
@@ -7564,7 +7572,7 @@ curl -sv --cacert root.pem -o /dev/null https://www.lanterncycles.example/
 3. The HTML names two more files, `/style.css` and `/logo.svg`.
 4. **113.0 ms.** `GET /style.css` goes out on the **same** connection. **135.8 ms** it arrives.
 5. **140.0 ms.** `GET /logo.svg`. **163.8 ms** it arrives.
-6. **164.7 ms.** `curl` has nothing left to ask, so it says goodbye in TLS and closes TCP. Both FINs are done at **200.0 ms**.
+6. **164.7 ms.** `curl` has nothing left to ask, so it says goodbye in TLS and closes TCP. Both FINs are done at **about 200 ms**.
 
 No DNS, no TCP setup and no TLS setup for files two and three. `curl` can report this itself:
 
@@ -8250,7 +8258,7 @@ The animation replays one cold page load from [topic 22](#22-opening-a-web-page)
 9. Say what HTTPS hides, what it leaves visible and why a certificate fails.
 10. Find a fault by climbing from the link to the application.
 
-> **Diagram:** `d24-ladder` — Seven Checks, Climbed From the Bottom. Link → address → gateway → far address → name → port → application.
+> **Diagram:** `d24-ladder` — Seven Checks, Climbed From the Bottom. Link → address → gateway → Internet by address → name → port → application.
 
 #### Where Advanced Goes Next
 
@@ -8259,7 +8267,7 @@ The animation replays one cold page load from [topic 22](#22-opening-a-web-page)
 3. **Routing and the Internet:** [topic 41](#41-routing-in-depth) begins with routing tables and leads to OSPF and BGP.
 4. **Transport in Depth:** [topic 50](#50-tcp-header-and-states) takes TCP apart, then congestion control and QUIC.
 5. **Names, Web and Application Protocols:** [topic 61](#61-dns-resolution-in-depth) starts with DNS, then HTTP, TLS and email.
-6. **Security, Infrastructure and Operations:** [topic 76](#76-firewalls-in-depth) begins with firewalls and ends with troubleshooting, design and a case study.
+6. **Security, Infrastructure and Operations:** [topic 76](#76-firewalls-in-depth) begins with firewalls goes on to troubleshooting, design and a case study, and ends with a toolkit for revision.
 
 ---
 
@@ -8332,7 +8340,7 @@ largest            8,127       81,274
 
 [Topic 4](#4-ethernet-and-mac) worked out the 8,127 step by step. A device must look at every frame, so a stream of tiny frames is much harder work than the same bits in large ones. A frame shorter than 64 bytes is called a **runt**. A frame longer than the port allows is a **giant** or oversize frame.
 
-A capture from the lab shows what you see. On the till, while Asha's laptop pings it, `-xx` prints the bytes of the frame:
+A capture from the test network shows what you see. On the till, while Asha's laptop pings it, `-xx` prints the bytes of the frame:
 
 ```bash
 # On the till, while the laptop runs: ping -c 1 192.168.10.20
@@ -8367,10 +8375,10 @@ Common EtherTypes to recognise:
 
 > **Diagram:** `d25-type-length` — One Field, Two Meanings: the Value Decides. 1536 or more → EtherType; 1500 or less → length, then LLC.
 
-You still meet the length form. Spanning tree messages ([topic 26](#26-loops-and-spanning-tree)) use it. This capture comes from the lab's three-switch network:
+You still meet the length form. Spanning tree messages ([topic 26](#26-loops-and-spanning-tree)) use it. This capture comes from the three-switch test network:
 
 ```bash
-# On pc1 in the three-switch lab network
+# On pc1 in the three-switch test network
 tcpdump -nn -t -e -xx -c 1 -i eth0 stp
 # 00:00:5e:00:53:72 > 01:80:c2:00:00:00, 802.3, length 38: LLC, dsap STP (0x42) Individual,
 #     ssap STP (0x42) Command, ctrl 0x03: STP 802.1d, Config, Flags [none],
@@ -8420,7 +8428,7 @@ Point 4 causes the classic fault. Someone forces one end to "100 full". The othe
 > **Diagram:** `d25-mismatch` — Forcing One End Leaves the Other in Half Duplex. Forced 100 full beside automatic: the automatic end guesses half.
 
 ```bash
-# Documented forms, not run here: the lab's virtual cable has no speed to set
+# Documented forms, not run here: the test network's virtual cable has no speed to set
 ethtool -s eth0 speed 100 duplex full autoneg off   # force: avoid unless both ends match
 ethtool -s eth0 autoneg on                          # back to automatic
 ethtool -r eth0                                     # negotiate again
@@ -8473,7 +8481,7 @@ A **jumbo frame** carries more than 1500 bytes, commonly 9000. It is not part of
 
 > **Diagram:** `d25-jumbo` — One Port Left at 1500 Stops Every Jumbo Frame. Laptop 9000 → switch ports 9000 → router port 1500: dropped.
 
-Here it is in the lab. Asha's laptop is set to 9000 first, and nothing else:
+Here it is in the test network. Asha's laptop is set to 9000 first, and nothing else:
 
 ```bash
 # On Asha's laptop
@@ -8542,7 +8550,7 @@ tshark -r pause.pcap -O macc 2>/dev/null
 #     pause_time: 65535
 ```
 
-`ethtool -a eth0` shows a card's pause settings. On the lab's virtual card it answers `netlink error: Operation not supported`.
+`ethtool -a eth0` shows a card's pause settings. On the test network's virtual card it answers `netlink error: Operation not supported`.
 
 #### The Bits Inside a MAC Address
 
@@ -11009,7 +11017,7 @@ ip route get 203.0.113.10
 
 The **metric** is a cost: the lowest one wins ([topic 10](#10-routers-and-routing-tables)). The route with metric 200 waits.
 
-> **Diagram:** `d31-backup-paths` — One Router, Two Ways Out. Main: wan0 to NorthLine, address 198.51.100.7. Backup: wan1 to the mobile router, seen by the website as 192.0.2.5.
+> **Diagram:** `d31-backup-paths` — One Router, Two Ways Out. Main: wan0 to NorthLine, address 198.51.100.7. Backup: wan1 to the mobile router, seen by the website as 192.0.2.105.
 
 #### How a Backup Link Fails to Take Over
 
@@ -11026,7 +11034,7 @@ curl -sS --limit-rate 500k --max-time 20 --cacert root.pem -o /dev/null \
 # 200 1687534 bytes in 3.295742 s
 ```
 
-The status is `200` because the reply had started. Only 1,687,534 of 5,242,880 bytes arrived. A new request then worked, and the website's log showed it came from `192.0.2.5` instead of `198.51.100.7`.
+The status is `200` because the reply had started. Only 1,687,534 of 5,242,880 bytes arrived. A new request then worked, and the website's log showed it came from `192.0.2.105` instead of `198.51.100.7`.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -11136,7 +11144,7 @@ ip route get 203.0.113.10
 The website allows the admin page only from the shop's address `198.51.100.7`. The shop now runs on the backup. The website's log has this line:
 
 ```text
-192.0.2.5 - - [30/Dec/2026:13:50:08 +0000] "GET / HTTP/2.0" 200 344 "-" "curl/8.5.0"
+192.0.2.105 - - [30/Dec/2026:13:50:08 +0000] "GET / HTTP/2.0" 200 344 "-" "curl/8.5.0"
 ```
 
 #### 1. Follow the Address Through Each NAT **Address changed**
@@ -11145,9 +11153,9 @@ Write the source address at each step. Each NAT box replaces it, and the website
 
 1. Asha's laptop sends from `192.168.10.37`.
 2. The shop router replaces it with `100.64.31.2`, its address on `wan1`.
-3. The mobile network replaces that with `192.0.2.5`. This second translation is CGNAT.
-4. The website sees `192.0.2.5`, which is not on the allow list.
-5. Adding `192.0.2.5` is fragile: it is shared and may change.
+3. The mobile network replaces that with `192.0.2.105`. This second translation is CGNAT.
+4. The website sees `192.0.2.105`, which is not on the allow list.
+5. Adding `192.0.2.105` is fragile: it is shared and may change.
 6. Better: protect the page with a login or a VPN that dials out from the shop, not with the source address alone.
 
 4. How long would the data allowance last on the backup?
@@ -12237,7 +12245,7 @@ As [topic 14](#14-icmp-ping-traceroute) showed, the list is the way out only. Ea
 
 #### Equal-Cost Paths Change the Picture
 
-**ECMP** (equal-cost multipath) means a router has several equally good next hops. It picks one by **hashing** header fields, so one connection keeps one path. A different port can mean a different path.
+**ECMP** (equal-cost multipath) means a router has several equally good next hops. It picks one by **hashing** header fields, so one connection keeps one path. When the hash includes port numbers, a different port can mean a different path. (Linux by default hashes only the two addresses; [topic 41](#41-routing-in-depth) shows the setting.)
 
 For this test, two parallel routers `192.0.2.10` and `192.0.2.18` sit between NorthLine and the core router. NorthLine hashes addresses, protocol and ports. The new links have no added delay, so times are lower than usual.
 
@@ -13337,7 +13345,7 @@ This topic takes apart an IPv6 packet and an IPv6 address. You already know from
 
 > **Diagram:** `d37-header` — The IPv6 Header Is Always 40 Bytes. Version, class and flow label → length, next header, hop limit → two addresses.
 
-The lab cannot send IPv6, so the bytes of this packet were **written by hand** into `syn.hex`. They describe the first packet of a TCP connection from Asha's laptop to the website. The decoding by `tshark` is real. Run on Asha's laptop:
+The test network cannot send IPv6, so the bytes of this packet were **written by hand** into `syn.hex`. They describe the first packet of a TCP connection from Asha's laptop to the website. The decoding by `tshark` is real. Run on Asha's laptop:
 
 ```bash
 text2pcap -q syn.hex syn.pcap; tshark -r syn.pcap -O ipv6 2>/dev/null | head -20
@@ -14737,7 +14745,7 @@ The till now reports in **IGMPv2**, because a host follows the version of the qu
 # On the laptop
 echo hi | socat - UDP4-DATAGRAM:224.0.0.99:5000
 echo hi | socat - UDP4-DATAGRAM:239.9.9.9:5000
-dig +time=1 +tries=1 @224.0.0.251 -p 5353 printer.local  # no answer: the lab has no printer
+dig +time=1 +tries=1 @224.0.0.251 -p 5353 printer.local  # no answer: no printer is connected here
 
 # On the spare device: tcpdump -nn -t -e -i eth0 udp port 5000 or udp port 5353
 # 00:00:5e:00:53:37 > 01:00:5e:00:00:63, ... 192.168.10.37.46333 > 224.0.0.99.5000: UDP, length 3
@@ -14770,7 +14778,7 @@ solicited-node      ff02::1:ff00:5337
 Ethernet address    33:33:ff:00:53:37
 ```
 
-The command for listing IPv6 groups is below. It is not run here, because this lab has no IPv6.
+The command for listing IPv6 groups is below. It is not run here, because this test network has no IPv6.
 
 ```bash
 ip -6 maddr show dev eth0
@@ -15162,8 +15170,8 @@ ip route show 203.0.113.0/24
 The router does not send packets to the two links in turn. That would deliver packets out of order, which hurts TCP. Instead it computes a **hash**, a number made from header fields, and the number picks the next hop. The same fields give the same path every time.
 
 1. A **flow** is the packets of one connection.
-2. Linux chooses the fields with `net.ipv4.fib_multipath_hash_policy`. The default `0` uses the source address, destination address and protocol.
-3. Value `1` adds the two port numbers, so two connections between the same hosts can take different paths.
+2. Linux chooses the fields with `net.ipv4.fib_multipath_hash_policy`. The default `0` uses only the source and destination addresses (IPv4).
+3. Value `1` adds the protocol and the two port numbers, so two connections between the same hosts can take different paths.
 4. `weight` sets the share: weights 3 and 1 aim for about three quarters and one quarter of the flows, not of the bytes.
 5. One large flow can never use more than one link.
 6. Adding or removing a next hop can move some existing flows to another path.
@@ -15181,7 +15189,7 @@ for p in 40001 40002 40003; do ip route get 203.0.113.10 ipproto tcp sport $p dp
 
 The split is not exact with a few flows, and your numbers will differ, because the hash seed is random by default. See also how the source address follows the chosen line. With NAT on both, one connection must stay on one line, or the server would see a new address.
 
-> **Diagram:** `d41-ecmp` — A Hash Pins Each Flow to One Path. Two connections → hash of addresses and ports → one link each.
+> **Diagram:** `d41-ecmp` — A Hash Pins Each Flow to One Path. Two connections → with policy 1, a hash of addresses, protocol and ports → one link each.
 
 #### Policy Routing with ip rule
 
@@ -15474,7 +15482,7 @@ ip route show default
 # default via 100.64.31.1 dev wan1 metric 200
 ```
 
-1. While `wan0` was down, the laptop's pings succeeded through `100.64.31.1`. The website saw them come from `192.0.2.5`, the mobile line's public address.
+1. While `wan0` was down, the laptop's pings succeeded through `100.64.31.1`. The website saw them come from `192.0.2.105`, the mobile line's public address.
 2. After `up`, only the connected route returned. Add the static default again, or keep it in the network configuration that runs when the interface comes up.
 3. For automatic failover, test a target beyond the provider and change the route when it fails. Require several failures in a row, so that one lost ping does not switch lines.
 
@@ -16429,15 +16437,15 @@ Both routers may open a connection at the same moment. Only one survives: the on
 Here is the whole configuration of NorthLine's router, using **BIRD**, a routing daemon for Linux.
 
 ```ini
-# NorthLine's router: /bird/isp1.conf in the lab
+# NorthLine's router: /etc/bird/bird.conf
 router id 198.51.100.1;
 protocol device {}
 protocol static mine { ipv4; route 198.51.100.0/24 unreachable; }
 protocol kernel { ipv4 { export where source = RTS_BGP; }; }
 template bgp peer { local as 64500; hold time 9; connect retry time 2; error wait time 1, 4;
   ipv4 { import all; export where (source = RTS_STATIC) || (source = RTS_BGP); next hop self; }; }
-protocol bgp to_isp2 from peer { neighbor 192.0.2.2 as 64510; }
-protocol bgp to_isp3 from peer { neighbor 192.0.2.6 as 64505; }
+protocol bgp to_quayside from peer { neighbor 192.0.2.2 as 64510; }
+protocol bgp to_southwave from peer { neighbor 192.0.2.6 as 64505; }
 ```
 
 The `static` block creates the prefix to announce. `import` and `export` are the filters for what comes in and goes out. `import all` is acceptable only in a lab. The hold time of 9 seconds is short on purpose, so that failures show quickly. RFC 8212 says an eBGP speaker with no import or export policy must accept and send nothing.
@@ -16445,22 +16453,33 @@ The `static` block creates the prefix to announce. `import` and `export` are the
 This capture on NorthLine shows the Quayside router (`192.0.2.2`) opening the session. Lines are shortened with `...`.
 
 ```bash
-# on isp1 (NorthLine's router)
+# on NorthLine's router
 tcpdump -nn -v -ttttt -i eth1 tcp port 179
-# 00:00:00.000000 IP (tos 0xc0, ttl 1, ... length 60)
-#     192.0.2.2.54877 > 192.0.2.1.179: Flags [S], ...
-# 00:00:00.000024 IP (tos 0xc0, ttl 255, ... length 60)
-#     192.0.2.1.179 > 192.0.2.2.54877: Flags [S.], ...
 # ...
-# 00:00:00.019484 IP ... 192.0.2.1.179 > 192.0.2.2.54877: Flags [P.], ... length 53: BGP
+# 00:00:04.685949 IP (tos 0xc0, ttl 1, ... length 60)
+#     192.0.2.2.38429 > 192.0.2.1.179: Flags [S], ...
+# 00:00:04.686027 IP (tos 0xc0, ttl 255, ... length 60)
+#     192.0.2.1.179 > 192.0.2.2.38429: Flags [S.], ...
+# ...
+# 00:00:04.707277 IP ... length 105)
+#     192.0.2.1.179 > 192.0.2.2.38429: Flags [P.], ... length 53: BGP
 #   Open Message (1), length: 53
 #     Version 4, my AS 64500, Holdtime 9s, ID 198.51.100.1
 # ...
 #         32-Bit AS Number (65), length: 4
-#      4 Byte AS 64500
+#          4 Byte AS 64500
 # ...
-# 00:00:00.040560 IP ... 192.0.2.1.179 > 192.0.2.2.54877: Flags [P.], ... length 19: BGP
+# 00:00:04.728749 IP ... 192.0.2.1.179 > 192.0.2.2.38429: Flags [P.], ... length 19: BGP
 #   Keepalive Message (4), length: 19
+# ...
+# 00:00:04.791846 IP ... 192.0.2.2.38429 > 192.0.2.1.179: Flags [P.], ... length 177: BGP
+# ...
+#   Update Message (2), length: 47
+#     Origin (1), length: 1, Flags [T]: IGP
+#     AS Path (2), length: 6, Flags [T]: 64510
+#     Next Hop (3), length: 4, Flags [T]: 192.0.2.2
+#     Updated routes:
+#       203.0.113.0/24
 ```
 
 Every BGP message starts with a 19-byte header: a 16-byte marker (all ones), a 2-byte length and a 1-byte type. A KEEPALIVE is only that header. The types are 1 OPEN, 2 UPDATE, 3 NOTIFICATION, 4 KEEPALIVE and 5 ROUTE-REFRESH (RFC 2918, "send me your routes again"). The largest message is 4096 bytes. Routers that both support RFC 8654 may use up to 65,535, except for OPEN and KEEPALIVE.
@@ -16483,33 +16502,34 @@ Established  working: UPDATE messages are allowed only here
 3. A session that moves between `Connect`, `Active` and `Idle` usually has one of these: TCP 179 is filtered, the neighbour address is wrong, there is no route to the neighbour, or one side rejects the OPEN.
 4. The last error tells them apart. In BIRD, `birdc show protocols` prints it in the `Info` column.
 
-Here TCP port 179 from NorthLine was filtered on the Quayside router. Ping still worked, and the TCP connection stayed half open.
+Here TCP port 179 from NorthLine was filtered on the Quayside router. Ping still worked, but no new TCP connection could be completed.
 
 ```bash
-# on isp1, with the filter in place on isp2
-birdc show protocols all to_isp2 | head -3
+# on NorthLine's router, with the filter in place on Quayside's router
+birdc show protocols all to_quayside | head -3
 # BIRD 2.14 ready.
 # Name       Proto      Table      State  Since         Info
-# to_isp2    BGP        ---        start  13:52:48.839  Connect       BGP Error: Hold timer expired
+# to_quayside BGP        ---        start  18:36:51.100  Connect       BGP Error: Hold timer expired
 ss -tn "dport = :179"
-# State    Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess
-# SYN-SENT 0      1      192.0.2.1%eth1:56499    192.0.2.2:179
-# ESTAB    0      0      192.0.2.5%eth2:57171    192.0.2.6:179
+# State      Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess
+# SYN-SENT   0      1      192.0.2.1%eth1:51689    192.0.2.2:179
+# FIN-WAIT-1 0      98     192.0.2.1%eth1:52377    192.0.2.2:179
+# ESTAB      0      0      192.0.2.5%eth2:38993    192.0.2.6:179
 ```
 
-The error is the old one, from when the established session timed out. `SYN-SENT` shows the present fault: the TCP connection is not completing.
+The error is the old one, from when the established session timed out. `SYN-SENT` shows the present fault: the TCP connection is not completing. `FIN-WAIT-1` is the old connection, still trying to say goodbye.
 
 With the filter gone, the sessions look like this.
 
 ```bash
-# on isp1: the two sessions as TCP connections
+# on NorthLine's router: the two sessions as TCP connections
 ss -tnp "( dport = :179 or sport = :179 )"
-# State Recv-Q Send-Q  Local Address:Port  Peer Address:Port Process
-# ESTAB 0      0      192.0.2.5%eth2:57171    192.0.2.6:179   users:(("bird",pid=18,fd=8))
-# ESTAB 0      0           192.0.2.1:179      192.0.2.2:54877 users:(("bird",pid=18,fd=9))
+# State Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess
+# ESTAB 0      0      192.0.2.1%eth1:52377    192.0.2.2:179  users:(("bird",pid=18,fd=9))
+# ESTAB 0      0      192.0.2.5%eth2:38993    192.0.2.6:179  users:(("bird",pid=18,fd=8))
 ```
 
-NorthLine opened the SouthWave session, so its own port is high. Quayside opened the other one, so NorthLine holds port 179.
+The side that opened a connection has a high port, and the other side has port 179. NorthLine opened both of these. Which side opens is a matter of timing: in the capture above, Quayside did.
 
 #### What an UPDATE Carries
 
@@ -16529,7 +16549,7 @@ Attributes have flags. A router that does not know an **optional transitive** at
 **Loop prevention** is one check. A router ignores a route whose `AS_PATH` already holds its own ASN. The session start shows it. For a moment, Quayside's best path to NorthLine's prefix went through SouthWave, and it offered that path to NorthLine:
 
 ```bash
-# on isp1: Quayside tells NorthLine about NorthLine's own prefix (same capture)
+# on NorthLine's router: Quayside tells NorthLine about NorthLine's own prefix (same capture)
 tcpdump -nn -v -ttttt -i eth1 tcp port 179
 # ...
 #   Update Message (2), length: 55
@@ -16547,18 +16567,18 @@ NorthLine is `64500`, so it cannot use this route. Moments later Quayside learne
 A BGP router keeps every acceptable path it hears and marks one as best. This is NorthLine's view of the website's prefix.
 
 ```bash
-# on isp1
+# on NorthLine's router
 birdc show route all for 203.0.113.0/24
 # BIRD 2.14 ready.
 # Table master4:
-# 203.0.113.0/24       unicast [to_isp2 13:51:09.861] * (100) [AS64510i]
+# 203.0.113.0/24       unicast [to_quayside 18:35:15.586] * (100) [AS64510i]
 #   via 192.0.2.2 on eth1
 #   Type: BGP univ
 #   BGP.origin: IGP
 #   BGP.as_path: 64510
 #   BGP.next_hop: 192.0.2.2
 #   BGP.local_pref: 100
-#                      unicast [to_isp3 13:51:09.469] (100) [AS64510i]
+#                      unicast [to_southwave 18:35:15.658] (100) [AS64510i]
 #   via 192.0.2.6 on eth2
 #   Type: BGP univ
 #   BGP.origin: IGP
@@ -16653,11 +16673,11 @@ When something is wrong, work in this order.
 
 1. The NorthLine to Quayside session will not come up
 
-A new line was typed into NorthLine's router. The session to Quayside stays down, but the address answers ping.
+Someone typed Quayside's AS number wrongly into NorthLine's router. You do not know that yet. You see only that the session to Quayside stays down, while the address answers ping.
 
 ```text
-on isp1:  to_isp2  BGP  start  Active   BGP Error: Bad peer AS
-on isp2:  to_isp1  BGP  start  Active   Received: Bad peer AS
+on NorthLine:  to_quayside   BGP  start  Active   BGP Error: Bad peer AS
+on Quayside:   to_northline  BGP  start  Active   Received: Bad peer AS
 ```
 
 #### 1. Restart the Daemon **Same error again**
@@ -16666,20 +16686,20 @@ It is tempting to restart and hope. The state is `Active`, which sounds like pro
 
 #### 2. Read the Error and Compare the ASNs **One wrong number**
 
-"Bad peer AS" means the ASN in the neighbour's OPEN is not the one configured for it. "Received" on isp2 shows that isp1 sent the objection. So check the neighbour line on isp1.
+"Bad peer AS" means the ASN in the neighbour's OPEN is not the one configured for it. "Received" on Quayside shows that NorthLine sent the objection. So check the neighbour line on NorthLine.
 
 ```bash
-# on isp1
-birdc show protocols all to_isp2 | head -8
-# to_isp2    BGP        ---        start  13:52:18.315  Active        BGP Error: Bad peer AS
+# on NorthLine's router
+birdc show protocols all to_quayside | head -8
+# to_quayside BGP        ---        start  18:37:55.623  Active        BGP Error: Bad peer AS
 #   BGP state:          Active
 #     Neighbor address: 192.0.2.2
 #     Neighbor AS:      64501
 #     Local AS:         64500
-#     Connect delay:    2.266/5
+#     Connect delay:    1.646/5
 ping -c 1 -q 192.0.2.2 | tail -2
 # 1 packets transmitted, 1 received, 0% packet loss, time 0ms
-# rtt min/avg/max/mdev = 21.395/21.395/21.395/0.000 ms
+# rtt min/avg/max/mdev = 20.758/20.758/20.758/0.000 ms
 tcpdump -nn -v -t -i eth1 "tcp port 179 and (tcp[tcpflags] & tcp-push != 0)"
 # ...
 #   Open Message (1), length: 53
@@ -16688,7 +16708,7 @@ tcpdump -nn -v -t -i eth1 "tcp port 179 and (tcp[tcpflags] & tcp-push != 0)"
 #   Notification Message (3), length: 25, OPEN Message Error (2), subcode Bad Peer AS (2)
 ```
 
-1. isp1 expects `64501`. Quayside's OPEN says `64510`.
+1. NorthLine expects `64501`, the mistyped number. Quayside's OPEN says `64510`.
 2. Change the line to `neighbor 192.0.2.2 as 64510;` and reload with `birdc configure`.
 3. Confirm that `show protocols` reads `Established`.
 
@@ -16719,7 +16739,7 @@ ip route
 # unreachable 192.0.2.64/26 proto bird metric 32
 # unreachable 198.51.100.0/24 proto bird metric 32
 # 203.0.113.0/24 via 192.0.2.13 dev eth0 proto bird metric 32
-# on isp2: add "next hop self;" to the to_edge2 session, then run: birdc configure
+# on Quayside's border router: add "next hop self;" to the to_edge2 session, then run: birdc configure
 # on edge2, after the change
 ip route
 # 192.0.2.12/30 dev eth0 proto kernel scope link src 192.0.2.14
@@ -16746,31 +16766,32 @@ A second path is already in NorthLine's table, so you might expect no loss. But 
 The hold timer restarts with each message received. The last keepalive arrived between 0 and 3 seconds before the cut. So the timer ends between 6 and 9 seconds after it. Then the router takes the path through SouthWave.
 
 ```bash
-# on the laptop, started as the link went dead
+# on the laptop, started just before the link went dead
 ping -D -i 1 -c 16 -W 1 203.0.113.10
-# [1798638705.241101] 64 bytes from 203.0.113.10: icmp_seq=8 ttl=60 time=2.34 ms
-# [1798638706.242735] 64 bytes from 203.0.113.10: icmp_seq=9 ttl=60 time=2.76 ms
+# [1798655834.343658] 64 bytes from 203.0.113.10: icmp_seq=1 ttl=61 time=26.2 ms
+# [1798655842.485331] 64 bytes from 203.0.113.10: icmp_seq=9 ttl=60 time=2.83 ms
 # ...
-# 16 packets transmitted, 9 received, 43.75% packet loss, time 15161ms
-# on isp1
-birdc show protocols all to_isp2 | head -7
-# to_isp2    BGP        ---        start  13:51:44.538  Connect       BGP Error: Hold timer expired
+# 16 packets transmitted, 9 received, 43.75% packet loss, time 15176ms
+# on NorthLine's router
+birdc show protocols all to_quayside | head -7
+# to_quayside BGP        ---        start  18:37:20.508  Connect       BGP Error: Hold timer expired
 #   BGP state:          Connect
 #     Neighbor address: 192.0.2.2
 # ...
 # on the laptop
 traceroute -n -q 1 203.0.113.10
-#  1  192.168.10.1  0.037 ms
-#  2  198.51.100.1  3.177 ms
-#  3  192.0.2.6  3.161 ms
-#  4  192.0.2.9  3.158 ms
-#  5  203.0.113.10  3.154 ms
+#  1  192.168.10.1  0.061 ms
+#  2  198.51.100.1  1.802 ms
+#  3  192.0.2.6  1.755 ms
+#  4  192.0.2.9  1.740 ms
+#  5  203.0.113.10  1.726 ms
 ```
 
-1. The cut was made at `13:51:38.049` and the session dropped at `13:51:44.538`: about 6.5 s.
-2. Pings 1 to 7 were lost. Ping 8 came back through SouthWave, with TTL 60 where the direct path gave 61.
-3. With the suggested 90 s hold and 30 s keepalive, the same sum gives 60 to 90 seconds.
-4. The new path is faster here only because the lab adds delay to the direct link and none to the SouthWave links.
+1. The cut was made at `18:37:14.352` and NorthLine's session dropped at `18:37:20.508`: about 6.2 s.
+2. Pings 2 to 8 were lost. Ping 9 came back through SouthWave, with TTL 60 where the direct path gave 61.
+3. The loss lasted a little longer than NorthLine's wait. Quayside runs its own hold timer, and replies are lost until it ends too.
+4. With the suggested 90 s hold and 30 s keepalive, the same sum gives 60 to 90 seconds.
+5. The new path is faster here only because the test network adds delay to the direct link and none to the SouthWave links.
 
 > **Interactive animation:** `t44-q-hold`
 
@@ -16815,7 +16836,7 @@ A BGP router often hears several paths to the same prefix. **Path selection** is
 4. **Money shapes policy.** A network carries traffic for those who pay it. It does not carry traffic between two networks it pays or swaps with.
 5. **Inbound control is a request.** Other networks make their own choice with their own preferences.
 
-The examples use three networks. Quayside Hosting (AS 64510) runs the Lantern Cycles website in `203.0.113.0/24` and buys from two providers: NorthLine (AS 64500) and SouthWave (AS 64505). In these examples, the two providers **peer**: they swap their customers' traffic without paying each other. A fourth, distant network (AS 64496) buys from both providers. All routers run **BIRD 2.14**, a routing daemon for Linux, in a lab with a hold time of 9 seconds so that failures show quickly.
+The examples use three networks. Quayside Hosting (AS 64510) runs the Lantern Cycles website in `203.0.113.0/24` and buys from two providers: NorthLine (AS 64500) and SouthWave (AS 64505). In these examples, the two providers **peer**: they swap their customers' traffic without paying each other. A fourth, distant network, **Kestrel Net** (AS 64496), buys from both providers. Its links are `192.0.2.20/30` to NorthLine and `192.0.2.24/30` to SouthWave. All routers run **BIRD 2.14**, a routing daemon for Linux, in a test network with a hold time of 9 seconds so that failures show quickly.
 
 > **Analogy** 🎬
 >
@@ -16877,11 +16898,11 @@ The two `if` lines are explained under communities and maintenance below. Quaysi
 ```bash
 # on Quayside's router, after setting LOCAL_PREF 150 on routes from SouthWave
 birdc show route all for 198.51.100.0/24
-# 198.51.100.0/24      unicast [to_southwave 18:31:46.719] * (100) [AS64500i]
+# 198.51.100.0/24      unicast [to_southwave 18:39:59.072] * (100) [AS64500i]
 #   ...
 #   BGP.as_path: 64505 64500
 #   BGP.local_pref: 150
-#                      unicast [to_northline 18:31:28.891] (100) [AS64500i]
+#                      unicast [to_northline 18:39:40.779] (100) [AS64500i]
 #   ...
 #   BGP.as_path: 64500
 #   BGP.local_pref: 100
@@ -16908,9 +16929,9 @@ A **route leak** is an announcement that travels further than it should (RFC 790
 ```bash
 # on Quayside's router, with "export all" towards both providers
 birdc show route export to_southwave
-# 198.51.100.0/24      unicast [to_northline 18:31:28.891] * (100) [AS64500i]
+# 198.51.100.0/24      unicast [to_northline 18:39:40.779] * (100) [AS64500i]
 #   via 192.0.2.1 on eth0
-# 203.0.113.0/24       unreachable [mine 18:29:08.222] * (200)
+# 203.0.113.0/24       unreachable [mine 18:39:32.196] * (200)
 ```
 
 The first line is NorthLine's own prefix, offered to NorthLine's peer. The fix is an export filter that names what you may send. (`unreachable` only means that the prefix is created by a static entry on this router.)
@@ -16928,7 +16949,7 @@ protocol bgp to_southwave {
 }
 ```
 
-`import all` keeps the lab short. A real router filters what it accepts too ([topic 47](#47-routing-security)). BGP roles (RFC 9234) let both ends state who is customer and who is provider, so that software can refuse some leaks.
+`import all` keeps the example short. A real router filters what it accepts too ([topic 47](#47-routing-security)). BGP roles (RFC 9234) let both ends state who is customer and who is provider, so that software can refuse some leaks.
 
 > **Warning**
 >
@@ -16958,22 +16979,22 @@ filter out_northline {
 
 ```text
 seen by           path via NorthLine                     path via SouthWave    chosen
-distant network   64500 64510 64510 64510 64510  (5)     64505 64510  (2)      SouthWave
+Kestrel Net       64500 64510 64510 64510 64510  (5)     64505 64510  (2)      SouthWave
 NorthLine         64510 64510 64510 64510  LOCAL_PREF 200   64505 64510  LP 100   direct
 ```
 
 > **Diagram:** `d45-prepend` — Prepending Moves Distant Networks, Not Your Own Provider. Equal LOCAL_PREF → the length counts. Customer preference 200 → the length is never looked at.
 
-With a second cable to NorthLine, MED decides between the two. Without MED, the link with the lowest neighbour address (`192.0.2.2`) won. Then Quayside sent 50 on the first link and 10 on the second.
+With a second cable to NorthLine (`192.0.2.28/30`), MED decides between the two. Without MED, the link with the lowest neighbour address (`192.0.2.2`) won. Then Quayside sent 50 on the first link and 10 on the second.
 
 ```bash
 # on NorthLine's router
 birdc show route all for 203.0.113.0/24
-# 203.0.113.0/24       unicast [to_quayside_b 18:32:09.054] * (100) [AS64510i]
-#   via 192.0.2.26 on eth3
+# 203.0.113.0/24       unicast [to_quayside_b 18:41:10.147] * (100) [AS64510i]
+#   via 192.0.2.30 on eth3
 #   BGP.med: 10
 #   BGP.local_pref: 200
-#                      unicast [to_quayside 18:32:09.084] (100) [AS64510i]
+#                      unicast [to_quayside 18:41:10.178] (100) [AS64510i]
 #   via 192.0.2.2 on eth1
 #   BGP.med: 50
 #   BGP.local_pref: 200
@@ -16984,7 +17005,7 @@ birdc show route all for 203.0.113.0/24
 
 A **community** is a tag on a route: two 16-bit numbers written `ASN:value`. The receiver decides what it means. **Large communities** (RFC 8092) use three 32-bit numbers, so that 32-bit AS numbers fit.
 
-1. **Provider-defined.** A provider publishes values that its customers may set. In this lab, `64500:80` means "give this route `LOCAL_PREF` 80". The value is invented for the course.
+1. **Provider-defined.** A provider publishes values that its customers may set. In this example, `64500:80` means "give this route `LOCAL_PREF` 80". The value is invented for the course.
 2. **NO_EXPORT** (`65535:65281`): do not pass this route to other ASes.
 3. **NO_ADVERTISE** (`65535:65282`): do not pass it to any neighbour.
 4. **BLACKHOLE** (`65535:666`, RFC 7999): please drop traffic to this prefix. It is used during attacks, and only by agreement ([topic 80](#80-ddos-and-network-attacks)).
@@ -16995,20 +17016,20 @@ A community reaches past the neighbour's own preference, which prepending cannot
 ```bash
 # on NorthLine's router
 birdc show route all for 203.0.113.0/24
-# 203.0.113.0/24       unicast [to_southwave 18:29:32.094] * (100) [AS64510i]
+# 203.0.113.0/24       unicast [to_southwave 18:39:41.264] * (100) [AS64510i]
 #   BGP.as_path: 64505 64510
 #   BGP.local_pref: 100
-#                      unicast [to_quayside 18:29:50.773] (100) [AS64510i]
+#                      unicast [to_quayside 18:40:35.380] (100) [AS64510i]
 #   BGP.as_path: 64510
 #   BGP.local_pref: 80
 #   BGP.community: (64500,80)
 # on Asha's laptop
 traceroute -n -q 1 203.0.113.10
-#  1  192.168.10.1  0.058 ms
-#  2  198.51.100.1  2.780 ms
-#  3  192.0.2.6  2.760 ms
-#  4  192.0.2.2  13.699 ms
-#  5  203.0.113.10  13.720 ms
+#  1  192.168.10.1  0.070 ms
+#  2  198.51.100.1  3.003 ms
+#  3  192.0.2.6  2.980 ms
+#  4  192.0.2.2  12.966 ms
+#  5  203.0.113.10  12.990 ms
 ```
 
 Hop 3 is SouthWave. Hop 4 reads `192.0.2.2`, Quayside's address on the NorthLine link, although the request came in from SouthWave. By default, Linux sends an ICMP error from the address of the interface it leaves by. Quayside still replies over the direct link.
@@ -17046,7 +17067,7 @@ This is a plan for the hosting side, where `203.0.113.10` serves the Spring Sale
 
 A silent failure is noticed only when the **hold timer** runs out. Faster detection uses BFD ([topic 49](#49-first-hop-redundancy)). For planned work you can do better: warn first, close later.
 
-1. In one lab run, the direct link dropped every packet while Asha pinged once a second. **21 of 30** replies arrived. The 9-second hold timer is the gap.
+1. In one test run, the direct link dropped every packet while Asha pinged once a second. **21 of 30** replies arrived. The gap comes from the hold timer: 9 seconds at most here.
 2. **Graceful shutdown.** Before the work, Quayside tags its announcement with `65535:0`. NorthLine sets `LOCAL_PREF` 0, so it moves to SouthWave while the old path still works.
 3. Then Quayside closes the session. In the same kind of run, **30 of 30** replies arrived.
 4. It works only if the neighbour honours the tag. Here the `if (65535, 0)` line does it.
@@ -17074,12 +17095,12 @@ A **flap** is a route that goes away and comes back, again and again. **Damping*
 ```text
 withdrawals at minute 0, 2 and 4, Cisco defaults
 minute 0    1000
-minute 2    1000 × 0.912 + 1000 = 1912      still used
-minute 4    1912 × 0.912 + 1000 = 2742      above 2000: suppressed
-reuse when  2742 × 0.5^(t / 15) = 750       t = about 28 minutes later
+minute 2    1000 × 0.9117 + 1000 = 1912      still used
+minute 4    1912 × 0.9117 + 1000 = 2743      above 2000: suppressed
+reuse when  2743 × 0.5^(t / 15) = 750       t = about 28 minutes later
 ```
 
-> **Diagram:** `d45-damping` — Three Flaps in Four Minutes Silence a Route for About 28 More. Penalty 1000 → 1912 → 2742, then halves every 15 minutes until 750.
+> **Diagram:** `d45-damping` — Three Flaps in Four Minutes Silence a Route for About 28 More. Penalty 1000 → 1912 → 2743, then halves every 15 minutes until 750.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -17175,7 +17196,7 @@ The path `64510 64500` says that SouthWave hears NorthLine's prefix **through a 
 ```bash
 # on SouthWave's router, after the fix
 birdc show route all for 198.51.100.0/24
-# 198.51.100.0/24      unicast [to_northline 18:29:32.094] * (100) [AS64500i]
+# 198.51.100.0/24      unicast [to_northline 18:39:41.264] * (100) [AS64500i]
 #   BGP.as_path: 64500
 #   BGP.local_pref: 100
 ip route get 198.51.100.7
@@ -17192,7 +17213,7 @@ Quayside must unplug its NorthLine link for ten minutes. Sessions use a 9-second
 
 #### 1. Just Pull the Cable **Lost 9 of 30**
 
-Nobody is told in advance. NorthLine keeps sending into the dead link until it notices. In the lab test, where the link silently dropped everything, `ping` reported `30 packets transmitted, 21 received`.
+Nobody is told in advance. NorthLine keeps sending into the dead link until it notices. In a test where the link silently dropped everything, `ping` reported `30 packets transmitted, 21 received`.
 
 #### 2. Drain First With GRACEFUL_SHUTDOWN **Lost 0 of 30**
 
@@ -17276,21 +17297,21 @@ At an exchange: one port per network, so 4 or 50 ports.
 
 > **Interactive animation:** `t46-paths`
 
-You can watch this choice in the lab, on NorthLine's router. It runs a BGP program called BIRD 2.14, and the three networks use documentation AS numbers. NorthLine has a direct link to Quayside and another to SouthWave.
+You can watch this choice in the test network, on NorthLine's router. It runs a BGP program called BIRD 2.14, and the three networks use documentation AS numbers. NorthLine has a direct link to Quayside, its customer, and another to SouthWave, its **peer** (they swap traffic without payment). Quayside also buys from SouthWave.
 
 ```bash
 # on NorthLine's router
 birdc show route all for 203.0.113.0/24
 # BIRD 2.14 ready.
 # Table master4:
-# 203.0.113.0/24       unicast [to_isp2 13:51:31.934] * (100) [AS64510i]
+# 203.0.113.0/24       unicast [to_quayside 13:51:31.934] * (100) [AS64510i]
 #       via 192.0.2.2 on eth1
 #       Type: BGP univ
 #       BGP.origin: IGP
 #       BGP.as_path: 64510
 #       BGP.next_hop: 192.0.2.2
 #       BGP.local_pref: 100
-#                      unicast [to_isp3 13:51:32.189] (100) [AS64510i]
+#                      unicast [to_southwave 13:51:32.189] (100) [AS64510i]
 #       via 192.0.2.6 on eth2
 #       Type: BGP univ
 #       BGP.origin: IGP
@@ -17299,7 +17320,9 @@ birdc show route all for 203.0.113.0/24
 #       BGP.local_pref: 100
 ```
 
-The `*` marks the path in use. It goes straight to AS 64510 (Quayside). The second path goes through AS 64505 (SouthWave) first. On this second path SouthWave is doing what a transit network does: carrying traffic between two other networks.
+The `*` marks the path in use. It goes straight to AS 64510 (Quayside). The second path goes through AS 64505 (SouthWave) first. On this second path SouthWave is in the middle. It takes traffic from its peer NorthLine and hands it to its own customer Quayside. NorthLine pays nothing for that, and Quayside pays SouthWave.
+
+Here both paths have the same preference, because the policy in this test is very simple. A real provider would also prefer the route from its customer ([topic 45](#45-bgp-policy)).
 
 #### Content Networks, CDNs and Cables
 
@@ -17307,7 +17330,7 @@ The `*` marks the path in use. It goes straight to AS 64510 (Quayside). The seco
 2. Since about 2010 the shape has **flattened**. Large content companies and CDNs connect straight to access providers, so much traffic never touches a tier 1.
 3. A **CDN** (content delivery network) keeps copies of content in many places close to users. See [topic 79](#79-cdns-and-the-edge).
 4. One address can be announced from many places, so that routing takes you to a nearby copy. This is **anycast**, covered in [topic 40](#40-multicast-broadcast-anycast).
-5. **Submarine cables** join the continents. They are bundles of optical fibres on the sea floor, with optical amplifiers along the way. They carry about 99% of the data that crosses oceans, a commonly quoted figure; satellites carry only a small share. Most accidental damage comes from fishing, and ship anchors and earthquakes also break cables. So important routes use more than one cable.
+5. **Submarine cables** join the continents. They are bundles of optical fibres on the sea floor, with optical amplifiers along the way. A commonly quoted figure is that they carry 99% of the data crossing oceans. Satellites carry only a small share. Most accidental damage comes from fishing, and ship anchors and earthquakes also break cables. So important routes use more than one cable.
 
 ```text
 Ladder:  user -> access -> transit -> tier 1 -> transit -> server
@@ -17329,7 +17352,7 @@ Flat:    user -> access -> CDN copy (peered directly or inside the ISP's reach)
 
 > **Diagram:** `d46-numbers` — Numbers Are Handed Down, So They Never Collide. IANA → five regional registries → providers → customers.
 
-Names follow their own chain. The root zone points to each top-level domain, which points to each owner's name servers ([topic 62](#62-dns-records-and-zones)). You can follow it with `dig`. The lab has its own small practice root:
+Names follow their own chain. The root zone points to each top-level domain, which points to each owner's name servers ([topic 62](#62-dns-records-and-zones)). You can follow it with `dig`. The test network has its own small practice root:
 
 ```bash
 # on Asha's laptop
@@ -17464,9 +17487,9 @@ Split the traffic first, then price each part. Also find the break-even point, w
 You read this on NorthLine's router (shortened). The direct link to Quayside is on `eth1`.
 
 ```text
-203.0.113.0/24  unicast [to_isp2] * (100) [AS64510i]
+203.0.113.0/24  unicast [to_quayside] * (100) [AS64510i]
         via 192.0.2.2 on eth1     BGP.as_path: 64510
-                unicast [to_isp3]   (100) [AS64510i]
+                unicast [to_southwave] (100) [AS64510i]
         via 192.0.2.6 on eth2     BGP.as_path: 64505 64510
 ```
 
@@ -17479,7 +17502,7 @@ Find the `*`: that is the path in use. Both paths have local preference 100, so 
 ip link set eth1 down; sleep 12; birdc show route all for 203.0.113.0/24
 # BIRD 2.14 ready.
 # Table master4:
-# 203.0.113.0/24       unicast [to_isp3 13:51:32.189] * (100) [AS64510i]
+# 203.0.113.0/24       unicast [to_southwave 13:51:32.189] * (100) [AS64510i]
 #       via 192.0.2.6 on eth2
 #       Type: BGP univ
 #       BGP.origin: IGP
@@ -17499,8 +17522,8 @@ traceroute -n -q 1 203.0.113.10
 1. The star moves to the path `64505 64510`.
 2. The trace grows from 4 hops to 5. `192.0.2.2` is gone. `192.0.2.6` is SouthWave, and `192.0.2.9` is
    Quayside's end of its link to SouthWave.
-3. The times are lower only because the lab adds delay to the direct link and none to SouthWave's. A detour on real networks is often slower.
-4. The wait is needed because this lab's BGP hold time is 9 seconds.
+3. The times are lower only because the test network adds delay to the direct link and none to SouthWave's. A detour on real networks is often slower.
+4. BIRD saw `eth1` go down and closed the session at once, with `Error: Neighbor lost`. The `sleep 12` is only a safe margin. If the link had died silently, with the interface still up, the change would wait for the hold timer, 9 seconds here ([topic 44](#44-bgp)).
 
 > **Interactive animation:** `t46-q-failover`
 
@@ -17578,7 +17601,7 @@ For each pair, ask whether East or West still has a route that someone pays for 
 4. **Every network protects only what passes through its own routers.** One careful network does not clean the whole path.
 5. **Defence is in layers.** Filters, origin validation, leak detection, limits and session protection each catch different faults.
 
-In this topic NorthLine (AS 64500) and SouthWave (AS 64505) are two providers that exchange traffic as **peers** (neither pays the other). Quayside Hosting (AS 64510), which hosts `203.0.113.0/24`, is a customer of both. A small network called **Kestrel Net** (AS 64496, own block `192.0.2.192/26`) is also a customer of both. All four run the BIRD routing program in a lab. The faults you see are configuration mistakes made on purpose, inside that closed lab.
+In this topic NorthLine (AS 64500) and SouthWave (AS 64505) are two providers that exchange traffic as **peers** (neither pays the other). Quayside Hosting (AS 64510), which hosts `203.0.113.0/24`, is a customer of both. A small network called **Kestrel Net** (AS 64496, own block `192.0.2.192/26`) is also a customer of both. All four run the BIRD routing program in a test network. The faults you see are configuration mistakes made on purpose, inside that closed network.
 
 #### Why BGP Believes Its Neighbours
 
@@ -17608,20 +17631,20 @@ A **prefix hijack** is an announcement of addresses that the sender has no right
 1. **Exact-prefix hijack.** The wrong network announces the same prefix as the owner. Each router then picks one of the two by its normal rules, so only part of the Internet goes the wrong way.
 2. **More-specific hijack.** The wrong network announces a longer prefix inside the owner's block, such as a `/25` inside a `/24`. Longest-prefix match prefers it everywhere it arrives, whatever the AS path or preference says.
 3. **Forged origin.** The sender puts the owner's AS number at the end of a false path, so the origin looks right.
-4. The damage can be loss (packets dropped), interception (packets read and passed on) or impersonation. In February 2022 a hijacked prefix of a South Korean crypto service was used to get a TLS certificate for it, and about 1.9 million dollars were stolen.
+4. The damage can be loss (packets dropped), interception (packets read and passed on) or impersonation. In February 2022 attackers used a BGP hijack to get a TLS certificate for a domain used by a South Korean cryptocurrency service, and stole about 1.9 million dollars.
 
 > **Diagram:** `d47-longest-match` — A /25 Takes Half of a /24. Quayside's /24 covers .0 to .255; Kestrel's /25 covers .0 to .127 and wins there.
 
-Here is the mistake in the lab. Kestrel Net types `203.0.113.0/25` into its router and announces it. On NorthLine's router both prefixes now sit side by side.
+Here is the mistake in the test network. Kestrel Net types `203.0.113.0/25` into its router and announces it. On NorthLine's router both prefixes now sit side by side.
 
 ```bash
 # on NorthLine's router
 birdc 'show route where net ~ [ 203.0.113.0/24+ ]'
-# 203.0.113.0/25   unicast [kestrel 14:00:37.133] * (100) [AS64496i]
+# 203.0.113.0/25   unicast [to_kestrel 14:00:37.133] * (100) [AS64496i]
 #         via 192.0.2.22 on far0
-#                  unicast [southwave 14:00:37.136] (100) [AS64496i]
+#                  unicast [to_southwave 14:00:37.136] (100) [AS64496i]
 #         via 192.0.2.6 on eth2
-# 203.0.113.0/24   unicast [quayside 14:00:26.479] * (100) [AS64510i]
+# 203.0.113.0/24   unicast [to_quayside 14:00:26.479] * (100) [AS64510i]
 #         via 192.0.2.2 on eth1
 # ...
 ip route get 203.0.113.10
@@ -17663,16 +17686,16 @@ RFC 7908 defines a **route leak** as the spread of a routing announcement beyond
 
 > **Diagram:** `d47-leak` — A Customer Turns Into a Path Between Two Providers. NorthLine to SouthWave should be direct; the leak sends it through Kestrel.
 
-In the lab, Kestrel now exports everything it hears, to NorthLine. SouthWave's own block `192.0.2.64/26` arrives at NorthLine twice.
+In the test network, Kestrel now exports everything it hears, to NorthLine. SouthWave's own block `192.0.2.64/26` arrives at NorthLine twice.
 
 ```bash
 # on NorthLine's router
 birdc 'show route all for 192.0.2.64/26'
-# 192.0.2.64/26   unicast [kestrel 14:00:53.534] * (100) [AS64505i]
+# 192.0.2.64/26   unicast [to_kestrel 14:00:53.534] * (100) [AS64505i]
 #         via 192.0.2.22 on far0
 #         BGP.as_path: 64496 64505
 #         BGP.local_pref: 200
-#                 unicast [southwave 14:00:26.637] (100) [AS64505i]
+#                 unicast [to_southwave 14:00:26.637] (100) [AS64505i]
 #         via 192.0.2.6 on eth2
 #         BGP.as_path: 64505
 #         BGP.local_pref: 100
@@ -17707,7 +17730,7 @@ The **RPKI** (Resource Public Key Infrastructure, RFC 6480) is a system of certi
 
 > **Diagram:** `d47-rov` — Two Questions Give the Three States. Is the prefix covered? Do origin and length match?
 
-The lab has no validator, so the three entries are typed into NorthLine's router by hand. A real router receives them over RPKI-to-Router.
+The test network has no validator, so the three entries are typed into NorthLine's router by hand. A real router receives them over RPKI-to-Router.
 
 ```ini
 # NorthLine, part of the BIRD configuration
@@ -17725,9 +17748,9 @@ filter from_other { drop_invalid(); bgp_local_pref = 100; accept; }
 ```bash
 # on NorthLine's router, after birdc configure
 birdc show route filtered
-# 203.0.113.0/25   unicast [southwave 14:00:43.990] * (100) [AS64496i]
+# 203.0.113.0/25   unicast [to_southwave 14:00:43.990] * (100) [AS64496i]
 #         via 192.0.2.6 on eth2
-#                  unicast [kestrel 14:00:43.990] (100) [AS64496i]
+#                  unicast [to_kestrel 14:00:43.990] (100) [AS64496i]
 #         via 192.0.2.22 on far0
 birdc 'eval roa_check(roas, 203.0.113.0/24, 64510)'
 # (enum 35)1
@@ -17763,20 +17786,20 @@ RFC 9234 puts the relationship into the session itself, so that routers can enfo
 
 > **Diagram:** `d47-otc` — The Mark Travels With the Route and Gives the Leak Away. SouthWave adds OTC, Kestrel passes it on, NorthLine refuses it.
 
-In the lab, `local role provider;` or `local role peer;` is added to the sessions of NorthLine and SouthWave. Kestrel is left unchanged and still leaking. (BIRD reads `peer` here as a keyword, so no template in the file may be named `peer`.)
+In the test network, `local role provider;` or `local role peer;` is added to the sessions of NorthLine and SouthWave. Kestrel is left unchanged and still leaking. (BIRD reads `peer` here as a keyword, so no template in the file may be named `peer`.)
 
 ```ini
 # NorthLine
-protocol bgp kestrel from nbr { neighbor 192.0.2.22 as 64496; local role provider;
+protocol bgp to_kestrel from nbr { neighbor 192.0.2.22 as 64496; local role provider;
   ipv4 { import filter from_customer; export filter to_customer; next hop self; import keep filtered on; }; }
 ```
 
 ```bash
 # NorthLine's BIRD log
-# 2026-12-30 14:01:13.313 <RMT> kestrel: Route leak detected - OTC attribute from downstream
-# 2026-12-30 14:01:13.313 <RMT> kestrel: Invalid route 192.0.2.64/26 withdrawn
+# 2026-12-30 14:01:13.313 <RMT> to_kestrel: Route leak detected - OTC attribute from downstream
+# 2026-12-30 14:01:13.313 <RMT> to_kestrel: Invalid route 192.0.2.64/26 withdrawn
 birdc 'show route all for 192.0.2.64/26'
-# 192.0.2.64/26   unicast [southwave 14:01:13.110] * (100) [AS64505i]
+# 192.0.2.64/26   unicast [to_southwave 14:01:13.110] * (100) [AS64505i]
 #         via 192.0.2.6 on eth2
 #         BGP.as_path: 64505
 #         BGP.local_pref: 100
@@ -17803,9 +17826,9 @@ ipv4 { import filter from_customer; import limit 3 action disable; ... };   # li
 ```bash
 # prefix filter in place, Kestrel still leaking
 birdc show route filtered
-# 203.0.113.0/24   unicast [kestrel 14:01:00.214] (100) [AS64510i]
+# 203.0.113.0/24   unicast [to_kestrel 14:01:00.214] (100) [AS64510i]
 #         via 192.0.2.22 on far0
-# 192.0.2.64/26    unicast [kestrel 14:01:00.214] (100) [AS64505i]
+# 192.0.2.64/26    unicast [to_kestrel 14:01:00.214] (100) [AS64505i]
 #         via 192.0.2.22 on far0
 ```
 
@@ -17815,7 +17838,7 @@ birdc show route filtered
 2. **Loose:** some route to the source must exist.
 3. **Feasible-path** modes also accept other known paths, which suits multihomed customers.
 
-In the lab, Kestrel sends pings with the source `203.0.113.200`, an address that is not Kestrel's. The web server receives them. Then NorthLine turns on strict checking on that port (Linux calls it `rp_filter`).
+In the test network, Kestrel sends pings with the source `203.0.113.200`, an address that is not Kestrel's. The web server receives them. Then NorthLine turns on strict checking on that port (Linux calls it `rp_filter`).
 
 ```bash
 # on NorthLine's router
@@ -17835,7 +17858,7 @@ The filters judge routes. You must also stop strangers from disturbing the TCP s
 
 1. **GTSM** (RFC 5082, "TTL security"): both neighbours send with **TTL 255** and accept only packets that still have it. Every router on the way lowers TTL by one, so a sender further away cannot produce a 255.
 2. It must be set on both ends. For neighbours that are not directly connected it is weaker.
-3. **TCP MD5** (RFC 2385) signs each segment with a shared password. It is old and still common.
+3. **TCP MD5** (RFC 2385) signs each segment with a shared password. It is the older method, and you will still meet it.
 4. **TCP-AO** (RFC 5925) replaces MD5, with better algorithms and a way to change keys during a session. RFC 7454 says to prefer it.
 5. These protect the channel. They do nothing about a neighbour that sends wrong routes.
 
@@ -17931,8 +17954,8 @@ birdc 'eval roa_check(roas, 203.0.113.0/25, 64510)'
 On NorthLine's router, SouthWave is a peer and Kestrel Net is a customer. No roles are configured.
 
 ```text
-192.0.2.64/26  [kestrel]    AS path 64496 64505   local_pref 200   *
-               [southwave]  AS path 64505         local_pref 100
+192.0.2.64/26  [to_kestrel]    AS path 64496 64505   local_pref 200   *
+               [to_southwave]  AS path 64505         local_pref 100
 roa_check(roas, 192.0.2.64/26, 64505)  ->  1 (Valid)
 ```
 
@@ -17973,7 +17996,7 @@ Each router decides again, with its own table.
 
 1. NorthLine follows the `/24` to Quayside (`192.0.2.2`).
 2. Quayside's router still has the `/25`, learned from SouthWave, and it is more specific than its own `/24`.
-3. So it sends the packet to SouthWave (hop 4 answers from `192.0.2.6`), which sends it to Kestrel (`192.0.2.22`).
+3. So it sends the packet to SouthWave (hop 4 answers from `192.0.2.6`), which sends it to Kestrel. Kestrel's router answers from `192.0.2.22`, its address on the NorthLine link.
 4. The fix is a filter on Quayside: nobody outside may tell it about its own block.
 
 ```ini
@@ -17984,7 +18007,7 @@ filter from_other { if net ~ [ 203.0.113.0/24+ ] then reject;   # our own block,
 ```bash
 # on Quayside's router
 birdc show route filtered
-# 203.0.113.0/25   unicast [southwave 14:00:48.829] * (100) [AS64496i]
+# 203.0.113.0/25   unicast [to_southwave 14:00:48.829] * (100) [AS64496i]
 #         via 192.0.2.10 on eth2
 # on the laptop
 curl -s -o /dev/null -w '%{http_code}\n' --cacert root.pem https://www.lanterncycles.example/
@@ -18001,10 +18024,10 @@ NorthLine set `import limit 3 action disable` on the Kestrel session. Kestrel no
 
 ```text
 birdc show protocols
-kestrel    BGP   ---   down   14:01:40.090  Automatic shutdown: Route limit exceeded
+to_kestrel BGP   ---   down   14:01:40.090  Automatic shutdown: Route limit exceeded
 
 BIRD log:
-Protocol kestrel hits route import limit (3), action: disable
+Protocol to_kestrel hits route import limit (3), action: disable
 ```
 
 #### 1. Raise the Limit and Re-enable **Invites the flood**
@@ -18015,7 +18038,7 @@ This brings the session back fast. It also lets in whatever caused the trip.
 
 A limit trips only when the neighbour sends more than planned. Treat it as a report about the neighbour.
 
-1. `birdc show protocols all kestrel` shows `Import limit: 3 [HIT]` and `Action: disable`.
+1. `birdc show protocols all to_kestrel` shows `Import limit: 3 [HIT]` and `Action: disable`.
 2. Ask the neighbour, or capture on the port. Here Kestrel had split its own `/26` into four `/28` pieces and sent five routes. (For this test NorthLine's VRP for Kestrel allowed up to `/28`, so ROV did not reject them first.)
 3. If the new routes are intended and legitimate, update the filter, the ROA request and the limit together.
 4. If not, have the neighbour remove them, then re-enable the session by hand. With `action disable`, BIRD does not restart it on its own.
@@ -18093,7 +18116,7 @@ Here is that packet on the link from PE1 to P1. This frame was **built by hand**
 
 ```bash
 # the bytes of one frame, written as hex, turned into a capture file, then decoded
-printf '%s\n' "0000 00 00 5e 00 53 c2 00 00 5e 00 53 c1 88 47 00 0c" \
+printf '%s\n' "0000 00 00 5e 00 53 d2 00 00 5e 00 53 d1 88 47 00 0c" \
     "0010 90 3e 00 1f 41 3e 45 00 00 2c 12 34 40 00 3e 01" \
     "0020 81 1d c0 a8 0a 25 c0 a8 1e 0a 08 00 3f 3d 00 01" \
     "0030 00 01 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d" \
@@ -18115,7 +18138,7 @@ tshark -r mpls.pcap -O mpls 2>/dev/null | grep -E 'MPLS Label|Stack|TTL|Internet
 
 Read it from the top: EtherType `0x8847`, then the outer label `201`, then label `500` with S = 1, the bottom of the stack, and only then the IP packet. The bytes `00 0c 90 3e` (the last two of the first line and the first two of the second) are the first entry: label `201`, TC 0, S 0, TTL `0x3e` = 62.
 
-**What happens to TTL.** When the first label is pushed, the IP TTL is copied into it. Each LSR counts the label TTL down. At the end the value is normally copied back into the IP header. So a traceroute can show the provider's routers. A provider may instead hide them (the **pipe model**): then the whole labelled path looks like one step to your traceroute.
+**What happens to TTL.** When the first label is pushed, the IP TTL is copied into it. Each LSR counts the label TTL down. At the end the value is normally copied back into the IP header. So a traceroute can show the provider's routers. A provider may instead hide them (the **pipe model**): then your traceroute sees the edge routers of the labelled path but not the routers inside it.
 
 #### Where Labels Come From: LDP, Traffic Engineering and Repair
 
@@ -18164,7 +18187,7 @@ Providers also sell **layer 2** services, which carry your Ethernet frames betwe
 4. **SRv6:** a segment is an IPv6 address. The list travels in a **Segment Routing Header** (IPv6 routing type 4). The destination address holds the current segment, and a pointer marks the next one.
 5. **The routing protocol carries the numbers.** OSPF or IS-IS advertise them, so LDP is not needed for these paths.
 
-In the example below, the shortest path from A to D is `A → B → D`. You want bulk traffic to go through C and E. A pushes the node segment of C (`16003`) and then of D (`16004`) under it. The numbers are examples.
+In the example below, the shortest path from A to D is `A → B → D`. You want bulk traffic to go through C and E. A pushes the node segment of C (`16003`) with the node segment of D (`16004`) under it. The numbers are examples. To keep the picture simple, `16003` stays on until the packet reaches C; with penultimate hop popping, the router before C would remove it.
 
 > **Diagram:** `d48-segments` — A List of Segments Bends the Path Without New State in the Middle. Shortest A → B → D; with segments 16003 then 16004, A → C → E → D.
 
@@ -18190,8 +18213,10 @@ The last picture shows the key difference. In an Internet VPN you build the **ov
 # on the shop router: two destinations, two ways out
 ip route get 192.168.30.10
 # 192.168.30.10 dev wg0 src 10.8.0.1 uid 0 
+#     cache 
 ip route get 198.51.100.99
 # 198.51.100.99 dev wan0 src 198.51.100.7 uid 0 
+#     cache 
 ```
 
 The workshop's private address goes into the tunnel `wg0`. Its public address goes out of the ordinary line `wan0`. Every tunnel packet is the second kind carrying the first.
@@ -18276,6 +18301,10 @@ The sizes count from the first label to the end of the IP packet. The Ethernet h
 The workshop has moved to a new provider circuit. Small requests work. Large file copies hang. Chen tests from the shop router to the workshop router's public address. (In the practice network the circuit was limited on purpose.) `-M do` forbids fragmentation, and `-s` sets the ping data size; the IP packet is 28 bytes larger.
 
 ```text
+$ ping -M do -s 1472 -c 2 -W 1 198.51.100.99
+PING 198.51.100.99 (198.51.100.99) 1472(1500) bytes of data.
+...
+2 packets transmitted, 0 received, 100% packet loss, time 1011ms
 $ ping -M do -s 1464 -c 2 198.51.100.99
 PING 198.51.100.99 (198.51.100.99) 1464(1492) bytes of data.
 1472 bytes from 198.51.100.99: icmp_seq=1 ttl=64 time=8.31 ms
@@ -18302,7 +18331,7 @@ The copy hangs, so the server looks guilty. But a ping does not use the file ser
 
 Fix one end and the direction, then change only the size. The last size that works and the first that fails pin the limit.
 
-1. Data 1464 passes: an IP packet of 1464 + 28 = 1492 bytes.
+1. Data 1472 fails, so a full 1500-byte packet does not get through. Data 1464 passes: an IP packet of 1464 + 28 = 1492 bytes.
 2. Data 1465 fails: 1493 bytes. So the path MTU is 1492.
 3. No "Fragmentation needed" message came back, and `tracepath` learned nothing: it still says `pmtu 1500`. The large packets are dropped silently.
 4. 1492 is 8 less than 1500. That matches two MPLS labels on a link with no extra room. It also matches PPPoE, a way of logging in over many broadband lines, which costs 8 bytes. The number is a hint, not proof.
@@ -18338,6 +18367,7 @@ Ask the router which way the packet leaves, then trace the public address that c
 # on the shop router
 ip route get 192.168.30.10
 # 192.168.30.10 dev wg0 src 10.8.0.1 uid 0 
+#     cache 
 traceroute -n -q 1 198.51.100.99
 # traceroute to 198.51.100.99 (198.51.100.99), 30 hops max, 60 byte packets
 #  1  198.51.100.99  4.830 ms
@@ -18381,7 +18411,7 @@ Count the useful data in each packet, then look at what an outage would cost.
 - **Virtual MAC (IPv4)** `00:00:5e:00:01:{VRID}` <!-- good -->
 - **Default advertisement interval** `1 s` <!-- ok -->
 - **Default takeover after silence** `about 3.6 s` <!-- ok -->
-- **BFD detection time set in the lab** `0.9 s` <!-- great -->
+- **BFD detection time set in the test** `0.9 s` <!-- great -->
 
 **First-hop redundancy** means that two or more routers act as one default gateway. The **first hop** is the first router your packets reach. A host knows only one address for it (see [topic 9](#9-arp-and-default-gateway)). If that router stops, the host cannot send anything off its own network, even when a second working router sits next to it.
 
@@ -18428,7 +18458,7 @@ ip neigh show 192.168.10.1
 
 > **Diagram:** `d49-virtual-pair` — Two Routers Share One Gateway Address. Laptop → 192.168.10.254 → whichever router is Active → Internet.
 
-In the lab, two Linux routers run **keepalived**, a program that speaks VRRP. This is the whole configuration of router 1 (`192.168.10.1`). Router 2 differs only in its `router_id` and `priority 100`:
+In the test network, two Linux routers run **keepalived**, a program that speaks VRRP. This is the whole configuration of router 1 (`192.168.10.1`). Router 2 differs only in its `router_id` and `priority 100`:
 
 ```ini
 global_defs {
@@ -18448,7 +18478,7 @@ vrrp_instance shop {
 }
 ```
 
-`use_vmac` makes keepalived create an extra interface, `vrrp.10`, that carries the virtual MAC. That has one side effect you must remember. A firewall rule that names `lan0` does not match traffic that arrives on `vrrp.10`. In this lab, pings through the new gateway failed until router 1's firewall also accepted `vrrp.10`.
+`use_vmac` makes keepalived create an extra interface, `vrrp.10`, that carries the virtual MAC. That has one side effect you must remember. A firewall rule that names `lan0` does not match traffic that arrives on `vrrp.10`. In this test network, pings through the new gateway failed until router 1's firewall also accepted `vrrp.10`.
 
 The laptop now points at `192.168.10.254`. On the laptop:
 
@@ -18493,6 +18523,11 @@ The priority decides who is Active:
 
 Each router is in one of three states. **Initialize** is not started yet. **Backup** listens and stays quiet: it must not answer ARP for the virtual IP, and it must not accept frames sent to the virtual MAC. **Active** forwards, answers ARP and advertises.
 
+Two things can differ from the standard on a real box.
+
+1. **Ping to the virtual address.** RFC 9568 says an Active Router that is not the address owner must not accept packets sent to the virtual IP, unless a setting called **Accept_Mode** is on. It is off by default. Forwarding still works, so a gateway that ignores ping is not necessarily down. keepalived 2.2.8, used here, answered the ping anyway; with the line `no_accept` in `vrrp_instance` it stayed silent.
+2. **Frames that reach a Backup.** The standard says a Backup must discard them. In this test the Linux Backup still had `vrrp.10` up with the virtual MAC, and when the switch was forced to send it such a frame, it tried to route it. So do not rely on a Backup staying out of the path when the switch's MAC table is wrong.
+
 **Vendor equivalents.** **HSRP** (Cisco, described in RFC 2281) does the same job with other words and numbers. Its routers are "active" and "standby", it uses UDP port 1985, its defaults are a 3 s hello and a 10 s hold time, and version 1 uses the MAC `00:00:0c:07:ac:XX`. **GLBP** is Cisco's proprietary variant that also shares load: it answers ARP for one gateway address with different virtual MACs, so different hosts use different routers. VRRP and HSRP do not speak to each other.
 
 #### Timers: How Long the Gap Lasts
@@ -18512,7 +18547,7 @@ Active_Down_Interval = 300 + 60.9      = 360.9 cs = 3.61 s
 2. **Skew time** makes a higher-priority Backup fire first, so two Backups do not jump at once.
 3. A goodbye with priority 0 shortens the wait to just the skew time: 0.61 s for router 2.
 
-Two measurements from the lab. In the first, router 1 hangs: its links stay up, but keepalived is frozen and its firewall drops everything. In the second, keepalived is stopped cleanly.
+Two measurements from the test network. In the first, router 1 hangs: its links stay up, but keepalived is frozen and its firewall drops everything. In the second, keepalived is stopped cleanly.
 
 ```text
 Router 1 hangs (nothing says goodbye)
@@ -18538,7 +18573,7 @@ ping -D -O -i 0.5 -c 20 203.0.113.10
 # 20 packets transmitted, 13 received, 35% packet loss, time 9608ms
 ```
 
-Seven pings got no reply. The replies after the takeover are a little faster only because router 2's line in this lab has less delay.
+Seven pings got no reply. The replies after the takeover are a little faster only because router 2's line in this test network has less delay.
 
 > **Diagram:** `d49-timing` — The Backup Waits 3.61 s of Silence Before It Takes Over. Advertisements stop → countdown → takeover → gratuitous ARP.
 
@@ -18601,7 +18636,7 @@ Tracking an interface sees only a dead port. A line can be up and still lead now
 3. The link between two switches fails, and each switch keeps one router.
 4. The two routers use different VRIDs or different protocol versions, so they ignore each other.
 
-In the lab, router 2 gets a rule that drops incoming VRRP. Both routers then hold the address:
+In the test network, router 2 gets a rule that drops incoming VRRP. Both routers then hold the address:
 
 ```bash
 # on router 1, and the same output on router 2
@@ -18646,14 +18681,14 @@ Each side states how often it wants to send, how often it can receive, and a **d
 detect time here = the peer's multiplier
                  x the larger of (my required min RX, the peer's desired min TX)
 
-Lab: multiplier 3, both values 300 ms  ->  3 x 300 = 900 ms
+Test: multiplier 3, both values 300 ms  ->  3 x 300 = 900 ms
 ```
 
 While a session is not Up, a system must send no faster than once a second. That keeps a missing neighbour cheap.
 
 There are two modes. In **Asynchronous** mode, the usual one, both sides send all the time. In **Demand** mode, the sides stop the steady packets after setup and check only when they need to. The optional **Echo** function sends packets that the peer loops back through its forwarding path (UDP port 3785), which tests the forwarding path itself.
 
-In the lab, BFD runs between the shop router and NorthLine's router with the **BIRD** routing daemon. The shop firewall needed a new rule to accept UDP 3784 on `wan0`.
+In the test network, BFD runs between the shop router and NorthLine's router with the **BIRD** routing daemon. The shop firewall needed a new rule to accept UDP 3784 on `wan0`.
 
 ```ini
 protocol bfd {
@@ -18693,7 +18728,7 @@ A router has a **control plane** (the programs that learn routes) and a **forwar
 3. For BGP (RFC 4724), the neighbour keeps the routes, marks them **stale** and keeps forwarding.
 4. The restarting router announces a **restart time**. If the session is not back within it, the stale routes are deleted.
 5. It works only if the forwarding plane really keeps working. If the whole box is dead, traffic goes into a **black hole** until the neighbour gives up.
-6. BFD can tell the two apart. Each packet carries a **C bit** (control plane independent). If both sides set it, BFD runs apart from the routing program, and a BFD failure should end the graceful restart.
+6. BFD can tell the two apart. Each packet carries a **C bit** (control plane independent). If both sides set it, BFD runs apart from the routing program, so a BFD failure means forwarding is broken and should end the graceful restart (RFC 5882).
 
 #### When to Use It & How to Approach Problems with It
 
@@ -19019,7 +19054,7 @@ Two ends may also act at the same moment.
 1. **Simultaneous open**: each sends a SYN before the other's arrives. Both pass through SYN-SENT and SYN-RECEIVED, and one connection results. It needs both ports to be fixed in advance.
 2. **Simultaneous close**: each sends FIN before the other's arrives. Both go FIN-WAIT-1 → CLOSING → TIME-WAIT.
 
-To force both, the delay between NorthLine's router and the hosting router in the lab was raised to 100 ms each way. Both ends opened together, using port 6002 on each side:
+To force both, the delay between NorthLine's router and the hosting router in the test network was raised to 100 ms each way. Both ends opened together, using port 6002 on each side:
 
 ```bash
 # captured on NorthLine's router, 192.0.2.1
@@ -19151,7 +19186,7 @@ A state tells you the last message that end has seen. The server saw the SYN and
 1. The last number in each `timer` is the resend count: 2 and 3. Both ends keep trying.
 2. The server shows `198.51.100.7`, the shop router's public address, because of [NAT](#12-nat-basics).
 3. Capture on the shop router's two sides. If the SYN-ACK enters but does not leave, the router drops it.
-4. In the lab that was the case: a firewall rule on the router dropped SYN-ACKs from port 80. The counter `TcpExtTCPSynRetrans` on the web server read 3.
+4. In the test network that was the case: a firewall rule on the router dropped SYN-ACKs from port 80. The counter `TcpExtTCPSynRetrans` on the web server read 3.
 
 ```bash
 # on the web server
@@ -19192,7 +19227,7 @@ tcpdump -l -nn -ttttt -i eth0 "host 203.0.113.10 and tcp port 7002"
 
 4. Will a busy proxy run out of ports on Spring Sale day?
 
-The load balancer at `203.0.113.10` receives 600 requests per second. It opens a new TCP connection to a web server for every request and closes it first. Its local port range is the Linux default, 32768 to 60999. Normally the load is split over three web servers. During maintenance only `web1` (`10.20.1.11`) is in use.
+The load balancer at `203.0.113.10` receives 600 requests per second. It opens a new TCP connection to a web server for every request and closes it first. Its local port range is the Linux default, 32768 to 60999. Normally the load is split over three web servers. For a test, only `web1` (`10.20.1.11`) is in use, and it answers a tiny test page. With real pages one web server handles at most 250 requests per second.
 
 #### 1. Shorten the FIN Timeout **Wrong timer**
 
@@ -19200,7 +19235,7 @@ Lowering `tcp_fin_timeout` is a common suggestion. It does not change the 60 sec
 
 #### 2. Count Ports per Destination **28,232 ports**
 
-Each closed connection holds one local port toward that server address and port for 60 seconds. Waiting ports = new connections per second × 60. These are computed figures, not a lab run.
+Each closed connection holds one local port toward that server address and port for 60 seconds. Waiting ports = new connections per second × 60. These are computed figures, not a measured run.
 
 ```text
 ports in range                   60999 − 32768 + 1 = 28,232
@@ -19602,7 +19637,7 @@ Keepalive probes only when nothing is waiting to be confirmed. Here a sale is un
 
 #### 2. Lower tcp_retries2 for the Machine **Works, but blunt**
 
-The setting counts for every TCP connection on the machine, including large transfers that could survive a short outage. In a lab namespace it was set to 5:
+The setting counts for every TCP connection on the machine, including large transfers that could survive a short outage. On a practice machine in the test network it was set to 5:
 
 ```bash
 sysctl -w net.ipv4.tcp_retries2=5
@@ -19872,7 +19907,7 @@ Captures can seem to break this rule. To save processor time, the kernel handles
 2. **GSO** (generic segmentation offload): the same cut in software, as late as possible.
 3. **GRO** (generic receive offload): the receiver merges segments before TCP sees them. It also means fewer ACKs. A capture on the receiver is taken after this merge, so it can show large segments too.
 
-The lab's virtual cards have these off. Chen turns sending offloads on, on the web server only, and captures there while the laptop downloads:
+The virtual network cards of the test network have these off. Chen turns sending offloads on, on the web server only, and captures there while the laptop downloads:
 
 ```bash
 # on the web server
@@ -19980,11 +20015,11 @@ A booking is 39 bytes. Speed decides how long bytes take to push out, and 39 byt
 
 #### 2. Switch Off Nagle **23 ms, two segments**
 
-Spot the pattern: fixed extra delay, small messages, a reply only after the whole request. Setting TCP_NODELAY on the **till** lets the second write leave at once. In the lab, bookings then took 23 to 25 ms.
+Spot the pattern: fixed extra delay, small messages, a reply only after the whole request. Setting TCP_NODELAY on the **till** lets the second write leave at once. In the test network, bookings then took 23 to 25 ms.
 
 #### 3. Write the Booking Once **23 ms, one segment**
 
-Join both parts before handing them to TCP. There is now nothing for Nagle to hold, and the reply carries the ACK. In the lab this took 23 to 24 ms with half as many request segments. Prefer it when you can change the program.
+Join both parts before handing them to TCP. There is now nothing for Nagle to hold, and the reply carries the ACK. In the test network this took 23 to 24 ms with half as many request segments. Prefer it when you can change the program.
 
 > **Interactive animation:** `t52-q-booking`
 
@@ -21178,7 +21213,7 @@ Shape below the slow link's rate. Then the far queue stays empty and yours decid
 
 > **Diagram:** `d56-marks` — One Byte in the IP Header and Three Bits in the VLAN Tag. IP: DSCP (6) + ECN (2). VLAN tag: TPID (16) + PCP (3) + DEI (1) + VLAN ID (12).
 
-On Asha's laptop, `ping -Q 0xb8` sends pings with EF. Captured on the web server, the mark is still there in this lab, because nothing on the path touches it:
+On Asha's laptop, `ping -Q 0xb8` sends pings with EF. Captured on the web server, the mark is still there in this test network, because nothing on the path touches it:
 
 ```bash
 # on the web server
@@ -21236,7 +21271,7 @@ After a test datagram, the laptop's own capture shows `tos 0x0` and the web serv
 
 > **Interactive animation:** `t56-bucket`
 
-Policing is hard on TCP. When the tokens run out, many packets in a row vanish. This was measured in the lab, with a 19.5 Mbit/s policer on NorthLine's router. The shop's lab line is 100 Mbps, so the policer is the limit.
+Policing is hard on TCP. When the tokens run out, many packets in a row vanish. This was measured in the test network, with a 19.5 Mbit/s policer on NorthLine's router. The shop's line in the test network is 100 Mbps, so the policer is the limit.
 
 ```bash
 # on NorthLine's router
@@ -21268,7 +21303,7 @@ The `Retr` column counts resent segments: `1253` of them. The router's counter s
 
 The first second is much faster than the policed rate, and the average received (`20.4 Mbit/s`) is a little above it. In this test the nftables rule let roughly one extra second of traffic through at the start, far more than `32 kbytes`. A second run that left out the first 3 seconds (`iperf3 ... -O 3`) received `18.7 Mbit/s`, just under the policed rate.
 
-The ping stays near the idle 24 ms, because a policer holds no queue. (On Linux, `tc` also has `action police rate R burst B conform-exceed drop`; this lab's kernel cannot load it, so it was not run here.)
+The ping stays near the idle 24 ms, because a policer holds no queue. (On Linux, `tc` also has `action police rate R burst B conform-exceed drop`; the test network's kernel cannot load it, so it was not run here.)
 
 #### Scheduling and Per-Hop Behaviours
 
@@ -21320,7 +21355,7 @@ The marked ping takes 23 ms, the same as an idle line. The unmarked one waits be
 6. QoS across the Internet would need every congested hop to cooperate, and someone to pay for it. So use QoS where you own the queue: your Wi-Fi, your LAN, your upload, or a provider service you bought with QoS in the contract.
 7. Rules about how providers may treat traffic ("net neutrality": treating all Internet traffic alike) differ by country and change.
 
-In the lab, one rule on NorthLine's router bleaches everything. The same test datagram now arrives at NorthLine with the mark and reaches the web server without it:
+In the test network, one rule on NorthLine's router bleaches everything. The same test datagram now arrives at NorthLine with the mark and reaches the web server without it:
 
 ```bash
 # on NorthLine's router
@@ -21525,7 +21560,7 @@ Configure the access point with an explicit mapping instead of the shortcut.
 - **Linux accept queue limit** `4096 by default` <!-- ok -->
 - **Ports to one destination** `28,232` <!-- ok -->
 - **TIME-WAIT on Linux** `60 s` <!-- ok -->
-- **Silent idle timeout** `a dead connection` <!-- bad -->
+- **Silent idle timeout** `half-open connections` <!-- bad -->
 
 One TCP connection is easy. Thousands at once run into limits that you never meet with one: a waiting line fills, a supply of port numbers runs out, or a box in the middle forgets a quiet connection. Lantern Cycles sees about 5 requests per second on a normal day and 600 per second at the peak of the Spring Sale. This topic is about what changes between those two numbers.
 
@@ -21652,8 +21687,8 @@ nft delete table inet demo
 ```
 
 1. Only **two** requests are stored. That is backlog `1`, plus one.
-2. The other three got cookie replies. Four such replies had been sent when the counter was read, resends included.
-3. In `timer:(on,…,2)`, `on` means a retransmission timer is running. Then come the time left and the number of resends.
+2. The other three got cookie replies. Four such replies had been sent when the counter was read, counting replies to resent SYNs.
+3. In `timer:(on,…,2)`, `on` means a retransmission timer is running. Then come the time left and the number of resends. `ss` writes 1.644 seconds as `1.644ms`.
 4. `net.ipv4.tcp_syncookies` is `1` by default: cookies only on overflow. `2` means always, for testing. `0` turns them off.
 
 Cookies have a price. The number has little room, so the basic scheme can keep only a few preset segment sizes and may lose other options of the SYN ([RFC 4987](https://www.rfc-editor.org/rfc/rfc4987)). The kernel documentation calls cookies a **fallback** and says not to use them to carry a heavy load of honest users. Wider defences against attacks are in [topic 80](#80-ddos-and-network-attacks).
@@ -21684,6 +21719,7 @@ Here the client closed first, so the client holds all 100 entries. The server ho
 4. A different destination address or port has its own supply. A second source address does too.
 5. `net.ipv4.tcp_tw_reuse` would allow early reuse. Its default `2` allows it only on loopback (the machine talking to itself). The documentation says not to change it without expert advice.
 6. `net.ipv4.tcp_fin_timeout` does **not** shorten TIME-WAIT.
+7. [Topic 50](#50-tcp-header-and-states) works through a busy proxy that runs out of ports, with the error on screen.
 
 > **Diagram:** `d57-port-budget` — New Connections Times 60 Seconds Must Stay Under the Port Supply. 200 per second levels off at 12,000; 600 per second hits 28,232 after 47 s.
 
@@ -21731,7 +21767,7 @@ A firewall, NAT router or load balancer keeps one entry per connection. To free 
 often far shorter   many real devices
 ```
 
-A connection is **half-open** when one end still believes in it but the other end, or the path, no longer has it. To show this, the lab's shop router was told to forget idle connections after only 20 seconds (normally 5 days).
+A connection is **half-open** when one end still believes in it but the other end, or the path, no longer has it. To show this, the shop router of the practice network was told to forget idle connections after only 20 seconds (normally 5 days).
 
 ```bash
 # On the shop router
@@ -21752,7 +21788,7 @@ ss -tno "dport = :8082"
 ```
 
 1. Both ends say `ESTAB`. Neither is right.
-2. The 21 bytes never arrive. For the router they are now a new connection from the Internet, and its firewall drops those.
+2. The 21 bytes never arrive. For the router they are now new traffic from the Internet, addressed to itself, and its firewall drops that.
 3. The server resends with growing gaps. With Linux's default of 15 retries it gives up only after 15 minutes or more.
 4. The laptop waits for data and has nothing to resend, so it can wait for ever.
 
@@ -21871,36 +21907,44 @@ Use this topic when something works for one user and fails for many, or works at
 ### Questions
 
 
-1. The load test that fails after 47 seconds
+1. A flood warning: attack or customers?
 
-Before the Spring Sale, Chen tests the site from **one** test machine with one address. The tool sends 600 requests per second to the load balancer at `203.0.113.10`, port 443. It opens a **new** connection for every request and closes first. The machine has the default Linux settings. What happens?
-
-#### 1. Compare With 65,535 Ports **Wrong limit**
-
-It is tempting to say "600 is far below 65,535, so there is room". The count is not per second. Each port stays busy for 60 seconds after its connection ends, and Linux hands out only 28,232 of them.
-
-#### 2. Rate Times Holding Time **Fails after 47 seconds**
-
-Ask how many ports are held at once: arrivals per second times the seconds each is held.
+Early one morning Chen finds `Possible SYN flooding on port 0.0.0.0:443. Sending cookies.` in the web server's log. The figures are an illustration, not a measured run:
 
 ```text
-held = 600 per second × 60 s           = 36,000 ports needed
-supply = 60999 − 32768 + 1             = 28,232 ports
-time until empty = 28,232 ÷ 600        = 47 s
-three test machines: 200 × 60          = 12,000 each (fits)
-with reuse: 600 × 0.04 s               = 24 busy connections
+listener on 443        Recv-Q 0, Send-Q 511
+SYN-RECV lines         512, from thousands of different addresses
+SyncookiesSent         rising by about 4,000 per second
+SyncookiesRecv         rising by about 5 per second
+ListenOverflows        not rising
+normal traffic         about 5 requests per second, round trip 24 ms
 ```
 
-1. After about 47 seconds, new connections fail on the test machine with `Cannot assign requested address`.
-2. Some succeed again as old entries expire, so the errors come and go.
-3. The site is not the thing that broke. Real customers come from many addresses, each with its own supply.
-4. To test new connections, spread the load over more test machines or addresses. Reuse also removes the limit, but then you no longer test what a flood of new visitors does.
+Is this a busy site or an attack, and what do you change?
 
-> **Interactive animation:** `t57-q-ports`
+#### 1. Raise the SYN Queue Limit **Only moves the ceiling**
+
+"The queue is full, so make it longer" is the tempting answer. A longer `tcp_max_syn_backlog` does nothing here, because a listener's SYN queue also counts as full beyond its backlog of 511. Even a much longer queue has to hold every forged entry for 63 seconds.
+
+```text
+entries needed = 4,000 per second × 63 s = 252,000
+```
+
+#### 2. Compare With What Honest Clients Need **Forged flood**
+
+A half-open entry lasts one round trip for a real client and 63 seconds for one that never answers. Entries held are arrivals per second times the time each is held. Work that out for both.
+
+1. Real clients: `5 × 0.024 = 0.12` entries. Even 600 per second would hold only about `14`.
+2. Forged SYNs: `512 ÷ 63 ≈ 8` per second are enough to keep this queue full. These are computed figures.
+3. About 4,000 cookies go out each second and only 5 come back. Almost none of the senders ever answers.
+4. `Recv-Q 0` shows that nginx accepts everything that finishes. The accept queue is not the problem.
+5. Leave `tcp_syncookies` at `1`, so real visitors still get in. Watch the line: if the flood fills it, only a filter upstream helps ([topic 80](#80-ddos-and-network-attacks)).
+
+> **Interactive animation:** `t57-q-flood`
 
 2. A visitor waits exactly three seconds
 
-On the lab web server, `nc -lk 8082` had its queue full. After 2.5 seconds the waiting clients left. A new client on Asha's laptop measured its own connect time:
+On the practice web server, `nc -lk 8082` had its queue full. After 2.5 seconds the waiting clients left. A new client on Asha's laptop measured its own connect time:
 
 ```text
 connected after 3.078990 s
@@ -21935,7 +21979,7 @@ On the laptop:       ESTAB 0 0   192.168.10.37:52478  203.0.113.10:8082
 On the shop router:  connection tracking entries for port 8082: 0
 ```
 
-(This is the lab trace, with a 20 second timeout in place of a long lunch.)
+(This is the trace from above, with a 20 second timeout in place of a long lunch.)
 
 #### 1. Restart the Screen **Returns tomorrow**
 
@@ -22545,7 +22589,7 @@ Rules for people who run firewalls and NAT:
 
 #### Load Balancers, and What You Can Still See
 
-Many load balancers choose a server by hashing the **5-tuple** (protocol, both addresses, both ports). After an address change the hash differs, and the packets reach a server that has never heard of the connection.
+Many load balancers choose a server by hashing the **5-tuple** (protocol, both addresses, both ports; [topic 78](#78-proxies-and-load-balancers)). After an address change the hash differs, and the packets reach a server that has never heard of the connection.
 
 1. A QUIC-aware balancer reads the **connection ID** instead. The servers put a server number inside the IDs they hand out.
 2. A common way to do this is being written up as **QUIC-LB**. In December 2026 it is still a draft, not an RFC.
@@ -23322,7 +23366,7 @@ The `|` marks TC. The TCP lengths 59 and 566 are the messages of 57 and 564 byte
 5. A **failure** such as SERVFAIL must be cached for at least 1 second and at most 5 minutes (RFC 9520). This protects broken servers from floods of retries.
 6. TTL is a maximum, not a promise. A cache may drop a record early, and very long TTLs are usually capped (RFC 8767 suggests 7 days).
 
-The two kinds of "no" reach differently. Here the laptop asks the resolver `203.0.113.153` about NorthLine's zone, which has SOA TTL 3600 and MINIMUM 300, so both are kept for 300 seconds. [Topic 18](#18-dns-basics) showed how such a saved "no" can hide a new record.
+The two kinds of "no" reach differently. Here the laptop asks the resolver `203.0.113.153` about NorthLine's zone, which has SOA TTL 3600 and MINIMUM 300, so both are kept for 300 seconds. [Topic 18](#18-dns-basics) showed how such a saved "no" can hide a new record. The name `isp1.northline.example` used below is the DNS name of NorthLine's router. It has an IPv4 address and nothing else.
 
 ```bash
 dig +noall +comments +authority @203.0.113.153 gone.northline.example A
@@ -24612,7 +24656,7 @@ dig +short +tls @203.0.113.153 www.lanterncycles.example
 # 203.0.113.10
 ```
 
-The lab resolver publishes no DDR records. For this example we added two, in a private lab copy:
+The test network's resolver publishes no DDR records. For this example, two were added to it:
 
 ```bash
 dig +noall +answer +additional @203.0.113.153 _dns.resolver.arpa type64
@@ -24620,7 +24664,7 @@ dig +noall +answer +additional @203.0.113.153 _dns.resolver.arpa type64
 # _dns.resolver.arpa.  300  IN  SVCB  2 resolver.northline.example. alpn="h2" port=443 key7="/dns-query{?dns}"
 ```
 
-`alpn` names the protocol. `key7` is the DoH path (`dohpath`), which this `dig` prints by number. The lab certificate lists `IP Address:203.0.113.153`, so verified discovery would pass.
+`alpn` names the protocol. `key7` is the DoH path (`dohpath`), which this `dig` prints by number. The resolver's certificate lists `IP Address:203.0.113.153`, so verified discovery would pass.
 
 #### What Encryption Hides and What It Does Not
 
@@ -24669,7 +24713,7 @@ The DNS query was encrypted, and the second line still gives away the site. ECH 
 
 > **Diagram:** `d64-geodns` — GeoDNS Answers the Resolver, Not the User. Phone → resolver → authoritative server → answer for the resolver's region.
 
-We added two addresses for the name `pool.northline.example` in a lab copy:
+For this example, the name `pool.northline.example` was given two addresses:
 
 ```bash
 dig +short @203.0.113.53 pool.northline.example
@@ -24702,7 +24746,7 @@ Scope `0` says: this answer is good for everyone. Lantern Cycles has one site, s
 2. It breaks when a device skips the office resolver, for example with a browser's own DoH setting or a VPN that sends only some traffic through the office.
 3. For private names use `home.arpa` (homes) or `.internal`. Do not use `.local`: it belongs to mDNS.
 
-For this example the shop router (which runs `dnsmasq`) has one extra line, in a private lab copy:
+For this example the shop router (which runs `dnsmasq`) has one extra line:
 
 ```ini
 # dnsmasq.conf on the shop router
@@ -24726,7 +24770,7 @@ dig @203.0.113.153 stock.lanterncycles.example +noall +comments +authority
 4. **DNS-SD** (service discovery, RFC 6763) finds services: a `PTR` query for `_ipp._tcp.local` lists printers, then `SRV` and `TXT` records give host, port and details.
 
 ```bash
-dig -p 5353 @224.0.0.251 printer.local +time=1 +tries=1 +noedns   # no responder in the lab: times out
+dig -p 5353 @224.0.0.251 printer.local +time=1 +tries=1 +noedns   # nothing answers here, so it times out
 tcpdump -nn -e -v -t -i eth0 udp port 5353
 # 00:00:5e:00:53:37 > 01:00:5e:00:00:fb, ethertype IPv4 (0x0800), length 73: (tos 0x0, ttl 1, ...
 #     192.168.10.37.53636 > 224.0.0.251.5353: 48157+ A (QM)? printer.local. (31)
@@ -24744,7 +24788,7 @@ The destination MAC `01:00:5e:00:00:fb` is the multicast MAC for that group.
 4. The resolver ignores records a server has no authority to give.
 5. **DNSSEC** is the real proof: a forged record fails the signature check.
 
-The lab resolver uses a new port and ID each time:
+The test resolver uses a new source port and ID for each query it sends:
 
 ```bash
 tcpdump -nn -t -i eth0 "src host 203.0.113.153 and udp dst port 53"
@@ -24789,9 +24833,9 @@ dig +dnssec +qr @203.0.113.53 lanterncycles.example DNSKEY | grep -E 'SIZE|flags
 
 1. **The name servers are unreachable.** Cached names keep working, others fail.
 2. **A live host is not a live service.** A ping can succeed while nothing answers on port 53.
-3. **Old answers can bridge a gap.** A resolver may **serve stale** (expired) answers in this state (RFC 8767).
+3. **Old answers can bridge a gap.** A resolver may **serve stale** (expired) answers in this state (RFC 8767, see [topic 61](#61-dns-resolution-in-depth)).
 
-In the lab we stopped the name server process just after asking for `www`:
+In this test, the name server process was stopped just after a query for `www`:
 
 ```bash
 dig +noall +answer @203.0.113.153 www.lanterncycles.example
@@ -24891,7 +24935,7 @@ Suppose `api.lanterncycles.example` (TTL 60) has a health check every 10 seconds
 
 3. Chen sees dropped and truncated replies from the name server
 
-Chen tests a lab copy of `ns1` on which response rate limiting is set to 5 per second. He sends the same query 20 times, one after another, without cookies. A dropped query waits 1 second.
+Chen tests a spare copy of `ns1` on which response rate limiting is set to 5 per second. He sends the same query 20 times, one after another, without cookies. A dropped query waits 1 second.
 
 ```text
 8 answered, 1 truncated, 1 dropped,
@@ -24930,9 +24974,13 @@ dig @192.168.10.1 rebind-test.northline.example
 # possible DNS-rebind attack detected: rebind-test.northline.example
 ```
 
-#### 1. Read the Status and the Extra Error **Filtered on purpose**
+#### 1. Add the A Record Again **Record is there**
 
-The status is NOERROR with no answer, so it is easy to read as "no A record".
+"NOERROR with no answer, so the record is missing." The zone already has it, and asking the public resolver would show it. The router is what removes it.
+
+#### 2. Read the Status and the Extra Error **Filtered on purpose**
+
+The status is NOERROR with no answer. The extra error code tells you why.
 
 1. `EDE` is an Extended DNS Error (RFC 8914): a code that explains a reply. `15` means Blocked.
 2. The router received `192.168.10.50` from outside, a private address, and removed it.
@@ -25494,7 +25542,7 @@ A cache takes the **first** of these that applies:
 4. A **heuristic**: the cache's own guess, when the response states nothing.
 
 ```text
-Expires example (computed, not from the lab)
+Expires example (computed, not captured)
 Date:    Wed, 30 Dec 2026 13:55:00 GMT
 Expires: Wed, 30 Dec 2026 14:05:00 GMT     -> fresh for 600 s
 ```
@@ -25574,7 +25622,7 @@ This nginx also refused to store a response that had `Set-Cookie`, even with `ma
 
 #### Validation: Asking "Has It Changed?"
 
-A stale copy is often still correct. **Validation** checks it without downloading it again. The origin labels each version with a **validator**:
+A stale copy is often still correct. **Validation** checks it without downloading it again. [Topic 65](#65-http-messages-and-connections) showed the conditional request itself; this is how a cache uses it. The origin labels each version with a **validator**:
 
 1. `ETag`: an opaque tag for one version, such as `"6b322510-112"`.
 2. `Last-Modified`: the time of the last change. It counts in whole seconds.
@@ -25706,7 +25754,10 @@ Compression needs `Vary: Accept-Encoding`. Otherwise a shared cache could give a
 ```bash
 curl -s --cacert root.pem -I -X GET -H 'Accept-Encoding: gzip' \
   https://www.lanterncycles.example/bikes.json | grep -iE 'encoding|etag|vary'
-# vary: Accept-Encoding        <- appears only after adding gzip_vary on
+# etag: W/"6b322510-112"
+# content-encoding: gzip
+# the same command after adding "gzip_vary on;" and reloading:
+# vary: Accept-Encoding
 # etag: W/"6b322510-112"
 # content-encoding: gzip
 ```
@@ -25850,11 +25901,13 @@ Chen changes the heading colour in `style.css` and uploads it. Asha still sees t
 ```text
 curl -s --cacert root.pem -I https://www.lanterncycles.example/style.css
 
+...
 content-type: text/css
 content-length: 73
 last-modified: Mon, 28 Dec 2026 09:00:00 GMT
 etag: "6b322510-49"
 cache-control: max-age=31536000, immutable
+...
 ```
 
 #### 1. Purge the CDN **Browsers keep theirs**
@@ -25884,11 +25937,13 @@ sha256sum style.css | cut -c1-8
 A new greeting goes live behind the shared cache. It reads the user name from a cookie. On Asha's laptop, sending first Asha's cookie and then Dora's:
 
 ```text
-curl -s --cacert root.pem -i -b user=Asha .../cdn/v1/demo/me | grep -iE 'x-cache|Hello'
+curl -s --cacert root.pem -i -b user=Asha \
+  https://www.lanterncycles.example/cdn/v1/demo/me | grep -iE 'x-cache|Hello'
 x-cache: MISS
 Hello, Asha
 
-curl -s --cacert root.pem -i -b user=Dora .../cdn/v1/demo/me | grep -iE 'x-cache|Hello'
+curl -s --cacert root.pem -i -b user=Dora \
+  https://www.lanterncycles.example/cdn/v1/demo/me | grep -iE 'x-cache|Hello'
 x-cache: HIT
 Hello, Asha
 ```
@@ -26842,7 +26897,7 @@ curl -s --cacert root.pem -w "http %{http_code}, %{time_total} s\n" \
 4. `id:` marks your place. `event:` names the event type (the default is `message`). `retry:` sets the reconnect delay in milliseconds.
 5. A line that starts with `:` is a comment. Servers send one about every 15 seconds so that proxies do not drop a quiet stream.
 
-The lab's `/events` address sends three stock updates, one second apart:
+The website's `/events` address sends three stock updates, one second apart:
 
 ```bash
 curl -siN --http1.1 --cacert root.pem https://www.lanterncycles.example/events
@@ -26913,7 +26968,7 @@ printf "%s" "dGhlIHNhbXBsZSBub25jZQ==258EAFA5-E914-47DA-95CA-C5AB0DC85B11" |
 ```
 
 1. The accept value proves that the server understood WebSocket. It is **not** a password and it encrypts nothing.
-2. Any status other than `101` means no WebSocket. A plain `GET /ws` in the lab gets `426 Upgrade Required`.
+2. Any status other than `101` means no WebSocket. A plain `GET /ws` here gets `426 Upgrade Required`.
 3. The client may offer a **subprotocol** (`Sec-WebSocket-Protocol`, the meaning of the messages) and **extensions**. The common one, `permessage-deflate`, compresses messages.
 4. Browsers do not apply CORS to WebSocket. The server must check the `Origin` header and answer `403` to sites it does not expect. The handshake can carry cookies, so without this check another website could talk as your logged-in user.
 5. The browser API cannot add an `Authorization` header. Use a cookie plus the `Origin` check, or send a short-lived token as the first message. A token in the URL tends to end up in logs.
@@ -26933,7 +26988,7 @@ After `101`, the bytes are **frames**. A message is one frame or several.
 
 > **Diagram:** `d69-frame` — A Client Frame Carries 6 Bytes of Header, a Server Frame 2. Close frame from client and from server, field by field.
 
-The lab's `/ws` is nginx passing the connection to a small live-status program on `127.0.0.1:9001`. On that last hop there is no TLS, so the web server can read the frames. This capture ran while a small test client on the laptop, `wsclient`, sent one greeting, received the reply and three updates, then closed.
+The website's `/ws` is nginx passing the connection to a small live-status program on `127.0.0.1:9001`. On that last hop there is no TLS, so the web server can read the frames. This capture ran while a small test client on the laptop, `wsclient`, sent one greeting, received the reply and three updates, then closed.
 
 ```bash
 tshark -i lo -d tcp.port==9001,http -Y websocket -T fields \
@@ -27000,7 +27055,7 @@ sec-websocket-version = 13
 reply   :status = 200
 ```
 
-The lab's nginx does not use this. A request with upgrade headers over HTTP/2 gets `HTTP/2 426`, while the same headers with `--http1.1` get `101`. Ordinary browsers then use HTTP/1.1 for the WebSocket.
+The website's nginx does not use this. A request with upgrade headers over HTTP/2 gets `HTTP/2 426`, while the same headers with `--http1.1` get `101`. Ordinary browsers then use HTTP/1.1 for the WebSocket.
 
 **WebTransport** is a newer browser API over HTTP/3, with a fallback for HTTP/2. It gives many streams plus **datagrams** (messages that may be lost and are not resent). MDN lists browser support as "Baseline newly available" since March 2026, but the IETF protocol is still a draft in December 2026. Use it when a late message is worthless, such as a live position. For booking updates, it adds nothing you need.
 
@@ -27023,7 +27078,7 @@ A long-lived channel crosses boxes built for short requests. Three things go wro
 2. **Data is held back.** A proxy that **buffers** collects a response before passing it on.
 3. **Quiet connections are cut.** A timer in the proxy ends a connection that carries nothing.
 
-These are the lab's nginx settings, with a proxy buffering setting added for a second copy of `/events`:
+These are the web server's nginx settings, with a proxy buffering setting added for a second copy of `/events`:
 
 ```ini
 # /etc/nginx/nginx.conf (part)
@@ -27171,7 +27226,7 @@ This hides the symptom at nginx. A NAT device or load balancer on the path may s
 
 The signature is a drop after a fixed quiet time, with 1006, meaning no close frame. Compare the quiet time with each timer on the path.
 
-1. From the lab: cut time = last message + limit = 3 + 5 = 8 s. It matches 8.09 s.
+1. From the 5 s test: cut time = last message + limit = 3 + 5 = 8 s. It matches 8.09 s.
 2. With the default, expect the cut 60 s after the last message.
 3. Make the server ping every 25 s. Each ping restarts the 60-second timer.
 4. Also reconnect with a random delay and reload the board, because drops still happen.
@@ -27198,7 +27253,7 @@ Both faults come from configuration, so they return at once. The numbers already
 For SSE, compare **first byte** with **done**. Equal values mean the response was collected and sent in one piece. For WebSocket, a failed handshake means no `101`.
 
 1. `/events-proxied` gives its first byte only at 2.10 s: buffering.
-2. Add `proxy_buffering off;` for the stream. In the lab, the first byte then came at 0.123535 s and it was done at 2.122253 s.
+2. Add `proxy_buffering off;` for the stream. In the test, the first byte then came at 0.123535 s and it was done at 2.122253 s.
 3. For the chat, the proxy drops `Upgrade` and `Connection`, and the server receives an ordinary GET.
 4. Add `proxy_http_version 1.1;` and the two `proxy_set_header` lines.
 5. Check the read timeout too, or a third fault appears after a quiet minute.
@@ -27314,7 +27369,7 @@ This ClientHello is 1584 bytes, too big for one TCP segment here, so it left as 
 6. **Cost.** The client share is 1216 bytes (1184 + 32) and the server share is 1120 bytes (1088 + 32).
 7. **Only the key exchange is protected.** Certificate signatures on the web are still the classical kind.
 
-In the capture, `curl` sent a hybrid share **and** a secp256r1 share. The web server's library, OpenSSL 3.0.13, does not know group 4588, so it chose secp256r1.
+This `curl` is built with OpenSSL 3.5.10, a newer library than the `openssl` command (3.0.13). In the capture it sent a hybrid share **and** a secp256r1 share. The web server's library, OpenSSL 3.0.13, does not know group 4588, so it chose secp256r1.
 
 What if the client sends no share for any group the server accepts, although they have a group in common? The server answers with a **HelloRetryRequest**: "send me a share for this group". The client sends a second ClientHello. That costs one more round trip.
 
@@ -27757,7 +27812,7 @@ openssl verify -CAfile root.pem c1.pem
 
 1. A CA may also be signed by a second root. This is **cross-signing**, and it gives two valid paths. New CAs use it so that old devices can still follow them to an older root.
 2. Roots expire too. When the root called DST Root CA X3 expired on 30 September 2021, old devices that did not know the newer root were at risk.
-3. A **private CA** is your own root, such as the lab's. You must install it on every device that should trust it. Some programs keep their own store and need it separately.
+3. A **private CA** is your own root, such as the one behind the test network's certificates. You must install it on every device that should trust it. Some programs keep their own store and need it separately.
 
 #### Who Issues, and Under Which Rules
 
@@ -27866,7 +27921,7 @@ dig +noall +answer lanterncycles.example CAA
 # lanterncycles.example. 3564 IN CAA 0 issue "lantern-lab-ca.example"
 ```
 
-A TLSA record for the website would hold the SHA-256 of its public key. The lab zone does not publish one, but `openssl` can test the value.
+A TLSA record for the website would hold the SHA-256 of its public key. The test zone does not publish one, but `openssl` can test the value.
 
 ```bash
 openssl x509 -in c1.pem -noout -pubkey | openssl pkey -pubin -outform DER | openssl dgst -sha256
@@ -27891,7 +27946,7 @@ openssl s_client -connect www.lanterncycles.example:443 -CAfile root.pem -brief 
 
 #### A Renewal Plan for Lantern Cycles
 
-The lab website uses a private CA so that you can repeat every command. The real shop, with customers it does not control, needs a public CA. This is the plan Chen wrote.
+The test website uses a private CA so that you can repeat every command. The real shop, with customers it does not control, needs a public CA. This is the plan Chen wrote.
 
 1. **Inventory.** List every certificate: the website and API (one certificate, five names), mail on `mx1`, and anything on internal devices.
 2. **One ACME client** on the web server, with `http-01`. No wildcard is needed, so it needs no DNS password.
@@ -28184,7 +28239,7 @@ In **mutual TLS** (mTLS) the server also asks the client for a certificate. It s
 
 > **Diagram:** `d72-mtls` — Mutual TLS Adds a Request and a Proof From the Client. ServerHello and CertificateRequest → client Certificate and CertificateVerify → request.
 
-Chen made a private CA called `Lantern Staff CA`, issued a certificate to `till-1`, and set up a test API on port `9443`.
+Chen made a private CA called `Lantern Staff CA`, issued a certificate to `till-1`, and set up a test API on port `9443`. The `curl` used here is built with OpenSSL 3.5.10, so its error texts name that version, not the 3.0.13 of the `openssl` command.
 
 ```ini
 # nginx: accept only clients signed by the staff CA
@@ -28227,7 +28282,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
 
 > **Diagram:** `d72-hsts` — HSTS Leaves Only the First Visit Exposed. First visit goes out as plain HTTP; later visits start with HTTPS.
 
-The lab site sends no HSTS header. Chen added `max-age=31536000` to a test copy. `curl` can keep an HSTS memory in a file, so you can watch the upgrade on Asha's laptop.
+The test website sends no HSTS header. Chen added `max-age=31536000` to a test copy. `curl` can keep an HSTS memory in a file, so you can watch the upgrade on Asha's laptop.
 
 ```bash
 curl -sS -o /dev/null --cacert root.pem --hsts hsts.txt https://www.lanterncycles.example/
@@ -28331,7 +28386,7 @@ openssl s_client -connect www.lanterncycles.example:443 -CAfile root.pem -sess_i
 
 #### The Classic Failures and Their Exact Texts
 
-These texts were produced in the lab with `curl` and `openssl`. Other programs word them differently.
+These texts were produced in the test network with `curl` and `openssl`. Other programs word them differently.
 
 ```text
 FAILURE            curl (exit code)                      openssl s_client
@@ -28672,7 +28727,7 @@ RCPT TO:<someone@other.example>\r\nDATA\r\nQUIT\r\n" | nc -w 2 mx1.lanterncycles
 3. **Port 465** is submission with **implicit TLS**: TLS starts at once, as with HTTPS. The current advice (RFC 8314) prefers it, and asks for both 465 and 587 during the changeover.
 4. Submission and mailbox access should use TLS 1.2 or newer.
 
-With `STARTTLS`, the server lists `250-STARTTLS`, the client says `STARTTLS`, gets `220`, runs the TLS handshake, and sends `EHLO` again. The lab's `mx1` has no STARTTLS and nothing on 587. It offers 25 in plain text and 465 with TLS, and it asks for no login, which a real submission server would:
+With `STARTTLS`, the server lists `250-STARTTLS`, the client says `STARTTLS`, gets `220`, runs the TLS handshake, and sends `EHLO` again. The test network's `mx1` has no STARTTLS and nothing on 587. It offers 25 in plain text and 465 with TLS, and it asks for no login, which a real submission server would:
 
 ```bash
 nc -zv -w 2 mx1.lanterncycles.example 587
@@ -28717,7 +28772,7 @@ Subject: New bank details
 ...
 ```
 
-Look closely. `From:` says Asha, but the envelope sender is someone else, and Asha never wrote this. (The test played the stranger from her laptop, so the address shown is the shop's.) The lab server accepted it, because it runs none of the checks below.
+Look closely. `From:` says Asha, but the envelope sender is someone else, and Asha never wrote this. (The test played the stranger from her laptop, so the address shown is the shop's.) The test server accepted it, because it runs none of the checks below.
 
 > **Diagram:** `d73-envelope` — The Envelope and the Letter Can Name Different Senders. Envelope: MAIL FROM bounce@newsletter.example. Letter: From Asha.
 
@@ -28729,7 +28784,7 @@ The owner then reads the mailbox:
 2. **POP3** (995 with TLS, 110 plain) downloads from one mailbox. Deletions happen when the session ends with `QUIT`.
 3. Neither sends mail. Your app uses submission for that. (**JMAP** is a newer HTTPS-based alternative.)
 
-An IMAP session uses tags, so that each answer matches its command. The lab has no IMAP server, so this is the documented form, not run here:
+An IMAP session uses tags, so that each answer matches its command. The test network has no IMAP server, so this is the documented form, not run here:
 
 ```text
 openssl s_client -connect imap.pedalpost.example:993 -crlf -quiet
@@ -28759,7 +28814,7 @@ dig +short lanterncycles.example TXT
 **DKIM** (DomainKeys Identified Mail) signs the message. The sending server adds a `DKIM-Signature` header. The receiver fetches the public key from the DNS and checks it.
 
 ```text
-An illustration of the header (not produced by the lab):
+An illustration of the header (not produced in the test network):
 DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=lanterncycles.example;
   s=lantern2026; h=from:to:subject:date; bh=<body hash>; b=<signature>
 ```
@@ -30191,7 +30246,7 @@ Removing an `accept` rule does not end flows already open, because the `establis
 
 > **Warning**
 >
-> Never drop all ICMP. Path MTU discovery needs the "too big" errors, and IPv6 needs ICMPv6 to work at all.
+> Never drop all ICMP. [Path MTU discovery](#32-ipv4-header-fragmentation-mtu) needs the "too big" errors, and IPv6 needs ICMPv6 to work at all.
 
 > **Interview**
 >
@@ -30384,7 +30439,7 @@ The whole journey between the sites shows as **one hop**. `10.8.0.2` is the work
 A remote-access setup for Chen would look like this. It is an example and was not run here.
 
 ```ini
-; wg0.conf on Chen's laptop (example, not run here)
+# wg0.conf on Chen's laptop (example, not run here)
 [Interface]
 PrivateKey = (generated on this laptop)
 Address = 10.8.0.3/32
@@ -30396,7 +30451,7 @@ AllowedIPs = 10.8.0.0/24, 192.168.10.0/24, 192.168.30.0/24
 PersistentKeepalive = 25
 ```
 
-The shop router would also need a `[Peer]` entry for Chen with `AllowedIPs = 10.8.0.3/32`, and firewall rules that say what he may reach ([topic 76](#76-firewalls-in-depth)). A VPN that opens a whole network after one login gives more than most people need ([topic 81](#81-zero-trust-and-segmentation)).
+The shop router would also need a `[Peer]` entry for Chen with `AllowedIPs = 10.8.0.3/32`, and firewall rules that say what he may reach ([topic 76](#76-firewalls-in-depth)). To reach the workshop too, the shop router must forward from tunnel to tunnel. The workshop's list for the shop must also include `10.8.0.3/32`. A VPN that opens a whole network after one login gives more than most people need ([topic 81](#81-zero-trust-and-segmentation)).
 
 #### WireGuard: Keys and AllowedIPs
 
@@ -30421,7 +30476,7 @@ ls -l new.key new.pub
 The running settings of both routers, with the private keys blanked:
 
 ```ini
-; shop router, from "wg showconf wg0"
+# shop router, from "wg showconf wg0"
 [Interface]
 ListenPort = 51820
 PrivateKey = (hidden)
@@ -30431,7 +30486,7 @@ PublicKey = QvOdTA4qeUDI5+qFLrMMHS8XPL+mz00oCV1YyvAeCAw=
 AllowedIPs = 10.8.0.2/32, 192.168.30.0/24
 Endpoint = 198.51.100.99:51820
 
-; workshop router, the same command
+# workshop router, the same command
 [Interface]
 ListenPort = 51820
 PrivateKey = (hidden)
@@ -30461,6 +30516,8 @@ wg show wg0 allowed-ips
 ip route get 192.168.30.10
 # 192.168.30.10 dev wg0 src 10.8.0.1 uid 0
 #     cache
+# Give the block back to the workshop peer
+wg set wg0 peer QvOdTA4qeUDI5+qFLrMMHS8XPL+mz00oCV1YyvAeCAw= allowed-ips 10.8.0.2/32,192.168.30.0/24
 ```
 
 The block moved to the new peer and did **not** come back. The route still points at `wg0`, but no peer claims the address, so a ping to the bench now loses every packet.
@@ -30475,7 +30532,7 @@ The block moved to the new peer and did **not** come back. The route still point
 6. **Roaming:** a peer's endpoint is updated to the source address of the latest packet that passed the check. A peer can change networks and keep the tunnel.
 
 ```bash
-# On the shop router, outside view, after the peer was re-added (Asha then pings twice)
+# On the shop router, outside view, on a fresh tunnel (Asha pings twice)
 tcpdump -nn -t -i wan0 udp port 51820
 # IP 198.51.100.7.51820 > 198.51.100.99.51820: UDP, length 148
 # IP 198.51.100.99.51820 > 198.51.100.7.51820: UDP, length 92
@@ -30510,7 +30567,7 @@ wg show wg0 endpoints
 # QvOdTA4qeUDI5+qFLrMMHS8XPL+mz00oCV1YyvAeCAw=    198.51.100.98:51820
 ```
 
-The shop router learned the new address by itself. It took about 15 lost pings. That fits the Linux timers: after 10 + 5 seconds without an answer, a sender starts a new handshake.
+The shop router learned the new address by itself. It took about 15 lost pings. That fits the protocol's timers: after 10 + 5 seconds without an answer, a sender starts a new handshake.
 
 #### IPsec: IKEv2 and ESP
 
@@ -30521,7 +30578,7 @@ The shop router learned the new address by itself. It took about 15 lost pings. 
 3. An **SA** (security association) is one agreement in **one direction**. Two-way traffic needs a pair.
 4. **ESP** (Encapsulating Security Payload, IP protocol 50) carries the data. It encrypts, checks integrity and rejects replays.
 5. Its clear part is the **SPI** (which SA this is) and a sequence number.
-6. **AH** (protocol 51) checks integrity only, with no encryption. It breaks through NAT. You rarely need it.
+6. **AH** (protocol 51) checks integrity only, with no encryption. It does not survive NAT. You rarely need it.
 7. **Tunnel mode** wraps the whole IP packet in a new one. Gateways use it. **Transport mode** keeps the original IP header and protects only what follows. Two hosts may use it between themselves.
 8. **Traffic selectors** say which source and destination blocks use the SA. If the two sides disagree, expect a failed setup, or a tunnel that is up and carries nothing.
 
@@ -30532,7 +30589,7 @@ Capture filter for a failing IPsec tunnel (not run here):
 tcpdump -ni wan0 'udp port 500 or udp port 4500 or esp'
 
 IKE_SA_INIT repeats, no reply      -> UDP 500 blocked or wrong peer address
-INIT answered, AUTH never is       -> UDP 4500 blocked, or large messages lost
+INIT answered, AUTH never is       -> UDP 4500 blocked (with NAT), or large messages lost
 SAs are up, no data crosses        -> ESP blocked, selectors, routes or firewall
 ```
 
@@ -30570,6 +30627,7 @@ WireGuard's 1,420 default fits even an IPv6 outer header. It also pads the inner
 # On Asha's laptop: 1,392 data bytes make a 1,420-byte packet
 ping -c 1 -q -M do -s 1392 192.168.30.10
 # 1 packets transmitted, 1 received, 0% packet loss, time 0ms
+# ...
 ping -c 1 -M do -s 1393 192.168.30.10
 # From 192.168.10.1 icmp_seq=1 Frag needed and DF set (mtu = 1420)
 # On the shop router, outside view of the ping that passed
@@ -30818,7 +30876,7 @@ At Lantern Cycles, one web server handles the normal 5 requests per second. The 
 
 > **Diagram:** `d78-proxy-kinds` — Who Is in the Middle, and Who Chose It. Client → proxy → server, in three arrangements.
 
-A company that intercepts TLS can inspect downloads for malware. It can also read every password on that one box, and apps that pin their server's certificate break. [Topic 76](#76-firewalls-in-depth) covers where such a box sits.
+A company that intercepts TLS can inspect downloads for malware. It can also read every password on that one box, and apps that pin their server's certificate break. [Topic 72](#72-tls-in-operation) shows how such inspection works.
 
 > **Analogy** 🎬
 >
@@ -30849,8 +30907,15 @@ A server that is not a forward proxy refuses. Here Asha's laptop points curl at 
 
 ```bash
 curl -v -x http://lb.lanterncycles.example:8080 https://www.lanterncycles.example/
+# ...
 # > CONNECT www.lanterncycles.example:443 HTTP/1.1
+# > Host: www.lanterncycles.example:443
+# > User-Agent: curl/8.5.0
+# > Proxy-Connection: Keep-Alive
+# >
 # < HTTP/1.1 400 Bad Request
+# < Server: nginx/1.24.0 (Ubuntu)
+# ...
 # curl: (56) CONNECT tunnel failed, response 400
 ```
 
@@ -30862,7 +30927,7 @@ curl -v -x http://lb.lanterncycles.example:8080 https://www.lanterncycles.exampl
 # Asha's laptop: open a SOCKS proxy that leaves through the web server
 ssh -f -N -D 1080 web
 curl -s --socks5-hostname 127.0.0.1:1080 http://lb.lanterncycles.example:8080/
-# served by app1, client 203.0.113.100, X-Forwarded-For: 203.0.113.10
+# served by app2, client 203.0.113.100, X-Forwarded-For: 203.0.113.10
 ```
 
 The last value is the address the balancer saw: the web server `203.0.113.10`, not the shop's `198.51.100.7`. That is a forward proxy at work.
@@ -30889,18 +30954,31 @@ for i in 1 2 3 4; do curl -s http://lb.lanterncycles.example/; done
 # Four requests on ONE connection (one curl command, four URLs)
 curl -s http://lb.lanterncycles.example/ http://lb.lanterncycles.example/ \
         http://lb.lanterncycles.example/ http://lb.lanterncycles.example/
-# served by app1, ...   (all four lines say app1)
+# served by app1, client 203.0.113.100, X-Forwarded-For:
+# served by app1, client 203.0.113.100, X-Forwarded-For:
+# served by app1, client 203.0.113.100, X-Forwarded-For:
+# served by app1, client 203.0.113.100, X-Forwarded-For:
 
-# The same four requests to the layer 7 port
-# served by app2, app1, app2, app1 in turn, each with X-Forwarded-For: 198.51.100.7
+# The same single command, sent to the layer 7 port
+curl -s http://lb.lanterncycles.example:8080/ http://lb.lanterncycles.example:8080/ \
+        http://lb.lanterncycles.example:8080/ http://lb.lanterncycles.example:8080/
+# served by app1, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+# served by app2, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+# served by app1, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+# served by app2, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
 ```
 
-On the balancer, the connection table shows the layer 4 rewrite. The first half is what arrived; the second half is what the reply will look like.
+On the balancer, the connection table shows the layer 4 rewrite. After `src=`, the first half is what arrived. The second half is what the reply will look like.
 
-```text
-tcp 6 118 TIME_WAIT src=198.51.100.7 dst=203.0.113.100 sport=47710 dport=80
-                    src=203.0.113.11 dst=203.0.113.100 sport=80 dport=47710 [ASSURED]
+```bash
+# On the balancer
+conntrack -L -p tcp --dport 80
+# tcp      6 119 TIME_WAIT src=198.51.100.7 dst=203.0.113.100 sport=54124 dport=80
+#     src=203.0.113.11 dst=203.0.113.100 sport=80 dport=54124 [ASSURED] mark=0 use=1
+# ...
 ```
+
+The reply comes from `203.0.113.11` but goes to `203.0.113.100`, not to the shop. This balancer also replaces the source address, so that replies return through it. That is why the backends above saw `client 203.0.113.100` and no header: at layer 4 the client's address was lost.
 
 HTTP/2 and gRPC send many requests over one long connection. Behind a layer 4 balancer, all of them land on one backend. You need layer 7 to spread them.
 
@@ -30934,7 +31012,7 @@ For a cache, a moved key is a **miss**: the new server does not have the object 
 1. An **active health check** probes each backend on a timer: a TCP connect, or an HTTP request such as `GET /healthz` that expects `200`.
 2. A **passive check** watches real traffic and removes a server after errors. Use both when your product has both.
 3. HAProxy's defaults are a probe every `2000 ms`, down after `3` failures (`fall`), up after `2` successes (`rise`). A dead server is found after about 6 seconds.
-4. The nginx used here has passive checks only. By default `max_fails` is 1 and `fail_timeout` 10 s. Its default is to try the next server on an error or timeout, but not to resend a `POST` that may already have reached a server.
+4. The open-source nginx used here has passive checks only. By default `max_fails` is 1 and `fail_timeout` 10 s. Its default is to try the next server on an error or timeout, but not to resend a `POST` that may already have reached a server.
 5. A health page that tests the shared database can fail on every backend at once. Keep the check about **this** server. Some balancers then send traffic to all of them rather than to none (Envoy does this below 50% healthy).
 6. **Draining** means: send nothing new to a server, and let what is running finish, up to a time limit.
 7. **Slow start** raises a returning server's share gradually. Without it, least-connections floods the empty newcomer.
@@ -30943,15 +31021,27 @@ For a cache, a moved key is a **miss**: the new server does not have the object 
 Draining, run on the practice balancer while a slow 100,000-byte download from `app1` was in progress. `app1` is marked `down` in the configuration, and nginx reloads:
 
 ```bash
-sed -i "s/11:82;/11:82 down;/" drain.conf
-nginx -c ~/drain.conf -e ~/drain-error.log -s reload
-ps -o pid,cmd --ppid $(cat /root/drain.pid)
+# On the balancer
+sed -i 's/11:82;/11:82 down;/' /etc/nginx/nginx.conf
+nginx -s reload
+ps -o pid,cmd --ppid $(cat /run/nginx.pid)
 #     PID CMD
-#     134 nginx: worker process is shutting down
-#     139 nginx: worker process
-# meanwhile, four new requests from the laptop were all answered by app2
-# and the old download still finished:  200 100000 bytes in 4.076042 s
+#      15 nginx: worker process is shutting down
+#      21 nginx: worker process
+
+# On the laptop, four new requests while the old download is still running
+for i in 1 2 3 4; do curl -s -o /dev/null -w "%{http_code} %header{x-app}\n" \
+    http://lb.lanterncycles.example:8082/file; done
+# 200 app2
+# 200 app2
+# 200 app2
+# 200 app2
+# The old download then finished. It was started with
+# -w "%{http_code} %{size_download} bytes in %{time_total} s\n":
+# 200 100000 bytes in 3.103221 s
 ```
+
+Here the practice backends serve a 100,000-byte file on port 82, slowed down on purpose, and name themselves in an `X-App` header. The balancer publishes it on port 8082.
 
 The old worker process stays until its requests end. The new one follows the new list.
 
@@ -30971,15 +31061,19 @@ A full proxy opens its own connection, so the backend sees the proxy's address. 
 
 > **Diagram:** `d78-client-address` — Two Ways to Tell the Backend Who the Client Is. A header inside the request, or a line in front of it.
 
-Captured on `app1`, these are the first bytes of a connection that uses PROXY protocol version 1:
+Here the balancer relays port 8090 to port 81 on `app1` with `proxy_protocol on`. On `app1`, a plain listener prints the bytes it receives:
 
-```text
-PROXY TCP4 198.51.100.7 203.0.113.100 47392 8090
-GET / HTTP/1.1
-Host: lb.lanterncycles.example:8090
+```bash
+# On app1. The laptop then runs: curl http://lb.lanterncycles.example:8090/
+socat -u TCP-LISTEN:81,reuseaddr -
+# PROXY TCP4 198.51.100.7 203.0.113.100 34516 8090
+# GET / HTTP/1.1
+# Host: lb.lanterncycles.example:8090
+# User-Agent: curl/8.5.0
+# Accept: */*
 ```
 
-Both ends must be set up: `proxy_protocol on` in the sender, `listen 81 proxy_protocol` in the receiver. The receiver must not guess, and should accept the line only from known balancers.
+Both ends must be set up. In nginx that is `proxy_protocol on` in a `stream` (TCP) sender and `listen 81 proxy_protocol` in the receiver. The receiver must not guess, and should accept the line only from known balancers.
 
 **Direct server return** (DSR) is a different answer: the balancer handles only incoming packets. The server replies straight to the client, using the virtual address as its source. This helps when replies are much bigger than requests. The balancer sees one direction only, so it can do nothing at layer 7. In its layer 2 form, balancer and servers share one network.
 
@@ -31007,14 +31101,25 @@ Both ends must be set up: `proxy_protocol on` in the sender, `listen 81 proxy_pr
 With `app2` stopped, the two ports behave very differently:
 
 ```bash
-# layer 4: every second new connection is refused, nothing checks the backends
-curl -sS http://lb.lanterncycles.example/
-# curl: (7) Failed to connect to lb.lanterncycles.example port 80 after 40 ms: Couldn't connect to server
+# Layer 4: nothing checks the backends
+for i in 1 2 3 4; do curl -sS http://lb.lanterncycles.example/; done
+# served by app1, client 203.0.113.100, X-Forwarded-For:
+# curl: (7) Failed to connect to lb.lanterncycles.example port 80 after 24 ms: Couldn't connect to server
+# served by app1, client 203.0.113.100, X-Forwarded-For:
+# curl: (7) Failed to connect to lb.lanterncycles.example port 80 after 24 ms: Couldn't connect to server
 
-# layer 7: all requests answered by app1. On the balancer (line shortened):
-grep -m1 upstream /var/log/nginx/lb-error.log
-# connect() failed (111: Connection refused) while connecting to upstream, ...
-#   upstream: "http://203.0.113.12:80/"
+# Layer 7
+for i in 1 2 3 4; do curl -sS http://lb.lanterncycles.example:8080/; done
+# served by app1, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+# served by app1, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+# served by app1, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+# served by app1, client 203.0.113.100, X-Forwarded-For: 198.51.100.7
+
+# On the balancer
+grep -m1 upstream /var/log/nginx/error.log
+# 2026/12/30 18:38:57 [error] 10#10: *3 connect() failed (111: Connection refused) while
+# connecting to upstream, client: 198.51.100.7, server: , request: "GET / HTTP/1.1",
+# upstream: "http://203.0.113.12:80/", host: "lb.lanterncycles.example:8080"
 ```
 
 The layer 4 rules of the practice set-up are a plain list of two addresses. A real layer 4 balancer adds health checks that edit that list.
@@ -31080,13 +31185,13 @@ Retries of safe requests would hide many of the 1,200. They do not solve the cap
 A firewall change on both backends silently drops port 80. The balancer has a connect timeout of 1 s. Two requests are sent from the laptop, one after the other:
 
 ```text
-504 after 2.051843 s
-502 after 0.054906 s
+504 after 2.050868 s
+502 after 0.048771 s
 
-balancer log (shortened):
-upstream timed out (110: Connection timed out) ... upstream: "http://203.0.113.11:80/"
-upstream timed out (110: Connection timed out) ... upstream: "http://203.0.113.12:80/"
-no live upstreams while connecting to upstream ... upstream: "http://apps/"
+balancer error log (date, client, request and host fields cut):
+18:39:09 upstream timed out (110: Connection timed out) ... upstream: "http://203.0.113.11:80/"
+18:39:10 upstream timed out (110: Connection timed out) ... upstream: "http://203.0.113.12:80/"
+18:39:10 no live upstreams while connecting to upstream ... upstream: "http://apps/"
 ```
 
 #### 1. Two Codes, Two Faults **Misleading**
@@ -31161,7 +31266,7 @@ Only the keys that the new server takes over change place. Ask your balancer for
 
 ### Theory
 
-- **Lab hit at the edge** `13 ms to first byte` <!-- great -->
+- **Practice hit at the edge** `13 ms to first byte` <!-- great -->
 - **Same file from the origin** `75 ms` <!-- ok -->
 - **Edge cannot reach the origin, nothing stored** `502` <!-- bad -->
 - **Worst mistake** `a private page in a shared cache` <!-- bad -->
@@ -31233,26 +31338,27 @@ To use a CDN, you usually point your name at it, often with a `CNAME` record to 
 
 > **Diagram:** `d79-routing` — DNS Chooses by Name, Anycast Chooses by Route. DNS: different addresses per region. Anycast: one address, routers pick the PoP.
 
-In the practice setup, edge A and edge B both hold `192.0.2.210`. Edge B is at the hosting end. Static routes on NorthLine's router stand in for BGP here: a preferred route to A and a backup towards B.
+In the practice setup, edge A and edge B both hold `192.0.2.186`. Edge B is at the hosting end. Static routes on NorthLine's router stand in for BGP here: a preferred route to A and a backup towards B.
 
 ```bash
 # On Asha's laptop (grep keeps the x- headers and the connect time)
 curl -s -D - -o /dev/null -w 'connect %{time_connect}\n' --cacert root.pem \
-  --resolve www.lanterncycles.example:443:192.0.2.210 \
+  --resolve www.lanterncycles.example:443:192.0.2.186 \
   https://www.lanterncycles.example/bikes.json | grep -iE '^(x-|connect)'
 # x-cache: HIT
 # x-edge: edge-a
-# connect 0.008369
-# On NorthLine's router: ip route del 192.0.2.210/32 via 192.0.2.170
+# connect 0.003308
+# On NorthLine's router: ip route del 192.0.2.186/32 via 192.0.2.170
 # The same curl on the laptop:
 # x-cache: MISS
 # x-edge: edge-b
-# connect 0.040743
+# connect 0.023909
 ```
 
 1. The address did not change. The machine that answered did.
 2. Edge B had an empty cache. A failover also sends extra load to the origin.
 3. `traceroute -n` went from 3 hops to 4, through `192.0.2.2`, Quayside's border router.
+4. A connection that is already open does not survive the move ([topic 40](#40-multicast-broadcast-anycast) shows why). In one run a download of the 5,242,880-byte `/big.bin` ended with `curl: (56) Recv failure: Connection reset by peer` after 1,588,583 bytes. Let large downloads resume with range requests (`curl -C -`).
 
 #### The Cache Key, the Lifetime and the Purge
 
@@ -31279,7 +31385,7 @@ The file is identical, but each new parameter value costs a trip to the origin.
 
 A **purge** tells the CDN to drop copies early, by URL, tag, prefix or everything, depending on the product. Some only mark them stale. Purge limits apply, and a purge never reaches browsers. A new file name for new content (`style.acb3a727.css`) avoids the need.
 
-The key mistake that hurts most is a personal page stored as shared. Here a practice page `/account` wrongly sends `max-age=60`:
+[Topic 66](#66-http-caching) shows why a personal answer must be `private`. In a CDN the same mistake is worse, because every PoP that stored the page hands it out. Here a practice page `/account` wrongly sends `max-age=60`:
 
 ```bash
 # Both on the laptop, through edge A. -b sends a cookie: first Asha's, then Dora's.
@@ -31292,7 +31398,7 @@ curl -si --cacert root.pem --resolve www.lanterncycles.example:443:192.0.2.170 \
 # Booking page for session 9f2c4e
 ```
 
-Dora received Asha's page. The cookie was not in the key. The fix is `Cache-Control: private, no-store` at the origin, then a purge.
+Dora received Asha's page: the cookie was not in the key. Fix the header at the origin, then purge the path in the CDN.
 
 > **Warning**
 >
@@ -31300,13 +31406,11 @@ Dora received Asha's page. The cookie was not in the key. The fix is `Cache-Cont
 
 #### Protecting the Origin: Collapsing, Stale Copies and Tiers
 
-Every PoP has its own cache. A popular file that expires can send many requests to you at once. Three tools reduce that.
+[Topic 66](#66-http-caching) showed how one cache handles a burst: **request collapsing** (`proxy_cache_lock` in nginx) sends one request for a missing object, and **serving stale** answers with the old copy while it is refreshed. A CDN changes the scale. Every PoP has its own cache, so each one does this separately, and a popular file that expires can still send one request per PoP to you.
 
-1. **Request collapsing** (in nginx, `proxy_cache_lock`): for one missing object, one request goes to the origin and the others wait.
-2. **Serving stale**: answer with the old copy while one request refreshes it, or when the origin fails ([topic 66](#66-http-caching)).
-3. **Tiered caching**: an edge asks an upper-tier PoP first, and only the upper tier asks the origin. A single upper-tier site in front of the origin is often called an **origin shield**.
+The new tool is **tiered caching**: an edge asks an upper-tier PoP first, and only the upper tier asks the origin. A single upper-tier site in front of the origin is often called an **origin shield**.
 
-20 requests at once for `/slow`, a page that takes 2 seconds. First with the lock on, then off (a fresh URL each time):
+First check that the edge itself collapses and serves stale. 20 requests at once for `/slow`, a page that takes 2 seconds. First with the lock on, then off (a fresh URL each time):
 
 ```bash
 seq 20 | xargs -P20 -I{} curl -s -o /dev/null -D - --cacert root.pem \
@@ -31559,32 +31663,33 @@ Only the last cache layer talks to you. Count those caches, not the users.
 
 > **Interactive animation:** `t79-q-tiers`
 
-4. A download breaks and the next request is slow
+4. The CDN is down. Get the shop back
 
-Asha was downloading `/big.bin` through the anycast address when NorthLine's route to edge A was removed.
+The edges stop answering. The origin is healthy but accepts port 443 only from the two edge networks, using the `guard` rules above. `www` has a TTL of 300 seconds. It is sale day, 600 requests per second, and each of `web1` to `web3` can take 250. What do you do, in which order?
 
 ```text
-curl: (56) Recv failure: Connection reset by peer
-200, 2461067 bytes, 3.830563 s
+curl -sS -m 5 -o /dev/null -w '%{http_code}\n' --cacert root.pem https://www.lanterncycles.example/
+# from the laptop, straight to the origin, with the guard in place
+curl: (28) Connection timed out after 5002 milliseconds
+000
 ```
 
-The download stopped at 2,461,067 of 5,242,880 bytes. Starting again worked. What happened, and what should the site do about it?
+#### 1. Point DNS at the Origin **Still locked out**
 
-#### 1. Blame the Origin Server **Wrong place**
+Changing the record looks like the whole job. But the origin drops everyone who is not an edge, so visitors swap one failure for another. This is the output above.
 
-The status was `200` and data flowed for almost 4 seconds. The server did not fail. A reset in the middle, together with a route change, points to the path.
+#### 2. Open, Test, Then Repoint **Right order**
 
-#### 2. Follow the Anycast Route **New edge, no connection**
+A bypass is a change to two locks: the firewall and DNS. Open and test before you send anyone there.
 
-The address stayed the same, but the packets now reached edge B.
+1. Check capacity first. With no cache, all 600 requests per second arrive. `600 ÷ 250 = 2.4`, so all three servers must be healthy (computed).
+2. On the web server, remove the guard: `nft delete table inet guard`.
+3. Test from outside with `curl --resolve` to `203.0.113.10`. The browser will now see the origin's own certificate, so it must be trusted and in date.
+4. Change `www` to `203.0.113.10`. Stored answers live up to 300 seconds, and some clients keep them longer.
+5. This works only if you can still edit your DNS. If the CDN also runs your name servers, plan that case before you need it.
+6. When the CDN is back, repoint, wait out the TTL, then restore the guard.
 
-1. Edge B had no record of this TCP connection, so it answered with a reset ([topic 40](#40-multicast-broadcast-anycast)).
-2. A new connection reaches edge B normally. Its cache starts cold, so first requests go to the origin.
-3. Make large downloads resumable with range requests (`curl -C -` continues a partial file), and let applications retry.
-4. Avoid needless route changes. Drain a PoP and withdraw it once, not repeatedly.
-5. Watch origin load after any failover.
-
-> **Interactive animation:** `t79-q-failover`
+> **Interactive animation:** `t79-q-bypass`
 
 ---
 
@@ -31876,7 +31981,7 @@ filter from_customer {
 ```bash
 # on NorthLine's router
 birdc show route for 203.0.113.20 all
-# 203.0.113.20/32      blackhole [to_isp2 14:03:25.745 from 192.0.2.2] * (100) [AS64510i]
+# 203.0.113.20/32      blackhole [to_quayside 14:03:25.745 from 192.0.2.2] * (100) [AS64510i]
 # ...
 #     BGP.community: (65535,666) (65535,65281)
 ip route | grep 203.0.113
@@ -32108,7 +32213,7 @@ A **zone** is a group of devices with the same job and the same level of risk. E
 3. **Deny everything else**, in both directions of starting a connection. A stateful firewall ([topic 76](#76-firewalls-in-depth)) lets the replies back.
 4. **Put public servers in a DMZ**, a separate subnet that the Internet may reach and that may start little towards the inside.
 
-The shop plan keeps the VLAN numbers of [topic 27](#27-vlans-and-trunks) and adds VLAN 60 for management, `192.168.60.0/24`: Chen's admin machine `.10`, front AP `.11`, back AP `.12`. The trunks to the router and to both APs must carry VLAN 60 too.
+The shop plan keeps the VLAN numbers of [topic 27](#27-vlans-and-trunks), including VLAN 60 for management, `192.168.60.0/24`: Chen's admin machine `.10`, front AP `.11`, back AP `.12`. The trunks to the router and to both APs must carry VLAN 60 too.
 
 ```text
 From               To                               Allow
@@ -32642,7 +32747,7 @@ ip -br link show eth2
 
 To do better than seconds, fabrics add **BFD**, a small fast heartbeat that tells BGP when the path is dead ([topic 49](#49-first-hop-redundancy)). RFC 7938 notes that many BGP implementations cannot set a hold time below 3 seconds.
 
-A server with two cables to two leaves is a separate problem. **MLAG** makes two switches look like one [link aggregation](#28-link-aggregation-and-switch-hardening) partner. It is vendor-specific, is usually limited to two switches and needs a link between them that can itself fail.
+A server with two cables to two leaves is a separate problem. **MLAG** makes two switches look like one [link aggregation](#28-link-aggregation-and-switch-hardening) partner. Most MLAG is a vendor's own design (IEEE 802.1AX also defines a standard form, DRNI), is usually limited to two switches and needs a link between them that can itself fail.
 
 > **Warning**
 >
@@ -32723,7 +32828,7 @@ bridge fdb show dev vxlan10010
 2. VTEPs that join a VNI find each other, so you do not list them by hand.
 3. A leaf can answer an ARP request itself, which cuts broadcasts.
 4. It tracks a virtual machine that moves to another rack.
-5. Its multihoming lets one server connect to several leaves as a standards-based alternative to MLAG.
+5. Its multihoming lets one server connect to several leaves as a standards-based alternative to a vendor's MLAG.
 
 > **Key idea**
 >
@@ -33012,7 +33117,7 @@ AWS-style route table of the data subnets
 6. Ports run out. Azure documents 64,512 translation ports per public address, at most 50,000 simultaneous connections per address to the same destination, and a default TCP idle timeout of 4 minutes.
 7. Coming **in**, do not give each web server a public address. Put a load balancer in front and keep the servers private.
 
-You can watch the outbound-only behaviour on the course network. It is a stand-in, not a cloud: Asha's laptop plays a private server and the shop router plays the NAT gateway.
+You can watch the outbound-only behaviour on the test network. It is a stand-in, not a cloud: Asha's laptop plays a private server and the shop router plays the NAT gateway.
 
 ```bash
 # On the laptop (the "private server")
@@ -33040,7 +33145,7 @@ The reply reached the laptop because the router remembered the outgoing connecti
 5. New or changed NSG rules apply to **new** connections. Removing an allow rule does not cut a session that is already open.
 6. Default NSG rules allow traffic inside the virtual network, allow the Azure load balancer in, and allow outbound Internet. Everything else inbound is denied.
 
-Here is the difference on the course network. The Linux firewall `nft` on the web server stands in for a cloud filter ([topic 76](#76-firewalls-in-depth)). First the stateless way, with only the inbound rule:
+Here is the difference on the test network. The Linux firewall `nft` on the web server stands in for a cloud filter ([topic 76](#76-firewalls-in-depth)). First the stateless way, with only the inbound rule:
 
 ```bash
 # On the web server: drop everything, then allow inbound 443 (no state tracking)
@@ -33075,12 +33180,12 @@ The stateful way needs one rule about the port and one about state: `tcp dport 4
 
 #### Joining Networks: Peering, Hubs, VPN and Dedicated Lines
 
-1. **Peering** joins two virtual networks privately over the provider's backbone. The two address ranges must not overlap. Data sent across a peering is charged.
+1. **Peering** joins two virtual networks privately over the provider's backbone. The two address ranges must not overlap. Azure charges for data sent across a peering.
 2. **Peering is not transitive.** If A peers with B and B with C, then A still cannot reach C. This holds on AWS and Azure.
 3. A **transit hub** (AWS Transit Gateway, Azure Virtual WAN) is a central router that many networks and sites connect to, so you do not build every pair. With `n` networks a full mesh needs `n × (n - 1) / 2` peerings: 10 networks need 45.
 4. A **site-to-site VPN** is an encrypted IPsec tunnel over the Internet between your router and a cloud VPN gateway ([topic 77](#77-vpns-and-tunnels)). AWS gives each connection two tunnels.
 5. A **point-to-site** VPN connects one person's device, such as Chen's laptop, to the virtual network.
-6. A **dedicated connection** (AWS Direct Connect, Azure ExpressRoute) is a private circuit through a connectivity provider, not over the public Internet. ExpressRoute exchanges routes with BGP over two connections. **Private does not mean encrypted** ([topic 48](#48-mpls-segment-routing-wan)). A VPN can be its backup.
+6. A **dedicated connection** (AWS Direct Connect, Azure ExpressRoute) is a private circuit through a connectivity provider, not over the public Internet. ExpressRoute exchanges routes with BGP over two connections. **Private does not mean encrypted** ([topic 48](#48-mpls-segment-routing-wan)): Azure says ExpressRoute traffic is not encrypted by default. A VPN can be its backup.
 7. For Lantern Cycles, two small sites need the VPN, not a dedicated circuit.
 
 > **Diagram:** `d83-peering` — A Peers With B, B With C, and A Still Cannot Reach C. Each peering joins only its two ends.
@@ -33202,7 +33307,7 @@ Do not start with filters. Take the destination and find the longest prefix that
 3. Every HTTPS client times out after a new network ACL
 
 
-Chen adds an AWS network ACL to the web subnet. Before that, the site worked. The security group is unchanged and correct.
+For a test, Chen runs one web server with a public address in its own subnet. The site works. Then he adds an AWS network ACL to that subnet. The security group is unchanged and correct.
 
 ```text
 Inbound    100  allow  TCP  destination port 443  from 0.0.0.0/0
@@ -33211,7 +33316,7 @@ Outbound   100  allow  TCP  destination port 443  to 0.0.0.0/0
            *    deny   all
 ```
 
-Dora's phone connects from a temporary port, for example `51514`.
+Dora's phone connects straight to it from a temporary port, for example `51514`.
 
 #### 1. Open More Inbound Ports **Wrong direction**
 
@@ -33358,7 +33463,7 @@ curl -sS -m 3 http://127.0.0.1:8088/
 
 1. The first line of the `conntrack` entry is the connection as the client sent it. The second is the reply the host expects from the container. (It is one line on screen.)
 2. The source stays `198.51.100.7`, the shop router's public address. DNAT changes only the destination, so the container can log who called.
-3. The last command fails because packets the host sends to itself never pass the `prerouting` hook. A rule in the `output` hook would be needed.
+3. The last command fails because NAT for a connection the host starts itself is decided in the `output` hook, so the `prerouting` rule is never used. Calling `203.0.113.10:8088` from the host fails the same way. An `output` rule would be needed, and for `127.0.0.1` also the kernel setting `route_localnet`.
 
 > **Diagram:** `d84-publish` — Publishing a Port Rewrites Only the Destination. 198.51.100.7 → 203.0.113.10:8088 becomes 198.51.100.7 → 172.18.0.11:80, and the reply is rewritten back.
 
@@ -33471,7 +33576,7 @@ The choice is made once per **connection**, and connection tracking keeps later 
 3. **ipvs** mode is deprecated since 1.35. Do not choose it for new clusters.
 4. Some plugins replace kube-proxy with **eBPF** programs (small checked programs that run inside the kernel).
 5. `sessionAffinity: ClientIP` keeps a client on one Pod, for 10,800 seconds by default.
-6. `externalTrafficPolicy: Cluster` (default) may forward outside traffic to another node and hide the client address. `Local` keeps the address and uses only Pods on the receiving node.
+6. `externalTrafficPolicy: Cluster` (default) may forward outside traffic to another node and hide the client address. `Local` keeps the address and uses only Pods on the receiving node. A node with no such Pod drops the traffic.
 
 #### Cluster DNS and ndots
 
@@ -33491,10 +33596,14 @@ getent ahostsv4 api.lanterncycles.example
 # 203.0.113.20    STREAM api.lanterncycles.example
 # ...
 tcpdump -nn -t -i eth0 udp port 53
-# ... A? api.lanterncycles.example.lantern.svc.cluster.local. (69)     reply: NXDomain
-# ... A? api.lanterncycles.example.svc.cluster.local. (61)             reply: NXDomain
-# ... A? api.lanterncycles.example.cluster.local. (57)                 reply: NXDomain
-# ... A? api.lanterncycles.example. (43)                               reply: A 203.0.113.20
+# IP 192.168.10.37.37037 > 192.168.10.1.53: 6404+ A? api.lanterncycles.example.lantern.svc.cluster.local. (69)
+# IP 192.168.10.1.53 > 192.168.10.37.37037: 6404 NXDomain 0/1/0 (148)
+# IP 192.168.10.37.46756 > 192.168.10.1.53: 8008+ A? api.lanterncycles.example.svc.cluster.local. (61)
+# IP 192.168.10.1.53 > 192.168.10.37.46756: 8008 NXDomain 0/1/0 (140)
+# IP 192.168.10.37.43656 > 192.168.10.1.53: 59574+ A? api.lanterncycles.example.cluster.local. (57)
+# IP 192.168.10.1.53 > 192.168.10.37.43656: 59574 NXDomain 0/1/0 (136)
+# IP 192.168.10.37.41342 > 192.168.10.1.53: 2148+ A? api.lanterncycles.example. (43)
+# IP 192.168.10.1.53 > 192.168.10.37.41342: 2148 1/0/0 A 203.0.113.20 (59)
 ```
 
 That is four lookups for one answer. A program that also asks for IPv6 (AAAA) addresses doubles it to eight (computed; the test network has no IPv6).
@@ -33542,7 +33651,7 @@ By default every Pod may talk to every Pod. A **NetworkPolicy** is a firewall ru
 
 1. It works at layers 3 and 4: addresses, ports, TCP, UDP and SCTP.
 2. The **network plugin** enforces it. With a plugin that cannot, the object is accepted and has no effect.
-3. A Pod is open until a policy selects it for a direction (in or out). After that, only the listed traffic passes in that direction.
+3. A Pod is open until a policy selects it for a direction (in or out). After that, only the listed traffic passes in that direction. Traffic to and from the Pod's own node is still allowed.
 4. Policies only allow. Several of them add up, and order does not matter.
 5. A connection needs the sender's outgoing rules **and** the receiver's incoming rules to permit it. Replies are allowed automatically.
 6. Blocking all outgoing traffic also blocks DNS. Allow UDP and TCP port 53 to the cluster DNS.
@@ -33581,7 +33690,7 @@ Use containers on one host with a bridge for a small service like the booking he
 3. **A Kubernetes Service fails?** Follow the official order: the Service exists → DNS resolves it → policies → `port` and `targetPort` → EndpointSlices not empty → the Pod answers on its own address → kube-proxy.
 4. **Empty EndpointSlice?** The selector does not match the Pod labels, or the Pods are not ready.
 5. **Large transfers hang across nodes?** Suspect the MTU before anything else ([topic 32](#32-ipv4-header-fragmentation-mtu)).
-6. **One Pod takes all the load?** A long-lived HTTP/2 or gRPC connection is balanced once. Use a layer 7 proxy or a mesh.
+6. **One Pod takes all the load?** A long-lived HTTP/2 or gRPC connection (gRPC is a way to call services over HTTP/2) is balanced once. Use a layer 7 proxy or a mesh.
 
 - **Strength — Isolation with little cost.** Each container has its own ports and addresses, built from ordinary kernel features.
 - **Strength — Stable names.** Services and DNS hide the constant change of Pod addresses.
@@ -33668,9 +33777,9 @@ ip netns exec ov1 curl -sS -m 5 -o /dev/null \
 ```
 
 1. `1422 + 28 = 1450` passes. `1423 + 28 = 1451` is lost without any message.
-2. With the 50 bytes added, 1451 becomes 1501 on the underlay. The frame is too big, and a layer 2 drop sends no ICMP error.
-3. After the change the host refuses at once, and TCP chooses smaller segments.
-4. The other fix is a larger underlay MTU (at least 1550) on every link.
+2. The `vxlan84` port has MTU `1450`, because 50 of the underlay's 1500 bytes go to the wrapper. The host's bridge drops any bigger packet instead of passing it into that port. A layer 2 drop sends no ICMP error, and nothing reaches the underlay.
+3. After the change the container's own kernel refuses at once, and TCP chooses smaller segments.
+4. The other fix is a larger underlay MTU (at least 1550) on every link, with the VXLAN interface then raised to 1500.
 
 Note: for this test, segmentation offload was switched off in both containers (`ethtool -K eth0 tso off gso off gro off`). Offload lets virtual links pass oversized bundles, which can hide the fault until the traffic meets a real network.
 
@@ -33695,8 +33804,16 @@ This problem is called **hairpin NAT**: traffic goes into the host and turns bac
 2. `booking-a` answered `172.18.0.12` directly over the bridge, because both are on one segment.
 3. The answer comes from `172.18.0.11`, which `booking-b` never called. It sends a reset (`R`).
 4. The reply must pass back through the NAT so that its source becomes `203.0.113.10:8088` again.
+5. One fix is to send bridged frames through the host's IP firewall rules (a kernel setting, below). Another is to masquerade the hairpinned connections too, so the reply has to return through the host ([topic 36](#36-nat-in-depth)). The server then sees `172.18.0.1` as the caller.
 
-On this host the failure appeared when the setting `net.bridge.bridge-nf-call-iptables`, which sends bridged frames through the IP firewall rules, was `0`. With `1` the same call printed `booking-a says hello`.
+On this host the failure appeared when the setting `net.bridge.bridge-nf-call-iptables`, which sends bridged frames through the IP firewall rules, was `0`. With `1` the same call printed `booking-a says hello`. The second fix also worked with the setting at `0`:
+
+```bash
+# On the web server
+nft add rule ip nat postrouting ip saddr 172.18.0.0/24 ip daddr 172.18.0.0/24 ct status dnat masquerade
+ip netns exec booking-b curl -sS -m 3 http://203.0.113.10:8088/
+# booking-a says hello
+```
 
 #### 2. Use the Inside Address **Avoids the loop**
 
@@ -33977,7 +34094,7 @@ Accept: application/yang-data+json
 
 A NETCONF session starts with a `<hello>` from each side that lists **capabilities** (the optional features). It then reads with `<get-config>` and writes with `<edit-config>`. A device can have separate copies of the configuration, called **datastores**: `running` is live, and an optional `candidate` is a draft.
 
-The **confirmed commit** protects remote changes. The draft goes live, but the device puts the old configuration back unless you confirm within the timeout (600 seconds by default).
+The **confirmed commit** protects remote changes. The draft goes live, but the device puts the old configuration back unless you confirm within the timeout (600 seconds by default). It also puts it back if the session that sent the commit ends first, or if the device reboots. The `<persist>` option lets the commit outlive its session, so that you can confirm from a new one.
 
 ```text
 <rpc message-id="101" xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
@@ -34170,10 +34287,10 @@ The counters confirm how much and when. They cannot say which device or which de
 
 #### 2. Look at Flow Records **Names the sender**
 
-Export flows from the shop router for one night and sort by bytes. Suppose the top line is like this (an illustration):
+Export flows from the shop router for one night, add up the records of each pair of addresses, and sort by bytes. A long upload is exported in pieces, so you must add them. Suppose the top line is like this (an illustration):
 
 ```text
-source 192.168.40.11 → destination 192.0.2.200, TCP 443, 16.9 GB, 01:00 to 03:00
+source 192.168.40.11 → destination 198.51.100.200, TCP 443, 16.9 GB, 01:00 to 03:00
 ```
 
 1. `192.168.40.11` is in the camera subnet, so a camera is uploading.
@@ -34213,7 +34330,7 @@ The commands were run with tcpdump 4.99.4 and TShark 4.2.2. The newest Wireshark
 1. **On the client** you see what the user's machine sent and received. Start here for "the site is slow for me".
 2. **On the server** you see whether the request arrived and how long the answer took to leave.
 3. **On a router, both sides**, you see what entered and what left. This proves where a packet disappears or changes.
-4. **Elsewhere on a switched LAN** you usually see nothing of other people's traffic, because a switch sends each frame only towards its destination.
+4. **Elsewhere on a switched LAN** you usually see broadcasts but not other people's conversations, because a switch sends each frame only towards its destination.
 5. **With port mirroring** (Cisco calls it SPAN, see [topic 5](#5-switches-and-lans)) a switch copies one port or a whole VLAN to the port where you capture. By arithmetic, both directions of a full 1 Gbit/s port can total 2 Gbit/s, which a 1 Gbit/s monitor port cannot carry.
 
 > **Diagram:** `d86-capture-points` — Where You Stand Decides What You See. Laptop → switch → shop router (two sides) → web server, with the till off to one side.
@@ -34413,10 +34530,10 @@ tshark -r loss.pcap -Y "tcp.analysis.flags && !tcp.analysis.window_update"
 # 123  0.128503  203.0.113.10 → 192.168.10.37 [TCP Out-Of-Order] 80 → 44108 Seq=58174 Len=1448
 ```
 
-(Columns are shortened to fit. Each file's clock starts at its own first packet, so match the files by sequence number.) The same repair has two names. The sender sent the bytes twice, so it shows "Retransmission". The receiver never saw the first copy, so its late segment looks "Out-Of-Order". The sender saw bytes 58174 twice and the receiver once: the loss was between them.
+(Columns are shortened to fit. Each file's clock starts at its own first packet, so match the files by sequence number. On the server, the resend in packet 120 comes right after packet 119, the first ACK that asked for byte 58174.) The same repair has two names. The sender sent the bytes twice, so it shows "Retransmission". The receiver never saw the first copy, so its late segment looks "Out-Of-Order". The sender saw bytes 58174 twice and the receiver once: the loss was between them.
 
 ```bash
-# conversations, then bytes per quarter second, on the laptop's file
+# conversations, then frames and bytes per quarter second, on the laptop's file
 tshark -r loss.pcap -q -z conv,tcp
 # 192.168.10.37:44108 <-> 203.0.113.10:80   <- 3625 5482 kB  -> 1789 118 kB   Duration 2.1124
 tshark -r loss.pcap -q -z io,stat,0.25,"tcp.len>0"
@@ -34427,7 +34544,7 @@ tshark -r loss.pcap -q -z io,stat,0.25,"tcp.len>0"
 # | 1.75 <> 2.00 |    592 | 896288 |
 ```
 
-> **Diagram:** `d86-io-graph` — After One Lost Packet, the Rate Climbs Back Slowly. Data bytes in each 0.25 s of the download.
+> **Diagram:** `d86-io-graph` — After One Lost Packet, the Rate Climbs Back Slowly. Bytes of the data-carrying frames, headers included, in each full 0.25 s of the download.
 
 This run took 2.1 s. A clean download on this path takes about 0.6 s. The sender slowed down after the loss and built its speed up again ([topic 51](#51-tcp-reliability) covers the repair itself).
 
@@ -34638,7 +34755,7 @@ A network card is called a **NIC** (network interface card). The **driver** is t
 2. **NAPI** takes over. The card raises one interrupt, and the kernel then collects packets in batches. This stops a flood of packets from becoming a flood of interrupts.
 3. **XDP** runs here, if a program is attached. It can drop or redirect a frame before the normal stack sees it.
 4. **GRO** (generic receive offload) joins neighbouring TCP segments into one large piece, so later steps run less often.
-5. **Capture taps** get a copy. This is where `tcpdump` sees incoming frames, before the firewall.
+5. **Capture taps** get a copy. This is where `tcpdump` sees incoming frames, before the firewall. So a packet that a firewall rule then drops still shows in the capture.
 6. **IP processing** follows: the firewall hooks and the routing decision.
 7. **A socket** receives the data. A **socket** is the kernel object a program reads from and writes to.
 
@@ -35001,7 +35118,7 @@ What are the three numbers telling you, and what do you fix?
 On a listening socket, `Send-Q` is the limit and `Recv-Q` is the number waiting.
 
 1. The limit is the smaller of what the program asked and `somaxconn`: the smaller of 511 and 4 is **4**.
-2. `Recv-Q 5` is one above the limit. Linux calls the queue full only when it holds **more** than the limit, so it holds limit + 1.
+2. `Recv-Q 5` is one above the limit. That is not a misprint: in this test the queue took one connection more than the limit, then refused the rest.
 3. The overflow counter shows 14 refused arrivals, including retries. It does not count 14 clients.
 4. A client's "connected" is not proof. It counts a connection as open when the SYN-ACK arrives. In repeated runs, between 8 and 12 of the 12 clients reported success, while the queue never held more than 5.
 
@@ -35077,7 +35194,7 @@ nft list chain inet filter forward | grep 203
 
 The steps are commonly taught as: identify the problem, form a theory, test it, plan a fix, apply it, verify, and write it down. The **order of your tests** is the part you choose.
 
-1. **Bottom-up.** Start at the cable or Wi-Fi and go up: link, address, gateway, route, port, application. Use it when one device is affected.
+1. **Bottom-up.** Start at the cable or Wi-Fi and go up the seven rungs of [topic 23](#23-everyday-troubleshooting): link, address, gateway, Internet by address, name, port, application. Use it when one device is affected.
 2. **Top-down.** Start at the application's error and logs and go down. Use it when one application fails and others work.
 3. **Divide and conquer.** Test in the middle. A TCP connect to the port splits the problem into "network" and "application". Each test should halve what is left.
 4. **Follow the path.** Go device by device from source to destination, then think about the way **back**.
@@ -35206,7 +35323,7 @@ These three live on the local network. Each one looks like "the network is flaky
 2. **DHCP pool exhausted.** No free address. A new client gets no offer and may give itself a `169.254.x.x` address. Old clients keep working.
 3. **Duplex mismatch.** One end sends and listens at once (**full duplex**), the other takes turns (**half duplex**). Small pings pass, big transfers crawl, one end counts late collisions and the other FCS errors. It is explained in [topic 25](#25-ethernet-in-depth) (not reproducible on virtual cables).
 
-Here a guest's phone was given the till's address by hand:
+Here a phone on the staff network was given the till's address by hand:
 
 ```bash
 # On Asha's laptop
@@ -35281,7 +35398,7 @@ Routers, firewalls and hosts keep tables. Faults appear when an entry is forgott
 
 1. **Idle timeout.** A box forgets a quiet connection. Both ends still say `ESTAB`; data then vanishes ([topic 57](#57-tcp-at-scale) has keepalive).
 2. **Port exhaustion.** Every local port towards one destination address and port is in use or in `TIME-WAIT` (held for about 60 s after closing). Linux has 28,232 ports (32768–60999) by default. New connections there fail; other destinations work.
-3. **Connection tracking table full.** The kernel first tries to evict an unconfirmed entry. If it cannot, it drops the new flow and logs `nf_conntrack: table full, dropping packet`. Old connections carry on ([topic 76](#76-firewalls-in-depth)).
+3. **Connection tracking table full.** The kernel first tries to evict an entry that is not **assured** (not yet a well-established flow). If it cannot, it drops the new flow and logs `nf_conntrack: table full, dropping packet`. Old connections carry on ([topic 76](#76-firewalls-in-depth)).
 
 For the idle timeout, the shop router was told to forget established connections after 10 s (the default is 432,000 s, 5 days). It was also told not to adopt a connection it meets halfway (`nf_conntrack_tcp_loose=0`, default 1), as strict firewalls behave.
 
@@ -35297,7 +35414,7 @@ tcpdump -nn -ttttt -i eth0 tcp port 7002
 # 00:00:35.389886 IP 192.168.10.37.39892 > 203.0.113.10.7002: Flags [P.], seq 9:15, ... length 6
 ```
 
-The same six bytes go out again and again, and no acknowledgement returns. The gaps roughly double. Question 2 reads the router's side.
+The same six bytes go out again and again, and no acknowledgement returns. The first repeat is an early probe. After it, each gap is about twice the one before. Question 2 reads the router's side.
 
 The conntrack ceiling is a number you can watch. On a quiet day:
 
@@ -35354,7 +35471,7 @@ Prevent:  lower TTL one day ahead; keep old server until its traffic stops
 ```
 
 1. Keep **cause** and **fix** apart. A restart is a fix, not a cause.
-2. Say how you **verified** it. "Seems fine" is not a test.
+2. Say how you **verified** it, or how you will. "Seems fine" is not a test.
 3. If the cause is unknown, say so, and list what to capture next time.
 
 #### When to Use It & How to Approach Problems with It
@@ -35375,7 +35492,7 @@ Prevent:  lower TTL one day ahead; keep old server until its traffic stops
 
 > **Key idea**
 >
-> Ask what came back. An answer, even a refusal, proves a path there and back. Silence proves only that something between you and the answer failed.
+> Ask what came back, and from whom. A reply from the far end, even a refusal, proves a path there and back. An error from a router or from your own machine shows where it stopped. Silence names nobody.
 
 > **Interview**
 >
@@ -35440,7 +35557,7 @@ The server is silent, so it seems hung. But the router has no entry, and the str
 2. At 15 s it is gone. The connection was quiet longer than 10 s.
 3. The laptop still says `ESTAB`: nobody told it.
 4. At 20 s it sends 6 bytes. No acknowledgement comes. `Send-Q 6` is data not yet confirmed.
-5. `bytes_retrans:30` is 5 resends × 6 bytes.
+5. `bytes_retrans:30` is 5 resends × 6 bytes: one early probe and four timeouts. In `timer:(on,2.492ms,4)`, `ss` means 2.492 seconds (despite the `ms`) until the next resend, after 4 timeouts.
 6. Fix: send keepalives more often than the shortest idle timeout on the path, or lengthen the timeout.
 
 > **Interactive animation:** `t88-q-idle`
@@ -35478,7 +35595,7 @@ bridge fdb show br br0 | grep -E "5e:00:53:(20|99)"
 
 4. Every Page Starts Five Seconds Late
 
-Asha's laptop normally resolves names in milliseconds. After an edit, its `/etc/resolv.conf` lists `203.0.113.10` first and `192.168.10.1` second. Now `curl` reports `dns 5.011985 tcp 5.034675 total 5.090564`. The first address is the web server, which runs no DNS and drops the queries.
+Asha's laptop normally resolves names in milliseconds. After an edit, its `/etc/resolv.conf` lists `203.0.113.10` first and `192.168.10.1` second. Now `curl` reports `dns 5.011985 tcp 5.034675 total 5.090564`. The first address is the web server. It runs no DNS, and here its firewall silently drops queries to port 53.
 
 #### 1. Blame the Internet Line **Only DNS is slow**
 
@@ -35498,6 +35615,7 @@ tcpdump -nn -ttttt -i eth0 port 53
 2. The second server answers in under 1 ms.
 3. The next request waits again: the resolver starts with the first server each time.
 4. Fix: remove the dead entry, or correct it at the DHCP server so it does not come back.
+5. The silence matters. When the firewall rule was not there, the web server answered with ICMP "port unreachable". The resolver moved on at once, and the lookup took only about 25 ms.
 
 > **Interactive animation:** `t88-q-slowdns`
 
@@ -35613,7 +35731,7 @@ A shorter repair is often cheaper than a longer life. Two promises use these fig
 3. Ask four questions about a second line: another provider? another cable route? other power? another technology?
 4. **Small site:** a mobile backup on port `wan1` with a route of metric 200 ([topic 31](#31-mobile-and-other-wireless)). The plan has 20 GB a month, so guests are not allowed on it.
 5. **A static route does not notice a broken provider.** It leaves only when its link goes down. Something must test a far address and switch.
-6. **Your public address changes** from `198.51.100.7` to `192.0.2.5` on the backup. Open connections break. Rules elsewhere that allow only the old address now refuse you.
+6. **Your public address changes** from `198.51.100.7` to `192.0.2.105` on the backup. Open connections break. Rules elsewhere that allow only the old address now refuse you.
 7. **Hosting** is different. Quayside (AS 64510) has two upstreams, NorthLine (AS 64500) and SouthWave (AS 64505), and announces its block with BGP, so the address stays ([topic 44](#44-bgp)).
 8. **Gateways** can be doubled with a shared virtual address ([topic 49](#49-first-hop-redundancy)).
 
@@ -35701,19 +35819,23 @@ rank 433            the billed rate
 A **zone** is a group of devices with the same trust. A firewall controls what passes between zones ([topic 76](#76-firewalls-in-depth)). A **DMZ** is a zone for servers that the Internet may reach, kept apart from the inside.
 
 ```text
-From            To                                  Allowed
-Internet        web .10, api .20                    TCP 443 and 80, UDP 443 if used
-Internet        ns .53 .54, mail .25                DNS 53, SMTP 25
-web servers     database 10.20.2.21                 TCP 5432 only
-guests (20)     Internet                            yes; nothing inside except DNS, DHCP, ping
-tills (50)      api 203.0.113.20                    TCP 443, plus DNS
-cameras (40)    Internet                            no
-staff (10)      Internet, cameras, printer          yes
-management (60) switch, APs, router                 administration only from here
-anything else                                       denied
+From              To                              Allowed
+Internet          web .10, api .20                TCP 443 and 80, UDP 443 if used
+Internet          ns .53 .54, mail .25            DNS 53, SMTP 25
+web servers       database 10.20.2.21             TCP 5432 only
+every shop VLAN   its gateway                     DHCP, DNS
+guests (20)       Internet only                   yes
+tills (50)        api 203.0.113.20                TCP 443
+tills (50)        printer 192.168.10.50           TCP 9100
+staff (10)        Internet                        yes
+staff (10)        cameras (40)                    TCP 443, to view
+cameras (40)      nothing else                    no
+APs .11 and .12   RADIUS server 192.168.10.5      UDP 1812, 1813
+Chen .60.10       switches, APs, router           SSH 22, HTTPS 443
+anything else                                     denied
 ```
 
-`management` is a new VLAN that this design adds: VLAN 60, `192.168.60.0/24`. Device login pages do not belong on the staff or guest network. A VLAN alone filters nothing; the rules on the router do ([topic 81](#81-zero-trust-and-segmentation)).
+VLAN 60, `192.168.60.0/24`, is the **management** VLAN of [topic 27](#27-vlans-and-trunks): Chen's admin machine `.10`, front AP `.11`, back AP `.12`. The trunks to the router and to both APs must carry it. Device login pages do not belong on the staff or guest network. A VLAN alone filters nothing; the rules on the router do ([topic 81](#81-zero-trust-and-segmentation)).
 
 #### A Design for the Growing Shop
 
@@ -35723,12 +35845,12 @@ The design changes as little as possible and gives each change a reason.
 Internet    NorthLine line, plus the mobile backup on wan1; guests stay off the backup
 Guests      limit each to 1 Mbps down, 0.1 up (topic 56), then keep 100 / 20
 Switches    two PoE switches, 120 W each, each with its own cable to the router
-            each: 4 cameras + 1 AP + 3 tills
+            each: 4 cameras + 1 AP + 3 tills; printer and staff sockets shared out
 Router      one, with a second LAN port for switch B; a spare with the saved configuration
 Power       UPS (battery) for router, switches, NorthLine box, mobile router
 VLANs       10 staff, 20 guest, 40 cameras, 50 tills, 60 management, 999 unused
 Subnets     192.168.VLAN.0/24, gateway .1
-DHCP        guest pool widened from .100-.199 to .50-.249
+DHCP        guest pool .100-.199 becomes .50-.249: 80 guests plus leases left behind
 Third shop  10.33.0.0/16, after the renumbering proposed in topic 33
 Hosting     web1 to web4 behind 203.0.113.10; the balancer and the database need standbys
 ```
@@ -35801,7 +35923,7 @@ Both offers cost the same. Assume any takeover works.
 It is tempting to pick the 99.9% switch, because the mobile line is "only 99%". The rating of the spare is not the question. The question is what it sits beside.
 
 1. With a second switch the pair is `1 − 0.001 × 0.001 = 99.9999%`.
-2. Chain: `0.999 × 0.999999 × 0.995 = 99.40%`, about 52 hours down a year.
+2. Chain: `0.999 × 0.999999 × 0.995 = 99.40%`, about 53 hours down a year.
 
 #### 2. Fix the Weakest Link **Backup line wins**
 
@@ -35810,14 +35932,14 @@ Recognise a series chain: the part with the most downtime dominates it.
 1. Start: `0.999 × 0.999 × 0.995 = 99.30%`, about 61 hours a year.
 2. Line pair: `1 − 0.005 × 0.01 = 99.995%`.
 3. Chain: `0.999 × 0.999 × 0.99995 = 99.80%`, about 18 hours a year.
-4. Offer B saves about 43 hours a year, offer A about 9.
+4. Offer B saves about 43 hours a year, offer A about 9 (computed from the unrounded figures).
 5. Of the 18 hours left, about 17.5 come from the router and switch. A spare on the shelf is the next step.
 
 > **Interactive animation:** `t89-q-availability`
 
 2. Does the Spring Sale raise the hosting bill?
 
-Lantern Cycles' hosting port is billed at the 95th percentile (an invented contract: 5-minute samples, outbound, 30 days). A normal sample is 20 Mbps. On a sale day, take every request as a full home page: 600 requests per second, 42 requests and 1.8 MB per page. The sale lasts 24 hours at that rate, an upper estimate.
+Lantern Cycles' hosting port is billed at the 95th percentile (an invented contract: 5-minute samples, outbound, 30 days). The port runs at 1 Gbit/s and a normal sample is 20 Mbps. The sale brings 600 requests per second for 24 hours. As an upper estimate, assume they all belong to full home page loads of 42 requests and 1.8 MB.
 
 #### 1. Bill the Peak **Ten times too high**
 
@@ -35836,15 +35958,16 @@ Recognise a percentile question: count how many samples are high and compare wit
 
 3. The backup took over, and the download still failed
 
-The main line is cut during a large download. The router switches to the backup. A new request works, but the old download does not finish. A capture on the web server shows how that download started.
+The main line is cut during a large download. The router switches to the backup. A new request works, but the old download does not finish. A capture on the web server shows how that download started and what the server sent after the switch.
 
 ```text
 # On the web server
 tcpdump -nn -t -i eth0 "tcp port 443 and tcp[tcpflags] & (tcp-rst|tcp-syn) != 0"
-IP 198.51.100.7.59878 > 203.0.113.10.443: Flags [S], seq 1975948650, ...
-IP 203.0.113.10.443 > 198.51.100.7.59878: Flags [S.], seq 693522401, ack 1975948651, ...
+IP 198.51.100.7.35120 > 203.0.113.10.443: Flags [S], seq 1720022425, ...
+IP 203.0.113.10.443 > 198.51.100.7.35120: Flags [S.], seq 3943462793, ack 1720022426, ...
+IP 203.0.113.10.443 > 192.0.2.105.35120: Flags [R], seq 3945359830, win 0, length 0
 # The new request, in the web server's log
-192.0.2.5 - - [30/Dec/2026:14:02:06 +0000] "GET /bikes.json HTTP/2.0" 200 274 "-" "curl/8.5.0"
+192.0.2.105 - - [30/Dec/2026:18:36:58 +0000] "GET /bikes.json HTTP/2.0" 200 274 "-" "curl/8.5.0"
 ```
 
 #### 1. Blame the Backup Line **It works**
@@ -35855,9 +35978,9 @@ The new request got a `200` through the backup, so the line carries traffic. A s
 
 A TCP connection is named by two addresses and two ports ([topic 15](#15-ports-and-sockets)). Look for a change in any of the four.
 
-1. The download belongs to `198.51.100.7:59878` and `203.0.113.10:443`.
-2. After the switch, the laptop's packets leave with a new source address. The server sees `192.0.2.5`.
-3. The server has no connection with that address. A TCP packet for an unknown connection is answered with a reset, which gives "Connection reset by peer".
+1. The download belongs to `198.51.100.7:35120` and `203.0.113.10:443`.
+2. After the switch, the laptop's packets leave with a new source address. The server sees `192.0.2.105`.
+3. The server has no connection with that address. A TCP packet for an unknown connection is answered with a reset (the `[R]` line), which gives "Connection reset by peer".
 4. The server's own data still goes to `198.51.100.7`, which is unreachable. If the laptop has nothing to send, it simply waits: "Operation timed out".
 5. **Fix:** nothing on the line. Let programs retry and resume, and tell staff that a switch cuts open sessions. Keeping the address needs provider-independent addresses with BGP, or a protocol that can move, such as QUIC ([topic 58](#58-quic)).
 
@@ -35865,11 +35988,11 @@ A TCP connection is named by two addresses and two ports ([topic 15](#15-ports-a
 
 4. Eight cameras on the old switch
 
-The shop doubles its cameras to 8. Chen wants to plug the 4 new ones into the existing switch: 120 W PoE budget, 4 cameras (Type 1) and 2 access points (Type 2) today. The switch reserves 15.4 W for a Type 1 port and 30 W for a Type 2 port ([topic 25](#25-ethernet-in-depth)).
+The shop doubles its cameras to 8. Chen wants to plug the 4 new ones into the existing switch: 120 W PoE budget, 4 cameras (Type 1) and 2 access points (Type 2) today. Assume, as in [topic 25](#25-ethernet-in-depth), that the switch reserves the full port power: 15.4 W for Type 1 and 30 W for Type 2.
 
 #### 1. Add Them to the Old Switch **Over budget**
 
-Add what the ports reserve: `8 × 15.4 + 2 × 30 = 183.2 W`. That is 63.2 W more than the budget. Today's load is already `121.6 W`, so it does not even fit now with full reservation.
+Add what the ports reserve: `8 × 15.4 + 2 × 30 = 183.2 W`. That is 63.2 W more than the budget. Even today it does not fit: the six devices draw at most 102.8 W, but the ports reserve 121.6 W.
 
 #### 2. Split Across Two Switches **91.6 W each**
 
@@ -35879,3 +36002,1457 @@ Think about power and failure together.
 2. A dead switch now costs half of the cameras, one AP and half of the tills, not all of them.
 3. Cable switch B to the router itself. Behind switch A, it would still die with A.
 4. The cost: a second switch and a second router port. The router and the NorthLine box stay single points of failure, covered by the spare and the backup line.
+
+---
+
+<a id="90-case-study"></a>
+
+## 90. Case Study: The Lantern Cycles Sale-Day Outage
+
+### Theory
+
+- **Sale peak** `600 requests/s` <!-- ok -->
+- **One web server** `250 requests/s` <!-- ok -->
+- **Faults that day** `four, unrelated` <!-- bad -->
+- **Changes per test** `one` <!-- great -->
+
+This is the story of one bad morning on Spring Sale day. Nothing exotic breaks. Four small, ordinary faults arrive close together, and each one hides behind the last. Chen finds them with the method of [topic 88](#88-troubleshooting-method) and the tools you already know.
+
+1. **A real outage is often several faults.** Fixing one and still seeing errors does not mean the fix was wrong.
+2. **Every fault has its own signature.** Refused, silent, stalled and slow point to different places.
+3. **Rule layers out with evidence.** A guess that sounds right is not a finding.
+4. **A fix can create the next fault.** Check capacity before you remove anything.
+5. **Blame the gap, not the person.** Ask what let the fault through.
+
+#### The Plan and the Map
+
+On a normal day the site sees about 5 requests per second. The sale brings 600. So `203.0.113.10` is a **load balancer** (a box that shares connections between servers) in front of `web1`, `web2` and `web3` ([topic 78](#78-proxies-and-load-balancers)).
+
+1. The balancer works at **layer 4**. It forwards each new TCP connection to the next server in a plain list. It does not check whether that server answers.
+2. It only rewrites addresses (**NAT**) and opens no connection of its own. Replies pass back through it.
+3. TLS ends on the web servers, not on the balancer.
+4. Each server handles at most 250 requests per second. So 600 needs 3 servers, and one spare makes 4 ([topic 89](#89-network-design)).
+5. The spare, `web4` (`10.20.1.14`), was built but **never added** to the list.
+6. In the shop, 3 tills and up to 30 guest devices share a line with 20 Mbps upload.
+
+> **Diagram:** `d90-map` — Four Faults in Four Different Places. Guests fill the shop upload → a new path drops large packets → the balancer checks nothing → web3 is dead and web4 is unused.
+
+> **Analogy** 🎬
+>
+> **Picture it — a shop with three tills and four separate problems**
+>
+> One till is closed but people still queue at it. The stock-room door is now too narrow for big boxes. The phone line is busy because visitors are using it. Draw the path from customer to server and mark each problem on its own spot. The invariant: one symptom is only explained when the fault you name sits on that symptom's path.
+
+#### The Day, Minute by Minute
+
+All clock times belong to the story. The command output comes from a small test network that rebuilds each fault on its own.
+
+```text
+08:55  web3 is restarted. Its web server does not come back.
+09:00  Sale opens.
+09:06  Monitoring (192.168.10.6): some connections to the site fail.
+09:14  Chen sees a pattern: about 1 attempt in 3 fails, at once.
+09:25  web3 is found: nothing listens on its web ports.
+09:32  web3 leaves the list and web4 joins it, in one change.
+10:00  Quayside moves traffic to a new path, switched on for the sale.
+10:08  Visitors report: the page starts to load, then hangs.
+10:40  A path MTU black hole is found. The servers lower their MSS.
+11:15  Asha: card payments at the till take a long time.
+11:40  Guest uploads are fenced in on the shop router.
+12:00  All checks pass. Chen writes the incident note.
+```
+
+> **Interactive animation:** `t90-timeline`
+
+#### Fault 1: A Dead Server That Nobody Checked
+
+The alert says "some requests fail". Chen does not guess. He counts. On the practice balancer `lb.lanterncycles.example` (two servers, `app1` and `app2`, standing in for the three), one server is dead:
+
+```bash
+# On Asha's laptop: status code and total time of six fetches
+for i in 1 2 3 4 5 6; do curl -s -m 3 -o /dev/null -w "%{http_code} %{time_total}\n" \
+  http://lb.lanterncycles.example/; done
+# 200 0.048346
+# 000 0.024582
+# 200 0.047856
+# 000 0.023361
+# 200 0.047610
+# 000 0.023865
+# Then ask each server directly
+curl -sS -m 3 http://203.0.113.12/
+# curl: (7) Failed to connect to 203.0.113.12 port 80 after 23 ms: Couldn't connect to server
+# On app2, the server behind 203.0.113.12: what listens?
+ss -tln
+# State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+```
+
+1. The failures alternate. That is the pattern of a balancer that takes turns.
+2. `000` means no HTTP answer at all. It comes back after one round trip, so this is a **refusal**, not silence.
+3. The direct test names the server. `ss -tln` prints only its heading: no program is listening.
+4. In the real pool of three, one dead server means one third of new connections fail: `600 ÷ 3 = 200` per second at peak.
+
+`web3` had not come back after a restart at 08:55, five minutes before the sale. No **health check** (a regular test of each server, [topic 78](#78-proxies-and-load-balancers)) existed to take it out.
+
+The same practice balancer has a second port, `8080`, that works at **layer 7** (it reads the HTTP request). There nginx watches real traffic, a **passive check**, and the same dead server stays hidden from visitors:
+
+```bash
+# On Asha's laptop: four requests to the layer 7 port
+for i in 1 2 3 4; do curl -s http://lb.lanterncycles.example:8080/ | cut -d, -f1; done
+# served by app1
+# served by app1
+# served by app1
+# served by app1
+# On the balancer: the error log, one line, shortened
+grep -m1 upstream /var/log/nginx/lb-error.log
+# connect() failed (111: Connection refused) while connecting to upstream,
+#   upstream: "http://203.0.113.12:80/"
+```
+
+1. Visitors see nothing, because nginx tries the next server.
+2. The log sees it. Nobody was reading that log or alerting on it.
+3. Hidden is not the same as fixed: the pool is one server short.
+
+#### Fault 2: The Spare That Was Not in the Pool
+
+The quick fix is to delete `web3` from the list. It stops the errors, but look at the load. Two servers give `2 × 250 = 500` requests per second, and the peak is 600.
+
+1. **Three listed, one dead:** `web1` and `web2` get 200 each. 200 requests per second are refused.
+2. **Dead one removed:** they get `600 ÷ 2 = 300` each. Each falls behind by 50 per second.
+3. A waiting line of 511 connections then fills in about 10 seconds (computed: `511 ÷ 50`). New SYNs are dropped and visitors wait seconds ([topic 57](#57-tcp-at-scale)).
+4. **Dead one replaced by `web4`:** three servers get 200 each. Everything fits.
+
+> **Diagram:** `d90-load` — Removing the Dead Server Moves Its Load to the Others. Load per server against the limit of 250: with web3 listed, without it, and with web4 in its place.
+
+Chen makes both changes at once. On the practice balancer the rule is one line. It has no third server, so only the removal can be shown here:
+
+```bash
+# On the practice balancer: the rule's number comes from: nft -a list chain ip lb prerouting
+nft replace rule ip lb prerouting handle 4 \
+  ip daddr 203.0.113.100 tcp dport 80 dnat to 203.0.113.11
+# On Asha's laptop
+for i in 1 2 3 4; do curl -s -m 3 -o /dev/null -w "%{http_code} %{time_total}\n" \
+  http://lb.lanterncycles.example/; done
+# 200 0.047345
+# 200 0.046959
+# 200 0.049463
+# 200 0.052670
+```
+
+> **Warning**
+>
+> "Remove the bad one" is only safe if the others can carry its share. Do the division before you delete.
+
+#### Fault 3: It Connects, Then Hangs
+
+At 10:00 Quayside moves the traffic to a new path into its network, which all visitors now cross. It carries at most 1,400 bytes per packet, and the "Frag needed" message (the router's report that a packet is too big, [topic 32](#32-ipv4-header-fragmentation-mtu)) does not come back. Eight minutes later visitors complain. Chen runs a verbose fetch:
+
+```bash
+# On Asha's laptop (progress lines cut)
+curl -v -o /dev/null --cacert root.pem --max-time 4 https://www.lanterncycles.example/bikes.json
+# *   Trying 203.0.113.10:443...
+# * Connected to www.lanterncycles.example (203.0.113.10) port 443
+# * TLSv1.3 (OUT), TLS handshake, Client hello (1):
+# } [1588 bytes data]
+# ...
+# curl: (28) Connection timed out after 4003 milliseconds
+```
+
+TCP connected, so the address, the route and the port are fine. The handshake stopped. A capture shows why:
+
+```bash
+# On Asha's laptop (options shortened)
+tcpdump -nn -t -i eth0 "tcp port 443"
+# .37.46024 > .10.443: Flags [S], options [mss 1460,...]
+# .10.443 > .37.46024: Flags [S.], options [mss 1460,...]
+# .37.46024 > .10.443: Flags [.], ack 1
+# .37.46024 > .10.443: Flags [.], seq 1:1449, length 1448
+# .37.46024 > .10.443: Flags [P.], seq 1449:1594, length 145
+# .10.443 > .37.46024: Flags [.], ack 1, options [... sack 1 {1449:1594}]
+# .37.46024 > .10.443: Flags [.], seq 1:1449, length 1448
+# .37.46024 > .10.443: Flags [.], seq 1:1449, length 1448
+# ...
+```
+
+1. The ClientHello is too big for one segment. It includes a large post-quantum key share ([topic 70](#70-tls-handshake-in-depth)).
+2. The 145-byte tail arrives: the server confirms it with a **SACK** ([topic 51](#51-tcp-reliability)).
+3. The full 1,448-byte segment never does. It is resent again and again.
+4. Small packets pass and big ones vanish. That is an **MTU black hole** ([topic 32](#32-ipv4-header-fragmentation-mtu)).
+
+> **Diagram:** `d90-blackhole` — Small Packets Pass, Full Ones Vanish Without a Word. SYN and tail fit 1,400 bytes; the 1,500-byte packet is dropped and nothing is sent back.
+
+`ping` with "do not fragment" confirms the edge:
+
+```bash
+# On Asha's laptop: 1372 + 28 = 1400 bytes, then 1472 + 28 = 1500
+ping -M do -s 1372 -c 2 -q 203.0.113.10
+# 2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+ping -M do -s 1472 -c 2 -W 2 -q 203.0.113.10
+# 2 packets transmitted, 0 received, 100% packet loss, time 1002ms
+```
+
+Chen cannot repair Quayside's path himself. He reports it to them. Meanwhile the web servers lower the **MSS** (the largest data piece TCP offers to receive) in every SYN they get and send. Clamping on the shop router would help only the shop, and visitors are everywhere.
+
+```bash
+# On each web server
+nft add table ip clamp
+nft add chain ip clamp in  "{ type filter hook input priority mangle; }"
+nft add chain ip clamp out "{ type filter hook output priority mangle; }"
+nft add rule ip clamp in  tcp flags syn tcp option maxseg size set 1360
+nft add rule ip clamp out tcp flags syn tcp option maxseg size set 1360
+# On Asha's laptop
+curl -s -o /dev/null --max-time 8 -w "%{http_code} %{size_download} bytes %{time_total} s\n" \
+  --cacert root.pem https://www.lanterncycles.example/big.bin
+# 200 5242880 bytes 0.601754 s
+```
+
+The server's SYN-ACK now says `mss 1360`. The `ping -s 1472` still fails: the hole is still there, and TCP just stays below it. UDP has no MSS, so this fix does not help QUIC or other UDP traffic.
+
+#### Fault 4: Guests Fill the Upload
+
+At 11:15 the till is slow, though the site is healthy. Sale visitors on the guest Wi-Fi are uploading photos and videos. The test network's line is 100 Mbps both ways, so for this test its upload is narrowed to the real 20 Mbps, with a large queue in front.
+
+```bash
+# On the till: idle
+ping -c 5 -i 0.3 -q 203.0.113.20
+# rtt min/avg/max/mdev = 23.444/23.721/24.420/0.361 ms
+# A guest device starts an upload: iperf3 -c 203.0.113.10 -t 9 -C cubic
+ping -c 10 -i 0.3 -q 203.0.113.20
+# rtt min/avg/max/mdev = 161.237/189.518/220.050/18.624 ms
+```
+
+1. The till's packets wait behind the guests' packets in one queue on the way out ([topic 55](#55-queues-bufferbloat-aqm)).
+2. A payment needs several round trips, and each one now costs about 190 ms instead of 24 ms.
+3. No packet is lost in the ping. The fault is **delay**, not loss.
+
+The fix is to shape the upload just below the line rate, so the queue forms on Chen's router, and to give the shop its own class ahead of the guests ([topic 56](#56-qos)):
+
+```bash
+# On the shop router
+tc qdisc replace dev wan0 root handle 1: htb default 20
+tc class add dev wan0 parent 1: classid 1:1 htb rate 19mbit ceil 19mbit
+tc class add dev wan0 parent 1:1 classid 1:10 htb rate 14mbit ceil 19mbit prio 0
+tc class add dev wan0 parent 1:1 classid 1:20 htb rate 5mbit ceil 19mbit prio 1
+nft insert rule inet filter forward iifname lan0 oifname wan0 meta priority set 1:10
+nft insert rule inet filter forward iifname guest0 oifname wan0 meta priority set 1:20
+# On the till, with the guest upload running again
+ping -c 10 -i 0.3 -q 203.0.113.20
+# rtt min/avg/max/mdev = 21.407/22.430/24.153/0.666 ms
+```
+
+Guests still get about 18 Mbit/s in the same test, because a class may borrow what others leave idle. The test network's till sits on `lan0`. With tills in VLAN 50 ([topic 27](#27-vlans-and-trunks)), the rule must name that VLAN's interface. If it does not, the till falls into the default class `1:20` with the guests.
+
+> **Diagram:** `d90-uplink` — One Shared Queue Against a Queue per Group. Before: the till waits behind guest data. After: the till's class goes first.
+
+#### How the Faults Hid Each Other
+
+Why did one morning hold four faults? Most of them were gaps that had been there for a while. They sat quietly until the sale gave them something to break.
+
+1. **The missing health check** did no harm while all three servers ran. The first dead server turned it into 200 refused requests per second.
+2. **web4** was missing from the list for longer. Nothing needs a spare until something else fails.
+3. **The new path** was tested with `ping`, which sends 56 data bytes. A small test cannot find a size limit.
+4. **The guest upload** problem existed every Saturday. With only a few guests, the till waited a little. With many, it waited a lot.
+
+Note also what fixing fault 1 did **not** do. At 10:08 new complaints arrived, and it was tempting to think the pool change had broken something. The test that settles it is the same as always: what **changed**, and what does the new symptom look like? A dead server refuses at once. This time the connect succeeded and then nothing came.
+
+1. Refused at once: a program that is not listening, or a `REJECT` rule.
+2. Silent from the start: a dropped packet or a dead host.
+3. Connects, then silent: something about **size**, or about what happens after the handshake.
+4. Slow but complete: a queue, or a long path.
+
+[Topic 88](#88-troubleshooting-method) lists more of these signatures.
+
+#### How Each Layer Was Ruled Out
+
+Chen writes down each suspect and the evidence that clears it. A cleared suspect saves the next person an hour. For the hanging page he climbs the seven rungs of [topic 23](#23-everyday-troubleshooting): link, address, gateway, Internet by address, name, port, application.
+
+1. **Rungs 1 to 4, link to Internet by address:** small pings to `203.0.113.10` are answered. So the cable, the address, the gateway and the route work, for small packets.
+2. **Rung 5, name:** the name server and the resolver give the same address.
+3. **Rung 6, port:** `curl` prints `Connected`, so TCP port 443 answers.
+4. **Rung 7, application:** the TLS handshake stalls. The first failing rung is here, but the cause lies lower: small tests never tried a full-size packet.
+
+Then he clears the other suspects, one command each.
+
+```bash
+# DNS: the authoritative server, then the resolver
+dig @203.0.113.53 www.lanterncycles.example A +noall +answer
+# www.lanterncycles.example. 300 IN A 203.0.113.10
+dig www.lanterncycles.example A +noall +answer
+# www.lanterncycles.example. 262 IN A 203.0.113.10
+# Certificate: when does the one in use expire?
+openssl s_client -connect www.lanterncycles.example:443 -servername www.lanterncycles.example \
+  -CAfile root.pem </dev/null 2>/dev/null | openssl x509 -noout -enddate
+# notAfter=Mar  1 00:00:00 2027 GMT
+# On a web server: has a queue of waiting connections ever overflowed?
+nstat -az TcpExtListenOverflows TcpExtListenDrops
+# #kernel
+# TcpExtListenOverflows           0                  0.0
+# TcpExtListenDrops               0                  0.0
+# On the balancer: the size of its connection table
+sysctl net.netfilter.nf_conntrack_max
+# net.netfilter.nf_conntrack_max = 262144
+```
+
+1. **DNS:** both answers are `203.0.113.10`. The resolver's `262` is the time its copy has left of 300 seconds ([topic 62](#62-dns-records-and-zones)). Not the cause.
+2. **Certificate:** it has not expired. Not the cause, but the renewal job still needs an alert ([topic 71](#71-certificates-and-pki)).
+3. **Server queues:** both counters are `0`, so no server turned a connection away for lack of room ([topic 57](#57-tcp-at-scale)).
+4. **Connection table:** 600 connections per second, each kept 120 s after it closes, is about `72,000` entries, well under 262,144 ([topic 76](#76-firewalls-in-depth)).
+5. **NAT ports on the balancer:** even if it also rewrote the source address, each server would take 200 new connections per second. That is `200 × 120 = 24,000` ports, under the `64,512` for one destination ([topic 36](#36-nat-in-depth)).
+6. **Bandwidth at the host:** after the MSS change, a large download runs normally. A full line would make things slow, not stop one handshake every time.
+
+> **Tip**
+>
+> Match the symptom to the path. A slow till and a hanging web page on the Internet do not have to share a cause.
+
+#### The Fixes and the Redesign
+
+The quick fixes end the incident. The redesign stops the next one ([topic 89](#89-network-design)).
+
+1. **Active health checks** on the balancer. With a probe every 2,000 ms and 3 failures to mark down (HAProxy defaults), a dead server leaves after about 6 seconds ([topic 78](#78-proxies-and-load-balancers)).
+2. **All four servers in the list.** At 600 per second each carries 150, and 200 when one dies.
+3. **Two balancers** sharing a virtual address with VRRP, so the balancer is not a new single point of failure ([topic 49](#49-first-hop-redundancy)).
+4. **Path MTU fixed by Quayside.** Keep the clamp until the 1,472-byte ping passes.
+5. **Guest class** on the shop router kept, and saved so it survives a restart.
+6. **Probes that test what users do:** a full HTTPS fetch of a large file from outside, not only `ping` ([topic 85](#85-network-management-and-automation)).
+
+> **Diagram:** `d90-redesign` — The New Design Removes Each Single Point. Two balancers with health checks → four web servers → one database.
+
+The database `10.20.2.21` is still one machine. It is the next item in the design, not fixed today.
+
+#### The Incident Note
+
+Chen writes it during the day, not from memory a week later. This is the form from [topic 88](#88-troubleshooting-method):
+
+```text
+Title:    Sale-day errors, hangs and slow till
+Impact:   about 1 in 3 new connections refused (09:00-09:32);
+          HTTPS hung for visitors on the new path (10:00-10:40);
+          slow card payments (about 11:15-11:40)
+Found by: monitoring (fault 1), visitors (fault 3), Asha (fault 4)
+Evidence: direct curl to each server; ss -tln; ClientHello capture;
+          ping -M do -s 1372 and 1472; till ping idle and under load
+Cause:    no health check and spare not listed; path MTU 1400 with no
+          "Frag needed"; one shared upload queue
+Fix:      web3 out and web4 in; MSS 1360 on the servers; guest class
+Verified: large download 200 in 0.6 s; till ping 22 ms under upload
+Open:     Quayside to repair the path; repair web3
+Prevent:  see the action list
+```
+
+#### The Blameless Review
+
+A **blameless review** asks how the system let a mistake happen, not who made it. People report sooner when they are safe.
+
+1. **What went well:** monitoring saw fault 1 within 6 minutes. Chen changed one thing at a time and tested each fix.
+2. **What went badly:** fault 3 was found by visitors first. The probe only sent a ping and opened a TCP connection. Both kept working.
+3. **Where luck helped:** the certificate was still valid, and `web4` had already been built.
+
+```text
+Action                                   Owner      Done when
+Health checks on the balancer            Chen       dead server leaves in < 10 s (test it)
+Add web4; alert if < 4 servers answer    Chen       list and probe show four
+Sale-day checklist: peak, spare, pool    Asha/Chen  signed off before the sale
+Large-file HTTPS probe from outside      Chen       alert fires in a drill
+Ask Quayside for MTU test before moves   Chen       written in the change process
+Certificate alert at under 22 days left  Chen       alert tested
+Keep guest shaping; load-test the line   Chen       till ping stays near idle
+```
+
+The 22 days is one quarter of a 90-day certificate life ([topic 71](#71-certificates-and-pki)). The last column is a test, not a hope.
+
+- **Strength — Each fix was small and reversible.** A list entry, two nftables rules and a queue setting can all be undone in seconds.
+- **Weakness — Found by users.** Without a probe that fetches real content, a black hole stays invisible to monitoring.
+- **Best Practice — Change one thing, then measure.** A before and after number proves the fix.
+- **Anti-Pattern — One big "restart everything".** It may hide a fault for an hour and destroys the evidence.
+
+> **Key idea**
+>
+> Several ordinary faults can make one big outage. Take them one at a time, each with its own evidence.
+
+> **Interview**
+>
+> "Tell me about a hard outage." Say the symptom, the test that split the problem, the fix, how you verified it, and what you changed so it cannot recur.
+
+### Questions
+
+1. Some Visitors Get Errors
+
+It is 09:14. The monitor shows failed connections to the site. The balancer shares new connections over three servers in turn. Failures come back at once and make about one third of attempts. DNS answers are correct. Where do you look first?
+
+#### 1. Restart All Three Servers **Destroys the evidence**
+
+It may even "fix" the fault if the dead program starts again. But you learn nothing, the restart drops live connections, and the next night it happens again.
+
+#### 2. Count the Pattern, Then Test Each Server **One minute**
+
+A failure that comes back at once is an answer: something refused. One third matches one of three servers. Test each one directly, skipping the balancer.
+
+1. From a machine inside `10.20.1.0/24`, fetch each server's own address with `curl -sS -m 3`.
+2. A server that says "Couldn't connect" after one round trip is refusing.
+3. On it, run `ss -tln`. No line for the web port means the program is not running.
+
+> **Interactive animation:** `t90-q-triage`
+
+2. What Do You Do With web3?
+
+`web3` is dead. The peak is 600 requests per second, each server takes 250, and `web4` is built but not listed. Chen has access to the balancer and to DNS.
+
+#### 1. Delete web3 From the List **300 each, over limit**
+
+Errors stop for a moment. Then `web1` and `web2` take 300 each. Their queues grow by 50 per second, and visitors wait or time out.
+
+#### 2. Move the Name in DNS **Wrong tool, slow**
+
+Pointing `www` at another server, say `203.0.113.40`, would skip the balancer. Old answers live for up to the TTL of 300 seconds, so visitors move slowly and unevenly, and one server cannot take 600.
+
+#### 3. Swap web3 for web4 **200 each, fits**
+
+Change the list in one step: out `web3`, in `web4` (`10.20.1.14`). Three live servers carry `200 × 3 = 600`. Check `web4` directly before you add it. Then repair `web3` and add it back as the spare.
+
+> **Interactive animation:** `t90-q-pool`
+
+3. "It Must Be Port Exhaustion"
+
+A colleague sees timeouts at the peak and says the balancer has run out of ports: "600 per second, and there are only 65,535 ports, so it fails after 2 minutes." Assume the balancer rewrites the source address to its own, as the practice balancer does, and shares connections over three servers. Linux NAT uses ports 1024 to 65535 and keeps the entry of a closed connection for 120 s. Is it true?
+
+#### 1. Divide All Ports by the Total Rate **Wrong sum**
+
+`65,535 ÷ 600` is about 109 seconds, so the claim looks right. It treats all connections as going to one destination. NAT only needs each reply to be unique, so the same port can serve three different servers.
+
+#### 2. Work Per Destination **24,000 against 64,512**
+
+1. Rate to one server: `600 ÷ 3 = 200` new connections per second.
+2. Ports held at once: `200 × 120 = 24,000`.
+3. Supply for one destination: `65535 − 1024 + 1 = 64,512` ([topic 36](#36-nat-in-depth)).
+4. There is room. Port exhaustion is not the cause.
+5. With one server in the list it would be `600 × 120 = 72,000`, more than the supply. Then the colleague would be right.
+6. A layer 7 balancer is different: it opens its own connections. Count those with `ss -tan state time-wait` and look for `Cannot assign requested address`. There the supply is 28,232 ports per destination and TIME-WAIT lasts 60 s ([topic 57](#57-tcp-at-scale)).
+
+4. The Page Connects, Then Hangs
+
+At 10:08 `curl -v` shows "Connected", then the ClientHello, then nothing. `ping -M do -s 1372` to the site gets answers, `-s 1472` gets none. Visitors are spread over many networks. What is wrong, and where do you act?
+
+#### 1. Add More Web Servers **No effect**
+
+The servers are not busy. A capacity fault makes connects slow or refused. Here the connect succeeds and one big segment is lost on every try.
+
+#### 2. Clamp on the Shop Router **Helps only the shop**
+
+It would fix Asha's laptop and make you believe the site works. Visitors at home do not pass through the shop router.
+
+#### 3. Clamp on the Servers, Report the Path **All visitors**
+
+1. The hole is between 1,400 and 1,500 bytes, so the path MTU is 1,400.
+2. MSS must be at most `1400 − 40 = 1360`.
+3. Clamp the SYNs on every web server, both directions.
+4. Verify with a large download, then report the path to Quayside.
+5. Keep the clamp until the 1,472-byte ping passes.
+
+> **Interactive animation:** `t90-q-mtu`
+
+5. The Till Is Slow
+
+Idle, the till's ping to `api` is about 24 ms. While guests upload, it is about 190 ms with no loss. The line has 20 Mbps upload. What do you do during the sale?
+
+#### 1. Buy a Faster Line **Too slow to help**
+
+A new line takes days, and a queue still fills if nothing manages it.
+
+#### 2. Block the Guest Wi-Fi **Works, hurts visitors**
+
+It frees the line at once. Visitors lose service that they were promised, and it is not needed.
+
+#### 3. Shape and Prioritise on the Router **24 ms under load**
+
+1. Shape the upload just under the real rate, here 19 Mbit/s, so the queue sits on your router.
+2. Put the shop in a higher class than the guests.
+3. Test with an upload running: the till's ping stayed near 22 ms on the test network.
+4. Guests may still borrow spare capacity.
+
+> **Interactive animation:** `t90-q-uplink`
+
+---
+
+<a id="91-how-to-approach-problems"></a>
+
+## 91. How to Approach Different Kinds of Networking Problems
+
+### Theory
+
+- **Workflow** `7 moves, in order` <!-- great -->
+- **First question** `which kind of problem is this?` <!-- good -->
+- **Trap** `fixing before locating` <!-- bad -->
+
+A **problem archetype** is a family of problems that look alike and are solved the same way. This course has met about eleven of them. Name the family first, and you know where to look and which topic to open.
+
+1. **Recognise before you act.** The exact words of the symptom usually name the family.
+2. **One workflow serves them all.** Clarify, baseline, locate the layer, test one thing, fix, verify, write down.
+3. **Signals are hints, not proof.** "When you see X, suspect Y" tells you what to test first.
+4. **One report can be two problems.** A slow page can hide a slow name and a lossy link. Separate them.
+
+#### The Seven Moves
+
+1. **Clarify.** Who is affected, what fails, since when, what changed, can you repeat it ([topic 23](#23-everyday-troubleshooting)). Turn "it is broken" into a test with an exact command and result ([topic 88](#88-troubleshooting-method)).
+2. **Baseline.** Know what normal looks like: a saved healthy run, a working neighbour, yesterday's configuration. On a good day the bike list takes DNS 3 ms, TCP 30 ms, TLS 30 ms, and server and reply 26 ms ([topic 88](#88-troubleshooting-method)).
+3. **Locate the layer.** Climb from the link up, start at the application, or test in the middle with a TCP connect to the port ([topic 88](#88-troubleshooting-method)).
+4. **Test one thing.** Write down what each result would mean before you run the command ([topic 88](#88-troubleshooting-method)).
+5. **Fix.** Change one thing. Note what it was before, so you can undo it if it did not help ([topic 88](#88-troubleshooting-method)).
+6. **Verify.** Repeat the failed test, then the user's own action ([topic 23](#23-everyday-troubleshooting)).
+7. **Write down.** Symptom, impact, evidence, cause, fix, check and prevention ([topic 88](#88-troubleshooting-method)).
+
+> **Diagram:** `d91-workflow` — Seven Moves, With a Loop Back When the Check Fails. Clarify → baseline → locate → test → fix → verify → write down.
+
+> **Interactive animation:** `t91-workflow`
+
+#### Sort the Complaint First
+
+Ask these questions from the top. Take the first "yes". The later sections cover each family.
+
+> **Diagram:** `d91-tree` — Six Questions Sort a Complaint Into Its Family. Paper task? → name? → nothing connects? → some users? → comes and goes? → slow or busy?
+
+> **Analogy** 🎬
+>
+> **Picture it — the desk at a hospital entrance**
+>
+> Nobody is treated at the desk. A few questions send each person to the right room. Draw one door in and several doors out, one for each family. The invariant: you choose the room before you choose the treatment.
+
+#### Cannot Connect at All
+
+1. **When you see** `Network is unreachable` **→ suspect** your own machine has no route or address, **because** no packet left it. Check `ip route` ([topic 23](#23-everyday-troubleshooting)).
+2. **When you see** `Destination Host Unreachable` from your own address, or `No route to host` **→ suspect** that ARP got no answer, **because** the next hop on your own network is silent ([topic 9](#9-arp-and-default-gateway)). A firewall that rejects with "administratively prohibited" also gives `No route to host` ([topic 21](#21-firewalls-basics)).
+3. **When you see** `Connection refused` **→ suspect** a stopped service, a wrong port or a rejecting firewall, **because** something answered ([topic 88](#88-troubleshooting-method)).
+4. **When you see** `timed out` **→ suspect** a dropping firewall, a dead host or a missing way back, **because** nothing came back ([topic 21](#21-firewalls-basics)).
+5. **When you see** `NO-CARRIER` **→ suspect** the cable or Wi-Fi, **because** the card hears no signal. **When you see** a `169.254` address **→ suspect** the address server, **because** no lease arrived ([topic 23](#23-everyday-troubleshooting)).
+6. **When you see** the gateway answer but a far address fail **→ suspect** a fault beyond your own network. `Destination Net Unreachable` names the router that gave up; silence names nobody ([topic 23](#23-everyday-troubleshooting)).
+
+> **Diagram:** `d91-ladder` — The Words on the Screen Point to a Rung. Reading from the top: application → port → name → far address → gateway → own address and route → link.
+
+#### Name Resolution Problems
+
+1. **When you see** ping by address work while every name fails **→ suspect** DNS, **because** only the lookup is different ([topic 23](#23-everyday-troubleshooting)).
+2. **When you see** `NXDOMAIN` **→ suspect** a wrong spelling or a missing record. **When you see** `SERVFAIL` **→ suspect** the resolver could not get an answer; try `dig +cd` to rule DNSSEC in or out ([topic 63](#63-dnssec)).
+3. **When you see** the zone's own server and your resolver disagree **→ suspect** a cached old record, **because** each cache waits for its own TTL ([topic 61](#61-dns-resolution-in-depth)).
+4. **When you see** every request start about 5 s late **→ suspect** a dead first name server, **because** the Linux resolver waits 5 s before it tries the next ([topic 88](#88-troubleshooting-method)).
+5. **First move:** `getent ahostsv4 name` (what programs get), `dig name` (status and server), then `dig @203.0.113.53 name` (what the zone says) ([topic 18](#18-dns-basics)).
+
+#### Slow
+
+Split the time before you blame anything. `curl -w` prints where it went ([topic 22](#22-opening-a-web-page)).
+
+1. **When you see** pages drag while downloads are fine **→ suspect** too many round trips, **because** small requests wait on RTT, not bandwidth ([topic 60](#60-network-performance)).
+2. **When you see** one large transfer far below the line rate **→ suspect** a small window or loss, **because** the rate is at most `window ÷ RTT`, and loss shrinks the window ([topic 60](#60-network-performance)).
+3. **When you see** ping rise sharply only during an upload or download **→ suspect** a full queue, **because** packets wait behind the transfer ([topic 55](#55-queues-bufferbloat-aqm)).
+4. **When you see** a long gap between the server's ACK and its answer in a capture **→ suspect** the server, **because** the request had already arrived ([topic 86](#86-packet-capture)).
+5. **When you see** small transfers work and large ones hang **→ suspect** an MTU black hole, **because** only full-size packets are lost ([topic 32](#32-ipv4-header-fragmentation-mtu)).
+
+```text
+What you know            The ceiling to work out        Then
+window and RTT           window ÷ RTT                   ss -tin on the sender
+loss share p, MSS, RTT   (MSS ÷ RTT) × 1.22 ÷ √p        mtr along the path
+only "it is slow"        nothing yet                    measure idle and busy
+```
+
+#### Intermittent
+
+1. **When you see** a failure after a quiet spell **→ suspect** an idle timeout, **because** a router or firewall forgot the entry ([topic 57](#57-tcp-at-scale)).
+2. **When you see** failures only at busy times **→ suspect** a full table or an empty pool: ports, conntrack entries, DHCP addresses ([topic 88](#88-troubleshooting-method)).
+3. **When you see** new connections take 1 to 3 seconds longer **→ suspect** dropped SYNs at a full accept queue, **because** the client waits, then resends ([topic 57](#57-tcp-at-scale)).
+4. **When you see** slowness or drops now and then on one device **→ suspect** loss, **because** a single check can pass between drops. Ping 20 times, to the gateway and to a far address ([topic 23](#23-everyday-troubleshooting)).
+5. **First move:** make it repeatable, or capture and wait. One passing test proves little ([topic 88](#88-troubleshooting-method)).
+
+#### Works for Some, Not for Others
+
+Put a working case beside the broken one and list what differs.
+
+1. **When you see** one device fail while its neighbour works **→ suspect** that device's address, prefix or gateway, **because** the shared path is proven ([topic 8](#8-subnetting-cidr)).
+2. **When you see** pings answered but the service failing on and off **→ suspect** a duplicate IP address, **because** another machine may be answering ([topic 88](#88-troubleshooting-method)).
+3. **When you see** one user get the old site and another the new **→ suspect** different caches or resolvers ([topic 18](#18-dns-basics)).
+4. **When you see** `certificate is not yet valid` on one machine only **→ suspect** its clock, **because** the till once thought it was 14 Nov 2023 ([topic 20](#20-tls-https-basics)).
+5. **When you see** only IPv6-capable clients stall **→ suspect** a broken IPv6 path behind an `AAAA` record ([topic 39](#39-dual-stack-and-transition)).
+6. **When you see** only one direction work **→ suspect** asymmetric routing through a stateful firewall ([topic 88](#88-troubleshooting-method)).
+
+#### Security and Blocked Traffic
+
+1. **When you see** one port time out while others work **→ suspect** a filter, **because** drops are silent. Watch the rule's counter: zero means it never saw the packet ([topic 76](#76-firewalls-in-depth)).
+2. **When you see** a device reach the Internet but not a neighbour zone **→ suspect** a zone rule doing its job. Guests get the Internet only ([topic 81](#81-zero-trust-and-segmentation)).
+3. **When you see** a certificate error before any request **→ suspect** the certificate, its chain or the client's trust store ([topic 71](#71-certificates-and-pki)). Never "fix" it by turning the check off.
+4. **When you see** a full link, a pile of `SYN-RECV` or a flood of requests **→ suspect** an attack, but first rule out a sale, a broken client or a retry storm ([topic 80](#80-ddos-and-network-attacks)).
+5. **First move:** name the flow (source, destination, protocol, port, who starts it), then list every filter on the path and on the way back ([topic 76](#76-firewalls-in-depth)).
+
+#### Capacity and Load
+
+1. **When you see** failures that start at a certain load **→ suspect** a limit, **because** rate × holding time has reached a count. A client has 28,232 ports to one destination; if it closes first, that is about 470 new connections per second ([topic 57](#57-tcp-at-scale)).
+2. **When you see** the log say `nf_conntrack: table full, dropping packet` **→ suspect** the connection table; compare the count with the maximum ([topic 76](#76-firewalls-in-depth)).
+3. **When you see** a server pool struggle at peak **→ work out** peak ÷ capacity per server, then add a spare. 600 requests/s at 250 each needs 3 servers, plus 1 ([topic 78](#78-proxies-and-load-balancers)).
+4. **When you see** loss on a link with a low average use **→ suspect** short bursts; check drop counters ([topic 55](#55-queues-bufferbloat-aqm)).
+
+#### Design a Network
+
+1. **Recognise it** by "set up", "plan" or "how would you build". Nothing is broken yet ([topic 89](#89-network-design)).
+2. **Work in order:** requirements, groups and subnets, layers, lines and spares, zone rules, documents, failover test ([topic 89](#89-network-design)).
+3. **Turn wishes into tests.** "Fast Wi-Fi" becomes "a card payment works while 24 guests watch videos" ([topic 89](#89-network-design)).
+4. **Name the failure domain** of every box, and ask what the spare shares with it ([topic 89](#89-network-design)).
+
+#### Subnetting and Addressing Drills
+
+1. **Which subnet?** Prefix → mask → block size → round down → next block minus 1 ([topic 8](#8-subnetting-cidr)).
+2. **How big?** Devices, plus the gateway, plus growth, then the next block that fits after removing 2 ([topic 8](#8-subnetting-cidr)).
+3. **Many subnets?** Sort by size and place the largest first ([topic 33](#33-address-planning)).
+4. **Summarise?** Check alignment and gaps, then say whether the summary is exact or covers more ([topic 33](#33-address-planning)).
+
+```text
+Which subnet is 10.20.37.200/20 in?
+/20 → block size 16 in the third number → 37 rounds down to 32
+network 10.20.32.0, broadcast 10.20.47.255, 4,094 usable hosts
+```
+
+#### "Explain What Happens When..."
+
+1. **Recognise it** by a request to narrate, often "you type a URL and press Enter" ([topic 22](#22-opening-a-web-page)).
+2. **Tell it as a chain:** caches, name, gateway and ARP, NAT and routing, TCP, TLS, HTTP, reuse ([topic 22](#22-opening-a-web-page)).
+3. **Give each step its failure** and its test. That shows you can use the chain ([topic 22](#22-opening-a-web-page)).
+4. **Add numbers.** A cold load from Asha's laptop had its reply at about 107 ms, mostly four round trips of roughly 24 ms ([topic 22](#22-opening-a-web-page)).
+
+#### Read This Capture or Output
+
+1. **Ask where it was taken.** A capture speaks only for that point ([topic 86](#86-packet-capture)).
+2. **Check the drop counter** before you believe a gap ([topic 86](#86-packet-capture)).
+3. **Read in order:** who talked, was there a SYN-ACK, any reset or ICMP error, where is the longest gap ([topic 86](#86-packet-capture)).
+4. **Name the pattern.** The same SYN again with nothing back is a silent drop; an `[R.]` at once is a refusal ([topic 88](#88-troubleshooting-method)).
+5. **State what it does not show,** then name the next capture or command ([topic 86](#86-packet-capture)).
+
+- **Best Practice — Say the family out loud.** It tells your helper what you will test and why.
+- **Anti-Pattern — Jumping to the fix you know.** A restart can hide the cause until it returns.
+
+> **Tip**
+>
+> Stuck between two families? Run the one test that gives a different answer for each.
+
+> **Warning**
+>
+> A signal is not a verdict. A time-out fits a firewall, a dead host and a lost reply alike.
+
+> **Key idea**
+>
+> Name the family, then follow the same seven moves. Only the tests change.
+
+> **Interview**
+>
+> "Something is wrong with the network. Go." Ask who, what and since when. Say which family you suspect and which single test would prove you wrong.
+
+---
+
+<a id="92-mental-models-guide"></a>
+
+## 92. Mental Models & Visualisation Guide
+
+### Theory
+
+- **Sketch first** `before any command` <!-- great -->
+- **Per sketch** `one invariant` <!-- great -->
+- **Real values** `addresses, ports, times` <!-- good -->
+- **Trap** `a picture with no numbers` <!-- bad -->
+
+A **mental model** is a small picture of how something works, plus one rule that stays true. That rule is the **invariant**. When a drawing and the real output disagree about it, you have found the place to look.
+
+1. **Draw before you type.** Two minutes on paper tell you which command to run.
+2. **Write real values on it.** Addresses, ports, byte numbers and milliseconds.
+3. **Track one invariant.** Say it in a sentence, and check it at every step of the drawing.
+4. **Draw only the layer in question.** A DNS fault does not need the MAC addresses.
+5. **Mark what you saw and what you assume.** Tick the measured parts and put a question mark on the rest.
+
+> **Diagram:** `d92-which-sketch` — Pick the Sketch From the Question. The question picks the sketch: where does it go, which line wins, why slow, who is allowed, how likely to stay up.
+
+> **Analogy** 🎬
+>
+> **Picture it — a sports coach's whiteboard**
+>
+> A coach does not draw the grass or the crowd. She draws the players, the ball and one arrow. Do the same: draw the machines, the message and the one value that must not change. The invariant: if the sketch cannot tell you what to expect next, it is not finished.
+
+#### One Packet: the Layer Stack and the Hop Path
+
+1. **Draw the layer stack** when you ask what a capture shows or how big a packet is ([topic 2](#2-packets-and-layers)).
+   - Boxes, outside first: Ethernet `14` bytes, IP `20`, TCP `32` (with options), data `100`. Total `166`.
+   - Invariant: each layer treats everything inside it as payload.
+2. **Draw the hop path** when you ask where a packet goes ([topic 9](#9-arp-and-default-gateway)).
+   - One box per machine, one line per link, and under each line the source and destination of both MAC and IP.
+   - Invariant: the MAC addresses change on every link. The IP addresses do not, except at NAT.
+3. **Count the TTL** on the same sketch: `64` at the laptop, `63` after the shop router, `61` at the web server ([topic 9](#9-arp-and-default-gateway)).
+4. **Where to check it:** capture at two points and compare ([topic 86](#86-packet-capture)).
+
+```text
+Frame, outside first: Ethernet 14 + IP 20 + TCP 32 + HTTP 100 = 166 bytes
+
+Path: laptop, shop router, NorthLine, Quayside, web server
+source IP       192.168.10.37 up to the router, then 198.51.100.7 (NAT)
+destination IP  203.0.113.10 the whole way
+```
+
+> **Diagram:** `d92-hop-sketch` — On Each Link the MACs Are New and the Destination IP Is Not. Laptop → shop router (NAT) → NorthLine's router → Quayside's core router → web server.
+
+#### Addresses and Routes: a Number Line and a Lookup
+
+1. **Draw the address line** for any subnet question ([topic 8](#8-subnetting-cidr)).
+   - A line from `.0` to `.255` with a cut at every block start. For `/26` the cuts are at `0, 64, 128, 192`.
+   - Put the address on the line and walk left to the nearest cut.
+   - Invariant: a block starts on a multiple of its size.
+2. **Draw the routing table** as a list of nested blocks ([topic 10](#10-routers-and-routing-tables), [topic 41](#41-routing-in-depth)).
+   - Cross out each line that does not contain the destination. Of the rest, circle the longest prefix.
+   - Invariant: the longest matching prefix wins. The order of the lines does not matter.
+3. **Draw the way back** as a second lookup. Each direction is decided alone ([topic 41](#41-routing-in-depth)).
+
+```text
+192.168.30.70/26
+cuts         0, 64, 128, 192
+70 lies      between the cuts 64 and 128
+block        64 to 127, usable .65 to .126
+
+lookup 203.0.113.10
+203.0.113.0/28   matches, /28   (wins)
+203.0.113.0/24   matches, /24
+default          matches, /0
+```
+
+> **Diagram:** `d92-line-and-lookup` — Cut the Line, Then Take the Longest Match. 192.168.30.70 falls in the block 64–127; 203.0.113.10 takes the /28 route.
+
+#### Transport and Queues: Timeline, Sawtooth and Bucket
+
+1. **Draw the sequence and ACK timeline** for loss and stalls ([topic 51](#51-tcp-reliability)).
+   - Two vertical lines, time going down, one arrow per segment with its byte numbers.
+   - `seq 1729:3177` carries bytes 1729 up to 3176. `ack 3177` says "3177 is the next byte I am missing".
+   - Invariant: the ACK number never passes a hole.
+2. **Draw the cwnd sawtooth** when a long transfer is slower than the line ([topic 53](#53-congestion-control)).
+   - Time across, window up. A straight climb, a sharp cut, a climb again. (Slow start, before it, is a curve that doubles.)
+   - Invariant for Reno: add about one segment per round trip, halve on a loss. In the measured download the window went up to `1522`, then was cut to `1098` and again to `549`.
+3. **Draw the queue as a bucket** when delay rises under load ([topic 55](#55-queues-bufferbloat-aqm)).
+   - Water pours in from the fast side and leaves through a narrow hole.
+   - Invariant: wait = queued bytes × 8 ÷ link rate. `801,004` bytes at `20 Mbit/s` wait `0.32 s`.
+4. **For one flow's speed,** write three ceilings side by side: link, window over RTT, and loss. The lowest wins ([topic 60](#60-network-performance)).
+
+```text
+sent              arrived?   receiver answers
+seq 1729:3177     yes        ack 3177
+seq 3177:4625     lost       (nothing)
+seq 4625:6073     yes        ack 3177 again, sack 4625:6073
+```
+
+> **Diagram:** `d92-timeline-bucket` — A Hole Holds the ACK, a Full Bucket Holds Every Packet. Segment 3177:4625 is lost so the ACK stays at 3177; 801,004 queued bytes wait 0.32 s at 20 Mbit/s.
+
+#### Names and Connection Setup: a Tree and a Ladder
+
+1. **Draw the DNS tree and walk it downwards** when a name gives the wrong answer or none ([topic 61](#61-dns-resolution-in-depth)).
+   - Root, then `example`, then `lanterncycles.example`, then `www`.
+   - Next to each cache write what it holds and the TTL left.
+   - Invariant: every referral goes one step closer to the name.
+2. **Draw the caches in a row:** browser, operating system, shop router `192.168.10.1`, resolver behind it. Any of them may still hold an old answer ([topic 22](#22-opening-a-web-page), [topic 18](#18-dns-basics)).
+3. **Draw the round-trip ladder** when a page starts slowly ([topic 60](#60-network-performance), [topic 70](#70-tls-handshake-in-depth)).
+   - Two vertical lines, one rung pair for each trip.
+   - Invariant: a step cannot start before the answer to the step before it.
+4. **Then multiply** the trips by the round-trip time.
+
+```text
+new connection, after DNS          trips   at 24 ms
+HTTP, no encryption                2       48 ms
+HTTPS, TLS 1.3                     3       72 ms
+HTTPS, TLS 1.2                     4       96 ms
+QUIC                               2       48 ms
+connection already open            1       24 ms
+(computed: trips × 24 ms, without server time)
+```
+
+#### State and Policy: a Notebook and a Ladder of Rules
+
+1. **Draw the NAT and conntrack table** when replies go missing or ports collide ([topic 12](#12-nat-basics), [topic 36](#36-nat-in-depth)).
+   - One line per flow, two halves: the packet as sent, and the reply expected.
+   - Invariant: an unasked packet from outside needs an existing line or a fixed forwarding rule.
+2. **Add a clock to each line.** On the shop router, UDP lasts `30` s, or `120` s for a two-way stream, and established TCP `432000` s ([topic 36](#36-nat-in-depth)).
+3. **Draw the firewall rules as a ladder** and walk one packet down it ([topic 21](#21-firewalls-basics), [topic 76](#76-firewalls-in-depth)).
+   - First write the flow: source, destination, protocol, destination port.
+   - Invariant: the first matching rule with a final action decides. If none matches, the policy does.
+4. **Mark where the ladder stands.** The destination is rewritten before filtering, the source after it ([topic 76](#76-firewalls-in-depth)).
+
+```text
+NAT table, shop router
+sent 192.168.10.37:50000 to 203.0.113.10:80   reply to 198.51.100.7:50000
+sent 192.168.10.20:50000 to 203.0.113.10:80   reply to 198.51.100.7:15799
+
+forward chain, packet guest0 to lan0
+1  established,related   accept   no match
+2  invalid               drop     no match
+3  lan0 to wan0          accept   no match
+4  guest0 to wan0        accept   no match
+5  from wan0             drop     no match
+   policy                drop     ← decides
+```
+
+#### Before You Call a Sketch Finished
+
+1. **Is every arrow labelled** with what travels and in which direction, as `source → destination` ([topic 9](#9-arp-and-default-gateway))?
+2. **Are the units written?** Bits and bytes differ by a factor of eight ([topic 3](#3-bandwidth-latency-loss)).
+3. **Is each value measured, configured or guessed?** Mark the guesses with a question mark ([topic 88](#88-troubleshooting-method)).
+4. **Is the return path on the paper?** A request that arrives proves only one direction ([topic 41](#41-routing-in-depth)).
+5. **Is there a box you cannot name?** A proxy, a balancer or a second NAT changes what the others see ([topic 78](#78-proxies-and-load-balancers)).
+6. **Does the drawing have one time on it?** Caches, leases and table entries change, so write when you looked ([topic 88](#88-troubleshooting-method)).
+
+#### The Big Picture: an AS Graph and Availability Blocks
+
+1. **Draw the AS graph** for any question about which way traffic goes between networks ([topic 44](#44-bgp), [topic 45](#45-bgp-policy)).
+   - One circle per network. Providers above their customers. Peers side by side.
+   - Here: NorthLine `64500` and SouthWave `64505` are peers. Both are providers of Quayside `64510`.
+   - Invariant: a path goes up zero or more times, crosses at most one peer link, then only goes down.
+2. **Draw the export arrows, not the traffic.** An announcement goes one way and attracts traffic the other way ([topic 45](#45-bgp-policy)).
+3. **Draw availability blocks** for "how often is it down" ([topic 89](#89-network-design)).
+   - Parts you all need go in a row. Parts where one is enough go side by side.
+   - Invariant: in a row, multiply availabilities. Side by side, multiply the *unavailabilities* and subtract from 1.
+4. **Ask what two side-by-side blocks share:** a power lead, a duct or a provider. A shared part belongs in the row ([topic 89](#89-network-design)).
+
+```text
+in a row          router 99.9%, switch 99.9%
+side by side      NorthLine line 99.5%, mobile backup 99%
+without backup    0.999 × 0.999 × 0.995   = 99.30%
+with backup       0.999 × 0.999 × 0.99995 = 99.80%
+(invented figures)
+```
+
+> **Diagram:** `d92-graph-blocks` — Arrows Show Who Pays, Blocks Show What Must Work. Two peering providers above Quayside; router and switch in a row, two lines side by side.
+
+> **Interactive animation:** `t92-one-fault`
+
+#### When to Use It & How to Approach Problems with It
+
+1. **"Where does this packet go?"** Hop path, with a routing lookup at each box. Then run `ip route get` ([topic 10](#10-routers-and-routing-tables)) and `traceroute` ([topic 14](#14-icmp-ping-traceroute)).
+2. **"Are these two on the same subnet?"** Address line ([topic 8](#8-subnetting-cidr)).
+3. **"The request arrives and no reply comes back."** NAT table and rule ladder, then the return route ([topic 36](#36-nat-in-depth), [topic 76](#76-firewalls-in-depth), [topic 41](#41-routing-in-depth)).
+4. **"The name is wrong for some people."** DNS tree with its caches ([topic 61](#61-dns-resolution-in-depth)).
+5. **"The first byte is slow."** Round-trip ladder ([topic 60](#60-network-performance)).
+6. **"The bulk transfer is slow."** Three ceilings, then sawtooth and timeline ([topic 60](#60-network-performance), [topic 53](#53-congestion-control), [topic 51](#51-tcp-reliability)).
+7. **"Everything lags while one person uploads."** Bucket ([topic 55](#55-queues-bufferbloat-aqm)).
+8. **"Which link will traffic use?"** AS graph ([topic 44](#44-bgp), [topic 45](#45-bgp-policy)).
+9. **"Will the shop stay online?"** Availability blocks ([topic 89](#89-network-design)).
+10. **Recipe:** name the question → pick one sketch → write the values → say the invariant → mark the first step you have not checked → check that one. The full method is in [topic 88](#88-troubleshooting-method).
+
+- **Strength — Cheap and fast.** Paper costs nothing and shows a missing step at once.
+- **Strength — Easy to share.** A helper on the phone can follow a sketch better than a story.
+- **Weakness — A model leaves things out.** A layer drawing does not show a full queue or a middlebox you do not know about.
+- **Anti-Pattern — Drawing from memory only.** A sketch of how the network was meant to be can hide how it is now.
+
+> **Key idea**
+>
+> Each sketch is one question and one invariant. The fault is usually where the invariant first stops holding.
+
+> **Tip**
+>
+> Keep the finished sketches with your notes. Next time you only compare the new values with the old ones.
+
+> **Warning**
+>
+> A sketch is a claim, not evidence. Verify each arrow with a command or a capture before you change anything.
+
+> **Interview**
+>
+> "What happens when you open a page?" Draw the round-trip ladder while you talk: DNS, TCP, TLS, request ([topic 22](#22-opening-a-web-page)).
+
+---
+
+<a id="93-tips-and-pitfalls"></a>
+
+## 93. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+- **First test** `the one that halves the search` <!-- great -->
+- **A test proves** `only what it touched` <!-- ok -->
+- **Costliest habit** `changing two things at once` <!-- bad -->
+
+This page is for the moment when something is wrong and you want a good first move. It gathers shortcuts, numbers, myths and traps from the course. Each line links to the topic that explains it. A **heuristic** is a rule that is usually right and quick to apply. Check it with a test before you act on it.
+
+#### Rules of Thumb
+
+1. State the symptom as a test you can run again, with the exact error text ([topic 88](#88-troubleshooting-method)).
+2. Ask who is affected, which destinations, since when and what changed, before you touch anything ([topic 88](#88-troubleshooting-method)).
+3. Draw the path first. Then no device gets forgotten ([topic 1](#1-what-is-a-network)).
+4. One broken device: climb from the link upwards. One broken application: start at its error and go down ([topic 88](#88-troubleshooting-method)).
+5. Test in the middle of the path or the stack, so that one result removes half of the suspects ([topic 88](#88-troubleshooting-method)).
+6. Change one thing, test again, and undo it if it did not help ([topic 23](#23-everyday-troubleshooting)).
+7. Put the broken case beside a working one: another laptop, another name, yesterday's configuration ([topic 88](#88-troubleshooting-method)).
+8. Check the way back as well as the way out. The reply needs its own route ([topic 10](#10-routers-and-routing-tables)).
+9. "Refused" means something answered. "Timed out" means nothing did ([topic 21](#21-firewalls-basics)).
+10. If the TCP handshake completes, the port works and small packets get through. Look higher up, unless only large transfers hang ([topic 17](#17-tcp-basics), [topic 32](#32-ipv4-header-fragmentation-mtu)).
+
+> **Key idea**
+>
+> A test proves only what it touched. A ping proves that small ICMP messages went there and came back. It says nothing about port 443, the certificate or a large download.
+
+> **Diagram:** `d93-test-claims` — A Passing Test Covers Only Its Own Step. ping → IP path, nc → port, openssl → certificate, curl → one request.
+
+#### Quick Sanity Checks
+
+Run these before any deep work. Each takes seconds.
+
+1. **Address and prefix:** `ip addr`. A `169.254.x.x` address means that no DHCP server answered ([topic 11](#11-dhcp-basics)).
+2. **The real next hop:** `ip route get 203.0.113.10` shows the decision the machine will make ([topic 10](#10-routers-and-routing-tables)).
+3. **The gateway:** `ip neigh` shows whether it has a MAC address. `STALE` is not a fault ([topic 9](#9-arp-and-default-gateway)).
+4. **The name the programs see:** `getent hosts www.lanterncycles.example`. `dig` skips `/etc/hosts`, most programs do not ([topic 87](#87-linux-network-stack)).
+5. **The port:** `nc -zv -w 3 203.0.113.10 443` ([topic 23](#23-everyday-troubleshooting)).
+6. **The listener:** `ss -tln` on the server. An address of `127.0.0.1` serves only that machine ([topic 15](#15-ports-and-sockets)).
+7. **The stage that is slow:** `curl -w` prints when name lookup, connect, TLS and first byte finished. Subtract neighbours ([topic 22](#22-opening-a-web-page)).
+8. **The clock:** for any certificate error, read the client's date first ([topic 20](#20-tls-https-basics)).
+
+#### Numbers Worth Memorising
+
+Learn these few by heart. The full lists of headers, prefix lengths and timers are in [topic 94](#94-cheat-sheet). Sizes come first.
+
+1. MTU 1500. The usual TCP MSS is 1460 (1500 − 20 − 20), or 1448 data bytes when timestamps are on ([topic 52](#52-tcp-flow-control)).
+2. The largest unfragmented `ping -s` is 1472 on IPv4 (1500 − 20 − 8) and 1452 on IPv6 (1500 − 40 − 8) ([topic 32](#32-ipv4-header-fragmentation-mtu), [topic 37](#37-ipv6-addressing-in-depth)).
+3. Every IPv6 link carries at least 1280 bytes, and each LAN gets a `/64` ([topic 37](#37-ipv6-addressing-in-depth)).
+
+> **Diagram:** `d93-mtu` — The Same 1500 Bytes, Two Ways to Fill Them. ICMP: 20 + 8 + 1472. TCP: 20 + 20 + 1460.
+
+Timers explain most "it works, then it does not". Match the wait you see to one of these.
+
+1. **A stall of a fifth of a second or more:** Linux never sets its retransmission timer below 200 ms on an open connection ([topic 51](#51-tcp-reliability)).
+2. **An error after about two minutes:** a Linux connection attempt that gets no answer gives up after about 131 s. With unacknowledged data on an open connection, it holds on for at least 924.6 s ([topic 51](#51-tcp-reliability)).
+3. **New connections fail under load:** `TIME-WAIT` holds a client port for 60 s on Linux, and there are 28,232 ports, 32768 to 60999 ([topic 57](#57-tcp-at-scale)).
+4. **A dead peer is noticed hours late, or never:** TCP keepalive is off unless a program turns it on. Its defaults are 7200 s of silence, then 9 probes 75 s apart ([topic 57](#57-tcp-at-scale)).
+5. **A quiet flow is forgotten:** Linux connection tracking keeps UDP for 30 s (120 s for a two-way stream) and established TCP for 432000 s ([topic 76](#76-firewalls-in-depth)). Other boxes often forget sooner.
+
+Speed and availability are the last group.
+
+1. 1 byte is 8 bits, so 100 Mbps is 12.5 MB/s ([topic 3](#3-bandwidth-latency-loss)).
+2. One flow cannot beat window ÷ RTT. The data needed to fill a path is bandwidth × RTT: 300 KB at 100 Mbit/s and 24 ms ([topic 60](#60-network-performance)).
+3. In fibre, each 1,000 km adds about 10 ms of round trip ([topic 60](#60-network-performance)).
+4. 99.9% availability allows 8.76 hours of downtime a year. 99.99% allows 52.6 minutes ([topic 89](#89-network-design)).
+5. Keeping a busy link under 70% is a common working rule, not a standard ([topic 89](#89-network-design)).
+
+#### Debugging Shortcuts
+
+1. **Small works, large hangs:** suspect the MTU. Try `ping -M do -s 1472`, then smaller sizes ([topic 32](#32-ipv4-header-fragmentation-mtu)).
+2. **Fails after a quiet spell:** suspect an idle timeout. Note how long the quiet was and compare it with each box on the path ([topic 57](#57-tcp-at-scale)).
+3. **Fails only when busy:** graph the connection table, the client ports and the listen queue against their limits ([topic 88](#88-troubleshooting-method), [topic 57](#57-tcp-at-scale)).
+4. **One flow slow, eight flows together fast:** the limit is per flow (window or loss), not the size of the link ([topic 60](#60-network-performance)).
+5. **DNS answers differ:** compare `dig @resolver name` with `dig +norecurse @authoritative name`. A TTL that counts down comes from a cache ([topic 61](#61-dns-resolution-in-depth)).
+6. **`SERVFAIL` but `dig +cd` works:** DNSSEC is the cause ([topic 63](#63-dnssec)).
+7. **Is it the CDN or the origin?** Send the same request straight to the origin with `curl --resolve`, from a machine that is allowed to ([topic 79](#79-cdns-and-the-edge)).
+8. **Who sent that reset?** Capture at both ends. A reset the server never sent came from a device between them ([topic 88](#88-troubleshooting-method)).
+9. **Start the capture before you reproduce the fault,** so that you catch the handshake and its options ([topic 86](#86-packet-capture)).
+
+> **Interactive animation:** `t93-small-large`
+
+> **Tip**
+>
+> Save the output of your tools while things work. A normal trace, spanning tree view or port list makes a broken one easy to read ([topic 14](#14-icmp-ping-traceroute), [topic 26](#26-loops-and-spanning-tree)).
+
+#### Myths and Corrections
+
+1. **"Wait for DNS to propagate."** Nothing is pushed out. Each cache keeps the old answer until its own TTL ends. Lower the TTL at least one old TTL before a move ([topic 88](#88-troubleshooting-method)).
+2. **"Ping works, so the network is fine."** Ping tests neither the port, the certificate nor large packets ([topic 22](#22-opening-a-web-page), [topic 32](#32-ipv4-header-fragmentation-mtu)).
+3. **"No ping reply, so the host is down."** Many devices drop ping on purpose ([topic 23](#23-everyday-troubleshooting)).
+4. **"UDP is always faster."** It skips the setup. It does not make a link carry more, and a poor program on UDP can be slower and harm other traffic ([topic 16](#16-udp-basics)).
+5. **"TCP guarantees delivery."** It resends, then gives up with an error. An acknowledgement does not prove that the program saved your booking ([topic 17](#17-tcp-basics)).
+6. **"HTTPS hides the host name."** The name is normally readable in the ClientHello, as SNI. Encrypted Client Hello hides it, but the server's IP address stays visible ([topic 72](#72-tls-in-operation)).
+7. **"Private addresses and NAT make us secure."** NAT is a side effect, not a firewall. Write real firewall rules ([topic 12](#12-nat-basics)).
+8. **"More bandwidth fixes latency."** It does not shorten a round trip. Make fewer trips (reuse, cache) or shorter ones (a nearer server) ([topic 60](#60-network-performance)).
+9. **"A padlock means an honest site."** TLS proves the server's name and protects the data, no more ([topic 20](#20-tls-https-basics)).
+10. **"A hidden SSID and a MAC list keep strangers out."** Both can be seen on the air, and an address can be copied ([topic 6](#6-wifi-basics)).
+11. **"Separate VLANs cannot talk."** A router forwards between its subnets unless a firewall rule forbids it ([topic 27](#27-vlans-and-trunks)).
+12. **"Loss means congestion."** A bad cable or weak radio drops packets too, and Reno and CUBIC slow down all the same ([topic 53](#53-congestion-control)).
+
+#### High-Frequency Traps
+
+1. **Right address, wrong prefix.** Some destinations work and others fail ([topic 7](#7-ipv4-addresses)).
+2. **The same private block at two sites.** You cannot join them by tunnel without renumbering or translation ([topic 7](#7-ipv4-addresses)).
+3. **Loss at a middle hop only.** Do not blame the provider unless the loss carries on to the destination ([topic 14](#14-icmp-ping-traceroute)).
+4. **Dropping all ICMP.** Large packets vanish without a word, and IPv6 stops working properly ([topic 76](#76-firewalls-in-depth)).
+5. **Forgetting IPv6.** Write its firewall rule in the same change, and monitor both families. Fallback to IPv4 hides a broken IPv6 path ([topic 39](#39-dual-stack-and-transition)).
+6. **Removing an accept rule to block someone.** Open connections stay, because the `established` rule comes first. Delete their entries with `conntrack -D` ([topic 76](#76-firewalls-in-depth)).
+7. **An `ESTAB` line taken as proof of life.** The other end may be gone. Look at `Send-Q`, `backoff` and `lastrcv` in `ss` ([topic 51](#51-tcp-reliability)).
+8. **A zero window blamed on the network.** The program at the receiving end stopped reading ([topic 52](#52-tcp-flow-control)).
+9. **`openssl s_client` read as a pass.** It connects despite a bad certificate, and checks the name only with `-verify_hostname` ([topic 20](#20-tls-https-basics)).
+10. **`no-cache` read as "do not cache".** It means "check before reuse". `no-store` forbids storing ([topic 66](#66-http-caching)).
+11. **A zone edit without a higher serial.** The secondary server never picks it up ([topic 62](#62-dns-records-and-zones)).
+12. **Trusting the first `X-Forwarded-For` entry.** The client wrote it ([topic 78](#78-proxies-and-load-balancers)).
+13. **"Dropped 0" on the interface.** The queue may still be dropping. Check `tc -s qdisc show` ([topic 85](#85-network-management-and-automation)).
+14. **Giant packets or bad checksums in a capture.** Offloading in the network card can cause both on a healthy host ([topic 86](#86-packet-capture)).
+
+> **Warning**
+>
+> Commands that change addresses, routes or firewall rules can cut your own remote session. Keep a second way in, or set a timed rollback, before you press Enter ([topic 41](#41-routing-in-depth), [topic 81](#81-zero-trust-and-segmentation)).
+
+#### Edge-Case Checklists
+
+Before you call a fix done:
+
+1. Test from the client that failed, not only from your own desk ([topic 81](#81-zero-trust-and-segmentation)).
+2. Test a large transfer as well as a small request ([topic 32](#32-ipv4-header-fragmentation-mtu)).
+3. Test IPv4 and IPv6 separately ([topic 39](#39-dual-stack-and-transition)).
+4. Test a new connection and one that has been idle for longer than any timer on the path ([topic 69](#69-websocket-sse-realtime)).
+
+Before a planned change:
+
+1. Lower the DNS TTL ahead of time if an address will move ([topic 64](#64-encrypted-dns-and-operations)).
+2. Shorten the DHCP lease ahead of time if clients must learn a new setting ([topic 35](#35-dhcp-in-depth)).
+3. Prove the way back: rollback steps, and your own access during the change ([topic 81](#81-zero-trust-and-segmentation)).
+4. Try the backup path while the main one still works ([topic 31](#31-mobile-and-other-wireless)).
+
+Before you call a design redundant:
+
+1. Look for one shared uplink, power socket, switch or cable duct ([topic 49](#49-first-hop-redundancy), [topic 89](#89-network-design)).
+2. Test a clean stop and a silent failure. They can take different times ([topic 49](#49-first-hop-redundancy)).
+3. Ask how traffic moves to the spare, and who or what decides ([topic 89](#89-network-design)).
+
+---
+
+<a id="94-cheat-sheet"></a>
+
+## 94. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+This is the sheet you keep open while you work. It repeats the facts of the course in short form, gives you blank forms to fill in, and points to what to read next. Nothing here is new: every part names the topic that explains it.
+
+1. **Look up, then verify.** A number here is a starting point. The machine in front of you may be set differently.
+2. **Defaults are named.** "Linux" or "RFC" tells you whose default it is.
+3. **Commands are the forms the course used.** Run them where the linked topic runs them.
+4. **Examples are Lantern Cycles.** Replace the names and addresses with yours.
+
+#### Ports Worth Knowing
+
+The list groups ports by job. A registered port is an agreement, not proof of what is running ([topic 15](#15-ports-and-sockets)).
+
+```text
+Port        Transport   Service                       Topic
+22          TCP         SSH, SCP, SFTP                74
+25          TCP         SMTP between mail servers     73
+53          UDP, TCP    DNS                           18
+67 / 68     UDP         DHCP server / client          11
+80          TCP         HTTP                          19
+123         UDP         NTP, clock setting            75
+161 / 162   UDP         SNMP agent / traps            85
+179         TCP         BGP                           44
+443         TCP, UDP    HTTPS (UDP: HTTP/3)           20, 68
+465 / 587   TCP         mail submission               73
+500, 4500   UDP         IPsec IKE and NAT traversal   77
+546 / 547   UDP         DHCPv6 client / server        38
+853         TCP, UDP    DNS over TLS / over QUIC      64
+993         TCP         IMAP with TLS                 73
+1812, 1813  UDP         RADIUS login / accounting     30
+3306        TCP         MySQL                         15
+3389        TCP, UDP    Windows Remote Desktop        15
+3478        UDP, TCP    STUN and TURN                 36
+4789        UDP         VXLAN                         82
+5432        TCP         PostgreSQL                    15
+51820       UDP         WireGuard in the course       77
+```
+
+1. **Port ranges:** system `0–1023`, user `1024–49151`, dynamic `49152–65535`.
+2. **Client (ephemeral) ports:** Linux `32768–60999`, which is 28,232. Windows `49152–65535` ([topic 15](#15-ports-and-sockets)).
+
+#### Private and Special Ranges
+
+Check an odd address against this list before you search for a fault ([topic 33](#33-address-planning)).
+
+```text
+10.0.0.0/8          private (RFC 1918)
+172.16.0.0/12       private: 172.16.0.0 to 172.31.255.255
+192.168.0.0/16      private
+100.64.0.0/10       shared space for carrier-grade NAT
+127.0.0.0/8         loopback: this machine
+169.254.0.0/16      link-local: often means DHCP failed
+0.0.0.0/8           "this network"; 0.0.0.0/0 is the default route
+224.0.0.0/4         multicast
+240.0.0.0/4         reserved
+255.255.255.255     broadcast on the local link
+192.0.2.0/24        documentation
+198.51.100.0/24     documentation
+203.0.113.0/24      documentation
+
+::1                 IPv6 loopback
+fe80::/10           IPv6 link-local
+fc00::/7            IPv6 unique local (in practice fd..)
+ff00::/8            IPv6 multicast
+2001:db8::/32       IPv6 documentation
+64:ff9b::/96        NAT64
+```
+
+The IPv6 lines come from [topic 37](#37-ipv6-addressing-in-depth), and the NAT64 prefix from [topic 39](#39-dual-stack-and-transition).
+
+#### Prefix Lengths and Header Sizes
+
+A block holds `2^(32 − prefix)` addresses and starts on a multiple of its size ([topic 8](#8-subnetting-cidr)).
+
+```text
+Prefix  Mask              Addresses  Usable
+/8      255.0.0.0        16,777,216  16,777,214
+/16     255.255.0.0          65,536  65,534
+/20     255.255.240.0         4,096  4,094
+/22     255.255.252.0         1,024  1,022
+/23     255.255.254.0           512  510
+/24     255.255.255.0           256  254
+/25     255.255.255.128         128  126
+/26     255.255.255.192          64  62
+/27     255.255.255.224          32  30
+/28     255.255.255.240          16  14
+/29     255.255.255.248           8  6
+/30     255.255.255.252           4  2
+/31     255.255.255.254           2  2 (router links only)
+/32     255.255.255.255           1  one host
+```
+
+Sizes in bytes. They decide how much data fits ([topic 32](#32-ipv4-header-fragmentation-mtu)).
+
+```text
+Ethernet header          14      plus FCS 4          (topic 4)
+VLAN tag                  4                          (topic 27)
+ARP message              28                          (topic 9)
+IPv4 header           20–60                          (topic 32)
+IPv6 header              40      fixed               (topic 37)
+TCP header            20–60                          (topic 50)
+UDP header                8                          (topic 16)
+ICMP echo header          8                          (topic 34)
+Ethernet MTU           1500      IPv6 minimum 1280
+TCP MSS at MTU 1500    1460      IPv4; 1440 for IPv6
+Largest ping -s        1472      IPv4; ping -6: 1452
+VXLAN overhead           50      on IPv4             (topic 82)
+WireGuard overhead       60      on IPv4             (topic 77)
+```
+
+#### TCP Flags, HTTP Status Codes and DNS Records
+
+`tcpdump` prints flags in square brackets ([topic 86](#86-packet-capture)).
+
+```text
+[S]    SYN           a client opens
+[S.]   SYN + ACK     the server agrees
+[.]    ACK only
+[P.]   PSH + ACK     usually carries data
+[F.]   FIN + ACK     "I have no more to send"
+[R]    RST           reset
+[R.]   RST + ACK     reset, for example from a closed port
+```
+
+Status codes. The first digit gives the class ([topic 19](#19-http-basics), [topic 65](#65-http-messages-and-connections)).
+
+```text
+101 switching protocols     200 OK                201 created
+204 no content              206 part of a file
+301 moved for good          302 found (temporary) 303 see other
+304 not modified            307 temporary, same method
+308 permanent, same method
+400 bad request             401 who are you?      403 refused
+404 not found               405 method not allowed (send Allow)
+408 request too slow        412 precondition failed
+413 content too large       421 wrong server      429 too many
+500 server error            502 bad gateway       503 unavailable
+504 gateway timeout
+```
+
+DNS record types ([topic 62](#62-dns-records-and-zones), [topic 63](#63-dnssec)).
+
+```text
+A / AAAA   name to IPv4 / IPv6 address
+CNAME      alias; lives alone at its name
+DNAME      redirects everything below a name
+NS         who serves a zone
+SOA        zone start: serial and timers
+MX         mail servers, lowest number first
+TXT        free text: SPF, DKIM, DMARC
+PTR        address back to name
+SRV        priority, weight, port and server of a service
+CAA        which authorities may issue certificates
+SVCB/HTTPS how to connect, before connecting
+DS, DNSKEY, RRSIG, NSEC    DNSSEC
+```
+
+#### Timers and Defaults
+
+A round number of seconds before a failure often points to one of these.
+
+```text
+TTL a Linux host sends                    64                       (topic 14)
+Linux neighbour (ARP) "reachable"         15–45 s, random          (topic 9)
+Linux bridge MAC table ageing             300 s                    (topic 5)
+DHCP renew T1 / rebind T2                 50% / 87.5% of lease     (topic 35)
+Lantern staff lease                       12 h                     (topic 11)
+Linux minimum retransmission timeout      200 ms (RFC says 1 s)    (topic 51)
+Linux delayed ACK                         40–200 ms                (topic 52)
+Linux connect() gives up                  about 131 s              (topic 57)
+Linux TIME-WAIT                           60 s                     (topic 50)
+Linux TCP keepalive                       7200 s, 75 s, 9 probes   (topic 57)
+Linux conntrack UDP                       30 s; 120 s two-way      (topic 76)
+Linux conntrack established TCP           432000 s (5 days)        (topic 76)
+VRRP advertisement                        1 s                      (topic 49)
+OSPF hello / dead on a LAN (common)       10 s / 40 s              (topic 43)
+BGP suggested hold / keepalive            90 s / 30 s              (topic 44)
+Spanning tree hello / max age / fwd delay 2 / 20 / 15 s            (topic 26)
+IPv6 reassembly timeout                   60 s                     (topic 37)
+Happy Eyeballs attempt delay              250 ms                   (topic 39)
+Lantern TTLs: www / api / "no such name"  300 / 60 / 300 s         (topic 18)
+Public certificate maximum life           200 days; 100 from 15 Mar 2027;
+                                          47 from 15 Mar 2029      (topic 71)
+```
+
+#### Round Trips Before the First Byte
+
+These count a new connection after DNS has answered ([topic 60](#60-network-performance)).
+
+```text
+HTTP, no encryption          TCP 1 + request 1             = 2
+HTTPS with TLS 1.2           TCP 1 + TLS 2 + request 1     = 4
+HTTPS with TLS 1.3           TCP 1 + TLS 1 + request 1     = 3
+TLS 1.3 with 0-RTT           TCP 1 + request 1             = 2
+QUIC, new                    shared handshake 1 + request 1 = 2
+QUIC, 0-RTT                  request with first message    = 1
+Open connection, reused      request only                  = 1
+```
+
+> **Diagram:** `d94-round-trips` — Fewer Set-up Trips Mean an Earlier First Byte. At 104 ms per trip: 4 trips → 3 → 2 → 1.
+
+> **Interactive animation:** `t94-first-byte`
+
+0-RTT data can be replayed. Use it only for requests that are safe to repeat ([topic 70](#70-tls-handshake-in-depth)).
+
+#### Commands by Task
+
+Pick the question first, then the command. The diagram shows where each one looks.
+
+> **Diagram:** `d94-command-ladder` — Each Question Has Its Own First Command. Link → address → path → name → port → TLS and HTTP → packets.
+
+**Link, address, route, neighbour** ([topic 23](#23-everyday-troubleshooting), [topic 87](#87-linux-network-stack)).
+
+```text
+ip -br link                      which interfaces are up
+ip -br addr                      one line per address
+ip -s link show eth0             error and drop counters
+ip route                         the routing table
+ip route get 203.0.113.10        which next hop for this address
+ip neigh                         neighbours and their MACs
+```
+
+**Reachability and path** ([topic 14](#14-icmp-ping-traceroute), [topic 32](#32-ipv4-header-fragmentation-mtu)).
+
+```text
+ping -c 3 203.0.113.10           does it answer, how long
+ping -M do -s 1472 ADDRESS       does a full 1500-byte packet fit
+traceroute -n 203.0.113.10       which routers, numbers only
+traceroute -T -p 443 -n ADDRESS  probe with TCP to port 443
+mtr -rn -c 100 -i 0.2 www.lanterncycles.example   loss per hop
+```
+
+**Names** ([topic 18](#18-dns-basics), [topic 61](#61-dns-resolution-in-depth)).
+
+```text
+dig www.lanterncycles.example            status, answer, server
+dig +short www.lanterncycles.example     the value only
+dig @203.0.113.53 api.lanterncycles.example    ask one server
+dig +trace www.lanterncycles.example     walk down from the root
+dig +short -x 203.0.113.10               reverse lookup
+dig +tcp @203.0.113.53 api.lanterncycles.example   over TCP
+dig +cd NAME                             skip DNSSEC checking
+```
+
+**Ports and connections** ([topic 15](#15-ports-and-sockets), [topic 50](#50-tcp-header-and-states), [topic 57](#57-tcp-at-scale)).
+
+```text
+ss -tulnp                        what listens, and which program
+ss -tan                          all TCP connections and states
+ss -tino                         options, rtt, cwnd, retransmits
+ss -s                            totals
+ss -tan state time-wait          one state only
+nc -zv -w 3 203.0.113.10 443     can I connect to this port
+```
+
+**HTTP and TLS** ([topic 19](#19-http-basics), [topic 71](#71-certificates-and-pki), [topic 79](#79-cdns-and-the-edge)).
+
+```text
+curl -v https://www.lanterncycles.example/       the whole exchange
+curl -sI http://www.lanterncycles.example/       headers only
+curl -s -o /dev/null -w "%{time_connect} %{time_appconnect} %{time_starttransfer}\n" URL
+curl --resolve NAME:443:ADDRESS https://NAME/    test one server
+openssl s_client -connect HOST:443 -showcerts </dev/null    what is sent
+openssl s_client -connect HOST:443 -CAfile root.pem -brief </dev/null
+openssl x509 -in c1.pem -noout -checkend 2592000     ends within 30 days?
+```
+
+**Packets** ([topic 86](#86-packet-capture), [topic 9](#9-arp-and-default-gateway)). Capture only what you are allowed to see.
+
+```text
+tcpdump -nn -i eth0 host 203.0.113.10            one host
+tcpdump -nn -i eth0 "port 53"                    one port
+tcpdump -nn -e -i eth0 "arp or icmp"             with MAC addresses
+tcpdump -nn -i eth0 -w d.pcap host 203.0.113.10  save to a file
+tcpdump -r d.pcap -nn                            read it back
+tcpdump -nn -i eth0 -C 2 -W 3 -w ring.pcap port 80   ring of files
+```
+
+**Firewall and throughput** ([topic 76](#76-firewalls-in-depth), [topic 21](#21-firewalls-basics), [topic 3](#3-bandwidth-latency-loss), [topic 16](#16-udp-basics)).
+
+```text
+nft list ruleset                 every rule
+nft list table inet filter       one table
+nft -c -f forward.nft            check a file, change nothing
+nft -f forward.nft               load it
+iperf3 -c 203.0.113.10 -t 3 -R   download speed from a test server
+iperf3 -u -b 64K -l 160 -t 10 -c 203.0.113.10    loss and jitter, UDP
+```
+
+#### Templates to Copy
+
+**Subnet plan sheet** ([topic 33](#33-address-planning)). Sort the blocks by size, and write down what is free.
+
+```text
+Site:                    Site block:              Date:
+Purpose     VLAN  Subnet             Gateway        Devices  Growth
+Staff       10    192.168.10.0/24    192.168.10.1   12
+Guests      20    192.168.20.0/24    192.168.20.1   up to 30
+Cameras     40    192.168.40.0/24    192.168.40.1   4
+Tills       50    192.168.50.0/24    192.168.50.1   3
+Management  60    192.168.60.0/24    192.168.60.1
+Free blocks:
+Static addresses (outside the DHCP pool):
+Ranges used by VPNs, clouds and containers:
+```
+
+**Firewall rule-set skeleton** for a router ([topic 76](#76-firewalls-in-depth)). `lan0`, `guest0` and `wan0` are interface names. Check it, and keep console access, before you load it.
+
+```text
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+    meta l4proto { icmp, ipv6-icmp } accept
+    iifname "lan0" tcp dport 22 accept        # management
+    iifname { "lan0", "guest0" } udp dport { 53, 67 } accept
+    iifname { "lan0", "guest0" } tcp dport 53 accept
+    counter
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid counter drop
+    iifname "lan0" oifname "wan0" accept
+    iifname "guest0" oifname "wan0" accept
+    counter
+  }
+}
+```
+
+**Troubleshooting note**, filled in while you work ([topic 88](#88-troubleshooting-method)).
+
+```text
+Problem, in one sentence:
+Who is affected / who is not:
+Since when, and what changed:
+Baseline (what normal looks like):
+Layer checks: link / address / gateway / far address / name / port / app
+Hypothesis:                     Test:                    Result:
+One change made:                Verified by:
+```
+
+**Incident note**, for another person to use ([topic 88](#88-troubleshooting-method), [topic 90](#90-case-study)).
+
+```text
+Title:
+Impact:      who, what, from when to when
+Found by:
+Evidence:    command output, times
+Cause:       (say "unknown" if it is)
+Fix:
+Verified:
+Prevent:     action, owner, date
+```
+
+**Change checklist** ([topic 85](#85-network-management-and-automation)).
+
+```text
+[ ] Purpose, and what can break
+[ ] Current configuration saved, with a copy off the device
+[ ] Test to run before and after
+[ ] Time window, and who is told
+[ ] One change, on one device or site first
+[ ] How to go back, and how long that takes
+[ ] For DNS moves: TTL lowered at least one old TTL ahead (topic 18)
+[ ] Result checked from a user's side; diagrams and plan updated
+```
+
+#### Decision Checklists
+
+1. **When you see** "timed out" → think of a silent drop or no route back. **Use** `tcpdump` on both sides. **Watch out** for blaming the server when the packet never arrived ([topic 21](#21-firewalls-basics)).
+2. **When you see** "Connection refused" → **use** `ss -tln` on the server. **Watch out:** a firewall that rejects looks the same ([topic 88](#88-troubleshooting-method)).
+3. **When you see** `169.254.x.x` → **check** DHCP and the cable or VLAN. **Watch out** for a full pool ([topic 11](#11-dhcp-basics)).
+4. **When you see** a ping by address work but a name fail → **use** `dig`. **Watch out** for cached old answers ([topic 18](#18-dns-basics)).
+5. **When you see** `Destination Host Unreachable` from your own address → **check** `ip neigh`: ARP got no answer. **Watch out:** the ping never left your machine ([topic 14](#14-icmp-ping-traceroute)).
+6. **When you see** `Time to live exceeded` → **suspect** a routing loop and run `traceroute -n`. **Watch out** for two addresses that take turns ([topic 10](#10-routers-and-routing-tables)).
+7. **When you see** delay rise during an upload → **suspect** a full queue. **Use** `ping` while loading the line ([topic 55](#55-queues-bufferbloat-aqm)).
+8. **When you see** `Cannot assign requested address` → **count** `TIME-WAIT` with `ss`. **Use** connection reuse ([topic 57](#57-tcp-at-scale)).
+9. **When you see** a certificate error → **check** dates, name, chain and the client's clock. **Watch out:** never "fix" it by skipping the check ([topic 71](#71-certificates-and-pki)).
+10. **When you see** `502` or `504` → **read** the proxy's log and test a backend directly. **Watch out:** the proxy answered, so the client's path is fine ([topic 78](#78-proxies-and-load-balancers)).
+
+#### Easily Confused Terms
+
+1. **Bandwidth / throughput.** What the line can carry / what you got ([topic 3](#3-bandwidth-latency-loss)).
+2. **Latency / jitter.** How long / how much that time varies ([topic 3](#3-bandwidth-latency-loss)).
+3. **Bit / byte.** `Mbps` counts bits, `MB/s` counts bytes, 8 times more ([topic 3](#3-bandwidth-latency-loss)).
+4. **Switch / router.** Moves frames inside a network / packets between networks ([topic 10](#10-routers-and-routing-tables)).
+5. **Broadcast domain / collision domain.** Who hears a broadcast / who competes for one shared medium ([topic 25](#25-ethernet-in-depth)).
+6. **MAC address / IP address.** Names the next device / names the far end ([topic 9](#9-arp-and-default-gateway)).
+7. **MTU / MSS.** Largest packet in a frame / largest TCP data in a segment ([topic 32](#32-ipv4-header-fragmentation-mtu)).
+8. **NAT / firewall.** Rewrites addresses / decides what may pass ([topic 12](#12-nat-basics)).
+9. **Routing / forwarding.** Building the table / using it for one packet ([topic 41](#41-routing-in-depth)).
+10. **Default gateway / default route.** The router a host uses / the `0.0.0.0/0` line that points at it ([topic 10](#10-routers-and-routing-tables)).
+11. **Flow control / congestion control.** Protects the receiver / protects the network ([topic 53](#53-congestion-control)).
+12. **FIN / RST.** A polite end / an abrupt one ([topic 17](#17-tcp-basics)).
+13. **TCP keepalive / HTTP keep-alive.** Probes a quiet connection / reuses one for more requests ([topic 65](#65-http-messages-and-connections)).
+14. **Recursive resolver / authoritative server.** Finds answers for you / holds the real records ([topic 18](#18-dns-basics)).
+15. **NXDOMAIN / NODATA.** No such name / name exists, no record of that type ([topic 18](#18-dns-basics)).
+16. **401 / 403.** Not identified / identified but not allowed ([topic 19](#19-http-basics)).
+17. **502 / 504.** The gateway could get no usable answer from behind, for example a refused connection / no answer came in time ([topic 78](#78-proxies-and-load-balancers)).
+18. **Forward proxy / reverse proxy.** Acts for clients / acts for servers ([topic 78](#78-proxies-and-load-balancers)).
+19. **Layer 4 / layer 7 balancer.** Chooses by connection / by request content ([topic 78](#78-proxies-and-load-balancers)).
+20. **Encryption / authentication.** Hides the data / proves who sent it ([topic 70](#70-tls-handshake-in-depth)).
+21. **Leaf certificate / CA certificate.** Names your server / signs other certificates ([topic 71](#71-certificates-and-pki)).
+22. **VLAN / subnet.** A layer 2 separation / a block of IP addresses; often one each ([topic 27](#27-vlans-and-trunks)).
+23. **VPN / proxy.** Carries packets through a tunnel / relays connections for a program ([topic 77](#77-vpns-and-tunnels)).
+24. **Multicast / anycast.** One packet to a group / one address, nearest of many ([topic 40](#40-multicast-broadcast-anycast)).
+25. **Shaping / policing.** Delays the excess / drops or re-marks it ([topic 56](#56-qos)).
+26. **SLAAC / DHCPv6.** The host builds its address / a server hands one out ([topic 38](#38-ipv6-ndp-slaac-dhcpv6)).
+
+#### Practice Tasks
+
+Work each one out on paper first. Where there is an arrow, the answer follows it.
+
+1. Find the network of `192.168.10.100/26` → `192.168.10.64` ([topic 7](#7-ipv4-addresses)).
+2. Summarise `10.20.0.0/24` to `10.20.3.0/24` → `10.20.0.0/22` ([topic 8](#8-subnetting-cidr)).
+3. Bytes to fill 100 Mbit/s at 24 ms → `300,000` ([topic 60](#60-network-performance)).
+4. New connections per second to one destination with 28,232 ports and 60 s TIME-WAIT → about `470` ([topic 57](#57-tcp-at-scale)).
+5. Servers for 600 requests/s at 250 each, plus a spare → `3 + 1` ([topic 89](#89-network-design)).
+6. Downtime allowed by 99.9% in 30 days → `43.2` minutes ([topic 89](#89-network-design)).
+7. TCP MSS inside a tunnel of MTU 1420 → `1380` ([topic 77](#77-vpns-and-tunnels)).
+8. 45 devices share 100 Mbps equally → about `2.22 Mbps` each ([topic 3](#3-bandwidth-latency-loss)).
+9. Say aloud every step from typing the site's name to the page appearing, then compare ([topic 22](#22-opening-a-web-page)).
+10. On a machine of your own, read `ip route get` and `dig` for one site, and explain each field ([topic 23](#23-everyday-troubleshooting)).
+
+#### Where to Go Next
+
+1. **This course:** the [course catalog](networking-courses.html). For method, mental pictures and traps, see [topic 91](#91-how-to-approach-problems), [topic 92](#92-mental-models-guide) and [topic 93](#93-tips-and-pitfalls).
+2. **Operating systems**, for sockets and the kernel: [Operating Systems courses](../os/os-courses.html).
+3. **Attacks on web applications:** [Web Security courses](../web-security/web-security-courses.html).
+4. **Cloud and delivery:** [AWS courses](../aws/aws-courses.html) and [DevOps courses](../devops/devops-courses.html).
+5. **Faster pages:** [Web Performance courses](../web-performance/web-performance-courses.html).
+6. **Services that talk to each other:** [Distributed Communication Patterns courses](../distributed-communication-patterns/distributed-communication-patterns-courses.html).
+7. **Designing large systems:** [High Level Design courses](../hld/hld-courses.html).
+
+Official and primary sources the course was built from:
+
+1. [RFC 9293](https://www.rfc-editor.org/rfc/rfc9293): TCP.
+2. [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110): HTTP meaning, methods and status codes.
+3. [RFC 9000](https://www.rfc-editor.org/rfc/rfc9000): QUIC.
+4. [RFC 9846](https://www.rfc-editor.org/rfc/rfc9846): TLS 1.3.
+5. [RFC 1034](https://www.rfc-editor.org/rfc/rfc1034) and [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035): DNS ideas and wire format.
+6. [IETF Datatracker](https://datatracker.ietf.org/): the status of a draft or RFC.
+7. IANA registries: [ports](https://www.iana.org/assignments/service-names-port-numbers) and [special IPv4 addresses](https://www.iana.org/assignments/iana-ipv4-special-registry).
+8. Linux manual pages: [ip(8)](https://man7.org/linux/man-pages/man8/ip.8.html) and [ss(8)](https://man7.org/linux/man-pages/man8/ss.8.html).
+9. [Linux kernel IP settings](https://docs.kernel.org/networking/ip-sysctl.html): defaults and their meaning.
+10. Open textbooks: [Computer Networks: A Systems Approach](https://book.systemsapproach.org/) and [An Introduction to Computer Networks](https://intronetworks.cs.luc.edu/current2/html/).
+11. Capture tools: [Wireshark User's Guide](https://www.wireshark.org/docs/wsug_html_chunked/) and the [tcpdump manual](https://www.tcpdump.org/manpages/tcpdump.1.html).
+12. [MDN HTTP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP): headers, caching and cookies, in plain words.

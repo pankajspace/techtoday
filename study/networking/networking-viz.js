@@ -2464,7 +2464,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     ]);
                 }
                 const gate = { n: { pc: "done", rt: "done" }, l: lan, pk: { at: "rt", t: "reply", k: "done" }, caps: cap("3 gateway: replies"), note: "<b>Rung 3.</b> The gateway <code>192.168.10.1</code> answers a ping." };
-                const far = { n: { web: "done" }, l: all, pk: { at: "web", t: "reply", k: "done" }, caps: cap("4 by address: replies"), note: "<b>Rung 4.</b> <code>203.0.113.10</code> answers, so the whole path works." };
+                const far = { n: { web: "done" }, l: all, pk: { at: "web", t: "reply", k: "done" }, caps: cap("4 by address: replies"), note: "<b>Rung 4.</b> <code>203.0.113.10</code> answers, so the path works for small packets." };
                 const name = { n: { rt: "act" }, l: { "pc-sw": "act", "sw-rt": "act" }, pk: { at: "rt", t: "203.0.113.10" }, caps: cap("5 name: resolves"), note: "<b>Rung 5.</b> <code>dig</code> gets <code>203.0.113.10</code> from the DNS server on the router." };
                 if (opt === "port") {
                     return topoFrames(net, [
@@ -2571,7 +2571,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     step("80.8 ms", { n: { pc: "cmp", web: "act" }, l: path, s: { pc: "waits" }, pk: { on: "core-web", f: 0.5, t: "GET /" } }, "<b>HTTP</b>: the request travels inside the encrypted connection."),
                     step("106.9 ms", { n: { pc: "done", web: "done" }, l: path, s: { pc: "has the page" }, pk: { on: "pc-r", f: 0.5, t: "200", k: "done" } }, "The status <code>200</code> and <code>344</code> bytes of HTML arrive."),
                     step("113.0 → 163.8 ms", { n: { pc: "act", web: "act" }, l: path, s: { pc: "same connection" }, pk: { on: "r-isp", f: 0.5, t: "2 files" } }, "The stylesheet and the logo use the <b>same</b> connection: no new lookup or handshake."),
-                    step("200.0 ms", { n: { pc: "done", web: "done" }, s: { pc: "closed" } }, "<b>Conclusion.</b> Most of the wait was round trips. <code>curl</code> closes the connection; a browser would keep it for your next click."),
+                    step("about 200 ms", { n: { pc: "done", web: "done" }, s: { pc: "closed" } }, "<b>Conclusion.</b> Most of the wait was round trips. <code>curl</code> closes the connection; a browser would keep it for your next click."),
                 ]);
             },
         };
@@ -4766,7 +4766,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { n: { n: "act" }, ...nt("best: 64510"), pk: { at: "n", t: "64510" }, note: "NorthLine has one path, so it is the best." },
                     { n: { s: "act" }, l: { "s-n": "act" }, ...nt("best: 64510"), pk: { on: "s-n", f: 0.5, t: "path 64505 64510" }, note: "SouthWave adds its own number and passes its best path to NorthLine." },
                     { n: { n: "done" }, l: { "n-q": "done" }, ...nt("best: 64510"), pk: { at: "n", t: "also 64505 64510", k: "cmp" }, note: "NorthLine now has two paths. Here the shorter one wins." },
-                    { n: { n: "act" }, l: { "n-q": "act" }, pk: { on: "n-q", f: 0.45, t: "64500 64505 64510" }, note: "Suppose NorthLine offers the long path to Quayside, as it did briefly in the lab capture." },
+                    { n: { n: "act" }, l: { "n-q": "act" }, pk: { on: "n-q", f: 0.45, t: "64500 64505 64510" }, note: "Suppose NorthLine offers its longer path, through SouthWave, to Quayside." },
                     { n: { q: "out" }, l: { "n-q": "out" }, pk: { at: "q", t: "own AS: reject", k: "out" }, note: "Quayside finds <code>64510</code>, its own number, in the path and ignores the route. No loop." },
                     { n: { n: "act" }, l: { "n-q": "out" }, ...nt("64510 lost"), lt: { "n-q": "link dead" }, note: "Later the direct link dies. When the session drops, NorthLine removes the paths it learned on it." },
                     { n: { n: "done", s: "done", q: "done" }, l: { "n-q": "out", "s-n": "done", "q-s": "done" }, ...nt("via 64505"), lt: { "n-q": "link dead" }, note: "The stored path through SouthWave takes over." },
@@ -4779,9 +4779,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             title: "A wrong AS number, then the fix",
             legend: [["lg-act", "this step"], ["lg-out", "error"], ["lg-done", "working"]],
             build() {
-                const actors = [{ id: "n", t: "isp1", s: "expects 64501" }, { id: "q", t: "isp2", s: "is 64510" }];
+                const actors = [{ id: "n", t: "NorthLine", s: "expects 64501" }, { id: "q", t: "Quayside", s: "is 64510" }];
                 return lanesFrames(actors, [
-                    { note: "NorthLine was told its neighbour is AS <code>64501</code>. Quayside is <code>64510</code>." },
+                    { note: "A typing mistake told NorthLine that its neighbour is AS <code>64501</code>. Quayside is <code>64510</code>." },
                     { from: "q", to: "n", t: "TCP to port 179", note: "The TCP connection opens. The network is fine." },
                     { from: "q", to: "n", t: "OPEN, AS 64510", note: "Quayside sends its OPEN." },
                     { from: "n", to: "q", t: "OPEN, AS 64500", note: "NorthLine sends its OPEN too." },
@@ -4801,7 +4801,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 const net = {
                     W: 680, H: 180,
                     nodes: {
-                        p: { x: 90, y: 70, t: "ISP", s: "192.0.2.1", type: "router" },
+                        p: { x: 90, y: 70, t: "NL", s: "192.0.2.1", type: "router" },
                         b: { x: 340, y: 70, t: "Border", s: "192.0.2.13", type: "router" },
                         e: { x: 590, y: 70, t: "edge2", s: "192.0.2.14", type: "router" },
                     },
@@ -4824,7 +4824,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         VIZ["t44-q-hold"] = {
             title: "When does the hold timer end?",
             legend: [["lg-act", "now"], ["lg-out", "traffic lost"], ["lg-done", "restored"]],
-            options: [{ value: "lab", label: "Lab: hold 9 s" }, { value: "rfc", label: "Suggested: hold 90 s" }],
+            options: [{ value: "lab", label: "Test: hold 9 s" }, { value: "rfc", label: "Suggested: hold 90 s" }],
             build(opt = "lab") {
                 const u = opt === "lab" ? 1 : 10;
                 const s = (x) => x * u + " s";
@@ -4863,7 +4863,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                         nl: { x: 250, y: 70, t: "NL", s: "NorthLine", type: "router" },
                         q: { x: 580, y: 70, t: "Q", s: "Quayside", type: "router" },
                         sw: { x: 420, y: 210, t: "SW", s: "SouthWave", type: "router" },
-                        far: { x: 130, y: 210, t: "Distant net", s: "AS 64496", type: "cloud" },
+                        far: { x: 130, y: 210, t: "Kestrel Net", s: "AS 64496", type: "cloud" },
                     },
                     links: [["shop", "nl"], ["nl", "q"], ["nl", "sw"], ["sw", "q"], ["far", "nl"], ["far", "sw"]],
                 };
@@ -4872,9 +4872,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 return topoFrames(net, [
                     { note: "Quayside (Q) announces <code>203.0.113.0/24</code> to NorthLine and SouthWave." },
                     { n: { nl: "act" }, l: req, caps: [[415, 40, "LOCAL_PREF 200 (customer)"]], note: "NorthLine prefers its customer: <code>200</code> direct, <code>100</code> via SouthWave." },
-                    { n: { far: "act" }, l: { "far-sw": "act", "sw-q": "act" }, caps: [[280, 278, "2 AS against 2 AS"]], note: "The distant network sees two paths of equal length. A later test picks SouthWave." },
+                    { n: { far: "act" }, l: { "far-sw": "act", "sw-q": "act" }, caps: [[280, 278, "2 AS against 2 AS"]], note: "Kestrel Net sees two paths of equal length. A later test picks SouthWave." },
                     { n: { q: "cmp" }, l: req, lt: { "nl-q": "prepend ×3" }, note: "Quayside prepends <code>64510</code> three times towards NorthLine." },
-                    { n: { far: "act", q: "cmp" }, l: { "far-sw": "act", "sw-q": "act" }, lt: { "nl-q": "prepend ×3" }, caps: [[280, 278, "5 AS against 2 AS"]], note: "For the distant network the NorthLine path is now clearly longer: <code>5</code> against <code>2</code>." },
+                    { n: { far: "act", q: "cmp" }, l: { "far-sw": "act", "sw-q": "act" }, lt: { "nl-q": "prepend ×3" }, caps: [[280, 278, "5 AS against 2 AS"]], note: "For Kestrel Net the NorthLine path is now clearly longer: <code>5</code> against <code>2</code>." },
                     { n: { nl: "act", q: "cmp" }, l: req, lt: { "nl-q": "prepend ×3" }, caps: [[415, 40, "still 200: length not read"]], note: "NorthLine does not move. <code>LOCAL_PREF</code> decides before the path length." },
                     { n: { q: "cmp", nl: "cmp" }, l: req, lt: { "nl-q": "tag 64500:80" }, caps: [[415, 40, "200 becomes 80"]], note: "Quayside now tags the route <code>64500:80</code>. NorthLine lowers the direct route to <code>80</code>." },
                     { n: { nl: "act" }, l: viaSW, lt: { "nl-q": "tag 64500:80" }, caps: [[415, 40, "direct 80, via SouthWave 100"]], note: "Requests from the shop now go through SouthWave." },
@@ -4967,7 +4967,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                         { from: "n", to: "q", t: "requests", lost: true, note: "NorthLine still sends into the dead link." },
                         { at: "n", t: "hold timer ends", k: "cmp", note: "Up to <code>9 s</code> later the hold timer expires." },
                         { from: "n", to: "s", t: "requests", note: "Now NorthLine uses the path through SouthWave." },
-                        { from: "s", to: "q", t: "requests", note: "<b>Conclusion.</b> The gap cost <code>9</code> of 30 pings in the lab run." },
+                        { from: "s", to: "q", t: "requests", note: "<b>Conclusion.</b> The gap cost <code>9</code> of 30 pings in the test run." },
                     ]);
                 }
                 return lanesFrames(actors, [
@@ -4977,7 +4977,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { from: "n", to: "s", t: "requests", note: "New packets take SouthWave while the direct link still works." },
                     { from: "s", to: "q", t: "requests", note: "Quayside receives them from SouthWave." },
                     { at: "q", t: "disable session", k: "done", note: "Only now is the direct session closed. Nothing depends on it." },
-                    { from: "n", to: "s", t: "requests", k: "done", note: "<b>Conclusion.</b> <code>30</code> of 30 pings arrived in the lab run." },
+                    { from: "n", to: "s", t: "requests", k: "done", note: "<b>Conclusion.</b> <code>30</code> of 30 pings arrived in the test run." },
                 ]);
             },
         };
@@ -4986,7 +4986,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 46. How the Internet Is Built and Governed */
     {
         VIZ["t46-paths"] = {
-            title: "A direct link, and transit as the spare path",
+            title: "A direct link, and a spare path through a peer",
             legend: [["lg-act", "in use now"], ["lg-done", "delivered"], ["lg-out", "down"]],
             build() {
                 const net = {
@@ -5002,15 +5002,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 };
                 const cap = (t) => [[340, 305, t]];
                 return topoFrames(net, [
-                    { n: { nl: "act", qs: "act", sw: "act" }, caps: cap("three networks, three owners"), note: "Three networks, each with its own AS number. The shop buys Internet access from NorthLine." },
+                    { n: { nl: "act", qs: "act", sw: "act" }, caps: cap("three networks, three owners"), note: "Three networks, each with its own AS number. NorthLine and SouthWave are peers. Quayside buys from both, and the shop buys from NorthLine." },
                     { n: { pc: "act", nl: "act" }, l: { "pc-nl": "act" }, pk: { on: "pc-nl", t: "request" }, caps: cap("access: the shop pays NorthLine"), note: "The laptop can only hand its packet to its access provider." },
                     { n: { nl: "act", qs: "cmp" }, l: { "nl-qs": "act" }, pk: { on: "nl-qs", t: "path 64510", f: 0.5 }, caps: cap("path 1 learned: 64510"), note: "Quayside announces <code>203.0.113.0/24</code> to NorthLine over the direct link." },
                     { n: { sw: "act", nl: "cmp" }, l: { "nl-sw": "cmp", "sw-qs": "cmp" }, pk: { on: "nl-sw", t: "64505 64510", f: 0.5 }, caps: cap("path 2 learned: 64505 64510"), note: "SouthWave passes the same prefix on, and adds its own AS number to the path." },
                     { n: { nl: "act", qs: "act" }, l: { "nl-qs": "act" }, pk: { on: "nl-qs", t: "request" }, caps: cap("shorter AS path wins: direct"), note: "Both paths have the same preference, so NorthLine uses the shorter one." },
                     { n: { web: "done" }, l: { "nl-qs": "done", "qs-web": "done", "pc-nl": "done" }, pk: { at: "web", t: "request", k: "done" }, caps: cap("delivered without SouthWave"), note: "The packet arrives after two provider networks." },
-                    { n: { nl: "cmp", qs: "cmp" }, l: { "nl-qs": "out" }, caps: cap("direct link down"), note: "The direct link fails. The BGP session ends when the hold time runs out, 9 s in the lab." },
+                    { n: { nl: "cmp", qs: "cmp" }, l: { "nl-qs": "out" }, caps: cap("direct link down"), note: "The direct link fails. NorthLine sees its interface go down and ends the BGP session at once." },
                     { n: { nl: "act", sw: "act" }, l: { "nl-qs": "out", "nl-sw": "act" }, pk: { on: "nl-sw", t: "request", f: 0.5 }, caps: cap("spare path: 64505 64510"), note: "NorthLine already knows the second path and switches to it." },
-                    { n: { sw: "act", qs: "act" }, l: { "nl-qs": "out", "sw-qs": "act" }, pk: { on: "sw-qs", t: "request", f: 0.5 }, caps: cap("SouthWave carries it onward"), note: "SouthWave carries traffic between two other networks. That is the work of transit." },
+                    { n: { sw: "act", qs: "act" }, l: { "nl-qs": "out", "sw-qs": "act" }, pk: { on: "sw-qs", t: "request", f: 0.5 }, caps: cap("SouthWave carries it onward"), note: "SouthWave takes traffic from its peer and hands it to its own customer, Quayside, which pays for that." },
                     { n: { web: "done", sw: "done" }, l: { "nl-qs": "out", "nl-sw": "done", "sw-qs": "done", "qs-web": "done" }, pk: { at: "web", t: "request", k: "done" }, caps: cap("delivered the long way"), note: "The website is still reachable, with one more hop." },
                     { n: { nl: "act", qs: "act" }, l: { "nl-qs": "act" }, caps: cap("direct link back"), note: "<b>Conclusion.</b> The direct path returns when the link does. A second path keeps you online, and somebody has agreed to carry it." },
                 ]);
@@ -5044,8 +5044,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     show([a, b], {}, "Two paths are known for the same prefix."),
                     show([a, b], { "0,1": "cmp", "1,1": "cmp" }, "Read the AS paths: one AS on the direct path, two on the other."),
                     show([a, b], { 0: "act", 1: "cmp" }, "The star is on <code>64510</code>: same preference, shorter AS path."),
-                    show([["*", "64510", "192.0.2.2"], b], { 0: "out", 1: "cmp" }, "The link on <code>eth1</code> goes down. The entry stays until the session times out."),
-                    show([["", "removed", "-"], b], { 0: "out", 1: "cmp" }, "The hold time passes, and the direct path is removed."),
+                    show([["*", "64510", "192.0.2.2"], b], { 0: "out", 1: "cmp" }, "The link on <code>eth1</code> goes down. The next hop <code>192.0.2.2</code> is no longer reachable."),
+                    show([["", "removed", "-"], b], { 0: "out", 1: "cmp" }, "BIRD sees the interface fail, closes the session and removes the direct path."),
                     show([["", "removed", "-"], ["*", "64505 64510", "192.0.2.6"]], { 1: "act" }, "<b>Conclusion.</b> The star moves to the path through SouthWave."),
                 ];
             },
@@ -6102,7 +6102,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     /* ---- 57. TCP Connections at Scale */
     {
         VIZ["t57-queues"] = {
-            title: "A queue of one fills up, as in the lab",
+            title: "A queue of one fills up, as measured",
             legend: [["lg-act", "changes now"], ["lg-done", "with the program"], ["lg-out", "dropped"]],
             build() {
                 const show = (syn, acc, prog, out, note) => ({
@@ -6133,28 +6133,30 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             },
         };
 
-        VIZ["t57-q-ports"] = {
-            title: "Ports held by one test machine",
-            legend: [["lg-act", "ports held"], ["lg-out", "limit"]],
-            options: [{ value: "new", label: "New connection each time" }, { value: "pool", label: "Reused connections" }],
-            build(opt = "new") {
-                const graph = (pts, dots = []) => plotHTML({ xmax: 70, ymax: 32000, xt: [0, 20, 47, [70, "70 s"]], yt: [0, [28232, "28,232"]], xl: "time", yl: "ports held", lines: [[28232, "all ports", "out"]], series: [{ pts, k: "act" }], dots });
-                if (opt === "pool") {
-                    const p = [[0, 0], [1, 24], [10, 24], [20, 24], [35, 24], [47, 24], [60, 24], [70, 24]];
-                    const notes = ["The test machine keeps connections open and sends requests over them.", "After the first second about <code>24</code> connections are busy (600 per second × 0.04 s).", "At 10 seconds: still 24.", "At 20 seconds: still 24, though 12,000 requests have passed.", "At 35 seconds nothing has changed.", "At 47 seconds, where the other design fails, 24 ports are in use.", "At 60 seconds nothing has to expire, because nothing was closed.", "<b>Conclusion.</b> With reuse, ports follow the number of busy connections, not the number of requests."];
-                    return notes.map((note, i) => ({ stage: stackHTML(graph(p.slice(0, i + 1), i ? [[p[i][0], 24, "done"]] : []), rowHTML("At this moment", [{ t: `${[0, 1, 10, 20, 35, 47, 60, 70][i]} s: ${i ? 24 : 0} ports`, c: "is-done" }])), note }));
-                }
-                const steps = [
-                    [[[0, 0]], "0 s: 0 ports", "600 requests per second start. Each opens a new connection to <code>203.0.113.10:443</code>."],
-                    [[[0, 0], [1, 600]], "1 s: 600 ports", "After one second, 600 finished connections sit in TIME-WAIT."],
-                    [[[0, 0], [10, 6000]], "10 s: 6,000 ports", "Nothing expires before 60 seconds, so the count only grows."],
-                    [[[0, 0], [20, 12000]], "20 s: 12,000 ports", "At 20 seconds, 12,000 ports are held."],
-                    [[[0, 0], [35, 21000]], "35 s: 21,000 ports", "At 35 seconds, three quarters of the supply is gone."],
-                    [[[0, 0], [47, 28232]], "47 s: 28,232 ports", "At about 47 seconds no port is left. New connections fail."],
-                    [[[0, 0], [47, 28232], [60, 28232]], "60 s: still full", "At 60 seconds the first entries expire and their ports come back."],
-                    [[[0, 0], [47, 28232], [70, 28232]], "70 s: full again at once", "<b>Conclusion.</b> Arrivals refill each freed port at once, so errors keep coming while the load lasts."],
+        VIZ["t57-q-flood"] = {
+            title: "Half-open entries: rate times time held",
+            legend: [["lg-act", "this row"], ["lg-out", "over the limit"], ["lg-done", "fits"]],
+            build() {
+                const rows = [
+                    ["real, early morning", "5 × 0.024 s", "0.12"],
+                    ["real, sale peak", "600 × 0.024 s", "14"],
+                    ["forged, slow", "9 × 63 s", "567"],
+                    ["forged, this log", "4,000 × 63 s", "252,000"],
                 ];
-                return steps.map(([pts, label, note], i) => ({ stage: stackHTML(graph(pts, i >= 5 ? [[47, 28232, "out", "full"]] : []), rowHTML("At this moment", [{ t: label, c: i >= 5 ? "is-out" : "is-act" }])), note }));
+                const show = (n, marks, held, note) => ({
+                    stage: stackHTML(tableHTML("This queue holds 512", ["SYNs per second", "rate × time", "entries wanted"], rows.slice(0, n), marks), rowHTML("Stored now", [held])),
+                    note,
+                });
+                const s = (t, c) => ({ t, c });
+                return [
+                    show(0, {}, s("0 entries", "is-ghost"), "The listener on port <code>443</code> has a backlog of <code>511</code>, so its SYN queue holds <code>512</code> entries."),
+                    show(1, { 0: "done" }, s("about 0", "is-done"), "A real client answers after one round trip, so its entry lasts about <code>24 ms</code>."),
+                    show(2, { 1: "done" }, s("about 14", "is-done"), "Even the sale peak keeps only about <code>14</code> entries."),
+                    show(3, { 2: "out" }, s("512, full", "is-out"), "A forged SYN is never completed and stays <code>63 s</code>. Nine per second are already too many."),
+                    show(4, { 3: "out" }, s("512, full", "is-out"), "At <code>4,000</code> per second no sensible queue is long enough."),
+                    show(4, { 3: "act" }, s("512 + none for cookies", "is-act"), "Beyond the limit the server sends cookies and stores nothing for them."),
+                    show(4, { 0: "done", 1: "done", 2: "out", 3: "out" }, s("real visitors still get in", "is-done"), "<b>Conclusion.</b> A queue full of entries that never finish is a flood. Cookies, not a longer queue, keep the site open."),
+                ];
             },
         };
 
@@ -6169,8 +6171,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { from: "Laptop", to: "Web server", t: "SYN again", lost: true, time: "2 s", note: "The third SYN is dropped too. The counter is 3." },
                     { at: "Web server", t: "clients leave", k: "cmp", keep: true, time: "2.5 s", state: { "Web server": "queue empty" }, note: "The waiting clients leave. There is room now." },
                     { from: "Laptop", to: "Web server", t: "SYN again", time: "3 s", note: "The fourth SYN finds room." },
-                    { from: "Web server", to: "Laptop", t: "SYN-ACK", note: "The server answers one round trip later." },
-                    { from: "Laptop", to: "Web server", t: "ACK", state: { Laptop: "ESTAB" }, note: "The laptop has a connection after 3.08 seconds." },
+                    { from: "Web server", to: "Laptop", t: "SYN-ACK", state: { Laptop: "ESTAB" }, note: "The answer arrives one round trip later. The laptop is connected after 3.08 seconds." },
+                    { from: "Laptop", to: "Web server", t: "ACK", note: "The final ACK puts the connection in the accept queue." },
                     { hl: { Laptop: "done", "Web server": "done" }, note: "<b>Conclusion.</b> The delay was three dropped SYNs, not a slow network." },
                 ]);
             },
@@ -6350,7 +6352,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     nodes: {
                         phone: { x: 70, y: 135, t: "Phone", s: "Dora", type: "host" },
                         wifi: { x: 250, y: 55, t: "Wi-Fi", s: "198.51.100.7", type: "router" },
-                        mob: { x: 250, y: 215, t: "Mobile", s: "192.0.2.200", type: "cloud" },
+                        mob: { x: 250, y: 215, t: "Mobile", s: "198.51.100.150", type: "cloud" },
                         lb: { x: 440, y: 135, t: "Balancer", s: "203.0.113.10", type: "switch" },
                         web: { x: 610, y: 135, t: "web2", s: "10.20.1.12", type: "server" },
                     },
@@ -7111,7 +7113,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { from: "C", to: "D", t: "200 HIT", k: "done", keep: true, note: "The copy is fresh: <b>HIT</b>. The origin is not asked." },
                     { at: "C", t: "20 s pass", k: "cmp", state: { C: "stale copy" }, note: "The copy is now stale." },
                     { from: "A", to: "C", t: "GET bikes", note: "Asha asks again." },
-                    { from: "C", to: "O", t: "If-None-Match", note: "The cache asks whether tag <code>\"6b322510-112\"</code> is still current." },
+                    { from: "C", to: "O", t: "If-None-Match", note: "This cache is set to validate, so it asks whether tag <code>\"6b322510-112\"</code> is still current." },
                     { from: "O", to: "C", t: "304", state: { C: "fresh copy" }, note: "Nothing changed. No body is sent." },
                     { from: "C", to: "A", t: "200 + list", k: "done", note: "<b>Conclusion.</b> A fresh copy saves the trip to the origin, and a check saves the body." },
                 ]);
@@ -8697,28 +8699,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             },
         };
 
-        VIZ["t79-q-failover"] = {
-            title: "The route moves under an open connection",
-            legend: [["lg-act", "traffic"], ["lg-out", "gone or reset"], ["lg-done", "working"]],
+        VIZ["t79-q-bypass"] = {
+            title: "Going around a failed CDN",
+            legend: [["lg-act", "this step"], ["lg-out", "failed"], ["lg-done", "working"]],
             build() {
-                const net = {
-                    W: 680, H: 250,
-                    nodes: {
-                        pc: { x: 70, y: 70, t: "Laptop", type: "host" },
-                        r: { x: 260, y: 70, t: "ISP", type: "router" },
-                        a: { x: 510, y: 70, t: "Edge A", s: "192.0.2.210", type: "server" },
-                        b: { x: 510, y: 190, t: "Edge B", s: "192.0.2.210", type: "server" },
-                    },
-                    links: [["pc", "r"], ["r", "a"], ["r", "b"]],
-                };
-                return topoFrames(net, [
-                    { note: "Both edges hold the same address. The route to A is preferred." },
-                    { n: { a: "act" }, l: { "pc-r": "act", "r-a": "act" }, pk: { on: "r-a", t: "big.bin" }, note: "The download runs from edge A." },
-                    { n: { r: "act" }, l: { "r-a": "out" }, note: "The route to edge A is removed." },
-                    { n: { b: "act" }, l: { "r-a": "out", "r-b": "act" }, pk: { on: "r-b", f: 0.5, t: "ACK" }, note: "The laptop's next acknowledgement goes to edge B." },
-                    { n: { b: "out" }, l: { "r-a": "out", "r-b": "out" }, pk: { on: "r-b", f: 0.5, t: "RST", k: "out" }, note: "B knows nothing of this connection and sends a reset." },
-                    { n: { pc: "act", b: "cmp" }, l: { "r-a": "out", "pc-r": "act", "r-b": "act" }, pk: { on: "r-b", f: 0.5, t: "new SYN" }, note: "The laptop opens a new connection, which reaches B." },
-                    { n: { b: "done", pc: "done" }, l: { "r-a": "out", "pc-r": "done", "r-b": "done" }, pk: { at: "b", t: "cold cache" }, note: "<b>Conclusion.</b> New connections work. The open one is lost, and B must fill its cache." },
+                const actors = ["Visitor", { id: "CDN", t: "CDN" }, { id: "Origin", t: "Origin", s: "guard on" }];
+                return lanesFrames(actors, [
+                    { note: "The CDN stops answering. The origin is healthy, and its guard admits only the edges." },
+                    { from: "Visitor", to: "CDN", t: "GET /", lost: true, note: "Visitors get nothing from the edge." },
+                    { from: "Visitor", to: "Origin", t: "SYN 443", lost: true, note: "Repointing DNS alone would do this: the guard drops the visitor." },
+                    { at: "Origin", t: "remove guard", k: "act", keep: true, state: { Origin: "guard off" }, note: "First open the firewall." },
+                    { from: "Visitor", to: "Origin", t: "test: --resolve", k: "done", keep: true, note: "Then test from outside, before any DNS change. Check the certificate too." },
+                    { at: "Visitor", t: "DNS changed", k: "act", keep: true, note: "Now point <code>www</code> at <code>203.0.113.10</code>. Stored answers live up to 300 s." },
+                    { from: "Visitor", to: "Origin", t: "GET /", note: "New lookups go straight to the origin, which now takes all 600 requests per second." },
+                    { from: "Origin", to: "Visitor", t: "200", k: "done", note: "<b>Conclusion.</b> Open, test, then repoint. Restore the guard after you move back." },
                 ]);
             },
         };
@@ -9062,7 +9056,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 const net = {
                     W: 680, H: 270,
                     nodes: {
-                        net: { x: 60, y: 80, t: "Internet", s: "Dora", type: "cloud" },
+                        net: { x: 70, y: 80, t: "Internet", s: "Dora", type: "cloud" },
                         lb: { x: 250, y: 80, t: "Load balancer", s: "public subnet", type: "server", w: 120 },
                         web: { x: 440, y: 80, t: "web1", s: "10.20.1.11", type: "server" },
                         db: { x: 620, y: 80, t: "Database", s: "10.20.2.21", type: "server" },
@@ -9108,7 +9102,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             title: "The reply meets a stateless outbound list",
             legend: [["lg-act", "now"], ["lg-done", "allowed"], ["lg-out", "dropped"]],
             build() {
-                const actors = [{ id: "c", t: "Dora's phone", s: "port 51514" }, { id: "a", t: "Subnet ACL", s: "stateless" }, { id: "s", t: "web1", s: "port 443" }];
+                const actors = [{ id: "c", t: "Dora's phone", s: "port 51514" }, { id: "a", t: "Subnet ACL", s: "stateless" }, { id: "s", t: "Test server", s: "port 443" }];
                 return lanesFrames(actors, [
                     { note: "The ACL checks each packet alone, once on the way in and once on the way out." },
                     { from: "c", to: "a", t: "SYN to 443", note: "The request arrives: destination port <code>443</code>." },
@@ -9217,7 +9211,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { stage: strip([["VXLAN", "8 B", "act"], ["Ethernet", "14 B"], inner], "1522"), note: "The VXLAN header with the VNI adds 8." },
                     { stage: strip([["UDP", "8 B", "act"], ["VXLAN", "8 B"], ["Ethernet", "14 B"], inner], "1530"), note: "UDP adds 8." },
                     { stage: strip([["IP", "20 B", "act"], ["UDP", "8 B"], ["VXLAN", "8 B"], ["Ethernet", "14 B"], inner], "1550"), note: "The outer IP header adds 20." },
-                    { stage: strip([["IP", "20 B", "out"], ["UDP", "8 B", "out"], ["VXLAN", "8 B", "out"], ["Ethernet", "14 B", "out"], ["inner IP", "1500 B", "out"]], "1550 > 1500: dropped"), note: "The underlay allows <code>1500</code>. The packet is dropped with no error message." },
+                    { stage: strip([["IP", "20 B", "out"], ["UDP", "8 B", "out"], ["VXLAN", "8 B", "out"], ["Ethernet", "14 B", "out"], ["inner IP", "1500 B", "out"]], "1550 > 1500: dropped"), note: "The underlay allows <code>1500</code>, so the VXLAN port takes only <code>1450</code> inside. The host drops the frame with no error." },
                     { stage: strip([["IP", "20 B", "done"], ["UDP", "8 B", "done"], ["VXLAN", "8 B", "done"], ["Ethernet", "14 B", "done"], ["inner IP", "1450 B", "done"]], "1500: fits"), note: "<b>Conclusion.</b> Set the container MTU to <code>1450</code>, or raise the underlay to at least 1550." },
                 ];
             },
@@ -9339,7 +9333,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     return [
                         { stage: graph(2, []), note: "Two quiet samples: 35 % and 42 %." },
                         { stage: graph(3, []), note: "Minute 3 is <code>91</code>, above the limit." },
-                        { stage: graph(3, [d1]), note: "Minute 3 is <code>91</code>. Rule A pages Chen at once." },
+                        { stage: graph(3, [d1]), note: "One sample is enough for Rule A, so it pages Chen at once." },
                         { stage: graph(6, [d1]), note: "Minute 4 is back to normal. The alert clears before he can look." },
                         { stage: graph(7, [d1, d2]), note: "Minute 7 is <code>85</code>: a second page." },
                         { stage: graph(11, [d1, d2]), note: "The line stays high until minute 11." },
@@ -9364,11 +9358,11 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             build() {
                 const counter = (c) => rowHTML("SNMP", [{ t: "wan0 sent: high 01:00 to 03:00", c }]);
                 const flow = (rows, m) => tableHTML("Flow records", ["Source", "Destination", "Bytes"], rows, m);
-                const a = ["192.168.40.11", "192.0.2.200:443", "16.9 GB"];
+                const a = ["192.168.40.11", "198.51.100.200:443", "16.9 GB"];
                 return [
                     { stage: counter("is-act"), note: "The counter shows <b>how much</b> and <b>when</b>." },
                     { stage: stackHTML(counter("is-cmp"), flow([], {})), note: "Polling it more often adds detail in time, but never a name. Turn on flow export." },
-                    { stage: stackHTML(counter("is-cmp"), flow([a], { 0: "act" })), note: "After one night, the largest record stands on top (illustration)." },
+                    { stage: stackHTML(counter("is-cmp"), flow([a], { 0: "act" })), note: "After one night, the records are added up and the largest total stands on top (illustration)." },
                     { stage: stackHTML(counter("is-cmp"), flow([a], { "0,0": "out" })), note: "<code>192.168.40.11</code> is in the camera subnet." },
                     { stage: stackHTML(counter("is-cmp"), flow([a], { "0,2": "act" }), rowHTML("Rate", [{ t: "about 18.8 Mb/s of 20", c: "is-act" }])), note: "16.9 GB in 2 hours nearly fills the upload." },
                     { stage: stackHTML(counter("is-done"), flow([a], { 0: "done" }), rowHTML("Next", [{ t: "planned? check change record", c: "is-done" }])), note: "<b>Conclusion.</b> The counter found the problem and the flow record found the sender." },
@@ -9385,15 +9379,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             build() {
                 const actors = [{ id: "w", t: "Web server", s: "capturing" }, { id: "c", t: "Core router" }, { id: "l", t: "Laptop", s: "capturing" }];
                 return lanesFrames(actors, [
-                    { note: "Both ends run tcpdump, each with its own clock. The core router will drop one data packet." },
-                    { from: "w", to: "c", t: "seq 58174", time: "79 ms", note: "The server sends 1448 bytes starting at <code>58174</code>. Its file records them." },
+                    { note: "Both ends run tcpdump. S times come from the server's clock, L times from the laptop's, so do not subtract one from the other. The core router will drop one data packet." },
+                    { from: "w", to: "c", t: "seq 58174", time: "S 79 ms", note: "The server sends 1448 bytes starting at <code>58174</code>. Its file records them." },
                     { from: "c", to: "l", t: "seq 58174", lost: true, note: "The router throws the packet away. The laptop's file never gets it." },
                     { from: "w", to: "l", t: "later data", note: "Later data still arrives. There is now a hole in the laptop's file." },
-                    { at: "l", t: "gap noticed", time: "102 ms", k: "cmp", keep: true, note: "Laptop label: <b>Previous segment not captured</b>." },
-                    { from: "l", to: "w", t: "ACK 58174", time: "102 ms", note: "The laptop repeats that it still expects byte <code>58174</code>." },
-                    { from: "w", to: "l", t: "seq 58174 again", time: "103 ms", note: "The server sends the bytes again. Its file now holds two copies: <b>Retransmission</b>." },
-                    { at: "l", t: "one copy only", time: "129 ms", k: "cmp", keep: true, note: "The laptop sees these bytes once, and late: <b>Out-Of-Order</b>." },
-                    { from: "l", to: "w", t: "ACK 126230", time: "129 ms", k: "done", keep: true, note: "The hole is filled, so one ACK covers all the data that was waiting." },
+                    { at: "l", t: "gap noticed", time: "L 102 ms", k: "cmp", keep: true, note: "Laptop label: <b>Previous segment not captured</b>." },
+                    { from: "l", to: "w", t: "ACK 58174", time: "L 102 ms", note: "The laptop repeats that it still expects byte <code>58174</code>." },
+                    { from: "w", to: "l", t: "seq 58174 again", time: "S 103 ms", note: "The server sends the bytes again. Its file now holds two copies: <b>Retransmission</b>." },
+                    { at: "l", t: "one copy only", time: "L 129 ms", k: "cmp", keep: true, note: "The laptop sees these bytes once, and late: <b>Out-Of-Order</b>." },
+                    { from: "l", to: "w", t: "ACK 126230", time: "L 129 ms", k: "done", keep: true, note: "The hole is filled, so one ACK covers all the data that was waiting." },
                     { hl: { w: "done", c: "out", l: "done" }, state: { w: "5415 packets", l: "5414 packets" }, note: "<b>Conclusion.</b> The sender's file has one packet more. The loss was between the two capture points." },
                 ]);
             },
@@ -9613,7 +9607,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     show([], {}, froz, "The program asked for 511, but <code>somaxconn</code> is <code>4</code>. The lower number wins."),
                     show(q.slice(0, 1), { 0: "is-act" }, froz, "The first connection waits. Nobody accepts it."),
                     show(q.slice(0, 3), { 2: "is-act" }, froz, "More arrive and wait."),
-                    show(q.slice(0, 4), { 3: "is-act" }, froz, "Four are waiting. That equals the limit, and one more may still enter."),
+                    show(q.slice(0, 4), { 3: "is-act" }, froz, "Four are waiting, which equals the limit. In this test one more still got in."),
                     show(q, { 4: "is-act" }, froz, "Five are waiting: <code>Recv-Q 5</code>, <code>Send-Q 4</code>. Now the queue is full."),
                     show([...q, "c6"], { 5: "is-out" }, froz, "The next arrival is dropped, and <code>ListenOverflows</code> goes up."),
                     show([], {}, { t: "accepting again", c: "is-done" }, "The workers run again and take the waiting connections."),
@@ -9764,7 +9758,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             build() {
                 const rows = (r, m) => tableHTML("Invented figures", ["Design", "Availability", "Hours down a year"], r, m);
                 const base = ["no spare", "99.30%", "61"];
-                const a = ["second switch", "99.40%", "52"];
+                const a = ["second switch", "99.40%", "53"];
                 const b = ["mobile backup", "99.80%", "18"];
                 return [
                     { stage: chipsHTML(["router 99.9%", "switch 99.9%", "line 99.5%"]), note: "Three parts in a row. The service needs all of them." },
@@ -9808,8 +9802,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             build(opt = "rst") {
                 const actors = [{ id: "L", t: "Laptop" }, { id: "R", t: "Router" }, { id: "W", t: "Web server" }];
                 const end = opt === "rst" ? [
-                    { from: "L", to: "W", t: "ACK from 192.0.2.5", note: "The laptop acknowledges data. The router now sends it out with a new address." },
-                    { from: "W", to: "L", t: "RST", k: "out", note: "The server knows no connection from <code>192.0.2.5</code>. It answers with a reset." },
+                    { from: "L", to: "W", t: "ACK from .105", note: "The laptop acknowledges data. The router now sends it out with a new address." },
+                    { from: "W", to: "L", t: "RST", k: "out", note: "The server knows no connection from <code>192.0.2.105</code>. It answers with a reset." },
                     { at: "L", t: "reset by peer", k: "out", keep: true, note: "curl ends with error 56." },
                 ] : [
                     { from: "W", to: "R", t: "data to .7", lost: true, note: "The server resends to <code>198.51.100.7</code>. That address is cut off." },
@@ -9817,13 +9811,275 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { at: "L", t: "timed out", k: "out", keep: true, note: "After 20 seconds curl gives up with error 28." },
                 ];
                 return lanesFrames(actors, [
-                    { state: { R: "uses wan0", W: "knows .7" }, note: "A download runs from <code>198.51.100.7:59878</code>." },
+                    { state: { R: "uses wan0", W: "knows .7" }, note: "A download runs from <code>198.51.100.7:35120</code>." },
                     { from: "W", to: "L", t: "data", note: "Data flows to the laptop through the router." },
                     { at: "R", t: "wan0 down", k: "out", keep: true, state: { R: "uses wan1" }, note: "The main line is cut. The backup route takes over." },
                     ...end,
-                    { from: "L", to: "W", t: "new request", k: "done", note: "A new connection starts from <code>192.0.2.5</code> and gets a <code>200</code>." },
-                    { hl: { L: "done", W: "done" }, state: { W: "knows .5" }, note: "<b>Conclusion.</b> Failover rescues new connections, not open ones." },
+                    { from: "L", to: "W", t: "new request", k: "done", note: "A new connection starts from <code>192.0.2.105</code> and gets a <code>200</code>." },
+                    { hl: { L: "done", W: "done" }, state: { W: "knows .105" }, note: "<b>Conclusion.</b> Failover rescues new connections, not open ones." },
                 ]);
+            },
+        };
+    }
+
+    /* ---- 90. Case Study: The Lantern Cycles Sale-Day Outage */
+    {
+        VIZ["t90-timeline"] = {
+            title: "The sale morning, replayed",
+            legend: [["lg-act", "looking here"], ["lg-out", "broken"], ["lg-done", "fixed"]],
+            build() {
+                const net = {
+                    W: 680, H: 270,
+                    nodes: {
+                        guest: { x: 60, y: 60, t: "Guests", type: "host" },
+                        till: { x: 60, y: 160, t: "Till", type: "host" },
+                        shop: { x: 200, y: 110, t: "Shop", type: "router" },
+                        path: { x: 345, y: 110, t: "Path", type: "cloud" },
+                        lb: { x: 485, y: 110, t: "Balancer", type: "firewall" },
+                        w1: { x: 615, y: 40, t: "web1, web2", type: "server" },
+                        w3: { x: 615, y: 120, t: "web3", type: "server" },
+                        w4: { x: 615, y: 205, t: "web4", type: "server" },
+                    },
+                    links: [["guest", "shop"], ["till", "shop"], ["shop", "path"], ["path", "lb"], ["lb", "w1"], ["lb", "w3"], ["lb", "w4"]],
+                };
+                const sp = { w4: "not listed" };
+                return topoFrames(net, [
+                    { n: { w3: "out" }, s: { w3: "dead", w4: "not listed" }, l: { "lb-w4": "ghost" }, note: "<b>09:00</b> The sale opens. web3 has been dead since 08:55, unnoticed. web4 is not in the balancer's list." },
+                    { n: { w3: "out", lb: "act" }, s: { w3: "dead", w4: "not listed" }, l: { "lb-w3": "out", "lb-w4": "ghost" }, note: "<b>09:06</b> Some fetches fail. About 1 in 3 go to the dead web3." },
+                    { n: { w3: "out", w4: "done" }, s: { w3: "removed" }, l: { "lb-w3": "out", "lb-w4": "done" }, note: "<b>09:32</b> web3 out, web4 in, in one change. Three servers carry 200 each." },
+                    { n: { path: "out" }, s: { path: "MTU 1400", w3: "removed" }, l: { "shop-path": "act", "path-lb": "out", "lb-w3": "out" }, note: "<b>10:08</b> A new path drops large packets. Pages connect, then hang." },
+                    { n: { w1: "done", w4: "done", path: "cmp" }, s: { path: "MTU 1400", w1: "MSS 1360", w4: "MSS 1360", w3: "removed" }, l: { "lb-w3": "out", "path-lb": "done" }, note: "<b>10:40</b> The servers lower the MSS to <code>1360</code>. The hole stays, TCP now fits." },
+                    { n: { till: "out", guest: "act", shop: "act" }, s: { till: "190 ms", guest: "uploading", w3: "removed" }, l: { "guest-shop": "act", "shop-path": "act", "lb-w3": "out" }, note: "<b>11:15</b> Guest uploads fill the line. The till's round trip is about <code>190 ms</code>." },
+                    { n: { till: "done", shop: "done" }, s: { till: "22 ms", w3: "removed" }, l: { "guest-shop": "done", "shop-path": "done", "lb-w3": "out" }, note: "<b>11:40</b> A shaper with a shop class keeps the till at about <code>22 ms</code>." },
+                    { n: { w1: "done", w4: "done", shop: "done", till: "done", path: "cmp" }, s: { path: "reported", w3: "repair later" }, l: { "lb-w3": "out" }, note: "<b>Conclusion.</b> Four faults, four places, each fixed and tested on its own." },
+                ]);
+            },
+        };
+
+        VIZ["t90-q-triage"] = {
+            title: "Finding the dead server",
+            legend: [["lg-act", "this step"], ["lg-out", "refused"], ["lg-done", "answered"]],
+            build() {
+                const a = ["Laptop", "Balancer", { id: "s1", t: "app1" }, { id: "s2", t: "app2" }];
+                return lanesFrames(a, [
+                    { note: "The practice balancer takes turns between app1 and app2." },
+                    { from: "Laptop", to: "Balancer", t: "request 1", note: "The first fetch goes in." },
+                    { from: "Balancer", to: "s1", t: "request 1", k: "done", note: "Its turn goes to app1: <code>200</code>." },
+                    { from: "Laptop", to: "Balancer", t: "request 2", note: "The second fetch goes in." },
+                    { from: "Balancer", to: "s2", t: "request 2", lost: true, note: "app2 refuses: nothing listens. The laptop sees <code>000</code>." },
+                    { from: "Laptop", to: "s2", t: "curl direct", note: "Chen tests app2 without the balancer." },
+                    { from: "s2", to: "Laptop", t: "refused, 23 ms", k: "out", note: "It refuses at once. <code>ss -tln</code> on app2 shows no listener." },
+                    { hl: { s2: "out", s1: "done" }, note: "<b>Conclusion.</b> A regular pattern of failures points to one server. Test each one directly." },
+                ]);
+            },
+        };
+
+        VIZ["t90-q-pool"] = {
+            title: "Three ways to treat web3",
+            legend: [["lg-done", "fits"], ["lg-out", "over 250 or failing"], ["lg-cmp", "idle"]],
+            options: [{ value: "swap", label: "Swap for web4" }, { value: "drop", label: "Just delete web3" }],
+            build(opt = "swap") {
+                const t = (rows, m) => tableHTML("Requests per second", ["Server", "Load", "State"], rows, m);
+                const start = { stage: t([["web1", "200", "ok"], ["web2", "200", "ok"], ["web3", "200", "refused"], ["web4", "0", "not listed"]], { 2: "out", 3: "cmp" }), note: "At 600 per second, one third goes to the dead web3." };
+                if (opt === "drop") return [
+                    start,
+                    { stage: t([["web1", "300", "over"], ["web2", "300", "over"], ["web4", "0", "not listed"]], { 0: "out", 1: "out", 2: "cmp" }), note: "Without web3 the two others get <code>300</code> each." },
+                    { stage: t([["web1", "300", "250 served"], ["web2", "300", "250 served"], ["web4", "0", "not listed"]], { "0,2": "act", "1,2": "act" }), note: "Each can serve only <code>250</code>. The other 50 per second must wait." },
+                    { stage: t([["web1", "300", "queue grows"], ["web2", "300", "queue grows"], ["web4", "0", "not listed"]], { 0: "out", 1: "out", 2: "cmp" }), note: "Each falls behind by 50 per second. A queue of 511 fills in about 10 s." },
+                    { stage: t([["web1", "300", "drops SYNs"], ["web2", "300", "drops SYNs"], ["web4", "0", "idle spare"]], { 0: "out", 1: "out", 2: "cmp" }), note: "Visitors now wait or time out, while the spare sits idle." },
+                    { stage: t([["web1 + web2", "600 asked", "500 possible"]], { 0: "out" }), note: "<b>Conclusion.</b> Removing alone moves the outage. It does not end it." },
+                ];
+                return [
+                    start,
+                    { stage: t([["web1", "200", "ok"], ["web2", "200", "ok"], ["web3", "200", "refused"], ["web4", "0", "tested"]], { 2: "out", 3: "act" }), note: "First test web4 directly. It answers." },
+                    { stage: t([["web1", "200", "ok"], ["web2", "200", "ok"], ["web4", "200", "ok"]], { 2: "act" }), note: "One change: web3 out, web4 in." },
+                    { stage: t([["web1", "200", "ok"], ["web2", "200", "ok"], ["web4", "200", "ok"]], { "0,1": "act", "1,1": "act", "2,1": "act" }), note: "The balancer now shares <code>600</code> over three live servers." },
+                    { stage: t([["web1", "200", "ok"], ["web2", "200", "ok"], ["web4", "200", "ok"]], { 0: "done", 1: "done", 2: "done" }), note: "Each carries <code>200</code>, below <code>250</code>." },
+                    { stage: t([["3 live servers", "600 asked", "750 possible"]], { 0: "done" }), note: "<b>Conclusion.</b> Replace the dead server in the same step, then repair it as the next spare." },
+                ];
+            },
+        };
+
+        VIZ["t90-q-mtu"] = {
+            title: "The hello that never arrives",
+            legend: [["lg-act", "this step"], ["lg-out", "lost"], ["lg-done", "arrives"]],
+            options: [{ value: "bad", label: "Black hole" }, { value: "fix", label: "After the clamp" }],
+            build(opt = "bad") {
+                const a = ["Laptop", { id: "p", t: "Narrow path" }, { id: "s", t: "Web server" }];
+                const head = [
+                    { note: "The path carries at most 1,400 bytes per packet." },
+                    { from: "Laptop", to: "s", t: "SYN, mss 1460", note: "A small SYN passes." },
+                ];
+                if (opt === "fix") return lanesFrames(a, [
+                    ...head,
+                    { from: "s", to: "Laptop", t: "SYN-ACK, mss 1360", k: "done", note: "The clamp makes the server offer <code>1360</code>." },
+                    { from: "Laptop", to: "s", t: "1,348 data", note: "Each full packet is now at most 1,400 bytes." },
+                    { from: "Laptop", to: "s", t: "the rest", note: "The rest of the ClientHello arrives too." },
+                    { from: "s", to: "Laptop", t: "server flight", k: "done", note: "The handshake goes on. <code>big.bin</code> downloads in 0.6 s." },
+                    { hl: { Laptop: "done", s: "done" }, note: "<b>Conclusion.</b> The hole stays, but TCP never sends anything too big for it." },
+                ]);
+                return lanesFrames(a, [
+                    ...head,
+                    { from: "s", to: "Laptop", t: "SYN-ACK, mss 1460", k: "done", note: "The answer passes: it is small too." },
+                    { from: "Laptop", to: "p", t: "1,500 bytes", lost: true, note: "The first piece of the ClientHello is too big. It vanishes." },
+                    { from: "Laptop", to: "s", t: "145-byte tail", note: "The small tail arrives, and the server says so with SACK." },
+                    { from: "Laptop", to: "p", t: "1,500 again", lost: true, note: "The big piece is resent, and vanishes again." },
+                    { at: "Laptop", t: "gives up", k: "out", keep: true, note: "After 4 s <code>curl</code> stops with a timeout." },
+                    { hl: { p: "out" }, note: "<b>Conclusion.</b> Silence after a good connect, with small pings passing, means a black hole." },
+                ]);
+            },
+        };
+
+        VIZ["t90-q-uplink"] = {
+            title: "Who waits on the shop's upload",
+            legend: [["lg-act", "the till's packet"], ["lg-out", "waiting too long"], ["lg-done", "fast"]],
+            options: [{ value: "one", label: "One queue" }, { value: "two", label: "Shop class first" }],
+            build(opt = "one") {
+                const q = (title, items) => panesHTML([{ title, items, empty: "empty" }]);
+                const g = (n) => Array.from({ length: n }, () => ({ text: "guest data", cls: "is-cmp" }));
+                if (opt === "one") return [
+                    { stage: q("Upload queue", []), note: "The line is idle. A till ping takes about <code>24 ms</code>." },
+                    { stage: q("Upload queue", g(1)), note: "A guest starts to upload a video." },
+                    { stage: q("Upload queue", g(3)), note: "Guests upload. Their data fills the queue." },
+                    { stage: q("Upload queue", [...g(3), { text: "till packet", cls: "is-act" }]), note: "The till's packet joins at the back." },
+                    { stage: q("Upload queue", [...g(1), { text: "till packet", cls: "is-out" }]), note: "It waits while guest data leaves first." },
+                    { stage: q("Upload queue", [{ text: "till: 190 ms", cls: "is-out" }]), note: "<b>Conclusion.</b> No loss, only delay: about <code>190 ms</code> per round trip." },
+                ];
+                const two = (s, gs) => panesHTML([{ title: "Shop class", items: s, empty: "empty" }, { title: "Guest class", items: gs, empty: "empty" }]);
+                return [
+                    { stage: two([], []), note: "Two classes, shaped to 19 Mbit/s in total." },
+                    { stage: two([], g(1)), note: "A guest starts to upload. The data goes to the guest class." },
+                    { stage: two([], g(3)), note: "Guests upload. Only their class fills." },
+                    { stage: two([{ text: "till packet", cls: "is-act" }], g(3)), note: "The till's packet goes into the shop class." },
+                    { stage: two([{ text: "till sent first", cls: "is-done" }], g(3)), note: "It leaves ahead of the guest data." },
+                    { stage: two([], g(2)), note: "<b>Conclusion.</b> The till stays near <code>22 ms</code>, and guests still use the rest of the line." },
+                ];
+            },
+        };
+    }
+
+    /* ---- 91. How to Approach Different Kinds of Networking Problems */
+    {
+        VIZ["t91-workflow"] = {
+            title: "One symptom through the seven moves",
+            legend: [["lg-act", "looked at now"], ["lg-done", "passed or fixed"], ["lg-out", "wrong"]],
+            build() {
+                const net = {
+                    W: 680, H: 250,
+                    nodes: {
+                        pc: { x: 70, y: 70, t: "Laptop", s: "192.168.10.37", type: "host" },
+                        till: { x: 70, y: 185, t: "Till", s: "192.168.10.20", type: "host" },
+                        sw: { x: 225, y: 127, t: "Switch", type: "switch" },
+                        gw: { x: 390, y: 70, t: "Router", s: "192.168.10.1", type: "router" },
+                        no: { x: 390, y: 190, t: "No device", s: "192.168.10.2", type: "host" },
+                        web: { x: 600, y: 70, t: "Web server", s: "203.0.113.10", type: "server" },
+                    },
+                    links: [["pc", "sw"], ["till", "sw"], ["sw", "gw"], ["gw", "web"], ["sw", "no"]],
+                };
+                const bad = { "sw-no": "out" };
+                const head = (t) => [[340, 16, t]];
+                return topoFrames(net, [
+                    { n: { pc: "out" }, caps: head("Report: the booking page does not open"), note: "Asha says the booking page does not open on her laptop. The web server is not yet a suspect." },
+                    { n: { pc: "out", till: "done" }, l: { "till-sw": "done", "sw-gw": "done", "gw-web": "done" }, caps: head("1. Clarify"), note: "<b>Clarify.</b> The till reaches the site over the same line. Only the laptop is affected." },
+                    { n: { pc: "cmp", gw: "cmp", web: "cmp" }, l: { "pc-sw": "cmp", "sw-gw": "cmp", "gw-web": "cmp" }, caps: head("2. Baseline: gateway answers, web ping 24.4 ms"), note: "<b>Baseline.</b> On a healthy run the gateway answers and <code>ping 203.0.113.10</code> takes <code>24.4 ms</code> with <code>ttl=61</code>." },
+                    { n: { pc: "act" }, l: { "pc-sw": "done" }, s: { pc: "link and address ok" }, caps: head("3. Locate the layer"), note: "<b>Locate.</b> The link shows <code>LOWER_UP</code> and the address is <code>192.168.10.37/24</code>. Next rung: the gateway." },
+                    { n: { pc: "act", no: "out" }, l: bad, s: { pc: "via .10.2" }, caps: head("3. Locate: default route points at .2"), note: "<code>ip route</code> says <code>default via 192.168.10.2</code>. The shop router is <code>.1</code>." },
+                    { n: { pc: "act", no: "out" }, l: { "pc-sw": "act", "sw-no": "out" }, s: { pc: "INCOMPLETE" }, pk: { on: "sw-no", f: 0.5, t: "ARP .2?", k: "out" }, caps: head("4. Test one thing"), note: "<b>Test.</b> Nobody answers for <code>.2</code>: <code>ip neigh</code> shows <code>INCOMPLETE</code>. A reply here would have disproved the idea." },
+                    { n: { pc: "act", gw: "done" }, l: { "pc-sw": "act", "sw-gw": "act" }, s: { pc: "via .10.1" }, hide: ["no", "sw-no"], caps: head("5. Fix one thing"), note: "<b>Fix.</b> <code>ip route replace default via 192.168.10.1</code>. Nothing else changes." },
+                    { n: { pc: "done", web: "done" }, l: { "pc-sw": "done", "sw-gw": "done", "gw-web": "done" }, s: { pc: "curl: 200" }, pk: { on: "gw-web", f: 0.5, t: "request", k: "done" }, hide: ["no", "sw-no"], caps: head("6. Verify"), note: "<b>Verify.</b> Repeat the failed test, then open the booking page itself. <code>curl</code> prints <code>200</code>." },
+                    { n: { pc: "done" }, s: { pc: "note written" }, hide: ["no", "sw-no"], caps: head("7. Write down"), note: "<b>Write down.</b> Symptom, evidence, cause, fix, check. Then find where the wrong gateway came from." },
+                    { n: { pc: "done", till: "done", gw: "done", web: "done" }, hide: ["no", "sw-no"], caps: head("Seven moves, one change"), note: "<b>Conclusion.</b> Each move removed suspects, and only one setting had to change." },
+                ]);
+            },
+        };
+    }
+
+    /* ---- 92. Mental Models & Visualisation Guide */
+    {
+        VIZ["t92-one-fault"] = {
+            title: "One complaint, one sketch after another",
+            legend: [["lg-act", "looking here"], ["lg-done", "invariant holds"], ["lg-out", "stops here"]],
+            build() {
+                const list = (marks) => chipsHTML(["name", "line", "route", "rules", "NAT"], marks);
+                const show = (pic, marks) => stackHTML(list(marks), pic);
+                const done = (n, extra) => { const m = {}; for (let i = 0; i < n; i++) m[i] = "is-done"; return Object.assign(m, extra); };
+                const tree = (marks) => tableHTML("DNS walk", ["asked", "answer"], [["root", "go to example"], ["example", "go to lanterncycles"], ["lanterncycles.example", "api 203.0.113.20"]], marks);
+                const route = (marks) => tableHTML("Guest phone 192.168.20.100, to 203.0.113.20", ["line", "contains it?"], [["192.168.20.0/24", "no"], ["default via 192.168.20.1", "yes"]], marks);
+                const nat = (rows, marks) => tableHTML("Router NAT table", ["sent by", "to", "reply to"], rows, marks);
+                const row = [["192.168.20.100", "203.0.113.20:443", "198.51.100.7"]];
+                const rules = (marks) => tableHTML("Forward chain, guest0 → wan0", ["rule", "action"], [["established,related", "accept"], ["invalid", "drop"], ["lan0 → wan0", "accept"], ["guest0 → wan0", "accept"]], marks);
+                return [
+                    { stage: show(rowHTML("Complaint", [{ t: "guest phone cannot book", c: "is-act" }]), {}), note: "Dora's phone on the guest Wi-Fi cannot reach <code>api</code>. Here you check an invented report on paper, one sketch at a time." },
+                    { stage: show(tree({ 0: "act" }), { 0: "is-act" }), note: "Draw the DNS walk. Each referral must go closer to the name." },
+                    { stage: show(tree({ 0: "done", 1: "done", 2: "done" }), done(1, {})), note: "The name gives <code>203.0.113.20</code>. This sketch holds." },
+                    { stage: show(bitsHTML("192.168.20.100", 24, { title: "guest phone /24", net: "act", host: "idle" }), done(1, { 1: "is-act" })), note: "Draw the address bits. <code>203.0.113.20</code> is outside <code>192.168.20.0/24</code>, so the phone uses its gateway." },
+                    { stage: show(route({ 1: "act" }), done(2, { 2: "is-act" })), note: "Draw the lookup. Only the default line contains the destination." },
+                    { stage: show(rules({ 0: "cmp", 1: "cmp", 2: "cmp", 3: "act" }), done(3, { 3: "is-act" })), note: "Walk the rule ladder. The first matching line is <code>guest0 → wan0</code>: accept." },
+                    { stage: show(nat(row, { 0: "act" }), done(4, { 4: "is-act" })), note: "Draw the NAT line: the packet as sent, and the reply expected at <code>198.51.100.7</code>." },
+                    { stage: show(nat(row, { "0,2": "out" }), done(4, { 4: "is-out" })), note: "Suppose a capture shows requests leaving and no reply. The sketch says to look beyond the router next." },
+                    { stage: show(rowHTML("Next check", [{ t: "seen: requests leave wan0", c: "is-done" }, { t: "capture at the server", c: "is-act" }]), done(4, { 4: "is-act" })), note: "<b>Conclusion.</b> Each sketch rules out one layer and names the next check." },
+                ];
+            },
+        };
+    }
+
+    /* ---- 93. Tips, Heuristics & Common Pitfalls */
+    {
+        VIZ["t93-small-large"] = {
+            title: "Small works, large hangs: finding the limit",
+            legend: [["lg-act", "new result"], ["lg-done", "passes"], ["lg-out", "fails"]],
+            build() {
+                const tests = [
+                    ["ping", "replies", "done", "A ping to the web server is answered. It proves only that small packets get there and back."],
+                    ["/bikes.json", "274 bytes, ok", "done", "A small page over plain HTTP arrives: <code>274</code> bytes in under 0.1 s."],
+                    ["/big.bin", "0 bytes in 8 s", "out", "A large file starts with <code>200</code> and then delivers nothing. Small works, large hangs."],
+                    ["ping -s 1372", "2 of 2", "done", "With fragmenting forbidden (<code>-M do</code>), a packet of 1372 + 28 = <code>1400</code> bytes passes."],
+                    ["ping -s 1472", "0 of 2", "out", "A packet of <code>1500</code> bytes vanishes and no error comes back. The limit lies between the two."],
+                    ["MSS 1360", "download works", "done", "Clamping the MSS to <code>1360</code> on the shop router keeps each TCP packet within 1400 bytes."],
+                ];
+                const show = (n) => {
+                    const rows = tests.slice(0, n).map((t) => [t[0], t[1]]);
+                    const marks = {};
+                    tests.slice(0, n).forEach((t, i) => { marks[i] = i === n - 1 ? "act" : t[2]; if (i === n - 1) marks[`${i},1`] = t[2]; });
+                    return tableHTML("What each test showed", ["Test", "Result"], rows, marks);
+                };
+                const frames = [{ stage: show(0), note: "Small requests work, but a big download hangs. Write down what each test shows." }];
+                tests.forEach((t, i) => frames.push({ stage: show(i + 1), note: t[3] }));
+                const all = {};
+                tests.forEach((t, i) => (all[i] = t[2]));
+                frames.push({ stage: tableHTML("What each test showed", ["Test", "Result"], tests.map((t) => [t[0], t[1]]), all), note: "<b>Conclusion.</b> A passing ping or small page does not clear the path. Test the size that fails." });
+                return frames;
+            },
+        };
+    }
+
+    /* ---- 94. Cheat Sheet, Templates & Where to Go Next */
+    {
+        VIZ["t94-first-byte"] = {
+            title: "Count the round trips before the first byte",
+            legend: [["lg-act", "this message"], ["lg-done", "first byte arrives"]],
+            options: [
+                { value: "tls12", label: "TLS 1.2" },
+                { value: "tls13", label: "TLS 1.3" },
+                { value: "quic", label: "QUIC, new" },
+            ],
+            build(opt = "tls12") {
+                const tcp = ["TCP: SYN", "TCP: SYN-ACK", "The TCP handshake opens the connection."];
+                const req = ["HTTP request", "first byte of reply", "The request goes out and the reply starts."];
+                const trips = {
+                    tls12: [tcp, ["TLS flight 1", "TLS reply 1", "TLS 1.2 needs a first exchange."], ["TLS flight 2", "TLS reply 2", "It needs a second one before any request."], req],
+                    tls13: [tcp, ["TLS: ClientHello", "TLS: server flight", "TLS 1.3 needs one exchange."], req],
+                    quic: [["QUIC handshake", "QUIC + TLS reply", "Transport and TLS share one handshake."], req],
+                }[opt];
+                const steps = [{ note: "DNS has answered. Each round trip on this path takes <code>104 ms</code>." }];
+                trips.forEach(([out, back, note], i) => {
+                    const last = i === trips.length - 1;
+                    steps.push({ from: "Client", to: "Server", t: out, note: `Round trip <code>${i + 1}</code> starts. ${note}` });
+                    steps.push({ from: "Server", to: "Client", t: back, k: last ? "done" : "act", keep: last, time: `${(i + 1) * 104} ms`, note: `Round trip <code>${i + 1}</code> ends at <code>${(i + 1) * 104} ms</code>.` });
+                });
+                const n = trips.length;
+                steps.push({ hl: { Client: "done" }, state: { Client: `${n * 104} ms` }, note: `<b>Conclusion.</b> ${n} round trip${n > 1 ? "s" : ""} × 104 ms = <code>${n * 104} ms</code> to the first byte.` });
+                return lanesFrames(["Client", "Server"], steps);
             },
         };
     }

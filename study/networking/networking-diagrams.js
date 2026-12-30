@@ -1448,7 +1448,7 @@
         }, "Name, address, next hop, port: a fault in one has its own symptom", "a");
 
         DIAGRAMS["d24-ladder"] = diagram("Seven Checks, Climbed From the Bottom", 336, () => {
-            const rows = [["7 application", "curl", "g"], ["6 port", "nc -zv", "g"], ["5 name", "dig", "p"], ["4 far address", "ping", "b"], ["3 gateway", "ip route, ping", "b"], ["2 address", "ip -br addr", "s"], ["1 link", "ip -br link", "s"]];
+            const rows = [["7 application", "curl", "g"], ["6 port", "nc -zv", "g"], ["5 name", "dig", "p"], ["4 Internet by IP", "ping", "b"], ["3 gateway", "ip route, ping", "b"], ["2 address", "ip -br addr", "s"], ["1 link", "ip -br link", "s"]];
             return rows.map(([name, cmd, k], i) => card(170, 12 + i * 38, 190, 32, name, k, 11.5) + card(372, 12 + i * 38, 190, 32, cmd, "s", 11)).join("") +
                 arr(140, 270, 140, 16, "a") + note(128, 148, "climb", "", "end", 11.5);
         }, "The first check that fails is where you dig", "a");
@@ -1802,7 +1802,7 @@
                 web: [640, 115, "Website", "g", "203.0.113.10", "server"],
             }, [
                 ["pc", "r", "", "b"], ["r", "isp", "wan0, metric 0", "a"], ["r", "mob", "wan1, metric 200", "p", { dash: true }],
-                ["isp", "web", "sees 198.51.100.7", "a"], ["mob", "web", "sees 192.0.2.5", "p", { dash: true }],
+                ["isp", "web", "sees 198.51.100.7", "a"], ["mob", "web", "sees 192.0.2.105", "p", { dash: true }],
             ]), "The backup waits; when used, the website sees a different address", "p");
     }
 
@@ -2431,11 +2431,11 @@
         "Each AS announces its own prefix, and may pass on what it learns");
 
         DIAGRAMS["d44-session"] = diagram("A Session Comes First, Routes Come After", 376, () =>
-            seq([["isp1 · 64500", "b"], ["isp2 · 64510", "a"]], [
+            seq([["NorthLine · 64500", "b"], ["Quayside · 64510", "a"]], [
                 [1, 0, "TCP SYN to port 179", "s"],
                 [0, 1, "SYN-ACK", "s"],
-                [0, 1, "OPEN: AS 64500, hold 9 s", "b"],
                 [1, 0, "OPEN: AS 64510, hold 9 s", "a"],
+                [0, 1, "OPEN: AS 64500, hold 9 s", "b"],
                 [0, 1, "KEEPALIVE (19 bytes)", "g"],
                 [1, 0, "KEEPALIVE (19 bytes)", "g"],
                 ["note", 0, "Established", "g"],
@@ -2500,7 +2500,7 @@
 
         DIAGRAMS["d45-prepend"] = diagram("Prepending Moves Distant Networks, Not Your Own Provider", 272, () => {
             const cols = [["Path", 290], ["LOCAL_PREF", 110], ["Length", 80]];
-            return table(18, 14, cols, [["via NorthLine: 64500 64510 64510 64510 64510", "100", "5"], ["via SouthWave: 64505 64510", "100", "2 ← wins"]], { title: "DISTANT NETWORK: preference is equal", hl: { "1,2": "g" } }) +
+            return table(18, 14, cols, [["via NorthLine: 64500 64510 64510 64510 64510", "100", "5"], ["via SouthWave: 64505 64510", "100", "2 ← wins"]], { title: "KESTREL NET: preference is equal", hl: { "1,2": "g" } }) +
                 table(18, 116, cols, [["direct: 64510 64510 64510 64510", "200 ← wins", "not read"], ["via SouthWave: 64505 64510", "100", "not read"]], { title: "NORTHLINE: Quayside is its customer", hl: { "0,1": "g", "0,2": "s", "1,2": "s" } }) +
                 note(604, 60, "traffic moves", "g", "start", 12) + note(604, 162, "traffic stays", "r", "start", 12);
         }, "Length is compared only when LOCAL_PREF is equal", "a");
@@ -2520,8 +2520,8 @@
             plot(70, 34, 610, 170, {
                 xmax: 40, ymax: 3000, xt: [0, 4, 10, 20, 32, [40, "40 min"]], yt: [0, 750, 2000, 3000], xl: "time", yl: "penalty",
                 lines: [[2000, "suppress above 2000", "r"], [750, "reuse below 750", "g"]],
-                series: [[[[0, 0], [0, 1000], [2, 912], [2, 1912], [4, 1743], [4, 2742], [8, 2279], [12, 1894], [16, 1575], [20, 1309], [24, 1089], [28, 905], [32.1, 750], [36, 626], [40, 521]], "a"]],
-                marks: [[4, 2742, "2742", "r", 22, -4], [32.1, 750, "usable again", "g", 4, 18]],
+                series: [[[[0, 0], [0, 1000], [2, 912], [2, 1912], [4, 1743], [4, 2743], [8, 2279], [12, 1894], [16, 1575], [20, 1309], [24, 1089], [28, 905], [32.1, 750], [36, 626], [40, 521]], "a"]],
+                marks: [[4, 2743, "2743", "r", 22, -4], [32.1, 750, "usable again", "g", 4, 18]],
             }), "Penalty halves every 15 minutes: suppressed from minute 4 to about minute 32", "p");
     }
 
@@ -2696,7 +2696,7 @@
                 e: [500, 170, "E", "a", "", "router"],
             }, [["a", "b", "shortest", "s", { dash: true }], ["b", "d", "shortest", "s", { dash: true }], ["a", "c", "", "a", { arrow: true }], ["c", "e", "", "a", { arrow: true }], ["e", "d", "", "a", { arrow: true }]]) +
             pill(30, 130, 100, 24, "16003 | 16004", "a") + pill(310, 140, 100, 24, "16004", "a") +
-            note(360, 232, "C is reached: its segment is finished and removed", "", "middle", 10.6),
+            note(360, 232, "C is reached: its segment is finished and removed (early popping not shown)", "", "middle", 10.6),
         "Only A holds the choice; C, E and D just follow the next number", "a");
 
         DIAGRAMS["d48-overlay"] = diagram("Who Can Read Your Addresses?", 270, () =>
@@ -2756,7 +2756,7 @@
                 ["r1", "sw", "prio 150", "a", { arrow: true }],
                 ["r2", "sw", "prio 100", "r", { arrow: true }],
                 ["sw", "till", "", "b", { arrow: true }],
-            ]) + note(130, 112, "ACTIVE", "a", "middle", 11.5) + note(590, 112, "also ACTIVE", "r", "middle", 11.5) + note(590, 130, "drops protocol 112 in", "r", "middle", 10.6),
+            ]) + note(130, 112, "ACTIVE", "a", "middle", 11.5) + note(590, 112, "also ACTIVE", "r", "middle", 11.5) + note(590, 130, "drops incoming VRRP", "r", "middle", 10.6),
             "One source sending protocol 112 is healthy; two that keep sending are not", "r");
 
         DIAGRAMS["d49-bfd"] = diagram("BFD Misses Three Packets and Reports It", 310, () =>
@@ -2764,6 +2764,7 @@
                 [0, 1, "control packet", "b", { time: "0 ms" }],
                 [0, 1, "lost", "r", { lost: true, time: "300 ms" }],
                 [0, 1, "lost", "r", { lost: true, time: "600 ms" }],
+                [0, 1, "lost", "r", { lost: true, time: "900 ms" }],
                 [1, 2, "session Down", "r", { time: "900 ms" }],
                 ["note", 2, "remove route", "p"],
             ], { x: 140, X: 620 }), "Detection time = multiplier 3 x interval 300 ms = 900 ms", "a");
@@ -3136,7 +3137,7 @@
                 ["pc", "r", "tos 0x0", "b", { arrow: true }],
                 ["r", "isp", "tos 0xb8", "a", { arrow: true }],
                 ["isp", "web", "tos 0x0", "r", { arrow: true }],
-            ]) + note(360, 148, "ISP = NorthLine's router, with the lab's bleaching rule", "", "middle"),
+            ]) + note(360, 148, "ISP = NorthLine's router, with a test rule that bleaches", "", "middle"),
         "Each network decides what a mark means inside its own walls", "a");
     }
 
@@ -3482,13 +3483,13 @@
 
     /* ---- 64. Encrypted DNS and DNS at Scale */
     {
-        DIAGRAMS["d64-transports"] = diagram("The Same DNS Message Travels in Four Wrappers", 280, () => {
-            const col = (x, title, stack, k, port) => mid(x + 79, 22, title, k, 13) + layers(x, 34, 158, stack, { h: 30 }) + pill(x + 29, 190, 100, 22, port, k);
+        DIAGRAMS["d64-transports"] = diagram("The Same DNS Message Travels in Four Wrappers", 310, () => {
+            const col = (x, title, stack, k, port) => mid(x + 79, 22, title, k, 13) + layers(x, 34, 158, stack, { h: 30 }) + pill(x + 29, 220, 100, 22, port, k);
             return col(14, "Plain DNS", [["DNS", "", "g"], ["UDP", "", "b"], ["IP", "", "s"]], "r", "port 53") +
                 col(192, "DoT", [["DNS", "", "g"], ["TLS", "", "a"], ["TCP", "", "b"], ["IP", "", "s"]], "a", "TCP 853") +
-                col(370, "DoH", [["DNS", "", "g"], ["HTTP", "", "p"], ["TLS", "", "a"], ["TCP", "", "b"]], "a", "TCP 443") +
+                col(370, "DoH", [["DNS", "", "g"], ["HTTP", "", "p"], ["TLS", "", "a"], ["TCP", "", "b"], ["IP", "", "s"]], "a", "TCP 443") +
                 col(548, "DoQ", [["DNS", "", "g"], ["QUIC + TLS", "", "a"], ["UDP", "", "b"], ["IP", "", "s"]], "a", "UDP 853");
-        }, "Same question inside; the wrapper decides who can read or block it (DoH also uses IP)", "a");
+        }, "Same question inside; the wrapper decides who can read or block it", "a");
 
         DIAGRAMS["d64-who-sees"] = diagram("Encryption Changes Who Can Read the Name", 260, () =>
             table(19, 14, [["Method", 150], ["Path near you", 170], ["Resolver or proxy", 190], ["Target", 172]], [
@@ -4617,7 +4618,7 @@
 
         DIAGRAMS["d86-line-anatomy"] = diagram("One Line Answers Six Questions", 270, () =>
             card(18, 14, 684, 34, "00:00:00.070441 IP 192.168.10.37.50104 > 203.0.113.10.80: Flags [P.], seq 1:101, ack 1, length 100", "s", 11.2) +
-            card2(18, 72, 220, 52, "when", "00:00:00.070441", "b") + card2(250, 72, 220, 52, "from whom", ".10.37 port 50104", "b") + card2(482, 72, 220, 52, "to whom", ".113.10 port 80", "b") +
+            card2(18, 72, 220, 52, "when", "00:00:00.070441", "b") + card2(250, 72, 220, 52, "from whom", "192.168.10.37 port 50104", "b") + card2(482, 72, 220, 52, "to whom", "203.0.113.10 port 80", "b") +
             card2(18, 140, 220, 52, "what kind", "[P.] data + ACK", "a") + card2(250, 140, 220, 52, "which bytes", "1 to 100", "g") + card2(482, 140, 220, 52, "how much", "length 100", "g"),
         "seq 1:101 stops before 101, so it carries 101 − 1 = 100 bytes", "g");
 
@@ -4709,7 +4710,7 @@
                 row(104, "ARP for .50", "no ARP reply", "r", "no route to host") +
                 row(150, "connect, no route", "nothing is even sent", "p", "net unreachable") +
                 row(196, "data on open link", "RST in mid-stream", "a", "reset by peer");
-        }, "An answer proves a path there and back; silence does not", "a");
+        }, "A reply from the far end proves the path both ways", "a");
 
         DIAGRAMS["d88-stale"] = diagram("The Zone Has Changed, the Cache Has Not Yet", 250, () =>
             topo({
@@ -4793,6 +4794,214 @@
             ]) + card(60, 226, 240, 34, "4 cameras, 1 AP, 3 tills", "b") + card(420, 226, 240, 34, "4 cameras, 1 AP, 3 tills", "g") +
             seg(180, 214, 180, 226, "b") + seg(540, 214, 540, 226, "g"),
         "One dead switch costs half, not all. Each switch draws 91.6 W of 120", "a");
+    }
+
+    /* ---- 90. Case Study: The Lantern Cycles Sale-Day Outage */
+    {
+        DIAGRAMS["d90-map"] = diagram("Four Faults in Four Different Places", 300, () =>
+            topo({
+                guest: [70, 50, "Guests", "r", "uploading", "host"],
+                till: [70, 150, "Till", "b", "slow", "host"],
+                shop: [215, 100, "Shop", "a", "", "router"],
+                path: [370, 100, "New path", "r", "MTU 1400", "cloud"],
+                lb: [515, 100, "Balancer", "a", "no checks", "firewall"],
+                w1: [645, 30, "web1", "g", "", "server"],
+                w3: [645, 100, "web3", "r", "dead", "server"],
+                w4: [645, 180, "web4", "s", "not listed", "server"],
+            }, [
+                ["guest", "shop", "4", "r"],
+                ["till", "shop", "", "b"],
+                ["shop", "path", "", "a"],
+                ["path", "lb", "3", "r"],
+                ["lb", "w1", "", "g"],
+                ["lb", "w3", "1", "r"],
+                ["lb", "w4", "2", "s", { dash: true }],
+            ]), "Numbers 1 to 4 are the faults: each sits on a different part of the path", "r");
+
+        DIAGRAMS["d90-load"] = diagram("Removing the Dead Server Moves Its Load to the Others", 300, () =>
+            note(30, 26, "Requests per second on each server. The limit is 250.", "") +
+            hbars(30, 46, 660, [["web3 listed, dead", 200, "b", "200 each, 200 refused"], ["web3 removed", 300, "r", "300: too many"], ["web4 in its place", 200, "g", "200: fits"], ["limit of one", 250, "a", "250"]], { labelW: 150, textW: 150, max: 320, h: 26, gap: 18 }),
+            "2 × 250 = 500 is less than 600: replace, do not only remove", "r");
+
+        DIAGRAMS["d90-blackhole"] = diagram("Small Packets Pass, Full Ones Vanish Without a Word", 280, () =>
+            seq([["Laptop", "b"], ["New path", "r"], ["Web server", "g"]], [
+                [0, 2, "SYN, 60 bytes", "g"],
+                [2, 0, "SYN-ACK", "g"],
+                [0, 1, "1,500-byte packet", "r", { lost: true }],
+                [0, 2, "145-byte tail", "g"],
+                ["note", 0, "resends, resends ...", "r"],
+            ], { x: 100, X: 620 }), "No 'Frag needed' comes back, so the sender never learns the limit", "r");
+
+        DIAGRAMS["d90-uplink"] = diagram("One Shared Queue Against a Queue per Group", 250, () =>
+            panel(14, 12, 336, 170, "BEFORE: ONE QUEUE", "r") + cells(["guest", "guest", "guest", "till"], 34, 70, 68, { hl: { 3: "r" } }) + note(34, 130, "the till waits its turn", "r") + note(34, 160, "ping about 190 ms", "r") +
+            panel(370, 12, 336, 170, "AFTER: TWO CLASSES", "g") + note(390, 70, "shop, goes first", "g") + cells(["till"], 390, 80, 68, { hl: { 0: "g" } }) + note(390, 138, "guests", "") + cells(["guest", "guest", "guest"], 450, 120, 68) + note(390, 170, "ping about 22 ms", "g"),
+            "Shape below the line rate, then decide who goes first", "g");
+
+        DIAGRAMS["d90-redesign"] = diagram("The New Design Removes Each Single Point", 300, () =>
+            topo({
+                v: [80, 110, "Visitors", "b", "203.0.113.10", "cloud"],
+                a: [260, 60, "Balancer A", "g", "health checks", "firewall"],
+                b: [260, 170, "Balancer B", "s", "VRRP standby", "firewall"],
+                w1: [470, 30, "web1", "g", "", "server"],
+                w2: [470, 90, "web2", "g", "", "server"],
+                w3: [470, 150, "web3", "g", "", "server"],
+                w4: [470, 210, "web4", "g", "", "server"],
+                db: [645, 120, "Database", "a", "still one", "server"],
+            }, [
+                ["v", "a", "", "g"], ["v", "b", "", "s", { dash: true }],
+                ["a", "w1", "", "g"], ["a", "w2", "", "g"], ["a", "w3", "", "g"], ["a", "w4", "", "g"],
+                ["w1", "db", "", "a"], ["w2", "db", "", "a"], ["w3", "db", "", "a"], ["w4", "db", "", "a"],
+            ]), "Four servers carry 150 each, and 200 each when one of them dies", "g");
+    }
+
+    /* ---- 91. How to Approach Different Kinds of Networking Problems */
+    {
+        DIAGRAMS["d91-workflow"] = diagram("Seven Moves, With a Loop Back When the Check Fails", 250, () => {
+            const top = [["1 Clarify", "who, what, since when", "b"], ["2 Baseline", "what is normal", "b"], ["3 Locate", "which layer", "a"], ["4 Test", "one theory", "a"]];
+            const low = [["5 Fix", "one change", "p"], ["6 Verify", "user's own action", "g"], ["7 Write down", "cause and fix", "g"]];
+            let s = top.map((c, i) => card2(14 + i * 178, 20, 154, 48, c[0], c[1], c[2])).join("");
+            s += [0, 1, 2].map((i) => arr(170 + i * 178, 44, 188 + i * 178, 44, "a")).join("");
+            s += arr(625, 70, 625, 122, "a");
+            s += low.map((c, i) => card2(548 - i * 178, 126, 154, 48, c[0], c[1], c[2])).join("");
+            s += arr(544, 150, 528, 150, "a") + arr(366, 150, 350, 150, "a");
+            s += arr(447, 122, 447, 72, "r", "5 4") + note(437, 101, "check failed: locate again", "r", "end", 10.5);
+            return s;
+        }, "Change one thing at a time, so you know what helped", "g");
+
+        DIAGRAMS["d91-tree"] = diagram("Six Questions Sort a Complaint Into Its Family", 336, () => {
+            const rows = [
+                ["Is nothing broken yet?", "design, drill, explain, read"],
+                ["Do names fail?", "name resolution"],
+                ["Does nothing connect?", "cannot connect, or blocked"],
+                ["Only some users or devices?", "works for some"],
+                ["Does it come and go?", "intermittent"],
+                ["Is it slow, or failing under load?", "slow, or capacity"],
+            ];
+            return rows.map((r, i) => {
+                const y = 10 + i * 45;
+                return card(40, y, 250, 30, r[0], "b") + arr(294, y + 15, 396, y + 15, "g") + tag(344, y + 12, "yes", "g") + card(400, y, 280, 30, r[1], i ? "a" : "p") +
+                    (i < 5 ? arr(165, y + 32, 165, y + 43, "s") + note(175, y + 42, "no", "", "start", 9.6) : "");
+            }).join("");
+        }, "Take the first yes, then test whether that family really fits", "a");
+
+        DIAGRAMS["d91-ladder"] = diagram("The Words on the Screen Point to a Rung", 340, () => {
+            const rows = [
+                ["Application", "4xx, 5xx, cert error", "request, server, TLS", "g"],
+                ["Port", "refused / timed out", "service or filter", "a"],
+                ["Name", "could not resolve host", "DNS", "p"],
+                ["Far address", "Net Unreachable, silence", "beyond the gateway", "a"],
+                ["Gateway", "Host Unreachable (own)", "ARP, next hop", "b"],
+                ["Address", "Network is unreachable", "address or route", "b"],
+                ["Link", "NO-CARRIER", "cable or Wi-Fi", "s"],
+            ];
+            return rows.map((r, i) => {
+                const y = 10 + i * 38;
+                return card(60, y, 130, 32, r[0], r[3]) + card(210, y, 250, 32, r[1], "s") + arr(464, y + 16, 496, y + 16, "a") + note(506, y + 20, r[2], "", "start", 11.5);
+            }).join("") + arr(34, 270, 34, 14, "a") + note(34, 280, "up", "a", "middle", 10.5);
+        }, "An answer higher up proves the rungs beneath it on that path", "g");
+    }
+
+    /* ---- 92. Mental Models & Visualisation Guide */
+    {
+        DIAGRAMS["d92-which-sketch"] = diagram("Pick the Sketch From the Question", 330, () => {
+            const rows = [["Where does it go?", "hop path", "b"], ["Which line wins?", "number line, lookup", "p"], ["Why slow?", "ladder, timeline, sawtooth, bucket", "a"], ["Who is allowed?", "table, rule ladder", "r"], ["Which way between networks?", "AS graph", "g"], ["Will it stay up?", "availability blocks", "g"]];
+            return rows.map(([q, s, k], i) => { const y = 12 + i * 44; return card(40, y, 250, 34, q, "s") + arr(294, y + 17, 366, y + 17, k) + card(370, y, 310, 34, s, k); }).join("");
+        }, "One question, one sketch, one invariant", "p");
+
+        DIAGRAMS["d92-hop-sketch"] = diagram("On Each Link the MACs Are New and the Destination IP Is Not", 330, () =>
+            topo({
+                pc: [64, 40, "Laptop", "b", "TTL 64", "host"],
+                r: [216, 40, "Shop", "a", "NAT here", "router"],
+                isp: [360, 40, "ISP", "b", "", "router"],
+                core: [500, 40, "Core", "b", "", "router"],
+                web: [650, 40, "Web", "g", "TTL 61", "server"],
+            }, [["pc", "r", "", "a", { arrow: true }], ["r", "isp", "", "a", { arrow: true }], ["isp", "core", "", "a", { arrow: true }], ["core", "web", "", "a", { arrow: true }]]) +
+            table(28, 108, [["captured at", 130], ["MAC from → to", 150], ["source IP", 160], ["destination IP", 130], ["TTL", 94]], [
+                ["laptop", "..53:37 → ..53:01", "192.168.10.37", "203.0.113.10", "64"],
+                ["router WAN side", "..53:07 → ..53:a1", "198.51.100.7", "203.0.113.10", "63"],
+                ["web server", "..53:b2 → ..53:10", "198.51.100.7", "203.0.113.10", "61"],
+            ], { hl: { "0,1": "b", "1,1": "b", "2,1": "b", "1,2": "a", "0,3": "g", "1,3": "g", "2,3": "g" } }) +
+            note(360, 230, "Blue: new on every link. Amber: changed by NAT. Green: never changed.", "", "middle", 11.5),
+        "Draw both address pairs under every link", "a");
+
+        DIAGRAMS["d92-line-and-lookup"] = diagram("Cut the Line, Then Take the Longest Match", 330, () => {
+            const X = (n) => 40 + n * 2.5;
+            let s = note(40, 24, "192.168.30.70/26: cuts every 64", "p", "start", 12);
+            [[0, 64, "s"], [64, 128, "a"], [128, 192, "s"], [192, 256, "s"]].forEach(([a, b, k]) => { s += card(X(a), 34, X(b) - X(a) - 3, 32, a + " – " + (b - 1), k, 11.5); });
+            s += arr(X(70), 96, X(70), 70, "a") + note(X(70), 110, ".70 → block .64, usable .65 – .126", "a", "start", 11.5);
+            s += table(130, 130, [["route", 190], ["contains .10?", 130], ["length", 90]], [["203.0.113.0/28", "yes  ← wins", "/28"], ["203.0.113.0/24", "yes", "/24"], ["default", "yes", "/0"]], { hl: { 0: "g" }, title: "LOOKUP FOR 203.0.113.10" });
+            return s;
+        }, "A block starts on a multiple of its size; the longest prefix wins", "p");
+
+        DIAGRAMS["d92-timeline-bucket"] = diagram("A Hole Holds the ACK, a Full Bucket Holds Every Packet", 330, () =>
+            seq([["Sender", "b"], ["Receiver", "g"]], [
+                [0, 1, "seq 1729:3177", "b"],
+                [1, 0, "ack 3177", "g"],
+                [0, 1, "seq 3177:4625", "r", { lost: true }],
+                [0, 1, "seq 4625:6073", "b"],
+                [1, 0, "ack 3177 again", "a"],
+            ], { x: 90, X: 340 }) +
+            panel(450, 12, 256, 250, "QUEUE AS A BUCKET", "a") +
+            arr(578, 54, 578, 90, "b") + note(588, 74, "fast side in", "b", "start", 11) +
+            box(508, 94, 140, 100, "s") + card(514, 120, 128, 68, "801,004 B", "a") +
+            arr(578, 196, 578, 218, "g") + note(578, 234, "out at 20 Mbit/s", "g", "middle", 11.5) +
+            note(578, 252, "wait 0.32 s", "r", "middle", 12),
+        "ACK = next byte missing; wait = bytes × 8 ÷ rate", "a");
+
+        DIAGRAMS["d92-graph-blocks"] = diagram("Arrows Show Who Pays, Blocks Show What Must Work", 340, () =>
+            panel(14, 12, 312, 262, "AS GRAPH", "b") +
+            card(30, 68, 118, 36, "NorthLine 64500", "b", 11) + card(192, 68, 118, 36, "SouthWave 64505", "b", 11) +
+            seg(150, 86, 190, 86, "p", "5 4") + note(170, 62, "peers", "p", "middle", 11) +
+            card(108, 190, 124, 36, "Quayside 64510", "a", 11) +
+            arr(146, 188, 92, 108, "a") + arr(194, 188, 248, 108, "a") +
+            note(170, 150, "pays both", "a", "middle", 11) + note(170, 250, "arrow: customer → provider", "", "middle", 11) +
+            panel(340, 12, 366, 262, "AVAILABILITY BLOCKS", "g") +
+            card(352, 118, 76, 40, "router", "b", 11) + arr(430, 138, 446, 138, "s") + card(448, 118, 76, 40, "switch", "b", 11) +
+            card(566, 68, 126, 36, "line 99.5%", "g", 11) + card(566, 172, 126, 36, "backup 99%", "g", 11) +
+            seg(526, 138, 546, 138, "s") + seg(546, 86, 546, 190, "s") + arr(546, 86, 562, 86, "s") + arr(546, 190, 562, 190, "s") +
+            note(440, 180, "99.9% each", "", "middle", 11) +
+            note(523, 240, "no backup 99.30% → with backup 99.80%", "g", "middle", 11.5),
+        "A row needs every part; side by side needs one", "g");
+    }
+
+    /* ---- 93. Tips, Heuristics & Common Pitfalls */
+    {
+        DIAGRAMS["d93-test-claims"] = diagram("A Passing Test Covers Only Its Own Step", 300, () => {
+            const rows = [["curl -si URL", "one request and its answer", "g"], ["openssl s_client -verify_hostname", "certificate and name", "p"], ["nc -zv host 443", "the port accepts connections", "b"], ["ping host", "small ICMP there and back", "a"]];
+            return rows.map(([cmd, claim, k], i) => card(70, 14 + i * 56, 270, 40, cmd, k) + arr(344, 34 + i * 56, 396, 34 + i * 56, k) + card(400, 14 + i * 56, 250, 40, claim, k)).join("") +
+                arr(40, 222, 40, 18, "s") + note(52, 232, "higher up", "");
+        }, "A pass lower down says nothing about the steps above it", "a");
+
+        DIAGRAMS["d93-mtu"] = diagram("The Same 1500 Bytes, Two Ways to Fill Them", 230, () =>
+            note(18, 24, "ping -s 1472 (ICMP)", "a") + packet([["IPv4", "20 B", "b", 1.3], ["ICMP", "8 B", "p", 1], ["data", "1472 B", "a", 6]], 18, 32, 684) +
+            note(18, 112, "full TCP segment, no options", "g") + packet([["IPv4", "20 B", "b", 1.3], ["TCP", "20 B", "p", 1.3], ["data (MSS)", "1460 B", "g", 6]], 18, 120, 684),
+        "Headers come out of the 1500, so ping -s is not the packet size", "p");
+    }
+
+    /* ---- 94. Cheat Sheet, Templates & Where to Go Next */
+    {
+        DIAGRAMS["d94-round-trips"] = diagram("Fewer Set-up Trips Mean an Earlier First Byte", 250, () =>
+            note(14, 20, "round trips before the first byte, at 104 ms each", "", "start", 11) +
+            hbars(14, 36, 692, [
+                ["TLS 1.2", 4, "r", "4 → 416 ms"],
+                ["TLS 1.3", 3, "a", "3 → 312 ms"],
+                ["QUIC, new", 2, "b", "2 → 208 ms"],
+                ["connection reused", 1, "g", "1 → 104 ms"],
+            ], { h: 24, gap: 12, max: 4, labelW: 140, textW: 110 }),
+        "Count the trips first, then multiply by the round-trip time", "g");
+
+        DIAGRAMS["d94-command-ladder"] = diagram("Each Question Has Its Own First Command", 340, () => {
+            const rows = [
+                ["Are packets what I think?", "tcpdump", "p"],
+                ["Does TLS and HTTP work?", "curl -v, openssl", "b"],
+                ["Does the port open?", "nc -zv, ss", "b"],
+                ["Does the name resolve?", "dig", "b"],
+                ["Can I reach the far address?", "ping, traceroute", "b"],
+                ["Do I have address and route?", "ip -br addr, ip route", "b"],
+                ["Is the link up?", "ip -br link", "a"],
+            ];
+            return rows.map(([q, c, k], i) => card(24, 14 + i * 38, 300, 32, q, k) + arr(328, 30 + i * 38, 386, 30 + i * 38, "s") + card(390, 14 + i * 38, 306, 32, c, "g")).join("");
+        }, "Start at the bottom and stop at the first question answered with no", "a");
     }
 
 
