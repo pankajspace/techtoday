@@ -11,8 +11,8 @@ Navigation: [TechToday](../../index.html) · [← AI Bootcamp](ai-bootcamp-cours
 
 Hands-on RAG module 1: exercises first, then the step-by-step solution
 
-1. **[01. Exercises](rag-lab-1-embeddings-similarity-reranking-exercises.html)** — Build word embeddings, a Top-K similarity search app and a retrieve-then-rerank pipeline. Try every TODO yourself before you look at the solution. · Updated on 28 Dec 2026: Fix sideways scrolling on phones in AI Bootcamp and the AI project apps
-2. **[02. Solution Explainer](rag-lab-1-embeddings-similarity-reranking-solution.html)** — Step-by-step solutions with the reasoning behind every line, real outputs, and answers to the discussion questions. · Updated on 28 Dec 2026: Fix sideways scrolling on phones in AI Bootcamp and the AI project apps
+1. **[01. Exercises](rag-lab-1-embeddings-similarity-reranking-exercises.html)** — Build word embeddings, a Top-K similarity search app and a retrieve-then-rerank pipeline. Try every TODO yourself before you look at the solution. · Updated on 28 Dec 2026: Layout and style fixes only
+2. **[02. Solution Explainer](rag-lab-1-embeddings-similarity-reranking-solution.html)** — Step-by-step solutions with the reasoning behind every line, real outputs, and answers to the discussion questions. · Updated on 28 Dec 2026: Layout and style fixes only
 
 ---
 

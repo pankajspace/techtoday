@@ -428,11 +428,13 @@ section {
 }
 
 /* "Updated on <date>: <what changed>" at the foot of a tile, written by
-   .github/scripts/stamp-course-dates.js */
+   .github/scripts/stamp-course-dates.js. The tile shows the date and one line
+   on what changed; a click on them opens the full list of changes. */
 .card .card-updated {
     margin-top: auto;
     padding-top: 0.55rem;
     border-top: 1px solid var(--border);
+    color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
 }
@@ -442,10 +444,68 @@ section {
     font-weight: 500;
 }
 
-/* What changed in that update, on its own line under the date */
+.card-updated-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+/* What changed, on its own line under the date */
 .card-updated-note {
     display: block;
-    margin-top: 0.15rem;
+}
+
+details.card-updated > summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+details.card-updated > summary::-webkit-details-marker {
+    display: none;
+}
+
+details.card-updated > summary .card-updated-text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Small arrow that turns when the list is open */
+details.card-updated > summary::after {
+    content: "";
+    flex: 0 0 auto;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin: 0.3rem 0.15rem 0 0;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+}
+
+details.card-updated[open] > summary::after {
+    margin-top: 0.5rem;
+    transform: rotate(-135deg);
+}
+
+details.card-updated > summary:hover,
+details.card-updated > summary:hover time {
+    color: var(--accent);
+}
+
+details.card-updated[open] .card-updated-text {
+    display: block;
+}
+
+.card-updated ul {
+    display: grid;
+    gap: 0.3rem;
+    margin-top: 0.5rem;
+    padding-left: 1rem;
 }
 
 .card .status {

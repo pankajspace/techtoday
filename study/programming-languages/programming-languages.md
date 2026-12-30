@@ -15,19 +15,19 @@ Deep-dive language internals, runtime architectures, OOP patterns & asynchronous
 
 44 topics (16 Basic, 28 Advanced) and 127 worked questions — covering core syntax, collections, functions, OOP, CPython internals, descriptors, generators, decorators, typing, asyncio, GIL concurrency, and testing.
 
-[Start learning →](python/python-course.html) · Updated on 29 Dec 2026: Add a step-by-step animation under one question in each Python topic
+[Start learning →](python/python-course.html) · Updated on 29 Dec 2026: +3 topics, +44 animations
 
 ### Python My Course
 
 Fast-track Python essentials covering variables, types, loops, collections, comprehensions, functions, OOP, modules, logging, generators, decorators, regex, async/await, and parallel processing.
 
-[Start learning →](python/python-my-course.html) · Updated on 29 Dec 2026: Move the eleven older courses to the current page engine
+[Start learning →](python/python-my-course.html) · Updated on 29 Dec 2026: +30 diagrams, +3 animations
 
 ### JavaScript Course
 
 48 topics (16 Basic, 32 Advanced) and 112 worked questions — covering types, scope, closures, prototypes, classes, Proxy, generators, promises, the event loop, DOM, fetch, Web Workers, Node.js, and performance.
 
-[Start learning →](javascript/javascript-course.html) · Updated on 29 Dec 2026: Add question animations to the JavaScript course and fix two answers
+[Start learning →](javascript/javascript-course.html) · Updated on 29 Dec 2026: +3 topics, +57 animations
 
 ---
 
