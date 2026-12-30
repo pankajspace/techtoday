@@ -293,7 +293,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 list.push(frame(view(true, "done", ["down", "out"]), "<b>Conclusion.</b> A group in one zone is only as reliable as that zone."));
             } else {
                 list.push(frame(view(true, "done", ["enough", "done"]), "Nothing had to be started for the portal to keep working. This is called static stability."));
-                list.push(frame(view(true, "done", ["$178.71 / month", "done"]), "<b>Conclusion.</b> The same three servers, spread out, survive the loss of any one zone."));
+                list.push(frame(view(true, "done", ["$178.70 / month", "done"]), "<b>Conclusion.</b> The same three servers, spread out, survive the loss of any one zone."));
             }
             return list;
         },
@@ -328,6 +328,110 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 list.push(frame(view({ 0: "done" }, { 2: "done" }, ["same zone", "done"]), "<b>Conclusion.</b> Translate through the zone ID, never through the letter."));
             }
             return list;
+        },
+    };
+
+    /* ==== 3. Accounts, the Root User and the Console */
+    VIZ["t03-first-day"] = {
+        title: "The first day of the kitepost-prod account",
+        legend: legend("act:doing now", "done:done", "out:not allowed"),
+        build: () => steps({
+            nodes: {
+                maya: [0, 1, "Maya"],
+                root: [1, 0, "Root user", "email + password"],
+                setup: [2, 0, "Account setup", "nothing yet"],
+                admin: [1, 2, "Admin identity", "not created"],
+                res: [2, 2, "Resources", "none"],
+            },
+            edges: ["maya>root:sign in", "root>setup:configure", "root>admin:create", "maya>admin:daily", "admin>res:build"],
+            groups: [[1, 0, 2, 2, "Account 123456789012"]],
+            px: 190,
+            py: 96,
+        }, [
+            { ghost: "admin res", cap: "New account", note: "The account exists. Its only sign-in is the root user." },
+            { act: "maya maya>root root", note: "Maya signs in as root with the company group email." },
+            { act: "root", sub: { root: "MFA on" }, note: "First job: register MFA. A password alone is no longer enough." },
+            { act: "root>setup setup", sub: { setup: "contacts set" }, note: "She sets the primary contact and alternate contacts for Billing, Operations and Security." },
+            { act: "root>setup setup", sub: { setup: "budget alert" }, note: "A budget alert will email Priya. It warns, it does not stop spending." },
+            { act: "root>setup setup", sub: { setup: "billing access" }, note: "As root she lets IAM users and roles open the Billing console." },
+            { act: "root>admin admin", sub: { admin: "ready" }, note: "Now she creates an admin identity for daily work." },
+            { act: "maya maya>admin admin", idle: "root maya>root root>setup root>admin", sub: { root: "locked away" }, note: "From here on she signs in as the admin identity. Root goes back into the safe." },
+            { act: "admin>res res", sub: { res: "first build" }, cap: "Root stays unused", note: "Only now does the team create resources." },
+        ]),
+    };
+
+    VIZ["t03-q-setup"] = {
+        title: "The same laptop theft, two ways of working",
+        legend: legend("act:this step", "done:safe", "out:lost or refused"),
+        options: [
+            { value: "rootkeys", label: "Root access keys" },
+            { value: "secured", label: "Secured root" },
+        ],
+        build(opt = "rootkeys") {
+            const view = (laptop, stranger, account, note) => ({ rows: { "Laptop": laptop, "Stranger": stranger, "Account": account }, note });
+            if (opt === "rootkeys") {
+                return rowSteps([
+                    view([["root key in a file", "act"]], [], ["photos", "database", "servers"], "Root has an access key, saved in a file on a laptop."),
+                    view([["root key in a file", "out"]], [["has the key", "act"]], ["photos", "database", "servers"], "The laptop is stolen. The key is long-lived, so it still works."),
+                    view(["gone"], [["signs in", "act"]], [["photos", "cmp"], ["database", "cmp"], ["servers", "cmp"]], "AWS sees the root key. No IAM policy limits root, so everything is in reach."),
+                    view(["gone"], [["has the key", "act"]], [["photos", "out"], "database", "servers"], "The stranger can read every delivery photo."),
+                    view(["gone"], [["has the key", "act"]], [["photos", "out"], ["database", "out"], "servers"], "Nothing limits root, so the database is open too."),
+                    view(["gone"], [["has the key", "act"]], [["photos", "out"], ["database", "out"], ["servers", "out"]], "<b>Conclusion.</b> One stolen file exposes the whole account, until someone notices and deletes the key."),
+                ]);
+            }
+            return rowSteps([
+                view([["short-lived role session", "act"]], [], ["photos", "database", "servers"], "No root key exists. Work uses a role whose credentials expire."),
+                view([["short-lived role session", "cmp"]], [["has the laptop", "act"]], ["photos", "database", "servers"], "The laptop is stolen. What is on it works only for a limited time."),
+                view(["gone"], [["looks for a root key", "cmp"]], ["photos", "database", "servers"], "There is no root access key to find."),
+                view(["gone"], [["only the role's rights", "cmp"]], ["photos", "database", "servers"], "Until the session ends, the stranger can do only what that role allows."),
+                view(["gone"], [["cannot sign in as root", "out"]], [["photos", "done"], ["database", "done"], ["servers", "done"]], "Root needs its password and MFA device. Neither is on the laptop."),
+                view(["gone"], [["session expired", "out"]], [["photos", "done"], ["database", "done"], ["servers", "done"]], "<b>Conclusion.</b> The damage is limited in reach and in time. Root stayed out of it."),
+            ]);
+        },
+    };
+
+    VIZ["t03-q-rootonly"] = {
+        title: "Sorting Priya's five jobs",
+        legend: legend("act:being checked", "done:admin role", "out:needs root"),
+        build: () => {
+            const jobs = ["billing contact", "account name", "close account", "locked bucket", "monthly bill"];
+            const view = (current, admin, root, note) => ({ rows: { "To sort": jobs.slice(current).map((job, i) => (i === 0 && current < 5 ? [job, "act"] : job)), "Admin role": admin, "Root": root }, note });
+            return rowSteps([
+                view(0, [], [], "Five jobs. Each one is compared with the root-only list."),
+                view(1, [["billing contact", "done"]], [], "Alternate contacts are not on the list: an admin role can add one."),
+                view(2, [["billing contact", "done"], ["account name", "done"]], [], "The account name is not on the list either."),
+                view(3, [["billing contact", "done"], ["account name", "done"]], [["close account", "out"]], "Closing a standalone account needs root."),
+                view(4, [["billing contact", "done"], ["account name", "done"]], [["close account", "out"], ["locked bucket", "out"]], "A policy that denies everyone locks admins out too, so root must remove it."),
+                view(5, [["billing contact", "done"], ["account name", "done"], ["monthly bill", "done"]], [["close account", "out"], ["locked bucket", "out"]], "<b>Conclusion.</b> Only two of five need root. The bill needs Billing access turned on once."),
+            ]);
+        },
+    };
+
+    VIZ["t03-q-arn"] = {
+        title: "Does the policy ARN match the photo?",
+        legend: legend("act:being compared", "done:match", "out:no match"),
+        options: [
+            { value: "bucket", label: "Bucket ARN" },
+            { value: "object", label: "Object ARN" },
+        ],
+        build(opt = "bucket") {
+            const request = "…photos-…/KP-7F3K9Q.jpg";
+            const policy = opt === "bucket" ? "…photos-…" : "…photos-…/*";
+            const view = (requestState, policyState, result, note) => ({ rows: { Request: [[request, requestState]], Policy: [[policy, policyState]], Answer: result }, note });
+            const start = [
+                view("act", "", [], "Tomas asks for one object. Its ARN ends in the object key. Long parts of the name are cut here."),
+                view("", "act", [], "His policy has one Allow statement with this resource."),
+                view("cmp", "cmp", [], "IAM compares the request's ARN with the policy's ARN."),
+            ];
+            return rowSteps(opt === "bucket" ? start.concat([
+                view("cmp", "out", [], "The policy ARN ends at the bucket name."),
+                view("out", "cmp", [["no match", "out"]], "The request goes further, with a key after the bucket name. The two do not match."),
+                view("out", "", [["AccessDenied", "out"]], "<b>Conclusion.</b> No statement allows the request, so the answer is no. A bucket is not its objects."),
+            ]) : start.concat([
+                view("cmp", "act", [], "The policy ARN ends in `/*`."),
+                view("done", "done", [["match", "done"]], "`/*` covers any key in the bucket, slashes included."),
+                view("done", "done", [["download", "done"]], "<b>Conclusion.</b> The object ARN matches, so the photo is returned."),
+            ]));
         },
     };
 
@@ -385,7 +489,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     };
 
     VIZ["t04-q-upload"] = {
-        title: "The label upload and a photo delete meet the portal role",
+        title: "The label upload and a photo delete meet the label-maker role",
         legend: legend("act:this step", "done:allowed", "out:wrong or denied", "cmp:does not match"),
         options: [
             { value: "wide", label: "s3:* on *" },
@@ -398,13 +502,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const view = (rule, upload, remove) => ({ rows: { Rule: [rule], Upload: [upload], Delete: [remove] } });
             const wait = ["not tried", "ghost"];
             return rowSteps([
-                { ...view(before, ["labels/M-1042/...pdf", "act"], wait), note: "The portal saves a label. The ARN of the request ends in the object key." },
+                { ...view(before, ["labels/M-1042/...pdf", "act"], wait), note: "`label-maker` saves a label. The ARN of the request ends in the object key." },
                 { ...view([before, "cmp"], ["labels/M-1042/...pdf", "act"], wait), note: "The rule names the bucket. The request names an object inside it. No match." },
                 { ...view([before, "cmp"], ["AccessDenied", "out"], wait), note: "Implicit deny: the upload fails." },
                 { ...view([after, "act"], wait, wait), note: wide ? "Someone replaces the rule with `s3:*` on `*`." : "Add `/*`, so the rule names the objects in the bucket." },
-                { ...view([after, "act"], ["labels/M-1042/...pdf", "act"], wait), note: "The portal tries the upload again." },
+                { ...view([after, "act"], ["labels/M-1042/...pdf", "act"], wait), note: "`label-maker` tries the upload again." },
                 { ...view([after, "done"], ["saved", "done"], wait), note: "The rule matches. The label is saved." },
-                { ...view([after, "act"], ["saved", "done"], ["a delivery photo", "act"]), note: "Now a bug in the portal deletes a photo in the other bucket." },
+                { ...view([after, "act"], ["saved", "done"], ["a delivery photo", "act"]), note: "Now a bug in `label-maker` tries to delete a photo in the other bucket." },
                 wide
                     ? { ...view([after, "out"], ["saved", "done"], ["photo deleted", "out"]), note: "<b>Conclusion.</b> `*` covers the delete too. The error is gone and the photos are at risk." }
                     : { ...view([after, "cmp"], ["saved", "done"], ["AccessDenied", "done"]), note: "<b>Conclusion.</b> No statement covers it, so the photo survives. Two characters were the whole fix." },
@@ -531,7 +635,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     /* ==== 6. EC2: Virtual Servers */
     VIZ["t06-lifecycle"] = {
-        title: "The life of one portal server, and what is billed",
+        title: "The life of one instance, and what is billed",
         legend: legend("act:current state", "out:gone for good"),
         build: () => steps({
             nodes: {
@@ -542,7 +646,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             edges: ["pending>running", "running>stopping", "stopping>stopped", "running>shutting:terminate", "shutting>terminated"],
             trail: "idle", px: 160,
         }, [
-            { cap: "Six states", note: "A portal server moves between these states. Only some of them cost instance money." },
+            { cap: "Six states", note: "An instance moves between these states. Only some of them cost instance money." },
             { act: "pending", note: "`run-instances` asks for a server. It is `pending` while AWS places it on a host." },
             { act: "running pending>running", note: "It is `running`. Billing starts: per second, at least 60 seconds." },
             { act: "stopping running>stopping", note: "Tomas stops it. Memory is lost. The instance charge ends here, unless it hibernates." },
@@ -603,7 +707,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { act: "maya maya>sg", out: "sg", note: "Maya tries SSH. It times out: there is no path." },
                     { act: "sg", sub: { sg: "22 from anywhere" }, note: "She adds a rule that allows `0.0.0.0/0` on port 22." },
                     { out: "maya", act: "maya>sg", sub: { server: "no public IP" }, note: "Still a timeout. The subnet is private, so the internet cannot reach the server." },
-                    { act: "server", sub: { server: "public IP added" }, note: "She moves to a public subnet with a public address. Now SSH works, if she holds the key." },
+                    { act: "server", sub: { server: "public IP added" }, note: "She launches a copy in a public subnet with a public address. Now SSH works, if she holds the key." },
                     { act: "maya maya>sg sg>server", note: "Maya is in, and has a key file to protect." },
                     { out: "bot sg", act: "bot>sg", note: "<b>Conclusion.</b> The same rule lets any stranger knock on port 22 all day. Access now rests on one key." },
                 ]);
@@ -611,7 +715,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             return steps({
                 nodes: { maya: [0, 0, "Maya", "IAM identity"], ssm: [1, 0, "Systems Manager"], sg: [1, 1, "Security group", "no inbound"], server: [2, 0.5, "Portal server", "agent + role"] },
                 edges: ["server>ssm:HTTPS 443", "maya>ssm:start-session"],
-                px: 210,
+                px: 250,
             }, [
                 { cap: "Start", note: "The server is private. Its security group has no inbound rule at all." },
                 { act: "server", sub: { server: "has the role" }, note: "The instance profile gives the agent permission to talk to Systems Manager." },
@@ -1163,7 +1267,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { act: "primary>replica", sub: { replica: "read only" }, note: "New changes follow from the primary, asynchronously." },
                 { hide: "report>primary", act: "report report>replica", note: "The report job switches to the replica's own endpoint. It no longer connects to the primary." },
                 { done: "portal primary portal>primary", sub: { primary: "CPU normal" }, note: "The portal keeps the primary, which now has room." },
-                { cmp: "replica", sub: { replica: "lag: seconds" }, note: "<b>Conclusion.</b> Reports run apart from the portal. They may be a little behind, so watch `ReplicaLag`." },
+                { done: "replica report report>replica primary>replica", sub: { replica: "lag: seconds" }, note: "<b>Conclusion.</b> Reports run apart from the portal. They may be a little behind, so watch `ReplicaLag`." },
             ]);
         },
     };
@@ -1184,12 +1288,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const bad = { at: 0.765, width: 0.14, label: "DELETE", state: "n-out" };
             if (opt === "snapshot") {
                 return [
-                    frame(view([snap], 0.1, []), "The daily backup ran at 03:00."),
+                    frame(view([snap], 0.155, []), "The daily backup ran at 03:00."),
                     frame(view([snap, writes], 0.55, []), "The business writes shipments and invoices all morning."),
                     frame(view([snap, writes, bad], 0.75, []), "At 10:00 the script deletes invoices."),
-                    frame(view([snap, writes, bad], 0.1, []), "The only snapshot to hand is the one from 03:00."),
-                    frame(view([snap, writes, bad], 0.75, [{ at: 0.08, width: 0.2, label: "03:00 data", state: "n-act" }]), "Restoring the snapshot builds a new instance with the 03:00 data."),
-                    frame(view([snap, { ...writes, state: "n-out" }, bad], 0.75, [{ at: 0.08, width: 0.2, label: "03:00 data", state: "n-act" }]), "<b>Conclusion.</b> Seven hours of writes are not in the copy. Billing allows only 15 minutes of loss."),
+                    frame(view([snap, writes, bad], 0.155, []), "The only snapshot to hand is the one from 03:00."),
+                    frame(view([snap, writes, bad], 0.75, [{ at: 0.17, width: 0.2, label: "03:00 data", state: "n-act" }]), "Restoring the snapshot builds a new instance with the 03:00 data."),
+                    frame(view([snap, { ...writes, state: "n-out" }, bad], 0.75, [{ at: 0.17, width: 0.2, label: "03:00 data", state: "n-act" }]), "<b>Conclusion.</b> Seven hours of writes are not in the copy. Billing allows only 15 minutes of loss."),
                 ];
             }
             const copy = { at: 0.05, width: 0.1, label: "snap", state: "n-act" };
@@ -1197,7 +1301,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             return [
                 frame(view([snap, writes, bad], 0.75, []), "The delete happened at 10:00. Logs have been shipped every 5 minutes."),
                 frame(view([snap, writes, bad], 0.55, []), "Choose the restore time: 09:59, just before the script."),
-                frame(view([snap, writes, bad], 0.1, [copy]), "RDS starts a new instance from the 03:00 snapshot."),
+                frame(view([snap, writes, bad], 0.155, [copy]), "RDS starts a new instance from the 03:00 snapshot."),
                 frame(view([snap, writes, bad], 0.55, [{ ...copy, state: "n-done" }, replay]), "It replays the logged changes up to 09:59 and stops there."),
                 frame(view([snap, writes, bad], 0.75, [{ ...copy, state: "n-done" }, { ...replay, label: "09:59 data", state: "n-done" }]), "Production keeps running beside the copy. You copy the deleted invoices back."),
                 frame(view([snap, writes, { ...bad, label: "repaired", state: "n-done" }], 0.75, [{ ...copy, state: "n-idle" }, { ...replay, label: "delete me", state: "n-idle" }]), "<b>Conclusion.</b> The invoices are back and later work is untouched. Delete the copy to stop paying for it."),
@@ -1210,20 +1314,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "One parcel arrives in the Parcels table, then is read",
         legend: legend("act:written or read now", "done:stored", "out:read for nothing", "cmp:other parcel"),
         build: () => {
-            const meta = "META", up = "SCAN#14:40", pit = "SCAN#21:15", cmh = "SCAN#05:48";
-            const other = [["META", "cmp"], ["SCAN#09:00", "cmp"]];
+            const meta = "META", up = "SCAN#01 14:40", pit = "SCAN#01 21:15", cmh = "SCAN#02 05:48";
+            const other = [["META", "cmp"], ["SCAN#02 09:00", "cmp"]];
             const view = (first, second, call, note) => ({ rows: { Call: [call], "KP-7F3K9Q": first, "KP-2M8XTD": second }, note });
             return rowSteps([
                 view([], other, "none yet", "Each row is one item collection: all items with one partition key. Another parcel is already there."),
                 view([[meta, "act"]], other, "PutItem", "The shop creates the shipment. `PutItem` writes the summary with `sk = META`."),
-                view([[meta, "done"], [up, "act"]], other, "PutItem", "The first scan adds one more item. The sort key holds the time."),
+                view([[meta, "done"], [up, "act"]], other, "PutItem", "The first scan adds one more item. The sort key holds the time, shown here as day of December and hour."),
                 view([[meta, "done"], [up, "done"], [cmh, "act"]], other, "PutItem", "A scan from the next morning arrives early. It gets its place by time."),
                 view([[meta, "done"], [up, "done"], [pit, "act"], [cmh, "done"]], other, "PutItem", "An older scan arrives late. DynamoDB still keeps the items sorted by `sk`."),
                 view([[meta, "act"], [up, "done"], [pit, "done"], [cmh, "done"]], other, "UpdateItem", "`UpdateItem` changes the status in the summary. The other items stay as they are."),
                 view([[meta, "act"], [up, "done"], [pit, "done"], [cmh, "done"]], other, "GetItem META", "`GetItem` with the full key reads exactly one item."),
                 view([[meta, "act"], [up, "act"], [pit, "act"], [cmh, "act"]], other, "Query", "`Query` for `KP-7F3K9Q` reads one collection, in sort order. The other parcel is not touched."),
                 view([[meta, "done"], [up, "act"], [pit, "act"], [cmh, "act"]], other, "Query SCAN#", "`begins_with(sk, \"SCAN#\")` narrows the query to the scans only."),
-                view([[meta, "act"], [up, "act"], [pit, "act"], [cmh, "act"]], [["META", "out"], ["SCAN#09:00", "out"]], "Scan", "A `Scan` reads every item of every parcel, even when a filter keeps only one parcel."),
+                view([[meta, "act"], [up, "act"], [pit, "act"], [cmh, "act"]], [["META", "out"], ["SCAN#02 09:00", "out"]], "Scan", "A `Scan` reads every item of every parcel, even when a filter keeps only one parcel."),
                 view([[meta, "done"], [up, "done"], [pit, "done"], [cmh, "done"]], other, "done", "<b>Conclusion.</b> Name the partition key and you read only what you need. Without it you read the whole table."),
             ]);
         },
@@ -1344,33 +1448,33 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     };
 
     VIZ["t14-q-timeout"] = {
-        title: "Building one label, on a 5-second scale",
+        title: "Building one label, on a 12-second scale",
         legend: legend("act:running", "done:finished in time", "out:stopped by the timeout"),
         options: [
             { value: "timeout", label: "Only raise the timeout" },
             { value: "memory", label: "More memory too" },
         ],
         build(opt = "timeout") {
-            const axisMarks = [{ at: 0, label: "0 s" }, { at: 0.6, label: "3 s" }, { at: 1, label: "5 s" }];
+            const axisMarks = [{ at: 0, label: "0 s" }, { at: 0.25, label: "3 s" }, { at: 1, label: "12 s" }];
             const view = (memory, timeout, seconds, state, text, now) => stackHTML(
                 chipsHTML([`${memory} MB`, `timeout ${timeout} s`]),
-                timelineHTML(600, [{ label: "label", marks: [{ at: 0, width: Math.max(seconds / 5, 0.01), label: text, state }] }], axisMarks, now));
+                timelineHTML(600, [{ label: "label", marks: [{ at: 0, width: Math.max(seconds / 12, 0.01), label: text, state }] }], axisMarks, now));
             const before = [
                 frame(view("128", 3, 0.1, "n-act", "", 0), "`label-maker` has the defaults: 128 MB and a 3-second timeout."),
-                frame(view("128", 3, 1.5, "n-act", "building PDF", 0.3), "The handler starts to build the PDF. At 128 MB it has about 7% of a vCPU."),
-                frame(view("128", 3, 3, "n-out", "stopped at 3 s", 0.6), "After 3 seconds Lambda stops the run: `Status: timeout`. No label is produced."),
+                frame(view("128", 3, 1.5, "n-act", "", 0.125), "The handler starts to build the PDF. At 128 MB it has about 7% of a vCPU."),
+                frame(view("128", 3, 3, "n-out", "stopped at 3 s", 0.25), "After 3 seconds Lambda stops the run: `Status: timeout`. No label is produced."),
             ];
             if (opt === "timeout") {
                 return [...before,
-                    frame(view("128", 10, 0.1, "n-act", "", 0), "Change one setting: the timeout becomes 10 seconds."),
-                    frame(view("128", 10, 3, "n-act", "still building", 0.6), "At 3 seconds the run is not stopped any more."),
-                    frame(view("128", 10, 4.2, "n-done", "done at 4.2 s", 0.84), "<b>Conclusion.</b> The label is built, but the merchant waits 4.2 s. The function is still starved of CPU."),
+                    frame(view("128", 30, 0.1, "n-act", "", 0), "Change one setting: the timeout becomes 30 seconds."),
+                    frame(view("128", 30, 6, "n-act", "still building", 0.5), "At 3 seconds the run is not stopped any more."),
+                    frame(view("128", 30, 10.5, "n-done", "done at 10.5 s", 0.875), "<b>Conclusion.</b> The label is built, but the merchant waits 10.5 s. The function is still starved of CPU."),
                 ];
             }
             return [...before,
                 frame(view("1,024", 10, 0.1, "n-act", "", 0), "Raise memory to 1,024 MB, about 58% of a vCPU. Set the timeout to 10 seconds."),
-                frame(view("1,024", 10, 0.3, "n-act", "", 0.06), "The same code now has eight times the CPU."),
-                frame(view("1,024", 10, 0.6, "n-done", "0.6 s", 0.12), "<b>Conclusion.</b> Done in 0.6 s, 7 times faster. At 1.2 million labels a month the duration cost goes from $10.50 to $12.00."),
+                frame(view("1,024", 10, 0.75, "n-act", "", 0.0625), "The same code now has eight times the CPU."),
+                frame(view("1,024", 10, 1.5, "n-done", "1.5 s", 0.125), "<b>Conclusion.</b> Done in 1.5 s, 7 times faster. At 1.2 million labels a month the duration cost goes from $26.25 to $30.00."),
             ];
         },
     };
@@ -1503,15 +1607,15 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     view([newJs], [newJs], [{ t: "app.js old", c: "is-out" }], "<b>Conclusion.</b> The edge is right again, but a browser with a saved copy can still show the old one."),
                 ];
             }
-            const v1 = { t: "app.1a2b.js", c: "is-out" }, v2 = { t: "app.3f9c.js", c: "is-done" };
-            const i1 = { t: "index → 1a2b", c: "is-out" }, i2 = { t: "index → 3f9c", c: "is-done" };
+            const v1 = { t: "app.1a2b.js", c: "is-out" }, v2 = { t: "app.3f9c1a.js", c: "is-done" };
+            const i1 = { t: "index → 1a2b", c: "is-out" }, i2 = { t: "index → 3f9c1a", c: "is-done" };
             return [
                 view([i1, v1], [i1, v1], [i1, v1], "Before the deploy, `index.html` names `app.1a2b.js`."),
-                view([i1, v1, { t: "app.3f9c.js", c: "is-act" }], [i1, v1], [i1, v1], "First upload the new script under a new name. Nothing old changes."),
-                view([{ t: "index → 3f9c", c: "is-act" }, v1, v2], [i1, v1], [i1, v1], "Then upload `index.html`, with `max-age=60`, pointing at the new name."),
+                view([i1, v1, { t: "app.3f9c1a.js", c: "is-act" }], [i1, v1], [i1, v1], "First upload the new script under a new name. Nothing old changes."),
+                view([{ t: "index → 3f9c1a", c: "is-act" }, v1, v2], [i1, v1], [i1, v1], "Then upload `index.html`, with `max-age=60`, pointing at the new name."),
                 view([i2, v1, v2], [{ t: "index expired", c: "is-act" }, v1], [{ t: "index expired", c: "is-act" }, v1], "Within a minute the saved `index.html` expires."),
-                view([i2, v1, v2], [{ t: "index → 3f9c", c: "is-act" }, v1], [{ t: "index → 3f9c", c: "is-act" }, v1], "The new page is fetched and asks for `app.3f9c.js`."),
-                view([i2, v1, v2], [i2, v2], [{ t: "index → 3f9c", c: "is-done" }, { t: "app.3f9c.js", c: "is-act" }], "Nobody has a copy of that name, so it is a miss and comes from S3."),
+                view([i2, v1, v2], [{ t: "index → 3f9c1a", c: "is-act" }, v1], [{ t: "index → 3f9c1a", c: "is-act" }, v1], "The new page is fetched and asks for `app.3f9c1a.js`."),
+                view([i2, v1, v2], [i2, v2], [{ t: "index → 3f9c1a", c: "is-done" }, { t: "app.3f9c1a.js", c: "is-act" }], "Nobody has a copy of that name, so it is a miss and comes from S3."),
                 view([i2, v1, v2], [i2, v2], [i2, v2], "<b>Conclusion.</b> Every cache ends up right with no invalidation, because the new name was never cached."),
             ];
         },
@@ -1719,7 +1823,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 view(["terminated", "done"], [n, "out"], [i, "out"], v, l, ["$40.15", "out"], "An Elastic IP attached to nothing still costs $3.65."),
                 view(["terminated", "done"], [n, "out"], [i, "out"], [v, "out"], l, ["$80.15", "out"], "A volume with status `available` belongs to no server: 500 × $0.08 = $40."),
                 view(["terminated", "done"], [n, "out"], [i, "out"], [v, "out"], [l, "out"], ["$80.15 + logs", "out"], "The log group has no retention setting, so its stored bytes stay forever."),
-                view(["terminated", "done"], ["deleted", "done"], ["released", "done"], ["deleted", "done"], ["14 days", "done"], ["$0 by the hour", "done"], "<b>Conclusion.</b> Delete the gateway, release both addresses, delete the volume and set a retention time."),
+                view(["terminated", "done"], ["deleted", "done"], ["released", "done"], ["deleted", "done"], ["30 days", "done"], ["$0 by the hour", "done"], "<b>Conclusion.</b> Delete the gateway, release both addresses, delete the volume and set a retention time."),
             ]);
         },
     };
@@ -1749,9 +1853,44 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 view("day 12", "$386", "about $1,340", "team reacts", "cmp", "The team finds the debug log and turns it off at the end of day 12."),
                 view("day 13", "$414", "about $890", "quiet", "cmp", "Daily spend is $28 again, and the forecast drops back under $900."),
                 view("day 24", "$722", "about $890", "80% email", "out", "Spent passes $720, so Priya's backstop alert fires. A normal month reaches it too."),
-                view("day 30", "$890", "$890", "budget held", "cmp", "<b>Conclusion.</b> The forecast warned on day 11. AWS's forecast model is smarter than this one and needs about 5 weeks of history."),
+                view("day 30", "$890", "$890", "budget held", "cmp", "<b>Conclusion.</b> The forecast warned on day 11, while there was time to act. Real AWS forecasts use their own model and need about 5 weeks of history."),
             ]);
         },
+    };
+
+    /* ==== 19. Basic Recap */
+    VIZ["t19-parcel"] = {
+        title: "One delivery of KP-7F3K9Q through the Basic services",
+        legend: legend("act:working now", "done:step finished", "cmp:watching or helping"),
+        build: () => steps({
+            px: 144, py: 92,
+            nodes: {
+                scanner: [0, 0, "Scanner"], api: [1, 0, "HTTP API"], queue: [2, 0, "scan-events"], ingest: [3, 0, "scan-ingest"], table: [4, 0, "Parcels"],
+                viewer: [0, 1, "Anyone"], cdn: [1, 1, "CloudFront"], web: [2, 1, "S3 web page"], get: [3, 1, "get-parcel"], iam: [4, 1, "IAM"],
+                phone: [0, 2, "Driver phone"], confirm: [0, 3, "confirm-delivery"], photos: [1, 2, "S3 photos"], resize: [2, 2, "photo-resize"], watch: [4, 2, "CloudWatch"],
+                topic: [1, 3, "SNS topic"], three: [2, 3, "3 queues"], notify: [3, 3, "notify"], dns: [4, 3, "Route 53"], budget: [4, 4, "Budget"],
+                shop: [0, 4, "Shop"], alb: [1, 4, "portal-alb"], servers: [2, 4, "portal-asg"], billing: [3, 4, "RDS billing"],
+            },
+            edges: ["scanner>api", "api>queue", "queue>ingest", "ingest>table", "viewer>cdn", "cdn>web", "viewer>api", "api>get", "get>table",
+                "phone>photos", "photos>resize", "phone>confirm:API call", "confirm>topic", "topic>three", "three>notify", "shop>alb", "alb>servers", "servers>billing"],
+            groups: [[1, 4, 3, 4, "VPC"]],
+        }, [
+            { cap: "Every Basic service has a place", note: "The driver is at the door of the recipient in Columbus. The parcel is `KP-7F3K9Q`." },
+            { act: "scanner dns", sub: { dns: "name → address" }, cap: "Find the API", note: "**Route 53** answers where `api.kitepost.example` is. The web request itself does not go through Route 53." },
+            { act: "scanner scanner>api api", sub: { api: "POST /scans" }, cap: "Send the scan", note: "The scanner posts a `DELIVERED` scan of about 600 bytes to the **HTTP API** of Region `us-east-1`." },
+            { act: "api api>queue queue", done: "dns", sub: { queue: "1 message", scanner: "accepted" }, cap: "Accept, then work", note: "The message is stored in **SQS**. The scanner gets \"accepted\" and does not wait for the database." },
+            { act: "queue queue>ingest ingest iam", sub: { ingest: "batch ≤ 10", iam: "temporary keys" }, cap: "A function takes it", note: "**Lambda** polls the queue and runs `scan-ingest`. Its role `scan-ingest-role` gives it temporary credentials from **IAM**." },
+            { act: "ingest ingest>table table", sub: { table: "3 write units" }, cap: "Store the scan", note: "**DynamoDB** gets the item `SCAN#…` (1 unit) and an update of `META` (2 units). A condition refuses an older scan time there." },
+            { act: "watch", cmp: "queue ingest", sub: { watch: "age > 60 s?" }, cap: "Somebody watches", note: "**CloudWatch** collects logs and metrics. The alarm `scan-events-age` fires if the oldest message is over 60 s in 3 of 5 minutes." },
+            { act: "phone phone>photos photos photos>resize resize", done: "watch queue ingest iam", sub: { photos: "400 KB JPEG", resize: "thumbnail" }, cap: "Proof of delivery", note: "The phone uploads the photo with a **presigned URL** (300 s). **S3** then calls `photo-resize`, which writes a thumbnail." },
+            { act: "phone phone>confirm confirm confirm>topic topic", sub: { confirm: "publish once", topic: "delivered" }, cap: "Announce the delivery", note: "After the upload, the driver's app calls `POST /parcels/KP-7F3K9Q/delivered`. The function `confirm-delivery` publishes once to the **SNS** topic `parcel-delivered`." },
+            { act: "topic>three three three>notify notify", done: "phone confirm topic", sub: { three: "a copy each", notify: "tells recipient" }, cap: "Tell the others", note: "**SNS** copies the message to three queues. `notify-recipient` reads `delivered-notify` and messages the recipient." },
+            { act: "viewer viewer>cdn cdn cdn>web web dns", sub: { cdn: "cached page", web: "private" }, cap: "Someone looks it up", note: "Route 53 points `track.kitepost.example` at **CloudFront**, which serves the page from its cache or fetches it from the private bucket." },
+            { act: "viewer>api api api>get get get>table table", done: "dns", sub: { api: "GET /parcels", get: "Query", table: "1 read unit", viewer: "DELIVERED" }, cap: "Read the status", note: "The page calls the API. `get-parcel` runs one `Query` on `KP-7F3K9Q`, and the browser waits for the answer: `DELIVERED`." },
+            { act: "shop shop>alb alb alb>servers servers servers>billing billing", sub: { alb: "healthy only", servers: "3 x m7g.large", billing: "Multi-AZ" }, cap: "The shop's side", note: "Oakline opens the portal. The **load balancer** picks a healthy **EC2** server, with an **EBS** disk, which reads **RDS**. Security groups guard each hop." },
+            { done: "shop alb servers billing viewer api get table", act: "budget", sub: { budget: "$828 of $900" }, cap: "The month's bill", note: "The budget `monthly-cost` is $900. The bill turns four meters: time $571.43, requests $94.39, storage $83.82, data $76.50, plus $1.90. CloudFront is extra." },
+            { done: "scanner api queue ingest table viewer cdn web get phone photos resize confirm topic three notify shop alb servers billing dns iam watch budget", cap: "One parcel, one system", note: "Scans pass through a queue, lookups are direct, files live in S3, and IAM checks every AWS API call." },
+        ]),
     };
 
     /* ==== 20. How an API Call Works: Signing, Throttling and Retries */
@@ -1895,12 +2034,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 edges: ["deny>rcp", "rcp>scp", "scp>res", "res>id", "id>bound", "bound>sess", "sess>end"],
                 px: 150, py: 96,
             };
-            const intro = { cap: "s3:GetObject on a photo", note: "`portal-ec2-role` asks to read a photo. The answer starts as **no**." };
+            const caller = opt === "boundary" ? "kitepost-fn-report" : "portal-ec2-role";
+            const intro = { cap: "s3:GetObject on a label", note: `\`${caller}\` asks to read a label PDF. The answer starts as **no**.` };
             if (opt === "deny") {
                 return steps(spec, [
                     intro,
                     { act: "deny", note: "First, every policy of every type is searched for a matching `Deny`." },
-                    { out: "deny", sub: { deny: "found one" }, note: "One statement in the bucket policy denies this request." },
+                    { out: "deny", sub: { deny: "found one" }, note: "This call used plain HTTP, so the HTTPS-only `Deny` of the labels bucket matches." },
                     { out: "end", sub: { end: "denied" }, note: "Nothing else is read. Allows elsewhere do not matter." },
                     { idle: "rcp scp res id bound sess", cap: "Skipped", note: "The other six checks cannot change the answer." },
                     { out: "deny end", note: "To fix this you must change the `Deny` itself. Adding an Allow does nothing." },
@@ -1911,19 +2051,19 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { act: "deny", sub: { deny: "none match" }, note: "No `Deny` statement in any policy matches this request." },
                 { act: "deny>rcp rcp", sub: { rcp: "allows" }, note: "The organization's resource control policies allow it." },
                 { act: "rcp>scp scp", sub: { scp: "allows" }, note: "The service control policies allow it. They grant nothing by themselves." },
-                { act: "scp>res res", note: "The bucket has no policy here, so there is no direct grant." },
-                { act: "res>id id", sub: { id: "allows" }, note: "The role's identity-based policy allows `s3:GetObject` on the bucket." },
+                { act: "scp>res res", note: "The bucket policy only denies plain HTTP. It grants nothing to this role." },
+                { act: "res>id id", sub: { id: "allows" }, note: "The role's identity-based policy allows `s3:GetObject` on the labels bucket." },
             ];
             if (opt === "boundary") {
                 return steps(spec, [
                     ...common,
-                    { act: "id>bound", out: "bound", sub: { bound: "DynamoDB only" }, note: "The permissions boundary does not mention S3." },
+                    { act: "id>bound", out: "bound", sub: { bound: "no S3" }, note: "The permissions boundary does not mention S3." },
                     { out: "end", sub: { end: "denied" }, note: "An implicit deny: no statement said no, but the ceiling did not say yes." },
                 ]);
             }
             return steps(spec, [
                 ...common,
-                { act: "id>bound bound", sub: { bound: "allows" }, note: "The boundary allows S3 reads too." },
+                { act: "id>bound bound", sub: { bound: "none set" }, note: "`portal-ec2-role` has no permissions boundary, so nothing is cut off here." },
                 { act: "bound>sess sess", sub: { sess: "none passed" }, note: "No session policy was passed, so this step allows." },
                 { act: "sess>end", done: "end", sub: { end: "allowed" }, note: "Every ceiling was open and one policy granted: the request is allowed." },
             ]);
@@ -1931,7 +2071,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
     };
 
     VIZ["t21-q-boundary"] = {
-        title: "The portal reads a photo: bucket policy and boundary",
+        title: "A report function reads a label: bucket policy and boundary",
         legend: legend("act:checking", "done:allows", "out:blocks"),
         options: [
             { value: "role", label: "Bucket policy only" },
@@ -1942,13 +2082,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const wall = fixed ? "DynamoDB, Logs, s3:GetObject" : "DynamoDB, Logs";
             const view = (request, bucket, boundary, result) => ({ Request: [request], "Bucket policy": [bucket], Boundary: [boundary], Result: [result] });
             return rowSteps([
-                { rows: view("GetObject", "allows the role ARN", wall, "?"), note: fixed ? "Now the boundary also lists `s3:GetObject` on the photos bucket." : "The bucket policy allows `portal-ec2-role`. The boundary lists no S3 action." },
-                { rows: view(["GetObject", "act"], "allows the role ARN", wall, "?"), note: "`portal-ec2-role` sends the request as a role session. No `Deny` matches." },
+                { rows: view("GetObject", "allows the role ARN", wall, "?"), note: fixed ? "Now the boundary also lists `s3:GetObject` on the labels bucket." : "The bucket policy allows `kitepost-fn-report`. The boundary lists no S3 action." },
+                { rows: view(["GetObject", "act"], "allows the role ARN", wall, "?"), note: "`kitepost-fn-report` sends the request as a role session. No `Deny` matches." },
                 { rows: view(["GetObject", "act"], ["allows the role ARN", "act"], wall, "?"), note: "The bucket policy is read. It names the **role** ARN." },
                 { rows: view("GetObject", ["allows the role ARN", "done"], wall, "?"), note: "The identity policy may stay silent: the grant comes from the bucket." },
                 { rows: view("GetObject", ["allows the role ARN", "done"], [wall, "act"], "?"), note: "But a grant to a role ARN is still limited by the boundary." },
                 fixed
-                    ? { rows: view("GetObject", ["allows the role ARN", "done"], [wall, "done"], ["allowed", "done"]), note: "<b>Conclusion.</b> The ceiling is open and the bucket grants: the photo is returned." }
+                    ? { rows: view("GetObject", ["allows the role ARN", "done"], [wall, "done"], ["allowed", "done"]), note: "<b>Conclusion.</b> The ceiling is open and the bucket grants: the label is returned." }
                     : { rows: view("GetObject", ["allows the role ARN", "done"], [wall, "out"], ["AccessDenied", "out"]), note: "<b>Conclusion.</b> No Allow in the boundary means denied, whatever the bucket policy says." },
             ]);
         },
@@ -2006,7 +2146,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const view = (a, b, c, mark) => stackHTML(cond, table(a, b, c, { ...head, ...mark }));
             return [
                 frame(view(null, null, null, {}), `A Deny with \`${op}\`. Three kinds of credentials send \`TerminateInstances\`.`),
-                frame(view(null, null, null, { "1,1": "is-act" }), "A session that used MFA carries the key with the value `true`."),
+                frame(view(null, null, null, { "1,1": "is-act" }), "Temporary credentials obtained with MFA carry the key with the value `true`."),
                 frame(view("no", null, null, { "1,2": "is-done" }), "`true` is not `false`: the Deny does not apply. Correct."),
                 frame(view("no", null, null, { "1,2": "is-done", "2,1": "is-act" }), "A session without MFA carries `false`."),
                 frame(view("no", "yes", null, { "1,2": "is-done", "2,2": "is-done" }), "The values match: the Deny applies. Correct."),
@@ -2038,14 +2178,14 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { rows: rows("administrator", ["allows *", "out"], "none", ["everything", "out"]), note: "<b>Conclusion.</b> Free role creation is the same as administrator access." },
                 ]);
             }
-            const fence = "DynamoDB, S3, Logs";
+            const fence = "DynamoDB, Logs";
             return rowSteps([
                 { rows: rows("waits", "none", fence, "nothing"), note: "Now a role may be created only with `kitepost-boundary` on it." },
                 { rows: rows(["CreateRole", "act"], ["no boundary", "out"], fence, "nothing"), note: "Without the boundary the condition fails: `CreateRole` is denied." },
                 { rows: rows(["CreateRole + boundary", "act"], ["kitepost-fn-x", "done"], [fence, "act"], "nothing"), note: "With the boundary the role is created." },
                 { rows: rows(["PutRolePolicy *", "act"], ["allows *", "done"], fence, "nothing"), note: "He may still write `Allow *` into the role." },
-                { rows: rows("PassRole", ["allows *", "done"], [fence, "act"], ["DynamoDB, S3, Logs", "done"]), note: "Effective rights are the overlap of the policy and the boundary." },
-                { rows: rows(["edit boundary", "out"], ["allows *", "done"], [fence, "done"], ["DynamoDB, S3, Logs", "done"]), note: "<b>Conclusion.</b> He cannot edit or remove the fence, so the role can never outgrow it." },
+                { rows: rows("PassRole", ["allows *", "done"], [fence, "act"], ["DynamoDB, Logs", "done"]), note: "Effective rights are the overlap of the policy and the boundary." },
+                { rows: rows(["edit boundary", "out"], ["allows *", "done"], [fence, "done"], ["DynamoDB, Logs", "done"]), note: "<b>Conclusion.</b> He cannot edit or remove the fence, so the role can never outgrow it." },
             ]);
         },
     };
@@ -2170,7 +2310,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { rows: { Portal: [["keys 13:40", "done"]], Stranger: [], Policy: [] },
                 note: "The portal server holds temporary keys for `portal-ec2-role`, issued at 13:40." },
             { rows: { Portal: [["keys 13:40", "done"]], Stranger: [["copy 13:40", "act"]], Policy: [] },
-                note: "Someone copies the keys. They work from anywhere until they expire at 14:40." },
+                note: "Someone copies the keys. They work from anywhere until they expire." },
             { rows: { Portal: [["keys 13:40", "done"]], Stranger: [["copy 13:40", "done"]], Policy: [] },
                 note: "A call signed with the copy succeeds. AWS sees a valid session of the role." },
             { rows: { Portal: [["keys 13:40", "done"]], Stranger: [["copy 13:40", "done"]], Policy: [["deny < 14:10", "act"]] },
@@ -2180,7 +2320,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { rows: { Portal: [["keys 13:40", "out"]], Stranger: [["copy 13:40", "out"]], Policy: [["deny < 14:10", "done"]] },
                 note: "The real server holds keys of the same age, so it is refused too." },
             { rows: { Portal: [["keys 14:20", "done"]], Stranger: [["copy 13:40", "out"]], Policy: [["deny < 14:10", "done"]] },
-                note: "Once the server has keys issued after 14:10, its calls work again." },
+                note: "A replacement server receives keys issued after 14:10, here at 14:20, and its calls work." },
             { rows: { Portal: [["keys 14:20", "done"]], Stranger: [["copy 13:40", "out"]], Policy: [["deny < 14:10", "done"]] , Todo: [["fix the leak", "cmp"]] },
                 note: "<b>Conclusion.</b> Revoke by issue time, then find how the keys were read. Otherwise the next copy works just as well." },
         ]),
@@ -2208,19 +2348,19 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { act: "ou", sub: { ou: "allow found" }, note: "`FullAWSAccess` is attached here too. The OU passes." },
                     { act: "ou>acct acct", sub: { acct: "allow found" }, note: "Level three, the account. No deny, and an allow. All SCP levels passed." },
                     { act: "acct>iam iam", note: "Only now does the identity policy matter. Does it grant `s3:CreateBucket`?" },
-                    { done: "iam", sub: { iam: "admin: allow" }, cap: "Bucket created", note: "SCPs let it through and IAM granted it. Both were needed." },
+                    { done: "iam", sub: { iam: "PowerUser: allow" }, cap: "Bucket created", note: "SCPs let it through and IAM granted it. Both were needed." },
                 ]));
             }
             return steps(spec, start.concat([
                 { act: "root>ou ou", note: "Level two, the Workloads OU. The Region lock says: deny outside two Regions." },
                 { out: "ou", sub: { ou: "explicit deny" }, note: "`eu-west-1` is not in the list. This is an explicit deny." },
-                { out: "ou", idle: "acct iam", sub: { acct: "not reached", iam: "not reached" }, cap: "AccessDenied", note: "The account and the admin policy are never asked. No allow can beat the deny." },
+                { out: "ou", idle: "acct iam", sub: { acct: "not reached", iam: "not reached" }, cap: "AccessDenied", note: "The account and the identity policy are never asked. No allow can beat the deny." },
             ]));
         },
     };
 
     VIZ["t23-q-region"] = {
-        title: "Why the call fails for an administrator",
+        title: "Why more permissions do not help",
         legend: legend("act:this step", "done:already happened", "out:refused"),
         options: [{ value: "iam", label: "Add IAM policies" }, { value: "walk", label: "Walk the path" }],
         build(opt = "iam") {
@@ -2228,12 +2368,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const ou = [{ t: "deny eu-west-1", c: "is-out" }];
             if (opt === "iam") {
                 return [
-                    frame(view([{ t: "admin", c: "is-done" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "Tomas is an administrator and still gets `AccessDenied`."),
-                    frame(view([{ t: "admin", c: "is-done" }, { t: "+ S3FullAccess", c: "is-act" }], ou, [{ t: "retry", c: "is-act" }]), "He adds another Allow."),
-                    frame(view([{ t: "admin", c: "is-done" }, { t: "+ S3FullAccess", c: "is-done" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "Nothing changes. The deny sits above the account."),
-                    frame(view([{ t: "admin", c: "is-done" }, { t: "+ a custom allow", c: "is-act" }], ou, [{ t: "retry", c: "is-act" }]), "He writes his own policy that names `s3:CreateBucket`."),
-                    frame(view([{ t: "admin", c: "is-done" }, { t: "+ a custom allow", c: "is-done" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "Still refused. The account can only add Allows, and the problem is a Deny."),
-                    frame(view([{ t: "admin", c: "is-done" }, { t: "+ more Allow", c: "is-act" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "<b>Conclusion.</b> Identity policies cannot lift an SCP deny."),
+                    frame(view([{ t: "PowerUser", c: "is-done" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "Tomas has `PowerUserAccess` and still gets `AccessDenied`."),
+                    frame(view([{ t: "PowerUser", c: "is-done" }, { t: "+ S3FullAccess", c: "is-act" }], ou, [{ t: "retry", c: "is-act" }]), "He adds another Allow."),
+                    frame(view([{ t: "PowerUser", c: "is-done" }, { t: "+ S3FullAccess", c: "is-done" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "Nothing changes. The deny sits above the account."),
+                    frame(view([{ t: "PowerUser", c: "is-done" }, { t: "+ a custom allow", c: "is-act" }], ou, [{ t: "retry", c: "is-act" }]), "He writes his own policy that names `s3:CreateBucket`."),
+                    frame(view([{ t: "PowerUser", c: "is-done" }, { t: "+ a custom allow", c: "is-done" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "Still refused. The account can only add Allows, and the problem is a Deny."),
+                    frame(view([{ t: "PowerUser", c: "is-done" }, { t: "+ more Allow", c: "is-act" }], ou, [{ t: "AccessDenied", c: "is-out" }]), "<b>Conclusion.</b> Identity policies cannot lift an SCP deny."),
                 ];
             }
             const walk = (root, mid2, acct) => stackHTML(rowHTML("message", [{ t: "explicit deny in SCP", c: "is-cmp" }]), rowHTML("root", [root]), rowHTML("Workloads", [mid2]), rowHTML("account", [acct]));
@@ -2303,7 +2443,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 frame(view("14:05", blocked, live, { t: "deny added", c: "is-act" }), "Maya attaches an SCP that denies his user id."),
                 frame(view("14:06", blocked, live, { t: "explicit deny", c: "is-done" }), "The next call with the old keys is refused."),
                 frame(view("15:00", blocked, live, blocked), "The keys are still unexpired, but every member account refuses them."),
-                frame(view("17:00", blocked, { t: "expired", c: "is-done" }, blocked), "<b>Conclusion.</b> The deny closes the gap. Remove the SCP after the keys expire."),
+                frame(view("17:00", blocked, { t: "expired", c: "is-done" }, blocked), "<b>Conclusion.</b> The deny closes the gap. Keep the SCP for at least 12 hours, then remove it."),
             ]);
         },
     };
@@ -2381,13 +2521,283 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         }, [
             { cap: "Healthy", note: "The volume was attached earlier: EC2 had KMS decrypt its data key and holds the plaintext key in the Nitro hardware." },
             { act: "ec2 vol ec2>vol", note: "Disk reads and writes use the data key on the host. KMS is not called for them." },
-            { out: "key", sub: { key: "disabled" }, cap: "Key disabled", note: "Someone disables the key. New cryptographic requests now fail." },
-            { act: "key>app", out: "app", sub: { app: "refused" }, note: "The portal asks KMS to decrypt a data key for a photo: `DisabledException`. Users see this at once." },
+            { out: "key", sub: { key: "disabled" }, cap: "Key disabled", note: "Someone disables the key. Within moments, new cryptographic requests fail." },
+            { act: "key>app", out: "app", sub: { app: "refused" }, note: "To show a photo, S3 asks KMS to decrypt a data key for the portal: `DisabledException`. A cached S3 Bucket Key can delay this for a short while." },
             { done: "ec2 vol", cap: "Still running", note: "The server keeps working, because its data key is already in the hardware. The problem is hidden." },
             { act: "vol", sub: { vol: "detached" }, note: "Later the volume is detached. EBS removes the data key from the host." },
             { out: "vol ec2", idle: "ec2>vol", sub: { vol: "attach fails", ec2: "no disk" }, note: "Attach again: EC2 must ask KMS to decrypt the data key, and the key is disabled. The attach fails." },
             { done: "key ec2 vol app ec2>vol", sub: { key: "enabled", ec2: "running", vol: "attached", app: "works" }, cap: "Key enabled", note: "Enable the key and attach again. Disabling is reversible, so nothing is lost. After deletion it would be." },
         ]),
+    };
+
+    /* ==== 25. Secrets, Parameters and Certificates */
+    VIZ["t25-rotation"] = {
+        title: "One rotation of prod/billing/db, single user strategy",
+        legend: legend("act:this step", "done:finished", "out:refused", "cmp:waiting"),
+        build: () => {
+            const view = (v1, v2, db, app) => ({ rows: { "version 1": v1, "version 2": v2, Database: [db], "New login": [app] } });
+            const current = ["old password", ["AWSCURRENT", "done"]];
+            const pending = ["new password", ["AWSPENDING", "cmp"]];
+            return rowSteps([
+                { ...view(current, ["not yet made"], "old password", ["uses version 1", "done"]), note: "Before: one version, labelled `AWSCURRENT`. The database and the secret agree." },
+                { ...view(current, [["new password", "act"], ["AWSPENDING", "act"]], "old password", ["uses version 1", "done"]), note: "Step 1, `create_secret`: a new password is stored under `AWSPENDING`. Apps do not see it." },
+                { ...view(current, pending, ["new password", "act"], ["uses version 1", "cmp"]), note: "Step 2, `set_secret`: the function changes the password in the database." },
+                { ...view(current, pending, "new password", ["refused", "out"]), note: "A short gap: the secret still gives the old password. A new login now fails. Retry, or re-read and retry." },
+                { ...view(current, [["new password", "act"], ["AWSPENDING", "act"]], ["login test ok", "act"], ["open ones go on", "done"]), note: "Step 3, `test_secret`: the function logs in with the pending value. Open connections were never dropped." },
+                { ...view(["old password", ["AWSPREVIOUS", "cmp"]], ["new password", ["AWSCURRENT", "act"]], "new password", ["uses version 2", "act"]), note: "Step 4, `finish_secret`: `AWSCURRENT` moves to version 2, and version 1 becomes `AWSPREVIOUS`." },
+                { ...view(["old password", ["AWSPREVIOUS", "cmp"]], ["new password", ["AWSCURRENT", "done"]], "new password", ["uses version 2", "done"]), note: "<b>Conclusion.</b> Only the label move changes what apps read. Alternating users closes the gap, because the old login stays valid." },
+            ]);
+        },
+    };
+
+    VIZ["t25-q-stale"] = {
+        title: "The portal logs in after a rotation",
+        legend: legend("act:this step", "done:works", "out:refused"),
+        options: [
+            { value: "once", label: "Read once at start-up" },
+            { value: "retry", label: "Cache and re-read" },
+        ],
+        build(opt = "once") {
+            const lanesList = ["Portal", "Secrets Manager", "Database"];
+            const start = [
+                { from: "Portal", to: "Secrets Manager", text: "read secret", note: "The portal starts and reads `prod/billing/db`." },
+                { from: "Secrets Manager", to: "Portal", text: "password-1", note: "It keeps `password-1` in memory." },
+                { from: "Portal", to: "Database", text: "login password-1", note: "The login works." },
+                { from: "Secrets Manager", to: "Database", text: "set password-2", note: "At 02:00 rotation changes the password, then moves `AWSCURRENT`." },
+                { from: "Portal", to: "Database", text: "login password-1", fail: true, note: "A new login with the value in memory is refused." },
+            ];
+            if (opt === "once") {
+                return sequence(lanesList, [
+                    ...start,
+                    { at: "Portal", text: "no re-read", note: "Nothing in the code asks for the secret again." },
+                    { from: "Portal", to: "Database", text: "login password-1", fail: true, note: "Every later login fails too. Only a restart helps: one read, then an outage after each rotation." },
+                ]);
+            }
+            return sequence(lanesList, [
+                ...start,
+                { from: "Portal", to: "Secrets Manager", text: "read again", note: "A refused login throws the cached value away and reads once more." },
+                { from: "Secrets Manager", to: "Portal", text: "password-2", note: "The current version is `password-2`." },
+                { from: "Portal", to: "Database", text: "login password-2", note: "The single retry succeeds. One extra call replaces an outage." },
+            ]);
+        },
+    };
+
+    VIZ["t25-q-renew"] = {
+        title: "Three certificates meet the renewal check",
+        legend: legend("act:being checked", "done:passes", "out:fails"),
+        build: () => {
+            const view = (track, portal, api, note) => ({ rows: { "track.": track, "portal.": portal, "api.": api }, note });
+            const idle = ["ACM issued?", "in use?", "CNAME found?"];
+            const trackDone = [["ACM issued", "done"], ["in use", "done"], ["CNAME found", "done"], ["renews", "done"]];
+            const portalDone = [["ACM issued", "done"], ["in use", "done"], ["CNAME gone", "out"], ["fails", "out"]];
+            return rowSteps([
+                view(idle, idle, idle, "Three checks per certificate, 45 days before it expires."),
+                view([["ACM issued", "act"], "in use?", "CNAME found?"], idle, idle, "`track.` was issued by ACM."),
+                view([["ACM issued", "done"], ["in use", "act"], "CNAME found?"], idle, idle, "CloudFront uses it."),
+                view(trackDone, idle, idle, "Its `CNAME` resolves, so ACM renews it. Nobody has to do anything."),
+                view(trackDone, [["ACM issued", "done"], ["in use", "done"], ["CNAME found?", "act"]], idle, "`portal.` is issued by ACM and used by `portal-alb`."),
+                view(trackDone, portalDone, idle, "Its `CNAME` was deleted. Renewal fails, and warnings start 30 days before expiry."),
+                view(trackDone, portalDone, [["imported", "out"], "in use?", "CNAME found?", ["never", "out"]], "`api.` was imported. ACM never renews an imported certificate."),
+                view(trackDone, portalDone, [["imported", "out"], ["re-import", "act"]], "<b>Conclusion.</b> One renews. Put the `CNAME` back for `portal.`, and replace `api.` by re-importing to the same ARN."),
+            ]);
+        },
+    };
+
+    VIZ["t25-q-ecs"] = {
+        title: "Where the map key can be seen",
+        legend: legend("act:this step", "done:safe", "out:exposed or out of date"),
+        options: [
+            { value: "plain", label: "Plain variable" },
+            { value: "secret", label: "secrets field" },
+        ],
+        build(opt = "plain") {
+            const view = (definition, store, task, reader, note) => ({ rows: { "Task definition": [definition], "Secret store": [store], "Running task": [task], Reviewer: [reader] }, note });
+            if (opt === "plain") {
+                return rowSteps([
+                    view("empty", "not used", "none", "waits", "The route planner needs a key for its map provider."),
+                    view(["MAPS_KEY = mk-live-4411", "act"], "not used", "none", "waits", "The key is typed into `environment`."),
+                    view(["MAPS_KEY = mk-live-4411", "out"], "not used", ["has mk-live-4411", "act"], "waits", "A task starts and gets the variable."),
+                    view(["MAPS_KEY = mk-live-4411", "out"], "not used", "has mk-live-4411", ["describes it", "act"], "Someone who may only look at ECS describes the task definition."),
+                    view(["MAPS_KEY = mk-live-4411", "out"], "not used", "has mk-live-4411", ["sees the key", "out"], "The value is in the answer."),
+                    view(["old one stays", "out"], "not used", "has mk-live-4411", ["sees the key", "out"], "<b>Conclusion.</b> A new revision, even deregistering, leaves the old one readable until you delete it. Get a new key from the provider."),
+                ]);
+            }
+            return rowSteps([
+                view("empty", ["holds mk-live-4411", "done"], "none", "waits", "The key is stored as `prod/route-planner/maps-key`."),
+                view(["MAPS_KEY from ARN", "act"], "holds mk-live-4411", "none", "waits", "The definition names the ARN under `secrets`."),
+                view("MAPS_KEY from ARN", ["read by exec role", "act"], ["starting", "act"], "waits", "At start, ECS reads the value with the execution role."),
+                view("MAPS_KEY from ARN", "holds mk-live-4411", ["has mk-live-4411", "done"], ["sees only ARN", "done"], "The task has the value. Whoever describes the definition sees an ARN."),
+                view("MAPS_KEY from ARN", ["rotated: mk-live-9902", "act"], ["still old key", "out"], "sees only ARN", "The key is replaced. The running task does not change."),
+                view("MAPS_KEY from ARN", "rotated: mk-live-9902", ["new task: new key", "done"], ["sees only ARN", "done"], "<b>Conclusion.</b> Only the ARN is in the configuration. After a change, start new tasks."),
+            ]);
+        },
+    };
+
+    /* ==== 26. Audit and Threat Detection */
+    VIZ["t26-pipeline"] = {
+        title: "From an API call to an alert: the audit path and the detection path",
+        legend: legend("act:happening now", "done:recorded", "out:attack"),
+        build: () => steps({
+            nodes: {
+                caller: [0, 0.5, "Caller", "stolen key"],
+                api: [1, 0.5, "AWS API", "IAM"],
+                trail: [2, 0, "CloudTrail"],
+                gd: [2, 1, "GuardDuty", "own copy"],
+                logs: [3, 0, "Log bucket", "security acct"],
+                bus: [3, 1, "EventBridge"],
+                person: [4, 1, "On-call", "Maya"],
+            },
+            edges: ["caller>api", "api>trail", "api>gd", "trail>logs", "gd>bus", "bus>person"],
+            px: 130,
+        }, [
+            { cap: "A leaked key", note: "A thief has a Kitepost access key and is about to call IAM." },
+            { out: "caller", act: "api caller>api", note: "The call `CreateUser` reaches the IAM API." },
+            { act: "trail api>trail", note: "CloudTrail records it: who, what, when, from where, result. Global services are recorded in `us-east-1`." },
+            { act: "logs trail>logs", sub: { logs: "about 5 min" }, note: "The organization trail delivers a log file to the security account, typically about 5 minutes after the call." },
+            { act: "gd api>gd", note: "Separately, GuardDuty reads its own stream of management events. It needs no trail." },
+            { out: "gd", sub: { gd: "finding" }, note: "The behaviour looks wrong, so GuardDuty raises a finding with a type and a severity." },
+            { act: "bus gd>bus", note: "New findings are sent to EventBridge, in about 5 minutes." },
+            { act: "person bus>person", sub: { person: "paged" }, note: "A rule that you wrote sends High and Critical findings to the person on call." },
+            { done: "logs", act: "person", note: "Maya reads the log to see everything the key did. GuardDuty found the problem, CloudTrail explains it." },
+            { done: "person", note: "Nothing on this path blocked the call. To stop the thief, someone must switch the key off." },
+        ]),
+    };
+
+    VIZ["t26-config-loop"] = {
+        title: "AWS Config notices db-sg open to the world, and a remediation closes it",
+        legend: legend("act:happening now", "done:recorded or fixed", "out:non-compliant"),
+        build: () => steps({
+            nodes: {
+                sg: [0, 1, "db-sg", "5432: portal-sg"],
+                rec: [1, 1, "Recorder"],
+                item: [2, 1, "Config item", "history"],
+                rule: [3, 1, "Rule", "no open DB port"],
+                fix: [1.5, 0, "Remediation", "SSM runbook"],
+            },
+            edges: ["sg>rec", "rec>item", "item>rule", "rule>fix", "fix>sg"],
+            px: 170,
+        }, [
+            { cap: "Steady state", note: "In the development account, `db-sg` allows port 5432 from `portal-sg` only. Kitepost wrote a custom rule that forbids opening it to the world." },
+            { out: "sg", sub: { sg: "5432: anywhere" }, note: "Someone opens port 5432 to `0.0.0.0/0`. The change takes effect at once." },
+            { act: "rec sg>rec", note: "The configuration recorder notices the change. Recording is best effort, so it can lag." },
+            { act: "item rec>item", sub: { item: "before / after" }, note: "It saves a new configuration item. The history now holds the old and the new state." },
+            { act: "rule item>rule", note: "A change triggers the rule, which evaluates the new item." },
+            { out: "rule", sub: { rule: "NON_COMPLIANT" }, note: "The rule marks the group non-compliant. It has not blocked or changed anything." },
+            { act: "fix rule>fix", note: "A remediation, a Systems Manager Automation document, runs automatically or when someone clicks it." },
+            { act: "sg fix>sg", sub: { sg: "5432: portal-sg" }, note: "The runbook removes the open rule. This is a second change, so it is recorded too." },
+            { done: "sg rule", sub: { rule: "COMPLIANT" }, note: "The rule is evaluated again and passes. The port was open between the two changes." },
+        ]),
+    };
+
+    VIZ["t26-q-trace"] = {
+        title: "Who deleted scan-events-dlq?",
+        legend: legend("act:reading", "done:established", "out:dead end"),
+        options: [{ value: "stop", label: "Stop at the role" }, { value: "follow", label: "Follow the key" }],
+        build(opt = "stop") {
+            const spec = {
+                nodes: {
+                    who: [0, 0, "Workflow", "unknown"],
+                    assume: [1, 0, "AssumeRole…", "03:09:02Z"],
+                    del: [2, 0, "DeleteQueue", "03:12:09Z"],
+                    dlq: [3, 0, "scan-events-dlq", "gone"],
+                },
+                edges: ["who>assume", "assume>del:ASIA key", "del>dlq"],
+                px: 170,
+            };
+            const start = [
+                { cap: "The morning after", out: "dlq", note: "The dead-letter queue is gone. Only the log knows what happened." },
+                { act: "del del>dlq", note: "Event history in `us-east-1`, filtered on `DeleteQueue`, returns one event at 03:12:09Z." },
+                { act: "del", sub: { del: "github-deploy" }, note: "Its identity is `AssumedRole`, role `github-deploy`, session `GitHubActions`." },
+            ];
+            if (opt === "stop") {
+                return steps(spec, start.concat([
+                    { out: "who", note: "Stop here and the answer is a machine role. Any workflow that can assume it looks exactly like this." },
+                    { out: "who assume", note: "The event that says which workflow it was has not been read. The queue can be deleted again tonight." },
+                    { out: "del", sub: { who: "still unknown" }, note: "The workflow step that deleted the queue is still merged, because nobody looked for it." },
+                ]));
+            }
+            return steps(spec, start.concat([
+                { cmp: "assume", act: "del", note: "Take the `accessKeyId` from the delete event. It is a temporary key, so something issued it." },
+                { act: "assume assume>del", sub: { assume: "same ASIA key" }, note: "Search for the `AssumeRoleWithWebIdentity` event whose response holds that key." },
+                { act: "who who>assume", sub: { who: "portal, main" }, note: "Its `userName` is the GitHub subject: repository `kitepost/portal`, branch `main`." },
+                { done: "who assume del", sub: { who: "found" }, note: "The chain is complete. List every other event with this key, then find the merged change that added the delete." },
+            ]));
+        },
+    };
+
+    VIZ["t26-q-key"] = {
+        title: "A leaked administrator key: delete only, or contain and investigate",
+        legend: legend("act:doing now", "done:safe", "out:attacker can use", "cmp:under review"),
+        options: [{ value: "delete", label: "Delete the key" }, { value: "contain", label: "Contain first" }],
+        build(opt = "delete") {
+            const spec = {
+                nodes: {
+                    thief: [0, 0.5, "Thief"],
+                    key: [1, 0, "label-export", "key active"],
+                    door: [1, 1, "backup-svc", "not yet made"],
+                    account: [2, 0.5, "Account", "123456789012"],
+                },
+                edges: ["thief>key", "thief>door", "key>account", "door>account"],
+                px: 200,
+            };
+            const start = [
+                { cap: "The key is public", out: "thief key", note: "The key of user `label-export` is in a public repository. It has administrator rights." },
+                { act: "key>account thief>key", note: "The thief signs in with it." },
+                { out: "door", sub: { door: "new user + key" }, note: "First they make a second way in: the user `backup-svc` with its own key." },
+            ];
+            if (opt === "delete") {
+                return steps(spec, start.concat([
+                    { done: "key", sub: { key: "deleted" }, idle: "thief>key key>account", note: "Maya deletes the leaked key. It can no longer sign anything, and it cannot be recovered." },
+                    { act: "thief>door door>account", note: "The thief switches to the `backup-svc` key and carries on." },
+                    { out: "account", act: "thief>door door>account", sub: { account: "still exposed" }, note: "The incident is open, and one piece of evidence has been removed." },
+                ]));
+            }
+            return steps(spec, start.concat([
+                { act: "key", sub: { key: "Inactive" }, idle: "thief>key key>account", note: "Set the key to Inactive. It stops working at once, and it can still be examined." },
+                { cmp: "door account", note: "Read CloudTrail in every Region. What did this key create or change? `CreateUser` appears." },
+                { act: "door", sub: { door: "key Inactive" }, idle: "thief>door door>account", note: "Switch off the new user's key as well." },
+                { act: "account", sub: { account: "old sessions denied" }, note: "Deny temporary credentials issued before now with `aws:TokenIssueTime`." },
+                { done: "key door account", note: "Now delete what should not exist, rotate other secrets the user could read, and replace the key with a role." },
+            ]));
+        },
+    };
+
+    VIZ["t26-q-isolate"] = {
+        title: "A portal server is mining: terminate it, or isolate it",
+        legend: legend("act:doing now", "done:safe", "out:bad or lost"),
+        options: [{ value: "terminate", label: "Terminate" }, { value: "isolate", label: "Isolate" }],
+        build(opt = "terminate") {
+            const spec = {
+                nodes: {
+                    alb: [0, 1, "portal-alb"],
+                    server: [1, 1, "Instance", "mining"],
+                    pool: [2, 1, "Mining pool"],
+                    disk: [1, 0, "Root disk"],
+                    snap: [2, 0, "Snapshot", "none yet"],
+                },
+                edges: ["alb>server", "server>pool", "server>disk", "disk>snap"],
+                px: 190,
+            };
+            const start = [{ cap: "Severity High", out: "server pool", act: "alb>server server>pool", note: "One `portal-asg` server serves customers and also talks to a mining pool." }];
+            if (opt === "terminate") {
+                return steps(spec, start.concat([
+                    { act: "server", sub: { server: "terminating" }, idle: "alb>server server>pool", note: "Someone terminates it." },
+                    { out: "server", sub: { server: "gone" }, idle: "alb>server server>pool", note: "Memory is lost the moment it stops." },
+                    { out: "disk", label: { disk: "Disk deleted" }, note: "The root disk is set to delete on termination, so it goes too." },
+                    { out: "snap", note: "No copy exists. Nobody can say how the attacker got in." },
+                    { out: "snap", sub: { server: "new, same hole?" }, note: "Auto Scaling starts a replacement from the same template, possibly with the same weakness." },
+                ]));
+            }
+            return steps(spec, start.concat([
+                { act: "server", sub: { server: "protected" }, idle: "alb>server server>pool", note: "Turn on termination protection and tag the instance, so that nobody removes it by mistake." },
+                { act: "snap disk>snap", sub: { snap: "disk copied" }, note: "Take EBS snapshots of its volumes." },
+                { act: "server", sub: { server: "memory saved" }, note: "Capture memory with a forensic tool, before isolating or shutting down." },
+                { done: "alb", idle: "alb>server", note: "Detach it from the Auto Scaling group and load balancer. Healthy servers take the traffic." },
+                { act: "server", sub: { server: "isolation-sg" }, note: "Replace all its security groups with `isolation-sg`. New connections are refused." },
+                { out: "pool", act: "server>pool", say: { "server>pool": "still open?" }, note: "A tracked connection survives a security group change. Block the address with a network ACL." },
+                { done: "server disk snap", idle: "server>pool", say: { "server>pool": "blocked" }, note: "The server is contained and the evidence is safe. Investigate, then rebuild from a clean image." },
+            ]));
+        },
     };
 
     /* ==== 27. VPC Design: Addressing, NAT and IPv6 */
@@ -2416,7 +2826,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: legend("act:packet here", "done:passed"),
         build: () => steps({
             nodes: {
-                app: [0, 0, "Instance", "10.20.10.25"], nat: [1.2, 0, "NAT gateway", "10.20.0.40"],
+                app: [0, 0, "Instance", "10.20.10.25"], nat: [1.2, 0, "NAT gateway", "10.20.0.50"],
                 igw: [2.4, 0, "Internet GW", "EIP 203.0.113.10"], web: [3.6, 0, "Server", "198.51.100.7"],
             },
             edges: ["app>nat", "nat>igw", "igw>web"],
@@ -2426,10 +2836,10 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { cap: "Start", note: "The instance has no public address. Its route table sends `0.0.0.0/0` to the NAT gateway." },
             { act: "app app>nat", say: { "app>nat": "from .10.25" }, note: "The packet leaves with source `10.20.10.25` and destination `198.51.100.7`." },
             { act: "nat", sub: { nat: "notes the port" }, note: "The NAT gateway replaces the source with its own private address and a port, and remembers the pair." },
-            { act: "nat>igw igw", say: { "nat>igw": "from .0.40" }, note: "The public subnet's table sends it to the internet gateway." },
+            { act: "nat>igw igw", say: { "nat>igw": "from .0.50" }, note: "The public subnet's table sends it to the internet gateway." },
             { act: "igw>web web", say: { "igw>web": "from EIP" }, note: "The internet gateway swaps the private address for the Elastic IP `203.0.113.10`." },
             { act: "web igw>web", say: { "igw>web": "reply to EIP" }, note: "The server replies to the Elastic IP. It never sees `10.20.10.25`." },
-            { act: "igw nat>igw nat", say: { "nat>igw": "to .0.40" }, note: "The internet gateway turns the Elastic IP back into the NAT gateway's private address." },
+            { act: "igw nat>igw nat", say: { "nat>igw": "to .0.50" }, note: "The internet gateway turns the Elastic IP back into the NAT gateway's private address." },
             { act: "nat app>nat app", say: { "app>nat": "to .10.25" }, note: "The NAT gateway looks up the port and sends the reply to the instance." },
             { done: "app nat igw web", cap: "Two translations", note: "Traffic starts inside only. A stranger has no entry to look up, so it cannot start a connection inwards." },
         ]),
@@ -2564,20 +2974,20 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const job = { t: "claims job", c: "is-act" };
             const card = (zone, state) => ({ t: `card ${zone}`, c: state });
             if (opt === "interface") return [
-                frame(view([job, "NAT", "S3"], "NAT $21.60", ""), "Today: 480 GB × $0.045 = $21.60 of NAT processing."),
+                frame(view([job, "NAT", "S3"], "NAT $21.60", ""), "The plan: 480 GB × $0.045 = $21.60 a month of NAT processing."),
                 frame(view([job, card("1a", "is-act"), "S3"], "hours $7.30", "is-act"), "An interface endpoint puts a card in zone `us-east-1a`: $7.30 a month."),
                 frame(view([job, card("1a", "is-done"), card("1b", "is-act"), "S3"], "hours $14.60", "is-act"), "A second card for zone `us-east-1b`, so one zone is not a single point of failure."),
                 frame(view([job, card("1a", "is-done"), card("1b", "is-done"), card("1c", "is-act"), "S3"], "hours $21.90", "is-act"), "A third card for `us-east-1c`. These hours are billed even when the job is idle."),
                 frame(view([job, "3 cards", { t: "480 GB", c: "is-act" }, "S3"], "+ data $4.80", "is-act"), "The job's bytes cost $0.01 per GB: $4.80 more."),
-                frame(view([job, "3 cards", "S3"], "total $26.70", "is-out"), "<b>Conclusion.</b> $26.70 is more than the $21.60 you wanted to remove."),
+                frame(view([job, "3 cards", "S3"], "total $26.70", "is-out"), "<b>Conclusion.</b> $26.70 is more than the $21.60 you wanted to avoid."),
             ];
             return [
-                frame(view([job, "NAT", "S3"], "NAT $21.60", ""), "Today: the job's S3 traffic follows the default route to NAT."),
+                frame(view([job, "NAT", "S3"], "NAT $21.60", ""), "As planned, the job's S3 traffic would follow the default route to NAT."),
                 frame(view([job, { t: "route table", c: "is-act" }, "S3"], "setting up", "is-act"), "You create a gateway endpoint and pick the private route tables."),
                 frame(view([job, { t: "connections drop", c: "is-out" }, "S3"], "setting up", "is-act"), "Open S3 connections drop once. Do this when no critical job is running."),
                 frame(view([job, { t: "S3 prefix list → vpce", c: "is-done" }, "S3"], "no charge", "is-done"), "AWS adds the S3 route. It is more specific than the default route."),
                 frame(view([job, { t: "endpoint", c: "is-act" }, { t: "480 GB", c: "is-act" }], "$0.00 so far", "is-done"), "The job reads its 480 GB through the endpoint, with no code change."),
-                frame(view([job, { t: "endpoint", c: "is-done" }, { t: "S3", c: "is-done" }], "total $0.00", "is-done"), "<b>Conclusion.</b> A free route removes the $21.60. NAT stays only for other traffic."),
+                frame(view([job, { t: "endpoint", c: "is-done" }, { t: "S3", c: "is-done" }], "total $0.00", "is-done"), "<b>Conclusion.</b> A free route avoids the $21.60. NAT stays only for other traffic."),
             ];
         },
     };
@@ -2655,7 +3065,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { out: "oak kp", cap: "Refused", note: "<b>Conclusion.</b> Overlapping ranges cannot be peered, and peering would expose far more than one API." },
             ]);
             return steps({
-                nodes: { app: [0, 0, "Oakline app"], card: [1, 0, "Endpoint", "in Oakline VPC"], nlb: [2, 0, "NLB", "endpoint service"], api: [3, 0, "Tracking API"] },
+                nodes: { app: [0, 0, "Oakline app"], card: [1, 0, "Endpoint", "in Oakline VPC"], nlb: [2, 0, "NLB", "endpoint service"], api: [3, 0, "Partner API"] },
                 edges: ["app>card:HTTPS", "card>nlb:PrivateLink", "nlb>api"],
             }, [
                 { cap: "Publish", note: "Kitepost puts an NLB in front of the API and creates an endpoint service." },
@@ -2663,7 +3073,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { act: "card", note: "Oakline creates an interface endpoint with the service name." },
                 { act: "nlb card>nlb", sub: { nlb: "accepted" }, note: "Kitepost accepts the connection request." },
                 { act: "app app>card", note: "Oakline's app calls an address inside its own VPC." },
-                { act: "api nlb>api", note: "The NLB sends the request to a tracking server." },
+                { act: "api nlb>api", note: "The NLB sends the request to an API server." },
                 { done: "app card nlb api app>card card>nlb nlb>api", cap: "Working", note: "<b>Conclusion.</b> One API is shared, one way, and the overlapping ranges never meet." },
             ]);
         },
@@ -2822,11 +3232,11 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             },
             edges: ["user>dns:name", "user>node:HTTPS", "node>rules", "rules>tg:forward", "tg>a", "tg>b", "tg>c"],
         }, [
-            { cap: "GET /api/shipments", note: "A merchant opens `portal.kitepost.example`. Three servers wait in the target group." },
+            { cap: "GET /invoices", note: "A merchant opens `portal.kitepost.example`. Three servers wait in the target group." },
             { act: "user user>dns dns", note: "DNS returns the addresses of the load balancer nodes, one or more per enabled zone, with a 60 s time to live." },
             { act: "user>node node", sub: { node: "TLS ends here" }, note: "The browser picks one node. The node picks the certificate by SNI and decrypts." },
-            { act: "node>rules rules", sub: { rules: "by priority" }, note: "The listener checks rules from the lowest priority number. `path-pattern /api/*` matches." },
-            { act: "rules>tg tg", sub: { tg: "round robin" }, note: "The rule forwards to `portal-tg`. Only healthy targets are candidates." },
+            { act: "node>rules rules", sub: { rules: "by priority" }, note: "The listener checks rules from the lowest priority number. `/invoices` does not match `/api/*`, so the default rule applies." },
+            { act: "rules>tg tg", sub: { tg: "round robin" }, note: "The default rule forwards to `portal-tg`. Only healthy targets are candidates." },
             { out: "c", sub: { c: "unhealthy" }, note: "`portal 1c` failed 2 checks in a row, so this node skips it." },
             { act: "tg>b b", sub: { b: "port 3000" }, note: "Cross-zone is on for an ALB, so the node in zone a may choose the server in zone b." },
             { act: "node", sub: { node: "adds headers" }, note: "The request carries `X-Forwarded-For` with the browser's address, because the server only sees the ALB." },
@@ -2910,7 +3320,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t30-q-crosszone"] = {
         title: "NLB with 2 targets in AZ a and 8 in AZ b",
-        legend: legend("act:active", "out:overloaded", "done:even"),
+        legend: legend("act:active", "out:overloaded", "done:light or even load"),
         options: [{ value: "off", label: "Cross-zone off" }, { value: "on", label: "Cross-zone on" }],
         build(opt = "off") {
             const view = (a, b, sa, sb, note, verdict) => ({
@@ -2986,7 +3396,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { rows: { "App us-east-1": [["working", "done"]], "App us-west-2": [["working", "done"]], "Route 53 sees": ["east: healthy", "west: healthy"], "Answer": [["us-east-1", "done"]] }, note: "Each record has a check that calls `/health` in its own Region." },
                     { rows: { "App us-east-1": [["errors", "out"]], "App us-west-2": [["working", "done"]], "Route 53 sees": ["east: healthy", "west: healthy"], "Answer": [["us-east-1", "act"]] }, note: "The functions fail. The last check results are still good, so East is still returned." },
                     { rows: { "App us-east-1": [["errors", "out"]], "App us-west-2": [["working", "done"]], "Route 53 sees": [["east: 1 failure", "act"], "west: healthy"], "Answer": [["us-east-1", "act"]] }, note: "A checker gets a 500 from `/health`: first failure." },
-                    { rows: { "App us-east-1": [["errors", "out"]], "App us-west-2": [["working", "done"]], "Route 53 sees": [["east: unhealthy", "out"], "west: healthy"], "Answer": [["us-east-1", "act"]] }, note: "After 3 failures in a row, and 18% or fewer checkers reporting healthy, East is unhealthy." },
+                    { rows: { "App us-east-1": [["errors", "out"]], "App us-west-2": [["working", "done"]], "Route 53 sees": [["east: unhealthy", "out"], "west: healthy"], "Answer": [["us-east-1", "act"]] }, note: "Each checker needs 3 failures in a row. Once 18% or fewer of them report healthy, East is unhealthy." },
                     { rows: { "App us-east-1": [["errors", "out"]], "App us-west-2": [["ready", "cmp"]], "Route 53 sees": [["east: unhealthy", "out"], "west: healthy"], "Answer": [["us-west-2", "act"]] }, note: "The policy now skips the primary and picks the healthy secondary. No record was edited." },
                     { rows: { "App us-east-1": [["errors", "out"]], "App us-west-2": [["serving", "done"]], "Route 53 sees": [["east: unhealthy", "out"], "west: healthy"], "Answer": [["us-west-2", "done"]] }, note: "<b>Conclusion.</b> New queries get `us-west-2`. Users move as their cached answers expire." },
                 ];
@@ -3034,13 +3444,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             ];
             const fixed = opt === "copy"
                 ? [
-                    { rows: rows(["db", ["track (added)", "act"]], ["track"], "asks again"), note: "Add `track` to the private zone as an alias to the same distribution. Wait out the cached `NXDOMAIN`." },
+                    { rows: rows(["db", ["track (added)", "act"]], ["track"], "asks again"), note: "Add `track` to the private zone as a `CNAME` to the same distribution. Wait out the cached `NXDOMAIN`." },
                     { rows: rows(["db", ["track (added)", "done"]], ["track"], ["answered", "done"]), note: "<b>Conclusion.</b> It resolves. The price: the record now lives in two zones and both must be changed together." },
                 ]
                 : [
                     { rows: rows(["db", "fallback: on"], ["track"], "asks again"), note: "Put the zone on the `ADVANCED` tier and enable public DNS fallback." },
                     { rows: rows(["db", "fallback: on"], [["track", "act"]], "waiting"), note: "The name is missing privately, so the Resolver now asks public DNS." },
-                    { rows: rows(["db", "fallback: on"], [["track", "done"]], ["answered", "done"]), note: "<b>Conclusion.</b> One record, no copy. It costs extra, and it never applies to the zone apex, wildcards or delegated sub-domains." },
+                    { rows: rows(["db", "fallback: on"], [["track", "done"]], ["answered", "done"]), note: "<b>Conclusion.</b> One record, no copy. It costs $5 a month more, and it never applies to the zone apex, wildcards or delegated sub-domains." },
                 ];
             return rowSteps(base.concat(fixed));
         },
@@ -3048,13 +3458,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     /* ==== 32. CloudFront in Depth */
     VIZ["t32-walk"] = {
-        title: "Three viewers ask for app.4f2a.js",
+        title: "Three viewers ask for app.3f9c1a.js",
         legend: legend("act:working now", "done:has a copy"),
         build: () => steps({
             nodes: { v1: [0, 0, "Viewer 1"], v2: [0, 1, "Viewer 2"], v3: [0, 2, "Viewer 3"], a: [1, 0.5, "Edge A"], b: [1, 2, "Edge B"], reg: [2, 1, "Regional cache"], s3: [3, 1, "S3 bucket"] },
             edges: ["v1>a", "v2>a", "v3>b", "a>reg", "b>reg", "reg>s3"],
         }, [
-            { sub: { a: "empty", b: "empty", reg: "empty", s3: "0 requests" }, note: "A new release. No cache holds `app.4f2a.js` yet." },
+            { sub: { a: "empty", b: "empty", reg: "empty", s3: "0 requests" }, note: "A new release. No cache holds `app.3f9c1a.js` yet." },
             { act: "v1 v1>a a", note: "Viewer 1 asks edge A. It has no copy: a miss." },
             { act: "a>reg reg", note: "Edge A asks the regional edge cache. That is a miss too." },
             { act: "reg>s3 s3", sub: { s3: "1 request" }, note: "Only now is the bucket asked, through a signed request (OAC)." },
@@ -3106,12 +3516,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 ];
             }
             return [
-                frame(view([old("index: a.4f2a"), old("a.4f2a.js")], [old("index: a.4f2a"), old("a.4f2a.js")], [old("a.4f2a.js")]), "Version 1: the page names `app.4f2a.js` (shortened here to `a.4f2a.js`)."),
-                frame(view([old("index: a.4f2a"), old("a.4f2a.js"), now("a.91c7.js")], [old("index: a.4f2a"), old("a.4f2a.js")], [old("a.4f2a.js")]), "Upload the new asset first. It has a new name, so nothing is replaced."),
-                frame(view([now("index: a.91c7"), old("a.4f2a.js"), fresh("a.91c7.js")], [old("index: a.4f2a"), old("a.4f2a.js")], [old("a.4f2a.js")]), "Then upload `index.html`, which names the new asset."),
-                frame(view([fresh("index: a.91c7"), fresh("a.91c7.js")], [now("page expired"), old("a.4f2a.js")], [old("a.4f2a.js")]), "Within 60 seconds the stored page expires at the edge and in browsers."),
-                frame(view([fresh("index: a.91c7"), fresh("a.91c7.js")], [fresh("index: a.91c7"), now("a.91c7: miss")], [fresh("asks a.91c7")]), "The new page asks for a name that no cache has ever seen."),
-                frame(view([fresh("index: a.91c7"), fresh("a.91c7.js")], [fresh("index: a.91c7"), fresh("a.91c7.js")], [fresh("a.91c7.js")]), "<b>Conclusion.</b> Everyone moves to version 2 within a minute, with no invalidation. Keep old assets for pages still open."),
+                frame(view([old("index: 1a2b"), old("app.1a2b.js")], [old("index: 1a2b"), old("app.1a2b.js")], [old("app.1a2b.js")]), "Version 1: the page names `app.1a2b.js`."),
+                frame(view([old("index: 1a2b"), old("app.1a2b.js"), now("app.3f9c1a.js")], [old("index: 1a2b"), old("app.1a2b.js")], [old("app.1a2b.js")]), "Upload the new asset first. It has a new name, so nothing is replaced."),
+                frame(view([now("index: 3f9c1a"), old("app.1a2b.js"), fresh("app.3f9c1a.js")], [old("index: 1a2b"), old("app.1a2b.js")], [old("app.1a2b.js")]), "Then upload `index.html`, which names the new asset."),
+                frame(view([fresh("index: 3f9c1a"), fresh("app.3f9c1a.js")], [now("page expired"), old("app.1a2b.js")], [old("app.1a2b.js")]), "Within 60 seconds the stored page expires at the edge and in browsers."),
+                frame(view([fresh("index: 3f9c1a"), fresh("app.3f9c1a.js")], [fresh("index: 3f9c1a"), now("3f9c1a: miss")], [fresh("asks app.3f9c1a.js")]), "The new page asks for a name that no cache has ever seen."),
+                frame(view([fresh("index: 3f9c1a"), fresh("app.3f9c1a.js")], [fresh("index: 3f9c1a"), fresh("app.3f9c1a.js")], [fresh("app.3f9c1a.js")]), "<b>Conclusion.</b> Everyone moves to version 2 within a minute, with no invalidation. Keep old assets for pages still open."),
             ];
         },
     };
@@ -3171,7 +3581,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             return sequence(["Browser", "Portal", "Edge", "S3"], [
                 { from: "Browser", to: "Portal", text: "open claims", note: "A claims handler wants to browse the photos of 2 December." },
                 { at: "Portal", text: "allowed? yes", note: "The portal checks the handler's role." },
-                { from: "Portal", to: "Browser", text: "3+ cookies", note: "It signs a policy for `/2026/12/02/*` and sets the cookies." },
+                { from: "Portal", to: "Browser", text: "4 cookies", note: "It signs a policy for `/2026/12/02/*` and sets the cookies." },
                 { from: "Browser", to: "Edge", text: "photo 1 + cookies", note: "The page's image addresses are unchanged; the browser adds the cookies." },
                 { at: "Edge", text: "verify", note: "Signature, end time and path pattern are checked." },
                 { from: "Edge", to: "Browser", text: "photo 1", note: "The first photo arrives." },
@@ -3231,7 +3641,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { act: "allow>trial trial", cmp: "trial", sub: { req: "scraper" }, note: "The trial rule matches. `Count` records it and carries on." },
             { act: "trial>rate rate", cmp: "trial", note: "The rate rule matches too: 900 is over 300. `Block` is terminating." },
             { act: "rate>stop", out: "stop rate", note: "The request ends here with a 403. Nothing reaches Kitepost." },
-            { idle: "stop rate trial", act: "req req>allow allow", sub: { req: "office" }, note: "A third request comes from the office address `203.0.113.10`, also at 900 a minute." },
+            { idle: "stop rate trial", act: "req req>allow allow", sub: { req: "office" }, note: "A third request comes from the office address `203.0.113.25`, also at 900 a minute." },
             { done: "allow app", ghost: "trial rate", sub: { req: "office" }, note: "Priority 0 matches and allows. The trial rule and the rate limit are **never run**." },
             { done: "allow app", cap: "First Allow or Block wins", note: "Order is part of the policy: keep allow rules narrow, or place them after the rules that must always run." },
         ]),
@@ -3496,6 +3906,152 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         },
     };
 
+    /* ==== 35. Buying Compute: On-Demand, Spot and Savings Plans */
+    VIZ["t35-hourly"] = {
+        title: "A Compute plan of $0.1797 per hour, hour by hour",
+        legend: legend("done:paid by the plan", "act:On-Demand", "out:lost"),
+        build: () => {
+            const hour = (name, servers, shown) => {
+                const covered = ["", "", ""].map((_, i) => (i < servers ? { t: "covered", c: "is-done" } : { t: "lost", c: "is-out" }));
+                const extra = Array.from({ length: Math.max(0, servers - 3) }, () => ({ t: "$0.0816", c: "is-act" }));
+                return stackHTML(rowHTML("Hour", [{ t: name, c: "" }]), rowHTML("Running", [{ t: servers + " servers", c: "" }]),
+                    rowHTML("Promise", shown ? covered : [{ t: "3 places", c: "is-ghost" }]),
+                    rowHTML("Extra", shown && extra.length ? extra : [{ t: "none", c: "is-ghost" }]));
+            };
+            return [
+                frame(hour("any", 3, false), "The plan promises `$0.1797` an hour: enough for 3 `m7g.large` at `$0.0599`."),
+                frame(hour("03:00", 3, false), "First hour. Three servers run."),
+                frame(hour("03:00", 3, true), "All 3 fit the promise. Utilisation 100%, nothing billed On-Demand."),
+                frame(hour("04:00", 2, false), "Next hour. One server is stopped for maintenance."),
+                frame(hour("04:00", 2, true), "Only 2 are covered. The third place, `$0.0599`, is lost. It does not move to another hour."),
+                frame(hour("12:00", 12, false), "A peak hour. The group has grown to 12 servers."),
+                frame(hour("12:00", 12, true), "The plan still covers 3. The other 9 pay `$0.0816` each: `$0.7344` for this hour."),
+                frame(stackHTML(rowHTML("Flat base", [{ t: "3 on the plan", c: "is-done" }]), rowHTML("Peak", [{ t: "9 On-Demand", c: "is-act" }]), rowHTML("Quiet dip", [{ t: "money lost", c: "is-out" }])), "<b>Conclusion.</b> Each hour is settled alone. The plan fits a flat base; the peak above it is priced as On-Demand."),
+            ];
+        },
+    };
+
+    VIZ["t35-interrupt"] = {
+        title: "A Spot server in a portal group is interrupted",
+        legend: legend("act:active", "done:finished", "out:taken back", "cmp:warned"),
+        build: () => steps({
+            nodes: { ec2: [0, 0, "EC2"], alb: [0, 1, "portal-alb"], spot: [1, 0, "Spot server"], next: [1, 1, "New server"], asg: [2, 0.5, "portal-asg"] },
+            edges: ["ec2>spot~:warning", "alb>spot:requests", "asg>next:launch", "alb>next:requests"],
+        }, [
+            { ghost: "next", hide: "asg>next alb>next", done: "spot alb>spot", note: "A Spot server takes requests from the load balancer." },
+            { act: "ec2 ec2>spot", cmp: "spot", sub: { spot: "higher risk" }, note: "A rebalance recommendation arrives: this server is at higher risk. It may come with the notice itself." },
+            { act: "asg asg>next next", note: "Capacity Rebalancing is on, so the group starts a replacement in another pool." },
+            { act: "ec2 ec2>spot", cmp: "spot", sub: { spot: "2 min left" }, note: "The interruption notice: 2 minutes. It is in metadata and in EventBridge." },
+            { cmp: "spot", act: "alb>next", done: "next", sub: { spot: "draining" }, note: "New requests go to the replacement. The old server finishes what it holds." },
+            { out: "spot", hide: "alb>spot", sub: { spot: "terminated" }, note: "After 2 minutes EC2 takes the server back." },
+            { done: "next alb>next alb asg", note: "<b>Conclusion.</b> The group absorbs an interruption if the server keeps no state and a replacement can start in another pool." },
+        ]),
+    };
+
+    VIZ["t35-q-commit"] = {
+        title: "One year of portal servers under two commitments",
+        legend: legend("done:used", "act:On-Demand", "out:paid but unused"),
+        options: [{ value: "peak", label: "Cover the peak" }, { value: "base", label: "Cover the base" }],
+        build(opt = "peak") {
+            const plan = opt === "peak" ? 12 : 3;
+            const view = (quiet, busy, bill) => {
+                const row = (running) => Array.from({ length: 12 }, (_, i) => {
+                    if (i < plan && i < running) return { t: "used", c: "is-done" };
+                    if (i < plan) return { t: "lost", c: "is-out" };
+                    if (i < running) return { t: "OD", c: "is-act" };
+                    return { t: "-", c: "is-ghost" };
+                });
+                const blank = Array.from({ length: 12 }, () => ({ t: "-", c: "is-ghost" }));
+                return stackHTML(rowHTML("Normal hour", quiet ? row(3) : blank), rowHTML("Peak hour", busy ? row(12) : blank), rowHTML("Year", [{ t: bill, c: bill === "?" ? "is-ghost" : opt === "peak" ? "is-out" : "is-done" }]));
+            };
+            if (opt === "peak") {
+                return [
+                    frame(view(false, false, "?"), "The plan promises 12 places in every hour: `$0.7188`."),
+                    frame(view(false, true, "?"), "In a peak hour all 12 places are used. This is the hour Priya has in mind."),
+                    frame(view(true, true, "?"), "In a normal hour only 3 are used. 9 places are paid for and lost."),
+                    frame(view(true, true, "8,088 normal h"), "Normal hours, with 3 servers, are 8,088 of the 8,760 in a year."),
+                    frame(view(true, true, "$6,296.69"), "The promise costs `$6,296.69` a year. Utilisation is 28.8%."),
+                    frame(view(true, true, "no plan: $2,473.46"), "<b>Conclusion.</b> No plan at all would cost `$2,473.46`. A commitment sized for the peak costs far more than it saves."),
+                ];
+            }
+            return [
+                frame(view(false, false, "?"), "The plan promises 3 places in every hour: `$0.1797`."),
+                frame(view(true, false, "?"), "In a normal hour all 3 places are used. Nothing is lost."),
+                frame(view(true, true, "?"), "In a peak hour the plan covers 3 and the other 9 pay On-Demand."),
+                frame(view(true, true, "$1,574.17 plan"), "The promise costs `$1,574.17` a year."),
+                frame(view(true, true, "$1,903.18"), "Add `$329.01` of On-Demand for 4,032 extra server-hours."),
+                frame(view(true, true, "saves $570.28"), "<b>Conclusion.</b> The year costs `$570.28` less than with no plan. Cover what is always on."),
+            ];
+        },
+    };
+
+    VIZ["t35-q-spot"] = {
+        title: "1,800 statements, interrupted at 4,000 seconds",
+        legend: legend("act:working", "done:safe", "out:lost", "cmp:warned"),
+        options: [{ value: "ignore", label: "Ignore the warning" }, { value: "checkpoint", label: "Checkpoint" }],
+        build(opt = "ignore") {
+            const view = (server, memory, table, time) => stackHTML(
+                rowHTML("Server", [server]), rowHTML("In memory", [memory]), rowHTML("In table", [table]), rowHTML("Clock", [{ t: time, c: "" }]));
+            const none = { t: "nothing", c: "is-ghost" };
+            if (opt === "ignore") {
+                return [
+                    frame(view({ t: "first", c: "is-act" }, none, none, "0 s"), "The job starts on a Spot server."),
+                    frame(view({ t: "first", c: "is-act" }, { t: "500 done", c: "is-act" }, none, "2,000 s"), "After 2,000 seconds 500 statements are built. The list lives in memory."),
+                    frame(view({ t: "notice", c: "is-cmp" }, { t: "1000 done", c: "is-act" }, none, "4,000 s"), "The notice arrives. The job does not look for it."),
+                    frame(view({ t: "gone", c: "is-out" }, { t: "1000 lost", c: "is-out" }, none, "4,120 s"), "The server is terminated and the list disappears with it."),
+                    frame(view({ t: "second", c: "is-act" }, { t: "0 done", c: "is-out" }, none, "4,120 s"), "The replacement starts again from statement 1."),
+                    frame(view({ t: "second", c: "is-act" }, { t: "1000 again", c: "is-cmp" }, none, "8,120 s"), "4,000 seconds of work are done a second time."),
+                    frame(view({ t: "second", c: "is-done" }, { t: "1800 done", c: "is-done" }, none, "11,320 s"), "<b>Conclusion.</b> The run takes more than 3 hours instead of 2, and another interruption would reset it again."),
+                ];
+            }
+            return [
+                frame(view({ t: "first", c: "is-act" }, none, none, "0 s"), "The job starts. It saves each finished statement in a table."),
+                frame(view({ t: "first", c: "is-act" }, none, { t: "500 saved", c: "is-done" }, "2,000 s"), "After 2,000 seconds 500 are saved. Each check of the metadata returns 404."),
+                frame(view({ t: "notice", c: "is-cmp" }, none, { t: "1000 saved", c: "is-done" }, "4,000 s"), "The next check returns the action. The job starts no new statement."),
+                frame(view({ t: "gone", c: "is-out" }, none, { t: "1000 saved", c: "is-done" }, "4,120 s"), "The server is taken back. The saved list stays."),
+                frame(view({ t: "second", c: "is-act" }, none, { t: "1000 saved", c: "is-done" }, "4,120 s"), "The replacement reads the list and skips those 1,000."),
+                frame(view({ t: "second", c: "is-act" }, none, { t: "1400 saved", c: "is-act" }, "5,720 s"), "It builds only what is missing."),
+                frame(view({ t: "second", c: "is-done" }, none, { t: "1800 saved", c: "is-done" }, "7,320 s"), "<b>Conclusion.</b> Finished at 7,320 seconds: only the 120 seconds of waiting are added."),
+            ];
+        },
+    };
+
+    VIZ["t35-q-reserve"] = {
+        title: "Twelve portal servers on one peak day",
+        legend: legend("done:running", "act:empty place, billed", "out:no server", "cmp:being launched"),
+        options: [{ value: "plan", label: "Plan only" }, { value: "reserve", label: "Reserved" }],
+        build(opt = "plan") {
+            const twelve = (first, second, rest) => Array.from({ length: 12 }, (_, i) => {
+                const [t, c] = i < 6 ? first : i < 10 ? second : rest;
+                return { t, c };
+            });
+            const view = (time, places, servers) =>
+                stackHTML(rowHTML("Time", [{ t: time, c: "" }]), rowHTML("Held", places), rowHTML("Server", servers));
+            const runs = ["run", "is-done"], off = ["off", "is-ghost"], used = ["used", "is-done"], empty = ["free", "is-act"];
+            const dash = ["-", "is-ghost"], launch = ["new", "is-cmp"], none = ["none", "is-out"];
+            const night = twelve(runs, off, off);
+            if (opt === "plan") {
+                const no = twelve(dash, dash, dash);
+                return [
+                    frame(view("night", no, night), "Peak season: 6 servers run all night. A plan discounts them but holds no place for any server."),
+                    frame(view("08:00", no, twelve(runs, launch, launch)), "The busy hours start and the group asks for 6 more."),
+                    frame(view("08:01", no, twelve(runs, none, launch)), "Suppose the type is scarce: 4 launches get `InsufficientInstanceCapacity`."),
+                    frame(view("08:02", no, twelve(runs, none, runs)), "The other 2 start."),
+                    frame(view("08:05", no, twelve(runs, ["retry", "is-cmp"], runs)), "The group tries again. A retry can work only if AWS has room by then."),
+                    frame(view("12:00", no, twelve(runs, none, runs)), "<b>Conclusion.</b> A discount is not a reservation. More types and zones lower the risk but promise nothing."),
+                ];
+            }
+            return [
+                frame(view("night", twelve(used, empty, empty), night), "12 places are reserved. The 6 running servers use 6; the other 6 bill at the On-Demand rate although empty."),
+                frame(view("08:00", twelve(used, empty, empty), twelve(runs, launch, launch)), "The busy hours start and the group asks for 6 more."),
+                frame(view("08:01", twelve(used, used, used), twelve(runs, runs, runs)), "All 6 start in their places. The instance charge replaces the reservation charge."),
+                frame(view("20:00", twelve(used, empty, empty), night), "The busy hours end. The places stay, and stay billed."),
+                frame(view("28 days", twelve(used, empty, empty), night), "Held day and night: `$658.02`. The hours that ran would cost `$493.52` alone."),
+                frame(view("after", twelve(dash, dash, dash), twelve(off, off, off)), "<b>Conclusion.</b> The guarantee costs `$164.51` for the season. Cancel the reservations after the peak."),
+            ];
+        },
+    };
+
     /* ==== 36. Auto Scaling in Depth */
     VIZ["t36-loop"] = {
         title: "Target tracking when the load on portal-asg doubles",
@@ -3544,8 +4100,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 { rows: view("0 s", ["booting", "cmp"], "not yet", "InService"), note: "Same instance, now with a grace period of 300 s." },
                 { rows: view("30 s", ["booting", "cmp"], ["fail 1", "out"], ["ignores", "cmp"]), note: "The check fails, but the group is not judging this instance yet." },
                 { rows: view("60 s", ["booting", "cmp"], ["fail 2", "out"], ["ignores", "cmp"]), note: "The ALB reports unhealthy. Inside the grace period the group does not act on it." },
-                { rows: view("90 s", ["ready", "done"], ["waiting", "cmp"], ["ignores", "cmp"]), note: "The application starts listening." },
-                { rows: view("120 s", ["ready", "done"], ["passing", "done"], ["ignores", "cmp"]), note: "Checks now pass. With the ALB default of 5 passes, the target turns healthy a few checks later." },
+                { rows: view("90 s", ["ready", "done"], ["waiting", "cmp"], ["ignores", "cmp"]), note: "The application starts listening. The next health check has not run yet." },
+                { rows: view("120 s", ["ready", "done"], ["pass 1", "done"], ["ignores", "cmp"]), note: "The next check passes. A newly registered target needs only one passing check to become healthy." },
                 { rows: view("300 s", ["ready", "done"], ["healthy", "done"], ["InService", "done"]), note: "<b>Conclusion.</b> When the grace period ends the instance is healthy, so it stays. The loop is gone." },
             ]);
         },
@@ -3675,7 +4231,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { rows: rows([["loading", "act"]], [["30 s: fail", "cmp"]], ["ignored"]), note: "The first check fails. ECS takes no action." },
                     { rows: rows([["loading", "act"]], [["30 s: fail", "cmp"], ["60 s: fail", "cmp"]], ["ignored"]), note: "A second failure marks the target unhealthy. ECS still waits." },
                     { rows: rows([["75 s: map loaded", "done"]], [["30 s: fail", "cmp"], ["60 s: fail", "cmp"]], ["waits"]), note: "The app can now answer `/health`." },
-                    { rows: rows([["ready", "done"]], [["90 s: pass 1", "done"]], ["waits"]), note: "An unhealthy target needs 5 passes in a row to recover." },
+                    { rows: rows([["ready", "done"]], [["90 s: pass 1", "done"]], ["waits"]), note: "One pass would be enough for a new target. This one is already marked unhealthy, so it needs 5 passes in a row." },
                     { rows: rows([["ready", "done"]], [["150 s: pass 3", "done"]], ["waits"]), note: "Two more checks pass, 30 s apart." },
                     { rows: rows([["serving", "done"]], [["210 s: pass 5", "done"]], [["keeps it", "done"]]), note: "The fifth pass makes the target healthy. Times are approximate." },
                     { rows: rows([["serving", "done"]], [["healthy", "done"]], [["240 s: judges", "done"]]), note: "<b>Conclusion.</b> The grace period must cover the start and the checks needed to turn healthy. Measure, then add room." },
@@ -3698,9 +4254,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: legend("done:serving", "act:starting", "out:failed"),
         build: () => rowSteps([
             { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [], Failures: ["0 of 3"] }, note: "Two healthy v41 tasks. The deployment of v42 begins." },
-            { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["C", "act"]], Failures: ["0 of 3"] }, note: "ECS starts a v42 task beside the old ones." },
-            { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["C", "out"]], Failures: [["1 of 3", "act"]] }, note: "C exits during start-up: a setting is missing. That is failure 1." },
-            { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["D", "out"]], Failures: [["2 of 3", "act"]] }, note: "The next attempt fails the same way." },
+            { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["C", "act"], ["D", "act"]], Failures: ["0 of 3"] }, note: "The maximum of 200% allows 4 tasks, so ECS starts C and D beside the old ones." },
+            { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["C", "out"], ["D", "act"]], Failures: [["1 of 3", "act"]] }, note: "C exits during start-up: a setting is missing. That is failure 1." },
+            { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["C", "out"], ["D", "out"]], Failures: [["2 of 3", "act"]] }, note: "D fails the same way." },
             { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["E", "out"]], Failures: [["3 of 3", "out"]] }, note: "The third failure reaches the threshold." },
             { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["FAILED", "out"]], Failures: [["3 of 3", "out"]] }, note: "The deployment is marked FAILED. No more v42 tasks start." },
             { rows: { "v41": [["A", "done"], ["B", "done"]], "v42": [["FAILED", "out"]], Rollback: [["to v41", "done"]] }, note: "With `rollback: true`, ECS returns to the last completed deployment." },
@@ -3710,7 +4266,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t37-q-roles"] = {
         title: "Which role the planner's PutObject call is checked against",
-        legend: legend("act:happening now", "done:works", "out:refused"),
+        legend: legend("act:happening now", "done:works", "out:refused", "cmp:not used by code"),
         options: [{ value: "execution", label: "On execution role" }, { value: "task", label: "On task role" }],
         build(opt = "execution") {
             const right = opt === "task";
@@ -3746,12 +4302,13 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             },
             edges: ["you>api:apply", "api>sch:unplaced", "sch>karp~:no room", "karp>node:launch", "node>pod:start"],
         }, [
-            { cap: "Start", ghost: "node pod", note: "Maya raises the replica count. All existing nodes are full." },
+            { cap: "Start", ghost: "node pod", note: "In a cluster with Karpenter, Maya raises the replica count. All existing nodes are full." },
             { act: "you you>api api", note: "`kubectl apply` sends the change. The API server checks identity, then stores it in etcd." },
             { act: "sch api>sch", sub: { pod: "Pending" }, note: "A new pod object exists with no node. The scheduler looks for room." },
             { cmp: "sch", act: "sch>karp karp", sub: { pod: "Pending" }, note: "No node has enough free CPU, memory and pod slots. The pod stays `Pending`." },
             { act: "karp karp>node node", sub: { node: "m7g.large" }, note: "Karpenter (or Auto Mode) picks an instance that fits the requests and launches it." },
             { act: "node", sub: { node: "joined" }, note: "The kubelet starts and the node joins the cluster." },
+            { act: "sch", sub: { pod: "placed" }, note: "The scheduler now finds room and places the `Pending` pod on the new node." },
             { act: "node>pod pod", sub: { pod: "gets an IP" }, note: "The VPC CNI gives the pod a private address from the node's subnet." },
             { done: "pod", sub: { pod: "Running" }, note: "The image is pulled and the containers start. The pod is `Running`." },
         ]),
@@ -3786,7 +4343,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { rows: row("20", ["node 1: 10", "node 2: 10"], "180", "0"), note: "Twenty pods on two nodes. All is well." },
                     { rows: row("20", ["node 1: 10 of 29", "node 2: 10 of 29"], "180", "0"), note: "Each `m7g.large` has 29 pod slots. The subnet has 180 free addresses." },
                     { rows: row(["60", "act"], ["node 1: 10", "node 2: 10"], "180", "?"), note: "The test asks for 60 pods." },
-                    { rows: row("60", [["node 1: 29", "out"], ["node 2: 29", "out"]], "180", ["2", "out"]), note: "Two nodes hold 2 × 29 = 58 pods. Two pods have no address slot." },
+                    { rows: row("60", [["node 1: 29", "out"], ["node 2: 29", "out"]], "180", ["2", "out"]), note: "Two nodes hold at most 2 × 29 = 58 pods, system pods included. At least two pods have no slot." },
                     { rows: row("60", [...two, ["node 3: starting", "act"]], "180", "2"), note: "The subnet has 180 free addresses, so a third node fits." },
                     { rows: row("60", [...two, ["node 3: 2", "done"]], "enough", ["0", "done"]), note: "<b>Conclusion.</b> A node limit is fixed with more nodes, or prefix delegation on new node groups." },
                 ]);
@@ -3910,21 +4467,21 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const view = (queue, labels, tracking, free, note) => ({ rows: { "Waiting": queue, "label-maker": labels, "get-parcel": tracking, "Free": free }, note });
             if (opt === "quota") {
                 return rowSteps([
-                    view([["2,500 events", "cmp"]], [], [["4 busy", "act"]], ["996"], "Quota 1,000. Tracking uses about 4. The bulk upload arrives."),
-                    view([["waiting", "cmp"]], [["996 busy", "act"]], [["4 busy", "act"]], [["0", "out"]], "`label-maker` scales up, up to 1,000 per 10 seconds, and takes all that is free."),
-                    view([["waiting", "cmp"]], [["996 busy", "act"]], [["needs more", "out"]], [["0", "out"]], "A new lookup needs one more environment. None is free: `429`, and the API answers `500`."),
-                    view([["2,500 more", "cmp"]], [["1,996 busy", "act"]], [["4 busy", "act"]], [["0", "out"]], "Raise the quota to 2,000. The next, bigger upload fills the new room too."),
-                    view([["waiting", "cmp"]], [["1,996 busy", "act"]], [["refused", "out"]], [["0", "out"]], "Tracking is refused again."),
+                    view([["2,500 events", "cmp"]], [], [["3 busy", "act"]], ["997"], "Quota 1,000. Tracking uses about 3. The bulk upload arrives."),
+                    view([["waiting", "cmp"]], [["997 busy", "act"]], [["3 busy", "act"]], [["0", "out"]], "`label-maker` scales up, up to 1,000 per 10 seconds, and takes all that is free."),
+                    view([["waiting", "cmp"]], [["997 busy", "act"]], [["needs more", "out"]], [["0", "out"]], "A new lookup needs one more environment. None is free: `429`, and the API answers `500`."),
+                    view([["2,500 more", "cmp"]], [["1,997 busy", "act"]], [["3 busy", "act"]], [["0", "out"]], "Raise the quota to 2,000. The next, bigger upload fills the new room too."),
+                    view([["waiting", "cmp"]], [["1,997 busy", "act"]], [["refused", "out"]], [["0", "out"]], "Tracking is refused again."),
                     view([["waiting", "cmp"]], [["no limit", "out"]], [["no guarantee", "out"]], ["?"], "<b>Conclusion.</b> A bigger pool does not decide who gets it. Nothing stops the batch job."),
                 ]);
             }
             return rowSteps([
                 view([], [["cap 50", "cmp"]], [["reserved 100", "done"]], ["850"], "Reserve 50 for `label-maker` and 100 for `get-parcel`."),
-                view([["2,500 events", "cmp"]], [], [["4 busy", "done"]], ["850"], "The bulk upload arrives."),
-                view([["2,450 events", "cmp"]], [["50 busy", "act"]], [["4 busy", "done"]], ["850"], "`label-maker` stops at 50. The other events wait and are retried."),
-                view([["1,500 events", "cmp"]], [["50 busy", "act"]], [["6 busy", "done"]], ["850"], "More customers look up parcels. Tracking has room up to 100."),
-                view([["500 events", "cmp"]], [["50 busy", "act"]], [["4 busy", "done"]], ["850"], "About 33 labels finish each second."),
-                view([], [["finished", "done"]], [["4 busy", "done"]], ["850"], "<b>Conclusion.</b> All labels are done after 75 seconds or more, and tracking never lost its room."),
+                view([["2,500 events", "cmp"]], [], [["3 busy", "done"]], ["850"], "The bulk upload arrives."),
+                view([["2,450 events", "cmp"]], [["50 busy", "act"]], [["3 busy", "done"]], ["850"], "`label-maker` stops at 50. The other events wait and are retried."),
+                view([["1,500 events", "cmp"]], [["50 busy", "act"]], [["5 busy", "done"]], ["850"], "More customers look up parcels. Tracking has room up to 100."),
+                view([["500 events", "cmp"]], [["50 busy", "act"]], [["3 busy", "done"]], ["850"], "About 33 labels finish each second."),
+                view([], [["finished", "done"]], [["3 busy", "done"]], ["850"], "<b>Conclusion.</b> All labels are done after 75 seconds or more, and tracking never lost its room."),
             ]);
         },
     };
@@ -4241,7 +4798,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { from: "Cognito", to: "Browser app", text: "3 tokens", note: "ID token, access token and refresh token come back." },
             { from: "Browser app", to: "Kitepost API", text: "access token", note: "Every API call carries the access token in the `Authorization` header." },
             { at: "Kitepost API", text: "verify", note: "Signature, issuer, app client, `token_use` and expiry are checked." },
-            { from: "Kitepost API", to: "Browser app", text: "shipments", note: "The answer holds only the shop's own shipments." },
+            { from: "Kitepost API", to: "Browser app", text: "shipments", note: "The app never saw the password, a stolen code is useless, and the API checks every token." },
         ]),
     };
 
@@ -4384,12 +4941,12 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             }
             if (opt === "planner") {
                 return steps(spec, [
-                    { cap: "nightly re-plan", note: "A full re-plan of the routes: about `40 minutes` for each depot, `3` depots." },
+                    { cap: "nightly re-plan", note: "Today one Fargate task plans all `3` depots in `2 hours`. Proposed: one job per depot, about `40 minutes` each." },
                     { act: "q1", note: "Does it need the operating system or special hardware?" },
                     { act: "q1>q2 q2", done: "q1", out: "ec2", note: "No. It is an ordinary program in a container." },
                     { act: "q2>q3 q3", out: "ec2 svc", note: "Finite work? Yes: the plan is finished and the program stops." },
                     { act: "q3>batch batch", out: "ec2 svc fn", note: "Over 30 minutes? Yes, `40`. Lambda Event Functions are ruled out." },
-                    { done: "batch q3 q3>batch", cap: "Batch on Fargate", note: "A queue with an array job of `3` runs the depots side by side, if the vCPU quota allows `12`." },
+                    { done: "batch q3 q3>batch", cap: "Batch on Fargate", note: "A queue with an array job of `3` runs the depots side by side, if the Fargate quota leaves `12` vCPU free." },
                 ]);
             }
             return steps(spec, [
@@ -4442,7 +4999,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 "The tracking site is only files: S3 and CloudFront, no compute.",
                 "`photo-resize` runs when a photo arrives: Lambda.",
                 "`notify-recipient` runs when a parcel is delivered: Lambda.",
-                "The route planner is a container service, and its re-plan runs 40 minutes per depot: Fargate.",
+                "The route planner is a container service, and its nightly plan runs far past 30 minutes: Fargate.",
             ];
             const rowsAt = (count) => {
                 const rows = { Waiting: names.slice(count).map((n) => [n, "cmp"]), EC2: [], Lambda: [], "S3 + CDN": [], Fargate: [] };
@@ -4493,7 +5050,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         legend: legend("act:running", "done:finished", "cmp:waiting"),
         options: [
             { value: "six", label: "Quota 6 vCPU" },
-            { value: "twelve", label: "Quota 12 vCPU" },
+            { value: "twelve", label: "Quota 14 vCPU" },
         ],
         build(opt = "six") {
             const chip = (name, state) => [name, state];
@@ -4501,19 +5058,19 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             const a = "CMH", b = "PIT", c = "CLE";
             if (opt === "six") {
                 return rowSteps([
-                    { rows: view([], [], [], "0 min"), note: "One submit with array size `3`. Each child asks for `4` vCPU." },
+                    { rows: view([], [], [], "0 min"), note: "One submit with array size `3`. Each child asks for `4` vCPU. The quota is `6`, and the service already uses `2`." },
                     { rows: view([chip(a, "cmp"), chip(b, "cmp"), chip(c, "cmp")], [], [], "0 min"), note: "All three children are ready and wait in `RUNNABLE` for capacity." },
-                    { rows: view([chip(b, "cmp"), chip(c, "cmp")], [chip(a, "act")], [], "0 min"), note: "`CMH` starts and uses `4` of `6` vCPU. The next child needs `4`, only `2` are free." },
+                    { rows: view([chip(b, "cmp"), chip(c, "cmp")], [chip(a, "act")], [], "0 min"), note: "`CMH` starts and takes the `4` vCPU that were free. The next child needs `4`, and none are left." },
                     { rows: view([chip(b, "cmp"), chip(c, "cmp")], [chip(a, "act")], [], "30 min"), note: "The other two still wait. Nothing fails; they simply do not start." },
                     { rows: view([chip(c, "cmp")], [chip(b, "act")], [chip(a, "done")], "40 min"), note: "`CMH` ends. `PIT` starts." },
                     { rows: view([], [chip(c, "act")], [chip(a, "done"), chip(b, "done")], "80 min"), note: "`PIT` ends. `CLE` starts." },
-                    { rows: view([], [], [chip(a, "done"), chip(b, "done"), chip(c, "done")], "120 min"), note: "<b>Conclusion.</b> The quota turned 40 minutes into 2 hours. Raise it before the vans depend on the plans." },
+                    { rows: view([], [], [chip(a, "done"), chip(b, "done"), chip(c, "done")], "120 min"), note: "<b>Conclusion.</b> The quota turned 40 minutes into 2 hours, no better than the single task of today. Raise it first." },
                 ]);
             }
             return rowSteps([
-                { rows: view([], [], [], "0 min"), note: "Same job, with a Fargate quota of `12` vCPU." },
+                { rows: view([], [], [], "0 min"), note: "Same job, with a Fargate quota of `14` vCPU. The service uses `2`." },
                 { rows: view([chip(a, "cmp"), chip(b, "cmp"), chip(c, "cmp")], [], [], "0 min"), note: "Three children wait in `RUNNABLE`." },
-                { rows: view([], [chip(a, "act"), chip(b, "act"), chip(c, "act")], [], "0 min"), note: "All three fit: `3` × `4` = `12` vCPU. (Task start-up time is left out.)" },
+                { rows: view([], [chip(a, "act"), chip(b, "act"), chip(c, "act")], [], "0 min"), note: "All three fit in the `12` free vCPU: `3` × `4`. (Task start-up time is left out.)" },
                 { rows: view([], [chip(a, "act"), chip(b, "act"), chip(c, "act")], [], "30 min"), note: "They run side by side, each on its own depot." },
                 { rows: view([], [], [chip(a, "done"), chip(b, "done"), chip(c, "done")], "40 min"), note: "All plans are ready. The tasks stop and the charge stops." },
                 { rows: view([], [], [chip("3 plans", "done")], "40 min"), note: "<b>Conclusion.</b> Same total task time and same cost, but the plans are ready after 40 minutes instead of 120." },
@@ -4647,7 +5204,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         build: () => {
             const view = (home, away, note) => ({ rows: { "us-east-1": home, "us-west-2": away }, note });
             return rowSteps([
-                view([["old", "cmp"]], [], "A photo `old` exists. Then Maya adds the replication rule."),
+                view([["old", "cmp"]], [], "A photo `old` exists. Then Maya adds the replication rule, with KMS objects opted in."),
                 view([["old", "cmp"], ["new", "act"]], [], "A new photo arrives. Its status is `PENDING`."),
                 view([["old", "cmp"], ["new", "done"]], [["new", "done"]], "S3 copies it. Source: `COMPLETED`. Copy: `REPLICA`. `old` never moves by itself."),
                 view([["old", "cmp"], ["new", "done"], ["bad: FAILED", "out"]], [["new", "done"]], "The role lacks a permission for one upload. Its status is `FAILED` and S3 does not retry it."),
@@ -4670,7 +5227,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     bucket: [3, 0, "Bucket side", "bucket policy"], key: [4, 0, "KMS key", "SSE-KMS"], out: [2, 1, "Answer", "?"] },
                 edges: ["req>deny", "deny>iam", "iam>bucket", "bucket>key", "deny>out~", "key>out~"],
             };
-            const start = { note: opt === "cross" ? "The role `claims-auditor` of account `444455556666` asks for a photo in production."
+            const start = { note: opt === "cross" ? "The role `claims-review` of account `444455556666` asks for a photo in production."
                 : "The role `portal-ec2-role` asks for a photo in production, its own account. The bucket uses SSE-KMS.", sub: { req: opt === "cross" ? "other account" : "same account" } };
             const collect = { act: "req req>deny", note: "S3 collects every policy that applies: organisation, identity, endpoint, bucket and key." };
             if (opt === "deny") {
@@ -4718,11 +5275,11 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 spec.nodes.admin = [2, 2, "Admin", "console"];
                 spec.edges.push("admin>policy~");
                 return steps(spec, [
-                    { sub: { policy: "vpce or deny" }, note: "The rule: deny `s3:*` unless the request came through `vpce-0a1b2c3d`." },
+                    { sub: { policy: "vpce or deny" }, note: "The rule: deny `s3:*` unless the request came through `vpce-0a1b2c3d4e5f67890`." },
                     { act: "server server>policy", note: "A portal server reads through the gateway endpoint." },
                     { done: "server file policy>file", note: "The endpoint id matches, so the `Deny` does not apply. The label is served." },
                     { act: "link link>policy", note: "A merchant opens a fresh presigned link from the office, over the internet." },
-                    { out: "link", idle: "link>policy", note: "No endpoint id on the request. It differs from `vpce-0a1b2c3d`, so the merchant gets 403." },
+                    { out: "link", idle: "link>policy", note: "No endpoint id on the request. It differs from `vpce-0a1b2c3d4e5f67890`, so the merchant gets 403." },
                     { act: "admin admin>policy", note: "An admin opens the console to repair the rule. That is not through the endpoint either." },
                     { out: "admin", idle: "admin>policy", note: "Denied too: `s3:*` covers editing the bucket policy." },
                     { cap: "Breaks links, traps admins", note: "**Conclusion.** A network-only `Deny` on `s3:*` breaks every presigned link and can lock you out." }]);
@@ -4837,7 +5394,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { from: "Web page", to: "S3", text: "OPTIONS", note: "The browser asks again." },
             { from: "S3", to: "Web page", text: "allowed", note: "S3 answers with the allowed origin and method." },
             { from: "Web page", to: "S3", text: "PUT photo", note: "Now the browser sends the photo. S3 checks the signature: CORS gave no permission." },
-            { from: "S3", to: "Web page", text: "200", note: "The photo is stored. The script can read the `ETag` because the rule exposes it." },
+            { from: "S3", to: "Web page", text: "200", note: "Stored. CORS let the page try; the signature let the upload succeed. The rule exposes `ETag`, so the script can read it." },
         ]),
     };
 
@@ -4896,9 +5453,284 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 view([["done", "done"]], [["v2: 7F3K9Q", "done"]], [["PUT if v1", "act"]], "B writes with `If-Match: v1` too."),
                 view([["done", "done"]], [["v2: 7F3K9Q", "done"]], [["412", "out"]], "The object is now v2, so S3 refuses with 412. Nothing is overwritten."),
                 view([["done", "done"]], [["v2: 7F3K9Q", "done"]], [["read v2", "act"]], "B reads again and gets A's parcel."),
-                view([["done", "done"]], [["v3: both", "done"]], [["PUT if v2", "done"]], "B writes both parcels with `If-Match: v2`. S3 stores v3."),
+                view([["done", "done"]], [["v3: both", "done"]], [["PUT if v2", "done"]], "B writes both parcels with `If-Match: v2`. With a condition, a clash becomes a retry, not a lost parcel."),
             ]);
         },
+    };
+
+    /* ==== 47. File Storage, Backup and Data Transfer */
+    VIZ["t47-backup-night"] = {
+        title: "One night of the billing backup plan",
+        legend: legend("act:working now", "done:finished", "cmp:waiting"),
+        build: () => steps({
+            nodes: {
+                db: [0, 0, "billing DB", "RDS"], rule: [1, 0, "Plan rule", "05:00 UTC"], vault: [2, 0, "Vault"],
+                copy: [2, 1.3, "Locked vault", "security acct"], test: [3.2, 0, "Restore test", "scheduled"],
+            },
+            edges: ["db>rule:selected", "rule>vault:job", "vault>copy:copy", "vault>test:restore"],
+            groups: [[0, 0, 3.2, 0, "prod 123456789012, us-east-1"], [2, 1.3, 2, 1.3, "us-west-2"]],
+        }, [
+            { cap: "The scene", note: "`kitepost-billing` has the tag `project=kitepost`. The plan `kitepost-daily` selects by tag." },
+            { act: "db rule db>rule", note: "At 05:00 UTC the rule fires. The job may start at any time in the next 8 hours." },
+            { act: "rule>vault", cmp: "rule", note: "The job runs and writes into the vault." },
+            { act: "vault", done: "db rule", label: { vault: "Vault: 1 point" }, note: "A recovery point now exists. It is kept for 35 days." },
+            { act: "vault>copy copy", sub: { copy: "full first copy" }, note: "The rule's copy action sends it to the security account. The first copy is full." },
+            { done: "copy vault", sub: { copy: "locked, 35 days" }, note: "The destination vault is locked. No login can delete this copy early." },
+            { act: "vault>test test", sub: { test: "restoring" }, note: "A restore testing plan restores a recovery point into a new, temporary database." },
+            { act: "test", sub: { test: "check passed" }, note: "A check runs against the restored data: do the invoices read back?" },
+            { done: "test db rule vault copy", sub: { test: "deleted" }, note: "The temporary database is deleted, so you stop paying for it. The result and the restore time are recorded." },
+        ]),
+    };
+
+    VIZ["t47-q-mount"] = {
+        title: "A route-planner task mounts kitepost-maps",
+        legend: legend("act:this step", "done:works", "out:blocked"),
+        options: [{ value: "tasks", label: "Rule on the tasks" }, { value: "mount", label: "Rule on the mount target" }],
+        build(opt = "tasks") {
+            const spec = {
+                nodes: { task: [0, 0, "Task", "planner-sg"], mount: [1.6, 0, "Mount target", "maps-efs-sg"], fs: [2.9, 0, "EFS", "kitepost-maps"] },
+                edges: ["task>mount:TCP 2049", "mount>fs"],
+                groups: [[0, 0, 1.6, 0, "kitepost-prod VPC"]],
+            };
+            if (opt === "tasks") {
+                return steps({ ...spec, trail: "idle" }, [
+                    { cap: "Timeout", note: "The task tries to mount the folder and waits. The mount target's group has no inbound rule." },
+                    { act: "task task>mount", sub: { task: "inbound 2049 added" }, note: "Someone adds an inbound rule for 2049 on the **tasks'** group." },
+                    { act: "task>mount", note: "The task sends its connection request to the mount target. This is outbound from the task." },
+                    { out: "mount", sub: { mount: "no inbound rule" }, note: "The mount target's group drops the request. The new rule was never looked at." },
+                    { act: "task", out: "mount", sub: { task: "waiting…" }, note: "Nothing answers, so the client keeps trying." },
+                    { out: "task mount", sub: { task: "timed out" }, note: "After a minute or two: `Connection timed out`. The rule was on the wrong end." },
+                ]);
+            }
+            return steps(spec, [
+                { cap: "Timeout", note: "Same start: the mount hangs because nothing may reach the mount target." },
+                { act: "mount", sub: { mount: "allow 2049 from tasks" }, note: "Add inbound TCP 2049 on `maps-efs-sg`, source `planner-sg`." },
+                { act: "task task>mount", note: "The task sends the request again." },
+                { act: "mount", done: "task>mount", sub: { mount: "accepted" }, note: "The source group matches, so the packet is let in. Replies go back by themselves: the group is stateful." },
+                { act: "mount>fs fs", note: "The mount target passes the NFS request to the file system." },
+                { done: "task mount fs mount>fs task>mount", sub: { task: "/mnt/maps ready" }, note: "The folder is mounted. Every task in this zone uses the same rule." },
+            ]);
+        },
+    };
+
+    VIZ["t47-q-transfer"] = {
+        title: "10 TB over the office's 100 Mbps line",
+        legend: legend("act:copying", "done:copied", "out:in the way", "cmp:office work"),
+        options: [{ value: "hand", label: "Copy by hand" }, { value: "datasync", label: "DataSync with a limit" }],
+        build(opt = "hand") {
+            const total = opt === "hand" ? 9.26 : 18.5;
+            const view = (day, office, officeState, pill, pillState) => {
+                const done = Math.min(100, Math.round((day / total) * 100));
+                return stackHTML(
+                    rowHTML("Day", [{ t: `${day} of ${total}`, c: "is-act" }]),
+                    timelineHTML(640, [
+                        { label: "Copy", marks: [{ at: 0, width: Math.max(0.001, done / 100), label: done ? `${done}%` : "", state: done >= 100 ? "n-done" : "n-act" }] },
+                        { label: "Line", marks: opt === "hand"
+                            ? [{ at: 0, width: 1, label: "copy uses 100", state: "n-out" }]
+                            : [{ at: 0, width: 0.5, label: "copy 50", state: "n-act" }, { at: 0.5, width: 0.5, label: "office 50", state: "n-cmp" }] },
+                    ], []),
+                    rowHTML("Office", [{ t: office, c: officeState }]),
+                    pill ? rowHTML("Note", [{ t: pill, c: pillState }]) : rowHTML("Note", [{ t: "-", c: "is-ghost" }]),
+                );
+            };
+            if (opt === "hand") {
+                return [
+                    frame(view(0, "working", "is-cmp"), "One laptop, one `aws s3 sync`, no limit."),
+                    frame(view(1, "slow calls", "is-out"), "The copy takes the whole line. The office feels it the same day."),
+                    frame(view(3, "complaints", "is-out"), "After 3 days, 32% is across."),
+                    frame(view(4, "slow calls", "is-out", "laptop slept", "is-out"), "The laptop sleeps. Someone must notice and start the command again."),
+                    frame(view(7, "slow calls", "is-out"), "After 7 days of copying, about three quarters are across."),
+                    frame(view(9.26, "relieved", "is-done", "who checked it?", "is-out"), "<b>Conclusion.</b> At best 9.26 days of a full line, with a person watching. Real days are more."),
+                ];
+            }
+            return [
+                frame(view(0, "working", "is-cmp"), "A DataSync agent sits beside the file server. The task is limited to 50 Mbps."),
+                frame(view(1, "normal", "is-done"), "Half the line stays free, so the office works as usual."),
+                frame(view(5, "normal", "is-done"), "After 5 days, 27% is across. DataSync carries on without a person."),
+                frame(view(10, "normal", "is-done"), "After 10 days, more than half is across."),
+                frame(view(15, "normal", "is-done"), "After 15 days, 81%."),
+                frame(view(18.5, "normal", "is-done", "verified", "is-done"), "The first copy ends and the transferred data is verified."),
+                frame(view(18.5, "normal", "is-done", "second run: changes", "is-act"), "<b>Conclusion.</b> A second run copies only what changed. It takes 18.5 days, not 9.26, and nobody noticed."),
+            ];
+        },
+    };
+
+    VIZ["t47-q-ransom"] = {
+        title: "An administrator login is stolen",
+        legend: legend("act:attacked now", "done:safe", "out:deleted"),
+        options: [{ value: "same", label: "Backups beside the data" }, { value: "locked", label: "Locked copy elsewhere" }],
+        build(opt = "same") {
+            const spec = {
+                nodes: {
+                    thief: [0, 0.5, "Attacker", "admin in prod"], db: [1.3, 0, "billing DB"], vault: [1.3, 1, "Prod vault"],
+                    ...(opt === "locked" ? { safe: [2.8, 1, "Locked vault", "security acct"] } : {}),
+                },
+                trail: "idle",
+                edges: ["thief>db:delete", "thief>vault:delete", ...(opt === "locked" ? ["vault>safe:daily copy", "safe>db~:restore"] : [])],
+                groups: [[1.3, 0, 1.3, 1, "123456789012"], ...(opt === "locked" ? [[2.8, 1, 2.8, 1, "444455556666"]] : [])],
+            };
+            if (opt === "same") {
+                return steps(spec, [
+                    { cap: "Before", note: "The database has nightly snapshots. All of them are in the production account." },
+                    { act: "thief", note: "The attacker signs in with a stolen administrator login." },
+                    { act: "thief>db", out: "db", sub: { db: "deleted" }, note: "He deletes `kitepost-billing`." },
+                    { act: "thief>vault", note: "He turns to the backups. His login may delete them too." },
+                    { out: "vault", sub: { vault: "emptied" }, note: "Every recovery point he can reach is gone." },
+                    { out: "db vault", sub: { db: "nothing to restore" }, note: "<b>Conclusion.</b> Backups that obey the same login as the data fall with the data." },
+                ]);
+            }
+            return steps(spec, [
+                { cap: "Before", sub: { safe: "compliance lock" }, note: "Each backup is also copied to a locked vault in another account and Region." },
+                { act: "vault>safe safe", note: "Last night's copy arrived. Its end date is 35 days away." },
+                { act: "thief thief>db", out: "db", sub: { db: "deleted" }, note: "The attacker deletes the database." },
+                { act: "thief>vault", out: "vault", sub: { vault: "emptied" }, note: "He empties the vault in production, which has no lock here." },
+                { done: "safe", out: "db vault", sub: { safe: "delete refused" }, note: "The copy is out of his reach. Even with a second stolen login, the lock refuses the delete." },
+                { act: "safe>db db", done: "safe", sub: { db: "restored" }, note: "The team shuts off the stolen login, copies the backup back and restores it." },
+                { done: "db safe", sub: { db: "back, minus 1 day" }, note: "<b>Conclusion.</b> The data survives. What you lose is what changed since the last copy." },
+            ]);
+        },
+    };
+
+    /* ==== 48. RDS in Depth: Availability, Replicas and Operations */
+    VIZ["t48-failover"] = {
+        title: "A Multi-AZ instance failover of kitepost-billing",
+        legend: legend("act:active", "done:working", "out:failed", "cmp:waiting"),
+        build: () => steps({
+            nodes: {
+                portal: [0, 0.5, "portal", "on EC2"],
+                dns: [1, 0.5, "endpoint name", "points to 1a"],
+                primary: [2, 0, "primary 1a"],
+                standby: [2, 1, "standby 1b"],
+            },
+            edges: ["portal>dns", "dns>primary", "dns>standby~", "primary>standby:sync"],
+            py: 140,
+        }, [
+            { cap: "Normal day", done: "portal primary", cmp: "standby", note: "The portal asks for the endpoint name and reaches the primary. Each commit is also copied to the standby before it returns." },
+            { cap: "t = 0 s", out: "primary", hide: "primary>standby", note: "The primary host fails. RDS detects it. Connections from the portal are now dead." },
+            { cap: "Requests fail", out: "portal", note: "Queries fail or hang until a timeout. Without a timeout they hang for a very long time." },
+            { cap: "Standby takes over", act: "standby", label: { primary: "old primary 1a", standby: "new primary 1b" }, note: "The standby becomes the new primary. It already has every committed change, because the copy was synchronous." },
+            { cap: "DNS repointed", act: "dns dns>standby", idle: "dns>primary", sub: { dns: "points to 1b" }, note: "RDS changes the DNS record of the endpoint. The name does not change." },
+            { cap: "Cached address", cmp: "portal", note: "A client that still remembers the old address keeps failing. Cache the name for under 30 seconds." },
+            { cap: "Reconnect", act: "portal portal>dns", note: "The portal drops dead connections, looks the name up again and connects to the new primary." },
+            { cap: "About 60 to 120 s", done: "portal dns standby", note: "Service is back. The event \"Multi-AZ instance failover completed\" confirms it." },
+            { note: "<b>Conclusion.</b> The name stays and the server behind it changes. Your part is short timeouts, reconnecting and short DNS caching." },
+        ]),
+    };
+
+    VIZ["t48-proxy"] = {
+        title: "Four clients, two database connections",
+        legend: legend("act:in a transaction", "done:finished", "cmp:waiting", "out:pinned"),
+        options: [{ value: "share", label: "Multiplexing" }, { value: "pin", label: "One client runs SET" }],
+        build(opt = "share") {
+            const frameOf = (clients, conns, note) => ({ rows: { Clients: clients, "DB connections": conns }, note });
+            if (opt === "share") {
+                return rowSteps([
+                    frameOf(["c1", "c2", "c3", "c4"], ["free", "free"], "Four clients are connected to the proxy. The proxy holds only two database connections."),
+                    frameOf([["c1", "act"], "c2", "c3", "c4"], [["c1", "act"], "free"], "c1 starts a transaction and borrows connection 1."),
+                    frameOf([["c1", "act"], ["c2", "act"], "c3", "c4"], [["c1", "act"], ["c2", "act"]], "c2 starts a transaction and borrows connection 2."),
+                    frameOf([["c1", "act"], ["c2", "act"], ["c3", "cmp"], "c4"], [["c1", "act"], ["c2", "act"]], "c3 wants to run a query. Both are busy, so c3 waits in the queue."),
+                    frameOf([["c1", "done"], ["c2", "act"], ["c3", "act"], "c4"], [["c3", "act"], ["c2", "act"]], "c1 commits. Its connection goes straight to c3."),
+                    frameOf(["c1", ["c2", "done"], ["c3", "act"], ["c4", "act"]], [["c3", "act"], ["c4", "act"]], "c2 commits and c4 borrows connection 2."),
+                    frameOf(["c1", "c2", ["c3", "done"], ["c4", "done"]], ["free", "free"], "All transactions are done. No client ever needed its own database connection."),
+                    frameOf(["c1", "c2", "c3", "c4"], ["free", "free"], "<b>Conclusion.</b> A connection is borrowed per transaction, so two connections served four clients."),
+                ]);
+            }
+            return rowSteps([
+                frameOf(["c1", "c2", "c3", "c4"], ["free", "free"], "The same four clients and two database connections."),
+                frameOf([["c1", "act"], "c2", "c3", "c4"], [["c1", "act"], "free"], "c1 runs SET to change a session setting."),
+                frameOf([["c1", "out"], "c2", "c3", "c4"], [["c1 pinned", "out"], "free"], "The setting must stay with c1, so the proxy pins connection 1 to c1 until c1 disconnects."),
+                frameOf([["c1", "out"], ["c2", "act"], "c3", "c4"], [["c1 pinned", "out"], ["c2", "act"]], "c2 borrows connection 2, the only shared one left."),
+                frameOf([["c1", "out"], ["c2", "act"], ["c3", "cmp"], ["c4", "cmp"]], [["c1 pinned", "out"], ["c2", "act"]], "c3 and c4 must queue, even though c1 is doing nothing."),
+                frameOf([["c1", "out"], ["c2", "done"], ["c3", "act"], ["c4", "cmp"]], [["c1 pinned", "out"], ["c3", "act"]], "Only one connection turns over."),
+                frameOf([["c1", "out"], "c2", "c3", ["c4", "out"]], [["c1 pinned", "out"], ["busy", "act"]], "A client that waits longer than the borrow timeout gets an error."),
+                frameOf([["c1", "out"], "c2", "c3", "c4"], [["c1 pinned", "out"], "free"], "<b>Conclusion.</b> Every pinned session removes a connection from the pool. Watch the pinned-connections metric."),
+            ]);
+        },
+    };
+
+    VIZ["t48-q-reconnect"] = {
+        title: "The portal after a failover that finishes at 90 seconds",
+        legend: legend("act:trying", "done:connected", "out:failed"),
+        options: [{ value: "keep", label: "Keep old address" }, { value: "retry", label: "Drop and retry" }],
+        build(opt = "keep") {
+            const spec = {
+                nodes: { portal: [0, 0.5, "portal"], old: [1, 0, "old address", "old primary"], fresh: [1, 1, "new address", "new primary"] },
+                edges: ["portal>old", "portal>fresh"],
+            };
+            if (opt === "keep") {
+                return steps(spec, [
+                    { cap: "Before", done: "portal old", note: "The portal resolved the name once and holds pooled connections to the old primary." },
+                    { cap: "t = 0 s", out: "old", note: "The primary fails. The pooled sockets are dead." },
+                    { cap: "t = 30 s", out: "portal", act: "portal>old", note: "A request uses a dead connection and fails." },
+                    { cap: "t = 90 s", cmp: "fresh", note: "RDS has finished. The name now points to the new primary." },
+                    { cap: "t = 120 s", out: "portal", act: "portal>old", note: "The portal still uses the old address, so it still fails." },
+                    { cap: "t = 600 s", out: "portal old", note: "Ten minutes later nothing has changed. Only a restart clears the cache." },
+                    { note: "<b>Conclusion.</b> RDS recovered in about 90 seconds. The client did not, because it never asked for the name again." },
+                ]);
+            }
+            return steps(spec, [
+                { cap: "Before", done: "portal old", note: "The portal has connect and query timeouts and can look the name up again." },
+                { cap: "t = 0 s", out: "old", note: "The primary fails." },
+                { cap: "First error", act: "portal", note: "A query fails. The portal throws the connection away instead of putting it back in the pool." },
+                { cap: "t = 1, 3, 7 … s", act: "portal>old", note: "It retries with growing waits, at most 10 seconds. The name still gives the old address." },
+                { cap: "t = 90 s", cmp: "fresh", note: "RDS repoints the name. The portal has not noticed yet." },
+                { cap: "t = 95 s", act: "portal portal>fresh", idle: "portal>old", done: "fresh", note: "Attempt 13 looks the name up again, gets the new address and connects." },
+                { note: "<b>Conclusion.</b> Retry, fresh name lookups and timeouts turn a failover into a short gap that heals itself." },
+            ]);
+        },
+    };
+
+    VIZ["t48-q-connections"] = {
+        title: "1,040 connections wanted on a limit of about 901",
+        legend: legend("act:opening", "done:served", "out:refused", "cmp:queued"),
+        options: [{ value: "raise", label: "Direct to the database" }, { value: "proxy", label: "Through RDS Proxy" }],
+        build(opt = "raise") {
+            const make = (portal, functions, database, note) => ({ rows: { Portal: portal, "label-maker": functions, Database: database }, note });
+            if (opt === "raise") {
+                return rowSteps([
+                    make(["240 pooled"], ["0"], ["limit ~901"], "At peak the 12 portal servers hold 240 connections."),
+                    make(["240 pooled"], [["300 opening", "act"]], [["540 used", "act"]], "The upload starts. Label makers open their own connections."),
+                    make(["240 pooled"], [["600 opening", "act"]], [["840 used", "act"]], "The database is close to its limit."),
+                    make(["240 pooled"], [["661 open", "done"], ["139 refused", "out"]], [["901 full", "out"]], "All 800 want one. Only 661 fit, at best."),
+                    make([["new portal conn refused", "out"]], [["139 refused", "out"]], [["901 full", "out"]], "Even the portal cannot open a new connection now."),
+                    make(["240 pooled"], [["more memory per conn", "cmp"]], [["limit raised", "cmp"]], "Raising the limit costs memory per connection, and too high a value breaks the instance."),
+                    make(["240 pooled"], [["next upload: bigger", "cmp"]], [["same problem", "out"]], "<b>Conclusion.</b> The limit follows memory, but the number of function copies follows traffic."),
+                ]);
+            }
+            return rowSteps([
+                make(["240 pooled"], ["0"], ["proxy cap ~450"], "The proxy may use at most half of max_connections. The portal keeps its own room."),
+                make(["240 pooled"], [["300 to proxy", "act"]], [["shared pool", "done"]], "Functions connect to the proxy, not to the database."),
+                make(["240 pooled"], [["800 to proxy", "act"]], [["at most 450", "done"]], "800 client connections arrive. The database sees at most about 450 from them."),
+                make(["240 pooled"], [["450 in a query", "done"], ["350 queued", "cmp"]], [["240 + 450 = 690", "done"]], "Short transactions take turns. The rest wait briefly instead of failing."),
+                make(["240 pooled"], [["all served", "done"]], [["under the limit", "done"]], "Each finished transaction frees a connection for the next client."),
+                make(["240 pooled"], [["no SET, no pinning", "done"]], [["stable", "done"]], "This holds only while sessions are not pinned."),
+                make(["240 pooled"], [["done", "done"]], [["idle pool", "cmp"]], "<b>Conclusion.</b> The proxy turns many short clients into a small, steady number of database connections."),
+            ]);
+        },
+    };
+
+    VIZ["t48-q-upgrade"] = {
+        title: "Upgrading kitepost-billing from PostgreSQL 14 to 17",
+        legend: legend("act:active", "done:ready", "cmp:waiting", "out:stopped"),
+        build: () => steps({
+            nodes: {
+                portal: [0, 0.5, "portal"],
+                blue: [1, 0, "blue: PG 14"],
+                green: [1, 1, "green"],
+            },
+            edges: ["portal>blue", "portal>green~", "blue>green:copy"],
+            py: 140,
+        }, [
+            { cap: "Prepare", done: "portal blue", hide: "green", note: "Check that RDS does not manage the master password and that every table has a primary key." },
+            { cap: "Create", act: "green blue>green", label: { green: "green: PG 17" }, note: "Create the blue/green deployment. Green is built and upgraded; blue keeps serving." },
+            { cap: "In step", done: "green", note: "Changes on blue flow to green by logical replication. Do not change the schema now." },
+            { cap: "Test", cmp: "green", note: "Run the portal's tests against green. Green is read-only by default." },
+            { cap: "Guardrails", act: "blue green", note: "Start the switchover in a quiet hour. RDS checks health, lag and long-running writes first." },
+            { cap: "Writes stop", out: "blue", cmp: "portal", note: "Writes stop, connections drop, and green applies the last changes." },
+            { cap: "Rename", act: "green portal>green", hide: "portal>blue blue>green", sub: { green: "PG 17" }, label: { green: "kitepost-billing", blue: "…-old1" }, note: "Green takes the old name and endpoint. Blue is renamed with -old1." },
+            { cap: "Reconnect", done: "portal green", cmp: "blue", note: "The portal reconnects to the same endpoint name, now on PostgreSQL 17." },
+            { note: "<b>Conclusion.</b> The slow work happens beside production. Only the short switch touches users. Delete the old instance later." },
+        ]),
     };
 
     /* ==== 49. Aurora */
@@ -4921,8 +5753,8 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             { act: "w>r r", sub: { r: "cache fresh" }, note: "The reader updates the pages it holds in memory. This short delay is its replica lag." },
             { out: "c", sub: { c: "zone lost" }, hide: "w>c", note: "Zone 1c fails. Four copies remain, which is still enough to write." },
             { out: "w", sub: { w: "failed", r: "cache fresh" }, hide: "w>a w>b w>r app>w", note: "Now the writer instance fails. The data is in the volume, not inside the writer." },
-            { act: "r", sub: { r: "new writer" }, note: "Aurora promotes the reader. It copies no database: it already reads the same volume." },
-            { done: "r a b", sub: { r: "writer" }, cap: "Recovered", note: "The cluster endpoint now points at the new writer. The invoice is there." },
+            { act: "r", label: { r: "Writer 1b" }, sub: { r: "new writer" }, note: "Aurora promotes the reader. It copies no database: it already reads the same volume." },
+            { done: "r a b", sub: { r: "writer" }, cap: "Recovered", note: "The data lives in the shared volume, so failover is a promotion, not a copy. The cluster endpoint points at the new writer, and the invoice is there." },
         ]),
     };
 
@@ -4991,21 +5823,319 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         ]),
     };
 
+    /* ==== 50. DynamoDB Data Modelling and Indexes */
+    VIZ["t50-gsi-write"] = {
+        title: "One scan of KP-7F3K9Q reaches the table, then the indexes",
+        legend: legend("act:being written", "done:updated", "cmp:not updated"),
+        build: () => steps({
+            nodes: { fn: [0, 1.5, "scan-ingest"], tab: [1.3, 1.5, "Parcels table"], m: [2.8, 0, "byMerchant"], d: [2.8, 1, "byDepot"], o: [2.8, 2, "openByDay"] },
+            edges: ["fn>tab", "tab>m~", "tab>d~", "tab>o~"],
+            px: 170,
+        }, [
+            { cap: "Scan: out for delivery", note: "`KP-7F3K9Q` leaves `DEP-CMH` at `12:05:19`. Its `META` item is `AT_DEPOT`, already marked due today." },
+            { act: "fn fn>tab tab", sub: { tab: "SCAN# item: 1 WCU" }, note: "First the `SCAN#…` item (0.6 KB): 1 write unit. It lacks the full key of every index, so no index gets an entry." },
+            { act: "fn>tab tab", sub: { tab: "META: 2 WCU" }, note: "Then `META` (1.2 KB): `status` and `lastScanAt` change. 2 write units. The call returns success now." },
+            { cmp: "m d o", keep: true, note: "At this moment the indexes may still show the old values. A query right now can read `AT_DEPOT`." },
+            { act: "tab>d d", sub: { d: "old out, new in" }, note: "`byDepot`: `status` and `lastScanAt` are key attributes, so the old entry is deleted and a new one put: 2 units." },
+            { act: "tab>m m", sub: { m: "rewrite: 2 WCU" }, note: "`byMerchant` projects all attributes. Its keys did not change, but the 1.2 KB entry is rewritten: 2 units." },
+            { cmp: "o", sub: { o: "no change: 0" }, note: "`openByDay` holds keys only, and `dueShard` did not change: 0 units." },
+            { done: "fn tab m d", cap: "Total", note: "Table 3 units, indexes 4 more: this one scan costs 7 write units." },
+            { note: "Indexes follow the table, normally within a fraction of a second, and each one bills its own writes." },
+        ]),
+    };
+
+    VIZ["t50-q-depot"] = {
+        title: "Parcels waiting at DEP-CMH: what gets read",
+        legend: legend("act:being read", "done:returned", "out:read, then thrown away", "idle:not read"),
+        options: [{ value: "scan", label: "Scan and filter" }, { value: "index", label: "Query byDepot" }],
+        build(opt = "scan") {
+            const names = ["0 depot", "1 done", "2 done", "3 done", "4 done", "5 done"];
+            const view = (states, label, read, back) => stackHTML(rowHTML(label, names.map((t, i) => ({ t, c: states[i] || "" }))), rowHTML("Read", [String(read)]), rowHTML("Returned", [String(back)]));
+            if (opt === "scan") {
+                const list = [frame(view([], "Table", 0, 0), "Parcels `KP-0` to `KP-5` at `DEP-CMH`. Only `KP-0` is still `AT_DEPOT`; the rest are done.")];
+                for (let i = 0; i < 6; i++) {
+                    const states = names.map((n, j) => j > i ? "" : j === 0 ? "is-done" : "is-out");
+                    states[i] = i === 0 ? "is-done" : "is-out";
+                    list.push(frame(view(states, "Table", i + 1, 1), i === 0 ? "The scan reads `KP-0`. The filter keeps it." : `The scan reads \`KP-${i}\`, pays for it, and the filter drops it.`));
+                }
+                list.push(frame(view(["is-done", "is-out", "is-out", "is-out", "is-out", "is-out"], "Table", "6 (5 wasted)", 1), "<b>Conclusion.</b> Six items read for one answer. With millions of items, the bill and the delay grow with the table."));
+                return list;
+            }
+            const sorted = (states, read, back) => view(states, "byDepot", read, back);
+            return [
+                frame(sorted([], 0, 0), "The same six parcels in `byDepot`: partition `DEP-CMH`, entries sorted by `status`, then `lastScanAt`."),
+                frame(sorted(["is-act"], 0, 0), "The query hashes `DEP-CMH` and jumps to that collection."),
+                frame(sorted(["is-act"], 1, 0), "It seeks to status `AT_DEPOT`, the start of the sorted list."),
+                frame(sorted(["is-done"], 1, 1), "`KP-0` matches the key condition and is returned."),
+                frame(sorted(["is-done", "is-cmp"], 1, 1), "The next entry is `DELIVERED`: past the slice. The query stops."),
+                frame(sorted(["is-done", "is-ghost", "is-ghost", "is-ghost", "is-ghost", "is-ghost"], 1, 1), "<b>Conclusion.</b> One entry read for one answer. The work depends on the matches, not on the size of the table."),
+            ];
+        },
+    };
+
+    VIZ["t50-q-shard"] = {
+        title: "200,000 index writes for one day: one key or ten",
+        legend: legend("act:taking writes", "out:over the limit", "done:finished"),
+        options: [{ value: "one", label: "One key per day" }, { value: "ten", label: "Ten shards" }],
+        build(opt = "one") {
+            const view = (cells, sent, limit) => stackHTML(rowHTML("Keys", cells), rowHTML("Written", [sent]), rowHTML("Max rate", [limit]));
+            if (opt === "one") {
+                const key = (t, c) => [{ t: "2026-12-02 " + t, c }];
+                return [
+                    frame(view(key("", ""), "0", "1,000 /s"), "Every entry of the day has the same index partition key."),
+                    frame(view(key("busy", "is-act"), "0", "1,000 /s"), "The job starts writing as fast as it can."),
+                    frame(view(key("full", "is-out"), "1,000 after 1 s", "1,000 /s"), "One partition takes at most 1,000 write units a second. More is throttled."),
+                    frame(view(key("full", "is-out"), "50,000 after 50 s", "1,000 /s"), "The index pushes back: writes to `Parcels` get `ThrottlingException`, naming the index."),
+                    frame(view(key("full", "is-out"), "100,000 after 100 s", "1,000 /s"), "Halfway. The other partitions of the index sit idle."),
+                    frame(view(key("done", "is-done"), "200,000 after 200 s", "1,000 /s"), "<b>Conclusion.</b> About 200 seconds, whatever the table's capacity: one key value is the limit."),
+                ];
+            }
+            const ten = (c, t) => [...Array(10).keys()].map((n) => ({ t: "#" + n + (t ? " " + t : ""), c }));
+            const pace = "table: 2,000 /s";
+            return [
+                frame(view(ten(""), "0", "10 × 1,000 /s"), "The key is now `2026-12-02#0` to `#9`, computed from the parcel id."),
+                frame(view(ten("").map((x, i) => (i === 9 ? { t: "#9", c: "is-act" } : x)), "1", "10 × 1,000 /s"), "`KP-7F3K9Q` always goes to `#9`."),
+                frame(view(ten("is-act"), "0", pace), "The index can now take 10,000 a second. A new on-demand table takes 4,000 write units, about 2,000 updates of 2 units."),
+                frame(view(ten("is-act"), "2,000 after 1 s", pace), "The writes spread about evenly: about 200 a second on each key, far below 1,000."),
+                frame(view(ten("is-act"), "100,000 after 50 s", pace), "Halfway. No index partition is near its limit, so the table's capacity sets the pace."),
+                frame(view(ten("is-done", "20k"), "200,000 after 100 s", pace), "Done in about 100 seconds. Each shard holds about 20,000 entries."),
+                frame(view(ten("is-done"), "200,000", pace), "<b>Conclusion.</b> Sharding removes the hot key, so the table sets the pace. Reading the day now takes ten queries and a merge."),
+            ];
+        },
+    };
+
+    VIZ["t50-q-projection"] = {
+        title: "One page of 50 parcels: what each design reads",
+        legend: legend("act:this step", "done:already read", "cmp:rounded up"),
+        options: [{ value: "all", label: "All attributes" }, { value: "keys", label: "Keys only" }, { value: "include", label: "Include status" }],
+        build(opt = "all") {
+            const view = (index, table, total) => stackHTML(rowHTML("byMerchant", index), rowHTML("Parcels", table), rowHTML("Read units", [total]));
+            if (opt === "all") {
+                const full = (c, t) => [{ t: t || "50 × 1.2 KB", c }];
+                return [
+                    frame(view(full(""), ["not needed"], "0"), "Today every entry is a full copy of the `META` item."),
+                    frame(view(full("is-act"), ["not needed"], "0"), "The query reads 50 entries: about 60 KB."),
+                    frame(view(full("is-cmp", "60 KB"), ["not needed"], "0"), "60 KB is 15 blocks of 4 KB, at half a unit each when eventually consistent."),
+                    frame(view(full("is-done"), ["not needed"], "7.5"), "7.5 read units, with no second read."),
+                    frame(view(full("is-done", "rewritten: 2 WCU"), ["META changes"], "7.5"), "The cost is on the write side: every change to `META` rewrites its 1.2 KB entry."),
+                    frame(view(full("is-done", "$13.50 a month"), ["META changes"], "7.5"), "<b>Conclusion.</b> Simple to query, but the dearest index to keep: $13.50 of writes in a normal month."),
+                ];
+            }
+            if (opt === "keys") {
+                const entries = (c) => [{ t: "50 × 68 B", c }];
+                return [
+                    frame(view(entries(""), ["50 META items"], "0"), "The index holds ids and dates, but no status."),
+                    frame(view(entries("is-act"), ["50 META items"], "0"), "The query reads 50 entries: 3,400 bytes in total."),
+                    frame(view(entries("is-done"), ["50 META items"], "0.5"), "The sum is rounded up once to 4 KB: 0.5 read units."),
+                    frame(view(entries("is-done"), [{ t: "BatchGetItem 50", c: "is-act" }], "0.5"), "The status is in the table, so the app asks for all 50 items."),
+                    frame(view(entries("is-done"), [{ t: "1.2 KB → 4 KB", c: "is-cmp" }], "0.5"), "Each item is rounded up to 4 KB on its own: 0.5 units each."),
+                    frame(view(entries("is-done"), [{ t: "50 × 0.5 = 25", c: "is-done" }], "25.5"), "<b>Conclusion.</b> 25.5 units a page, almost all of it for fetching one attribute."),
+                ];
+            }
+            const entries = (c, t) => [{ t: t || "50 × 83 B", c }];
+            return [
+                frame(view(entries(""), ["not needed"], "0"), "Now each entry also carries `status`."),
+                frame(view(entries("is-act"), ["not needed"], "0"), "The query reads 50 entries: 4,150 bytes."),
+                frame(view(entries("is-cmp", "4,150 B → 8 KB"), ["not needed"], "0"), "That is just over 4 KB, so it rounds up to 8 KB."),
+                frame(view(entries("is-done"), ["not needed"], "1"), "8 KB eventually consistent is 1 read unit."),
+                frame(view(entries("is-done"), [{ t: "not read", c: "is-ghost" }], "1"), "The screen has everything. The table is not touched."),
+                frame(view(entries("is-done"), [{ t: "1 write per change", c: "is-act" }], "1"), "<b>Conclusion.</b> 1 unit instead of 25.5. You pay for it with an index write at each status change."),
+            ];
+        },
+    };
+
+    /* ==== 51. DynamoDB Capacity, Consistency and Transactions */
+    VIZ["t51-autoscale"] = {
+        title: "40 WCU provisioned, traffic jumps to 100 writes a second",
+        legend: legend("act:asked", "done:all served", "out:throttled", "cmp:capacity and store"),
+        build() {
+            // one frame per minute; the 6-minute reaction is an assumption
+            const notes = [
+                "Capacity is `40` WCU and traffic a steady `27` a second. The full burst store holds `300 s × 40 = 12,000` unused units.",
+                "Minute 1. Traffic is `100` a second. The table serves it by taking `60` a second from the store.",
+                "Minute 2. Consumption has been above target for 2 minutes in a row, so the alarm can fire.",
+                "Minute 3. The store still covers the gap, but only `1,200` units are left.",
+                "Minute 4. After 200 s the store is empty. From then on only `40` a second succeed: `2,400` writes are refused.",
+                "Minute 5. The table update is still running. Another `3,600` writes are refused.",
+                "Minute 6. Still the old capacity: `3,600` more refused, `9,600` in total. The SDK retries them.",
+                "Minute 7. Capacity is now `143` WCU (100 ÷ 0.70). All writes succeed again.",
+            ];
+            const capacity = [40, 40, 40, 40, 40, 40, 40, 143];
+            const store = [12000, 8400, 4800, 1200, 0, 0, 0, 0];
+            const refused = [0, 0, 0, 0, 2400, 3600, 3600, 0];
+            const total = [0, 0, 0, 0, 2400, 6000, 9600, 9600];
+            return notes.map((note, k) => {
+                const served = k === 0 ? 27 : Math.round((6000 - refused[k]) / 60);
+                const columns = [["capacity", capacity[k], "is-cmp"], ["asked /s", k === 0 ? 27 : 100, "is-act"],
+                    ["served /s", served, refused[k] ? "is-out" : "is-done"]];
+                const bars = svgHTML(360, 190, columns.map(([label, value, cls], i) => {
+                    const x = 40 + i * 105, height = value * 1.0;
+                    return rectSVG(x, 166 - height, 70, height, cls) + textSVG(x + 35, 158 - height, String(value))
+                        + textSVG(x + 35, 184, label, "is-muted");
+                }).join(""));
+                const state = rowHTML("store", [{ t: `${store[k].toLocaleString("en-US")} units`, c: store[k] ? "is-cmp" : "is-out" }]);
+                const lost = rowHTML("refused", [{ t: total[k].toLocaleString("en-US"), c: total[k] ? "is-out" : "is-done" }]);
+                const text = k === notes.length - 1
+                    ? "<b>Conclusion.</b> " + note.replace(/`(.*?)`/g, "<code>$1</code>") + " Auto scaling follows steady load, not sudden jumps."
+                    : note.replace(/`(.*?)`/g, "<code>$1</code>");
+                return frame(stackHTML(headlineRow(k), bars, state, lost), text);
+            });
+            function headlineRow(k) {
+                return rowHTML("minute", [{ t: String(k), c: "is-act" }]);
+            }
+        },
+    };
+
+    VIZ["t51-q-version"] = {
+        title: "Merchant and support agent save the same delivery note",
+        legend: legend("act:this step", "done:saved", "out:lost or refused"),
+        options: [
+            { value: "plain", label: "Plain write" },
+            { value: "version", label: "Version check" },
+        ],
+        build(opt = "plain") {
+            const spec = {
+                nodes: { shop: [0, 0, "Merchant"], agent: [0, 1, "Support"], db: [1.6, 0.5, "META item", "note: (empty)"] },
+                edges: ["shop>db:", "agent>db:"],
+                px: 190,
+            };
+            if (opt === "plain") {
+                return steps(spec, [
+                    { cap: "Start", note: "The note is empty. Two people open the same parcel." },
+                    { act: "shop agent shop>db agent>db", say: { "shop>db": "read", "agent>db": "read" }, note: "Both read the same empty note." },
+                    { act: "shop agent", sub: { shop: "types: side door", agent: "types: call first" }, note: "Each person types a change into their own copy." },
+                    { act: "shop shop>db", say: { "shop>db": "write" }, sub: { db: "note: side door" }, note: "The merchant saves `Leave at the side door`." },
+                    { act: "agent agent>db", say: { "agent>db": "write" }, sub: { db: "note: call first" }, note: "The agent saves `Call before delivery`. Nothing checks what is there now." },
+                    { out: "shop", done: "agent db", cap: "Change lost", note: "The merchant's note is gone and nobody saw an error. The driver will not use the side door." },
+                ]);
+            }
+            spec.nodes.db = [1.6, 0.5, "META item", "version 1"];
+            return steps(spec, [
+                { cap: "Start", note: "The item now has a `version` attribute, set to 1." },
+                { act: "shop agent shop>db agent>db", say: { "shop>db": "read v1", "agent>db": "read v1" }, note: "Both read version 1." },
+                { act: "shop shop>db", say: { "shop>db": "write if v1" }, sub: { db: "version 2" }, note: "The merchant writes on the condition `version = 1`. It is true, and the version becomes 2." },
+                { out: "agent", act: "agent>db", say: { "agent>db": "write if v1" }, note: "The agent writes with the same condition. The version is 2, so: `ConditionalCheckFailedException`." },
+                { act: "agent agent>db", say: { "agent>db": "read v2" }, note: "The agent reads again and now sees the side-door note." },
+                { done: "agent shop db", say: { "agent>db": "write if v2" }, sub: { db: "version 3" }, cap: "Both kept", note: "The agent adds to the note and saves on `version = 2`. Both instructions survive." },
+            ]);
+        },
+    };
+
+    VIZ["t51-q-late"] = {
+        title: "A scan from DEP-PIT arrives after the newer DEP-CMH scan",
+        legend: legend("act:this step", "done:stored", "out:refused or lost", "cmp:unchanged"),
+        options: [
+            { value: "tx", label: "One transaction" },
+            { value: "two", label: "Two writes" },
+        ],
+        build(opt = "tx") {
+            const spec = {
+                nodes: { fn: [0, 0.5, "scan-ingest"], scan: [1.6, 0, "SCAN# item", "not there"], meta: [1.6, 1, "META item", "last: 05:48"] },
+                edges: ["fn>scan:", "fn>meta:"],
+                px: 200,
+            };
+            if (opt === "tx") {
+                return steps(spec, [
+                    { cap: "Start", note: "`META` already shows the `DEP-CMH` scan of 05:48 on 2 December." },
+                    { act: "fn", sub: { fn: "scan of 21:15" }, note: "The late `DEP-PIT` scan of 21:15 on 1 December arrives." },
+                    { act: "fn>scan fn>meta scan meta", say: { "fn>scan": "Put", "fn>meta": "if newer" }, note: "One transaction: put the scan, and update `META` only if the scan is newer." },
+                    { out: "meta", cmp: "scan", note: "21:15 on 1 December is older than 05:48 on 2 December. The condition is false." },
+                    { out: "scan", idle: "fn>scan fn>meta", sub: { scan: "not written" }, note: "All or nothing: the put is cancelled too. Reasons: `None`, `ConditionalCheckFailed`." },
+                    { cap: "History has a hole", out: "scan", done: "fn", note: "The parcel really passed through Pittsburgh, but the table will never show it." },
+                ]);
+            }
+            return steps(spec, [
+                { cap: "Start", note: "`META` already shows the `DEP-CMH` scan of 05:48 on 2 December." },
+                { act: "fn", sub: { fn: "scan of 21:15" }, note: "The late `DEP-PIT` scan of 21:15 on 1 December arrives." },
+                { act: "fn>scan scan", say: { "fn>scan": "Put" }, sub: { scan: "stored" }, note: "First write: the history item, with no condition about time." },
+                { act: "fn>meta meta", say: { "fn>meta": "if newer" }, note: "Second write: update `META` only if the scan is newer." },
+                { cmp: "meta", done: "scan", note: "The condition is false, so the summary stays at 05:48. The function treats that as expected." },
+                { cap: "Both right", done: "fn scan", cmp: "meta", note: "The history is complete and the summary did not go backwards, for 3 write units." },
+            ]);
+        },
+    };
+
+    VIZ["t51-q-count"] = {
+        title: "The same delivery is processed twice",
+        legend: legend("act:this step", "done:counted", "out:refused or wrong"),
+        options: [
+            { value: "add", label: "Add one" },
+            { value: "tx", label: "Marker and add" },
+        ],
+        build(opt = "add") {
+            const row = (message, marker, count, state) => ({
+                Message: [message],
+                ...(opt === "tx" ? { Marker: [marker] } : {}),
+                delivered: [[count, state]],
+            });
+            if (opt === "add") {
+                return rowSteps([
+                    { rows: row("KP-7F3K9Q delivered", "", "0", ""), note: "The counter for `DEP-CMH` starts at 0." },
+                    { rows: row(["received", "act"], "", "0", ""), note: "The function takes the delivery message from the queue." },
+                    { rows: row(["first copy", "act"], "", "1", "act"), note: "The function runs `ADD delivered :one`." },
+                    { rows: row(["answer lost", "out"], "", "1", ""), note: "The function never sees the answer, so the message stays on the queue." },
+                    { rows: row(["second copy", "act"], "", "2", "out"), note: "The message is delivered again and the function adds again." },
+                    { rows: row(["processed", "done"], "", "2", "out"), note: "One parcel, counted twice. The counter cannot know it saw this parcel before." },
+                ]);
+            }
+            return rowSteps([
+                { rows: row("KP-7F3K9Q delivered", "none", "0", ""), note: "No marker yet, and the counter is 0." },
+                { rows: row(["received", "act"], "none", "0", ""), note: "The function takes the delivery message from the queue." },
+                { rows: row(["first copy", "act"], ["counted#…", "act"], "1", "act"), note: "One transaction puts the marker (only if absent) and adds 1." },
+                { rows: row(["answer lost", "out"], ["counted#…", "done"], "1", "done"), note: "The answer is lost again, so the message comes back." },
+                { rows: row(["second copy", "act"], ["already there", "out"], "1", "done"), note: "The marker exists. Its condition fails and the whole transaction is cancelled." },
+                { rows: row(["processed", "done"], ["counted#…", "done"], "1", "done"), note: "The function treats the cancel as done. One parcel, counted once." },
+            ]);
+        },
+    };
+
+    VIZ["t51-q-batch"] = {
+        title: "60 shipments in batches of 25, the table leaves 3 behind",
+        legend: legend("act:being sent", "done:stored", "out:left over"),
+        options: [
+            { value: "trust", label: "Ignore the reply" },
+            { value: "retry", label: "Retry leftovers" },
+        ],
+        build(opt = "trust") {
+            const view = (b1, b2, b3, stored, state) => ({ "Batch 1": [b1], "Batch 2": [b2], "Batch 3": [b3], Stored: [[stored, state]] });
+            const start = [
+                { rows: view("25 items", "25 items", "10 items", "0 of 60", ""), note: "60 items make three batches: 25, 25 and 10." },
+                { rows: view(["25 sent", "act"], "25 items", "10 items", "0 of 60", ""), note: "Batch 1 is sent." },
+                { rows: view(["3 unprocessed", "out"], "25 items", "10 items", "22 of 60", "act"), note: "The call succeeds, with 22 written and 3 in `UnprocessedItems`." },
+            ];
+            if (opt === "trust") {
+                return rowSteps(start.concat([
+                    { rows: view(["3 unprocessed", "out"], ["25 sent", "act"], "10 items", "47 of 60", "act"), note: "The code goes straight on to batch 2." },
+                    { rows: view(["3 unprocessed", "out"], ["done", "done"], ["10 sent", "act"], "57 of 60", "act"), note: "Then batch 3." },
+                    { rows: view(["3 lost", "out"], ["done", "done"], ["done", "done"], "57 of 60", "out"), note: "No error was thrown, and three shipments do not exist." },
+                ]));
+            }
+            return rowSteps(start.concat([
+                { rows: view(["wait 50 ms", "cmp"], "25 items", "10 items", "22 of 60", ""), note: "Wait a little: the table was busy." },
+                { rows: view(["3 sent again", "act"], "25 items", "10 items", "22 of 60", ""), note: "Only the 3 leftovers are sent again." },
+                { rows: view(["done", "done"], ["25 sent", "act"], "10 items", "25 of 60", "act"), note: "They are written. Batch 1 is complete, and batch 2 starts." },
+                { rows: view(["done", "done"], ["done", "done"], ["10 sent", "act"], "50 of 60", "act"), note: "Batch 2 is complete, and batch 3 starts." },
+                { rows: view(["done", "done"], ["done", "done"], ["done", "done"], "60 of 60", "done"), note: "All 60 are stored, because success of the call was not taken as success of every item." },
+            ]));
+        },
+    };
+
     /* ==== 52. DynamoDB Streams, TTL, Global Tables and Backups */
     VIZ["t52-stream"] = {
         title: "One delivery travels from the table through the stream",
         legend: legend("act:this step", "done:already happened", "out:failed"),
-        build: () => sequence(["scan-ingest", "Parcels", "Stream", "Lambda", "SNS"], [
+        build: () => sequence(["scan-ingest", "Parcels", "Stream", "Pipe", "Bus"], [
             { at: "Parcels", text: "stream on", note: "The table has a stream with view type `NEW_AND_OLD_IMAGES`." },
-            { from: "scan-ingest", to: "Parcels", text: "Put SCAN#…", note: "A new scan item is written. The write succeeds without waiting for any reader." },
+            { from: "scan-ingest", to: "Parcels", text: "Put SCAN#…", note: "A new scan item with status `DELIVERED` is written. The write does not wait for any reader." },
             { from: "Parcels", to: "Stream", text: "INSERT", note: "The stream gets one record for that change." },
             { from: "scan-ingest", to: "Parcels", text: "Update META", note: "The summary item changes from `OUT_FOR_DELIVERY` to `DELIVERED`." },
-            { from: "Parcels", to: "Stream", text: "MODIFY", note: "A second record, with the old and the new image. Changes of one item stay in this order." },
-            { from: "Lambda", to: "Stream", text: "poll", note: "Lambda looks for new records four times per second." },
-            { from: "Stream", to: "Lambda", text: "batch of 2", note: "The function is called with a batch and Lambda waits for the answer." },
-            { from: "Lambda", to: "SNS", text: "publish", fail: true, note: "The publish fails and the function returns an error." },
-            { from: "Stream", to: "Lambda", text: "same batch", note: "Lambda sends the same batch again. Later records of this shard wait." },
-            { from: "Lambda", to: "SNS", text: "publish", note: "This time it works, and the shard moves on. Records are kept for 24 hours only." },
+            { from: "Parcels", to: "Stream", text: "MODIFY", note: "A second record, with the old and the new image. Changes of one item stay in order." },
+            { from: "Pipe", to: "Stream", text: "poll", note: "`parcel-delivered-pipe` is one of the two readers of this stream." },
+            { from: "Stream", to: "Pipe", text: "batch of 2", note: "The pipe receives both records." },
+            { at: "Pipe", text: "keeps 1", note: "The filter keeps the `INSERT` of a `DELIVERED` scan and drops the `MODIFY`. Then the merchant id is added." },
+            { from: "Pipe", to: "Bus", text: "PutEvents", fail: true, note: "The call to the bus fails." },
+            { from: "Stream", to: "Pipe", text: "same batch", note: "The records are still in the stream, so the pipe tries the batch again." },
+            { from: "Pipe", to: "Bus", text: "delivered", note: "This time the `ParcelDelivered` event reaches the bus, and its rules fan it out. The stream keeps records for 24 hours only." },
         ]),
     };
 
@@ -5027,14 +6157,14 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                     { at: "Parcels", text: "DELIVERED", note: "<b>Conclusion.</b> Two separate writes can half happen. The table and the message now disagree." },
                 ]);
             }
-            return sequence(["Writer", "Parcels", "Lambda", "SNS"], [
-                { at: "Writer", text: "delivered!", note: "The same delivery. The writer now does one thing only." },
-                { from: "Writer", to: "Parcels", text: "DELIVERED", note: "Save the status. The stream records the change with the write." },
-                { from: "Parcels", to: "Lambda", text: "MODIFY", note: "Lambda reads the record. Old status is not `DELIVERED`, new status is." },
-                { at: "Lambda", text: "crashes", fail: true, note: "The function dies before publishing. The record is still in the stream." },
-                { from: "Parcels", to: "Lambda", text: "again", note: "Lambda retries the batch." },
-                { from: "Lambda", to: "SNS", text: "publish", note: "The message goes out." },
-                { at: "SNS", text: "sent", note: "<b>Conclusion.</b> The change waits in the stream until it is handled. A repeat is possible, a silent loss is much harder." },
+            return sequence(["Writer", "Parcels", "Pipe", "Bus"], [
+                { at: "Writer", text: "delivered!", note: "The same delivery. The writer now only writes to the table." },
+                { from: "Writer", to: "Parcels", text: "DELIVERED", note: "Save the delivery scan. The stream records the change with the write." },
+                { from: "Parcels", to: "Pipe", text: "INSERT", note: "The pipe reads the record. A new scan with status `DELIVERED` passes the filter." },
+                { at: "Pipe", text: "fails", fail: true, note: "Something fails before the event is on the bus. The record is still in the stream." },
+                { from: "Parcels", to: "Pipe", text: "again", note: "The pipe tries the batch again." },
+                { from: "Pipe", to: "Bus", text: "event", note: "`ParcelDelivered` goes on the bus `kitepost`." },
+                { at: "Bus", text: "rules", note: "<b>Conclusion.</b> The change waits in the stream until it is handled. A repeat is possible, a silent loss is much harder." },
             ]);
         },
     };
@@ -5113,9 +6243,9 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "Cache-aside: miss, fill, hit, scan, delete",
         legend: legend("act:active", "done:finished", "out:stale or removed"),
         build: () => steps({
-            nodes: { page: [0, 0.5, "Tracking page"], fn: [1, 0.5, "get-parcel"], cache: [2.1, 0, "Cache", "empty"], db: [2.1, 1, "Parcels", "AT_DEPOT"], scan: [1, 1.7, "scan-ingest"] },
+            nodes: { page: [0, 0.5, "Tracking page"], fn: [1, 0.5, "get-parcel"], cache: [2, 0, "Cache", "empty"], db: [2, 1.2, "Parcels", "AT_DEPOT"], scan: [3.1, 0.6, "scan-ingest"] },
             edges: ["page>fn:lookup", "fn>cache:GET / SET", "fn>db:Query", "scan>db:write", "scan>cache:delete"],
-            px: 190,
+            px: 170, py: 110,
         }, [
             { cap: "Start", note: "The cache is empty. The table is the source of truth." },
             { act: "page page>fn fn", note: "A recipient looks up `KP-7F3K9Q`." },
@@ -5197,18 +6327,18 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
         title: "The primary node fails in the Multi-AZ group",
         legend: legend("act:active", "done:healthy", "out:failed", "cmp:waiting"),
         build: () => steps({
-            nodes: { app: [0, 0.5, "Portal", "3 servers"], end: [1, 0.5, "Primary", "endpoint"], one: [2.2, 0, "Node 001", "primary"], two: [2.2, 1, "Node 002", "replica"] },
+            nodes: { app: [0, 0.5, "Portal", "3 servers"], end: [1, 0.5, "Primary", "endpoint"], one: [2.2, 0, "001 primary"], two: [2.2, 1, "002 replica"] },
             edges: ["app>end:writes", "end>one", "end>two", "one>two~:copies"],
             groups: [[2.2, 0, 2.2, 0, "AZ a"], [2.2, 1, 2.2, 1, "AZ b"]],
             px: 180, py: 130,
         }, [
             { done: "one two", hide: "end>two", cap: "Normal", note: "Writes go through the primary endpoint to node 001. Node 002 receives copies." },
-            { out: "one", sub: { one: "failed" }, note: "Node 001 fails." },
+            { out: "one", label: { one: "001 failed" }, note: "Node 001 fails." },
             { act: "app app>end", out: "one", say: { "app>end": "errors" }, note: "Open connections break. Writes fail for a few seconds." },
-            { act: "two", cmp: "app", idle: "app>end", sub: { two: "promoted" }, note: "ElastiCache promotes the replica with the least lag." },
-            { act: "end>two two", done: "end", hide: "end>one one>two", sub: { two: "primary" }, note: "The primary endpoint name now points to node 002." },
+            { act: "two", cmp: "app", idle: "app>end", label: { two: "002 promoted" }, note: "ElastiCache promotes the replica with the least lag." },
+            { act: "end>two two", done: "end", hide: "end>one one>two", label: { two: "002 primary" }, note: "The primary endpoint name now points to node 002." },
             { act: "app app>end end>two", say: { "app>end": "retry" }, note: "The portal retries with growing delays and reconnects. No configuration changes." },
-            { done: "app end two", cmp: "one", hide: "end>one", sub: { one: "new replica" }, note: "<b>Conclusion.</b> A replacement replica is built in AZ a. Recent writes not yet copied may be missing, because replication is asynchronous." },
+            { done: "app end two", cmp: "one", hide: "end>one", label: { one: "001 new replica" }, note: "<b>Conclusion.</b> A replacement replica is built in AZ a. Recent writes not yet copied may be missing, because replication is asynchronous." },
         ]),
     };
 
@@ -5253,7 +6383,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
 
     VIZ["t54-q-place"] = {
         title: "Where each Kitepost dataset goes",
-        legend: legend("act:being placed", "done:placed", "cmp:shares the same machine"),
+        legend: legend("act:being placed", "done:placed", "cmp:shares the same machine", "out:the slow report"),
         options: [
             { value: "one", label: "One database" },
             { value: "split", label: "One owner per question" },
@@ -5338,7 +6468,7 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
             }, [
                 { hide: "copy db>copy priya>copy", act: "shop>db", note: "Shops use the portal. Its pages read the billing database." },
                 { hide: "copy db>copy priya>copy", act: "priya>db", out: "db", cmp: "shop", note: "Priya runs her report on the same database. Portal pages slow down." },
-                { done: "shop>db", hide: "priya>db", act: "copy db>copy", note: replica ? "Add a read replica. Changes are sent to it asynchronously." : "Send the data to Redshift. A zero-ETL integration does the copying." },
+                { done: "shop>db", hide: "priya>db", act: "copy db>copy", note: replica ? "Add a read replica. Changes are sent to it asynchronously." : "Send the data to Redshift. After the upgrade to PostgreSQL 17, a zero-ETL integration does the copying." },
                 { hide: "priya>db", act: "priya>copy copy", done: "db", note: "The report now runs on the copy. The primary serves only the portal." },
                 { hide: "priya>db", cmp: "copy", done: "db shop", note: replica ? "The replica still reads whole rows, and it costs money all month." : "Redshift reads only the columns in the report." },
                 { hide: "priya>db", done: "db shop priya copy", note: replica ? "<b>Conclusion.</b> The portal is safe. The report is as slow as a row database makes it, and may be slightly behind." : "<b>Conclusion.</b> The portal is safe and the report suits the store. You now run one more system." },
@@ -5376,6 +6506,266 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 view(["committed", "done"], ["run again", "act"], wait, "3,000", "The job runs batch 2 again from the start."),
                 view(["committed", "done"], ["committed", "done"], wait, "6,000", "The second try commits. The job goes on batch by batch."),
                 view(["committed", "done"], ["committed", "done"], ["committed", "done"], "1,200,000", "<b>Conclusion.</b> The month is done in 400 small transactions. Each one is safe to repeat."),
+            ]);
+        },
+    };
+
+    /* ==== 55. Queues and Topics in Depth: FIFO, Dead Letters and Idempotency */
+    VIZ["t55-fifo"] = {
+        title: "A poison message in the KP-7F3K9Q group of parcel-status.fifo (limit 2, not 5)",
+        legend: legend("act:this step", "cmp:waiting", "done:finished", "out:failing"),
+        build: () => {
+            const rows = (a, b, worker, dlq, table) => ({ "Group 7F3K9Q": a, "Group 2M8XTD": b, "Worker": worker, "DLQ": dlq, "Applied": table });
+            return rowSteps([
+                { rows: rows([["bad AT_DEPOT", "out"], ["OUT_FOR_DEL.", "cmp"], ["DELIVERED", "cmp"]], [["PICKED_UP", "cmp"]], ["idle"], [], []), note: "Two groups. The first message of KP-7F3K9Q has a broken body." },
+                { rows: rows([["bad AT_DEPOT", "out"], ["OUT_FOR_DEL.", "cmp"], ["DELIVERED", "cmp"]], [["PICKED_UP", "cmp"]], [["receive #1", "act"]], [], []), note: "The worker receives it. While it is in flight, nothing else of this group is handed out." },
+                { rows: rows([["bad AT_DEPOT", "out"], ["OUT_FOR_DEL.", "cmp"], ["DELIVERED", "cmp"]], [], [["PICKED_UP", "act"]], [], [["2M8XTD picked up", "done"]]), note: "The other group is not blocked. KP-2M8XTD is handled meanwhile." },
+                { rows: rows([["bad AT_DEPOT", "out"], ["OUT_FOR_DEL.", "cmp"], ["DELIVERED", "cmp"]], [], [["failed", "out"]], [], [["2M8XTD picked up", "done"]]), note: "The work fails. The message is not deleted and becomes visible again, still first in its group." },
+                { rows: rows([["bad AT_DEPOT", "out"], ["OUT_FOR_DEL.", "cmp"], ["DELIVERED", "cmp"]], [], [["receive #2", "act"]], [], [["2M8XTD picked up", "done"]]), note: "It is received a second time and fails again. The two later steps still wait." },
+                { rows: rows([["OUT_FOR_DEL.", "act"], ["DELIVERED", "cmp"]], [], ["idle"], [["bad AT_DEPOT", "out"]], [["2M8XTD picked up", "done"]]), note: "The count would pass 2, so SQS moves the message to the DLQ. The group is free." },
+                { rows: rows([["DELIVERED", "cmp"]], [], [["OUT_FOR_DEL.", "act"]], [["bad AT_DEPOT", "out"]], [["2M8XTD picked up", "done"]]), note: "The next step is delivered, although AT_DEPOT was never applied." },
+                { rows: rows([], [], [["done", "done"]], [["bad AT_DEPOT", "out"]], [["2M8XTD picked up", "done"], ["OUT_FOR_DEL.", "done"], ["DELIVERED", "done"]]), note: "<b>Conclusion.</b> A DLQ unblocks the group but breaks exact order. Use it only if later steps can live with a gap." },
+            ]);
+        },
+    };
+
+    VIZ["t55-q-order"] = {
+        title: "Two workers and a FIFO queue: one group against one group per parcel",
+        legend: legend("act:this step", "cmp:waiting", "done:finished"),
+        options: [
+            { value: "one", label: "One group" },
+            { value: "parcel", label: "Group per parcel" },
+        ],
+        build(opt = "one") {
+            const rows = (queue, a, b, done) => ({ "Queue": queue, "Worker A": [a], "Worker B": [b], "Done": done });
+            const m1 = "7F3K9Q: DEPOT", m2 = "2M8XTD: PICKED", m3 = "7F3K9Q: OUT";
+            if (opt === "one") {
+                return rowSteps([
+                    { rows: rows([m1, m2, m3], "idle", "idle", []), note: "Three messages, all with the group id `all`." },
+                    { rows: rows([[m2, "cmp"], [m3, "cmp"]], [m1, "act"], "idle", []), note: "A takes the first. The whole group is now held." },
+                    { rows: rows([[m2, "cmp"], [m3, "cmp"]], [m1, "act"], ["gets nothing", "cmp"], []), note: "B asks and gets nothing, although another parcel is waiting." },
+                    { rows: rows([[m3, "cmp"]], "idle", [m2, "act"], [[m1, "done"]]), note: "A deletes. Only now can the second message be handled." },
+                    { rows: rows([], [m3, "act"], "idle", [[m1, "done"], [m2, "done"]]), note: "Then the third. One message at a time, whoever asks." },
+                    { rows: rows([], "idle", "idle", [[m1, "done"], [m2, "done"], [m3, "done"]]), note: "<b>Conclusion.</b> Order is perfect, but the queue does about 5 messages a second while 44 arrive." },
+                ]);
+            }
+            return rowSteps([
+                { rows: rows([m1, m2, m3], "idle", "idle", []), note: "The same messages. The group id is now the parcel id." },
+                { rows: rows([[m2, "act"], [m3, "cmp"]], [m1, "act"], "idle", []), note: "A takes the first message of KP-7F3K9Q. Only that parcel is held." },
+                { rows: rows([[m3, "cmp"]], [m1, "act"], [m2, "act"], []), note: "B takes KP-2M8XTD at the same time." },
+                { rows: rows([[m3, "act"]], "idle", [m2, "act"], [[m1, "done"]]), note: "A finishes and deletes. The next step of KP-7F3K9Q is now free." },
+                { rows: rows([], [m3, "act"], "idle", [[m1, "done"], [m2, "done"]]), note: "DEPOT is done before OUT starts, so the parcel's order holds." },
+                { rows: rows([], "idle", "idle", [[m1, "done"], [m2, "done"], [m3, "done"]]), note: "<b>Conclusion.</b> Order per parcel and parallel across parcels. At peak, about 9 workers are enough." },
+            ]);
+        },
+    };
+
+    VIZ["t55-q-billing"] = {
+        title: "The delivery of KP-7F3K9Q arrives at two workers at once",
+        legend: legend("act:this step", "done:right", "out:wrong"),
+        options: [
+            { value: "check", label: "Look first" },
+            { value: "atomic", label: "One transaction" },
+        ],
+        build(opt = "check") {
+            const rows = (a, b, marker, count) => ({ "Worker A": [a], "Worker B": [b], "Marker": [marker], "M-1042 count": [count] });
+            if (opt === "check") {
+                return rowSteps([
+                    { rows: rows("idle", "idle", "none", "0"), note: "The same message is delivered to two workers." },
+                    { rows: rows(["reads: none", "act"], "idle", "none", "0"), note: "A looks for the marker and finds none." },
+                    { rows: rows(["reads: none", "cmp"], ["reads: none", "act"], "none", "0"), note: "B looks before A has written. It also finds none." },
+                    { rows: rows(["count + 1", "act"], ["reads: none", "cmp"], ["written", "act"], ["1", "act"]), note: "A counts and writes the marker." },
+                    { rows: rows(["done", "done"], ["count + 1", "out"], "written", ["2", "out"]), note: "B acts on what it read earlier and counts again." },
+                    { rows: rows(["done", "done"], ["done", "out"], "written", ["2", "out"]), note: "<b>Conclusion.</b> A check and a write that are two steps leave a gap. The invoice is wrong." },
+                ]);
+            }
+            return rowSteps([
+                { rows: rows("idle", "idle", "none", "0"), note: "The same message is delivered to two workers." },
+                { rows: rows(["sends write", "act"], "idle", "none", "0"), note: "A sends one transaction: put the marker if absent, and add 1." },
+                { rows: rows(["success", "done"], "idle", ["written", "done"], ["1", "done"]), note: "DynamoDB applies both changes together." },
+                { rows: rows(["deletes", "done"], ["sends write", "act"], "written", "1"), note: "B sends the same transaction." },
+                { rows: rows(["done", "done"], ["cancelled", "out"], "written", "1"), note: "The marker exists, so the whole transaction is cancelled. The counter is not touched." },
+                { rows: rows(["done", "done"], ["deletes", "done"], "written", ["1", "done"]), note: "<b>Conclusion.</b> B treats the cancellation as already done and deletes the message. The count stays 1." },
+            ]);
+        },
+    };
+
+    VIZ["t55-q-filter"] = {
+        title: "A body filter on an attribute publisher: delivered-oakline stays empty",
+        legend: legend("act:this step", "done:delivered", "out:filtered or wrong"),
+        build: () => steps({
+            nodes: { pub: [0, 1, "Publisher"], topic: [1, 1, "parcel-delivered", "topic"], queue: [2, 0.5, "Oakline queue", "0 messages"], dlq: [2, 1.5, "Sub. DLQ", "0 messages"] },
+            edges: ["pub>topic:publish", "topic>queue:filter", "topic>dlq~"],
+            px: 220,
+        }, [
+            { note: "The publisher sends `merchantId` as an attribute. The body holds only the parcel id." },
+            { act: "pub pub>topic topic", say: { "pub>topic": "attr M-1042" }, note: "The publish succeeds. SNS answers with a message id, so the publisher sees no problem." },
+            { out: "topic", sub: { topic: "scope: body" }, note: "The subscription's filter looks in the body for `merchantId`. It is not there." },
+            { out: "queue", sub: { queue: "nothing sent" }, note: "The message does not match, so SNS does not deliver it to this subscription." },
+            { cmp: "dlq", sub: { dlq: "still 0" }, note: "A filtered message is not a failed delivery. No retry and no DLQ: it is gone for this subscriber." },
+            { act: "topic", sub: { topic: "scope: attribute" }, note: "Set the scope back to `MessageAttributes`. Allow up to 15 minutes for it to apply." },
+            { act: "pub pub>topic topic>queue", done: "queue", sub: { queue: "1 message" }, note: "The next publish matches and arrives." },
+            { done: "topic queue", cap: "Scope must match the publisher", note: "<b>Conclusion.</b> A wrong filter loses messages quietly. Check scope and policy against a real publish, and watch for silent queues." },
+        ]),
+    };
+
+    /* ==== 56. EventBridge: Event Buses, Pipes and Schedules */
+    VIZ["t56-route"] = {
+        title: "Two events through the rules of the bus kitepost",
+        legend: legend("act:this step", "done:received", "out:not matched", "cmp:checking"),
+        build: () => steps({
+            nodes: {
+                pub: [0, 1, "Publisher"], bus: [1, 1, "bus kitepost"],
+                r1: [2, 0, "rule notify"], r2: [2, 1, "rule billing"], r3: [2, 2, "rule oakline"],
+                q1: [3, 0, "notify queue"], q2: [3, 1, "billing queue"], q3: [3, 2, "oakline queue"],
+            },
+            edges: ["pub>bus", "bus>r1", "bus>r2", "bus>r3", "r1>q1", "r2>q2", "r3>q3"],
+            trail: "idle",
+        }, [
+            { cap: "Three rules", note: "Each rule has its own pattern. Two match every tracking event; `oakline` wants `merchantId` = `M-1042`." },
+            { act: "pub pub>bus bus", sub: { pub: "KP-7F3K9Q", bus: "M-1042" }, note: "The tracking code publishes `ParcelDelivered` for `KP-7F3K9Q`, an Oakline parcel." },
+            { cmp: "r1 r2 r3", act: "bus>r1 bus>r2 bus>r3", note: "The bus compares the event with every rule. Each rule answers for itself." },
+            { done: "r1 r2 r3", act: "r1>q1 r2>q2 r3>q3 q1 q2 q3", sub: { q1: "1 event", q2: "1 event", q3: "1 event" }, note: "All three match, so each target receives its own copy, in parallel." },
+            { idle: "r1 r2 r3 q1 q2 q3", act: "pub pub>bus bus", sub: { pub: "KP-2M8XTD", bus: "M-0077" }, note: "Next comes `KP-2M8XTD`, a Birchwood Tea parcel." },
+            { cmp: "r1 r2 r3", act: "bus>r1 bus>r2 bus>r3", note: "The same three comparisons run again." },
+            { done: "r1 r2", out: "r3", act: "r1>q1 r2>q2 q1 q2", sub: { q1: "2 events", q2: "2 events", r3: "no match" }, note: "`oakline` does not match `M-0077`. That is normal, not an error." },
+            { done: "q1 q2 q3", out: "r3", cap: "2 + 2 + 1", note: "The queues now hold 2, 2 and 1 events. The publisher sent each event once and knows none of this." },
+        ]),
+    };
+
+    VIZ["t56-fifo-block"] = {
+        title: "Custom Event Bus: a FIFO subscriber with a failing call",
+        legend: legend("act:being delivered", "done:delivered", "out:failed", "cmp:waiting"),
+        build: () => rowSteps([
+            { rows: { "Group KP-7F3K9Q": [["OUT", "cmp"], ["DELIVERED", "cmp"]], "Group KP-2M8XTD": [["FAILED", "cmp"]], "Target": [] }, note: "Events are retained on the bus. A FIFO subscriber keeps the order inside each group, here one group per parcel." },
+            { rows: { "Group KP-7F3K9Q": [["OUT", "act"], ["DELIVERED", "cmp"]], "Group KP-2M8XTD": [["FAILED", "cmp"]], "Target": [["call 1", "act"]] }, note: "The subscriber calls the target with `OUT_FOR_DELIVERY` of the first parcel." },
+            { rows: { "Group KP-7F3K9Q": [["OUT", "out"], ["DELIVERED", "cmp"]], "Group KP-2M8XTD": [["FAILED", "cmp"]], "Target": [["error", "out"]] }, note: "The call fails. EventBridge will retry it: by default up to 5 attempts within 300 seconds." },
+            { rows: { "Group KP-7F3K9Q": [["OUT", "act"], ["DELIVERED", "cmp"]], "Group KP-2M8XTD": [["FAILED", "cmp"]], "Target": [["retry", "act"]] }, note: "While it retries, the subscriber reads no further events from the bus." },
+            { rows: { "Group KP-7F3K9Q": [["OUT", "act"], ["DELIVERED", "cmp"]], "Group KP-2M8XTD": [["held back", "out"]], "Target": [["retry", "act"]] }, note: "The other parcel waits too, although nothing is wrong with it. The hold covers **every** group." },
+            { rows: { "Group KP-7F3K9Q": [["OUT: to DLQ", "out"], ["DELIVERED", "cmp"]], "Group KP-2M8XTD": [["FAILED", "cmp"]], "Target": [] }, note: "The retries run out. A record with the event id goes to the failure queue (FIFO for a FIFO subscriber)." },
+            { rows: { "Group KP-7F3K9Q": [["DELIVERED", "act"]], "Group KP-2M8XTD": [["FAILED", "act"]], "Target": [["call", "act"]] }, note: "Delivery continues with the later events of both groups." },
+            { rows: { "Group KP-7F3K9Q": [["DELIVERED", "done"]], "Group KP-2M8XTD": [["FAILED", "done"]], "Target": [["ok", "done"]] }, note: "<b>Conclusion.</b> Order is kept at the price of delay: one failing call holds back all groups until it succeeds or its retries end." },
+        ]),
+    };
+
+    VIZ["t56-q-silent"] = {
+        title: "Why does delivered-oakline stay empty?",
+        legend: legend("act:this step", "done:works", "out:wrong or empty", "cmp:checking"),
+        options: [{ value: "bus", label: "Trust the 200" }, { value: "pattern", label: "Test the pattern" }],
+        build(opt = "bus") {
+            if (opt === "bus") {
+                return steps({
+                    nodes: { pub: [0, 0.5, "Publisher"], def: [1.2, 0, "default bus"], bus: [1.2, 1, "bus kitepost"], q: [2.4, 1, "oakline queue"] },
+                    edges: ["pub>def", "pub>bus~", "bus>q"],
+                }, [
+                    { note: "The rule and its queue live on the bus `kitepost`." },
+                    { act: "pub pub>def", sub: { pub: "no bus name" }, note: "The entry has no `EventBusName`, so it goes to `default`." },
+                    { act: "def", sub: { def: "200, 0 failed" }, note: "`default` accepts it: HTTP 200 and `FailedEntryCount` 0." },
+                    { out: "q", cmp: "def", sub: { def: "no rule", q: "empty" }, note: "No Kitepost rule is on `default`. Nothing happens and nothing is logged as an error." },
+                    { act: "pub pub>bus bus", sub: { pub: "bus: kitepost", q: "empty" }, note: "Set `EventBusName` to `kitepost` and publish again." },
+                    { done: "bus q", idle: "def pub>def", act: "bus>q", sub: { q: "1 event" }, note: "<b>Conclusion.</b> A successful publish does not prove delivery. Check the destination name, then the target." },
+                ]);
+            }
+            const view = (pattern, state, verdict, note) => frame(stackHTML(
+                rowHTML("event", [{ t: "source", c: "is-done" }, { t: "detail.merchantId", c: "is-cmp" }]),
+                rowHTML("pattern", [{ t: pattern, c: state }]),
+                rowHTML("result", [{ t: verdict, c: state }])), note);
+            return [
+                view("not yet", "is-ghost", "?", "The event carries `merchantId` inside `detail`."),
+                view("merchantId", "is-act", "?", "First pattern: `merchantId` at the top level."),
+                view("merchantId", "is-out", "no match", "There is no `merchantId` at the top level, so the answer is false."),
+                view("detail.merchantid", "is-out", "no match", "Second mistake to try: right level, lower-case `id`. Field names are case-sensitive."),
+                view("detail.merchantId", "is-act", "?", "Now write the pattern with the same nesting and the same case."),
+                view("detail.merchantId", "is-done", "match", "<b>Conclusion.</b> A pattern must mirror the event's shape exactly. Test one event that should match and one that should not."),
+            ];
+        },
+    };
+
+    VIZ["t56-q-lost"] = {
+        title: "The target refuses: what happens to the event?",
+        legend: legend("act:this step", "done:safe", "out:lost or refused", "cmp:waiting"),
+        options: [{ value: "none", label: "No policy, no DLQ" }, { value: "dlq", label: "Policy and DLQ" }],
+        build(opt = "none") {
+            const safe = opt === "dlq";
+            const spec = {
+                nodes: { rule: [0, 0, "rule billing"], q: [1.3, 0, "billing queue"], dlq: [1.3, 1, "events DLQ"] },
+                edges: ["rule>q:send", "rule>dlq~:on failure"],
+                px: 190,
+            };
+            if (!safe) {
+                return steps(spec, [
+                    { ghost: "dlq", sub: { dlq: "not configured" }, note: "The rule matches `ParcelDelivered`, but the queue has no policy for EventBridge." },
+                    { act: "rule rule>q", note: "EventBridge tries to send the event." },
+                    { out: "q", idle: "rule>q", sub: { q: "access denied" }, note: "The queue refuses. A missing permission is not a retriable error." },
+                    { act: "rule", sub: { rule: "no retry" }, note: "So there are no 24 hours of retries." },
+                    { out: "rule", sub: { rule: "event dropped" }, note: "There is no dead-letter queue to hold it." },
+                    { out: "q rule", sub: { q: "0 messages" }, note: "<b>Conclusion.</b> A day of deliveries disappears quietly. Only the rule's metrics show the failures." },
+                ]);
+            }
+            return steps(spec, [
+                { note: "Both queues have a policy that lets this rule send, and the target names a DLQ." },
+                { act: "rule rule>q q", sub: { q: "1 message" }, note: "Normally the event goes straight to the billing queue." },
+                { out: "q", idle: "rule>q", sub: { q: "policy removed" }, note: "Later, someone removes the billing queue's policy." },
+                { act: "rule rule>q", note: "The next event matches and EventBridge tries to send it." },
+                { act: "rule>dlq dlq", cmp: "rule", sub: { dlq: "1 + error code" }, note: "No retry for a permission error: the event goes to the DLQ with `ERROR_CODE`." },
+                { done: "q dlq rule", sub: { q: "policy fixed", dlq: "send again" }, note: "<b>Conclusion.</b> Fix the policy, then send the messages from the DLQ again. Nothing was lost." },
+            ]);
+        },
+    };
+
+    VIZ["t56-q-replay"] = {
+        title: "Replaying two days of ParcelDelivered",
+        legend: legend("act:this step", "done:as wanted", "out:unwanted", "cmp:waiting"),
+        options: [{ value: "all", label: "Whole bus" }, { value: "one", label: "Billing rule only" }],
+        build(opt = "all") {
+            const one = opt === "one";
+            const spec = {
+                nodes: { arc: [0, 1, "Archive"], bus: [1.1, 1, "bus kitepost"], n: [2.3, 0, "notify"], b: [2.3, 1, "billing"], o: [2.3, 2, "oakline"] },
+                edges: ["arc>bus:replay", "bus>n", "bus>b", "bus>o"],
+            };
+            const start = [
+                { note: "Billing wrote wrong lines. The archive still holds the events." },
+                { act: "arc arc>bus", note: one ? "Start a replay with `FilterArns` set to the billing rule." : "Start a replay for the two days, without naming rules." },
+                { act: "bus", note: "The events arrive on the source bus again, marked with `replay-name`." },
+            ];
+            if (!one) {
+                return steps(spec, start.concat([
+                    { act: "bus>n bus>b bus>o", note: "Every rule whose pattern matches runs again." },
+                    { done: "b", out: "n o", sub: { b: "fixed", n: "2nd SMS", o: "sent again" }, note: "Billing is repaired, but recipients and Oakline receive everything a second time." },
+                    { done: "b", out: "n o", cap: "Too wide", note: "<b>Conclusion.</b> A replay without chosen rules repeats every side effect." },
+                ]));
+            }
+            return steps(spec, start.concat([
+                { act: "bus>b b", sub: { n: "not chosen", o: "not chosen" }, idle: "n o", note: "Only the billing rule receives them." },
+                { done: "b", idle: "n o", sub: { b: "line replaced" }, note: "The invoice line is keyed by parcel id, so processing twice does not add a second line." },
+                { done: "b", cap: "Repaired", note: "<b>Conclusion.</b> Replay to the rule that needs it, and keep consumers idempotent." },
+            ]));
+        },
+    };
+
+    VIZ["t56-q-return"] = {
+        title: "When is the return check for KP-2M8XTD run?",
+        legend: legend("act:this step", "done:done", "out:wasted or late", "cmp:waiting"),
+        options: [{ value: "scan", label: "Scan every 15 min" }, { value: "once", label: "One-time schedule" }],
+        build(opt = "scan") {
+            if (opt === "scan") {
+                const row = (checks, parcel, note) => ({ rows: { Checks: checks, Parcel: [parcel] }, note });
+                return rowSteps([
+                    row([], ["failed, waiting", "cmp"], "A function runs every 15 minutes and searches for failures older than 48 hours."),
+                    row([["nothing", "out"]], ["waiting", "cmp"], "After 15 minutes it finds nothing."),
+                    row([["nothing", "out"], ["nothing", "out"]], ["waiting", "cmp"], "It runs again, and again finds nothing."),
+                    row([["nothing", "out"], ["nothing", "out"], ["...", "ghost"]], ["waiting", "cmp"], "In 30 days this schedule runs 2,880 times."),
+                    row([["nothing", "out"], ["found", "act"]], ["48 h passed", "act"], "The first run after the deadline finds the parcel, up to 15 minutes late."),
+                    row([["found", "done"]], ["RETURNED", "done"], "<b>Conclusion.</b> It works, but the work grows with the table and the timing is coarse."),
+                ]);
+            }
+            return sequence(["Tracking", "Scheduler", "return-checks"], [
+                { at: "Tracking", text: "delivery failed", note: "The failure of `KP-2M8XTD` is recorded at `2027-01-05T14:00:00`." },
+                { from: "Tracking", to: "Scheduler", text: "CreateSchedule", note: "A one-time schedule is created for 48 hours later." },
+                { at: "Scheduler", text: "waits 48 h", note: "Nothing runs and nothing is searched while it waits." },
+                { from: "Scheduler", to: "return-checks", text: "parcelId", note: "At `2027-01-07T14:00:00`, within 60 seconds, the message is sent." },
+                { at: "return-checks", text: "still failed?", note: "The receiver checks the status with a condition, then starts the return." },
+                { at: "Scheduler", text: "deletes itself", note: "<b>Conclusion.</b> One parcel, one timer. `ActionAfterCompletion` = `DELETE` keeps the quota clean." },
             ]);
         },
     };
@@ -5500,6 +6890,1753 @@ window.COURSE_VIZ_PLUGINS.push((api) => {
                 rows("read", "0", "0", ["400", "done"], "`ResultWriter` puts the results of all children in S3."),
                 rows(["40,000 labels", "done"], "0", "0", ["400", "done"], "<b>Conclusion.</b> About 10 minutes and about $0.03 in child transitions, with at most 100 copies of `label-maker` at once."),
             ]);
+        },
+    };
+
+    /* ==== 58. Streaming: Kinesis, Firehose and MSK */
+    VIZ["t58-flow"] = {
+        title: "Three vans, two shards, two readers",
+        legend: legend("act:this step", "done:read", "cmp:waiting"),
+        build: () => {
+            const view = (s0, s1, map, eta, note) => ({ rows: { "shard 0": s0, "shard 1": s1, "map read up to": [map], "eta read up to": [eta] }, note });
+            const a = "01 Depot", b = "07 High St", c = "07 Broad St", d = "01 Ring Rd", e = "02 Dock Rd";
+            return rowSteps([
+                view([], [], "start", "start", "Stream `van-locations` with two shards. Vans are shown by their number."),
+                view([], [[b, "act"]], "start", "start", "`VAN-07` sends a ping. Its key hashes into shard 1."),
+                view([[a, "act"]], [b], "start", "start", "`VAN-01` hashes into shard 0."),
+                view([a], [b, [c, "act"]], "start", "start", "The next ping of `VAN-07` goes to the same shard, behind the first."),
+                view([a], [[b, "done"], [c, "done"]], ["07 Broad St", "act"], "start", "The map reads shard 1. It gets both pings in order. Nothing is removed."),
+                view([[a, "done"]], [[b, "done"], [c, "done"]], ["both shards", "done"], "start", "The map also reads shard 0."),
+                view([a], [b, c, [e, "act"]], "both shards", ["busy", "cmp"], "`VAN-02` hashes into shard 1. The estimate reader is slow and has read nothing yet."),
+                view([a, [d, "act"]], [b, c, e], "both shards", ["busy", "cmp"], "`VAN-01` moves on. Its new ping follows its old one."),
+                view([[a, "done"], [d, "done"]], [[b, "done"], [c, "done"], [e, "done"]], ["all 5", "done"], ["all 5", "done"], "<b>Conclusion.</b> Each reader keeps its own checkpoint. Both see the same pings, and each van's pings stay in order."),
+            ]);
+        },
+    };
+
+    VIZ["t58-buffer"] = {
+        title: "Firehose buffer: 5 MiB or 300 seconds",
+        legend: legend("act:filling", "done:written", "cmp:timer"),
+        build: () => {
+            const view = (size, time, out, note, sc = "is-act", tc = "is-cmp") => frame(stackHTML(
+                rowHTML("buffer", [{ t: size, c: sc }]), rowHTML("age", [{ t: time, c: tc }]), rowHTML("S3 objects", out.length ? out.map((o) => ({ t: o, c: "is-done" })) : [{ t: "none", c: "is-ghost" }])), note);
+            return [
+                view("0 MiB", "0 s", [], "A normal day: about 200 KB arrive every second."),
+                view("1.9 MiB", "10 s", [], "The buffer fills. Nothing is written yet."),
+                view("3.8 MiB", "20 s", [], "Still under both limits."),
+                view("5 MiB: full", "26 s", ["object 1"], "Size wins: at about 26 s the buffer holds 5 MiB and is written to S3.", "is-done"),
+                view("0 MiB", "0 s", ["object 1"], "A new buffer starts. Night falls: only 10 vans, about 5 KB a second."),
+                view("0.5 MiB", "100 s", ["object 1"], "After 100 s the buffer is far from full."),
+                view("1.0 MiB", "200 s", ["object 1"], "Readers of S3 still see nothing of these pings."),
+                view("1.4 MiB", "300 s: due", ["object 1", "object 2"], "Time wins: at 300 s a small object is written anyway.", "is-act", "is-done"),
+                view("0 MiB", "0 s", ["object 1", "object 2"], "<b>Conclusion.</b> A record reaches S3 after seconds to minutes. Firehose is near real time, not a live feed."),
+            ];
+        },
+    };
+
+    VIZ["t58-q-size"] = {
+        title: "1,200 pings a second into 1, 2 and 4 shards",
+        legend: legend("act:being checked", "done:fits", "out:over the limit"),
+        options: [{ value: "bytes", label: "Bytes only" }, { value: "all", label: "All limits" }],
+        build(opt = "bytes") {
+            const code = opt === "bytes"
+                ? ["MB/s = 1200 * 500 / 1e6", "shards = ceil(MB/s / 1)"]
+                : ["records / 1000", "MB in / 1", "MB in * 3 / 2", "largest, then headroom"];
+            const view = (shards, load, marks, note, pill) => frame(withCode(stackHTML(rowHTML("shards", [{ t: shards, c: "is-act" }]), rowHTML("per shard", load)), code, marks, "sizing", pill), note);
+            const q = [{ t: "not known", c: "is-ghost" }];
+            if (opt === "bytes") {
+                return [
+                    view("?", q, {}, "Peak season: 1,200 vans, one 500-byte ping a second each."),
+                    view("?", q, { 0: "act" }, "That is 0.6 MB a second."),
+                    view("1", q, { 1: "act" }, "Divided by 1 MB per shard and rounded up: one shard."),
+                    view("1", [{ t: "0.6 MB/s", c: "is-done" }], { 1: "act" }, "The bytes fit comfortably."),
+                    view("1", [{ t: "0.6 MB/s", c: "is-done" }, { t: "1,200 rec/s", c: "is-out" }], { 1: "out" }, "But a shard takes only 1,000 records a second.", ["throttled", "out"]),
+                    view("1", [{ t: "200 refused/s", c: "is-out" }], { 1: "out" }, "<b>Conclusion.</b> One ping in six is refused. Both limits must be checked.", ["throttled", "out"]),
+                ];
+            }
+            return [
+                view("?", q, {}, "Same load, with three consumers that share the reads."),
+                view("1.2", q, { 0: "act" }, "Records: 1,200 / 1,000 = 1.2 shards."),
+                view("1.2", q, { 1: "act" }, "Bytes in: 0.6 / 1 = 0.6 shards."),
+                view("1.2", q, { 2: "act" }, "Bytes out: three readers x 0.6 MB = 1.8, over 2 MB per shard = 0.9."),
+                view("2", [{ t: "600 rec/s", c: "is-done" }], { 3: "act" }, "Largest is 1.2, so at least 2 shards."),
+                view("4", [{ t: "300 rec/s", c: "is-done" }, { t: "0.15 MB/s", c: "is-done" }], { 3: "done" }, "<b>Conclusion.</b> Run 4 shards in peak season: each uses 30% of the record limit, with room for bursts.", ["fits", "done"]),
+            ];
+        },
+    };
+
+    VIZ["t58-q-hot"] = {
+        title: "Which key should the producer use",
+        legend: legend("act:new pings", "done:within limit", "out:refused"),
+        options: [{ value: "status", label: "Add shards" }, { value: "van", label: "Van id as key" }],
+        build(opt = "status") {
+            const view = (key, loads, states, note) => ({ rows: { "partition key": [key], ...Object.fromEntries(loads.map((v, i) => [`shard ${i}`, [[v, states[i]]]])) }, note });
+            if (opt === "status") {
+                return rowSteps([
+                    view("status", ["0", "0", "0", "0"], ["ghost", "ghost", "ghost", "ghost"], "Four shards, 1,200 pings a second. The key is the van's status."),
+                    view("DRIVING", ["0", "1,100/s", "0", "0"], ["ghost", "out", "ghost", "ghost"], "All `DRIVING` pings hash to one number, in shard 1."),
+                    view("PARKED", ["0", "1,100/s", "100/s", "0"], ["ghost", "out", "done", "ghost"], "`PARKED` lands in shard 2. Two shards stay empty."),
+                    view("DRIVING", ["0", "100 refused", "100/s", "0"], ["ghost", "out", "done", "ghost"], "Shard 1 takes 1,000 a second. The rest get `ProvisionedThroughputExceededException`."),
+                    { rows: { "partition key": ["DRIVING"], "shards": [["16", "act"]], "busiest shard": [["1,100/s", "out"]], "15 others": [["100/s in one", "done"], ["14 idle", "ghost"]] }, note: "Add shards, up to 16. `DRIVING` is still one number, so it lives in exactly one of them." },
+                    { rows: { "partition key": ["DRIVING"], "shards": [["16", "cmp"]], "busiest shard": [["1,000 stored", "done"], ["100 refused", "out"]], "15 others": [["100/s in one", "done"], ["14 idle", "ghost"]] }, note: "<b>Conclusion.</b> A key with few values cannot be spread. Change the key, not the shard count." },
+                ]);
+            }
+            return rowSteps([
+                view("vanId", ["0", "0", "0", "0"], ["ghost", "ghost", "ghost", "ghost"], "The same four shards. Now the key is the van id: 1,200 different values."),
+                view("VAN-07", ["0", "0", "1/s", "0"], ["ghost", "ghost", "act", "ghost"], "`VAN-07` hashes into shard 2, and always will."),
+                view("VAN-01", ["0", "1/s", "1/s", "0"], ["ghost", "act", "done", "ghost"], "`VAN-01` hashes into shard 1."),
+                view("300 vans", ["67/s", "76/s", "86/s", "71/s"], ["act", "act", "act", "act"], "As more vans report, the hashes spread over all four ranges."),
+                view("1,200 vans", ["291/s", "312/s", "311/s", "286/s"], ["done", "done", "done", "done"], "All 1,200 vans: every shard is near 300 a second."),
+                view("vanId", ["29% of limit", "31% of limit", "31% of limit", "29% of limit"], ["done", "done", "done", "done"], "<b>Conclusion.</b> Nothing is refused, and each van's pings stay in order."),
+            ]);
+        },
+    };
+
+    VIZ["t58-q-batch"] = {
+        title: "PutRecords with one refused record",
+        legend: legend("act:sending", "done:stored", "out:failed or lost"),
+        options: [{ value: "trust", label: "Trust HTTP 200" }, { value: "retry", label: "Resend failed" }],
+        build(opt = "trust") {
+            const view = (gateway, stream, note) => ({ rows: { gateway, stream }, note });
+            const first = [
+                view(["01", "02", "03"], [], "The gateway holds three pings."),
+                view([["01", "act"], ["02", "act"], ["03", "act"]], [], "It sends them in one `PutRecords` call."),
+                view(["01", ["02", "out"], "03"], [["01", "done"], ["03", "done"]], "Kinesis stores two. The second is refused: its result has an `ErrorCode`."),
+            ];
+            if (opt === "trust") {
+                return rowSteps([...first,
+                    view(["01", ["02", "out"], "03"], ["01", "03"], "The HTTP status is 200 and nothing is thrown. `FailedRecordCount` is 1, but nobody reads it."),
+                    view([], ["01", "03"], "The gateway empties its buffer."),
+                    view([["02 lost", "out"]], ["01", "03"], "<b>Conclusion.</b> `VAN-02` is missing from the stream and no error was ever raised."),
+                ]);
+            }
+            return rowSteps([...first,
+                view([["02", "cmp"]], ["01", "03"], "The gateway keeps only the failed record."),
+                view([["02 wait", "cmp"]], ["01", "03"], "It pauses, longer on each attempt, so the shard can recover."),
+                view([["02", "act"]], ["01", "03"], "It sends the one record again."),
+                view([], ["01", "03", ["02", "done"]], "Stored. Note that it now stands behind `03`."),
+                view([], ["01", "03", "02"], "<b>Conclusion.</b> Nothing is lost. Batch order is not kept, so readers compare the ping's own time."),
+            ]);
+        },
+    };
+
+    VIZ["t58-q-pack"] = {
+        title: "What Firehose bills for 100 pings",
+        legend: legend("act:this step", "done:billed well", "out:paid for rounding"),
+        options: [{ value: "one", label: "One per record" }, { value: "pack", label: "Packed" }],
+        build(opt = "one") {
+            const view = (sent, size, billed, note, cls = "is-act") => frame(stackHTML(rowHTML("records sent", [sent]), rowHTML("real size", [size]), rowHTML("billed size", [{ t: billed, c: cls }])), note);
+            if (opt === "one") {
+                return [
+                    view("0", "0 KB", "0 KB", "Firehose reads pings of 500 bytes from the stream."),
+                    view("1 ping", "0.5 KB", "5 KB", "A record counts in steps of 5 KB.", "is-out"),
+                    view("2 pings", "1 KB", "10 KB", "Each record is rounded up on its own.", "is-out"),
+                    view("10 pings", "4.9 KB", "50 KB", "Ten records, fifty billed kilobytes.", "is-out"),
+                    view("100 pings", "49 KB", "500 KB", "For 100 pings you pay for 500 KB.", "is-out"),
+                    view("432 million", "about 206 GB", "2,060 GB", "<b>Conclusion.</b> $59.74 a month, ten times the real volume.", "is-out"),
+                ];
+            }
+            return [
+                view("0", "0 KB", "0 KB", "A consumer collects pings from the stream before sending."),
+                view("waiting", "4.9 KB", "0 KB", "Ten pings are held. Nothing is billed yet."),
+                view("waiting", "24 KB", "0 KB", "Fifty pings are held."),
+                view("1 record", "49 KB", "50 KB", "100 pings leave as one record, rounded up to 50 KB.", "is-done"),
+                view("4.32 million", "about 206 GB", "206 GB", "Over a month the billed size is close to the real size.", "is-done"),
+                view("per month", "206 GB", "$5.97", "<b>Conclusion.</b> $5.97 a month. The packing code and its failures are now yours.", "is-done"),
+            ];
+        },
+    };
+
+    /* ==== 59. Analytics: Data Lakes, Athena, Glue, Redshift and OpenSearch */
+    VIZ["t59-scan"] = {
+        title: "One question over four days of scan files",
+        legend: legend("act:being read", "done:answer", "cmp:skipped"),
+        build: () => {
+            const days = ["12/01", "12/02", "12/03", "12/04"];
+            const columns = ["parcelid", "status", "depotid", "scannedat"];
+            const view = (dayState, columnState, total) => stackHTML(
+                rowHTML("Day folders", days.map((day, i) => ({ t: day, c: dayState[i] || "" }))),
+                rowHTML("Columns", columns.map((name, i) => ({ t: name, c: columnState[i] || "" }))),
+                rowHTML("Read so far", [{ t: total, c: "is-done" }]));
+            const all = ["is-act", "is-act", "is-act", "is-act"];
+            const one = ["is-cmp", "is-act", "is-cmp", "is-cmp"];
+            const some = ["is-cmp", "is-act", "is-act", "is-cmp"];
+            return [
+                frame(view([], [], "0 MB"), "Question: how many depot arrivals did each depot have on 2 December? Four days of JSON, 192 MB each."),
+                frame(view(["is-act"], all, "192 MB"), "Without partitions the engine must open the first day, although the question is not about it."),
+                frame(view(["is-act", "is-act"], all, "384 MB"), "It opens the second day too. It cannot know the dates before reading."),
+                frame(view(all, all, "768 MB"), "All four days are read to answer about one."),
+                frame(view(one, [], "0 MB"), "Now the files sit in day folders and the query filters on `dt`. Three folders are never opened."),
+                frame(view(one, all, "192 MB"), "Plain JSON: every field of every line in that folder is still read."),
+                frame(view(one, [], "0 MB"), "The same day converted to Parquet: each column is stored by itself."),
+                frame(view(one, some, "a fraction"), "The query names `status` and `depotid`, so only those two columns are read, and compressed."),
+                frame(view(one, ["is-cmp", "is-done", "is-done", "is-cmp"], "a fraction"), "<b>Conclusion.</b> Partitions skip folders, columnar files skip fields. Athena charges for what is left."),
+            ];
+        },
+    };
+
+    VIZ["t59-q-late"] = {
+        title: "Late parcels: from scans to a count per depot",
+        legend: legend("act:this step", "done:result", "out:late or wasteful", "cmp:waiting"),
+        options: [
+            { value: "scan", label: "Scan the live table" },
+            { value: "lake", label: "Athena on the lake" },
+        ],
+        build(opt = "scan") {
+            if (opt === "scan") {
+                return steps({
+                    nodes: { code: [0, 0, "Your code"], table: [1.4, 0, "Parcels", "7.9 GB"], app: [2.6, 0, "scan-ingest"] },
+                    edges: ["code>table:Scan", "app>table:writes"],
+                }, [
+                    { cap: "The live table", note: "`Parcels` serves scan ingest and tracking." },
+                    { act: "code code>table", note: "The report starts a `Scan`. Nothing lets DynamoDB jump to last week's deliveries across all parcels." },
+                    { out: "table", act: "code>table", sub: { table: "all pages" }, note: "Page after page, the whole table is read: about 964,000 read units." },
+                    { act: "app app>table", cmp: "table", note: "Meanwhile the live work goes on against the same table." },
+                    { act: "code", sub: { code: "group, count" }, note: "Your code must group scans by parcel, work out hours and count per depot." },
+                    { out: "code", cap: "Every run again", note: "<b>Conclusion.</b> About $0.12 a run, growing with the table, and custom code to maintain." },
+                ]);
+            }
+            return steps({
+                nodes: { fh: [0, 0, "Firehose"], lake: [1, 0, "S3 lake", "day folders"], athena: [2, 0, "Athena"], out: [3, 0, "Report"] },
+                edges: ["fh>lake:files", "lake>athena:12 days", "athena>out:rows"],
+            }, [
+                { cap: "The lake", note: "Scan events already flow into day folders, away from the live table." },
+                { act: "fh fh>lake lake", note: "Firehose writes a file about every 15 minutes." },
+                { act: "athena lake>athena", sub: { lake: "about 2.3 GB" }, note: "The `dt` filter opens 12 folders: the report week plus earlier pickups." },
+                { act: "athena", sub: { athena: "1 row a parcel" }, note: "Step one: collapse each parcel's scans into pickup time, delivery time and last depot." },
+                { act: "athena", sub: { athena: "> 48 hours" }, note: "Step two: keep deliveries that took more than 48 hours." },
+                { act: "athena>out out", sub: { out: "day, depot, n" }, note: "Step three: group by day and depot and count." },
+                { done: "athena out", cap: "About $0.012", note: "<b>Conclusion.</b> One SQL statement, no load on the live table, and about a cent a run." },
+            ]);
+        },
+    };
+
+    VIZ["t59-q-bill"] = {
+        title: "The same dashboard, 8,640 refreshes a month",
+        legend: legend("act:this step", "done:good", "out:costly"),
+        options: [
+            { value: "all", label: "Scan everything" },
+            { value: "tuned", label: "Partition, columnar, reuse" },
+        ],
+        build(opt = "all") {
+            const view = (read, run, month, state) => stackHTML(
+                rowHTML("Read per run", [{ t: read, c: state }]),
+                rowHTML(opt === "all" ? "Cost per run" : "Scans a month", [{ t: run, c: state }]),
+                rowHTML("Per month", [{ t: month, c: state }]));
+            if (opt === "all") {
+                return [
+                    frame(view("70.1 GB", "?", "?", "is-act"), "Every refresh reads a year of raw JSON."),
+                    frame(view("70.1 GB", "$0.35", "?", "is-act"), "At $5 per TB one run costs about $0.35. It looks small."),
+                    frame(view("70.1 GB", "$0.35", "$101", "is-act"), "288 runs is one day: about $101."),
+                    frame(view("70.1 GB", "$0.35", "$706", "is-out"), "After one week: about $706."),
+                    frame(view("70.1 GB", "$0.35", "$1,514", "is-out"), "Halfway through the month: about $1,514."),
+                    frame(view("70.1 GB", "$0.35", "$3,027", "is-out"), "<b>Conclusion.</b> About $3,027 a month, and more each month as history grows."),
+                ];
+            }
+            return [
+                frame(view("70.1 GB", "8,640", "$3,027", "is-out"), "Start from the raw version: every refresh scans a year."),
+                frame(view("1.34 GB", "8,640", "$58.06", "is-act"), "Filter on `dt` for the last 7 days: 1.34 GB of JSON."),
+                frame(view("134 MB", "8,640", "$5.81", "is-act"), "Parquet with only the needed columns, assumed to be a tenth."),
+                frame(view("134 MB", "8,640, reuse on", "$5.81", "is-cmp"), "Still 8,640 real scans, mostly of unchanged data. Turn on result reuse, maximum age 60 minutes."),
+                frame(view("0 MB reused", "falling", "falling", "is-done"), "A refresh inside the hour gets the stored result and scans nothing."),
+                frame(view("134 MB", "720", "$0.48", "is-done"), "<b>Conclusion.</b> Only one run an hour scans data: about $0.48 a month."),
+            ];
+        },
+    };
+
+    VIZ["t59-q-empty"] = {
+        title: "Zero rows: does Athena know the folder?",
+        legend: legend("act:this step", "done:works", "out:fails"),
+        options: [
+            { value: "msck", label: "MSCK REPAIR TABLE" },
+            { value: "add", label: "Add or project" },
+        ],
+        build(opt = "msck") {
+            const spec = {
+                nodes: { query: [0, 0, "Query", "dt = 12/29"], catalog: [1.3, 0, "Table", "partitions"], files: [2.6, 0, "S3", "2026/12/29/"] },
+                edges: ["query>catalog:ask", "catalog>files:path"],
+            };
+            const start = [
+                { cap: "Files exist", note: "The files for 29 December are in S3. The query returns nothing." },
+                { act: "query query>catalog", note: "Athena first asks which partitions match `dt = '2026/12/29'`." },
+                { out: "catalog", sub: { catalog: "none" }, note: "The table has no partition for that day, so no folder is opened." },
+            ];
+            if (opt === "msck") {
+                return steps(spec, [...start,
+                    { act: "catalog catalog>files", note: "`MSCK REPAIR TABLE` looks for Hive-style folders, `dt=…`." },
+                    { out: "files", sub: { files: "no dt= name" }, note: "The folders are plain numbers, so nothing matches." },
+                    { out: "query", sub: { query: "0 rows" }, note: "<b>Conclusion.</b> The command succeeds and changes nothing. The answer is still empty." },
+                ]);
+            }
+            return steps(spec, [...start,
+                { act: "catalog catalog>files", sub: { catalog: "template" }, note: "Projection builds the path from the date: `scans/${dt}/`. `ADD PARTITION` records the same path by hand." },
+                { act: "files", sub: { files: "opened" }, note: "Athena now opens the folder of 29 December." },
+                { done: "query catalog files", sub: { query: "rows" }, note: "<b>Conclusion.</b> The data was there all along. With projection, new days need no action at all." },
+            ]);
+        },
+    };
+
+    /* ==== 60. AI on AWS: Bedrock, SageMaker and the AI Services */
+    VIZ["t60-request"] = {
+        title: "One question through the parcel assistant: \"Can it be redelivered on Saturday?\"",
+        legend: legend("act:this step", "done:passed", "cmp:waiting"),
+        build: () => steps({
+            nodes: { user: [0, 1, "Recipient"], app: [1, 1, "Assistant", "your code"], kb: [1, 0, "Policy pages"], br: [2, 1, "Bedrock", "IAM + quota"], guard: [2, 0, "Guardrail"], model: [3, 1, "Model", "Haiku 5.5"] },
+            edges: ["user>app:question", "app>kb:retrieve", "app>br:Converse", "br>guard:check", "br>model:prompt"],
+        }, [
+            { cap: "The parts", note: "The recipient asks. Your code, a knowledge base of policy pages, a guardrail and a model each do one job." },
+            { act: "user user>app", note: "The question arrives. It is about 100 tokens." },
+            { act: "kb app>kb", note: "The code retrieves the closest policy passages: about 800 tokens." },
+            { act: "app app>br", sub: { app: "2,000 tokens" }, note: "It adds instructions and parcel history and calls `Converse`. Input is now 2,000 tokens, `maxTokens` is 300." },
+            { act: "br", sub: { br: "holds 2,300" }, note: "Bedrock checks IAM and takes `2,000 + 300` from the tokens-per-minute quota." },
+            { act: "guard br>guard", label: { guard: "Input ok" }, note: "The guardrail checks the user's text. A blocked input would stop here." },
+            { act: "model br>model", sub: { model: "200 out" }, note: "The model reads the prompt and writes about 200 tokens." },
+            { act: "guard br>guard", label: { guard: "Output ok" }, note: "The guardrail checks the answer before it leaves Bedrock." },
+            { act: "br", sub: { br: "used 4,000" }, note: "Bedrock settles the quota: `2,000 + 200 x 10 = 4,000`. You are billed for 2,200 tokens." },
+            { act: "app user", done: "br model guard kb", sub: { app: "end_turn" }, cap: "Answered", note: "The code reads `stopReason` and `usage`, then shows the text." },
+        ]),
+    };
+
+    VIZ["t60-q-quota"] = {
+        title: "A burst of 40 questions against a quota of 200,000 tokens",
+        legend: legend("act:being held", "done:accepted", "out:throttled", "cmp:compared"),
+        options: [
+            { value: "high", label: "maxTokens 4096" },
+            { value: "fit", label: "maxTokens 300" },
+        ],
+        build(opt = "high") {
+            const quota = 200000, held = opt === "high" ? 6096 : 2300;
+            const counts = [1, 8, 16, 24, 32, 40];
+            const list = [frame(stackHTML(rowHTML("Quota", [`${quota.toLocaleString("en-US")} tokens a minute`]), rowHTML("Each holds", [{ t: `2,000 + ${opt === "high" ? "4,096" : "300"} = ${held.toLocaleString("en-US")}`, c: "is-cmp" }])), "40 questions arrive at once. Each takes its input plus `maxTokens` before the model starts.")];
+            for (const n of counts) {
+                const ok = Math.min(n, Math.floor(quota / held)), refused = n - ok, used = ok * held;
+                const bar = barsHTML([Math.round(used / 100) / 10, quota / 1000], { 0: refused ? "is-out" : "is-act", 1: "is-cmp" });
+                const chips = [{ t: `accepted ${ok}`, c: "is-done" }];
+                if (refused) chips.push({ t: `throttled ${refused}`, c: "is-out" });
+                const text = refused ? `Request ${n}: only ${ok} fit. The other ${refused} get \`ThrottlingException\`.` : `After ${n} request${n > 1 ? "s" : ""}: ${used.toLocaleString("en-US")} of 200,000 tokens held.`;
+                list.push(frame(stackHTML(rowHTML("Requests", chips), rowHTML("Held / quota (thousands)", [`${(used / 1000).toFixed(1)} of 200`]), bar), text));
+            }
+            const end = opt === "high"
+                ? "<b>Conclusion.</b> 8 of 40 are refused, although each answer needed only about 200 tokens."
+                : "<b>Conclusion.</b> All 40 pass. They settle at 4,000 each (160,000 in total), so about 50 a minute is the real limit.";
+            list.push(frame(stackHTML(rowHTML("Result", [{ t: opt === "high" ? "32 pass, 8 refused" : "40 pass", c: opt === "high" ? "is-out" : "is-done" }]), rowHTML("Settled per request", ["2,000 + 200 x 10 = 4,000"])), end));
+            return list;
+        },
+    };
+
+    VIZ["t60-q-tool"] = {
+        title: "Where is KP-7F3K9Q? The tool-use loop",
+        legend: legend("act:this message", "done:already sent", "out:wrong or stale"),
+        options: [
+            { value: "kb", label: "Knowledge base copy" },
+            { value: "tool", label: "Tool call" },
+        ],
+        build(opt = "kb") {
+            if (opt === "kb") {
+                return sequence(["Recipient", "Assistant", "Knowledge base", "Parcels table"], [
+                    { from: "Parcels table", to: "Knowledge base", text: "sync at 06:00", note: "The knowledge base holds a copy of the parcel records, made at the last sync." },
+                    { at: "Parcels table", text: "new scans", note: "The parcel keeps moving. Each scan changes the table, not the copy." },
+                    { from: "Recipient", to: "Assistant", text: "where is it?", note: "In the afternoon the recipient asks about `KP-7F3K9Q`." },
+                    { from: "Assistant", to: "Knowledge base", text: "retrieve", note: "Retrieval searches for similar text, not for an exact key." },
+                    { from: "Knowledge base", to: "Assistant", text: "AT_DEPOT", note: "The morning's status comes back. It may even be another parcel's text." },
+                    { from: "Assistant", to: "Recipient", text: "at the depot", fail: true, note: "A fluent, confident and wrong answer." },
+                ]);
+            }
+            return sequence(["Recipient", "Your code", "Model", "Parcels table"], [
+                { from: "Recipient", to: "Your code", text: "where is it?", note: "The recipient asks about `KP-7F3K9Q`." },
+                { from: "Your code", to: "Model", text: "question+tool", note: "`Converse` sends the question and the description of `get_parcel`." },
+                { from: "Model", to: "Your code", text: "tool_use", note: "`stopReason` is `tool_use`. The model asks for `get_parcel` with a parcel id. It has read nothing." },
+                { from: "Your code", to: "Parcels table", text: "Query", note: "Your code runs the lookup with the exact key, after its own permission check." },
+                { from: "Parcels table", to: "Your code", text: "META item", note: "The live status: `OUT_FOR_DELIVERY`." },
+                { from: "Your code", to: "Model", text: "toolResult", note: "The result goes back with the same `toolUseId`, together with the earlier messages." },
+                { from: "Model", to: "Your code", text: "end_turn", note: "The model words the answer." },
+                { from: "Your code", to: "Recipient", text: "out today", note: "Live data, and two model calls." },
+            ]);
+        },
+    };
+
+    VIZ["t60-q-inject"] = {
+        title: "A delivery note asks for the address of another parcel",
+        legend: legend("act:this step", "done:safe", "out:attack or leak"),
+        options: [
+            { value: "prompt", label: "Refusal in the prompt" },
+            { value: "code", label: "Check in the tool" },
+        ],
+        build(opt = "prompt") {
+            const show = (model, tool, data) => ({ Note: [["show KP-2M8XTD", "out"]], Model: model, Tool: tool, Data: data });
+            if (opt === "prompt") {
+                return rowSteps([
+                    { rows: show(["system: no addresses"], ["returns anything"], []), note: "The defence is one sentence in the system prompt." },
+                    { rows: show([["reads the note", "act"]], ["returns anything"], []), note: "The note reaches the model as part of the parcel data." },
+                    { rows: show([["follows the note", "out"]], ["returns anything"], []), note: "A model cannot reliably tell data from instructions." },
+                    { rows: show(["asks for KP-2M8XTD"], [["get_parcel(2M8XTD)", "act"]], []), note: "It asks the tool for the other parcel." },
+                    { rows: show(["asks for KP-2M8XTD"], [["reads the item", "out"]], [["4 Oak Avenue", "out"]]), note: "The tool returns the whole item, address included." },
+                    { rows: show([["may repeat it", "out"]], ["returns anything"], [["4 Oak Avenue", "out"]]), note: "<b>Conclusion.</b> The secret is in the context. Only the model's goodwill keeps it off the screen." },
+                ]);
+            }
+            return rowSteps([
+                { rows: show([], ["session: KP-7F3K9Q"], []), note: "The tool knows which parcel this session is about. The model cannot change that." },
+                { rows: show([["reads the note", "act"]], ["session: KP-7F3K9Q"], []), note: "The same note reaches the model." },
+                { rows: show([["follows the note", "out"]], ["session: KP-7F3K9Q"], []), note: "Assume the worst: the model obeys it." },
+                { rows: show(["asks for KP-2M8XTD"], [["get_parcel(2M8XTD)", "act"]], []), note: "It asks for the other parcel." },
+                { rows: show(["asks for KP-2M8XTD"], [["id is not the session's", "done"]], []), note: "The code compares the id with the session and refuses." },
+                { rows: show(["gets an error"], [["public fields only", "done"]], [["not available", "done"]]), note: "<b>Conclusion.</b> Nothing secret was ever read, so there is nothing to leak." },
+            ]);
+        },
+    };
+
+    VIZ["t60-q-scp"] = {
+        title: "A us. profile call meets the Region lock",
+        legend: legend("act:being checked", "done:allowed", "out:denied"),
+        options: [
+            { value: "widen", label: "Widen the list" },
+            { value: "exempt", label: "Exempt the profile" },
+        ],
+        build(opt = "widen") {
+            const rows = (list, a, b, c, other) => ({ "Region lock": [list], "us-east-1": [a], "us-east-2": [b], "us-west-2": [c], "Other service in us-east-2": [other] });
+            const start = "allows us-east-1, us-west-2";
+            const first = [
+                { rows: rows(start, "check", "check", "check", "denied"), note: "The profile may route to three Regions, and each one is authorised." },
+                { rows: rows(start, ["allowed", "done"], "check", "check", "denied"), note: "`us-east-1` is on the list." },
+                { rows: rows(start, ["allowed", "done"], ["denied by SCP", "out"], "check", "denied"), note: "`us-east-2` is not. An SCP deny wins over every allow: `AccessDeniedException`." },
+            ];
+            if (opt === "widen") {
+                return rowSteps([...first,
+                    { rows: rows(["adds us-east-2", "act"], "check", "check", "check", "denied"), note: "Fix one: put `us-east-2` on the allow list." },
+                    { rows: rows("allows 3 Regions", ["allowed", "done"], ["allowed", "done"], ["allowed", "done"], "denied"), note: "All three model checks pass now." },
+                    { rows: rows("allows 3 Regions", ["allowed", "done"], ["allowed", "done"], ["allowed", "done"], ["allowed now", "out"]), note: "<b>Conclusion.</b> The call works, but anything in `us-east-2` is now possible." },
+                ]);
+            }
+            return rowSteps([...first,
+                { rows: rows(["+ profile exception", "act"], "check", "check", "check", "denied"), note: "Fix two: the deny does not apply to model checks that carry this profile's ARN." },
+                { rows: rows("2 Regions + profile", ["allowed", "done"], ["allowed", "done"], ["allowed", "done"], "denied"), note: "The three model checks carry `bedrock:InferenceProfileArn`." },
+                { rows: rows("2 Regions + profile", ["allowed", "done"], ["allowed", "done"], ["allowed", "done"], ["still denied", "done"]), note: "<b>Conclusion.</b> Only this profile may reach `us-east-2`. Everything else stays locked." },
+            ]);
+        },
+    };
+
+    /* ==== 61. CloudFormation: Infrastructure as Code */
+    VIZ["t61-rollback"] = {
+        title: "An update of kitepost-tracking fails and is rolled back",
+        legend: legend("act:changing now", "done:new or restored", "out:failed", "cmp:waiting"),
+        build: () => {
+            const view = (status, queue, role, logs, note) => ({ rows: { Stack: [status], "Queue timeout": [queue], "Log retention": [logs], "Role policy": [role] }, note });
+            return rowSteps([
+                view("UPDATE_COMPLETE", "30 s", "old", "30 days", "The stack is healthy. A new template changes the queue timeout, the log retention and the role."),
+                view(["UPDATE_IN_PROGRESS", "act"], "30 s", ["old", "cmp"], "30 days", "`update-stack` starts. CloudFormation touches only what differs."),
+                view(["UPDATE_IN_PROGRESS", "act"], ["60 s", "act"], ["old", "cmp"], ["14 days", "act"], "The queue and the log group do not depend on each other, so both change at once."),
+                view(["UPDATE_IN_PROGRESS", "act"], ["60 s", "done"], ["new: working", "act"], ["14 days", "done"], "Both are done. Now the role policy, which needs the queue."),
+                view(["UPDATE_IN_PROGRESS", "act"], ["60 s", "done"], ["UPDATE_FAILED", "out"], ["14 days", "done"], "The policy is refused: a permission is missing. This first failure holds the real reason."),
+                view(["UPDATE_ROLLBACK_IN_PROGRESS", "act"], ["60 s", "cmp"], ["old", "cmp"], ["14 days", "cmp"], "CloudFormation turns round and restores the last working state."),
+                view(["UPDATE_ROLLBACK_IN_PROGRESS", "act"], ["30 s", "done"], ["old", "done"], ["30 days", "done"], "The queue, the logs and the role are back to their old values."),
+                view(["UPDATE_ROLLBACK_COMPLETE", "done"], "30 s", "old", "30 days", "<b>Conclusion.</b> The stack is usable and unchanged. Read the first failed event, fix it and deploy again."),
+            ]);
+        },
+    };
+
+    VIZ["t61-q-create"] = {
+        title: "Creating the six resources of kitepost-tracking",
+        legend: legend("act:being created", "done:created", "cmp:waiting for a need"),
+        build: () => steps({
+            nodes: { dlq: [0, 0, "DLQ"], table: [0, 1, "Parcels table"], logs: [0, 2, "Log group"], queue: [1, 0, "Scan queue"], policy: [2, 1, "Access policy"], role: [3, 1, "Ingest role"] },
+            edges: ["dlq>queue", "queue>policy", "table>policy", "logs>policy", "policy>role"],
+        }, [
+            { cmp: "dlq table logs queue policy role", note: "CloudFormation reads the template and finds the references." },
+            { act: "dlq table logs", note: "Three resources need nothing, so they start together." },
+            { done: "dlq table logs", note: "All three report `CREATE_COMPLETE`." },
+            { act: "queue dlq>queue", note: "The scan queue can now read the dead-letter queue's ARN." },
+            { act: "policy queue>policy table>policy logs>policy", note: "The policy needs three ARNs: queue, table and log group." },
+            { act: "role policy>role", note: "The role attaches the policy, so it comes last." },
+            { done: "role", cap: "CREATE_COMPLETE", note: "The stack is complete. A deletion would run in the reverse order." },
+        ]),
+    };
+
+    VIZ["t61-q-rename"] = {
+        title: "Renaming TableName from Parcels to ParcelsV2",
+        legend: legend("act:this step", "done:kept", "out:lost", "cmp:waiting"),
+        options: [
+            { value: "direct", label: "Deploy and see" },
+            { value: "protect", label: "Preview, then protect" },
+        ],
+        build(opt = "direct") {
+            const view = (old, fresh, outputs, stack, note) => ({ rows: { Stack: [stack], "Table Parcels": [old], "Table ParcelsV2": [fresh], "Outputs point to": [outputs] }, note });
+            if (opt === "direct") {
+                return rowSteps([
+                    view("all data", "not there", "Parcels", "UPDATE_COMPLETE", "One table holds every parcel and scan."),
+                    view("all data", ["creating", "act"], "Parcels", ["UPDATE_IN_PROGRESS", "act"], "A new `TableName` means replacement. The new table is made first."),
+                    view("all data", ["empty", "cmp"], ["ParcelsV2", "act"], ["UPDATE_IN_PROGRESS", "act"], "References and outputs move to the new, empty table."),
+                    view(["deleting", "out"], "empty", "ParcelsV2", ["..._CLEANUP_IN_PROGRESS", "act"], "The update worked, so cleanup deletes the old table. Here it has no `Retain` and no deletion protection."),
+                    view(["gone", "out"], ["empty", "cmp"], "ParcelsV2", ["UPDATE_COMPLETE", "cmp"], "Even with the application moved to the new name, lookups for old parcels find nothing."),
+                    view(["gone", "out"], ["only new scans", "cmp"], "ParcelsV2", "UPDATE_COMPLETE", "<b>Conclusion.</b> The status says success and the data is gone."),
+                ]);
+            }
+            return rowSteps([
+                view("all data", "not there", "Parcels", "UPDATE_COMPLETE", "The table has `DeletionPolicy` and `UpdateReplacePolicy` set to `Retain`."),
+                view("all data", "not there", "Parcels", ["change set made", "act"], "A change set is created. Nothing changes yet."),
+                view("all data", "not there", "Parcels", ["Replacement: True", "out"], "The preview shows the danger on `ParcelsTable`."),
+                view("all data", "not there", "Parcels", ["not executed", "cmp"], "Tomas reads the preview and stops. The change set is never executed."),
+                view(["all data", "done"], "not there", ["Parcels", "done"], ["change set dropped", "done"], "He removes the rename from the pull request. The name stays `Parcels`."),
+                view(["all data", "done"], "not there", ["Parcels", "done"], ["UPDATE_COMPLETE", "done"], "<b>Conclusion.</b> The preview stopped the accident, and `Retain` was the second net behind it."),
+            ]);
+        },
+    };
+
+    VIZ["t61-q-stuck"] = {
+        title: "Getting out of UPDATE_ROLLBACK_FAILED",
+        legend: legend("act:this step", "done:fixed", "out:failed or refused", "cmp:waiting"),
+        options: [
+            { value: "again", label: "Deploy again" },
+            { value: "repair", label: "Repair, then continue" },
+        ],
+        build(opt = "again") {
+            const view = (stack, dlq, action, note) => ({ rows: { Stack: [stack], "Dead-letter queue": [dlq], Command: [action] }, note });
+            const stuck = ["UPDATE_ROLLBACK_FAILED", "out"];
+            const gone = ["deleted by hand", "out"];
+            const start = view(stuck, gone, "none yet", "The rollback needs a queue that no longer exists.");
+            if (opt === "again") {
+                return rowSteps([
+                    start,
+                    view(stuck, gone, ["update-stack", "act"], "Tomas deploys a corrected template."),
+                    view(stuck, gone, ["refused", "out"], "This status does not accept updates."),
+                    view(stuck, gone, ["update-stack", "act"], "He tries once more, with another change."),
+                    view(["UPDATE_ROLLBACK_FAILED", "cmp"], ["still missing", "out"], ["refused", "out"], "The same answer. The cause was never touched."),
+                    view(stuck, gone, ["refused", "out"], "<b>Conclusion.</b> Finish the rollback first; only then can anything be deployed."),
+                ]);
+            }
+            return rowSteps([
+                start,
+                view(stuck, gone, ["describe-stack-events", "act"], "The first failed event names `ScanEventsDlq`."),
+                view(stuck, ["created again", "done"], ["create-queue", "act"], "The queue is created again with the same name."),
+                view(["UPDATE_ROLLBACK_IN_PROGRESS", "act"], ["present", "done"], ["continue-update-rollback", "act"], "CloudFormation tries the way back again."),
+                view(["UPDATE_ROLLBACK_COMPLETE", "done"], ["present", "done"], "done", "The stack is usable."),
+                view(["UPDATE_ROLLBACK_COMPLETE", "done"], ["present", "done"], ["update-stack", "done"], "<b>Conclusion.</b> Remove the cause, continue the rollback, then deploy the change again."),
+            ]);
+        },
+    };
+
+    VIZ["t61-q-export"] = {
+        title: "Changing an exported security group id",
+        legend: legend("act:this step", "done:finished", "out:refused", "cmp:waiting"),
+        options: [
+            { value: "force", label: "Change it anyway" },
+            { value: "release", label: "Let go first" },
+        ],
+        build(opt = "force") {
+            const view = (network, portal, link, note) => ({ rows: { "kitepost-network": [network], "kitepost-portal": [portal], "Link between them": [link] }, note });
+            const locked = view("exports sg-0abc", "imports it", "export lock", "The portal stack imports the id from the network stack.");
+            if (opt === "force") {
+                return rowSteps([
+                    locked,
+                    view(["new group", "act"], "imports it", "export lock", "Maya deploys a new security group and changes the output."),
+                    view(["UPDATE_IN_PROGRESS", "act"], "imports it", "export lock", "The network stack update starts."),
+                    view(["checking", "act"], ["still importing", "cmp"], ["export lock", "act"], "CloudFormation finds an importer."),
+                    view(["refused", "out"], "imports it", ["export lock", "out"], "The exported value may not change while it is imported."),
+                    view(["sg-0abc", "cmp"], "imports it", "export lock", "<b>Conclusion.</b> Deleting the network stack is refused for the same reason."),
+                ]);
+            }
+            return rowSteps([
+                locked,
+                view(["adds parameter", "act"], "imports it", "export lock", "Step 1: the network also writes the id to Parameter Store."),
+                view("parameter ready", ["reads parameter", "act"], ["no import", "done"], "Step 2: the portal reads the parameter instead. The import is gone."),
+                view(["removes export", "act"], "reads parameter", "free", "Step 3: the export is removed and the new group is created."),
+                view(["new group", "done"], ["deploys again", "act"], "free", "The parameter holds the new id. The portal pins the new version in its reference and is deployed."),
+                view(["new group", "done"], ["new group", "done"], ["free", "done"], "<b>Conclusion.</b> Release every importer first, then change the value."),
+            ]);
+        },
+    };
+
+    /* ==== 62. The CDK and SAM */
+    VIZ["t62-deploy"] = {
+        title: "cdk deploy of kitepost-tracking",
+        legend: legend("act:this step", "done:sent", "out:failed"),
+        build: () => sequence(["Your laptop", "CDK bootstrap", "CloudFormation", "Services"], [
+            { at: "Your laptop", text: "synth", note: "The command runs your program. It writes the template and any files into `cdk.out`." },
+            { from: "Your laptop", to: "CloudFormation", text: "read old stack", note: "It needs to know what is deployed now, to work out the difference." },
+            { from: "Your laptop", to: "CDK bootstrap", text: "upload assets", note: "Code files and images go to the bootstrap bucket and repository." },
+            { from: "Your laptop", to: "CloudFormation", text: "change set", note: "By default the CDK sends the template as a change set: a list of what would change." },
+            { at: "Your laptop", text: "approve?", note: "If permissions or security group rules get wider, the command asks you first." },
+            { from: "Your laptop", to: "CloudFormation", text: "execute", note: "You agree. CloudFormation starts the update." },
+            { from: "CloudFormation", to: "Services", text: "create, update", note: "CloudFormation uses its execution role to call each service, in dependency order." },
+            { from: "Services", to: "CloudFormation", text: "results", note: "If one resource fails, the default is to roll the whole stack back." },
+            { from: "CloudFormation", to: "Your laptop", text: "stack events", note: "Your laptop only watched. The events show what happened and why." },
+        ]),
+    };
+
+    VIZ["t62-q-rename"] = {
+        title: "The Parcels table moves into a construct",
+        legend: legend("act:new or changing", "done:safe", "out:failed", "cmp:existing"),
+        options: [
+            { value: "rename", label: "Deploy as it is" },
+            { value: "keep", label: "Keep the ID" },
+        ],
+        build(opt = "rename") {
+            if (opt === "rename") {
+                return rowSteps([
+                    { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Template says": [["Parcels318F3676", "cmp"]], "Real tables": [["Parcels", "cmp"]] }, note: "Before the tidy-up, the template and the stack agree on one logical ID." },
+                    { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Template says": [["StoreParcelsEE3D589F", "act"]], "Real tables": [["Parcels", "cmp"]] }, note: "The table moves into the construct `Store`. The synthesized logical ID changes." },
+                    { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Template says": [["StoreParcelsEE3D589F", "act"]], Plan: [["create new", "act"], ["remove old", "cmp"]], "Real tables": [["Parcels", "cmp"]] }, note: "CloudFormation matches by logical ID only. It plans one new table and the removal of one old table." },
+                    { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Template says": [["StoreParcelsEE3D589F", "act"]], Plan: [["create Parcels", "act"], ["remove old", "cmp"]], "Real tables": [["Parcels", "cmp"]] }, note: "It creates the new resource first, with the same fixed name, `Parcels`." },
+                    { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Template says": [["StoreParcelsEE3D589F", "act"]], Plan: [["name taken", "out"], ["remove old", "cmp"]], "Real tables": [["Parcels", "cmp"]] }, note: "A table with that name exists, so the create fails." },
+                    { rows: { "Stack has": [["Parcels318F3676", "done"]], "Template says": [["StoreParcelsEE3D589F", "out"]], Plan: [["rolled back", "out"]], "Real tables": [["Parcels", "done"]] }, note: "<b>Conclusion.</b> The update rolls back. The data is safe, but only because the name was fixed. Without it you would get a new, empty table." },
+                ]);
+            }
+            return rowSteps([
+                { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Construct path": [["Parcels", "cmp"]], "Template says": [["Parcels318F3676", "cmp"]] }, note: "The starting point: the table sits directly in the stack." },
+                { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Construct path": [["Parcels", "act"], ["Default", "act"]], "Template says": ["not synthesized"] }, note: "The wrapper is called `Parcels`. The table inside it is called `Default`." },
+                { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Construct path": [["Parcels", "act"], ["Default", "ghost"]], "Template says": ["not synthesized"] }, note: "`Default` is dropped when the ID is built, from the readable part and from the hash." },
+                { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Construct path": [["Parcels", "act"], ["Default", "ghost"]], "Template says": [["Parcels318F3676", "act"]] }, note: "Synth gives the same logical ID as before." },
+                { rows: { "Stack has": [["Parcels318F3676", "cmp"]], "Construct path": [["Parcels", "act"], ["Default", "ghost"]], "Template says": [["Parcels318F3676", "done"]], Plan: [["no change", "done"]] }, note: "CloudFormation compares the two and finds no resource to create or remove." },
+                { rows: { "Stack has": [["Parcels318F3676", "done"]], "Construct path": [["Parcels", "done"], ["Default", "ghost"]], "Template says": [["Parcels318F3676", "done"]], "Real tables": [["Parcels", "done"]] }, note: "<b>Conclusion.</b> CloudFormation sees the same resource. The code is tidier and nothing is replaced." },
+            ]);
+        },
+    };
+
+    VIZ["t62-q-grant"] = {
+        title: "What each grant puts on scan-ingest-role",
+        legend: legend("act:needed", "out:not needed", "cmp:being compared"),
+        build: () => rowSteps([
+            { rows: { "Code calls": [["PutItem", "act"], ["UpdateItem", "act"]] }, note: "`scan-ingest` stores a scan item and updates `META`. Two actions." },
+            { rows: { "Code calls": [["PutItem", "act"], ["UpdateItem", "act"]], ReadWrite: [["12 actions", "cmp"]] }, note: "`grantReadWriteData` looks like the natural choice. It synthesizes 12 actions." },
+            { rows: { "Code calls": [["PutItem", "act"], ["UpdateItem", "act"]], ReadWrite: [["PutItem", "act"], ["UpdateItem", "act"], ["DeleteItem", "out"], ["Scan", "out"], ["+8 more", "out"]] }, note: "It can read every item with `Scan` and remove items with `DeleteItem`." },
+            { rows: { "Code calls": [["PutItem", "act"], ["UpdateItem", "act"]], Write: [["PutItem", "act"], ["UpdateItem", "act"], ["DeleteItem", "out"], ["BatchWrite", "out"], ["Describe", "out"]] }, note: "`grantWriteData` is smaller, 5 actions, but still allows deleting." },
+            { rows: { "Code calls": [["PutItem", "act"], ["UpdateItem", "act"]], "grant(two)": [["PutItem", "act"], ["UpdateItem", "act"]] }, note: "`table.grant` with the two names gives exactly what the code calls." },
+            { rows: { "Code calls": [["PutItem", "done"], ["UpdateItem", "done"]], "grant(two)": [["PutItem", "done"], ["UpdateItem", "done"]] }, note: "<b>Conclusion.</b> Read the synthesized policy, not the method name. Grant the exact actions when the rule is strict." },
+        ]),
+    };
+
+    VIZ["t62-q-guard"] = {
+        title: "Two tests see a change to the Parcels table",
+        legend: legend("act:running", "done:passes", "out:fails or blocks"),
+        options: [
+            { value: "snapshot", label: "Snapshot" },
+            { value: "assert", label: "Assertion" },
+        ],
+        build(opt = "snapshot") {
+            const make = (rows, note) => ({ rows, note });
+            const changes = { a: "add TTL", b: "DESTROY" };
+            if (opt === "snapshot") {
+                return rowSteps([
+                    make({ Approved: [["saved template", "done"]] }, "A copy of the approved template is kept with the code."),
+                    make({ Approved: [["saved template", "done"]], Change: [[changes.a, "act"]] }, "First change: someone adds a TTL attribute. It is harmless."),
+                    make({ Approved: [["saved template", "done"]], Change: [[changes.a, "act"]], Result: [["not equal", "out"]] }, "The templates differ, so the test fails."),
+                    make({ Approved: [["saved template", "done"]], Change: [[changes.b, "act"]] }, "Second change: someone sets `removalPolicy: DESTROY`."),
+                    make({ Approved: [["saved template", "done"]], Change: [[changes.b, "act"]], Result: [["not equal", "out"]] }, "The test fails in exactly the same way."),
+                    make({ Harmless: [["not equal", "out"]], Dangerous: [["not equal", "out"]] }, "<b>Conclusion.</b> A snapshot says that something changed, not whether it is dangerous. A person must read the difference."),
+                ]);
+            }
+            return rowSteps([
+                make({ Rule: [["must be Retain", "done"]] }, "The test states one fact: both deletion policies of the table are `Retain`."),
+                make({ Rule: [["must be Retain", "done"]], Change: [[changes.a, "act"]] }, "First change: a TTL attribute is added."),
+                make({ Rule: [["must be Retain", "done"]], Change: [[changes.a, "act"]], Result: [["passes", "done"]] }, "The policies are untouched, so the test passes."),
+                make({ Rule: [["must be Retain", "done"]], Change: [[changes.b, "act"]] }, "Second change: `removalPolicy: DESTROY`."),
+                make({ Rule: [["must be Retain", "done"]], Change: [[changes.b, "act"]], Result: [["FAILS", "out"]] }, "The template now says `Delete`. The rule is broken."),
+                make({ Harmless: [["passes", "done"]], Dangerous: [["blocked", "out"]] }, "<b>Conclusion.</b> The assertion fails only for the danger it names. It is silent about everything else."),
+            ]);
+        },
+    };
+
+    VIZ["t62-q-sam"] = {
+        title: "The same lookup path in SAM and in CDK",
+        legend: legend("act:you write this", "done:generated for you"),
+        options: [
+            { value: "sam", label: "SAM" },
+            { value: "cdk", label: "CDK" },
+        ],
+        build(opt = "sam") {
+            const make = (rows, note) => ({ rows, note });
+            if (opt === "sam") {
+                const written = [["HttpApi", "act"], ["Function", "act"]];
+                return rowSteps([
+                    make({ "You write": written }, "Two resources in the template. The function carries a policy template and an HTTP event."),
+                    make({ "You write": written, Becomes: [["Lambda function", "done"]] }, "The transform turns the function into a normal Lambda function."),
+                    make({ "You write": written, Becomes: [["Lambda function", "done"], ["IAM role", "done"]] }, "No role was given, so one is made. The read policy goes inside it."),
+                    make({ "You write": written, Becomes: [["Lambda function", "done"], ["IAM role", "done"], ["permission", "done"]] }, "The HTTP event needs a permission, so that the API may call the function."),
+                    make({ "You write": written, Becomes: [["Lambda function", "done"], ["IAM role", "done"], ["permission", "done"], ["API", "done"], ["$default stage", "done"]] }, "The API becomes an HTTP API with a default stage. Its route lives inside the API definition."),
+                    make({ "You write": [["2 resources", "act"]], Becomes: [["5 resources", "done"]] }, "<b>Conclusion.</b> SAM is a shorthand. CloudFormation still receives ordinary resources."),
+                ]);
+            }
+            const code = [["function", "act"], ["grantReadData", "act"], ["addRoutes", "act"]];
+            return rowSteps([
+                make({ "You write": code }, "In CDK you create the function, call a grant and add a route."),
+                make({ "You write": code, Becomes: [["function", "done"], ["role", "done"]] }, "The function construct brings a role with it."),
+                make({ "You write": code, Becomes: [["function", "done"], ["role", "done"], ["policy", "done"]] }, "The grant adds a separate policy resource for reading the table."),
+                make({ "You write": code, Becomes: [["function", "done"], ["role", "done"], ["policy", "done"], ["API", "done"], ["stage", "done"]] }, "The HTTP API construct brings the API and its stage."),
+                make({ "You write": code, Becomes: [["function", "done"], ["role", "done"], ["policy", "done"], ["API", "done"], ["stage", "done"]], "Route parts": [["route", "done"], ["integration", "done"], ["permission", "done"]] }, "The route adds three more: the route, the integration and the permission."),
+                make({ "You write": [["3 statements", "act"]], Becomes: [["8 resources", "done"]] }, "<b>Conclusion.</b> More resources does not mean a different result: CDK only writes them out one by one."),
+            ]);
+        },
+    };
+
+    /* ==== 63. CI/CD and Deployment Strategies */
+    VIZ["t63-canary"] = {
+        title: "A canary of get-parcel version 8, with an alarm that rolls it back",
+        legend: legend("act:this step", "done:healthy", "out:failing"),
+        build: () => steps({
+            nodes: { api: [0, 0.5, "HTTP API"], alias: [1, 0.5, "alias live"], v7: [2, 0, "version 7", "100%"], v8: [2, 1, "version 8", "0%"], alarm: [1, 1.7, "alarm", "OK"], cd: [0, 1.7, "CodeDeploy"] },
+            edges: ["api>alias", "alias>v7", "alias>v8", "v8>alarm~:errors", "alarm>cd~", "cd>alias~"],
+            px: 170, py: 90,
+        }, [
+            { cap: "Before the release", note: "All tracking lookups go through the alias `live` to version 7." },
+            { act: "cd", cap: "Publish", note: "Version 8 is published. It exists, but the alias sends it nothing yet." },
+            { act: "cd cd>alias v8 alias>v8", sub: { v7: "90%", v8: "10%" }, cap: "Canary: 10%", note: "`Canary10Percent5Minutes`: CodeDeploy gives version 8 a weight of 10%." },
+            { act: "v8", out: "v8", sub: { v8: "10%, errors" }, cap: "Minute 1", note: "Version 8 throws on every call. About 400 lookups a minute fail; 3,600 still succeed." },
+            { act: "v8>alarm alarm", out: "v8", sub: { alarm: "1 of 3" }, cap: "Minute 1", note: "The alarm watches errors of the alias. One bad period is not enough." },
+            { act: "alarm", out: "v8 alarm", sub: { alarm: "ALARM" }, cap: "Minute 3", note: "Three bad periods in a row: the alarm goes to `ALARM`. About 1,200 lookups have failed." },
+            { act: "alarm>cd cd", out: "v8", cap: "Rollback starts", note: "The deployment group watches this alarm, so CodeDeploy stops the deployment." },
+            { act: "cd>alias alias", out: "v8", sub: { v7: "100%", v8: "0%" }, cap: "Traffic back", note: "The weight goes back. Version 7 was never removed, so nothing has to be rebuilt." },
+            { done: "v7 alias api", idle: "alarm cd v8 alarm>cd cd>alias v8>alarm alias>v8", cap: "Over", sub: { alarm: "OK again" }, note: "About 1,200 failures. All at once with a 20-minute reaction would have been 80,000." },
+        ]),
+    };
+
+    VIZ["t63-q-canary"] = {
+        title: "Failed lookups after a bad release, 4,000 lookups a minute",
+        legend: legend("act:this minute", "done:version 7", "out:failing on version 8"),
+        options: [{ value: "all", label: "All at once" }, { value: "canary", label: "Canary with alarm" }],
+        build(opt = "all") {
+            const view = (minute, share, total, note) => frame(rowSteps([{ rows: {
+                Minute: [String(minute)],
+                "version 7": [[`${100 - share}% of calls`, share === 100 ? "ghost" : "done"]],
+                "version 8": [[`${share}% of calls`, share ? "out" : "ghost"]],
+                Failed: [[total.toLocaleString("en-US"), total ? "out" : "done"]],
+            }, note: "" }])[0].stage, note);
+            if (opt === "all") return [
+                view(0, 0, 0, "Version 7 serves everything."),
+                view(0, 100, 0, "The alias moves to version 8 in one step."),
+                view(1, 100, 4000, "Every lookup fails. 4,000 after one minute."),
+                view(5, 100, 20000, "Nothing watches, so nothing happens by itself."),
+                view(10, 100, 40000, "Customers call. Someone starts to look."),
+                view(20, 100, 80000, "The cause is found and Tomas moves the alias by hand."),
+                view(20, 0, 80000, "<b>Conclusion.</b> 80,000 failed lookups. The size of the damage was set by how fast a person noticed."),
+            ];
+            return [
+                view(0, 0, 0, "Version 7 serves everything and an alarm watches the alias."),
+                view(0, 10, 0, "Version 8 gets 10%. The other 90% are safe."),
+                view(1, 10, 400, "400 lookups failed. The alarm has 1 bad period of 3."),
+                view(2, 10, 800, "800 failed. 2 bad periods of 3."),
+                view(3, 10, 1200, "Third bad period: the alarm fires."),
+                view(3, 0, 1200, "<b>Conclusion.</b> CodeDeploy moves all traffic back. 1,200 failed lookups, and nobody had to be awake."),
+            ];
+        },
+    };
+
+    VIZ["t63-q-servers"] = {
+        title: "Three portal servers, two of which fail ValidateService",
+        legend: legend("act:updating", "done:healthy", "out:broken", "cmp:old revision, healthy"),
+        options: [{ value: "all", label: "AllAtOnce" }, { value: "one", label: "OneAtATime" }],
+        build(opt = "all") {
+            const view = (a, b, c, status, note) => frame(rowSteps([{ rows: { "server-1": [a], "server-2": [b], "server-3": [c], Deployment: [status] }, note: "" }])[0].stage, note);
+            const old = ["old", "cmp"], busy = ["updating", "act"], good = ["new, healthy", "done"], bad = ["new, broken", "out"];
+            if (opt === "all") return [
+                view(old, old, old, ["not started", "ghost"], "All three run the old revision."),
+                view(busy, busy, busy, ["in progress", "act"], "`AllAtOnce` updates every server at the same time."),
+                view(good, busy, busy, ["in progress", "act"], "Server 1 passes `ValidateService`."),
+                view(good, bad, busy, ["in progress", "act"], "Server 2 fails it."),
+                view(good, bad, bad, ["in progress", "act"], "Server 3 fails it too."),
+                view(good, bad, bad, ["Succeeded", "done"], "<b>Conclusion.</b> One success is enough for `AllAtOnce`, so it says Succeeded with 1 healthy server. A normal day needs 2."),
+            ];
+            return [
+                view(old, old, old, ["not started", "ghost"], "All three run the old revision."),
+                view(busy, old, old, ["in progress", "act"], "Only server 1 is taken out of the line."),
+                view(good, old, old, ["in progress", "act"], "It passes, and goes back into the line."),
+                view(good, busy, old, ["in progress", "act"], "Server 2 is next."),
+                view(good, bad, old, ["Failed", "out"], "Server 2 fails and it is not the last one: the deployment fails here."),
+                view(good, busy, old, ["rolling back", "act"], "Automatic rollback redeploys the old revision. Server 3 was never touched."),
+                view(old, old, old, ["rolled back", "cmp"], "<b>Conclusion.</b> The servers run the old revision again, and at most one was broken at a time."),
+            ];
+        },
+    };
+
+    VIZ["t63-q-rename"] = {
+        title: "Renaming merchants.name while old and new servers both run",
+        legend: legend("act:changing now", "done:works", "out:fails"),
+        options: [{ value: "rename", label: "Rename in one release" }, { value: "expand", label: "Expand and contract" }],
+        build(opt = "rename") {
+            const view = (columns, servers, note) => frame(rowSteps([{ rows: { "merchants columns": columns, "running code": servers }, note: "" }])[0].stage, note);
+            if (opt === "rename") return [
+                view(["name"], [["old: reads name", "done"]], "Old servers read `name`."),
+                view(["name"], [["old: reads name", "done"]].concat([["new: trading_name", "ghost"]]), "The new code expects `trading_name`. The plan is to rename and release together."),
+                view([["trading_name", "act"]], [["old: reads name", "done"]], "`ALTER TABLE ... RENAME COLUMN` runs first."),
+                view(["trading_name"], [["old: reads name", "out"]], "The old servers ask for a column that is gone. Every merchant page fails."),
+                view(["trading_name"], [["old: reads name", "out"], ["new: trading_name", "done"]], "The rolling release starts. New servers work, old ones do not."),
+                view(["trading_name"], [["old: reads name", "out"]], "<b>Conclusion.</b> Rolling back the code does not help: the old code needs a column that no longer exists."),
+            ];
+            return [
+                view(["name"], [["old: reads name", "done"]], "Old servers read `name`."),
+                view(["name", ["trading_name", "act"]], [["old: reads name", "done"]], "Expand: add the new column. Old code ignores it."),
+                view(["name", "trading_name"], [["old: reads name", "done"], ["both: writes two", "act"]], "Release code that writes both columns and still reads the old one."),
+                view(["name", ["trading_name", "act"]], [["both: writes two", "done"]], "Copy the old rows into `trading_name`."),
+                view(["name", "trading_name"], [["both: writes two", "done"], ["new: trading_name", "act"]], "Release code that uses only the new column."),
+                view(["name", "trading_name"], [["new: trading_name", "done"]], "Wait. While `name` exists you can still go back one release."),
+                view([["trading_name", "done"]], [["new: trading_name", "done"]], "<b>Conclusion.</b> Contract: drop `name`. At no moment did a running version miss a column."),
+            ];
+        },
+    };
+
+    VIZ["t63-q-buildspec"] = {
+        title: "The tests fail: what happens to the publish step",
+        legend: legend("act:running", "done:succeeded", "out:failed", "cmp:should not happen"),
+        options: [{ value: "bad", label: "No guard" }, { value: "good", label: "Guarded" }],
+        build(opt = "bad") {
+            const view = (build, post, bucket, flag, note) => frame(rowSteps([{ rows: {
+                BUILD: [build], POST_BUILD: [post], "SUCCEEDING": [flag], "web bucket": [bucket],
+            }, note: "" }])[0].stage, note);
+            const wait = ["waiting", "ghost"], oldSite = ["old site", "done"], one = ["1", "done"], zero = ["0", "out"];
+            const start = [
+                view(wait, wait, oldSite, one, "The web bucket holds the old site. The build is starting."),
+                view(["npm test", "act"], wait, oldSite, one, "The build phase runs the tests."),
+                view(["tests failed", "out"], wait, oldSite, zero, "A test fails. The build is now failing."),
+            ];
+            if (opt === "bad") return [...start,
+                view(["failed", "out"], ["s3 sync", "act"], oldSite, zero, "`post_build` still runs after a failed build phase."),
+                view(["failed", "out"], ["s3 sync", "cmp"], ["broken site", "out"], zero, "The command does not ask whether the build succeeded, so it uploads."),
+                view(["failed", "out"], ["done", "cmp"], ["broken site", "out"], zero, "<b>Conclusion.</b> The build is marked failed, and the broken files are already live."),
+            ];
+            return [...start,
+                view(["failed", "out"], ["check flag", "act"], oldSite, zero, "`post_build` still runs, but first reads the variable."),
+                view(["failed", "out"], ["skips publish", "done"], oldSite, zero, "It is `0`, so the script prints a message and uploads nothing."),
+                view(["failed", "out"], ["done", "done"], oldSite, zero, "<b>Conclusion.</b> The old site stays. The failed build stops the pipeline as well."),
+            ];
+        },
+    };
+
+    /* ==== 64. Observability in Depth: Metrics, Logs and Traces */
+    VIZ["t64-trace-flow"] = {
+        title: "A sampled lookup carries its trace header along",
+        legend: legend("act:this step", "done:already happened", "cmp:not traced"),
+        build: () => steps({
+            nodes: { user: [0, 0.5, "Browser"], api: [1, 0.5, "HTTP API"], fn: [2, 0.5, "get-parcel"], db: [3, 0, "DynamoDB"], xr: [3, 1, "X-Ray"] },
+            edges: ["user>api:GET", "api>fn:invoke", "fn>db:Query", "fn>xr~:segments"],
+        }, [
+            { cap: "The path", note: "A lookup of `KP-7F3K9Q`. Tracing is `Active` on the function." },
+            { act: "user user>api", note: "The browser calls `GET /parcels/KP-7F3K9Q`." },
+            { cmp: "api", act: "api>fn", sub: { api: "no X-Ray" }, note: "An HTTP API does not support X-Ray, so it records no segment." },
+            { act: "fn", sub: { fn: "sampled: yes" }, note: "Lambda is the first traced service. It decides: first request this second, so sample it." },
+            { act: "fn>db db", sub: { db: "60 ms" }, note: "The instrumented SDK records a subsegment around the `Query`. The trace id travels with the call." },
+            { act: "fn", sub: { fn: "parcelId noted" }, note: "The code adds the annotation `parcelId`, so this trace can be searched later." },
+            { act: "fn>xr xr", note: "The segments go to X-Ray. With active tracing Lambda handles the delivery." },
+            { done: "xr fn db", act: "xr", sub: { xr: "1 trace" }, note: "X-Ray joins the parts by trace id and draws the timeline. It keeps it for 30 days." },
+        ]),
+    };
+
+    VIZ["t64-missing-data"] = {
+        title: "Alarm \"2 of 3\": the same data under each missing-data setting",
+        legend: legend("out:ALARM", "done:OK", "cmp:state kept or unknown"),
+        options: [
+            { value: "missing", label: "missing" },
+            { value: "ignore", label: "ignore" },
+            { value: "breaching", label: "breaching" },
+            { value: "notBreaching", label: "notBreaching" },
+        ],
+        build(opt = "missing") {
+            const points = (text) => text.split(" ").map((p) => (p === "X" ? ["X", "out"] : p === "0" ? ["0", "done"] : ["-", "ghost"]));
+            const cases = [
+                { data: "0 - X - -", missing: "OK", ignore: "OK", breaching: "ALARM", notBreaching: "OK", why: "Only one of the three needed points has to be filled in." },
+                { data: "- - - X -", missing: "ALARM", ignore: "keeps state", breaching: "ALARM", notBreaching: "OK", why: "Two points are missing around one breach." },
+                { data: "- - - - -", missing: "INSUFFICIENT_DATA", ignore: "keeps state", breaching: "ALARM", notBreaching: "OK", why: "Nothing arrived at all." },
+            ];
+            const tone = (state) => (state === "ALARM" ? "out" : state === "OK" ? "done" : "cmp");
+            const list = [{ rows: { Setting: [[opt, "act"]], Data: [["0 = good"], ["X = breach"], ["- = missing"]], State: [] }, note: "CloudWatch looks at five recent points, newest on the right, and needs three to judge." }];
+            cases.forEach((c, i) => {
+                list.push({ rows: { Setting: [[opt, "act"]], Data: points(c.data), State: [] }, note: `Case ${i + 1}: \`${c.data}\`. ${c.why}` });
+                list.push({ rows: { Setting: [[opt, "act"]], Data: points(c.data), State: [[c[opt], tone(c[opt])]] }, note: `With \`${opt}\` the result of case ${i + 1} is **${c[opt]}**.` });
+            });
+            const last = {
+                missing: "The default turns total silence into INSUFFICIENT_DATA, not into an alarm.",
+                ignore: "`ignore` leaves the alarm where it was, which can hide a stopped source.",
+                breaching: "`breaching` pages on silence: right for a heartbeat, wrong for an error count.",
+                notBreaching: "`notBreaching` reads silence as good: right for metrics that exist only on errors.",
+            }[opt];
+            list.push({ rows: { Setting: [[opt, "act"]], Data: ["all three", "cases read"], State: cases.map((c) => [c[opt], tone(c[opt])]) }, note: `<b>Conclusion.</b> ${last.replace(/`/g, "")}` });
+            return rowSteps(list);
+        },
+    };
+
+    VIZ["t64-q-percentile"] = {
+        title: "20 lookups: what each statistic reports",
+        legend: legend("act:being read", "out:the slow one", "done:fast"),
+        options: [{ value: "average", label: "Average" }, { value: "p99", label: "p99" }],
+        build(opt = "average") {
+            const values = [40, 40, 40, 2400, ...Array(16).fill(40)];
+            const sorted = [...values].sort((a, b) => a - b);
+            const view = (list, marks, chips) => stackHTML(barsHTML(list, marks), rowHTML("Result", chips));
+            const slow = (list) => Object.fromEntries(list.map((v, i) => [i, v > 300 ? "is-out" : "is-done"]));
+            if (opt === "average") {
+                const running = (n) => values.slice(0, n).reduce((a, b) => a + b, 0);
+                return [
+                    frame(view(values, slow(values), ["?"]), "Twenty lookups in milliseconds, in the order they arrived. One is slow."),
+                    frame(view(values, { 0: "is-act", 1: "is-act", 2: "is-act" }, [`sum ${running(3)}`]), "Add them up. The first three give 120 ms."),
+                    frame(view(values, { 3: "is-act" }, [`sum ${running(4)}`]), "The fourth adds 2,400 ms: most of the total."),
+                    frame(view(values, slow(values), [`sum ${running(20)}`]), "All twenty: 3,160 ms."),
+                    frame(view(values, slow(values), [{ t: "3160 / 20 = 158", c: "is-act" }]), "Divide by 20: the slow time is shared among everybody."),
+                    frame(view(values, slow(values), [{ t: "158 < 300: OK", c: "is-done" }]), "<b>Conclusion.</b> The alarm on the average stays quiet, and one visitor in twenty waited 2.4 s."),
+                ];
+            }
+            return [
+                frame(view(values, slow(values), ["?"]), "The same twenty lookups, in milliseconds."),
+                frame(view(sorted, slow(sorted), ["sorted"]), "Sort them from fastest to slowest."),
+                frame(view(sorted, { 9: "is-act" }, [{ t: "p50 = 40", c: "is-done" }]), "The 10th of 20 is the median, `p50`: 40 ms. The typical lookup is fine."),
+                frame(view(sorted, { 18: "is-act", 19: "is-out" }, [{ t: "p95 = 40", c: "is-done" }]), "95% of 20 is the 19th value: still 40 ms."),
+                frame(view(sorted, { 19: "is-act" }, [{ t: "p99 = 2400", c: "is-out" }]), "99% of 20 rounds up to the 20th value: the slow one."),
+                frame(view(sorted, { 19: "is-out" }, [{ t: "2400 > 300: breach", c: "is-out" }]), "<b>Conclusion.</b> p99 shows the tail that the average hid. With so few samples, though, an alarm should be told to wait for more."),
+            ];
+        },
+    };
+
+    VIZ["t64-q-composite"] = {
+        title: "A write throttle at night: who sends a message?",
+        legend: legend("out:in ALARM", "act:sending now", "done:already sent", "cmp:quiet"),
+        options: [{ value: "each", label: "Every alarm pages" }, { value: "composite", label: "One composite" }],
+        build(opt = "each") {
+            const nodes = { thr: [0, 0, "throttles"], err: [0, 1, "errors"], age: [0, 2, "queue age"], dlq: [0, 3, "dead letters"] };
+            if (opt === "each") {
+                return steps({
+                    nodes: { ...nodes, maya: [2, 1.5, "Maya's phone"] },
+                    edges: ["thr>maya", "err>maya", "age>maya", "dlq>maya"],
+                }, [
+                    { note: "Four alarms, each with its own action." },
+                    { out: "thr", act: "thr>maya maya", sub: { maya: "1 message" }, note: "The table throttles writes. First message." },
+                    { out: "err", act: "err>maya maya", sub: { maya: "2 messages" }, note: "`scan-ingest` starts failing. Second message." },
+                    { out: "age", act: "age>maya maya", sub: { maya: "3 messages" }, note: "Messages wait longer than 60 s. Third message." },
+                    { out: "dlq", act: "dlq>maya maya", sub: { maya: "4 messages" }, note: "Some messages reach the dead-letter queue. Fourth message." },
+                    { out: "maya", note: "Maya reads four alerts before she can see that they share one cause." },
+                ]);
+            }
+            return steps({
+                nodes: { ...nodes, comp: [1.3, 1.5, "composite", "waiting"], maya: [2.6, 1.5, "Maya's phone"] },
+                edges: ["thr>comp", "err>comp", "age>comp", "dlq>comp", "comp>maya"],
+            }, [
+                { note: "The four children have no actions. The rule: age AND (errors OR throttles), or dead letters." },
+                { out: "thr", act: "thr>comp", cmp: "comp", sub: { comp: "rule false" }, note: "Throttles alone: scans are not late yet. Nobody is woken." },
+                { out: "err", act: "err>comp", cmp: "comp", note: "Errors join. Still no user harm, so the rule stays false." },
+                { out: "age", act: "age>comp comp", sub: { comp: "rule true" }, note: "Now scans are late. The rule becomes true." },
+                { out: "comp", act: "comp>maya maya", sub: { maya: "1 message" }, note: "One message: scans are in trouble." },
+                { out: "dlq", act: "dlq>comp", sub: { comp: "still ALARM" }, note: "Dead letters arrive, but the composite is already in `ALARM`, so no new message goes out. One fault, one message; the children keep the detail." },
+            ]);
+        },
+    };
+
+    VIZ["t64-q-trace"] = {
+        title: "The 1,900 ms trace of one lookup",
+        legend: legend("act:being checked", "out:suspect", "done:fine"),
+        build: () => {
+            const spans = [["get-parcel", 0, 1900], ["cold start", 0, 620], ["handler", 625, 1270], ["Query", 660, 1210]];
+            const view = (shown, states, chips) => stackHTML(
+                timelineHTML(640, spans.slice(0, shown).map(([name, start, ms], i) => ({ label: name, marks: [{ at: start / 1900, width: ms / 1900, label: `${ms} ms`, state: states[i] || "n-idle" }] })), [{ at: 0, label: "0" }, { at: 1, label: "1900 ms" }]),
+                rowHTML("Own time", chips));
+            return [
+                frame(view(1, ["n-act"], ["?"]), "The whole function took 1,900 ms. Normal is about 40 ms."),
+                frame(view(2, ["", "n-act"], ["init 620"]), "A cold start: 620 ms of initialisation before the code ran."),
+                frame(view(3, ["", "n-cmp", "n-act"], ["init 620"]), "The handler took 1,270 ms, but that includes what it called."),
+                frame(view(4, ["", "n-cmp", "", "n-act"], ["init 620", "Query 1210"]), "Inside it, one DynamoDB `Query` took 1,210 ms."),
+                frame(view(4, ["", "n-cmp", "n-done", "n-act"], ["init 620", "Query 1210", { t: "handler 60", c: "is-done" }]), "Subtract: the handler's own work is 60 ms."),
+                frame(view(4, ["", "n-cmp", "n-done", "n-out"], ["init 620", { t: "Query 1210", c: "is-out" }, { t: "handler 60", c: "is-done" }]), "<b>Conclusion.</b> The query is the main delay and the cold start the second. Now check the table's throttle metrics and the logs for that minute."),
+            ];
+        },
+    };
+
+    VIZ["t64-q-burn"] = {
+        title: "The 1.5% leak meets both alarm rules",
+        legend: legend("act:budget so far", "out:over the limit", "cmp:below the limit"),
+        options: [{ value: "fixed", label: "Fixed 5%" }, { value: "burn", label: "Burn rate" }],
+        build(opt = "fixed") {
+            const view = (minute, rows) => {
+                const chips = (k) => ({ t: rows[k][0], c: rows[k][1] });
+                return opt === "fixed"
+                    ? stackHTML(rowHTML("Minute", [minute]), rowHTML("Errors now", [chips(0)]), rowHTML("Limit", ["5%"]), rowHTML("Alarm", [chips(1)]), rowHTML("Budget used", [chips(2)]))
+                    : stackHTML(rowHTML("Minute", [minute]), rowHTML("1 hour rate", [chips(0)]), rowHTML("5 min rate", [chips(1)]), rowHTML("Limit", ["1.44%"]), rowHTML("Alarm", [chips(2)]), rowHTML("Budget used", [chips(3)]));
+            };
+            const used = (m) => `${(m * 0.015 / 43.2 * 100).toFixed(1)}%`;
+            if (opt === "fixed") {
+                const row = (m, note) => frame(view(String(m), [[m ? "1.5%" : "0%", "is-cmp"], ["OK", "is-done"], [used(m), "is-act"]]), note);
+                return [
+                    row(0, "A healthy hour has passed. The leak starts now."),
+                    row(3, "1.5% of lookups fail. That is far under 5%."),
+                    row(60, "One hour later nothing has changed for the alarm."),
+                    row(180, "Three hours: still `OK`."),
+                    row(720, "Half a day. A quarter of the month's budget is gone."),
+                    frame(view("2880", [["1.5%", "is-cmp"], ["OK", "is-done"], ["100%", "is-out"]]), "<b>Conclusion.</b> After two days the whole budget is spent and the alarm never fired."),
+                ];
+            }
+            const row = (m, long, short, state, note) => frame(view(String(m), [[long, state === "ALARM" ? "is-out" : "is-cmp"], [short, m >= 5 ? "is-out" : "is-cmp"], [state, state === "ALARM" ? "is-out" : "is-done"], [used(m), "is-act"]]), note);
+            return [
+                row(0, "0%", "0%", "OK", "A healthy hour has passed. The leak starts now."),
+                row(3, "0.08%", "0.9%", "OK", "Three minutes in, neither window is over 1.44%."),
+                row(5, "0.13%", "1.5%", "OK", "The 5-minute window is over the limit. The 1-hour window is not."),
+                row(30, "0.75%", "1.5%", "OK", "Half the hour is bad: the long window shows 0.75%."),
+                row(57, "1.43%", "1.5%", "OK", "Just under the limit."),
+                row(58, "1.45%", "1.5%", "ALARM", "Both windows are over 1.44%: the composite alarm pages."),
+                frame(view("58", [["1.45%", "is-out"], ["1.5%", "is-out"], ["ALARM", "is-out"], ["2.0%, so 98% left", "is-done"]]), "<b>Conclusion.</b> Maya is told after about an hour, with about 98% of the month's budget still left."),
+            ];
+        },
+    };
+
+    /* ==== 65. Operations: Systems Manager, Health and Advisors */
+    VIZ["t65-session-flow"] = {
+        title: "A shell on a portal server that accepts no connections",
+        legend: legend("act:this step", "done:already happened"),
+        build: () => sequence(["Tomas", "Session Manager", "SSM Agent"], [
+            { at: "SSM Agent", text: "no open port", note: "The portal server sits in a private subnet. Nothing can connect to it." },
+            { from: "SSM Agent", to: "Session Manager", text: "HTTPS 443 out", note: "The agent calls out and signs in with the permissions of the server's role." },
+            { from: "Tomas", to: "Session Manager", text: "StartSession", note: "Tomas asks for a session on one instance." },
+            { at: "Session Manager", text: "IAM check", note: "IAM decides whether Tomas may start a session on this instance. CloudTrail records the call." },
+            { from: "Session Manager", to: "SSM Agent", text: "open session", note: "The request travels back over the connection the agent already opened." },
+            { from: "Tomas", to: "SSM Agent", text: "uptime", note: "His keystrokes go through the service to the agent." },
+            { from: "SSM Agent", to: "Tomas", text: "output", note: "The output returns the same way." },
+            { at: "Session Manager", text: "session log", note: "No inbound port was opened at any point. With logging on, commands and output also go to S3 or CloudWatch Logs." },
+        ]),
+    };
+
+    VIZ["t65-fis-run"] = {
+        title: "An experiment that loses one portal server",
+        legend: legend("act:this step", "done:healthy or finished", "out:failed", "cmp:watching"),
+        build: () => steps({
+            nodes: { fis: [0, 0.5, "FIS"], a: [1, 0, "Server 1a"], b: [1, 1, "Server 1b"], c: [1, 2, "Server 1c"], alb: [2, 1, "portal-alb"], alarm: [2, 0, "portal-5xx"] },
+            edges: ["fis>a:terminate", "alb>a", "alb>b", "alb>c", "alb>alarm~"],
+        }, [
+            { done: "a b c", cap: "Steady state", note: "Three servers serve. Two are enough for a normal day. The alarm is OK." },
+            { act: "fis", cmp: "alarm", note: "Maya starts the experiment. FIS watches the stop-condition alarm." },
+            { act: "fis>a", out: "a", sub: { a: "terminated" }, note: "The action picks one server in `us-east-1a` and terminates it. This is a real failure." },
+            { act: "alb>b alb>c alb", note: "The load balancer sends requests to the two healthy servers." },
+            { act: "alb>alarm", cmp: "alarm", note: "Errors are measured. If they cross the threshold, the alarm fires and FIS stops the experiment." },
+            { act: "a", sub: { a: "new: starting" }, note: "The Auto Scaling group sees one server too few and launches a replacement." },
+            { done: "a alb>a", sub: { a: "healthy" }, note: "The new server passes its health check and joins `portal-alb`." },
+            { done: "fis alarm alb", cap: "Result", note: "The alarm stayed OK and the fleet is back at three. Record the time it took." },
+        ]),
+    };
+
+    VIZ["t65-q-node"] = {
+        title: "Why the test server is missing from Systems Manager",
+        legend: legend("act:being checked", "done:passes", "out:fails", "cmp:not checked yet"),
+        build() {
+            const view = (agent, role, path, result) => ({ rows: {
+                "1 Agent": [agent], "2 Permission": [role], "3 Path out": [path], Listed: [result] } });
+            const wait = (text) => [text, "cmp"];
+            return rowSteps([
+                { ...view(wait("SSM Agent"), wait("role or DHMC"), wait("NAT or endpoint"), ["no", "out"]), note: "The server runs, but it is not listed. Check three things in order." },
+                { ...view(["running?", "act"], wait("role or DHMC"), wait("NAT or endpoint"), ["no", "out"]), note: "First: is the agent installed and running?" },
+                { ...view(["running", "done"], ["DHMC on, IMDSv1", "act"], wait("NAT or endpoint"), ["no", "out"]), note: "It runs. Second: no instance profile, so it depends on DHMC." },
+                { ...view(["running", "done"], ["DHMC needs IMDSv2", "out"], wait("NAT or endpoint"), ["no", "out"]), note: "DHMC does not support IMDSv1. That is the first gap." },
+                { ...view(["running", "done"], ["IMDSv2 required", "done"], ["NAT?", "act"], ["no", "out"]), note: "IMDSv2 is now required. Third: can the agent reach AWS on 443?" },
+                { ...view(["running", "done"], ["IMDSv2 required", "done"], ["no route out", "out"], ["no", "out"]), note: "The subnet has no NAT gateway and no endpoints. A second gap." },
+                { ...view(["running", "done"], ["IMDSv2 required", "done"], ["NAT added", "done"], ["waiting", "act"]), note: "A route to a NAT gateway gives the agent its path. DHMC can take up to 30 minutes to apply." },
+                { ...view(["running", "done"], ["IMDSv2 required", "done"], ["NAT added", "done"], ["yes", "done"]), note: "<b>Conclusion.</b> No port was opened. The fix was permission and a path out." },
+            ]);
+        },
+    };
+
+    VIZ["t65-q-patch"] = {
+        title: "Three portal servers get a security patch",
+        legend: legend("act:being changed", "done:patched", "out:not patched", "cmp:old image"),
+        options: [
+            { value: "in-place", label: "Patch in place" },
+            { value: "refresh", label: "New image, refresh" },
+        ],
+        build(opt = "in-place") {
+            const view = (fleet, image, note) => ({ rows: { Fleet: fleet, "Image in portal-lt": [image] }, note });
+            const old = (name) => [`${name} old`, "cmp"];
+            if (opt === "in-place") {
+                const image = ["not patched", "out"];
+                return rowSteps([
+                    view([old("s1"), old("s2"), old("s3")], image, "Three servers run the old image. A window opens."),
+                    view([["s1 patching", "act"], old("s2"), old("s3")], image, "One server at a time: `s1` installs the patch."),
+                    view([["s1 reboot", "act"], old("s2"), old("s3")], image, "It reboots. Two servers carry the traffic. A failed health check could get it replaced."),
+                    view([["s1 patched", "done"], ["s2 patching", "act"], old("s3")], image, "`s1` is back. Now `s2`."),
+                    view([["s1 patched", "done"], ["s2 patched", "done"], ["s3 patching", "act"]], image, "Then `s3`."),
+                    view([["s1 patched", "done"], ["s2 patched", "done"], ["s3 patched", "done"]], image, "All three are patched. The launch template still names the old image."),
+                    view([["s1 patched", "done"], ["s2 patched", "done"], ["s3 patched", "done"], ["s4 new, unpatched", "out"]], image, "<b>Conclusion.</b> A scale-out starts `s4` from the old image, without the patch."),
+                ]);
+            }
+            const image = ["patched", "done"];
+            return rowSteps([
+                view([old("s1"), old("s2"), old("s3")], image, "The patched image was tried in development. `portal-lt` has a new version."),
+                view([old("s1"), old("s2"), old("s3"), ["n1 starting", "act"]], image, "The refresh launches a replacement first."),
+                view([["s1 draining", "act"], old("s2"), old("s3"), ["n1 patched", "done"]], image, "`n1` is healthy. `s1` finishes its requests and is terminated."),
+                view([old("s2"), old("s3"), ["n1 patched", "done"], ["n2 starting", "act"]], image, "The same again for the next one."),
+                view([old("s3"), ["n1 patched", "done"], ["n2 patched", "done"], ["n3 starting", "act"]], image, "Never fewer than three healthy servers."),
+                view([["n1 patched", "done"], ["n2 patched", "done"], ["n3 patched", "done"]], image, "<b>Conclusion.</b> Every server, now and at the next scale-out, has the patch."),
+            ]);
+        },
+    };
+
+    VIZ["t65-q-command"] = {
+        title: "A broken script sent to 12 servers",
+        legend: legend("act:script running", "done:still serving", "out:broken"),
+        options: [
+            { value: "defaults", label: "Defaults (50, 0)" },
+            { value: "limited", label: "3 at once, 0 errors" },
+        ],
+        build(opt = "defaults") {
+            const view = (running, broken, note) => {
+                const chips = Array.from({ length: 12 }, (_, i) => [`s${i + 1}`, i < broken ? "out" : i < running ? "act" : "done"]);
+                return { rows: { "1 to 6": chips.slice(0, 6), "7 to 12": chips.slice(6) }, note };
+            };
+            if (opt === "defaults") {
+                return rowSteps([
+                    view(0, 0, "Twelve servers serve the portal at peak."),
+                    view(1, 0, "Run Command sends to one server first and waits for it to acknowledge."),
+                    view(3, 0, "Then two more. The number in flight keeps growing."),
+                    view(7, 0, "Acknowledged is not finished. No failure is back yet."),
+                    view(12, 0, "The limit is 50, so all 12 have the script."),
+                    view(12, 1, "The first failure returns. `max-errors 0` stops new sends, but none are left."),
+                    view(12, 6, "The servers already running the script are allowed to finish."),
+                    view(12, 12, "<b>Conclusion.</b> All 12 are broken. The error limit came too late."),
+                ]);
+            }
+            return rowSteps([
+                view(0, 0, "Same script, but at most 3 servers at once."),
+                view(1, 0, "The first server gets the script."),
+                view(3, 0, "Two more. Three is the limit, so nothing else is sent."),
+                view(3, 1, "The first failure arrives: more errors than 0 allows. No new sends."),
+                view(3, 2, "The two others still run to the end."),
+                view(3, 3, "<b>Conclusion.</b> Three broken, nine still serving. With 1 at once it would be one."),
+            ]);
+        },
+    };
+
+    VIZ["t65-q-health"] = {
+        title: "A retirement notice restarts report-1",
+        legend: legend("act:this step", "done:finished", "cmp:ignored or waiting"),
+        build: () => steps({
+            nodes: { health: [0, 0.5, "AWS Health"], east: [1, 0, "Rule", "us-east-1"], west: [1, 1, "Rule", "us-west-2"], fn: [2, 0.5, "Handler"], run: [3, 0.5, "Automation"], server: [4, 0.5, "report-1", "old hardware"] },
+            edges: ["health>east", "health>west", "east>fn", "west>fn", "fn>run", "run>server"],
+        }, [
+            { cap: "Start", note: "`report-1` runs on hardware that AWS plans to retire." },
+            { act: "health", note: "AWS Health publishes a scheduled change for the instance." },
+            { act: "health>east health>west east west", note: "The event reaches the primary Region and the backup Region." },
+            { act: "east>fn fn", note: "The first copy passes the rule pattern and reaches the handler. Its `communicationId` is new." },
+            { act: "west>fn", cmp: "west", note: "The second copy has the same `communicationId`. It is ignored." },
+            { act: "fn>run run", note: "The handler starts `AWS-RestartEC2Instance`." },
+            { act: "run>server server", sub: { server: "stopping" }, note: "The instance is stopped. A stop releases the old host." },
+            { done: "server", sub: { server: "new hardware" }, note: "<b>Conclusion.</b> It starts on other hardware, once, with nobody watching a dashboard." },
+        ]),
+    };
+
+    /* ==== 66. The Well-Architected Framework */
+    VIZ["t66-review"] = {
+        title: "One review of the Kitepost tracking workload",
+        legend: legend("act:now", "done:finished", "out:risk found"),
+        build: () => steps({
+            nodes: {
+                scope: [0, 0, "Workload", "not yet defined"], lens: [1, 0, "Lenses", "none"], ask: [2, 0, "Questions", "unanswered"],
+                risk: [3, 0.6, "Risks", "unknown"], plan: [2, 1.2, "Plan", "empty"], mile: [1, 1.2, "Milestone", "none"],
+            },
+            edges: ["scope>lens", "lens>ask", "ask>risk", "risk>plan", "plan>mile"],
+        }, [
+            { cap: "Start", note: "Maya wants to know what could hurt tracking. Nothing has been written down yet." },
+            { act: "scope", sub: { scope: "tracking" }, note: "**Prepare.** Define the workload: site, API, `get-parcel` and the `Parcels` table, in `us-east-1`." },
+            { act: "lens scope>lens", sub: { lens: "2 applied" }, note: "The Framework lens is always applied. The team adds the Serverless lens." },
+            { act: "ask lens>ask", sub: { ask: "answering" }, note: "**Review.** For each question they tick only what is true today. A backlog item does not count." },
+            { act: "ask", sub: { ask: "REL13: tested?" }, note: "Recovery in `us-west-2` is designed but has never been tried. The box stays empty." },
+            { out: "risk", act: "ask>risk", sub: { risk: "1 per pillar" }, note: "An empty box for an important practice becomes a high risk issue (HRI)." },
+            { act: "plan risk>plan", sub: { plan: "owner + date" }, note: "**Improve.** Rank the risks by impact and effort. Each gets an owner and a date." },
+            { act: "mile plan>mile", sub: { mile: "first-review" }, note: "Save a milestone: a read-only snapshot of today's answers." },
+            { done: "risk", sub: { risk: "fixed: 2", mile: "after-fixes" }, act: "mile", note: "Weeks later two risks are fixed. A second milestone shows the progress." },
+            { done: "mile", act: "scope", sub: { scope: "review again" }, note: "**Conclusion.** A review is a loop: answer honestly, fix the worst first, and come back after big changes." },
+        ]),
+    };
+
+    VIZ["t66-two-servers"] = {
+        title: "Losing zone us-east-1a with two or three servers",
+        legend: legend("done:serving", "out:lost", "act:starting"),
+        options: [{ value: "two", label: "Two servers" }, { value: "three", label: "Three servers" }],
+        build: (opt = "two") => {
+            const rows = (a, b, c, load) => ({ "1a": a, "1b": b, "1c": c, "Can carry": load });
+            if (opt === "two") return rowSteps([
+                { rows: rows([["server", "done"]], [["server", "done"]], [], [["2 of 2 needed", "done"]]), note: "Two servers carry a normal day. The bill is $119.14 a month." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [], [["2 of 2 needed", "done"]]), note: "Zone `us-east-1a` fails. Its server is gone." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [], [["1 of 2 needed", "out"]]), note: "Only one server is left. The portal is short of capacity **right now**." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["starting", "act"]], [["1 of 2 needed", "out"]]), note: "Auto Scaling starts a replacement. Recovery now depends on new capacity being available." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["warming up", "act"]], [["1 of 2 needed", "out"]]), note: "The new server must boot and pass health checks. Users wait or see errors." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["server", "done"]], [["2 of 2 needed", "done"]]), note: "**Conclusion.** Two servers save $59.56 a month and leave a gap during every zone failure." },
+            ]);
+            return rowSteps([
+                { rows: rows([["server", "done"]], [["server", "done"]], [["server", "done"]], [["3 of 2 needed", "done"]]), note: "Three servers, one per zone. One is spare. The bill is $178.70 a month." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["server", "done"]], [["3 of 2 needed", "done"]]), note: "Zone `us-east-1a` fails. Its server is gone." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["server", "done"]], [["2 of 2 needed", "done"]]), note: "Two are left, which is enough. Nothing has to be launched: this is **static stability**." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["server", "done"], ["extra", "act"]], [["2 of 2 needed", "done"]]), note: "Auto Scaling adds a third server again, without any hurry." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["server", "done"], ["server", "done"]], [["3 of 2 needed", "done"]]), note: "The spare is back. The two remaining servers carried the portal meanwhile." },
+                { rows: rows([["failed", "out"]], [["server", "done"]], [["server", "done"], ["server", "done"]], [["3 of 2 needed", "done"], ["plan: $131.18", "act"]]), note: "**Conclusion.** Keep three and buy a Savings Plan: $47.52 a month saved, no reliability given up." },
+            ]);
+        },
+    };
+
+    VIZ["t66-triage"] = {
+        title: "Six high risks, ranked by impact and then effort",
+        legend: legend("act:being placed", "done:placed", "cmp:waiting"),
+        build: () => {
+            const all = ["OPS 2 Low", "SEC 3 Low", "REL 3 Med", "PERF 2 Low", "COST 1 Low", "SUS 1 Low"];
+            const order = [1, 2, 0, 3, 4, 5];
+            const why = [
+                "Security has impact 3 and Low effort. It goes first.",
+                "Reliability also has impact 3, but Medium effort. Second.",
+                "Operations has impact 2 and Low effort. Third.",
+                "Performance ties with operations. The report order is kept. Fourth.",
+                "Cost has impact 1: slow waste, not an outage. Fifth.",
+                "Sustainability, `report-1`, has impact 1. Sixth.",
+            ];
+            const view = (done, now) => ({
+                Report: all.map((name, i) => (done.includes(i) ? [name, "ghost"] : [name, i === now ? "act" : "cmp"])),
+                "Do in order": done.map((i, place) => [all[i], place === done.length - 1 ? "act" : "done"]),
+            });
+            const list = [{ rows: view([], -1), note: "Each card shows pillar, impact (3 is worst) and effort. All six are High risk issues." }];
+            order.forEach((index, step) => list.push({ rows: view(order.slice(0, step + 1), index), note: why[step] }));
+            list.push({ rows: { Report: all.map((n) => [n, "ghost"]), "Do in order": order.map((i) => [all[i], "done"]) }, note: "**Conclusion.** Start with the security plan this week. Impact decides first; effort only breaks ties." });
+            return rowSteps(list);
+        },
+    };
+
+    VIZ["t66-rules"] = {
+        title: "All three boxes ticked: which rule fires?",
+        legend: legend("act:checking", "done:fires", "out:wrong result"),
+        options: [{ value: "bad", label: "Loose rule first" }, { value: "good", label: "Strictest first" }],
+        build: (opt = "bad") => {
+            const box = (rules, result) => ({ Ticked: [["own_role", "done"], ["dlq", "done"], ["alarm", "done"]], Rules: rules, Result: result });
+            const loose = "own_role: MEDIUM", strict = "all 3: NO_RISK", mixed = "role+1: MEDIUM", last = "default: HIGH";
+            if (opt === "bad") return rowSteps([
+                { rows: box([loose, strict, last], []), note: "The team ticked every box. The rules are checked from the top." },
+                { rows: box([[loose, "act"], strict, last], []), note: "Rule 1 asks only for `own_role`." },
+                { rows: box([[loose, "done"], strict, last], []), note: "`own_role` is ticked, so rule 1 is true. Checking stops." },
+                { rows: box([[loose, "done"], [strict, "ghost"], [last, "ghost"]], []), note: "The stricter rule below is never read." },
+                { rows: box([[loose, "done"], [strict, "out"], [last, "ghost"]], [["MEDIUM_RISK", "out"]]), note: "A perfect answer is reported as medium risk." },
+                { rows: box([[loose, "out"], [strict, "cmp"], last], [["MEDIUM_RISK", "out"]]), note: "**Conclusion.** A loose rule on top hides every stricter rule below it." },
+            ]);
+            return rowSteps([
+                { rows: box([strict, mixed, last], []), note: "Same ticks, rules reordered: the hardest condition is on top." },
+                { rows: box([[strict, "act"], mixed, last], []), note: "Rule 1 asks for all three boxes." },
+                { rows: box([[strict, "done"], mixed, last], []), note: "All three are ticked, so rule 1 is true." },
+                { rows: box([[strict, "done"], [mixed, "ghost"], [last, "ghost"]], []), note: "Checking stops. The other rules are not needed." },
+                { rows: box([[strict, "done"], [mixed, "ghost"], [last, "ghost"]], [["NO_RISK", "done"]]), note: "The perfect answer is reported correctly." },
+                { rows: box([strict, mixed, last], [["NO_RISK", "done"]]), note: "**Conclusion.** Strictest first, `default` last. Test full, partial and empty answers." },
+            ]);
+        },
+    };
+
+    /* ==== 67. Reliability: Fault Isolation and Multi-AZ Design */
+    VIZ["t67-zonal-shift"] = {
+        title: "A grey failure in us-east-1b, moved away from with a zonal shift",
+        legend: legend("act:this step", "done:serving well", "out:failing or blocked"),
+        build: () => steps({
+            nodes: { user: [0, 1, "Merchants"], alb: [1, 1, "portal-alb"], a: [2.2, 0, "server", "us-east-1a"], b: [2.2, 1, "server", "us-east-1b"], c: [2.2, 2, "server", "us-east-1c"], arc: [0, 2, "Operator", "ARC"] },
+            edges: ["user>alb", "alb>a", "alb>b", "alb>c", "arc>alb~:shift"],
+        }, [
+            { cap: "Normal", done: "a b c", note: "Three servers, one per zone. Each takes about a third of the requests." },
+            { act: "user user>alb alb>a alb>b alb>c", note: "Requests flow to all three zones." },
+            { out: "b", sub: { b: "slow, 5xx" }, note: "Something goes wrong inside `us-east-1b`. Some requests there fail or hang." },
+            { out: "b", cmp: "alb", sub: { alb: "checks: OK" }, note: "The health check on `/health` still gets a quick 200. The target stays `healthy`." },
+            { out: "b", act: "arc", sub: { arc: "sees per-zone 5xx" }, note: "Metrics split by zone show errors in `1b` only. That is the evidence to act on." },
+            { out: "b", act: "arc arc>alb", sub: { arc: "away use1-az1" }, note: "The operator starts a zonal shift away from `use1-az1` and gives it an expiry." },
+            { idle: "alb>b", ghost: "b", act: "alb", sub: { b: "no traffic", alb: "1b shifted" }, note: "The ALB takes the `1b` address out of DNS and stops sending to targets there." },
+            { act: "alb>a alb>c", done: "a c", sub: { a: "half the load", c: "half the load" }, note: "The two other servers take everything. They must be large enough already." },
+            { cap: "Recovered", done: "a c alb user", sub: { arc: "investigates" }, note: "Users are fine again. Now there is time to find the cause, then cancel the shift or let it expire." },
+        ]),
+    };
+
+    VIZ["t67-q-chain"] = {
+        title: "Availability of one tracking lookup, part by part",
+        legend: legend("act:being multiplied", "done:included"),
+        build: () => {
+            const view = (api, fn, db, total, state) => [
+                { rows: { "HTTP API": [["99.95%", api]], "get-parcel": [["99.95%", fn]], "Parcels": [["99.99%", db]], "Request so far": [[total, state]] } },
+            ][0];
+            return rowSteps([
+                { ...view("cmp", "cmp", "cmp", "100%", "cmp"), note: "A lookup needs all three parts. Start at 100% and multiply one part at a time." },
+                { ...view("act", "cmp", "cmp", "99.95%", "act"), note: "The HTTP API: `1 x 0.9995 = 99.95%`." },
+                { ...view("done", "act", "cmp", "99.90%", "act"), note: "The function: `0.9995 x 0.9995 = 99.90%`. Already below each part." },
+                { ...view("done", "done", "act", "99.89%", "act"), note: "The table: `x 0.9999 = 99.89%`." },
+                { ...view("done", "done", "done", "99.89%", "done"), note: "In a 30-day month the missing 0.11% is about 47.5 minutes." },
+                { ...view("done", "done", "done", "99.89%", "done"), rows: { "HTTP API": [["99.95%", "done"]], "get-parcel": [["99.95%", "done"]], "Parcels": [["99.99%", "done"]], "Request so far": [["99.89%", "done"]], "Claimed": [["99.99%", "out"]] }, note: "**Conclusion.** The claim of 99.99% quotes one part. A chain is always lower than its weakest part." },
+            ]);
+        },
+    };
+
+    VIZ["t67-q-zoneloss"] = {
+        title: "us-east-1a stops while the portal needs 2 servers",
+        legend: legend("act:changing now", "done:serving", "out:lost or too small", "cmp:waiting"),
+        options: [
+            { value: "replace", label: "Run 2, then replace" },
+            { value: "spare", label: "Run 3 in advance" },
+        ],
+        build(opt = "replace") {
+            const view = (a, b, c, load, loadState, note) => ({ rows: { "us-east-1a": a, "us-east-1b": b, "us-east-1c": c, "Capacity": [[load, loadState]] }, note });
+            const up = [["server", "done"]], lost = [["lost", "out"]];
+            if (opt === "replace") {
+                return rowSteps([
+                    view(up, up, ["empty"], "2 of 2 needed", "done", "Two servers, in two zones. That is exactly what a normal day needs."),
+                    view(lost, up, ["empty"], "1 of 2 needed", "out", "`us-east-1a` loses power. One server carries the whole load."),
+                    view(lost, up, [["launch asked", "act"]], "1 of 2 needed", "out", "The group asks EC2 for a new server. This is a control plane call."),
+                    view(lost, up, [["waiting", "cmp"]], "1 of 2 needed", "out", "The launch needs free capacity, and other customers are asking too. There is no guarantee."),
+                    view(lost, up, [["warming up", "act"]], "1 of 2 needed", "out", "The server takes about 90 s to start. The group counts it as warming up for 300 s."),
+                    view(lost, up, up, "2 of 2 needed", "done", "**Conclusion.** It recovers only if every step works, and users suffer while it does."),
+                ]);
+            }
+            return rowSteps([
+                view(up, up, up, "3 of 2 needed", "done", "Three servers, one per zone. One of them is spare."),
+                view(lost, up, up, "2 of 2 needed", "done", "`us-east-1a` loses power. Two servers remain, which is enough."),
+                view(lost, [["takes more", "act"]], [["takes more", "act"]], "2 of 2 needed", "done", "The load balancer sends requests only to the two healthy servers."),
+                view(lost, up, up, "2 of 2 needed", "done", "No launch, no configuration change and no person was needed."),
+                view(lost, [["server", "done"], ["new", "act"]], up, "3 of 2 needed", "done", "Later the group adds a server in a healthy zone and restores the spare."),
+                view(lost, [["server", "done"], ["new", "done"]], up, "3 of 2 needed", "done", "**Conclusion.** The spare was bought before the failure, so the failure changed almost nothing."),
+            ]);
+        },
+    };
+
+    VIZ["t67-q-grey"] = {
+        title: "Finding and leaving a half-broken zone",
+        legend: legend("act:looking here", "done:fine", "out:bad", "cmp:not helpful"),
+        build: () => {
+            const view = (check, a, b, c, traffic, note) => ({ rows: { "Health check": check, "5xx 1a": [a], "5xx 1b": [b], "5xx 1c": [c], "Traffic": traffic }, note });
+            const green = [["healthy 3 of 3", "done"]];
+            const all = [["1a", "done"], ["1b", "done"], ["1c", "done"]];
+            return rowSteps([
+                view(green, "?", "?", "?", all, "Merchants see failures. All targets report healthy."),
+                view([["healthy 3 of 3", "cmp"]], "?", "?", "?", all, "Waiting does not help: `/health` answers while real pages fail."),
+                view(green, ["0.2%", "act"], "?", "?", all, "Split the errors by zone. `us-east-1a` is normal."),
+                view(green, ["0.2%", "done"], ["7.1%", "out"], "?", all, "`us-east-1b` is far higher."),
+                view(green, ["0.2%", "done"], ["7.1%", "out"], ["0.3%", "done"], all, "`us-east-1c` is normal. The problem follows the zone, not the code."),
+                view(green, ["0.2%", "done"], ["7.1%", "out"], ["0.3%", "done"], [["1a", "done"], ["1b", "act"], ["1c", "done"]], "Start a zonal shift away from `use1-az1`, with an expiry of 3 hours."),
+                view(green, ["low", "done"], ["no traffic", "cmp"], ["low", "done"], [["1a", "done"], ["1b", "out"], ["1c", "done"]], "**Conclusion.** Users are served from `1a` and `1c`. Repair comes after recovery."),
+            ]);
+        },
+    };
+
+    VIZ["t67-q-breaker"] = {
+        title: "The partner API is down from second 0 to second 40",
+        legend: legend("act:calling", "done:sent", "out:failed", "cmp:kept in the queue"),
+        options: [
+            { value: "retry", label: "Retry harder" },
+            { value: "breaker", label: "Circuit breaker" },
+        ],
+        build(opt = "retry") {
+            const view = (time, partner, circuit, calls, waited, note) => ({ rows: { "Second": [time], "Partner": [partner], "Caller": [circuit], "Calls so far": [calls], "Time waiting": [waited] }, note });
+            const down = ["down", "out"], up = ["up", "done"];
+            if (opt === "retry") {
+                return rowSteps([
+                    view("0", down, ["3 attempts", "act"], "3", "6 s", "The first message is tried three times. Each attempt waits 2 seconds."),
+                    view("4", down, ["3 attempts", "act"], "15", "30 s", "Five messages: 15 calls and 30 seconds of waiting."),
+                    view("19", down, ["3 attempts", "act"], "60", "120 s", "Nothing is learned from failure. Every message starts again."),
+                    view("39", down, ["3 attempts", "act"], "120", "240 s", "The partner has had 120 calls while it was down."),
+                    view("40", up, ["1 attempt", "done"], "121", "240 s", "The partner is back and calls succeed again."),
+                    view("59", up, ["1 attempt", "done"], "140", "240 s", "**Conclusion.** 140 calls and 240 seconds of waiting, mostly to hear nothing."),
+                ]);
+            }
+            return rowSteps([
+                view("0", down, ["closed", "act"], "1", "2 s", "The breaker is closed. The call goes out, waits 2 seconds and fails."),
+                view("4", down, ["opens", "out"], "5", "10 s", "Fifth failure in a row. The breaker opens for 15 seconds."),
+                view("5 to 18", down, ["open", "cmp"], "5", "10 s", "No calls. 14 messages stay in the queue for later."),
+                view("19", down, ["half-open", "act"], "6", "12 s", "One test call. It fails, so the breaker opens again."),
+                view("34", down, ["half-open", "act"], "7", "14 s", "The next test also fails."),
+                view("49", up, ["test works", "done"], "8", "14 s", "The partner came back at second 40. The test at 49 finds it, and the breaker closes."),
+                view("59", up, ["closed", "done"], "18", "14 s", "**Conclusion.** 18 calls and 14 seconds of waiting. 42 messages are still to be sent, none lost."),
+            ]);
+        },
+    };
+
+    /* ==== 68. Disaster Recovery and Multi-Region Design */
+    VIZ["t68-failover"] = {
+        title: "us-east-1 fails: what each strategy still has to do",
+        legend: legend("act:doing now", "done:ready", "out:lost", "cmp:not there yet"),
+        options: [
+            { value: "backup", label: "Backup and restore" },
+            { value: "pilot", label: "Pilot light" },
+            { value: "warm", label: "Warm standby" },
+            { value: "active", label: "Active/active" },
+        ],
+        build(opt = "backup") {
+            const nodes = { users: [0, 0.5, "Users"], east: [1, 0, "us-east-1", "serving"], data: [1, 1, "Data", "us-west-2"], app: [2, 1, "Servers", "us-west-2"] };
+            const spec = { nodes, edges: ["users>east", "users>app", "data>app~"] };
+            const start = {
+                backup: { sub: { data: "backups only", app: "none" }, ghost: "app", cmp: "data" },
+                pilot: { sub: { data: "live replica", app: "not deployed" }, ghost: "app", done: "data" },
+                warm: { sub: { data: "live replica", app: "small, running" }, done: "data app" },
+                active: { sub: { data: "live replica", app: "full, serving" }, done: "data app" },
+            }[opt];
+            const before = { ...start, hide: "users>app data>app", act: "users users>east east", note: opt === "active" ? "A normal day. Both Regions serve users; this picture follows the ones sent to `us-east-1`." : "A normal day. All users go to `us-east-1`." };
+            if (opt === "active") before.hide = "data>app";
+            const fail = { out: "east", hide: "users>east", sub: { east: "lost" }, note: "The Region fails. The clock for the RTO starts now." };
+            const detect = { cmp: "users", cap: "Detect", note: "Someone, or a health check, notices and declares a disaster." };
+            const tail = {
+                backup: [
+                    { act: "data", sub: { data: "restoring" }, note: "Restore the data from backups. The newest changes may be hours old." },
+                    { act: "app", sub: { app: "deploying" }, note: "Deploy the whole system from templates." },
+                    { act: "data>app", sub: { data: "restored", app: "starting" }, note: "Servers start and connect to the restored data." },
+                    { act: "users>app", done: "app", idle: "users", sub: { app: "serving" }, note: "<b>Conclusion.</b> Move the traffic. RPO in hours, RTO of 24 hours or less." },
+                ],
+                pilot: [
+                    { act: "data", sub: { data: "promoted" }, note: "Promote the replica so that it accepts writes." },
+                    { act: "app", sub: { app: "deploying" }, note: "Deploy and switch on the servers." },
+                    { act: "data>app", sub: { app: "scaling up" }, note: "Scale to the size that real traffic needs." },
+                    { act: "users>app", done: "app", idle: "users", sub: { app: "serving" }, note: "<b>Conclusion.</b> Move the traffic. RPO in minutes, RTO in tens of minutes." },
+                ],
+                warm: [
+                    { act: "users>app app", sub: { app: "serving, small" }, note: "Move the traffic at once. The small copy already works." },
+                    { act: "app", sub: { app: "scaling up" }, note: "Scale up while it serves." },
+                    { done: "app users>app", idle: "users", sub: { app: "full size" }, note: "<b>Conclusion.</b> Full size reached. RPO in seconds, RTO in minutes." },
+                ],
+                active: [
+                    { act: "users>app app", sub: { app: "all users" }, note: "Routing stops using `us-east-1`. Its users arrive in `us-west-2`." },
+                    { act: "data", sub: { data: "takes writes" }, note: "The replica already accepts writes, so there is nothing to promote." },
+                    { done: "app users>app", idle: "users", note: "<b>Conclusion.</b> Nothing is restored or promoted. RPO near zero, RTO potentially zero." },
+                ],
+            }[opt];
+            return steps(spec, [before, fail, detect, ...tail]);
+        },
+    };
+
+    VIZ["t68-q-choose"] = {
+        title: "Stop at the first strategy that meets both targets",
+        legend: legend("act:being tested", "done:chosen", "out:too slow or too old"),
+        options: [
+            { value: "ingest", label: "Tracking: 15 min / 1 min" },
+            { value: "portal", label: "Portal: 240 min / 15 min" },
+        ],
+        build(opt = "ingest") {
+            const names = ["backup 1440/60", "pilot 125/5", "warm 10/1", "active 1/1"];
+            const row = (states) => ({ "RTO/RPO min": names.map((n, i) => (states[i] ? [n, states[i]] : n)) });
+            if (opt === "ingest") {
+                return rowSteps([
+                    { rows: row([]), note: "Strategies from cheap to costly, with Kitepost's estimated minutes. Targets: down 15 minutes, data 1 minute." },
+                    { rows: row(["act"]), note: "Backup and restore: 1440 minutes to recover." },
+                    { rows: row(["out"]), note: "Far over 15 minutes. Rejected." },
+                    { rows: row(["out", "act"]), note: "Pilot light: about 125 minutes and 5 minutes of data." },
+                    { rows: row(["out", "out"]), note: "Both targets missed. Rejected." },
+                    { rows: row(["out", "out", "act"]), note: "Warm standby: 10 minutes and 1 minute." },
+                    { rows: row(["out", "out", "done"]), note: "<b>Conclusion.</b> Warm standby is the cheapest that fits. Active/active is not needed." },
+                ]);
+            }
+            return rowSteps([
+                { rows: row([]), note: "The portal may be down 240 minutes and lose 15 minutes of data." },
+                { rows: row(["act"]), note: "Backup and restore: 1440 minutes to recover, 60 minutes of data." },
+                { rows: row(["out"]), note: "Misses both targets." },
+                { rows: row(["out", "act"]), note: "Pilot light: about 125 minutes and 5 minutes of data." },
+                { rows: row(["out", "done"]), note: "Both targets met, with room to spare." },
+                { rows: row(["out", "done", "cmp", "cmp"]), note: "<b>Conclusion.</b> Pilot light. Faster strategies would cost more and buy nothing the business asked for." },
+            ]);
+        },
+    };
+
+    VIZ["t68-q-lww"] = {
+        title: "KP-7F3K9Q after the Region returns",
+        legend: legend("act:writing", "done:correct", "out:wrong"),
+        options: [
+            { value: "meta", label: "Trust the META item" },
+            { value: "scans", label: "Derive from scan items" },
+        ],
+        build(opt = "meta") {
+            const spec = { nodes: { queue: [0, 0, "Old queue", "us-east-1"], east: [1, 0, "us-east-1"], west: [2, 0, "us-west-2"] }, edges: ["queue>east", "east>west", "west>east"] };
+            if (opt === "meta") {
+                return steps(spec, [
+                    { sub: { queue: "AT_DEPOT 05:48", east: "cut off", west: "serving" }, out: "east", cap: "The outage", note: "`us-east-1` is cut off. One old scan still waits in its queue." },
+                    { act: "west", sub: { west: "DELIVERED" }, note: "`us-west-2` records the delivery, scanned at 16:31." },
+                    { idle: "east", sub: { east: "back" }, note: "The Region returns. The newer item has not arrived there yet." },
+                    { act: "queue queue>east", note: "The old queue drains first." },
+                    { act: "east", sub: { east: "AT_DEPOT" }, note: "The local condition passes, because `us-east-1` still has an older `lastScanAt`." },
+                    { act: "east>west", out: "west", idle: "queue queue>east", sub: { west: "AT_DEPOT" }, note: "This write is later, so it wins everywhere." },
+                    { out: "east west", cap: "Wrong", note: "<b>Conclusion.</b> The parcel was delivered, yet both Regions say `AT_DEPOT`. Last writer wins looks at write time only." },
+                ]);
+            }
+            return steps(spec, [
+                { sub: { queue: "AT_DEPOT 05:48", east: "cut off", west: "serving" }, out: "east", cap: "The outage", note: "Same outage, but status is read from the scan items." },
+                { act: "west", sub: { west: "1 scan: 16:31" }, note: "`us-west-2` adds the item `SCAN#…16:31:44Z` with `DELIVERED`." },
+                { idle: "east", sub: { east: "back" }, note: "The Region returns." },
+                { act: "queue queue>east east", sub: { east: "1 scan: 05:48" }, note: "The old scan becomes its own item, `SCAN#…05:48:37Z`." },
+                { act: "east>west west>east", note: "The two items have different keys, so both are copied. Nothing is overwritten." },
+                { done: "east west", sub: { east: "2 scans", west: "2 scans" }, note: "Both Regions now hold both scans." },
+                { done: "east west", cap: "DELIVERED", note: "<b>Conclusion.</b> The latest `scannedAt` is 16:31, so the status is `DELIVERED` in both Regions." },
+            ]);
+        },
+    };
+
+    VIZ["t68-q-drill"] = {
+        title: "The portal drill in us-west-2",
+        legend: legend("act:checking", "done:ready", "out:missing"),
+        build: () => {
+            const names = ["AMI", "quota", "secret", "certificate"];
+            const row = (states) => ({ "us-west-2": names.map((n, i) => [n, states[i] || "ghost"]) });
+            return rowSteps([
+                { rows: row([]), note: "Four things the portal needs. None crossed the Region by itself." },
+                { rows: row(["out"]), note: "Launch fails: the image ID in the template exists only in `us-east-1`." },
+                { rows: row(["done"]), note: "Copy the AMI and put the new ID in the launch template." },
+                { rows: row(["done", "out"]), note: "12 servers need 24 vCPUs. The listed default quota is 5." },
+                { rows: row(["done", "done"]), note: "Ask for a higher quota, long before a real event." },
+                { rows: row(["done", "done", "out"]), note: "Servers start, but cannot read `prod/billing/db`." },
+                { rows: row(["done", "done", "done"]), note: "Replicate the secret to `us-west-2`." },
+                { rows: row(["done", "done", "done", "out"]), note: "The load balancer has no certificate for `portal.kitepost.example` here." },
+                { rows: row(["done", "done", "done", "done"]), note: "<b>Conclusion.</b> All four ready. A nightly check keeps them that way." },
+            ]);
+        },
+    };
+
+    /* ==== 69. Cost Optimisation in Depth */
+    VIZ["t69-cycle"] = {
+        title: "One saving from start to finish: a debug log on the portal",
+        legend: legend("act:this step", "done:finished", "out:waste", "cmp:watching"),
+        build: () => steps({
+            nodes: {
+                tag: [0, 0, "Portal"], logs: [1, 0, "Logs: 100 GB"], bill: [2, 0, "Line: $50.00"],
+                see: [2, 1, "Cost Explorer", "by usage type"], fix: [1, 1, "Log level", "debug"], guard: [0, 1, "Alarm", "log bytes"],
+            },
+            edges: ["tag>logs:writes", "logs>bill:priced", "bill>see:read", "see>fix:owner", "fix>logs:less", "guard>tag~:watches"],
+            px: 190, py: 130,
+        }, [
+            { cap: "The scene", note: "The portal writes logs. Log ingestion costs $0.50 per GB. The bill shows $50.00 for 100 GB." },
+            { act: "tag>logs logs logs>bill bill", note: "Every gigabyte written is priced, whether anyone ever reads it." },
+            { act: "bill>see see", note: "**See.** Priya groups the month by usage type and finds log ingestion near the top." },
+            { act: "see>fix", out: "fix", sub: { fix: "debug: 60 GB" }, note: "**Attribute.** The tags point to the portal. Of the 100 GB, 60 GB are debug request logs (an assumption)." },
+            { act: "fix", sub: { fix: "info: 12 GB" }, note: "**Change.** Maya's team sets the level to `info`. The portal now writes 12 GB instead of 60." },
+            { act: "fix>logs logs", label: { logs: "Logs: 52 GB" }, note: "The log group takes in 48 GB less each month." },
+            { act: "bill", label: { bill: "Line: $26.00" }, note: "**Verify.** Next month the ingestion line is $26.00, so $24.00 is saved, plus $1.44 of storage." },
+            { act: "guard guard>tag", note: "**Guard.** A $900 budget cannot notice $25. An alarm on the log group's `IncomingBytes` catches the debug level coming back." },
+            { done: "guard", cap: "The loop closes", note: "See, attribute, change, verify, guard. Then pick the next largest line." },
+        ]),
+    };
+
+    VIZ["t69-q-review"] = {
+        title: "The $828.04 bill, changed two ways",
+        legend: legend("act:changing now", "done:saved", "out:protection lost"),
+        options: [
+            { value: "big", label: "Biggest lines first" },
+            { value: "levers", label: "Lever by lever" },
+        ],
+        build(opt = "big") {
+            const view = (lines, bill, targets, state) => stackHTML(
+                dataGridHTML([["line", "a month"], ...lines.map((line) => [line[0], line[1]])],
+                    Object.fromEntries(lines.flatMap((line, i) => line[2] ? [[`${i + 1},0`, line[2]], [`${i + 1},1`, line[2]]] : []))),
+                rowHTML("bill", [{ t: bill, c: state || "is-act" }]),
+                rowHTML("if a zone is lost", [{ t: targets[0], c: targets[1] }]));
+            const safe = ["covered", "is-done"];
+            if (opt === "big") {
+                const lines = (db, nat) => [["billing database", db[0], db[1]], ["portal servers", "$178.70"], ["NAT gateways", nat[0], nat[1]], ["log ingestion", "$50.00"]];
+                return [
+                    frame(view(lines(["$246.01"], ["$98.55"]), "$828.04", safe), "The four largest lines shown here. The rest of the bill stays as it is."),
+                    frame(view(lines(["$246.01", "is-act"], ["$98.55"]), "$828.04", safe), "The database is the biggest line. The idea: drop Multi-AZ."),
+                    frame(view(lines(["$122.64", "is-out"], ["$98.55"]), "$704.67", ["no database standby", "is-out"]), "Single-AZ saves $123.37 on the instance. The standby in another zone is gone."),
+                    frame(view(lines(["$122.64", "is-out"], ["$98.55", "is-act"]), "$704.67", ["no database standby", "is-out"]), "Next: keep one NAT gateway instead of three."),
+                    frame(view(lines(["$122.64", "is-out"], ["$32.85", "is-out"]), "$631.67", ["one NAT for all zones", "is-out"], "is-out"), "Two gateways and their addresses save $73.00. All private subnets now depend on one zone."),
+                    frame(view(lines(["$122.64", "is-out"], ["$32.85", "is-out"]), "$631.67", ["not covered", "is-out"], "is-out"), "<b>Conclusion.</b> $196.37 saved by selling the protection. One lost zone can now stop billing and all outbound calls."),
+                ];
+            }
+            const names = ["portal logs", "database (RDS)", "portal servers", "DynamoDB", "Lambda time"];
+            const before = ["$50.00", "$246.01", "$178.70", "$19.80", "$4.00"];
+            const after = ["$26.00", "$196.81", "$131.18", "$16.24", "$3.20"];
+            const notes = [
+                "**Waste first.** Info-level logs save $24.00 of ingestion and $1.44 of storage.",
+                "**Price.** A Database Savings Plan covers the Multi-AZ instance: $49.20 saved, and the standby stays.",
+                "**Price.** A Compute Savings Plan for the three servers saves $47.52. All three keep running.",
+                "The same database plan covers steady DynamoDB units: at most $3.56.",
+                "**Design.** Lambda on arm64 saves $0.80. Worth doing only if testing it is cheap.",
+            ];
+            const bills = ["$802.60", "$753.40", "$705.88", "$702.32", "$701.52"];
+            const lines = (done) => names.map((name, i) => [name, i < done ? after[i] : before[i], i === done - 1 ? "is-act" : i < done ? "is-done" : ""]);
+            return [
+                frame(view(lines(0), "$828.04", safe), "Start with the same bill. Nothing that covers a lost zone will be touched."),
+                ...notes.map((note, i) => frame(view(lines(i + 1), bills[i], safe, "is-done"), note)),
+                frame(view(lines(5).map((line) => [line[0], line[1], "is-done"]), "$701.52", safe, "is-done"), "<b>Conclusion.</b> $126.52 a month saved, $1,518.24 a year, and every zone and standby is still there."),
+            ];
+        },
+    };
+
+    VIZ["t69-q-commit"] = {
+        title: "One day of the three portal servers (10 quiet night hours)",
+        legend: legend("done:paid by the plan", "act:On-Demand", "cmp:off, not billed", "out:paid but unused"),
+        options: [
+            { value: "three", label: "Buy for three" },
+            { value: "two", label: "Schedule, then buy for two" },
+        ],
+        build(opt = "three") {
+            const night = 10 / 24;
+            const ticks = [{ at: 0, label: "night" }, { at: night, label: "+10 h" }, { at: 0.99, label: "+24 h" }];
+            const full = (label, state) => [{ at: 0, width: 1, label, state }];
+            const split = (nightLabel, nightState, dayLabel, dayState) => [{ at: 0, width: night, label: nightLabel, state: nightState }, { at: night, width: 1 - night, label: dayLabel, state: dayState }];
+            const view = (third, total, chip) => stackHTML(timelineHTML(640, [
+                { label: "server 1", marks: full(total[1], total[2]) },
+                { label: "server 2", marks: full(total[1], total[2]) },
+                { label: "server 3", marks: third },
+            ], ticks), rowHTML("a month", [{ t: total[0], c: "is-act" }, ...(chip ? [{ t: chip[0], c: chip[1] }] : [])]));
+            const demand = ["$178.70", "On-Demand", "n-act"];
+            if (opt === "three") {
+                const plan = ["$131.18", "plan", "n-done"];
+                return [
+                    frame(view(full("On-Demand", "n-act"), demand), "Today: three servers run all day at On-Demand, $178.70 a month."),
+                    frame(view(full("plan", "n-done"), plan), "Maya buys a plan sized on three servers: $131.18 a month."),
+                    frame(view(full("plan", "n-done"), plan, ["$0.1797 every hour", "is-cmp"]), "The commitment is money per hour. It bills each hour, used or not."),
+                    frame(view(split("to be off", "n-cmp", "plan", "n-done"), plan), "Later Tomas wants server 3 off for 10 hours each night."),
+                    frame(view(split("paid, unused", "n-out", "plan", "n-done"), plan), "Server 3 is off, but its share of the commitment is still charged."),
+                    frame(view(split("paid, unused", "n-out", "plan", "n-done"), plan, ["servers: saved $0", "is-out"]), "<b>Conclusion.</b> These servers still cost $131.18. The schedule pays off only if other eligible usage takes the spare commitment."),
+                ];
+            }
+            const two = (total) => [total, "plan", "n-done"];
+            return [
+                frame(view(full("On-Demand", "n-act"), demand), "Today: three servers at On-Demand, $178.70 a month."),
+                frame(view(split("off", "n-cmp", "On-Demand", "n-act"), ["$154.22", "On-Demand", "n-act"]), "**Schedule first.** Server 3 is off 10 hours a night, 300 hours a month: $154.22."),
+                frame(view(split("off", "n-cmp", "runs 58.9%", "n-act"), ["$154.22", "runs 100%", "n-act"]), "Now count hours. Servers 1 and 2 run 100%. Server 3 runs 430 of 730 hours, 58.9%."),
+                frame(view(split("off", "n-cmp", "below 73.4%", "n-act"), ["$154.22", "above 73.4%", "n-done"]), "The plan breaks even at 73.4%. Only servers 1 and 2 are worth a commitment."),
+                frame(view(split("off", "n-cmp", "On-Demand", "n-act"), two("$122.54")), "Commit for two ($87.45). Server 3 stays On-Demand for its 430 hours ($35.09)."),
+                frame(view(split("off", "n-cmp", "On-Demand", "n-act"), two("$122.54"), ["saved $56.16", "is-done"]), "<b>Conclusion.</b> $122.54 a month, $56.16 saved instead of $47.52. Settle the running hours before you commit."),
+            ];
+        },
+    };
+
+    VIZ["t69-q-endpoint"] = {
+        title: "100 GB a month through NAT: which endpoints pay?",
+        legend: legend("act:traffic", "done:free or saving", "out:costs more", "cmp:compared"),
+        options: [
+            { value: "interface", label: "Endpoint for every service" },
+            { value: "gateway", label: "Gateway first, then measure" },
+        ],
+        build(opt = "interface") {
+            const spec = {
+                nodes: {
+                    portal: [0, 0.5, "Portal server"], nat: [1, 0, "NAT gateway", "$4.50 data"], net: [2, 0, "Internet", "partner API"],
+                    end: [1, 1, "Endpoints", "none yet"], aws: [2, 1, "AWS services", ""],
+                },
+                edges: ["portal>nat", "nat>net", "portal>end", "end>aws"],
+                px: 200, py: 130,
+            };
+            if (opt === "interface") {
+                return steps(spec, [
+                    { cap: "Today", act: "portal>nat nat>net", note: "All 100 GB leave through NAT. Processing costs $0.045 per GB, so $4.50 a month." },
+                    { act: "end", sub: { end: "4 services" }, note: "Tomas adds interface endpoints for four services." },
+                    { act: "end", sub: { end: "12 zone-hours" }, note: "Each endpoint is billed per hour in each of three zones, with or without traffic." },
+                    { out: "end", sub: { end: "$87.60 hours" }, note: "`4 x 3 x $0.01 x 730 = $87.60` a month before any data." },
+                    { act: "portal>end end>aws aws", sub: { end: "$88.60", nat: "$0 at best" }, note: "Best case: all 100 GB move to the endpoints. Their data costs $1.00 more." },
+                    { act: "nat>net", cmp: "nat", sub: { nat: "$32.85 each" }, note: "The NAT gateways stay for the partner API, so their hourly charge stays too." },
+                    { out: "end", sub: { end: "+$84.10" }, cap: "Worse", note: "Spent $88.60 to save at most $4.50: $84.10 a month more." },
+                ]);
+            }
+            return steps(spec, [
+                { cap: "Today", act: "portal>nat nat>net", sub: { end: "S3 gateway only" }, note: "All 100 GB leave through NAT: $4.50 of processing a month." },
+                { done: "end", sub: { end: "gateway: $0" }, note: "The S3 gateway endpoint exists already. Add the DynamoDB one. Neither has an hourly or a data charge." },
+                { act: "portal>end end>aws", sub: { aws: "S3, DynamoDB" }, note: "Any traffic to those two services now skips the NAT gateway." },
+                { cmp: "end", sub: { end: "paid: $21.90" }, note: "A paid endpoint for one service in three zones costs $21.90 a month in hours." },
+                { cmp: "end nat", sub: { nat: "$0.045/GB", end: "$0.01/GB" }, note: "Each gigabyte moved off NAT saves `0.045 - 0.01 = $0.035`." },
+                { act: "end", sub: { end: "from 626 GB" }, note: "It pays for itself only from 626 GB a month to that one service." },
+                { done: "end portal", sub: { end: "free ones only", nat: "$4.50 or less" }, cap: "Decision", note: "Take the free endpoints. Measure each service before paying for an endpoint to save money." },
+            ]);
+        },
+    };
+
+    /* ==== 70. Migration and Hybrid Cloud */
+    VIZ["t70-cutover"] = {
+        title: "Moving the invoicing database: copy, catch up, switch",
+        legend: legend("act:this step", "done:ready or finished", "cmp:waiting", "out:stopped"),
+        build: () => steps({
+            nodes: { app: [1, 0, "Invoicing app"], oracle: [0, 1, "Oracle", "192.168.10.20"], dms: [1, 1, "DMS"], pg: [2, 1, "PostgreSQL", "RDS"] },
+            edges: ["app>oracle:writes", "app>pg:writes", "oracle>dms:read", "dms>pg:apply"],
+            groups: [[0, 1, 0, 1, "Office"], [1, 1, 2, 1, "AWS"]],
+            px: 190,
+        }, [
+            { hide: "app>pg", act: "app app>oracle oracle", cap: "Before", note: "The application writes to Oracle. PostgreSQL has a converted, empty `invoicing` schema." },
+            { act: "dms oracle>dms dms>pg", say: { "oracle>dms": "full load" }, sub: { dms: "copying rows" }, cap: "Full load", note: "DMS copies the existing rows. The office keeps working, so new changes are cached." },
+            { act: "dms>pg", sub: { dms: "cached changes" }, cap: "Catch up", note: "Table by table, DMS applies the changes that happened during the copy." },
+            { act: "oracle>dms dms>pg", say: { "oracle>dms": "CDC" }, sub: { dms: "lag shrinking" }, cap: "CDC", note: "DMS reads the redo logs and applies each new change. The first backlog drains." },
+            { act: "pg", sub: { pg: "validated", dms: "lag small" }, cap: "Proof", note: "Validation compares rows. Indexes and foreign keys were added before CDC." },
+            { idle: "app>oracle", out: "app", say: { "app>oracle": "stopped" }, cap: "Stop writes", note: "The cut-over starts. No new invoices are written to Oracle." },
+            { done: "dms dms>pg oracle>dms", sub: { dms: "lag 0" }, cap: "Drain", note: "The last changes arrive. Lag is zero and the checks pass." },
+            { idle: "oracle>dms dms>pg dms", say: { "oracle>dms": "stopped", "dms>pg": "stopped" }, sub: { dms: "task stopped", pg: "sequences set" }, act: "pg", cap: "Fix up", note: "Set the sequences, turn triggers on and stop the forward task." },
+            { hide: "app>oracle", act: "app app>pg", done: "pg", cap: "Repoint", note: "The DNS name now points to PostgreSQL. The application writes there." },
+            { idle: "oracle dms", sub: { oracle: "kept, read-only" }, cap: "Go-live", note: "Oracle is kept for a while. The write stop was short because the bulk was copied days before." },
+        ]),
+    };
+
+    VIZ["t70-q-downtime"] = {
+        title: "When is the office unable to invoice?",
+        legend: legend("act:this step", "done:office working", "out:office stopped"),
+        options: [
+            { value: "dump", label: "Export and import" },
+            { value: "cdc", label: "Full load + CDC" },
+        ],
+        build(opt = "dump") {
+            const make = (rows) => rows.map(([office, work, note]) => {
+                const stage = rowSteps([{ rows: { Office: office, Migration: work }, note: "" }])[0].stage;
+                return frame(stage, note);
+            });
+            if (opt === "dump") {
+                return make([
+                    [[["invoicing", "done"]], [["not started", "ghost"]], "The office works on Oracle."],
+                    [[["STOPPED", "out"]], [["export", "act"]], "Writes stop first, so that the export is complete."],
+                    [[["STOPPED", "out"]], [["export", "done"], ["copy 8.33 h", "act"]], "300 GB over 80 Mbps takes 8.33 hours by itself."],
+                    [[["STOPPED", "out"]], [["copy 8.33 h", "done"], ["import", "act"]], "The import starts only when the file has arrived."],
+                    [[["STOPPED", "out"]], [["import", "done"], ["checks", "act"]], "Then the checks and the application test."],
+                    [[["invoicing", "done"]], [["checks", "done"], ["go-live", "done"]], "<b>Conclusion.</b> The stop lasts for the whole export, copy, import and check: many hours, far beyond 30 minutes."],
+                ]);
+            }
+            return make([
+                [[["invoicing", "done"]], [["not started", "ghost"]], "The office works on Oracle."],
+                [[["invoicing", "done"]], [["full load", "act"]], "The full load runs while the office works."],
+                [[["invoicing", "done"]], [["full load", "done"], ["CDC", "act"]], "CDC carries each new change across. This can run for days."],
+                [[["invoicing", "done"]], [["CDC", "act"], ["lag small", "done"]], "The lag is small and steady. The team chooses the moment."],
+                [[["STOPPED", "out"]], [["drain to 0", "act"]], "Writes stop. Only the last changes remain."],
+                [[["STOPPED", "out"]], [["drain to 0", "done"], ["check, repoint", "act"]], "Checks, sequences, DNS change."],
+                [[["invoicing", "done"]], [["go-live", "done"]], "<b>Conclusion.</b> The office stops only for the drain and the checks. A rehearsal must show that this fits in 30 minutes."],
+            ]);
+        },
+    };
+
+    VIZ["t70-q-sequence"] = {
+        title: "The sequence after the migration",
+        legend: legend("act:this step", "done:works", "out:fails"),
+        options: [
+            { value: "retry", label: "Insert again" },
+            { value: "setval", label: "Set the sequence" },
+        ],
+        build(opt = "retry") {
+            const view = (table, counter, result, note) => frame(stackHTML(
+                rowHTML("invoice ids", table), rowHTML("sequence gives", [counter]), rowHTML("insert", [result])), note);
+            const rows = [{ t: "1 ... 48210", c: "is-done" }];
+            const wait = { t: "not yet", c: "is-ghost" };
+            if (opt === "retry") {
+                return [
+                    view(rows, { t: "next: 1", c: "is-cmp" }, wait, "DMS copied 48,210 invoices. The sequence value was not copied."),
+                    view(rows, { t: "1", c: "is-act" }, wait, "The first new invoice asks for an id and gets `1`."),
+                    view(rows, { t: "1", c: "is-act" }, { t: "duplicate key", c: "is-out" }, "Invoice `1` already exists, so PostgreSQL refuses the insert."),
+                    view(rows, { t: "2", c: "is-act" }, wait, "A retry takes the next number, `2`."),
+                    view(rows, { t: "2", c: "is-act" }, { t: "duplicate key", c: "is-out" }, "`2` is taken too."),
+                    view(rows, { t: "3", c: "is-act" }, { t: "duplicate key", c: "is-out" }, "<b>Conclusion.</b> The counter would have to pass 48,210 failures. Retrying does not fix a wrong counter."),
+                ];
+            }
+            return [
+                view(rows, { t: "next: 1", c: "is-cmp" }, wait, "Replication has stopped. The application is still closed."),
+                view(rows, { t: "read max id", c: "is-act" }, wait, "`max(invoice_id)` of the table is `48210`."),
+                view(rows, { t: "set to 48210", c: "is-act" }, wait, "`setval` moves the sequence to that value."),
+                view(rows, { t: "48211", c: "is-act" }, wait, "The application opens. The first request for an id gets `48211`."),
+                view(rows, { t: "48211", c: "is-done" }, { t: "no clash", c: "is-act" }, "No old invoice has id `48211`, so the key is free."),
+                view([{ t: "1 ... 48210", c: "is-done" }, { t: "48211", c: "is-done" }], { t: "next: 48212", c: "is-done" }, { t: "stored", c: "is-done" }, "<b>Conclusion.</b> One statement per sequence, after replication stops and before the first write."),
+            ];
+        },
+    };
+
+    VIZ["t70-q-rollback"] = {
+        title: "Going back after new invoices exist",
+        legend: legend("act:this step", "done:complete data", "out:data missing"),
+        options: [
+            { value: "flip", label: "Flip DNS back" },
+            { value: "reverse", label: "Reverse task" },
+        ],
+        build(opt = "flip") {
+            const view = (oracle, postgres, app, note) => frame(stackHTML(
+                rowHTML("Oracle", oracle), rowHTML("PostgreSQL", postgres), rowHTML("app uses", [app])), note);
+            const old = { t: "old invoices", c: "is-done" };
+            const fresh = { t: "new ones", c: "is-act" };
+            const onPg = { t: "PostgreSQL", c: "is-act" };
+            const onOracle = { t: "Oracle", c: "is-act" };
+            if (opt === "flip") {
+                return [
+                    view([old], [old], onPg, "Go-live. Both databases hold the same invoices. No reverse task exists."),
+                    view([old], [old, fresh], onPg, "The office creates new invoices. Only PostgreSQL has them."),
+                    view([old], [old, fresh], { t: "wrong totals", c: "is-out" }, "Two hours later the totals are wrong."),
+                    view([old], [old, fresh], onOracle, "The DNS name is pointed back to Oracle."),
+                    view([old], [old, fresh], { t: "Oracle, restarted", c: "is-act" }, "Restarted, the application connects to Oracle, which stopped at the cut-over."),
+                    view([old, { t: "new ones missing", c: "is-out" }], [old, fresh], onOracle, "<b>Conclusion.</b> The switch took a minute, but the new invoices are gone from the application."),
+                ];
+            }
+            return [
+                view([old], [old], onPg, "Go-live. A reverse CDC task, PostgreSQL to Oracle, was started before writes opened."),
+                view([old], [old, fresh], onPg, "The office creates new invoices in PostgreSQL."),
+                view([old, { t: "new ones", c: "is-done" }], [old, fresh], onPg, "The reverse task copies each of them to Oracle."),
+                view([old, { t: "new ones", c: "is-done" }], [old, fresh], { t: "writes stopped", c: "is-cmp" }, "The totals are wrong. Stop writes and let the lag reach zero."),
+                view([old, { t: "new ones", c: "is-done" }], [old, fresh], { t: "set sequences", c: "is-cmp" }, "Set Oracle's sequences past the new ids."),
+                view([old, { t: "new ones", c: "is-done" }], [old, fresh], onOracle, "<b>Conclusion.</b> The name points to Oracle and every invoice is there. The way back was built before it was needed."),
+            ];
         },
     };
 });

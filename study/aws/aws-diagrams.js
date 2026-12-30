@@ -135,10 +135,10 @@
                 col(484, "Serverless: a function", "Lambda get-parcel", "$0.20 per million calls", ["per call and run time", "no calls, no compute bill"], "g");
         }, "Ask of every service: what does it cost when nobody is using it?", "a"),
 
-        "t01-kitepost": diagram("Four Jobs, a Handful of Services", 330, () => {
-            const row = (y, job, parts) => {
+        "t01-kitepost": diagram("Four Jobs, a Handful of Services", 448, () => {
+            const row = (y, job, parts, left = 138) => {
                 let s = note(18, y + 24, job, "") ;
-                let x = 138;
+                let x = left;
                 parts.forEach(([label, sub, k, w], i) => {
                     s += card2(x, y, w, 46, label, sub, k);
                     if (i < parts.length - 1) s += arr(x + w + 3, y + 23, x + w + 23, y + 23, "s");
@@ -147,9 +147,15 @@
                 return s;
             };
             return row(14, "Merchant portal", [["Shops", "browser", "s", 90], ["Load balancer", "portal-alb", "p", 116], ["EC2 servers", "portal-asg", "a", 116], ["RDS", "kitepost-billing", "b", 136]]) +
-                row(80, "Scan ingest", [["Scanners", "depot, van", "s", 90], ["SQS queue", "scan-events", "p", 116], ["Lambda", "scan-ingest", "a", 116], ["DynamoDB", "Parcels", "b", 136]]) +
+                row(80, "Scan ingest", [["Scanners", "POST /scans", "s", 90], ["SQS queue", "scan-events", "p", 116], ["Lambda", "scan-ingest", "a", 116], ["DynamoDB", "Parcels", "b", 136]]) +
                 row(146, "Tracking", [["Anyone", "parcel id", "s", 90], ["HTTP API", "kitepost-api", "p", 116], ["Lambda", "get-parcel", "a", 116], ["DynamoDB", "Parcels", "b", 136]]) +
-                row(212, "Delivery proof", [["Driver", "phone", "s", 90], ["S3 bucket", "pod photos", "b", 116], ["Lambda", "notify-recipient", "a", 116], ["Recipient", "gets message", "g", 136]]);
+                note(18, 280, "Delivery proof", "") + card2(138, 212, 90, 112, "Driver", "phone", "s") +
+                arr(231, 235, 251, 235, "s") + card2(255, 212, 116, 46, "S3 bucket", "pod photos", "b") + note(383, 240, "1. upload the photo", "") +
+                arr(231, 301, 251, 301, "s") + card2(255, 278, 116, 46, "HTTP API", "kitepost-api", "p") + note(231, 272, "2. then call the API", "") +
+                arr(374, 301, 394, 301, "s") + card2(398, 278, 116, 46, "Lambda", "confirm-delivery", "a") +
+                arr(517, 301, 537, 301, "s") + card2(541, 278, 136, 46, "SNS topic", "parcel-delivered", "p") +
+                curve("M 609 327 L 609 336 L 313 336 L 313 340", "s") +
+                row(344, "", [["SQS queue", "delivered-notify", "p", 116], ["Lambda", "notify-recipient", "a", 116], ["Recipient", "gets message", "g", 136]], 255);
         }, "Learn what each family does, then combine a few services per job", "g"),
 
         "t01-four-doors": diagram("Four Tools, One API", 320, () => {
@@ -300,10 +306,83 @@
             };
             s += zone(30, 148, "1a", 2, true) + zone(190, 148, "1b", 2, false);
             s += zone(380, 98, "1a", 1, true) + zone(487, 98, "1b", 1, false) + zone(594, 98, "1c", 1, false);
-            s += mid(184, 214, "2 left, $238.28 a month", "", 11.5);
-            s += mid(536, 214, "2 left, $178.71 a month", "g", 11.5);
+            s += mid(184, 214, "2 left, $238.27 a month", "", 11.5);
+            s += mid(536, 214, "2 left, $178.70 a month", "g", 11.5);
             return s;
         }, "Keep 2 servers after losing a zone: 3 zones cost $59.57 a month less.", "g"),
+
+        /* ==== 3. Accounts, the Root User and the Console */
+        "t03-account": diagram("One Account Is a Container, a Boundary and a Bill", 300, () => {
+            let s = nest(16, 14, 450, 222, "kitepost-prod 123456789012", "p");
+            s += card2(36, 56, 190, 50, "Container", "holds resources", "b");
+            s += card2(36, 118, 190, 50, "Security boundary", "closed by default", "g");
+            s += card2(36, 180, 190, 44, "Bill", "its own costs", "a");
+            s += card(270, 62, 176, 38, "Parcels table", "b") + card(270, 116, 176, 38, "scan-events queue", "b") + card(270, 170, 176, 38, "photo bucket", "b");
+            s += nest(540, 14, 164, 222, "kitepost-dev", "s");
+            s += card2(554, 70, 136, 50, "Developer test", "111122223333", "s");
+            s += link(550, 154, 470, 154, "", "r", "5 4") + mid(503, 134, "no access", "r", 10.5) + mid(503, 174, "unless granted", "r", 9.6);
+            return s;
+        }, "Separate accounts keep mistakes, quotas and costs apart", "p"),
+
+        "t03-signup": diagram("Two Sign-Up Paths Give Different Things", 290, () => {
+            let s = panel(16, 14, 336, 214, "ADVANCED (CLASSIC)", "b") + panel(368, 14, 336, 214, "NEW (LIMITED RELEASE)", "a");
+            s += card2(36, 50, 296, 44, "Email + password", "payment and phone check", "b") + arr(184, 96, 184, 108, "b");
+            s += card2(36, 112, 296, 44, "Standalone account", "has a root user", "p") + arr(184, 158, 184, 170, "b");
+            s += card2(36, 174, 296, 44, "All services, every Region", "you control it all", "g");
+            s += card2(388, 50, 296, 44, "AWS Builder ID", "Google, GitHub, email and more", "a") + arr(536, 96, 536, 108, "a");
+            s += card2(388, 112, 296, 44, "Project with an account", "no root user", "p") + arr(536, 158, 536, 170, "a");
+            s += card2(388, 174, 296, 44, "One assigned Region", "not every service", "s");
+            return s;
+        }, "Older material shows only the left path. This course uses it.", "b"),
+
+        "t03-root": diagram("Root Is Locked Away, Daily Work Uses a Role", 300, () => {
+            let s = nest(230, 14, 474, 228, "Account 123456789012", "s");
+            s += card2(24, 56, 150, 50, "Root email", "group mailbox", "a") + link(178, 81, 266, 81, "rare", "a", "5 4");
+            s += card2(270, 56, 170, 50, "Root user", "MFA, no access keys", "r") + link(444, 81, 516, 81, "only for", "r", "5 4");
+            s += card2(520, 56, 170, 50, "Root-only tasks", "close, unlock", "s");
+            s += card2(24, 170, 150, 50, "Maya, Tomas", "every day", "b") + link(178, 195, 266, 195, "sign in", "g");
+            s += card2(270, 170, 170, 50, "Admin role", "short-lived session", "g") + link(444, 195, 516, 195, "do", "g");
+            s += card2(520, 170, 170, 50, "Daily work", "build and operate", "b");
+            return s;
+        }, "If a task is not on the root-only list, do not use root", "r"),
+
+        "t03-checklist": diagram("The First Day in Order", 290, () => {
+            const row = (y, items, k) => items.map(([label, sub], i) => card2(24 + i * 232, y, 208, 52, label, sub, k) + (i < 2 ? arr(236 + i * 232, y + 26, 252 + i * 232, y + 26, k) : "")).join("");
+            let s = note(24, 30, "1. Lock the root user", "r") + row(40, [["Root MFA", "two devices"], ["No root keys", "delete any"], ["Alias", "kitepost-prod"]], "r");
+            s += note(24, 128, "2. Make sure someone hears about problems", "a") + row(138, [["Contacts", "billing, ops, security"], ["Billing access", "turn on as root"], ["Budget alert", "warns, no stop"]], "a");
+            s += card(256, 200, 208, 34, "3. Admin identity", "g") + note(478, 221, "then stop using root", "g");
+            return s;
+        }, "Secure first, build second", "g"),
+
+        "t03-console": diagram("The Console Shows One Region at a Time", 290, () => {
+            let s = panel(16, 14, 330, 216, "CONSOLE: us-west-2 SELECTED", "a") + panel(374, 14, 330, 216, "CONSOLE: us-east-1 SELECTED", "g");
+            s += card2(36, 52, 290, 44, "DynamoDB, Tables", "Region: Oregon", "a") + card2(36, 130, 290, 64, "No tables", "it looks deleted", "s");
+            s += card2(394, 52, 290, 44, "DynamoDB, Tables", "Region: N. Virginia", "g") + card2(394, 130, 290, 64, "Parcels", "it was here all along", "b");
+            s += link(348, 74, 390, 74, "switch", "g");
+            return s;
+        }, "Empty list? Check the account and the Region before anything else", "a"),
+
+        "t03-arn": diagram("Read an ARN Field by Field", 270, () => {
+            const xs = [96, 166, 256, 346, 466], ws = [66, 86, 86, 116, 238];
+            const head = ["partition", "service", "Region", "account", "resource"];
+            let s = head.map((h, i) => mid(xs[i] + ws[i] / 2, 36, h, "", 10.5)).join("");
+            const row = (y, label, parts) => note(16, y + 24, label, "p") + parts.map(([text, k], i) => card(xs[i], y, ws[i], 40, text, k, 10.5)).join("");
+            s += row(48, "Table", [["aws", "s"], ["dynamodb", "p"], ["us-east-1", "b"], ["123456789012", "a"], ["table/Parcels", "g"]]);
+            s += row(108, "Photo", [["aws", "s"], ["s3", "p"], ["empty", "s"], ["empty", "s"], ["kitepost-pod-photos-…/KP-7F3K9Q.jpg", "g"]]);
+            s += row(168, "Role", [["aws", "s"], ["iam", "p"], ["empty", "s"], ["123456789012", "a"], ["role/scan-ingest-role", "g"]]);
+            return s;
+        }, "Every ARN starts with arn: and has colons even where a field is empty", "p"),
+
+        "t03-closing": diagram("A Closed Account Can Come Back for 90 Days", 250, () => {
+            let s = state(24, 70, 170, 48, "Open", "resources run", "g");
+            s += link(198, 94, 282, 94, "close", "a");
+            s += state(286, 70, 170, 48, "Closed", "90 days", "a");
+            s += link(460, 94, 544, 94, "day 90", "r");
+            s += state(548, 70, 150, 48, "Gone", "content deleted", "r");
+            s += curve("M 371 122 L 371 164 L 109 164 L 109 122", "g") + mid(240, 156, "reopen as root", "g", 10.5);
+            s += mid(624, 142, "ID never reused", "r", 10.5);
+            return s;
+        }, "Save your data before you close: after 90 days nobody can get it back", "r"),
 
         /* ==== 4. IAM Basics: Users, Roles and Policies */
         "t04-two-checks": diagram("Every Call Passes Two Checks", 270, () => {
@@ -314,7 +393,7 @@
             s += arr(275, 120, 275, 156, "r") + arr(481, 120, 481, 156, "r");
             s += card2(190, 160, 170, 46, "Refused", "bad or unknown signature", "r");
             s += card2(396, 160, 170, 46, "AccessDenied", "no policy allows it", "r");
-            return s + mid(82, 140, "portal server", "", 9.6);
+            return s + mid(82, 140, "label-maker", "", 9.6);
         }, "A valid identity is not enough: a policy must also allow the action on that resource", "p"),
 
         "t04-identities": diagram("Users Keep Keys, Roles Lend Them", 300, () => {
@@ -369,7 +448,7 @@
 
         "t04-denied": diagram("The Message Names Who, What, Where and Why", 320, () => {
             let s = "";
-            [["WHO", "assumed-role/portal-ec2-role/i-0f1e...", "expected identity?", "b", 16],
+            [["WHO", "assumed-role/label-maker-role/label-maker", "expected identity?", "b", 16],
              ["WHAT", "s3:PutObject", "is the action listed?", "a", 76],
              ["WHERE", "...labels-123456789012/M-1042/KP-7F3K9Q.pdf", "does the ARN match?", "p", 136],
              ["WHY", "no identity-based policy allows it", "implicit: add an Allow", "r", 196]].forEach(([part, text, check, k, y]) => {
@@ -535,13 +614,13 @@
             return s;
         }, "Hibernating is the exception: it is billed while stopping", "a"),
 
-        "t06-connect": diagram("Three Ways In, and Only SSH Needs an Open Port", 320, () => {
+        "t06-connect": diagram("Three Ways In, and Only One Needs No Inbound Port", 320, () => {
             let s = nest(400, 12, 304, 250, "VPC, private subnet", "p");
             s += card2(548, 100, 140, 76, "Portal server", "no public IP", "b");
             s += card2(20, 34, 150, 46, "Session Manager", "browser or CLI", "g") + card2(20, 115, 150, 46, "Connect Endpoint", "IAM tunnel", "a") + card2(20, 196, 150, 46, "Plain SSH", "key file", "r");
             s += card2(230, 34, 130, 46, "Systems Manager", "AWS service", "g");
             s += arr(172, 57, 226, 57, "g") + curve("M 618 98 L 618 57 L 364 57", "g") + mid(490, 50, "agent calls out, 443", "g", 10.5);
-            s += card(416, 115, 90, 46, "endpoint", "a") + link(172, 138, 412, 138, "open tunnel", "a") + arr(508, 138, 544, 138, "a");
+            s += card(416, 115, 90, 46, "endpoint", "a") + link(172, 138, 412, 138, "open tunnel", "a") + link(508, 138, 544, 138, "22", "a");
             s += curve("M 172 219 L 618 219 L 618 180", "r", "5 4") + mid(390, 212, "needs port 22 and a public path", "r", 10.5);
             return s;
         }, "Prefer the green path: nothing is open towards the server", "g"),
@@ -550,8 +629,8 @@
             let s = "";
             [["Before the stop", 16, false], ["After stop and start", 372, true]].forEach(([title, x, after]) => {
                 s += panel(x, 14, 332, 212, title, "s");
-                s += card2(x + 20, 48, 292, 44, "Private IPv4 (either server)", "10.20.0.25" + (after ? ", kept" : ""), "g");
-                s += card2(x + 20, 106, 292, 44, "Server A: automatic public IPv4", after ? "203.0.113.77, a new one" : "203.0.113.10", after ? "r" : "b");
+                s += card2(x + 20, 48, 292, 44, "Private IPv4 of a test server", "10.20.0.25" + (after ? ", kept" : ""), "g");
+                s += card2(x + 20, 106, 292, 44, "Server A: automatic public IPv4", after ? "a different address" : "203.0.113.77", after ? "r" : "b");
                 s += card2(x + 20, 164, 292, 44, "Server B: Elastic IP instead", "203.0.113.200" + (after ? ", kept" : ""), "g");
             });
             return s;
@@ -1202,11 +1281,11 @@
         "t16-dns-lookup": diagram("A Resolver Asks Once, Then Remembers", 320, () => {
             let s = card2(16, 112, 116, 52, "Browser", "needs an IP", "b");
             s += card2(232, 112, 144, 52, "Resolver", "keeps answers", "a");
-            s += link(134, 126, 228, 126, "1 ask", "a") + link(228, 150, 134, 150, "5 IPs", "g");
+            s += link(134, 126, 228, 126, "1. ask", "a") + link(228, 150, 134, 150, "5. IPs", "g");
             s += card2(530, 20, 174, 50, "Root servers", "who knows .example?", "s");
             s += card2(530, 108, 174, 50, ".example servers", "who has kitepost?", "s");
             s += card2(530, 196, 174, 50, "Route 53", "kitepost.example zone", "p");
-            s += link(380, 118, 526, 48, "2", "s") + link(380, 138, 526, 134, "3", "s") + link(380, 158, 526, 214, "4", "a");
+            s += link(380, 118, 526, 48, "2.", "s") + link(380, 138, 526, 134, "3.", "s") + link(380, 158, 526, 214, "4.", "a");
             s += note(16, 200, "Question: portal.kitepost.example", "");
             s += note(16, 220, "Answer is cached for the TTL: 60 s", "");
             s += note(16, 240, "Then steps 2 to 4 may run again", "");
@@ -1363,9 +1442,9 @@
 
         "t18-bill-bars": diagram("Most of Kitepost's Bill Is Charged by the Hour", 320, () => {
             let s = note(20, 44, "by meter, total $828.04 a month", "") +
-                hbars(16, 58, 390, [["time", 571.43, "a", "$571.43"], ["requests", 94.39, "p", "$94.39"], ["storage", 83.82, "b", "$83.82"], ["data", 76.5, "r", "$76.50"], ["other", 1.9, "s", "$1.90"]], { max: 571.43, labelW: 76, row: 30 });
+                hbars(16, 58, 366, [["time", 571.43, "a", "$571.43"], ["requests", 94.39, "p", "$94.39"], ["storage", 83.82, "b", "$83.82"], ["data", 76.5, "r", "$76.50"], ["other", 1.9, "s", "$1.90"]], { max: 571.43, labelW: 76, row: 30 });
             s += panel(454, 48, 250, 198, "LARGEST SINGLE LINES", "a");
-            [["database, Multi-AZ", "$246.01"], ["3 portal servers", "$178.70"], ["3 NAT gateways", "$98.55"], ["photos in S3", "$73.68"]].forEach(([name, cost], i) => {
+            [["database, Multi-AZ", "$246.01"], ["3 portal servers", "$178.70"], ["3 NAT gateways", "$98.55"], ["photos, all S3 lines", "$73.68"]].forEach(([name, cost], i) => {
                 s += note(470, 98 + i * 36, name, "") + txt(690, 98 + i * 36, cost, "#e8eaed", 12, "end");
             });
             return s;
@@ -1401,6 +1480,77 @@
             s += note(16, 44, "time = first response, business-critical outage", "", "start", 10.5);
             return s;
         }, "Price is per month; Basic cannot open a technical case", "b"),
+
+        /* ==== 19. Basic Recap */
+        "t19-architecture": diagram("Kitepost's Basic System: Four Jobs in One Region", 448, () => {
+            let s = nest(128, 8, 578, 382, "Region us-east-1", "s") + nest(140, 30, 554, 72, "VPC 10.20.0.0/16, three Availability Zones", "p");
+            s += card2(152, 52, 132, 42, "portal-alb", "public subnets", "p") + card2(322, 52, 156, 42, "portal-asg", "3 x m7g.large", "a");
+            s += card2(516, 52, 166, 42, "kitepost-billing", "RDS, Multi-AZ", "b");
+            s += link(287, 73, 318, 73, "", "s") + link(481, 73, 512, 73, "", "s");
+            s += card2(16, 52, 84, 42, "Shops", "portal", "s") + link(104, 73, 148, 73, "", "a");
+
+            s += card2(16, 114, 92, 42, "CloudFront", "edge cache", "p") + link(112, 135, 136, 135, "", "g");
+            s += card2(140, 114, 108, 42, "Web page", "S3 bucket", "b");
+            s += card2(286, 114, 122, 42, "PortalSessions", "DynamoDB", "b") + card2(428, 114, 112, 42, "Label PDFs", "S3 bucket", "b");
+            s += arr(360, 96, 360, 110, "s") + arr(453, 96, 453, 110, "s");
+
+            s += card2(16, 170, 84, 42, "Browser", "lookup", "s") + arr(58, 167, 58, 160, "g") + link(104, 191, 136, 191, "", "g");
+            s += card2(16, 224, 84, 42, "Scanners", "scans", "s") + link(104, 245, 136, 245, "", "a");
+            s += card2(140, 170, 108, 150, "HTTP API", "kitepost-api", "p");
+
+            s += card2(446, 170, 112, 42, "get-parcel", "Lambda", "a") + card2(596, 170, 98, 96, "Parcels", "DynamoDB", "b");
+            s += arr(252, 191, 442, 191, "g") + mid(347, 183, "GET /parcels/{id}", "g", 10) + arr(562, 191, 592, 191, "g");
+            s += card2(286, 224, 122, 42, "scan-events", "SQS + DLQ", "p") + card2(446, 224, 112, 42, "scan-ingest", "Lambda", "a");
+            s += link(252, 245, 282, 245, "", "a") + link(412, 245, 442, 245, "", "a") + link(562, 245, 592, 245, "", "a");
+
+            s += card2(286, 278, 122, 42, "confirm-delivery", "Lambda", "a") + card2(436, 278, 122, 42, "parcel-delivered", "SNS topic", "p");
+            s += card2(580, 278, 114, 42, "3 queues", "SQS", "p") + card2(580, 340, 114, 42, "notify-recipient", "Lambda", "a");
+            s += link(252, 299, 282, 299, "", "a") + link(412, 299, 432, 299, "", "a") + link(562, 299, 576, 299, "", "a") + arr(637, 323, 637, 336, "a");
+
+            s += card2(16, 278, 84, 104, "Driver", "phone", "s") + link(104, 299, 136, 299, "", "a") + link(104, 361, 136, 361, "", "a");
+            s += card2(140, 340, 108, 42, "Photos", "S3 bucket", "b") + link(252, 361, 282, 361, "", "a");
+            s += card2(286, 340, 122, 42, "photo-resize", "Lambda", "a");
+
+            s += pill(428, 340, 130, 19, "CloudWatch: watches", "p", 9.6) + pill(428, 363, 130, 19, "Budget: $900", "p", 9.6);
+            s += pill(16, 8, 104, 18, "Route 53: DNS", "p", 9.4) + pill(16, 29, 104, 18, "IAM: AWS calls", "p", 9.4);
+            return s;
+        }, "Servers and database sit in the VPC; the other services are reached by API", "g"),
+
+        "t19-two-paths": diagram("A Scan Is Accepted First, a Lookup Waits for Its Answer", 344, () => {
+            let s = note(16, 30, "ONE SCAN, about 44 a second in the peak hour", "a", "start", 11);
+            const row = (y, parts, k) => parts.map(([x, label, sub], i) =>
+                card2(x, y, 116, 52, label, sub, k) + (i ? arr(parts[i - 1][0] + 119, y + 26, x - 4, y + 26, k) : "")).join("");
+            s += row(44, [[16, "Scanner", "POST /scans"], [159, "HTTP API", "kitepost-api"], [302, "SQS", "scan-events"], [445, "scan-ingest", "10 at a time"], [588, "Parcels", "3 write units"]], "a");
+            s += curve("M 360 98 L 360 122 L 74 122 L 74 100", "g", "5 4") + mid(217, 138, "\"accepted\": the scanner is free", "g", 10.5);
+            s += mid(575, 122, "written a little later", "", 10.5);
+            s += seg(16, 156, 704, 156, "s", "3 5");
+            s += note(16, 182, "ONE LOOKUP, about 67 a second in the peak hour", "b", "start", 11);
+            s += row(196, [[16, "Browser", "waits"], [202, "HTTP API", "GET /parcels"], [388, "get-parcel", "about 40 ms"], [588, "Parcels", "1 read unit"]], "b");
+            s += curve("M 646 250 L 646 272 L 74 272 L 74 252", "g") + mid(360, 288, "status of KP-7F3K9Q returns along the same path", "g", 10.5);
+            return s;
+        }, "Put a queue where the caller needs no result; call directly where it does", "a"),
+
+        "t19-protection": diagram("Each Failure Has Its Own Safety Net", 356, () => {
+            let s = note(16, 24, "WHAT BREAKS", "r", "start", 11) + note(318, 24, "WHAT SAVES KITEPOST", "g", "start", 11);
+            [["A portal server dies", "ALB skips it, Auto Scaling replaces it"],
+             ["A whole zone is lost", "other zones; database standby, 60-120 s"],
+             ["A wrong DELETE in billing", "point-in-time recovery: a new instance"],
+             ["A photo is deleted", "versioning: undo, within 30 days"],
+             ["scan-ingest keeps failing", "queue waits; after 5 receives, the DLQ"]].forEach(([problem, cure], i) => {
+                const y = 36 + i * 52;
+                s += card(16, y, 236, 40, problem, "r", 11) + arr(256, y + 20, 314, y + 20, "g") + card(318, y, 386, 40, cure, "g", 11);
+            });
+            return s + mid(360, 298, "and an alarm on the queue age and on the DLQ, so that somebody knows", "", 10.5);
+        }, "A standby is not a backup, and a safety net nobody watches can fill up", "r"),
+
+        "t19-bill": diagram("The Basic Bill by Meter, and Who Turns Each One", 300, () => {
+            let s = note(16, 30, "normal month, total $828.04 at list price", "") +
+                hbars(8, 48, 370, [["time", 571.43, "a", "$571.43"], ["requests", 94.39, "p", "$94.39"], ["storage", 83.82, "b", "$83.82"], ["data", 76.5, "r", "$76.50"], ["other", 1.9, "s", "$1.90"]], { max: 571.43, labelW: 72, row: 32 });
+            [["EC2, RDS, NAT, IPv4, ALB, Lambda", "a"], ["API, SQS, Lambda, DynamoDB, S3", "p"], ["S3, disks, DynamoDB, logs", "b"], ["logs, internet, zones, NAT", "r"], ["KMS key, secret, DNS zone", "s"]].forEach(([text, k], i) => {
+                s += note(462, 63 + i * 32, text, k, "start", 10.5);
+            });
+            return s + mid(360, 232, "not in it: CloudFront $220.26, read replica, us-west-2 copies, alarms, tax and more", "", 10.5);
+        }, "What runs all day costs the most, whether or not a parcel moves", "a"),
 
         /* ==== 20. How an API Call Works: Signing, Throttling and Retries */
         "t20-anatomy": diagram("One Call: Endpoint, Action, Signature, Request ID", 280, () => {
@@ -1460,8 +1610,8 @@
             s += card2(270, 100, 180, 56, "Transient", "HTTP 500 to 504", "a");
             s += card2(508, 100, 180, 56, "Your request", "AccessDenied, …", "r");
             s += arr(122, 160, 122, 188, "a") + arr(360, 160, 360, 188, "a") + arr(598, 160, 598, 188, "r");
-            s += card2(32, 192, 180, 56, "Retry", "base wait 1,000 ms", "g");
-            s += card2(270, 192, 180, 56, "Retry", "base wait 50 ms", "g");
+            s += card2(32, 192, 180, 56, "Retry", "base 1,000 ms (new)", "g");
+            s += card2(270, 192, 180, 56, "Retry", "base 50 ms (new)", "g");
             s += card2(508, 192, 180, 56, "Do not retry", "fix it, then send", "r");
             return s;
         }, "The same wrong request gets the same answer: fix it instead of repeating it", "r"),
@@ -1480,7 +1630,7 @@
             let s = note(24, 28, "Transient errors, base 50 ms", "b") + note(372, 28, "Throttling errors, base 1,000 ms", "a");
             s += hbars(24, 44, 320, [["retry 1", 0.05, "b", "50 ms"], ["retry 2", 0.1, "b", "100 ms"], ["retry 3", 0.2, "b", "200 ms"], ["retry 4", 0.4, "b", "400 ms"], ["retry 5", 0.8, "b", "800 ms"], ["retry 6", 1.6, "b", "1.6 s"]], { max: 24, labelW: 62, row: 30 });
             s += hbars(372, 44, 330, [["retry 1", 1, "a", "1 s"], ["retry 2", 2, "a", "2 s"], ["retry 3", 4, "a", "4 s"], ["retry 4", 8, "a", "8 s"], ["retry 5", 16, "a", "16 s"], ["retry 6", 20, "r", "20 s cap"]], { max: 24, labelW: 62, row: 30 });
-            s += mid(360, 250, "Longest wait; jitter picks a random time between 0 and this. Both panels share one scale.", "");
+            s += mid(360, 250, "Opt-in 2026 behaviour. Longest wait; jitter picks a time between 0 and this. Same scale.", "");
             return s;
         }, "The default 3 attempts use only the first two bars", "a"),
 
@@ -1516,8 +1666,8 @@
         }, "A Deny anywhere wins; a ceiling never grants; something must say Allow", "p"),
 
         "t21-grant": diagram("The Name in the Bucket Policy Decides if the Boundary Counts", 300, () => {
-            let s = mid(360, 46, "Bucket policy allows the read; the boundary allows DynamoDB only", "", 11);
-            [["user ARN", "user/tomas", "boundary skipped", "allowed", "g"], ["role ARN", "role/portal-ec2-role", "boundary applies", "denied", "r"], ["session ARN", "assumed-role/…", "boundary skipped", "allowed", "g"]].forEach(([kind, name, mid1, result, k], i) => {
+            let s = mid(360, 46, "Bucket policy allows the read; the boundary allows DynamoDB and Logs only", "", 11);
+            [["user ARN", "user/report-user", "boundary skipped", "allowed", "g"], ["role ARN", "role/kitepost-fn-report", "boundary applies", "denied", "r"], ["session ARN", "assumed-role/…", "boundary skipped", "allowed", "g"]].forEach(([kind, name, mid1, result, k], i) => {
                 const x = 24 + i * 232;
                 s += card2(x, 58, 208, 48, kind, name, "b");
                 s += arr(x + 104, 108, x + 104, 130, k);
@@ -1668,13 +1818,13 @@
         "t22-cross": diagram("Swap Your Identity, or Be Let In as Yourself", 320, () => {
             let s = panel(14, 44, 338, 218, "ASSUME A ROLE", "a") + panel(368, 44, 338, 218, "RESOURCE POLICY", "b");
             s += card2(34, 78, 140, 46, "Developer", "dev account", "b");
-            s += link(104, 126, 104, 166, "", "a") + note(112, 150, "AssumeRole", "a", "start", 11);
+            s += arr(104, 126, 104, 164, "a") + note(112, 150, "AssumeRole", "a", "start", 11);
             s += card2(34, 168, 140, 46, "photo-audit-role", "prod session", "a");
             s += link(176, 191, 228, 191, "", "a") + card2(232, 168, 106, 46, "photos", "prod", "g");
             s += note(34, 242, "dev permissions set aside", "r", "start", 11);
             s += card2(388, 100, 140, 46, "Developer", "stays dev", "b");
             s += link(530, 123, 586, 123, "", "b") + card2(590, 100, 100, 46, "photos", "prod", "g");
-            s += note(590, 166, "bucket policy", "p", "start", 11) + note(590, 182, "names the role", "p", "start", 11);
+            s += note(590, 166, "bucket policy", "p", "start", 11) + note(590, 182, "lets the role in", "p", "start", 11);
             s += note(388, 242, "keeps dev permissions too", "g", "start", 11);
             return s;
         }, "Across accounts both sides must allow, whichever way you choose", "a"),
@@ -1902,7 +2052,7 @@
             s += curve("M 89 86 L 89 42 L 620 42 L 620 86", "r") + mid(354, 34, "ScheduleKeyDeletion", "r", 10);
             s += state(540, 180, 160, 46, "Deleted", "data is lost", "r") + arr(620, 140, 620, 176, "r");
             return s + mid(352, 190, "cancel returns a key to Disabled,", "", 11) + mid(352, 208, "then EnableKey", "", 11);
-        }, "Disable first: it gives the same errors as deletion, and you can undo it", "r"),
+        }, "Disable first: calls fail much as with a deleted key, but you can undo it", "r"),
 
         "t24-bucket-key": diagram("A Bucket Key Turns Many KMS Calls into Few", 300, () => {
             let s = panel(16, 16, 336, 224, "WITHOUT A BUCKET KEY", "r") + panel(368, 16, 336, 224, "WITH A BUCKET KEY", "g");
@@ -1914,6 +2064,213 @@
             s += card2(384, 108, 118, 50, "bucket key", "short-lived", "g") + card(384, 190, 118, 34, "KMS", "p") + arr(443, 186, 443, 162, "g");
             return s + note(512, 212, "rare call", "g") + mid(184, 228, "one call per object", "r", 10.5);
         }, "Up to 99% lower KMS request cost; the context becomes the bucket ARN", "g"),
+
+        /* ==== 25. Secrets, Parameters and Certificates */
+        "t25-where": diagram("The Code Holds a Name, the Store Holds the Value", 290, () => {
+            let s = card2(20, 46, 150, 52, "Git repository", "prod/billing/db", "s");
+            s += link(95, 102, 95, 138, "deploy", "s");
+            s += card2(20, 142, 150, 62, "Portal server", "portal-ec2-role", "b");
+            s += link(174, 160, 306, 160, "name + role", "a");
+            s += link(306, 188, 174, 188, "value", "g");
+            s += card2(310, 142, 160, 62, "Secrets Manager", "encrypted value", "p");
+            s += link(474, 173, 556, 173, "data key", "p");
+            s += card2(560, 147, 140, 52, "KMS", "protects it", "s");
+            s += card2(310, 46, 160, 52, "CloudTrail", "who asked, when", "s");
+            s += arr(390, 138, 390, 102, "s", "5 4");
+            return s + note(20, 226, "no password in Git; the name itself is not secret", "r");
+        }, "Git and images may hold the name; only a permitted role gets the value", "g"),
+
+        "t25-labels": diagram("Rotation Moves Labels, It Does Not Overwrite", 270, () => {
+            let s = panel(14, 14, 336, 192, "DURING ROTATION", "a") + panel(370, 14, 336, 192, "AFTER STEP 4", "g");
+            s += card2(34, 56, 134, 54, "version 1", "old password", "b") + card2(196, 56, 134, 54, "version 2", "new password", "s");
+            s += pill(34, 122, 134, 28, "AWSCURRENT", "g") + pill(196, 122, 134, 28, "AWSPENDING", "a");
+            s += mid(101, 176, "apps get this one", "g") + mid(263, 176, "being tested", "a");
+            s += card2(390, 56, 134, 54, "version 1", "old password", "s") + card2(552, 56, 134, 54, "version 2", "new password", "b");
+            s += pill(390, 122, 134, 28, "AWSPREVIOUS", "s") + pill(552, 122, 134, 28, "AWSCURRENT", "g");
+            return s + mid(457, 176, "last one that worked", "") + mid(619, 176, "apps get this one", "g");
+        }, "The old value stays readable as AWSPREVIOUS, so you can go back", "g"),
+
+        "t25-rotation-steps": diagram("Four Calls to One Function", 340, () => {
+            let s = lanes([[100, "Secrets Manager", "p"], [360, "Rotation function", "a"], [620, "Database", "b"]], 276);
+            s += msg(100, 360, 70, "1  create_secret", "p");
+            s += msg(360, 100, 96, "store AWSPENDING", "a");
+            s += msg(100, 360, 126, "2  set_secret", "p");
+            s += msg(360, 620, 152, "change the password", "a");
+            s += msg(100, 360, 182, "3  test_secret", "p");
+            s += msg(360, 620, 208, "log in with the new one", "a");
+            s += msg(100, 360, 238, "4  finish_secret", "p");
+            return s + msg(360, 100, 266, "move AWSCURRENT", "g");
+        }, "Apps see the new value only after step 4, when the label moves", "a"),
+
+        "t25-cross-account": diagram("Another Account Needs Three Yeses", 280, () => {
+            let s = nest(14, 14, 220, 208, "Dev 111122223333", "s") + nest(300, 14, 406, 208, "Prod 123456789012", "s");
+            s += card2(34, 56, 180, 54, "finance-report role", "1 identity policy", "b");
+            s += card2(330, 56, 190, 54, "Secret", "2 resource policy", "p");
+            s += card2(330, 140, 190, 54, "Customer KMS key", "3 key policy", "a");
+            s += link(218, 83, 326, 83, "get", "g") + arr(425, 114, 425, 136, "a");
+            s += note(540, 90, "allows the role", "p") + note(540, 164, "lets dev decrypt", "a") + note(540, 182, "aws/ key: no", "r");
+            return s + note(34, 146, "allows GetSecretValue", "") + note(34, 164, "and kms:Decrypt", "");
+        }, "Miss any one of the three and the call is refused", "r"),
+
+        "t25-tree": diagram("A Path Is Also a Permission Boundary", 300, () => {
+            let s = card(270, 14, 180, 34, "/kitepost/prod", "s");
+            s += curve("M 360 50 L 360 66 L 190 66 L 190 80", "s") + curve("M 360 50 L 360 66 L 560 66 L 560 80", "s");
+            s += card(110, 84, 160, 34, "/tracking", "g") + card(480, 84, 160, 34, "/billing", "r");
+            s += seg(40, 101, 40, 226, "g") + seg(40, 101, 110, 101, "g");
+            [["page-size", "String", 130], ["allowed-depots", "StringList", 170], ["map-token", "SecureString", 210]].forEach(([name, type, y]) => {
+                s += seg(40, y + 16, 60, y + 16, "g") + card(62, y, 150, 32, name, "b") + note(220, y + 20, type, "");
+            });
+            s += card(480, 140, 160, 32, "database settings", "s") + seg(560, 120, 560, 138, "s");
+            s += note(316, 192, "tracking role reads", "g") + note(316, 210, "/tracking only", "g");
+            return s + note(480, 196, "another role's branch:", "r") + note(480, 214, "refused to tracking", "r");
+        }, "Name values by environment and app, then allow one branch per role", "g"),
+
+        "t25-read": diagram("When Is the Value Read?", 290, () => {
+            let s = panel(14, 14, 692, 98, "ECS secrets FIELD: ONCE, AT CONTAINER START", "a");
+            s += card2(34, 50, 150, 46, "task starts", "value injected", "a") + seg(188, 73, 280, 73, "s") + arr(424, 73, 500, 73, "s") + pill(284, 60, 136, 26, "secret rotates", "p");
+            s += card2(504, 50, 184, 46, "same old value", "until a new task", "r");
+            s += panel(14, 126, 692, 106, "CACHED SDK CALL OR LAMBDA EXTENSION: EVERY 300 s", "g");
+            ["read", "300 s", "600 s"].forEach((label, i) => { s += card(34 + i * 170, 166, 80, 34, label, "g"); });
+            s += link(118, 183, 200, 183, "from memory", "s") + link(288, 183, 370, 183, "from memory", "s");
+            s += card2(504, 162, 184, 46, "new value", "within 300 s", "g") + arr(458, 183, 500, 183, "g");
+            return s + mid(360, 221, "a refused login is a reason to read at once", "");
+        }, "Injected values need new tasks; cached values only need time", "a"),
+
+        "t25-renewal": diagram("The Life of a 198-Day Certificate", 270, () => {
+            const at = (d) => 40 + d * 3.2;
+            let s = seg(at(0), 130, at(153), 130, "g") + seg(at(153), 130, at(198), 130, "a");
+            [[0, "day 0", "issued", "g"], [153, "day 153", "renewal check", "a"], [198, "day 198", "expires", "r"]].forEach(([d, top, label, k]) => {
+                s += seg(at(d), 112, at(d), 148, k) + mid(at(d), 86, top, k) + mid(at(d), 102, label, k);
+            });
+            [168, 183, 191, 195, 197].forEach((d) => { s += seg(at(d), 130, at(d), 164, "r"); });
+            s += mid(at(168), 180, "30", "r") + mid(at(183), 180, "15", "r") + mid(at(193), 180, "7 3 1", "r");
+            s += mid(at(174), 200, "warnings: days left, if validation fails", "r", 10);
+            return s + note(40, 190, "needs: in use or exported,", "g") + note(40, 208, "and the CNAME still resolves", "g") + mid(at(76), 116, "valid and serving", "");
+        }, "Keep the CNAME record: without it, the renewal 45 days before the end fails", "a"),
+
+        "t25-regions": diagram("The Certificate Must Be Where TLS Ends", 300, () => {
+            let s = card2(16, 100, 104, 52, "Browser", "HTTPS", "b");
+            s += nest(200, 14, 500, 146, "us-east-1", "s") + nest(200, 172, 500, 70, "us-west-2 (recovery)", "s", "5 4");
+            s += card2(224, 50, 170, 46, "CloudFront", "track.", "p") + card2(510, 50, 170, 46, "certificate A", "must be here", "g");
+            s += card2(224, 106, 170, 44, "portal-alb", "portal.", "p") + card2(510, 106, 170, 44, "certificate B", "us-east-1", "g");
+            s += card2(224, 196, 170, 40, "recovery ALB", "portal.", "s") + card2(510, 196, 170, 40, "certificate C", "us-west-2", "g");
+            s += arr(398, 73, 506, 73, "g") + arr(398, 128, 506, 128, "g") + arr(398, 216, 506, 216, "g");
+            s += curve("M 124 116 L 160 116 L 160 73 L 220 73", "a") + curve("M 124 136 L 160 136 L 160 128 L 220 128", "a");
+            return s + mid(452, 65, "uses", "", 10) + mid(452, 120, "uses", "", 10) + mid(452, 208, "uses", "", 10);
+        }, "CloudFront always reads from us-east-1; a load balancer from its own Region", "g"),
+
+        /* ==== 26. Audit and Threat Detection */
+        "t26-three-questions": diagram("Three Tools, Three Questions About One Change", 300, () => {
+            let s = card2(220, 14, 280, 48, "db-sg: 5432 opened", "dev account, to 0.0.0.0/0", "r");
+            s += arr(300, 64, 130, 104, "s") + arr(360, 64, 360, 104, "s") + arr(420, 64, 590, 104, "s");
+            s += panel(14, 108, 224, 130, "CLOUDTRAIL", "b") + panel(248, 108, 224, 130, "AWS CONFIG", "p") + panel(482, 108, 224, 130, "GUARDDUTY", "a");
+            s += mid(126, 150, "Who did it?", "w", 12.5) + mid(126, 176, "tomas, 16:40:12Z", "", 11) + mid(126, 196, "from 203.0.113.25", "", 11) + mid(126, 216, "result: succeeded", "", 11);
+            s += mid(360, 150, "What changed?", "w", 12.5) + mid(360, 176, "before: from portal-sg", "", 11) + mid(360, 196, "after: from anywhere", "", 11) + mid(360, 216, "NON_COMPLIANT", "r", 11);
+            s += mid(594, 150, "Is it an attack?", "w", 12.5) + mid(594, 176, "speaks only if the", "", 11) + mid(594, 196, "activity looks", "", 11) + mid(594, 216, "suspicious", "", 11);
+            return s;
+        }, "CloudTrail names the caller, Config shows the state, GuardDuty judges the behaviour", "g"),
+
+        "t26-history-vs-trail": diagram("Event History Is a Short Look Back, a Trail Is the Archive", 300, () => {
+            let s = panel(14, 14, 338, 228, "EVENT HISTORY (ALWAYS ON)", "s");
+            s += card2(34, 50, 298, 44, "Management events only", "no S3 object reads or deletes", "b");
+            s += card2(34, 104, 298, 44, "Last 90 days", "then gone", "a");
+            s += card2(34, 158, 298, 44, "One Region at a time", "free, cannot be edited", "b");
+            s += mid(183, 224, "Nothing to set up", "", 11);
+            s += panel(368, 14, 338, 228, "TRAIL (YOU CREATE IT)", "g");
+            s += card2(388, 50, 298, 44, "What you select", "data and Insights cost extra", "p");
+            s += card2(388, 104, 298, 44, "Kept as long as you keep it", "files in an S3 bucket", "g");
+            s += card2(388, 158, 298, 44, "All Regions", "CLI needs --is-multi-region-trail", "g");
+            s += mid(537, 224, "CLI trails also need start-logging", "", 11);
+            return s;
+        }, "Older than 90 days, or an object call? Only a trail that already existed can tell you", "a"),
+
+        "t26-record": diagram("One Record Answers Who, What, When, Where and Result", 320, () => {
+            const row = (y, q, field, value, k) => pill(14, y, 92, 34, q, k, 12) + card(116, y, 222, 34, field, "s", 11) + link(340, y + 17, 372, y + 17, "", k) + card(376, y, 330, 34, value, k, 11);
+            let s = row(14, "Who", "userIdentity", "tomas, role KitepostDeveloper", "b");
+            s += row(58, "What", "eventName", "AuthorizeSecurityGroupIngress", "p");
+            s += row(102, "On what", "requestParameters", "db-sg, port 5432, 0.0.0.0/0", "p");
+            s += row(146, "When", "eventTime, awsRegion", "2026-12-09T16:40:12Z, us-east-1", "a");
+            s += row(190, "From", "sourceIPAddress, userAgent", "203.0.113.25, console or CLI", "a");
+            s += row(234, "Result", "errorCode", "absent, so the call succeeded", "g");
+            return s;
+        }, "A failed call is recorded too, with errorCode: look for AccessDenied as well", "g"),
+
+        "t26-org-trail": diagram("Every Account Writes Into a Bucket It Cannot Change", 320, () => {
+            let s = nest(14, 14, 390, 244, "Organization o-kp7example", "s");
+            s += card2(32, 50, 190, 46, "Management", "111111111111", "s");
+            s += card2(32, 114, 190, 46, "kitepost-prod", "123456789012", "b");
+            s += card2(32, 178, 190, 46, "kitepost-dev", "111122223333", "b");
+            s += card2(262, 110, 126, 54, "kitepost-org", "trail, all Regions", "a");
+            s += arr(224, 73, 258, 122, "a") + arr(224, 137, 258, 137, "a") + arr(224, 201, 258, 154, "a");
+            s += nest(440, 62, 266, 164, "Security 444455556666", "g");
+            s += card2(458, 100, 230, 52, "kitepost-logs bucket", "Object Lock, digests", "g");
+            s += mid(573, 178, "production admins have", "", 11) + mid(573, 196, "no access to these files", "", 11);
+            s += link(390, 126, 454, 126, "files", "g");
+            return s;
+        }, "Members see the organization trail but cannot stop, change or delete it", "g"),
+
+        "t26-digest-chain": diagram("Hourly Digests Expose a Changed or Deleted Log File", 280, () => {
+            let s = "";
+            const xs = [14, 258, 502];
+            const hours = ["02:00", "03:00", "04:00"];
+            xs.forEach((x, i) => {
+                s += card2(x, 30, 204, 52, "digest " + hours[i], "signed, SHA-256 + RSA", "p");
+                const bad = i === 1;
+                s += card2(x, 150, 204, 52, bad ? "log file edited" : "log files", bad ? "hash no longer matches" : "hashes match", bad ? "r" : "g");
+                s += arr(x + 102, 146, x + 102, 86, bad ? "r" : "g") + note(x + 110, 120, bad ? "mismatch" : "listed", bad ? "r" : "g", "start", 11);
+            });
+            s += link(254, 56, 222, 56, "", "p") + link(498, 56, 466, 56, "", "p");
+            s += mid(360, 224, "each digest also refers to the one before it", "", 11);
+            return s;
+        }, "Validation is a separate command, validate-logs; it detects changes, it cannot stop them", "a"),
+
+        "t26-finding": diagram("A Finding Type Tells You the Goal, the Target and the Method", 320, () => {
+            let s = pill(14, 46, 188, 34, "UnauthorizedAccess", "r", 12) + mid(208, 68, ":", "w", 16);
+            s += pill(216, 46, 92, 34, "IAMUser", "b", 12) + mid(316, 68, "/", "w", 16);
+            s += pill(324, 46, 232, 34, "ResourceCredentialExfiltration", "p", 11) + mid(564, 68, ".", "w", 16);
+            s += pill(572, 46, 134, 34, "OutsideAWS", "a", 12);
+            s += mid(108, 30, "threat purpose", "", 11) + mid(262, 30, "resource", "", 11) + mid(440, 30, "threat family", "", 11) + mid(639, 30, "mechanism", "", 11);
+            s += mid(360, 114, "stolen credentials of a resource, used from outside AWS", "", 11.5);
+            s += note(14, 150, "Severity bands", "w", "start", 12);
+            s += card2(14, 162, 164, 62, "Low", "1.0 to 3.9", "s") + card2(190, 162, 164, 62, "Medium", "4.0 to 6.9", "b");
+            s += card2(366, 162, 164, 62, "High", "7.0 to 8.9: page", "a") + card2(542, 162, 164, 62, "Critical", "9.0 to 10.0: page", "r");
+            s += mid(360, 248, "attack sequence findings (several signals in 24 hours) are always Critical", "", 11);
+            return s;
+        }, "Read the type before the details: it says what to contain first", "g"),
+
+        "t26-service-map": diagram("Finders Produce Findings, Security Hub Gathers Them", 340, () => {
+            const row = (y, name, sub, k) => card2(14, y, 222, 48, name, sub, k);
+            let s = row(14, "GuardDuty", "suspicious behaviour", "a") + row(74, "Inspector", "CVEs, network exposure", "b");
+            s += row(134, "Macie", "sensitive data in S3", "b") + row(194, "Security Hub CSPM", "settings vs standards", "p");
+            s += card2(14, 252, 222, 34, "IAM Access Analyzer", "outside access", "s");
+            s += card2(338, 116, 160, 68, "Security Hub", "one ranked list", "g");
+            s += arr(238, 48, 334, 124, "a") + arr(238, 98, 334, 136, "b") + arr(238, 158, 334, 152, "b") + arr(238, 218, 334, 168, "p") + arr(238, 269, 334, 180, "s");
+            s += card2(498, 14, 208, 54, "Detective", "why did it happen?", "p") + card2(552, 194, 154, 54, "EventBridge", "alert and automate", "a");
+            s += link(240, 28, 494, 28, "findings, plus logs", "p") + arr(500, 170, 548, 214, "a");
+            return s;
+        }, "Turn on finders for the risks you have, then read one list instead of five consoles", "g"),
+
+        "t26-incident": diagram("Contain With Reversible Steps Before You Clean Up", 290, () => {
+            const names = ["Detect", "Contain", "Investigate", "Eradicate", "Recover"];
+            const ks = ["b", "a", "p", "r", "g"];
+            const lines = [
+                ["finding:", "key used", "from outside"],
+                ["key set to", "Inactive; deny", "old sessions"],
+                ["CloudTrail,", "all Regions:", "what was made?"],
+                ["delete the", "back door", "users and keys"],
+                ["rotate secrets,", "role instead", "of a key"],
+            ];
+            let s = "";
+            names.forEach((name, i) => {
+                const x = 14 + i * 142;
+                s += card(x, 26, 124, 40, name, ks[i], 12);
+                s += box(x, 82, 124, 96, "s");
+                lines[i].forEach((line, j) => { s += mid(x + 62, 108 + j * 24, line, "w", 10.5); });
+                if (i < 4) s += arr(x + 125, 46, x + 139, 46, "s");
+            });
+            s += mid(360, 208, "before all this: preparation (access, logs, playbook). after it: a review", "", 11);
+            return s;
+        }, "Deactivate, do not delete, until you know what the key did", "a"),
 
         /* ==== 27. VPC Design: Addressing, NAT and IPv6 */
         "t27-address-plan": diagram("Four Networks, Four Ranges, No Overlap", 310, () => {
@@ -1986,10 +2343,10 @@
         }, "IPv6 needs its own routes; nothing outside can start a connection", "g"),
 
         "t27-nat-cost": diagram("The Free S3 Endpoint Beats Removing Gateways", 280, () => {
-            let s = note(24, 76, "monthly cost, 3,000 GB from three zones, 2,400 GB of it to S3", "");
+            let s = note(24, 76, "what-if month: 3,000 GB from three zones, 2,400 GB of it to S3", "");
             s += hbars(24, 92, 640, [["3 NAT gateways", 244.5, "r", "$244.50"], ["1 NAT gateway", 211.5, "a", "$211.50"], ["3 NAT + S3 endpoint", 136.5, "g", "$136.50"], ["1 NAT + S3 endpoint", 71.5, "p", "$71.50"]], { max: 270, labelW: 160, row: 32 });
             return s;
-        }, "Take S3 off NAT first; one gateway saves more money but loses a zone's safety", "g"),
+        }, "The endpoint saves $108; one shared gateway saves $33 and risks every zone", "g"),
 
         "t27-flow-reply": diagram("ACCEPT Then REJECT Points at the Network ACL", 280, () => {
             let s = lanes([[110, "Portal", "b"], [360, "Data subnet ACL", "a"], [610, "Database", "p"]], 222);
@@ -2073,7 +2430,7 @@
         "t28-service": diagram("One Service Shared Through a One-Way Door", 310, () => {
             let s = nest(16, 12, 270, 240, "Oakline VPC 10.20.0.0/16", "s") + nest(434, 12, 270, 240, "Kitepost VPC 10.20.0.0/16", "p");
             s += card2(36, 54, 230, 48, "Oakline's app", "account 999988887777", "b") + card2(36, 176, 230, 52, "Interface endpoint", "private IP in Oakline's VPC", "a");
-            s += card2(454, 54, 230, 48, "Tracking servers", "see the NLB's address", "b") + card2(454, 176, 230, 52, "Network Load Balancer", "endpoint service", "g");
+            s += card2(454, 54, 230, 48, "Partner API servers", "see the NLB's address", "b") + card2(454, 176, 230, 52, "Network Load Balancer", "endpoint service", "g");
             s += arr(151, 106, 151, 172, "a") + arr(569, 172, 569, 106, "g") + arr(270, 202, 450, 202, "a");
             s += mid(360, 190, "PrivateLink", "a", 11) + mid(360, 224, "one way only", "", 10);
             s += card(292, 90, 136, 52, "ranges overlap: OK", "g", 10.5);
@@ -2148,7 +2505,7 @@
             s += card2(172, 112, 108, 60, "DX location", "AWS router", "a");
             s += link(124, 142, 170, 142, "fibre", "a");
             s += card2(378, 22, 128, 52, "DX gateway", "global", "p") + card2(572, 22, 132, 52, "Transit Gateway", "all VPCs", "g");
-            s += card2(378, 116, 128, 52, "VGW", "one gateway", "p") + card2(572, 116, 132, 52, "One VPC", "10.20/16", "g");
+            s += card2(378, 116, 128, 52, "VGW", "for one VPC", "p") + card2(572, 116, 132, 52, "One VPC", "10.20/16", "g");
             s += card2(572, 210, 132, 52, "S3 and others", "public endpoints", "g");
             s += curve("M 226 110 L 226 48 L 374 48", "a") + arr(282, 142, 374, 142, "a") + curve("M 226 174 L 226 236 L 568 236", "a");
             s += arr(508, 48, 568, 48, "a") + arr(508, 142, 568, 142, "a");
@@ -2170,7 +2527,7 @@
         }, "SLA figures apply only when every condition of the Direct Connect SLA is met", "g"),
 
         "t29-priority": diagram("Equal Prefix on a Transit Gateway: Static First", 320, () => {
-            let s = mid(360, 26, "most specific prefix always wins first; ties are broken in this order", "", 10.5);
+            let s = mid(360, 26, "most specific prefix always wins first; ties are broken in this order (shortened)", "", 10.5);
             [["1  static route", "typed by hand", "a"], ["2  VPC", "propagated CIDR", "b"], ["3  Direct Connect gateway", "BGP", "g"], ["4  Site-to-Site VPN", "BGP: the backup", "s"]].forEach(([name, sub, k], i) => {
                 s += card2(190 + i * 0, 40 + i * 56, 340, 44, name, sub, k);
                 if (i < 3) s += arr(360, 85 + i * 56, 360, 94 + i * 56, "s");
@@ -2207,8 +2564,8 @@
 
         "t30-rules": diagram("Rules Are Checked by Priority and the First Match Wins", 320, () => {
             let s = card2(14, 100, 178, 56, "GET /api/shipments", "old.kitepost.example", "b") + arr(196, 128, 236, 62, "a");
-            const rows = [["10: path /api/*", "match: forward portal-api", "g", 40], ["20: host old.kitepost…", "never checked", "s", 102],
-                ["30: path /healthz", "never checked", "s", 164], ["default rule", "forward portal-web", "s", 226]];
+            const rows = [["10: path /api/*", "match: forward portal-api", "g", 40], ["20: host old.*", "never checked", "s", 102],
+                ["30: path /health", "never checked", "s", 164], ["default rule", "forward portal-tg", "s", 226]];
             rows.forEach(([name, result, k, y], i) => {
                 s += card(240, y, 190, 40, name, k === "g" ? "g" : "s") + card(500, y, 204, 40, result, k);
                 s += arr(434, y + 20, 496, y + 20, k === "g" ? "g" : "s", k === "g" ? "" : "5 4");
@@ -2233,12 +2590,14 @@
         }, "The target's keepalive must be longer than the load balancer's idle timeout", "r"),
 
         "t30-nlb-alb": diagram("An NLB in Front Gives an ALB Fixed Addresses", 290, () => {
-            let s = card2(14, 100, 140, 56, "Oakline firewall", "allows 2 addresses", "s");
+            let s = card2(14, 100, 140, 56, "Oakline firewall", "allows 3 addresses", "s");
             s += nest(196, 16, 508, 214, "VPC kitepost-prod", "p");
-            s += card2(214, 58, 128, 52, "NLB node 1a", "fixed address 1", "a") + card2(214, 148, 128, 52, "NLB node 1b", "fixed address 2", "a");
-            s += arr(156, 118, 210, 84, "a") + arr(156, 138, 210, 174, "a");
+            [["1a", 44], ["1b", 103], ["1c", 162]].forEach(([zone, y], i) => {
+                s += card2(214, y, 128, 48, "NLB node " + zone, "fixed address " + (i + 1), "a");
+                s += arr(156, 118 + i * 10, 210, y + 24, "a") + arr(344, y + 24, 396, 114 + i * 15, "a");
+            });
+            s += mid(372, 196, "TCP 443", "a", 9.4);
             s += card2(400, 100, 122, 58, "portal-alb", "HTTP rules, TLS", "p");
-            s += arr(344, 84, 396, 114, "a") + arr(344, 174, 396, 144, "a") + mid(372, 133, "TCP 443", "a", 9.4);
             s += card(570, 58, 118, 36, "portal 1a", "b") + card(570, 111, 118, 36, "portal 1b", "b") + card(570, 164, 118, 36, "portal 1c", "b");
             s += arr(524, 115, 566, 76, "b") + arr(524, 129, 566, 129, "b") + arr(524, 144, 566, 182, "b");
             return s + mid(546, 216, "HTTP :3000", "b", 9.6);
@@ -2269,7 +2628,7 @@
             let s = note(14, 28, "portal-alb, busiest hour, LCUs needed", "");
             s += hbars(20, 52, 620, [["new connections", 0.2, "s", "0.2"], ["active connections", 0.2, "s", "0.2"],
                 ["processed bytes", 2, "a", "2.0: billed"], ["rule evaluations", 0.25, "s", "0.25"]], { max: 2.4, labelW: 140, row: 34 });
-            return s + note(20, 202, "2 x $0.008 x 730 h = $11.68 a month, plus $16.43 for the hours", "a");
+            return s + note(20, 202, "If every hour were this busy: 2 x $0.008 x 730 h = $11.68 a month", "a");
         }, "To cut the LCU charge, reduce the dimension that is largest, here the bytes", "g"),
 
         /* ==== 31. Route 53 in Depth */
@@ -2426,8 +2785,8 @@
         }, "Order is a security rule: strict paths above broad ones", "p"),
 
         "t32-policies": diagram("The Key Names the Copy; Other Values Only Inform", 300, () => {
-            let s = panel(16, 14, 220, 220, "VIEWER SENDS", "b") + panel(252, 14, 220, 220, "CACHE KEY", "g") + panel(488, 14, 216, 220, "ORIGIN RECEIVES", "p");
-            s += card(36, 56, 180, 36, "path /parcels/KP-7F3K9Q", "b", 10.4) + card(36, 104, 180, 36, "country header: US", "b", 10.4) + card(36, 152, 180, 36, "User-Agent: iPhone", "s", 10.4);
+            let s = panel(16, 14, 220, 220, "REQUEST HOLDS", "b") + panel(252, 14, 220, 220, "CACHE KEY", "g") + panel(488, 14, 216, 220, "ORIGIN RECEIVES", "p");
+            s += card(36, 56, 180, 36, "path /parcels/KP-7F3K9Q", "b", 10.4) + card(36, 104, 180, 36, "viewer country: US", "b", 10.4) + card(36, 152, 180, 36, "User-Agent: iPhone", "s", 10.4);
             s += card(272, 56, 180, 36, "path", "g") + mid(362, 120, "not in the key", "") + mid(362, 168, "not in the key", "");
             s += card(508, 56, 176, 36, "path", "g") + card(508, 104, 176, 36, "country", "p") + mid(596, 168, "viewer's value dropped", "r");
             s += arr(218, 74, 268, 74, "g") + arr(454, 74, 504, 74, "g") + curve("M 218 122 L 244 122 L 244 140 L 480 140 L 480 122 L 504 122", "p");
@@ -2638,6 +2997,94 @@
             return s;
         }, "Timeout means the network; denied means the login", "r"),
 
+        /* ==== 35. Buying Compute: On-Demand, Spot and Savings Plans */
+        "t35-billing-clock": diagram("The Instance Is Billed Only While It Runs", 250, () => {
+            let s = state(24, 80, 130, 44, "pending", "not billed", "s") + link(156, 102, 216, 102, "boots", "b");
+            s += state(220, 80, 160, 44, "running", "billed per second", "a") + link(382, 102, 442, 102, "stop", "b");
+            s += state(446, 80, 108, 44, "stopping", "not billed", "s") + link(556, 102, 588, 102, "", "b");
+            s += state(592, 80, 104, 44, "stopped", "not billed", "s");
+            s += card2(220, 146, 160, 44, "60 s minimum", "$0.0816 per hour", "a");
+            s += card2(446, 146, 250, 44, "Disk and public IPv4", "still charged while stopped", "r");
+            s += arr(644, 126, 644, 142, "r");
+            return s;
+        }, "Stop saves the instance charge, not the disk or the address", "b"),
+
+        "t35-one-hour": diagram("One Commitment, Two Different Hours", 300, () => {
+            let s = panel(16, 56, 336, 184, "QUIET HOUR: 2 SERVERS", "s") + panel(368, 56, 336, 184, "BUSY HOUR: 5 SERVERS", "s");
+            const slot = (x, label, k) => card(x, 112, 58, 44, label, k, 10);
+            s += note(30, 100, "Promise: $0.1797 = 3 places", "b") + note(382, 100, "Promise: $0.1797 = 3 places", "b");
+            s += slot(30, "server", "g") + slot(94, "server", "g") + slot(158, "empty", "r");
+            s += note(30, 182, "used 2 x $0.0599 = $0.1198", "g") + note(30, 204, "lost $0.0599, no carry-over", "r") + note(30, 226, "On-Demand: nothing", "");
+            s += slot(382, "server", "g") + slot(446, "server", "g") + slot(510, "server", "g") + slot(574, "extra", "a") + slot(638, "extra", "a");
+            s += note(382, 182, "covered 3 x $0.0599 = $0.1797", "g") + note(382, 204, "lost: nothing", "") + note(382, 226, "On-Demand 2 x $0.0816 = $0.1632", "a");
+            return s;
+        }, "A plan is settled hour by hour: unused money is gone, extra usage pays On-Demand", "a"),
+
+        "t35-apply-order": diagram("Discounts Are Used From Narrowest to Widest", 240, () => {
+            let s = card2(16, 88, 112, 56, "Usage", "in one hour", "b") + link(130, 116, 158, 116, "", "b");
+            s += card2(162, 88, 116, 56, "1. Reserved", "Instances", "p") + link(280, 116, 308, 116, "", "b");
+            s += card2(312, 88, 120, 56, "2. EC2 Instance", "plans", "p") + link(434, 116, 462, 116, "", "b");
+            s += card2(466, 88, 110, 56, "3. Compute", "plans", "p") + link(578, 116, 606, 116, "", "b");
+            s += card2(610, 88, 94, 56, "On-Demand", "what is left", "a");
+            s += mid(220, 172, "one configuration", "") + mid(372, 172, "one family, Region", "") + mid(521, 172, "any family, Region", "") + mid(657, 172, "full price", "");
+            return s;
+        }, "Spot usage skips this chain: no plan and no reservation discounts it", "p"),
+
+        "t35-break-even": diagram("A Plan Pays Only Above Its Break-Even Share", 300, () => {
+            let s = note(24, 72, "Share of the year a server must run for the plan to win", "");
+            s += hbars(24, 86, 672, [
+                ["Server 3 runs", 100, "g", "100% of the year"],
+                ["Compute 1 year", 73.4, "p", "needs 73.4%"],
+                ["EC2 Inst. 1 year", 66.2, "p", "needs 66.2%"],
+                ["Compute 3 years", 50.7, "p", "needs 50.7%"],
+                ["EC2 Inst. 3 years", 45.3, "p", "needs 45.3%"],
+                ["Server 4 runs", 7.7, "r", "7.7% of the year"],
+            ], { max: 130, labelW: 130, row: 28 });
+            return s;
+        }, "Commit for server 3, never for server 4", "g"),
+
+        "t35-ri-scope": diagram("Regional Moves the Discount, Zonal Holds a Place", 290, () => {
+            let s = panel(16, 56, 336, 176, "REGIONAL RI", "b") + panel(368, 56, 336, 176, "ZONAL RI: us-east-1a", "p");
+            ["1a", "1b", "1c"].forEach((z, i) => { s += card2(30 + i * 106, 98, 96, 50, "us-east-" + z, "discount", "g"); });
+            s += note(30, 176, "Discount in any zone of the Region", "g") + note(30, 198, "Linux: flexible across sizes in family", "g") + note(30, 220, "No capacity reserved", "r");
+            s += card2(382, 98, 96, 50, "us-east-1a", "place held", "g") + card2(488, 98, 96, 50, "us-east-1b", "nothing", "s") + card2(594, 98, 96, 50, "us-east-1c", "nothing", "s");
+            s += note(382, 176, "Capacity reserved in one zone", "g") + note(382, 198, "No zone or size flexibility", "r") + note(382, 220, "Same price as regional", "");
+            return s;
+        }, "Choose flexibility or a held place; one reservation does not give both", "b"),
+
+        "t35-spot-pools": diagram("More Pools Mean More Places to Land", 280, () => {
+            let s = panel(16, 56, 250, 166, "ONE TYPE, ONE ZONE", "r") + panel(282, 56, 422, 166, "THREE TYPES, THREE ZONES", "g");
+            s += card2(76, 112, 130, 48, "m7g.large", "us-east-1a", "r") + mid(141, 196, "1 pool: empty means no server", "r", 10);
+            ["1a", "1b", "1c"].forEach((z, i) => { s += mid(456 + i * 84, 96, z, ""); });
+            ["m7g.large", "r7g.large", "m7g.xlarge"].forEach((t, row) => {
+                s += note(298, 122 + row * 32, t, "b");
+                for (let i = 0; i < 3; i++) s += pill(418 + i * 84, 106 + row * 32, 76, 24, "pool", "g", 10);
+            });
+            s += mid(493, 210, "9 pools: a replacement has choices", "g", 10);
+            return s;
+        }, "Pools = instance types x zones; price-capacity-optimized picks among them", "g"),
+
+        "t35-spot-notice": diagram("Two Minutes From Warning to Gone", 320, () => {
+            let s = lanes([[110, "EC2", "s"], [360, "Spot server", "b"], [600, "Replacement", "g"]], 260);
+            s += msg(110, 360, 100, "interruption notice", "r");
+            s += solid(282, 112, 156, 28, "stop taking new work", "a") + solid(282, 148, 156, 28, "save the checkpoint", "a");
+            s += msg(110, 360, 206, "terminate after 120 s", "r");
+            s += msg(110, 600, 232, "launch", "g", "5 4");
+            s += solid(522, 238, 156, 24, "resume from saved", "g");
+            return s;
+        }, "Do only short work after the notice: save before it arrives, not after", "r"),
+
+        "t35-layers": diagram("Buy the Base With a Plan, the Peak As You Go", 310, () => {
+            let s = note(24, 70, "Servers running during one peak day", "");
+            s += box(120, 210, 440, 40, "g") + mid(340, 235, "base: 3 servers, all year, Savings Plan", "g");
+            s += box(120, 168, 440, 38, "a") + mid(340, 192, "3 more: all of peak season", "a");
+            s += box(230, 90, 220, 74, "a") + mid(340, 122, "6 more: 12 h a day", "a") + mid(340, 142, "On-Demand or Spot", "a");
+            s += note(72, 94, "12", "") + seg(100, 90, 112, 90, "s") + note(72, 172, "6", "") + seg(100, 168, 112, 168, "s");
+            s += note(72, 214, "3", "") + seg(100, 210, 112, 210, "s") + seg(112, 80, 112, 250, "s");
+            s += card2(574, 90, 122, 52, "4,032 h", "extra per season", "a") + card2(574, 198, 122, 52, "2,190 h", "base per month", "g");
+            return s;
+        }, "Commit to the flat part; leave the hump flexible", "g"),
+
         /* ==== 36. Auto Scaling in Depth */
         "t36-target": diagram("Target Tracking Shares the Same Work Over More Instances", 290, () => {
             const max = 100;
@@ -2645,7 +3092,7 @@
             s += axis(60, 196, 250, 140, { max, ticks: [50, 100], unit: "%" }) + bars(60, 196, 250, 140, [["1", 80, "r"], ["2", 80, "r"], ["3", 80, "r"]], max);
             s += axis(420, 196, 260, 140, { max, ticks: [50, 100], unit: "%" }) + bars(420, 196, 260, 140, [["1", 48, "g"], ["2", 48, "g"], ["3", 48, "g"], ["4", 48, "g"], ["5", 48, "g"]], max);
             
-            s += mid(362, 110, "3 × 80 / 50", "p", 11) + mid(362, 128, "= 4.8 → 5", "p", 11) + mid(362, 148, "target 50%", "", 10) + mid(362, 164, "(dashed grid line)", "", 9.6);
+            s += mid(354, 110, "3 × 80 / 50", "p", 11) + mid(354, 128, "= 4.8 → 5", "p", 11) + mid(354, 148, "target 50%", "", 10) + mid(354, 164, "(dashed grid line)", "", 9.6);
             return s;
         }, "Needed = current × metric ÷ target, rounded up", "g"),
 
@@ -2728,7 +3175,7 @@
             let s = axis(80, 204, 440, 160, { max: 10.666, ticks: [2, 6, 10], yLabel: "instances" });
             ["06:00", "07:00", "08:00", "09:00", "10:00"].forEach((t, i) => { s += mid(x(i), 222, t, "", 10); });
             s += line([3, 6, 9, 10, 10], "g") + line([2, 3, 5, 8, 10], "r", "6 4") + [0, 1, 2, 3].map((i) => seg(x(i), y([6, 6, 9, 10, 10][i]) - 4, x(i + 1), y([6, 6, 9, 10, 10][i + 1]) - 4, "p", "2 3")).join("");
-            s += note(548, 70, "needed (solid)", "g") + note(548, 98, "reactive: late (dashed)", "r") + note(548, 126, "floor 6 (dotted)", "p");
+            s += note(548, 70, "needed (solid)", "g") + note(548, 98, "reactive: late (dashed)", "r") + note(548, 126, "floor 6 + forecast", "p") + note(548, 142, "(dotted)", "p");
             return s + mid(624, 160, "illustrative morning", "", 10);
         }, "Schedule what you know; let target tracking handle the rest", "p"),
 
@@ -2753,11 +3200,12 @@
             s += state(222, 70, 130, 44, "Scanned", "findings", "p");
             s += link(354, 92, 424, 92, "deploy", "g");
             s += state(428, 70, 130, 44, "In use", "pulled by tasks", "g");
-            s += state(16, 156, 150, 44, "Untagged", "tag moved away", "a");
-            s += link(168, 178, 262, 178, "14 days", "r");
-            s += state(266, 156, 130, 44, "Expired", "deleted", "r");
-            s += state(428, 156, 130, 44, "Archived", "$0.04 GB-mo", "s");
-            s += arr(493, 116, 493, 152, "s", "5 4") + note(502, 138, "old rule", "s");
+            s += state(16, 156, 130, 44, "Untagged", "tag moved away", "a");
+            s += link(148, 178, 224, 178, "14 days", "r");
+            s += state(228, 156, 120, 44, "Expired", "deleted", "r");
+            s += state(372, 156, 130, 44, "Old release", "not running", "s");
+            s += link(504, 178, 570, 178, "old rule", "s", "5 4");
+            s += state(574, 156, 130, 44, "Archived", "$0.04 GB-mo", "s");
             s += note(570, 92, "$0.10 per", "s") + note(570, 108, "GB-month", "s");
             return s;
         }, "Preview lifecycle rules: a deleted image cannot be pulled again", "r"),
@@ -2884,7 +3332,7 @@
             return s;
         }, "Start with the least work that still lets your pods do what they must", "g"),
 
-        "t38-ips": diagram("One Node Runs Out of Addresses Before CPU", 300, () => {
+        "t38-ips": diagram("Small Pods Can Run Out of Addresses First", 300, () => {
             let s = nest(16, 12, 372, 224, "m7g.large: 3 interfaces × 10 addresses", "b");
             [0, 1, 2].forEach((i) => {
                 const y = 46 + i * 52;
@@ -2905,7 +3353,7 @@
             let s = side(16, "Default", "r") + side(368, "Better", "g");
             s += card(116, 52, 136, 36, "anyone", "r") + link(184, 90, 184, 132, "internet", "r") + card2(108, 136, 152, 46, "API server", "public: on", "r");
             s += card(108, 196, 152, 34, "nodes", "b") + arr(184, 194, 184, 186, "b");
-            s += card(388, 52, 136, 36, "office range", "b") + card(548, 52, 136, 36, "anyone else", "s");
+            s += card(388, 52, 136, 36, "203.0.113.25/32", "b") + card(548, 52, 136, 36, "anyone else", "s");
             s += link(456, 90, 500, 132, "allowed", "g") + arr(616, 90, 592, 116, "r", "4 4") + mid(636, 114, "blocked", "r", 10.5);
             s += card2(460, 136, 160, 46, "API server", "public + private", "g");
             s += card(460, 196, 160, 34, "nodes (VPC)", "b") + arr(540, 194, 540, 186, "g") ;
@@ -2927,11 +3375,11 @@
             const x = (month) => 96 + month * 560 / 36;
             let s = "";
             ["2026", "2027", "2028", "2029"].forEach((year, i) => { s += seg(x(i * 12), 36, x(i * 12), 46, "s") + mid(x(i * 12), 30, year, "", 11); });
-            [["1.34", 9, 11.05, 23.05], ["1.35", 0.85, 14.85, 26.85], ["1.36", 5.05, 19.05, 31.05], ["1.37", 9, 23, 35]].forEach(([name, from, standard, end], i) => {
+            [["1.34", 0, 11.05, 23.05], ["1.35", 0.85, 14.85, 26.85], ["1.36", 5.05, 19.05, 31.05], ["1.37", 9, 23, 35]].forEach(([name, from, standard, end], i) => {
                 const y = 54 + i * 44;
                 s += note(30, y + 17, name, "b");
                 s += box(x(from), y, x(standard) - x(from), 26, "g") + box(x(standard), y, x(end) - x(standard), 26, "r");
-                s += mid((x(from) + x(standard)) / 2, y + 17, i ? "standard $0.10" : "std", "g", 10);
+                s += mid((x(from) + x(standard)) / 2, y + 17, i ? "standard $0.10" : "standard (from Oct 2025)", "g", 10);
                 s += mid((x(standard) + x(end)) / 2, y + 17, "extended $0.60", "r", 10);
             });
             s += arr(x(11.97), 250, x(11.97), 228, "a") + note(x(11.97) + 10, 244, "today: 30 Dec 2026", "a");
@@ -2956,7 +3404,7 @@
             s += card2(20, 140, 110, 50, "Caller", "in the VPC", "b") + link(132, 165, 186, 165, "", "a");
             s += card2(190, 140, 124, 50, "Internal ALB", "target-type: ip", "a");
             s += nest(428, 96, 272, 134, "pods of Service route-planner", "s");
-            s += card2(452, 126, 224, 40, "pod 10.20.10.41:3000", "", "g") + card2(452, 178, 224, 40, "pod 10.20.11.27:3000", "", "g");
+            s += card2(452, 126, 224, 40, "pod 10.20.10.41:8080", "", "g") + card2(452, 178, 224, 40, "pod 10.20.11.27:8080", "", "g");
             s += arr(316, 156, 448, 146, "a") + arr(316, 176, 448, 198, "a");
             return s;
         }, "With ip targets the ALB skips the node and sends each request straight to a pod", "a"),
@@ -3081,7 +3529,7 @@
         "t40-scaling": diagram("Ten Concurrent Batches Are Far Above Peak Arrival", 250, () => {
             let s = note(20, 28, "scans per second, one batch of 10 takes 0.2 s (assumed)", "");
             s += hbars(20, 56, 680, [["arriving at peak", 44, "a", "44 /s"], ["1 concurrent batch", 50, "b", "50 /s"], ["10 concurrent batches", 500, "g", "500 /s"]], { max: 560, labelW: 150, row: 38 });
-            return s + mid(360, 190, "80,000 waiting scans clear in about 3 minutes at 500 /s", "g");
+            return s + mid(360, 190, "80,000 waiting scans clear in about 3 minutes, with 44 /s still arriving", "g");
         }, "Maximum concurrency protects the database and still leaves room to catch up", "b"),
 
         "t40-shard": diagram("One Bad Record: Stalled Shard or Small Loss", 290, () => {
@@ -3257,7 +3705,7 @@
         }, "Decoding is not checking: an edited token decodes fine and fails the signature", "r"),
 
         "t42-doors": diagram("The API Checks a Token, the Load Balancer Runs the Sign-In", 310, () => {
-            let s = nest(16, 14, 688, 104, "api.kitepost.example", "a") + nest(16, 130, 688, 122, "portal.kitepost.example", "b");
+            let s = nest(16, 14, 688, 104, "Shipments API for the phone app", "a") + nest(16, 130, 688, 122, "portal.kitepost.example", "b");
             s += card2(30, 50, 130, 48, "Phone app", "has a token", "b") + link(162, 74, 298, 74, "access token", "a");
             s += card2(302, 50, 130, 48, "API Gateway", "JWT authorizer", "a") + link(434, 74, 556, 74, "claims", "g");
             s += card2(560, 50, 130, 48, "Function", "trusts claims", "g");
@@ -3299,7 +3747,7 @@
             let s = note(24, 46, "longest time one run may last", "");
             const rows = [
                 ["Event Function", "30 minutes", 70, "r"],
-                ["Lambda Managed Instances", "90 minutes, async and queue calls", 120, "a"],
+                ["Lambda Managed Instances", "90 minutes, async and event-source calls", 120, "a"],
                 ["ECS Managed Instances", "machine replaced after about 14 days", 250, "a"],
                 ["durable function", "1 year, mostly waiting; each call still 30 min", 320, "p"],
                 ["Fargate task", "no fixed limit; AWS may retire a task", 420, "g"],
@@ -3363,9 +3811,9 @@
 
         "t43-crossover": diagram("The Cheaper Side Changes With the Load", 300, () => {
             const max = 100;
-            let s = axis(80, 204, 280, 150, { max, ticks: [25, 50, 75, 100], unit: "", yLabel: "$ a month", xLabel: "normal: 14.4 M" });
+            let s = axis(80, 204, 280, 150, { max, ticks: [40, 80], unit: "", yLabel: "$ a month", xLabel: "normal: 14.4 M" });
             s += bars(80, 204, 280, 150, [["Lambda", 19.68, "g", "$19.68"], ["Fargate", 51.24, "s", "$51.24"]], max);
-            s += axis(420, 204, 280, 150, { max, ticks: [25, 50, 75, 100], unit: "", yLabel: "$ a month", xLabel: "peak: 72 M" });
+            s += axis(420, 204, 280, 150, { max, ticks: [40, 80], unit: "", yLabel: "$ a month", xLabel: "peak: 72 M" });
             s += bars(420, 204, 280, 150, [["Lambda", 98.4, "r", "$98.40"], ["Fargate", 51.24, "g", "$51.24"]], max);
             return s;
         }, "Equal at about 37 million requests a month, with these sizes and prices", "a"),
@@ -3496,7 +3944,7 @@
             s += note(250, 70, "rule switched on", "a") + seg(20, 80, 700, 80, "a", "5 4");
             s += msg(120, 380, 106, "new PUT", "b") + msg(380, 620, 132, "live rule copies it", "g");
             s += msg(120, 380, 178, "Batch Replication job", "a") + msg(380, 620, 204, "old and FAILED objects", "a");
-            s += note(140, 150, "written before the rule:", "") + note(140, 228, "waits until a job runs", "");
+            s += note(140, 150, "objects older than the rule", "") + note(140, 228, "stay behind until a job runs", "");
             return s;
         }, "After adding a rule, decide at once whether to backfill what already exists", "a"),
 
@@ -3535,9 +3983,9 @@
         }, "Block Public Access stays on: a service limited by source ARN is not public", "g"),
 
         "t45-access-points": diagram("One Bucket, a Separate Door for Each Job", 290, () => {
-            let s = card2(16, 52, 124, 48, "Claims team", "reads", "b") + card2(16, 160, 124, 48, "Upload function", "writes", "b");
-            s += nest(236, 40, 200, 74, "access point", "p") + card2(248, 66, 176, 38, "pod-claims", "", "p");
-            s += nest(236, 148, 200, 74, "access point, VPC only", "p") + card2(248, 174, 176, 38, "pod-drivers", "", "p");
+            let s = card2(16, 52, 124, 48, "Claims job", "reads", "b") + card2(16, 160, 124, 48, "Driver links", "writes", "b");
+            s += nest(236, 40, 200, 74, "access point, VPC only", "p") + card2(248, 66, 176, 38, "pod-claims", "", "p");
+            s += nest(236, 148, 200, 74, "access point", "p") + card2(248, 174, 176, 38, "pod-drivers", "", "p");
             s += link(142, 76, 232, 76, "policy A", "a") + link(142, 184, 232, 184, "policy B", "a");
             s += card2(528, 100, 176, 60, "Photo bucket", "delegates to doors", "g");
             s += curve("M 438 76 L 480 76 L 480 118 L 524 118", "g") + curve("M 438 184 L 480 184 L 480 142 L 524 142", "g");
@@ -3681,6 +4129,214 @@
             return s;
         }, "Loop detection stops after about 16 rounds: a safety net only", "r"),
 
+        /* ==== 47. File Storage, Backup and Data Transfer */
+        "t47-choose-storage": diagram("Ask How the Software Reads the Data", 300, () => {
+            let s = card2(16, 112, 150, 52, "Your data", "who reads it, how?", "a");
+            const rows = [
+                [20, "one server, a disk", "EBS", "blocks, one AZ", "b"],
+                [82, "many Linux, folders", "EFS", "NFS, many AZs", "g"],
+                [144, "Windows, HPC, NetApp", "FSx", "a known file system", "p"],
+                [206, "whole objects, HTTPS", "S3", "objects by key", "b"],
+            ];
+            rows.forEach(([y, when, name, sub, k]) => {
+                s += curve(`M 170 138 L 214 138 L 214 ${y + 19} L 246 ${y + 19}`, "s");
+                s += pill(250, y, 220, 38, when, "s", 11) + arr(474, y + 19, 536, y + 19, k) + card2(540, y - 4, 164, 46, name, sub, k);
+            });
+            return s;
+        }, "Block for one server, file for shared folders, object for everything read by key", "b"),
+
+        "t47-mount-targets": diagram("One Mount Target per Zone, Port 2049 Open", 330, () => {
+            let s = nest(16, 10, 688, 196, "VPC kitepost-prod 10.20.0.0/16", "p");
+            [["us-east-1a", "10.20.10.0/24", 32], ["us-east-1b", "10.20.11.0/24", 256], ["us-east-1c", "10.20.12.0/24", 480]].forEach(([az, cidr, x]) => {
+                s += nest(x, 38, 208, 154, `${az}  ${cidr}`, "b", "5 4");
+                s += card(x + 40, 68, 128, 36, "task", "b") + link(x + 104, 108, x + 104, 138, "2049", "a");
+                s += card(x + 24, 142, 160, 36, "mount target", "a");
+            });
+            s += card2(270, 222, 180, 48, "kitepost-maps", "one EFS file system", "g");
+            s += curve("M 136 182 L 136 246 L 266 246", "g") + arr(360, 182, 360, 218, "g") + curve("M 584 182 L 584 246 L 454 246", "g");
+            return s;
+        }, "A task uses the mount target of its own zone; its group must allow TCP 2049 in", "g"),
+
+        "t47-efs-tiers": diagram("A File Cools Down and Gets Cheaper", 280, () => {
+            let s = state(20, 58, 180, 48, "Standard", "$0.30 per GB-month", "b");
+            s += state(270, 58, 180, 48, "Infrequent Access", "$0.016 per GB-month", "a");
+            s += state(520, 58, 180, 48, "Archive", "$0.008 per GB-month", "g");
+            s += link(204, 82, 266, 82, "30 days", "a") + link(454, 82, 516, 82, "90 days", "g");
+            s += mid(235, 100, "unread", "", 9.6) + mid(485, 100, "unread", "", 9.6);
+            s += curve("M 360 110 L 360 148 L 110 148 L 110 110", "b", "5 4") + mid(235, 166, "back on read: only if you turn it on", "", 10);
+            s += note(40, 196, "about 1 ms to read", "b") + note(290, 196, "tens of ms, reads charged", "a") + note(540, 196, "90-day minimum", "g");
+            return s;
+        }, "Lifecycle rules move unread files; listing a folder does not count as reading", "a"),
+
+        "t47-fsx": diagram("Choose FSx by What the Software Already Speaks", 310, () => {
+            let s = "";
+            const rows = [
+                ["Windows shares, AD users", "FSx for Windows", "SMB, NTFS", "b"],
+                ["huge data, parallel reads", "FSx for Lustre", "can link to S3", "p"],
+                ["NetApp, or NFS + SMB + iSCSI", "FSx for ONTAP", "multi-protocol", "a"],
+                ["ZFS or Linux file server", "FSx for OpenZFS", "NFS, snapshots", "g"],
+                ["plain shared Linux folder", "EFS", "serverless NFS", "s"],
+            ];
+            rows.forEach(([need, name, sub, k], i) => {
+                const y = 14 + i * 49;
+                s += pill(24, y, 260, 40, need, "s", 11) + arr(288, y + 20, 436, y + 20, k) + card2(440, y, 250, 40, name, sub, k);
+            });
+            return s;
+        }, "FSx is for software that expects a particular file system; otherwise start with EFS", "p"),
+
+        "t47-backup-plan": diagram("A Plan Turns Resources into Recovery Points", 270, () => {
+            let s = card2(16, 70, 140, 56, "Resources", "tag project=kitepost", "b");
+            s += card2(206, 70, 140, 56, "Plan rule", "daily 05:00 UTC", "p");
+            s += card2(396, 70, 130, 56, "Vault", "recovery points", "g");
+            s += card2(576, 70, 128, 56, "Second vault", "us-west-2", "a");
+            s += arr(160, 98, 202, 98, "b") + arr(350, 98, 392, 98, "p") + arr(530, 98, 572, 98, "a");
+            s += mid(181, 88, "select", "", 9.6) + mid(371, 88, "job", "", 9.6) + mid(551, 88, "copy", "", 9.6);
+            s += pill(396, 160, 130, 32, "expires: 35 days", "s", 10.5) + arr(461, 130, 461, 156, "s", "5 4");
+            s += note(206, 150, "starts within 8 hours", "p") + note(206, 168, "of the scheduled time", "p");
+            return s;
+        }, "The rule decides how often, how long and where; the tag decides what", "p"),
+
+        "t47-three-two-one": diagram("Three Copies, and One That Nobody Can Delete", 290, () => {
+            let s = nest(16, 10, 436, 216, "account kitepost-prod, us-east-1", "p");
+            s += card2(36, 76, 160, 56, "1. Live data", "kitepost-billing", "b");
+            s += card2(272, 76, 160, 56, "2. Backup", "vault, same account", "a");
+            s += link(200, 104, 268, 104, "backup", "a");
+            s += nest(490, 10, 214, 216, "security, us-west-2", "g");
+            s += card2(510, 76, 174, 56, "3. Locked copy", "compliance mode", "g");
+            s += link(436, 104, 506, 104, "copy", "g");
+            s += mid(116, 162, "a mistake hits this", "", 10) + mid(352, 162, "admin can delete this", "", 10) + mid(597, 162, "no one can delete it", "", 10);
+            s += mid(352, 180, "if not locked", "", 10) + mid(597, 180, "before its end date", "", 10);
+            return s;
+        }, "3 copies, 2 kinds of storage, 1 away: here, away means another account and Region", "g"),
+
+        "t47-movers": diagram("Who Starts the Transfer Decides the Tool", 290, () => {
+            let s = "";
+            const rows = [
+                [20, "Your timed copy job", "file server, NFS or SMB", "DataSync", "agent, verifies", "b", "S3, EFS, FSx"],
+                [94, "A partner's script", "SFTP, FTPS, AS2", "Transfer Family", "managed server", "p", "S3, EFS"],
+                [168, "An old application", "writes to a share", "S3 File Gateway", "appliance on site", "a", "S3 objects"],
+            ];
+            rows.forEach(([y, who, how, tool, sub, k, to]) => {
+                s += card2(16, y, 186, 52, who, how, "s") + arr(206, y + 26, 286, y + 26, k) + card2(290, y, 176, 52, tool, sub, k);
+                s += arr(470, y + 26, 556, y + 26, k) + card(560, y + 6, 144, 40, to, "g");
+            });
+            return s;
+        }, "Ongoing hybrid access is a gateway; moving data is DataSync; partners use Transfer", "b"),
+
+        "t47-link-time": diagram("The Link Speed Sets the Calendar", 270, () => {
+            let s = note(16, 24, "Days to send 10 TB, using 80% of the link", "");
+            s += hbars(16, 46, 660, [["100 Mbps", 11.57, "r", "11.57 days"], ["1 Gbps", 1.16, "a", "1.16 days (27.8 h)"], ["10 Gbps", 0.12, "g", "0.12 days (2.8 h)"]], { max: 13, labelW: 90, row: 46 });
+            s += note(16, 196, "80 x 10^12 bits  /  80 x 10^6 bits per second  =  1,000,000 s  (100 Mbps row)", "p");
+            return s;
+        }, "Work out the days first; ten times the speed is one tenth of the time", "a"),
+
+        /* ==== 48. RDS in Depth: Availability, Replicas and Operations */
+        "t48-forms": diagram("Three Copies, Three Jobs", 318, () => {
+            let s = panel(14, 44, 222, 216, "MULTI-AZ INSTANCE", "s");
+            s += card2(56, 78, 138, 46, "primary", "reads + writes", "b") + card2(56, 196, 138, 46, "standby", "serves nothing", "s");
+            s += arr(125, 128, 125, 192, "a") + note(134, 164, "sync", "a");
+            s += panel(249, 44, 222, 216, "MULTI-AZ DB CLUSTER", "s");
+            s += card2(291, 78, 138, 46, "writer", "reads + writes", "b");
+            s += card2(257, 196, 100, 46, "reader", "reads", "g") + card2(363, 196, 100, 46, "reader", "reads", "g");
+            s += arr(330, 128, 310, 192, "a") + arr(390, 128, 410, 192, "a") + mid(360, 164, "semisync", "a");
+            s += panel(484, 44, 222, 216, "READ REPLICA", "s");
+            s += card2(526, 78, 138, 46, "source", "reads + writes", "b") + card2(526, 196, 138, 46, "replica", "reads, can lag", "p");
+            s += arr(595, 128, 595, 192, "p", "5 4") + note(604, 164, "async", "p");
+            return s;
+        }, "Standby: failover. Readers: failover and reads. Replica: reads, promoted by hand", "g"),
+
+        "t48-failover": diagram("A Failover Changes the Address Behind the Name", 300, () => {
+            let s = card2(24, 120, 130, 52, "portal", "kitepost-billing…", "b");
+            s += card2(216, 120, 130, 52, "DNS record", "endpoint name", "p");
+            s += card2(500, 56, 190, 52, "old primary (1a)", "failed", "r");
+            s += card2(500, 184, 190, 52, "standby → primary (1b)", "now takes writes", "g");
+            s += arr(158, 146, 212, 146, "a");
+            s += curve("M 346 134 L 420 134 L 420 82 L 496 82", "s", "5 4") + mid(384, 108, "before", "");
+            s += curve("M 346 158 L 420 158 L 420 210 L 496 210", "g") + mid(281, 196, "after: repointed", "g");
+            s += note(24, 200, "1. open connections die", "r") + note(24, 218, "2. look the name up again", "a") + note(24, 236, "3. reconnect", "g");
+            return s;
+        }, "Typically 60 to 120 s. The name stays, so clients must reconnect and not cache long", "a"),
+
+        "t48-replica": diagram("A Replica Is Behind, and Promotion Cuts the Cord", 290, () => {
+            let s = panel(14, 44, 338, 186, "REPLICATING", "b");
+            s += card2(32, 92, 116, 52, "source", "has row 105", "b") + card2(218, 92, 116, 52, "replica", "has row 102", "p");
+            s += arr(152, 118, 214, 118, "p", "5 4") + mid(183, 108, "async", "p");
+            s += mid(183, 180, "ReplicaLag: 3 s", "a") + mid(183, 204, "-1 means: not replicating", "r");
+            s += panel(368, 44, 338, 186, "AFTER PROMOTION", "g");
+            s += card2(386, 92, 116, 52, "source", "writes go on", "b") + card2(572, 92, 116, 52, "new database", "writable", "g");
+            s += seg(510, 118, 564, 118, "r", "3 4") + mid(537, 108, "cut", "r");
+            s += mid(537, 180, "rows not copied yet stay behind", "r") + mid(537, 204, "new endpoint, takes minutes", "");
+            return s;
+        }, "Stop writes and wait for lag 0 before you promote", "p"),
+
+        "t48-restore": diagram("A Restore Builds a New Instance, Not a Rewind", 310, () => {
+            let s = card2(24, 62, 140, 48, "daily snapshot", "03:00", "b");
+            s += card2(24, 128, 140, 48, "logs in S3", "every 5 minutes", "b");
+            s += card2(244, 95, 130, 48, "restore to", "09:59", "a");
+            s += arr(168, 86, 240, 112, "a") + arr(168, 152, 240, 126, "a");
+            s += card2(460, 95, 230, 48, "kitepost-billing-0959", "new instance, new endpoint", "g");
+            s += link(378, 119, 456, 119, "creates", "g");
+            s += card2(244, 190, 130, 48, "kitepost-billing", "keeps running", "s");
+            s += note(460, 176, "name your own, or get:", "a");
+            s += note(460, 196, "• default parameter group", "r") + note(460, 214, "• default option group", "r");
+            s += note(460, 236, "• check subnets and db-sg", "a");
+            return s;
+        }, "Copy back the rows you need, or point the application at the new endpoint", "g"),
+
+        "t48-storage": diagram("Autoscaling Waits for Conditions, Then Grows", 300, () => {
+            let s = note(24, 60, "100 GiB allocated", "b");
+            s += box(24, 72, 270, 34, "b") + txt(159, 94, "90 GiB used", "#e8eef7", 12, "middle");
+            s += box(294, 72, 30, 34, "r") + note(330, 94, "10 GiB free = 10%", "r");
+            s += card2(24, 136, 150, 50, "free ≤ 10%", "for 5 minutes", "a");
+            s += card2(198, 136, 150, 50, "last change", "done optimising", "a");
+            s += card2(372, 136, 150, 50, "under 4 changes", "in 24 hours", "a");
+            s += mid(186, 166, "+", "a") + mid(360, 166, "+", "a");
+            s += arr(526, 161, 570, 161, "g") + card2(574, 136, 126, 50, "grow", "to 110 GiB", "g");
+            s += note(24, 222, "step = largest of 10 GiB, 10%, predicted 7-hour growth", "");
+            return s;
+        }, "Growth is not instant or unlimited, and storage never shrinks again", "a"),
+
+        "t48-bluegreen": diagram("Test on Green, Then Swap the Names", 320, () => {
+            let s = panel(14, 44, 338, 210, "BEFORE SWITCHOVER", "s");
+            s += card2(34, 86, 130, 48, "kitepost-billing", "blue: PG 14", "b") + card2(202, 86, 130, 48, "…-green-abc123", "green: PG 17", "g");
+            s += arr(168, 110, 198, 110, "p", "4 3") + mid(183, 154, "replication", "p");
+            s += card2(34, 184, 130, 46, "portal", "writes to blue", "a") + arr(99, 180, 99, 138, "a");
+            s += panel(368, 44, 338, 210, "AFTER SWITCHOVER", "s");
+            s += card2(388, 86, 130, 48, "kitepost-billing", "now PG 17", "g") + card2(556, 86, 130, 48, "…-billing-old1", "PG 14, kept", "s");
+            s += card2(388, 184, 130, 46, "portal", "same endpoint", "a") + arr(453, 180, 453, 138, "a");
+            s += note(540, 196, "stop writes,", "") + note(540, 212, "catch up,", "") + note(540, 228, "rename", "");
+            return s;
+        }, "Usually under a minute; no change to the application's settings", "g"),
+
+        "t48-proxy": diagram("The Proxy Shares Connections Until a Session Pins One", 300, () => {
+            let s = "";
+            ["client 1", "client 2", "client 3", "client 4"].forEach((name, i) => {
+                s += card(24, 54 + i * 48, 110, 34, name, i === 3 ? "r" : "b");
+                s += arr(138, 71 + i * 48, 246, 140, i === 3 ? "r" : "b");
+            });
+            s += card2(250, 110, 140, 62, "RDS Proxy", "pool + queue", "p");
+            s += card(540, 72, 150, 40, "DB connection 1", "g") + card(540, 168, 150, 40, "DB connection 2", "r");
+            s += arr(394, 128, 536, 92, "g") + arr(394, 154, 536, 188, "r");
+            s += mid(465, 66, "shared by 1, 2, 3", "g") + mid(465, 214, "pinned to client 4", "r");
+            return s;
+        }, "SET, temp tables, cursors and similar statements pin: avoid them", "a"),
+
+        "t48-watch": diagram("Start From the Symptom, Read One Metric", 300, () => {
+            const rows = [
+                ["disk full", "FreeStorageSpace", "add storage", "r"],
+                ["connections refused", "DatabaseConnections", "pool or proxy", "a"],
+                ["old data on screen", "ReplicaLag", "read primary", "p"],
+                ["slow queries", "DB load (Insights)", "fix SQL, index", "b"],
+            ];
+            let s = note(24, 54, "symptom", "") + note(272, 54, "look at", "") + note(526, 54, "usual fix", "");
+            rows.forEach(([symptom, metric, fix, colour], i) => {
+                const y = 62 + i * 46;
+                s += card(24, y, 190, 34, symptom, colour) + card(272, y, 196, 34, metric, "s") + card(526, y, 170, 34, fix, "g");
+                s += arr(218, y + 17, 268, y + 17, "s") + arr(472, y + 17, 522, y + 17, "g");
+            });
+            return s;
+        }, "Alarm on storage, connections and lag before users notice", "a"),
+
         /* ==== 49. Aurora */
         "t49-architecture": diagram("Compute and Storage Are Separate Layers", 320, () => {
             let s = "";
@@ -3760,9 +4416,9 @@
         "t49-iocost": diagram("I/O Decides Which Plan Is Cheaper", 310, () => {
             const max = 800;
             let s = axis(80, 212, 610, 160, { max, ticks: [200, 400, 600, 800], unit: "", yLabel: "US$ per month", xLabel: "" });
-            s += bars(80, 212, 610, 160, [["Std, 300M I/O", 482.96, "g", "$482.96"], ["I/O-Opt, 300M", 569.14, "s", "$569.14"], ["Std, 1,500M I/O", 722.96, "r", "$722.96"], ["I/O-Opt, 1,500M", 569.14, "g", "$569.14"]], max);
-            return s + note(690, 22, "2 x db.r7g.large, 200 GB", "", "end");
-        }, "The two plans cost the same near 731 million I/O requests a month", "a"),
+            s += bars(80, 212, 610, 160, [["Std, 300M I/O", 472.96, "g", "$472.96"], ["I/O-Opt, 300M", 546.64, "s", "$546.64"], ["Std, 1,500M I/O", 712.96, "r", "$712.96"], ["I/O-Opt, 1,500M", 546.64, "g", "$546.64"]], max);
+            return s + note(690, 22, "2 x db.r7g.large, 100 GB", "", "end");
+        }, "The two plans cost the same near 668 million I/O requests a month", "a"),
 
         "t49-choose": diagram("Pick the Engine First, Then the Need", 310, () => {
             let s = card(260, 10, 200, 40, "MySQL or PostgreSQL?", "p");
@@ -3776,6 +4432,198 @@
             s += link(464, 206, 556, 206, "no", "a") + card2(560, 184, 144, 46, "Aurora", "serverless", "a");
             return s;
         }, "Aurora is worth its price when you use what the shared volume gives you", "g"),
+
+        /* ==== 50. DynamoDB Data Modelling and Indexes */
+        "t50-partitions": diagram("The Partition Key Picks the Partition; the Sort Key Orders Inside It", 310, () => {
+            let s = card2(20, 60, 140, 46, "KP-7F3K9Q", "partition key", "b") + card2(20, 160, 140, 46, "KP-2M8XTD", "partition key", "b");
+            s += card2(218, 100, 100, 66, "hash", "of the key", "p");
+            s += arr(162, 84, 214, 118, "b") + arr(162, 182, 214, 148, "b");
+            s += nest(390, 46, 310, 132, "Partition 7 (for example)", "s");
+            s += card(406, 74, 278, 24, "KP-7F3K9Q  META  1.2 KB", "g", 11);
+            s += card(406, 106, 278, 24, "KP-7F3K9Q  SCAN#2026-12-01T14:40:52Z", "g", 11);
+            s += card(406, 138, 278, 24, "KP-7F3K9Q  SCAN#2026-12-01T21:15:03Z", "g", 11);
+            s += nest(390, 190, 310, 62, "Partition 2 (for example)", "s");
+            s += card(406, 216, 278, 24, "KP-2M8XTD  META  1.2 KB", "a", 11);
+            s += arr(320, 118, 386, 96, "g") + arr(320, 150, 386, 214, "a");
+            s += note(20, 244, "Inside a collection: sorted by sk", "g", "start", 11.5);
+            return s;
+        }, "Same key: together and sorted. Different keys: anywhere, in no order.", "g"),
+
+        "t50-sortkey": diagram("One Collection, Three Slices by Sort Key", 332, () => {
+            let s = txt(20, 52, "parcelId = KP-7F3K9Q, sorted by sk", undefined, 11, "start");
+            const rows = ["META", "SCAN#2026-12-01T14:40:52Z", "SCAN#2026-12-01T21:15:03Z", "SCAN#2026-12-02T05:48:37Z", "SCAN#2026-12-02T12:05:19Z", "SCAN#2026-12-02T16:31:44Z"];
+            rows.forEach((r, i) => { s += card(20, 62 + i * 34, 240, 28, r, i ? "b" : "s", 11); });
+            const slice = (x, y1, y2, k, a, b) => seg(x, y1, x, y2, k) + seg(x - 8, y1, x, y1, k) + seg(x - 8, y2, x, y2, k) + note(x + 10, (y1 + y2) / 2 - 3, a, k, "start", 11) + note(x + 10, (y1 + y2) / 2 + 13, b, k, "start", 10);
+            s += slice(276, 98, 258, "g", "begins_with SCAN#", "all 5 scans");
+            s += slice(440, 166, 258, "a", "begins_with SCAN#2026-12-02", "one day: 3 scans");
+            s += card2(440, 62, 250, 44, "newest first, Limit 1", "returns the 16:31:44 scan", "p");
+            return s;
+        }, "The sort key is ordered text: ask for a prefix, a range or the latest.", "a"),
+
+        "t50-adjacency": diagram("An Inverted Index Reads a Relationship From the Other Side", 290, () => {
+            let s = panel(20, 46, 290, 180, "TABLE: pk = driver", "b") + panel(410, 46, 290, 180, "INDEX inverted: pk = depot", "g");
+            const rows = (x, list, k) => list.map(([a, b], i) => card(x, 82 + i * 40, 120, 30, a, k, 11.5) + card(x + 132, 82 + i * 40, 120, 30, b, "s", 11.5)).join("");
+            s += rows(39, [["DRV-118", "DEP-CMH"], ["DRV-118", "DEP-PIT"], ["DRV-204", "DEP-CMH"]], "b");
+            s += rows(429, [["DEP-CMH", "DRV-118"], ["DEP-CMH", "DRV-204"], ["DEP-PIT", "DRV-118"]], "g");
+            s += link(314, 134, 406, 134, "keys swap", "p");
+            s += mid(165, 214, "depots of DRV-118: rows 1, 2", "b", 11) + mid(555, 214, "drivers of DEP-CMH: rows 1, 2", "g", 11);
+            return s;
+        }, "One item per link; the index with swapped keys answers the reverse question.", "g"),
+
+        "t50-gsi-path": diagram("A Slow Index Throttles Writes to the Table", 300, () => {
+            let s = card2(20, 110, 120, 50, "scan-ingest", "writes", "b");
+            s += card2(250, 110, 150, 50, "Parcels table", "stored: success", "g");
+            s += link(142, 124, 246, 124, "1 write", "b");
+            s += card2(520, 56, 180, 50, "byMerchant", "keeps up", "g") + card2(520, 176, 180, 50, "byDepot", "cannot keep up", "r");
+            s += arr(402, 122, 516, 84, "g", "5 4") + arr(402, 148, 516, 196, "r", "5 4");
+            s += note(408, 74, "2 later, async", "g", "start", 11);
+            s += curve("M 610 228 L 610 244 L 325 244 L 325 164", "r");
+            s += note(345, 236, "3 back-pressure", "r", "start", 11);
+            s += note(20, 200, "Error names", "r", "start", 11.5) + note(20, 218, "the index ARN", "r", "start", 11.5);
+            s += arr(248, 148, 144, 148, "r", "5 4") + note(150, 164, "4 refused", "r", "start", 11);
+            return s;
+        }, "Index capacity is part of table write capacity. Watch both.", "r"),
+
+        "t50-sparse": diagram("A Sparse Index Holds Only the Items That Carry Its Key", 300, () => {
+            let s = panel(20, 46, 330, 188, "TABLE Parcels", "b") + panel(440, 46, 260, 188, "INDEX openByDay", "g");
+            s += card2(36, 80, 298, 38, "KP-7F3K9Q META", "dueShard 2026-12-02#9", "g");
+            s += card2(36, 130, 298, 38, "KP-4H8QRD META", "delivered: dueShard removed", "s");
+            s += card2(36, 180, 298, 38, "KP-7F3K9Q SCAN#…", "never had dueShard", "s");
+            s += card2(456, 80, 228, 38, "2026-12-02#9", "KP-7F3K9Q", "g");
+            s += link(338, 99, 452, 99, "copied", "g");
+            s += mid(570, 160, "no entry for the other two", "", 11) + mid(570, 180, "nothing to filter out", "", 11);
+            return s;
+        }, "Remove the attribute and the item leaves the index: it lists open work only.", "g"),
+
+        "t50-five-patterns": diagram("Five Questions, One Table and Three Indexes", 320, () => {
+            const q = ["1 one parcel", "2 its timeline", "3 merchant + date", "4 depot + status", "5 undelivered today"];
+            let s = "";
+            q.forEach((t, i) => { s += card(20, 46 + i * 44, 170, 34, t, "b", 11.5); });
+            s += card2(370, 56, 320, 56, "Table Parcels", "parcelId + sk  (META, SCAN#…)", "a");
+            s += card2(370, 136, 320, 40, "byMerchant", "merchantId + createdAt", "g");
+            s += card2(370, 184, 320, 40, "byDepot", "depotId + status, lastScanAt", "g");
+            s += card2(370, 232, 320, 40, "openByDay (sparse)", "dueShard + parcelId", "g");
+            s += arr(194, 63, 366, 72, "a") + arr(194, 107, 366, 96, "a");
+            s += arr(194, 151, 366, 156, "g") + arr(194, 195, 366, 204, "g") + arr(194, 239, 366, 252, "g");
+            return s;
+        }, "Every question names a key. None needs a scan.", "g"),
+
+        "t50-large-item": diagram("Keep the Pointer in DynamoDB and the Photo in S3", 270, () => {
+            let s = card2(20, 100, 130, 52, "Driver phone", "400 KB JPEG", "b");
+            s += card2(420, 50, 280, 56, "S3 pod-photos bucket", "2026/12/02/KP-7F3K9Q.jpg", "g");
+            s += card2(420, 148, 280, 56, "Parcels META item", "photoKey, about 1.2 KB", "a");
+            s += arr(152, 114, 416, 74, "g") + arr(152, 138, 416, 176, "a");
+            s += note(215, 74, "1 upload the object", "g", "start", 11.5) + note(215, 184, "2 then write the key", "a", "start", 11.5);
+            s += arr(560, 144, 560, 110, "s", "5 4") + note(570, 132, "points to", "", "start", 11);
+            return s;
+        }, "Fail between 1 and 2: an orphan object, never a link to nothing.", "a"),
+
+        /* ==== 51. DynamoDB Capacity, Consistency and Transactions */
+        "t51-rounding": diagram("Every Size Is Rounded Up to a Whole Step", 280, () => {
+            const scale = 55, x0 = 160;
+            const row = (y, label, kb, billed, k, text) => {
+                let s = note(24, y + 17, label, "");
+                s += box(x0, y, billed * scale, 24, "s") + box(x0, y, kb * scale, 24, k);
+                s += note(x0 + billed * scale + 12, y + 17, text, k);
+                return s;
+            };
+            let s = note(24, 36, "WRITE: steps of 1 KB", "p");
+            s += row(48, "scan item 0.6 KB", 0.6, 1, "b", "billed 1 KB = 1 unit");
+            s += row(80, "summary 1.2 KB", 1.2, 2, "a", "billed 2 KB = 2 units");
+            s += note(24, 134, "READ: steps of 4 KB (strong = 1 unit per step)", "p");
+            s += row(146, "summary 1.2 KB", 1.2, 4, "a", "billed 4 KB = 1 unit");
+            s += row(178, "parcel 6 KB", 6, 8, "b", "8 KB = 2 units");
+            return s + note(160, 222, "colour = real size, grey = what you also pay for; eventual read = half", "");
+        }, "Scan event: 1 unit for the scan item + 2 for the summary = 3 write units", "a"),
+
+        "t51-consistency": diagram("An Eventual Read May Meet a Copy That Is Behind", 290, () => {
+            let s = card2(24, 40, 150, 48, "scan-ingest", "writes DELIVERED", "a");
+            s += card2(24, 160, 150, 48, "get-parcel", "reads status", "b");
+            s += nest(360, 26, 336, 198, "copies in three Availability Zones", "s");
+            s += card2(470, 54, 200, 44, "copy 1", "DELIVERED", "g");
+            s += card2(470, 112, 200, 44, "copy 2", "DELIVERED", "g");
+            s += card2(470, 170, 200, 44, "copy 3 (not yet)", "OUT_FOR_DELIVERY", "r");
+            s += link(176, 64, 466, 72, "200 OK = stored", "a");
+            s += curve("M 176 172 L 320 172 L 320 134 L 466 134", "g") + note(188, 134, "strong: 2 units", "g");
+            s += curve("M 176 196 L 466 196", "r", "5 4") + note(188, 218, "eventual: 1 unit, maybe old", "r");
+            return s;
+        }, "Use a strong read only when an old answer would make you act wrongly", "p"),
+
+        "t51-ondemand": diagram("A Cap Bounds What a Runaway Loop Can Cost", 270, () => {
+            let s = note(24, 36, "write request units a second", "");
+            s += hbars(24, 52, 610, [
+                ["peak hour need", 132, "g", "132"],
+                ["your cap", 500, "a", "500"],
+                ["new table", 4000, "b", "4,000"],
+                ["table quota", 40000, "r", "40,000"],
+            ], { max: 40000, labelW: 120, row: 30 });
+            s += card2(150, 176, 240, 40, "stopped at your cap", "about $1.13 an hour", "a");
+            s += card2(420, 176, 240, 40, "stopped only by the quota", "$90 an hour", "r");
+            return s;
+        }, "The cap is best effort: burst capacity can pass it for a short time", "a"),
+
+        "t51-partition": diagram("One Key Cannot Pass 1,000 Writes a Second", 310, () => {
+            let s = panel(16, 14, 320, 236, "ONE COUNTER KEY", "r");
+            s += card(96, 52, 160, 36, "1,500 writes /s", "b");
+            s += arr(176, 90, 176, 130, "b");
+            s += card2(96, 134, 160, 50, "1 partition", "limit 1,000 /s", "a");
+            s += mid(176, 214, "500 /s throttled", "r", 12);
+            s += panel(352, 14, 352, 236, "FOUR SHARD KEYS", "g");
+            s += card(448, 52, 160, 36, "1,500 writes /s", "b");
+            [0, 1, 2, 3].forEach((i) => {
+                const x = 364 + i * 84;
+                s += arr(528, 90, x + 38, 130, "b");
+                s += card2(x, 134, 76, 50, `key ${i + 1}`, "375 /s", "g");
+            });
+            return s + mid(528, 214, "all succeed; a read sums 4 keys", "g", 11);
+        }, "A bigger table does not help one hot key: spread the key", "r"),
+
+        "t51-reason": diagram("The Reason String Tells You What to Fix", 290, () => {
+            let s = card(96, 26, 90, 34, "Table", "b") + card(190, 26, 90, 34, "Write", "p") + card(284, 26, 340, 34, "KeyRangeThroughputExceeded", "a");
+            s += mid(141, 76, "what", "") + mid(235, 76, "operation", "") + mid(454, 76, "which limit", "");
+            const limit = (y, name, fix, k) => card(24, y, 330, 30, name, k) + link(358, y + 15, 420, y + 15, "", k) + note(428, y + 19, fix, "");
+            s += limit(92, "KeyRangeThroughputExceeded", "one partition: spread the key", "a");
+            s += limit(128, "ProvisionedThroughputExceeded", "add capacity or auto scaling", "b");
+            s += limit(164, "MaxOnDemandThroughputExceeded", "raise your own cap", "p");
+            s += limit(200, "AccountLimitExceeded", "ask for a quota increase", "s");
+            return s;
+        }, "An Index reason on writes also explains throttled writes to the base table", "p"),
+
+        "t51-cost": diagram("Provisioned Wins Only When the Capacity Is Used", 260, () => {
+            let s = note(24, 36, "throughput for a normal month (storage not included)", "");
+            s += hbars(24, 56, 610, [
+                ["follows load", 8.17, "g", "$8.17"],
+                ["on-demand", 19.8, "b", "$19.80"],
+                ["fixed for peak", 98.79, "r", "$98.79"],
+            ], { max: 98.79, labelW: 130, row: 34 });
+            s += card2(150, 164, 420, 42, "break-even utilisation about 29%", "$0.00065 / $0.00225 per unit-hour", "p");
+            return s;
+        }, "$8.17 is the best case: capacity that follows traffic with no delay", "g"),
+
+        "t51-transaction": diagram("A Transaction Writes Both Items or Neither", 300, () => {
+            let s = panel(16, 14, 338, 228, "FIRST DELIVERY", "g") + panel(366, 14, 338, 228, "SECOND DELIVERY", "r");
+            const side = (x, meta, metaK, scan, scanK, outcome, k) => {
+                let t = card(x + 60, 48, 200, 34, "TransactWriteItems", "p");
+                t += arr(x + 110, 84, x + 82, 114, k) + arr(x + 210, 84, x + 238, 114, k);
+                t += card2(x + 14, 118, 138, 50, "Update META", meta, metaK);
+                t += card2(x + 168, 118, 140, 50, "Put SCAN#", scan, scanK);
+                return t + mid(x + 161, 204, outcome, k, 12);
+            };
+            s += side(16, "condition true", "g", "written", "g", "both written, 6 units", "g");
+            s += side(366, "condition false", "r", "not written", "s", "nothing written, units used", "r");
+            return s;
+        }, "Condition: status = OUT_FOR_DELIVERY, so a parcel is delivered only once", "g"),
+
+        "t51-batch": diagram("A Batch Can Succeed With Work Left Over", 250, () => {
+            let s = card2(24, 76, 140, 56, "your code", "25 put requests", "b");
+            s += card2(300, 76, 150, 56, "BatchWriteItem", "answers 200", "p");
+            s += card2(560, 40, 136, 46, "22 written", "done", "g");
+            s += card2(560, 126, 136, 46, "3 left over", "UnprocessedItems", "r");
+            s += link(166, 104, 296, 104, "send", "b");
+            s += arr(452, 94, 556, 66, "g") + arr(452, 114, 556, 146, "r");
+            s += curve("M 628 174 L 628 186 L 94 186 L 94 136", "a", "5 4") + mid(360, 180, "wait, then send only the 3 again", "a", 11);
+            return s;
+        }, "Success of the call is not success of every item", "r"),
 
         /* ==== 52. DynamoDB Streams, TTL, Global Tables and Backups */
         "t52-stream-record": diagram("One Update, Four View Types", 300, () => {
@@ -3803,7 +4651,7 @@
             s += card2(190, 180, 176, 56, "Kinesis stream", "up to 1 year", "p");
             s += curve("M 71 104 L 71 68 L 186 68", "b") + curve("M 71 164 L 71 208 L 186 208", "p");
             s += nest(448, 14, 256, 108, "at most 2 readers per shard", "b");
-            s += card(464, 44, 224, 30, "Lambda: notify", "b", 10.5) + card(464, 82, 224, 30, "Lambda: depot count", "b", 10.5);
+            s += card(464, 44, 224, 30, "parcel-delivered-pipe", "b", 10.5) + card(464, 82, 224, 30, "Lambda: scan-archive", "b", 10.5);
             s += curve("M 370 68 L 408 68 L 408 59 L 460 59", "b") + curve("M 408 68 L 408 97 L 460 97", "b");
             s += nest(448, 140, 256, 108, "5 readers, 20 with fan-out", "p");
             s += card(464, 170, 224, 30, "Lambda, Firehose, Flink", "p", 10.5) + note(464, 228, "may repeat or reorder", "r", "start", 10.5);
@@ -3811,16 +4659,20 @@
             return s;
         }, "Streams for triggers; Kinesis for longer history or more readers", "b"),
 
-        "t52-cdc": diagram("The Writer Writes, the Stream Does the Rest", 290, () => {
-            let s = card2(16, 100, 116, 52, "scan-ingest", "one write", "b") + card2(184, 100, 104, 52, "Parcels", "table", "a");
-            s += card2(340, 100, 96, 52, "stream", "old + new", "s");
-            s += link(136, 126, 180, 126, "", "a") + link(292, 126, 336, 126, "", "a");
-            s += card2(508, 34, 196, 56, "if now DELIVERED", "publish to parcel-delivered", "g");
-            s += card2(508, 168, 196, 56, "count per depot", "marker + ADD 1 in one step", "p");
-            s += curve("M 388 96 L 388 62 L 504 62", "g") + curve("M 388 156 L 388 196 L 504 196", "p");
-            s += mid(446, 52, "Lambda 1", "g", 10) + mid(446, 214, "Lambda 2", "", 10);
+        "t52-cdc": diagram("The Writer Writes, the Stream Does the Rest", 300, () => {
+            let s = card2(14, 112, 104, 52, "scan-ingest", "writes", "b") + card2(146, 112, 90, 52, "Parcels", "table", "a");
+            s += card2(264, 112, 90, 52, "stream", "changes", "s");
+            s += link(122, 138, 142, 138, "", "a") + link(240, 138, 260, 138, "", "a");
+            s += card2(388, 34, 160, 54, "delivered pipe", "new DELIVERED scans", "g");
+            s += card2(588, 34, 118, 54, "bus kitepost", "ParcelDelivered", "g");
+            s += link(552, 61, 584, 61, "", "g") + arr(647, 92, 647, 112, "g");
+            s += card2(506, 116, 200, 52, "rules on the bus", "notify, billing, Oakline, count", "g");
+            s += card2(388, 188, 160, 54, "scan-archive", "new scan items", "p");
+            s += card2(588, 188, 118, 54, "Firehose", "data lake", "p");
+            s += link(552, 215, 584, 215, "", "p");
+            s += curve("M 309 108 L 309 61 L 384 61", "g") + curve("M 309 168 L 309 215 L 384 215", "p");
             return s;
-        }, "A new reaction is a new consumer; the code that writes scans does not change", "g"),
+        }, "A new reaction is a new rule on the bus; the code that writes scans does not change", "g"),
 
         "t52-ttl": diagram("Expired Is Not the Same as Deleted", 270, () => {
             let s = "";
@@ -4047,16 +4899,20 @@
             return s + mid(360, 256, "each block keeps its lowest and highest value, so a date filter skips blocks", "", 10.5);
         }, "Slices scan at the same time; only the named columns and matching blocks are read", "p"),
 
-        "t54-kitepost-map": diagram("Kitepost: Three Owners, Rebuildable Copies", 320, () => {
+        "t54-kitepost-map": diagram("Kitepost: Three Owners, Rebuildable Copies", 350, () => {
             let s = txt(20, 36, "OWNERS (source of truth)", "#64748b", 10, "start") + txt(470, 36, "COPIES (can be rebuilt)", "#64748b", 10, "start");
             s += card2(20, 48, 230, 52, "kitepost-billing (RDS)", "merchants, shipments, invoices", "b");
-            s += card2(20, 116, 230, 52, "DynamoDB", "parcels, scans, sessions", "b");
-            s += card2(20, 184, 230, 52, "S3", "photos, label PDFs (files)", "s");
-            s += card2(470, 48, 230, 52, "Redshift", "reports", "p");
-            s += card2(470, 116, 230, 52, "OpenSearch", "address search", "p");
-            s += card2(470, 184, 230, 52, "ElastiCache", "tracking answers", "a");
-            s += link(254, 74, 466, 74, "zero-ETL", "p", "5 4") + link(254, 136, 466, 136, "export + streams", "p", "5 4") + curve("M 254 154 L 420 154 L 420 210 L 466 210", "a", "5 4");
-            return s + mid(360, 228, "filled on a cache miss", "a", 9.6);
+            s += card2(20, 140, 230, 76, "DynamoDB", "parcels, scans, sessions", "b");
+            s += card2(20, 248, 230, 48, "S3", "photos, label PDFs (files)", "s");
+            s += card2(470, 48, 230, 52, "Read replica", "month-end reports", "p");
+            s += card2(470, 112, 230, 48, "S3 data lake", "scan history, for Athena", "p");
+            s += card2(470, 172, 230, 48, "ElastiCache", "tracking answers", "a");
+            s += card2(470, 232, 230, 48, "OpenSearch (proposed)", "address search", "s");
+            s += link(254, 74, 466, 74, "replication", "p", "5 4");
+            s += curve("M 254 152 L 300 152 L 300 136 L 466 136", "p", "5 4") + txt(385, 129, "stream, Firehose", "#64748b", 10, "middle");
+            s += link(254, 196, 466, 196, "filled on a miss", "a", "5 4");
+            s += curve("M 254 210 L 300 210 L 300 256 L 466 256", "s", "5 4") + txt(385, 249, "export + streams", "#64748b", 10, "middle");
+            return s;
         }, "Change a fact only at its owner; dashed arrows are copies that arrive late", "g"),
 
         "t54-dms": diagram("Copy First, Catch Up, Then Switch", 270, () => {
@@ -4067,6 +4923,239 @@
             s += seg(595, 30, 595, 196, "r", "5 4") + mid(595, 212, "cut over: stop, drain the lag, repoint", "r", 10);
             return s;
         }, "The only outage is the short cut-over; before it, both databases run side by side", "a"),
+
+        /* ==== 55. Queues and Topics in Depth: FIFO, Dead Letters and Idempotency */
+        "t55-duplicates": diagram("Three Roads Lead to the Same Scan Twice", 290, () => {
+            const rows = [
+                [20, "Repeated send", "answer lost, sends again", "2 messages, 1 eventId"],
+                [90, "Slow worker", "timeout ends first", "1 message, 2 receives"],
+                [160, "Missed delete", "one server unreachable", "old copy returns"],
+            ];
+            let s = "";
+            for (const [y, name, sub, result] of rows) {
+                s += card2(20, y, 190, 54, name, sub, "a");
+                s += card2(268, y, 190, 54, result, "seen by the consumer", "s");
+                s += link(214, y + 27, 264, y + 27, "", "a");
+                s += arr(462, y + 27, 534, 117, "s");
+            }
+            s += card2(538, 90, 162, 54, "evt-01JE2Q7M4K", "handled twice", "r");
+            s += mid(619, 172, "key your check on it", "g", 11);
+            return s;
+        }, "Message ids can differ; the business id does not. Make repeats harmless.", "g"),
+
+        "t55-groups": diagram("A Group Is a Lane: One Message in Flight Holds Only Its Own Lane", 270, () => {
+            let s = note(20, 24, "parcel-status.fifo", "p", "start", 12);
+            s += nest(20, 40, 680, 70, "group KP-7F3K9Q", "a");
+            s += card2(38, 66, 170, 36, "OUT_FOR_DELIVERY", "waits", "s");
+            s += card2(226, 66, 150, 36, "AT_DEPOT", "in flight", "a");
+            s += link(380, 84, 534, 84, "worker A", "a");
+            s += card(538, 66, 140, 36, "working", "a");
+            s += nest(20, 126, 680, 70, "group KP-2M8XTD", "b");
+            s += card2(226, 152, 150, 36, "PICKED_UP", "delivered next", "b");
+            s += link(380, 170, 534, 170, "worker B", "g");
+            s += card(538, 152, 140, 36, "free to take it", "g");
+            return s;
+        }, "Order inside a group, parallel work across groups. Use one group per parcel.", "g"),
+
+        "t55-heartbeat": diagram("A Heartbeat Keeps a Long Job Hidden, and a Crash Frees It Soon", 300, () => {
+            const X = (m) => 160 + m * 100;
+            let s = note(20, 34, "Receive with 2 min, extend by 2 min every minute", "p", "start", 11.5);
+            s += note(20, 82, "Healthy", "g", "start", 12) + note(20, 174, "Crash at 2.5 min", "r", "start", 11.5);
+            s += box(X(0), 62, X(4) - X(0), 30, "b") + mid(X(2), 81, "hidden the whole job", "b", 11.5);
+            s += box(X(4), 62, 90, 30, "g") + mid(X(4) + 45, 81, "delete", "g", 11.5);
+            for (const m of [1, 2, 3]) s += seg(X(m), 94, X(m), 102, "a") + mid(X(m), 116, "extend", "a", 10.5);
+            s += box(X(0), 154, X(2.5) - X(0), 30, "b") + mid(X(1.25), 173, "hidden, extended twice", "b", 11.5);
+            s += box(X(2.5), 154, X(4) - X(2.5), 30, "s") + mid(X(3.25), 173, "still hidden", "", 11);
+            s += box(X(4), 154, 90, 30, "a") + mid(X(4) + 45, 173, "visible", "a", 11.5);
+            s += seg(X(2.5), 144, X(2.5), 194, "r") + mid(X(2.5), 208, "worker dies", "r", 11);
+            for (const m of [0, 1, 2, 3, 4]) s += mid(X(m), 232, m + " min", "", 10.5);
+            return s;
+        }, "Crash: the last extension hides until 4 min. The 12-hour cap counts from the first receive.", "a"),
+
+        "t55-redrive": diagram("A Failed Message Goes Out to the Side and Comes Back After the Fix", 300, () => {
+            let s = card2(30, 62, 180, 56, "scan-events", "retention 4 days", "b");
+            s += card2(300, 62, 130, 56, "scan-ingest", "rejects it", "r");
+            s += card2(520, 62, 180, 56, "Parcels", "table", "g");
+            s += link(214, 90, 296, 90, "5 tries", "a") + link(434, 90, 516, 90, "after fix", "g");
+            s += card2(30, 188, 180, 56, "scan-events-dlq", "retention 14 days", "r");
+            s += curve("M 90 122 L 90 184", "r") + note(30, 156, "move", "r", "start", 11);
+            s += curve("M 160 184 L 160 122", "g", "5 4") + note(170, 156, "redrive", "g", "start", 11);
+            s += card2(300, 188, 130, 56, "Alarm", "depth above 0", "a");
+            s += link(214, 216, 296, 216, "", "a");
+            s += card2(520, 188, 180, 56, "A person", "reads, fixes, redrives", "p");
+            s += link(434, 216, 516, 216, "", "a");
+            return s;
+        }, "Fix the cause first. Redrive moves messages as they are, with no filter and no edit.", "g"),
+
+        "t55-claim": diagram("Send a Ticket, Not the Parcel: the Claim Check", 280, () => {
+            let s = card2(24, 92, 130, 56, "Producer", "has 1.5 MB", "b");
+            s += card2(300, 24, 190, 56, "S3 object", "M-1042/2026-12-01.json", "g");
+            s += card2(300, 156, 190, 56, "manifest-jobs", "bucket + key only", "a");
+            s += card2(576, 92, 124, 56, "Consumer", "reads both", "b");
+            s += curve("M 89 88 L 89 52 L 296 52", "g") + note(96, 42, "1. store data", "g", "start", 11);
+            s += curve("M 89 152 L 89 184 L 296 184", "a") + note(96, 202, "2. send pointer", "a", "start", 11);
+            s += curve("M 494 184 L 638 184 L 638 152", "a") + note(510, 202, "3. receive", "a", "start", 11);
+            s += curve("M 494 52 L 638 52 L 638 88", "g") + note(510, 42, "4. fetch", "g", "start", 11);
+            return s;
+        }, "A message holds at most 1 MiB. Store first, then send, so the pointer is never early.", "g"),
+
+        "t55-fair": diagram("A Fair Queue Lets a Small Merchant Past Oakline's Backlog", 320, () => {
+            let s = nest(20, 14, 680, 88, "No group id: first come, roughly first served", "r");
+            s += nest(20, 120, 680, 98, "MessageGroupId = merchant id", "g");
+            for (let i = 0; i < 6; i++) {
+                s += card(40 + i * 62, 48, 54, 34, "Oak", "s") + card(130 + i * 62, 156, 54, 34, "Oak", "s");
+            }
+            s += card(420, 48, 110, 34, "Birchwood", "r") + note(544, 70, "waits behind all", "r", "start", 11);
+            s += card(40, 156, 80, 34, "Birchwood", "g") + note(510, 178, "quiet goes first", "g", "start", 11);
+            s += note(40, 210, "next to be delivered", "g", "start", 10);
+            s += note(40, 242, "Noisy: over 10% of in-flight messages (and 30 or more), or over 10% of processing time", "p", "start", 10.5);
+            return s;
+        }, "Fair queues shorten the wait of quiet tenants. They order nothing and throttle nobody.", "g"),
+
+        "t55-retries": diagram("SNS Keeps Trying a Queue for 23 Days Before It Gives Up", 260, () => {
+            const phases = [["3", "at once", "immediate"], ["2", "1 s apart", "pre-backoff"],
+                ["10", "1 to 20 s", "backoff"], ["100,000", "20 s apart", "post-backoff"]];
+            let s = note(20, 28, "Delivery from a topic to SQS or Lambda: 100,015 attempts", "p", "start", 12);
+            phases.forEach(([count, gap, name], i) => {
+                const x = 20 + i * 138;
+                s += card2(x, 56, 120, 60, count + " tries", gap, i === 3 ? "a" : "b");
+                s += mid(x + 60, 134, name, "", 10.5);
+                if (i < 3) s += link(x + 122, 86, x + 136, 86, "", "s");
+            });
+            s += card2(580, 56, 120, 60, "Sub. DLQ", "or discarded", "r");
+            s += link(556, 86, 576, 86, "", "r");
+            s += note(20, 174, "A permanent error (queue policy denies SNS) skips all of this: no retry.", "r", "start", 11.5);
+            return s;
+        }, "Put a DLQ on the subscription. Without one, what cannot be delivered is lost.", "r"),
+
+        "t55-idempotent": diagram("Marker and Effect Are One Write, So a Repeat Changes Nothing", 290, () => {
+            let s = note(20, 28, "First delivery", "g", "start", 12) + note(20, 148, "Repeat delivery", "a", "start", 12);
+            s += card2(20, 46, 140, 56, "delivered", "KP-7F3K9Q", "b");
+            s += nest(226, 32, 300, 82, "one transaction", "p");
+            s += card2(242, 60, 130, 42, "put marker", "new", "g") + card2(382, 60, 130, 42, "count + 1", "0 → 1", "g");
+            s += link(164, 74, 222, 74, "", "g") + link(530, 74, 586, 74, "", "g");
+            s += card2(590, 50, 110, 48, "delete", "done", "g");
+            s += card2(20, 166, 140, 56, "delivered", "KP-7F3K9Q", "b");
+            s += nest(226, 152, 300, 82, "one transaction, cancelled", "r", "5 4");
+            s += card2(242, 180, 130, 42, "put marker", "exists", "r") + card2(382, 180, 130, 42, "count + 1", "stays 1", "s");
+            s += link(164, 194, 222, 194, "", "a") + link(530, 194, 586, 194, "", "a");
+            s += card2(590, 170, 110, 48, "delete", "already done", "a");
+            return s;
+        }, "Condition and change succeed together or not at all. Other errors must be thrown again.", "g"),
+
+        /* ==== 56. EventBridge: Event Buses, Pipes and Schedules */
+        "t56-router": diagram("One Event, Each Rule Decides for Itself", 300, () => {
+            let s = card2(16, 84, 120, 60, "tracking code", "PutEvents", "b") + link(138, 114, 196, 114, "event", "a");
+            s += card2(200, 84, 110, 60, "bus kitepost", "3 rules", "p");
+            [["delivered-notify", "source = kitepost.tracking", "delivered-notify", 42],
+                ["delivered-billing", "source = kitepost.tracking", "delivered-billing", 100],
+                ["delivered-oakline", "merchantId = M-1042", "delivered-oakline", 158]].forEach(([rule, filter, queue, y]) => {
+                s += arr(312, 114, 340, y + 23, "a") + card2(344, y, 176, 46, rule, filter, "p");
+                s += arr(522, y + 23, 556, y + 23, "g") + card2(560, y, 144, 46, "SQS queue", queue, "g");
+            });
+            s += note(16, 222, "KP-7F3K9Q (M-1042): 3 queues", "g") + note(344, 222, "KP-2M8XTD (M-0077): 2 queues, third rule says no", "r");
+            return s;
+        }, "The publisher sends once; adding a fourth receiver changes nothing in its code", "g"),
+
+        "t56-two-buses": diagram("Classic Routes, the New Bus Also Keeps", 320, () => {
+            let s = panel(14, 12, 338, 248, "Custom Event Bus - Classic", "s");
+            s += card(32, 56, 90, 40, "event", "b") + arr(124, 76, 150, 76, "a") + card(154, 56, 80, 40, "bus", "p") + arr(236, 76, 262, 76, "a") + card(266, 56, 68, 40, "rule", "p");
+            ["target 1", "target 2", "up to 5"].forEach((t, i) => { s += card(266, 122 + i * 38, 68, 30, t, i === 2 ? "s" : "g"); });
+            s += arr(300, 98, 300, 118, "a");
+            s += note(32, 140, "no memory of events", "r") + note(32, 162, "replay needs an archive", "") + note(32, 184, "no ordering", "") + note(32, 206, "retry: 24 h, 185 tries", "");
+            s += panel(368, 12, 338, 248, "Custom Event Bus", "g");
+            s += card(384, 56, 70, 40, "event", "b") + arr(456, 76, 478, 76, "a") + card2(482, 52, 100, 48, "bus", "keeps 1-365 d", "p");
+            ["subscriber", "subscriber"].forEach((t, i) => {
+                const y = 122 + i * 50;
+                s += card(482, y, 100, 36, t, "p") + arr(584, y + 18, 610, y + 18, "a") + card(614, y, 78, 36, "1 target", "g");
+            });
+            s += arr(532, 102, 532, 118, "a") + curve("M 480 90 L 470 90 L 470 190 L 478 190", "a");
+            s += note(384, 140, "replay: read", "g") + note(384, 156, "from the past", "g") + note(384, 222, "FIFO per group", "") + note(384, 242, "retry: 300 s, 5 tries", "");
+            return s;
+        }, "Same event pattern syntax; retention, order and retry defaults differ", "p"),
+
+        "t56-pattern": diagram("A Pattern Names Only What It Cares About", 300, () => {
+            let s = panel(14, 12, 300, 230, "Pattern of the rule", "p") + panel(406, 12, 300, 230, "Event on the bus", "b");
+            s += card(30, 60, 268, 34, "source: [kitepost.tracking]", "p", 10.5);
+            s += card(30, 112, 268, 34, "detail.merchantId: [M-1042]", "p", 10.5);
+            s += card(422, 60, 268, 34, "source: kitepost.tracking", "g", 10.5);
+            s += card(422, 112, 268, 34, "detail.merchantId: M-1042", "g", 10.5);
+            s += card(422, 164, 268, 30, "detail.parcelId: KP-7F3K9Q", "s", 10.5);
+            s += card(422, 202, 268, 30, "detail.depotId: DEP-CMH", "s", 10.5);
+            s += link(300, 77, 418, 77, "equal", "g") + link(300, 129, 418, 129, "equal", "g");
+            s += mid(360, 184, "not asked,", "") + mid(360, 200, "ignored", "");
+            s += note(30, 178, "all fields: AND", "p") + note(30, 200, "items in [ ]: OR", "p");
+            return s;
+        }, "Both fields match, so the rule fires; a wrong case or level matches nothing", "g"),
+
+        "t56-delivery": diagram("The Kind of Error Decides the Path", 310, () => {
+            let s = card2(16, 100, 120, 56, "rule matched", "call the target", "p");
+            s += curve("M 138 114 L 170 114 L 170 60 L 196 60", "a");
+            s += curve("M 138 142 L 170 142 L 170 196 L 196 196", "r");
+            s += card2(200, 34, 190, 52, "throttled or down", "retriable error", "a");
+            s += card2(200, 170, 190, 52, "no permission", "or target deleted", "r");
+            s += link(392, 60, 500, 60, "retry", "a") + card2(504, 34, 200, 52, "delivered", "within 24 h / 185 tries", "g");
+            s += card2(504, 104, 200, 48, "limits used up", "", "a") + arr(380, 88, 500, 122, "a", "5 4");
+            s += card2(504, 170, 200, 52, "dead-letter queue", "standard SQS + error code", "g");
+            s += arr(392, 196, 500, 196, "r") + mid(446, 186, "no retry", "r") + arr(604, 154, 604, 166, "a");
+            s += note(200, 244, "no dead-letter queue: the event is dropped", "r");
+            return s;
+        }, "Give every target a dead-letter queue and alarm on it", "r"),
+
+        "t56-replay": diagram("Replay Goes Back to the Same Bus", 300, () => {
+            let s = card2(16, 60, 110, 52, "live events", "PutEvents", "b") + arr(128, 86, 176, 86, "a");
+            s += card2(180, 60, 130, 52, "bus kitepost", "", "p");
+            s += arr(312, 72, 470, 46, "g") + arr(312, 96, 470, 122, "g");
+            s += card2(474, 22, 210, 46, "rule delivered-billing", "", "g") + card2(474, 100, 210, 46, "rule delivered-notify", "", "s");
+            s += card2(180, 184, 130, 52, "archive", "kitepost-delivered", "a");
+            s += arr(214, 114, 214, 180, "a") + mid(178, 150, "store", "a");
+            s += arr(276, 180, 276, 116, "a", "5 4") + mid(330, 150, "replay", "a");
+            s += note(350, 190, "replayed events carry replay-name", "") + note(350, 212, "FilterArns = billing rule only:", "g") + note(350, 232, "notify gets nothing again", "g");
+            return s;
+        }, "Name the rules in a replay, or every matching rule runs again", "a"),
+
+        "t56-pipe": diagram("A Pipe Filters Before It Spends Anything", 290, () => {
+            let s = card2(14, 80, 118, 62, "source", "Parcels stream", "b");
+            s += card2(170, 80, 118, 62, "filter", "status DELIVERED", "p");
+            s += card2(326, 80, 118, 62, "enrichment", "Lambda lookup", "p");
+            s += card2(482, 80, 100, 62, "target", "bus kitepost", "g");
+            s += arr(134, 111, 166, 111, "a") + arr(290, 111, 322, 111, "a") + arr(446, 111, 478, 111, "a") + arr(584, 111, 608, 111, "g");
+            s += card2(612, 80, 94, 62, "3 rules", "", "g");
+            s += mid(73, 62, "320,000 scans", "b") + mid(229, 62, "40,000 pass", "g") + mid(385, 62, "adds merchantId", "p") + mid(532, 62, "40,000 events", "g");
+            s += arr(229, 144, 229, 178, "r") + card(146, 182, 166, 40, "280,000 skipped", "s");
+            s += note(340, 196, "META item updates are skipped too", "") + note(340, 216, "skipped records are not billed", "") + note(340, 236, "stream order is kept", "");
+            return s;
+        }, "Filter in the pipe, so your code only sees the records it needs", "g"),
+
+        "t56-schedule": diagram("A Local Time Can Be Missing for One Night", 280, () => {
+            let s = note(16, 30, "America/New_York, the night clocks go forward", "");
+            s += seg(40, 120, 270, 120, "b") + seg(450, 120, 680, 120, "b");
+            s += seg(270, 120, 450, 120, "r", "5 4");
+            [[60, "01:00"], [170, "01:30"], [270, "01:59"], [450, "03:00"], [600, "04:00"]].forEach(([x, t]) => {
+                s += seg(x, 112, x, 128, "b") + mid(x, 146, t, "");
+            });
+            s += mid(360, 104, "02:00-02:59 do not exist", "r") + mid(360, 146, "02:30", "r");
+            s += card2(100, 170, 140, 44, "cron(30 1 ...)", "runs", "g") + arr(170, 168, 170, 154, "g");
+            s += card2(290, 170, 140, 44, "cron(30 2 ...)", "skipped", "r") + arr(360, 168, 360, 154, "r");
+            s += note(470, 188, "autumn: a repeated time", "") + note(470, 208, "runs once", "");
+            return s;
+        }, "Put daily jobs outside the hours that clocks skip or repeat, or use UTC", "a"),
+
+        "t56-choose": diagram("Ask What the Receiver Needs", 320, () => {
+            let s = "";
+            [["At a certain time?", "EventBridge Scheduler", "a"],
+                ["One source into one target?", "EventBridge Pipes", "b"],
+                ["One worker per job?", "SQS queue", "p"],
+                ["Very wide or email/SMS push?", "SNS topic", "p"],
+                ["Route by content to many?", "EventBridge bus", "g"]].forEach(([question, answer, colour], i) => {
+                const y = 14 + i * 50;
+                s += card(60, y, 260, 36, question, "s", 11);
+                s += link(322, y + 18, 410, y + 18, "yes", colour);
+                s += card(414, y, 240, 36, answer, colour, 11);
+                if (i < 4) s += arr(190, y + 36, 190, y + 46, "s") + txt(204, y + 46, "no", "#94a3b8", 9.4, "start");
+            });
+            return s;
+        }, "Real systems combine them, for example a bus rule that fills an SQS queue", "g"),
 
         /* ==== 57. Step Functions: Workflows */
         "t57-orchestration": diagram("One Coordinator, or Services That React", 300, () => {
@@ -4093,13 +5182,13 @@
         }, "The type is fixed at creation: decide by duration, repeats and waiting", "g"),
 
         "t57-data-flow": diagram("Output Travels One Step, a Variable Travels Far", 300, () => {
-            let s = card2(24, 66, 132, 52, "Charge", "returns ch-204", "a") + card2(212, 66, 132, 52, "MakeLabel", "fails", "r");
-            s += card2(400, 66, 132, 52, "Catch", "moves on", "s") + card2(564, 66, 132, 52, "Refund", "reads $chargeId", "g");
-            s += arr(158, 92, 208, 92, "b") + arr(346, 92, 396, 92, "r") + arr(534, 92, 560, 92, "b");
-            s += mid(183, 56, "Output", "b") + mid(183, 134, "parcelId") + mid(372, 56, "error", "r");
-            s += curve("M 90 122 L 90 188 L 250 188", "p") + card2(254, 164, 212, 48, "variable chargeId", "set by Assign in Charge", "p");
-            s += curve("M 470 188 L 630 188 L 630 122", "p");
-            return s + mid(360, 232, "Output reaches only the next state; a variable can be read by any later state");
+            let s = card2(24, 66, 148, 52, "Charge", "gets ch-204", "a") + card2(286, 66, 148, 52, "MakeLabel", "fails", "r");
+            s += card2(548, 66, 148, 52, "Refund", "reads $chargeId", "g");
+            s += link(176, 92, 282, 92, "Output", "b") + link(438, 92, 544, 92, "Catch", "r");
+            s += mid(229, 112, "parcelId") + mid(491, 112, "error");
+            s += curve("M 98 122 L 98 188 L 250 188", "p") + card2(254, 164, 212, 48, "variable chargeId", "set by Assign in Charge", "p");
+            s += curve("M 470 188 L 622 188 L 622 122", "p");
+            return s + mid(360, 234, "Output reaches only the next state; a variable can be read by any later state");
         }, "Keep the payload small: store what later states need in variables", "p"),
 
         "t57-retry": diagram("Three Retries, Then the Catch Takes Over", 260, () => {
@@ -4133,7 +5222,7 @@
             s += curve("M 580 100 L 580 185 L 420 185", "r") + mid(610, 146, "Catch", "r");
             s += arr(262, 185, 180, 185, "a") + arr(100, 208, 100, 224, "a");
             s += note(24, 40, "forward: local transactions", "") + note(440, 214, "backward: newest first", "a");
-            return s + note(196, 244, "a declined card in Charge skips Refund: catch to ReleaseSlot", "");
+            return s + note(196, 236, "Charge declined: skip Refund, go to ReleaseSlot", "") + note(196, 254, "Charge timed out: it may have charged, go to Refund", "");
         }, "Undo only what succeeded, newest first, and make each undo safe to repeat", "a"),
 
         "t57-distributed-map": diagram("One Parent, Many Children, Each with Its Own History", 320, () => {
@@ -4157,6 +5246,1229 @@
             s += arr(556, 160, 590, 160, "a") + arr(176, 160, 210, 160, "s") + arr(366, 160, 400, 160, "a");
             return s + mid(360, 208, "If a catch had led to Fail, a redrive would only enter Fail again");
         }, "A redrive saves finished work: the slot is not reserved and the card not charged twice", "a"),
+
+        /* ==== 58. Streaming: Kinesis, Firehose and MSK */
+        "t58-stream-queue": diagram("A Queue Hands Out Work, a Stream Keeps It", 290, () => {
+            let s = panel(14, 12, 270, 214, "QUEUE: SQS", "s") + panel(298, 12, 408, 214, "STREAM: van-locations", "b");
+            s += card2(44, 46, 210, 42, "message", "label job for KP-7F3K9Q", "b") + arr(149, 92, 149, 120, "a");
+            s += card2(44, 124, 210, 40, "one worker", "does the job", "a") + arr(149, 168, 149, 186, "r");
+            s += mid(149, 204, "deleted: nobody can read it again", "r", 10);
+            s += cells(["p1", "p2", "p3", "p4", "p5", "p6"], 340, 96, 54, { k: "b" });
+            s += note(316, 56, "records stay until retention ends (24 h by default)", "");
+            s += card2(316, 160, 150, 42, "archive", "at p2", "p") + card2(520, 160, 150, 42, "live map", "at p6", "g");
+            s += arr(421, 156, 421, 136, "p") + arr(637, 156, 637, 136, "g");
+            return s;
+        }, "Delete means one worker per job; keep means many readers and replay", "b"),
+
+        "t58-routing": diagram("The Hash of the Key Chooses the Shard", 270, () => {
+            let s = card2(16, 46, 110, 44, "VAN-07", "key", "a") + card2(16, 134, 110, 44, "VAN-01", "key", "p");
+            s += link(130, 68, 226, 68, "MD5", "a") + link(130, 156, 226, 156, "MD5", "p");
+            s += card2(230, 46, 130, 44, "ac1e...", "upper half", "a") + card2(230, 134, 130, 44, "71d8...", "lower half", "p");
+            s += card2(470, 46, 234, 44, "shard 1", "hashes from 8000... to ffff...", "a") + card2(470, 134, 234, 44, "shard 0", "hashes from 0000... to 7fff...", "p");
+            s += arr(364, 68, 466, 68, "a") + arr(364, 156, 466, 156, "p");
+            return s + mid(360, 205, "Same key, same hash, same shard: VAN-07 pings stay in order", "", 10.5);
+        }, "A shard owns a range of hash values, never a list of keys you pick", "p"),
+
+        "t58-limits": diagram("The Record Limit Binds Before the Byte Limit", 250, () => {
+            let s = note(20, 26, "Peak season load placed on ONE shard", "b", "start", 12);
+            s += note(20, 62, "records a second", "") + hbars(20, 72, 500, [["load", 1200, "r", "1,200"], ["limit", 1000, "s", "1,000"]], { max: 1200, labelW: 60, row: 24 });
+            s += note(20, 140, "megabytes a second", "") + hbars(20, 150, 500, [["load", 0.6, "g", "0.6"], ["limit", 1, "s", "1.0"]], { max: 1.2, labelW: 60, row: 24 });
+            return s + pill(590, 76, 114, 28, "over: refused", "r") + pill(590, 154, 114, 28, "fits", "g");
+        }, "1,200 small pings need 2 shards although they are only 0.6 MB/s", "r"),
+
+        "t58-consumers": diagram("Three Ways to Read One Shard", 290, () => {
+            const col = [[14, "SHARED", "b"], [250, "ENHANCED FAN-OUT", "g"], [486, "QUEUE ON STREAM", "p"]];
+            let s = "";
+            col.forEach(([x, title, k]) => { s += panel(x, 12, 220, 214, title, k) + card(x + 30, 46, 160, 34, "one shard", "s"); });
+            s += seg(124, 84, 124, 104, "b") + seg(69, 104, 179, 104, "b") + arr(69, 104, 69, 124, "b") + arr(179, 104, 179, 124, "b");
+            s += card(26, 128, 92, 34, "map", "b") + card(130, 128, 92, 34, "eta", "b") + mid(124, 188, "2 MB/s split between them", "b", 10.5) + mid(124, 208, "readers ask (pull)", "", 10);
+            s += arr(305, 84, 305, 124, "g") + arr(415, 84, 415, 124, "g") + card(262, 128, 92, 34, "map", "g") + card(366, 128, 92, 34, "eta", "g");
+            s += mid(360, 188, "2 MB/s for each", "g", 10.5) + mid(360, 208, "Kinesis pushes", "", 10);
+            s += seg(596, 84, 596, 104, "p") + seg(541, 104, 651, 104, "p") + arr(541, 104, 541, 124, "p") + arr(651, 104, 651, 124, "p");
+            s += card(498, 128, 92, 34, "worker 1", "p") + card(602, 128, 92, 34, "worker 2", "p") + mid(596, 188, "one record to one worker", "p", 10.5) + mid(596, 208, "no order, ack each", "", 10);
+            return s;
+        }, "Add readers that share, give them their own pipe, or give up order for a queue", "g"),
+
+        "t58-reshard": diagram("A Split Closes One Shard and Opens Two", 270, () => {
+            let s = card2(30, 80, 190, 52, "shard 0 (closed)", "old pings stay here", "s");
+            s += card2(30, 160, 190, 46, "shard 1", "not touched", "b");
+            s += card2(390, 30, 210, 50, "shard 2 (child)", "lower half of shard 0", "g") + card2(390, 126, 210, 50, "shard 3 (child)", "upper half of shard 0", "g");
+            s += curve("M 224 100 L 300 100 L 300 55 L 386 55", "g") + curve("M 224 112 L 300 112 L 300 151 L 386 151", "g");
+            s += note(312, 108, "split", "g");
+            s += note(30, 40, "read the parent to its end, then the children", "a", "start", 11);
+            return s + mid(495, 200, "new pings go only to the children", "g", 10.5);
+        }, "Order per key holds only if the parent is finished before the children", "a"),
+
+        "t58-firehose": diagram("Firehose Writes When the Buffer Is Full or Old", 280, () => {
+            let s = card2(16, 84, 130, 52, "Kinesis", "van-locations", "b") + link(150, 110, 214, 110, "read", "b");
+            s += nest(218, 30, 270, 180, "Firehose buffer", "p") + card2(238, 70, 230, 44, "size: 5 MiB", "whichever first", "a") + card2(238, 134, 230, 44, "time: 300 s", "whichever first", "a");
+            s += link(492, 110, 556, 110, "write", "g") + card2(560, 84, 144, 52, "S3 object", "van tracks", "g");
+            s += note(16, 184, "normal day, 200 KB/s:", "b") + note(16, 202, "full after about 26 s", "b");
+            s += note(506, 184, "10 vans at night, 5 KB/s:", "p") + note(506, 202, "written at 300 s", "p");
+            return s;
+        }, "Seconds to minutes of delay is normal: do not use Firehose for live screens", "p"),
+
+        "t58-choose": diagram("Pick by What Happens to the Data", 300, () => {
+            let s = card2(250, 14, 220, 42, "new data arrives", "what happens to it?", "s");
+            s += seg(360, 58, 360, 80, "s") + seg(96, 80, 624, 80, "s");
+            [96, 360, 624].forEach((x) => { s += arr(x, 80, x, 102, "s"); });
+            s += card2(16, 106, 160, 46, "one job, then gone", "one worker", "s") + card2(280, 106, 160, 46, "only stored", "no custom reader", "s") + card2(544, 106, 160, 46, "kept and replayed", "many readers", "s");
+            s += arr(96, 156, 96, 184, "b") + arr(360, 156, 360, 184, "g") + arr(624, 156, 624, 184, "a");
+            s += card(16, 188, 160, 40, "SQS", "b") + card(280, 188, 160, 40, "Data Firehose", "g") + card2(544, 188, 160, 46, "Kinesis", "MSK for Kafka API", "a");
+            return s;
+        }, "Most systems use two of these together, such as Kinesis feeding Firehose", "g"),
+
+        "t58-hot-key": diagram("A Status as Key Fills One Shard", 290, () => {
+            const max = 1200;
+            let s = panel(14, 12, 340, 222, "KEY = STATUS", "r") + panel(366, 12, 340, 222, "KEY = VAN ID", "g");
+            s += axis(70, 200, 260, 130, { max, ticks: [500, 1000], unit: "", yLabel: "records/s" }) + bars(70, 200, 260, 130, [["s0", 0, "s", "0"], ["s1", 1100, "r", "1,100"], ["s2", 100, "b", "100"], ["s3", 0, "s", "0"]], max);
+            s += axis(422, 200, 260, 130, { max, ticks: [500, 1000], unit: "" }) + bars(422, 200, 260, 130, [["s0", 291, "g", "291"], ["s1", 312, "g", "312"], ["s2", 311, "g", "311"], ["s3", 286, "g", "286"]], max);
+            return s;
+        }, "One key can never pass 1,000 records/s, however many shards you add", "r"),
+
+        /* ==== 59. Analytics: Data Lakes, Athena, Glue, Redshift and OpenSearch */
+        "t59-lake": diagram("One Copy in S3, Many Readers", 310, () => {
+            let s = card2(14, 62, 104, 46, "Parcels", "DB stream", "a") + link(120, 85, 144, 85, "", "a");
+            s += card2(146, 62, 112, 46, "scan-archive", "new scans", "a") + link(260, 85, 284, 85, "", "a");
+            s += card2(286, 62, 88, 46, "Firehose", "buffers", "p") + link(376, 85, 398, 85, "", "a");
+            s += nest(388, 44, 320, 82, "S3 bucket kitepost-lake", "b");
+            s += card2(400, 70, 128, 46, "raw: scans/", "JSON as sent", "b") + link(530, 93, 566, 93, "", "a");
+            s += card2(568, 70, 128, 46, "curated/", "Parquet", "g");
+            s += card2(316, 150, 388, 42, "Glue Data Catalog", "tables and partitions: descriptions only", "p");
+            s += arr(464, 148, 464, 120, "p", "5 4") + arr(632, 148, 632, 120, "p", "5 4");
+            s += card2(360, 208, 150, 42, "Athena", "SQL on demand", "b") + card2(554, 208, 150, 42, "Redshift Spectrum", "joins with warehouse", "b");
+            s += card2(150, 208, 150, 42, "Quick Sight", "dashboards", "b");
+            s += link(302, 229, 358, 229, "asks", "s") + arr(435, 206, 435, 196, "s") + arr(629, 206, 629, 196, "s");
+            s += note(18, 168, "Dashed: describes", "p") + note(18, 186, "Solid: data flows", "a");
+            return s;
+        }, "Engines ask the catalog where the files are, then read S3 themselves", "g"),
+
+        "t59-prune": diagram("Partitions Skip Days, Columns Skip Fields", 290, () => {
+            let s = "";
+            const row = (y, label, read, k) => {
+                let out = note(18, y + 18, label, "");
+                for (let day = 0; day < 7; day += 1) out += card(196 + day * 46, y, 40, 28, "d" + (day + 1), read(day) ? k : "s", 10);
+                return out;
+            };
+            s += row(52, "No partition", () => true, "r") + note(532, 70, "all days read", "r");
+            s += row(100, "Partition by day", (d) => d === 2, "g") + note(532, 118, "1 day: 192 MB", "g");
+            s += note(18, 166, "Parquet file of day d3:", "");
+            ["parcelid", "status", "depotid", "scannerid", "scannedat", "eventid"].forEach((name, i) => {
+                const read = name === "status" || name === "depotid";
+                s += card2(18 + i * 116, 178, 104, 42, name, read ? "read" : "skipped", read ? "g" : "s");
+            });
+            return s;
+        }, "Athena bills bytes read, so skipping data skips cost", "g"),
+
+        "t59-compact": diagram("Compaction Turns Many Small Files Into Few Large Ones", 270, () => {
+            let s = panel(18, 46, 230, 160, "ONE DAY, RAW", "r");
+            for (let i = 0; i < 24; i += 1) s += box(34 + (i % 6) * 34, 78 + Math.floor(i / 6) * 22, 26, 15, "r");
+            s += mid(133, 182, "about 96 JSON files of 2 MB", "r");
+            s += link(252, 126, 356, 126, "nightly job", "a");
+            s += mid(304, 148, "Glue or CTAS", "");
+            s += panel(360, 46, 342, 160, "SAME DAY, CURATED", "g");
+            s += card2(380, 88, 140, 56, "file 1", "Parquet", "g") + card2(540, 88, 140, 56, "file 2", "Parquet", "g");
+            s += mid(531, 182, "few files, columnar, compressed", "g");
+            return s;
+        }, "Raw stays as the record; queries read the compacted copy", "a"),
+
+        "t59-glue": diagram("The Catalog Describes, the Job Transforms", 304, () => {
+            let s = card2(18, 196, 150, 46, "raw files", "S3, JSON", "b") + link(170, 219, 278, 219, "read", "a");
+            s += card2(282, 196, 156, 46, "Glue job", "Spark, DPUs", "a") + link(440, 219, 548, 219, "write", "a");
+            s += card2(552, 196, 150, 46, "curated files", "S3, Parquet", "g");
+            s += card2(18, 60, 150, 46, "Crawler", "guesses schema", "p") + link(170, 83, 278, 83, "writes", "p", "5 4");
+            s += card2(282, 56, 156, 54, "Data Catalog", "one per Region", "p");
+            s += card2(552, 60, 150, 46, "Athena, EMR", "Redshift Spectrum", "b") + link(550, 83, 442, 83, "asks", "s");
+            s += arr(93, 194, 93, 112, "s", "5 4") + note(104, 158, "reads a sample of", "");
+            s += arr(360, 194, 360, 114, "p", "5 4") + note(372, 158, "uses table definitions", "p");
+            s += arr(627, 108, 627, 192, "b") + note(548, 158, "reads", "b");
+            return s;
+        }, "Losing the catalog loses descriptions, not data", "p"),
+
+        "t59-lakeformation": diagram("Lake Formation Checks Before the Engine Reads", 300, () => {
+            let s = lanes([[90, "Analyst"], [270, "Athena"], [460, "Lake Formation", "p"], [630, "S3", "b"]], 244);
+            s += msg(90, 270, 78, "SELECT *", "a");
+            s += msg(270, 460, 112, "may I read it?", "p");
+            s += msg(460, 270, 146, "yes, 4 of 6 columns", "g", "5 4");
+            s += msg(460, 270, 178, "temporary keys", "g", "5 4");
+            s += msg(270, 630, 210, "read the files", "b");
+            s += msg(270, 90, 238, "rows, 4 columns", "g", "5 4");
+            return s;
+        }, "Works only for registered locations, after IAMAllowedPrincipals is removed", "r"),
+
+        "t59-opensearch": diagram("A Domain Is Sized by You, a Collection Sizes Itself", 290, () => {
+            let s = panel(18, 46, 336, 182, "DOMAIN: you choose the nodes", "b");
+            ["1a", "1b", "1c"].forEach((zone, i) => {
+                const x = 32 + i * 106;
+                s += nest(x, 78, 96, 138, "AZ " + zone, "s", "5 4");
+                s += card(x + 8, 106, 80, 30, "master", "p", 11);
+                s += card2(x + 8, 146, 80, 58, "data", i === 2 ? "standby" : "active", i === 2 ? "s" : "g");
+            });
+            s += panel(366, 46, 336, 182, "SERVERLESS: a collection", "g");
+            s += card2(384, 84, 144, 54, "indexing OCUs", "scale alone", "a") + card2(540, 84, 144, 54, "search OCUs", "scale alone", "a");
+            s += card2(384, 164, 300, 44, "S3", "primary storage", "b");
+            s += arr(456, 140, 456, 160, "a") + arr(612, 162, 612, 142, "a");
+            return s;
+        }, "Domain: instance hours. Serverless: OCU hours, and the minimum can be 0", "b"),
+
+        "t59-engines": diagram("Pick the Engine by the Shape of the Question", 300, () => {
+            let s = card2(250, 46, 220, 44, "What is the question?", "start here", "a");
+            const items = [["SQL now and then", "Athena", "pay per scan", "g"], ["Heavy joins, often", "Redshift", "warehouse", "b"],
+                ["Your own Spark code", "Glue or EMR", "batch processing", "p"], ["Words in text, logs", "OpenSearch", "search index", "a"]];
+            items.forEach(([question, engine, sub, k], i) => {
+                const x = 18 + i * 174;
+                s += curve(`M 360 92 L 360 112 L ${x + 81} 112 L ${x + 81} 138`, "s");
+                s += card(x, 142, 162, 34, question, "s", 11) + arr(x + 81, 178, x + 81, 190, k);
+                s += card2(x, 194, 162, 46, engine, sub, k);
+            });
+            return s;
+        }, "All four can read copies of the same data; the question decides", "g"),
+
+        /* ==== 60. AI on AWS: Bedrock, SageMaker and the AI Services */
+        "t60-layers": diagram("Start High: Use the Highest Layer That Solves the Problem", 318, () => {
+            const rows = [
+                ["AI services", "you send data, you get a result", "Textract, Translate, Polly, Rekognition", "pay per use", "g"],
+                ["Amazon Bedrock", "you send a prompt to a foundation model", "parcel assistant, summaries", "pay per token", "b"],
+                ["SageMaker AI", "you train or host your own model", "delivery time from our history", "pay per instance time", "p"],
+            ];
+            let s = "";
+            rows.forEach(([name, what, example, price, k], i) => {
+                const x = 24 + i * 34, y = 44 + i * 72, w = 560 - i * 0;
+                s += box(x, y, w, 60, k) + note(x + 14, y + 24, name, k, "start", 12.5) + note(x + 150, y + 24, what, "", "start", 10.4);
+                s += note(x + 150, y + 45, `e.g. ${example}`, "", "start", 9.8) + note(x + w - 12, y + 45, price, k, "end", 9.8);
+            });
+            s += arr(668, 50, 668, 244, "a") + mid(668, 44, "start", "a", 10) + mid(668, 259, "more control", "a", 10);
+            return s;
+        }, "Each step down gives more control and hands you more work and more cost to manage", "a"),
+
+        "t60-converse": diagram("One Request In; a Message, a Stop Reason and a Token Count Out", 286, () => {
+            let s = card2(20, 98, 130, 62, "Parcel assistant", "your code", "b");
+            s += card2(300, 98, 130, 62, "bedrock-runtime", "Converse", "a") + card2(560, 98, 140, 62, "Model", "Claude Haiku 5.5", "p");
+            s += arr(154, 114, 296, 114, "a") + arr(434, 114, 556, 114, "a") + arr(556, 146, 434, 146, "g") + arr(296, 146, 154, 146, "g");
+            s += box(20, 40, 410, 40, "a") + mid(225, 65, "modelId · system · messages · maxTokens", "a", 11);
+            s += box(20, 180, 410, 44, "g") + mid(225, 199, "output.message · stopReason · usage", "g", 11) + mid(225, 216, "end_turn · 2,000 in · 200 out", "", 10);
+            s += seg(225, 84, 225, 108, "a", "4 3") + seg(225, 152, 225, 176, "g", "4 3");
+            s += note(456, 196, "max_tokens = cut off", "r", "start", 10.4) + note(456, 214, "tool_use = run the tool", "a", "start", 10.4);
+            return s;
+        }, "Read stopReason before you show the text, and log usage on every call", "g"),
+
+        "t60-profiles": diagram("The Profile ID Decides Where a Request May Be Processed", 318, () => {
+            let s = nest(16, 40, 688, 218, "global.anthropic.claude-haiku-5-5: any commercial Region", "s", "5 4");
+            s += nest(32, 72, 476, 170, "us.anthropic.claude-haiku-5-5: stays in the US", "b");
+            s += card2(48, 126, 118, 56, "us-east-1", "you call here", "a");
+            s += card2(214, 126, 118, 56, "us-east-2", "may serve", "b") + card2(372, 126, 118, 56, "us-west-2", "may serve", "b");
+            s += arr(170, 154, 210, 154, "a");
+            s += curve("M 128 186 L 128 214 L 431 214 L 431 188", "a");
+            s += card2(550, 96, 138, 50, "eu-west-1", "global only", "s") + card2(550, 166, 138, 50, "ap-northeast-1", "global only", "s");
+            s += mid(270, 114, "price and logs: us-east-1", "a", 10.4);
+            return s;
+        }, "us: $0.11 in, $0.55 out per million tokens. global: $0.10 and $0.50", "a"),
+
+        "t60-quota": diagram("The Quota Charge Is Not the Bill: One Output Token Can Cost Ten", 278, () => {
+            let s = note(24, 46, "one question: 2,000 input + 200 output tokens, maxTokens 300, burndown 10", "", "start", 10.6);
+            s += hbars(24, 70, 640, [
+                ["billed", 2200, "g", "2,200 real tokens"],
+                ["held at start", 2300, "a", "2,000 + 300 = 2,300"],
+                ["quota used at end", 4000, "r", "2,000 + 200 x 10 = 4,000"],
+            ], { max: 6100, labelW: 130, row: 44 });
+            s += note(24, 214, "with maxTokens 4096 the start would hold 6,096", "r", "start", 10.6);
+            return s;
+        }, "maxTokens and burndown decide throttling; real tokens decide the invoice", "r"),
+
+        "t60-models": diagram("The Same 144,000 Questions Cost From $14 to $1,901 a Month", 300, () => {
+            let s = note(24, 46, "288 million input + 28.8 million output tokens", "", "start", 10.6);
+            s += hbars(24, 62, 630, [
+                ["Nova Micro", 14.11, "g", "$14.11"],
+                ["Nova Lite", 24.19, "g", "$24.19"],
+                ["Claude Haiku 5.5", 47.52, "a", "$47.52"],
+                ["Nova 2.0 Lite", 174.24, "b", "$174.24"],
+                ["Claude Sonnet 5.6", 950.40, "p", "$950.40"],
+                ["Claude Opus 5.6", 1900.80, "r", "$1,900.80"],
+            ], { max: 1900.80, labelW: 126, row: 30 });
+            return s;
+        }, "Test small models on your own questions before you pay for a large one", "a"),
+
+        "t60-rag": diagram("Documents Are Prepared Once; Each Question Fetches a Few Chunks", 326, () => {
+            let s = panel(14, 36, 692, 102, "INGEST (at every sync)", "b") + panel(14, 150, 692, 114, "QUERY (every question)", "a");
+            s += card2(30, 70, 120, 50, "S3 documents", "claims.md", "b") + card2(206, 70, 120, 50, "Chunks", "about 300 tokens", "b");
+            s += card2(382, 70, 120, 50, "Embedding", "text to numbers", "p") + card2(558, 70, 132, 50, "Vector store", "chunk + vector", "g");
+            s += arr(154, 95, 202, 95, "b") + arr(330, 95, 378, 95, "b") + arr(506, 95, 554, 95, "b");
+            s += card2(30, 186, 120, 50, "Question", "claim window?", "a") + card2(206, 186, 120, 50, "Embedding", "same model", "p");
+            s += card2(382, 186, 120, 50, "Model", "answers, cites", "a") + card2(558, 186, 132, 50, "Closest chunks", "from the store", "g");
+            s += arr(154, 211, 202, 211, "a") + curve("M 266 240 L 266 252 L 624 252 L 624 240", "a");
+            s += arr(624, 124, 624, 182, "g") + arr(554, 204, 506, 204, "g");
+            return s;
+        }, "A changed document is not searchable until you sync the data source again", "g"),
+
+        "t60-guardrail": diagram("A Guardrail Filters Text; It Does Not Decide Who May See a Parcel", 300, () => {
+            let s = card2(16, 66, 112, 54, "User text", "guardContent", "b") + card2(178, 66, 120, 54, "Guardrail", "input check", "p");
+            s += card2(350, 66, 112, 54, "Model", "asks for a tool", "a") + card2(514, 66, 120, 54, "Guardrail", "output check", "p");
+            s += arr(132, 93, 174, 93, "b") + arr(302, 93, 346, 93, "b") + arr(466, 93, 510, 93, "g") + arr(638, 93, 700, 93, "g");
+            s += mid(672, 84, "answer", "g", 10);
+            s += arr(238, 124, 238, 162, "r") + mid(238, 178, "blocked message", "r", 10.4);
+            s += card2(350, 176, 112, 56, "get_parcel", "your code", "g") + card2(526, 176, 150, 56, "Parcels table", "DynamoDB", "b");
+            s += arr(390, 124, 390, 172, "a") + arr(422, 172, 422, 124, "g") + arr(466, 204, 522, 204, "g");
+            s += note(16, 206, "ownership check:", "g", "start", 10.4) + note(16, 224, "session parcel only, public fields only", "g", "start", 10.4);
+            return s;
+        }, "Filters are probabilistic; the permission check in code and IAM is not", "r"),
+
+        "t60-endpoints": diagram("Choose the SageMaker Endpoint by Traffic Shape and Request Size", 322, () => {
+            const rows = [
+                ["Whole data set, offline?", "Batch transform", "no endpoint stays", "p"],
+                ["Huge payload or long run?", "Asynchronous", "1 GB, 1 h, scales to 0", "b"],
+                ["Spiky, cold start is fine?", "Serverless", "4 MB, 60 s, no idle fee", "g"],
+                ["Steady, needs low latency?", "Real-time", "25 MB, 60 s, always on", "a"],
+            ];
+            let s = "";
+            rows.forEach(([question, answer, detail, k], i) => {
+                const y = 40 + i * 55;
+                s += card(40, y, 260, 40, question, "s") + arr(304, y + 20, 400, y + 20, k) + mid(350, y + 13, "yes", k, 10);
+                s += box(404, y, 276, 40, k) + note(418, y + 25, answer, k, "start", 11.4) + note(668, y + 25, detail, "", "end", 9.6);
+                if (i < 3) s += arr(170, y + 42, 170, y + 53, "s");
+            });
+            return s;
+        }, "A forgotten real-time endpoint bills all month; delete it or choose another shape", "a"),
+
+        /* ==== 61. CloudFormation: Infrastructure as Code */
+        "t61-anatomy": diagram("One Template, One Stack", 290, () => {
+            let s = nest(16, 12, 300, 224, "template.yaml", "p");
+            s += card2(32, 46, 126, 44, "Parameters", "EnvName", "b") + card2(174, 46, 126, 44, "Mappings", "EnvSettings", "b");
+            s += card2(32, 104, 126, 44, "Conditions", "IsProd", "p") + card2(174, 104, 126, 44, "Outputs", "QueueUrl", "g");
+            s += card2(32, 166, 268, 56, "Resources (required)", "ScanEventsQueue: AWS::SQS::Queue", "a");
+            s += nest(452, 12, 252, 224, "stack in AWS", "g");
+            s += card2(470, 62, 216, 48, "queue scan-events", "a real resource", "a");
+            s += card2(470, 140, 216, 48, "output QueueUrl", "shown after deploy", "g");
+            s += link(320, 124, 448, 124, "create-stack", "a");
+            return s;
+        }, "Resources are the only required section; the stack is what the template becomes", "p"),
+
+        "t61-functions": diagram("Ref Gives the ID, GetAtt Gives an Attribute", 250, () => {
+            let s = card2(16, 76, 180, 56, "ScanEventsQueue", "logical ID", "p");
+            s += card2(420, 24, 284, 52, "URL (physical ID)", "https://sqs.us-east-1…/scan-events", "b");
+            s += card2(420, 134, 284, 52, "ARN (attribute)", "arn:aws:sqs:…:scan-events", "g");
+            s += curve("M 200 90 L 300 90 L 300 50 L 416 50", "b") + curve("M 200 118 L 300 118 L 300 160 L 416 160", "g");
+            s += mid(358, 40, "!Ref", "b", 12) + mid(358, 151, "!GetAtt .Arn", "g", 12);
+            return s;
+        }, "Use the ARN in policies and the URL in code; both come from the same resource", "g"),
+
+        "t61-order": diagram("References Decide the Order", 320, () => {
+            let s = mid(86, 22, "wave 1", "", 11) + mid(270, 22, "wave 2", "", 11) + mid(452, 22, "wave 3", "", 11) + mid(630, 22, "wave 4", "", 11);
+            s += card(16, 40, 140, 44, "ScanEventsDlq", "b") + card(16, 120, 140, 44, "ParcelsTable", "b") + card(16, 200, 140, 44, "ScanIngestLogs", "b");
+            s += card(200, 40, 140, 44, "ScanEventsQueue", "a") + card(382, 120, 140, 44, "ScanIngestAccess", "p") + card(564, 120, 140, 44, "ScanIngestRole", "g");
+            s += arr(160, 62, 196, 62, "a") + curve("M 344 62 L 452 62 L 452 116", "p");
+            s += arr(160, 142, 378, 142, "p") + curve("M 160 222 L 452 222 L 452 168", "p") + arr(526, 142, 560, 142, "g");
+            return s + mid(360, 260, "an arrow means: the right one needs the left one", "", 11);
+        }, "Unrelated resources are built at the same time; a reference makes one wait", "a"),
+
+        "t61-behaviour": diagram("Three Update Behaviours", 300, () => {
+            const lane = (y, title, sub, k) => card2(16, y, 210, 52, title, sub, k);
+            let s = lane(20, "No interruption", "VisibilityTimeout 30 → 60", "g") + lane(94, "Some interruption", "DBInstanceClass", "a") + lane(168, "Replacement", "TableName", "r");
+            s += card(300, 24, 180, 44, "same queue, same ID", "g") + link(228, 46, 296, 46, "", "g");
+            s += card(300, 98, 180, 44, "same DB, disturbed", "a") + link(228, 120, 296, 120, "", "a");
+            s += card2(300, 168, 180, 52, "new table ParcelsV2", "empty", "r") + link(228, 194, 296, 194, "", "r");
+            s += card2(534, 168, 170, 52, "old table Parcels", "then deleted", "s") + link(484, 194, 530, 194, "", "r", "5 4");
+            return s + note(534, 44, "safe to apply", "g") + note(534, 118, "pick a quiet hour", "a");
+        }, "Replacement never copies data: look for it in the change set before you execute", "r"),
+
+        "t61-states": diagram("A Failed Update Has Two Endings", 320, () => {
+            let s = state(16, 40, 240, 44, "UPDATE_IN_PROGRESS", "applying", "a");
+            s += state(464, 40, 240, 44, "UPDATE_COMPLETE", "usable", "g");
+            s += state(16, 140, 240, 44, "UPDATE_ROLLBACK_IN_PROGRESS", "going back", "a");
+            s += state(464, 112, 240, 44, "UPDATE_ROLLBACK_COMPLETE", "usable", "g");
+            s += state(464, 196, 240, 44, "UPDATE_ROLLBACK_FAILED", "stuck", "r");
+            s += link(260, 62, 460, 62, "all worked", "g") + arr(136, 88, 136, 136, "r") + note(148, 116, "a resource fails", "r");
+            s += curve("M 260 154 L 360 154 L 360 134 L 460 134", "g") + curve("M 260 172 L 360 172 L 360 218 L 460 218", "r");
+            s += mid(410, 126, "worked", "g", 10) + mid(410, 210, "failed too", "r", 10);
+            return s + mid(532, 258, "repair, then continue-update-rollback", "", 11);
+        }, "Only the stuck ending blocks further updates", "r"),
+
+        "t61-guards": diagram("Each Guard Covers a Different Accident", 310, () => {
+            const row = (y, event, guard, k) => card(16, y, 260, 40, event, "s") + arr(280, y + 20, 376, y + 20, k) + card2(380, y - 2, 324, 44, guard[0], guard[1], k);
+            return row(18, "stack is deleted", ["DeletionPolicy", "keep or snapshot the resource"], "g")
+                + row(74, "resource removed from template", ["DeletionPolicy", "the same rule applies"], "g")
+                + row(130, "update replaces the resource", ["UpdateReplacePolicy", "keep or snapshot the old one"], "a")
+                + row(186, "update touches a resource", ["Stack policy", "refuse the update"], "p")
+                + note(20, 250, "Also: termination protection refuses the stack delete itself.", "", "start", 11);
+        }, "Set both policies on anything that holds data; defaults delete (RDS snapshots)", "a"),
+
+        "t61-drift": diagram("A Three-Way Comparison Finds Hand Edits", 270, () => {
+            let s = card2(16, 30, 200, 56, "Last deployed", "VisibilityTimeout 60", "b");
+            s += card2(260, 30, 200, 56, "Real queue now", "VisibilityTimeout 300", "r");
+            s += card2(504, 30, 200, 56, "New template", "VisibilityTimeout 60", "b");
+            s += card2(160, 150, 400, 56, "Drift-aware change set", "set the queue back to 60", "g");
+            s += curve("M 116 90 L 116 178 L 156 178", "b") + arr(360, 90, 360, 146, "r") + curve("M 604 90 L 604 178 L 564 178", "b");
+            return s + note(372, 122, "someone edited it", "r");
+        }, "A normal change set compares only the two templates and would miss the 300", "r"),
+
+        "t61-sharing": diagram("Nested Stacks Share a Lifecycle; Exports Lock a Value", 300, () => {
+            let s = panel(16, 12, 330, 224, "NESTED", "b") + panel(374, 12, 330, 224, "CROSS-STACK", "p");
+            s += card(116, 52, 130, 42, "root stack", "b") + card(32, 166, 140, 42, "child: network", "b") + card(190, 166, 140, 42, "child: app", "b");
+            s += curve("M 150 98 L 150 132 L 102 132 L 102 162", "b") + curve("M 212 98 L 212 132 L 260 132 L 260 162", "b");
+            s += card2(394, 62, 290, 50, "kitepost-network", "exports PortalSgId", "g") + card2(394, 166, 290, 50, "kitepost-portal", "Fn::ImportValue", "a");
+            s += arr(539, 162, 539, 116, "a") + note(551, 143, "holds the value", "a");
+            return s;
+        }, "Nest what lives and dies together; export only what rarely changes", "p"),
+
+        "t61-secret": diagram("The Template Holds a Pointer, Not the Password", 250, () => {
+            let s = card2(16, 40, 200, 60, "Template", "{{resolve:secretsmanager:…}}", "p");
+            s += card2(272, 40, 176, 60, "CloudFormation", "resolves at deploy", "a");
+            s += card2(520, 40, 184, 60, "RDS instance", "gets the password", "b");
+            s += card2(272, 136, 176, 48, "Secrets Manager", "prod/billing/master", "g");
+            s += link(220, 70, 268, 70, "", "p") + link(452, 70, 516, 70, "", "a") + arr(360, 132, 360, 104, "g") + note(372, 120, "value", "g");
+            return s;
+        }, "The password never appears in the file, the repository or the pull request", "g"),
+
+        /* ==== 62. The CDK and SAM */
+        "t62-construct-tree": diagram("One App, One Stack, Constructs Inside", 300, () => {
+            let s = nest(14, 46, 692, 196, "App (the root of the program)", "s");
+            s += nest(30, 74, 660, 154, "Stack kitepost-tracking = one CloudFormation stack", "p");
+            s += card2(46, 108, 146, 46, "Table", "L2 \"Parcels\"", "b") + card2(206, 108, 146, 46, "Queue", "L2 \"ScanEvents\"", "b");
+            s += card2(366, 108, 146, 46, "Queue", "L2 \"ScanDlq\"", "b") + card2(526, 108, 146, 46, "Function", "L2 \"ScanIngest\"", "b");
+            s += card2(46, 170, 146, 42, "CfnTable", "L1 inside", "s") + card2(206, 170, 146, 42, "CfnQueue", "L1 inside", "s");
+            s += card2(366, 170, 146, 42, "CfnQueue", "L1 inside", "s") + card2(526, 170, 146, 42, "CfnFunction + role", "L1 inside", "s");
+            for (const x of [119, 279, 439, 599]) s += arr(x, 156, x, 166, "s");
+            return s;
+        }, "An L2 construct is a friendly wrapper around L1 resources", "p"),
+        "t62-synth-path": diagram("Your Code Never Calls the Services Itself", 275, () => {
+            let s = card2(14, 80, 118, 52, "Your code", "JavaScript", "b") + link(134, 106, 196, 106, "synth", "p");
+            s += card2(200, 80, 130, 52, "cdk.out", "template + assets", "p") + link(332, 106, 420, 106, "deploy", "a");
+            s += card2(424, 80, 134, 52, "CloudFormation", "stack", "a") + link(560, 106, 602, 106, "", "a");
+            s += card2(606, 80, 100, 52, "Resources", "7 of them", "g");
+            s += curve("M 265 134 L 265 170", "b", "5 4") + card2(196, 174, 140, 40, "Bootstrap bucket", "asset files", "b");
+            s += curve("M 338 194 L 491 194 L 491 136", "b", "5 4");
+            return s;
+        }, "Synth is local. Only deploy changes anything in the account", "g"),
+        "t62-logical-id": diagram("Move a Construct and the Resource Gets a New Name", 282, () => {
+            let s = panel(14, 46, 340, 176, "BEFORE", "s") + panel(366, 46, 340, 176, "AFTER THE TIDY-UP", "a");
+            s += card2(100, 78, 168, 38, "Stack", "kitepost-tracking", "s") + card2(100, 134, 168, 38, "\"Parcels\"", "table", "b");
+            s += arr(184, 118, 184, 130, "s") + mid(184, 194, "Parcels318F3676", "b", 12);
+            s += card(452, 74, 168, 34, "Stack", "s", 12) + card(452, 120, 168, 34, "\"Store\"", "a", 12) + card(452, 166, 168, 28, "\"Parcels\" table", "b", 12);
+            s += arr(536, 109, 536, 117, "s") + arr(536, 155, 536, 163, "s") + mid(536, 212, "StoreParcelsEE3D589F", "r", 12);
+            return s;
+        }, "New logical ID = create a new resource and remove the old one", "r"),
+        "t62-grant-iam": diagram("Three Grants, Three Different Sizes", 240, () => {
+            let s = note(14, 58, "DynamoDB actions added to the role (CDK 2.280.0)", "", "start", 11);
+            s += hbars(14, 72, 690, [["grantReadWriteData", 12, "r", "12, with Scan and DeleteItem"], ["grantWriteData", 5, "a", "5, still with DeleteItem"], ["grant(two actions)", 2, "g", "2: PutItem, UpdateItem"]], { max: 20, labelW: 150, row: 36 });
+            return s;
+        }, "scan-ingest calls two actions, so grant two", "g"),
+        "t62-bootstrap": diagram("What Bootstrapping Puts in an Account", 280, () => {
+            let s = nest(14, 46, 692, 176, "Account 123456789012, Region us-east-1", "s");
+            s += nest(30, 74, 660, 134, "Stack CDKToolkit (qualifier hnb659fds)", "p");
+            s += card2(46, 106, 146, 42, "S3 bucket", "file assets", "b") + card2(208, 106, 146, 42, "ECR repository", "image assets", "b");
+            s += card2(370, 106, 146, 42, "SSM parameter", "version number", "b") + card2(532, 106, 142, 42, "no KMS key", "by default", "s");
+            s += card(46, 162, 628, 32, "5 IAM roles: CloudFormation execution, deploy, lookup, file publish, image publish", "a", 11);
+            return s;
+        }, "One bootstrap for every account and Region you deploy to", "a"),
+        "t62-sam-transform": diagram("SAM Expands Two Resources into Five", 290, () => {
+            let s = panel(14, 46, 230, 186, "YOU WRITE", "b") + panel(442, 46, 264, 186, "CLOUDFORMATION GETS", "g");
+            s += card2(34, 90, 190, 46, "Serverless::HttpApi", "KitepostApi", "b") + card2(34, 156, 190, 46, "Serverless::Function", "GetParcel", "b");
+            s += link(248, 138, 436, 138, "Transform", "p") + mid(342, 160, "AWS::Serverless", "", 10.5);
+            const names = ["API", "$default stage", "Lambda function", "IAM role", "Lambda permission"];
+            names.forEach((name, i) => { s += card(464, 76 + i * 30, 220, 24, name, "g", 11); });
+            return s;
+        }, "Shorter to write, but the same kinds of resources are created", "g"),
+        "t62-choose": diagram("Pick the Tool by What You Are Building", 290, () => {
+            let s = card(250, 46, 220, 36, "What are you building?", "p", 12);
+            s += seg(360, 82, 360, 96, "s") + curve("M 360 96 L 120 96 L 120 112", "s") + curve("M 360 96 L 600 96 L 600 112", "s") + arr(360, 96, 360, 112, "s");
+            s += card2(24, 116, 192, 46, "Small, stable stack", "read every line", "b") + card2(264, 116, 192, 46, "Mostly functions + APIs", "run them locally", "b");
+            s += card2(504, 116, 192, 46, "Large or repeated", "loops and tests", "b");
+            s += arr(120, 164, 120, 190, "g") + arr(360, 164, 360, 190, "g") + arr(600, 164, 600, 190, "g");
+            s += card(24, 194, 192, 36, "CloudFormation", "g", 12) + card(264, 194, 192, 36, "SAM", "g", 12) + card(504, 194, 192, 36, "CDK", "g", 12);
+            return s;
+        }, "Choose what the team can read. One resource, one owner", "p"),
+
+        /* ==== 63. CI/CD and Deployment Strategies */
+        "t63-pipeline": diagram("One Artifact Travels Through Every Stage", 280, () => {
+            let s = "";
+            [["Source", "commit a1b2", "b"], ["Build", "npm, pack", "p"], ["Test", "unit + env", "p"], ["Approve", "Maya says yes", "a"], ["Deploy", "canary", "g"]].forEach(([n, sub, k], i) => {
+                const x = 16 + i * 142;
+                s += card2(x, 58, 120, 52, n, sub, k);
+                if (i < 4) s += arr(x + 122, 84, x + 138, 84, "a");
+            });
+            s += card2(158, 158, 120, 48, "S3 artifact", "built once", "b") + arr(218, 112, 218, 154, "b");
+            s += curve("M 282 182 L 644 182 L 644 114", "b") + mid(470, 172, "the same file is deployed", "b");
+            s += arr(360, 110, 360, 134, "r") + mid(360, 148, "test fails: stop", "r") ;
+            return s;
+        }, "Build once, then test and ship that same file", "g"),
+
+        "t63-modes": diagram("A Second Commit Arrives While the First Deploys", 310, () => {
+            let s = note(20, 40, "Deploy stage: A is running, then B and C arrive", "");
+            const row = (y, name, k) => note(20, y + 22, name, k);
+            s += row(56, "SUPERSEDED", "a") + pill(150, 62, 150, 30, "A deploys", "g") + pill(312, 62, 120, 30, "B overtaken", "s") + pill(444, 62, 150, 30, "C deploys", "g");
+            s += row(120, "QUEUED", "b") + pill(150, 126, 150, 30, "A deploys", "g") + pill(312, 126, 150, 30, "B deploys", "g") + pill(474, 126, 150, 30, "C deploys", "g");
+            s += row(184, "PARALLEL", "p") + pill(150, 174, 150, 20, "A deploys", "g") + pill(150, 198, 150, 20, "B deploys", "g") + pill(150, 222, 150, 20, "C deploys", "g");
+            return s + note(316, 208, "no stage rollback in this mode", "r") + arr(150, 252, 640, 252, "s") + mid(668, 256, "time", "");
+        }, "Superseded is the default: a waiting change can be skipped", "a"),
+
+        "t63-strategies": diagram("Who Sees the New Version, Minute by Minute", 320, () => {
+            const panel1 = (x, title, shares, k) => {
+                let s = mid(x + 100, 46, title, k);
+                shares.forEach((v, i) => {
+                    const bx = x + 8 + i * 38, h = v * 1.4;
+                    s += box(bx, 220 - h, 30, h, k) + mid(bx + 15, 214 - h, `${v}%`, "", 9.4) + mid(bx + 15, 236, `${i}`, "", 9.4);
+                });
+                return s + seg(x, 221, x + 200, 221, "s");
+            };
+            return panel1(20, "All at once", [100, 100, 100, 100, 100], "r") +
+                panel1(260, "Canary 10%, 5 min", [10, 10, 10, 10, 10], "g") +
+                panel1(500, "Linear 10% a minute", [10, 20, 30, 40, 50], "a") + mid(360, 256, "minutes since the release (canary jumps to 100% at minute 5)");
+        }, "A bad version hurts in proportion to the area of these bars", "r"),
+
+        "t63-hooks": diagram("In-Place Deployment on One Portal Server", 290, () => {
+            let s = "";
+            const step = (x, y, label, k) => pill(x, y, 154, 30, label, k, 10.4);
+            const top = [["BlockTraffic", "s"], ["ApplicationStop", "b"], ["DownloadBundle", "s"], ["BeforeInstall", "b"]];
+            const bottom = [["Install", "s"], ["AfterInstall", "b"], ["ApplicationStart", "b"], ["ValidateService", "g"]];
+            top.forEach(([n, k], i) => { s += step(16 + i * 178, 58, n, k); if (i < 3) s += arr(172 + i * 178, 73, 190 + i * 178, 73, "a"); });
+            s += curve("M 627 90 L 627 112 L 93 112 L 93 132", "a");
+            bottom.forEach(([n, k], i) => { s += step(16 + i * 178, 136, n, k); if (i < 3) s += arr(172 + i * 178, 151, 190 + i * 178, 151, "a"); });
+            s += arr(627, 168, 627, 188, "a") + step(550, 192, "AllowTraffic", "s");
+            s += pill(16, 196, 16, 16, "", "b") + note(40, 208, "your script can run here", "b") + pill(230, 196, 16, 16, "", "s") + note(254, 208, "no script possible", "");
+            return s;
+        }, "Put the health test in ValidateService, before traffic returns", "g"),
+
+        "t63-ecs-bluegreen": diagram("Two Task Sets Behind One Load Balancer", 300, () => {
+            let s = nest(196, 24, 130, 208, "planner-alb", "s");
+            s += card2(208, 56, 106, 48, "production", "listener", "a") + card2(208, 164, 106, 48, "test", "listener", "p");
+            s += card2(520, 56, 180, 48, "Blue tasks: v41", "stay for bake time", "b") + card2(520, 164, 180, 48, "Green tasks: v42", "tested first", "g");
+            s += card2(20, 110, 110, 48, "Callers", "dispatchers", "s") + arr(132, 126, 204, 86, "a");
+            s += link(316, 80, 516, 80, "1. all traffic", "a") + link(316, 188, 516, 188, "2. test traffic", "p");
+            s += curve("M 316 92 L 420 92 L 420 160 L 516 160", "g", "5 4") + mid(470, 134, "3. then 100%", "g");
+            return s;
+        }, "Test green with no users on it; keep blue ready until the bake ends", "b"),
+
+        "t63-appconfig": diagram("Code Ships Off, the Flag Turns It On", 300, () => {
+            let s = note(20, 40, "Deploy (17 November)", "b") + card2(20, 52, 170, 48, "New code", "both layouts inside", "b") + link(192, 76, 298, 76, "pipeline", "b") + card2(302, 52, 190, 48, "label-maker", "flag off: old layout", "s");
+            s += note(20, 138, "Release (later)", "a") + card2(20, 150, 140, 48, "Flag: on", "AppConfig", "a") + arr(162, 174, 188, 174, "a") + card2(192, 150, 130, 48, "Validator", "checks shape", "p") + arr(324, 174, 350, 174, "a") + card2(354, 150, 160, 48, "Strategy", "10, 20, 40, 80, 100", "a");
+            s += card2(560, 150, 140, 48, "Agent", "localhost:2772", "g") + arr(516, 174, 556, 174, "a");
+            s += curve("M 630 148 L 630 76 L 496 76", "g") + mid(596, 66, "reads flag", "g");
+            return s + mid(434, 222, "alarm fires: flag rolls back", "r");
+        }, "Deploy and release are two different days", "a"),
+
+        "t63-expand": diagram("Every Running Version Finds the Columns It Needs", 300, () => {
+            let s = "";
+            [["1. Expand", "old + both", "name", "trading_name", "g"], ["2. Migrate", "both + new", "name", "trading_name", "g"], ["3. Contract", "new only", "", "trading_name", "a"]].forEach(([t, run, a, b, k], i) => {
+                const x = 20 + i * 236;
+                s += nest(x, 30, 208, 196, t, "s");
+                s += note(x + 14, 74, "code running:", "") + pill(x + 14, 82, 180, 28, run, "b");
+                s += note(x + 14, 134, "columns:", "");
+                s += a ? pill(x + 14, 142, 180, 28, a, "g") : pill(x + 14, 142, 180, 28, "name dropped", "r");
+                s += pill(x + 14, 180, 180, 28, b, k === "a" ? "g" : "a");
+                if (i < 2) s += arr(x + 212, 128, x + 232, 128, "a");
+            });
+            return s;
+        }, "Add first, remove last: rolling back one release stays possible", "g"),
+
+        "t63-freeze": diagram("Features Land Before the Freeze", 270, () => {
+            const x = (day) => 30 + day * 12;
+            let s = seg(x(0), 130, x(55), 130, "s");
+            [[0, "1 Nov"], [19, "20 Nov"], [26, "27 Nov"], [54, "25 Dec"]].forEach(([d, l]) => { s += seg(x(d), 122, x(d), 138, "s") + mid(x(d), 154, l, ""); });
+            s += pill(x(0), 72, 222, 34, "features ship, flags off", "g", 10.6);
+            s += pill(x(19), 72, 420, 34, "freeze: fixes only, by canary", "r", 10.6);
+            s += pill(x(26), 172, 336, 34, "peak: 240,000 lookups in the busiest hour", "a", 10.6);
+            return s + note(x(0), 50, "what may be released", "");
+        }, "The riskiest weeks get the fewest changes", "r"),
+
+        /* ==== 64. Observability in Depth: Metrics, Logs and Traces */
+        "t64-rollup": diagram("Fine Data Is Kept Briefly; Coarse Data Is Kept Long", 300, () => {
+            let s = "";
+            [["under 60 s buckets", "3 hours", 60, "a"], ["60 s buckets", "15 days", 160, "b"], ["300 s buckets", "63 days", 290, "p"], ["3600 s buckets", "455 days", 460, "g"]]
+                .forEach(([name, kept, w, k], i) => {
+                    const y = 24 + i * 56;
+                    s += card(20, y, 140, 40, name, k, 11);
+                    s += box(184, y + 4, w, 32, k) + mid(184 + w / 2, y + 25, kept, "w", 11);
+                });
+            s += note(262, 44, "one value per second: custom metrics only", "a") + note(530, 156, "rolled up, not lost", "");
+            return s + note(400, 100, "p99 by the minute: 15 days", "r");
+        }, "Save the minute-level shape of a peak before 15 days have passed", "a"),
+
+        "t64-emf": diagram("One Log Line Gives You a Metric and the Details", 280, () => {
+            let s = card2(20, 86, 130, 56, "scan-ingest", "Lambda", "b");
+            s += link(152, 114, 236, 114, "stdout", "a");
+            s += nest(240, 50, 210, 130, "log group", "p");
+            s += card2(256, 82, 178, 82, "one JSON line", "_aws + Depot + parcelId", "p");
+            s += curve("M 452 100 L 486 100 L 486 56 L 522 56", "g") + curve("M 452 130 L 486 130 L 486 176 L 522 176", "b");
+            s += card2(526, 28, 178, 56, "metric ScansStored", "Depot=DEP-CMH", "g");
+            s += card2(526, 148, 178, 56, "searchable record", "parcelId=KP-7F3K9Q", "b");
+            s += note(526, 106, "3 depots = 3 metrics", "g") + note(526, 128, "no PutMetricData call", "");
+            return s + mid(345, 206, "needs only logs:PutLogEvents", "p", 10.5);
+        }, "Put countable values in dimensions and identifiers in the log line", "g"),
+
+        "t64-composite": diagram("Many Alarms Watch; One Composite Alarm Speaks", 320, () => {
+            let s = "";
+            [["scan-events-age", "symptom", "r"], ["scan-ingest-errors", "cause", "s"], ["parcels-throttles", "cause", "s"], ["dead letters", "symptom", "r"]]
+                .forEach(([name, sub, k], i) => {
+                    const y = 20 + i * 60;
+                    s += card2(20, y, 160, 46, name, sub + " · no action", k);
+                    s += arr(182, y + 23, 276, 112 + i * 16, "s");
+                });
+            s += card2(280, 78, 190, 108, "composite alarm", "age AND (errors OR throttles)", "p");
+            s += mid(375, 170, "OR dead letters", "p", 10.5);
+            s += link(472, 132, 576, 132, "one action", "a");
+            s += card2(580, 104, 124, 56, "SNS topic", "kitepost-alerts", "a");
+            s += card2(300, 214, 150, 44, "release alarm", "suppressor", "s") + arr(375, 212, 375, 198, "r", "5 4");
+            return s + note(460, 240, "silences the action only", "r");
+        }, "Children keep their history for diagnosis; only the composite pages", "p"),
+
+        "t64-log-paths": diagram("What Can Read a Log Group Depends on Its Class", 330, () => {
+            let s = panel(14, 14, 340, 256, "STANDARD · $0.50 per GB", "g") + panel(366, 14, 340, 256, "ESSENTIALS · $0.25 per GB", "a");
+            const rows = [["metric filter", "a number"], ["subscription filter", "a live copy"], ["Logs Insights", "answers"], ["export to S3", "a batch copy"]];
+            rows.forEach(([name, out], i) => {
+                const y = 52 + i * 52;
+                s += card2(34, y, 150, 40, name, out, "b") + mid(268, y + 25, "available", "g", 11);
+                const off = i < 2;
+                s += card2(386, y, 150, 40, name, out, off ? "s" : "b") + mid(620, y + 25, off ? "not available" : "available", off ? "r" : "g", 11);
+            });
+            return s;
+        }, "The class is fixed when the group is created, so choose by what must read it", "a"),
+
+        "t64-trace": diagram("A Trace Shows Where One Request Spent Its Time", 270, () => {
+            const x0 = 190, scale = 1.5;
+            let s = "";
+            [["API (client view)", 0, 320, "s", "320 ms, client side, not traced"], ["get-parcel", 5, 310, "b", "310 ms"], ["initialisation", 5, 220, "a", "220 ms"], ["handler", 225, 90, "p", "90 ms"], ["DynamoDB Query", 240, 60, "g", "60 ms"]]
+                .forEach(([name, start, ms, k, label], i) => {
+                    const y = 22 + i * 36;
+                    s += note(20, y + 17, name, "", "start", 11);
+                    s += box(x0 + start * scale, y, ms * scale, 26, k) + mid(x0 + start * scale + ms * scale / 2, y + 17, label, "w", 10.5);
+                });
+            return s + seg(x0, 206, x0 + 480, 206, "s") + note(x0, 220, "0 ms", "") + note(x0 + 480, 220, "320 ms", "", "end");
+        }, "The longest bar with nothing inside it is where to look first", "g"),
+
+        "t64-outside": diagram("A Canary Sees Failures That Server Metrics Never Receive", 290, () => {
+            let s = card2(20, 40, 130, 52, "canary", "every minute", "p") + card2(20, 140, 130, 52, "real users", "RUM snippet", "b");
+            s += arr(152, 66, 226, 104, "p") + arr(152, 166, 226, 128, "b");
+            s += card2(230, 90, 120, 52, "DNS + network", "fails here?", "r");
+            s += link(352, 116, 430, 116, "request", "a");
+            s += nest(420, 40, 284, 160, "server metrics see only this", "g");
+            s += card2(434, 90, 110, 52, "kitepost-api", "Count, 5xx", "g") + arr(546, 116, 576, 116, "g") + card2(580, 90, 110, 52, "get-parcel", "Errors", "g");
+            return s + note(20, 220, "A request that stops on the way makes no 5xx. The canary's SuccessPercent drops.", "r");
+        }, "Alarm on an outside check as well as on the service's own numbers", "r"),
+
+        "t64-budget": diagram("An Error Budget Is Spent, Not Kept at Zero", 280, () => {
+            let s = note(20, 30, "99.9% over 30 days = 43.2 minutes of total failure", "b");
+            s += box(20, 46, 680, 44, "g");
+            s += box(20, 46, 236, 44, "r") + mid(138, 73, "outage 15 min: 35%", "w", 11.5);
+            s += box(258, 46, 6, 44, "a") + arr(261, 130, 261, 94, "a") + note(270, 132, "blip: 3 min at 10% errors = 0.3 min, 0.7%", "a");
+            s += mid(530, 73, "what is left: about 65%", "w", 11.5);
+            s += card2(20, 156, 210, 52, "normal month", "14,400 lookups may fail", "b");
+            s += card2(255, 156, 210, 52, "peak (28 days)", "67,200 lookups may fail", "a");
+            return s + card2(490, 156, 210, 52, "budget gone", "stop risky releases", "r");
+        }, "Spend the budget on change; when it runs out, spend effort on reliability", "p"),
+
+        "t64-dashboard": diagram("Symptoms on Top, Causes Below", 300, () => {
+            let s = panel(14, 14, 692, 108, "ARE USERS FINE?", "r");
+            s += card2(32, 50, 204, 52, "lookup success", "SLO 99.9%", "r") + card2(258, 50, 204, 52, "p99 latency", "target 300 ms", "r") + card2(484, 50, 204, 52, "oldest scan", "alarm at 60 s", "r");
+            s += panel(14, 134, 692, 108, "IF NOT, WHERE?", "b");
+            s += card2(32, 170, 204, 52, "traffic at peak", "67 lookups/s, 44 scans/s", "b") + card2(258, 170, 204, 52, "Lambda", "concurrency, throttles", "b") + card2(484, 170, 204, 52, "DynamoDB", "throttles, 132 WCU/s", "b");
+            return s;
+        }, "Read it top to bottom: first the harm, then the likely cause", "r"),
+
+        /* ==== 65. Operations: Systems Manager, Health and Advisors */
+        "t65-node": diagram("The Server Calls AWS, Never the Other Way", 270, () => {
+            let s = nest(16, 14, 388, 196, "kitepost-prod VPC", "p") + nest(30, 44, 214, 152, "private app subnet", "g");
+            s += nest(44, 72, 186, 110, "portal server", "b") + card(58, 100, 158, 32, "SSM Agent", "b") + card(58, 140, 158, 30, "portal-ec2-role", "p");
+            s += card2(290, 90, 100, 52, "NAT", "gateway", "s");
+            s += card2(520, 70, 184, 92, "Systems Manager", "ssm · ssmmessages · ec2messages", "a");
+            s += link(218, 116, 286, 116, "443", "a") + link(394, 116, 516, 116, "HTTPS out", "a");
+            s += mid(612, 186, "no inbound port is open", "g", 10.5);
+            return s;
+        }, "Agent + permission + a path out on 443: all three, or the node is not managed", "p"),
+
+        "t65-why": diagram("Check Agent, Then Permission, Then Path", 310, () => {
+            let s = "";
+            [["Agent running?", "installed and recent", "install or start it", 20], ["Permission?", "profile, or DHMC + IMDSv2", "attach a role", 92], ["Path out on 443?", "NAT or endpoints", "add NAT or endpoints", 164]].forEach(([q, sub, fix, y], i) => {
+                s += card2(150, y, 210, 46, q, sub, "b") + link(364, y + 23, 476, y + 23, "no", "r") + card(480, y + 3, 210, 40, fix, "r");
+                if (i < 2) s += arr(255, y + 48, 255, y + 70, "g") + note(264, y + 62, "yes", "g", "start", 10);
+            });
+            s += arr(148, 187, 130, 187, "g") + card2(16, 162, 110, 52, "Managed", "yes to all", "g");
+            s += mid(255, 232, "still missing: ssm-cli get-diagnostics", "", 10);
+            return s;
+        }, "A node that is missing has nearly always failed one of these three questions", "b"),
+
+        "t65-session": diagram("A Bastion Needs an Open Door; Session Manager Does Not", 280, () => {
+            let s = panel(16, 12, 336, 210, "BASTION HOST", "r") + panel(368, 12, 336, 210, "SESSION MANAGER", "g");
+            s += card(40, 52, 120, 36, "laptop + key", "b") + card2(40, 118, 120, 46, "bastion", "public, patch it", "r") + card(208, 123, 120, 36, "server", "b");
+            s += arr(100, 90, 100, 114, "r") + note(108, 107, "port 22 open", "r", "start", 10);
+            s += link(162, 141, 204, 141, "22", "r");
+            s += card(392, 52, 120, 36, "laptop + IAM", "b") + card2(548, 106, 132, 52, "Session Manager", "IAM checks you", "a") + card(392, 172, 120, 36, "server", "b");
+            s += curve("M 514 70 L 614 70 L 614 102", "g") + curve("M 514 190 L 614 190 L 614 162", "a");
+            s += mid(560, 62, "start session", "g", 10) + mid(563, 182, "calls out 443", "a", 10);
+            return s;
+        }, "No open port, no key to lose, and every session start is in CloudTrail", "g"),
+
+        "t65-three": diagram("Once, Continuously, or Step by Step", 250, () => {
+            let s = panel(16, 14, 220, 176, "RUN COMMAND", "b") + panel(250, 14, 220, 176, "STATE MANAGER", "p") + panel(484, 14, 220, 176, "AUTOMATION", "a");
+            s += card(36, 62, 180, 34, "run uptime now", "b") + mid(126, 122, "once, on 12 servers") + mid(126, 142, "speed limit: 50 at once") + mid(126, 162, "error limit: 0");
+            s += card(270, 62, 180, 34, "keep agent updated", "p") + curve("M 320 102 L 320 126 L 400 126 L 400 102", "p") + mid(360, 146, "on a schedule, again") + mid(360, 164, "and again");
+            [["snapshot", 56], ["approve", 100], ["restart", 144]].forEach(([label, y], i) => {
+                s += card(528, y, 132, 30, label, i === 1 ? "s" : "a");
+                if (i < 2) s += arr(594, y + 32, 594, y + 42, "a");
+            });
+            return s;
+        }, "Pick by shape: a one-off command, a standing rule, or a procedure with several steps", "p"),
+
+        "t65-delay": diagram("A Patch Waits for Approval, Then for the Window", 240, () => {
+            let s = seg(50, 100, 672, 100, "s");
+            [[80, "day 0", "patch released", "b"], [360, "day 7", "approved by baseline", "p"], [580, "next Tuesday", "window installs", "g"]].forEach(([x, day, what, k]) => {
+                s += dot(x, 100, "") + card(x - 68, 46, 136, 32, day, k) + mid(x, 132, what, k, 11);
+            });
+            s += seg(90, 158, 350, 158, "r") + mid(220, 176, "missing, but not approved yet", "r", 10.5);
+            s += seg(370, 158, 570, 158, "a") + mid(470, 176, "up to 7 more days", "a", 10.5);
+            return s;
+        }, "Weekly window + 7-day delay: a fix can be up to 14 days old when it is installed", "a"),
+
+        "t65-health": diagram("One Event, Two Regions, One Action", 260, () => {
+            let s = card2(16, 82, 130, 56, "AWS Health", "retirement notice", "a");
+            s += card2(236, 34, 180, 48, "EventBridge rule", "us-east-1 (primary)", "b") + card2(236, 138, 180, 48, "EventBridge rule", "us-west-2 (backup)", "b");
+            s += curve("M 148 98 L 190 98 L 190 58 L 232 58", "a") + curve("M 148 122 L 190 122 L 190 162 L 232 162", "a");
+            s += card2(496, 82, 208, 56, "handler", "same communicationId?", "p");
+            s += curve("M 418 58 L 456 58 L 456 98 L 492 98", "g") + curve("M 418 162 L 456 162 L 456 122 L 492 122", "s", "5 4");
+            s += mid(600, 168, "first: act once", "g", 10.5) + mid(600, 188, "second: ignore", "", 10.5);
+            return s;
+        }, "Delivery is at least once: a second copy must not restart the server twice", "p"),
+
+        "t65-advisors": diagram("Each Advisor Answers a Different Question", 280, () => {
+            let s = "";
+            [["AWS Health", "What is AWS doing to me?", "report-1 will be retired", "a", 16, 14], ["Trusted Advisor", "What is risky or wasteful?", "a port open to the world", "r", 366, 14], ["Compute Optimizer", "What size should it be?", "needs 30 h of metrics", "b", 16, 120], ["Resilience Hub", "Will we meet RTO and RPO?", "portal: 4 h and 15 min", "p", 366, 120]].forEach(([name, question, example, k, x, y]) => {
+                s += box(x, y, 338, 92, k) + note(x + 14, y + 24, name, k, "start", 12.5) + note(x + 14, y + 50, question, "w", "start", 11.5) + note(x + 14, y + 74, example, "", "start", 10.5);
+            });
+            return s;
+        }, "Health is free; all Trusted Advisor checks need a paid support plan", "a"),
+
+        "t65-fis": diagram("The Alarm Is the Stop Button", 260, () => {
+            let s = card2(16, 46, 150, 56, "FIS experiment", "template", "p") + card2(286, 46, 160, 56, "portal server", "in us-east-1a", "b") + card2(554, 46, 150, 56, "portal-alb", "server errors", "b");
+            s += link(168, 74, 282, 74, "terminate", "r") + link(448, 74, 550, 74, "effect", "a");
+            s += card2(286, 144, 160, 50, "alarm portal-5xx", "CloudWatch", "r");
+            s += curve("M 628 104 L 628 169 L 450 169", "a") + curve("M 284 169 L 90 169 L 90 106", "r");
+            s += mid(186, 160, "stop", "r", 11) + mid(360, 30, "ASG launches a replacement", "g", 10.5);
+            return s;
+        }, "No alarm, no stop condition: decide what 'too broken' means before you start", "r"),
+
+        /* ==== 66. The Well-Architected Framework */
+        "t66-structure": diagram("Two Parts, Different Owners", 290, () => {
+            let s = nest(24, 56, 672, 92, "Cloud Workloads: each team, each workload", "b");
+            const names = [["Operations", "7 questions"], ["Security", "11"], ["Reliability", "13"], ["Performance", "5"], ["Cost", "10"], ["Sustain.", "4"]];
+            names.forEach(([n, q], i) => { s += card2(36 + i * 109, 88, 103, 46, n, i ? q + " questions" : q, "b"); });
+            s += arr(360, 172, 360, 152, "a") + note(374, 166, "stands on", "a");
+            s += nest(24, 174, 672, 54, "Cloud Foundations: platform team, once", "p");
+            s += mid(360, 215, "accounts · identity · logs · inventory · security · money · network (7 questions)", "", 11);
+            return s;
+        }, "57 questions: 7 for the foundation, 50 for each workload", "g"),
+
+        "t66-pillars": diagram("Six Pillars, Six Questions to Ask a Design", 310, () => {
+            const cards = [
+                ["Operational excellence", "Can we run and improve it?", "small, reversible releases", "p"],
+                ["Security", "Who can touch what?", "no shared server keys", "r"],
+                ["Reliability", "What if a part fails?", "one NAT gateway per zone", "a"],
+                ["Performance efficiency", "Fast enough, and why?", "CloudFront near the viewer", "b"],
+                ["Cost optimization", "What do we pay per unit?", "old photos in Glacier IR", "g"],
+                ["Sustainability", "What runs for nothing?", "delete photos at day 548", "s"],
+            ];
+            let s = "";
+            cards.forEach(([name, q, habit, k], i) => {
+                const x = 24 + (i % 3) * 228, y = 58 + Math.floor(i / 3) * 96;
+                s += box(x, y, 216, 84, k) + mid(x + 108, y + 22, name, k, 12.5) + mid(x + 108, y + 46, q, "w", 11.5) + mid(x + 108, y + 68, habit, "", 10.5);
+            });
+            return s;
+        }, "Ask all six: a design that answers one can quietly fail another", "a"),
+
+        "t66-foundations": diagram("Seven Foundations Under Every Workload", 330, () => {
+            let s = card2(150, 54, 420, 44, "Kitepost workloads", "tracking, scan ingest, portal, photos", "b");
+            const rows = [
+                ["Accounts", "4 accounts"], ["Identity", "Identity Center"], ["Observability", "central logs"], ["Inventory", "tags, backups"],
+                ["Security", "audit, detection"], ["Money", "monthly-cost"], ["Network", "VPC, DNS"],
+            ];
+            rows.forEach(([n, v], i) => {
+                const x = i < 4 ? 24 + i * 171 : 109 + (i - 4) * 171, y = i < 4 ? 132 : 202;
+                s += card2(x, y, 159, 54, n, v, "p");
+            });
+            s += arr(360, 130, 360, 102, "a") + note(372, 120, "built once, shared", "a");
+            return s;
+        }, "Set these up before the first production workload, not after", "p"),
+
+        "t66-tradeoff": diagram("The Same Question, Two Right Answers", 290, () => {
+            let s = panel(24, 56, 326, 174, "PRODUCTION", "a");
+            s += card2(44, 90, 286, 44, "3 NAT gateways", "$98.55 a month", "a");
+            s += card2(44, 142, 286, 44, "database Multi-AZ", "standby in another zone", "a");
+            s += mid(187, 214, "buys: survive a zone", "g", 12);
+            s += panel(370, 56, 326, 174, "DEVELOPMENT", "s");
+            s += card2(390, 90, 286, 44, "test server stopped when idle", "used 220 hours a month", "s");
+            s += card2(390, 142, 286, 44, "database Single-AZ", "db.t4g.medium", "s");
+            s += mid(533, 214, "accepts: downtime", "r", 12);
+            return s;
+        }, "Choose per workload from its targets, and write the reason down", "a"),
+
+        "t66-risk": diagram("From a Ticked Box to a Risk", 280, () => {
+            let s = card2(24, 92, 170, 58, "One question", "REL: restores", "b");
+            s += card2(24, 166, 170, 58, "Ticked today", "automated only", "a");
+            s += arr(196, 195, 258, 160, "a");
+            s += nest(262, 58, 250, 172, "risk rules, top down", "p");
+            s += card2(278, 88, 218, 38, "tested AND automated?", "no", "s");
+            s += card2(278, 136, 218, 38, "tested OR automated?", "yes: stop here", "a");
+            s += card2(278, 184, 218, 38, "default", "not reached", "s");
+            s += arr(514, 155, 566, 155, "a");
+            s += card2(570, 126, 126, 58, "MEDIUM_RISK", "goes in plan", "a");
+            return s;
+        }, "The first true rule decides; the default rule catches everything else", "p"),
+
+        "t66-tool": diagram("One Workload, Several Lenses, Saved Snapshots", 300, () => {
+            let s = card2(24, 66, 190, 50, "Workload", "kitepost-tracking", "b");
+            s += card2(24, 134, 190, 44, "Framework lens", "always applied", "p");
+            s += card2(24, 188, 190, 44, "Serverless lens", "added by you", "p");
+            s += link(218, 140, 278, 140, "answers", "a");
+            s += card2(282, 112, 172, 58, "Risks", "HRIs and MRIs", "r");
+            s += arr(458, 140, 516, 140, "a");
+            s += card2(520, 112, 176, 58, "Improvement plan", "owner, date", "g");
+            s += arr(368, 172, 368, 192, "s", "5 4");
+            s += card2(282, 196, 172, 40, "milestone 1", "first review", "s");
+            s += card2(520, 196, 176, 40, "milestone 2", "after fixes", "s");
+            s += arr(608, 172, 608, 192, "s", "5 4") + link(456, 216, 516, 216, "compare", "s", "5 4");
+            return s;
+        }, "A milestone is read-only: it shows what was true on that day", "b"),
+
+        "t66-findings": diagram("Six Findings and Their First Fix", 330, () => {
+            const rows = [
+                ["Operations", "no incident review habit", "agree a template", "p"],
+                ["Security", "no incident plan", "write one page", "r"],
+                ["Reliability", "recovery never tested", "rehearse in us-west-2", "a"],
+                ["Performance", "memory not measured", "add CloudWatch agent", "b"],
+                ["Cost", "no target per parcel", "track $0.69 per 1,000", "g"],
+                ["Sustainability", "report-1 mostly idle", "stop it when idle", "s"],
+            ];
+            let s = "";
+            rows.forEach(([p, gap, fix, k], i) => {
+                const y = 54 + i * 37;
+                s += pill(24, y, 140, 30, p, k, 11.5);
+                s += card(176, y, 230, 30, gap, "r", 11.5);
+                s += arr(410, y + 15, 450, y + 15, "a");
+                s += card(454, y, 242, 30, fix, "g", 11.5);
+            });
+            return s;
+        }, "Every finding leaves the room with a next step, an owner and a date", "g"),
+
+        "t66-loop": diagram("A Review Is a Loop, Not an Event", 290, () => {
+            let s = state(60, 70, 170, 44, "Prepare", "scope, people", "b");
+            s += state(275, 70, 170, 44, "Review", "answer honestly", "p");
+            s += state(490, 70, 170, 44, "Improve", "rank and fix", "a");
+            s += arr(232, 92, 271, 92, "a") + arr(447, 92, 486, 92, "a");
+            s += state(490, 178, 170, 44, "Milestone", "read-only snapshot", "g");
+            s += arr(575, 116, 575, 174, "a");
+            s += curve("M 486 200 L 145 200 L 145 120", "s", "5 4");
+            s += mid(315, 188, "next milestone, big change or incident", "", 11.5);
+            return s;
+        }, "Come back after big changes, or the answers go stale", "g"),
+
+        "t66-bulk": diagram("Bulk Upload With a Pillar Check at Each Step", 320, () => {
+            let s = pill(24, 54, 130, 24, "security: presign", "r", 10.5);
+            s += pill(208, 54, 130, 24, "reliability: ids", "a", 10.5);
+            s += pill(392, 54, 130, 24, "ops: age alarm", "p", 10.5);
+            s += pill(566, 54, 130, 24, "speed: 10 at once", "b", 10.5);
+            s += card2(24, 86, 130, 54, "S3 upload", "CSV, 2,500 rows", "b");
+            s += card2(208, 86, 130, 54, "Splitter", "1 message a row", "p");
+            s += card2(392, 86, 130, 54, "Queue", "waits for workers", "b");
+            s += card2(566, 86, 130, 54, "label-maker", "at most 10", "p");
+            s += arr(156, 113, 204, 113, "a") + arr(340, 113, 388, 113, "a") + arr(524, 113, 562, 113, "a");
+            s += arr(457, 142, 457, 176, "r", "5 4") + note(468, 164, "keeps failing", "r");
+            s += card2(392, 180, 130, 46, "DLQ", "failed rows", "r");
+            s += card2(566, 180, 130, 46, "Labels bucket", "PDFs", "g") + arr(631, 142, 631, 176, "a");
+            s += pill(24, 148, 130, 24, "sustain: delete CSV", "s", 10.5);
+            s += pill(566, 236, 130, 24, "cost: $0.06 a file", "g", 10.5);
+            return s;
+        }, "About 6 minutes at 10 workers: the limit is chosen, not discovered", "a"),
+
+        /* ==== 67. Reliability: Fault Isolation and Multi-AZ Design */
+        "t67-arithmetic": diagram("A Chain Multiplies Down, a Spare Multiplies Up", 320, () => {
+            let s = panel(16, 12, 688, 108, "IN SERIES: every part must work", "a");
+            s += card2(32, 46, 132, 52, "HTTP API", "99.95%", "b") + link(166, 72, 206, 72, "x", "a");
+            s += card2(210, 46, 132, 52, "get-parcel", "99.95%", "b") + link(344, 72, 384, 72, "x", "a");
+            s += card2(388, 46, 132, 52, "Parcels table", "99.99% standard", "b") + link(522, 72, 562, 72, "=", "a");
+            s += card2(566, 46, 122, 52, "99.89%", "47.5 min down", "r");
+            s += panel(16, 132, 688, 128, "IN PARALLEL: one of the two is enough (if independent)", "g");
+            s += card2(150, 164, 132, 40, "server 1", "99.5%", "b") + card2(150, 212, 132, 40, "server 2", "99.5%", "b");
+            s += curve("M 80 208 L 112 208 L 112 184 L 146 184", "g") + curve("M 80 208 L 112 208 L 112 232 L 146 232", "g");
+            s += mid(55, 212, "request", "", 10) + seg(284, 184, 330, 184, "g") + seg(284, 232, 330, 232, "g") + seg(330, 184, 330, 232, "g");
+            s += arr(330, 208, 388, 208, "g") + card2(392, 182, 160, 52, "1 - 0.005 x 0.005", "both down at once", "p");
+            s += link(554, 208, 562, 208, "", "g") + card2(566, 182, 122, 52, "99.9975%", "1.1 min down", "g");
+            return s;
+        }, "Downtime figures are for a 30-day month (43,200 minutes)", "a"),
+
+        "t67-boundaries": diagram("Know Which Wall Each Thing Lives Behind", 360, () => {
+            let s = nest(16, 12, 688, 292, "Partition aws", "s");
+            s += card2(496, 38, 192, 44, "IAM, Route 53, CloudFront", "global: one per partition", "p");
+            s += nest(30, 92, 450, 180, "Region us-east-1", "a") + nest(494, 92, 196, 180, "Region us-west-2", "s", "5 4");
+            s += card2(44, 118, 422, 42, "Parcels table, photo bucket, scan-events queue", "Regional: AWS spreads them across zones", "g");
+            [["AZ us-east-1a", 44], ["AZ us-east-1b", 188], ["AZ us-east-1c", 332]].forEach(([name, x], i) => {
+                s += nest(x, 170, 134, 90, name, "b", "5 4") + card2(x + 8, 200, 118, 48, i === 0 ? "portal, report-1" : "portal server", "zonal: EC2, EBS", "b");
+            });
+            s += mid(592, 160, "only what you copy:", "", 10.5) + mid(592, 180, "Parcels replica,", "", 10.5) + mid(592, 196, "photo replica", "", 10.5);
+            s += mid(360, 292, "other partitions (aws-cn, aws-us-gov, aws-eusc) have their own IAM", "", 10);
+            return s;
+        }, "Spreading across zones is your job for zonal things, and AWS's job for Regional ones", "b"),
+
+        "t67-planes": diagram("Recovery Should Use Only What Already Runs", 300, () => {
+            let s = panel(16, 12, 336, 232, "CONTROL PLANE: change things", "r") + panel(368, 12, 336, 232, "DATA PLANE: do the work", "g");
+            [["launch new servers", "needs RunInstances and free capacity"], ["create an IAM role", "IAM changes go to us-east-1"],
+                ["edit a DNS record", "ChangeResourceRecordSets"]].forEach(([a, b], i) => {
+                s += card2(32, 48 + i * 62, 304, 50, a, b, "r");
+            });
+            [["servers already running", "capacity kept in every zone"], ["use the role made last month", "sign-in and checks go on"],
+                ["health check flips the record", "Route 53 answers on its own"]].forEach(([a, b], i) => {
+                s += card2(384, 48 + i * 62, 304, 50, a, b, "g");
+            });
+            return s + mid(184, 236, "may fail during an event", "r", 10.5) + mid(536, 236, "keeps working", "g", 10.5);
+        }, "A runbook step that says 'create' or 'edit' is a risk", "r"),
+
+        "t67-tiers": diagram("Every Tier Has a Copy in Another Zone", 340, () => {
+            let s = card(250, 12, 220, 34, "portal-alb (node in each zone)", "a");
+            [["AZ us-east-1a", 16], ["AZ us-east-1b", 248], ["AZ us-east-1c", 480]].forEach(([name, x], i) => {
+                s += nest(x, 64, 224, 218, name, "b", "5 4");
+                s += card2(x + 14, 92, 196, 44, "portal server", "portal-asg", "b");
+                s += card2(x + 14, 146, 196, 44, ["nat-1a", "nat-1b", "nat-1c"][i], "used by this zone only", "p");
+                if (i === 0) s += card2(x + 14, 222, 196, 44, "RDS primary", "kitepost-billing", "g");
+                if (i === 1) s += card2(x + 14, 222, 196, 44, "RDS standby", "sync copy, takes over", "s");
+                if (i === 2) s += mid(x + 112, 240, "no database copy here", "", 10.5) + mid(x + 112, 256, "servers use the primary", "", 10.5);
+            });
+            s += curve("M 248 30 L 128 30 L 128 88", "a") + arr(360, 48, 360, 88, "a") + curve("M 472 30 L 592 30 L 592 88", "a");
+            s += link(228, 252, 258, 252, "", "g");
+            return s;
+        }, "Lose any one zone: two servers and a database are still there", "g"),
+
+        "t67-capacity": diagram("Three Zones Need Less Spare Than Two", 310, () => {
+            const max = 10;
+            let s = panel(16, 12, 300, 244, "TWO ZONES: 20 servers", "r") + panel(332, 12, 372, 244, "THREE ZONES: 15 servers", "g");
+            s += axis(62, 212, 230, 140, { max, ticks: [5, 10], unit: "" }) + bars(62, 212, 230, 140, [["1a", 10, "a", "10"], ["1b", 10, "a", "10"]], max);
+            s += axis(380, 212, 300, 140, { max, ticks: [5, 10], unit: "" }) + bars(380, 212, 300, 140, [["1a", 5, "g", "5"], ["1b", 5, "g", "5"], ["1c", 5, "g", "5"]], max);
+            s += mid(166, 248, "one zone left: 10. 100% extra", "r", 10.5) + mid(518, 248, "two zones left: 10. 50% extra", "g", 10.5);
+            return s;
+        }, "Load needs 10 servers. Each zone holds 10 / (zones - 1)", "g"),
+
+        "t67-breaker": diagram("A Circuit Breaker Has Three States", 280, () => {
+            let s = state(40, 70, 160, 48, "closed", "calls pass through", "g");
+            s += state(516, 70, 160, 48, "open", "fail at once, no call", "r");
+            s += state(278, 180, 160, 48, "half-open", "one test call", "a");
+            s += link(204, 94, 512, 94, "5 failures in a row", "r");
+            s += curve("M 596 122 L 596 204 L 442 204", "a") + note(604, 168, "after 15 s", "a");
+            s += curve("M 278 204 L 120 204 L 120 122", "g") + note(130, 168, "test works", "g");
+            s += curve("M 358 176 L 358 148 L 560 148 L 560 122", "r") + mid(440, 140, "test fails", "r", 10);
+            return s;
+        }, "While it is open the caller waits for nothing and the dependency gets no load", "a"),
+
+        "t67-cells": diagram("A Cell Limits How Far One Failure Reaches", 330, () => {
+            let s = card2(270, 12, 180, 46, "Router", "cell = hash(merchantId)", "p");
+            [["cell 1", 16, "g", "serving"], ["cell 2", 192, "r", "bad release"], ["cell 3", 368, "g", "serving"], ["cell 4", 544, "g", "serving"]].forEach(([name, x, k, text], i) => {
+                s += nest(x, 96, 160, 140, `${name}: ${text}`, k);
+                s += card(x + 16, 128, 128, 30, "API + functions", "b") + card(x + 16, 166, 128, 30, "queue", "b") + card(x + 16, 204, 128, 26, "own table", "b");
+                s += curve(`M 360 60 L 360 76 L ${x + 80} 76 L ${x + 80} 92`, k);
+            });
+            return s + mid(360, 262, "with 4 cells, a failure reaches about a quarter of the merchants", "", 11);
+        }, "Cells share nothing but the thin router", "p"),
+
+        /* ==== 68. Disaster Recovery and Multi-Region Design */
+        "t68-rto-rpo": diagram("RPO Looks Back, RTO Looks Forward", 260, () => {
+            let s = seg(190, 110, 294, 110, "s") + seg(422, 110, 536, 110, "s");
+            s += card2(36, 80, 150, 60, "Recovery point", "snapshot 03:00", "b");
+            s += card2(298, 80, 120, 60, "Failure", "14:00", "r");
+            s += card2(540, 80, 144, 60, "Service works", "19:30", "g");
+            s += link(296, 165, 190, 165, "", "r") + link(420, 165, 538, 165, "", "a");
+            s += mid(243, 188, "data lost: 11 h", "r", 12) + mid(243, 204, "RPO allows 15 min", "", 10);
+            s += mid(479, 188, "down: 5.5 h", "a", 12) + mid(479, 204, "RTO allows 4 h", "", 10);
+            s += mid(360, 66, "nightly snapshot of the billing database", "", 10.5);
+            return s;
+        }, "Copy data often enough for RPO; keep enough ready for RTO. This plan fails both.", "r"),
+
+        "t68-strategies": diagram("Each Step Keeps More Running in us-west-2", 330, () => {
+            const columns = [
+                ["Backup + restore", "s", ["backups", "templates"], "RPO hours", "RTO 24 h or less"],
+                ["Pilot light", "b", ["backups", "templates", "live database"], "RPO minutes", "RTO tens of min"],
+                ["Warm standby", "p", ["backups", "templates", "live database", "small servers"], "RPO seconds", "RTO minutes"],
+                ["Active/active", "g", ["backups", "templates", "live database", "full servers", "real users"], "RPO near zero", "RTO may be zero"],
+            ];
+            let s = "";
+            columns.forEach(([name, k, running, rpo, rto], i) => {
+                const x = 16 + i * 176;
+                s += panel(x, 14, 160, 260, name, k);
+                running.forEach((item, row) => { s += pill(x + 14, 48 + row * 32, 132, 24, item, k, 10.5); });
+                s += mid(x + 80, 236, rpo, k, 11) + mid(x + 80, 254, rto, k, 11);
+            });
+            return s;
+        }, "Cost rises from left to right, recovery time and data loss fall", "a"),
+
+        "t68-portal-cost": diagram("Portal and Billing: Extra Monthly Cost per Strategy", 250, () => {
+            let s = hbars(30, 30, 660, [
+                ["backup + restore", 9.5, "s", "$9.50"],
+                ["pilot light (chosen)", 134.14, "g", "$134.14"],
+                ["warm standby", 259.99, "b", "$259.99"],
+                ["hot standby", 597.63, "r", "$597.63"],
+            ], { max: 720, labelW: 150, row: 36 });
+            return s + mid(360, 188, "RTO allowed: 4 hours. Production today: about $828 a month.", "", 11);
+        }, "Pay for the slowest strategy that still meets the target", "g"),
+
+        "t68-data-paths": diagram("Each Data Store Crosses Regions Its Own Way", 320, () => {
+            let s = nest(16, 14, 208, 248, "us-east-1", "s") + nest(496, 14, 208, 248, "us-west-2", "s");
+            const rows = [
+                ["Parcels table", "global table, about 1 s", "Parcels replica", "b"],
+                ["kitepost-billing", "read replica, lags", "billing replica", "b"],
+                ["photo bucket", "S3 rule pod-dr", "photo copy", "b"],
+                ["backup vault", "copy on schedule", "locked vault", "p"],
+            ];
+            rows.forEach(([from, how, to, k], i) => {
+                const y = 46 + i * 52;
+                s += card(32, y, 176, 36, from, k, 11.5) + card(512, y, 176, 36, to, k, 11.5);
+                s += link(212, y + 18, 508, y + 18, how, i === 3 ? "p" : "a", i === 3 ? "5 4" : "");
+            });
+            return s;
+        }, "Replicas follow mistakes too: keep backups and point-in-time recovery as well", "a"),
+
+        "t68-traffic": diagram("Use Switches That Do Not Need the Broken Region", 320, () => {
+            let s = panel(16, 14, 336, 250, "WORKS DURING THE OUTAGE", "g") + panel(368, 14, 336, 250, "MAY NOT WORK", "r");
+            [["Route 53 health check", "answers move by itself"],
+                ["ARC routing control", "a person flips a switch"],
+                ["Roles made in advance", "nothing to create"],
+                ["Servers already running", "no launch needed"]].forEach(([a, b], i) => {
+                s += card2(32, 48 + i * 52, 304, 42, a, b, "g");
+            });
+            [["Edit a DNS record", "control plane in us-east-1"],
+                ["Change Accelerator dials", "a control plane change"],
+                ["Create an IAM role", "control plane in us-east-1"],
+                ["Launch many servers", "capacity may be short"]].forEach(([a, b], i) => {
+                s += card2(384, 48 + i * 52, 304, 42, a, b, "r");
+            });
+            return s;
+        }, "Decide and prepare before; during the outage only flip or wait", "g"),
+
+        "t68-split-brain": diagram("A Held Write Arrives After the Newer One", 310, () => {
+            let s = lanes([[200, "us-east-1", "r"], [520, "us-west-2", "g"]], 250);
+            s += solid(110, 58, 180, 26, "AT_DEPOT not sent", "r") + note(302, 76, "05:49 Region goes dark", "r");
+            s += solid(430, 108, 180, 26, "writes DELIVERED", "g") + note(418, 126, "16:31", "g", "end");
+            s += msg(200, 520, 180, "20:00  held AT_DEPOT arrives", "a", "5 4");
+            s += solid(430, 204, 180, 26, "DELIVERED stays", "g") + note(418, 222, "older write suppressed", "", "end");
+            return s;
+        }, "Last writer wins drops the older change silently: no error, no merge", "a"),
+
+        "t68-ready": diagram("What You Copy Yourself Before the Disaster", 320, () => {
+            let s = nest(16, 14, 208, 248, "us-east-1 (home)", "s") + nest(496, 14, 208, 248, "us-west-2", "g");
+            const rows = [
+                ["AMI portal-golden-v1", "copy", "new AMI ID"],
+                ["prod/billing/db", "replicate", "secret replica"],
+                ["KMS key, certificate", "create again", "its own key, cert"],
+                ["quota: 24 vCPUs", "request", "raised limit"],
+                ["templates", "deploy both", "same stacks"],
+            ];
+            rows.forEach(([from, how, to], i) => {
+                const y = 44 + i * 42;
+                s += card(30, y, 180, 32, from, "b", 11) + card(510, y, 180, 32, to, "g", 11);
+                s += link(214, y + 16, 506, y + 16, how, "a");
+            });
+            return s;
+        }, "None of these cross Regions by themselves", "r"),
+
+        "t68-drs": diagram("Disks Are Copied All the Time, Servers Start Only When Asked", 270, () => {
+            let s = nest(16, 30, 200, 170, "Office", "s") + nest(256, 30, 448, 170, "AWS recovery Region", "p");
+            s += card2(36, 80, 160, 60, "Oracle server", "192.168.10.20", "b");
+            s += card2(274, 80, 164, 60, "Staging area", "cheap disks", "a");
+            s += card2(526, 80, 160, 60, "Recovery server", "starts on demand", "g");
+            s += link(198, 110, 270, 110, "blocks", "a") + link(440, 110, 522, 110, "drill", "g", "5 4");
+            return s + note(274, 176, "RPO seconds, RTO typically 5 to 20 minutes", "", "start", 11);
+        }, "A pilot light for servers you cannot rebuild from templates", "p"),
+
+        /* ==== 69. Cost Optimisation in Depth */
+        "t69-loop": diagram("Cost Work Is a Loop, Not a One-Off Clean-Up", 300, () => {
+            let s = card2(270, 40, 180, 52, "1. See", "bill by owner and line", "b");
+            s += card2(510, 112, 180, 52, "2. Divide", "$0.69 per 1,000 parcels", "p");
+            s += card2(270, 184, 180, 52, "3. Cut, in order", "off, size, price, design", "a");
+            s += card2(30, 112, 180, 52, "4. Guard", "budget $900, anomalies", "g");
+            s += curve("M 454 66 L 600 66 L 600 108", "a") + curve("M 600 168 L 600 210 L 454 210", "a");
+            s += curve("M 266 210 L 120 210 L 120 168", "a") + curve("M 120 108 L 120 66 L 266 66", "a");
+            return s + mid(360, 134, "repeat every month", "", 11);
+        }, "A saving that nobody watches comes back; the loop is the product, not the cut", "g"),
+
+        "t69-tags": diagram("A Tag Reaches the Bill Only After Activation", 290, () => {
+            let s = card2(20, 56, 160, 52, "Portal server", "team=portal", "b") + link(184, 82, 262, 82, "usage", "b");
+            s += card2(266, 56, 190, 52, "Management account", "activate the tag key", "a") + link(460, 82, 536, 82, "24 h", "a");
+            s += card2(540, 56, 160, 52, "Cost Explorer", "group by team", "g");
+            s += card2(540, 148, 160, 52, "CUR 2.0 in S3", "query with Athena", "g");
+            s += curve("M 500 82 L 500 174 L 536 174", "a");
+            s += card2(20, 148, 230, 52, "Usage from before the tag", "a backfill cannot label it", "r");
+            return s + mid(360, 224, "activation: up to 24 h to list the key, 24 h more to apply it");
+        }, "Tag at creation and activate early: missing history cannot be added later", "a"),
+
+        "t69-unit": diagram("Twice the Parcels, Much Cheaper per Parcel", 310, () => {
+            const max = 1100;
+            let s = axis(90, 210, 300, 150, { max, ticks: [300, 600, 900], unit: "", yLabel: "$ per month", xLabel: "" });
+            s += bars(90, 210, 300, 150, [["40,000 a day", 828, "b", "$828"], ["80,000 a day", 1062, "a", "$1,062"]], max);
+            s += note(440, 42, "cost per 1,000 parcels", "");
+            s += hbars(430, 66, 250, [["40,000", 69, "b", "$0.69"], ["80,000", 44, "a", "$0.44"]], { max: 80, labelW: 70 });
+            s += card2(430, 136, 250, 48, "Fixed: $593.68", "same at both volumes (assumed)", "s");
+            return s + card2(430, 196, 250, 48, "Variable: $0.195 per 1,000", "$234.36 today", "p");
+        }, "Volume doubles, the bill grows 28%: fixed cost is shared over more parcels", "g"),
+
+        "t69-size": diagram("The Third Server Looks Idle but Pays for a Zone Failure", 300, () => {
+            let s = nest(16, 12, 330, 226, "Normal: 3 run, 2 needed", "s") + nest(374, 12, 330, 226, "Zone 1a lost: 2 run, 2 needed", "s");
+            ["1a", "1b", "1c"].forEach((zone, i) => {
+                const y = 44 + i * 62;
+                s += card2(36, y, 290, 50, `us-east-${zone}`, "m7g.large", i === 2 ? "a" : "b");
+                s += card2(394, y, 290, 50, `us-east-${zone}`, i === 0 ? "zone lost" : "m7g.large serves", i === 0 ? "r" : "g");
+            });
+            return s;
+        }, "Spare capacity can be on purpose: ask what it protects before removing it", "a"),
+
+        "t69-ladder": diagram("Climb the Levers in This Order", 330, () => {
+            let s = card2(20, 210, 160, 56, "1. Turn off", "unused 500 GB: $40", "g");
+            s += card2(192, 156, 160, 56, "2. Right-size", "from 14 days of data", "b");
+            s += card2(364, 102, 160, 56, "3. Change price", "server plan: $47.52", "p");
+            s += card2(536, 48, 164, 56, "4. Change design", "photo rule: $131.04", "a");
+            s += arr(100, 210, 188, 186, "s") + arr(272, 156, 360, 132, "s") + arr(444, 102, 532, 78, "s");
+            s += note(20, 56, "effort and risk rise", "r") + note(20, 76, "with each step", "r");
+            return s + note(372, 200, "commit only after 1 and 2", "p") + note(372, 222, "monthly savings shown", "");
+        }, "Delete before you discount: a plan bought for waste keeps the waste", "p"),
+
+        "t69-transfer": diagram("The Path Decides the Price of a Gigabyte", 330, () => {
+            let s = nest(16, 12, 500, 258, "VPC 10.20.0.0/16", "p");
+            s += nest(32, 42, 230, 214, "us-east-1a", "b", "5 4") + nest(278, 42, 222, 214, "us-east-1b", "b", "5 4");
+            s += card2(52, 122, 150, 52, "Portal server", "10.20.10.25", "b");
+            s += card2(300, 122, 150, 52, "Other server", "other zone", "b");
+            s += card2(52, 200, 150, 44, "NAT gateway", "$0.045 / GB", "a");
+            s += card2(52, 66, 150, 34, "S3 endpoint", "", "g");
+            s += card2(560, 62, 140, 44, "Amazon S3", "gateway: $0", "g");
+            s += card2(560, 200, 140, 44, "Internet", "$0.09 / GB", "r");
+            s += arr(127, 122, 127, 104, "g") + arr(206, 83, 556, 83, "g") + arr(127, 174, 127, 196, "a") + arr(206, 222, 556, 222, "a");
+            s += arr(206, 148, 296, 148, "a");
+            return s + mid(390, 196, "$0.02 per GB, both ends counted", "", 9.6) + mid(630, 260, "after 100 GB free", "", 9.6);
+        }, "Same gigabyte, different bill: draw the path before you build it", "a"),
+
+        "t69-savings": diagram("Five Savings, Ranked by Money", 270, () => {
+            return hbars(20, 30, 680, [
+                ["Database plan (RDS)", 49.2, "g", "$49.20"],
+                ["Server plan (3 m7g)", 47.52, "g", "$47.52"],
+                ["Portal logs at info", 25.44, "a", "$25.44"],
+                ["DynamoDB under plan", 3.56, "s", "$3.56"],
+                ["Lambda on arm64", 0.8, "s", "$0.80"],
+            ], { max: 55, labelW: 150, row: 32 });
+        }, "Three changes give $122.16 of the $126.52; the last two are small", "g"),
+
+        "t69-nat": diagram("Below 626 GB a Month, NAT Beats a Paid Endpoint", 280, () => {
+            let s = note(20, 34, "100 GB a month to one service", "");
+            s += hbars(20, 50, 300, [["NAT data", 4.5, "g", "$4.50"], ["endpoint", 22.9, "r", "$22.90"]], { max: 50, labelW: 78 });
+            s += note(380, 34, "1,000 GB a month", "");
+            s += hbars(376, 50, 290, [["NAT data", 45, "r", "$45.00"], ["endpoint", 31.9, "g", "$31.90"]], { max: 50, labelW: 78 });
+            s += card2(60, 150, 600, 56, "Endpoint: $21.90 in hours (3 zones) + $0.01 per GB", "saves $0.035 per GB, so break-even is 626 GB", "p");
+            return s;
+        }, "An hourly price needs enough traffic; the NAT gateway itself stays for the internet", "p"),
+
+        /* ==== 70. Migration and Hybrid Cloud */
+        "t70-phases": diagram("Each Phase Ends With Something You Can Check", 290, () => {
+            let s = "";
+            [["1. Assess", "is it worth it?", "business case", "readiness gaps", "stakeholders", "b", 24],
+             ["2. Mobilise", "get ready", "landing zone", "app portfolio", "trained team", "p", 260],
+             ["3. Migrate", "and modernise", "runbooks first", "then waves", "improve after", "g", 496]].forEach(([title, sub, a, b, c, k, x]) => {
+                s += card2(x, 16, 200, 52, title, sub, k);
+                [a, b, c].forEach((item, i) => { s += card(x + 16, 88 + i * 48, 168, 36, item, "s"); });
+            });
+            s += link(228, 42, 256, 42, "", "a") + link(464, 42, 492, 42, "", "a");
+            return s;
+        }, "Do not start moving in waves before the landing zone and the runbooks exist", "g"),
+
+        "t70-sevenrs": diagram("Four Questions Lead to the Seven Rs", 368, () => {
+            let s = "";
+            const rows = [
+                ["Is anyone still using it?", "no", "Retire", "switch it off", "r"],
+                ["Must it stay for now?", "yes", "Retain", "law, risk, hardware", "s"],
+                ["Can a product replace it?", "yes", "Repurchase", "office email to SaaS", "p"],
+                ["How much may change?", "", "", "", "b"],
+            ];
+            rows.forEach(([question, answer, name, sub, k], i) => {
+                const y = 14 + i * 58;
+                s += card(24, y, 240, 40, question, "a");
+                if (name) {
+                    s += link(266, y + 20, 440, y + 20, answer, "s") + card2(444, y, 252, 40, name, sub, k);
+                }
+                if (i < 3) s += arr(144, y + 42, 144, y + 54, "a");
+            });
+            [["Rehost", "nothing changes", 24], ["Relocate", "same platform", 196], ["Replatform", "invoicing DB", 368], ["Refactor", "redesign", 540]].forEach(([name, sub, x], i) => {
+                s += card2(x, 260, 156, 48, name, sub, i === 2 ? "g" : "b");
+                s += curve(`M 144 228 L 144 242 L ${x + 78} 242 L ${x + 78} 256`, "b");
+            });
+            return s;
+        }, "The further right in the bottom row, the more you change and the more you gain", "p"),
+
+        "t70-tools": diagram("Choose the Tool by What You Move", 300, () => {
+            let s = note(24, 22, "what you move", "") + note(300, 22, "tool", "") + note(530, 22, "arrives as", "");
+            [["whole server", "Transform MGN", "EC2 instance", "b"],
+             ["database", "DMS + Schema Conv.", "RDS or Aurora", "a"],
+             ["files, objects", "DataSync", "S3, EFS or FSx", "g"],
+             ["partner uploads", "Transfer Family", "S3 or EFS", "p"]].forEach(([what, tool, target, k], i) => {
+                const y = 34 + i * 48;
+                s += card(24, y, 170, 36, what, "s") + card(272, y, 176, 36, tool, k) + card(526, y, 170, 36, target, "s");
+                s += arr(198, y + 18, 268, y + 18, k) + arr(452, y + 18, 522, y + 18, k);
+            });
+            s += mid(360, 238, "planning across all of them: AWS Transform", "p", 11);
+            return s;
+        }, "Migration Hub retires on 31 March 2027: start new projects in AWS Transform", "r"),
+
+        "t70-mgn": diagram("A Server Is Tested Before It Is Cut Over", 260, () => {
+            let s = "";
+            s += state(24, 24, 180, 44, "Not ready", "initial sync running", "s");
+            s += state(270, 24, 180, 44, "Ready for testing", "changes still flow", "b");
+            s += state(516, 24, 180, 44, "Test in progress", "test instance boots", "a");
+            s += state(516, 134, 180, 44, "Ready for cut-over", "test passed", "g");
+            s += state(270, 134, 180, 44, "Cut-over in progress", "new instance starts", "a");
+            s += state(24, 134, 180, 44, "Cut-over complete", "replication stopped", "g");
+            s += arr(208, 46, 266, 46, "a") + arr(454, 46, 512, 46, "a") + arr(606, 72, 606, 130, "a") + arr(512, 156, 454, 156, "a") + link(266, 156, 208, 156, "finalise", "a");
+            s += mid(360, 100, "the source server keeps serving while you test", "b", 11);
+            return s;
+        }, "Finalise only after the new server works: it discards the replicated data", "r"),
+
+        "t70-dms-gaps": diagram("DMS Moves the Rows; You Move the Rest", 300, () => {
+            let s = panel(24, 14, 300, 228, "DMS DOES THIS", "g") + panel(396, 14, 300, 228, "STILL YOUR JOB", "r");
+            ["existing rows (full load)", "new changes (CDC)", "basic tables", "primary keys", "row comparison, if enabled"].forEach((text, i) => {
+                s += card(40, 46 + i * 38, 268, 30, text, "g");
+            });
+            ["stored code and views", "indexes and foreign keys", "users and grants", "sequence values", "LOBs over 32 KB (default)"].forEach((text, i) => {
+                s += card(412, 46 + i * 38, 268, 30, text, i === 4 ? "a" : "r");
+            });
+            return s;
+        }, "Schema Conversion handles much of the code; the task log shows what was cut off", "a"),
+
+        "t70-runbook": diagram("After the First New Write, Going Back Costs More", 270, () => {
+            let s = "";
+            [["full load, CDC", "days before", "b"], ["stop writes", "old system", "a"], ["drain + check", "lag 0", "a"], ["repoint", "DNS change", "a"], ["first new", "invoice", "r"]].forEach(([name, sub, k], i) => {
+                const x = 20 + i * 140;
+                s += card2(x, 44, 120, 52, name, sub, k);
+                if (i < 4) s += arr(x + 122, 70, x + 137, 70, "s");
+            });
+            s += mid(360, 24, "office works on Oracle until writes stop; then on neither, until go-live", "", 10.5);
+            s += seg(570, 112, 570, 204, "r", "5 4");
+            s += nest(20, 122, 532, 66, "cheap way back", "g") + mid(286, 170, "open Oracle again: nothing is lost", "g", 11);
+            s += nest(588, 122, 112, 66, "costly", "r") + mid(644, 170, "new data", "r", 11);
+            s += mid(570, 218, "point of no return", "r", 10.5);
+            return s;
+        }, "Build the reverse replication task before go-live, not after the problem", "r"),
+
+        "t70-hybrid": diagram("The Migration Runs Over an Ordinary Private Link", 290, () => {
+            let s = nest(16, 14, 230, 214, "Office 192.168.0.0/16", "s") + nest(380, 14, 324, 214, "prod VPC 10.20.0.0/16", "p");
+            s += card2(36, 56, 190, 52, "Oracle server", "192.168.10.20", "r");
+            s += card2(36, 150, 190, 48, "office DNS", "corp.kitepost.example", "s");
+            s += card2(400, 56, 130, 52, "DMS", "data subnet", "a");
+            s += card2(562, 56, 128, 52, "RDS", "kitepost-billing", "g");
+            s += card2(400, 150, 290, 48, "Resolver endpoints", "inbound and outbound", "b");
+            s += link(230, 82, 396, 82, "Site-to-Site VPN", "a") + arr(534, 82, 558, 82, "a");
+            s += link(396, 164, 230, 164, "outbound", "b", "5 4") + link(230, 188, 396, 188, "", "b", "5 4") + mid(313, 204, "inbound", "b", 10);
+            return s;
+        }, "Network and names first: without them neither DMS nor the cut-over can work", "b"),
+
+        "t70-tco": diagram("Compare a Full Year, Not Two Monthly Bills", 310, () => {
+            let s = panel(24, 14, 300, 236, "STAY IN THE OFFICE", "s") + panel(396, 14, 300, 236, "MOVE TO AWS", "g");
+            ["hardware and replacement", "Oracle licence and support", "power, space, backups", "patching hours"].forEach((text, i) => {
+                s += card(40, 46 + i * 40, 268, 32, text, "s");
+            });
+            s += card(412, 46, 268, 32, "RDS $269.01 to $338.01 a month", "g");
+            s += card(412, 86, 268, 32, "VPN $36.50 a month (in use)", "g");
+            s += card(412, 126, 268, 32, "inbound DNS $182.50 a month", "g");
+            s += card(412, 166, 268, 32, "one time: migration work, DMS", "a");
+            s += card(412, 206, 268, 32, "months of running both", "a");
+            s += mid(174, 226, "figures: ask Priya", "", 11);
+            return s;
+        }, "Amber costs happen once but are real: count them in the first year", "a"),
     };
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */
