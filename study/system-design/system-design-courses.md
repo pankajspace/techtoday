@@ -15,7 +15,7 @@ From code up to whole systems: design patterns, low level design, high level des
 
 42 topics (15 Basic, 27 Advanced) and 119 worked questions, with class diagrams, animations and runnable Python & TypeScript — covering coupling, composition, SOLID, UML, all 23 GoF patterns, architecture patterns, refactoring, and testability.
 
-[Start learning →](../design-patterns/design-patterns-course.html) · Updated on 30 Dec 2026: Layout and style fixes only
+[Start learning →](../design-patterns/design-patterns-course.html) · Updated on 29 Dec 2026: +3 topics, +43 animations
 
 ### Low Level Design Course
 

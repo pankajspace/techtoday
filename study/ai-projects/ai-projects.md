@@ -43,4 +43,4 @@ Small projects that show big AI ideas
     - [Open project →](10-shipment-exception-desk/index.html) · Updated on 29 Dec 2026: Walkthrough edited
 11. **AI Reusable Snippets** ([ⓘ Snippets Guide](ai-reusable-snippets.html))
     - Browse ready-to-copy Python code for common AI tasks, such as calling models, searching your own documents, building agents and MCP servers, and testing answers.
-    - [Open snippets →](ai-reusable-snippets.html) · Updated on 29 Dec 2026: Layout and style fixes only
+    - [Open snippets →](ai-reusable-snippets.html) · Updated on 28 Dec 2026: small edits in 5 topics

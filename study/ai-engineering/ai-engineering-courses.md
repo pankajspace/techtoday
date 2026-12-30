@@ -27,7 +27,7 @@ Building dependable software on large language models: prompts, structured outpu
 
 26 hands-on modules and 3 projects on Agentic AI on AWS and real-world financial agent systems.
 
-[Start learning →](../ai-bootcamp/ai-bootcamp-courses.html) · Updated on 29 Dec 2026: Layout and style fixes only
+[Start learning →](../ai-bootcamp/ai-bootcamp-courses.html) · Updated on 28 Dec 2026: 6 of 29 pages updated
 
 ### AI Study
 
