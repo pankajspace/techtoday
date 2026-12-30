@@ -688,7 +688,7 @@ DIAGRAMS["t09-lost-update"] = diagram("Two Loads of 41 Lose One Booking", 320, (
         s += card(320, y, 80, 30, m, i === 4 ? "r" : "s");
     });
     s += note(310, 234, "43 expected", "r", "end");
-    s += arr(224, 69, 316, 69, "b") + arr(496, 109, 404, 109, "b") + arr(224, 189, 316, 189, "a") + arr(496, 229, 404, 229, "r");
+    s += arr(316, 69, 224, 69, "b") + arr(404, 109, 496, 109, "b") + arr(224, 189, 316, 189, "a") + arr(496, 229, 404, 229, "r");
     return s;
 }, "B's copy was stale: its store overwrites A's addition", "r");
 
@@ -1102,13 +1102,13 @@ DIAGRAMS["t14-pressure"] = diagram("Cheap Ways to Free Memory Come First", 300, 
 DIAGRAMS["t14-oom-score"] = diagram("oom_score_adj Can Outweigh Real Memory Use", 290, () => {
     // scale: 4,500,000 points = 400 px
     const px = 400 / 4500000;
-    let s = note(30, 28, "Score in pages; all memory = 4,194,304 pages (16 GiB)", "w");
+    let s = note(30, 28, "Score in pages; all memory = 4,118,304 pages (16,473,216 kB, no swap)", "w");
     s += note(30, 56, "nightly 9 GiB, adj 0") + bar(200, 42, 2359296, px, "", "2,359,296", "a");
     s += note(30, 92, "boxoffice 180 MiB, adj 0") + bar(200, 78, 46080, px, "", "46,080", "b");
     s += note(30, 128, "ticketd 60 MiB, adj 0") + bar(200, 114, 15360, px, "", "15,360", "s");
     s += seg(30, 148, 690, 148, "s", "4 4");
-    s += note(30, 182, "ticketd 60 MiB, adj 1000", "r") + bar(200, 168, 4209664, px, "", "4,209,664", "r");
-    s += mid(360, 216, "15,360 + 1000 × 4,194,304 / 1000 = 4,209,664, so ticketd dies first", "w");
+    s += note(30, 182, "ticketd 60 MiB, adj 1000", "r") + bar(200, 168, 4133360, px, "", "4,133,360", "r");
+    s += mid(360, 216, "15,360 + 1000 points × 4,118 pages = 4,133,360, so ticketd dies first", "w");
     return s;
 }, "Suppose nightly has leaked to 9 GiB: adj decides who is sacrificed", "r");
 
@@ -1495,7 +1495,7 @@ DIAGRAMS["t19-cached-read"] = diagram("The Second Read Never Reaches the Disk", 
 }, "Spare memory is used as file cache, and clean pages can be dropped when needed", "g");
 
 DIAGRAMS["t19-safe-replace"] = diagram("Four Steps Keep One Whole File at Every Moment", 270, () => {
-    const steps = [["1 write", "bookings.log.tmp"], ["2 fsync", "the tmp file"], ["3 rename", "over old name"], ["4 fsync", "the directory"]];
+    const steps = [["1 write", "screen1.map.tmp"], ["2 fsync", "the tmp file"], ["3 rename", "over old name"], ["4 fsync", "the directory"]];
     let s = "";
     steps.forEach(([a, b], i) => {
         const x = 22 + i * 176;
@@ -1813,6 +1813,41 @@ DIAGRAMS["t23-layers"] = diagram("Changes Land in the Upper Layer Only", 300, ()
 }, "The image never changes; delete the container and the upper layer goes", "g");
     }
 
+    // ── Topic 24: Basic Recap ──
+    {
+DIAGRAMS["t24-machine-map"] = diagram("Four Programs Ask One Kernel for the Whole Machine", 340, () => {
+    let s = note(20, 24, "USER SPACE: four programs on lantern-01", "w");
+    s += card2(20, 34, 158, 46, "boxoffice 4100", "web requests", "b") + card2(196, 34, 158, 46, "ticketd 4200", "renders tickets", "b");
+    s += card2(372, 34, 158, 46, "nightly 5300", "report, backup", "b") + card2(548, 34, 152, 46, "bash 3900", "Asha's shell", "b");
+    for (const x of [99, 275, 451, 624]) s += arr(x, 82, x, 122, "a");
+    s += seg(16, 104, 704, 104, "a", "6 4", 2) + note(286, 98, "system calls", "a");
+    s += panel(16, 126, 688, 92, "KERNEL", "p");
+    s += card2(30, 162, 158, 46, "processes, CPU", "topics 4 to 11", "p") + card2(198, 162, 158, 46, "memory", "topics 12 to 14", "p");
+    s += card2(366, 162, 158, 46, "files, devices", "topics 15 to 19", "p") + card2(534, 162, 156, 46, "pipes, signals", "topics 20, 21", "p");
+    for (const x of [109, 277, 445]) s += arr(x, 220, x, 236, "g");
+    s += card(30, 240, 158, 38, "4 CPU cores", "g") + card(198, 240, 158, 38, "16 GB RAM", "g") + card(366, 240, 158, 38, "256 GB SSD", "g") + card(534, 240, 156, 38, "network card", "g");
+    return s;
+}, "Programs ask through system calls; the kernel checks, shares and drives the hardware", "g");
+
+DIAGRAMS["t24-run-path"] = diagram("One Command Line Passes Through the Whole Kernel", 270, () => {
+    let s = note(20, 24, "node report.js > report.txt", "a");
+    const top = [["Enter", "bash wakes"], ["fork", "child of 3900"], ["redirect", "fd 1 = report.txt"], ["exec", "new memory"]];
+    const bottom = [["run", "gets a core"], ["read", "bookings.log"], ["write", "page cache"], ["exit, wait", "status 0"]];
+    top.forEach(([a, b], i) => {
+        const x = 20 + i * 180;
+        s += card2(x, 40, 140, 50, a, b, "b");
+        if (i < 3) s += arr(x + 142, 65, x + 176, 65, "a");
+    });
+    s += curve("M630 92 C630 130 90 100 90 140", "a");
+    bottom.forEach(([a, b], i) => {
+        const x = 20 + i * 180;
+        s += card2(x, 144, 140, 50, a, b, i === 3 ? "g" : "p");
+        if (i < 3) s += arr(x + 142, 169, x + 176, 169, "a");
+    });
+    return s;
+}, "fork, then redirect, then exec: the gap is where the shell rearranges the child", "a");
+    }
+
     // ── Topic 25: System Calls in Depth ──
     {
 DIAGRAMS["t25-registers"] = diagram("Six Arguments, One Number, One Answer", 250, () => {
@@ -1997,7 +2032,7 @@ DIAGRAMS["t27-boot-chain"] = diagram("Five Stages, Each Loads the Next", 250, ()
         s += card2(x, 40, 120, 50, a, b, k);
         if (i < 4) s += arr(x + 122, 65, x + 138, 65, "a");
     });
-    s += arr(644, 92, 644, 128, "g") + card2(500, 132, 100, 46, "ticketd", "service", "g") + card2(612, 132, 94, 46, "boxoffice", "service", "g");
+    s += arr(620, 92, 556, 128, "g") + arr(656, 92, 660, 128, "g") + card2(500, 132, 100, 46, "ticketd", "service", "g") + card2(612, 132, 94, 46, "boxoffice", "service", "g");
     s += note(16, 150, "Each hand-over is a jump or an exec.", "w") + note(16, 170, "initramfs /init and systemd are the same PID 1.");
     return s;
 }, "A stage can use only what the stages before it set up");
@@ -2038,15 +2073,16 @@ DIAGRAMS["t27-root-switch"] = diagram("The initramfs Hands Over and Disappears",
     return s;
 }, "It exists only to make the real root reachable");
 
-DIAGRAMS["t27-unit-graph"] = diagram("Targets Are Milestones; Units Start in Parallel", 300, () => {
-    let s = card2(16, 100, 110, 48, "local-fs", "mounts", "b") + arr(128, 124, 148, 124, "a");
-    s += card2(150, 100, 100, 48, "sysinit", "target", "p") + arr(252, 124, 272, 124, "a");
-    s += card2(274, 100, 100, 48, "basic", "target", "p");
-    s += arr(376, 110, 416, 58, "a") + arr(376, 124, 416, 124, "a") + arr(376, 138, 416, 192, "a");
-    s += card2(420, 30, 140, 46, "ticketd", "service", "g") + card2(420, 101, 140, 46, "boxoffice", "service", "g") + card2(420, 170, 140, 46, "ssh", "service", "g");
-    s += arr(562, 58, 596, 110, "g") + arr(562, 124, 596, 124, "g") + arr(562, 192, 596, 138, "g");
-    s += card2(600, 100, 104, 48, "multi-user", "target", "p");
-    s += note(16, 232, "Side by side = no After= between them.");
+DIAGRAMS["t27-unit-graph"] = diagram("Targets Are Milestones; Only Declared Order Holds", 300, () => {
+    let s = card2(16, 100, 100, 48, "local-fs", "mounts", "b") + arr(118, 124, 132, 124, "a");
+    s += card2(136, 100, 90, 48, "sysinit", "target", "p") + arr(228, 124, 242, 124, "a");
+    s += card2(246, 100, 90, 48, "basic", "target", "p");
+    s += arr(338, 112, 362, 72, "a") + arr(338, 136, 414, 182, "a");
+    s += card2(366, 40, 96, 48, "ticketd", "service", "g") + arr(464, 64, 482, 64, "a") + card2(486, 40, 100, 48, "boxoffice", "service", "g");
+    s += card2(418, 164, 110, 46, "ssh", "service", "g");
+    s += arr(560, 90, 614, 114, "g") + arr(530, 182, 600, 140, "g");
+    s += card2(604, 116, 100, 48, "multi-user", "target", "p");
+    s += note(16, 232, "boxoffice is After=ticketd. ssh has no such line, so it starts beside them.");
     return s;
 }, "Only the order you declare is guaranteed");
 
@@ -3474,7 +3510,7 @@ DIAGRAMS["t45-preempt-rt"] = diagram("PREEMPT_RT Lets the Urgent Thread Cut In",
     s += arr(535, 112, 535, 140, "g") + card2(395, 144, 280, 44, "priority-80 thread runs", "handler thread is only priority 50", "g");
     s += mid(185, 214, "longer, less predictable delay", "r") + mid(535, 214, "short, more predictable delay", "g");
     return s;
-}, "Spinlocks also become preemptible locks with priority inheritance", "g");
+}, "Most spinlocks also become preemptible locks with priority inheritance", "g");
     }
 
     // ── Topic 46: CPU Limits for Containers: cgroups, Throttling and sched_ext ──
@@ -5200,8 +5236,8 @@ DIAGRAMS["t67-storage-kinds"] = diagram("Three Shapes of Remote Storage", 270, (
 DIAGRAMS["t68-calls"] = diagram("One Listener, a New Descriptor per Client", 300, () => {
     let s = panel(20, 14, 330, 224, "boxoffice (server)", "b");
     s += card(40, 56, 92, 34, "socket()", "s") + arr(134, 73, 156, 73) + card(160, 56, 70, 34, "bind()", "s") + arr(232, 73, 252, 73) + card(256, 56, 82, 34, "listen()", "s");
-    s += card2(40, 108, 190, 46, "fd 21: listening", "port 8080, stays open", "p");
-    s += card2(40, 176, 140, 46, "fd 22", "Mira's connection", "a") + card2(196, 176, 140, 46, "fd 23", "Dev's connection", "a");
+    s += card2(40, 108, 190, 46, "fd 22: listening", "port 8080, stays open", "p");
+    s += card2(40, 176, 140, 46, "fd 23", "Mira's connection", "a") + card2(196, 176, 140, 46, "fd 24", "Dev's connection", "a");
     s += arr(100, 156, 100, 172, "a") + arr(220, 156, 250, 172, "a");
     s += note(240, 135, "accept() → new fd", "a");
     s += panel(510, 14, 190, 224, "clients", "g");
@@ -5213,7 +5249,7 @@ DIAGRAMS["t68-calls"] = diagram("One Listener, a New Descriptor per Client", 300
 DIAGRAMS["t68-two-queues"] = diagram("Two Queues Sit Between SYN and accept()", 300, () => {
     let s = card2(20, 60, 110, 50, "client", "sends SYN", "b");
     s += panel(172, 30, 160, 116, "SYN queue", "p");
-    s += card(188, 76, 128, 30, "half-open", "p") + mid(252, 128, "tcp_max_syn_backlog");
+    s += card(188, 76, 128, 30, "half-open", "p") + mid(252, 128, "also bounded");
     s += panel(374, 30, 190, 116, "accept queue", "a");
     s += cells(["c1", "c2", "c3"], 396, 76, 48, { k: "a" }) + mid(469, 128, "min(backlog, somaxconn)");
     s += card2(596, 60, 104, 50, "accept()", "new fd", "g");
@@ -5221,7 +5257,7 @@ DIAGRAMS["t68-two-queues"] = diagram("Two Queues Sit Between SYN and accept()", 
     s += mid(353, 165, "final ACK moves it right", "w");
     s += card2(250, 190, 290, 46, "queue full: handshake dropped", "ListenOverflows + 1, client retries", "r");
     return s + arr(469, 148, 440, 186, "r", "5 4");
-}, "The backlog limits the right-hand queue; backlog 2 holds 3 connections", "a");
+}, "The backlog sizes the accept queue: backlog 2 holds 3 finished connections", "a");
 
 DIAGRAMS["t68-backpressure"] = diagram("A Slow Reader Fills Every Buffer Back to the Writer", 260, () => {
     let s = card2(20, 70, 140, 54, "boxoffice", "write() → false", "a");
@@ -5344,7 +5380,7 @@ DIAGRAMS["t69-fdpass"] = diagram("Passing a Descriptor Shares One Open File", 26
     s += card(540, 90, 130, 34, "fd 3 (new)", "g");
     s += card2(280, 76, 160, 62, "open file", "offset, flags", "p");
     s += arr(184, 107, 276, 107, "b") + arr(536, 107, 444, 107, "g");
-    s += mid(360, 190, "SCM_RIGHTS message over a UNIX socket", "a") + arr(214, 190, 232, 190, "a") + arr(488, 190, 506, 190, "a");
+    s += mid(360, 190, "SCM_RIGHTS message over a UNIX socket", "a");
     return s;
 }, "The numbers differ; the offset and flags are shared, as after dup().", "p");
 
@@ -6121,7 +6157,7 @@ DIAGRAMS["t79-throttle"] = diagram("Throttled, Not Busy", 250, () => {
     let s = note(40, 46, "ticketd: 40 ms of work, quota 20 ms in each 100 ms period", "w");
     s += card(x(0), 70, 92, 40, "runs 20", "g") + card(x(20), 70, 368, 40, "throttled for 80 ms (CPUs idle)", "r") + card(x(100), 70, 92, 40, "runs 20", "g");
     [0, 20, 100, 120].forEach((t) => { s += seg(x(t), 114, x(t), 124, "s") + mid(x(t), 138, t + " ms"); });
-    s += seg(x(100), 58, x(100), 178, "a", "5 4") + mid(x(100), 192, "quota refilled", "a");
+    s += seg(x(100), 58, x(100), 126, "a", "5 4") + seg(x(100), 146, x(100), 178, "a", "5 4") + mid(x(100), 192, "quota refilled", "a");
     s += note(x(0), 172, "wall 120 ms, CPU 40 ms", "r");
     return s;
 }, "Evidence: nr_throttled rises in the group's cpu.stat.", "r");
@@ -6248,6 +6284,390 @@ DIAGRAMS["t81-tick"] = diagram("A Delayed Task Wakes on a Tick, Not in Between",
     s += mid(236, 176, "sleeps 2 ticks, from 0 ms to 20 ms", "g") + mid(430, 60, "tick wakes it", "w");
     return s;
 }, "At 100 ticks per second the steps are 10 ms: finer timing needs another tool");
+    }
+
+    // ── Topic 82: Case Study: The Premiere Rush at the Lantern Cinema ──
+    {
+DIAGRAMS["t82-evening"] = diagram("One Evening, Eight Limits", 270, () => {
+    const top = [["18:00", "1. descriptors", "4,096"], ["18:10", "2. seat F7", "sold twice"], ["18:20", "3. one core", "1,890 ms/s"], ["18:40", "4. disk flush", "2 ms each"]];
+    const bot = [["22:03", "5. memory", "OOM kill"], ["22:20", "6. deploy", "SIGTERM"], ["02:00", "7. disk queue", "47 ms"], ["02:05", "8. two locks", "cycle"]];
+    let s = "";
+    const row = (list, y, k) => list.forEach(([t, a, b], i) => {
+        const x = 20 + i * 174;
+        s += mid(x + 79, y - 8, t, "w", 11) + card2(x, y, 158, 50, a, b, k);
+        if (i < 3) s += arr(x + 160, y + 25, x + 172, y + 25, "s");
+    });
+    row(top, 36, "a");
+    row(bot, 140, "p");
+    s += note(20, 112, "then, from 22:03 into the night ↓", "");
+    return s;
+}, "Each incident is one limit or owner that nobody had written down");
+
+DIAGRAMS["t82-fd-leak"] = diagram("2,076 Free Slots Last About 23 Seconds", 215, () => {
+    let s = note(30, 30, "descriptor table of PID 4100: limit 4,096", "w");
+    s += card(30, 42, 40, 40, "20", "s") + card(74, 42, 322, 40, "2,000 sockets", "b") + card(400, 42, 290, 40, "2,076 free at 18:00", "g");
+    s += mid(50, 100, "own", "") + mid(235, 100, "customers", "") + mid(545, 100, "filled by leaked screen1.map", "r");
+    s += arr(404, 118, 686, 118, "r") + mid(545, 138, "90 leaked per second", "r");
+    s += card(30, 112, 340, 40, "2,076 / 90 = about 23 s to EMFILE", "r");
+    return s;
+}, "A higher limit only delays it: close the descriptor on every path", "r");
+
+DIAGRAMS["t82-cpu-budget"] = diagram("1,890 ms of Work Does Not Fit One Loop", 265, () => {
+    let s = note(30, 28, "CPU per second needed, against 1,000 ms per thread", "w");
+    s += bar(150, 40, 1890, 0.26, "one loop", "1,890 ms", "r");
+    s += bar(150, 72, 630, 0.26, "worker 1", "630 ms", "g");
+    s += bar(150, 100, 630, 0.26, "worker 2", "630 ms", "g");
+    s += bar(150, 128, 630, 0.26, "worker 3", "630 ms", "g");
+    s += seg(410, 34, 410, 156, "a", "4 4") + note(416, 154, "1,000 ms limit", "a");
+    s += note(30, 176, "tickets: 30 paid bookings arrive per second", "w");
+    s += card(30, 186, 280, 30, "1 render thread: 25/s, queue grows", "r");
+    s += arr(314, 201, 356, 201, "a");
+    s += card(360, 186, 280, 30, "2 render threads: 50/s", "g");
+    return s;
+}, "Total after the fix: 1.89 + 1.2 = 3.09 of 4 cores");
+
+DIAGRAMS["t82-group-commit"] = diagram("120 Flushes Become 15", 245, () => {
+    let s = note(30, 30, "one fdatasync per booking", "r");
+    for (let i = 0; i < 8; i++) s += card(30 + i * 62, 40, 56, 30, "2 ms", "r");
+    s += note(540, 60, "… 120 times = 240 ms", "r");
+    s += note(30, 106, "group commit: 8 appended records share one flush", "g");
+    for (let i = 0; i < 8; i++) s += card(30 + i * 62, 116, 56, 28, "rec " + (i + 1), "b");
+    for (let i = 0; i < 8; i++) s += seg(58 + i * 62, 145, 270, 164, "s");
+    s += card(150, 168, 240, 28, "one fdatasync, 2 ms", "g");
+    s += note(410, 186, "15 groups = 30 ms", "g");
+    return s;
+}, "Disk limit: 500 bookings/s one by one, 4,000 bookings/s in groups of 8", "g");
+
+DIAGRAMS["t82-oom-victim"] = diagram("The Limit Decides Who May Die", 270, () => {
+    let s = panel(20, 14, 330, 190, "GROUP LIMIT 1536M (22:03)", "a");
+    s += card2(40, 62, 130, 48, "primary", "996 MiB, leaks", "r") + card2(200, 62, 130, 48, "3 workers", "180 MiB each", "b");
+    s += mid(105, 130, "← killed", "r") + mid(185, 162, "nightly and sshd are outside:", "") + mid(185, 178, "not candidates", "");
+    s += panel(370, 14, 330, 190, "NO GROUP LIMIT, RAM FULL", "p");
+    s += card2(390, 62, 140, 48, "nightly +200", "977,200 pages", "r") + card2(542, 62, 140, 48, "leak 840 MiB", "215,040 pages", "b");
+    s += mid(460, 130, "← killed", "r") + mid(535, 162, "sshd at -1000 is never chosen;", "") + mid(535, 178, "the leak stays", "");
+    return s;
+}, "oom_score_adj orders the candidates; a group limit chooses who is a candidate", "a");
+
+DIAGRAMS["t82-deadlock"] = diagram("Two Paths, Two Orders, One Cycle", 240, () => {
+    let s = card2(40, 70, 150, 50, "booking", "Screen 1", "b") + card2(530, 70, 150, 50, "refund", "one customer", "p");
+    s += card(285, 20, 150, 36, "seatLock (rank 1)", "a") + card(285, 140, 150, 36, "paymentLock (rank 4)", "a", 10.5);
+    s += arr(281, 36, 164, 66, "g") + note(120, 38, "held by", "g");
+    s += arr(164, 124, 281, 158, "r") + note(132, 160, "wants", "r");
+    s += arr(439, 158, 556, 124, "g") + note(540, 160, "held by", "g");
+    s += arr(556, 66, 439, 36, "r") + note(540, 38, "wants", "r");
+    return s;
+}, "Fix: everyone takes the lower rank first, so no cycle can form", "r");
+
+DIAGRAMS["t82-before-after"] = diagram("lantern-01 Before and After", 345, () => {
+    let s = panel(20, 14, 270, 265, "BEFORE", "r");
+    s += card2(40, 62, 230, 46, "boxoffice: one loop", "1,890 ms/s, leaks", "r");
+    s += card2(40, 128, 230, 46, "ticketd: one thread", "25 tickets/s", "r");
+    s += card2(40, 194, 230, 46, "nightly: nice 10 only", "shares the disk queue", "s");
+    s += mid(155, 262, "no group limits, no stop handler", "r");
+    s += panel(310, 14, 390, 265, "AFTER", "g");
+    for (let i = 0; i < 3; i++) s += card2(330 + i * 120, 62, 110, 46, "worker " + (i + 1), "630 ms/s", "g");
+    for (let i = 0; i < 3; i++) s += arr(385 + i * 120, 111, 505, 130, "a");
+    s += card2(360, 134, 290, 46, "primary: the only seat writer", "rank order, group commit", "a");
+    s += card2(330, 194, 170, 46, "ticketd: 2 threads", "84 of 128 MiB", "g");
+    s += card2(510, 194, 170, 46, "nightly: weight 20", "idle I/O class", "g");
+    s += mid(505, 262, "MemoryMax, KillMode=mixed, 8,000 ms stop", "g");
+    return s;
+}, "More processes, but each shared thing now has one owner and a limit", "g");
+    }
+
+    // ── Topic 83: How to Approach Different Kinds of Operating Systems Problems ──
+    {
+DIAGRAMS["t83-classify"] = diagram("The Words of the Question Choose the Method", 340, () => {
+    const rows = [
+        ["\"compute the waiting time\"", "1. calculation", "fill a table step by step", "b"],
+        ["\"what happens when…\"", "2. explanation", "walk down the layers", "p"],
+        ["\"Mira and Dev at once\"", "3. concurrency", "state the invariant", "a"],
+        ["\"the server is slow\"", "4. live fault", "collect evidence", "r"],
+        ["\"pipe or socket?\"", "5. design choice", "list requirements", "g"],
+    ];
+    let s = "";
+    rows.forEach(([q, type, move, k], i) => {
+        const y = 16 + i * 54;
+        s += card(30, y, 230, 40, q, "s") + arr(264, y + 20, 296, y + 20, k);
+        s += card(300, y, 160, 40, type, k) + arr(464, y + 20, 496, y + 20, k);
+        s += card(500, y, 190, 40, move, k);
+    });
+    return s;
+}, "Name the type first: the method follows from it");
+
+DIAGRAMS["t83-layers"] = diagram("Walk One Request Down and Back", 330, () => {
+    let s = card2(40, 20, 200, 46, "boxoffice", "open bookings.log", "b") + arr(140, 70, 140, 98, "a");
+    s += card2(40, 102, 200, 46, "libc", "wraps openat", "p") + arr(140, 152, 140, 180, "a");
+    s += card2(40, 184, 200, 46, "system call", "user → kernel mode", "a") + arr(244, 207, 296, 207, "a");
+    s += card2(300, 184, 180, 46, "path walk", "check each name", "p") + arr(390, 180, 390, 152, "a");
+    s += card2(300, 102, 180, 46, "open file", "offset and flags", "p") + arr(390, 98, 390, 70, "g");
+    s += card2(300, 20, 180, 46, "descriptor", "or an error code", "g");
+    s += note(500, 46, "5. what returns?", "g");
+    s += note(500, 128, "3. what changes?", "p");
+    s += note(500, 204, "4. may wait for", "p") + note(500, 222, "the disk", "p");
+    s += note(40, 255, "1. who starts it (top left)   2. how it enters the kernel (bottom left)", "a");
+    return s;
+}, "Five questions fit every 'what happens when'", "p");
+
+DIAGRAMS["t83-symptoms"] = diagram("Four Complaints, Four First Commands", 290, () => {
+    const rows = [
+        ["\"it is slow\"", "uptime, vmstat 1", "running long, or waiting?", "a"],
+        ["\"it was killed\"", "exit status, dmesg", "group limit, or machine?", "r"],
+        ["\"it hangs\"", "ps -L (state, wchan)", "spin, lock, disk, stopped?", "p"],
+        ["\"disk full\"", "df -h, df -i", "bytes, inodes, deleted file?", "b"],
+    ];
+    let s = "";
+    rows.forEach(([c, cmd, q, k], i) => {
+        const y = 18 + i * 54;
+        s += card(30, y, 160, 40, c, k) + arr(194, y + 20, 236, y + 20, k);
+        s += card(240, y, 190, 40, cmd, "s") + arr(434, y + 20, 476, y + 20, k);
+        s += card(480, y, 210, 40, q, k);
+    });
+    return s;
+}, "Read first, restart last: a restart removes the evidence", "a");
+
+DIAGRAMS["t83-ipc"] = diagram("Three Questions Pick the Channel", 330, () => {
+    let s = card(40, 20, 270, 40, "peer may be on another machine?", "p");
+    s += arr(314, 40, 436, 40, "g") + mid(375, 32, "yes", "g") + card(440, 20, 240, 40, "TCP socket", "g");
+    s += arr(175, 64, 175, 100, "a") + note(184, 86, "no", "a");
+    s += card(40, 104, 270, 40, "huge data, copying measured slow?", "p");
+    s += arr(314, 124, 436, 124, "g") + mid(375, 116, "yes", "g") + card(440, 104, 240, 40, "shared memory + a signal", "g");
+    s += arr(175, 148, 175, 184, "a") + note(184, 170, "no", "a");
+    s += card(40, 188, 270, 40, "parent to child, one way only?", "p");
+    s += arr(314, 208, 436, 208, "g") + mid(375, 200, "yes", "g") + card(440, 188, 240, 40, "pipe", "g");
+    s += arr(175, 232, 175, 248, "a") + note(184, 244, "no", "a");
+    s += card(40, 252, 270, 26, "UNIX stream socket (ticketd)", "g");
+    return s;
+}, "Start simple: move to shared memory only after you have measured");
+    }
+
+    // ── Topic 84: Mental Models & Visualisation Guide ──
+    {
+DIAGRAMS["t84-boundary"] = diagram("One Door Down, One Result Back", 300, () => {
+    let s = panel(20, 12, 680, 90, "USER MODE: ticketd may only ask", "b");
+    s += card(60, 54, 190, 34, "write(fd, ticket)", "a");
+    s += card(470, 54, 190, 34, "count, or an error", "g");
+    s += seg(20, 122, 700, 122, "p", "6 4", 2) + mid(360, 117, "the boundary", "w");
+    s += panel(20, 138, 680, 100, "KERNEL MODE: checks, then acts", "p");
+    s += card(60, 184, 150, 34, "is fd open?", "p") + card(285, 184, 150, 34, "is buffer mine?", "p") + card(510, 184, 150, 34, "copy the bytes", "a");
+    s += arr(155, 90, 135, 180, "a") + note(160, 150, "trap", "a");
+    s += arr(214, 201, 281, 201, "a") + arr(439, 201, 506, 201, "a");
+    s += arr(585, 182, 565, 92, "g") + note(590, 150, "return", "g");
+    return s;
+}, "A program cannot jump into the kernel. It enters at one point and the kernel checks.", "p");
+
+DIAGRAMS["t84-states"] = diagram("A Woken Thread Joins the Queue First", 310, () => {
+    let s = net({
+        n: [60, 80, "new", "s"], r: [210, 80, "ready", "b"], c: [450, 80, "running", "a"], x: [650, 80, "exit", "s"],
+        w: [330, 205, "waiting", "r"],
+    }, [], true, 36);
+    s += arr(98, 80, 170, 80, "s");
+    s += curve("M240 58 C290 30 370 30 420 58", "a") + mid(330, 28, "picked by scheduler", "a");
+    s += curve("M416 98 C370 122 290 122 244 98", "s") + mid(330, 132, "preempted", "");
+    s += arr(488, 80, 610, 80, "s") + mid(550, 70, "exit()", "");
+    s += arr(438, 118, 372, 195, "r") + note(424, 170, "waits for fsync", "r");
+    s += arr(292, 195, 225, 118, "g") + note(246, 170, "disk done", "g", "end");
+    s += note(450, 222, "Linux letters:", "w") + note(450, 240, "ready and running = R", "") + note(450, 256, "waiting = S or D", "");
+    return s;
+}, "No arrow goes from waiting to running: the wake-up only makes the thread eligible.", "a");
+
+DIAGRAMS["t84-gantt-queue"] = diagram("The Queue Under the Bar Explains the Bar", 300, () => {
+    const k = { report: "b", seatmap: "g", ticket: "a", booking: "p" };
+    const X = (t) => 40 + t * 24.6;
+    const runs = [["report", 0, 4], ["seatmap", 4, 8], ["ticket", 8, 12], ["booking", 12, 16], ["report", 16, 20], ["ticket", 20, 24], ["booking", 24, 25], ["ticket", 25, 26]];
+    let s = note(40, 34, "CPU (ms)", "w");
+    runs.forEach(([j, a, b]) => {
+        s += box(X(a), 46, X(b) - X(a) - 2, 40, k[j], 4);
+        if (b - a > 1) s += mid((X(a) + X(b)) / 2, 71, j, "w");
+    });
+    [0, 4, 8, 12, 16, 20, 26].forEach((t) => { s += mid(X(t), 102, String(t), ""); });
+    s += note(40, 128, "waiting at each cut, front of the queue at the top", "");
+    const q = [[4, ["ticket", "booking", "report"]], [8, ["booking", "report"]], [12, ["report", "ticket"]], [16, ["ticket", "booking"]], [20, ["booking"]], [24, ["ticket"]]];
+    q.forEach(([t, list]) => list.forEach((j, i) => { s += card(X(t) + 6, 138 + i * 32, 80, 26, j, k[j], 10.6); }));
+    s += note(704, 190, "thin slices:", "", "end") + note(704, 206, "booking, ticket", "", "end");
+    return s;
+}, "RR, quantum 4: average turnaround 18.25 ms, average waiting 11.75 ms.", "b");
+
+DIAGRAMS["t84-interleave"] = diagram("Both Read Free Before Either Writes", 320, () => {
+    let s = pill(110, 14, 150, 26, "Mira's booking", "b") + pill(460, 14, 150, 26, "Dev's booking", "p") + pill(310, 14, 100, 26, "byte F7", "s");
+    const rows = [["L", "read F7 → free", "."], ["R", "read F7 → free", "."], ["L", "write X", "X"], ["R", "write X", "X"], ["L", "append booking", "X"], ["R", "append booking", "X"]];
+    rows.forEach(([side, label, v], i) => {
+        const y = 48 + i * 35;
+        s += side === "L" ? card(95, y, 180, 28, label, i > 3 ? "r" : "b") : card(445, y, 180, 28, label, i > 3 ? "r" : "p");
+        s += card(336, y, 48, 28, v, v === "." ? "g" : "a");
+        s += note(30, y + 18, "step " + (i + 1), "");
+    });
+    return s;
+}, "Two bookings, one seat. A lock around all three steps forbids this order.", "r");
+
+DIAGRAMS["t84-wait-loop"] = diagram("Cross Out the Resources and the Loop Remains", 300, () => {
+    let s = note(40, 28, "1. with resources", "w");
+    s += card(120, 46, 130, 34, "seatLock", "s") + card(120, 180, 130, 34, "paymentLock", "s");
+    s += pill(30, 114, 100, 30, "booking", "b") + pill(240, 114, 100, 30, "refund", "p");
+    s += arr(118, 68, 86, 110, "g") + note(30, 90, "held by", "g");
+    s += arr(86, 148, 118, 192, "r") + note(40, 182, "wants", "r");
+    s += arr(252, 192, 284, 148, "g") + note(282, 182, "held by", "g");
+    s += arr(284, 110, 252, 68, "r") + note(280, 90, "wants", "r");
+    s += seg(375, 24, 375, 230, "s", "4 5");
+    s += note(400, 28, "2. wait-for only", "w");
+    s += pill(420, 114, 100, 30, "booking", "b") + pill(590, 114, 100, 30, "refund", "p");
+    s += curve("M470 110 C500 50 610 50 640 110", "r") + mid(555, 56, "waits for", "r");
+    s += curve("M640 148 C610 208 500 208 470 148", "r") + mid(555, 214, "waits for", "r");
+    return s;
+}, "One copy of each lock: this loop is a deadlock, and only an outside action ends it.", "r");
+
+DIAGRAMS["t84-split"] = diagram("One Cut, Then Only the Left Part Changes", 336, () => {
+    let s = note(30, 32, "toy machine: 16-bit address 0x3A7C", "w");
+    s += card(150, 44, 90, 34, "page 3", "a") + card(242, 44, 190, 34, "offset 0xA7C", "b");
+    s += arr(195, 82, 195, 112, "a") + card(130, 116, 130, 30, "table: 3 → 9", "p") + arr(195, 148, 195, 174, "a");
+    s += card(150, 178, 90, 34, "frame 9", "g") + card(242, 178, 190, 34, "offset 0xA7C", "b");
+    s += arr(337, 82, 337, 174, "b") + note(348, 132, "copied unchanged", "b");
+    s += note(456, 200, "physical 0x9A7C", "g");
+    s += note(30, 240, "x86-64, 0x00007ffd1234abcd: four cuts on the left, same offset rule", "w");
+    ["9 bits: 255", "9 bits: 500", "9 bits: 145", "9 bits: 330"].forEach((t, i) => { s += card(30 + i * 124, 230 + 20, 120, 26, t, "a"); });
+    s += card(526, 250, 164, 26, "12 bits: 0xbcd", "b");
+    return s;
+}, "Offset bits = page size: 4 KiB needs 12 bits, three hex digits.", "a");
+
+DIAGRAMS["t84-file-tables"] = diagram("Follow the Arrows to See Who Shares a Position", 290, () => {
+    let s = panel(20, 12, 150, 200, "fd table", "b") + panel(270, 12, 200, 200, "open descriptions", "a") + panel(560, 12, 140, 200, "inode", "g");
+    s += card(45, 54, 100, 30, "fd 3", "b") + card(45, 96, 100, 30, "fd 4 (dup)", "b") + card(45, 162, 100, 30, "fd 5", "p");
+    s += card2(295, 62, 150, 52, "offset 64", "first open()", "a") + card2(295, 150, 150, 52, "offset 0", "second open()", "p");
+    s += card2(580, 100, 100, 52, "1207", "bookings.log", "g");
+    s += arr(148, 69, 291, 78, "a") + arr(148, 111, 291, 98, "a") + arr(148, 177, 291, 176, "p");
+    s += arr(449, 88, 576, 118, "a") + arr(449, 176, 576, 136, "p");
+    return s;
+}, "Read 64 bytes on fd 3 and fd 4 moves too. fd 5 still starts at byte 0.", "a");
+
+DIAGRAMS["t84-journal"] = diagram("The Commit Block Decides", 290, () => {
+    const steps = [["1. data", "to its home", "b"], ["2. metadata", "into journal", "p"], ["3. commit", "one block", "a"], ["4. checkpoint", "metadata home", "g"]];
+    let s = "";
+    steps.forEach(([a, b, k], i) => {
+        const x = 26 + i * 174;
+        s += card2(x, 40, 146, 54, a, b, k);
+        if (i < 3) s += arr(x + 148, 67, x + 170, 67, "s");
+    });
+    s += seg(447, 106, 447, 222, "a", "5 4", 2);
+    s += card2(60, 132, 330, 58, "crash before the commit", "replay skips it: size stays 28,672", "r");
+    s += card2(504, 132, 190, 58, "crash after it", "replay: size 28,736", "g");
+    s += mid(447, 240, "the change happens here", "a");
+    return s;
+}, "Consistent either way. Only a returned fsync tells the program its record is safe.", "a");
+
+DIAGRAMS["t84-pipe-ends"] = diagram("Count the Write Ends Before You Blame the Reader", 290, () => {
+    let s = card2(30, 40, 170, 50, "grep F7", "exited: end closed", "s");
+    s += card2(30, 150, 170, 50, "shell", "forgot to close", "r");
+    s += card2(290, 90, 140, 60, "pipe buffer", "empty", "a");
+    s += card2(520, 90, 170, 60, "wc -l", "sleeps in read()", "b");
+    s += seg(202, 66, 286, 104, "s", "4 4") + note(214, 62, "closed", "");
+    s += arr(202, 174, 286, 136, "r") + note(232, 180, "still open", "r");
+    s += arr(432, 120, 516, 120, "s") + mid(475, 110, "no EOF", "r");
+    s += note(290, 218, "write ends open: 1, so wc waits", "w");
+    return s;
+}, "End of file needs zero write ends in every process, not only in the writer.", "r");
+    }
+
+    // ── Topic 85: Tips, Heuristics & Common Pitfalls ──
+    {
+DIAGRAMS["t85-sanity"] = diagram("Put Demand Next to Capacity", 270, () => {
+    let s = note(40, 46, "work asked for", "w") + note(290, 46, "what there is", "w") + note(530, 46, "so", "w");
+    const rows = [
+        ["30 tickets/s", "arrive", "25 tickets/s", "one render thread", "queue of 8 full", "in 1.6 s", "r"],
+        ["1,890 ms CPU/s", "boxoffice in the rush", "1,000 ms/s", "one event loop", "falls behind", "requests queue", "r"],
+        ["210 ms/s", "seatLock: 30 × 7 ms", "1,000 ms/s", "one holder at a time", "21% held at most", "not the limit", "g"],
+    ];
+    rows.forEach((r, i) => {
+        const y = 58 + i * 58;
+        s += card2(30, y, 200, 46, r[0], r[1], "b") + arr(234, y + 23, 276, y + 23, "s");
+        s += card2(280, y, 200, 46, r[2], r[3], "p") + arr(484, y + 23, 516, y + 23, r[6]);
+        s += card2(520, y, 170, 46, r[4], r[5], r[6]);
+    });
+    return s;
+}, "When demand is above capacity, a queue must grow", "a");
+
+DIAGRAMS["t85-exit-status"] = diagram("Decode the Exit Status Before Reading Logs", 320, () => {
+    let s = card2(30, 52, 120, 48, "0", "success", "g") + card2(166, 52, 150, 48, "1 to 125", "program's own", "b");
+    s += card2(332, 52, 160, 48, "126", "cannot execute", "p") + card2(508, 52, 182, 48, "127", "command not found", "p");
+    s += note(30, 130, "above 128, usually: status = 128 + signal number", "w");
+    s += card2(30, 144, 150, 52, "134", "6 SIGABRT: abort", "r") + card2(200, 144, 150, 52, "137", "9 SIGKILL: forced", "r");
+    s += card2(370, 144, 150, 52, "139", "11 SIGSEGV: bad access", "r") + card2(540, 144, 150, 52, "143", "15 SIGTERM: asked", "a");
+    s += arr(275, 200, 275, 222, "s");
+    s += card(60, 226, 430, 34, "137 alone does not say who sent it: check oom_kill", "s");
+    return s;
+}, "137 means SIGKILL, which is not the same as out of memory", "r");
+
+DIAGRAMS["t85-kill-states"] = diagram("What kill -9 Can Do Depends on the State", 290, () => {
+    let s = note(40, 48, "process state", "w") + note(270, 48, "what SIGKILL does", "w") + note(520, 48, "what you do", "w");
+    const rows = [
+        ["R or S", "runs or sleeps", "ends it, no cleanup", "try SIGTERM first", "g"],
+        ["D", "uninterruptible", "waits for the sleep", "find what it waits on", "a"],
+        ["Z", "already dead", "nothing at all", "fix or end parent", "r"],
+    ];
+    rows.forEach((r, i) => {
+        const y = 60 + i * 58;
+        s += card2(30, y, 160, 46, r[0], r[1], "b") + arr(194, y + 23, 256, y + 23, r[4]);
+        s += card(260, y + 4, 196, 38, r[2], r[4]) + arr(460, y + 23, 508, y + 23, "s");
+        s += card(512, y + 4, 184, 38, r[3], "s");
+    });
+    return s;
+}, "Read the State line before you reach for kill -9", "g");
+    }
+
+    // ── Topic 86: Cheat Sheet, Templates & Where to Go Next ──
+    {
+DIAGRAMS["t86-paths"] = diagram("The Path Tells You Whose Number It Is", 310, () => {
+    const rows = [
+        ["one process", "/proc/PID/", "status, fd, maps, limits", "b"],
+        ["whole machine", "/proc/", "meminfo, loadavg, pressure", "a"],
+        ["kernel settings", "/proc/sys/", "vm/swappiness", "p"],
+        ["one disk", "/sys/block/DEV/queue/", "scheduler, nr_requests", "g"],
+        ["one control group", "/sys/fs/cgroup/GROUP/", "memory.max, cpu.stat", "r"],
+    ];
+    let s = mid(105, 34, "you ask about", "") + mid(345, 34, "look under", "") + mid(580, 34, "for example", "");
+    rows.forEach(([a, b, c, k], i) => {
+        const y = 46 + i * 40;
+        s += card(30, y, 150, 30, a, k) + arr(184, y + 15, 224, y + 15, "s");
+        s += card(228, y, 234, 30, b, k) + arr(466, y + 15, 488, y + 15, "s");
+        s += card(492, y, 198, 30, c, "s");
+    });
+    return s;
+}, "Files under /proc and /sys are read from the kernel, not from disk", "b");
+
+DIAGRAMS["t86-lock"] = diagram("Ask Who Shares It, Then Pick the Lock", 310, () => {
+    const rows = [
+        ["one value, many threads", "Atomics", "b"],
+        ["several steps together", "mutex", "a"],
+        ["N allowed at once", "semaphore", "p"],
+        ["several processes", "flock or one owner", "g"],
+    ];
+    let s = note(40, 34, "what is shared", "w") + note(450, 34, "use", "w");
+    rows.forEach(([a, b, k], i) => {
+        const y = 46 + i * 42;
+        s += card(40, y, 270, 32, a, k) + arr(314, y + 16, 446, y + 16, "s");
+        s += card(450, y, 230, 32, b, k);
+    });
+    s += card(40, 222, 640, 32, "two or more locks: one fixed order, seatLock then paymentLock", "r");
+    return s;
+}, "A lock works only if every user of the data takes the same one", "a");
+
+DIAGRAMS["t86-cost"] = diagram("Each Tier Costs Far More Than the One Above", 300, () => {
+    const rows = [
+        ["function call", "0.3 ns", "g"],
+        ["system call", "about 70 ns", "g"],
+        ["pipe round trip", "7.8 µs", "b"],
+        ["SSD random read", "0.1 ms", "a"],
+        ["fsync (story)", "about 2 ms", "a"],
+        ["HDD random read", "13.19 ms", "r"],
+    ];
+    const ns = [0.3, 70, 7800, 100000, 2000000, 13190000];
+    let s = "";
+    rows.forEach(([label, value, k], i) => {
+        const y = 46 + i * 32;
+        const w = 24 + (Math.log10(ns[i]) - Math.log10(0.3)) * 52;
+        s += note(150, y + 15, label, "", "end") + box(160, y, w, 22, k, 4) + note(168 + w, y + 15, value, "w");
+    });
+    return s + mid(360, 248, "bar length is logarithmic: equal steps mean ×10", "");
+}, "Avoid the slow tier before you tune the fast one", "b");
     }
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

@@ -133,7 +133,7 @@ projects/techtoday/
     ├── html-css/                ← html-css-courses.html catalog + course (Basic + Advanced)
     ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced); also lists the Design Patterns My Course; listed under the System Design homepage tile
     ├── networking/              ← networking-courses.html catalog + course (Basic + Advanced, 54 topics incl. 1 case study)
-    ├── os/                      ← os-courses.html catalog + course (Basic + Advanced, 50 topics incl. 1 case study)
+    ├── os/                      ← os-courses.html catalog + course (Basic + Advanced, 86 topics incl. 1 case study)
     ├── programming-languages/   ← programming-languages.html catalog (3 cards)
     │   ├── javascript/          ← javascript-course.html (Basic + Advanced, 48 topics incl. 1 case study)
     │   └── python/              ← python-course.html (Basic + Advanced, 44 topics incl. 1 case study) + my course
