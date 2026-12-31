@@ -18320,17 +18320,26 @@ VIZ["t74-q3-detect"] = {
 /* ==== Topic 75: Case Study: Building Spendbook End to End */
 {
 const T75_IMPORT = `
-def import_file(con, expenses):
+def only_new(con, expenses):
     stored = {e.id: e for e in stored_expenses(con)}
     fresh = []
-    for e in expenses:
-        old = stored.setdefault(e.id, e)
-        if old is e:
-            fresh.append(e)
-        elif old != e:
-            raise SpendbookError(e.id)
+    for expense in expenses:
+        old = stored.setdefault(expense.id, expense)
+        if old is expense:
+            fresh.append(expense)
+        elif old != expense:
+            raise SpendbookError(
+                f"id {expense.id} is stored "
+                "with other values")
+    return fresh
+
+def add_expenses(con, expenses):
     with con:
-        con.executemany(INSERT, map(to_row, fresh))
+        cursor = con.executemany(
+            "INSERT INTO expenses "
+            "VALUES(?, ?, ?, ?, ?, ?)",
+            map(to_row, expenses))
+    return cursor.rowcount
 `;
 
 VIZ["t75-import-steps"] = {
@@ -18357,19 +18366,19 @@ VIZ["t75-import-steps"] = {
                 "The table is read <b>once</b> into a dict, before the loop."),
             f(file(0), [cmp(1)], [], ok(1), ["is-act", "Look up"], { 4: "is-cmp", 5: "is-act" }, [[5, "old", "is-link", "the stored id 1"]],
                 "<code>setdefault</code> finds id 1 and returns the stored object."),
-            f(file(0), [cmp(1)], [], ok(1), ["is-cmp", "Same values"], { 6: "is-out", 8: "is-out" }, [[6, "old is e", "is-false", "False"], [8, "old != e", "is-false", "False"]],
+            f(file(0), [cmp(1)], [], ok(1), ["is-cmp", "Same values"], { 6: "is-out", 8: "is-out" }, [[6, "old is expense", "is-false", "False"], [8, "old != expense", "is-false", "False"]],
                 "Another object, but equal values. The row is skipped without an error."),
-            f(file(1), ["id 1", act(2)], [], ok(1), ["is-act", "Look up"], { 4: "is-cmp", 5: "is-act" }, [[5, "old", "is-link", "e itself"]],
+            f(file(1), ["id 1", act(2)], [], ok(1), ["is-act", "Look up"], { 4: "is-cmp", 5: "is-act" }, [[5, "old", "is-link", "expense itself"]],
                 "Id 2 is unknown. <code>setdefault</code> adds it and returns the same object."),
-            f(file(1), ["id 1", "id 2"], [act(2)], ok(1), ["is-act", "New row"], { 6: "is-cmp", 7: "is-act" }, [[6, "old is e", "is-true", "True"]],
-                "<code>old is e</code> means that the row is new. It goes into <code>fresh</code>."),
-            f(file(2), ["id 1", "id 2", act(3)], ["id 2", act(3)], ok(1), ["is-act", "New row"], { 6: "is-cmp", 7: "is-act" }, [[6, "old is e", "is-true", "True"]],
+            f(file(1), ["id 1", "id 2"], [act(2)], ok(1), ["is-act", "New row"], { 6: "is-cmp", 7: "is-act" }, [[6, "old is expense", "is-true", "True"]],
+                "<code>old is expense</code> means that the row is new. It goes into <code>fresh</code>."),
+            f(file(2), ["id 1", "id 2", act(3)], ["id 2", act(3)], ok(1), ["is-act", "New row"], { 6: "is-cmp", 7: "is-act" }, [[6, "old is expense", "is-true", "True"]],
                 "Id 3 is new too. So far nothing has been written."),
-            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], ok(1), ["is-act", "Enter block"], { 10: "is-act" }, [[10, "len(fresh)", "is-link", "2"]],
+            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], ok(1), ["is-act", "Enter block"], { 12: "is-act", 15: "is-cmp" }, [[12, "len(fresh)", "is-link", "2"]],
                 "All decisions are made. A clash of ids would have stopped the import before this line."),
-            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], [...ok(1), cmp(2), cmp(3)], ["is-cmp", "Not committed"], { 10: "is-cmp", 11: "is-act" }, [[11, "rows inserted", "is-link", "2"], ["now", "visible to others", "is-false", "no"]],
+            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], [...ok(1), cmp(2), cmp(3)], ["is-cmp", "Not committed"], { 15: "is-cmp", 16: "is-act", 19: "is-act" }, [[16, "rows inserted", "is-link", "2"], ["now", "visible to others", "is-false", "no"]],
                 "Both rows are inserted, but only this connection can see them. An error here would remove both."),
-            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], ok(1, 2, 3), ["is-done", "Commit"], { 10: "is-done" }, [[10, "block ended well", "is-true", "commit"]],
+            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], ok(1, 2, 3), ["is-done", "Commit"], { 15: "is-done" }, [[15, "block ended well", "is-true", "commit"]],
                 "<b>Conclusion.</b> One read, one dict lookup per row, one commit. The price is memory for the stored rows."),
         ];
     },

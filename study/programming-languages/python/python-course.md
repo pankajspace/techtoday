@@ -16,6 +16,8 @@ Navigation: [TechToday](../../../index.html) · [← Programming Languages](../p
 
 # Python
 
+Updated on 31 Dec 2026
+
 Python is a general-purpose programming language that reads almost like plain English and runs everything from one-line scripts to web services, data pipelines and automation. This course teaches the current release, Python 3.15, and builds one small program from start to finish: **Spendbook**, an expense tracker that begins as a few lines in one file and ends as an installable, tested command-line tool with a database. Start with **Basic** ({BASIC} topics) for the mental models and everyday tools: values, collections, functions, errors, files, modules and classes. Then continue to **Advanced** ({ADVANCED} topics) for how the language really works, object-oriented Python in depth, type hints, the standard library, concurrency, testing, performance, internals and security. Expand any topic, solution or animation to explore it step by step.
 
 <a id="table-of-contents"></a>
@@ -45587,7 +45589,9 @@ print(f"{'left':<12}{1400 - total:>9.2f}{total / 1400:>8.1%} used")
 # left            53.00   96.2% used
 ```
 
-In the package this is split in two. `monthly_report(expenses, month)` returns a `Report` object, and `format_report(report, budget)` turns it into text. Tests check numbers on the first and layout on the second. The command prints a few lines around this table:
+The real `to_eur` also takes the table of rates as an optional third argument, so the same function works with rates from a server.
+
+In the package the report is split in two. `monthly_report(expenses, month)` returns a `Report` object, and `format_report(report, budget)` turns it into text. Tests check numbers on the first and layout on the second. `Budget` can also hold a limit per category, and `format_report` warns when one is passed. The command does not set any limits yet, so only the tests see that warning. The command prints a few lines around this table:
 
 ```bash
 spendbook report --month 2026-03 --budget 1300
@@ -45675,7 +45679,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
 >
 > Read the rows, end the transaction, and only then wait for the network. With `autocommit=False` even a `SELECT` holds a transaction open. In a trial run a second connection could not commit: it got `database is locked` until the first one ended its read. So `cmd_report` reads its rows inside a short `with con:` block.
 
-#### Step 7: Command Line, Settings and Logs
+#### Step 7: The Command Line
 
 `cli.py` connects the parts. It holds no arithmetic and no SQL. `argparse` calls the same `parse_amount` and `parse_category` as the CSV import, so both doors have the same rules ([topic 55](#55-argparse-cli)).
 
@@ -45698,27 +45702,111 @@ def main(argv=None):
 1. **Three endings.** Status 0 is success, 1 is an error in the data or the machine, and 2 is wrong usage, which `argparse` reports itself.
 2. **Expected errors get one line. Bugs get a traceback.** A `TypeError` in our code is not in the `except` list, and it should not be.
 3. **Results go to stdout, messages to stderr.** A pipe then carries only data.
-4. **Modules only call `logging.getLogger(__name__)`.** The one `basicConfig` is here ([topic 56](#56-logging)). `-v` shows the `INFO` records.
-5. **`lazy`** delays two imports until first use. `spendbook list` never loads `asyncio` ([topic 47](#47-import-system)).
+4. **`lazy`** delays two imports until first use. `spendbook list` never loads `asyncio` ([topic 47](#47-import-system)).
 
 ```bash
 SPENDBOOK_RATES_URL=http://127.0.0.1:8765 spendbook -v report --month 2026-03
 # INFO spendbook.rates: rate for USD is 0.90
 # INFO spendbook.rates: rate for GBP is 1.20
-# ... and the report
+# ... and the report (the two INFO lines can come in either order)
 spendbook add abc coffee
 # usage: spendbook add [-h] [--note NOTE] [--currency CURRENCY] [--date DATE]
 #                      amount category
 # spendbook add: error: argument amount: bad amount 'abc'
 ```
 
-Each setting passes through four layers, and the strongest one that has a value wins. A `ChainMap` does exactly that lookup. The budget from any layer then goes through `parse_amount`, so a bad environment variable fails like a bad argument.
+`add` also takes `--date` (the default is today) and `--currency` (the default is `EUR`).
+
+#### Step 8: Settings in Four Layers
+
+A setting can come from a flag, an environment variable, the file `spendbook.toml` or a default in the code. The strongest layer that has a value wins. A `ChainMap` does exactly that lookup ([topic 29](#29-collections-module)). The variables are `SPENDBOOK_MONTHLY_BUDGET` and `SPENDBOOK_RATES_URL`. The file key for the server is `rates_url`.
+
+```python
+DEFAULTS = {"monthly_budget": "1000", "rates_url": ""}
+
+def settings(flags):
+    """Flag, then environment, then spendbook.toml, then default."""
+    try:
+        loaded = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        loaded = {}
+    except ValueError as error:
+        raise SpendbookError(f"{CONFIG}: {error}") from error
+    if loaded.get("base_currency", "EUR") != "EUR":
+        raise SpendbookError(f"{CONFIG}: base_currency must be EUR")
+    typed = {key: value for key, value in flags.items() if value is not None}
+    env = {key: os.environ[name] for key in DEFAULTS
+           if (name := f"SPENDBOOK_{key.upper()}") in os.environ}
+    file = {key: str(value) for key, value in loaded.items()}
+    return ChainMap(typed, env, file, DEFAULTS)
+```
+
+The `if value is not None` filter matters. `argparse` stores `None` for a flag that nobody typed, and a `ChainMap` stops at the first layer that has the key, whatever the value is.
+
+```python
+from collections import ChainMap
+
+flags = {"monthly_budget": None}          # --budget was not typed
+env = {"monthly_budget": "1500"}
+
+print(ChainMap(flags, env)["monthly_budget"])   # None
+typed = {k: v for k, v in flags.items() if v is not None}
+print(ChainMap(typed, env)["monthly_budget"])   # 1500
+```
 
 > **Diagram:** `t75-layers` — The Strongest Layer with a Value Wins. no flag → environment 1500 → file 1400 → default 1000: the budget is 1500.
 
-#### Step 8: Types and Tests
+1. The default is 1000. Mira's 1400 is her own choice, so it lives in her file.
+2. The budget from any layer goes through `parse_amount`. A bad environment variable is refused by the same rule as a bad flag: `spendbook: error: bad amount 'abc'`, status 1.
+3. The file and the database are found in the current folder.
+
+#### Step 9: Logs for the Person Who Debugs
+
+`print` is for results. Log records tell what happened on the way. A module that logs has its own logger, such as `spendbook.storage`, and all of them are children of `spendbook`. Only `main` configures them ([topic 56](#56-logging)).
+
+1. **Say what, and how much.** `storage.py` logs the number of rows it read and stored. `rates.py` logs each rate it got.
+2. **Pass values as arguments**, as in `log.info("stored %d rows", count)`. The text is built only if the record is wanted.
+3. **Do not log the data itself.** No note and no amount of an expense goes into a record.
+
+```bash
+spendbook -v import expenses.csv
+# INFO spendbook.storage: read 12 rows from expenses.csv
+# INFO spendbook.storage: stored 12 rows
+# imported 12, already stored 0
+```
+
+A review of the real `main` finds a fault here. Its `except` block calls `log.debug("details", exc_info=True)` to keep the traceback. But `basicConfig` sets `INFO` at the lowest, so that record can never appear. `spendbook -v import nope.csv` prints the one error line and nothing more. Two fixes work: let `-v` mean `DEBUG`, or accept `-vv` with `action="count"`. A log line that nobody has ever seen is untested code.
+
+#### Step 10: Types and Tests
 
 Run both tools after every step, not once at the end. mypy finds calls that cannot work ([topic 44](#44-type-hints)). pytest finds wrong answers ([topic 67](#67-pytest)).
+
+To see what mypy is for, break a copy of `cli.py` in two ways. First, forget to parse the budget: write `Budget(config["monthly_budget"])`. Second, move `return 0` in `main` into an `else:` block, so the error path returns nothing.
+
+```bash
+mypy
+# src/spendbook/cli.py:72: error: Argument 1 to "Budget" has
+#     incompatible type "str"; expected "Decimal"  [arg-type]
+# src/spendbook/cli.py:130: error: Missing return statement  [return]
+# Found 2 errors in 1 file (checked 13 source files)
+```
+
+1. Neither line needs to run. The first one would fail only in `report`, and the second would end with status 0 after an error.
+2. `strict = true` asks for hints on every function, so mypy can check every body.
+3. The command line is typed too. `checked` turns a parser into an `argparse` type, and the type variable `T` keeps the result type of each parser ([topic 45](#45-generics)).
+
+```python
+def checked[T](parse: Callable[[str], T]) -> Callable[[str], T]:
+    """Turn a ParseError into the kind of error argparse prints nicely."""
+    def convert(text: str) -> T:
+        try:
+            return parse(text)
+        except ParseError as error:
+            raise argparse.ArgumentTypeError(str(error)) from None
+    return convert
+```
+
+mypy does not see wrong values or missing commits. That is the job of the tests. With the code restored, both tools pass:
 
 ```bash
 mypy
@@ -45743,7 +45831,7 @@ def test_unknown_currency(rate_server):
         load_rates(["USD", "CHF"], rate_server.url)
 ```
 
-#### Step 9: Find the Slow Import
+#### Step 11: Find the Slow Import
 
 The first design did not have `only_new`. For each row of the file it asked "is this id stored?" by reading through the stored rows. With 12 rows nobody noticed. With 1,000 rows it took 2.8 seconds. Do not guess. Profile ([topic 69](#69-profiling-performance)).
 
@@ -45772,7 +45860,7 @@ The profile of the same file now shows 88,907 calls. On the same machine the pla
 >
 > A profile says where the time goes. The call count often says why.
 
-#### Step 10: The Security Review
+#### Step 12: The Security Review
 
 Walk along the doors where data enters, and ask what the worst input could do ([topic 71](#71-security)).
 

@@ -125,6 +125,7 @@
         <script>if (window.matchMedia("(min-width: 961px)").matches) { const p = document.querySelector(".topic-menu-panel"); if (p) p.open = true; }</script>
         <article class="study">
 <h1 id="python-course">Python<a class="headerlink" href="#python-course" title="Permanent link">#</a></h1>
+<p class="page-updated">Updated on <time datetime="2026-12-31">31 Dec 2026</time></p>
 <p class="lede">Python is a general-purpose programming language that reads almost like plain English and runs everything from one-line scripts to web services, data pipelines and automation. This course teaches the current release, Python 3.15, and builds one small program from start to finish: <strong>Spendbook</strong>, an expense tracker that begins as a few lines in one file and ends as an installable, tested command-line tool with a database. Start with <strong>Basic</strong> ({BASIC} topics) for the mental models and everyday tools: values, collections, functions, errors, files, modules and classes. Then continue to <strong>Advanced</strong> ({ADVANCED} topics) for how the language really works, object-oriented Python in depth, type hints, the standard library, concurrency, testing, performance, internals and security. Expand any topic, solution or animation to explore it step by step.</p>
 <div class="course-toolbar">
 <div class="course-toolbar-info">
@@ -33107,7 +33108,8 @@ print(f"{'left':&lt;12}{1400 - total:&gt;9.2f}{total / 1400:&gt;8.1%} used")
 # total         1347.00
 # left            53.00   96.2% used
 </code></pre>
-<p>In the package this is split in two. <code>monthly_report(expenses, month)</code> returns a <code>Report</code> object, and <code>format_report(report, budget)</code> turns it into text. Tests check numbers on the first and layout on the second. The command prints a few lines around this table:</p>
+<p>The real <code>to_eur</code> also takes the table of rates as an optional third argument, so the same function works with rates from a server.</p>
+<p>In the package the report is split in two. <code>monthly_report(expenses, month)</code> returns a <code>Report</code> object, and <code>format_report(report, budget)</code> turns it into text. Tests check numbers on the first and layout on the second. <code>Budget</code> can also hold a limit per category, and <code>format_report</code> warns when one is passed. The command does not set any limits yet, so only the tests see that warning. The command prints a few lines around this table:</p>
 <pre><code data-lang="bash">
 spendbook report --month 2026-03 --budget 1300
 # ... the header and the categories
@@ -33179,7 +33181,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
 # {'USD': '0.90', 'GBP': '1.20'}
 </code></pre>
 <div class="callout callout-warn"><p>Read the rows, end the transaction, and only then wait for the network. With <code>autocommit=False</code> even a <code>SELECT</code> holds a transaction open. In a trial run a second connection could not commit: it got <code>database is locked</code> until the first one ended its read. So <code>cmd_report</code> reads its rows inside a short <code>with con:</code> block.</p></div>
-<h4 id="75-case-study-step-7-command-line-settings-and-logs" class="theory-subheading">Step 7: Command Line, Settings and Logs<a class="headerlink" href="#75-case-study-step-7-command-line-settings-and-logs" title="Permanent link">#</a></h4>
+<h4 id="75-case-study-step-7-the-command-line" class="theory-subheading">Step 7: The Command Line<a class="headerlink" href="#75-case-study-step-7-the-command-line" title="Permanent link">#</a></h4>
 <p><code>cli.py</code> connects the parts. It holds no arithmetic and no SQL. <code>argparse</code> calls the same <code>parse_amount</code> and <code>parse_category</code> as the CSV import, so both doors have the same rules (<a href="#55-argparse-cli">topic 55</a>).</p>
 <pre><code data-lang="python">
 lazy from spendbook import rates, report
@@ -33196,21 +33198,84 @@ def main(argv=None):
         return 1
     return 0
 </code></pre>
-<ol class="theory-ordered-list"><li><strong>Three endings.</strong> Status 0 is success, 1 is an error in the data or the machine, and 2 is wrong usage, which <code>argparse</code> reports itself.</li><li><strong>Expected errors get one line. Bugs get a traceback.</strong> A <code>TypeError</code> in our code is not in the <code>except</code> list, and it should not be.</li><li><strong>Results go to stdout, messages to stderr.</strong> A pipe then carries only data.</li><li><strong>Modules only call <code>logging.getLogger(__name__)</code>.</strong> The one <code>basicConfig</code> is here (<a href="#56-logging">topic 56</a>). <code>-v</code> shows the <code>INFO</code> records.</li><li><strong><code>lazy</code></strong> delays two imports until first use. <code>spendbook list</code> never loads <code>asyncio</code> (<a href="#47-import-system">topic 47</a>).</li></ol>
+<ol class="theory-ordered-list"><li><strong>Three endings.</strong> Status 0 is success, 1 is an error in the data or the machine, and 2 is wrong usage, which <code>argparse</code> reports itself.</li><li><strong>Expected errors get one line. Bugs get a traceback.</strong> A <code>TypeError</code> in our code is not in the <code>except</code> list, and it should not be.</li><li><strong>Results go to stdout, messages to stderr.</strong> A pipe then carries only data.</li><li><strong><code>lazy</code></strong> delays two imports until first use. <code>spendbook list</code> never loads <code>asyncio</code> (<a href="#47-import-system">topic 47</a>).</li></ol>
 <pre><code data-lang="bash">
 SPENDBOOK_RATES_URL=http://127.0.0.1:8765 spendbook -v report --month 2026-03
 # INFO spendbook.rates: rate for USD is 0.90
 # INFO spendbook.rates: rate for GBP is 1.20
-# ... and the report
+# ... and the report (the two INFO lines can come in either order)
 spendbook add abc coffee
 # usage: spendbook add [-h] [--note NOTE] [--currency CURRENCY] [--date DATE]
 #                      amount category
 # spendbook add: error: argument amount: bad amount 'abc'
 </code></pre>
-<p>Each setting passes through four layers, and the strongest one that has a value wins. A <code>ChainMap</code> does exactly that lookup. The budget from any layer then goes through <code>parse_amount</code>, so a bad environment variable fails like a bad argument.</p>
+<p><code>add</code> also takes <code>--date</code> (the default is today) and <code>--currency</code> (the default is <code>EUR</code>).</p>
+<h4 id="75-case-study-step-8-settings-in-four-layers" class="theory-subheading">Step 8: Settings in Four Layers<a class="headerlink" href="#75-case-study-step-8-settings-in-four-layers" title="Permanent link">#</a></h4>
+<p>A setting can come from a flag, an environment variable, the file <code>spendbook.toml</code> or a default in the code. The strongest layer that has a value wins. A <code>ChainMap</code> does exactly that lookup (<a href="#29-collections-module">topic 29</a>). The variables are <code>SPENDBOOK_MONTHLY_BUDGET</code> and <code>SPENDBOOK_RATES_URL</code>. The file key for the server is <code>rates_url</code>.</p>
+<pre><code data-lang="python">
+DEFAULTS = {"monthly_budget": "1000", "rates_url": ""}
+
+def settings(flags):
+    """Flag, then environment, then spendbook.toml, then default."""
+    try:
+        loaded = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        loaded = {}
+    except ValueError as error:
+        raise SpendbookError(f"{CONFIG}: {error}") from error
+    if loaded.get("base_currency", "EUR") != "EUR":
+        raise SpendbookError(f"{CONFIG}: base_currency must be EUR")
+    typed = {key: value for key, value in flags.items() if value is not None}
+    env = {key: os.environ[name] for key in DEFAULTS
+           if (name := f"SPENDBOOK_{key.upper()}") in os.environ}
+    file = {key: str(value) for key, value in loaded.items()}
+    return ChainMap(typed, env, file, DEFAULTS)
+</code></pre>
+<p>The <code>if value is not None</code> filter matters. <code>argparse</code> stores <code>None</code> for a flag that nobody typed, and a <code>ChainMap</code> stops at the first layer that has the key, whatever the value is.</p>
+<pre><code data-lang="python">
+from collections import ChainMap
+
+flags = {"monthly_budget": None}          # --budget was not typed
+env = {"monthly_budget": "1500"}
+
+print(ChainMap(flags, env)["monthly_budget"])   # None
+typed = {k: v for k, v in flags.items() if v is not None}
+print(ChainMap(typed, env)["monthly_budget"])   # 1500
+</code></pre>
 <div class="cs-diagram" data-cs-diagram="t75-layers"></div>
-<h4 id="75-case-study-step-8-types-and-tests" class="theory-subheading">Step 8: Types and Tests<a class="headerlink" href="#75-case-study-step-8-types-and-tests" title="Permanent link">#</a></h4>
+<ol class="theory-ordered-list"><li>The default is 1000. Mira's 1400 is her own choice, so it lives in her file.</li><li>The budget from any layer goes through <code>parse_amount</code>. A bad environment variable is refused by the same rule as a bad flag: <code>spendbook: error: bad amount 'abc'</code>, status 1.</li><li>The file and the database are found in the current folder.</li></ol>
+<h4 id="75-case-study-step-9-logs-for-the-person-who-debugs" class="theory-subheading">Step 9: Logs for the Person Who Debugs<a class="headerlink" href="#75-case-study-step-9-logs-for-the-person-who-debugs" title="Permanent link">#</a></h4>
+<p><code>print</code> is for results. Log records tell what happened on the way. A module that logs has its own logger, such as <code>spendbook.storage</code>, and all of them are children of <code>spendbook</code>. Only <code>main</code> configures them (<a href="#56-logging">topic 56</a>).</p>
+<ol class="theory-ordered-list"><li><strong>Say what, and how much.</strong> <code>storage.py</code> logs the number of rows it read and stored. <code>rates.py</code> logs each rate it got.</li><li><strong>Pass values as arguments</strong>, as in <code>log.info("stored %d rows", count)</code>. The text is built only if the record is wanted.</li><li><strong>Do not log the data itself.</strong> No note and no amount of an expense goes into a record.</li></ol>
+<pre><code data-lang="bash">
+spendbook -v import expenses.csv
+# INFO spendbook.storage: read 12 rows from expenses.csv
+# INFO spendbook.storage: stored 12 rows
+# imported 12, already stored 0
+</code></pre>
+<p>A review of the real <code>main</code> finds a fault here. Its <code>except</code> block calls <code>log.debug("details", exc_info=True)</code> to keep the traceback. But <code>basicConfig</code> sets <code>INFO</code> at the lowest, so that record can never appear. <code>spendbook -v import nope.csv</code> prints the one error line and nothing more. Two fixes work: let <code>-v</code> mean <code>DEBUG</code>, or accept <code>-vv</code> with <code>action="count"</code>. A log line that nobody has ever seen is untested code.</p>
+<h4 id="75-case-study-step-10-types-and-tests" class="theory-subheading">Step 10: Types and Tests<a class="headerlink" href="#75-case-study-step-10-types-and-tests" title="Permanent link">#</a></h4>
 <p>Run both tools after every step, not once at the end. mypy finds calls that cannot work (<a href="#44-type-hints">topic 44</a>). pytest finds wrong answers (<a href="#67-pytest">topic 67</a>).</p>
+<p>To see what mypy is for, break a copy of <code>cli.py</code> in two ways. First, forget to parse the budget: write <code>Budget(config["monthly_budget"])</code>. Second, move <code>return 0</code> in <code>main</code> into an <code>else:</code> block, so the error path returns nothing.</p>
+<pre><code data-lang="bash">
+mypy
+# src/spendbook/cli.py:72: error: Argument 1 to "Budget" has
+#     incompatible type "str"; expected "Decimal"  [arg-type]
+# src/spendbook/cli.py:130: error: Missing return statement  [return]
+# Found 2 errors in 1 file (checked 13 source files)
+</code></pre>
+<ol class="theory-ordered-list"><li>Neither line needs to run. The first one would fail only in <code>report</code>, and the second would end with status 0 after an error.</li><li><code>strict = true</code> asks for hints on every function, so mypy can check every body.</li><li>The command line is typed too. <code>checked</code> turns a parser into an <code>argparse</code> type, and the type variable <code>T</code> keeps the result type of each parser (<a href="#45-generics">topic 45</a>).</li></ol>
+<pre><code data-lang="python">
+def checked[T](parse: Callable[[str], T]) -&gt; Callable[[str], T]:
+    """Turn a ParseError into the kind of error argparse prints nicely."""
+    def convert(text: str) -&gt; T:
+        try:
+            return parse(text)
+        except ParseError as error:
+            raise argparse.ArgumentTypeError(str(error)) from None
+    return convert
+</code></pre>
+<p>mypy does not see wrong values or missing commits. That is the job of the tests. With the code restored, both tools pass:</p>
 <pre><code data-lang="bash">
 mypy
 # Success: no issues found in 13 source files
@@ -33226,7 +33291,7 @@ def test_unknown_currency(rate_server):
     with pytest.raises(UnknownCurrencyError, match="no rate for 'CHF'"):
         load_rates(["USD", "CHF"], rate_server.url)
 </code></pre>
-<h4 id="75-case-study-step-9-find-the-slow-import" class="theory-subheading">Step 9: Find the Slow Import<a class="headerlink" href="#75-case-study-step-9-find-the-slow-import" title="Permanent link">#</a></h4>
+<h4 id="75-case-study-step-11-find-the-slow-import" class="theory-subheading">Step 11: Find the Slow Import<a class="headerlink" href="#75-case-study-step-11-find-the-slow-import" title="Permanent link">#</a></h4>
 <p>The first design did not have <code>only_new</code>. For each row of the file it asked "is this id stored?" by reading through the stored rows. With 12 rows nobody noticed. With 1,000 rows it took 2.8 seconds. Do not guess. Profile (<a href="#69-profiling-performance">topic 69</a>).</p>
 <pre><code data-lang="bash">
 python -m profiling.tracing -s tottime -m spendbook import big.csv
@@ -33242,7 +33307,7 @@ python -m profiling.tracing -s tottime -m spendbook import big.csv
 <div class="cs-diagram" data-cs-diagram="t75-slow-import"></div>
 <p>The profile of the same file now shows 88,907 calls. On the same machine the plain import went from 2.8 to 0.05 seconds, and 100,000 rows took about 0.6 seconds. Your times will differ, but the call counts of <code>to_expense</code> will not.</p>
 <div class="callout callout-key"><p>A profile says where the time goes. The call count often says why.</p></div>
-<h4 id="75-case-study-step-10-the-security-review" class="theory-subheading">Step 10: The Security Review<a class="headerlink" href="#75-case-study-step-10-the-security-review" title="Permanent link">#</a></h4>
+<h4 id="75-case-study-step-12-the-security-review" class="theory-subheading">Step 12: The Security Review<a class="headerlink" href="#75-case-study-step-12-the-security-review" title="Permanent link">#</a></h4>
 <p>Walk along the doors where data enters, and ask what the worst input could do (<a href="#71-security">topic 71</a>).</p>
 <ol class="theory-ordered-list"><li><strong>CSV and arguments.</strong> The patterns limit shape and length. <code>Decimal("1e999999")</code> is legal, and formatting it with <code>:.2f</code> builds a text of 1,000,003 characters. <code>parse_amount</code> refuses it.</li><li><strong>SQL.</strong> Values travel as placeholders only. No query is built from input.</li><li><strong>Notes.</strong> <code>list</code> prints them to a terminal, which obeys control codes. <code>parse_note</code> accepts only text for which <code>str.isprintable()</code> is true.</li><li><strong>The rate address.</strong> <code>urllib</code> also opens <code>file:</code> addresses. <code>_get</code> accepts only <code>http://</code> and <code>https://</code>, reads at most 1,000 bytes and checks the rate against a pattern.</li><li><strong>Code from data.</strong> There is no <code>eval</code>, <code>pickle</code> or shell in the package.</li><li><strong>What stays open.</strong> <code>load_expenses</code> holds the whole file in memory and sets no size limit. And <code>spendbook.toml</code> is read from the current folder, so run the program only in folders you trust. Write such limits down.</li></ol>
 <h4 id="75-case-study-how-to-approach-a-project-like-this" class="theory-subheading">How to Approach a Project Like This<a class="headerlink" href="#75-case-study-how-to-approach-a-project-like-this" title="Permanent link">#</a></h4>

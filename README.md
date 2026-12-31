@@ -136,7 +136,7 @@ projects/techtoday/
     ├── os/                      ← os-courses.html catalog + course (Basic + Advanced, 86 topics incl. 1 case study)
     ├── programming-languages/   ← programming-languages.html catalog (3 cards)
     │   ├── javascript/          ← javascript-course.html (Basic + Advanced, 48 topics incl. 1 case study)
-    │   └── python/              ← python-course.html (Basic + Advanced, 44 topics incl. 1 case study) + my course
+    │   └── python/              ← python-course.html (Basic + Advanced, 79 topics incl. 1 case study) + my course
     ├── machine-learning/        ← machine-learning-courses.html catalog + course (Basic + Advanced, 63 topics incl. 1 case study)
     ├── mern-stack/              ← mern-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── react-stack/             ← react-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)

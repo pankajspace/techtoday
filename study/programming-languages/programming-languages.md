@@ -1,7 +1,7 @@
 <!--
 Source: programming-languages.html
 Title: TechToday - Programming Languages
-Description: Explore comprehensive Python and JavaScript courses — from language syntax and object-oriented patterns to async runtimes, closures, and engine internals.
+Description: Explore comprehensive Python and JavaScript courses — a 79-topic Python 3.15 course with 295 worked questions, plus language syntax, object-oriented patterns, async runtimes, closures, and engine internals.
 Stylesheets: ../../style.css
 -->
 
@@ -13,9 +13,9 @@ Deep-dive language internals, runtime architectures, OOP patterns & asynchronous
 
 ### Python Course
 
-44 topics (16 Basic, 28 Advanced) and 127 worked questions — covering core syntax, collections, functions, OOP, CPython internals, descriptors, generators, decorators, typing, asyncio, GIL concurrency, and testing.
+79 topics (21 Basic, 58 Advanced) with 295 worked questions, 313 animations, 452 diagrams and runnable Python code — covering values, collections, functions, exceptions, files, modules and classes, then the data model, generators, decorators, descriptors and metaclasses, type hints, the import system and packaging, the standard library, threads, asyncio and free threading, testing, profiling, CPython internals and security, a Spendbook expense-tracker case study, playbooks, and a cheat sheet.
 
-[Start learning →](python/python-course.html) · Updated on 29 Dec 2026
+[Start learning →](python/python-course.html) · Updated on 31 Dec 2026
 
 ### Python My Course
 
