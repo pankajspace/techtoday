@@ -623,9 +623,9 @@ Copy `study/mern-stack/mern-stack-courses.html` and its `.md`, and update the ti
 
 Edit `.hub-grid`:
 
-1. **Existing live tile**: add `<li><a href="study/<slug>/<slug>-course.html"><Topic> Course</a></li>` before `Show All &rarr;`.
-2. **Matching WIP placeholder tile** (if any exist): convert in place. Keep its position, `data-tile-id` and SVG icon, change `hub-status wip` / `WIP` to `live` / `Live`, and replace `<p class="hub-tile-desc">…</p>` with a `ul.hub-bullet-list` ending in `Show All &rarr;`.
-3. **New topic tile**: copy the MERN tile and append `.hub-tile.is-collapsed[data-tile-id="<slug>"]` with a `.hub-tile-header` carrying `role="button" tabindex="0" aria-expanded="false" aria-label="Expand <Topic> tile"`, a 22×22 inline SVG icon (`class="<prefix>-icon"`, IDs `<prefix>Grad` / `Fill` / `Glow`), `<h2><Topic></h2>`, `<span class="hub-status live">Live</span>`, and a `.hub-tile-body > ul.hub-bullet-list` with the course link and `<li><a href="study/<slug>/<slug>-courses.html">Show All &rarr;</a></li>`.
+1. **Existing live tile**: add `<li><a href="study/<slug>/<slug>-course.html"><Topic> Course</a></li>` before `Details &rarr;`.
+2. **Matching WIP placeholder tile** (if any exist): convert in place. Keep its position, `data-tile-id` and SVG icon, change `hub-status wip` / `WIP` to `live` / `Live`, and replace `<p class="hub-tile-desc">…</p>` with a `ul.hub-bullet-list` ending in `Details &rarr;`.
+3. **New topic tile**: copy the MERN tile and append `.hub-tile.is-collapsed[data-tile-id="<slug>"]` with a `.hub-tile-header` carrying `role="button" tabindex="0" aria-expanded="false" aria-label="Expand <Topic> tile"`, a 22×22 inline SVG icon (`class="<prefix>-icon"`, IDs `<prefix>Grad` / `Fill` / `Glow`), `<h2><Topic></h2>`, `<span class="hub-status live">Live</span>`, and a `.hub-tile-body > ul.hub-bullet-list` with the course link and `<li><a href="study/<slug>/<slug>-courses.html">Details &rarr;</a></li>`.
 
 ---
 
