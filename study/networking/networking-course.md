@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← Networking Courses](networking
 
 # Networking
 
-Updated on 30 Dec 2026
+Updated on 31 Dec 2026
 
 A network carries data between machines as small packets, and networking is the set of rules that gets each packet to the right place and makes sense of it when it arrives. The whole course follows one small business, **Lantern Cycles**, a bicycle repair and rental shop with a shop network, a second workshop site and a hosted website, and every command shown was run for real on a test copy of that network (Ubuntu 24.04 LTS, Linux kernel 6.18). There is no programming here: you read explanations, pictures, real command output and worked problems. Start with **Basic** (24 topics) for the everyday picture and tools, then continue to **Advanced** (70 topics) for how each protocol works inside, how it fails and how real networks are built. Expand any topic, solution or animation to explore step by step.
 
@@ -37434,13 +37434,14 @@ Work each one out on paper first. Where there is an arrow, the answer follows it
 
 #### Where to Go Next
 
-1. **This course:** the [course catalog](networking-courses.html). For method, mental pictures and traps, see [topic 91](#91-how-to-approach-problems), [topic 92](#92-mental-models-guide) and [topic 93](#93-tips-and-pitfalls).
-2. **Operating systems**, for sockets and the kernel: [Operating Systems courses](../os/os-courses.html).
-3. **Attacks on web applications:** [Web Security courses](../web-security/web-security-courses.html).
-4. **Cloud and delivery:** [AWS courses](../aws/aws-courses.html) and [DevOps courses](../devops/devops-courses.html).
-5. **Faster pages:** [Web Performance courses](../web-performance/web-performance-courses.html).
-6. **Services that talk to each other:** [Distributed Communication Patterns courses](../distributed-communication-patterns/distributed-communication-patterns-courses.html).
-7. **Designing large systems:** [High Level Design courses](../hld/hld-courses.html).
+1. **Fast overview and revision:** the 30-topic [Networking Crash Course](networking-crash-course.html).
+2. **This course:** the [course catalog](networking-courses.html). For method, mental pictures and traps, see [topic 91](#91-how-to-approach-problems), [topic 92](#92-mental-models-guide) and [topic 93](#93-tips-and-pitfalls).
+3. **Operating systems**, for sockets and the kernel: [Operating Systems courses](../os/os-courses.html).
+4. **Attacks on web applications:** [Web Security courses](../web-security/web-security-courses.html).
+5. **Cloud and delivery:** [AWS courses](../aws/aws-courses.html) and [DevOps courses](../devops/devops-courses.html).
+6. **Faster pages:** [Web Performance courses](../web-performance/web-performance-courses.html).
+7. **Services that talk to each other:** [Distributed Communication Patterns courses](../distributed-communication-patterns/distributed-communication-patterns-courses.html).
+8. **Designing large systems:** [High Level Design courses](../hld/hld-courses.html).
 
 Official and primary sources the course was built from:
 

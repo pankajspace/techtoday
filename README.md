@@ -135,7 +135,7 @@ techtoday/
     ├── hld/                     ← hld-courses.html catalog + course (Basic + Advanced, 58 topics incl. 21 case studies); listed under the System Design homepage tile
     ├── html-css/                ← html-css-courses.html catalog + course (Basic + Advanced)
     ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced); also lists the Design Patterns My Course; listed under the System Design homepage tile
-    ├── networking/              ← networking-courses.html catalog + course (Basic + Advanced, 94 topics incl. 1 case study)
+    ├── networking/              ← networking-courses.html catalog + crash course (30 topics) + course (Basic + Advanced, 94 topics incl. 1 case study)
     ├── os/                      ← os-courses.html catalog + crash course (28 topics) + course (Basic + Advanced, 86 topics incl. 1 case study)
     ├── programming-languages/   ← programming-languages.html catalog (3 cards)
     │   ├── javascript/          ← javascript-course.html (Basic + Advanced, 48 topics incl. 1 case study)
