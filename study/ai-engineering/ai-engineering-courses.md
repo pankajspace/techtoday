@@ -1,7 +1,7 @@
 <!--
 Source: ai-engineering-courses.html
 Title: TechToday - AI Engineering Courses
-Description: Complete AI Engineering course: 66 topics across Basic (tokens, prompts, structured outputs, streaming, embeddings, vector search, RAG, tool use, the agent loop, evals, safety) and Advanced (transformers, context and cost engineering, prompt caching, retrieval in depth, MCP, agent design, multi-agent systems, evaluation, observability, guardrails, prompt injection, fine-tuning, local models, serving, gateways), a campground assistant case study, playbooks, and a cheat sheet with 233 animations, 336 diagrams and runnable JavaScript code.
+Description: AI Engineering Crash Course (30 topics, 29 worked questions, 29 animations, 29 diagrams) and Complete AI Engineering Course (66 topics, 239 worked questions, 233 animations, 336 diagrams) with runnable JavaScript code.
 Stylesheets: ../../style.css
 -->
 
@@ -10,6 +10,12 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 # AI Engineering
 
 Building dependable software on large language models: prompts, structured outputs, retrieval, tools, agents, evals, safety & running it in production
+
+### AI Engineering Crash Course
+
+The whole subject, quickly: 30 topics (14 Basic, 16 Advanced) with 29 worked questions, 29 animations, 29 diagrams and runnable JavaScript code — from tokens and RAG to MCP, agents, evals, and vLLM.
+
+[Start learning →](ai-engineering-crash-course.html) · Updated on 31 Dec 2026
 
 ### AI Engineering Course
 

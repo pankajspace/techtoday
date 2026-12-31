@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← AI Engineering Courses](ai-eng
 
 # AI Engineering
 
-Updated on 30 Dec 2026
+Updated on 31 Dec 2026
 
 AI engineering is building dependable software on top of large language models: you do not train the model, you give it the right words, documents and tools, and you measure what comes back. The whole course builds one product: **Ranger**, the assistant of the Cedar Bay Campground, which answers guests from the handbook, looks up and changes bookings, and sorts the campground's email. Start with **Basic** (18 topics) for the everyday mental models and core workflows: tokens, prompts, structured outputs, retrieval, tools, a first agent and a first eval. Then continue to **Advanced** (48 topics) for internals, cost and latency, retrieval in depth, MCP, agent design, evaluation, security and running models yourself. Expand any topic, solution or animation to explore step by step.
 
@@ -31703,10 +31703,11 @@ Each has a finish line you can check. Do them with scripted stand-ins first, the
 
 TechToday courses:
 
-1. [AI Engineering courses](ai-engineering-courses.html): the catalog page for this subject.
-2. [Machine Learning](../machine-learning/machine-learning-course.html): how models are trained and measured.
-3. [High Level Design](../hld/hld-course.html): queues, caches and scaling around your model calls.
-4. [Web Security](../web-security/web-security-course.html): the attacks your app faces besides prompt injection.
+1. [AI Engineering crash course](ai-engineering-crash-course.html): the fast 30-topic revision guide for this subject.
+2. [AI Engineering courses](ai-engineering-courses.html): the catalog page for this subject.
+3. [Machine Learning](../machine-learning/machine-learning-course.html): how models are trained and measured.
+4. [High Level Design](../hld/hld-course.html): queues, caches and scaling around your model calls.
+5. [Web Security](../web-security/web-security-course.html): the attacks your app faces besides prompt injection.
 
 Official sources this course was built from:
 
