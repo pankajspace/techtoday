@@ -788,10 +788,10 @@ footer {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 1rem;
+    font-size: 0.85rem;
     font-weight: 400;
     letter-spacing: 0.01em;
-    padding: 0.24rem 0.65rem;
+    padding: 0.22rem 0.6rem;
     border-radius: 999px;
     white-space: nowrap;
     line-height: 1.2;
@@ -805,8 +805,8 @@ footer {
 .hub-bullet-list a::before {
     content: "";
     display: inline-block;
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background-color: var(--accent);
     box-shadow: 0 0 6px rgba(144, 202, 249, 0.7);
@@ -827,6 +827,25 @@ footer {
     background-color: #bbdefb;
     box-shadow: 0 0 8px rgba(144, 202, 249, 0.95);
     transform: scale(1.2);
+}
+
+/* Catalog link ("Show All →") styled distinctly from course pills */
+.hub-bullet-list li:last-child a {
+    background: transparent;
+    color: var(--accent);
+    border: 1px dashed rgba(144, 202, 249, 0.38);
+    font-weight: 500;
+}
+
+.hub-bullet-list li:last-child a::before {
+    display: none;
+}
+
+.hub-bullet-list li:last-child a:hover {
+    background: rgba(144, 202, 249, 0.1);
+    border-color: rgba(144, 202, 249, 0.65);
+    color: #bbdefb;
+    box-shadow: 0 2px 8px rgba(144, 202, 249, 0.15);
 }
 
 .hub-item-list {
