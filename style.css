@@ -777,10 +777,6 @@ footer {
     display: inline;
 }
 
-.hub-bullet-list li:not(:last-child) {
-    margin-right: 0.75rem;
-}
-
 .hub-bullet-list a {
     font-size: 0.8rem;
     font-weight: 400;
@@ -789,11 +785,9 @@ footer {
     transition: color 0.15s ease, filter 0.15s ease;
 }
 
-.hub-bullet-list li:nth-child(5n + 1) a { color: #90caf9; }
-.hub-bullet-list li:nth-child(5n + 2) a { color: #80cbc4; }
-.hub-bullet-list li:nth-child(5n + 3) a { color: #c5b3f9; }
-.hub-bullet-list li:nth-child(5n + 4) a { color: #e6c07b; }
-.hub-bullet-list li:nth-child(5n + 5) a { color: #a5d6a7; }
+.hub-bullet-list li:nth-child(3n + 1) a { color: #bbdefb; }
+.hub-bullet-list li:nth-child(3n + 2) a { color: #7cc0f8; }
+.hub-bullet-list li:nth-child(3n + 3) a { color: #4ea1e8; }
 
 .hub-bullet-list a:hover {
     filter: brightness(1.18);
