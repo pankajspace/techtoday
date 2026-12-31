@@ -177,7 +177,7 @@ node .github/scripts/stamp-course-dates.js --check  # only report what would cha
 
 A file with changes that are not committed yet counts as changed today. In a shallow clone, tiles whose history is outside the clone keep the date they already show.
 
-The create-one-course skill tells the author of a new course to run the script and which markup it relies on.
+The create-course skill tells the author of a new course to run the script and which markup it relies on.
 
 ---
 
