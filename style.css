@@ -779,8 +779,11 @@ footer {
 }
 
 .hub-bullet-list li:not(:last-child)::after {
-    content: " \00b7  ";
-    color: var(--text-faint);
+    content: "\2022";
+    color: rgba(144, 202, 249, 0.45);
+    margin: 0 0.45rem;
+    font-size: 0.85rem;
+    vertical-align: middle;
 }
 
 .hub-bullet-list a {
