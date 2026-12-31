@@ -780,10 +780,11 @@ footer {
 .hub-bullet-list li:not(:last-child)::after {
     content: "";
     display: inline-block;
-    width: 1px;
+    width: 2px;
     height: 0.72em;
-    background: rgba(144, 202, 249, 0.32);
-    margin: 0 0.5rem;
+    background: rgba(144, 202, 249, 0.55);
+    border-radius: 1px;
+    margin: 0 0.28rem;
     vertical-align: middle;
 }
 
