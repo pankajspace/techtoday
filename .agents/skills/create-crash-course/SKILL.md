@@ -31,7 +31,7 @@ Source order, cross-checking, running the code and research notes stay exactly a
 2. When unsure whether an area is important, teach it.
 3. **Advanced areas count as much as the fundamentals**: internals, performance, concurrency, security, failure modes, scaling, testing and production use, wherever the subject has them.
 4. The rule "each teaching topic goes to the bottom of its subject" in "How comprehensive the course must be" (base §0) is replaced by §3. The rule that every area of the map is accounted for stays.
-5. **If the site already has a full course on the topic**, it does not decide the scope (base §0). Use it to keep names, numbers and the running example consistent, and to link to it (§3). Never build the crash course by trimming the full course.
+5. **If the site already has a full course on the topic**, you may reuse relevant content from it where it fits these skill instructions, keep names, numbers and the running example consistent, and link to it (§3).
 
 ---
 

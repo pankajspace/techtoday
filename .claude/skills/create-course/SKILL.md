@@ -1,5 +1,5 @@
 ---
-description: "Use when: creating ONE complete course for a topic on the TechToday study site, split into a Basic level (fundamental, most-used concepts) and an Advanced level (everything about the topic in depth), with very comprehensive content gathered by deep research on the internet from official documentation and other authoritative sources (not based on or aligned with the content of this repo, which may still be used where it is relevant), following the dsa-my-course UI: 5-tier progressive disclosure, numbered-list theory, problem-solving approaches, mental models, practical tips, multi-approach collapsible solutions, whiteboard SVG diagrams, animated visualisations, code snippets with outputs as comments, cheat sheets and playbooks, a catalog page and a homepage hub tile"
+description: "Use when: creating ONE complete course for a topic on the TechToday study site, split into a Basic level (fundamental, most-used concepts) and an Advanced level (everything about the topic in depth), with very comprehensive content gathered by deep research on the internet from official documentation and other authoritative sources (and relevant content from this repo where it fits), following the dsa-my-course UI: 5-tier progressive disclosure, numbered-list theory, problem-solving approaches, mental models, practical tips, multi-approach collapsible solutions, whiteboard SVG diagrams, animated visualisations, code snippets with outputs as comments, cheat sheets and playbooks, a catalog page and a homepage hub tile"
 name: "create-course"
 argument-hint: "One topic (e.g. 'Kubernetes', 'SQL', 'React')"
 ---
@@ -13,7 +13,7 @@ Also create a **catalog page** (§8) and a **homepage hub tile** (§9), and upda
 
 Three things decide the quality of a course:
 
-1. **Content comes from deep research, not from this repo or from memory** (§0). The repo supplies the page design and scaffold files.
+1. **Content comes from deep research and relevant repo material, not from memory alone** (§0). The repo also supplies the page design and scaffold files.
 2. **Every concept is taught, not listed**: how to approach, picture and solve problems with it, a whiteboard diagram, an animation where something moves, runnable code with its real output as comments, and worked questions. Nothing is expanded on load.
 3. **The page copies the existing design.** Never invent a new design system.
 
@@ -22,7 +22,7 @@ Companion files in this skill directory, all mandatory reading:
 1. [diagrams.md](diagrams.md): read before planning the syllabus and again before drawing. Diagrams are a core deliverable, not decoration. It comes with [diagrams-starter.js](diagrams-starter.js) and the layout checker [check-diagrams.js](check-diagrams.js).
 2. [ui-components.md](ui-components.md): read when scaffolding the stylesheet and scripts (§5) and assembling the HTML (§6). It maps the CSS and JS blocks of the scaffold and holds the blocks to add.
 
-Reference implementations under `study/`. They are references for the **page design** (markup, styles, scripts); their lessons are not the basis of a new course (§0):
+Reference implementations under `study/` for the **page design** (markup, styles, scripts):
 
 1. **MERN Stack** (`mern-stack/`: `mern-stack-course.md` / `.html`, `-study.css`, `-study.js`, `-viz.js`, `-diagrams.js`, `-courses.html`): the model of a finished course and the scaffold to copy (§5). React Stack, Web Performance and Web Security share its stylesheet and script and read equally well.
 2. **DSA My Course** (`dsa/dsa-my-course.md` / `.html`, `dsa-my-viz.js`, `dsa-my-diagrams.js`, `dsa-study.js`): where the design comes from, and the reference for numbered-list theory, richly commented code, per-question multi-approach animations (`my-t40-q01`), code panels beside animations (`my-t43-morris`) and diagram quality (`dm81-hashset-lookup`).
@@ -36,13 +36,12 @@ Every course on the site uses this layout. The ones converted to it later (Opera
 
 The content comes from research on the internet, done fresh for this course. Finish this section before planning the syllabus (§2).
 
-### What the repository may and may not be used for
+### Using the repository
 
 1. **Use it for the page**: layout, stylesheet, scripts, components, diagram helpers, catalog and homepage markup (§5–§9), and this skill's files.
-2. **Do not base the course on it or align the course with it.** Another course, its `.md` twin, the notes in the repo root (`dsa.md`, `Resources.md`, `ai-bootcamp/`, `learning/`, `practice/`, `study/`) and every other file do not decide what the course teaches, its order or its depth, even when the repo already has a course or notes on the same or a related topic. The coverage map and syllabus come from the research.
-3. **Repo content may be used where it is relevant.** Once the research has set the scope, a fitting explanation, example, question, diagram idea or fact from the repo may be used. Check it against an authoritative source first like any other fact, bring it up to date, and rewrite it to fit this course's running example and plain language. Do not copy a lesson wholesale, and do not let what the repo happens to contain decide what is in the course or left out.
-4. **Do not write from memory alone.** What you already know is a map of where to look. Every fact in the course is confirmed in a source you opened during this research.
-5. **Links to other courses.** Look up titles and URLs in the repo for "Where to Go Next" (§2) and §10, and check other courses' running examples, so that a reused example stays consistent with its course and a new one does not share a name with a different example by accident.
+2. **Use repo content where it fits.** Existing courses, notes, examples, questions, diagrams or facts in this repository may be used when they fit these skill instructions. Verify facts against an authoritative source, bring them up to date if needed, and adapt them to fit this course's structure, running example and plain language.
+3. **Do not write from memory alone.** What you already know is a map of where to look. Every fact in the course is confirmed in a source you opened during this research.
+4. **Links to other courses.** Look up titles and URLs in the repo for "Where to Go Next" (§2) and §10, and check other courses' running examples, so that a reused example stays consistent with its course and a new one does not share a name with a different example by accident.
 
 ### Which sources count
 
@@ -68,7 +67,7 @@ Use sources in this order. A higher one wins when two disagree.
 
 1. Use the session's web search and page-fetch tools, and a deep-research skill or parallel research agents when available: one agent per area of the coverage map works well. Give each agent the source order above and ask for facts together with their URLs.
 2. When an official site cannot be reached (network allowlist, login wall, refused fetch), look for the same material in another official place: the documentation's source files in the official repository, the published specification, or the official package registry page.
-3. If no official source can be reached at all, stop and tell the user which hosts are needed. Do not build the course from memory or from the repository instead.
+3. If no official source can be reached at all, stop and tell the user which hosts are needed. Do not build the course from memory alone.
 
 ### How comprehensive the course must be
 
@@ -111,7 +110,7 @@ study/<slug>/      ← <slug> = lowercase-hyphenated topic
 
 ## 2. Plan the syllabus first
 
-After the research of §0, write the full Table of Contents from the coverage map, not from another course's syllabus. Confirm it with the user before authoring content, together with the main sources, the version taught and the areas left out. Every anchor and HTML ID depends on it.
+After the research of §0, write the full Table of Contents from the coverage map. Confirm it with the user before authoring content, together with the main sources, the version taught and the areas left out. Every anchor and HTML ID depends on it.
 
 ### Structure: Level → Unit → Topic → Theory & Questions parts
 
@@ -644,7 +643,7 @@ Edit `.hub-grid`:
 Content:
 
 - [ ] The research of §0 came before the syllabus. The notes (outside the repo) hold the coverage map and source list, and the user saw the main sources, the version taught and the left-out areas with the syllabus.
-- [ ] Scope, order and depth come from the research, not from another course or file in this repo. Anything used from the repo is relevant, was checked against a source and was rewritten for this course. Every fact traces to an authoritative source read during the research; numbers, limits, defaults and versions were confirmed in the official documentation.
+- [ ] Every fact traces to an authoritative source read during the research (and any reused repo content was checked against a source and fits this skill's instructions); numbers, limits, defaults and versions were confirmed in the official documentation.
 - [ ] Every area of the coverage map is a topic, a subsection or a worked question, or is on the left-out list with a reason. Every teaching topic covers the mechanism, options and defaults, failure modes, performance and security effects, when not to use it, and version differences.
 - [ ] Basic ends with a Basic Recap; Advanced ends with a Case Study and the four toolkit topics under their exact titles (§2). Unit numbers `1…U` and topic numbers `1…N` run on across both levels.
 - [ ] Plain language, terms explained on first use, the running example used throughout, lists instead of tables, and every reference to another topic a working link.
