@@ -111,7 +111,7 @@ The `techtoday` project is the public-facing home page and study site for [techt
 ```
 techtoday/
 ├── README.md
-├── index.html                   ← Software and AI Engineering homepage (17 hub tiles)
+├── index.html                   ← Software and AI Engineering homepage (16 hub tiles)
 ├── style.css                    ← home-page & hub tile styles
 ├── site-header.css              ← shared Study nav header
 ├── css/
@@ -155,7 +155,7 @@ techtoday/
 
 1. **Dark theme** — background `#121212`, elevated surfaces `#1e1e1e`, accent `#90caf9` (Material Blue 200), with blue (`#90caf9`) accents and borders on homepage course tiles.
 2. **No frameworks** — zero runtime dependencies; no Node.js, no bundler.
-3. **Hub Tile Grid** — 17 category tiles on the homepage (Operating Systems, Networking, Programming, DSA, System Design, Git, DevOps, AWS, Machine Learning, Databases, HTML & CSS, React Stack, MERN, Software Projects, Web Performance, Web Security, AI Engineering). Sixteen are populated with crash/detailed courses, revision guides, or active projects; the rest are placeholders awaiting content.
+3. **Hub Tile Grid** — 16 category tiles on the homepage (Operating Systems, Networking, Programming, DSA, System Design, Git, DevOps, AWS, Machine Learning, Databases, HTML & CSS, React Stack, MERN, Web Performance, Web Security, AI Engineering), all populated with courses, revision guides, or active projects.
 4. **Responsive** — grid reorganizes cleanly from 3 columns on desktop to 2 columns on tablet and 1 column on mobile devices.
 5. **Accessible** — semantic HTML5 landmarks and structured hierarchy.
 
