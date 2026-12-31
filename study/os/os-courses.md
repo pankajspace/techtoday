@@ -13,15 +13,15 @@ Processes, scheduling, memory, files, I/O and containers: how the kernel works, 
 
 ### Operating Systems Crash Course
 
-The whole subject, quickly: 28 topics (14 Basic, 14 Advanced) with 27 worked questions, 27 animations, 27 diagrams and runnable C, Bash and JavaScript code — covering CPU modes, system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, pipes, signals and Linux inspection, then kernel architectures, futexes, RCU, EEVDF, multi-level page tables, allocators, VFS, epoll, io_uring, SSDs, IPC, security, containers, KVM and eBPF tracing, and a cheat sheet of everything.
+The whole subject, quickly: 28 topics (14 Basic, 14 Advanced) with 27 worked questions, 27 animations, 27 diagrams and runnable C, Bash & JS code — from processes and memory to epoll, containers, and eBPF.
 
 [Start learning →](os-crash-course.html) · Updated on 31 Dec 2026
 
 ### Operating Systems Course
 
-86 topics (24 Basic, 62 Advanced) with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code — covering system calls, processes, threads, scheduling, locks, memory, files, pipes and signals, then kernel internals, file systems, I/O, containers and tracing, a cinema booking-server case study, playbooks, and a cheat sheet.
+86 topics (24 Basic, 62 Advanced) with 302 worked questions, 300 animations, 532 diagrams and runnable JS, Bash & C code — covering processes, scheduling, locks, memory, file systems, containers, and tracing.
 
-[Start learning →](os-course.html) · Updated on 30 Dec 2026
+[Start learning →](os-course.html) · Updated on 31 Dec 2026
 
 ---
 

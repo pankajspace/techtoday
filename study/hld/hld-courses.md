@@ -13,9 +13,9 @@ Requirements, estimation, data, scaling, reliability, 21 end-to-end case studies
 
 ### High Level Design Course
 
-58 topics (16 Basic, 42 Advanced) with 159 worked questions, 125 animations, 22 architecture diagrams and runnable Python & JavaScript code — covering estimation, caching, queues, sharding, consistency, reliability, 21 case studies from rate limiter to LLM serving and a stock exchange, playbooks, 40 practice prompts, and a cheat sheet.
+58 topics (16 Basic, 42 Advanced) with 159 worked questions, 125 animations, 22 diagrams and runnable Python & JavaScript code — covering caching, queues, sharding, consistency, and 21 case studies.
 
-[Start learning →](hld-course.html) · Updated on 29 Dec 2026
+[Start learning →](hld-course.html) · Updated on 31 Dec 2026
 
 ---
 

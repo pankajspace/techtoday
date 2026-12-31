@@ -13,9 +13,9 @@ Embedded delivery, customer discovery, production AI inside someone else's const
 
 ### FDE Course
 
-57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations, 330 diagrams and runnable JavaScript code — covering the role, the engagement loop, discovery, scoping, the first demo, data access, domain modelling, model calls, grounding, tools and human approval, evals, permissions, the security review, deployment options, monitoring and handover, then engagement economics, stakeholders, change data capture, pipelines, the Model Context Protocol, model choice and cost, retrieval, agent patterns, eval statistics, OAuth and access models, prompt injection, the OWASP lists, data handling, governance, Kubernetes, private model access, releases, telemetry, SLOs, overload, incidents, capacity and the hiring loop, a water-utility go-live case study, playbooks, and a cheat sheet.
+57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations, 330 diagrams and runnable JavaScript code — covering discovery, data pipelines, AI grounding, evals, security, and go-live ops.
 
-[Start learning →](fde-course.html) · Updated on 30 Dec 2026
+[Start learning →](fde-course.html) · Updated on 31 Dec 2026
 
 ---
 

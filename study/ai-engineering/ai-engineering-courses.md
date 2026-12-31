@@ -13,15 +13,15 @@ Building dependable software on large language models: prompts, structured outpu
 
 ### AI Engineering Course
 
-66 topics (18 Basic, 48 Advanced) with 239 worked questions, 233 animations, 336 diagrams and runnable JavaScript code — covering tokens and context windows, next-token prediction, the Messages API, choosing a model, prompts and system prompts, structured outputs, streaming, errors and retries, embeddings, vector search, RAG, tool use, the agent loop, evals and safety basics, then transformers, tokenizers, decoding, thinking and effort, images and PDFs, prompt patterns, context engineering, prompt caching, batch, cost and latency, chunking, embedding models, ANN indexes, hybrid search, reranking, query transformation, contextual retrieval and citations, agentic RAG and GraphRAG, RAG evaluation, tool design, server tools, MCP, workflow patterns, agent design, harnesses and skills, multi-agent systems and A2A, reliable agents, eval design, graders and judges, agent evals, observability, guardrails, prompt injection and the OWASP LLM Top 10, privacy and governance, fine-tuning with LoRA, quantization and local models, serving, gateways and shipping changes, a campground assistant case study, playbooks, and a cheat sheet.
+66 topics (18 Basic, 48 Advanced) with 239 worked questions, 233 animations, 336 diagrams and runnable JavaScript code — covering prompts, RAG, tool use, agents, evals, safety, serving, and playbooks.
 
-[Start learning →](ai-engineering-course.html) · Updated on 30 Dec 2026
+[Start learning →](ai-engineering-course.html) · Updated on 31 Dec 2026
 
 ### FDE Course
 
-57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations, 330 diagrams and runnable JavaScript code — covering the role, the engagement loop, discovery, scoping, the first demo, data access, domain modelling, model calls, grounding, tools and human approval, evals, permissions, the security review, deployment options, monitoring and handover, then engagement economics, stakeholders, change data capture, pipelines, the Model Context Protocol, model choice and cost, retrieval, agent patterns, eval statistics, OAuth and access models, prompt injection, the OWASP lists, data handling, governance, Kubernetes, private model access, releases, telemetry, SLOs, overload, incidents, capacity and the hiring loop, a water-utility go-live case study, playbooks, and a cheat sheet.
+57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations, 330 diagrams and runnable JavaScript code — covering discovery, data pipelines, AI grounding, evals, security, and go-live ops.
 
-[Start learning →](../fde/fde-course.html) · Updated on 30 Dec 2026
+[Start learning →](../fde/fde-course.html) · Updated on 31 Dec 2026
 
 ### AI Bootcamp
 

@@ -13,9 +13,9 @@ Visual explanations, real-world mental models, algorithmic paradigms & complexit
 
 ### DSA Course
 
-The complete course: 87 topics and 957 questions across Basic & Advanced, with everything from the other DSA courses in one place. Each problem appears once with all its different solutions, and Blind 75, Grind 75 and Striver’s sheets are listed in their original order. With 1,376 animations, in JavaScript and Python.
+The complete course: 87 topics, 957 questions and 1,376 animations across Basic & Advanced — combining Blind 75, Grind 75 and Striver’s sheets in one place, in JavaScript and Python.
 
-[Start learning →](dsa-course.html) · Updated on 28 Dec 2026
+[Start learning →](dsa-course.html) · Updated on 31 Dec 2026
 
 ### DSA My Course
 
@@ -25,21 +25,21 @@ Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complex
 
 ### Grind 75 Course
 
-The 75 questions of the Grind 75 study plan in the original order: 8 weeks with about 8 hours each, from easy basics to hard questions. With LeetCode samples and constraints, suggested times, 101 tested solutions with code animations, and a pattern guide, in JavaScript and Python.
+All 75 questions of the 8-week Grind 75 study plan in order, from easy basics to hard problems — with suggested times, 101 tested solutions, code animations, and a pattern guide in JS & Python.
 
-[Start learning →](grind-75-course.html) · Updated on 28 Dec 2026
+[Start learning →](grind-75-course.html) · Updated on 31 Dec 2026
 
 ### DSA 108 Course
 
-20 interview patterns and 108 problems in 26 topics — two pointers, hash maps, recursion, sliding windows, binary search, stacks, heaps, intervals, trees, tries, graphs, backtracking, DP, greedy, bits and math, plus a problem-solving toolkit, in JavaScript and Python.
+20 interview patterns and 108 problems in 26 topics — from two pointers and sliding windows to trees, graphs, backtracking, DP and greedy, plus a problem-solving toolkit in JS & Python.
 
-[Start learning →](dsa-108-course.html) · Updated on 27 Dec 2026
+[Start learning →](dsa-108-course.html) · Updated on 31 Dec 2026
 
 ### Blind 75 Course
 
-All 75 questions of the original Blind 75 list in the same order: arrays, bits, dynamic programming, graphs, intervals, linked lists, matrices, strings, trees and heaps. With LeetCode samples and constraints, 111 tested solutions with code animations, and a pattern guide, in JavaScript and Python.
+All 75 problems of the original Blind 75 list in order — arrays, trees, graphs, DP, heaps and intervals, with 111 tested solutions, code animations, and a pattern guide in JS & Python.
 
-[Start learning →](blind-75-course.html) · Updated on 28 Dec 2026
+[Start learning →](blind-75-course.html) · Updated on 31 Dec 2026
 
 ### DSA My All Course
 
@@ -55,33 +55,33 @@ All 75 questions of the original Blind 75 list in the same order: arrays, bits, 
 
 ### Data Structures Course
 
-How every data structure works inside and how to build it: 22 topics and 130 implementation questions — arrays, bitsets, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, binary, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees, and sparse tables, in JavaScript and Python.
+How every data structure works inside and how to build it: 22 topics and 130 implementation questions — arrays, hash maps, balanced trees, heaps, tries, graphs, and segment trees in JS & Python.
 
-[Start learning →](data-structures-course.html) · Updated on 28 Dec 2026
+[Start learning →](data-structures-course.html) · Updated on 31 Dec 2026
 
 ### DSA A2Z Course
 
-All 495 items of Striver’s A2Z DSA Sheet in the same order: 20 units, 84 topics and 453 questions with 537 code animations — from loops, patterns, sorting and arrays to linked lists, stacks, trees, heaps, graphs, DP, tries, string algorithms and primes, in JavaScript and Python.
+All 495 items of Striver’s A2Z DSA Sheet in order: 20 units, 84 topics, 453 questions and 537 code animations — from sorting and arrays to trees, graphs, DP and tries, in JS & Python.
 
-[Start learning →](dsa-a2z-course.html) · Updated on 26 Dec 2026
+[Start learning →](dsa-a2z-course.html) · Updated on 31 Dec 2026
 
 ### DSA 75 Course
 
-The shortest list that still covers every important interview pattern: all 75 problems of Striver’s 75 in the same order. 12 topics with 101 code animations — arrays, binary search, sliding window, linked lists, stacks, trees, backtracking, graphs, DP and primes, in JavaScript and Python.
+All 75 problems of Striver’s 75 in order across 12 topics with 101 code animations — covering every core interview pattern from arrays and trees to graphs and DP, in JS & Python.
 
-[Start learning →](dsa-75-course.html) · Updated on 26 Dec 2026
+[Start learning →](dsa-75-course.html) · Updated on 31 Dec 2026
 
 ### DSA 150 Course
 
-All 150 problems of Striver’s 150 in the same order: 17 units and 34 topics, one pattern each, with 195 code animations — from linear scans and two pointers to monotonic stacks, tree DP, disjoint sets, partition DP and bitwise tries, in JavaScript and Python.
+All 150 problems of Striver’s 150 in order: 17 units, 34 topics and 195 code animations — one pattern per topic, from two pointers and monotonic stacks to tree DP and tries, in JS & Python.
 
-[Start learning →](dsa-150-course.html) · Updated on 26 Dec 2026
+[Start learning →](dsa-150-course.html) · Updated on 31 Dec 2026
 
 ### DSA 180 Course
 
-Every problem of Striver’s 180 in the same order: 17 units, 33 topics and 179 questions with 228 code animations — it goes one step deeper with Morris traversal, Kosaraju, bridges, Floyd-Warshall, matrix chain multiplication, KMP and the sieve, in JavaScript and Python.
+All 180 problems of Striver’s 180 in order: 17 units, 33 topics, 179 questions and 228 code animations — going deeper with Morris traversal, Kosaraju, bridges, KMP and DP, in JS & Python.
 
-[Start learning →](dsa-180-course.html) · Updated on 26 Dec 2026
+[Start learning →](dsa-180-course.html) · Updated on 31 Dec 2026
 
 ---
 

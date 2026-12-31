@@ -13,9 +13,9 @@ Trade-offs, boundaries, styles, decisions, evolution & the craft of explaining w
 
 ### Software Architecture Course
 
-60 topics (16 Basic, 44 Advanced) with 165 worked questions, 147 animations, 24 architecture diagrams and runnable Python & JavaScript code — covering quality scenarios, bounded contexts, layered to microservices and event-driven styles, C4 diagrams, ADRs, data ownership, sagas, fitness functions, legacy modernisation, team topologies, 8 case studies, playbooks, 40 practice tasks, and a cheat sheet.
+60 topics (16 Basic, 44 Advanced) with 165 worked questions, 147 animations, 24 diagrams and runnable Python & JavaScript code — covering architecture styles, DDD, C4, ADRs, sagas, and 8 case studies.
 
-[Start learning →](software-architecture-course.html) · Updated on 29 Dec 2026
+[Start learning →](software-architecture-course.html) · Updated on 31 Dec 2026
 
 ---
 
