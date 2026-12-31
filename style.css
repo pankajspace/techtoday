@@ -769,7 +769,7 @@ footer {
     list-style: none;
     padding: 0;
     margin: 0;
-    line-height: 1.55;
+    line-height: 1.6;
     flex: 1;
 }
 
@@ -777,15 +777,8 @@ footer {
     display: inline;
 }
 
-.hub-bullet-list li:not(:last-child)::after {
-    content: "";
-    display: inline-block;
-    width: 2px;
-    height: 0.72em;
-    background: rgba(144, 202, 249, 0.55);
-    border-radius: 1px;
-    margin: 0 0.28rem;
-    vertical-align: middle;
+.hub-bullet-list li:not(:last-child) {
+    margin-right: 0.75rem;
 }
 
 .hub-bullet-list a {
@@ -793,11 +786,17 @@ footer {
     font-weight: 400;
     color: var(--accent);
     text-decoration: none;
-    transition: color 0.15s ease;
+    transition: color 0.15s ease, filter 0.15s ease;
 }
 
+.hub-bullet-list li:nth-child(5n + 1) a { color: #90caf9; }
+.hub-bullet-list li:nth-child(5n + 2) a { color: #80cbc4; }
+.hub-bullet-list li:nth-child(5n + 3) a { color: #c5b3f9; }
+.hub-bullet-list li:nth-child(5n + 4) a { color: #e6c07b; }
+.hub-bullet-list li:nth-child(5n + 5) a { color: #a5d6a7; }
+
 .hub-bullet-list a:hover {
-    color: #bbdefb;
+    filter: brightness(1.18);
     text-decoration: underline;
 }
 
@@ -810,6 +809,7 @@ footer {
 
 .hub-bullet-list li:last-child a:hover {
     color: #e2e8f0;
+    filter: none;
     text-decoration: underline;
 }
 
