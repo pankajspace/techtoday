@@ -1,7 +1,7 @@
 <!--
 Source: fde-courses.html
 Title: TechToday - Forward Deployed Engineer Courses
-Description: One course on forward deployed engineering in 57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations and 330 diagrams: the role, the engagement loop, discovery, scoping, data access, grounding, tools and human approval, evals, permissions, the security review, deployment and handover, then economics, integration, model engineering, identity, security, governance, operations and the hiring loop.
+Description: Forward Deployed Engineer courses: a 31-topic FDE Crash Course (14 Basic, 17 Advanced) and the full 57-topic FDE Course covering discovery, data pipelines, AI grounding, evals, security, and go-live ops.
 Stylesheets: ../../style.css
 -->
 
@@ -10,6 +10,12 @@ Navigation: [TechToday](../../index.html) · [← AI Engineering](../ai-engineer
 # Forward Deployed Engineer
 
 Embedded delivery, customer discovery, production AI inside someone else's constraints & the hiring loop
+
+### FDE Crash Course
+
+The whole subject, quickly: 31 topics (14 Basic, 17 Advanced) with 30 worked questions, 30 animations, 30 diagrams and runnable JavaScript code — from discovery and RAG to MCP, OWASP 2026, and SRE ops.
+
+[Start learning →](fde-crash-course.html) · Updated on 31 Dec 2026
 
 ### FDE Course
 

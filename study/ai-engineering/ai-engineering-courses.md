@@ -23,6 +23,12 @@ The whole subject, quickly: 30 topics (14 Basic, 16 Advanced) with 29 worked que
 
 [Start learning →](ai-engineering-course.html) · Updated on 31 Dec 2026
 
+### FDE Crash Course
+
+The whole subject, quickly: 31 topics (14 Basic, 17 Advanced) with 30 worked questions, 30 animations, 30 diagrams and runnable JavaScript code — from discovery and RAG to MCP, OWASP 2026, and SRE ops.
+
+[Start learning →](../fde/fde-crash-course.html) · Updated on 31 Dec 2026
+
 ### FDE Course
 
 57 topics (17 Basic, 40 Advanced) with 195 worked questions, 196 animations, 330 diagrams and runnable JavaScript code — covering discovery, data pipelines, AI grounding, evals, security, and go-live ops.

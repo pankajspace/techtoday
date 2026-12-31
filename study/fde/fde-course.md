@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← FDE Courses](fde-courses.html)
 
 # Forward Deployed Engineer
 
-Updated on 30 Dec 2026
+Updated on 31 Dec 2026
 
 A forward deployed engineer is a software engineer who works inside a customer's organisation until the system runs in production there. The whole course follows one engagement: you are an engineer at the software company Kestrel, and you build the Fault Desk Assistant with the water utility Tarn Valley Water. Start with **Basic** (17 topics) for the role, the engagement loop and the working parts of a system built on a customer's data, then continue to **Advanced** (40 topics) for field economics, integration, model engineering, identity, security, governance, deployment, reliability and the hiring loop. Expand any topic, solution or animation to explore step by step.
 
@@ -21758,16 +21758,17 @@ Do them on paper or with stand-ins. Each takes the Fault Desk one step further.
 
 #### Where to Go Next
 
-1. The catalog page: [FDE Courses](fde-courses.html).
-2. [AI Engineering Course](../ai-engineering/ai-engineering-course.html), for more on building with models.
-3. [High Level Design Course](../hld/hld-course.html), for the system design around them.
-4. [DevOps Course](../devops/devops-course.html), for delivery and operation.
-5. Anthropic: the platform documentation ([API errors](https://platform.claude.com/docs/en/api/errors)) for limits and model behaviour, and the engineering articles ([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)) for agent and tool design.
-6. The [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), revision 2026-07-28, here its authorization page: the exact protocol rules.
-7. The [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/): the security review checklist.
-8. The [NIST AI RMF core](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/): words for governing AI risk.
-9. The European Commission's [AI Act page](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai): risk tiers and application dates.
-10. Google's SRE books, starting with [service level objectives](https://sre.google/sre-book/service-level-objectives/): objectives, alerting, incidents and launches.
-11. [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700): OAuth security best current practice.
-12. Palantir's Foundry documentation, such as the [use case life cycle](https://www.palantir.com/docs/foundry/use-case-life-cycle/overview/): use cases and the ontology.
-13. The AWS Bedrock user guide, such as [API error codes](https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html): the production route.
+1. [FDE Crash Course](fde-crash-course.html): the fast 31-topic revision guide for this subject.
+2. The catalog page: [FDE Courses](fde-courses.html).
+3. [AI Engineering Course](../ai-engineering/ai-engineering-course.html), for more on building with models.
+4. [High Level Design Course](../hld/hld-course.html), for the system design around them.
+5. [DevOps Course](../devops/devops-course.html), for delivery and operation.
+6. Anthropic: the platform documentation ([API errors](https://platform.claude.com/docs/en/api/errors)) for limits and model behaviour, and the engineering articles ([Building effective agents](https://www.anthropic.com/engineering/building-effective-agents)) for agent and tool design.
+7. The [Model Context Protocol specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), revision 2026-07-28, here its authorization page: the exact protocol rules.
+8. The [OWASP Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/): the security review checklist.
+9. The [NIST AI RMF core](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/): words for governing AI risk.
+10. The European Commission's [AI Act page](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai): risk tiers and application dates.
+11. Google's SRE books, starting with [service level objectives](https://sre.google/sre-book/service-level-objectives/): objectives, alerting, incidents and launches.
+12. [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700): OAuth security best current practice.
+13. Palantir's Foundry documentation, such as the [use case life cycle](https://www.palantir.com/docs/foundry/use-case-life-cycle/overview/): use cases and the ontology.
+14. The AWS Bedrock user guide, such as [API error codes](https://docs.aws.amazon.com/bedrock/latest/userguide/troubleshooting-api-error-codes.html): the production route.
