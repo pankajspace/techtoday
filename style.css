@@ -779,7 +779,7 @@ footer {
 
 .hub-bullet-list li:not(:last-child)::after {
     content: "\2022";
-    color: var(--text-faint);
+    color: var(--amber);
     font-size: 0.65rem;
     margin: 0 0.35rem;
     vertical-align: middle;
