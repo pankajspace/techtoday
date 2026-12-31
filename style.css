@@ -427,8 +427,7 @@ section {
     line-height: 1.5;
 }
 
-/* "Updated on <date>" at the foot of a tile, written by
-   .github/scripts/stamp-course-dates.js */
+/* "Updated on <date>" at the foot of a tile */
 .card .card-updated {
     margin-top: auto;
     padding-top: 0.55rem;
@@ -779,10 +778,12 @@ footer {
 }
 
 .hub-bullet-list li:not(:last-child)::after {
-    content: "\2022";
-    color: rgba(144, 202, 249, 0.45);
-    margin: 0 0.45rem;
-    font-size: 0.85rem;
+    content: "";
+    display: inline-block;
+    width: 1px;
+    height: 0.72em;
+    background: rgba(144, 202, 249, 0.32);
+    margin: 0 0.5rem;
     vertical-align: middle;
 }
 

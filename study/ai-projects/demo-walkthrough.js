@@ -202,7 +202,7 @@
             ? `<a class="dw-link dw-side-link" href="${esc(cfg.docLink.href)}">${esc(cfg.docLink.label)} <span aria-hidden="true">&rarr;</span></a>`
             : "";
 
-        // "Updated on" date: .github/scripts/stamp-course-dates.js writes it on the app element.
+        // "Updated on" date read from data-updated="YYYY-MM-DD" on the app element.
         const updated = /^(\d{4})-(\d{2})-(\d{2})$/.exec(root.dataset.updated || "");
         const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         const updatedHTML = updated

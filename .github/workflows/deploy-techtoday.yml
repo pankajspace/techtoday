@@ -1,20 +1,17 @@
 # Builds and deploys the "techtoday" static home page and study site to S3 + CloudFront.
 #
 # Trigger: any push to any branch that changes a public site file
-#          or this workflow/script, plus manual `workflow_dispatch`.
+#          or this workflow, plus manual `workflow_dispatch`.
 #
 # What happens, step by step:
-#   1. Check out the repo, with its full history, so the site files and the
-#      date of every file's last change are available.
-#   2. Write "Updated on <date>" into the tiles of the catalogue pages, from
-#      the history of each course (.github/scripts/stamp-course-dates.js).
-#   3. Assume a scoped AWS IAM role via OIDC — no long-lived AWS access keys
+#   1. Check out the repo.
+#   2. Assume a scoped AWS IAM role via OIDC — no long-lived AWS access keys
 #      are stored in GitHub Secrets.
-#   4. Copy public files (index.html, CSS, JS, study/) into one clean tree
+#   3. Copy public files (index.html, CSS, JS, study/) into one clean tree
 #      (excluding .env*, .gitignore, and Markdown source files).
-#   5. Sync static assets (24h cache) and HTML pages (5m cache) to S3, then
+#   4. Sync static assets (24h cache) and HTML pages (5m cache) to S3, then
 #      invalidate the CloudFront distribution so updates go live immediately.
-#   6. Write a deploy summary to the Actions job summary.
+#   5. Write a deploy summary to the Actions job summary.
 #
 # Note: Container projects under `app.techtoday.click` remain on EC2 and are
 #       managed by their own `deploy-<project>.yml` workflows.
@@ -35,7 +32,6 @@ on:
       - 'js/**'
       - 'study/**'
       - '.github/workflows/deploy-techtoday.yml'
-      - '.github/scripts/stamp-course-dates.js'
   workflow_dispatch:
 
 env:
@@ -61,18 +57,6 @@ jobs:
         env:
           # This repository uses the SHA-256 object format; tell `git init` to match it.
           GIT_DEFAULT_HASH: sha256
-        with:
-          # Full commit/tree history without historical blobs: fast checkout,
-          # and still gives stamp-course-dates.js each course's latest commit date.
-          fetch-depth: 0
-          filter: blob:none
-
-      # The dates in the repo can lag behind the latest commits, so they are
-      # written again here. A failure must not block the deploy: the pages then
-      # go out with the dates that are committed.
-      - name: Stamp "Updated on" dates on catalogue tiles
-        continue-on-error: true
-        run: node .github/scripts/stamp-course-dates.js
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v5

@@ -208,9 +208,9 @@
     }
 }
 
-/* "Updated on <date>" in small print under a page's title, written by
-   .github/scripts/stamp-course-dates.js. The pages differ a lot in how they
-   style a paragraph near the title, so these values must win over theirs. */
+/* "Updated on <date>" in small print under a page's title. The pages differ a
+   lot in how they style a paragraph near the title, so these values must win
+   over theirs. */
 .page-updated {
     max-width: none !important;
     margin: 0.4rem 0 0.9rem !important;

@@ -124,7 +124,7 @@ study/<slug>/
 2. **Homepage**: `<li><a href="study/<slug>/<slug>-crash-course.html"><Topic> Crash Course</a></li>`, before the full course link in the topic's tile.
 3. **README**: extend the topic's line under *Project Structure* with `crash course (N topics)`, or add the line for a new topic.
 4. **Full course**: if there is one, add a link to the crash course in its "Where to Go Next" (`.md` and `.html`).
-5. Run `node .github/scripts/stamp-course-dates.js` last, as base §8 item 5 says.
+5. Set the `Updated on <date>` line to today's date in the crash course HTML/Markdown and catalog HTML/Markdown, as base §8 item 5 says.
 
 ---
 
