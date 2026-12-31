@@ -140,7 +140,7 @@ techtoday/
     ├── programming-languages/   ← programming-languages.html catalog (4 cards)
     │   ├── javascript/          ← javascript-course.html (Basic + Advanced, 48 topics incl. 1 case study)
     │   └── python/              ← crash course (30 topics) + python-course.html (Basic + Advanced, 79 topics incl. 1 case study) + my course
-    ├── machine-learning/        ← machine-learning-courses.html catalog + course (Basic + Advanced, 63 topics incl. 1 case study)
+    ├── machine-learning/        ← machine-learning-courses.html catalog + crash course (30 topics) + course (Basic + Advanced, 63 topics incl. 1 case study)
     ├── mern-stack/              ← mern-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── react-stack/             ← react-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── software-architecture/   ← software-architecture-courses.html catalog + course (Basic + Advanced, 60 topics incl. 8 case studies); listed under the System Design homepage tile

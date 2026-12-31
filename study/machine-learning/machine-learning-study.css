@@ -4783,6 +4783,29 @@ pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
 
 /* === COURSE-SPECIFIC STYLES END === */
 
+/* A link to a unit must stop below the site header, like every other heading */
+.unit-divider {
+    scroll-margin-top: 76px;
+}
+
+/* Phones and tablets: the topic menu sticks below the site header, so a deep link must
+   stop lower down or the menu covers the heading it opens */
+@media (max-width: 960px) {
+    h2,
+    h3,
+    h4,
+    .part-heading,
+    .level-divider,
+    .unit-divider {
+        scroll-margin-top: 118px;
+    }
+}
+
+/* The crash course page shares this stylesheet and has its own line above the title */
+body.is-crash .study > h1:first-child::before {
+    content: "Machine Learning crash course";
+}
+
 /* === TIGHT BOX SPACING START === */
 /* Less margin and padding around every box, so the content itself gets the room. */
 @media (min-width: 961px) {

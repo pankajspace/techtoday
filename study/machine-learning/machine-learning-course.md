@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← Machine Learning Courses](mach
 
 # Machine Learning
 
-Updated on 30 Dec 2026
+Updated on 31 Dec 2026
 
 Machine learning lets a program learn a rule from examples instead of being given the rule. The whole course works on one small business: **Nestly**, a website for renting flats that wants to know what rent a flat should have and whether it will be rented within a week. Start with **Basic** (18 topics) to build, test and tune your first models on a table of data, then continue to **Advanced** (45 topics) for how each model family works inside, boosting, features, text, imbalanced data, leakage, honest evaluation, interpretation, unsupervised learning, time series, neural networks and production, a case study and a problem-solving toolkit. The examples use Python 3.13, scikit-learn 1.10, NumPy 2.6 and pandas 3.1, with XGBoost 3.5 and LightGBM 4.7, and every output comes from a real run. Expand any topic, solution or animation to explore step by step.
 
@@ -29477,20 +29477,21 @@ print(saved["sklearn"], saved["answers"], again.tolist() == saved["answers"])  #
 
 The course's facts come from official documentation and textbooks, and its code was tested on Python 3.13, scikit-learn 1.10, NumPy 2.6, pandas 3.1, XGBoost 3.5 and LightGBM 4.7.
 
-1. [All Machine Learning courses](machine-learning-courses.html): the catalogue of courses on this subject.
-2. [AI Engineering](../ai-engineering/ai-engineering-course.html): building applications on top of AI models.
-3. [Python](../programming-languages/python/python-course.html): the language behind every snippet here.
-4. [DevOps](../devops/devops-course.html): shipping and running services, including model services.
-5. [scikit-learn user guide](https://scikit-learn.org/stable/user_guide.html): how each method works and when to use it.
-6. [scikit-learn API reference](https://scikit-learn.org/stable/api/index.html): exact parameters, defaults and attributes.
-7. [scikit-learn release notes](https://scikit-learn.org/stable/whats_new.html): what changed before you upgrade.
-8. [scikit-learn common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html): leakage and randomness traps.
-9. [XGBoost documentation](https://xgboost.readthedocs.io/en/stable/): XGBoost settings and tutorials.
-10. [LightGBM documentation](https://lightgbm.readthedocs.io/en/stable/): LightGBM settings and tuning advice.
-11. [imbalanced-learn documentation](https://imbalanced-learn.org/stable/): resampling for rare classes.
-12. [pandas documentation](https://pandas.pydata.org/docs/): loading and shaping tables.
-13. [Dive into Deep Learning](https://d2l.ai/): neural networks with code.
-14. [An Introduction to Statistical Learning](https://www.statlearning.com/): the statistics behind the models, with Python labs.
+1. [Machine Learning Crash Course](machine-learning-crash-course.html): the whole subject in 30 quick topics with a cheat sheet.
+2. [All Machine Learning courses](machine-learning-courses.html): the catalogue of courses on this subject.
+3. [AI Engineering](../ai-engineering/ai-engineering-course.html): building applications on top of AI models.
+4. [Python](../programming-languages/python/python-course.html): the language behind every snippet here.
+5. [DevOps](../devops/devops-course.html): shipping and running services, including model services.
+6. [scikit-learn user guide](https://scikit-learn.org/stable/user_guide.html): how each method works and when to use it.
+7. [scikit-learn API reference](https://scikit-learn.org/stable/api/index.html): exact parameters, defaults and attributes.
+8. [scikit-learn release notes](https://scikit-learn.org/stable/whats_new.html): what changed before you upgrade.
+9. [scikit-learn common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html): leakage and randomness traps.
+10. [XGBoost documentation](https://xgboost.readthedocs.io/en/stable/): XGBoost settings and tutorials.
+11. [LightGBM documentation](https://lightgbm.readthedocs.io/en/stable/): LightGBM settings and tuning advice.
+12. [imbalanced-learn documentation](https://imbalanced-learn.org/stable/): resampling for rare classes.
+13. [pandas documentation](https://pandas.pydata.org/docs/): loading and shaping tables.
+14. [Dive into Deep Learning](https://d2l.ai/): neural networks with code.
+15. [An Introduction to Statistical Learning](https://www.statlearning.com/): the statistics behind the models, with Python labs.
 
 > **Tip**
 >
