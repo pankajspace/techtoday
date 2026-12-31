@@ -1,0 +1,131 @@
+# Builds and deploys the "techtoday" static home page and study site to S3 + CloudFront.
+#
+# Trigger: any push to any branch that changes a public site file
+#          or this workflow/script, plus manual `workflow_dispatch`.
+#
+# What happens, step by step:
+#   1. Check out the repo, with its full history, so the site files and the
+#      date of every file's last change are available.
+#   2. Write "Updated on <date>" into the tiles of the catalogue pages, from
+#      the history of each course (.github/scripts/stamp-course-dates.js).
+#   3. Assume a scoped AWS IAM role via OIDC — no long-lived AWS access keys
+#      are stored in GitHub Secrets.
+#   4. Copy public files (index.html, CSS, JS, study/) into one clean tree
+#      (excluding .env*, .gitignore, and Markdown source files).
+#   5. Sync static assets (24h cache) and HTML pages (5m cache) to S3, then
+#      invalidate the CloudFront distribution so updates go live immediately.
+#   6. Write a deploy summary to the Actions job summary.
+#
+# Note: Container projects under `app.techtoday.click` remain on EC2 and are
+#       managed by their own `deploy-<project>.yml` workflows.
+name: Deploy techtoday
+
+on:
+  push:
+    # Every branch deploys on push, so any branch can be tested live. All
+    # branches target the same S3 bucket / CloudFront distribution: the most
+    # recent deploy is what's live.
+    branches: ['**']
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'site-header.css'
+      - 'logo.svg'
+      - 'css/**'
+      - 'js/**'
+      - 'study/**'
+      - '.github/workflows/deploy-techtoday.yml'
+      - '.github/scripts/stamp-course-dates.js'
+  workflow_dispatch:
+
+env:
+  S3_BUCKET: ${{ vars.TECHTODAY_S3_BUCKET || 'techtoday-click' }}
+  CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.TECHTODAY_CF_DISTRIBUTION_ID || 'E3JHSAUJBF576' }}
+
+# Run one deploy of this project at a time, so pushes from different branches
+# queue up instead of racing on the shared S3 bucket.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # Full history: the tile dates come from each file's last commit.
+          fetch-depth: 0
+
+      # The dates in the repo can lag behind the latest commits, so they are
+      # written again here. A failure must not block the deploy: the pages then
+      # go out with the dates that are committed.
+      - name: Stamp "Updated on" dates on catalogue tiles
+        continue-on-error: true
+        run: node .github/scripts/stamp-course-dates.js
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          allowed-account-ids: ${{ secrets.AWS_ACCOUNT_ID }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Assemble home page and study guides
+        run: |
+          SITE_DIR="${RUNNER_TEMP:-/tmp}/site"
+          mkdir -p "$SITE_DIR"
+          rsync -av --delete \
+            --exclude '.git/' \
+            --exclude '.github/' \
+            --exclude '.agents/' \
+            --exclude '.claude/' \
+            --exclude '.preview/' \
+            --exclude '.env*' \
+            --exclude '.gitignore' \
+            --exclude 'LICENSE' \
+            --exclude 'README.md' \
+            --exclude '*.md' \
+            ./ "$SITE_DIR/"
+
+      - name: Sync static files to S3
+        run: |
+          SITE_DIR="${RUNNER_TEMP:-/tmp}/site"
+          # Static assets (CSS, JS, SVG, images, fonts): cache for 24 hours
+          aws s3 sync "$SITE_DIR/" "s3://${S3_BUCKET}/" \
+            --delete \
+            --exclude "*.html" \
+            --cache-control "public, max-age=86400"
+
+          # HTML pages: cache for 5 minutes
+          aws s3 sync "$SITE_DIR/" "s3://${S3_BUCKET}/" \
+            --delete \
+            --exclude "*" \
+            --include "*.html" \
+            --cache-control "public, max-age=300"
+
+      - name: Invalidate CloudFront cache
+        id: invalidate
+        run: |
+          INV_ID=$(aws cloudfront create-invalidation \
+            --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths "/*" \
+            --query "Invalidation.Id" \
+            --output text)
+          echo "invalidation_id=${INV_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Record deploy in job summary
+        run: |
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "### Deployed techtoday static site" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Branch: \`$GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: \`$SHORT_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- S3 Bucket: \`s3://${S3_BUCKET}/\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- CloudFront Distribution: \`${CLOUDFRONT_DISTRIBUTION_ID}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- CloudFront Invalidation: \`${{ steps.invalidate.outputs.invalidation_id }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Live at: https://techtoday.click/" >> "$GITHUB_STEP_SUMMARY"

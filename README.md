@@ -8,11 +8,10 @@ Static home page and study portal for [techtoday.click](https://techtoday.click)
 
 ### Preview Locally
 
-The project folder *is* the web root: `index.html`, CSS, and `study/` sit
+The repository root *is* the web root: `index.html`, CSS, and `study/` sit
 together. From the repository root:
 
 ```bash
-cd projects/techtoday
 python3 -m http.server 8000
 ```
 
@@ -31,15 +30,13 @@ Create a feature branch and commit only this project from the repository root:
 ```bash
 git checkout main && git pull origin main
 git checkout -b feat/techtoday-short-description
-git add projects/techtoday/
+git add .
 git commit -m "feat(techtoday): short description"
 git push -u origin feat/techtoday-short-description
 ```
 
-The branch push deploys it live for testing (see
-[../DEPLOYMENT.md](../DEPLOYMENT.md)). Once verified, open a pull request and
-squash-merge it into `main`, which redeploys from `main`. Changes under
-`projects/techtoday/**` trigger `.github/workflows/deploy-techtoday.yml`. The
+The branch push deploys it live for testing. Once verified, open a pull request and
+squash-merge it into `main`, which redeploys from `main`. Changes to public site files trigger `.github/workflows/deploy-techtoday.yml`. The
 workflow stages public files (home page, CSS, JS, and study guides), syncs them
 to `s3://techtoday-click/` via AWS OIDC (24-hour `Cache-Control` on assets,
 5-minute `Cache-Control` on HTML), and creates a `/*` invalidation on
@@ -74,11 +71,17 @@ DISTRIBUTION_ID=E3JHSAUJBF576
 
 mkdir -p /tmp/techtoday-site
 rsync -av --delete \
+    --exclude '.git/' \
+    --exclude '.github/' \
+    --exclude '.agents/' \
+    --exclude '.claude/' \
+    --exclude '.preview/' \
     --exclude '.env*' \
     --exclude '.gitignore' \
+    --exclude 'LICENSE' \
     --exclude 'README.md' \
     --exclude '*.md' \
-    projects/techtoday/ /tmp/techtoday-site/
+    ./ /tmp/techtoday-site/
 
 aws s3 sync /tmp/techtoday-site/ "s3://$S3_BUCKET/" \
     --delete \
@@ -106,7 +109,7 @@ The `techtoday` project is the public-facing home page and study site for [techt
 ## Project Structure
 
 ```
-projects/techtoday/
+techtoday/
 ├── README.md
 ├── index.html                   ← Software and AI Engineering homepage (17 hub tiles)
 ├── style.css                    ← home-page & hub tile styles
