@@ -11,17 +11,17 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 
 Visual explanations, real-world mental models, algorithmic paradigms & complexity analysis
 
+### DSA 108 Course
+
+20 interview patterns and 108 problems in 26 topics — from two pointers and sliding windows to trees, graphs, backtracking, DP and greedy, plus a problem-solving toolkit in JS & Python.
+
+[Start learning →](dsa-108-course.html) · Updated on 31 Dec 2026
+
 ### DSA Course
 
 The complete course: 87 topics, 957 questions and 1,376 animations across Basic & Advanced — combining Blind 75, Grind 75 and Striver’s sheets in one place, in JavaScript and Python.
 
 [Start learning →](dsa-course.html) · Updated on 31 Dec 2026
-
-### DSA My Course
-
-Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complexity, arrays, strings, bit manipulation, recursion, hashing, sorting, searching, linked lists, stacks, trees, heaps, DP, and graphs.
-
-[Start learning →](dsa-my-course.html) · Updated on 28 Dec 2026
 
 ### Grind 75 Course
 
@@ -29,11 +29,11 @@ All 75 questions of the 8-week Grind 75 study plan in order, from easy basics to
 
 [Start learning →](grind-75-course.html) · Updated on 31 Dec 2026
 
-### DSA 108 Course
+### DSA My Course
 
-20 interview patterns and 108 problems in 26 topics — from two pointers and sliding windows to trees, graphs, backtracking, DP and greedy, plus a problem-solving toolkit in JS & Python.
+Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complexity, arrays, strings, bit manipulation, recursion, hashing, sorting, searching, linked lists, stacks, trees, heaps, DP, and graphs.
 
-[Start learning →](dsa-108-course.html) · Updated on 31 Dec 2026
+[Start learning →](dsa-my-course.html) · Updated on 28 Dec 2026
 
 ### Blind 75 Course
 
