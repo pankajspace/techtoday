@@ -35,7 +35,7 @@ I can look up any item's price. I decide when to check the database myself. 😎
 
 The assistant calls `get_price` for a price question. It answers directly when the user only asks what it can do.
 
-**Scaler Academy** — type along. Every code block has 📋 Copy. Every example shows its full input and output.
+Type along. Every code block has 📋 Copy. Every example shows its full input and output.
 
 6 Topics
 

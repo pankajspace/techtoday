@@ -18,7 +18,7 @@ LangChain agents can *act*, but they do not know **your** data. RAG fixes this. 
 
 📚 Embeddings, intuition first · ✂️ Chunking, explained simply · 🗂️ Vector databases · 🎯 Reranking + hybrid search · 📄 Chat-with-your-PDF, shipped
 
-**Scaler Academy** — every example below is shown with data, tables and worked steps.
+Every example below is shown with data, tables and worked steps.
 
 10 Topics · Concepts, Worked Examples & a Chat-with-your-PDF Project
 

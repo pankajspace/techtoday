@@ -102,7 +102,7 @@
                 </div>
                 <div class="topic-content" id="content-concept">
                     <p>
-                        <strong>ScalerGPT (ChromaDB Document RAG)</strong> upgrades the single-paragraph RAG demo into a
+                        <strong>NotesGPT (ChromaDB Document RAG)</strong> upgrades the single-paragraph RAG demo into a
                         persistent, multi-document knowledge base over a folder of Markdown engineering notes
                         (<code>docs/docker-basics.md</code>, <code>docs/compose-and-volumes.md</code>, and
                         <code>docs/rag-notes.md</code>).
@@ -151,7 +151,7 @@
                     <p><strong>2. Idempotent Ingestion with Deterministic Chunk IDs</strong></p>
                     <p>
                         Calling <code>collection.add()</code> repeatedly with random UUIDs duplicates documents and
-                        pollutes top-<em>k</em> search results with identical chunks. ScalerGPT assigns each paragraph a
+                        pollutes top-<em>k</em> search results with identical chunks. NotesGPT assigns each paragraph a
                         deterministic composite key &mdash; <code>f"{path.name}::{i}"</code> (e.g.,
                         <code>docker-basics.md::0</code>) &mdash; and calls <code>collection.upsert()</code>, which
                         inserts new chunks or updates existing ones in place, and skips disk ingestion altogether once
@@ -239,7 +239,7 @@
                     </div>
                 </div>
                 <div class="topic-content" id="content-code-explanation">
-                    <p><code>src/python/02_chromadb.py</code> implements a Retrieval-Augmented Generation (RAG) workflow (ScalerGPT) over markdown and text study notes stored in <code>docs/</code>, indexing paragraph chunks into a ChromaDB collection with OpenAI embeddings and generating grounded answers with source metadata.</p>
+                    <p><code>src/python/02_chromadb.py</code> implements a Retrieval-Augmented Generation (RAG) workflow (NotesGPT) over markdown and text study notes stored in <code>docs/</code>, indexing paragraph chunks into a ChromaDB collection with OpenAI embeddings and generating grounded answers with source metadata.</p>
                     <p><strong>1. Core AI Concepts in Vector Database RAG</strong></p>
                     <ul>
                         <li><strong>Collection-Bound Embedding Function:</strong> Attaching <code>OpenAIEmbeddingFunction(model_name="text-embedding-3-small")</code> directly to the Chroma collection ensures that both document ingestion (<code>collection.upsert()</code>) and query-time lookup (<code>collection.query()</code>) automatically embed text into the exact same vector space.</li>
@@ -260,7 +260,7 @@
                         <li><strong><code>ask_chromadb_notes(question: str) -&gt; dict</code>:</strong>
                             <ul>
                                 <li><strong>Step ④ — RETRIEVE:</strong> Calls <code>collection.query(query_texts=[question], n_results=3)</code> to fetch the top-3 semantically matching chunks (<code>retrieved_docs</code>) and their metadata dicts (<code>retrieved_metas</code>), joining the chunks with <code>"\n\n---\n\n"</code> into <code>context</code>.</li>
-                                <li><strong>Step ⑤ — AUGMENT:</strong> Builds the <code>ScalerGPT</code> system prompt instructing the model to answer using <em>only</em> the retrieved <code>CONTEXT</code> and to say it doesn't know if the answer is absent.</li>
+                                <li><strong>Step ⑤ — AUGMENT:</strong> Builds the <code>NotesGPT</code> system prompt instructing the model to answer using <em>only</em> the retrieved <code>CONTEXT</code> and to say it doesn't know if the answer is absent.</li>
                                 <li><strong>Step ⑥ — GENERATE:</strong> Calls <code>llm.chat.completions.create(model=model, messages=[...])</code> with <code>gpt-5.4-mini</code> and pairs the grounded answer with the total indexed chunk count (<code>collection.count()</code>) and structured <code>sources</code> list.</li>
                             </ul>
                         </li>
@@ -269,7 +269,7 @@
                     <ol>
                         <li><code>ask_chromadb_notes(question)</code> obtains the <code>"notes"</code> collection from <code>_get_collection()</code>, which lazily chunks, embeds, and upserts all <code>.md</code> and <code>.txt</code> files from <code>docs/</code> if the collection is empty.</li>
                         <li><code>collection.query()</code> embeds <code>question</code> with <code>text-embedding-3-small</code> and returns the top-3 closest note chunks along with their <code>{"source": filename}</code> metadata.</li>
-                        <li>The retrieved chunks are injected into the <code>ScalerGPT</code> system prompt and sent to OpenAI Chat Completions, returning the grounded answer and source attributions.</li>
+                        <li>The retrieved chunks are injected into the <code>NotesGPT</code> system prompt and sent to OpenAI Chat Completions, returning the grounded answer and source attributions.</li>
                     </ol>
                 </div>
             </section>
@@ -344,8 +344,8 @@ flowchart TD
                 </div>
                 <div class="topic-content" id="content-source-02-chromadb-py">
                     <span class="file-path">src/python/02_chromadb.py</span>
-                    <p class="file-label">ScalerGPT — Document Ingestion &amp; RAG over Markdown Notes with ChromaDB.</p>
-                    <pre><code data-lang="python">&quot;&quot;&quot;ScalerGPT — Document Ingestion &amp; RAG over Markdown Notes with ChromaDB.
+                    <p class="file-label">NotesGPT — Document Ingestion &amp; RAG over Markdown Notes with ChromaDB.</p>
+                    <pre><code data-lang="python">&quot;&quot;&quot;NotesGPT — Document Ingestion &amp; RAG over Markdown Notes with ChromaDB.
 
 This service demonstrates a complete Retrieval-Augmented Generation (RAG) workflow over markdown notes:
 1. Connects to ChromaDB (`chromadb.HttpClient` when `CHROMA_HOST` is configured, or an in-memory
@@ -375,7 +375,7 @@ _chroma_client = None
 # Request &amp; Response Schemas (Pydantic)
 # ---------------------------------------------------------------------------
 class ChromaDbRequest(BaseModel):
-    &quot;&quot;&quot;Input payload for ScalerGPT ChromaDB RAG query.&quot;&quot;&quot;
+    &quot;&quot;&quot;Input payload for NotesGPT ChromaDB RAG query.&quot;&quot;&quot;
 
     question: str = &quot;Why should I copy requirements.txt before the rest of my code?&quot;
 
@@ -455,9 +455,9 @@ def ask_chromadb_notes(question: str) -&gt; dict:
     retrieved_metas = (hits.get(&quot;metadatas&quot;) or [[]])[0]
     context = &quot;\n\n---\n\n&quot;.join(retrieved_docs)
 
-    # ⑤ AUGMENT: Build the strictly grounded ScalerGPT system prompt
+    # ⑤ AUGMENT: Build the strictly grounded NotesGPT system prompt
     system_prompt = (
-        &quot;You are ScalerGPT, a helpful teaching assistant. &quot;
+        &quot;You are NotesGPT, a helpful teaching assistant. &quot;
         &quot;Answer the user&#x27;s question using ONLY the context below. &quot;
         &quot;If the context does not contain the answer, say you don&#x27;t know.\n\n&quot;
         f&quot;CONTEXT:\n{context}&quot;

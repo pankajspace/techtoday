@@ -20,7 +20,7 @@ You do not need a PhD, advanced math or a machine learning background. In one si
 
 > 🔑 **The promise.** You start with curiosity. You finish with **two working AI apps** that you can share. That puts you ahead of 99% of people who only *talk* about AI.
 
-**Scaler Academy** — each topic includes worked examples with real inputs and outputs.
+Each topic includes worked examples with real inputs and outputs.
 
 8 Topics · Concepts, Worked Examples & Two Mini-Projects
 

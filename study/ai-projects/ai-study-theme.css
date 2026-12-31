@@ -1,5 +1,5 @@
 /* Dark theme overrides for the existing AI study-guide layouts. */
-body.scaler-guide {
+body.study-guide {
     --paper: #111315;
     --paper-2: #181c20;
     --card: #20252a;
@@ -33,108 +33,108 @@ body.scaler-guide {
     background: rgba(17, 19, 21, .88);
 }
 
-body.scaler-guide .kicker,
-body.scaler-guide .wow,
-body.scaler-guide .react-msg.answer {
+body.study-guide .kicker,
+body.study-guide .wow,
+body.study-guide .react-msg.answer {
     border-color: #6b3a2e;
 }
 
 /* .wow keeps its light peach gradient by default, which makes the dark-mode ink invisible */
-body.scaler-guide .wow {
+body.study-guide .wow {
     background: linear-gradient(135deg, #2b1e18, #34241c);
 }
 
-body.scaler-guide .analogy.teal,
-body.scaler-guide .react-msg.obs,
-body.scaler-guide .recap .r {
+body.study-guide .analogy.teal,
+body.study-guide .react-msg.obs,
+body.study-guide .recap .r {
     border-color: #315f58;
 }
 
-body.scaler-guide .analogy.blue,
-body.scaler-guide .react-msg.thought {
+body.study-guide .analogy.blue,
+body.study-guide .react-msg.thought {
     border-color: #405578;
 }
 
-body.scaler-guide .analogy.gold,
-body.scaler-guide .react-msg.action {
+body.study-guide .analogy.gold,
+body.study-guide .react-msg.action {
     border-color: #68552b;
 }
 
-body.scaler-guide .analogy.purple,
-body.scaler-guide .note {
+body.study-guide .analogy.purple,
+body.study-guide .note {
     border-color: #58426b;
 }
 
-body.scaler-guide .analogy.pink {
+body.study-guide .analogy.pink {
     border-color: #704056;
 }
 
-body.scaler-guide .note p,
-body.scaler-guide .bub.toolchip,
-body.scaler-guide .builder .blockpiece.prompt,
-body.scaler-guide .cmsg.t,
-body.scaler-guide .cmsg.src,
-body.scaler-guide .nw.y .w,
-body.scaler-guide .mcard.ma .mr,
-body.scaler-guide .hcol.bm h5 .tag {
+body.study-guide .note p,
+body.study-guide .bub.toolchip,
+body.study-guide .builder .blockpiece.prompt,
+body.study-guide .cmsg.t,
+body.study-guide .cmsg.src,
+body.study-guide .nw.y .w,
+body.study-guide .mcard.ma .mr,
+body.study-guide .hcol.bm h5 .tag {
     color: var(--ink-soft);
 }
 
-body.scaler-guide .cmsg.b,
-body.scaler-guide .li-card,
-body.scaler-guide .keysim,
-body.scaler-guide .pipe .chunk-pill {
+body.study-guide .cmsg.b,
+body.study-guide .li-card,
+body.study-guide .keysim,
+body.study-guide .pipe .chunk-pill {
     background: var(--card);
 }
 
-body.scaler-guide .strat-tab:hover,
-body.scaler-guide .cchunk.split {
+body.study-guide .strat-tab:hover,
+body.study-guide .cchunk.split {
     background: var(--paper-2);
 }
 
-body.scaler-guide .cchunk[style] {
+body.study-guide .cchunk[style] {
     background: var(--card) !important;
 }
 
-body.scaler-guide .slider::-webkit-slider-thumb {
+body.study-guide .slider::-webkit-slider-thumb {
     background: var(--ink);
     border-color: var(--paper);
 }
 
-body.scaler-guide .slider::-moz-range-thumb {
+body.study-guide .slider::-moz-range-thumb {
     background: var(--ink);
     border-color: var(--paper);
 }
 
 /* these keep a light gradient/solid background by default, making --ink text invisible */
-body.scaler-guide .piece.now,
-body.scaler-guide .strat-tab.active {
+body.study-guide .piece.now,
+body.study-guide .strat-tab.active {
     background: linear-gradient(180deg, #2b2118, #241b14);
 }
 
-body.scaler-guide .cmp-card.left {
+body.study-guide .cmp-card.left {
     background: linear-gradient(180deg, #332a1a, #20252a);
 }
 
-body.scaler-guide .cmp-card.right {
+body.study-guide .cmp-card.right {
     background: linear-gradient(180deg, #1c2636, #20252a);
 }
 
-body.scaler-guide .cmp-card.teal-l {
+body.study-guide .cmp-card.teal-l {
     background: linear-gradient(180deg, #17302c, #20252a);
 }
 
-body.scaler-guide .cmp-card.purple-r {
+body.study-guide .cmp-card.purple-r {
     background: linear-gradient(180deg, #2a2032, #20252a);
 }
 
 /* decode step chips use --ink as bg in light theme; force a dark bg for dark theme */
-body.scaler-guide .decode .dn {
+body.study-guide .decode .dn {
     background: #37414c;
     color: var(--ink);
 }
 
-body.scaler-guide .rerank .doc.gold {
+body.study-guide .rerank .doc.gold {
     background: linear-gradient(135deg, #342b1a, #3a2f1c);
 }
 
@@ -512,14 +512,14 @@ body.docker-guide .study .hero-wrap {
 }
 
 body.docker-guide .content,
-body.scaler-guide .content {
+body.study-guide .content {
     width: 100% !important;
     max-width: 100% !important;
 }
 
 /* Base table responsiveness across all AI study guides */
 .study table,
-body.scaler-guide table,
+body.study-guide table,
 body.docker-guide table {
     display: block;
     width: 100%;
@@ -744,7 +744,7 @@ pre,
 
 @media print {
 
-    body.scaler-guide,
+    body.study-guide,
     body.docker-guide {
         color-scheme: light;
     }
@@ -778,8 +778,8 @@ svg {
    markup references them; only the values are re-pointed.
    ========================================================================== */
 
-/* ------------------------------------------------- palette: scaler guides */
-body.scaler-guide {
+/* ------------------------------------------------- palette: study guides */
+body.study-guide {
     --paper: var(--page);
     --paper-2: var(--surface);
     --card: var(--surface-raised);
@@ -836,7 +836,7 @@ body.docker-guide {
 
 /* ------------------------------------------------- shared page background */
 body,
-body.scaler-guide,
+body.study-guide,
 body.docker-guide {
     background:
         linear-gradient(rgba(224, 175, 104, 0.03) 1px, transparent 1px),
@@ -1001,9 +1001,9 @@ samp,
 
 /* Legacy rules that painted a background with the ink colour: ink is now the
    light text colour, so they need an explicit dark surface. */
-body.scaler-guide .sim .sim-head,
-body.scaler-guide .run-steps .rs::before,
-body.scaler-guide .phone .ph-bar,
+body.study-guide .sim .sim-head,
+body.study-guide .run-steps .rs::before,
+body.study-guide .phone .ph-bar,
 body.docker-guide .p5 .box,
 body.docker-guide .pill,
 body.docker-guide .tag[style] {
@@ -1011,7 +1011,7 @@ body.docker-guide .tag[style] {
     color: var(--text) !important;
 }
 
-body.scaler-guide .sec-num {
+body.study-guide .sec-num {
     background: var(--surface-raised) !important;
     color: var(--accent) !important;
     border: 1px solid var(--line);
@@ -1020,26 +1020,26 @@ body.scaler-guide .sec-num {
 
 /* The shared palette is lighter than the imported brand colours, so anything
    filled with it needs dark text instead of white. */
-body.scaler-guide .analogy .ico,
-body.scaler-guide .live,
-body.scaler-guide .btn:not(.ghost),
-body.scaler-guide .bub.user,
-body.scaler-guide .cmsg.u,
-body.scaler-guide .li-av,
-body.scaler-guide .brain-core,
-body.scaler-guide .copybtn.done,
-body.scaler-guide .pickrow .opt2.on,
-body.scaler-guide .varith .pick.active,
-body.scaler-guide .pdfui .docpicker button.on {
+body.study-guide .analogy .ico,
+body.study-guide .live,
+body.study-guide .btn:not(.ghost),
+body.study-guide .bub.user,
+body.study-guide .cmsg.u,
+body.study-guide .li-av,
+body.study-guide .brain-core,
+body.study-guide .copybtn.done,
+body.study-guide .pickrow .opt2.on,
+body.study-guide .varith .pick.active,
+body.study-guide .pdfui .docpicker button.on {
     color: #0b0d10 !important;
 }
 
-body.scaler-guide .chatui .cbar {
+body.study-guide .chatui .cbar {
     background: linear-gradient(90deg, var(--accent), var(--accent-bright)) !important;
     color: #0b0d10 !important;
 }
 
-body.scaler-guide .pdfui .pbar {
+body.study-guide .pdfui .pbar {
     background: linear-gradient(90deg, var(--cyan), #8fe3d0) !important;
     color: #0b0d10 !important;
 }
