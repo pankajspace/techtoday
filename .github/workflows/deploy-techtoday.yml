@@ -62,8 +62,10 @@ jobs:
           # This repository uses the SHA-256 object format; tell `git init` to match it.
           GIT_DEFAULT_HASH: sha256
         with:
-          # Full history: the tile dates come from each file's last commit.
+          # Full commit/tree history without historical blobs: fast checkout,
+          # and still gives stamp-course-dates.js each course's latest commit date.
           fetch-depth: 0
+          filter: blob:none
 
       # The dates in the repo can lag behind the latest commits, so they are
       # written again here. A failure must not block the deploy: the pages then
@@ -99,18 +101,22 @@ jobs:
       - name: Sync static files to S3
         run: |
           SITE_DIR="${RUNNER_TEMP:-/tmp}/site"
-          # Static assets (CSS, JS, SVG, images, fonts): cache for 24 hours
+          # Run static assets (24h cache) and HTML pages (5m cache) syncs in parallel.
           aws s3 sync "$SITE_DIR/" "s3://${S3_BUCKET}/" \
             --delete \
             --exclude "*.html" \
-            --cache-control "public, max-age=86400"
+            --cache-control "public, max-age=86400" &
+          PID_ASSETS=$!
 
-          # HTML pages: cache for 5 minutes
           aws s3 sync "$SITE_DIR/" "s3://${S3_BUCKET}/" \
             --delete \
             --exclude "*" \
             --include "*.html" \
-            --cache-control "public, max-age=300"
+            --cache-control "public, max-age=300" &
+          PID_HTML=$!
+
+          wait "$PID_ASSETS"
+          wait "$PID_HTML"
 
       - name: Invalidate CloudFront cache
         id: invalidate
