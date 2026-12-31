@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TechToday - Operating Systems Courses</title>
     <meta name="description"
-        content="Complete Operating Systems course: 86 topics across Basic (system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, permissions, pipes, signals, Linux tools) and Advanced (kernel entry, boot, lock internals, EEVDF, page tables, reclaim, allocators, file-system internals, epoll, io_uring, containers, virtualisation, tracing), a booking-server case study, playbooks, and a cheat sheet with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code." />
+        content="Operating Systems Crash Course (28 topics, 27 worked questions, 27 animations, 27 diagrams) and Complete Operating Systems Course (86 topics, 302 worked questions, 300 animations, 532 diagrams) with runnable C, Bash and JavaScript code." />
     <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../../style.css" />
 </head>
@@ -68,6 +68,46 @@
         <section>
             <div class="container">
                 <div class="grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg class="os-icon" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                        xmlns="http://www.w3.org/2000/svg">
+                                        <defs>
+                                            <linearGradient id="osCrashGrad" x1="2" y1="2" x2="22" y2="22"
+                                                gradientUnits="userSpaceOnUse">
+                                                <stop offset="0%" stop-color="#38bdf8" />
+                                                <stop offset="100%" stop-color="#0284c7" />
+                                            </linearGradient>
+                                            <linearGradient id="osCrashFill" x1="5" y1="5" x2="19" y2="19"
+                                                gradientUnits="userSpaceOnUse">
+                                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25" />
+                                                <stop offset="100%" stop-color="#0284c7" stop-opacity="0.08" />
+                                            </linearGradient>
+                                            <filter id="osCrashGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                                <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#38bdf8"
+                                                    flood-opacity="0.5" />
+                                            </filter>
+                                        </defs>
+                                        <rect x="5" y="5" width="14" height="14" rx="2.5" fill="url(#osCrashFill)"
+                                            stroke="url(#osCrashGrad)" stroke-width="1.6" filter="url(#osCrashGlow)" />
+                                        <rect x="8.5" y="8.5" width="7" height="7" rx="1.5" stroke="#38bdf8"
+                                            stroke-width="1.2" stroke-opacity="0.9" />
+                                        <circle cx="12" cy="12" r="1.2" fill="#38bdf8" />
+                                        <path
+                                            d="M8.5 2V5M12 2V5M15.5 2V5M8.5 19V22M12 19V22M15.5 19V22M2 8.5H5M2 12H5M2 15.5H5M19 8.5H22M19 12H22M19 15.5H22"
+                                            stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+                                    </svg>
+                            </span>
+                            <h3>Operating Systems Crash Course</h3>
+                        </div>
+                        <p>
+                            The whole subject, quickly: 28 topics (14 Basic, 14 Advanced) with 27 worked questions, 27 animations, 27 diagrams and runnable C, Bash and JavaScript code &mdash; covering CPU modes, system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, pipes, signals and Linux inspection, then kernel architectures, futexes, RCU, EEVDF, multi-level page tables, allocators, VFS, epoll, io_uring, SSDs, IPC, security, containers, KVM and eBPF tracing, and a cheat sheet of everything.
+                        </p>
+                        <a href="os-crash-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-31">31 Dec 2026</time></p>
+                    </div>
+
                     <div class="card">
                         <div class="card-header">
                             <span class="icon" aria-hidden="true">

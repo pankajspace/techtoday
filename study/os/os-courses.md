@@ -1,7 +1,7 @@
 <!--
 Source: os-courses.html
 Title: TechToday - Operating Systems Courses
-Description: Complete Operating Systems course: 86 topics across Basic (system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, permissions, pipes, signals, Linux tools) and Advanced (kernel entry, boot, lock internals, EEVDF, page tables, reclaim, allocators, file-system internals, epoll, io_uring, containers, virtualisation, tracing), a booking-server case study, playbooks, and a cheat sheet with 302 worked questions, 300 animations, 532 diagrams and runnable JavaScript, Bash and C code.
+Description: Operating Systems Crash Course (28 topics, 27 worked questions, 27 animations, 27 diagrams) and Complete Operating Systems Course (86 topics, 302 worked questions, 300 animations, 532 diagrams) with runnable C, Bash and JavaScript code.
 Stylesheets: ../../style.css
 -->
 
@@ -10,6 +10,12 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 # Operating Systems
 
 Processes, scheduling, memory, files, I/O and containers: how the kernel works, shown on a live Linux machine
+
+### Operating Systems Crash Course
+
+The whole subject, quickly: 28 topics (14 Basic, 14 Advanced) with 27 worked questions, 27 animations, 27 diagrams and runnable C, Bash and JavaScript code — covering CPU modes, system calls, processes, threads, scheduling, locks, deadlock, virtual memory, files, pipes, signals and Linux inspection, then kernel architectures, futexes, RCU, EEVDF, multi-level page tables, allocators, VFS, epoll, io_uring, SSDs, IPC, security, containers, KVM and eBPF tracing, and a cheat sheet of everything.
+
+[Start learning →](os-crash-course.html) · Updated on 31 Dec 2026
 
 ### Operating Systems Course
 

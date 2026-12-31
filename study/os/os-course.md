@@ -42910,17 +42910,18 @@ Do them on a test machine or a virtual machine, never on a live server. Each nam
 
 #### Where to Go Next
 
-1. [Operating Systems Courses](os-courses.html): the catalogue page for this subject.
-2. [Networking Course](../networking/networking-course.html): what happens to the bytes after they leave the socket.
-3. [DevOps Course](../devops/devops-course.html): running and shipping services, including containers.
-4. [Database Systems Course](../databases/databases-course.html): how a database handles logs, locks and crashes.
-5. [Linux kernel documentation](https://docs.kernel.org/): best for how a subsystem behaves and its tunable settings.
-6. [Linux man-pages](https://man7.org/linux/man-pages/): best for the exact contract of a system call or command.
-7. [POSIX.1-2024](https://pubs.opengroup.org/onlinepubs/9799919799/): best for what is portable and what is only Linux.
-8. [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/): best for the ideas behind virtualisation, concurrency and storage.
-9. [The xv6 book and MIT 6.1810](https://pdos.csail.mit.edu/6.1810/): best for reading a whole small kernel and changing it.
-10. [The GNU C Library manual](https://www.gnu.org/software/libc/manual/): best for what the C library adds on top of the kernel.
-11. [Node.js API documentation](https://nodejs.org/api/): best for the exact behaviour of `fs`, `child_process` and `worker_threads`.
-12. [libuv design notes](https://docs.libuv.org/en/v1.x/design.html): best for how the Node event loop and thread pool work.
-13. [kernel.org](https://www.kernel.org/): best for current and longterm kernel releases.
-14. [Microsoft Learn, Windows API](https://learn.microsoft.com/windows/win32/): best for the Windows side of the comparisons.
+1. [Operating Systems Crash Course](os-crash-course.html): the fast 28-topic overview and revision cheat sheet for the whole subject.
+2. [Operating Systems Courses](os-courses.html): the catalogue page for this subject.
+3. [Networking Course](../networking/networking-course.html): what happens to the bytes after they leave the socket.
+4. [DevOps Course](../devops/devops-course.html): running and shipping services, including containers.
+5. [Database Systems Course](../databases/databases-course.html): how a database handles logs, locks and crashes.
+6. [Linux kernel documentation](https://docs.kernel.org/): best for how a subsystem behaves and its tunable settings.
+7. [Linux man-pages](https://man7.org/linux/man-pages/): best for the exact contract of a system call or command.
+8. [POSIX.1-2024](https://pubs.opengroup.org/onlinepubs/9799919799/): best for what is portable and what is only Linux.
+9. [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/): best for the ideas behind virtualisation, concurrency and storage.
+10. [The xv6 book and MIT 6.1810](https://pdos.csail.mit.edu/6.1810/): best for reading a whole small kernel and changing it.
+11. [The GNU C Library manual](https://www.gnu.org/software/libc/manual/): best for what the C library adds on top of the kernel.
+12. [Node.js API documentation](https://nodejs.org/api/): best for the exact behaviour of `fs`, `child_process` and `worker_threads`.
+13. [libuv design notes](https://docs.libuv.org/en/v1.x/design.html): best for how the Node event loop and thread pool work.
+14. [kernel.org](https://www.kernel.org/): best for current and longterm kernel releases.
+15. [Microsoft Learn, Windows API](https://learn.microsoft.com/windows/win32/): best for the Windows side of the comparisons.
