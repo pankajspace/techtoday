@@ -1,15 +1,13 @@
 ---
-description: "Use when: creating ONE complete course (for a quick crash course of a whole subject use create-crash-course) for a topic on the TechToday study site, split into a Basic level (fundamental, most-used concepts) and an Advanced level (everything about the topic in depth), with very comprehensive content gathered by deep research on the internet from official documentation and other authoritative sources (not based on or aligned with the content of this repo, which may still be used where it is relevant), following the dsa-my-course UI: 5-tier progressive disclosure, numbered-list theory, problem-solving approaches, mental models, practical tips, multi-approach collapsible solutions, whiteboard SVG diagrams, animated visualisations, code snippets with outputs as comments, cheat sheets and playbooks, a catalog page and a homepage hub tile"
+description: "Use when: creating ONE complete course for a topic on the TechToday study site, split into a Basic level (fundamental, most-used concepts) and an Advanced level (everything about the topic in depth), with very comprehensive content gathered by deep research on the internet from official documentation and other authoritative sources (not based on or aligned with the content of this repo, which may still be used where it is relevant), following the dsa-my-course UI: 5-tier progressive disclosure, numbered-list theory, problem-solving approaches, mental models, practical tips, multi-approach collapsible solutions, whiteboard SVG diagrams, animated visualisations, code snippets with outputs as comments, cheat sheets and playbooks, a catalog page and a homepage hub tile"
 name: "create-course"
 argument-hint: "One topic (e.g. 'Kubernetes', 'SQL', 'React')"
 ---
 
-For one topic, build **one course page** (`<slug>-course.md` + `<slug>-course.html`, never split into a crash and a detailed course) with two levels:
+For one topic, build **one course page** (`<slug>-course.md` + `<slug>-course.html`) with two levels:
 
 1. **Basic**: the fundamental and most commonly used concepts, what a practitioner touches every week.
 2. **Advanced**: everything else about the topic in depth: internals, edge cases, performance, concurrency, failure modes, less common features, trade-offs, patterns and pitfalls.
-
-A crash course (the whole subject quickly, without the full depth) is made only when the user asks for one, with the [create-crash-course](../create-crash-course/SKILL.md) skill. That skill builds on this file and refers to its section numbers, so keep the two in step when a section here is renumbered or changed.
 
 Also create a **catalog page** (§8) and a **homepage hub tile** (§9), and update the docs (§10).
 
@@ -390,7 +388,7 @@ Then make the copies the new course's own:
 
 Follow the shell and component structure of `mern-stack/mern-stack-course.html`; copy IDs and class names verbatim.
 
-1. **Head**: `<meta name="theme-color" content="#0b0d10" />`, `<title><Topic> Course | TechToday</title>`, a specific `<meta name="description">`, `<link rel="icon" href="../../logo.svg" type="image/svg+xml" />`, then the stylesheets `<slug>-study.css` and `../../site-header.css`. `<body>` has no `is-crash` class.
+1. **Head**: `<meta name="theme-color" content="#0b0d10" />`, `<title><Topic> Course | TechToday</title>`, a specific `<meta name="description">`, `<link rel="icon" href="../../logo.svg" type="image/svg+xml" />`, then the stylesheets `<slug>-study.css` and `../../site-header.css`.
 2. **Shell**: `header.tt-site-header > nav.tt-site-nav` (the `a.tt-site-brand` home link and `<a href="<slug>-courses.html" class="nav-back-link">&larr; <Topic> Courses</a>`) → `div.progress` → `main.study-layout > (nav.topic-menu + inline script + article.study)` → `footer.study-footer` (`TechToday Study Library — <Topic> Course`) → `button.back-to-top` → the three deferred scripts.
 3. **Pre-rendered sidebar**: `<nav class="topic-menu"><details class="topic-menu-panel"><summary>Topics</summary><ol class="table-of-contents table-of-contents-numbered">…</ol></details></nav>`, immediately followed by this script, which prevents a layout shift on desktop:
 
