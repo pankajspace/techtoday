@@ -770,86 +770,42 @@ footer {
     list-style: none;
     padding: 0;
     margin: 0;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    align-content: flex-start;
-    gap: 0.4rem 0.5rem;
+    line-height: 1.55;
     flex: 1;
 }
 
 .hub-bullet-list li {
-    display: inline-flex;
-    align-items: center;
+    display: inline;
+}
+
+.hub-bullet-list li:not(:last-child)::after {
+    content: " \00b7  ";
+    color: var(--text-faint);
 }
 
 .hub-bullet-list a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 400;
-    letter-spacing: 0.01em;
-    padding: 0.18rem 0.52rem;
-    border-radius: 999px;
-    white-space: nowrap;
-    line-height: 1.2;
+    color: var(--accent);
     text-decoration: none;
-    background: rgba(144, 202, 249, 0.08);
-    color: var(--text);
-    border: 1px solid rgba(144, 202, 249, 0.2);
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.hub-bullet-list a::before {
-    content: "";
-    display: inline-block;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background-color: var(--accent);
-    box-shadow: 0 0 6px rgba(144, 202, 249, 0.7);
-    flex-shrink: 0;
-    transition: transform 0.15s ease, background-color 0.15s ease;
+    transition: color 0.15s ease;
 }
 
 .hub-bullet-list a:hover {
-    background: rgba(144, 202, 249, 0.16);
-    border-color: rgba(144, 202, 249, 0.45);
-    color: #e2e8f0;
-    text-decoration: none;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(144, 202, 249, 0.2);
+    color: #bbdefb;
+    text-decoration: underline;
 }
 
-.hub-bullet-list a:hover::before {
-    background-color: #bbdefb;
-    box-shadow: 0 0 8px rgba(144, 202, 249, 0.95);
-    transform: scale(1.2);
-}
-
-/* Catalog link ("Show All →") styled as a plain text link, not a pill */
+/* Catalog link ("Show All →") styled distinctly from course links */
 .hub-bullet-list li:last-child a {
-    background: none;
-    border: none;
-    border-radius: 0;
-    padding: 0.18rem 0.25rem;
-    color: var(--accent);
+    color: var(--text-muted);
     font-weight: 500;
-}
-
-.hub-bullet-list li:last-child a::before {
-    display: none;
+    white-space: nowrap;
 }
 
 .hub-bullet-list li:last-child a:hover {
-    background: none;
-    border: none;
-    color: #bbdefb;
+    color: #e2e8f0;
     text-decoration: underline;
-    transform: none;
-    box-shadow: none;
 }
 
 .hub-item-list {
