@@ -524,6 +524,177 @@ const timelineHTML = (W, lanes, ticks, now) => {
     if (now !== undefined) s += `<line x1="${at(now)}" y1="14" x2="${at(now)}" y2="${H - 14}" class="e-act"/>`;
     return svgHTML(W, H, s);
 };
+/* ------------------------------------------------- step-synced code panel */
+
+/* Every animation of this course shows its code beside the picture, inside the same
+   .viz-stage: .viz-split > .viz-visual-col + .viz-code-col (.viz-code-panel + .viz-cond-box).
+   A frame gets there in one of three ways:
+   1. its stage already holds a .viz-split (built with splitHTML);
+   2. its stage embeds a codeHTML() listing, which is moved into the code column;
+   3. the widget has `code: { title, lines }` (or a function of the option) and the frame
+      carries `l` (line marks), and optionally `pill` and `trace`. */
+
+const CODE_LANG_NAME = "JavaScript";
+
+const unesc = (s) =>
+    String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+
+const stripTags = (s) => unesc(String(s).replace(/<[^>]*>/g, ""));
+
+const clipText = (s, n = 58) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/* marks: 3 | [3, 4] | { 3: "is-out" } with 1-based line numbers -> { zeroBasedIndex: cls } */
+const lineMarks = (l) => {
+    const marks = {};
+    if (l === undefined || l === null) return marks;
+    if (typeof l === "number") marks[l - 1] = "is-act";
+    else if (Array.isArray(l)) l.forEach((n, i) => (marks[n - 1] = i === 0 ? "is-act" : "is-cmp"));
+    else Object.entries(l).forEach(([n, cls]) => (marks[Number(n) - 1] = cls));
+    return marks;
+};
+
+const codePanelLines = (lines, marks = {}) =>
+    `<div class="codeviz">${lines
+        .map((src, i) => {
+            const cls = marks[i] ? ` ${marks[i]}` : "";
+            return `<div class="cline${cls}"><span class="cline-no">${i + 1}</span><span class="cline-src">${src.trim() ? highlight(src, "javascript") : " "}</span></div>`;
+        })
+        .join("")}</div>`;
+
+const PILL_FOR = {
+    "is-act": ["Executing", "is-act"],
+    "is-out": ["Fails or skipped", "is-out"],
+    "is-cmp": ["Involved line", "is-cmp"],
+    "is-done": ["Done", "is-done"],
+};
+const TRACE_FOR = {
+    "is-act": ["runs", "is-exec"],
+    "is-out": ["fails / skipped", "is-false"],
+    "is-cmp": ["involved", "is-link"],
+    "is-done": ["done", "is-true"],
+};
+
+const autoTrace = (lines, marks, note, index) => {
+    const order = ["is-act", "is-out", "is-cmp", "is-done"];
+    const marked = Object.entries(marks)
+        .map(([i, cls]) => [Number(i), cls])
+        .filter(([i]) => lines[i] !== undefined && lines[i].trim())
+        .sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]) || a[0] - b[0]);
+    const pill = marked.length ? PILL_FOR[marked[0][1]] || ["Executing", "is-act"] : [`Step ${index + 1}`, "is-cmp"];
+    const trace = marked.slice(0, 2).map(([i, cls]) => {
+        const [res, resCls] = TRACE_FOR[cls] || TRACE_FOR["is-act"];
+        return [`L${i + 1}`, clipText(lines[i].trim()), res, resCls];
+    });
+    const snips = [];
+    String(note || "").replace(/<code[^>]*>([\s\S]*?)<\/code>/g, (_, c) => {
+        const t = stripTags(c).trim();
+        if (t && !snips.includes(t)) snips.push(t);
+        return "";
+    });
+    if (snips.length && trace.length < 3) trace.push(["now", clipText(snips.slice(0, 2).join("  |  ")), `step ${index + 1}`, "is-link"]);
+    return { pill, trace };
+};
+
+const codeColHTML = (title, codeVizHtml, pill, trace) => {
+    const pillHtml = pill && pill[0] ? `<span class="viz-code-pill ${pill[1] || "is-act"}">${esc(pill[0])}</span>` : "";
+    const rows = (trace || [])
+        .map(
+            ([line, expr, res, cls = "is-exec"]) =>
+                `<div class="viz-cond-row"><span class="viz-cond-line">${esc(line)}</span>` +
+                `<span class="viz-cond-expr">${esc(expr)}</span>` +
+                `<span class="viz-cond-res ${cls}">${esc(res)}</span></div>`
+        )
+        .join("");
+    const cond = rows
+        ? `<div class="viz-cond-box"><div class="viz-code-head"><span>Condition &amp; Branch Trace</span></div>` +
+          `<div class="viz-cond-list">${rows}</div></div>`
+        : "";
+    return (
+        `<div class="viz-code-col"><div class="viz-code-panel">` +
+        `<div class="viz-code-head"><span>${CODE_LANG_NAME} &mdash; ${esc(title)}</span>${pillHtml}</div>` +
+        `${codeVizHtml}</div>${cond}</div>`
+    );
+};
+
+/* The explicit builder: picture on the left, code and trace on the right. */
+const splitHTML = (visualHtml, { title, lines, marks = {}, pill, trace, note = "", index = 0 }) => {
+    const auto = pill && trace ? null : autoTrace(lines, marks, note, index);
+    return (
+        `<div class="viz-split"><div class="viz-visual-col">${visualHtml}</div>` +
+        `${codeColHTML(title, codePanelLines(lines, marks), pill || auto.pill, trace || auto.trace)}</div>`
+    );
+};
+
+const CODEVIZ_RE = /<div class="codeviz">((?:<div class="cline[^"]*"><span class="cline-no">\d+<\/span><span class="cline-src">[^<]*<\/span><\/div>)*)<\/div>/;
+const CLINE_RE = /<div class="cline([^"]*)"><span class="cline-no">\d+<\/span><span class="cline-src">([^<]*)<\/span><\/div>/g;
+
+/* Turns the raw frames of a widget into frames whose stage is a .viz-split. */
+const prepFrames = (spec, rawFrames, option) => {
+    const code = typeof spec.code === "function" ? spec.code(option) : spec.code;
+    const optLabel = spec.options && (spec.options.find((o) => o.value === option) || spec.options[0]);
+    const fallbackTitle = (code && code.title) || spec.codeTitle || (optLabel && optLabel.label) || spec.title || "Code";
+    let lastMarks = null;
+    return rawFrames.map((frame, index) => {
+        const raw = frame.stage || "";
+        if (raw.includes("viz-split")) return frame;
+        let lines = null;
+        let marks = {};
+        let visual = raw;
+        const m = raw.match(CODEVIZ_RE);
+        if (code && frame.l !== undefined) {
+            /* the widget's own full listing wins over a short listing embedded in the frame */
+            lines = code.lines;
+            marks = lineMarks(frame.l);
+            if (m) visual = raw.replace(m[0], "");
+        } else if (m) {
+            lines = [];
+            m[1].replace(CLINE_RE, (_, cls, src) => {
+                if (cls.trim()) marks[lines.length] = cls.trim();
+                lines.push(unesc(src));
+                return "";
+            });
+            visual = raw.replace(m[0], "");
+        } else if (code) {
+            lines = code.lines;
+            marks = lineMarks(frame.l);
+        }
+        if (!lines) return frame;
+        let carried = false;
+        if (!Object.keys(marks).length) {
+            /* a frame that marks no line: the first one points at the start, a later one
+               keeps the lines of the step before it as finished */
+            if (lastMarks && index > 0) {
+                Object.keys(lastMarks).forEach((k) => (marks[k] = "is-done"));
+                carried = true;
+            } else {
+                const first = lines.findIndex((x) => x.trim() && !x.trim().startsWith("//"));
+                marks[first < 0 ? 0 : first] = "is-cmp";
+            }
+        }
+        if (!carried) lastMarks = marks;
+        const auto = autoTrace(lines, marks, frame.note, index);
+        let pill = frame.pill || auto.pill;
+        if (!frame.pill && index === 0 && !m && !frame.l) pill = ["Start", "is-cmp"];
+        if (!frame.pill && carried) pill = [index === rawFrames.length - 1 ? "Result" : "Between steps", "is-done"];
+        const stage =
+            `<div class="viz-split"><div class="viz-visual-col">${visual}</div>` +
+            `${codeColHTML(fallbackTitle, codePanelLines(lines, marks), pill, frame.trace || auto.trace)}</div>`;
+        return { ...frame, stage };
+    });
+};
+
+/* Keeps the highlighted line in view when the listing is taller than its box. */
+const scrollActiveCodeLine = (stageEl) => {
+    const box = stageEl.querySelector(".viz-code-panel .codeviz");
+    if (!box || box.scrollHeight <= box.clientHeight + 4) return;
+    const active = box.querySelector(".cline.is-act, .cline.is-out, .cline.is-cmp, .cline.is-done");
+    if (!active) return;
+    const top = active.offsetTop;
+    if (top < box.scrollTop + 20 || top > box.scrollTop + box.clientHeight - 44) {
+        box.scrollTop = Math.max(0, top - box.clientHeight / 2 + 12);
+    }
+};
+
 /* ------------------------------------------------------------ viz player */
 
 const mountViz = (root) => {
@@ -622,6 +793,7 @@ const mountViz = (root) => {
         const frame = frames[index];
         if (!frame) return;
         stage.innerHTML = frame.stage;
+        scrollActiveCodeLine(stage);
         note.innerHTML = frame.note;
         counter.textContent = `step ${index + 1} / ${frames.length}`;
         scrub.value = String(index);
@@ -648,7 +820,8 @@ const mountViz = (root) => {
 
     const load = () => {
         stop();
-        frames = spec.build(picker ? picker.value : root.dataset.option);
+        const option = picker ? picker.value : root.dataset.option;
+        frames = prepFrames(spec, spec.build(option), option);
         index = 0;
         scrub.max = String(frames.length - 1);
         draw();
@@ -757,6 +930,9 @@ const VIZ_API = {
     codeHTML,
     panesHTML,
     timelineHTML,
+    splitHTML,
+    lineMarks,
+    prepFrames,
     mountViz,
 };
 

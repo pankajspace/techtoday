@@ -31,9 +31,9 @@ Fast-track Python essentials covering variables, types, loops, collections, comp
 
 ### JavaScript Course
 
-48 topics (16 Basic, 32 Advanced) and 112 worked questions — covering types, scope, closures, prototypes, classes, Proxy, generators, promises, the event loop, DOM, fetch, Web Workers, Node.js, and performance.
+52 topics (16 Basic, 36 Advanced) with 147 worked questions, 132 code-synced animations, 152 diagrams and runnable JavaScript — covering scope, closures, prototypes, async, the event loop, engines, Node.js, and security.
 
-[Start learning →](javascript/javascript-course.html) · Updated on 29 Dec 2026
+[Start learning →](javascript/javascript-course.html) · Updated on 31 Dec 2026
 
 ---
 
