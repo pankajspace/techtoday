@@ -632,8 +632,7 @@ Edit `.hub-grid`:
 ## 10. Update the docs
 
 1. `README.md`: add `├── <slug>/ ← <slug>-courses.html catalog + course (Basic + Advanced, N topics incl. K case studies)` in alphabetical position under *Project Structure*, and keep the hub-tile count (in the structure tree and in the *Hub Tile Grid* line of *Design*, which also lists the tile names) in step with `index.html`.
-2. Root `TODO.md`: if the topic is missing from *Software & AI Engineering Courses*, add it to the numbered list. The list carries no completion notes; do not add ` // done`.
-3. **Other courses that mention this one.** Add the new course to "Where to Go Next" of closely related courses when it helps the reader, and fix any count or link in another course that the new course makes outdated.
+2. **Other courses that mention this one.** Add the new course to "Where to Go Next" of closely related courses when it helps the reader, and fix any count or link in another course that the new course makes outdated.
 
 ---
 
@@ -664,6 +663,6 @@ Page (open it in a browser, at desktop width and at 375px):
 
 Around the page:
 
-- [ ] The counts in the catalog card, its meta description and its `.md` match the finished page. The catalog card `<p>` is concise (≤ 220 characters, summarising 5–7 themes rather than listing every topic). `README.md` has the course line, and its tile counts match `grep -c 'class="hub-tile is-collapsed"' index.html`. `TODO.md` lists the topic.
+- [ ] The counts in the catalog card, its meta description and its `.md` match the finished page. The catalog card `<p>` is concise (≤ 220 characters, summarising 5–7 themes rather than listing every topic). `README.md` has the course line, and its tile counts match `grep -c 'class="hub-tile is-collapsed"' index.html`.
 - [ ] The `Updated on <date>` line is set to today's date in the course HTML (`<p class="page-updated">`), course `.md`, every catalog card (`<p class="card-updated">`), and catalog `.md`, with no extra styling or wording.
 - [ ] `.agents/skills/create-course/` and `.claude/skills/create-course/` are identical (`diff -r`), including any UI fix made while building this course.
