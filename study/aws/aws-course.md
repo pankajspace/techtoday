@@ -16,7 +16,7 @@ Navigation: [TechToday](../../index.html) · [← AWS Courses](aws-courses.html)
 
 # AWS
 
-Updated on 30 Dec 2026
+Updated on 31 Dec 2026
 
 Amazon Web Services (AWS) rents you computers, storage, databases and about two hundred other services over the internet, and you pay for what you use. This course follows one company, **Kitepost**, a parcel-delivery service that tracks 40,000 parcels on a normal day and 200,000 in peak season, and builds its systems on AWS one service at a time. Start with **Basic** (19 topics) for the services and habits you use every week, then continue to **Advanced** (56 topics) for how each service works inside, how it fails, what it costs and how to design with it. Expand any topic, solution or animation to explore step by step.
 
@@ -38337,16 +38337,17 @@ Use a development account, set a budget first, and delete what you create.
 
 #### Where to Go Next
 
-1. [AWS Courses](aws-courses.html): the catalog of AWS courses on TechToday.
-2. [DevOps Course](../devops/devops-course.html): pipelines, containers and delivery.
-3. [Networking Course](../networking/networking-course.html): how networks and protocols work.
-4. [High Level Design Course](../hld/hld-course.html): designing large systems.
-5. [AWS documentation home](https://docs.aws.amazon.com/): the user guides and API references for each service.
-6. [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html): questions for reviewing a design.
-7. [AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/): endpoints, quotas and shared reference material.
-8. [AWS CLI command reference](https://docs.aws.amazon.com/cli/latest/): every command and option.
-9. [SDK for JavaScript v3 developer guide](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/): clients, credentials, paginators and errors.
-10. [AWS pricing pages](https://aws.amazon.com/pricing/): current prices and the price lists.
-11. [What's New with AWS](https://aws.amazon.com/new/): announcements, for noticing what has changed.
-12. [AWS certification exam guides](https://docs.aws.amazon.com/aws-certification/latest/examguides/aws-certification-exam-guides.html): what each exam covers, as a study checklist.
-13. [AWS service lifecycle](https://docs.aws.amazon.com/general/latest/gr/service-lifecycle.html): services that are closing to new customers or ending.
+1. [AWS Crash Course](aws-crash-course.html): the whole subject in 30 quick topics with a cheat sheet.
+2. [AWS Courses](aws-courses.html): the catalog of AWS courses on TechToday.
+3. [DevOps Course](../devops/devops-course.html): pipelines, containers and delivery.
+4. [Networking Course](../networking/networking-course.html): how networks and protocols work.
+5. [High Level Design Course](../hld/hld-course.html): designing large systems.
+6. [AWS documentation home](https://docs.aws.amazon.com/): the user guides and API references for each service.
+7. [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/framework.html): questions for reviewing a design.
+8. [AWS General Reference](https://docs.aws.amazon.com/general/latest/gr/): endpoints, quotas and shared reference material.
+9. [AWS CLI command reference](https://docs.aws.amazon.com/cli/latest/): every command and option.
+10. [SDK for JavaScript v3 developer guide](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/): clients, credentials, paginators and errors.
+11. [AWS pricing pages](https://aws.amazon.com/pricing/): current prices and the price lists.
+12. [What's New with AWS](https://aws.amazon.com/new/): announcements, for noticing what has changed.
+13. [AWS certification exam guides](https://docs.aws.amazon.com/aws-certification/latest/examguides/aws-certification-exam-guides.html): what each exam covers, as a study checklist.
+14. [AWS service lifecycle](https://docs.aws.amazon.com/general/latest/gr/service-lifecycle.html): services that are closing to new customers or ending.

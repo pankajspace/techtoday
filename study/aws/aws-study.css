@@ -4884,6 +4884,29 @@ pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
 .viz-cond-res.is-exec { color: var(--accent); background: rgba(224, 175, 104, 0.15); border: 1px solid rgba(224, 175, 104, 0.35); }
 .viz-cond-res.is-link { color: var(--blue); background: rgba(140, 200, 255, 0.14); border: 1px solid rgba(140, 200, 255, 0.35); }
 
+/* A link to a unit must stop below the site header, like every other heading */
+.unit-divider {
+    scroll-margin-top: 76px;
+}
+
+/* Phones and tablets: the topic menu sticks below the site header, so a deep link must
+   stop lower down or the menu covers the heading it opens */
+@media (max-width: 960px) {
+    h2,
+    h3,
+    h4,
+    .part-heading,
+    .level-divider,
+    .unit-divider {
+        scroll-margin-top: 118px;
+    }
+}
+
+/* The crash course page shares this stylesheet and has its own line above the title */
+body.is-crash .study > h1:first-child::before {
+    content: "AWS crash course";
+}
+
 /* === TIGHT BOX SPACING START === */
 /* Less margin and padding around every box, so the content itself gets the room. */
 @media (min-width: 961px) {

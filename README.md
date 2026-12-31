@@ -123,7 +123,7 @@ techtoday/
     ├── ai-engineering/          ← ai-engineering-courses.html catalog + course (Basic + Advanced, 66 topics incl. 1 case study); also lists the AI Bootcamp, AI Study and AI Demos catalogs and the FDE course, which share the AI Engineering homepage tile
     ├── ai-projects/             ← ai-projects.html catalog (10 container projects) + shared study theme/scripts; each NN-project/index.html is a step-by-step demo walkthrough (one demo at a time, plain "what happens" / "why it matters" text per step) rendered by demo-walkthrough.js/.css from that project's walkthrough-data.js
     ├── ai-study/                ← ai-study-courses.html catalog + 26 revision modules (including 25-bedrock-agents.html inner catalog with 5 Bedrock & AgentCore guides, from ai-bootcamp/all-study-material Revision.md) with curated reference code snippets, SVG architecture diagrams, and collapsible self-check Q&As (ai-study-study.css/js)
-    ├── aws/                     ← aws-courses.html catalog + course (Basic + Advanced, 75 topics incl. 1 case study)
+    ├── aws/                     ← aws-courses.html catalog + crash course (30 topics) + course (Basic + Advanced, 75 topics incl. 1 case study)
     ├── databases/               ← databases-courses.html catalog + course (Basic + Advanced)
     ├── design-patterns/         ← design-patterns-courses.html catalog + course (Basic + Advanced, 42 topics incl. 1 case study); listed under the System Design homepage tile
     ├── devops/                  ← devops-courses.html catalog + course (Basic + Advanced, 46 topics incl. 1 case study)
