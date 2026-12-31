@@ -26,7 +26,7 @@ This guide covers the Docker lesson. It has three projects, explains every comma
 
 1. [The Dabbawala Analogy + Mac Setup](#port0)
 2. [Dockerize an ML Project — "QuickBite ETA" 🛵](#port1)
-3. [Dockerize an LLM Project — "ScalerGPT" RAG bot 📚](#port2)
+3. [Dockerize an LLM Project — "NotesGPT" RAG bot 📚](#port2)
 4. [Dockerize an Agentic Project — "DeskBuddy" 🤖](#port3)
 5. [Cheatsheet, Golden Rules & Debugging](#port4)
 6. [Self-test — 30 questions](#revise)
@@ -634,7 +634,7 @@ Orchestrate multi-service applications using Docker Compose, mount persistent vo
 
 <a id="port2"></a>
 
-## 3. Dockerize an LLM Project — "ScalerGPT" RAG bot 📚
+## 3. Dockerize an LLM Project — "NotesGPT" RAG bot 📚
 
 <a id="port2-what-changes-at-level-2"></a>
 
@@ -671,7 +671,7 @@ Orchestrate multi-service applications using Docker Compose, mount persistent vo
 
 **Terminal**
 ```bash
-mkdir scalergpt && cd scalergpt
+mkdir notesgpt && cd notesgpt
 mkdir docs
 touch app.py ingest.py requirements.txt Dockerfile docker-compose.yml .env.example .dockerignore .gitignore
 ```
@@ -764,13 +764,13 @@ from fastapi import FastAPI, HTTPException
 from openai import OpenAI
 from pydantic import BaseModel
 
-app = FastAPI(title="ScalerGPT")
+app = FastAPI(title="NotesGPT")
 
 # ① fail loudly if the key is missing instead of showing a cryptic traceback
 # Fail LOUDLY and clearly if the key is missing - not with a cryptic traceback
 API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 if not API_KEY or API_KEY.startswith("sk-paste"):
-    sys.exit("[ScalerGPT] OPENAI_API_KEY missing. Put a real key in .env")
+    sys.exit("[NotesGPT] OPENAI_API_KEY missing. Put a real key in .env")
 
 llm = OpenAI(api_key=API_KEY)
 
@@ -792,15 +792,15 @@ def connect_to_chroma(retries=30, delay=2):
             # ② create a client and prove the service answers a heartbeat
             client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
             client.heartbeat()
-            print(f"[ScalerGPT] Connected to chroma at {CHROMA_HOST}:{CHROMA_PORT}", flush=True)
+            print(f"[NotesGPT] Connected to chroma at {CHROMA_HOST}:{CHROMA_PORT}", flush=True)
             # ③ return the ready client so the app can continue startup
             return client
         except Exception as e:
             # ④ wait before trying again so startup races can self-heal
-            print(f"[ScalerGPT] Waiting for chroma ({attempt}/{retries}): {type(e).__name__}", flush=True)
+            print(f"[NotesGPT] Waiting for chroma ({attempt}/{retries}): {type(e).__name__}", flush=True)
             time.sleep(delay)
     # ⑤ stop with a clear message if Chroma never becomes reachable
-    sys.exit(f"[ScalerGPT] Could not reach chroma at {CHROMA_HOST}:{CHROMA_PORT}")
+    sys.exit(f"[NotesGPT] Could not reach chroma at {CHROMA_HOST}:{CHROMA_PORT}")
 
 # ④ connect to Chroma and open the notes collection
 chroma = connect_to_chroma()
@@ -812,7 +812,7 @@ class Question(BaseModel):
 
 @app.get("/")
 def health():
-    return {"status": "ScalerGPT is live 📚", "docs_indexed": collection.count(),
+    return {"status": "NotesGPT is live 📚", "docs_indexed": collection.count(),
             "chroma_host": CHROMA_HOST, "chroma_port": CHROMA_PORT}
 
 @app.post("/ask")
@@ -826,7 +826,7 @@ def ask(q: Question):
     documents = hits.get("documents") or [[]]
     context = "\n\n---\n\n".join(documents[0])
     # ③ AUGMENT - paste those chunks into the prompt
-    system_prompt = ("You are ScalerGPT, a helpful teaching assistant. "
+    system_prompt = ("You are NotesGPT, a helpful teaching assistant. "
         "Answer using ONLY the context below. If it does not contain the answer, "
         f"say you don't know.\n\nCONTEXT:\n{context}")
     # ④ GENERATE - let the LLM write the final answer
@@ -905,7 +905,7 @@ You'll also need `ingest.py`  — it reads every file in `docs/`  , splits them 
 >   app:
 >     # ② build and run the FastAPI app from this folder
 >     build: .
->     container_name: scalergpt-app
+>     container_name: notesgpt-app
 >     ports:
 >       - "8000:8000"
 >     # ③ pass secrets and Chroma's internal address to the app
@@ -921,7 +921,7 @@ You'll also need `ingest.py`  — it reads every file in `docs/`  , splits them 
 >   chroma:
 >     # ⑤ run the vector database and expose it to the host on port 8001
 >     image: chromadb/chroma:0.6.3
->     container_name: scalergpt-chroma
+>     container_name: notesgpt-chroma
 >     ports:
 >       - "8001:8000"
 >     # ⑥ persist Chroma data outside the container filesystem
@@ -1005,11 +1005,11 @@ You'll also need `ingest.py`  — it reads every file in `docs/`  , splits them 
 >
 > - **docker compose ps -a** — List this project's containers **including dead ones**. Expect both "Up". If app says "Exited", read its logs.
 >
-> - **docker compose logs app** — The app's diary. You want to see: *[ScalerGPT] Connected to chroma at chroma:8000* — you may first see a few "Waiting for chroma (1/30)" lines. That shows the retry loop is working.
+> - **docker compose logs app** — The app's diary. You want to see: *[NotesGPT] Connected to chroma at chroma:8000* — you may first see a few "Waiting for chroma (1/30)" lines. That shows the retry loop is working.
 >
 > - **docker compose exec app python ingest.py** — "Inside the already-running **app** container, execute `python ingest.py`  ." This is how you run one-off jobs (migrations, imports) in production — you don't start a new container, you step into the live one.
 >
-> Then open **http://localhost:8000/docs** and ask questions from the Swagger UI. The test worth doing: ask *"What is the capital of France?"* — ScalerGPT says it doesn't know, because the answer isn't in your docs. **That's proof the answers are grounded in YOUR documents, not the model's memory.**
+> Then open **http://localhost:8000/docs** and ask questions from the Swagger UI. The test worth doing: ask *"What is the capital of France?"* — NotesGPT says it doesn't know, because the answer isn't in your docs. **That's proof the answers are grounded in YOUR documents, not the model's memory.**
 
 <a id="port2-milestone-2-5-the-volume-magic-trick"></a>
 
@@ -1489,7 +1489,7 @@ Something is broken.
 ### 🏋️ Practice challenges — do at least two
 
 1. **Warm-up** — Push the QuickBite ETA image to Docker Hub (`docker tag`  + `docker push`  ).
-2. **Medium** — Replace ScalerGPT's retry loop with a compose `healthcheck`  on chroma + `depends_on: condition: service_healthy`  . Write two lines on which approach you'd pick and why.
+2. **Medium** — Replace NotesGPT's retry loop with a compose `healthcheck`  on chroma + `depends_on: condition: service_healthy`  . Write two lines on which approach you'd pick and why.
 3. **Hard** — Add a *weather* tool to DeskBuddy by updating ONLY the tools service — no agent rebuild. This proves you understood microservices.
 4. **Advanced** — Multi-stage builds on all three projects; cut image sizes by 40%. Record before/after from `docker images`  .
 5. **Bonus** — Break something on purpose (wrong port, missing .env, edit without rebuild), then fix it using only the debug tree above. This is a fast way to remember the steps.

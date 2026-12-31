@@ -54,7 +54,7 @@
                </li>
                <li>
                   <a href="#port2">
-                     Dockerize an LLM Project — "ScalerGPT" RAG bot 📚
+                     Dockerize an LLM Project — "NotesGPT" RAG bot 📚
                   </a>
                </li>
                <li>
@@ -1794,7 +1794,7 @@ docker run -d -p 8000:8000 --name eta-service quickbite-eta:v1</code></pre>
                      3
                   </span>
                   <h2 class="topic-title" id="port2">
-                     Dockerize an LLM Project — "ScalerGPT" RAG bot 📚
+                     Dockerize an LLM Project — "NotesGPT" RAG bot 📚
                   </h2>
                </div>
                <div class="topic-header-meta">
@@ -1977,7 +1977,7 @@ docker run -d -p 8000:8000 --name eta-service quickbite-eta:v1</code></pre>
                      <span class="code-tab-label">
                         Terminal
                      </span>
-                     <pre><code data-lang="bash">mkdir scalergpt &amp;&amp; cd scalergpt
+                     <pre><code data-lang="bash">mkdir notesgpt &amp;&amp; cd notesgpt
 mkdir docs
 touch app.py ingest.py requirements.txt Dockerfile docker-compose.yml .env.example .dockerignore .gitignore</code></pre>
                      <span class="code-tab-label">
@@ -2166,13 +2166,13 @@ from fastapi import FastAPI, HTTPException
 from openai import OpenAI
 from pydantic import BaseModel
 
-app = FastAPI(title="ScalerGPT")
+app = FastAPI(title="NotesGPT")
 
 # ① fail loudly if the key is missing instead of showing a cryptic traceback
 # Fail LOUDLY and clearly if the key is missing - not with a cryptic traceback
 API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 if not API_KEY or API_KEY.startswith("sk-paste"):
-    sys.exit("[ScalerGPT] OPENAI_API_KEY missing. Put a real key in .env")
+    sys.exit("[NotesGPT] OPENAI_API_KEY missing. Put a real key in .env")
 
 llm = OpenAI(api_key=API_KEY)
 
@@ -2194,15 +2194,15 @@ def connect_to_chroma(retries=30, delay=2):
             # ② create a client and prove the service answers a heartbeat
             client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
             client.heartbeat()
-            print(f"[ScalerGPT] Connected to chroma at {CHROMA_HOST}:{CHROMA_PORT}", flush=True)
+            print(f"[NotesGPT] Connected to chroma at {CHROMA_HOST}:{CHROMA_PORT}", flush=True)
             # ③ return the ready client so the app can continue startup
             return client
         except Exception as e:
             # ④ wait before trying again so startup races can self-heal
-            print(f"[ScalerGPT] Waiting for chroma ({attempt}/{retries}): {type(e).__name__}", flush=True)
+            print(f"[NotesGPT] Waiting for chroma ({attempt}/{retries}): {type(e).__name__}", flush=True)
             time.sleep(delay)
     # ⑤ stop with a clear message if Chroma never becomes reachable
-    sys.exit(f"[ScalerGPT] Could not reach chroma at {CHROMA_HOST}:{CHROMA_PORT}")
+    sys.exit(f"[NotesGPT] Could not reach chroma at {CHROMA_HOST}:{CHROMA_PORT}")
 
 # ④ connect to Chroma and open the notes collection
 chroma = connect_to_chroma()
@@ -2214,7 +2214,7 @@ class Question(BaseModel):
 
 @app.get("/")
 def health():
-    return {"status": "ScalerGPT is live 📚", "docs_indexed": collection.count(),
+    return {"status": "NotesGPT is live 📚", "docs_indexed": collection.count(),
             "chroma_host": CHROMA_HOST, "chroma_port": CHROMA_PORT}
 
 @app.post("/ask")
@@ -2228,7 +2228,7 @@ def ask(q: Question):
     documents = hits.get("documents") or [[]]
     context = "\n\n---\n\n".join(documents[0])
     # ③ AUGMENT - paste those chunks into the prompt
-    system_prompt = ("You are ScalerGPT, a helpful teaching assistant. "
+    system_prompt = ("You are NotesGPT, a helpful teaching assistant. "
         "Answer using ONLY the context below. If it does not contain the answer, "
         f"say you don't know.\n\nCONTEXT:\n{context}")
     # ④ GENERATE - let the LLM write the final answer
@@ -2454,7 +2454,7 @@ services:
   app:
     # ② build and run the FastAPI app from this folder
     build: .
-    container_name: scalergpt-app
+    container_name: notesgpt-app
     ports:
       - "8000:8000"
     # ③ pass secrets and Chroma's internal address to the app
@@ -2470,7 +2470,7 @@ services:
   chroma:
     # ⑤ run the vector database and expose it to the host on port 8001
     image: chromadb/chroma:0.6.3
-    container_name: scalergpt-chroma
+    container_name: notesgpt-chroma
     ports:
       - "8001:8000"
     # ⑥ persist Chroma data outside the container filesystem
@@ -2730,7 +2730,7 @@ curl -X POST http://localhost:8000/ask \
                               <dd>
                                  The app's diary. You want to see:
                                  <i>
-                                    [ScalerGPT] Connected to chroma at chroma:8000
+                                    [NotesGPT] Connected to chroma at chroma:8000
                                  </i>
                                  — you may
                                  first
@@ -2766,7 +2766,7 @@ curl -X POST http://localhost:8000/ask \
                            <em>
                               "What is the capital of France?"
                            </em>
-                           — ScalerGPT says it doesn't know, because the answer isn't in your
+                           — NotesGPT says it doesn't know, because the answer isn't in your
                            docs.
                            <b>
                               That's proof the answers are grounded in YOUR documents, not the model's memory.
@@ -4150,7 +4150,7 @@ docker compose logs -f</code></pre>
                            <b>
                               Medium
                            </b>
-                           — Replace ScalerGPT's retry loop with a compose
+                           — Replace NotesGPT's retry loop with a compose
                            <code>
            healthcheck
           </code>

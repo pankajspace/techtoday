@@ -1,7 +1,7 @@
 /* ==========================================================================
    04-ai-model-training-chromadb — Interactive Animated Demo Walkthrough Data
    Covers: 1) QuickBite Delivery ETA (scikit-learn RandomForestRegressor)
-           2) ScalerGPT ChromaDB Notes (Persistent/Ephemeral Chroma RAG)
+           2) NotesGPT ChromaDB Notes (Persistent/Ephemeral Chroma RAG)
            3) DeskBuddy Redis Agent (Stateful Tool Agent + Redis Memory)
    ========================================================================== */
 
@@ -343,7 +343,7 @@ eta = round(float(model.predict(X)[0]), 1)  # -> 41.1`,
         {
             id: "chromadb",
             number: "02",
-            title: "📚 ScalerGPT ChromaDB Notes",
+            title: "📚 NotesGPT ChromaDB Notes",
             concept:
                 "ChromaDB collection ('notes') auto-ingesting curriculum markdown files from docs/ with OpenAI text-embedding-3-small, source metadata tags, and grounded GPT-5.4-mini synthesis.",
             summary:
@@ -378,7 +378,7 @@ eta = round(float(model.predict(X)[0]), 1)  # -> 41.1`,
                         { k: "Chunks found", v: "3 chunks" },
                     ],
                     output:
-                        "📚 ScalerGPT Answer:\nEvery Dockerfile instruction creates a cached layer, and Docker reuses unchanged layers from cache. Copying requirements.txt and installing dependencies BEFORE copying the rest of your source code keeps builds fast because dependencies change rarely while application code changes constantly.\n\n🗂️ Retrieved ChromaDB Sources (docs_indexed: 15):\n• [docker-basics.md] \"Layer caching is what makes Docker builds fast. Every instruction in a Dockerfile creates a layer, and Docker reuses unchanged layers from cache...\"\n• [docker-basics.md] \"A Dockerfile is the recipe. It is a plain text file listing the steps needed to build an image...\"",
+                        "📚 NotesGPT Answer:\nEvery Dockerfile instruction creates a cached layer, and Docker reuses unchanged layers from cache. Copying requirements.txt and installing dependencies BEFORE copying the rest of your source code keeps builds fast because dependencies change rarely while application code changes constantly.\n\n🗂️ Retrieved ChromaDB Sources (docs_indexed: 15):\n• [docker-basics.md] \"Layer caching is what makes Docker builds fast. Every instruction in a Dockerfile creates a layer, and Docker reuses unchanged layers from cache...\"\n• [docker-basics.md] \"A Dockerfile is the recipe. It is a plain text file listing the steps needed to build an image...\"",
                     steps: [
                         {
                             title: "Ask a question",
@@ -477,7 +477,7 @@ collection.upsert(ids=ids, documents=documents, metadatas=metadatas)`,
                         { k: "Chunks found", v: "3 chunks" },
                     ],
                     output:
-                        "📚 ScalerGPT Answer:\nAccording to the notes, a RAG pipeline has three core stages supported by embeddings, chunking, and a vector database:\n1. Retrieval — embed the user's question and search a vector database (such as Chroma) for the most semantically similar chunks.\n2. Augmentation — insert those retrieved chunks into the prompt as context.\n3. Generation — have the LLM write an answer grounded in that supplied context rather than its own memory.\n\n🗂️ Retrieved ChromaDB Sources:\n• [rag-notes.md] \"The pipeline has three stages. First, retrieval... Second, augmentation... Third, generation...\"\n• [rag-notes.md] \"A vector database such as Chroma stores these embeddings alongside the original text...\"",
+                        "📚 NotesGPT Answer:\nAccording to the notes, a RAG pipeline has three core stages supported by embeddings, chunking, and a vector database:\n1. Retrieval — embed the user's question and search a vector database (such as Chroma) for the most semantically similar chunks.\n2. Augmentation — insert those retrieved chunks into the prompt as context.\n3. Generation — have the LLM write an answer grounded in that supplied context rather than its own memory.\n\n🗂️ Retrieved ChromaDB Sources:\n• [rag-notes.md] \"The pipeline has three stages. First, retrieval... Second, augmentation... Third, generation...\"\n• [rag-notes.md] \"A vector database such as Chroma stores these embeddings alongside the original text...\"",
                     steps: [
                         {
                             title: "Ask a question",
@@ -564,7 +564,7 @@ collection.upsert(ids=ids, documents=documents, metadatas=metadatas)`,
                         { k: "Guard rule", v: "Active (ONLY context)" },
                     ],
                     output:
-                        "📚 ScalerGPT Answer:\nBased on the provided notes, volumes provide persistent storage outside the container lifecycle so data survives `docker compose down` (unless deleted with `docker compose down -v`). However, the provided context does not mention bind mounts, so I don't know the difference between bind mounts and named volumes from these notes alone.\n\n🗂️ Retrieved ChromaDB Source:\n• [compose-and-volumes.md] \"Volumes provide persistent storage. Containers are disposable and lose everything written to their filesystem when removed. A volume lives outside the container lifecycle...\"",
+                        "📚 NotesGPT Answer:\nBased on the provided notes, volumes provide persistent storage outside the container lifecycle so data survives `docker compose down` (unless deleted with `docker compose down -v`). However, the provided context does not mention bind mounts, so I don't know the difference between bind mounts and named volumes from these notes alone.\n\n🗂️ Retrieved ChromaDB Source:\n• [compose-and-volumes.md] \"Volumes provide persistent storage. Containers are disposable and lose everything written to their filesystem when removed. A volume lives outside the container lifecycle...\"",
                     steps: [
                         {
                             title: "Ask a question",
@@ -616,7 +616,7 @@ collection.upsert(ids=ids, documents=documents, metadatas=metadatas)`,
                             dataCaption:
                                 "The instructions given to the model. The found chunks are inserted where context appears.",
                             payload: `system_prompt = (
-  "You are ScalerGPT, a helpful teaching assistant. "
+  "You are NotesGPT, a helpful teaching assistant. "
   "Answer the user's question using ONLY the context below. "
   "If the context does not contain the answer, say you don't know.\\n\\n"
   f"CONTEXT:\\n{context}"
