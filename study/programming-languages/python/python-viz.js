@@ -1500,7 +1500,7 @@ VIZ["t07-q3-remove"] = {
                         i < L.length ? `The later items slid down. <code>${L[i]}</code> is now at position ${i}, which the loop has already passed.` : "The first coffee left in the list is removed.");
                 }
             }
-            add(L.slice(), Object.fromEntries(L.map((n, i) => [i, n === "coffee" ? "is-out" : "is-done"])), [], ["is-out", "Loop ends"], { 1: "is-out", 5: "is-done" }, [[1, "position 3 < 3", "is-false", "False"]],
+            add(L.slice(), Object.fromEntries(L.map((n, i) => [i, n === "coffee" ? "is-out" : "is-done"])), [], ["is-out", "Loop ends"], { 1: "is-out", 5: "is-done" }, [[1, "position 4 < 3", "is-false", "False"]],
                 "<b>Conclusion.</b> One coffee survives, because deleting moves items under the loop. Never change the list you are walking.");
         } else {
             const kept = [];
@@ -1651,7 +1651,7 @@ print(entry)
         const add = (list, listState, slot, out, pill, hl, trace, note) => frames.push({
             stage: splitHTML(stackHTML(
                 refsHTML([["slot 0", "s"], ["slot 1", "l", slot]], [["s", "'coffee'", "str"], ["l", list, "list", listState]], { nameW: 80 }),
-                rowHTML("output", out.length ? out : [{ t: "nothing yet", c: "is-ghost" }]),
+                ...(out.length ? out : [{ t: "nothing yet", c: "is-ghost" }]).map((o, i) => rowHTML(i ? "" : "output", [o])),
             ), { title: aug ? "augmented assign" : "method call", pill, code, hl, trace }),
             note,
         });
@@ -1663,8 +1663,8 @@ print(entry)
             add(three, "act", "", [], ["is-act", "Extend"], { 3: "is-act" }, [[3, "list += [350]", "is-exec", "EXEC"]], "The list extends itself in place and returns itself. The change has happened.");
             add(three, "", "out", [], ["is-out", "Store"], { 3: "is-out" }, [[3, "entry[1] = list", "is-false", "TypeError"]], "Then Python tries to store the result in slot 1. A tuple refuses, even for the same list.");
             add(three, "", "", [], ["is-act", "Jump"], { 4: "is-cmp" }, [[4, "TypeError raised?", "is-true", "Yes"]], "Python jumps to the <code>except</code> line. The list keeps its new item.");
-            add(three, "", "", [{ t: "no item assignment", c: "is-out" }], ["is-act", "Handle"], { 4: "is-cmp", 5: "is-act" }, [[5, "err", "is-exec", "printed"]], "The <code>except</code> block prints the message about item assignment.");
-            add(three, "done", "", [{ t: "no item assignment", c: "is-out" }, { t: "3 amounts in list", c: "is-done" }], ["is-done", "Print"], { 6: "is-done" }, [[6, "entry[1]", "is-true", three]], "<b>Conclusion.</b> The error was raised and the list still grew. Use <code>append</code> or <code>extend</code> to change a list inside a tuple.");
+            add(three, "", "", [{ t: "...item assignment", c: "is-out" }], ["is-act", "Handle"], { 4: "is-cmp", 5: "is-act" }, [[5, "err", "is-exec", "printed"]], "The <code>except</code> block prints the message about item assignment.");
+            add(three, "done", "", [{ t: "...item assignment", c: "is-out" }, { t: "('coffee', [320, 320, 350])", c: "is-done" }], ["is-done", "Print"], { 6: "is-done" }, [[6, "entry[1]", "is-true", three]], "<b>Conclusion.</b> The error was raised and the list still grew. Use <code>append</code> or <code>extend</code> to change a list inside a tuple.");
         } else {
             add(two, "cmp", "", [], ["is-act", "Look"], { 4: "is-cmp" }, [[4, "method on", "is-link", "the list"]], "Line 4 calls a method. It has no <code>=</code> or <code>+=</code>.");
             add(two, "cmp", "act", [], ["is-act", "Fetch"], { 4: "is-act" }, [[4, "entry[1]", "is-link", two]], "Python fetches the list from slot 1.");
@@ -1672,7 +1672,7 @@ print(entry)
             add(three, "", "done", [], ["is-done", "No store"], { 4: "is-done" }, [[4, "slot 1 moved?", "is-false", "No"]], "Nothing is assigned to the tuple, so there is nothing to refuse.");
             add(three, "", "", [], ["is-act", "Return"], { 4: "is-done" }, [[4, "append returns", "is-link", "None"]], "<code>append</code> returns <code>None</code>, and the line throws that away.");
             add(three, "cmp", "", [], ["is-act", "Read"], { 6: "is-act" }, [[6, "len(entry)", "is-link", "2"]], "Printing walks both slots. Slot 1 still leads to the same list, now longer.");
-            add(three, "done", "", [{ t: "3 amounts in list", c: "is-done" }], ["is-done", "Print"], { 6: "is-done" }, [[6, "entry[1]", "is-true", three]], "<b>Conclusion.</b> A method call changes the list without touching the tuple's slots, so no error is raised.");
+            add(three, "done", "", [{ t: "('coffee', [320, 320, 350])", c: "is-done" }], ["is-done", "Print"], { 6: "is-done" }, [[6, "entry[1]", "is-true", three]], "<b>Conclusion.</b> A method call changes the list without touching the tuple's slots, so no error is raised.");
         }
         return frames;
     },
@@ -1703,12 +1703,13 @@ note = ",".join(tail)
         const values = ["8", "2026-03-14", "27.80", "EUR", "dining", "Pizza", " with Leo"];
         const fields = ["eid", "day", "amount", "currency", "category"];
         const frames = [];
-        const add = (filled, extra, pill, line, hlc, trace, note) => {
+        const add = (filled, extra, pill, line, hlc, trace, note, joined) => {
             const rows = [...fields, star ? "tail" : "note"].map((f, i) => {
                 const has = i < filled || (i === 5 && extra !== null);
                 const val = i === 5 ? extra : values[i];
                 return rowHTML(f, has ? [{ t: val, c: i === filled - 1 || (i === 5 && extra !== null) ? "is-act" : "is-done" }] : [{ t: "not yet", c: "is-ghost" }]);
             });
+            if (joined) rows.push(rowHTML("note", [{ t: joined, c: "is-act" }]));
             frames.push({ stage: splitHTML(stackHTML(...rows), { title: star ? "starred name" : "six names", pill, code, hl: line === 7 ? { 7: hlc, 8: hlc } : { [line]: hlc }, trace }), note });
         };
         add(0, null, ["is-act", "Read line"], 2, "is-act", [[2, "commas in note", "is-link", "1"]], "One string holds the whole export line. The note at the end contains a comma of its own.");
@@ -1723,7 +1724,7 @@ note = ",".join(tail)
         } else {
             values.slice(0, 5).forEach((v, i) => add(i + 1, null, ["is-act", "Fill"], 7, "is-act", [[7, fields[i], "is-exec", v]], `The plain name <code>${fields[i]}</code> takes piece ${i + 1}.`));
             add(5, "['Pizza', ' with Leo']", ["is-act", "Collect"], 7, "is-act", [[7, "len(tail)", "is-link", "2"]], "<code>tail</code> collects every piece that is left, as a list.");
-            add(5, "['Pizza', ' with Leo']", ["is-done", "Join"], 9, "is-done", [[9, "note", "is-true", "Pizza, with Leo"]], "<b>Conclusion.</b> Joining <code>tail</code> with commas restores the note. This works because the free text is the last field.");
+            add(5, "['Pizza', ' with Leo']", ["is-done", "Join"], 9, "is-done", [[9, "note", "is-true", "Pizza, with Leo"]], "<b>Conclusion.</b> Joining <code>tail</code> with commas restores the note. This works because the free text is the last field.", "'Pizza, with Leo'");
         }
         return frames;
     },
@@ -1901,8 +1902,8 @@ VIZ["t09-q2-delete"] = {
             push(-1, "", ["is-out", "Delete"], { 9: "is-act" }, [[9, "len(totals)", "is-exec", "5"]], "<code>coffee</code> is removed while the loop is still running. The size is now five.");
             push(-1, "", ["is-out", "Error"], { 7: "is-out" }, [[7, "size 6 is now 5", "is-false", "RuntimeError"]], "Asking for the next key, the loop finds a different size and raises <code>RuntimeError</code>.");
             push(-1, "", ["is-out", "Half done"], { 7: "is-out" }, [[7, "len(totals)", "is-false", "5"]],
-                "<b>Conclusion.</b> <code>transport</code> and <code>software</code> were never checked. Never add or delete keys in the dictionary you are looping over.",
-                left.map(([n, c], i) => (i === 2 || i === 3 ? { text: `${n} ${c} unchecked`, cls: "is-cmp" } : `${n} ${c}`)));
+                "<b>Conclusion.</b> <code>transport</code>, <code>software</code> and <code>dining</code> were never checked. Never add or delete keys in the dictionary you are looping over.",
+                left.map(([n, c], i) => (i >= 2 ? { text: `${n} ${c} unchecked`, cls: "is-cmp" } : `${n} ${c}`)));
             return frames;
         }
         const large = [];
@@ -2213,9 +2214,9 @@ VIZ["t10-q3-remove"] = {
         }
         return [...start,
             step(all, {}, ["is-act", "Alias"], { 3: "is-act" }, [[3, "other is pending", "is-true", "True"]], "<code>other</code> is a second name for the same set."),
-            step(all, { 3: "is-act" }, ["is-act", "Match"], { 4: "is-act" }, [[4, "3 in pending", "is-true", "True"]], "<code>-=</code> takes each coffee id and looks for it in <code>pending</code>. First <code>3</code>."),
-            step(all, { 3: "is-out", 7: "is-act" }, ["is-act", "Match"], { 4: "is-act" }, [[4, "7 in pending", "is-true", "True"]], "<code>3</code> is marked to go. Next comes <code>7</code>."),
-            step(all, { 3: "is-out", 7: "is-out", 11: "is-act" }, ["is-act", "Match"], { 4: "is-act" }, [[4, "11 in pending", "is-true", "True"]], "Then <code>11</code>."),
+            step(all, { 11: "is-act" }, ["is-act", "Match"], { 4: "is-act" }, [[4, "11 in pending", "is-true", "True"]], "<code>-=</code> takes each coffee id and looks for it in <code>pending</code>. In this CPython run the first is <code>11</code>."),
+            step(all, { 11: "is-out", 3: "is-act" }, ["is-act", "Match"], { 4: "is-act" }, [[4, "3 in pending", "is-true", "True"]], "<code>11</code> is marked to go. Next comes <code>3</code>."),
+            step(all, { 11: "is-out", 3: "is-out", 7: "is-act" }, ["is-act", "Match"], { 4: "is-act" }, [[4, "7 in pending", "is-true", "True"]], "Then <code>7</code>. The order of the visits is not promised."),
             step([2, 5], {}, ["is-act", "Removed"], { 4: "is-act" }, [[4, "len(pending)", "is-exec", "5 → 2"]], "All three have left, with no loop of yours to disturb."),
             step([2, 5], { 2: "is-done", 5: "is-done" }, ["is-done", "Print"], { 5: "is-done" }, [[5, "sorted(pending)", "is-true", "[2, 5]"]], "The two ids that are left."),
             step([2, 5], { 2: "is-done", 5: "is-done" }, ["is-done", "Print"], { 6: "is-done" }, [[6, "other is pending", "is-true", "True"]],
@@ -2479,19 +2480,19 @@ VIZ["t11-q3-totals"] = {
 {
 const CALL_CODE = `
 RATES = {"USD": 0.90, "GBP": 1.20}
-def to_eur(amount, currency="EUR"):
+def convert(amount, currency="EUR"):
     if currency == "EUR":
         return amount
     rate = RATES[currency]
     return amount * rate
 
-book = to_eur(40.00, "GBP")
-flat = to_eur(3.20)
+book = convert(40.00, "GBP")
+flat = convert(3.20)
 print(book, flat)
 `;
 
 VIZ["t12-call-steps"] = {
-    title: "Two calls of to_eur: a fresh frame each time",
+    title: "Two calls of convert: a fresh frame each time",
     legend: [["lg-act", "happening now"], ["lg-done", "result"]],
     build() {
         const frames = [];
@@ -2502,10 +2503,10 @@ VIZ["t12-call-steps"] = {
             ]), { title: "def and call", pill, code: CALL_CODE, hl: { [line]: state }, trace }),
             note,
         });
-        const fn = 'to_eur: function';
+        const fn = 'convert: function';
         add(["RATES: dict", { text: fn, cls: "is-act" }], [], "Call frame", ["is-act", "def"], 2, "is-act", [[2, "stored default", "is-link", "'EUR'"]],
             "<code>def</code> builds a function object, stores the default <code>'EUR'</code> on it and binds the name. The body does not run.");
-        add(["RATES: dict", fn], [{ text: "amount = 40.0", cls: "is-act" }, { text: "currency = 'GBP'", cls: "is-act" }], "Frame: call 1", ["is-act", "Call 1"], 8, "is-act", [[8, "to_eur(40.00, \"GBP\")", "is-exec", "call"]],
+        add(["RATES: dict", fn], [{ text: "amount = 40.0", cls: "is-act" }, { text: "currency = 'GBP'", cls: "is-act" }], "Frame: call 1", ["is-act", "Call 1"], 8, "is-act", [[8, "convert(40.00, \"GBP\")", "is-exec", "call"]],
             "The call creates a new set of local names and binds the two arguments by position.");
         add(["RATES: dict", fn], ["amount = 40.0", "currency = 'GBP'"], "Frame: call 1", ["is-act", "Test"], 3, "is-out", [[3, "currency == \"EUR\"", "is-false", "False"]],
             "The test is false, so the early return is skipped.");
@@ -3157,14 +3158,14 @@ print(f.closed)
 
 VIZ["t15-with-write"] = {
     title: "Three writes inside a with block, then the close",
-    legend: [["lg-act", "changed now"], ["lg-cmp", "waiting in memory"], ["lg-done", "on disk"]],
+    legend: [["lg-act", "changed now"], ["lg-cmp", "waiting in memory"], ["lg-done", "in the file"]],
     build() {
         const frames = [];
         const add = (file, buf, disk, pill, line, trace, note, state = "is-act") => frames.push({
             stage: splitHTML(stackHTML(
-                rowHTML("file f", [file]),
+                rowHTML("object f", [file]),
                 rowHTML("buffer", buf.length ? buf : [{ t: "empty", c: "is-ghost" }]),
-                rowHTML("disk", disk),
+                rowHTML("file", disk),
             ), { title: "write, then close", pill, code: WRITE, hl: { [line]: state }, trace }),
             note,
         });
@@ -3173,18 +3174,18 @@ VIZ["t15-with-write"] = {
         const still = "notes.txt: empty";
         const w = (t, act) => ({ t, c: act ? "is-act" : "is-cmp" });
         add({ t: "not yet", c: "is-ghost" }, [], [none], ["is-act", "Start"], 1, [[1, "path", "is-link", "'notes.txt'"]],
-            "Nothing is open. There is no <code>notes.txt</code> on disk.");
+            "Nothing is open. There is no file <code>notes.txt</code> yet.");
         add({ t: "open, mode w", c: "is-act" }, [], [empty], ["is-act", "Open"], 2, [[2, "f.closed", "is-false", "False"]],
             "<code>open</code> with mode <code>w</code> creates the file at once. An old file would be erased here.");
         add("open", [w("rent\\n", true)], [still], ["is-act", "Write"], 3, [[3, "f.write returns", "is-exec", "5"]],
-            "The text goes into the buffer in memory. A small write like this does not reach the disk yet.");
+            "The text goes into the buffer in memory. A small write like this does not reach the file yet.");
         add("open", [w("rent\\n"), w("coffee\\n", true)], [still], ["is-act", "Write"], 4, [[4, "f.write returns", "is-exec", "7"]],
             "The second write joins the first one. <code>write</code> adds no newline by itself, so each string has its own.");
         add("open", [w("rent\\n"), w("coffee\\n"), w("bus\\n", true)], [still], ["is-act", "Print"], 5, [[5, "end added by print", "is-link", "\\n"]],
             "<code>print(..., file=f)</code> writes into the same buffer and adds the newline for you.");
         add({ t: "closing", c: "is-act" }, [w("rent\\n"), w("coffee\\n"), w("bus\\n")], [still], ["is-cmp", "Leave block"], 2, [[2, "block ended", "is-true", "close f"]],
             "The indented block is finished, so <code>with</code> closes the file. An exception in the block would close it too.", "is-cmp");
-        add({ t: "closing", c: "is-act" }, [], [{ t: "rent\\n", c: "is-done" }, { t: "coffee\\n", c: "is-done" }, { t: "bus\\n", c: "is-done" }], ["is-act", "Flush"], 2, [[2, "buffer to disk", "is-exec", "FLUSH"]],
+        add({ t: "closing", c: "is-act" }, [], [{ t: "rent\\n", c: "is-done" }, { t: "coffee\\n", c: "is-done" }, { t: "bus\\n", c: "is-done" }], ["is-act", "Flush"], 2, [[2, "buffer to file", "is-exec", "FLUSH"]],
             "Closing first flushes: all 16 characters are handed to the operating system for the file.");
         add({ t: "closed", c: "is-done" }, [], [{ t: "rent\\n", c: "is-done" }, { t: "coffee\\n", c: "is-done" }, { t: "bus\\n", c: "is-done" }], ["is-done", "Closed"], 6, [[6, "f.closed", "is-true", "True"]],
             "<b>Conclusion.</b> Writes may wait in memory. <code>with</code> makes sure they are sent on and the file is closed, at the cost of one indented block.", "is-done");
@@ -3854,7 +3855,7 @@ VIZ["t18-q2-set"] = {
             f({}, [], ["is-act", "New set"], { 6: "is-act" }, [[6, "seen", "is-link", "empty"]], "An empty set is created."),
             f({ 0: "is-act" }, [], ["is-act", "Row 3"], { 7: "is-act" }, [[7, "row.id", "is-link", "3"]], "The first row is hashed."),
             f({ 0: "is-done" }, [c("#3 3.20")], ["is-act", "Add"], { 8: "is-act" }, [[8, "len(seen)", "is-exec", "1"]], "Nothing equal is there, so row 3 is kept."),
-            f({ 0: "is-done", 1: "is-act" }, [c("#3 3.20", "is-cmp")], ["is-cmp", "Row 7"], { 7: "is-act" }, [[8, "(7, 3.20) == (3, 3.20)", "is-false", "False"]], "Row 7 has the same amount, but its id differs, so it is not equal."),
+            f({ 0: "is-done", 1: "is-act" }, [c("#3 3.20", "is-cmp")], ["is-cmp", "Row 7"], { 7: "is-act" }, [[8, "row 7 == row 3", "is-false", "False"]], "Row 7 has the same amount, but its id differs, so it is not equal."),
             f({ 0: "is-done", 1: "is-done" }, [c("#3 3.20"), c("#7 3.20")], ["is-act", "Add"], { 8: "is-act" }, [[8, "len(seen)", "is-exec", "2"]], "Row 7 is kept as well."),
             f({ 0: "is-done", 1: "is-done", 2: "is-act" }, [c("#3 3.20", "is-cmp"), c("#7 3.20", "")], ["is-cmp", "Repeat"], { 8: "is-cmp" }, [[8, "same hash, ==", "is-true", "True"]], "The repeated row has the same hash and is equal to a stored one."),
             f({ 0: "is-done", 1: "is-done", 2: "is-out" }, [c("#3 3.20"), c("#7 3.20")], ["is-done", "Result"], { 8: "is-done" }, [[8, "len(seen)", "is-true", "2"]],
@@ -3949,7 +3950,7 @@ pip = [".venv/bin/python", "-m", "pip"]
 run(*pip, "install", "tinyreport")
 save("req.txt", run(*pip, "freeze"))
 run(*pip, "uninstall", "-y", "tinyrates")
-run(".venv/bin/python", "-c", "import tinyreport")
+run(".venv/bin/python", "-c", "import tinyrates")
 shutil.rmtree(".venv")
 run(sys.executable, "-m", "venv", ".venv")
 run(*pip, "install", "-r", "req.txt")
@@ -4129,7 +4130,7 @@ run(pip, "--version")        # works
             ), { title: "rename the folder", pill, code, hl, trace }),
             note,
         });
-        const oldLine = "#!.../old/.venv/bin/python", newLine = "#!.../spendbook/.venv/bin/python";
+        const oldLine = "#!.../old/.venv/bin/python3.15", newLine = "#!.../spendbook/.venv/bin/python3.15";
         const idle = { t: "not run yet", c: "is-ghost" };
         return [
             step({ t: "no folder", c: "is-ghost" }, "", "", idle, ["is-cmp", "Start"], { 1: "is-act" }, [[1, "old/.venv", "is-false", "missing"]],
@@ -4156,14 +4157,14 @@ run(pip, "--version")        # works
 /* ==== Topic 20: Reading Tracebacks and Debugging */
 {
 const T20_CRASH = `
-def parse_amount(text):
+def read_amount(text):
     return float(text)
 
 
 def total(rows):
     result = 0.0
     for row in rows:
-        result += parse_amount(row["amount"])
+        result += read_amount(row["amount"])
     return result
 
 
@@ -4188,16 +4189,16 @@ VIZ["t20-read"] = {
             "The data is built. The second amount has a comma. Nothing has gone wrong yet.");
         run([on("total"), M], ["rows: 2 items"], ["is-act", "Call"], { 13: "is-act" }, [[13, "total(rows)", "is-exec", "CALL"]],
             "A call adds a <b>frame</b> on top of the stack. The module waits at line 13.");
-        run([on("parse_amount"), "total", M], ["text = '950.00'"], ["is-act", "Call"], { 8: "is-act" }, [[8, "row[\"amount\"]", "is-link", "'950.00'"]],
-            "For the first row, <code>total</code> calls <code>parse_amount</code>.");
+        run([on("read_amount"), "total", M], ["text = '950.00'"], ["is-act", "Call"], { 8: "is-act" }, [[8, "row[\"amount\"]", "is-link", "'950.00'"]],
+            "For the first row, <code>total</code> calls <code>read_amount</code>.");
         run([on("total"), M], ["result = 950.0"], ["is-act", "Return"], { 8: "is-act" }, [[8, "result", "is-exec", "950.0"]],
             "The first call returns, so its frame is gone. The sum is 950.0.");
-        run([on("parse_amount"), "total", M], ["text = '42,50'", "result = 950.0"], ["is-act", "Call"], { 8: "is-act" }, [[8, "row[\"amount\"]", "is-link", "'42,50'"]],
+        run([on("read_amount"), "total", M], ["text = '42,50'", "result = 950.0"], ["is-act", "Call"], { 8: "is-act" }, [[8, "row[\"amount\"]", "is-link", "'42,50'"]],
             "The second call gets the text with the comma.");
-        run([{ text: "parse_amount", cls: "is-out" }, "total", M], ["text = '42,50'"], ["is-out", "Raise"], { 2: "is-out" }, [[2, "float('42,50')", "is-false", "ValueError"]],
+        run([{ text: "read_amount", cls: "is-out" }, "total", M], ["text = '42,50'"], ["is-out", "Raise"], { 2: "is-out" }, [[2, "float('42,50')", "is-false", "ValueError"]],
             "<code>float()</code> cannot read it and raises <code>ValueError</code>. No frame here handles it, so Python prints the traceback.");
         const rep = (states, hl, trace, note, pill = ["is-act", "Read"]) => {
-            const texts = ["line 13  <module>", "line 8  total", "line 2  parse_amount", "ValueError: '42,50'"];
+            const texts = ["line 13  <module>", "line 8  total", "line 2  read_amount", "ValueError: '42,50'"];
             frames.push({
                 stage: splitHTML(panesHTML([{ title: "Traceback", items: texts.map((text, i) => ({ text, cls: states[i] || "" })) }]),
                     { title: "spendbook.py", pill, code: T20_CRASH, hl, trace }),
@@ -4219,7 +4220,7 @@ VIZ["t20-read"] = {
 };
 
 const T20_SWALLOW = `
-def parse_amount(text):
+def read_amount(text):
     try:
         return float(text)
     except ValueError:
@@ -4228,11 +4229,11 @@ def parse_amount(text):
 def total(rows):
     result = 0.0
     for row in rows:
-        result += parse_amount(row["amount"])
+        result += read_amount(row["amount"])
     return result
 `;
 const T20_FIX = `
-def parse_amount(text):
+def read_amount(text):
     clean = text.replace(",", ".")
     return float(clean)
 
@@ -4240,7 +4241,7 @@ def parse_amount(text):
 def total(rows):
     result = 0.0
     for row in rows:
-        result += parse_amount(row["amount"])
+        result += read_amount(row["amount"])
     return result
 `;
 
@@ -4266,7 +4267,7 @@ VIZ["t20-q1-fix"] = {
         const L = bad ? { loop: 10, add: 8 } : { loop: 9, add: 7 };
         const loop = L.loop;
         add({}, "0.0", null, ["is-act", "Start"], { [L.add]: "is-act" }, [[L.add, "result", "is-exec", "0.0"]], "The sum starts at zero.");
-        add({ 0: "is-active" }, "0.0", ["'950.00'", "is-act"], ["is-act", "Loop"], { [loop]: "is-act" }, [[loop, "row 1", "is-link", "'950.00'"]], "The first amount goes to <code>parse_amount</code>.");
+        add({ 0: "is-active" }, "0.0", ["'950.00'", "is-act"], ["is-act", "Loop"], { [loop]: "is-act" }, [[loop, "row 1", "is-link", "'950.00'"]], "The first amount goes to <code>read_amount</code>.");
         add({ 0: "is-done" }, "950.0", ["950.0", "is-done"], ["is-act", "Add"], { [loop]: "is-act" }, [[loop, "result", "is-exec", "950.0"]], "It parses and is added.");
         add({ 0: "is-done", 1: "is-active" }, "950.0", ["'42,50'", "is-act"], ["is-act", "Loop"], { [loop]: "is-act" }, [[loop, "row 2", "is-link", "'42,50'"]], "Now the amount with the comma.");
         if (bad) {
@@ -4374,6 +4375,82 @@ VIZ["t20-q3-none"] = {
         add([["amounts", "a"], ["ranked", "n", "act"]], [["a", sorted, "list"], ["n", "None", "not a list", "out"]], ["is-cmp", "Ask"], { 3: "is-cmp" }, [[3, "what is ranked?", "is-link", "None"]], "Read the message: the thing before <code>[0]</code> is <code>None</code>.");
         add([["amounts", "a"], ["ranked", "n", "act"]], [["a", sorted, "list"], ["n", "None", "from sort()", "out"]], ["is-done", "Found"], { 2: "is-done" }, [[2, "who bound it?", "is-true", "line 2"]],
             "<b>Conclusion.</b> The crash is on line 3 and the mistake on line 2. Use <code>sorted(amounts)</code> to get a list back.");
+        return frames;
+    },
+};
+}
+
+/* ==== Topic 21: Basic Recap */
+{
+const RECAP = `
+from dataclasses import dataclass
+from decimal import Decimal
+@dataclass
+class Row:
+    amount: Decimal
+    category: str
+def by_category(rows):
+    totals = {}
+    for row in rows:
+        old = totals.get(row.category, Decimal("0"))
+        totals[row.category] = old + row.amount
+    return totals
+lines = ["3.20,coffee", "42.50,groceries",
+         "3.20,coffee"]
+rows = []
+for line in lines:
+    text, category = line.split(",")
+    rows.append(Row(Decimal(text), category))
+totals = by_category(rows)
+print(totals["coffee"], totals["groceries"])
+`;
+
+VIZ["t21-script"] = {
+    title: "Three rows through the whole of Basic",
+    legend: [["lg-act", "changes now"], ["lg-done", "result"]],
+    build() {
+        const data = [["3.20", "coffee"], ["42.50", "groceries"], ["3.20", "coffee"]];
+        const frames = [];
+        // state of the picture: how many rows exist, the dict, the output
+        const add = (s, pill, hl, trace, note) => {
+            const ghost = (t) => [{ t, c: "is-ghost" }];
+            const rows = data.slice(0, s.rows).map(([a, c], i) => ({ t: a + " " + c, c: i === s.cur ? "is-act" : "" }));
+            const totals = Object.entries(s.totals || {}).map(([k, v]) => ({ t: k + ": " + v, c: k === s.key ? "is-act" : s.out ? "is-done" : "" }));
+            frames.push({
+                stage: splitHTML(stackHTML(
+                    rowHTML("line", s.line === undefined ? ghost("none yet") : [{ t: '"' + data[s.line].join(",") + '"', c: "is-cmp" }]),
+                    rowHTML("rows", s.rows === undefined ? ghost("not made") : rows.length ? rows : ghost("empty")),
+                    rowHTML("totals", s.totals === undefined ? ghost("not made") : totals.length ? totals : ghost("empty")),
+                    rowHTML("output", s.out ? [{ t: "6.40 42.50", c: "is-done" }] : ghost("nothing yet")),
+                ), { title: "a tiny Spendbook", pill, code: RECAP, hl, trace }),
+                note,
+            });
+        };
+        add({}, ["is-act", "Define"], { 4: "is-act", 7: "is-act" }, [["now", "Row, by_category", "is-link", "bound"]],
+            "<code>class</code> and <code>def</code> tie names to a class and a function. No body of <code>by_category</code> runs yet.");
+        add({ rows: 0 }, ["is-act", "Data"], { 15: "is-act" }, [[13, "len(lines)", "is-link", "3"], [15, "len(rows)", "is-link", "0"]],
+            "<code>lines</code> holds three strings. <code>rows</code> starts as an empty list.");
+        data.forEach(([amount, category], i) => {
+            add({ line: i, rows: i }, ["is-act", "Split"], { 16: "is-cmp", 17: "is-act" },
+                [[17, "text", "is-link", "'" + amount + "'"], [17, "category", "is-link", "'" + category + "'"]],
+                "<code>split</code> cuts the line at the comma, and unpacking names the two pieces. Both are still text.");
+            add({ line: i, rows: i + 1, cur: i }, ["is-act", "Append"], { 16: "is-cmp", 18: "is-act" },
+                [[18, "len(rows)", "is-exec", String(i + 1)]],
+                "<code>Decimal(text)</code> turns the text into an exact number, and a new <code>Row</code> joins the list.");
+        });
+        add({ rows: 3, totals: {} }, ["is-act", "Call"], { 7: "is-act", 19: "is-cmp" }, [[7, "rows is the same list", "is-true", "True"]],
+            "The call shares the list with the function. A new, empty dict is created inside.");
+        const steps = [
+            [{ coffee: "3.20" }, "coffee", "0", "3.20", "The key is new, so <code>get</code> returns the start value <code>0</code>."],
+            [{ coffee: "3.20", groceries: "42.50" }, "groceries", "0", "42.50", "A second new key. The dict keeps the order in which keys arrive."],
+            [{ coffee: "6.40", groceries: "42.50" }, "coffee", "3.20", "6.40", "<code>coffee</code> exists already, so its value is replaced by the sum."],
+        ];
+        steps.forEach(([totals, key, old, sum, note], i) => add({ rows: 3, totals, key, cur: i }, ["is-act", "Loop step"], { 9: "is-cmp", 11: "is-act" },
+            [[10, "old", "is-link", old], [11, "totals['" + key + "']", "is-exec", sum]], note));
+        add({ rows: 3, totals: { coffee: "6.40", groceries: "42.50" } }, ["is-done", "Return"], { 12: "is-done", 19: "is-act" }, [[19, "totals has 2 keys", "is-true", "True"]],
+            "<code>return</code> hands the dict back, and the outer name <code>totals</code> is tied to it.");
+        add({ rows: 3, totals: { coffee: "6.40", groceries: "42.50" }, out: true }, ["is-done", "Print"], { 20: "is-done" }, [[20, "printed", "is-true", "6.40 42.50"]],
+            "<b>Conclusion.</b> Text became objects, a loop grouped them, a function returned one result. A bad amount would stop the script at line 18.");
         return frames;
     },
 };
@@ -4702,71 +4779,6 @@ VIZ["t23-binary-dispatch"] = {
     },
 };
 
-const T23_SET_BAD = `
-class Key:
-    def __eq__(self, other):
-        return ((self.day, self.amount)
-                == (other.day, other.amount))
-
-    def __hash__(self):
-        return hash((self.day, self.amount))
-
-key = Key("2026-03-25", "3.20")
-seen = {key}
-key.amount = "3.50"
-key in seen
-Key("2026-03-25", "3.20") in seen
-`;
-
-const T23_SET_GOOD = `
-@dataclass(frozen=True)
-class Key:
-    day: str
-    amount: str
-
-key = Key("2026-03-25", "3.20")
-seen = {key}
-fixed = replace(key, amount="3.50")
-seen.remove(key)
-seen.add(fixed)
-fixed in seen
-`;
-
-VIZ["t23-q1-set"] = {
-    title: "A set files a key by its hash",
-    legend: [["lg-act", "looked at or changed"], ["lg-cmp", "searched, no match"], ["lg-done", "found"]],
-    options: [
-        { value: "mutable", label: "Mutable key with a hash" },
-        { value: "frozen", label: "Frozen key" },
-    ],
-    build(opt = "mutable") {
-        const bad = opt === "mutable";
-        const code = bad ? T23_SET_BAD : T23_SET_GOOD;
-        const f = (a, b, marks, pill, hl, trace, note) => ({
-            stage: splitHTML(dataGridHTML([["place in set", "entry there"], ["hash of 3.20", a], ["hash of 3.50", b]], { "0,0": "is-head", "0,1": "is-head", ...marks }),
-                { title: bad ? "hash goes stale" : "replace the key", pill, code, hl, trace }),
-            note,
-        });
-        if (bad) return [
-            f("empty", "empty", {}, ["is-act", "Create"], { 9: "is-act" }, [[9, "key.amount", "is-link", "3.20"]], "A key object is created. The set does not exist yet."),
-            f("key (3.20)", "empty", { "1,1": "is-act" }, ["is-act", "Insert"], { 10: "is-act", 7: "is-cmp" }, [[10, "hash(key)", "is-exec", "of 3.20"]], "The set calls <code>__hash__</code> and files the entry under that hash."),
-            f("key (3.50)", "empty", { "1,1": "is-act" }, ["is-act", "Mutate"], { 11: "is-act" }, [[11, "key.amount", "is-link", "3.50"]], "The object changes. The set is not told, so the entry does not move."),
-            f("key (3.50)", "empty", { "2,0": "is-act", "2,1": "is-act" }, ["is-act", "Look up"], { 12: "is-act", 7: "is-cmp" }, [[12, "hash(key)", "is-exec", "of 3.50"]], "The lookup hashes the key again and gets the new hash."),
-            f("key (3.50)", "empty", { "2,1": "is-cmp" }, ["is-out", "Miss"], { 12: "is-out" }, [[12, "key in seen", "is-false", "False"]], "Nothing is filed there. The key that is in the set is reported as absent."),
-            f("key (3.50)", "empty", { "1,0": "is-act", "1,1": "is-act" }, ["is-act", "Old value"], { 13: "is-act", 3: "is-cmp" }, [[13, "hash", "is-true", "matches"], [4, "\"3.50\" == \"3.20\"", "is-false", "False"]], "A new key with the old amount reaches the entry, but <code>__eq__</code> rejects it."),
-            f("key (3.50)", "empty", { "1,1": "is-cmp" }, ["is-out", "Lost"], { 13: "is-out" }, [[13, "in seen", "is-false", "False"], ["now", "len(seen)", "is-link", "1"]], "<b>Conclusion.</b> Neither value finds the entry, although it is still there. Never change what the hash is built from."),
-        ];
-        return [
-            f("empty", "empty", {}, ["is-act", "Create"], { 6: "is-act" }, [[6, "key.amount", "is-link", "3.20"]], "A frozen key: its fields cannot be assigned."),
-            f("key (3.20)", "empty", { "1,1": "is-act" }, ["is-act", "Insert"], { 7: "is-act" }, [[7, "hash(key)", "is-exec", "of 3.20"]], "The set files the entry under the hash of its fields."),
-            f("key (3.20)", "empty", { "1,1": "is-act", "1,0": "is-act" }, ["is-act", "New object"], { 8: "is-act" }, [[8, "fixed is key", "is-false", "False"]], "<code>replace</code> builds a second key. The first one is untouched."),
-            f("empty", "empty", { "1,1": "is-act" }, ["is-act", "Remove"], { 9: "is-act" }, [[9, "hash(key)", "is-exec", "of 3.20"]], "The old key is still under its own hash, so it can be found and removed."),
-            f("empty", "fixed (3.50)", { "2,1": "is-act" }, ["is-act", "Insert"], { 10: "is-act" }, [[10, "hash(fixed)", "is-exec", "of 3.50"]], "The new key is filed under the new hash."),
-            f("empty", "fixed (3.50)", { "2,0": "is-done", "2,1": "is-done" }, ["is-done", "Found"], { 11: "is-done" }, [[11, "fixed in seen", "is-true", "True"], ["now", "len(seen)", "is-link", "1"]], "<b>Conclusion.</b> A frozen key cannot drift from its place. A change means remove the old key and add a new one."),
-        ];
-    },
-};
-
 const T23_SUM_BAD = `
 class Money:
     def __add__(self, other):
@@ -4795,7 +4807,7 @@ items = [Money("42.50"), Money("64.90"),
 sum(items)
 `;
 
-VIZ["t23-q2-sum"] = {
+VIZ["t23-q1-sum"] = {
     title: "sum(items) starts with 0",
     legend: [["lg-act", "current step"], ["lg-done", "accepted"], ["lg-out", "refused"]],
     options: [
@@ -4836,55 +4848,141 @@ VIZ["t23-q2-sum"] = {
     },
 };
 
-const T23_TUP_AUG = `
-basket = (["tea"], ["bread"])
+const T23_ORD_SAME = `
+class Cents:
+    def __add__(self, other):
+        return Cents(self.n + other.n)
 
-# basket[0] += ["milk"] runs as:
-item = basket[0]
-result = item.__iadd__(["milk"])
-basket[0] = result
+    def __radd__(self, other):
+        return Cents(other.n + self.n)
+
+class Tagged(Cents):
+    pass
+
+total = Cents(320) + Tagged(350)
 `;
 
-const T23_TUP_EXT = `
-basket = (["tea"], ["bread"])
+const T23_ORD_SUB = `
+class Cents:
+    def __add__(self, other):
+        return Cents(self.n + other.n)
 
-# call a method, store nothing
-item = basket[0]
-item.extend(["milk"])
-print(basket)
+class Tagged(Cents):
+    def __radd__(self, other):
+        return Tagged(other.n + self.n)
+
+total = Cents(320) + Tagged(350)
 `;
 
-VIZ["t23-q3-tuple"] = {
-    title: "Changing a list that sits in a tuple",
-    legend: [["lg-act", "current step"], ["lg-done", "finished"], ["lg-out", "raises"]],
+VIZ["t23-q2-order"] = {
+    title: "Cents(320) + Tagged(350)",
+    legend: [["lg-act", "current step"], ["lg-done", "answers"], ["lg-idle", "not asked"]],
     options: [
-        { value: "aug", label: "basket[0] += [...]" },
-        { value: "ext", label: "basket[0].extend([...])" },
+        { value: "same", label: "Inherited __radd__" },
+        { value: "sub", label: "Overridden __radd__" },
     ],
-    build(opt = "aug") {
-        const aug = opt === "aug";
-        const code = aug ? T23_TUP_AUG : T23_TUP_EXT;
-        const f = (first, names, state, pill, hl, trace, note) => ({
-            stage: splitHTML(refsHTML([["basket[0]", "a"], ["basket[1]", "b"], ...names], [["a", first, "list", state], ["b", '["bread"]', "list"]]),
-                { title: aug ? "call, then store" : "call only", pill, code, hl, trace }),
+    build(opt = "same") {
+        const same = opt === "same";
+        const code = same ? T23_ORD_SAME : T23_ORD_SUB;
+        const call = same ? 11 : 9;
+        const idle = { t: "not asked", c: "is-ghost" }, none = { t: "none yet", c: "is-ghost" };
+        const f = (left, right, result, pill, hl, trace, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("left", ["Cents(320)", left]),
+                rowHTML("right", ["Tagged(350)", right]),
+                rowHTML("result", [result]),
+            ), { title: same ? "left side first" : "subclass first", pill, code, hl, trace }),
             note,
         });
-        const before = '["tea"]', after = '["tea", "milk"]';
-        if (aug) return [
-            f(before, [], "", ["is-act", "Create"], { 1: "is-act" }, [[1, "len(basket)", "is-link", "2"]], "The tuple holds references to two lists."),
-            f(before, [["item", "a", "act"]], "", ["is-act", "Read"], { 4: "is-act" }, [[4, "item is basket[0]", "is-true", "True"]], "Step 1: read the item. It is the list itself, not a copy."),
-            f(after, [["item", "a"]], "act", ["is-act", "Extend"], { 5: "is-act" }, [[5, "__iadd__", "is-exec", "extends"]], "Step 2: <code>list.__iadd__</code> extends the list in place."),
-            f(after, [["item", "a"], ["result", "a", "act"]], "", ["is-act", "Return"], { 5: "is-done" }, [[5, "result is item", "is-true", "True"]], "It returns the same list."),
-            f(after, [["item", "a"], ["result", "a"]], "", ["is-act", "Store"], { 6: "is-act" }, [[6, "tuple item assignment", "is-exec", "?"]], "Step 3: <code>+=</code> must store the result in <code>basket[0]</code>, although it is the same object."),
-            f(after, [["item", "a"], ["result", "a"]], "out", ["is-out", "Raise"], { 6: "is-out" }, [[6, "tuple can assign", "is-false", "TypeError"]], "<b>Conclusion.</b> The statement raises, yet the list has already changed. Nothing is rolled back."),
+        const act = (t) => ({ t, c: "is-act" }), cmp = (t) => ({ t, c: "is-cmp" }), ok = (t) => ({ t, c: "is-done" });
+        const start = [
+            f(none, none, none, ["is-act", "Build"], { [call]: "is-act" }, [[call, "operands", "is-link", "2"]],
+                "Python builds both objects first."),
+            f(idle, idle, none, ["is-act", "Call"], { [call]: "is-act" }, [[call, "types differ", "is-true", "True"]],
+                "The operands have different types."),
+            f(idle, cmp("subclass"), none, ["is-cmp", "Subclass?"], { [same ? 8 : 5]: "is-cmp" }, [[same ? 8 : 5, "issubclass(Tagged, Cents)", "is-true", "True"]],
+                "The right type is a subclass of the left type, so Python checks its reflected method."),
+        ];
+        if (same) return [
+            ...start,
+            f(idle, cmp("same __radd__"), none, ["is-act", "Compare"], { 9: "is-cmp" }, [[9, "Tagged.__radd__ differs?", "is-false", "False"]],
+                "<code>Tagged</code> only inherits <code>__radd__</code>. It gets no priority."),
+            f(act("__add__"), idle, none, ["is-act", "Ask left"], { 2: "is-act" }, [[2, "type(left).__add__", "is-exec", "runs"]],
+                "The left operand's <code>__add__</code> runs."),
+            f(ok("__add__"), idle, ok("Cents(670)"), ["is-done", "Done"], { 3: "is-done" }, [[3, "320 + 350", "is-true", "670"]],
+                "<b>Conclusion.</b> A subclass without its own reflected method changes nothing: the left side answers, and the result is a plain <code>Cents</code>."),
         ];
         return [
-            f(before, [], "", ["is-act", "Create"], { 1: "is-act" }, [[1, "len(basket)", "is-link", "2"]], "The same tuple of two lists."),
-            f(before, [["item", "a", "act"]], "", ["is-act", "Read"], { 4: "is-act" }, [[4, "item is basket[0]", "is-true", "True"]], "Read the list out of the tuple."),
-            f(before, [["item", "a"]], "act", ["is-act", "Call"], { 5: "is-act" }, [[5, "extend", "is-exec", "starts"]], "Call an ordinary mutating method on the list."),
-            f(after, [["item", "a"]], "done", ["is-done", "Extended"], { 5: "is-done" }, [[5, "len(item)", "is-link", "2"]], "The list grows. <code>extend</code> returns <code>None</code>, which is not stored."),
-            f(after, [], "", ["is-act", "Check"], { 6: "is-act" }, [[6, "tuple assigned to", "is-false", "False"]], "The tuple still holds the same two references."),
-            f(after, [], "done", ["is-done", "Print"], { 6: "is-done" }, [[6, "basket[0]", "is-true", "2 items"]], "<b>Conclusion.</b> A method call has no store step, so an immutable container is not involved."),
+            ...start,
+            f(idle, cmp("own __radd__"), none, ["is-act", "Compare"], { 6: "is-cmp" }, [[6, "Tagged.__radd__ differs?", "is-true", "True"]],
+                "<code>Tagged</code> brings its own <code>__radd__</code>, so it goes first."),
+            f(idle, act("__radd__"), none, ["is-act", "Ask right"], { 6: "is-act" }, [[6, "self.n, other.n", "is-link", "350, 320"]],
+                "Inside <code>__radd__</code>, <code>self</code> is the right operand."),
+            f(idle, ok("__radd__"), ok("Tagged(670)"), ["is-done", "Done"], { 7: "is-done" }, [[7, "320 + 350", "is-true", "670"]],
+                "<b>Conclusion.</b> The overriding subclass decides first, so the result stays a <code>Tagged</code>. <code>Cents.__add__</code> is never called."),
+        ];
+    },
+};
+
+const T23_IADD_IN = `
+class Log:
+    def __add__(self, other):
+        return Log(self.rows + other.rows)
+
+    def __iadd__(self, other):
+        self.rows.extend(other.rows)
+        return self
+
+log = Log(["rent"])
+backup = log
+log += Log(["coffee"])
+`;
+
+const T23_IADD_NEW = `
+class Log:
+    def __add__(self, other):
+        return Log(self.rows + other.rows)
+
+log = Log(["rent"])
+backup = log
+log += Log(["coffee"])
+`;
+
+VIZ["t23-q3-iadd"] = {
+    title: "log += Log([\"coffee\"])",
+    legend: [["lg-act", "changed now"], ["lg-done", "result"]],
+    options: [
+        { value: "in", label: "With __iadd__" },
+        { value: "new", label: "Only __add__" },
+    ],
+    build(opt = "in") {
+        const inPlace = opt === "in";
+        const code = inPlace ? T23_IADD_IN : T23_IADD_NEW;
+        const first = inPlace ? 9 : 5, call = inPlace ? 11 : 7;
+        const one = "rows: ['rent']", two = "rows: ['rent', 'coffee']";
+        const f = (names, objects, pill, hl, trace, note) => ({
+            stage: splitHTML(refsHTML(names, objects), { title: inPlace ? "change self" : "build a new one", pill, code, hl, trace }),
+            note,
+        });
+        // with a second object, "backup" goes on top so that the two arrows never cross
+        const both = inPlace ? [["log", "a"], ["backup", "a"]] : [["backup", "a"], ["log", "a"]];
+        const start = [
+            f([["log", "a", "act"]], [["a", one, "Log"]], ["is-act", "Create"], { [first]: "is-act" }, [[first, "len(log.rows)", "is-link", "1"]], "One <code>Log</code> object, one name."),
+            f(inPlace ? [["log", "a"], ["backup", "a", "act"]] : [["backup", "a", "act"], ["log", "a"]], [["a", one, "Log"]], ["is-act", "Bind"], { [first + 1]: "is-act" }, [[first + 1, "backup is log", "is-true", "True"]], "A second name for the same object. Nothing is copied."),
+        ];
+        if (inPlace) return [
+            ...start,
+            f(both, [["a", one, "Log", "act"]], ["is-act", "Call"], { 11: "is-act", 5: "is-cmp" }, [[11, "type(log).__iadd__", "is-true", "found"]], "<code>+=</code> finds <code>__iadd__</code> on the class."),
+            f(both, [["a", two, "Log", "act"]], ["is-act", "Extend"], { 6: "is-act" }, [[6, "len(self.rows)", "is-exec", "2"]], "The list of the shared object grows."),
+            f(both, [["a", two, "Log", "done"]], ["is-act", "Return"], { 7: "is-done" }, [[7, "returns", "is-link", "self"]], "The method returns <code>self</code>."),
+            f([["log", "a", "done"], ["backup", "a"]], [["a", two, "Log", "done"]], ["is-done", "Rebind"], { 11: "is-done" }, [[11, "log is backup", "is-true", "True"]], "<b>Conclusion.</b> <code>log</code> is bound to the same object again, so <code>backup</code> shows the change."),
+        ];
+        return [
+            ...start,
+            f(both, [["a", one, "Log", "act"]], ["is-act", "Fall back"], { 7: "is-act", 2: "is-cmp" }, [[7, "__iadd__ found?", "is-false", "False"]], "There is no <code>__iadd__</code>, so Python runs <code>log + other</code>."),
+            f(both, [["a", one, "Log"], ["b", two, "new Log", "act"]], ["is-act", "Build"], { 3: "is-act" }, [[3, "result is self", "is-false", "False"]], "<code>__add__</code> returns a new object. The old one is untouched."),
+            f([["backup", "a"], ["log", "b", "done"]], [["a", one, "Log"], ["b", two, "new Log", "done"]], ["is-done", "Rebind"], { 7: "is-done" }, [[7, "log is backup", "is-false", "False"]], "Only the name <code>log</code> moves to the new object."),
+            f([["backup", "a", "done"], ["log", "b"]], [["a", one, "Log", "done"], ["b", two, "new Log"]], ["is-done", "Kept"], { 6: "is-cmp" }, [[6, "len(backup.rows)", "is-true", "1"]], "<b>Conclusion.</b> <code>backup</code> keeps the old value. The price is a new object and a copied list on each <code>+=</code>."),
         ];
     },
 };
@@ -5044,13 +5142,13 @@ parse_amount("12.505")
 `;
 
 const T24_STRICT = `
-def parse_amount(text):
+def parse_amount(text, line=1):
     if len(text) > 12:
-        raise ParseError("too long")
+        raise ParseError(line, text, "too long")
     value = Decimal(text)
     if (not value.is_finite()
             or not 0 < value <= 1_000_000):
-        raise ParseError("out of range")
+        raise ParseError(line, text, "out of range")
     with localcontext() as ctx:
         ctx.traps[Inexact] = True
         return value.quantize(Decimal("0.01"))
@@ -5260,7 +5358,7 @@ VIZ["t25-q1-mojibake"] = {
         });
         const none = "not yet";
         if (opt === "replace") {
-            add([["shown", "CafÃ© 3 â‚¬", "is-act"], ["fixed", none, "is-ghost"]], ["is-act", "Damaged"], 1, [[1, "len(shown)", "is-link", "10"]],
+            add([["shown", "CafÃ© 3 â‚¬", "is-act"], ["fixed", none, "is-ghost"]], ["is-act", "Damaged"], 1, [[1, "len(shown)", "is-link", "11"]],
                 "The stored text already holds the wrong characters.");
             add([["shown", "CafÃ© 3 â‚¬"], ["pair", "Ã© → é", "is-act"], ["fixed", "scanning", "is-ghost"]], ["is-act", "Search"], 2, [[2, '"Ã©" in shown', "is-true", "True"]],
                 "<code>replace()</code> looks for the one pair we listed.");
@@ -5786,7 +5884,7 @@ VIZ["t27-q1-multikey"] = {
     build(opt = "passes") {
         const passes = opt === "passes";
         const code = passes ? T27_PASSES : T27_TUPLE;
-        const data = { 2: ["groc", "42.50"], 3: ["coffee", "3.20"], 5: ["groc", "64.90"], 7: ["coffee", "3.20"], 9: ["groc", "55.10"], 11: ["coffee", "3.50"] };
+        const data = { 2: ["groceries", "42.50"], 3: ["coffee", "3.20"], 5: ["groceries", "64.90"], 7: ["coffee", "3.20"], 9: ["groceries", "55.10"], 11: ["coffee", "3.50"] };
         const input = [2, 3, 5, 7, 9, 11];
         const pass1 = [5, 9, 2, 11, 3, 7];
         const final = [11, 3, 7, 5, 9, 2];
@@ -5906,7 +6004,7 @@ VIZ["t27-q2-trim"] = {
                 "Two entries have to go.");
             add([["screen", "a"], ["history", "a"]], [obj("3 entries", "coffee, metro, shop", "act")], ["is-act", "Delete"], { 3: "is-act" }, [[3, "del history[:2]", "is-exec", "EXEC"]],
                 "The same list object loses its first two entries.");
-            add([["screen", "a", "done"]], [obj("3 entries", "coffee, metro, shop")], ["is-done", "Return"], { 9: "is-done" }, [[9, "len(screen)", "is-true", "3"]],
+            add([["screen", "a", "done"]], [obj("3 entries", "coffee, metro, shop")], ["is-done", "Return"], { 7: "is-done" }, [[7, "len(screen)", "is-true", "3"]],
                 "The screen sees three entries without doing anything.");
             add([["screen", "a"], ["history", "a", "act"]], [obj("3 entries", "keep = 0")], ["is-act", "Call"], { 8: "is-act" }, [[2, "max(3 - 0, 0)", "is-exec", "3"]],
                 "With <code>keep=0</code> the count is 3: delete everything.");
@@ -6118,7 +6216,7 @@ VIZ["t28-probe-steps"] = {
             "<code>hash(1)</code> is 1. Slot 1 is empty, so it gets entry number 0.");
         add(t2, [e1, e4], { 4: "is-done" }, { 2: "is-done" }, ["is-act", "Insert"], 3, [[3, "4 & 7", "is-exec", "slot 4"]],
             "Key 4 goes to slot 4. Its row is appended below the first one.");
-        add(t2, [e1, e4], { 1: "is-cmp" }, { 1: "is-cmp" }, ["is-act", "Collide"], 4, [[4, "9 & 7", "is-exec", "slot 1"], [4, "key 1 == 9", "is-false", "False"]],
+        add(t2, [e1, e4], { 1: "is-cmp" }, { 1: "is-cmp" }, ["is-act", "Collide"], 4, [[4, "9 & 7", "is-exec", "slot 1"], [4, "stored hash 1 == 9", "is-false", "False"]],
             "Key 9 also starts at slot 1. That slot holds another key.", "is-out");
         add(t3, [e1, e4, e9], { 6: "is-done" }, { 3: "is-done" }, ["is-act", "Probe"], 4, [[4, "(5*1 + 0 + 1) % 8", "is-exec", "slot 6"]],
             "The next slot on the path is 6. It is empty, so key 9 is stored there.");
@@ -6130,8 +6228,8 @@ VIZ["t28-probe-steps"] = {
             "Slot 1 is marked <b>deleted</b>, not empty. The other rows do not move.");
         add(t4, [gone, e4, e9], { 1: "is-cmp", 6: "is-done" }, { 3: "is-done" }, ["is-done", "Still found"], 7, [[7, "slot 1 deleted", "is-link", "go on"], [7, "slot 6: key 9", "is-true", "found"]],
             "The deleted mark keeps the path open. An empty slot here would have hidden key 9.", "is-done");
-        add(t4, [gone, e4, e9], { 1: "is-cmp", 6: "is-cmp" }, { 3: "is-cmp" }, ["is-cmp", "Look up 17"], 8, [[8, "17 & 7", "is-exec", "slot 1"], [8, "key 9 == 17", "is-false", "False"]],
-            "Key 17 was never stored. It passes slot 1, then finds the wrong key in slot 6.");
+        add(t4, [gone, e4, e9], { 1: "is-cmp", 6: "is-cmp" }, { 3: "is-cmp" }, ["is-cmp", "Look up 17"], 8, [[8, "17 & 7", "is-exec", "slot 1"], [8, "stored hash 9 == 17", "is-false", "False"]],
+            "Key 17 was never stored. It passes slot 1. Slot 6 holds another hash, so <code>==</code> is not called.");
         add(t4, [gone, e4, e9], { 7: "is-cmp" }, {}, ["is-done", "Missing"], 8, [[8, "slot 7 empty", "is-false", "False"]],
             "<b>Conclusion.</b> An empty slot ends the search. Short paths make lookups fast, at the price of slots that stay empty.", "is-out");
         return frames;
@@ -6385,8 +6483,8 @@ VIZ["t29-q1-budget"] = {
             lines.forEach((t, i) => add(i, 3, lines.slice(0, i + 1), ["is-act", "Print"], 4, [[4, `category`, "is-link", keys[i]]],
                 i < 2 ? `Print <code>${t}</code>.` : "<b>Conclusion.</b> <code>subtract()</code> keeps the whole balance, so you must filter the negative rows. Use it when you want them.", i < 2 ? "is-act" : "is-done"));
         } else {
-            add(0, 3, ["groceries over by 12.50"], ["is-act", "Print"], 3, [[2, "len(over)", "is-link", "1"]], "Only one key is in the result, so the loop prints one line.");
-            add(-1, 3, ["groceries over by 12.50"], ["is-done", "Done"], 2, [[2, "next item", "is-false", "none"]], "<b>Conclusion.</b> The minus operator answers \"what went over\" directly. It throws away what was left unspent.", "is-done");
+            add(0, 3, ["groceries over by 12.50"], ["is-act", "Print"], 3, [[2, "next item", "is-true", "groceries"]], "Only one key is in the result, so the loop prints one line.");
+            add(-1, 3, ["groceries over by 12.50", "1"], ["is-done", "Done"], 4, [[4, "len(over)", "is-link", "1"]], "<b>Conclusion.</b> The minus operator answers \"what went over\" directly. It throws away what was left unspent.", "is-done");
         }
         return frames;
     },
@@ -6428,7 +6526,9 @@ VIZ["t29-q2-phantom"] = {
         const base = [["rent", "950.00"], ["groceries", "107.40"], ["coffee", "3.20"], ["transport", "18.00"]];
         const frames = [];
         const add = (n, extra, mark, pill, line, trace, note, cls = "is-act") => {
-            const list = base.slice(0, n).concat(extra ? [["dining", "0"]] : []);
+            // groceries holds only its first row until all five rows are in
+            const rows = n < 4 ? base.map((e) => (e[0] === "groceries" ? [e[0], "42.50"] : e)) : base;
+            const list = rows.slice(0, n).concat(extra ? [["dining", "0"]] : []);
             const marks = { "0,0": "is-head", "0,1": "is-head" };
             list.forEach((e, i) => {
                 const c = e[0] === "dining" ? "is-empty" : mark === e[0] ? "is-act" : mark === "all" ? "is-done" : "";
@@ -6526,22 +6626,23 @@ VIZ["t29-q3-lru"] = {
 };
 
 const T29_RAW = `
-from_file = {"base_currency": "EUR"}
-defaults = {"color": "auto"}
-flags = {"base_currency": None, "color": "never"}
+from_file = {"monthly_budget": 1400}
+defaults = {"verbose": False}
+flags = {"monthly_budget": None, "verbose": True}
 config = ChainMap(flags, from_file, defaults)
-print(config["base_currency"])
-print(config["color"])
+print(config["monthly_budget"])
+print(config["verbose"])
 `;
 
 const T29_FILTER = `
-from_file = {"base_currency": "EUR"}
-defaults = {"color": "auto"}
+from_file = {"monthly_budget": 1400}
+defaults = {"verbose": False}
+flags = {"monthly_budget": None, "verbose": True}
 given = {k: v for k, v in flags.items()
          if v is not None}
 config = ChainMap(given, from_file, defaults)
-print(config["base_currency"])
-print(config["color"])
+print(config["monthly_budget"])
+print(config["verbose"])
 `;
 
 VIZ["t29-q4-layers"] = {
@@ -6555,31 +6656,33 @@ VIZ["t29-q4-layers"] = {
         const raw = opt === "raw";
         const code = raw ? T29_RAW : T29_FILTER;
         const frames = [];
-        const file = "base_currency: EUR", def = "color: auto";
-        const front = raw ? "base_currency: None, color: never" : "color: never";
+        const file = "monthly_budget: 1400", def = "verbose: False";
+        const front = raw ? "monthly_budget: None, verbose: True" : "verbose: True";
         const add = (classes, out, pill, hl, trace, note) => frames.push({
             stage: splitHTML(stackHTML(
                 panesHTML([{ title: raw ? "maps[0] flags" : "maps[0] given", items: [{ text: front, cls: classes[0] }] }]),
                 panesHTML([{ title: "maps[1] file", items: [{ text: file, cls: classes[1] }] }]),
                 panesHTML([{ title: "maps[2] defaults", items: [{ text: def, cls: classes[2] }] }]),
                 rowHTML("output", out.length ? out : [{ t: "nothing yet", c: "is-ghost" }]),
-            ), { title: raw ? "None is a value" : "unset keys removed", pill, code, hl: Object.fromEntries(Object.entries(hl).map(([k, v]) => [Number(k) + 2, v])), trace: trace.map((t) => [t[0] + 2, t[1], t[2], t[3]]) }),
+            ), { title: raw ? "None is a value" : "unset keys removed", pill, code, hl: Object.fromEntries(Object.entries(hl).map(([k, v]) => [Number(k) + skip, v])), trace: trace.map((t) => [t[0] + skip, t[1], t[2], t[3]]) }),
             note,
         });
         const p = raw ? 3 : 4;
-        add(["is-act", "", ""], [], ["is-act", raw ? "Flags" : "Filter"], { 1: "is-act" }, [[1, raw ? "flags[\"base_currency\"]" : "None is not None", raw ? "is-link" : "is-false", raw ? "None" : "False"]],
+        // lines above the part that differs: the filtered code also defines flags
+        const skip = raw ? 2 : 3;
+        add(["is-act", "", ""], [], ["is-act", raw ? "Flags" : "Filter"], { 1: "is-act" }, [[1, raw ? "flags[\"monthly_budget\"]" : "None is not None", raw ? "is-link" : "is-false", raw ? "None" : "False"]],
             raw ? "The option was not typed, yet its key is present with the value <code>None</code>." : "The comprehension drops every option whose value is <code>None</code>.");
         add(["", "", ""], [], ["is-act", "Chain"], { [raw ? 2 : 3]: "is-act" }, [[raw ? 2 : 3, "len(config.maps)", "is-link", "3"]], "The chain holds three mappings. Nothing is copied or merged.");
-        add(["is-act", "", ""], [], ["is-act", "Lookup"], { [p]: "is-act" }, [[p, "\"base_currency\" in maps[0]", raw ? "is-true" : "is-false", raw ? "True" : "False"]], "A lookup starts at the front layer.");
+        add(["is-act", "", ""], [], ["is-act", "Lookup"], { [p]: "is-act" }, [[p, "\"monthly_budget\" in maps[0]", raw ? "is-true" : "is-false", raw ? "True" : "False"]], "A lookup starts at the front layer.");
         if (raw) {
-            add(["is-out", "", ""], ["None"], ["is-out", "Stops here"], { 3: "is-out" }, [[3, "config[\"base_currency\"]", "is-false", "None"]], "The key exists, so the search stops. The file is never asked.");
+            add(["is-out", "", ""], ["None"], ["is-out", "Stops here"], { 3: "is-out" }, [[3, "config[\"monthly_budget\"]", "is-false", "None"]], "The key exists, so the search stops. The file is never asked.");
         } else {
-            add(["", "is-act", ""], [], ["is-act", "Fall through"], { 4: "is-act" }, [[4, "\"base_currency\" in maps[1]", "is-true", "True"]], "The front layer has no such key, so the next one is tried.");
-            add(["", "is-done", ""], ["EUR"], ["is-done", "Answer"], { 4: "is-done" }, [[4, "config[\"base_currency\"]", "is-true", "EUR"]], "The settings file answers with <code>EUR</code>.");
+            add(["", "is-act", ""], [], ["is-act", "Fall through"], { 4: "is-act" }, [[4, "\"monthly_budget\" in maps[1]", "is-true", "True"]], "The front layer has no such key, so the next one is tried.");
+            add(["", "is-done", ""], ["1400"], ["is-done", "Answer"], { 4: "is-done" }, [[4, "config[\"monthly_budget\"]", "is-true", "1400"]], "The settings file answers with <code>1400</code>.");
         }
-        const out = raw ? "None" : "EUR";
-        add(["is-act", "", ""], [out], ["is-act", "Lookup"], { [p + 1]: "is-act" }, [[p + 1, "\"color\" in maps[0]", "is-true", "True"]], "The next lookup starts at the front again.");
-        add(["is-done", "", ""], [out, "never"], ["is-done", "Answer"], { [p + 1]: "is-done" }, [[p + 1, "config[\"color\"]", "is-true", "never"]],
+        const out = raw ? "None" : "1400";
+        add(["is-act", "", ""], [out], ["is-act", "Lookup"], { [p + 1]: "is-act" }, [[p + 1, "\"verbose\" in maps[0]", "is-true", "True"]], "The next lookup starts at the front again.");
+        add(["is-done", "", ""], [out, "True"], ["is-done", "Answer"], { [p + 1]: "is-done" }, [[p + 1, "config[\"verbose\"]", "is-true", "True"]],
             raw ? "<b>Conclusion.</b> A layer wins by <b>having</b> the key, whatever the value. <code>None</code> hid the real default." : "<b>Conclusion.</b> Leave unset options out of the front layer, and the lower layers can answer.");
         return frames;
     },
@@ -6600,7 +6703,7 @@ def row_eur(row):
         case {"currency": c}:
             raise UnknownCurrencyError(c)
         case _:
-            raise ParseError("not an expense")
+            raise SpendbookError("not an expense")
 `;
 
 VIZ["t30-walk"] = {
@@ -7605,7 +7708,10 @@ const T33_REC = `
 def deep_total(node):
     if not isinstance(node, list):
         return node
-    return sum(deep_total(c) for c in node)
+    total = 0
+    for child in node:
+        total += deep_total(child)
+    return total
 
 deep_total([[[1], 1], 1])
 `;
@@ -7640,14 +7746,14 @@ VIZ["t33-q4-depth"] = {
                 ]), { title: "one frame per level", pill, code: T33_REC, hl, trace }),
                 note,
             });
-            add([F[0]], [], ["is-act", "Call"], { 6: "is-act" }, [[2, "is a list", "is-true", "True"]], "The outer list gets the first frame.");
-            add([F[1], F[0]], [], ["is-act", "Deeper"], { 4: "is-act" }, [[4, "child", "is-link", "[[1], 1]"]], "Its first child is a list, so a second frame is added.");
-            add([F[2], F[1], F[0]], [], ["is-act", "Deeper"], { 4: "is-act" }, [[4, "child", "is-link", "[1]"]], "A third frame. The earlier ones wait.");
+            add([F[0]], [], ["is-act", "Call"], { 9: "is-act" }, [[2, "is a list", "is-true", "True"]], "The outer list gets the first frame.");
+            add([F[1], F[0]], [], ["is-act", "Deeper"], { 6: "is-act" }, [[6, "child", "is-link", "[[1], 1]"]], "Its first child is a list, so a second frame is added.");
+            add([F[2], F[1], F[0]], [], ["is-act", "Deeper"], { 6: "is-act" }, [[6, "child", "is-link", "[1]"]], "A third frame. The earlier ones wait.");
             add([F[3], F[2], F[1], F[0]], [], ["is-act", "Base case"], { 3: "is-act", 2: "is-cmp" }, [[2, "is a list", "is-false", "False"]], "A number is the base case. This is the deepest point.");
-            add([F[2], F[1], F[0]], ["1"], ["is-done", "Return"], { 4: "is-done" }, [[4, "sum for [1]", "is-true", "1"]], "The number returns and its frame is gone.");
-            add([F[1], F[0]], ["1", "[1] → 1"], ["is-done", "Return"], { 4: "is-done" }, [[4, "so far", "is-true", "1"]], "<code>[1]</code> is finished. The next child of <code>[[1], 1]</code> follows.");
-            add([F[0]], ["1", "[1] → 1", "[[1],1] → 2"], ["is-done", "Return"], { 4: "is-done" }, [[4, "sum", "is-true", "2"]], "The second level returns 2.");
-            add([], ["1", "[1] → 1", "[[1],1] → 2", "all → 3"], ["is-done", "Done"], { 4: "is-done" }, [[4, "result", "is-true", "3"]],
+            add([F[2], F[1], F[0]], ["1"], ["is-done", "Return"], { 6: "is-done" }, [[6, "total for [1]", "is-true", "1"]], "The number returns and its frame is gone.");
+            add([F[1], F[0]], ["1", "[1] → 1"], ["is-done", "Return"], { 7: "is-done", 6: "is-cmp" }, [[6, "total for [[1], 1]", "is-true", "1"]], "<code>[1]</code> is finished. The next child of <code>[[1], 1]</code> follows.");
+            add([F[0]], ["1", "[1] → 1", "[[1],1] → 2"], ["is-done", "Return"], { 7: "is-done" }, [[7, "return total", "is-true", "2"]], "Its other child, the number 1, is added, and the second level returns 2.");
+            add([], ["1", "[1] → 1", "[[1],1] → 2", "all → 3"], ["is-done", "Done"], { 7: "is-done" }, [[7, "result", "is-true", "3"]],
                 "<b>Conclusion.</b> The code is short, but the stack is as deep as the data. 5000 levels raise <code>RecursionError</code>.");
         } else {
             const add = (pending, total, pill, hl, trace, note) => frames.push({
@@ -9543,7 +9649,7 @@ print(code == "USD")
             add([obj], [["code", "o", "act"]], ["is-act", "Bind"], 5, [[5, "code", "is-link", "'usd'"]], "The name <code>code</code> gets the original object.");
             add([["o", "'usd'", "not 'USD'", "out"]], [["code", "o"]], ["is-out", "Wrong"], 6, [[6, "code == \"USD\"", "is-false", "False"]], "<b>Conclusion.</b> <code>__init__</code> cannot change the value of an immutable object.", "is-out");
         } else {
-            add([["a", "'usd'", "argument"]], [["code", "a", "act"]], ["is-act", "Call"], 6, [[6, "argument", "is-link", "'usd'"]], "The class is called with <code>\"usd\"</code>.");
+            add([["a", "'usd'", "argument"]], [["arg", "a", "act"]], ["is-act", "Call"], 6, [[6, "argument", "is-link", "'usd'"]], "The class is called with <code>\"usd\"</code>.");
             add([["a", "'usd'", "argument"]], [["code", "a"], ["cls", null, "act"]], ["is-act", "__new__"], 2, [[2, "cls", "is-link", "Currency"]], "<code>__new__</code> runs first. No object of the class exists yet.");
             add([["a", "'usd'", "argument"], ["u", "'USD'", "plain str", "act"]], [["code", "a"], ["value", "u", "act"]], ["is-act", "upper()"], 3, [[3, "value", "is-link", "'USD'"]], "The argument is converted before anything is built.");
             add([["u", "'USD'", "plain str"], ["o", "'USD'", "Currency", "act"]], [["value", "u"], ["result", "o", "act"]], ["is-act", "Create"], 4, [[4, "str.__new__(cls, value)", "is-exec", "'USD'"]], "<code>str.__new__</code> creates a <code>Currency</code> with the right characters.");
@@ -9572,9 +9678,9 @@ def __new__(cls, month):
 def __init__(self, month):
     self.spent = Decimal("0")
 
-march = Budget("2026-03")
+march = MonthBudget("2026-03")
 march.spent += Decimal("950.00")
-again = Budget("2026-03")
+again = MonthBudget("2026-03")
 `;
         const METHOD = `
 def __init__(self, month):
@@ -9586,9 +9692,9 @@ def for_month(cls, month):
         cls._by_month[month] = cls(month)
     return cls._by_month[month]
 
-march = Budget.for_month("2026-03")
+march = MonthBudget.for_month("2026-03")
 march.spent += Decimal("950.00")
-again = Budget.for_month("2026-03")
+again = MonthBudget.for_month("2026-03")
 `;
         const bad = opt === "new";
         const frames = [];
@@ -9604,7 +9710,7 @@ again = Budget.for_month("2026-03")
         if (bad) {
             add(false, null, "", [], ["is-act", "First call"], { 10: "is-act" }, [[2, "month cached?", "is-false", "False"]], "The first call finds an empty cache.");
             add(true, null, "", [], ["is-act", "__new__"], { 4: "is-act" }, [[4, "stored", "is-exec", "obj"]], "<code>__new__</code> creates the object and stores it.");
-            add(true, "0", "is-act", [], ["is-act", "__init__"], { 8: "is-act" }, [[8, "self.spent", "is-exec", "0"]], "The result is a <code>Budget</code>, so <code>__init__</code> runs.");
+            add(true, "0", "is-act", [], ["is-act", "__init__"], { 8: "is-act" }, [[8, "self.spent", "is-exec", "0"]], "The result is a <code>MonthBudget</code>, so <code>__init__</code> runs.");
             add(true, "950.00", "is-act", ["march"], ["is-act", "Spend"], { 11: "is-act" }, [[11, "march.spent", "is-link", "950.00"]], "Mira records the rent: 950.00.");
             add(true, "950.00", "is-done", ["march"], ["is-act", "Second call"], { 12: "is-act" }, [[12, "Budget(\"2026-03\")", "is-exec", "call"]], "Another part of the program asks for March.");
             add(true, "950.00", "is-done", ["march"], ["is-act", "Cache hit"], { 5: "is-done" }, [[2, "month not in cache?", "is-false", "False"]], "<code>__new__</code> returns the same object. So far all is well.");
@@ -10040,11 +10146,11 @@ VIZ["t42-q1-frozen"] = {
         const last = opt === "plain" ? 11 : 12;
         add("–", "–", ["–"], blocked, ["is-act", "Call"], { [last]: "is-act" }, [[last, "frozen", "is-true", "True"]],
             "The call starts the generated <code>__init__</code>. The assignment guard is already in place.");
-        add("12.00", "–", ["–"], blocked, ["is-act", "__init__"], { 3: "is-act" }, [[3, "object.__setattr__", "is-exec", "EXEC"]],
+        add("12.00", "–", ["–"], blocked, ["is-act", "__init__"], { 3: "is-act" }, [[3, "self.amount", "is-link", "12.00"]],
             "The generated code stores <code>amount</code> with <code>object.__setattr__</code>, which skips the guard.");
-        add("12.00", "0.90", ["–"], blocked, ["is-act", "__init__"], { 4: "is-act" }, [[4, "object.__setattr__", "is-exec", "EXEC"]],
+        add("12.00", "0.90", ["–"], blocked, ["is-act", "__init__"], { 4: "is-act" }, [[4, "self.rate", "is-link", "0.90"]],
             "<code>rate</code> is stored the same way. <code>eur</code> has <code>init=False</code>, so it is not set yet.");
-        add("12.00", "0.90", ["–"], blocked, ["is-act", "__post_init__"], opt === "plain" ? { 7: "is-cmp", 8: "is-act", 9: "is-act" } : { 7: "is-cmp", 8: "is-act", 9: "is-act" }, [[8, "12.00 * 0.90", "is-link", "10.80"]],
+        add("12.00", "0.90", ["–"], blocked, ["is-act", "__post_init__"], { 7: "is-cmp", 8: "is-act", 9: "is-act" }, [[8, "12.00 * 0.90", "is-link", "10.80"]],
             "<code>__post_init__</code> computes 10.80 euros.");
         if (opt === "plain") {
             add("12.00", "0.90", ["refused", "is-empty"], blocked, ["is-out", "Raise"], { 8: "is-out" }, [[8, "self.eur = …", "is-false", "raises"]],
@@ -10125,7 +10231,7 @@ VIZ["t42-q2-slots"] = {
             add([["registry", null], ["Coffee", null]], [A("", "not slotted"), B("act", "new, with slots")], ["is-act", "dataclass"], { 8: "is-act" }, [[8, "B is A", "is-false", "False"]],
                 "The lower decorator is now <code>dataclass</code>. It builds B and returns it.");
             add([["registry", null], ["Coffee", null]], [A("", "dropped"), B("done", "finished")], ["is-done", "Return"], { 8: "is-done" }, [[8, "returns B", "is-true", "True"]],
-                "<code>dataclass</code> is finished. Class A is no longer needed by anyone.");
+                "<code>dataclass</code> is finished. No name leads to class A.");
             add([["registry", "b", "act"], ["Coffee", null]], [A("", "dropped"), B("done")], ["is-act", "register"], { 4: "is-act", 7: "is-cmp" }, [[4, "cls is B", "is-true", "True"]],
                 "<code>register</code> receives B, the finished class, and stores it.");
             add([["registry", "b"], ["Coffee", "b", "act"]], [A("", "dropped"), B("done")], ["is-act", "Bind"], { 9: "is-act" }, [[9, "Coffee is B", "is-true", "True"]],
@@ -10564,65 +10670,73 @@ VIZ["t44-q1-json"] = {
     },
 };
 
-const T44_LIST = `
-def add_fee(amounts: list[float]) -> None:
-    amounts.append(0.5)
+const T44_TWICE = `
+def average(amounts: Iterable[int]) -> float:
+    total = sum(amounts)
+    count = sum(1 for _ in amounts)
+    return total / count
 
-cents: list[int] = [320, 320, 350]
-add_fee(cents)
-print(cents)
+cents = (c for c in [320, 320, 350])
+average(cents)
 `;
 
-const T44_SEQ = `
-def average(amounts: Sequence[float]) -> float:
-    return sum(amounts) / len(amounts)
+const T44_ONCE = `
+def average(amounts: Sequence[int]) -> float:
+    total = sum(amounts)
+    count = len(amounts)
+    return total / count
 
-cents: list[int] = [320, 320, 350]
-print(average(cents))
-print(cents)
+cents = (c for c in [320, 320, 350])
+average(list(cents))
 `;
 
-VIZ["t44-q2-invariance"] = {
-    title: "One list, two declared types",
-    legend: [["lg-act", "happening now"], ["lg-done", "safe"], ["lg-out", "breaks the promise"]],
+VIZ["t44-q2-onepass"] = {
+    title: "Reading the same argument twice",
+    legend: [["lg-act", "happening now"], ["lg-done", "computed or accepted"], ["lg-out", "used up or failed"]],
     options: [
-        { value: "list", label: "Parameter is a list" },
-        { value: "seq", label: "Parameter is a Sequence" },
+        { value: "iter", label: "Iterable, two passes" },
+        { value: "seq", label: "Sequence" },
     ],
-    build(opt = "list") {
-        const list = opt === "list";
-        const code = list ? T44_LIST : T44_SEQ;
+    build(opt = "iter") {
+        const once = opt === "iter";
+        const code = once ? T44_TWICE : T44_ONCE;
         const frames = [];
-        const add = (names, items, objState, pill, line, state, trace, note) => frames.push({
-            stage: splitHTML(refsHTML(names, [["l", items, "one list object", objState]], { W: 460, nameW: 201 }),
-                { title: list ? "may write" : "reads only", pill, code, hl: { [line]: state }, trace }),
+        const add = (kind, left, total, count, pill, line, state, trace, note) => frames.push({
+            stage: splitHTML(stackHTML(
+                rowHTML(kind, left),
+                rowHTML("total", [total]),
+                rowHTML("count", [count]),
+            ), { title: once ? "one pass only" : "read again", pill, code, hl: { [line]: state }, trace }),
             note,
         });
-        const c = ["cents: list[int]", "l"];
-        const p = [list ? "amounts: list[float]" : "amounts: Sequence[float]", "l", "act"];
-        const L = "[320, 320, 350]", W = "[320, 320, 350, 0.5]";
-        add([c], L, "act", ["is-act", "Create"], 4, "is-act", [[4, "cents", "is-link", "list[int]"]],
-            "The list is declared to hold integers only.");
-        add([c, p], L, "", ["is-act", "Call"], 5, "is-act", [[5, "amounts is cents", "is-true", "True"]],
-            "The call copies nothing. A second name, with another declared type, leads to the same list.");
-        if (list) {
-            add([c, p], L, "", ["is-out", "mypy"], 5, "is-out", [[5, "list[int] as list[float]", "is-false", "rejected"]],
-                "mypy rejects the call. The next frames show what it is protecting, if Python runs it anyway.");
-            add([c, p], L, "act", ["is-act", "Append"], 2, "is-act", [[2, "append(0.5)", "is-exec", "legal"]],
-                "Inside <code>add_fee</code>, appending a float is correct for a <code>list[float]</code>.");
-            add([c, p], W, "out", ["is-out", "Broken"], 2, "is-done", [[2, "len(cents)", "is-link", "4"]],
-                "The one list now holds <code>0.5</code>. The name <code>cents</code> sees it too.");
-            add([["cents: list[int]", "l", "out"]], W, "out", ["is-out", "Result"], 6, "is-out", [[6, "all ints?", "is-false", "False"]],
-                "<b>Conclusion.</b> A writable container must match its item type exactly. Otherwise a callee can break the caller's hint.");
+        const no = { t: "not yet", c: "is-ghost" };
+        const all = ["320", "320", "350"];
+        const gone = [{ t: "used up", c: "is-out" }];
+        const done = (t) => ({ t, c: "is-done" });
+        add("generator", all, no, no, ["is-act", "Create"], 6, "is-act", [[6, "values made so far", "is-link", "0"]],
+            "The generator will produce three values, each only once. None has been produced yet.");
+        if (once) {
+            add("generator", all, no, no, ["is-cmp", "mypy"], 7, "is-cmp", [[7, "generator is Iterable", "is-true", "True"]],
+                "A generator is an <code>Iterable[int]</code>, so the checker accepts the call.");
+            add("generator", [{ t: "320", c: "is-act" }, "320", "350"], { t: "320", c: "is-act" }, no, ["is-act", "Sum"], 2, "is-act", [[2, "first value", "is-exec", "320"]],
+                "<code>sum</code> starts pulling values out of the generator.");
+            add("generator", gone, done("990"), no, ["is-done", "Sum done"], 2, "is-done", [[2, "total", "is-link", "990"]],
+                "The total is right. The generator has nothing left.");
+            add("generator", gone, done("990"), { t: "0", c: "is-out" }, ["is-out", "Count"], 3, "is-out", [[3, "values seen", "is-false", "0"]],
+                "The second loop ends at once. It finds no values and no error says why.");
+            add("generator", gone, done("990"), { t: "0", c: "is-out" }, ["is-out", "Crash"], 4, "is-out", [[4, "990 / 0", "is-false", "raises"]],
+                "<b>Conclusion.</b> <code>Iterable</code> promises one loop only. mypy does not count how often the body reads it.");
         } else {
-            add([c, p], L, "done", ["is-done", "mypy"], 5, "is-done", [[5, "list[int] as Sequence[float]", "is-true", "accepted"]],
-                "mypy accepts the call: <code>Sequence</code> offers no way to add or replace items.");
-            add([c, p], L, "", ["is-act", "Read"], 2, "is-act", [[2, "sum, len", "is-link", "990, 3"]],
-                "<code>average</code> only reads: the sum is 990 and there are 3 items.");
-            add([c], L, "done", ["is-done", "Return"], 5, "is-done", [[5, "990 / 3", "is-true", "330.0"]],
-                "The call returns <code>330.0</code>, and the parameter name is gone.");
-            add([["cents: list[int]", "l", "done"]], L, "done", ["is-done", "Result"], 6, "is-done", [[6, "all ints?", "is-true", "True"]],
-                "<b>Conclusion.</b> Ask for a read-only type when you only read. More callers fit, and their hints stay true. The cost: you cannot change the argument.");
+            add("list", all.map(done), no, no, ["is-act", "Copy"], 7, "is-act", [[7, "list(cents)", "is-exec", "3 items"]],
+                "The caller builds a list first. Passing the generator itself would be a mypy error.");
+            add("list", all.map(done), no, no, ["is-cmp", "mypy"], 7, "is-cmp", [[7, "list is Sequence", "is-true", "True"]],
+                "A <code>list[int]</code> is a <code>Sequence[int]</code>, so the call is accepted.");
+            add("list", all, done("990"), no, ["is-act", "Sum"], 2, "is-act", [[2, "total", "is-link", "990"]],
+                "<code>sum</code> reads the list. The items stay where they are.");
+            add("list", all, done("990"), done("3"), ["is-act", "Count"], 3, "is-act", [[3, "len(amounts)", "is-link", "3"]],
+                "<code>len</code> still sees three items.");
+            add("list", all, done("990"), done("3"), ["is-done", "Return"], 4, "is-done", [[4, "990 / 3", "is-true", "330.0"]],
+                "<b>Conclusion.</b> Ask for <code>Sequence</code> when the body needs a length or a second read. The price is that a caller with a generator must build a list.");
         }
         return frames;
     },
@@ -10745,8 +10859,8 @@ def report_total(
 ) -> float:
     return sum(e.amount for e in expenses)
 
-shared = [SharedExpense(120.0),
-          SharedExpense(27.8)]
+shared = [SharedExpense(60.0),
+          SharedExpense(25.0)]
 report_total(shared)
 `;
         const F = (items, marks, extra, pill, hl, trace, note) => ({
@@ -10756,7 +10870,7 @@ report_total(shared)
             ), { title: L ? "list parameter" : "Sequence parameter", pill, code, hl, trace }),
             note,
         });
-        const two = ["120.0", "27.8"];
+        const two = ["60.0", "25.0"];
         const view = (t, c = "") => ({ t, c });
         const frames = [
             F(two, {}, view("nothing yet", "is-ghost"), ["is-act", "Build"], { 6: "is-act", 7: "is-act" }, [[6, "type of shared", "is-link", "list[Shared]"]],
@@ -10777,18 +10891,18 @@ report_total(shared)
                     "Later code that trusts every item to be shared would fail."),
                 F(two, {}, view("call rejected", "is-out"), ["is-out", "mypy"], { 8: "is-out", 2: "is-out" }, [[8, "list is invariant", "is-false", "ERROR"]],
                     "mypy does not read the body to see that you never append. It judges the signature."),
-                F(two, { 0: "is-done", 1: "is-done" }, view("runs: 147.80", "is-done"), ["is-done", "Run"], { 4: "is-done" }, [[4, "120.0 + 27.8", "is-true", "147.80"]],
+                F(two, { 0: "is-done", 1: "is-done" }, view("runs: 85.00", "is-done"), ["is-done", "Run"], { 4: "is-done" }, [[4, "60.0 + 25.0", "is-true", "85.00"]],
                     "<b>Conclusion.</b> The program works, but the signature asks for write access it does not need, so the checker refuses."),
             );
         } else {
             frames.push(
                 F(two, {}, view("Sequence[Shared] fits", "is-done"), ["is-done", "Fits"], { 2: "is-done", 8: "is-done" }, [[8, "covariant", "is-true", "OK"]],
                     "Nothing can be added through this view, so a narrower item type is safe."),
-                F(two, { 0: "is-act" }, view("reads item 0", "is-act"), ["is-act", "Read"], { 4: "is-act" }, [[4, "e.amount", "is-exec", "120.0"]],
+                F(two, { 0: "is-act" }, view("reads item 0", "is-act"), ["is-act", "Read"], { 4: "is-act" }, [[4, "e.amount", "is-exec", "60.0"]],
                     "Each item read is at least an <code>Expense</code>, so it has <code>amount</code>."),
-                F(two, { 0: "is-done", 1: "is-act" }, view("reads item 1", "is-act"), ["is-act", "Read"], { 4: "is-act" }, [[4, "e.amount", "is-exec", "27.8"]],
+                F(two, { 0: "is-done", 1: "is-act" }, view("reads item 1", "is-act"), ["is-act", "Read"], { 4: "is-act" }, [[4, "e.amount", "is-exec", "25.0"]],
                     "The second item is read the same way."),
-                F(two, { 0: "is-done", 1: "is-done" }, view("result 147.80", "is-done"), ["is-done", "Return"], { 4: "is-done" }, [[4, "120.0 + 27.8", "is-true", "147.80"]],
+                F(two, { 0: "is-done", 1: "is-done" }, view("result 85.00", "is-done"), ["is-done", "Return"], { 4: "is-done" }, [[4, "60.0 + 25.0", "is-true", "85.00"]],
                     "The total is returned and the list is unchanged."),
                 F(two, {}, view("mypy: no errors", "is-done"), ["is-done", "Done"], { 2: "is-done" }, [[2, "read only", "is-true", "safe"]],
                     "<b>Conclusion.</b> Ask only for what you use. <code>Sequence</code> accepts subclass lists; the cost is that the function cannot append."),
@@ -11307,7 +11421,8 @@ class BudgetExceededError(Exception):
     pass
 def check(spent):
     if spent > 150.00:
-        raise BudgetExceededError(spent - 150)
+        raise BudgetExceededError(
+            "groceries", spent - 150)
 if __name__ == "__main__":
     import main
     try:
@@ -11336,15 +11451,15 @@ VIZ["t47-q3-twice"] = {
                 "<code>python main.py</code> stores the file in <code>sys.modules</code> as <code>__main__</code>."),
             frame([A, f], [], ["is-act", "Define"], { 2: "is-act" }, [[2, "class object #1", "is-exec", "made"]],
                 "The script defines its class and function. BEE is short for <code>BudgetExceededError</code>."),
-            frame([A, f], [], ["is-act", "Import"], { 8: "is-act" }, [[8, "'main' in sys.modules", "is-false", "False"]],
+            frame([A, f], [], ["is-act", "Import"], { 9: "is-act" }, [[9, "'main' in sys.modules", "is-false", "False"]],
                 "<code>import main</code> looks up a name that is not there, although the file is loaded."),
-            frame([A, f], [B, f], ["is-act", "Run again"], { 2: "is-act", 7: "is-out" }, [[7, "__name__ == '__main__'", "is-false", "False"]],
+            frame([A, f], [B, f], ["is-act", "Run again"], { 2: "is-act", 8: "is-out" }, [[8, "__name__ == '__main__'", "is-false", "False"]],
                 "The same file runs a second time and makes a second class. The guard stops the block from repeating."),
-            frame([A], [B, { text: "raises #2", cls: "is-act" }], ["is-act", "Raise"], { 10: "is-act", 6: "is-act" }, [[5, "162.50 > 150.00", "is-true", "True"]],
+            frame([A], [B, { text: "raises #2", cls: "is-act" }], ["is-act", "Raise"], { 11: "is-act", 6: "is-act", 7: "is-act" }, [[5, "162.50 > 150.00", "is-true", "True"]],
                 "<code>main.check</code> belongs to the second copy, so it raises class #2."),
-            frame([{ text: "except #1", cls: "is-cmp" }], [{ text: "raised #2", cls: "is-cmp" }], ["is-out", "No match"], { 11: "is-out" }, [[11, "issubclass(#2, #1)", "is-false", "False"]],
+            frame([{ text: "except #1", cls: "is-cmp" }], [{ text: "raised #2", cls: "is-cmp" }], ["is-out", "No match"], { 12: "is-out" }, [[12, "issubclass(#2, #1)", "is-false", "False"]],
                 "<code>except</code> asks whether #2 is a kind of #1. It is not."),
-            frame([{ text: "missed", cls: "is-out" }], [B], ["is-done", "Result"], { 13: "is-cmp", 14: "is-done" }, [[14, "printed", "is-true", "missed"]],
+            frame([{ text: "missed", cls: "is-out" }], [B], ["is-done", "Result"], { 14: "is-cmp", 15: "is-done" }, [[15, "printed", "is-true", "missed"]],
                 "<b>Conclusion.</b> One file under two names is two modules. Keep shared classes in a module that everyone imports by the same name."),
         ];
     },
@@ -11406,7 +11521,7 @@ tree = unpack(sdist)
 wheel = backend.build_wheel("dist")     # run in tree
 installer.unzip(wheel, "site-packages")
 installer.write_scripts(wheel, "bin")
-run("bin/spendbook")
+run("bin/spendbook", "report", "--month=2026-03")
 `;
 
 VIZ["t48-build-pipeline"] = {
@@ -11510,7 +11625,7 @@ VIZ["t48-q1-layout"] = {
             flat ? "The folder holds <code>spendbook/</code>, so the search stops there." : "There is no <code>spendbook</code> in the folder, so the installed copy is found.", "Import");
         add(7, flat ? "is-done" : "is-out", pic(flat ? "is-done" : "is-ghost", flat ? "is-ghost" : "is-out", folder, installed), "spendbook.report", flat ? "imported" : "not found",
             flat ? "The import succeeds. It read your source file, not the installed package." : "<code>ModuleNotFoundError: No module named 'spendbook.report'</code>.", flat ? "Passes" : "Fails");
-        add(7, flat ? "is-out" : "is-done", pic("is-ghost", "is-out", folder, installed), "Leo's install", "crashes",
+        add(7, "is-out", pic("is-ghost", "is-out", folder, installed), "Leo's install", "crashes",
             flat ? "Leo has only the wheel. For him the same import fails." : "Leo would fail the same way, but Mira has already seen it.", "Leo");
         add(7, "is-done", pic("", "is-done", folder, ["spendbook/", "  __init__.py", "  report.py"]), "after the fix", "both import",
             "<b>Conclusion.</b> " + (flat ? "A flat layout can test your folder instead of your package. It needs no install to run, and that is also its trap." : "The src layout costs one install step and shows packaging mistakes on your machine."), "Fixed");
@@ -11560,7 +11675,7 @@ VIZ["t48-q2-backtrack"] = {
         add(5, "is-act", [["charts 2.0", "is-act"]], [A("rates>=2")], "Try", "version", "charts 2.0", "Newest first: <code>charts 2.0</code>. It brings the rule <code>rates&gt;=2</code>.");
         add(5, "is-act", [["charts 2.0", "is-done"], ["ledger 1.0", "is-act"]], ["rates>=2", A("rates<2")], "Try", "version", "ledger 1.0", "<code>ledger 1.0</code> is the only choice. It brings <code>rates&lt;2</code>.");
         add(6, "is-out", [["charts 2.0", "is-done"], ["ledger 1.0", "is-done"]], [O("rates>=2"), O("rates<2")], "Dead end", "rates 2.0, 1.0", "both fail", "No version of <code>rates</code> is both at least 2 and below 2.");
-        add(14, "is-out", [["charts 2.0", "is-out"]], ["rates>=2"], "Backtrack", "ledger", "no other version", "Undo <code>ledger 1.0</code>. It has no older version to try.");
+        add(14, "is-out", [["charts 2.0", "is-done"], ["ledger 1.0", "is-out"]], ["rates>=2"], "Backtrack", "ledger", "no other version", "Undo <code>ledger 1.0</code>. It has no older version to try.");
         add(5, "is-act", [["charts 1.0", "is-act"]], [A("rates>=1")], "Try", "version", "charts 1.0", "Undo <code>charts 2.0</code> too and try <code>charts 1.0</code>. Its rule is weaker.");
         add(5, "is-act", [["charts 1.0", "is-done"], ["ledger 1.0", "is-act"]], ["rates>=1", A("rates<2")], "Try", "version", "ledger 1.0", "<code>ledger 1.0</code> again. Now the two rules can both hold.");
         add(6, "is-out", [["charts 1.0", "is-done"], ["ledger 1.0", "is-done"]], ["rates>=1", O("rates<2")], "Skip", "fits 2.0", "False", "<code>rates 2.0</code> breaks <code>rates&lt;2</code> and is skipped.");
@@ -11651,8 +11766,8 @@ VIZ["t49-startup-steps"] = {
         return [
             f([], [], ["is-act", "Options"], 1, [[1, "-X, -W, PYTHON*", "is-link", "read"]], "Python reads the command line and the <code>PYTHON*</code> variables. No import has happened yet."),
             f([act("PYTHONPATH"), act("stdlib")], [], ["is-act", "Paths"], 2, [[2, "standard library", "is-true", "found"]], "Path initialisation finds the standard library. <code>PYTHONPATH</code> folders go in front of it."),
-            f([...P, act("site-packages")], [], ["is-act", "site"], 4, [[3, "folder", "is-link", "site-packages"]], "The <code>site</code> module adds <code>site-packages</code> and reads its <code>.pth</code> and <code>.start</code> files. Nothing runs yet."),
-            f([...S, act("extra (.pth)")], [], ["is-act", "Paths first"], 5, [[5, "path lines", "is-exec", "append"]], "Every path line of every <code>.pth</code> file is applied first, so later code can import."),
+            f(P, [], ["is-act", "site"], 4, [[4, "site-packages", "is-link", "read"]], "The <code>site</code> module reads the <code>.pth</code> and <code>.start</code> files in <code>site-packages</code>. It only collects: nothing is added or run yet."),
+            f([...P, act("site-packages"), act("extra (.pth)")], [], ["is-act", "Paths first"], 5, [[5, "path lines", "is-exec", "append"]], "Now <code>site-packages</code> and every path line of every <code>.pth</code> file are appended first, so later code can import."),
             f(E, [act(".start functions")], ["is-act", "Entry points"], 6, [[6, "pkg.mod:callable", "is-exec", "CALL"]], "Now the functions named in <code>.start</code> files are called."),
             f(E, [".start functions", act("sitecustomize")], ["is-act", "Customize"], 7, [[7, "module exists?", "is-true", "imported"]], "<code>sitecustomize</code> is imported if it exists, then <code>usercustomize</code> when the user site is on."),
             f([act("app/"), ...E], [".start functions", "sitecustomize"], ["is-act", "Front"], 8, [[8, "-P or -I given?", "is-false", "False"]], "The script's folder is put at the <b>front</b>. The startup files above ran before it was there."),
@@ -11662,17 +11777,17 @@ VIZ["t49-startup-steps"] = {
 };
 
 const T49_DROP = `
-# made by: zipapp -m sb.cli:main
-import sb.cli
-sb.cli.main()
-# main() in sb/cli.py:
+# made by: zipapp -m check.cli:main
+import check.cli
+check.cli.main()
+# main() in check/cli.py:
 #     prints "over by 12.50"
 #     return 1
 `;
 const T49_KEEP = `
 # __main__.py written by hand
 import sys
-from sb.cli import main
+from check.cli import main
 code = main()
 sys.exit(code)
 # main() prints, then returns 1
@@ -11696,8 +11811,8 @@ VIZ["t49-q1-status"] = {
         const f = (p, pill, line, trace, note, cls = "is-act") => t49step("__main__.py", code, p, pill, { [line]: cls }, trace, note);
         const call = keep ? 4 : 3;
         const out = [
-            f(pic("not called", "?", "waiting", ""), ["is-act", "Start"], 1, [[1, "python sb.pyz", "is-link", "start"]], "The CI job starts the archive and waits for a number."),
-            f(pic("not called", "?", "waiting", ""), ["is-act", "Import"], keep ? 3 : 2, [[keep ? 3 : 2, "sb.cli", "is-true", "loaded"]], "The module with <code>main()</code> is imported."),
+            f(pic("not called", "?", "waiting", ""), ["is-act", "Start"], 1, [[1, "python check.pyz", "is-link", "start"]], "The CI job starts the archive and waits for a number."),
+            f(pic("not called", "?", "waiting", ""), ["is-act", "Import"], keep ? 3 : 2, [[keep ? 3 : 2, "check.cli", "is-true", "loaded"]], "The module with <code>main()</code> is imported."),
             f(pic({ t: "checking", c: "is-act" }, "?", "waiting", ""), ["is-act", "Call"], call, [[call, "162.50 > 150.00", "is-true", "True"]], "<code>main()</code> runs and prints <code>groceries over by 12.50</code>."),
             f(pic({ t: "returns 1", c: "is-act" }, "?", "waiting", ""), ["is-act", "Return"], call, [[call, "main()", "is-exec", "1"]], keep ? "The value <code>1</code> is stored in <code>code</code>." : "<code>main()</code> returns <code>1</code>, but the line does nothing with the result."),
         ];
@@ -11717,7 +11832,7 @@ VIZ["t49-q1-status"] = {
 };
 
 const T49_SEARCH = (first) => `
-path = [${first}"zip", "stdlib"]
+path = [${first}"zip", "stdlib", ...]
 def find(name):
     for folder in path:
         if has_module(folder, name):
@@ -11834,9 +11949,9 @@ VIZ["t49-q5-site"] = {
             f(pic(c(imp), ["-"], [c(e), c(e)], ["-"]), ["is-act", "Check"], 2, [[2, "z.start exists?", "is-true", "True"]], "<code>z.start</code> has the same base name as <code>z.pth</code>.", "is-cmp"),
             f(pic(c(imp + " ignored", "is-out"), ["-"], [c(e), c(e)], ["-"]), ["is-out", "Drop"], 3, [[3, "code", "is-exec", "[]"]], "So the <code>import</code> line is thrown away without running."),
             f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-act")], [c(e), c(e)], ["-"]), ["is-act", "Path"], 5, [[5, "p", "is-link", "plugins/lib"]], "The path line is applied. <code>meter</code> can now be imported."),
-            f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-done")], [c(e, "is-act"), c(e)], [c("meter started", "is-act")]), ["is-act", "Call 1"], 7, [[6, "name", "is-link", e]], "The first entry point imports <code>meter</code> and calls <code>start()</code>."),
-            f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-done")], [c(e, "is-done"), c(e, "is-act")], [c("meter started", "is-done"), c("meter started", "is-act")]), ["is-act", "Call 2"], 7, [[6, "duplicate skipped?", "is-false", "False"]], "Entry points are not de-duplicated, so it runs again."),
-            f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-done")], [c(e, "is-done"), c(e, "is-done")], [c("meter started", "is-done"), c("meter started", "is-done")]), ["is-done", "Result"], 7, [[6, "printed lines", "is-true", "2"]], "<b>Conclusion.</b> Paths first, then entry points, and a matching <code>.start</code> silences the <code>import</code> line. Make startup functions safe to call twice.", "is-done"),
+            f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-done")], [c(e, "is-act"), c(e)], [c("meter started", "is-act")]), ["is-act", "Call 1"], 7, [[7, "name", "is-link", e]], "The first entry point imports <code>meter</code> and calls <code>start()</code>."),
+            f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-done")], [c(e, "is-done"), c(e, "is-act")], [c("meter started", "is-done"), c("meter started", "is-act")]), ["is-act", "Call 2"], 7, [[7, "duplicate skipped?", "is-false", "False"]], "Entry points are not de-duplicated, so it runs again."),
+            f(pic(c("ignored", "is-out"), [c("plugins/lib", "is-done")], [c(e, "is-done"), c(e, "is-done")], [c("meter started", "is-done"), c("meter started", "is-done")]), ["is-done", "Result"], 7, [[7, "printed lines", "is-true", "2"]], "<b>Conclusion.</b> Paths first, then entry points, and a matching <code>.start</code> silences the <code>import</code> line. Make startup functions safe to call twice.", "is-done"),
         ];
     },
 };
@@ -12268,6 +12383,7 @@ def to_json(row):
 
 def from_json(text):
     row = json.loads(text)
+    row["day"] = date.fromisoformat(row["day"])
     row["amount"] = Decimal(row["amount"])
     return row
 
@@ -12280,7 +12396,7 @@ back = from_json(to_json(row))
         });
         const none = { t: "not yet", c: "is-ghost" };
         const dec = "Decimal 3.20";
-        add(dec, none, none, ["is-act", "Start"], flt ? { 6: "is-act" } : { 9: "is-act" }, [["now", "type", "is-link", "Decimal"]], "The amount is an exact <code>Decimal</code> with two places.");
+        add(dec, none, none, ["is-act", "Start"], flt ? { 6: "is-act" } : { 10: "is-act" }, [["now", "type", "is-link", "Decimal"]], "The amount is an exact <code>Decimal</code> with two places.");
         add({ t: dec, c: "is-act" }, none, none, ["is-act", "Unknown type"], flt ? { 6: "is-act", 2: "is-cmp" } : { 2: "is-act" }, [["now", "JSON has Decimal?", "is-false", "No"]], "The encoder asks <code>default</code> what to write instead.");
         if (flt) {
             add(dec, { t: "3.2", c: "is-act" }, none, ["is-act", "Encode"], { 3: "is-act" }, [[3, "float(obj)", "is-exec", "3.2"]], "A binary float is written as a JSON number. The second decimal place is gone from the text.");
@@ -12291,11 +12407,11 @@ back = from_json(to_json(row))
             add(dec, "3.2", { t: "TypeError", c: "is-out" }, ["is-out", "Error"], { 8: "is-out" }, [[8, "float + Decimal", "is-false", "TypeError"]], "<b>Conclusion.</b> The shortcut saves a few lines and loses the type. Python then refuses to mix the two.");
         } else {
             add(dec, { t: '"3.20"', c: "is-act" }, none, ["is-act", "Encode"], { 2: "is-act" }, [[2, "str(obj)", "is-exec", "'3.20'"]], "The string keeps every digit, including the last zero.");
-            add(dec, { t: '"3.20"', c: "is-cmp" }, none, ["is-act", "Written"], { 9: "is-act" }, [["now", "text holds", "is-link", "'3.20'"]], "The text is complete. The amount is a JSON string.");
+            add(dec, { t: '"3.20"', c: "is-cmp" }, none, ["is-act", "Written"], { 10: "is-act" }, [["now", "text holds", "is-link", "'3.20'"]], "The text is complete. The amount is a JSON string.");
             add(dec, { t: '"3.20"', c: "is-cmp" }, { t: "str '3.20'", c: "is-cmp" }, ["is-act", "Decode"], { 5: "is-act" }, [[5, "type(row['amount'])", "is-link", "str"]], "<code>loads</code> gives a string back.");
-            add(dec, '"3.20"', { t: "str '3.20'", c: "is-act" }, ["is-act", "Rebuild"], { 6: "is-act" }, [[6, "row['amount']", "is-link", "'3.20'"]], "The string is taken from the row and passed to <code>Decimal</code>.");
-            add(dec, { t: '"3.20"', c: "is-cmp" }, { t: "Decimal 3.20", c: "is-act" }, ["is-act", "Rebuild"], { 6: "is-act" }, [[6, "Decimal('3.20')", "is-exec", "3.20"]], "The load function knows this field is money and rebuilds it.");
-            add({ t: dec, c: "is-done" }, '"3.20"', { t: "Decimal 3.20", c: "is-done" }, ["is-done", "Done"], { 9: "is-done" }, [[9, "back == row", "is-true", "True"]], "<b>Conclusion.</b> Exact in both directions. The reader must know which strings are amounts.");
+            add(dec, '"3.20"', { t: "str '3.20'", c: "is-act" }, ["is-act", "Rebuild"], { 7: "is-act" }, [[7, "row['amount']", "is-link", "'3.20'"]], "The string is taken from the row and passed to <code>Decimal</code>.");
+            add(dec, { t: '"3.20"', c: "is-cmp" }, { t: "Decimal 3.20", c: "is-act" }, ["is-act", "Rebuild"], { 7: "is-act" }, [[7, "Decimal('3.20')", "is-exec", "3.20"]], "The load function knows this field is money and rebuilds it.");
+            add({ t: dec, c: "is-done" }, '"3.20"', { t: "Decimal 3.20", c: "is-done" }, ["is-done", "Done"], { 10: "is-done" }, [[10, "back == row", "is-true", "True"]], "<b>Conclusion.</b> Exact in both directions. The reader must know which strings are amounts.");
         }
         return frames;
     },
@@ -12375,7 +12491,7 @@ VIZ["t51-q4-bom"] = {
     build(opt = "plain") {
         const sig = opt === "sig";
         const code = `
-with open("expenses.csv", newline="",
+with open("export.csv", newline="",
           encoding="${sig ? "utf-8-sig" : "utf-8"}") as f:
     reader = csv.DictReader(f)
     row = next(reader)
@@ -12510,7 +12626,7 @@ VIZ["t52-q1-inject"] = {
             for (let j = 0; j < i; j++) marks[j] = bad ? "is-out" : "is-cmp";
             marks[i] = "is-act";
             push({ t: where, c: bad ? "is-out" : "is-done" }, marks, out.slice(), ["is-act", "Test row"], 4, "is-act",
-                [[4, `'${c}' = 'x'` + (bad ? " OR true" : "..."), bad ? "is-true" : "is-false", bad ? "True" : "False"]],
+                [[4, bad ? `'${c}' = 'x' OR true` : `'${c}' = term`, bad ? "is-true" : "is-false", bad ? "True" : "False"]],
                 bad ? `<code>${c}</code> is not <code>x</code>, but <code>'1'='1'</code> is true, so the row matches.`
                     : `<code>${c}</code> differs from the whole typed text. The row does not match.`);
             if (bad) out.push({ t: c, c: "is-out" });
@@ -12820,7 +12936,7 @@ print(due)
             add({ s, su, du: "29 Mar 08:00", act: "du" }, ["is-act", "Add 24 h"], { 4: "is-act" }, [[4, "due_utc", "is-exec", "29 Mar 08:00"]], "UTC has no clock changes, so 24 hours is 24 hours.");
             add({ s, su, du: "29 Mar 08:00", d: "29 Mar 10:00", act: "d" }, ["is-act", "To Paris"], { 5: "is-act" }, [[5, "08:00 + 2h", "is-exec", "10:00"]], "Back in Paris the offset is now two hours.");
             add({ s, su, du: "29 Mar 08:00", d: "29 Mar 10:00 +02:00", e: "24 hours", done: true }, ["is-done", "Print"], { 6: "is-done" }, [[6, "due", "is-true", "10:00+02:00"]], "The wall clock shows 10:00, one hour later than the start reading.");
-            add({ s, su, du: "29 Mar 08:00", d: "29 Mar 10:00 +02:00", e: "24 hours, done", done: true }, ["is-done", "Done"], { 4: "is-done" }, [[4, "elapsed", "is-true", "24 h"]], "<b>Conclusion.</b> Exact elapsed time, but the reading moves from 09:00 to 10:00. Choose by what the user meant.");
+            add({ s, su, du: "29 Mar 08:00", d: "29 Mar 10:00 +02:00", e: "24 hours", done: true }, ["is-done", "Done"], { 4: "is-done" }, [[4, "elapsed", "is-true", "24 h"]], "<b>Conclusion.</b> Exact elapsed time, but the reading moves from 09:00 to 10:00. Choose by what the user meant.");
         }
         return frames;
     },
@@ -12914,9 +13030,9 @@ def add_months(day, count):
     last = monthrange(year, month0 + 1)[1]
     return date(year, month0 + 1, min(day.day, last))
 
-rent_day = date(2026, 1, 31)
+first_due = date(2026, 1, 31)
 for count in (1, 2, 3):
-    print(add_months(rent_day, count))
+    print(add_months(first_due, count))
 `;
         const steps = chain
             ? [["01-31", 28, "02-28", "is-done"], ["02-28", 31, "03-28", "is-out"], ["03-28", 30, "04-28", "is-out"]]
@@ -12925,13 +13041,13 @@ for count in (1, 2, 3):
         const out = [];
         const add = (input, last, pill, hl, trace, note) => frames.push({
             stage: splitHTML(stackHTML(
-                rowHTML(chain ? "due" : "rent_day", [{ t: input, c: "is-act" }]),
+                rowHTML(chain ? "due" : "first_due", [{ t: input, c: "is-act" }]),
                 rowHTML("last day", last ? [{ t: String(last), c: "is-cmp" }] : [{ t: "not yet", c: "is-ghost" }]),
                 rowHTML("printed", out.length ? out.map((o) => ({ t: o[0], c: o[1] })) : [{ t: "nothing", c: "is-ghost" }]),
             ), { title: chain ? "chain results" : "keep the anchor", pill, code, hl, trace }),
             note,
         });
-        add("01-31", 0, ["is-act", "Start"], { 7: "is-act" }, [[7, "day", "is-link", "31"]], "The rent day starts on the 31st.");
+        add("01-31", 0, ["is-act", "Start"], { 7: "is-act" }, [[7, "day", "is-link", "31"]], "The first due date is on the 31st.");
         steps.forEach(([input, last, result, cls], i) => {
             const day = Number(input.slice(3));
             add(input, last, ["is-act", "Cap the day"], { 4: "is-act", 5: "is-cmp" },
@@ -13181,7 +13297,7 @@ VIZ["t54-q3-explode"] = {
             ), { title: nested ? "nested repeats" : "one repeat", pill, code, hl, trace }),
             note,
         });
-        add([], "", 0, ["is-act", "Call"], { 1: "is-act" }, [[2, "0 == 5", "is-false", "False"]], "The text has four <code>a</code> and a <code>!</code> that can never match.");
+        add([], "", 0, ["is-act", "Call"], nested ? { 2: "is-out" } : { 2: "is-act" }, [nested ? [2, "0 == 5", "is-false", "False"] : [2, "end", "is-exec", "0"]], "The text has four <code>a</code> and a <code>!</code> that can never match.");
         if (nested) {
             const cuts = [["aaaa"], ["aaa", "a"], ["aa", "aa"], ["aa", "a", "a"], ["a", "aaa"], ["a", "aa", "a"], ["a", "a", "aa"], ["a", "a", "a", "a"]];
             cuts.forEach((c, i) => add(c, "is-act", i + 1, ["is-out", "Dead end " + (i + 1)], { 7: "is-cmp", 8: "is-act", 11: "is-out" },
@@ -13289,7 +13405,7 @@ VIZ["t55-parse-steps"] = {
         const n = { ...k, note: "'Flat white'" };
         const v = { ...n, v: "1" };
         return [
-            step({ done: 0, now: [] }, {}, ["is-act", "Declare"], { 2: "is-act", 3: "is-act", 4: "is-act" }, [["2-6", "arguments declared", "is-link", "5"]],
+            step({ done: 0, now: [] }, {}, ["is-act", "Declare"], { 2: "is-act", 3: "is-act", 4: "is-act", 5: "is-act", 6: "is-act" }, [["2-6", "arguments declared", "is-link", "5"]],
                 "The parser knows five arguments. Three are positional, two are options."),
             step({ done: 0, now: [] }, { v: "0", note: "''" }, ["is-act", "Defaults"], { 7: "is-act" }, [[7, "args.note, args.v", "is-exec", "'', 0"]],
                 "<code>parse_args</code> first fills in the defaults."),
@@ -13479,7 +13595,7 @@ print(chain["budget"])
             step([["flags", "?"], ["env", "1500"], ["defaults", "1400"]], ["is-act", "Layers"], { 3: "is-act" }, [[3, "env['budget']", "is-exec", "1500"]], "The environment says 1500."),
             step([["flags", "budget=None", "is-act"], ["env", "1500"], ["defaults", "1400"]], ["is-act", "Parse"], { 4: "is-act" }, [[4, "args['budget']", "is-exec", "None"]], "The untyped flag is <code>None</code>."),
             step([["flags", "empty", "is-act"], ["env", "1500"], ["defaults", "1400"]], ["is-act", "Drop None"], { 5: "is-act", 6: "is-act" }, [[6, "None is not None", "is-false", "False"]], "Dropping <code>None</code> leaves the flag layer without the key."),
-            step([["flags", "no key", "is-cmp"], ["env", "1500", "is-done"], ["defaults", "1400"]], ["is-act", "Lookup"], { 7: "is-act" }, [[7, "first layer with key", "is-true", "env"]], "<code>ChainMap</code> looks in flags, finds nothing, then finds it in env."),
+            step([["flags", "no key", "is-cmp"], ["env", "1500", "is-done"], ["defaults", "1400"]], ["is-act", "Lookup"], { 7: "is-cmp", 8: "is-act" }, [[8, "first layer with key", "is-true", "env"]], "<code>ChainMap</code> looks in flags, finds nothing, then finds it in env."),
             step([["flags", "no key"], ["env", "1500", "is-done"], ["defaults", "1400"]], ["is-done", "Correct"], { 8: "is-done" }, [[8, "budget", "is-true", "1500"]],
                 "<b>Conclusion.</b> Keep absent values absent. The price is one filtering line."),
         ];
@@ -13699,7 +13815,7 @@ VIZ["t56-q3-lazy"] = {
             "No level is set, so the root's WARNING applies to <code>log</code>.");
         for (const [i, before] of [[1, 0], [2, 1], [1000, 999]]) {
             const n = fs ? before : 0;
-            f("call " + i + ": argument", ["is-act", "Argument"], { 9: "is-act" }, [[9, "Row() created", "is-exec", "call " + i]], "call " + i, [{ t: fs ? "new Row" : "new Row", c: "is-act" }], n,
+            f("call " + i + ": argument", ["is-act", "Argument"], { 9: "is-act" }, [[9, "Row() created", "is-exec", "call " + i]], "call " + i, [{ t: "new Row", c: "is-act" }], n,
                 "Python evaluates the arguments first: a <code>Row</code> object is made in both versions.");
             if (fs) {
                 f("call " + i + ": format", ["is-out", "Format"], { 4: "is-out", 9: "is-act" }, [[4, "Row.built", "is-false", String(i)]], "call " + i, [{ t: "new Row", c: "is-done" }, { t: "build text", c: "is-out" }], i,
@@ -13727,6 +13843,7 @@ handler.setFormatter(logging.Formatter(
     defaults={"job": "-"}))
 app.addHandler(handler)
 app.addFilter(add_job)
+app.setLevel(logging.INFO)
 app.info("start")
 child.info("wrote 12 rows")
 `;
@@ -13738,6 +13855,7 @@ handler.setFormatter(logging.Formatter(
     "%(job)s %(name)s: %(message)s"))
 handler.addFilter(add_job)
 app.addHandler(handler)
+app.setLevel(logging.INFO)
 job_id.set("job-7")
 app.info("start")
 child.info("wrote 12 rows")
@@ -13781,19 +13899,19 @@ VIZ["t56-q5-filter"] = {
             "A filter is a function that may change the record and returns True to keep it.");
         f("attach it", ["is-act", "Setup"], { [end]: "is-act" }, [[end, "filter lives on", "is-exec", onL ? "logger app" : "handler"]], { sub: where, n: onL ? { a: "n-act" } : { h: "n-act" } }, [],
             onL ? "The filter is attached to the logger <code>spendbook</code>." : "The filter is attached to the handler, the last stop before output.");
-        f("call on app", ["is-act", "Call 1"], { 9: "is-act" }, [[9, "logger called", "is-link", "app"]], { sub: where, n: { a: "n-act" } }, [],
+        f("call on app", ["is-act", "Call 1"], { 10: "is-act" }, [[10, "logger called", "is-link", "app"]], { sub: where, n: { a: "n-act" } }, [],
             onL ? "The call is made on <code>app</code>, so its filter runs and adds the id." : "The record is created on <code>app</code>. It has no id yet.");
-        f("app record written", ["is-done", "Call 1"], { 9: "is-done" }, [[9, "record.job", "is-true", "job-7"]], { sub: where, n: { a: "n-done", h: "n-done" }, e: { "a>h": "e-done" } }, [L1],
+        f("app record written", ["is-done", "Call 1"], { 10: "is-done" }, [[10, "record.job", "is-true", "job-7"]], { sub: where, n: { a: "n-done", h: "n-done" }, e: { "a>h": "e-done" } }, [L1],
             "The first line has the id in both designs.");
-        f("call on child", ["is-act", "Call 2"], { 10: "is-act" }, [[10, "logger called", "is-link", "child"]], { sub: where, n: { c: "n-act" } }, [L1],
+        f("call on child", ["is-act", "Call 2"], { 11: "is-act" }, [[11, "logger called", "is-link", "child"]], { sub: where, n: { c: "n-act" } }, [L1],
             "Now the call is made on <code>spendbook.storage</code>. Only the child's own filters run here: none.");
-        f("climb past app", [onL ? "is-out" : "is-act", "Propagate"], { [onL ? 8 : 10]: onL ? "is-out" : "is-act" }, [[onL ? 8 : 10, "app filters run?", "is-false", "no"]], { sub: where, n: { c: "n-done", a: onL ? "n-out" : "n-cmp" }, e: { "c>a": "e-act" } }, [L1],
+        f("climb past app", [onL ? "is-out" : "is-act", "Propagate"], { [onL ? 8 : 11]: onL ? "is-out" : "is-act" }, [[onL ? 8 : 11, "app filters run?", "is-false", "no"]], { sub: where, n: { c: "n-done", a: onL ? "n-out" : "n-cmp" }, e: { "c>a": "e-act" } }, [L1],
             "Propagation uses the parent's handlers. It never runs the parent's filters.");
         if (!onL) {
             f("handler filter", ["is-act", "Handler"], { 2: "is-act" }, [[2, "job_id.get()", "is-true", "job-7"]], { sub: where, n: { h: "n-act" }, e: { "a>h": "e-act" } }, [L1],
                 "The handler runs its filter on every record, so the child's record gets the id here.");
         }
-        f("child record written", [onL ? "is-out" : "is-done", "Result"], { 10: onL ? "is-out" : "is-done" }, [[10, "record.job", onL ? "is-false" : "is-true", onL ? "missing, default -" : "job-7"]],
+        f("child record written", [onL ? "is-out" : "is-done", "Result"], { 11: onL ? "is-out" : "is-done" }, [[11, "record.job", onL ? "is-false" : "is-true", onL ? "missing, default -" : "job-7"]],
             { sub: where, n: { h: onL ? "n-out" : "n-done" }, e: { "c>a": "e-done", "a>h": "e-done" } }, [L1, L2],
             onL ? "<b>Conclusion.</b> A logger filter sees only calls made on that logger. Records from children pass it by."
                 : "<b>Conclusion.</b> Attach context filters to handlers: every record they write goes through them.");
@@ -13811,6 +13929,7 @@ proc = Popen(args, stdout=PIPE, stderr=PIPE)
 out, err = proc.communicate()
 result = CompletedProcess(args,
     proc.returncode, out, err)
+print(result.returncode)
 `;
 
 VIZ["t57-run-steps"] = {
@@ -13834,7 +13953,7 @@ VIZ["t57-run-steps"] = {
         add({ t: "waits, reading", c: "is-cmp" }, { t: "prints", c: "is-act" }, { t: "['Pizza with Leo', '27.80']", c: "is-act" }, unknown, ["is-act", "Output"], 4, [[4, "bytes in pipe", "is-true", "read"]], "The child writes one line. The parent takes it out of the pipe.");
         add({ t: "waits", c: "is-cmp" }, { t: "exits", c: "is-done" }, { t: "end of file", c: "is-done" }, { t: "0", c: "is-act" }, ["is-act", "Exit"], 4, [[4, "proc.returncode", "is-true", "0"]], "The child ends. Its pipes close, and the status <code>0</code> is collected.");
         add({ t: "has the bytes", c: "is-done" }, { t: "gone", c: "is-ghost" }, { t: "closed", c: "is-ghost" }, { t: "0", c: "is-done" }, ["is-done", "Result"], 5, [[5, "CompletedProcess", "is-true", "built"]], "The arguments, the status and the two outputs go into one object.");
-        add({ t: "reads result", c: "is-done" }, { t: "gone", c: "is-ghost" }, { t: "closed", c: "is-ghost" }, { t: "0", c: "is-done" }, ["is-done", "Done"], 6, [[6, "returncode == 0", "is-true", "True"]], "Your code now inspects <code>returncode</code>. Nothing was raised for you.");
+        add({ t: "reads result", c: "is-done" }, { t: "gone", c: "is-ghost" }, { t: "closed", c: "is-ghost" }, { t: "0", c: "is-done" }, ["is-done", "Done"], 7, [[7, "returncode == 0", "is-true", "True"]], "Your code now inspects <code>returncode</code>. Nothing was raised for you.");
         add({ t: "has result", c: "is-done" }, { t: "gone", c: "is-ghost" }, { t: "closed", c: "is-ghost" }, { t: "0", c: "is-done" }, ["is-done", "Done"], 4, [[4, "run()", "is-link", "blocking"]], "<b>Conclusion.</b> <code>run</code> is start, drain, wait and pack. It is simple, but you get nothing until the child has ended.");
         return frames;
     },
@@ -13891,7 +14010,7 @@ VIZ["t57-q1-inject"] = {
             add([rowHTML("args", ghost("not built")), rowHTML("program", ghost("not started"))], [], ["is-act", "Call"], { 6: "is-act" }, [[6, "name has ';'", "is-true", "True"]], "The same hostile name arrives.");
             add([list({ 2: "is-act" }), rowHTML("program", ghost("not started"))], [], ["is-act", "List"], { 2: "is-act" }, [[2, "len(args)", "is-link", "3"]], "The name takes one slot of the list. Nothing is glued or parsed.");
             add([list({ 0: "is-act" }), rowHTML("program", [{ t: "echo", c: "is-act" }])], [], ["is-act", "Start"], { 3: "is-act" }, [[3, "args[0]", "is-link", "echo"]], "The operating system starts <code>echo</code> directly. No shell is involved.");
-            add([list({ 1: "is-act", 2: "is-act" }), rowHTML("program", [{ t: "echo: 2 arguments", c: "is-act" }])], [], ["is-act", "Receive"], { 3: "is-cmp", 4: "is-act" }, [[4, "shell", "is-false", "False"]], "<code>echo</code> receives two arguments. A semicolon is just a character to it.");
+            add([list({ 1: "is-act", 2: "is-act" }), rowHTML("program", [{ t: "echo: 2 arguments", c: "is-act" }])], [], ["is-act", "Receive"], { 3: "is-act" }, [[3, "shell", "is-false", "False"]], "<code>echo</code> receives two arguments. A semicolon is just a character to it.");
             add([list({}), rowHTML("program", [{ t: "echo", c: "is-done" }])], [{ t: "report for march.csv; echo INJECTED", c: "is-done" }], ["is-done", "Print"], { 3: "is-done" }, [[3, "status", "is-true", "0"]], "The whole name is printed as text.");
             add([list({}), rowHTML("program", [{ t: "exited", c: "is-ghost" }])], [{ t: "report for march.csv; echo INJECTED", c: "is-done" }], ["is-done", "Return"], { 6: "is-done" }, [[6, "injected cmds", "is-true", "0"]], "<b>Conclusion.</b> A list keeps data as data. You give up shell features such as pipes, which <code>Popen</code> can replace.");
         }
@@ -14166,7 +14285,7 @@ VIZ["t58-q2-urljoin"] = {
 
 const WRONG = `
 try:
-    response = opener.open(url, timeout=2)
+    response = opener.open(url, timeout=5)
 except URLError:
     result = "offline"
 except HTTPError as error:
@@ -14174,7 +14293,7 @@ except HTTPError as error:
 `;
 const RIGHT = `
 try:
-    response = opener.open(url, timeout=2)
+    response = opener.open(url, timeout=5)
 except HTTPError as error:
     result = "unknown" if error.code == 404 else ...
 except (URLError, TimeoutError):
@@ -14301,7 +14420,7 @@ VIZ["t59-q1-pools"] = {
             : [[1, 2, "s"], [1, 2, "s"], [1, 2, "s"], [1, 2, "s"]];
         const lanesAt = (t) => [0, 1, 2, 3].map((w) => {
             const marks = [];
-            for (let u = 0; u < t; u++) {
+            for (let u = 0; u + 1 <= t; u++) {
                 const runs = th ? u === slots[w][0] || u === slots[w][1] : u === 1 || u === 2;
                 const start = !th && u === 0;
                 if (runs) marks.push({ at: u / 8, width: 0.12, label: "", state: (th ? u === slots[w][1] : u === 2) ? "n-done" : "n-act" });
@@ -14329,8 +14448,8 @@ VIZ["t59-q1-pools"] = {
             ];
             return [
                 frame(0, 7, ["is-act", "Start"], [[7, "workers", "is-link", "4 threads"]], "Four threads share one interpreter and one GIL."),
-                ...notes.map((n, i) => frame(i + 1, 4, ["is-act", "Take turns"], [[1, "running now", "is-exec", "thread " + ((i % 4) + 1)], [4, "batches done", "is-link", String(doneAt(i + 1))]], n)),
-                frame(8, 8, ["is-done", "Result"], [[8, "sum", "is-true", "19999800000"]], "<b>Conclusion.</b> The answer is right, but four threads took as long as one. For pure Python computing the default build shares one GIL.", "is-done"),
+                ...notes.map((n, i) => frame(i + 1, 4, ["is-act", "Take turns"], [["now", "running", "is-exec", "thread " + ((i % 4) + 1)], [4, "batches done", "is-link", String(doneAt(i + 1))]], n)),
+                frame(8, 8, ["is-done", "Result"], [[8, "sum", "is-true", "19999800000"]], "<b>Conclusion.</b> The answer is right, but four threads took about as long as a plain loop. For pure Python computing the default build shares one GIL.", "is-done"),
             ];
         }
         return [
@@ -14423,17 +14542,19 @@ await asyncio.gather(fetch("USD", 0.3, log),
                      fetch("GBP", 0.05, log))
 `;
 const T59_THREAD = `
-async def fetch(code, seconds, log):
+async def fetch(code, request, log):
     log.append(f"start {code}")
-    await asyncio.to_thread(time.sleep, seconds)
+    await asyncio.to_thread(request)
     log.append(f"end {code}")
+    if code == "GBP":
+        gbp_done.set()
 
-await asyncio.gather(fetch("USD", 0.3, log),
-                     fetch("GBP", 0.05, log))
+await asyncio.gather(fetch("USD", slow_reply, log),
+                     fetch("GBP", fast_reply, log))
 `;
 
 VIZ["t59-q3-loop"] = {
-    title: "The order of the log with a blocking and a threaded sleep",
+    title: "The order of the log with a blocking and a threaded call",
     legend: [["lg-act", "running on the loop"], ["lg-cmp", "waiting"], ["lg-done", "finished"], ["lg-out", "loop blocked"]],
     options: [
         { value: "block", label: "time.sleep() in the coroutine" },
@@ -14465,13 +14586,13 @@ VIZ["t59-q3-loop"] = {
         }
         const wait = ["in a thread", "is-cmp"];
         return [
-            frame(ready, ready, [], 6, ["is-act", "Gather"], [[6, "tasks", "is-link", "2"]], "The same two tasks, but the sleep goes to a worker thread."),
+            frame(ready, ready, [], 8, ["is-act", "Gather"], [[8, "tasks", "is-link", "2"]], "The same two tasks, but each blocking call goes to a worker thread. USD is the slow reply."),
             frame(run, ready, [s1], 2, ["is-act", "USD runs"], [[2, "log", "is-exec", "append"]], "The USD task starts."),
             frame(wait, ready, [s1], 3, ["is-cmp", "Suspend"], [[3, "await here?", "is-true", "yes"]], "A worker thread sleeps. The USD task suspends and the loop is free.", "is-cmp"),
             frame(wait, run, [s1, s2], 2, ["is-act", "GBP runs"], [[2, "log", "is-exec", "append"]], "The GBP task starts while USD is still waiting."),
-            frame(wait, wait, [s1, s2], 3, ["is-cmp", "Both wait"], [[3, "waits running", "is-true", "2"]], "Two sleeps now overlap. <code>time.sleep</code> released the GIL in both threads.", "is-cmp"),
-            frame(wait, done, [s1, s2, e2], 4, ["is-act", "GBP ends"], [[4, "slept", "is-link", "0.05 s"]], "The shorter wait finishes first."),
-            frame(done, done, [s1, s2, e2, e1], 4, ["is-done", "Done"], [[4, "total wait", "is-true", "about 0.3"]], "<b>Conclusion.</b> The waits overlap because each task suspended. The price is a worker thread per blocking call.", "is-done"),
+            frame(wait, wait, [s1, s2], 3, ["is-cmp", "Both wait"], [[3, "waits running", "is-true", "2"]], "Two waits now overlap. A waiting thread does not hold the GIL.", "is-cmp"),
+            frame(wait, done, [s1, s2, e2], 4, ["is-act", "GBP ends"], [[4, "reply", "is-link", "GBP"]], "The faster reply finishes first."),
+            frame(done, done, [s1, s2, e2, e1], 4, ["is-done", "Done"], [[4, "total wait", "is-true", "the slower one"]], "<b>Conclusion.</b> The waits overlap because each task suspended. The price is a worker thread per blocking call.", "is-done"),
         ];
     },
 };
@@ -14804,8 +14925,8 @@ def worker():
         except queue.ShutDown:
             return
         try:
-            rates[code] = fetch(code)
-        except OSError as error:
+            rates[code] = fetch_rate(code)
+        except (SpendbookError, OSError) as error:
             errors[code] = str(error)
         finally:
             jobs.task_done()
@@ -14839,10 +14960,10 @@ VIZ["t60-q4-workers"] = {
             f(["CHF"], on("INR"), on("GBP"), ["USD 0.90"], [], 3, ["is-act", "Next"], 4, [[12, "task_done()", "is-exec", "3 left"]], "Worker 1 marks USD done and takes INR."),
             f(["CHF"], on("INR"), ["got GBP", "is-done"], ["USD 0.90", "GBP 1.20"], [], 3, ["is-act", "Store"], 8, [[8, "rates['GBP']", "is-true", "'1.20'"]], "GBP arrives."),
             f([], on("INR"), on("CHF"), ["USD 0.90", "GBP 1.20"], [], 2, ["is-act", "Next"], 4, [[4, "code", "is-link", "'CHF'"]], "Worker 2 takes the last code."),
-            f([], on("INR"), ["404 for CHF", "is-out"], ["USD 0.90", "GBP 1.20"], ["CHF 404"], 2, ["is-out", "Error"], 10, [[9, "error is OSError", "is-true", "True"]], "The service answers 404. The worker records it and stays alive.", "is-out"),
-            f([], on("INR"), idle, ["USD 0.90", "GBP 1.20"], ["CHF 404"], 1, ["is-act", "Finally"], 12, [[12, "task_done()", "is-exec", "1 left"]], "<code>finally</code> marks the failed job done too."),
-            f([], idle, idle, ["USD 0.90", "GBP 1.20", "INR 0.011"], ["CHF 404"], 0, ["is-done", "All done"], 15, [[15, "unfinished == 0", "is-true", "True"]], "The last job ends, so <code>jobs.join()</code> returns.", "is-done"),
-            f([], ["returned", "is-out"], ["returned", "is-out"], ["USD 0.90", "GBP 1.20", "INR 0.011"], ["CHF 404"], 0, ["is-done", "Shutdown"], 6, [[16, "get() on shut queue", "is-exec", "raises"]], "<b>Conclusion.</b> <code>task_done()</code> in <code>finally</code> keeps <code>join()</code> honest, and <code>shutdown()</code> ends the workers. More code than a pool, but you control the queue.", "is-done"),
+            f([], on("INR"), ["404 for CHF", "is-out"], ["USD 0.90", "GBP 1.20"], ["CHF unknown"], 2, ["is-out", "Error"], 10, [[9, "UnknownCurrencyError", "is-true", "caught"]], "The service answers 404, so <code>fetch_rate</code> raises. The worker records it and stays alive.", "is-out"),
+            f([], on("INR"), idle, ["USD 0.90", "GBP 1.20"], ["CHF unknown"], 1, ["is-act", "Finally"], 12, [[12, "task_done()", "is-exec", "1 left"]], "<code>finally</code> marks the failed job done too."),
+            f([], idle, idle, ["USD 0.90", "GBP 1.20", "INR 0.011"], ["CHF unknown"], 0, ["is-done", "All done"], 15, [[15, "unfinished == 0", "is-true", "True"]], "The last job ends, so <code>jobs.join()</code> returns.", "is-done"),
+            f([], ["returned", "is-out"], ["returned", "is-out"], ["USD 0.90", "GBP 1.20", "INR 0.011"], ["CHF unknown"], 0, ["is-done", "Shutdown"], 6, [[16, "get() on shut queue", "is-exec", "raises"]], "<b>Conclusion.</b> <code>task_done()</code> in <code>finally</code> keeps <code>join()</code> honest, and <code>shutdown()</code> ends the workers. More code than a pool, but you control the queue.", "is-done"),
         ];
     },
 };
@@ -14903,7 +15024,7 @@ VIZ["t61-pool-run"] = {
 
 const T61_Q1_MAP = `
 with ThreadPoolExecutor(max_workers=3) as pool:
-    results = pool.map(fetch_rate, ports, codes)
+    results = pool.map(fetch_rate, codes)
     for code, rate in zip(codes, results):
         print(code, rate)
 # an UnknownCurrencyError leaves the loop
@@ -14911,7 +15032,7 @@ with ThreadPoolExecutor(max_workers=3) as pool:
 `;
 
 const T61_Q1_DONE = `
-futures = {pool.submit(fetch_rate, port, code): code
+futures = {pool.submit(fetch_rate, code): code
            for code in ["USD", "CHF", "GBP"]}
 for future in as_completed(futures):
     try:
@@ -14948,7 +15069,7 @@ VIZ["t61-q1-batch"] = {
         if (isMap) {
             add(fut(["read", "is-act"], err, ok("1.20")), [K("USD 0.90")], [], ["is-act", "Loop step"], { 3: "is-cmp", 4: "is-act" }, [[4, "code, rate", "is-link", "USD 0.90"]], "The loop reads in input order: USD first.");
             add(fut(["read", ""], ["raises", "is-out"], ok("1.20")), [K("USD 0.90")], ["CHF raises"], ["is-out", "Raise"], { 3: "is-out" }, [[3, "next(results)", "is-false", "raises"]], "Asking for the second result raises CHF's error.");
-            add(fut(["read", ""], ["raised", "is-out"], ["never read", "is-out"]), [K("USD 0.90")], ["no rate for 'CHF'", "GBP never read"], ["is-out", "Stopped"], { 3: "is-out" }, [[3, "GBP read?", "is-false", "False"]], "<b>Conclusion.</b> <code>map</code> is short, but the first error ends the loop. GBP's rate was fetched and then thrown away.");
+            add(fut(["read", ""], ["raised", "is-out"], ["never read", "is-out"]), [K("USD 0.90")], ["no rate for 'CHF'", "GBP never read"], ["is-out", "Stopped"], { 3: "is-out" }, [[3, "GBP read?", "is-false", "False"]], "<b>Conclusion.</b> <code>map</code> is short, but the first error ends the loop. GBP's rate was there and nobody read it.");
         } else {
             add(fut(ok("0.90"), err, ["read", "is-act"]), [K("GBP 1.20")], [], ["is-act", "Loop step"], { 3: "is-cmp", 5: "is-act" }, [[5, "future.result()", "is-true", "1.20"]], "Say GBP comes out first: finish order can differ from run to run.");
             add(fut(ok("0.90"), ["read", "is-act"], ["read", ""]), [K("GBP 1.20")], ["no rate for 'CHF'"], ["is-out", "Caught"], { 6: "is-cmp", 7: "is-act" }, [[5, "future.result()", "is-false", "raises"], [7, "len(problems)", "is-link", "1"]], "CHF raises inside its own <code>try</code>. The loop goes on.");
@@ -14974,7 +15095,7 @@ print(pool.submit(report).result())
 
 const T61_Q2_OUT = `
 def report(total):
-    return f"left {1400.00 - total:.2f}"
+    return f"left {Decimal('1400.00') - total}"
 
 with ThreadPoolExecutor(max_workers=1) as pool:
     total = pool.submit(load).result()
@@ -15014,9 +15135,9 @@ VIZ["t61-q2-deadlock"] = {
             add(S, [], [], ["is-act", "Start"], { 4: "is-act" }, [[4, "max_workers", "is-link", "1"]], "The same pool size: one worker.");
             add(S, [it("load()", "is-act")], [], ["is-act", "Submit"], { 5: "is-act" }, [[5, "load running", "is-true", "True"]], "The main thread submits <code>load</code>.");
             add(W, [it("load()", "is-act")], [], ["is-cmp", "Main waits"], { 5: "is-act" }, [[5, "result()", "is-exec", "blocks"]], "Only the main thread waits. It uses no worker.");
-            add({ t: "total 1347.00", c: "is-done" }, [], [], ["is-done", "Loaded"], { 5: "is-done" }, [[5, "total", "is-true", "1347.0"]], "<code>load</code> finishes and the worker is free again.");
-            add(S, [it("report(1347.0)", "is-act")], [], ["is-act", "Submit"], { 6: "is-act" }, [[6, "1400.00 - total", "is-link", "53.0"]], "The value goes into the second call as an argument.");
-            add(W, [it("report(1347.0)", "is-act")], [], ["is-cmp", "Main waits"], { 6: "is-act" }, [[6, "result()", "is-exec", "blocks"]], "Again the waiting happens outside the pool.");
+            add({ t: "total 1347.00", c: "is-done" }, [], [], ["is-done", "Loaded"], { 5: "is-done" }, [[5, "total", "is-true", "1347.00"]], "<code>load</code> finishes and the worker is free again.");
+            add(S, [it("report(total)", "is-act")], [], ["is-act", "Submit"], { 6: "is-act" }, [[6, "1400.00 - total", "is-link", "53.00"]], "The value goes into the second call as an argument.");
+            add(W, [it("report(total)", "is-act")], [], ["is-cmp", "Main waits"], { 6: "is-act" }, [[6, "result()", "is-exec", "blocks"]], "Again the waiting happens outside the pool.");
             add({ t: "left 53.00", c: "is-done" }, [], [], ["is-done", "Done"], { 6: "is-done" }, [[6, "printed", "is-true", "left 53.00"]], "<b>Conclusion.</b> Workers only compute. The caller chains the steps, so one worker is enough.");
         }
         return frames;
@@ -15470,7 +15591,7 @@ async def main():
 `;
 
 VIZ["t63-q2-rates"] = {
-    title: "Three lookups: 3 s, 2 s, 1 s",
+    title: "Three lookups: 3, 2 and 1 steps",
     legend: [["lg-act", "waiting now"], ["lg-done", "answered"]],
     options: [
         { value: "seq", label: "Await one by one" },
@@ -15485,7 +15606,7 @@ VIZ["t63-q2-rates"] = {
                 label: now >= from + len ? "ok" : "", state: now >= from + len ? "n-done" : "n-act",
             }],
         });
-        const ticks = [0, 1, 2, 3, 4, 5, 6].map((t) => ({ at: t / 6, label: t + "s" }));
+        const ticks = [0, 1, 2, 3, 4, 5, 6].map((t) => ({ at: t / 6, label: String(t) }));
         const f = (now, starts, got, pill, at, expr, result, note, cls = "is-act", line = opt === "seq" ? at + 2 : at) => ({
             stage: splitHTML(stackHTML(
                 timelineHTML(360, [lane("USD", starts[0], 3, now), lane("GBP", starts[1], 2, now), lane("INR", starts[2], 1, now)], ticks, now / 6),
@@ -15498,13 +15619,13 @@ VIZ["t63-q2-rates"] = {
             const U = "USD 0.90", G = "GBP 1.20", I = "INR 0.011";
             return [
                 f(0, n, [], ["is-act", "Start"], 3, "loop", "3 codes", "Three independent lookups, one after another."),
-                f(0, u, [], ["is-act", "Ask USD"], 4, "rate(\"USD\")", "waits 3 s", "The first request goes out. Nothing else has been asked."),
-                f(2, u, [], ["is-cmp", "Waiting"], 4, "clock", "2 s", "GBP could have answered by now, but it was never asked."),
-                f(3, u, [U], ["is-done", "USD in"], 4, "clock", "3 s", "USD arrives."),
-                f(3, g, [U], ["is-act", "Ask GBP"], 4, "rate(\"GBP\")", "waits 2 s", "Only now is GBP requested."),
-                f(5, g, [U, G], ["is-done", "GBP in"], 4, "clock", "5 s", "GBP arrives."),
-                f(5, i, [U, G], ["is-act", "Ask INR"], 4, "rate(\"INR\")", "waits 1 s", "INR is last."),
-                f(6, i, [U, G, I], ["is-done", "Done"], 5, "total wait", "6 s", "<b>Conclusion.</b> 3 + 2 + 1 = 6 seconds. Simple to read, but the waits never overlap.", "is-done"),
+                f(0, u, [], ["is-act", "Ask USD"], 4, "rate(\"USD\")", "3 steps", "The first request goes out. Nothing else has been asked."),
+                f(2, u, [], ["is-cmp", "Waiting"], 4, "clock", "step 2", "GBP could have answered by now, but it was never asked."),
+                f(3, u, [U], ["is-done", "USD in"], 4, "clock", "step 3", "USD arrives."),
+                f(3, g, [U], ["is-act", "Ask GBP"], 4, "rate(\"GBP\")", "2 steps", "Only now is GBP requested."),
+                f(5, g, [U, G], ["is-done", "GBP in"], 4, "clock", "step 5", "GBP arrives."),
+                f(5, i, [U, G], ["is-act", "Ask INR"], 4, "rate(\"INR\")", "1 step", "INR is last."),
+                f(6, i, [U, G, I], ["is-done", "Done"], 5, "total wait", "6 steps", "<b>Conclusion.</b> 3 + 2 + 1 = 6 steps. Simple to read, but the waits never overlap.", "is-done"),
             ];
         }
         const n = [null, null, null], u = [0, null, null], g = [0, 0, null], a = [0, 0, 0];
@@ -15514,17 +15635,17 @@ VIZ["t63-q2-rates"] = {
             f(0, u, [], ["is-act", "Create"], 5, "tasks", "1", "A task for USD is created."),
             f(0, g, [], ["is-act", "Create"], 5, "tasks", "2", "A task for GBP is created."),
             f(0, a, [], ["is-act", "Create"], 5, "tasks", "3", "All three are asked before any answer arrives."),
-            f(1, a, [I], ["is-done", "INR in"], 5, "clock", "1 s", "INR is the fastest.", "is-cmp"),
-            f(2, a, [I, G], ["is-done", "GBP in"], 5, "clock", "2 s", "GBP follows.", "is-cmp"),
-            f(3, a, [I, G, U], ["is-done", "USD in"], 5, "clock", "3 s", "USD is last. The block can now end.", "is-cmp"),
+            f(1, a, [I], ["is-done", "INR in"], 5, "clock", "step 1", "INR is the fastest.", "is-cmp"),
+            f(2, a, [I, G], ["is-done", "GBP in"], 5, "clock", "step 2", "GBP follows.", "is-cmp"),
+            f(3, a, [I, G, U], ["is-done", "USD in"], 5, "clock", "step 3", "USD is last. The block can now end.", "is-cmp"),
             f(3, a, [I, G, U], ["is-act", "Read"], 6, "12 x 0.90", "10.80", "The results are read from the finished tasks."),
-            f(3, a, [I, G, U], ["is-done", "Done"], 7, "40 x 1.20", "48.00", "<b>Conclusion.</b> About the longest wait, 3 seconds, instead of 6. All three requests are in flight at once.", "is-done"),
+            f(3, a, [I, G, U], ["is-done", "Done"], 7, "40 x 1.20", "48.00", "<b>Conclusion.</b> About the longest wait, 3 steps, instead of 6. All three requests are in flight at once.", "is-done"),
         ];
     },
 };
 
 const T63_BLOCK = `
-# build_report() calls time.sleep(0.2)
+# build_report() calls time.sleep(1)
 async def main():
     beat = asyncio.create_task(heartbeat())
     await asyncio.sleep(0)
@@ -15532,7 +15653,7 @@ async def main():
     await beat
 `;
 const T63_THREAD = `
-# build_report() calls time.sleep(0.2)
+# build_report() calls time.sleep(1)
 async def main():
     beat = asyncio.create_task(heartbeat())
     await asyncio.sleep(0)
@@ -15541,7 +15662,7 @@ async def main():
 `;
 
 VIZ["t63-q3-heartbeat"] = {
-    title: "A 10 ms heartbeat beside a 200 ms report",
+    title: "A 10 ms heartbeat beside a 1 s report",
     legend: [["lg-act", "running"], ["lg-cmp", "waiting"], ["lg-out", "blocked"]],
     options: [
         { value: "block", label: "Call it directly" },
@@ -15571,78 +15692,19 @@ VIZ["t63-q3-heartbeat"] = {
             return first.concat([
                 f("0 ms", { t: "blocked", c: "is-out" }, null, sleeping, [], ["is-out", "Block"], 4, "build_report()", "time.sleep", "A plain call. The loop thread is now inside <code>time.sleep</code>.", "is-out"),
                 f("10 ms", { t: "blocked", c: "is-out" }, null, { t: "due, not run", c: "is-out" }, [], ["is-out", "Block"], 4, "timer", "expired", "The timer is due, but nobody can act on it.", "is-out"),
-                f("200 ms", main, null, { t: "due, not run", c: "is-out" }, ["report ready"], ["is-act", "Print"], 4, "returns", "200 ms", "The report is printed before the heartbeat."),
-                f("200 ms", { t: "runs heartbeat", c: "is-act" }, null, { t: "done", c: "is-done" }, ["report ready", "heartbeat"], ["is-act", "Pause"], 5, "await beat", "late", "Only at this <code>await</code> does the heartbeat run."),
-                f("200 ms", main, null, { t: "done", c: "is-done" }, ["report ready", "heartbeat"], ["is-done", "Done"], 5, "delay", "190 ms late", "<b>Conclusion.</b> A blocking call delays every task by as long as it lasts.", "is-done"),
+                f("1000 ms", main, null, { t: "due, not run", c: "is-out" }, ["report ready"], ["is-act", "Print"], 4, "returns", "1000 ms", "The report is printed before the heartbeat."),
+                f("1000 ms", { t: "runs heartbeat", c: "is-act" }, null, { t: "done", c: "is-done" }, ["report ready", "heartbeat"], ["is-act", "Pause"], 5, "await beat", "late", "Only at this <code>await</code> does the heartbeat run."),
+                f("1000 ms", main, null, { t: "done", c: "is-done" }, ["report ready", "heartbeat"], ["is-done", "Done"], 5, "delay", "990 ms late", "<b>Conclusion.</b> A blocking call delays every task by as long as it lasts.", "is-done"),
             ]);
         }
         const work = { t: "time.sleep", c: "is-act" };
         return first.concat([
             f("0 ms", idle, work, sleeping, [], ["is-act", "Hand off"], 4, "to_thread", "main waits", "The report runs in a worker thread. <code>main</code> pauses."),
             f("10 ms", { t: "runs heartbeat", c: "is-act" }, work, { t: "done", c: "is-done" }, ["heartbeat"], ["is-act", "Beat"], 4, "timer", "on time", "The loop is free, so the heartbeat runs when its timer fires.", "is-cmp"),
-            f("200 ms", idle, { t: "finished", c: "is-done" }, { t: "done", c: "is-done" }, ["heartbeat"], ["is-cmp", "Wake"], 4, "worker", "has result", "The worker finishes and tells the loop.", "is-cmp"),
-            f("200 ms", main, null, { t: "done", c: "is-done" }, ["heartbeat", "report ready"], ["is-act", "Print"], 4, "result", "report", "<code>main</code> resumes with the return value."),
-            f("200 ms", main, null, { t: "done", c: "is-done" }, ["heartbeat", "report ready"], ["is-done", "Done"], 5, "await beat", "already done", "<b>Conclusion.</b> <code>to_thread</code> keeps the loop free. The cost is a thread, and a thread cannot be cancelled.", "is-done"),
+            f("1000 ms", idle, { t: "finished", c: "is-done" }, { t: "done", c: "is-done" }, ["heartbeat"], ["is-cmp", "Wake"], 4, "worker", "has result", "The worker finishes and tells the loop.", "is-cmp"),
+            f("1000 ms", main, null, { t: "done", c: "is-done" }, ["heartbeat", "report ready"], ["is-act", "Print"], 4, "result", "report", "<code>main</code> resumes with the return value."),
+            f("1000 ms", main, null, { t: "done", c: "is-done" }, ["heartbeat", "report ready"], ["is-done", "Done"], 5, "await beat", "already done", "<b>Conclusion.</b> <code>to_thread</code> keeps the loop free. The cost is a thread, and a thread cannot be cancelled.", "is-done"),
         ]);
-    },
-};
-
-const T63_GATHER = `
-try:
-    await asyncio.gather(
-        rate("USD", 2), rate("GBP", 3), rate("CHF", 1))
-except LookupError as exc:
-    print("caught:", exc)
-await asyncio.sleep(0.5)
-`;
-const T63_TG = `
-try:
-    async with asyncio.TaskGroup() as tg:
-        jobs = ("USD", 2), ("GBP", 3), ("CHF", 1)
-        for code, delay in jobs:
-            tg.create_task(rate(code, delay))
-except* LookupError as group:
-    print("caught:", group.exceptions[0])
-`;
-
-VIZ["t63-q4-failure"] = {
-    title: "CHF fails after 1 step",
-    legend: [["lg-cmp", "waiting"], ["lg-done", "finished"], ["lg-out", "failed or cancelled"]],
-    options: [
-        { value: "gather", label: "gather" },
-        { value: "group", label: "TaskGroup" },
-    ],
-    build(opt = "gather") {
-        const gather = opt === "gather";
-        const code = gather ? T63_GATHER : T63_TG;
-        const W = { t: "waiting", c: "is-cmp" }, D = { t: "done", c: "is-done" }, F = { t: "failed", c: "is-out" }, C = { t: "cancelled", c: "is-out" };
-        const N = { t: "not started", c: "is-ghost" };
-        const f = (time, usd, gbp, chf, out, pill, hl, expr, result, note) => ({
-            stage: splitHTML(stackHTML(
-                rowHTML("clock", [time]), rowHTML("USD", [usd]), rowHTML("GBP", [gbp]), rowHTML("CHF", [chf]), t63Out(out),
-            ), { title: gather ? "gather" : "task group", pill, code, hl, trace: [["now", expr, "is-exec", result]] }),
-            note,
-        });
-        if (gather) {
-            return [
-                f("0", N, N, N, [], ["is-act", "Start"], { 1: "is-act" }, "tasks", "0", "Nothing has been scheduled yet."),
-                f("0", W, W, W, [], ["is-act", "gather"], { 2: "is-act", 3: "is-act" }, "tasks", "3", "<code>gather</code> wraps each coroutine in a task."),
-                f("1", W, W, F, [], ["is-out", "CHF fails"], { 3: "is-out" }, "CHF", "LookupError", "CHF raises."),
-                f("1", W, W, F, ["caught"], ["is-act", "Caught"], { 4: "is-cmp", 5: "is-act" }, "USD, GBP", "still running", "The error reaches the caller at once. The other two were not told."),
-                f("2", D, W, F, ["caught", "got USD"], ["is-act", "Running"], { 6: "is-act" }, "USD", "finished", "USD finishes. Nobody reads its result."),
-                f("3", D, D, F, ["caught", "got USD", "got GBP"], ["is-act", "Running"], { 6: "is-act" }, "GBP", "finished", "GBP finishes too."),
-                f("5", D, D, F, ["caught", "got USD", "got GBP", "end"], ["is-done", "Done"], { 6: "is-done" }, "wasted", "2 lookups", "<b>Conclusion.</b> <code>gather</code> reports the first error but leaves the siblings running."),
-            ];
-        }
-        return [
-            f("0", N, N, N, [], ["is-act", "Start"], { 2: "is-act" }, "group", "open", "The group will own every task it creates."),
-            f("0", W, W, W, [], ["is-act", "Create"], { 3: "is-act", 4: "is-act", 5: "is-act" }, "tasks", "3", "Three tasks are created."),
-            f("1", W, W, F, [], ["is-out", "CHF fails"], { 5: "is-out" }, "CHF", "LookupError", "CHF raises. The group notices."),
-            f("1", C, W, F, ["cancelled USD"], ["is-act", "Cancel"], { 2: "is-act" }, "USD", "cancelled", "USD gets <code>CancelledError</code> at its <code>await</code>."),
-            f("1", C, C, F, ["cancelled USD", "cancelled GBP"], ["is-act", "Cancel"], { 2: "is-act" }, "GBP", "cancelled", "GBP is cancelled in the same way."),
-            f("1", C, C, F, ["cancelled USD", "cancelled GBP", "caught"], ["is-cmp", "except*"], { 6: "is-cmp", 7: "is-act" }, "group.exceptions", "1 error", "All tasks have stopped, so the group raises an <code>ExceptionGroup</code>."),
-            f("1", C, C, F, ["cancelled USD", "cancelled GBP", "caught", "end"], ["is-done", "Done"], { 7: "is-done" }, "left running", "nothing", "<b>Conclusion.</b> A <code>TaskGroup</code> cancels the siblings and waits for them before it raises."),
-        ];
     },
 };
 }
@@ -15801,21 +15863,21 @@ VIZ["t64-q2-fail"] = {
         const code = gather ? `
 try:
     await asyncio.gather(
-        rate("CHF", 0.01),
-        rate("USD", 0.05),
-        rate("GBP", 0.06))
-except ValueError as error:
+        rate("CHF", 1),
+        rate("USD", 5),
+        rate("GBP", 6))
+except UnknownCurrencyError as error:
     print("failed:", error)
-await asyncio.sleep(0.1)
+await wait_steps(10)
 ` : `
 try:
     async with asyncio.TaskGroup() as tg:
-        tg.create_task(rate("CHF", 0.01))
-        tg.create_task(rate("USD", 0.05))
-        tg.create_task(rate("GBP", 0.06))
-except* ValueError as group:
+        tg.create_task(rate("CHF", 1))
+        tg.create_task(rate("USD", 5))
+        tg.create_task(rate("GBP", 6))
+except* UnknownCurrencyError as group:
     print("failed:", group.exceptions[0])
-await asyncio.sleep(0.1)
+await wait_steps(10)
 `;
         const S = { none: ["not started", "is-ghost"], wait: ["waiting", "is-cmp"], fail: ["raised", "is-out"], cancel: ["cancelled", "is-out"], saved: ["saved", "is-done"], ask: ["cancel asked", "is-out"] };
         const f = (states, main, out, pill, hl, trace, note) => ({
@@ -15831,31 +15893,31 @@ await asyncio.sleep(0.1)
         const first = [
             f(["none", "none", "none"], ["starting", "is-act"], [], ["is-act", "Start"], { 2: "is-act" }, [[2, "3 lookups", "is-exec", "EXEC"]],
                 "<code>main</code> is about to start three lookups."),
-            f(["wait", "wait", "wait"], w, [], ["is-cmp", "All waiting"], gather ? { 2: "is-cmp" } : { 5: "is-cmp" }, [["now", "time", "is-link", "0.00 s"]],
+            f(["wait", "wait", "wait"], w, [], ["is-cmp", "All waiting"], gather ? { 2: "is-cmp" } : { 5: "is-cmp" }, [["now", "step", "is-link", "0"]],
                 "All three are tasks now and run concurrently."),
-            f(["fail", "wait", "wait"], w, [], ["is-out", "CHF fails"], { 3: "is-out" }, [["now", "time", "is-link", "0.01 s"]],
-                "<code>CHF</code> raises <code>ValueError</code>."),
+            f(["fail", "wait", "wait"], w, [], ["is-out", "CHF fails"], { 3: "is-out" }, [["now", "step", "is-link", "1"]],
+                "<code>CHF</code> raises <code>UnknownCurrencyError</code>."),
         ];
         if (gather) {
             return first.concat([
-                f(["fail", "wait", "wait"], ["except block", "is-act"], [], ["is-act", "Raise"], { 6: "is-act" }, [[6, "except ValueError", "is-true", "True"]],
+                f(["fail", "wait", "wait"], ["except block", "is-act"], [], ["is-act", "Raise"], { 6: "is-act" }, [[6, "except matches", "is-true", "True"]],
                     "<code>gather</code> passes the error to <code>main</code> at once. It cancels nothing."),
-                f(["fail", "wait", "wait"], ["sleeping", "is-cmp"], [failed], ["is-act", "Carry on"], { 7: "is-done", 8: "is-act" }, [[8, "still running", "is-true", "2 tasks"]],
+                f(["fail", "wait", "wait"], ["waiting", "is-cmp"], [failed], ["is-act", "Carry on"], { 7: "is-done", 8: "is-act" }, [[8, "still running", "is-true", "2 tasks"]],
                     "<code>main</code> has moved on. Two tasks have no owner."),
-                f(["fail", "saved", "wait"], ["sleeping", "is-cmp"], [failed, "USD saved"], ["is-act", "USD ends"], { 4: "is-done" }, [["now", "time", "is-link", "0.05 s"]],
+                f(["fail", "saved", "wait"], ["waiting", "is-cmp"], [failed, "USD saved"], ["is-act", "USD ends"], { 4: "is-done" }, [["now", "step", "is-link", "5"]],
                     "<code>USD</code> saves, after the failure was already reported."),
-                f(["fail", "saved", "saved"], ["sleeping", "is-cmp"], [failed, "USD saved", "GBP saved"], ["is-act", "GBP ends"], { 5: "is-done" }, [["now", "time", "is-link", "0.06 s"]],
+                f(["fail", "saved", "saved"], ["waiting", "is-cmp"], [failed, "USD saved", "GBP saved"], ["is-act", "GBP ends"], { 5: "is-done" }, [["now", "step", "is-link", "6"]],
                     "<code>GBP</code> saves as well."),
-                f(["fail", "saved", "saved"], ["finished", "is-done"], [failed, "USD saved", "GBP saved"], ["is-done", "Done"], { 8: "is-done" }, [[8, "sleep over", "is-true", "True"]],
+                f(["fail", "saved", "saved"], ["finished", "is-done"], [failed, "USD saved", "GBP saved"], ["is-done", "Done"], { 8: "is-done" }, [[8, "wait over", "is-true", "True"]],
                     "<b>Conclusion.</b> <code>gather</code> reports the first error early but leaves the other work running, side effects included."),
             ]);
         }
         return first.concat([
             f(["fail", "ask", "ask"], w, [], ["is-out", "Cancel"], { 2: "is-out" }, [[2, "a child failed", "is-true", "True"]],
                 "The group calls <code>cancel()</code> on the other two."),
-            f(["fail", "cancel", "ask"], w, [], ["is-out", "USD stops"], { 4: "is-out" }, [[4, "await sleep", "is-exec", "CancelledError"]],
-                "<code>USD</code> gets <code>CancelledError</code> at its <code>sleep</code>."),
-            f(["fail", "cancel", "cancel"], w, [], ["is-out", "GBP stops"], { 5: "is-out" }, [[5, "await sleep", "is-exec", "CancelledError"]],
+            f(["fail", "cancel", "ask"], w, [], ["is-out", "USD stops"], { 4: "is-out" }, [[4, "its await", "is-exec", "CancelledError"]],
+                "<code>USD</code> gets <code>CancelledError</code> at the <code>await</code> where it is paused."),
+            f(["fail", "cancel", "cancel"], w, [], ["is-out", "GBP stops"], { 5: "is-out" }, [[5, "its await", "is-exec", "CancelledError"]],
                 "<code>GBP</code> stops too. Now every child has finished."),
             f(["fail", "cancel", "cancel"], ["except* block", "is-act"], [failed], ["is-act", "Raise"], { 6: "is-cmp", 7: "is-act" }, [[6, "ExceptionGroup of", "is-true", "1 error"]],
                 "Only now does the group raise, with one error inside."),
@@ -15901,7 +15963,7 @@ for usd in (12.00, 5.00, 1.00):
     q.put_nowait(usd)
 q.shutdown()
 `;
-        const L = c ? { get: 3, pr: 4, put: 9, stop: 12, end: 10 } : { get: 4, pr: 5, put: 11, stop: 12, end: 7 };
+        const L = c ? { get: 3, pr: 4, loop: 8, put: 9, stop: 12, end: 10 } : { get: 4, pr: 5, loop: 10, put: 11, stop: 12, end: 7 };
         const f = (queue, w1, w2, out, pill, line, trace, note, cls = "is-act") => ({
             stage: splitHTML(stackHTML(
                 rowHTML("queue", queue.length ? queue : [{ t: "empty", c: "is-ghost" }]),
@@ -15911,33 +15973,39 @@ q.shutdown()
             ), { title: c ? "join and cancel" : "queue shutdown", pill, code, hl: { [line]: cls }, trace }),
             note,
         });
-        const idle = ["waits in get", "is-cmp"];
+        const fresh = ["not started", "is-ghost"], idle = ["waits in get", "is-cmp"];
         const a = "10.80", b = "4.50", d = "0.90";
-        const frames = [
-            f([], idle, idle, [], ["is-cmp", "Start"], L.get, [[L.get, "queue empty", "is-true", "wait"]], "Both workers start and wait for work.", "is-cmp"),
-            f(["12.00", "5.00", "1.00"], idle, idle, [], ["is-act", "Fill"], L.put, [[L.put, "3 items put", "is-exec", "EXEC"]], "Three US dollar amounts go into the queue."),
-        ];
-        if (!c) {
-            frames.push(f(["12.00", "5.00", "1.00", { t: "closed", c: "is-out" }], idle, idle, [], ["is-out", "Shut down"], L.stop, [[L.stop, "new puts allowed", "is-false", "False"]], "<code>shutdown()</code> closes the queue. The items in it stay."));
-        }
         const shut = c ? [] : [{ t: "closed", c: "is-out" }];
+        const frames = [
+            f([], fresh, fresh, [], ["is-cmp", "Start"], L.loop, [[L.loop, "workers created", "is-link", "not run"]], "Two worker tasks exist, but <code>main</code> still holds the thread.", "is-cmp"),
+            f(["12.00", "5.00", "1.00"], fresh, fresh, [], ["is-act", "Fill"], L.put, [[L.put, "3 items put", "is-exec", "EXEC"]], "<code>put_nowait</code> does not pause, so all three amounts go in first."),
+        ];
+        if (c) {
+            frames.push(f(["12.00", "5.00", "1.00"], fresh, fresh, [], ["is-cmp", "join"], L.end, [[L.end, "unfinished items", "is-true", "3"]], "<code>main</code> pauses in <code>join()</code>. Now worker 1 can run.", "is-cmp"));
+        } else {
+            frames.push(f(["12.00", "5.00", "1.00", ...shut], fresh, fresh, [], ["is-out", "Shut down"], L.stop, [[L.stop, "new puts allowed", "is-false", "False"]], "<code>shutdown()</code> closes the queue. The items in it stay."));
+        }
         frames.push(
-            f(["1.00", ...shut], ["has 12.00", "is-act"], ["has 5.00", "is-act"], [], ["is-act", "Take"], L.get, [[L.get, "two gets", "is-exec", "12.00, 5.00"]], "Each worker takes one item."),
-            f(["1.00", ...shut], ["done 12.00", "is-act"], ["done 5.00", "is-act"], [a, b], ["is-act", "Convert"], L.pr, [[L.pr, "usd * 0.90", "is-exec", a + ", " + b]], "Both print the amount in euros."),
-            f(shut, ["has 1.00", "is-act"], idle, [a, b], ["is-act", "Take"], L.get, [[L.get, "last item", "is-exec", "1.00"]], c ? "Worker 1 takes the last item. Worker 2 waits." : "Worker 1 takes the last item. Worker 2 has nothing to get."),
-            f(shut, ["done 1.00", "is-act"], idle, [a, b, d], ["is-act", "Convert"], L.pr, [[L.pr, "usd * 0.90", "is-exec", d]], "All three rows are converted."),
+            f(["5.00", "1.00", ...shut], ["has 12.00", "is-act"], fresh, [], ["is-act", "Take"], L.get, [[L.get, "usd", "is-exec", "12.00"]], "Worker 1 takes the first item."),
+            f(["5.00", "1.00", ...shut], ["done 12.00", "is-act"], fresh, [a], ["is-act", "Convert"], L.pr, [[L.pr, "usd * 0.90", "is-exec", a]], "It prints the amount in euros."),
+            f(["1.00", ...shut], ["has 5.00", "is-act"], fresh, [a], ["is-act", "Take"], L.get, [[L.get, "item ready?", "is-true", "no pause"]], "An item is ready, so <code>get()</code> does not pause. Worker 1 keeps the thread."),
+            f(["1.00", ...shut], ["done 5.00", "is-act"], fresh, [a, b], ["is-act", "Convert"], L.pr, [[L.pr, "usd * 0.90", "is-exec", b]], "The second amount is converted."),
+            f(shut, ["has 1.00", "is-act"], fresh, [a, b], ["is-act", "Take"], L.get, [[L.get, "last item", "is-exec", "1.00"]], "Worker 1 takes the last item as well."),
+            f(shut, ["done 1.00", "is-act"], fresh, [a, b, d], ["is-act", "Convert"], L.pr, [[L.pr, "usd * 0.90", "is-exec", d]], "All three amounts are converted."),
         );
         if (c) {
             frames.push(
+                f([], idle, idle, [a, b, d], ["is-cmp", "Idle"], L.get, [[L.get, "queue empty", "is-true", "wait"]], "Worker 1 now waits. Worker 2 gets its first turn and waits too.", "is-cmp"),
                 f([], idle, idle, [a, b, d], ["is-done", "Joined"], L.end, [[L.end, "unfinished items", "is-true", "0"]], "<code>join()</code> returns. The workers would wait here forever.", "is-done"),
                 f([], ["cancelled", "is-out"], ["cancelled", "is-out"], [a, b, d], ["is-out", "Cancel"], L.stop, [[L.stop, "for both workers", "is-exec", "cancel()"]], "<code>cancel()</code> raises <code>CancelledError</code> inside each <code>get()</code>."),
                 f([], ["finished", "is-done"], ["finished", "is-done"], [a, b, d], ["is-done", "Done"], L.stop, [[L.stop, "tasks left", "is-true", "0"]], "<b>Conclusion.</b> <code>join()</code> proves the work is done, then <code>cancel()</code> ends the idle workers. You must do both.", "is-done"),
             );
         } else {
+            const one = [a, b, d, "worker leaves"], two = [...one, "worker leaves"];
             frames.push(
-                f(shut, ["waits in get", "is-cmp"], ["leaves", "is-out"], [a, b, d], ["is-out", "Raise"], L.end - 1, [[L.end - 1, "closed and empty", "is-true", "True"]], "<code>get()</code> on a closed, empty queue raises <code>QueueShutDown</code> in worker 2.", "is-cmp"),
-                f(shut, ["leaves", "is-out"], ["finished", "is-done"], [a, b, d], ["is-out", "Raise"], L.end, [[L.end, "print", "is-exec", "worker leaves"]], "Worker 1 gets the same exception."),
-                f(shut, ["finished", "is-done"], ["finished", "is-done"], [a, b, d], ["is-done", "Done"], L.stop, [[L.stop, "tasks left", "is-true", "0"]], "<b>Conclusion.</b> One call ends the pool after the backlog is drained. It needs Python 3.13 or later.", "is-done"),
+                f(shut, ["leaves", "is-out"], fresh, one, ["is-out", "Raise"], L.end, [[L.end - 1, "closed and empty", "is-true", "True"]], "Worker 1 asks again. <code>get()</code> on a closed, empty queue raises <code>QueueShutDown</code>.", "is-cmp"),
+                f(shut, ["finished", "is-done"], ["leaves", "is-out"], two, ["is-out", "Raise"], L.end, [[L.end, "print", "is-exec", "worker leaves"]], "Worker 2 starts, calls <code>get()</code> and gets the same exception."),
+                f(shut, ["finished", "is-done"], ["finished", "is-done"], two, ["is-done", "Done"], L.stop, [[L.stop, "tasks left", "is-true", "0"]], "<b>Conclusion.</b> One call ends the pool after the backlog is drained. It needs Python 3.13 or later.", "is-done"),
             );
         }
         return frames;
@@ -16143,12 +16211,12 @@ if __name__ == "__main__":
         print(repr(future.exception()))
 `;
 const T65_ARG = `
-def to_eur(amount, rate):
+def in_euros(amount, rate):
     return amount * rate
 if __name__ == "__main__":
     with InterpreterPoolExecutor(1) as pool:
         future = pool.submit(
-            to_eur,
+            in_euros,
             Decimal("40.00"),
             Decimal("1.20"))
         print(future.result())
@@ -16356,7 +16424,7 @@ class T(TestCase):
             add(view(n("act"), [["a", "[]", "one list", ""]]), "", ["is-act", "Import"], { 1: "is-act" }, [[1, "len(ledger)", "is-exec", "0"]], "Importing the module makes one list. It lives for the whole run.");
             add(view(n(""), [["a", "[3.2]", "one list", "act"]]), "", ["is-act", "test_add"], { 5: "is-act" }, [[5, "ledger.append(3.20)", "is-exec", "EXEC"]], "<code>test_add</code> sorts first and appends a row.");
             add(view(n("done"), [["a", "[3.2]", "one list", "done"]]), "", ["is-done", "Pass"], { 6: "is-done" }, [[6, "[3.2] == [3.2]", "is-true", "True"]], "It passes. Nothing removes the row.");
-            add(view([["test_add", null], ["ledger", "a", "act"]], [["a", "[3.2]", "left over", "cmp"]]), "", ["is-act", "test_empty"], { 8: "is-act" }, [[8, "new self, same ledger", "is-link", "1 row"]], "<code>test_empty</code> gets a new <code>self</code>, but the module list is the same one.");
+            add(view([["test_empty", null], ["ledger", "a", "act"]], [["a", "[3.2]", "left over", "cmp"]]), "", ["is-act", "test_empty"], { 8: "is-act" }, [[8, "new self, same ledger", "is-link", "1 row"]], "<code>test_empty</code> gets a new <code>self</code>, but the module list is the same one.");
             add(view(n("out"), [["a", "[3.2]", "expected empty", "out"]]), "", ["is-out", "Fail"], { 9: "is-out" }, [[9, "1 == 0", "is-false", "False"]], "The assertion fails because of what another test did.");
             add(view([["test_empty", "b", "done"]], [["b", "[]", "new process", "done"]]), "", ["is-done", "Alone"], { 8: "is-cmp", 9: "is-done" }, [[9, "0 == 0", "is-true", "True"]], "Run by itself, the module is imported fresh and the same test passes.");
             add(view([["test_add", "a", "done"], ["test_empty", "a", "out"]], [["a", "[3.2]", "shared by both", "out"]]), "", ["is-out", "Verdict"], { 1: "is-out" }, [["now", "failures", "is-false", "1"]], "<b>Conclusion.</b> State outside the test couples tests, so the verdict depends on which ran first.");
@@ -16557,48 +16625,83 @@ def test_total(cents):
     },
 };
 
-VIZ["t67-q2-patch"] = {
-    title: "Which name does to_eur read?",
-    legend: [["lg-act", "changed or read now"], ["lg-done", "fake answers"], ["lg-out", "real function runs"]],
+VIZ["t67-q2-setup"] = {
+    title: "Setup fails: what gets closed?",
+    legend: [["lg-act", "running now"], ["lg-done", "closed"], ["lg-out", "failed or left open"]],
     options: [
-        { value: "rates", label: "Patch rates.fetch_rate" },
-        { value: "report", label: "Patch report.fetch_rate" },
+        { value: "one", label: "Two steps in one fixture" },
+        { value: "two", label: "One fixture per resource" },
     ],
-    build(opt = "rates") {
-        const code = `
-# report.py
-from rates import fetch_rate
+    build(opt = "one") {
+        const one = opt === "one";
+        const code = one ? `
+@pytest.fixture
+def ledger():
+    print("open db")
+    rates = load_rates()
+    yield rates
+    print("close db")
 
-def to_eur(amount, currency):
-    return amount * fetch_rate(currency)
+def test_total(ledger):
+    pass
+` : `
+@pytest.fixture
+def db():
+    print("open db")
+    yield []
+    print("close db")
 
-# test
-def test_to_eur(monkeypatch):
-    monkeypatch.setattr(${opt}, "fetch_rate", fake_rate)
-    assert report.to_eur(D("12.00"), "USD") == D("10.80")
+@pytest.fixture
+def ledger(db):
+    rates = load_rates()
+    yield db, rates
+
+def test_total(ledger):
+    pass
 `;
-        const wrong = opt === "rates";
-        const f = (ra, re, sa, sb, pill, line, trace, note, cls = "is-act") => ({
-            stage: splitHTML(refsHTML(
-                [["rates.fetch_rate", ra, sa], ["report.fetch_rate", re, sb]],
-                [["real", "real()", "raises"], ["fake", "fake()", "0.90"]],
-                { nameW: 150 },
-            ), { title: "names and functions", pill, code, hl: { [line]: cls }, trace }),
+        const f = (db, dbc, led, ledc, test, pill, hl, trace, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("database", [{ t: db, c: dbc }]),
+                rowHTML("ledger", [{ t: led, c: ledc }]),
+                rowHTML("test", [{ t: test, c: test === "error" ? "is-out" : "is-ghost" }]),
+            ), { title: one ? "one fixture" : "two fixtures", pill, code, hl, trace }),
             note,
         });
-        const ra = wrong ? "fake" : "real", re = wrong ? "real" : "fake";
-        const frames = [
-            f("real", null, "act", "", ["is-act", "Import rates"], 2, [[2, "rates", "is-link", "loaded"]], "Importing <code>rates</code> binds the name <code>fetch_rate</code> in that module."),
-            f("real", "real", "", "act", ["is-act", "Bind"], 2, [[2, "same object", "is-true", "True"]], "<code>from rates import fetch_rate</code> makes a second name in <code>report</code>."),
-            f(ra, re, wrong ? "act" : "", wrong ? "" : "act", ["is-act", "Patch"], 9, [[9, `${opt}.fetch_rate`, "is-exec", "fake"]], `<code>monkeypatch</code> rebinds only the name in <code>${opt}</code>.`),
-            f(ra, re, "", "cmp", ["is-act", "Call"], 10, [[10, "to_eur(12.00)", "is-exec", "EXEC"]], "The test calls <code>to_eur</code>."),
-            f(ra, re, "", wrong ? "out" : "done", [wrong ? "is-out" : "is-done", "Look up"], 5, [[5, "fetch_rate is fake", wrong ? "is-false" : "is-true", wrong ? "False" : "True"]], "Inside <code>to_eur</code>, the name is looked up in <code>report</code>, when the line runs.", wrong ? "is-out" : "is-done"),
+        const g = "is-ghost", a = "is-act", o = "is-out", d = "is-done";
+        if (one) {
+            return [
+                f("closed", g, "not built", g, "waiting", ["is-act", "Collect"], { 8: a }, [[8, "test needs", "is-link", "ledger"]],
+                    "<code>test_total</code> asks for <code>ledger</code>."),
+                f("closed", g, "setting up", a, "waiting", ["is-act", "Setup"], { 2: a }, [[2, "ledger", "is-exec", "start"]],
+                    "pytest starts running the fixture."),
+                f("open", a, "setting up", a, "waiting", ["is-act", "Open"], { 3: a }, [[3, "print", "is-exec", "open db"]],
+                    "The database is opened."),
+                f("open", a, "failed", o, "waiting", ["is-out", "Raise"], { 4: o }, [[4, "load_rates()", "is-false", "OSError"]],
+                    "Loading raises. The function ends here, before <code>yield</code>."),
+                f("open", a, "failed", o, "error", ["is-out", "Error"], { 8: o }, [[8, "body runs", "is-false", "False"]],
+                    "The test is reported as an error. Its body never runs."),
+                f("open", o, "failed", o, "error", ["is-out", "Left open"], { 6: o }, [[6, "close db", "is-false", "never"]],
+                    "There is no paused fixture to resume, so the close line is skipped."),
+                f("still open", o, "failed", o, "error", ["is-out", "Result"], { 4: o }, [["now", "db closed", "is-false", "False"]],
+                    "<b>Conclusion.</b> Code after <code>yield</code> is skipped when setup fails. Short to write, but it leaks."),
+            ];
+        }
+        return [
+            f("closed", g, "not built", g, "waiting", ["is-act", "Collect"], { 12: a }, [[12, "test needs", "is-link", "ledger"]],
+                "<code>ledger</code> asks for <code>db</code>, so <code>db</code> is set up first."),
+            f("open", a, "not built", g, "waiting", ["is-act", "Setup db"], { 3: a }, [[3, "print", "is-exec", "open db"]],
+                "<code>db</code> opens the database."),
+            f("open", a, "not built", g, "waiting", ["is-act", "Pause"], { 4: a }, [[4, "db", "is-exec", "[]"]],
+                "<code>db</code> pauses at <code>yield</code>. Its teardown is now owed."),
+            f("open", "", "failed", o, "waiting", ["is-out", "Raise"], { 9: o }, [[9, "load_rates()", "is-false", "OSError"]],
+                "<code>ledger</code> fails during its own setup."),
+            f("open", "", "failed", o, "error", ["is-out", "Error"], { 13: o }, [[13, "body runs", "is-false", "False"]],
+                "The test is reported as an error. Its body never runs."),
+            f("closed", d, "failed", o, "error", ["is-done", "Teardown"], { 5: d }, [[5, "print", "is-exec", "close db"]],
+                "pytest resumes <code>db</code> after <code>yield</code>, and it closes."),
+            f("closed", d, "failed", o, "error", ["is-done", "Result"], { 5: d }, [["now", "db closed", "is-true", "True"]],
+                "<b>Conclusion.</b> One resource per fixture means each finished setup is undone. It costs a few more lines."),
         ];
-        frames.push(wrong
-            ? f(ra, re, "", "out", ["is-out", "Raise"], 10, [[5, "real()", "is-false", "RuntimeError"]], "The real function runs and raises <code>RuntimeError</code>.", "is-out")
-            : f(ra, re, "", "done", ["is-done", "Pass"], 10, [[10, "10.80 == 10.80", "is-true", "True"]], "The fake returns 0.90, and 12.00 × 0.90 is 10.80.", "is-done"));
-        frames.push(f("real", "real", "", "", ["is-done", "Undo"], 8, [[8, "after test", "is-link", "restored"]], `<b>Conclusion.</b> ${wrong ? "A patch on the wrong name does nothing." : "Patch the name the code under test reads."} <code>monkeypatch</code> restores it after the test.`, "is-done"));
-        return frames;
     },
 };
 
@@ -16671,14 +16774,14 @@ def test_table(amount, currency, expected):
 /* ==== Topic 68: Debugging and Introspection in Depth */
 {
 const WALK_CODE = `
-def to_eur(amount, rate):
+def convert(amount, rate):
     eur = amount * rate
     return eur
 
 def total(rows):
     result = 0
     for amount, rate in rows:
-        result += to_eur(amount, rate)
+        result += convert(amount, rate)
     return result
 
 print(total([(10, 1.0), (40, 1.2)]))
@@ -16703,11 +16806,11 @@ VIZ["t68-walk"] = {
             f("c", [cur("total  result=?"), ...mod], ["is-cmp", "Stopped"], 6, [[6, "next to run", "is-link", "result = 0"]], "<code>c</code> runs until the breakpoint. Line 6 is shown, but it has <b>not</b> run yet."),
             f("n", [cur("total  result=0"), ...mod], ["is-act", "Next"], 7, [[6, "result", "is-true", "0"]], "<code>n</code> ran line 6. The next line is the loop."),
             f("n", [cur("total  amount=10"), ...mod], ["is-act", "Next"], 8, [[7, "amount, rate", "is-true", "10, 1.0"]], "The loop line ran and bound the first row."),
-            f("s", [cur("to_eur  amount=10"), "total  result=0", ...mod], ["is-act", "Step in"], 1, [[8, "call to_eur", "is-exec", "--Call--"]], "<code>s</code> follows the call. A new frame goes on the stack with its own names."),
-            f("n", [cur("to_eur  amount=10"), "total  result=0", ...mod], ["is-act", "Next"], 2, [[2, "amount, rate", "is-true", "10, 1.0"]], "Now <code>p amount, rate</code> answers <code>(10, 1.0)</code>. <code>eur</code> does not exist yet."),
-            f("u", [run("to_eur  amount=10"), cur("total  result=0"), ...mod], ["is-cmp", "Look up"], 8, [[8, "p result", "is-true", "0"]], "<code>u</code> moves your <b>view</b> to the caller. No code runs. Names now mean those of <code>total</code>."),
-            f("d", [cur("to_eur  amount=10"), "total  result=0", ...mod], ["is-cmp", "Look down"], 2, [[2, "p eur", "is-false", "NameError"]], "<code>d</code> moves the view back to the frame that runs next."),
-            f("r", [{ text: "to_eur  returns 10.0", cls: "is-done" }, "total  result=0", ...mod], ["is-done", "Return"], 3, [[3, "retval", "is-true", "10.0"]], "<code>r</code> runs to the end of this function and stops before it leaves. <code>retval</code> shows 10.0.", "is-done"),
+            f("s", [cur("convert  amount=10"), "total  result=0", ...mod], ["is-act", "Step in"], 1, [[8, "call convert", "is-exec", "--Call--"]], "<code>s</code> follows the call. A new frame goes on the stack with its own names."),
+            f("n", [cur("convert  amount=10"), "total  result=0", ...mod], ["is-act", "Next"], 2, [[2, "amount, rate", "is-true", "10, 1.0"]], "Now <code>p amount, rate</code> answers <code>(10, 1.0)</code>. <code>eur</code> does not exist yet."),
+            f("u", [run("convert  amount=10"), cur("total  result=0"), ...mod], ["is-cmp", "Look up"], 8, [[8, "p result", "is-true", "0"]], "<code>u</code> moves your <b>view</b> to the caller. No code runs. Names now mean those of <code>total</code>."),
+            f("d", [cur("convert  amount=10"), "total  result=0", ...mod], ["is-cmp", "Look down"], 2, [[2, "p eur", "is-false", "NameError"]], "<code>d</code> moves the view back to the frame that runs next."),
+            f("r", [{ text: "convert  returns 10.0", cls: "is-done" }, "total  result=0", ...mod], ["is-done", "Return"], 3, [[3, "retval", "is-true", "10.0"]], "<code>r</code> runs to the end of this function and stops before it leaves. <code>retval</code> shows 10.0.", "is-done"),
             f("c", [{ text: "finished, prints 58.0", cls: "is-done" }], ["is-done", "Finished"], 11, [[11, "total(...)", "is-true", "58.0"]], "<b>Conclusion.</b> <code>n</code>, <code>s</code>, <code>r</code> and <code>c</code> move the program. <code>u</code> and <code>d</code> only move your view. Stepping is exact but slow: use a breakpoint to get close first.", "is-done"),
         ];
     },
@@ -16867,12 +16970,12 @@ VIZ["t68-q4-augmented"] = {
 /* ==== Topic 69: Profiling and Performance */
 {
 const P69_SRC = `
-def to_eur(amount):
+def convert(amount):
     work(2)
     return amount
 def total(rows):
     work(5)
-    return [to_eur(a) for a in rows]
+    return [convert(a) for a in rows]
 def load():
     work(30)
     return [950, 42, 3, 18, 64]
@@ -16885,10 +16988,10 @@ VIZ["t69-sample-vs-trace"] = {
     title: "One run of report(), watched two ways",
     legend: [["lg-act", "running now"], ["lg-done", "counted"]],
     build() {
-        const W = [{ at: 0.02, width: 0.65, label: "load" }, { at: 0.67, width: 0.11, label: "total" }, { at: 0.78, width: 0.22, label: "to_eur" }];
+        const W = [{ at: 0.02, width: 0.65, label: "load" }, { at: 0.67, width: 0.11, label: "total" }, { at: 0.78, width: 0.22, label: "convert" }];
         const step = (now, run, samples, calls, pill, line, trace, note) => {
             const lanes = W.map((m, i) => ({ label: m.label, marks: [{ at: m.at, width: m.width, label: "", state: i === run ? "n-act" : (i < run ? "n-done" : "n-idle") }] }));
-            const rows = [["function", "samples", "calls"], ["load", String(samples[0]), String(calls[0])], ["total", String(samples[1]), String(calls[1])], ["to_eur", String(samples[2]), String(calls[2])]];
+            const rows = [["function", "samples", "calls"], ["load", String(samples[0]), String(calls[0])], ["total", String(samples[1]), String(calls[1])], ["convert", String(samples[2]), String(calls[2])]];
             const hi = { "0,0": "is-head", "0,1": "is-head", "0,2": "is-head" };
             if (run >= 0 && run < 3) { hi[`${run + 1},1`] = "is-act"; hi[`${run + 1},2`] = "is-act"; }
             return {
@@ -16901,15 +17004,15 @@ VIZ["t69-sample-vs-trace"] = {
         };
         return [
             step(0, -1, [0, 0, 0], [0, 0, 0], ["is-act", "Start"], 12, [[12, "report() runs", "is-exec", "EXEC"]], "Two watchers: a <b>sampler</b> looks every 5 ms, a <b>tracer</b> notes every call."),
-            step(0.05, 0, [1, 0, 0], [1, 0, 0], ["is-act", "load"], 9, [[9, "sample at 2.5 ms", "is-link", "load"]], "The tracer counts the call to <code>load</code>. The first sample finds <code>load</code> on the stack."),
-            step(0.27, 0, [3, 0, 0], [1, 0, 0], ["is-act", "load"], 9, [[9, "samples so far", "is-link", "3"]], "<code>load</code> is still running. More samples, but no new call."),
-            step(0.6, 0, [6, 0, 0], [1, 0, 0], ["is-act", "load"], 9, [[9, "samples in load", "is-link", "6"]], "A long function collects many samples."),
+            step(2.5 / 46, 0, [1, 0, 0], [1, 0, 0], ["is-act", "load"], 8, [[8, "sample at 2.5 ms", "is-link", "load"]], "The tracer counts the call to <code>load</code>. The first sample finds <code>load</code> on the stack."),
+            step(12.5 / 46, 0, [3, 0, 0], [1, 0, 0], ["is-act", "load"], 8, [[8, "samples so far", "is-link", "3"]], "<code>load</code> is still running. More samples, but no new call."),
+            step(27.5 / 46, 0, [6, 0, 0], [1, 0, 0], ["is-act", "load"], 8, [[8, "samples in load", "is-link", "6"]], "A long function collects many samples."),
             step(0.71, 1, [6, 1, 0], [1, 1, 0], ["is-act", "total"], 5, [[5, "sample at 32.5 ms", "is-link", "total"]], "<code>total</code> starts. One sample lands in it."),
-            step(0.79, 2, [6, 1, 0], [1, 1, 1], ["is-act", "to_eur"], 2, [[2, "call 1 of 5", "is-exec", "2 ms"]], "The tracer counts the first <code>to_eur</code> call. No sample has landed here yet."),
-            step(0.82, 2, [6, 1, 1], [1, 1, 2], ["is-act", "to_eur"], 2, [[2, "sample at 37.5 ms", "is-link", "to_eur"]], "A sample lands in the second call."),
-            step(0.87, 2, [6, 1, 1], [1, 1, 3], ["is-act", "to_eur"], 2, [[2, "call 3 of 5", "is-exec", "2 ms"]], "The third call falls between samples. Only the tracer sees it."),
-            step(0.92, 2, [6, 1, 2], [1, 1, 4], ["is-act", "to_eur"], 2, [[2, "sample at 42.5 ms", "is-link", "to_eur"]], "The ninth sample arrives during the fourth call."),
-            step(1, 3, [6, 1, 2], [1, 1, 5], ["is-done", "End"], 6, [[6, "load share", "is-true", "6/9 = 67%"], [6, "to_eur share", "is-true", "2/9 = 22%"]], "<b>Conclusion.</b> Sampling estimates time well (true shares: 65% and 22%) at little cost. Only tracing knows there were 5 calls, and it pays for every one."),
+            step(0.79, 2, [6, 1, 0], [1, 1, 1], ["is-act", "convert"], 2, [[2, "call 1 of 5", "is-exec", "2 ms"]], "The tracer counts the first <code>convert</code> call. No sample has landed here yet."),
+            step(0.82, 2, [6, 1, 1], [1, 1, 1], ["is-act", "convert"], 2, [[2, "sample at 37.5 ms", "is-link", "convert"]], "A sample lands in the first call."),
+            step(0.89, 2, [6, 1, 1], [1, 1, 3], ["is-act", "convert"], 2, [[2, "call 3 of 5", "is-exec", "2 ms"]], "Calls 2 and 3 fall between samples. Only the tracer sees them."),
+            step(42.5 / 46, 2, [6, 1, 2], [1, 1, 4], ["is-act", "convert"], 2, [[2, "sample at 42.5 ms", "is-link", "convert"]], "The ninth sample arrives during the fourth call."),
+            step(1, 3, [6, 1, 2], [1, 1, 5], ["is-done", "End"], 6, [[6, "load share", "is-true", "6/9 = 67%"], [6, "convert share", "is-true", "2/9 = 22%"]], "<b>Conclusion.</b> Sampling estimates time well (true shares: 65% and 22%) at little cost. Only tracing knows there were 5 calls, and it pays for every one."),
         ];
     },
 };
@@ -16926,9 +17029,9 @@ VIZ["t69-q1-tree"] = {
             report: { x: 105, y: 10, w: 150, h: 40, label: "report" },
             load: { x: 10, y: 110, w: 150, h: 40, label: "load" },
             total: { x: 200, y: 110, w: 150, h: 40, label: "total" },
-            to_eur: { x: 200, y: 210, w: 150, h: 40, label: "to_eur" },
+            convert: { x: 200, y: 210, w: 150, h: 40, label: "convert" },
         };
-        const edges = [{ a: "report", b: "load" }, { a: "report", b: "total" }, { a: "total", b: "to_eur" }];
+        const edges = [{ a: "report", b: "load" }, { a: "report", b: "total" }, { a: "total", b: "convert" }];
         const step = (clock, state, sub, pill, line, trace, note) => ({
             stage: splitHTML(stackHTML(
                 rowHTML("clock", [{ t: `${clock} ms`, c: "is-act" }]),
@@ -16936,14 +17039,14 @@ VIZ["t69-q1-tree"] = {
             ), { title: "report()", pill, code: P69_SRC, hl: { [line]: "is-act" }, trace }),
             note,
         });
-        const s = (r, l, t, e) => ({ report: r, load: l, total: t, to_eur: e });
-        const u = (r, l, t, e) => ({ report: r, load: l, total: t, to_eur: e });
+        const s = (r, l, t, e) => ({ report: r, load: l, total: t, convert: e });
+        const u = (r, l, t, e) => ({ report: r, load: l, total: t, convert: e });
         const frames = [
             step(0, s("n-act", "n-idle", "n-idle", "n-idle"), u("0 / 0", "0 / 0", "0 / 0", "0 / 0"), ["is-act", "Call"], 12, [[11, "report()", "is-exec", "EXEC"]], "The fake clock starts at 0."),
             step(1, s("n-act", "n-idle", "n-idle", "n-idle"), u("1 / 1", "0 / 0", "0 / 0", "0 / 0"), ["is-act", "Own work"], 11, [[11, "report tot", "is-link", "1"]], "<code>report</code> spends 1 ms itself."),
             step(31, s("n-cmp", "n-act", "n-idle", "n-idle"), u("1 / 31", "30 / 30", "0 / 0", "0 / 0"), ["is-act", "load"], 8, [[8, "load tot", "is-link", "30"]], "<code>load</code> works for 30 ms. Its caller's <code>cumtime</code> grows too."),
             step(36, s("n-cmp", "n-done", "n-act", "n-idle"), u("1 / 36", "30 / 30", "5 / 5", "0 / 0"), ["is-act", "total"], 5, [[5, "total tot", "is-link", "5"]], "<code>total</code> spends 5 ms of its own."),
-            step(38, s("n-cmp", "n-done", "n-cmp", "n-act"), u("1 / 38", "30 / 30", "5 / 7", "2 / 2"), ["is-act", "Row 1"], 2, [[2, "calls", "is-link", "1"]], "The first <code>to_eur</code> call adds 2 ms to three <code>cumtime</code> values."),
+            step(38, s("n-cmp", "n-done", "n-cmp", "n-act"), u("1 / 38", "30 / 30", "5 / 7", "2 / 2"), ["is-act", "Row 1"], 2, [[2, "calls", "is-link", "1"]], "The first <code>convert</code> call adds 2 ms to three <code>cumtime</code> values."),
             step(42, s("n-cmp", "n-done", "n-cmp", "n-act"), u("1 / 42", "30 / 30", "5 / 11", "6 / 6"), ["is-act", "Row 3"], 2, [[2, "calls", "is-link", "3"]], "Two more calls. Small costs add up."),
             step(46, s("n-cmp", "n-done", "n-cmp", "n-act"), u("1 / 46", "30 / 30", "5 / 15", "10 / 10"), ["is-act", "Row 5"], 2, [[2, "calls", "is-link", "5"]], "Five calls in total: 10 ms."),
         ];
@@ -16953,7 +17056,7 @@ VIZ["t69-q1-tree"] = {
             frames.push(step(46, s("n-out", "n-done", "n-done", "n-done"), u("own 1 ms", "30 / 30", "5 / 15", "10 / 10"), ["is-out", "Trap"], 12, [[11, "can save", "is-false", "1 ms"]], "<b>Conclusion.</b> <code>cumtime</code> shows the path, not the culprit. Rewriting <code>report</code>'s own code saves 1 ms at most."));
         } else {
             frames.push(step(46, s("n-done", "n-out", "n-done", "n-done"), fin, ["is-done", "Rank 1"], 8, [[8, "load tot", "is-true", "30"]], "By <code>tottime</code>, <code>load</code> is first with 30 ms."));
-            frames.push(step(46, s("n-done", "n-out", "n-done", "n-cmp"), fin, ["is-done", "Rank 2"], 2, [[2, "to_eur tot", "is-true", "10 (5 calls)"]], "<b>Conclusion.</b> Fix <code>load</code> first. Watch <code>to_eur</code>: its cost grows with the rows, so profile with a realistic size."));
+            frames.push(step(46, s("n-done", "n-out", "n-done", "n-cmp"), fin, ["is-done", "Rank 2"], 2, [[2, "convert tot", "is-true", "10 (5 calls)"]], "<b>Conclusion.</b> Fix <code>load</code> first. Watch <code>convert</code>: its cost grows with the rows, so profile with a realistic size."));
         }
         return frames;
     },
@@ -17188,13 +17291,13 @@ save("0.90")
 run()
 save("0.95")
 run()
-# run() imports rates in a new process
+# run() imports fees in a new process
 `;
 
 const T70_HASH = `
 # cache: keyed on a hash of the source
 save("0.90")
-py_compile.compile("rates.py",
+py_compile.compile("fees.py",
     invalidation_mode=CHECKED_HASH)
 run()
 save("0.95")
@@ -17216,15 +17319,15 @@ VIZ["t70-q5-stale"] = {
             : { save1: 2, make: 3, run1: 3, save2: 4, run2: 5 };
         const f = (src, pyc, check, out, line, trace, pill, note) => ({
             stage: splitHTML(stackHTML(
-                rowHTML("rates.py", [src]),
-                rowHTML("rates.pyc", [pyc]),
+                rowHTML("fees.py", [src]),
+                rowHTML("fees.pyc", [pyc]),
                 rowHTML("check", [check]),
                 rowHTML("printed", out.length ? out : [{ t: "nothing yet", c: "is-ghost" }]),
             ), { title: hash ? "hash-based cache" : "timestamp cache", pill, code, hl: { [line]: pill[0] }, trace }),
             note,
         });
         const none = { t: "not yet", c: "is-ghost" };
-        const src = (v, c = "") => ({ t: "USD = " + v + ", time T", c });
+        const src = (v, c = "") => ({ t: "CARD = " + v + ", time T", c });
         const key = hash ? "hash(0.90)" : "T, 11 bytes";
         const pyc = (v, k, c = "") => ({ t: v + " | " + k, c });
         const ok = (v) => ({ t: v, c: "is-done" });
@@ -17232,20 +17335,20 @@ VIZ["t70-q5-stale"] = {
         const frames = [
             f(src("0.90", "is-act"), none, none, [], L.save1, [[L.save1, "source", "is-exec", "11 bytes"]], ["is-act", "Save"], "The source is written and its time is set to T."),
             f(src("0.90"), pyc("0.90", key, "is-act"), none, [], L.make, [[L.make, "pyc written", "is-true", key]], ["is-act", "Compile"], hash ? "<code>py_compile</code> stores a hash of the source in the header." : "The first import compiles and stores the source time and size."),
-            f(src("0.90"), pyc("0.90", key), { t: "match", c: "is-done" }, [ok("0.9")], L.run1, [[L.run1, "rates.USD", "is-true", "0.9"]], ["is-done", "Run"], "The cache is fresh, so the program prints 0.9."),
-            f(src("0.95", "is-act"), pyc("0.90", key), none, [ok("0.9")], L.save2, [[L.save2, "new content", "is-exec", "same size"]], ["is-act", "Save"], "The rate changes to 0.95. Size stays 11 bytes and the old time is restored."),
+            f(src("0.90"), pyc("0.90", key), { t: "match", c: "is-done" }, [ok("0.9")], L.run1, [[L.run1, "fees.CARD", "is-true", "0.9"]], ["is-done", "Run"], "The cache is fresh, so the program prints 0.9."),
+            f(src("0.95", "is-act"), pyc("0.90", key), none, [ok("0.9")], L.save2, [[L.save2, "new content", "is-exec", "same size"]], ["is-act", "Save"], "The fee changes to 0.95. Size stays 11 bytes and the old time is restored."),
         ];
         if (hash) {
             frames.push(
                 f(src("0.95"), pyc("0.90", key, "is-out"), { t: "hash(0.95) differs", c: "is-out" }, [ok("0.9")], L.run2, [[L.run2, "hashes equal?", "is-false", "no"]], ["is-act", "Check"], "At import the source is hashed and compared with the header."),
                 f(src("0.95"), pyc("0.95", "hash(0.95)", "is-done"), { t: "recompiled", c: "is-done" }, [ok("0.9")], L.run2, [[L.run2, "compile again", "is-exec", "EXEC"]], ["is-act", "Recompile"], "The source is compiled again and the cache is replaced."),
-                f(src("0.95"), pyc("0.95", "hash(0.95)"), { t: "match", c: "is-done" }, [ok("0.9"), ok("0.95")], L.run2, [[L.run2, "rates.USD", "is-true", "0.95"]], ["is-done", "Run"], "<b>Conclusion.</b> A checked hash follows the content. The price is hashing the source at every import."),
+                f(src("0.95"), pyc("0.95", "hash(0.95)"), { t: "match", c: "is-done" }, [ok("0.9"), ok("0.95")], L.run2, [[L.run2, "fees.CARD", "is-true", "0.95"]], ["is-done", "Run"], "<b>Conclusion.</b> A checked hash follows the content. The price is hashing the source at every import."),
             );
         } else {
             frames.push(
                 f(src("0.95"), pyc("0.90", key), { t: "time and size equal", c: "is-cmp" }, [ok("0.9")], L.run2, [[L.run2, "T == T, 11 == 11", "is-true", "True"]], ["is-act", "Check"], "Only the metadata is compared. It matches."),
                 f(src("0.95"), pyc("0.90", key, "is-out"), { t: "source not read", c: "is-out" }, [ok("0.9")], L.run2, [[L.run2, "load old code", "is-exec", "EXEC"]], ["is-act", "Load"], "The old code object is loaded. The new text is never compiled."),
-                f(src("0.95"), pyc("0.90", key, "is-out"), { t: "trusted", c: "is-out" }, [ok("0.9"), bad("0.9")], L.run2, [[L.run2, "rates.USD", "is-false", "0.9"]], ["is-out", "Stale"], "<b>Conclusion.</b> The default check is cheap but trusts time and size. Delete the cache, or use a hash-based one when timestamps cannot be trusted."),
+                f(src("0.95"), pyc("0.90", key, "is-out"), { t: "trusted", c: "is-out" }, [ok("0.9"), bad("0.9")], L.run2, [[L.run2, "fees.CARD", "is-false", "0.9"]], ["is-out", "Stale"], "<b>Conclusion.</b> The default check is cheap but trusts time and size. Delete the cache, or use a hash-based one when timestamps cannot be trusted."),
             );
         }
         return frames;
@@ -17294,132 +17397,7 @@ VIZ["t71-gate"] = {
                 ok ? "The path is under the base, so the file is read." : "The path is outside the base, so the function raises before any file is opened.");
         });
         add("any name", "resolved", "is-done", ["is-done", "Rule"], { 3: "is-done", 4: "is-done" }, [[4, "one rule for all", "is-true", "allow"]],
-            "<b>Conclusion.</b> One allow rule, applied to the resolved path, handles every trick. The cost is a file system lookup, and the folder must not be writable by strangers.");
-        return frames;
-    },
-};
-
-const SQL_BAD = `
-def find(category):
-    sql = ("SELECT * FROM expenses "
-           f"WHERE category = '{category}'")
-    rows = db.execute(sql)
-    return rows.fetchall()
-# category comes from a form
-`;
-const SQL_GOOD = `
-def find(category):
-    sql = ("SELECT * FROM expenses "
-           "WHERE category = ?")
-    rows = db.execute(sql, (category,))
-    return rows.fetchall()
-# category comes from a form
-`;
-
-VIZ["t71-q1-sql"] = {
-    title: "find(\"x' OR '1'='1\") on two rows",
-    legend: [["lg-act", "being read"], ["lg-cmp", "matched"], ["lg-done", "safe result"], ["lg-out", "leaked"]],
-    options: [
-        { value: "text", label: "Build the query as text" },
-        { value: "param", label: "Use a placeholder" },
-    ],
-    build(opt = "text") {
-        const bad = opt === "text";
-        const code = bad ? SQL_BAD : SQL_GOOD;
-        const rows = (marks) => dataGridHTML([["category", "amount"], ["coffee", "3.20"], ["rent", "950.00"]], { "0,0": "is-head", "0,1": "is-head", ...marks });
-        const inp = "x' OR '1'='1";
-        const frames = [];
-        const add = (query, marks, result, pill, line, trace, note, cls = "is-act") => frames.push({
-            stage: splitHTML(stackHTML(
-                rowHTML("input", [{ t: inp, c: "is-cmp" }]),
-                ...query.map(([label, t, c]) => rowHTML(label, [{ t, c }])),
-                rows(marks),
-                rowHTML("result", [result]),
-            ), { title: bad ? "text query" : "placeholder", pill, code, hl: { [line]: cls }, trace }),
-            note,
-        });
-        const none = { t: "not yet", c: "is-ghost" };
-        const q = bad
-            ? [["SQL", "category = '...'", "is-ghost"]]
-            : [["SQL", "category = ?", "is-ghost"], ["value", "not yet", "is-ghost"]];
-        add(q, {}, none, ["is-act", "Call"], 1, [[1, "category = input", "is-link", "input"]], "The input contains quote characters and the word <code>OR</code>.");
-        if (bad) {
-            add([["SQL", "category = 'x'", "is-act"], ["SQL", "OR '1'='1'", "is-out"]], {}, none, ["is-act", "Paste"], 3, [[3, "quote closes early", "is-false", "broken"]],
-                "The f-string pastes the input into the SQL. Its first quote ends your string, and the rest reads as SQL.");
-        } else {
-            add([["SQL", "category = ?", "is-done"], ["value", "not yet", "is-ghost"]], {}, none, ["is-act", "Fixed text"], 3, [[3, "no input in the text", "is-true", "fixed"]],
-                "The query text is a constant. The input is not part of it.", "is-act");
-        }
-        const sent = bad
-            ? [["SQL", "category = 'x'", "is-act"], ["SQL", "OR '1'='1'", "is-out"]]
-            : [["SQL", "category = ?", "is-done"], ["value", inp, "is-cmp"]];
-        add(sent, {}, { t: "text ready", c: "is-cmp" }, ["is-act", "Ready"], 2, [[2, bad ? "sql holds the input" : "sql has no input", bad ? "is-false" : "is-true", bad ? "mixed" : "fixed"]],
-            bad ? "<code>sql</code> is now finished. Nothing in it marks where the input began or ended."
-                : "<code>sql</code> and <code>category</code> travel to <code>execute()</code> as two separate things.");
-        add(sent, {}, none, ["is-act", "Execute"], 4, [[4, bad ? "parses whole text" : "parses SQL, binds value", "is-exec", "EXEC"]],
-            bad ? "The database parses one string. It now has two conditions joined by <code>OR</code>." : "The SQL is parsed first. The value is bound to <code>?</code> as a plain string.");
-        add(sent, { "1,0": "is-act", "1,1": "is-act" }, none, ["is-act", "Row 1"], 4,
-            [[4, bad ? "'1'='1'" : "'coffee' == value", bad ? "is-true" : "is-false", bad ? "True" : "False"]],
-            bad ? "Row 1 is not category <code>x</code>, but <code>'1'='1'</code> is true, so it matches." : "Row 1: <code>coffee</code> is not equal to the strange string.");
-        add(sent, bad ? { "1,0": "is-cmp", "1,1": "is-cmp", "2,0": "is-act", "2,1": "is-act" } : { "2,0": "is-act", "2,1": "is-act" }, none, ["is-act", "Row 2"], 4,
-            [[4, bad ? "'1'='1'" : "'rent' == value", bad ? "is-true" : "is-false", bad ? "True" : "False"]],
-            bad ? "Row 2 matches for the same reason. Every row will." : "Row 2 does not match either.");
-        add(sent, bad ? { "1,0": "is-act", "1,1": "is-act", "2,0": "is-act", "2,1": "is-act" } : {}, { t: "fetching", c: "is-act" }, ["is-act", "Fetch"], 5,
-            [[5, bad ? "2 rows matched" : "0 rows matched", "is-exec", "fetch"]],
-            bad ? "<code>fetchall()</code> collects every matched row, including rent." : "<code>fetchall()</code> has no matched rows to collect.");
-        add(sent, bad ? { "1,0": "is-cmp", "1,1": "is-cmp", "2,0": "is-cmp", "2,1": "is-cmp" } : {},
-            bad ? { t: "2 rows leaked", c: "is-out" } : { t: "[]", c: "is-done" }, bad ? ["is-out", "Leak"] : ["is-done", "Safe"], 5,
-            [[5, bad ? "both rows" : "empty list", bad ? "is-false" : "is-true", "returned"]],
-            bad ? "<b>Conclusion.</b> Text building lets the input rewrite the query. The fix is not more quoting but a placeholder."
-                : "<b>Conclusion.</b> A placeholder keeps the input a value. It cannot stand for a table or column name; pick those from your own list.",
-            bad ? "is-out" : "is-done");
-        return frames;
-    },
-};
-
-const PATH_CODE = `
-def read_report(name):
-    base = BASE.resolve()
-    path = (base / name).resolve()
-    if not path.is_relative_to(base):
-        raise ValueError(f"not a report: {name!r}")
-    return path.read_text()
-`;
-
-VIZ["t71-q2-path"] = {
-    title: "read_report(\"../spendbook.db\"), step by step",
-    legend: [["lg-act", "current step"], ["lg-done", "kept safe"], ["lg-out", "outside"]],
-    build() {
-        const tree = (st) => scene(380, 190, {
-            app: { x: 130, y: 8, w: 120, h: 38, label: "app/" },
-            rep: { x: 20, y: 96, w: 140, h: 38, label: "reports/" },
-            db: { x: 220, y: 96, w: 140, h: 38, label: "spendbook.db" },
-            txt: { x: 20, y: 148, w: 140, h: 36, label: "march.txt" },
-        }, [{ a: "app", b: "rep" }, { a: "app", b: "db" }], st);
-        const frames = [];
-        const add = (n, e, vars, pill, hl, trace, note) => frames.push({
-            stage: splitHTML(stackHTML(tree({ n, e }), ...vars.map(([l, t, c]) => rowHTML(l, [{ t, c }]))),
-                { title: "resolve, then compare", pill, code: PATH_CODE, hl, trace }),
-            note,
-        });
-        add({}, {}, [["name", "../spendbook.db", "is-act"]], ["is-act", "Call"], { 1: "is-act" }, [[1, "name from outside", "is-link", "input"]],
-            "The caller asks for a name that starts with <code>..</code>.");
-        add({ rep: "n-act" }, {}, [["base", "/app/reports", "is-act"]], ["is-act", "Base"], { 2: "is-act" }, [[2, "base", "is-exec", "resolved"]],
-            "The base folder is resolved, so both sides of the test are real paths.");
-        add({ rep: "n-cmp" }, {}, [["joined", "/app/reports/../spendbook.db", "is-cmp"]], ["is-cmp", "Text only"], { 3: "is-act" }, [[3, "base / name", "is-link", "joined"]],
-            "Before resolving, the text starts with the base folder. <code>is_relative_to()</code> would answer <code>True</code> here.");
-        add({ rep: "n-cmp", app: "n-act" }, { "app>rep": "e-act" }, [["step", "reports/.. is app/", "is-act"]], ["is-act", "Climb"], { 3: "is-act" }, [[3, "'..'", "is-exec", "go up"]],
-            "While resolving, <code>..</code> leaves <code>reports/</code> and arrives at <code>app/</code>.");
-        add({ rep: "n-cmp", db: "n-act" }, { "app>db": "e-act" }, [["path", "/app/spendbook.db", "is-act"]], ["is-act", "Arrive"], { 3: "is-act" }, [[3, "path", "is-exec", "resolved"]],
-            "The path really ends at the database file.");
-        add({ rep: "n-cmp", db: "n-out" }, {}, [["path", "/app/spendbook.db", "is-out"], ["base", "/app/reports", "is-cmp"]], ["is-out", "Outside"], { 4: "is-cmp" }, [[4, "relative to base?", "is-false", "False"]],
-            "The database is not below <code>reports/</code>, so the test fails.");
-        add({ rep: "n-done", db: "n-done" }, {}, [["raised", "ValueError", "is-out"]], ["is-out", "Refuse"], { 5: "is-out" }, [[5, "raise", "is-exec", "no read"]],
-            "The function raises. <code>read_text()</code> never runs.");
-        add({ rep: "n-done", db: "n-done" }, {}, [["caller", "except ValueError", "is-done"]], ["is-done", "Handled"], { 5: "is-done" }, [[5, "not a report", "is-true", "caught"]],
-            "The caller catches the error and shows a message. The database was never opened.");
-        add({ rep: "n-done", txt: "n-done", db: "n-done" }, {}, [["march.txt", "total 1347.00", "is-done"]], ["is-done", "Good name"], { 4: "is-out", 6: "is-done" }, [[6, "march.txt", "is-true", "RETURN"]],
-            "<b>Conclusion.</b> Good names still work. Resolve first, then test containment; the test on the unresolved text would have said yes.");
+            "<b>Conclusion.</b> One allow rule, applied to the resolved path, handles all three names. The cost is a file system lookup, and the folder must not be writable by strangers.");
         return frames;
     },
 };
@@ -17445,7 +17423,7 @@ leo = make_record("flat white")
 print(check("flat white", mira))
 `;
 
-VIZ["t71-q3-password"] = {
+VIZ["t71-q1-password"] = {
     title: "Two users pick the password \"flat white\"",
     legend: [["lg-act", "made now"], ["lg-cmp", "matched"], ["lg-done", "safe"], ["lg-out", "exposed"]],
     options: [
@@ -17498,6 +17476,154 @@ VIZ["t71-q3-password"] = {
         return frames;
     },
 };
+
+const CLOCK_CODE = `
+def reset_code(seconds):
+    rng = random.Random(seconds)
+    return f"{rng.randrange(1_000_000):06d}"
+
+code = reset_code(issued)
+for t in range(issued - 5, issued + 6):
+    guess = reset_code(t)
+    if guess == code:
+        break
+`;
+const SECRET_CODE = `
+def reset_code():
+    number = secrets.randbelow(1_000_000)
+    return f"{number:06d}"
+
+code = reset_code()
+send(code)
+attempts_left = 5
+`;
+
+VIZ["t71-q2-code"] = {
+    title: "Who can produce the reset code?",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "tried"], ["lg-done", "safe"], ["lg-out", "exposed"]],
+    options: [
+        { value: "clock", label: "Seed from the clock" },
+        { value: "secrets", label: "secrets.randbelow" },
+    ],
+    build(opt = "clock") {
+        const clock = opt === "clock";
+        const frames = [];
+        const ghost = { t: "nothing", c: "is-ghost" };
+        const add = (a, b, c, pill, line, st, trace, note) => frames.push({
+            stage: splitHTML(stackHTML(
+                rowHTML(clock ? "seed" : "source", [a]),
+                rowHTML("Mira has", [b]),
+                rowHTML("outsider", [c]),
+            ), { title: clock ? "seeded generator" : "secure source", pill, code: clock ? CLOCK_CODE : SECRET_CODE, hl: { [line]: st }, trace }),
+            note,
+        });
+        if (clock) {
+            const seed = { t: "second T", c: "is-act" };
+            const code = { t: "code K", c: "is-cmp" };
+            add(seed, ghost, ghost, ["is-act", "Request"], 5, "is-act", [[5, "issued", "is-link", "T"]],
+                "Mira asks for a reset at second <code>T</code>. Call the code made from it <code>K</code>.");
+            add(seed, ghost, ghost, ["is-act", "Seed"], 2, "is-act", [[2, "seed", "is-exec", "T"]],
+                "The generator starts from <code>T</code>. Everything it returns follows from that number.");
+            add({ t: "second T", c: "" }, code, ghost, ["is-act", "Mail"], 3, "is-act", [[3, "code", "is-exec", "K"]],
+                "<code>K</code> looks random and is mailed to Mira.");
+            add({ t: "second T", c: "" }, code, { t: "about T", c: "is-act" }, ["is-act", "Know"], 6, "is-act", [[6, "range", "is-link", "T-5 to T+5"]],
+                "An outsider knows roughly when the request was made: 11 possible seconds.");
+            add({ t: "second T", c: "" }, code, { t: "seed T-5: no", c: "is-cmp" }, ["is-act", "Try"], 7, "is-act", [[7, "t", "is-exec", "T-5"]],
+                "The same public function, run with a nearby second, gives some other code.");
+            add({ t: "second T", c: "" }, code, { t: "seed T-4 … T-1", c: "is-cmp" }, ["is-act", "Try"], 7, "is-act", [[7, "t", "is-exec", "T-4 to T-1"]],
+                "The next seeds are tried in turn. Each costs next to nothing.");
+            add({ t: "second T", c: "is-out" }, code, { t: "seed T → K", c: "is-out" }, ["is-out", "Match"], 8, "is-out", [[8, "guess == code", "is-true", "True"]],
+                "With seed <code>T</code> the function returns <code>K</code> again. A match is certain within 11 tries.");
+            add({ t: "second T", c: "is-out" }, code, { t: "knows K", c: "is-out" }, ["is-out", "Exposed"], 9, "is-out", [[9, "tries at most", "is-false", "11"]],
+                "<b>Conclusion.</b> A seeded generator repeats itself, which helps a simulation and ruins a secret. A longer code does not help while the seed can be guessed.");
+            return frames;
+        }
+        const src = { t: "OS secure source", c: "is-done" };
+        const code = { t: "code K", c: "is-cmp" };
+        add(src, ghost, ghost, ["is-act", "Request"], 5, "is-act", [[5, "call", "is-link", "reset_code()"]],
+            "Mira asks for a reset. The function takes no time and no seed.");
+        add(src, ghost, ghost, ["is-act", "Draw"], 2, "is-act", [[2, "number", "is-exec", "0 to 999999"]],
+            "<code>randbelow</code> draws from the secure source of the operating system.");
+        add(src, { t: "making", c: "is-act" }, ghost, ["is-act", "Format"], 3, "is-act", [[3, "width", "is-exec", "6 digits"]],
+            "The number is padded to six digits.");
+        add(src, code, ghost, ["is-act", "Mail"], 6, "is-act", [[6, "sent to", "is-link", "Mira"]],
+            "Only Mira receives <code>K</code>.");
+        add(src, code, { t: "knows the time", c: "is-act" }, ["is-cmp", "Outsider"], 6, "is-cmp", [[6, "seed to replay?", "is-false", "none"]],
+            "Knowing the time of the request gives nothing to replay.");
+        add(src, code, { t: "guess: 1 in 10^6", c: "is-cmp" }, ["is-act", "Limit"], 7, "is-act", [[7, "attempts_left", "is-link", "5"]],
+            "Guessing blindly is all that is left, so the server counts attempts.");
+        add(src, code, { t: "locked out", c: "is-done" }, ["is-done", "Safe"], 7, "is-done", [[7, "5 misses", "is-true", "code dropped"]],
+            "After five wrong tries the server drops the code.");
+        add(src, { t: "K used once", c: "is-done" }, { t: "nothing", c: "is-ghost" }, ["is-done", "Done"], 7, "is-done", [[7, "expiry and limit", "is-true", "both"]],
+            "<b>Conclusion.</b> Use <code>secrets</code> for anything another person must not guess. A short code still needs an expiry time and an attempt limit.");
+        return frames;
+    },
+};
+
+const PLAIN_CODE = `
+def tag(body):
+    return sha256(body).hexdigest()
+body = b'{"amount": "3.20"}'
+sent = tag(body)
+body = b'{"amount": "320.00"}'   # changed en route
+sent = tag(body)                 # tag swapped too
+expected = tag(body)             # server
+print(expected == sent)
+`;
+const HMAC_CODE = `
+def tag(body):
+    return hmac.digest(KEY, body, "sha256")
+body = b'{"amount": "3.20"}'
+sent = tag(body)
+body = b'{"amount": "320.00"}'   # changed en route
+# no KEY on the way: sent stays as it was
+expected = tag(body)             # server
+print(compare_digest(expected, sent))
+`;
+
+VIZ["t71-q3-sign"] = {
+    title: "An expense is altered between sender and server",
+    legend: [["lg-act", "happening now"], ["lg-cmp", "compared"], ["lg-done", "correct"], ["lg-out", "altered or refused"]],
+    options: [
+        { value: "plain", label: "Plain SHA-256" },
+        { value: "hmac", label: "HMAC with a key" },
+    ],
+    build(opt = "plain") {
+        const plain = opt === "plain";
+        const frames = [];
+        const ghost = { t: "nothing", c: "is-ghost" };
+        const add = (amount, tagChip, server, pill, line, st, trace, note) => frames.push({
+            stage: splitHTML(stackHTML(
+                rowHTML("amount", [amount]),
+                rowHTML("tag", [tagChip]),
+                rowHTML("server", [server]),
+            ), { title: plain ? "public hash" : "keyed hash", pill, code: plain ? PLAIN_CODE : HMAC_CODE, hl: { [line]: st }, trace }),
+            note,
+        });
+        const good = { t: "3.20", c: "is-done" };
+        const bad = { t: "320.00", c: "is-out" };
+        const t1 = { t: plain ? "hash(3.20)" : "hmac(key, 3.20)", c: "is-cmp" };
+        add(good, ghost, { t: "waiting", c: "is-ghost" }, ["is-act", "Write"], 3, "is-act", [[3, "amount", "is-link", "3.20"]],
+            "The sender writes expense 3, a flat white of 3.20.");
+        add(good, t1, { t: "waiting", c: "is-ghost" }, ["is-act", "Tag"], 4, "is-act", [[4, "tag made with", "is-exec", plain ? "no secret" : "the key"]],
+            plain ? "The sender adds a SHA-256 of the text. Anyone can compute it." : "The sender computes a tag from the key and the text. The key is not sent.");
+        add(bad, t1, { t: "waiting", c: "is-ghost" }, ["is-out", "Altered"], 5, "is-out", [[5, "body", "is-false", "changed"]],
+            "Someone on the way changes the amount to 320.00.");
+        const t2 = plain ? { t: "hash(320.00)", c: "is-out" } : t1;
+        add(bad, t2, { t: "waiting", c: "is-ghost" }, ["is-out", "Retag"], 6, "is-out", [[6, "new tag possible?", plain ? "is-true" : "is-false", plain ? "yes" : "no: no key"]],
+            plain ? "They compute a fresh hash of the new text and swap the tag." : "Without the key they cannot compute a tag for the new text. The old tag stays.");
+        const want = { t: plain ? "expects hash(320.00)" : "expects hmac(key, 320.00)", c: "is-cmp" };
+        add(bad, t2, want, ["is-act", "Compute"], 7, "is-act", [[7, "expected for", "is-exec", "320.00"]],
+            "The altered text and a tag arrive. The server computes the tag that this text should have.");
+        add(bad, t2, want, ["is-cmp", "Compare"], 8, plain ? "is-cmp" : "is-out", [[8, "expected equals sent", plain ? "is-true" : "is-false", plain ? "True" : "False"]],
+            plain ? "Both sides come from the same public function, so they are equal." : "The tag was made for 3.20, so the two differ.");
+        add(bad, t2, plain ? { t: "accepted 320.00", c: "is-out" } : { t: "refused", c: "is-done" }, plain ? ["is-out", "Fooled"] : ["is-done", "Refused"],
+            8, plain ? "is-out" : "is-done", [[8, "prints", "is-exec", plain ? "True" : "False"]],
+            plain ? "<b>Conclusion.</b> A plain hash detects accidents, not people. Anyone who can change the text can change the tag."
+                : "<b>Conclusion.</b> A keyed tag stops forgery by anyone without the key. It does not hide the text or stop a replay of an old message.");
+        return frames;
+    },
+};
 }
 
 /* ==== Topic 72: Style, Idioms and Project Layout */
@@ -17544,64 +17670,61 @@ VIZ["t72-eafp-steps"] = {
     },
 };
 
-const T72_SHARED = `
-def tag(word, tags=[]):
-    tags.append(word)
-    return tags
+const T72_STAR = `
+# report.py
+from os import *
 
-tag("coffee")
-tag("books")
+folder = getcwd()
+path = folder + "/total.txt"
+file = open(path, "w")
+file.write("1347.00")
 `;
 
-const T72_FRESH = `
-def tag(word, tags=None):
-    if tags is None:
-        tags = []
-    tags.append(word)
-    return tags
+const T72_MODULE = `
+# report.py
+import os
 
-tag("coffee")
-tag("books")
+folder = os.getcwd()
+path = folder + "/total.txt"
+file = open(path, "w")
+file.write("1347.00")
 `;
 
-VIZ["t72-q1-default"] = {
-    title: "Two calls of tag(), with each default",
-    legend: [["lg-act", "changed now"], ["lg-done", "returned"]],
+VIZ["t72-q1-star"] = {
+    title: "Which open() does report.py call?",
+    legend: [["lg-act", "used now"], ["lg-done", "right one"], ["lg-out", "wrong one"]],
     options: [
-        { value: "list", label: "Default to an empty list" },
-        { value: "none", label: "Default to None" },
+        { value: "star", label: "Star import" },
+        { value: "module", label: "Import the module" },
     ],
-    build(opt = "list") {
-        const shared = opt === "list";
-        const code = shared ? T72_SHARED : T72_FRESH;
+    build(opt = "star") {
+        const star = opt === "star";
+        const code = star ? T72_STAR : T72_MODULE;
         const frames = [];
-        const add = (names, objs, pill, line, cls, trace, note) => frames.push({
-            stage: splitHTML(refsHTML(names, objs), { title: shared ? "shared default" : "fresh list", pill, code, hl: { [line]: cls }, trace }),
+        const add = (globs, built, pill, line, cls, trace, note) => frames.push({
+            stage: splitHTML(panesHTML([
+                { title: "report.py names", items: globs, empty: "none yet" },
+                { title: "built-ins", items: [built || "open", "print"] },
+            ]), { title: star ? "star import" : "plain import", pill, code, hl: { [line]: cls }, trace }),
             note,
         });
-        if (shared) {
-            const d = (v, st = "") => ["a", v, "the default", st];
-            add([["default", "a", "act"]], [d("[]", "act")], ["is-act", "def runs"], 1, "is-act", [[1, "tags=[]", "is-exec", "once"]], "<code>def</code> builds the list once and stores it on the function.");
-            add([["default", "a"], ["tags", "a", "act"]], [d("[]")], ["is-act", "Call 1"], 5, "is-act", [[1, "tags is default", "is-true", "True"]], "No argument, so <code>tags</code> names the stored list.");
-            add([["default", "a"], ["tags", "a"]], [d("['coffee']", "act")], ["is-act", "Append"], 2, "is-act", [[2, "tags", "is-exec", "['coffee']"]], "The append changes the default itself.");
-            add([["default", "a"], ["result 1", "a", "done"]], [d("['coffee']", "done")], ["is-done", "Return"], 3, "is-done", [[3, "returned", "is-true", "default"]], "The caller receives the stored list.");
-            add([["default", "a"], ["result 1", "a"], ["tags", "a", "act"]], [d("['coffee']")], ["is-act", "Call 2"], 6, "is-act", [[1, "len(tags)", "is-false", "1, not 0"]], "The second call starts with what the first one left.");
-            add([["default", "a"], ["result 1", "a"], ["tags", "a"]], [d("['coffee', 'books']", "act")], ["is-act", "Append"], 2, "is-act", [[2, "tags", "is-exec", "2 items"]], "The same list grows again.");
-            add([["default", "a"], ["result 1", "a", "done"], ["result 2", "a", "done"]], [d("['coffee', 'books']", "done")], ["is-done", "Return"], 3, "is-done", [[3, "r1 is r2", "is-true", "True"]], "Both results are one object. The first result changed too.");
-            add([["default", "a", "cmp"], ["result 1", "a"], ["result 2", "a"]], [d("['coffee', 'books']", "cmp")], ["is-out", "Bug"], 1, "is-out", [[1, "default is empty", "is-false", "False"]], "<b>Conclusion.</b> A default value is created once. A mutable one keeps state between calls.");
+        const it = (text, c) => ({ text, cls: c });
+        if (star) {
+            add([], "", ["is-act", "Start"], 1, "is-act", [[1, "open means", "is-link", "built-in"]], "A name is looked up in the module first, then in the built-ins.");
+            add([it("getcwd", "is-act"), it("open (os)", "is-act"), "and more"], "", ["is-act", "Import"], 2, "is-act", [[2, "open in module", "is-true", "os.open"]], "The star import copies the public names of <code>os</code>, and <code>open</code> is one of them.");
+            add([it("getcwd", "is-act"), "open (os)", "and more"], "", ["is-act", "Look up"], 4, "is-act", [[4, "getcwd", "is-link", "from os"]], "<code>getcwd</code> works, so the import seems fine.");
+            add(["getcwd", "open (os)", it("folder", "is-act"), it("path", "is-act")], "", ["is-act", "Path"], 5, "is-act", [[5, "path", "is-exec", "a str"]], "The path of the report is built.");
+            add(["getcwd", it("open (os)", "is-out"), "folder", "path"], "", ["is-out", "Look up"], 6, "is-act", [[6, "open found in", "is-false", "module"]], "Python finds <code>os.open</code> first. The built-in is never reached.");
+            add(["getcwd", it("open (os)", "is-out"), "folder", "path"], "", ["is-out", "Raise"], 6, "is-out", [[6, "flags = \"w\"", "is-false", "TypeError"]], "<b>Conclusion.</b> A star import can replace a name without a word, even a built-in one.");
             return frames;
         }
-        const n = ["n", "None", "the default"];
-        const a = (v, st = "") => ["a", v, "from call 1", st];
-        const b = (v, st = "") => ["b", v, "from call 2", st];
-        add([["default", "n", "act"]], [n], ["is-act", "def runs"], 1, "is-act", [[1, "tags=None", "is-exec", "once"]], "The stored default is <code>None</code>, which cannot change.");
-        add([["default", "n"], ["tags", "n", "act"]], [n], ["is-act", "Call 1"], 2, "is-cmp", [[2, "tags is None", "is-true", "True"]], "The caller gave no list, so the test is true.");
-        add([["default", "n"], ["tags", "a", "act"]], [n, a("[]", "act")], ["is-act", "New list"], 3, "is-act", [[3, "tags = []", "is-exec", "new"]], "This line runs during the call, so the list is new.");
-        add([["default", "n"], ["tags", "a"]], [n, a("['coffee']", "act")], ["is-act", "Append"], 4, "is-act", [[4, "tags", "is-exec", "['coffee']"]], "Only the new list changes.");
-        add([["default", "n"], ["result 1", "a", "done"]], [n, a("['coffee']", "done")], ["is-done", "Return"], 5, "is-done", [[5, "returned", "is-true", "['coffee']"]], "The first caller keeps this list.");
-        add([["default", "n"], ["result 1", "a"], ["tags", "b", "act"]], [n, a("['coffee']"), b("[]", "act")], ["is-act", "Call 2"], 3, "is-act", [[2, "tags is None", "is-true", "True"]], "The second call finds <code>None</code> again and makes another list.");
-        add([["default", "n"], ["result 1", "a"], ["tags", "b"]], [n, a("['coffee']"), b("['books']", "act")], ["is-act", "Append"], 4, "is-act", [[4, "tags", "is-exec", "['books']"]], "It starts empty, so it holds one word.");
-        add([["default", "n"], ["result 1", "a", "done"], ["result 2", "b", "done"]], [n, a("['coffee']", "done"), b("['books']", "done")], ["is-done", "Return"], 5, "is-done", [[5, "r1 is r2", "is-false", "False"]], "<b>Conclusion.</b> <code>None</code> plus a list made inside gives each call its own state. The cost is two more lines.");
+        add([], "", ["is-act", "Start"], 1, "is-act", [[1, "open means", "is-link", "built-in"]], "A name is looked up in the module first, then in the built-ins.");
+        add([it("os", "is-act")], "", ["is-act", "Import"], 2, "is-act", [[2, "names added", "is-true", "os"]], "Only one name arrives: the module itself.");
+        add([it("os", "is-act"), it("folder", "is-act")], "", ["is-act", "Look up"], 4, "is-act", [[4, "os.getcwd", "is-link", "from os"]], "The prefix <code>os.</code> says where the function lives.");
+        add(["os", "folder", it("path", "is-act")], "", ["is-act", "Path"], 5, "is-act", [[5, "path", "is-exec", "a str"]], "The path of the report is built.");
+        add(["os", "folder", "path"], it("open", "is-done"), ["is-done", "Look up"], 6, "is-cmp", [[6, "open in module", "is-false", "False"]], "The module has no <code>open</code>, so Python takes the built-in.");
+        add(["os", "folder", "path", it("file", "is-done")], it("open", "is-done"), ["is-done", "Opened"], 6, "is-done", [[6, "open(path, \"w\")", "is-true", "a file"]], "The built-in accepts the mode <code>\"w\"</code>.");
+        add(["os", "folder", "path", it("file", "is-done")], "", ["is-done", "Written"], 7, "is-done", [[7, "characters", "is-true", "7"]], "<b>Conclusion.</b> Import the module or the exact names. The price is a few more characters.");
         return frames;
     },
 };
@@ -17796,7 +17919,7 @@ VIZ["t73-total-cents"] = {
             total += v;
             marks[i] = "is-done";
             add(marks, [["it", ""]], total, ["is-act", "Add"], 7, [[7, `total += ${v}`, "is-exec", String(total)]],
-                i === 0 ? "Only C arithmetic here. No Python object is created per step." : `<code>item ${v}</code> was released, and the total is now <code>${total}</code>.`);
+                i === 0 ? "Only C arithmetic here. No Python <code>int</code> is built for the running total." : `<code>item ${v}</code> was released, and the total is now <code>${total}</code>.`);
         });
         const done = { 0: "is-done", 1: "is-done", 2: "is-done" };
         add(done, [], total, ["is-act", "Release"], 8, [[4, "PyIter_Next(it)", "is-false", "NULL"], [8, "Py_DECREF(it)", "is-exec", "released"]],
@@ -18015,10 +18138,10 @@ VIZ["t74-upgrade-loop"] = {
             F(1, "is-act", ok, ["is-act", "3.13"], 4, [[3, "new .venv for 3.13", "is-exec", "EXEC"], [4, "wheels found", "is-true", "True"]], "Read the 3.13 notes, make a fresh environment and install."),
             F(1, "is-out", { t: "re.sub(.., 1)", c: "is-out" }, ["is-out", "Red"], 5, [[5, "positional count", "is-false", "1 failed"]], "3.13 deprecates a positional <code>count</code> in <code>re.sub</code>."),
             F(1, "is-act", { t: "count=1", c: "is-act" }, ["is-act", "Fix"], 6, [[6, "1 → count=1", "is-exec", "EDIT"]], "<code>count=1</code> works on the old and the new version."),
-            F(2, "is-out", { t: "get_event_loop()", c: "is-out" }, ["is-out", "Red"], 5, [[5, "no event loop", "is-false", "RuntimeError"]], "On 3.14, <code>asyncio.get_event_loop()</code> no longer creates a loop."),
-            F(2, "is-act", { t: "asyncio.run()", c: "is-act" }, ["is-act", "Fix"], 6, [[6, "start with run()", "is-exec", "EDIT"]], "Start the rate lookups with <code>asyncio.run()</code>."),
-            F(3, "is-out", { t: "connect(db, 5)", c: "is-out" }, ["is-out", "Red"], 5, [[5, "2 positional args", "is-false", "TypeError"]], "3.15 makes the arguments of <code>sqlite3.connect</code> after the path keyword-only."),
-            F(3, "is-act", { t: "timeout=5", c: "is-act" }, ["is-act", "Fix"], 6, [[6, "5 → timeout=5", "is-exec", "EDIT"]], "Name the argument: <code>connect(db, timeout=5)</code>."),
+            F(2, "is-out", { t: "no main guard", c: "is-out" }, ["is-out", "Red"], 5, [[5, "worker starts", "is-false", "RuntimeError"]], "On 3.14, Linux starts <code>multiprocessing</code> workers with <code>forkserver</code>. A test script without a main guard now fails."),
+            F(2, "is-act", { t: "add the guard", c: "is-act" }, ["is-act", "Fix"], 6, [[6, "if __name__ ==", "is-exec", "EDIT"]], "Start the workers under <code>if __name__ == \"__main__\":</code>."),
+            F(3, "is-out", { t: "leaked warning", c: "is-out" }, ["is-out", "Red"], 5, [[5, "assertWarns", "is-false", "1 failed"]], "On 3.15, <code>assertWarns</code> no longer swallows warnings of other kinds. One now escapes, and <code>-W error</code> raises it."),
+            F(3, "is-act", { t: "catch it too", c: "is-act" }, ["is-act", "Fix"], 6, [[6, "add assertWarns", "is-exec", "EDIT"]], "Check the second warning with its own <code>assertWarns</code> block, or fix its cause."),
             F(3, "is-done", ok, ["is-done", "Shipped"], 7, [[7, "ship('3.15')", "is-true", "done"]], "<b>Conclusion.</b> Each step had one kind of cause to find. Four short upgrades are easier to debug than one long jump."),
         ];
     },
@@ -18189,6 +18312,626 @@ VIZ["t74-q3-detect"] = {
             add("3.10", not, back, ["is-done", "Backport"], { 4: "is-cmp", 5: "is-done" }, [[5, "import tomli", "is-true", "loaded"]], "The <code>else</code> branch imports the backport.");
             add("3.10", not, back, ["is-done", "Use"], { 6: "is-act" }, [[6, "loads(text)", "is-exec", "EXEC"]], "<b>Conclusion.</b> The branch states which version it serves, so you know when to delete it.");
         }
+        return frames;
+    },
+};
+}
+
+/* ==== Topic 75: Case Study: Building Spendbook End to End */
+{
+const T75_IMPORT = `
+def import_file(con, expenses):
+    stored = {e.id: e for e in stored_expenses(con)}
+    fresh = []
+    for e in expenses:
+        old = stored.setdefault(e.id, e)
+        if old is e:
+            fresh.append(e)
+        elif old != e:
+            raise SpendbookError(e.id)
+    with con:
+        con.executemany(INSERT, map(to_row, fresh))
+`;
+
+VIZ["t75-import-steps"] = {
+    title: "Import three rows when id 1 is already stored",
+    legend: [["lg-act", "changed now"], ["lg-cmp", "compared or not yet committed"], ["lg-done", "safe in the database"]],
+    build() {
+        const f = (rows, stored, fresh, db, pill, hl, trace, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("file", rows),
+                rowHTML("stored", stored.length ? stored : [{ t: "not read yet", c: "is-ghost" }]),
+                rowHTML("fresh", fresh.length ? fresh : [{ t: "empty", c: "is-ghost" }]),
+                rowHTML("database", db),
+            ), { title: "decide, then write", pill, code: T75_IMPORT, hl, trace }),
+            note,
+        });
+        const file = (at) => ["1: 950.00", "2: 42.50", "3: 3.20"].map((t, i) => (i === at ? { t, c: "is-act" } : t));
+        const ok = (...ids) => ids.map((t) => ({ t: "id " + t, c: "is-done" }));
+        const act = (t) => ({ t: "id " + t, c: "is-act" });
+        const cmp = (t) => ({ t: "id " + t, c: "is-cmp" });
+        return [
+            f(file(-1), [], [], ok(1), ["is-act", "Call"], { 1: "is-act" }, [[1, "len(expenses)", "is-link", "3"]],
+                "Three checked <code>Expense</code> objects arrive. The database already holds id 1."),
+            f(file(-1), [act(1)], [], ok(1), ["is-act", "Read once"], { 2: "is-act" }, [[2, "stored", "is-link", "{1: …}"]],
+                "The table is read <b>once</b> into a dict, before the loop."),
+            f(file(0), [cmp(1)], [], ok(1), ["is-act", "Look up"], { 4: "is-cmp", 5: "is-act" }, [[5, "old", "is-link", "the stored id 1"]],
+                "<code>setdefault</code> finds id 1 and returns the stored object."),
+            f(file(0), [cmp(1)], [], ok(1), ["is-cmp", "Same values"], { 6: "is-out", 8: "is-out" }, [[6, "old is e", "is-false", "False"], [8, "old != e", "is-false", "False"]],
+                "Another object, but equal values. The row is skipped without an error."),
+            f(file(1), ["id 1", act(2)], [], ok(1), ["is-act", "Look up"], { 4: "is-cmp", 5: "is-act" }, [[5, "old", "is-link", "e itself"]],
+                "Id 2 is unknown. <code>setdefault</code> adds it and returns the same object."),
+            f(file(1), ["id 1", "id 2"], [act(2)], ok(1), ["is-act", "New row"], { 6: "is-cmp", 7: "is-act" }, [[6, "old is e", "is-true", "True"]],
+                "<code>old is e</code> means that the row is new. It goes into <code>fresh</code>."),
+            f(file(2), ["id 1", "id 2", act(3)], ["id 2", act(3)], ok(1), ["is-act", "New row"], { 6: "is-cmp", 7: "is-act" }, [[6, "old is e", "is-true", "True"]],
+                "Id 3 is new too. So far nothing has been written."),
+            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], ok(1), ["is-act", "Enter block"], { 10: "is-act" }, [[10, "len(fresh)", "is-link", "2"]],
+                "All decisions are made. A clash of ids would have stopped the import before this line."),
+            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], [...ok(1), cmp(2), cmp(3)], ["is-cmp", "Not committed"], { 10: "is-cmp", 11: "is-act" }, [[11, "rows inserted", "is-link", "2"], ["now", "visible to others", "is-false", "no"]],
+                "Both rows are inserted, but only this connection can see them. An error here would remove both."),
+            f(file(-1), ["id 1", "id 2", "id 3"], ["id 2", "id 3"], ok(1, 2, 3), ["is-done", "Commit"], { 10: "is-done" }, [[10, "block ended well", "is-true", "commit"]],
+                "<b>Conclusion.</b> One read, one dict lookup per row, one commit. The price is memory for the stored rows."),
+        ];
+    },
+};
+
+VIZ["t75-q1-vanish"] = {
+    title: "add 3.20 coffee, then list in a new run",
+    legend: [["lg-act", "running now"], ["lg-cmp", "not committed"], ["lg-out", "lost"], ["lg-done", "saved"]],
+    options: [
+        { value: "lost", label: "Insert without commit" },
+        { value: "saved", label: "End the transaction" },
+    ],
+    build(opt = "lost") {
+        const bad = opt === "lost";
+        const code = bad ? `
+con = sqlite3.connect(DB, autocommit=False)
+con.execute(INSERT, (3, "3.20"))
+print("added 3")
+con.close()
+
+con = sqlite3.connect(DB, autocommit=False)
+print(con.execute(SELECT).fetchall())
+` : `
+con = sqlite3.connect(DB, autocommit=False)
+with con:
+    con.execute(INSERT, (3, "3.20"))
+print("added 3")
+con.close()
+
+con = sqlite3.connect(DB, autocommit=False)
+print(con.execute(SELECT).fetchall())
+`;
+        const o = bad ? 0 : 1;
+        const row = (cls) => ({ text: "3 | 3.20", cls });
+        const f = (view, file, out, pill, hl, trace, note, closed) => ({
+            stage: splitHTML(stackHTML(
+                panesHTML([
+                    { title: "Connection sees", items: view, empty: closed ? "closed" : "no rows" },
+                    { title: "File holds", items: file, empty: "no rows" },
+                ]),
+                rowHTML("printed", out.length ? out : [{ t: "nothing yet", c: "is-ghost" }]),
+            ), { title: bad ? "no commit" : "with con:", pill, code, hl, trace }),
+            note,
+        });
+        const saved = bad ? [] : [row("is-done")];
+        const frames = [
+            f([], [], [], ["is-act", "Run 1: open"], { 1: "is-act" }, [[1, "transaction", "is-link", "open"]],
+                "With <code>autocommit=False</code> a transaction is open from the start."),
+        ];
+        if (!bad) frames.push(f([], [{ text: "waiting for commit", cls: "is-ghost" }], [], ["is-act", "Enter block"], { 2: "is-act" }, [[2, "commit planned at", "is-link", "end of block"]],
+            "<code>with con:</code> marks where this change will be finished."));
+        frames.push(f([row("is-cmp")], [], [], ["is-act", "Insert"], { [2 + o]: "is-act" }, [[2 + o, "committed", "is-false", "False"]],
+            "The row exists for this connection only. A test on this connection would pass."));
+        if (!bad) frames.push(f([row("is-done")], saved, [], ["is-done", "Commit"], { 2: "is-done" }, [[2, "committed", "is-true", "True"]],
+            "The block ends without an error, so it commits. Now the file holds the row."));
+        const seen = bad ? row("is-cmp") : row("is-done");
+        frames.push(f([seen], saved, ["added 3"], ["is-act", "Print"], { [3 + o]: "is-act" }, [[3 + o, "committed", bad ? "is-false" : "is-true", bad ? "False" : "True"]],
+            bad ? "The program reports success too early. The file is still empty." : "The message is true: the row is already stored."));
+        frames.push(f(bad ? [row("is-out")] : [], saved, ["added 3"], [bad ? "is-out" : "is-act", bad ? "Roll back" : "Close"], { [4 + o]: bad ? "is-out" : "is-act" }, [[4 + o, "pending changes", bad ? "is-false" : "is-link", bad ? "thrown away" : "none"]],
+            bad ? "<code>close()</code> rolls back whatever was not committed. No error is raised." : "Closing has nothing left to roll back.", true));
+        frames.push(f([], saved, ["added 3"], ["is-act", "Run 2: open"], { [6 + o]: "is-act" }, [[6 + o, "new connection", "is-true", "True"]],
+            "The next command is a new process with a new connection. It knows only the file."));
+        frames.push(f(saved, saved, ["added 3", { t: bad ? "[]" : "[(3, '3.20')]", c: bad ? "is-out" : "is-done" }], [bad ? "is-out" : "is-done", "List"], { [7 + o]: bad ? "is-out" : "is-done" }, [[7 + o, "rows found", bad ? "is-false" : "is-true", bad ? "0" : "1"]],
+            bad ? "<b>Conclusion.</b> The expense vanished without an error. Read back through a new connection to catch this in a test."
+                : "<b>Conclusion.</b> Commit first, report second. The cost is one extra line, and <code>closing</code> is still needed to close."));
+        return frames;
+    },
+};
+
+VIZ["t75-q2-groupby"] = {
+    title: "Six rows, two categories",
+    legend: [["lg-act", "read now"], ["lg-out", "overwritten"], ["lg-done", "correct"]],
+    options: [
+        { value: "groupby", label: "groupby, rows by date" },
+        { value: "dict", label: "Add into a dict" },
+    ],
+    build(opt = "groupby") {
+        const rows = [["g", 4250], ["c", 320], ["g", 6490], ["c", 320], ["g", 5510], ["c", 350]];
+        const name = { g: "groceries", c: "coffee" };
+        const eur = (n) => (n / 100).toFixed(2);
+        const bad = opt === "groupby";
+        const code = bad ? `
+def by_category(rows):
+    sums = {}
+    # rows are in date order
+    for name, run in groupby(rows, key=category):
+        sums[name] = sum(amount(r) for r in run)
+    return sums
+` : `
+def by_category(rows):
+    sums = defaultdict(Decimal)
+    # any order is fine
+    for row in rows:
+        sums[category(row)] += amount(row)
+    return sums
+`;
+        const sums = {}, frames = [];
+        const draw = (at, act, lost, pill, hl, trace, note, end) => frames.push({
+            stage: splitHTML(stackHTML(
+                rowHTML("rows", rows.map(([k, v], i) => ({ t: `${name[k].slice(0, 2)} ${eur(v)}`, c: i === at ? "is-act" : (i < at ? "is-ghost" : "") }))),
+                dataGridHTML([["category", "sum"], ...["g", "c"].map((k) => [name[k], sums[k] === undefined ? "–" : eur(sums[k])])],
+                    { "0,0": "is-head", "0,1": "is-head", ...(act ? { [act === "g" ? "1,1" : "2,1"]: "is-act" } : {}), ...(end && !bad ? { "1,1": "is-done", "2,1": "is-done" } : {}) }),
+                rowHTML("lost", lost.length ? lost.map((t) => ({ t, c: "is-out" })) : [{ t: "nothing", c: "is-ghost" }]),
+            ), { title: bad ? "one entry per run" : "one entry per key", pill, code, hl, trace }),
+            note,
+        });
+        const lost = [];
+        draw(-1, "", lost, ["is-act", "Start"], { 2: "is-act" }, [[2, "len(rows)", "is-link", "6"]], "The rows arrive by date, so groceries (gr) and coffee (co) take turns.");
+        rows.forEach(([k, v], i) => {
+            const before = sums[k];
+            if (bad) { if (before !== undefined) lost.push(eur(before)); sums[k] = v; } else sums[k] = (before || 0) + v;
+            draw(i, k, lost, [bad && before !== undefined ? "is-out" : "is-act", bad ? `Run ${i + 1}` : `Row ${i + 1}`], { 4: "is-cmp", 5: bad && before !== undefined ? "is-out" : "is-act" },
+                [[4, bad ? "key changed" : "category", bad ? "is-true" : "is-link", bad ? "True" : name[k]], [5, `sums["${name[k]}"]`, "is-exec", eur(sums[k])]],
+                bad ? (before === undefined ? `The key changed, so a run of one row starts. Its sum is stored under <code>${name[k]}</code>.` : `The same key again: <code>${eur(v)}</code> replaces <code>${eur(before)}</code>.`)
+                    : (before === undefined ? `A new key starts at <code>Decimal(0)</code> and gets <code>${eur(v)}</code>.` : `<code>${eur(before)}</code> + <code>${eur(v)}</code> = <code>${eur(sums[k])}</code>.`));
+        });
+        draw(6, "", lost, [bad ? "is-out" : "is-done", "Return"], { 6: bad ? "is-out" : "is-done" }, [[6, "sum of the parts", bad ? "is-false" : "is-true", bad ? "58.60, not 172.40" : "172.40"]],
+            bad ? "<b>Conclusion.</b> <code>groupby</code> makes runs, not groups. Without sorting, 113.80 EUR disappear and no error tells you."
+                : "<b>Conclusion.</b> A running sum per key works in any order, in one pass, and the parts add up to 172.40.", true);
+        return frames;
+    },
+};
+
+VIZ["t75-q3-timeout"] = {
+    title: "One slot, 3 s per answer, limit 5 s",
+    legend: [["lg-cmp", "waiting for the slot"], ["lg-act", "asking the server"], ["lg-out", "timed out"], ["lg-done", "answered"]],
+    options: [
+        { value: "outside", label: "Timeout around the queue" },
+        { value: "inside", label: "Timeout inside the slot" },
+    ],
+    build(opt = "outside") {
+        const out = opt === "outside";
+        const code = out ? `
+slots = asyncio.Semaphore(1)
+
+async def one(code):
+    async with asyncio.timeout(5):
+        async with slots:
+            return await ask(code)
+
+async def main():
+    async with asyncio.TaskGroup() as group:
+        for code in ("USD", "GBP"):
+            group.create_task(one(code))
+` : `
+slots = asyncio.Semaphore(1)
+
+async def one(code):
+    async with slots:
+        async with asyncio.timeout(5):
+            return await ask(code)
+
+async def main():
+    async with asyncio.TaskGroup() as group:
+        for code in ("USD", "GBP"):
+            group.create_task(one(code))
+`;
+        const T = 8, slotLine = out ? 5 : 4, clockLine = out ? 4 : 5;
+        const f = (now, usd, gbp, clock, pill, hl, trace, note) => {
+            const m = (from, to, label, state) => ({ at: from / T, width: (to - from) / T, label, state });
+            return {
+                stage: splitHTML(stackHTML(
+                    timelineHTML(400, [{ label: "USD", marks: usd.map((a) => m(...a)) }, { label: "GBP", marks: gbp.map((a) => m(...a)) }],
+                        [0, 3, 5, 6].map((t) => ({ at: t / T, label: `${t} s` })), now / T),
+                    rowHTML("GBP clock", [clock]),
+                ), { title: out ? "clock starts first" : "slot comes first", pill, code, hl, trace }),
+                note,
+            };
+        };
+        const off = { t: "not started", c: "is-ghost" };
+        const wait = (to) => [0, to, "queue", "n-cmp"], usdDone = [0, 3, "answer", "n-done"];
+        const frames = [
+            f(0, [], [], off, ["is-act", "Start tasks"], { 10: "is-cmp", 11: "is-act" }, [["now", "tasks", "is-link", "USD, GBP"]], "The group starts both tasks at second 0."),
+            f(0.2, [[0, 0.3, "", "n-act"]], [], off, ["is-act", "USD asks"], { [slotLine]: "is-act", [clockLine]: "is-cmp" }, [[slotLine, "free slots", "is-link", "1 → 0"]], "USD takes the only slot and asks the server."),
+            out ? f(0.4, [[0, 0.5, "", "n-act"]], [[0, 0.5, "", "n-cmp"]], { t: "0 of 5 s", c: "is-act" }, ["is-act", "Clock on"], { 4: "is-act" }, [[4, "GBP deadline", "is-exec", "second 5"]], "GBP enters the timeout block first. <b>Its clock starts now.</b>")
+                : f(0.4, [[0, 0.5, "", "n-act"]], [[0, 0.5, "", "n-cmp"]], off, ["is-cmp", "Queue"], { 4: "is-cmp" }, [[4, "free slots", "is-false", "0"]], "GBP must first get a slot. <b>No clock is running for it.</b>"),
+            f(2, [[0, 2, "asking", "n-act"]], [wait(2)], out ? { t: "2 of 5 s", c: "is-act" } : off, ["is-cmp", "Waiting"], { [slotLine]: "is-cmp" }, [[slotLine, "GBP asked", "is-false", "False"]], out ? "Two seconds of GBP's five are gone, and the server has not heard of it." : "Waiting in line costs GBP nothing from its limit."),
+            f(3, [usdDone], [wait(3)], out ? { t: "3 of 5 s", c: "is-act" } : off, ["is-done", "USD done"], { 6: "is-done" }, [[6, "USD", "is-true", "\"0.90\""]], "USD has its answer after 3 seconds and gives the slot back."),
+            f(3.2, [usdDone], [wait(3), [3, 3.4, "", "n-act"]], { t: out ? "3 of 5 s" : "0 of 5 s", c: "is-act" }, ["is-act", "GBP asks"], out ? { 5: "is-cmp", 6: "is-act" } : { 5: "is-act", 6: "is-cmp" }, [[clockLine, "time left", "is-link", out ? "2 s" : "5 s"]], out ? "GBP gets the slot with only 2 seconds left. It needs 3." : "GBP gets the slot, and only now does its clock start."),
+            out ? f(5, [usdDone], [wait(3), [3, 5, "cut off", "n-out"]], { t: "5 of 5 s", c: "is-out" }, ["is-out", "TimeoutError"], { 4: "is-out" }, [[4, "5 s passed", "is-true", "TimeoutError"]], "The limit is reached in the middle of a normal answer.")
+                : f(5, [usdDone], [wait(3), [3, 5, "asking", "n-act"]], { t: "2 of 5 s", c: "is-act" }, ["is-act", "GBP asks"], { 5: "is-cmp", 6: "is-act" }, [[5, "time left", "is-link", "3 s"]], "At second 5 the clock of GBP shows 2. There is time enough."),
+            out ? f(5.2, [usdDone], [wait(3), [3, 5, "cut off", "n-out"]], { t: "expired", c: "is-out" }, ["is-out", "Group fails"], { 9: "is-out" }, [[9, "raised", "is-false", "ExceptionGroup"]], "<b>Conclusion.</b> A clock outside the semaphore measures the queue. The more lookups wait, the more healthy ones fail.")
+                : f(6, [usdDone], [wait(3), [3, 6, "answer", "n-done"]], { t: "3 of 5 s", c: "is-done" }, ["is-done", "GBP done"], { 6: "is-done" }, [[6, "GBP", "is-true", "\"1.20\""]], "<b>Conclusion.</b> Slot first, clock second: the limit now measures the server. The whole run needs its own limit if it must end in time."),
+        ];
+        return frames;
+    },
+};
+}
+
+/* ==== Topic 76: How to Approach Different Kinds of Python Problems */
+{
+const T76_BUG = `
+RATES = {"EUR": "1", "USD": "0.90", "GBP": "1.20"}
+
+def to_eur(amount, currency):
+    if currency not in RATES:
+        raise UnknownCurrencyError(currency)
+    return amount * Decimal(RATES[currency])
+
+def total(rows):
+    eur = Decimal("0")
+    for amount, currency in rows:
+        if currency == "EUR":
+            eur += amount
+    return eur
+`;
+const T76_FIX = `
+RATES = {"EUR": "1", "USD": "0.90", "GBP": "1.20"}
+
+def to_eur(amount, currency):
+    if currency not in RATES:
+        raise UnknownCurrencyError(currency)
+    return amount * Decimal(RATES[currency])
+
+def total(rows):
+    eur = Decimal("0")
+    for amount, currency in rows:
+        eur += to_eur(amount, currency)
+
+    return eur
+`;
+
+VIZ["t76-workflow-steps"] = {
+    title: "The six steps on a total that is too small",
+    legend: [["lg-act", "current step"], ["lg-done", "finished or correct"], ["lg-out", "wrong"]],
+    build() {
+        const steps = ["1 restate", "2 reproduce", "3 baseline", "4 cause", "5 change", "6 verify"];
+        const f = (at, rows, code, hl, trace, pill, note) => ({
+            stage: splitHTML(stackHTML(
+                rowHTML("steps", chipsHTML(steps.slice(0, 3), Object.fromEntries(steps.slice(0, 3).map((s, i) => [i, i < at ? "is-done" : i === at ? "is-act" : "is-ghost"])))),
+                rowHTML("", chipsHTML(steps.slice(3), Object.fromEntries(steps.slice(3).map((s, i) => [i, i + 3 < at ? "is-done" : i + 3 === at ? "is-act" : "is-ghost"])))),
+                ...rows.map(r => rowHTML(r[0], [{ t: r[1], c: r[2] }]))
+            ), { title: "total(rows)", pill, code, hl, trace }),
+            note,
+        });
+        const two = (a, b) => [["row id 1", "950.00 EUR", a], ["row id 6", "12.00 USD", b]];
+        return [
+            f(0, [["report", "1288.20", "is-out"], ["sheet", "1347.00", "is-done"], ["gap", "58.80", "is-act"]], T76_BUG, { 8: "is-act" }, [["now", "1347.00 - 1288.20", "is-exec", "58.80"]], ["is-act", "Restate"], "Say it with numbers: the report gives <code>1288.20</code>, the sheet says <code>1347.00</code>."),
+            f(1, two("is-act", "is-act"), T76_BUG, { 10: "is-act" }, [["now", "len(rows)", "is-exec", "2"]], ["is-act", "Reproduce"], "Keep one row in euros and one in dollars. The expected total is <code>950.00 + 10.80 = 960.80</code>."),
+            f(2, two("", "").concat([["total", "950.00", "is-out"], ["expected", "960.80", "is-done"]]), T76_BUG, { 13: "is-out" }, [["13", "total(rows) == Decimal(\"960.80\")", "is-false", "False"]], ["is-out", "Baseline"], "The check fails on two rows. Now every later change can be judged."),
+            f(3, two("is-done", "is-act"), T76_BUG, { 11: "is-cmp" }, [["11", "currency == \"EUR\"", "is-false", "False"]], ["is-cmp", "Find the cause"], "Watch the dollar row in the loop. The condition is false, so the row is skipped."),
+            f(3, two("is-done", "is-out").concat([["skipped", "USD and GBP rows", "is-out"]]), T76_BUG, { 11: "is-out", 12: "is-out" }, [["sheet", "10.80 + 48.00", "is-exec", "58.80"]], ["is-out", "Wrong assumption"], "The assumption was: every row counts in euros. The skipped amounts are <code>10.80</code> and <code>48.00</code>, exactly the gap."),
+            f(4, two("", "is-act"), T76_FIX, { 11: "is-act" }, [["11", "to_eur(12.00, \"USD\")", "is-exec", "10.8000"]], ["is-act", "Change one thing"], "Replace the filter with a conversion. <code>to_eur</code> already exists."),
+            f(5, two("is-done", "is-done").concat([["total", "960.80", "is-done"]]), T76_FIX, { 13: "is-done" }, [["13", "total(rows) == Decimal(\"960.80\")", "is-true", "True"]], ["is-done", "Verify"], "The baseline passes."),
+            f(5, [["12 rows", "1347.00", "is-done"], ["no rows", "Decimal('0')", "is-done"]], T76_FIX, { 9: "is-act", 13: "is-done" }, [["13", "total([])", "is-true", "Decimal('0')"]], ["is-cmp", "Edges"], "Run the full month, then the empty list."),
+            f(5, [["row", "5.00 CHF", "is-out"], ["result", "UnknownCurrencyError", "is-done"]], T76_FIX, { 4: "is-cmp", 5: "is-out" }, [["4", "\"CHF\" not in RATES", "is-true", "True"]], ["is-cmp", "Edges"], "An unknown currency raises a clear error. It is never skipped silently."),
+            f(6, [["tests", "two rows: 960.80", "is-done"], ["", "CHF raises", "is-done"]], T76_FIX, { 11: "is-done" }, [["now", "report", "is-true", "1347.00"]], ["is-done", "Done"], "<b>Conclusion.</b> The gap named the rows, two rows showed the bug, and the check stays as a test. It costs a few minutes and replaces guessing."),
+        ];
+    },
+};
+
+const T76_STRUCT = `
+rows = load_rows()
+third = rows[2]
+
+by_id = {row.id: row for row in rows}
+seen = {row.id for row in rows}
+
+queue = deque(rows)
+oldest = queue.popleft()
+
+heap = [(row.amount, row.id) for row in rows]
+heapify(heap)
+
+rows.sort(key=lambda r: r.day)
+start = bisect_left(rows, first_day, key=day_of)
+`;
+
+VIZ["t76-structure-change"] = {
+    title: "Change the question, change the container",
+    legend: [["lg-act", "looked at"], ["lg-done", "answer"], ["lg-out", "too much work"]],
+    build() {
+        const ids = [1, 2, 3, 4, 5];
+        const amounts = ["950.00", "42.50", "3.20", "18.00", "64.90"];
+        const f = (q, name, picture, hl, trace, pill, note) => ({
+            stage: splitHTML(stackHTML(rowHTML("asked", [{ t: q, c: "is-cmp" }]), rowHTML(name, picture)), { title: name, pill, code: T76_STRUCT, hl: { [hl]: pill[0] }, trace }),
+            note,
+        });
+        return [
+            f("3rd row?", "list", cellsHTML(ids, { 2: "is-done" }), 2, [["2", "rows[2].id", "is-true", "3"]], ["is-done", "By position"], "A list jumps to a position."),
+            f("row with id 5?", "list", cellsHTML(ids, { 0: "is-out", 1: "is-out", 2: "is-out", 3: "is-out", 4: "is-done" }), 1, [["now", "rows looked at", "is-false", "5"]], ["is-out", "Constraint changed"], "Ask by id and the list must walk. With many rows and many questions this adds up."),
+            f("row with id 5?", "dict", dataGridHTML([["1", "2", "3", "4", "5"], amounts], { "0,4": "is-done", "1,4": "is-done" }), 4, [["4", "by_id[5].amount", "is-true", "64.90"]], ["is-done", "By name"], "A dict goes to the key directly."),
+            f("seen id 5?", "set", chipsHTML(["1", "2", "3", "4", "5"], { 4: "is-done" }), 5, [["5", "5 in seen", "is-true", "True"]], ["is-done", "Presence only"], "No value is needed, so a set is enough."),
+            f("oldest, then next?", "deque", chipsHTML(["1 gone", "2", "3", "4", "5"], { 0: "is-ghost", 1: "is-act" }), 8, [["8", "oldest.id", "is-exec", "1"]], ["is-act", "Both ends"], "<code>popleft()</code> removes the front without moving the other items, unlike <code>list.pop(0)</code>."),
+            f("cheapest next?", "heap", chipsHTML(["3.20", "18.00", "950.00", "42.50", "64.90"], { 0: "is-done" }), 11, [["11", "heap[0][0]", "is-true", "3.20"]], ["is-done", "Smallest so far"], "A heap keeps the smallest item at index 0. The rest is only partly ordered."),
+            f("from 3 March on?", "sorted", cellsHTML(["1st", "2nd", "3rd", "5th", "7th"], { 2: "is-done", 3: "is-done", 4: "is-done" }, { 2: "start" }), 14, [["14", "start", "is-true", "2"]], ["is-done", "A range"], "Sorted data plus <code>bisect</code> finds where a range begins."),
+            f("all of these, often", "SQLite", chipsHTML(["id index", "day index", "on disk"], {}), 1, [["now", "data must survive", "is-link", "yes"]], ["is-cmp", "Many questions"], "<b>Conclusion.</b> Each container makes some questions cheap. When the questions multiply or the data must survive, move to a database and add indexes."),
+        ];
+    },
+};
+}
+
+/* ==== Topic 77: Mental Models & Visualisation Guide */
+{
+const T77_COPY = {
+    same: `
+# a list inside a list
+rows = [["coffee", "3.20"]]
+other = rows
+rows[0][1] = "3.50"
+rows.append(["books", "48"])
+print(other)
+`,
+    shallow: `
+# a list inside a list
+rows = [["coffee", "3.20"]]
+other = rows[:]
+rows[0][1] = "3.50"
+rows.append(["books", "48"])
+print(other)
+`,
+    deep: `
+import copy
+rows = [["coffee", "3.20"]]
+other = copy.deepcopy(rows)
+rows[0][1] = "3.50"
+rows.append(["books", "48"])
+print(other)
+`,
+};
+
+VIZ["t77-copy-depth"] = {
+    title: "One change, three pictures: how deep is the copy?",
+    legend: [["lg-act", "changed now"], ["lg-cmp", "shared"], ["lg-done", "safe"]],
+    options: [
+        { value: "same", label: "other = rows" },
+        { value: "shallow", label: "other = rows[:]" },
+        { value: "deep", label: "deepcopy(rows)" },
+    ],
+    build(opt = "same") {
+        const code = T77_COPY[opt];
+        const frames = [];
+        // step: 0 start, 1 copied, 2 inner changed, 3 outer appended, 4 printed
+        const pic = step => {
+            const amount = step >= 2 ? "3.50" : "3.20";
+            const extra = step >= 3;
+            const outer = extra ? "2 items" : "1 item";
+            const parts = [rowHTML("rows", [{ t: "list A: " + outer, c: step === 3 ? "is-act" : "" }])];
+            if (step >= 1) {
+                const label = opt === "same" ? "list A: " + outer : (opt === "shallow" ? "list B: 1 item" : "list C: 1 item");
+                parts.push(rowHTML("other", [{ t: label, c: opt === "same" ? "is-cmp" : "is-done" }]));
+            }
+            parts.push(rowHTML("inner X", [{ t: "coffee " + amount, c: step === 2 ? "is-act" : (step >= 1 && opt !== "deep" ? "is-cmp" : "") }]));
+            if (step >= 1 && opt === "deep") parts.push(rowHTML("inner Y", [{ t: "coffee 3.20", c: "is-done" }]));
+            return stackHTML(...parts);
+        };
+        const add = (step, line, pill, trace, note) => frames.push({
+            stage: splitHTML(pic(step), { title: "copy depth", pill, code, hl: { [line]: line === 6 ? "is-done" : "is-act" }, trace }),
+            note,
+        });
+        const who = { same: "no copy at all", shallow: "a new outer list", deep: "new lists all the way down" }[opt];
+        const size = opt === "same" ? 2 : 1;
+        const val = opt === "deep" ? "3.20" : "3.50";
+        add(0, 2, ["is-act", "Build"], [[2, "len(rows)", "is-exec", "1"]], "One outer list holds one inner list, <code>X</code>.");
+        add(1, 3, ["is-cmp", "Copy"], [[3, "other is rows", opt === "same" ? "is-true" : "is-false", opt === "same" ? "True" : "False"]], "This line makes <b>" + who + "</b>.");
+        add(1, 4, ["is-act", "Next: inner"], [[4, "other[0] is rows[0]", opt === "deep" ? "is-false" : "is-true", opt === "deep" ? "False" : "True"]], opt === "deep" ? "<code>other</code> has its own inner list <code>Y</code>." : "<code>other</code> still reaches the same inner list <code>X</code>.");
+        add(2, 4, ["is-act", "Mutate inner"], [[4, "other[0][1]", "is-link", "'" + val + "'"]], opt === "deep" ? "Only <code>X</code> changes. <code>Y</code> keeps <code>3.20</code>." : "The inner list changes, so <code>other</code> sees <code>3.50</code>.");
+        add(3, 5, ["is-act", "Mutate outer"], [[5, "len(other)", "is-link", String(size)]], opt === "same" ? "There is one outer list, so <code>other</code> has 2 items too." : "Only <code>rows</code> grows. <code>other</code> keeps 1 item.");
+        const out = opt === "same" ? "2 items, 3.50" : "1 item, " + val;
+        add(4, 6, ["is-done", "Print"], [[6, "other", "is-link", out]], "<b>Conclusion.</b> <code>other</code> shows " + out + ". " + (opt === "same" ? "Assignment shares everything." : opt === "shallow" ? "A shallow copy shares the inner boxes." : "A deep copy shares no list, at the price of more copying."));
+        return frames;
+    },
+};
+
+const T77_LANE = {
+    await: `
+async def first():
+    print("start")
+    await asyncio.sleep(0.05)
+    print("end")
+
+async def second():
+    print("second")
+
+async with asyncio.TaskGroup() as tg:
+    tg.create_task(first())
+    tg.create_task(second())
+`,
+    block: `
+async def first():
+    print("start")
+    time.sleep(0.05)
+    print("end")
+
+async def second():
+    print("second")
+
+async with asyncio.TaskGroup() as tg:
+    tg.create_task(first())
+    tg.create_task(second())
+`,
+};
+
+VIZ["t77-lane-change"] = {
+    title: "Change one line, and the second lane changes",
+    legend: [["lg-act", "has the thread"], ["lg-cmp", "waiting or ready"], ["lg-done", "finished"], ["lg-out", "blocking"]],
+    options: [
+        { value: "await", label: "await asyncio.sleep" },
+        { value: "block", label: "time.sleep" },
+    ],
+    build(opt = "await") {
+        const code = T77_LANE[opt];
+        const block = opt === "block";
+        const frames = [];
+        const add = (first, second, thread, out, line, pill, trace, note) => {
+            const cls = { run: "is-act", ready: "is-cmp", wait: "is-cmp", done: "is-done", block: "is-out", none: "is-ghost" };
+            const pic = stackHTML(
+                rowHTML("first", [{ t: first[1], c: cls[first[0]] }]),
+                rowHTML("second", [{ t: second[1], c: cls[second[0]] }]),
+                rowHTML("thread", [thread]),
+                rowHTML("output", out.length ? out : ["(empty)"]));
+            frames.push({ stage: splitHTML(pic, { title: "event loop", pill, code, hl: { [line]: block && line === 3 ? "is-out" : "is-act" }, trace }), note });
+        };
+        add(["ready", "ready"], ["ready", "ready"], "main", [], 11, ["is-act", "Create"], [[11, "tasks", "is-exec", "2"]], "Both tasks are created. Neither has run yet: <code>main</code> still has the thread.");
+        add(["run", "running"], ["ready", "ready"], "first", ["start"], 2, ["is-act", "first runs"], [[2, "output", "is-link", "start"]], "The loop gives the thread to <code>first</code>.");
+        if (!block) {
+            add(["wait", "asleep"], ["ready", "ready"], "free", ["start"], 3, ["is-cmp", "Pause"], [[3, "first paused?", "is-true", "True"]], "<code>await asyncio.sleep</code> pauses <code>first</code> and hands the thread back.");
+            add(["wait", "asleep"], ["run", "running"], "second", ["start", "second"], 7, ["is-act", "second runs"], [[7, "output", "is-link", "start, second"]], "<code>second</code> uses the gap.");
+            add(["wait", "asleep"], ["done", "done"], "free", ["start", "second"], 3, ["is-cmp", "Waiting"], [[3, "0.05 s over?", "is-false", "False"]], "The thread has nothing to run until the timer ends.");
+            add(["run", "running"], ["done", "done"], "first", ["start", "second", "end"], 4, ["is-done", "Resume"], [[4, "output", "is-link", "start, second, end"]], "<b>Conclusion.</b> The wait was shared: output is <code>start, second, end</code>. A pause at <code>await</code> is what lets another lane run.");
+        } else {
+            add(["block", "sleeping"], ["ready", "ready"], "first", ["start"], 3, ["is-out", "Blocked"], [[3, "first paused?", "is-false", "False"]], "<code>time.sleep</code> does not pause the task. It keeps the thread.");
+            add(["block", "sleeping"], ["ready", "still ready"], "first", ["start"], 3, ["is-out", "Blocked"], [[7, "second ran?", "is-false", "False"]], "<code>second</code> is ready but cannot run.");
+            add(["run", "running"], ["ready", "still ready"], "first", ["start", "end"], 4, ["is-act", "first ends"], [[4, "output", "is-link", "start, end"]], "<code>first</code> finishes before anyone else gets a turn.");
+            add(["done", "done"], ["run", "running"], "second", ["start", "end", "second"], 7, ["is-done", "Too late"], [[7, "output", "is-link", "start, end, second"]], "<b>Conclusion.</b> One blocking call froze the other lane. Use an awaitable call, or move the work to <code>asyncio.to_thread</code>.");
+        }
+        return frames;
+    },
+};
+}
+
+/* ==== Topic 78: Tips, Heuristics & Common Pitfalls */
+{
+const T78_NAIVE = `
+def average(amounts):
+    total = sum(amounts)
+    count = len(amounts)
+    return total / count
+
+for case in cases:
+    result = average(case)
+`;
+const T78_GUARD = `
+def average(amounts):
+    values = list(amounts)
+    if not values:
+        return None
+    for v in values:
+        if not (isinstance(v, Decimal)
+                and v.is_finite()):
+            raise ValueError("bad amount")
+    return sum(values) / len(values)
+`;
+
+VIZ["t78-edge-run"] = {
+    title: "average() against the edge-case checklist",
+    legend: [["lg-act", "input now"], ["lg-done", "safe answer"], ["lg-cmp", "fails or misleads"]],
+    options: [
+        { value: "naive", label: "Naive average" },
+        { value: "guard", label: "Guarded average" },
+    ],
+    build(opt = "naive") {
+        const naive = opt === "naive";
+        const code = naive ? T78_NAIVE : T78_GUARD;
+        const names = ["one item", "coffee ×3", "empty []", "generator", "None inside", "floats", "nan inside"];
+        const inputs = ["[Decimal 3.20]", "[Decimal 3.20, 3.20, 3.50]", "[]", "a generator of Decimal 3.20", "[Decimal 3.20, None]", "[float 0.1, 0.2]", "[Decimal 1, NaN]"];
+        // [result, state, highlighted line, trace expression, note]
+        const runs = naive ? [
+            ["3.20", "done", 4, "len(amounts) = 1", "One item: the usual path works."],
+            ["3.30", "done", 4, "9.90 / 3", "Duplicates are fine: each row counts once."],
+            ["ZeroDivisionError", "out", 4, "len(amounts) = 0", "Empty input divides by zero."],
+            ["TypeError", "out", 3, "generator has no len()", "A generator can be summed but has no length."],
+            ["TypeError", "out", 2, "Decimal + None", "<code>sum</code> cannot add <code>None</code>."],
+            ["0.15000000000000002", "out", 4, "0.30000000000000004 / 2", "Floats drift. No error tells you."],
+            ["NaN", "out", 4, "sum is NaN", "<code>NaN</code> spreads to the result without an error."],
+        ] : [
+            ["3.20", "done", 9, "len(values) = 1", "One item passes every check."],
+            ["3.30", "done", 9, "9.90 / 3", "Same answer as before for good data."],
+            ["None", "done", 4, "not values → True", "No data returns <code>None</code>, which is not the same as zero."],
+            ["3.20", "done", 9, "list() gave 1 value", "<code>list()</code> reads the generator once, so <code>len</code> works."],
+            ["ValueError", "done", 8, "None is not a Decimal", "Bad data is refused with a clear message."],
+            ["ValueError", "done", 8, "0.1 is a float", "A float is refused: money is <code>Decimal</code> here."],
+            ["ValueError", "done", 8, "NaN is not finite", "<code>is_finite()</code> stops <code>NaN</code> at the door."],
+        ];
+        const short = v => v === "0.15000000000000002" ? "0.1500…0002" : v;
+        const picture = (i, done = false) => dataGridHTML(
+            [["input", "result"], ...names.map((n, j) => [n, j <= i ? short(runs[j][0]) : "?"])],
+            Object.assign({ "0,0": "is-head", "0,1": "is-head" }, ...runs.slice(0, i + 1).map((r, j) => ({ [`${j + 1},1`]: j === i && !done ? "is-act" : r[1] === "done" ? "is-done" : "is-cmp" }))),
+        );
+        const frame = (i, note, pill, line, state, expr, result) => ({
+            stage: splitHTML(picture(i), {
+                title: naive ? "naive average" : "guarded average",
+                pill,
+                code,
+                hl: { [line]: state },
+                trace: [[line, expr, state === "is-out" ? "is-false" : "is-exec", result]],
+            }),
+            note,
+        });
+        const frames = [frame(-1, "Seven inputs from the checklist wait. Each runs through the same function.", ["is-act", "Start"], 1, "is-act", "inputs waiting", "7")];
+        runs.forEach((r, i) => {
+            const bad = r[1] === "out";
+            frames.push(frame(i, `Input <code>${inputs[i]}</code>. ${r[4]}`, [bad ? "is-out" : "is-done", names[i]], r[2], bad ? "is-out" : "is-act", r[3], r[0]));
+        });
+        frames.push({
+            stage: splitHTML(stackHTML(picture(6, true), chipsHTML([naive ? "2 of 7 safe" : "7 of 7 handled"], { 0: naive ? "is-out" : "is-done" })), {
+                title: naive ? "naive average" : "guarded average",
+                pill: [naive ? "is-out" : "is-done", "Verdict"],
+                code,
+                hl: { [naive ? 4 : 9]: naive ? "is-out" : "is-done" },
+                trace: [["now", "checklist", naive ? "is-false" : "is-true", naive ? "5 problems" : "no surprises"]],
+            }),
+            note: naive
+                ? "<b>Conclusion.</b> Short code that works on the usual input fails or misleads on five border cases. Switch the option to see the guards."
+                : "<b>Conclusion.</b> Every case now has a chosen answer. The price is more lines, and a decision you must write down: what does no data mean?",
+        });
+        return frames;
+    },
+};
+}
+
+/* ==== Topic 79: Cheat Sheet, Templates & Where to Go Next */
+{
+const T79_RETRY = `
+def retry(action, attempts, delay, sleep):
+    for attempt in range(1, attempts + 1):
+        try:
+            return action()
+        except TimeoutError:
+            if attempt == attempts:
+                raise
+            sleep(delay)
+            delay *= 2
+`;
+
+VIZ["t79-retry"] = {
+    title: "retry(): two timeouts, then an answer",
+    legend: [["lg-act", "running now"], ["lg-out", "failed"], ["lg-done", "succeeded"], ["lg-cmp", "waiting"]],
+    build() {
+        const frames = [];
+        const push = (tries, delay, waits, line, state, trace, note) => {
+            const cls = { run: "is-act", fail: "is-out", ok: "is-done", "": "is-ghost" };
+            frames.push({
+                stage: splitHTML(stackHTML(
+                    rowHTML("tries", tries.map((t, i) => ({ t: String(i + 1) + (t === "fail" ? " timeout" : t === "ok" ? " 0.90" : ""), c: cls[t] }))),
+                    rowHTML("delay", [{ t: delay + " s", c: "is-act" }]),
+                    rowHTML("waited", waits.length ? waits.map((w) => ({ t: w + " s", c: "is-cmp" })) : [{ t: "nothing", c: "is-ghost" }])
+                ), { title: "retry helper", pill: [state, trace[0]], code: T79_RETRY, hl: { [line]: state }, trace: [[line, trace[1], trace[2], trace[3]]] }),
+                note,
+            });
+        };
+        push(["", "", ""], "0.5", [], 2, "is-act", ["Start", "attempts", "is-link", "3"], "Three tries are allowed. The first wait will be 0.5 s.");
+        push(["run", "", ""], "0.5", [], 4, "is-act", ["Try 1", "attempt", "is-exec", "1"], "<code>action()</code> asks for the USD rate.");
+        push(["fail", "", ""], "0.5", [], 6, "is-out", ["Failed", "attempt == attempts", "is-false", "False"], "The call timed out. Tries remain, so do not raise.");
+        push(["fail", "", ""], "0.5", ["0.5"], 8, "is-act", ["Wait", "delay", "is-exec", "0.5"], "<code>sleep(delay)</code> waits before the next try.");
+        push(["fail", "", ""], "1.0", ["0.5"], 9, "is-act", ["Back off", "delay", "is-link", "1.0"], "The delay doubles, to give the service more time.");
+        push(["fail", "run", ""], "1.0", ["0.5"], 4, "is-act", ["Try 2", "attempt", "is-exec", "2"], "The same call runs again.");
+        push(["fail", "fail", ""], "1.0", ["0.5"], 6, "is-out", ["Failed", "attempt == attempts", "is-false", "False"], "A second timeout. One try is left.");
+        push(["fail", "fail", ""], "1.0", ["0.5", "1.0"], 8, "is-act", ["Wait", "delay", "is-exec", "1.0"], "This wait is twice as long.");
+        push(["fail", "fail", ""], "2.0", ["0.5", "1.0"], 9, "is-act", ["Back off", "delay", "is-link", "2.0"], "The next delay is ready, though it will not be needed.");
+        push(["fail", "fail", "run"], "2.0", ["0.5", "1.0"], 4, "is-act", ["Try 3", "attempt", "is-exec", "3"], "This is the last allowed try.");
+        push(["fail", "fail", "ok"], "2.0", ["0.5", "1.0"], 4, "is-done", ["Return", "action()", "is-true", "'0.90'"], "<b>Conclusion.</b> A bounded retry with a growing wait survives short faults. It costs time, and it is safe only for actions you may repeat.");
         return frames;
     },
 };

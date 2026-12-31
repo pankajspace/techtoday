@@ -519,7 +519,7 @@
 
 "t07-shallow-copy": diagram("A Shallow Copy Shares the Inner Lists", 270, () => {
     let s = note(24, 46, "week", "w", "start", 11.5) + note(24, 190, "shallow", "w", "start", 11.5);
-    [[150, "[\"coffee\", 3.50]", 0], [400, "[\"rent\", 950.0]", 1]].forEach(([x, label, i]) => {
+    [[150, "[\"coffee\", 3.20]", 0], [400, "[\"rent\", 950.0]", 1]].forEach(([x, label, i]) => {
         s += card(x + 45, 26, 100, 32, `slot ${i}`, "b") + arr(x + 95, 60, x + 95, 100, "b");
         s += card(x, 104, 190, 32, label, "g");
         s += arr(x + 95, 168, x + 95, 140, "a") + card(x + 45, 172, 100, 32, `slot ${i}`, "a");
@@ -1020,7 +1020,7 @@
     s += arr(194, 84, 266, 84, "a") + mid(230, 74, "write", "a");
     s += card2(270, 56, 170, 56, "buffer", "holds 'rent\\n'", "a");
     s += arr(444, 84, 526, 84, "g") + mid(485, 74, "flush", "g");
-    s += card2(530, 56, 170, 56, "file on disk", "empty until then", "s");
+    s += card2(530, 56, 170, 56, "the file", "empty until then", "s");
     s += mid(105, 140, "Python code") + mid(355, 140, "memory, lost if the", "w") + mid(355, 156, "process is killed", "w") + mid(615, 140, "stays after the", "") + mid(615, 156, "program ends");
     s += pill(270, 170, 430, 26, "flush happens at f.flush(), at close, or when full", "g");
     return s;
@@ -1419,8 +1419,8 @@
     s += line(58, "File \"spendbook.py\", line 13, in <module>", C.text);
     s += line(76, "    print(total(rows))", C.muted);
     s += line(104, "File \"spendbook.py\", line 8, in total", C.text);
-    s += line(122, "    result += parse_amount(row[\"amount\"])", C.muted);
-    s += line(150, "File \"spendbook.py\", line 2, in parse_amount", C.text);
+    s += line(122, "    result += read_amount(row[\"amount\"])", C.muted);
+    s += line(150, "File \"spendbook.py\", line 2, in read_amount", C.text);
     s += line(168, "    return float(text)", C.muted);
     s += line(204, "ValueError: could not convert string to", C.text, 12);
     s += line(222, "float: '42,50'", C.text, 12);
@@ -1478,6 +1478,50 @@
     s += curve("M360 186 Q470 226 586 188", "r", "5 4") + mid(470, 228, "still failing? check again", "r");
     return s;
 }, "Change code only after you have seen the wrong value", "g"),
+    });
+
+    /* Topic 21: Basic Recap */
+    Object.assign(DIAGRAMS, {
+"t21-map": diagram("Each Unit of Basic Stands on the One Before", 290, () => {
+    const units = [
+        ["1. First Steps", "b", ["run a file", "names, objects", "numbers, text", "if and loops"], "topics 1-6"],
+        ["2. Collections", "p", ["list", "tuple", "dict, set", "comprehension"], "topics 7-11"],
+        ["3. Programs", "a", ["functions, scope", "exceptions", "files", "modules"], "topics 12-16"],
+        ["4. Own Types", "g", ["class", "dataclass, enum", "venv and pip", "traceback"], "topics 17-20"],
+    ];
+    let s = "";
+    units.forEach(([title, k, items, range], i) => {
+        const x = 14 + i * 179;
+        s += panel(x, 12, 155, 222, title, k);
+        items.forEach((item, j) => { s += card(x + 10, 54 + j * 36, 135, 28, item, k); });
+        s += mid(x + 77, 218, range, k);
+        if (i < 3) s += arr(x + 157, 123, x + 176, 123, "s");
+    });
+    return s;
+}, "Stuck in a later unit? Check the idea it rests on, one step to the left.", "b"),
+
+"t21-names": diagram("One Append, and Only Some Names See It", 344, () => {
+    let s = note(20, 28, "backup = ledger", "a") + note(20, 44, "separate = ledger.copy()", "a") + note(20, 60, "ledger.append(3.20)", "a");
+    s += card(20, 80, 100, 32, "ledger", "b") + card(20, 122, 100, 32, "backup", "b");
+    s += card(20, 236, 100, 32, "separate", "a");
+    const X = [300, 420, 540];
+    s += note(248, 80, "list 1: three slots", "g");
+    s += box(248, 90, 348, 46, "g");
+    X.forEach((x, i) => { s += card(x - 40, 98, 80, 32, "slot " + i, i === 2 ? "a" : "g"); });
+    s += arr(124, 96, 244, 107, "b") + arr(124, 138, 244, 121, "b");
+    s += box(248, 229, 228, 46, "p");
+    X.slice(0, 2).forEach((x, i) => { s += card(x - 40, 236, 80, 32, "slot " + i, "p"); });
+    s += note(248, 291, "list 2: two slots", "p");
+    s += arr(124, 252, 244, 252, "a");
+    ["950.00", "42.50", "3.20"].forEach((v, i) => {
+        s += pill(X[i] - 40, 168, 80, 28, v, i === 2 ? "a" : "b");
+        s += arr(X[i], 133, X[i], 164, i === 2 ? "a" : "g");
+        if (i < 2) s += arr(X[i], 233, X[i], 200, "p");
+    });
+    s += note(608, 111, "ledger, backup", "g") + note(608, 127, "see 3 items", "g");
+    s += note(592, 250, "separate", "p") + note(592, 266, "sees 2 items", "p");
+    return s;
+}, "A shallow copy makes new slots, not new items. = makes neither.", "a"),
     });
 
     /* Topic 22: Namespaces, Scopes and Closures in Depth */
@@ -1769,7 +1813,7 @@
     return s;
 }, "Only strict tells you at once that the data is wrong", "r"),
 
-"t25-find-cause": diagram("The Exception Type Points to the Wrong Side", 322, () => {
+"t25-find-cause": diagram("The Exception Type Says Which Side to Check", 322, () => {
     let s = card(260, 14, 200, 32, "which UnicodeError?", "p");
     s += arr(300, 50, 182, 80, "a") + arr(420, 50, 538, 80, "b");
     s += card2(52, 84, 260, 44, "UnicodeDecodeError", "bytes → str failed", "a") + card2(408, 84, 260, 44, "UnicodeEncodeError", "str → bytes failed", "b");
@@ -2056,7 +2100,7 @@
 }, "Twice the keys, four times the work: n(n-1)/2 comparisons", "r"),
 "t28-growth": diagram("A Dictionary Grows in Jumps", 290, () => {
     let s = note(20, 26, "string keys added one at a time: sys.getsizeof(d) on CPython 3.15.3, 64-bit", "w", "start", 11.5);
-    s += bars([["8 slots: 1-5 keys", 184, "b", "184 bytes"], ["16 slots: 6-10", 272, "b", "272 bytes"], ["32 slots: 11-21", 464, "a", "464 bytes"], ["64 slots: 22-42", 832, "a", "832 bytes"], ["128 slots: 43+", 1584, "p", "1584 bytes"]], 20, 40, 680, { max: 1584, labelW: 150 });
+    s += bars([["8 slots: 1-5 keys", 184, "b", "184 bytes"], ["16 slots: 6-10", 272, "b", "272 bytes"], ["32 slots: 11-21", 464, "a", "464 bytes"], ["64 slots: 22-42", 832, "a", "832 bytes"], ["128 slots: 43-85", 1584, "p", "1584 bytes"]], 20, 40, 680, { max: 1584, labelW: 150 });
     s += note(20, 228, "each jump places every key again, using the hash it already has");
     return s;
 }, "Space is added ahead of need, so most inserts never move anything", "b"),
@@ -2771,12 +2815,12 @@
 
 "t37-shadowing": diagram("Assigning Through an Instance Hides, It Does Not Change", 280, () => {
     let s = card2(240, 40, 240, 46, "class Budget", "limit = 1400.00", "p");
-    s += card2(60, 150, 230, 46, "mira.__dict__", "'limit': 950.00", "a") + card2(430, 150, 230, 46, "leo.__dict__", "{}  (empty)", "s");
-    s += arr(545, 146, 440, 90, "g") + note(512, 112, "leo.limit reads 1400.00", "g");
-    s += arr(175, 146, 280, 90, "s", "5 4") + note(36, 108, "not reached:") + note(36, 124, "mira has its own");
-    s += mid(175, 216, "mira.limit reads 950.00", "a") + mid(545, 216, "nothing was assigned here");
+    s += card2(60, 150, 230, 46, "april.__dict__", "'limit': 950.00", "a") + card2(430, 150, 230, 46, "march.__dict__", "{}  (empty)", "s");
+    s += arr(545, 146, 440, 90, "g") + note(512, 112, "march.limit reads 1400.00", "g");
+    s += arr(175, 146, 280, 90, "s", "5 4") + note(36, 108, "not reached:") + note(36, 124, "april has its own");
+    s += mid(175, 216, "april.limit reads 950.00", "a") + mid(545, 216, "nothing was assigned here");
     return s;
-}, "del mira.limit removes the key, and 1400.00 shows through again", "a"),
+}, "del april.limit removes the key, and 1400.00 shows through again", "a"),
 
 "t37-two-hooks": diagram("One Hook Sees Every Read, the Other Only Misses", 270, () => {
     let s = card(14, 52, 180, 36, "s.base_currency", "b") + card(14, 156, 180, 36, "s.theme", "b");
@@ -2961,7 +3005,7 @@
     top.forEach(([a, b, k], i) => { s += card2(16 + i * 178, 36, 150, 46, a, b, k); if (i < 3) s += arr(170 + i * 178, 59, 190 + i * 178, 59, "a"); });
     s += curve("M625 86 C625 112 91 92 91 122", "a");
     s += card2(16, 126, 150, 46, "5 call", "type(...)", "p") + arr(170, 149, 190, 149, "a");
-    s += card2(194, 126, 150, 46, "6 set_name", "each field", "p") + arr(348, 149, 368, 149, "a");
+    s += card2(194, 126, 150, 46, "6 set_name", "descriptors", "p") + arr(348, 149, 368, 149, "a");
     s += card2(372, 126, 190, 46, "7 init_subclass", "on the parent", "p");
     s += curve("M466 176 C466 200 91 182 91 200", "a");
     s += card2(16, 204, 150, 38, "8 decorators", "bottom first", "g") + arr(170, 223, 190, 223, "g") + card2(194, 204, 150, 38, "9 bind name", "Child", "g");
@@ -3140,7 +3184,7 @@
     s += arr(174, 101, 244, 101, "a") + card2(248, 76, 150, 50, "@register", "runs first", "p");
     s += arr(402, 101, 482, 101, "a") + mid(442, 92, "then", "a");
     s += card2(486, 76, 214, 50, "@dataclass(slots=True)", "builds a second class", "a");
-    s += curve("M323 130 Q260 170 96 132", "r") + tag(214, 156, "registry keeps the old one", "r");
+    s += curve("M323 130 Q260 170 96 132", "r") + tag(214, 172, "registry keeps the old one", "r");
     s += arr(593, 130, 593, 148, "g") + card(486, 152, 214, 30, "name Coffee → new class", "g");
     s += note(20, 34, "Decorators apply from the bottom up.", "w") + note(20, 54, "Two class objects exist afterwards.", "");
     return s;
@@ -3172,7 +3216,7 @@
     s += arr(274, 179, 466, 179, "g") + tag(370, 179, "yes", "g") + card2(470, 158, 230, 42, "dataclass", "Expense, Budget", "g");
     s += arr(145, 202, 145, 224, "s") + note(165, 224, "no → plain class: behaviour and hidden state", "w");
     return s;
-}, "Start with a dataclass; switch only when one of the other two questions says yes", "b"),
+}, "Rule out the dict and tuple cases first; then a dataclass is the usual answer", "b"),
     });
 
     /* Topic 43: Object Lifetime: Reference Counting, Garbage Collection and weakref */
@@ -3444,7 +3488,7 @@
 }, "When nothing is left the type is Never: assert_never accepts only that", "g"),
 
 "t46-overload-pick": diagram("The First Overload That Fits Decides the Return Type", 258, () => {
-    let s = card2(16, 76, 180, 50, "parse_amount(\"3.20\")", "argument: str", "a");
+    let s = card2(16, 76, 180, 50, "parse_cell(\"3.20\")", "argument: str", "a");
     s += arr(200, 90, 266, 52, "s") + arr(200, 112, 266, 128, "a");
     s += card2(270, 28, 220, 46, "1. (text: None)", "str does not fit", "r");
     s += card2(270, 106, 220, 46, "2. (text: str)", "fits", "g");
@@ -3466,7 +3510,7 @@
 }, "TypeIs must be true for every str and false for everything else", "a"),
 
 "t46-boundary": diagram("Validate Once, Where Data Enters", 250, () => {
-    let s = card2(16, 66, 150, 56, "spendbook.toml", "budget = \"1400\"", "s");
+    let s = card2(16, 66, 150, 56, "spendbook.toml", "monthly_budget = \"1400\"", "s");
     s += arr(170, 94, 230, 94, "s") + card2(234, 66, 150, 56, "loads()", "dict of anything", "a");
     s += arr(388, 94, 448, 94, "a") + card2(452, 66, 120, 56, "read_config", "tests types", "p");
     s += arr(576, 94, 620, 94, "g") + card2(624, 66, 80, 56, "Config", "trusted", "g");
@@ -3600,7 +3644,7 @@
     s += mid(76, 170, "name", "b") + mid(180, 170, "version") + mid(278, 170, "Python", "p") + mid(390, 170, "ABI", "p") + mid(576, 170, "platform", "a");
     s += mid(360, 196, "abi3 in the ABI field: one wheel for this CPython version and later ones", "w");
     return s;
-}, "py3-none-any runs everywhere; compiled code needs one wheel per target", "b"),
+}, "py3-none-any fits any Python 3 and platform; compiled code needs a wheel per target", "b"),
 
 "t48-venv-prefix": diagram("One File Moves sys.prefix", 272, () => {
     let s = card2(16, 30, 190, 46, ".venv/bin/python", "starts here", "b");
@@ -3680,11 +3724,11 @@
     return s;
 }, "Only 0 means success: scripts and CI read this number, not your messages", "a"),
 "t49-zipapp": diagram("A .pyz Is a Zip File With a Front Door", 296, () => {
-    let s = panel(22, 12, 330, 224, "sb.pyz", "b");
-    s += card(42, 54, 290, 32, "#!/usr/bin/env python3", "a") + card(42, 100, 290, 32, "__main__.py  (at the root)", "g") + card(42, 140, 290, 32, "sb/__init__.py", "s") + card(42, 180, 290, 32, "sb/cli.py", "s");
+    let s = panel(22, 12, 330, 224, "spendbook.pyz", "b");
+    s += card(42, 54, 290, 32, "#!/usr/bin/env python3", "a") + card(42, 100, 290, 32, "__main__.py  (at the root)", "g") + card(42, 140, 290, 32, "spendbook/__init__.py", "s") + card(42, 180, 290, 32, "spendbook/cli.py", "s");
     s += card(456, 54, 242, 32, "OS picks the interpreter", "a") + arr(336, 70, 452, 70, "a");
     s += card(456, 100, 242, 32, "Python starts here", "g") + arr(336, 116, 452, 116, "g");
-    s += card(456, 160, 242, 32, "sb.pyz is sys.path[0]", "p") + arr(356, 176, 452, 176, "p");
+    s += card(456, 160, 242, 32, "spendbook.pyz is sys.path[0]", "p") + arr(356, 176, 452, 176, "p");
     s += note(456, 214, "Python itself is not inside");
     return s;
 }, "One file to copy, but the target machine still needs a suitable Python", "b"),
@@ -3787,7 +3831,7 @@
     s += arr(344, 188, 374, 188, "p");
     s += mid(360, 232, "inner objects are finished first, so the outer hook sees their results", "g");
     return s;
-}, "Numbers are converted first, then objects from the inside out", "p"),
+}, "Each number is converted as it is read; objects are finished from the inside out", "p"),
 
 "t51-csv-quoting": diagram("Quotes Keep a Comma Inside One Field", 266, () => {
     let s = card(130, 12, 460, 32, 'dining,"Pizza, with Leo"', "b", 12.5);
@@ -3855,7 +3899,7 @@
 
 "t52-pickle-name": diagram("pickle Stores Names, Not Code", 232, () => {
     let s = panel(14, 10, 196, 160, "OBJECT IN MEMORY", "b");
-    s += card(28, 46, 168, 30, "Expense object", "b") + note(30, 100, "id = 3", "w") + note(30, 118, "amount = '3.20'", "w") + note(30, 148, "class code stays here");
+    s += card(28, 46, 168, 30, "Expense object", "b") + note(30, 100, "id = 3", "w") + note(30, 118, "amount = Decimal('3.20')", "w") + note(30, 148, "class code stays here");
     s += panel(262, 10, 196, 160, "BYTES", "p");
     s += card(276, 46, 168, 30, "module name", "p") + card(276, 84, 168, 30, "class name", "p") + card(276, 122, 168, 30, "attribute values", "p");
     s += panel(510, 10, 196, 160, "loads()", "a");
@@ -3903,7 +3947,7 @@
     s += note(20, 126, "25 October 2026, Paris", "w");
     s += cells(["02:00", "02:30", "02:00", "02:30", "03:00", "03:30"], 20, 138, 86, { hl: { 0: "a", 1: "a", 2: "p", 3: "p" }, k: "b" });
     s += mid(106, 190, "fold=0  +02:00", "a") + mid(278, 190, "fold=1  +01:00", "w");
-    s += note(20, 218, "cells are in real time order, left to right");
+    s += note(20, 218, "25 October cells are in real time order, left to right");
     return s;
 }, "A local reading can name no instant, or two. fold says which of the two", "a"),
 
@@ -4047,14 +4091,14 @@
     s += arr(546, 92, 596, 92, "g") + card(600, 76, 100, 32, "result", "g");
     s += arr(109, 122, 109, 164, "a") + note(122, 147, "stderr: warnings, errors", "a");
     s += card(24, 168, 260, 32, "terminal: you read them", "a");
-    s += arr(160, 64, 160, 36, "s") + card2(196, 12, 260, 38, "exit status 0, 1 or 2", "read by the shell", "s");
-    s += seg(160, 36, 160, 30) + arr(160, 30, 192, 30, "s");
+    s += card2(196, 12, 260, 38, "exit status 0, 1 or 2", "read by the shell", "s");
+    s += seg(160, 64, 160, 31) + arr(160, 31, 192, 31, "s");
     return s;
 }, "Print results to stdout and everything else to stderr", "g"),
 "t55-layers": diagram("The First Layer That Has the Key Wins", 290, () => {
     let s = note(20, 22, "layer (searched top down)", "w") + note(300, 22, "monthly_budget", "w") + note(510, 22, "base_currency", "w");
     const rows = [["1. flags", "not typed", "s", "not typed", "s"], ["2. environment", "1500  ← used", "g", "not set", "s"],
-        ["3. spendbook.toml", "1400  (hidden)", "s", "not set", "s"], ["4. defaults", "1000  (hidden)", "s", "EUR  ← used", "g"]];
+        ["3. spendbook.toml", "1400  (hidden)", "s", "EUR  ← used", "g"], ["4. defaults", "1000  (hidden)", "s", "EUR  (hidden)", "s"]];
     rows.forEach((r, i) => {
         const y = 32 + i * 46;
         s += card(20, y, 230, 34, r[0], "b") + card(300, y, 180, 34, r[1], r[2]) + card(510, y, 190, 34, r[3], r[4]);
@@ -4078,8 +4122,8 @@
     s += card2(202, 170, 140, 46, "handler filters", "all pass", "a") + arr(346, 193, 366, 193, "a");
     s += card2(370, 170, 140, 46, "formatter", "saved 12", "p") + arr(514, 193, 544, 193, "g");
     s += card2(548, 170, 138, 46, "destination", "spendbook.log", "g");
-    s += curve("M600 126 C600 92 570 63 524 63", "s", "5 4");
-    s += note(612, 86, "then the parent's") + note(612, 100, "handlers");
+    s += card2(548, 40, 138, 46, "then the parent", "if propagate", "s");
+    s += arr(617, 124, 617, 90, "s", "5 4");
     return s;
 }, "The parent's handlers are used; its level and filters are not checked", "a"),
 
@@ -4140,7 +4184,7 @@
     s += arr(414, 113, 466, 113, "a") + arr(594, 113, 616, 113, "g");
     s += mid(226, 40, "put, return", "a") + mid(530, 160, "slow work happens here");
     return s;
-}, "Callers only enqueue; one consumer formats and writes, so lines never clash", "g"),
+}, "Callers only enqueue; one listener writes the file, so lines never clash", "g"),
     });
 
     /* Topic 57: Subprocesses and the Operating System */
@@ -4464,10 +4508,10 @@
 "t61-process-boundary": diagram("Arguments and Results Cross as Copies", 276, () => {
     let s = panel(14, 12, 216, 200, "Parent process", "b");
     s += panel(490, 12, 216, 200, "Worker process", "p");
-    s += card2(30, 60, 184, 44, "bill", "[12.0], unchanged", "b");
-    s += card2(506, 60, 184, 44, "amounts (a copy)", "[12.0, 1.0]", "p");
-    s += card2(30, 148, 184, 44, "result()", "[12.0, 1.0], new list", "g");
-    s += card2(506, 148, 184, 44, "return value", "[12.0, 1.0]", "p");
+    s += card2(30, 60, 184, 44, "bill", "[1200], unchanged", "b");
+    s += card2(506, 60, 184, 44, "cents (a copy)", "[1200, 100]", "p");
+    s += card2(30, 148, 184, 44, "result()", "[1200, 100], new list", "g");
+    s += card2(506, 148, 184, 44, "return value", "[1200, 100]", "p");
     s += arr(218, 82, 502, 82, "a") + tag(360, 70, "pickle → bytes → rebuild", "a");
     s += arr(502, 170, 218, 170, "g") + tag(360, 158, "pickle → bytes → rebuild", "g");
     s += arr(598, 108, 598, 144, "p") + note(606, 130, "add_fee", "p");
@@ -4525,7 +4569,7 @@
     s += card(300, 60, 120, 34, "bytes", "a") + arr(225, 77, 296, 77, "a") + arr(424, 77, 495, 77, "a");
     s += mid(269, 66, "pickle", "a") + mid(451, 66, "unpickle", "a");
     s += card2(31, 132, 190, 44, "def convert", "sent as module + name", "b") + card2(499, 132, 190, 44, "def convert", "found by import", "p");
-    s += arr(225, 154, 495, 154, "s") + tag(360, 154, "__mp_main__.convert");
+    s += arr(225, 154, 495, 154, "s") + tag(360, 154, "__main__.convert");
     return s;
 }, "Data is copied; functions travel by name, so the child must import them", "a"),
 
@@ -4563,9 +4607,9 @@
 }, "Each message costs a pickle and a wake-up: set chunksize for tiny tasks", "a"),
 
 "t62-log-queue": diagram("Many Processes, One Log Writer", 246, () => {
-    let s = card2(20, 24, 180, 44, "worker 1", "QueueHandler", "b") + card2(20, 88, 180, 44, "worker 2", "QueueHandler", "b") + card2(20, 152, 180, 34, "worker 3", "QueueHandler", "b");
+    let s = card2(20, 24, 180, 44, "worker 1", "QueueHandler", "b") + card2(20, 88, 180, 44, "worker 2", "QueueHandler", "b") + card2(20, 152, 180, 40, "worker 3", "QueueHandler", "b");
     s += card(276, 90, 110, 40, "queue", "a");
-    s += arr(204, 46, 272, 98, "a") + arr(204, 110, 272, 110, "a") + arr(204, 169, 272, 122, "a");
+    s += arr(204, 46, 272, 98, "a") + arr(204, 110, 272, 110, "a") + arr(204, 172, 272, 122, "a");
     s += card2(440, 88, 130, 44, "QueueListener", "in the parent", "g") + arr(390, 110, 436, 110, "a");
     s += card(608, 90, 98, 40, "log file", "g") + arr(574, 110, 604, 110, "g");
     return s;
@@ -4619,16 +4663,16 @@
         s += card(x + 16, 140, 306, 28, end1, k) + note(x + 16, 192, end2);
         return s;
     };
-    return side(16, "gather()", "b", "runs on", "a", "LookupError reaches the caller", "other results are thrown away")
+    return side(16, "gather()", "b", "runs on", "a", "the error reaches the caller", "other results are thrown away")
         + side(366, "TaskGroup", "g", "cancelled", "s", "ExceptionGroup after all stopped", "nothing is left running");
 }, "A group owns its tasks: none of them outlives the async with block", "g"),
 
 "t63-blocking-thread": diagram("A Blocking Call Freezes Every Task", 286, () => {
-    let s = panel(16, 12, 688, 92, "time.sleep(0.2) inside a coroutine", "r");
-    s += note(32, 76, "loop thread") + card(124, 60, 400, 26, "main: time.sleep, 0.2 s", "r") + card(532, 60, 156, 26, "heartbeat, late", "s");
-    s += panel(16, 116, 688, 112, "await to_thread(time.sleep, 0.2)", "g");
+    let s = panel(16, 12, 688, 92, "time.sleep(1) inside a coroutine", "r");
+    s += note(32, 76, "loop thread") + card(124, 60, 400, 26, "main: time.sleep, 1 s", "r") + card(532, 60, 156, 26, "heartbeat, late", "s");
+    s += panel(16, 116, 688, 112, "await to_thread(time.sleep, 1)", "g");
     s += note(32, 180, "loop thread") + card(124, 164, 110, 26, "heartbeat", "g") + card(242, 164, 282, 26, "free for other tasks", "s") + card(532, 164, 156, 26, "main resumes", "g");
-    s += note(32, 212, "worker") + card(124, 196, 400, 24, "time.sleep, 0.2 s", "p");
+    s += note(32, 212, "worker") + card(124, 196, 400, 24, "time.sleep, 1 s", "p");
     return s;
 }, "Only a pause lets others run: move blocking calls off the loop thread", "r"),
 
@@ -4669,26 +4713,13 @@
     return s;
 }, "Catch TimeoutError outside the block, and never swallow CancelledError inside", "g"),
 
-"t64-group-vs-gather": diagram("One Task Fails: What Happens to the Others", 250, () => {
-    let s = panel(14, 12, 338, 180, "gather", "r") + panel(368, 12, 338, 180, "TaskGroup", "g");
-    const rows = (x, fate, k, word) => {
-        let out = card(x, 58, 84, 28, "CHF", "r") + note(x + 94, 76, "raises at 0.01 s", "r");
-        out += card(x, 98, 84, 28, "USD", k) + note(x + 94, 116, fate, k);
-        out += card(x, 138, 84, 28, "GBP", k) + note(x + 94, 156, fate, k);
-        return out + pill(x + 222, 98, 88, 68, word, k);
-    };
-    s += rows(28, "still running", "a", "no owner");
-    s += rows(382, "cancelled", "g", "all done");
-    return s;
-}, "gather hands you the error early; TaskGroup stops the siblings before raising", "g"),
-
 "t64-queue-pool": diagram("A Small Queue Slows the Producer Down", 232, () => {
     let s = card2(20, 66, 132, 50, "producer", "await put()", "a");
     s += panel(228, 30, 232, 116, "Queue(maxsize=2)", "b");
-    s += cells(["3.20", "42.50"], 254, 78, 90, { k: "b" });
-    s += mid(344, 134, "full: put() waits", "a");
+    s += cells(["3.20", "18.00"], 254, 78, 90, { k: "b" });
+    s += mid(344, 134, "full: put(64.90) waits", "a");
     s += card2(560, 40, 140, 46, "worker 1", "950.00", "g");
-    s += card2(560, 114, 140, 46, "worker 2", "18.00", "g");
+    s += card2(560, 114, 140, 46, "worker 2", "42.50", "g");
     s += arr(156, 91, 224, 91, "a");
     s += arr(464, 80, 556, 63, "g") + arr(464, 108, 556, 134, "g");
     s += mid(510, 56, "get()", "g");
@@ -4795,8 +4826,8 @@
     s += card2(530, 40, 170, 44, "cleanups", "newest first", "g");
     s += note(20, 124, "setUp raises", "r");
     s += card2(20, 134, 120, 44, "setUp", "raises", "r");
-    s += card2(180, 134, 150, 44, "test_total", "skipped", "s");
-    s += card2(370, 134, 120, 44, "tearDown", "skipped", "s");
+    s += card2(180, 134, 150, 44, "test_total", "not run", "s");
+    s += card2(370, 134, 120, 44, "tearDown", "not run", "s");
     s += card2(530, 134, 170, 44, "cleanups", "still run", "g");
     s += seg(80, 178, 80, 192, "r") + seg(80, 192, 615, 192, "r") + arr(615, 192, 615, 182, "r");
     return s;
@@ -4875,7 +4906,7 @@
     s += card2(260, 24, 200, 46, "import hook", "rewrites the syntax tree", "p");
     s += arr(464, 47, 502, 47, "a");
     s += card2(506, 24, 200, 46, "bytecode", "keeps each value", "g");
-    s += panel(14, 96, 336, 116, "Plain python test_x.py", "s");
+    s += panel(14, 96, 336, 116, "Plain Python assert", "s");
     s += card(30, 140, 304, 30, "AssertionError", "s", 11.5);
     s += note(30, 194, "no values: you must print them yourself");
     s += panel(370, 96, 336, 116, "pytest", "g");
@@ -4925,11 +4956,11 @@
     Object.assign(DIAGRAMS, {
 "t68-stack": diagram("A Stopped Program Is a Stack of Frames", 280, () => {
     let s = note(24, 24, "one thread, newest frame at the bottom");
-    s += card2(24, 36, 300, 48, "<module>", "rows = [(10, 1.0), (40, 1.2)]", "s");
+    s += card2(24, 36, 300, 48, "<module>", "print(total([(10, 1.0), ...]))", "s");
     s += arr(174, 86, 174, 104, "s");
     s += card2(24, 108, 300, 48, "total()", "result = 0   amount = 10", "b");
     s += arr(174, 158, 174, 176, "s");
-    s += card2(24, 180, 300, 48, "to_eur()   ← stopped here", "amount = 10   rate = 1.0", "a");
+    s += card2(24, 180, 300, 48, "convert()   ← stopped here", "amount = 10   rate = 1.0", "a");
     s += note(380, 24, "who reads this stack");
     [["pdb", "walk it: w, u, d", "p"], ["traceback", "turn it into text", "b"], ["faulthandler", "print it when stuck", "r"], ["inspect", "hand it to your code", "g"]].forEach((r, i) => {
         s += card2(380, 36 + i * 49, 316, 42, r[0], r[1], r[2]);
@@ -4953,21 +4984,21 @@
 
 "t68-step-commands": diagram("Four Ways to Leave One Line", 300, () => {
     let s = panel(14, 12, 340, 232, "the program", "s");
-    const lines = ["def to_eur(amount, rate):", "    eur = amount * rate", "    return eur", "def total(rows):", "    result = 0", "    for amount, rate in rows:", "        result += to_eur(amount, rate)", "    return result"];
+    const lines = ["def convert(amount, rate):", "    eur = amount * rate", "    return eur", "def total(rows):", "    result = 0", "    for amount, rate in rows:", "        result += convert(amount, rate)", "    return result"];
     lines.forEach((t, i) => {
         const y = 60 + i * 20 + (i > 2 ? 6 : 0);
         if (i === 6) s += box(24, y - 14, 316, 20, "a", 4);
         s += txt(30, y, t.replace(/ /g, "\u00a0"), C.text, 11, "start");
     });
     s += note(30, 232, "stopped on the amber line", "a");
-    [["n  (next)", "next line of total: the for line", "b"], ["s  (step)", "goes inside to_eur", "p"], ["r  (return)", "stops when total returns", "g"], ["unt", "first line below: return result", "a"]].forEach((r, i) => {
+    [["n  (next)", "next line of total: the for line", "b"], ["s  (step)", "goes inside convert", "p"], ["r  (return)", "stops when total returns", "g"], ["unt", "first line below: return result", "a"]].forEach((r, i) => {
         s += card2(378, 14 + i * 59, 328, 48, r[0], r[1], r[2]);
     });
     return s;
 }, "n stays in this function, s goes in, r gets out, unt gets past a loop", "b"),
 
 "t68-postmortem": diagram("Post-Mortem Walks a Failed Run", 310, () => {
-    let s = panel(14, 12, 334, 218, "1 ValueError (shown first)", "r");
+    let s = panel(14, 12, 334, 218, "1 ValueError (you start here)", "r");
     s += card2(34, 56, 294, 46, "<module>", "print(convert(40.0, \"GBP\"))", "s");
     s += arr(181, 104, 181, 124, "s");
     s += card2(34, 128, 294, 46, "convert()  line 10", "currency = 'GBP'", "r");
@@ -5007,13 +5038,13 @@
 
 "t68-hooks": diagram("Monitoring Watches Only What You Ask For", 270, () => {
     let s = panel(14, 12, 334, 200, "sys.settrace", "a");
-    ["main()", "total()", "to_eur()"].forEach((f, i) => {
+    ["main()", "total()", "convert()"].forEach((f, i) => {
         s += card(34, 56 + i * 48, 140, 34, f, "s");
         s += arr(178, 73 + i * 48, 236, 121, "a");
     });
     s += card(240, 104, 90, 34, "tool", "a");
     s += panel(372, 12, 334, 200, "sys.monitoring", "g");
-    ["main()", "total()", "to_eur()"].forEach((f, i) => {
+    ["main()", "total()", "convert()"].forEach((f, i) => {
         s += card(392, 56 + i * 48, 140, 34, f, i === 1 ? "g" : "s");
     });
     s += card(598, 104, 90, 34, "tool", "g");
@@ -5044,17 +5075,17 @@
     let s = card2(270, 14, 180, 46, "report()", "tot 1 · cum 46", "b");
     s += arr(320, 62, 196, 108, "a") + arr(400, 62, 524, 108, "s");
     s += card2(100, 112, 180, 46, "load()", "tot 30 · cum 30", "a") + card2(440, 112, 180, 46, "total()", "tot 5 · cum 15", "b");
-    s += arr(530, 160, 530, 190, "s") + card2(440, 194, 180, 46, "to_eur() × 5", "tot 10 · cum 10", "b");
+    s += arr(530, 160, 530, 190, "s") + card2(440, 194, 180, 46, "convert() × 5", "tot 10 · cum 10", "b");
     s += note(20, 190, "milliseconds", "", "start", 11) + note(20, 210, "report cum = 1 + 30 + 15", "w", "start", 11) + note(20, 230, "total cum = 5 + 10", "w", "start", 11);
     return s;
 }, "The big cumtime at the top is a path; the big tottime is the place to fix", "a"),
 "t69-samples": diagram("Samples Estimate Time", 300, () => {
     let s = note(20, 24, "program timeline, 46 ms", "w", "start", 11);
     const x = (t) => 20 + t * 14.7;
-    [[1, 31, "load", "a"], [31, 36, "total", "b"], [36, 46, "to_eur ×5", "g"]].forEach(([a, b, label, k]) => { s += card(x(a), 52, (b - a) * 14.7 - 3, 34, label, k, 11); });
+    [[1, 31, "load", "a"], [31, 36, "total", "b"], [36, 46, "convert ×5", "g"]].forEach(([a, b, label, k]) => { s += card(x(a), 52, (b - a) * 14.7 - 3, 34, label, k, 11); });
     for (let t = 2.5; t < 45; t += 5) s += arr(x(t), 118, x(t), 90, "p");
     s += note(20, 138, "one snapshot every 5 ms: 9 samples", "p", "start", 11);
-    s += bars([["load", 6, "a", "6 of 9 = 67%"], ["total", 1, "b", "1 of 9 = 11%"], ["to_eur", 2, "g", "2 of 9 = 22%"]], 20, 156, 680, { labelW: 70, step: 28, h: 18, max: 6, endW: 130 });
+    s += bars([["load", 6, "a", "6 of 9 = 67%"], ["total", 1, "b", "1 of 9 = 11%"], ["convert", 2, "g", "2 of 9 = 22%"]], 20, 156, 680, { labelW: 70, step: 28, h: 18, max: 6, endW: 130 });
     return s;
 }, "Share of samples is close to share of time; very short calls can be missed", "b"),
 "t69-snapshots": diagram("Two Snapshots Show What Grew", 274, () => {
@@ -5074,17 +5105,6 @@
     s += note(20, 196, "building the set costs n steps once; it pays off after repeated lookups", "w", "start", 11);
     return s;
 }, "x in list grows with n; x in set stays flat on average", "g"),
-"t69-specialise": diagram("A Hot Instruction Adapts to Its Types", 262, () => {
-    let s = card2(16, 80, 160, 52, "BINARY_OP", "general a + b", "b");
-    s += arr(180, 106, 272, 106, "a") + mid(226, 98, "floats", "a");
-    s += card2(276, 80, 180, 52, "…_ADD_FLOAT", "fast path: floats", "g");
-    s += arr(460, 106, 552, 106, "a") + mid(506, 98, "strings", "a");
-    s += card2(556, 80, 148, 52, "…_ADD_UNICODE", "fast path: str", "g");
-    s += note(20, 40, "add(a, b) is called again and again", "w", "start", 11);
-    s += note(20, 176, "each fast version first checks the types", "", "start", 11);
-    s += note(20, 194, "types keep changing: the instruction switches again", "", "start", 11);
-    return s;
-}, "Stable types in hot code let CPython pick a faster instruction", "a"),
     });
 
     /* Topic 70: CPython Internals: Bytecode, Frames and the Evaluation Loop */
@@ -5463,13 +5483,446 @@
 
 "t74-requires-python": diagram("An Older Python Gets an Older Release", 250, () => {
     let s = panel(20, 16, 270, 170, "releases of spendbook", "b");
-    s += card2(36, 62, 238, 48, "0.3.0", "requires-python >=3.12", "r");
-    s += card2(36, 124, 238, 48, "0.2.0", "requires-python >=3.10", "g");
-    s += card2(530, 74, 170, 52, "Python 3.11", "pip install spendbook", "p");
-    s += arr(526, 90, 282, 86, "r", "5 4") + tag(408, 78, "3.11 < 3.12: skip", "r");
+    s += card2(36, 62, 238, 48, "0.3.0", "requires-python >=3.15", "r");
+    s += card2(36, 124, 238, 48, "0.2.0", "requires-python >=3.12", "g");
+    s += card2(530, 74, 170, 52, "Python 3.14", "pip install spendbook", "p");
+    s += arr(526, 90, 282, 86, "r", "5 4") + tag(408, 78, "3.14 < 3.15: skip", "r");
     s += arr(526, 114, 282, 146, "g") + tag(408, 148, "fits: install", "g");
     return s;
 }, "The floor steers the installer; it does not test your code", "b"),
+    });
+
+    /* Topic 75: Case Study: Building Spendbook End to End */
+    Object.assign(DIAGRAMS, {
+"t75-architecture": diagram("Imports Point One Way, Down to the Models", 334, () => {
+    let s = card2(260, 16, 200, 48, "cli.py", "arguments, output, status", "a");
+    [[24, "storage.py", "CSV and SQLite", "expenses.csv, spendbook.db"], [260, "report.py", "totals, layout", "no files, no network"], [496, "rates.py", "currency to EUR", "rate service, optional"]].forEach(([x, name, sub, out], i) => {
+        s += card2(x, 112, 200, 48, name, sub, "b") + mid(x + 100, 176, out, i === 1 ? "g" : "");
+        s += arr(300 + i * 60, 66, x + 100 + (1 - i) * 20, 108, "a") + arr(x + 100, 184, 300 + i * 60, 216, "s");
+    });
+    s += card2(240, 220, 240, 48, "models.py", "Expense, Category, errors", "g");
+    s += note(500, 240, "arrow = imports") + note(500, 258, "models.py imports none of them", "g");
+    return s;
+}, "No arrow points up, so there is no import cycle and each part is tested alone", "g"),
+
+"t75-import-flow": diagram("Every Check Comes Before the First Write", 296, () => {
+    let s = card2(14, 54, 118, 48, "expenses.csv", "12 rows of text", "s") + arr(134, 78, 154, 78, "a");
+    s += card2(158, 54, 144, 48, "load_expenses", "text → Expense", "p") + arr(304, 78, 324, 78, "a");
+    s += card2(328, 54, 124, 48, "only_new", "skip stored ids", "p") + arr(454, 78, 474, 78, "a");
+    s += card2(478, 54, 124, 48, "add_expenses", "one transaction", "a") + arr(604, 78, 624, 78, "g");
+    s += card2(628, 54, 78, 48, "database", "12 rows", "g");
+    s += mid(305, 34, "checks: nothing is written", "p", 11) + mid(592, 34, "writes: all or none", "a", 11);
+    s += seg(465, 22, 465, 206, "s", "3 5");
+    [230, 390, 540].forEach((x) => { s += arr(x, 104, x, 134, "r"); });
+    s += card(150, 138, 160, 30, "line 8: bad amount", "r", 11) + card(318, 138, 140, 30, "id 3 differs", "r", 11) + card(474, 138, 132, 30, "insert fails", "r", 11);
+    s += arr(230, 170, 230, 200, "r") + arr(388, 170, 388, 200, "r") + arr(540, 170, 540, 200, "r");
+    s += card(150, 204, 456, 30, "error message, status 1, stored rows unchanged", "s", 11.5);
+    return s;
+}, "Decide first, write last: whatever goes wrong, half an import cannot stay behind", "g"),
+
+"t75-rates-overlap": diagram("Four Slots Turn Six Waits into Two", 336, () => {
+    const names = ["A", "B", "C", "D", "E", "F"], x0 = 130, u = 90;
+    let s = note(16, 30, "one by one", "w", "start", 11.5);
+    names.forEach((n, i) => { s += card(x0 + i * u, 14, u - 6, 26, "ask " + n, "r", 10.6); });
+    s += seg(16, 58, 704, 58, "s", "3 5") + note(16, 84, "4 slots", "w", "start", 11.5);
+    [["A", 0, 0], ["B", 1, 0], ["C", 2, 0], ["D", 3, 0], ["E", 0, 1], ["F", 1, 1]].forEach(([n, row, t]) => {
+        s += (t ? "" : note(76, 87 + row * 34, "slot " + (row + 1))) + card(x0 + t * u, 70 + row * 34, u - 6, 26, "ask " + n, t ? "a" : "g", 10.6);
+    });
+    s += note(330, 87, "E waited 1 s for a free slot", "a") + note(330, 121, "F too");
+    s += seg(x0, 212, x0 + 6 * u, 212, "s");
+    for (let t = 0; t <= 6; t += 1) s += seg(x0 + t * u, 208, x0 + t * u, 216, "s") + mid(x0 + t * u, 232, t + " s");
+    s += note(16, 262, "done after 6 s one by one, after 2 s with 4 slots", "g", "start", 11);
+    return s;
+}, "Waiting overlaps, work on one CPU does not: this helps because lookups only wait", "a"),
+
+"t75-layers": diagram("The Strongest Layer with a Value Wins", 288, () => {
+    let s = "";
+    [["1  flag", "--budget", "not typed", "s"], ["2  environment", "SPENDBOOK_MONTHLY_BUDGET", "1500", "g"], ["3  file", "spendbook.toml", "1400", "b"], ["4  default", "in cli.py", "1000", "b"]].forEach(([layer, where, value, k], i) => {
+        const y = 16 + i * 52;
+        s += card(20, y, 130, 38, layer, k, 11.5) + card(158, y, 210, 38, where, k, 11) + card(376, y, 100, 38, value, k, 12);
+    });
+    s += curve("M500 24 Q524 50 502 78", "a") + note(526, 52, "nothing here: go down", "a");
+    s += arr(480, 91, 546, 91, "g") + card2(550, 70, 150, 42, "budget = 1500", "search stops", "g");
+    s += note(500, 144, "never looked at for this key") + note(500, 196, "never looked at for this key");
+    return s;
+}, "ChainMap(flags, env, file, defaults) returns the first hit, one key at a time", "g"),
+
+"t75-pyramid": diagram("Half of the Tests Need No File and No Network", 290, () => {
+    let s = "";
+    [[250, 100, "1 process", "python -m spendbook", "r"], [190, 220, "8 commands", "main([...]), status, output", "a"], [110, 380, "17 parts", "a real SQLite file, a fake rate server", "b"], [20, 560, "26 unit tests", "parse_amount, total, by_category, to_eur", "g"]].forEach(([, w, label, sub, k], i) => {
+        const y = 14 + i * 54, x = 300 - w / 2;
+        s += i ? card2(x, y, w, 46, label, sub, k) : card(x, y, w, 46, label, k, 11.5) + note(362, y + 27, sub);
+    });
+    s += arr(676, 220, 676, 24, "s") + note(664, 124, "slower", "", "end");
+    return s;
+}, "The wide base finds the fault; the top proves that the parts start together", "g"),
+
+"t75-slow-import": diagram("One Dict Replaces Half a Million Rebuilds", 290, () => {
+    let s = panel(14, 12, 338, 134, "BEFORE: read the stored rows per id", "r") + panel(368, 12, 338, 134, "AFTER: read them once", "g");
+    [["row 1", 0], ["row 2", 1], ["row 3", 2], ["row 1000", 999]].forEach(([t, n], i) => {
+        s += note(30, 60 + i * 22, t, "w") + box(104, 50 + i * 22, i < 3 ? 6 + n * 8 : 130, 12, "r", 3) + note(i < 3 ? 146 : 242, 60 + i * 22, i < 3 ? "rebuilds " + n : "rebuilds 999", "r");
+    });
+    s += card2(384, 60, 130, 46, "stored = {...}", "0 rows to rebuild", "p") + arr(516, 83, 548, 83, "g") + card2(552, 60, 138, 46, "1,000 lookups", "one step each", "g");
+    s += note(384, 130, "a dict jumps to the id", "g");
+    s += bars([["before", 500500, "r", "500,500 calls"], ["after", 1000, "g", "1,000 calls"]], 20, 164, 680, { labelW: 70, step: 32, h: 20, max: 500500, endW: 120 });
+    return s;
+}, "0 + 1 + 2 + … + 999 = 499,500: a loop inside a loop hides in a small helper", "r"),
+    });
+
+    /* Topic 76: How to Approach Different Kinds of Python Problems */
+    Object.assign(DIAGRAMS, {
+"t76-workflow": diagram("Six Steps, With Two Ways Back", 290, () => {
+    let s = "";
+    const top = [["1 Restate", "got 1288.20"], ["2 Reproduce", "two rows"], ["3 Baseline", "a failing check"]];
+    const bot = [["6 Verify", "edges, keep test"], ["5 Change", "one thing"], ["4 Find cause", "look mid-path"]];
+    top.forEach((t, i) => { s += card2(30 + i * 240, 24, 180, 46, t[0], t[1], "b"); });
+    bot.forEach((t, i) => { s += card2(30 + i * 240, 160, 180, 46, t[0], t[1], i === 0 ? "g" : i === 2 ? "a" : "p"); });
+    s += arr(214, 47, 266, 47, "a") + arr(454, 47, 506, 47, "a") + arr(600, 74, 600, 156, "a");
+    s += arr(506, 183, 454, 183, "a") + arr(266, 183, 214, 183, "a");
+    s += curve("M120 210 Q120 232 360 232 Q600 232 600 212", "r");
+    s += tag(360, 232, "check still fails: back to 4", "r");
+    s += arr(510, 156, 414, 76, "s", "5 4") + note(330, 126, "cause not found?", "", "end") + note(330, 142, "shrink the case again", "", "end");
+    return s;
+}, "Change code only after you can show the problem", "a"),
+
+"t76-triage": diagram("The Symptom Picks the Playbook", 300, () => {
+    let s = card(20, 100, 130, 44, "what do you see?", "a");
+    const rows = [["a traceback", "read it bottom-up", "b"], ["wrong value", "halve the path", "a"], ["no answer", "dump the stacks", "r"], ["too slow", "profile first", "p"], ["design choice", "list operations", "g"]];
+    rows.forEach((r, i) => {
+        const y = 14 + i * 46;
+        s += card(270, y, 170, 34, r[0], r[2]) + card(510, y, 190, 34, r[1], r[2]);
+        s += arr(154, 122, 266, y + 17, r[2]) + arr(444, y + 17, 506, y + 17, r[2]);
+    });
+    return s;
+}, "Spend a minute on the symptom before you open the code", "b"),
+
+"t76-structure": diagram("Choose by the Operation You Repeat", 320, () => {
+    let s = txt(150, 24, "repeated question", C.muted, 11) + txt(500, 24, "container", C.muted, 11);
+    const rows = [["item number 3?", "list", "b"], ["rent for this name?", "dict", "g"], ["seen this id?", "set", "g"], ["oldest, then next?", "deque", "a"], ["smallest so far?", "heapq on a list", "p"], ["all days 2 to 5?", "sorted list + bisect", "p"]];
+    rows.forEach((r, i) => {
+        const y = 36 + i * 38;
+        s += card(40, y, 220, 30, r[0], "s") + arr(264, y + 15, 376, y + 15, r[2]) + card(380, y, 240, 30, r[1], r[2]);
+    });
+    return s;
+}, "Name the operation first; the container follows from it", "g"),
+
+"t76-stream": diagram("A Pipeline Holds One Row at a Time", 256, () => {
+    let s = card2(20, 46, 110, 46, "file", "12 rows", "s") + card2(170, 46, 110, 46, "DictReader", "one row", "b")
+        + card2(320, 46, 110, 46, "filter", "coffee only", "a") + card2(470, 46, 100, 46, "Decimal", "3.20", "p") + card2(610, 46, 90, 46, "sum", "9.90", "g");
+    s += arr(134, 69, 166, 69, "a") + arr(284, 69, 316, 69, "a") + arr(434, 69, 466, 69, "a") + arr(574, 69, 606, 69, "a");
+    s += note(20, 132, "read() or list():", "r") + cells(["row 1", "row 2", "row 3", "row 4", "...", "row n"], 170, 116, 62, { k: "r" });
+    s += note(20, 178, "pipeline:", "g") + cells(["row i"], 170, 162, 62, { k: "g" }) + note(246, 182, "plus one running total");
+    return s;
+}, "Memory follows what you keep, not what you read", "g"),
+
+"t76-state": diagram("Use the Smallest Holder That Fits", 300, () => {
+    let s = panel(14, 12, 340, 228, "WHO HOLDS THE VALUE", "b");
+    s += card2(34, 56, 300, 42, "parameter", "differs per call", "g") + card2(34, 116, 300, 42, "partial or closure", "fixed once", "a") + card2(34, 176, 300, 42, "class", "several values change", "p");
+    s += arr(184, 100, 184, 112, "s") + arr(184, 160, 184, 172, "s");
+    s += panel(368, 12, 338, 228, "WHERE A SETTING COMES FROM", "a");
+    const layers = [["command-line flag", "g"], ["environment variable", "a"], ["spendbook.toml: 1400", "b"], ["built-in default", "s"]];
+    layers.forEach((l, i) => { s += card(400, 54 + i * 44, 240, 34, l[0], l[1]); });
+    s += arr(668, 218, 668, 60, "g") + note(540, 232, "higher wins", "g", "start");
+    return s;
+}, "Add machinery only when the simpler holder stops working", "b"),
+
+"t76-wait-compute": diagram("Waiting Overlaps, Computing Does Not", 310, () => {
+    let s = "";
+    const bar = (x, y, w, k, t) => card(x, y, w, 24, t, k, 10.6);
+    s += note(20, 28, "3 threads, waiting", "g") + bar(200, 14, 140, "g", "wait 1") + bar(206, 42, 140, "g", "wait 2") + bar(212, 70, 140, "g", "wait 3") + note(370, 58, "total: about one wait", "g");
+    s += seg(20, 102, 700, 102, "s", "3 5");
+    s += note(20, 128, "3 threads, computing", "r") + bar(200, 112, 150, "r", "calc 1") + bar(354, 112, 150, "r", "calc 2") + bar(508, 112, 150, "r", "calc 3") + note(200, 152, "GIL: one runs Python at a time", "r");
+    s += seg(20, 164, 700, 164, "s", "3 5");
+    s += note(20, 190, "3 processes, free cores", "p") + bar(200, 174, 150, "p", "calc 1") + bar(200, 202, 150, "p", "calc 2") + bar(200, 230, 150, "p", "calc 3") + note(370, 216, "about one calculation, plus copying data", "p");
+    return s;
+}, "Find out where the time goes before you pick a model", "a"),
+
+"t76-hang": diagram("A Deadlock Is a Circle of Waiting", 290, () => {
+    let s = panel(14, 12, 400, 218, "OPPOSITE ORDER", "r");
+    s += card(34, 62, 110, 38, "thread A", "b") + card(284, 62, 110, 38, "thread B", "a");
+    s += card(34, 170, 110, 38, "lock 1", "s") + card(284, 170, 110, 38, "lock 2", "s");
+    s += arr(70, 104, 70, 166, "g") + note(78, 140, "holds");
+    s += arr(360, 104, 360, 166, "g") + note(352, 140, "holds", "", "end");
+    s += arr(130, 104, 300, 166, "r") + tag(160, 116, "wants", "r");
+    s += arr(298, 104, 128, 166, "r") + tag(268, 116, "wants", "r");
+    s += panel(428, 12, 278, 218, "ONE ORDER", "g");
+    s += card(470, 62, 194, 38, "A: lock 1, then 2", "b") + card(470, 120, 194, 38, "B: lock 1, then 2", "a") + mid(567, 186, "B waits at lock 1,", "g") + mid(567, 204, "holding nothing", "g");
+    return s;
+}, "Take locks in one order everywhere, and give waits a timeout", "r"),
+
+"t76-border": diagram("Convert Once, at the Border", 280, () => {
+    let s = panel(14, 14, 180, 204, "OUTSIDE", "s");
+    s += card(34, 62, 140, 30, "b'Caf\\xc3\\xa9'", "s") + card(34, 108, 140, 30, "\"42.50\"", "s") + card(34, 154, 140, 30, "\"23:30 UTC\"", "s");
+    s += card2(246, 80, 136, 90, "border", "decode, parse", "a");
+    s += arr(198, 125, 242, 125, "a");
+    s += panel(434, 14, 272, 204, "INSIDE", "g");
+    s += card(454, 62, 232, 30, "str 'Café'", "g") + card(454, 108, 232, 30, "Decimal('42.50')", "g") + card(454, 154, 232, 30, "aware datetime", "g");
+    s += arr(386, 125, 430, 125, "g");
+    s += mid(314, 192, "bad input stops here", "r");
+    return s;
+}, "Inside the program, every value already has the right type", "g"),
+    });
+
+    /* Topic 77: Mental Models & Visualisation Guide */
+    Object.assign(DIAGRAMS, {
+"t77-pick": diagram("Start from the Symptom, Then Draw", 410, () => {
+    const rows = [
+        ["value changed by itself", "arrows", "which box was mutated?", "a"],
+        ["wrong or unbound name", "scope boxes", "where is it bound?", "g"],
+        ["second pass is empty", "cursor", "did the arrow move on?", "b"],
+        ["wrong method runs", "a line", "who comes first?", "p"],
+        ["dict key is lost", "slots", "did its hash change?", "b"],
+        ["hang or overlap", "lanes", "who holds the thread?", "r"],
+        ["garbled text or time", "a gate", "which side am I on?", "g"],
+    ];
+    let s = note(28, 22, "SYMPTOM") + note(292, 22, "DRAW") + note(480, 22, "ASK");
+    rows.forEach((r, i) => {
+        const y = 30 + i * 46;
+        s += card(24, y, 210, 34, r[0], "s") + arr(238, y + 17, 284, y + 17, r[3]) + card(288, y, 130, 34, r[1], r[3]) + arr(422, y + 17, 472, y + 17, r[3]) + note(480, y + 21, r[2], "w");
+    });
+    return s;
+}, "The symptom names the picture, and the picture names the question", "a"),
+"t77-arrows": diagram("A Name Is an Arrow, Not a Box", 232, () => {
+    let s = panel(14, 12, 336, 170, "backup = amounts", "b");
+    s += refs([["amounts", "l", "b"], ["backup", "l", "a"]], [["l", "[950.0, 42.5]", "one list", "g"]], 30, 66, 300, { nameW: 80, objW: 140, step: 52 });
+    s += panel(370, 12, 336, 170, "amounts = amounts + [3.2]", "a");
+    s += refs([["amounts", "n", "a"], ["backup", "o", "b"]], [["n", "[950.0, 42.5, 3.2]", "new list", "a"], ["o", "[950.0, 42.5]", "unchanged", "g"]], 386, 62, 300, { nameW: 80, objW: 150, step: 56 });
+    return s;
+}, "name = value moves an arrow; it never changes or copies an object", "a"),
+"t77-copy-levels": diagram("Each Copy Depth Draws a Different Picture", 270, () => {
+    const col = (x, title, k, outer, inner, a, b) => panel(x, 12, 224, 202, title, k) + card(x + 30, 58, 164, 32, outer, a) + arr(x + 112, 94, x + 112, 132, a) + card(x + 30, 136, 164, 32, inner, b) + mid(x + 112, 192, a === "r" ? "both levels shared" : (b === "r" ? "inner list shared" : "nothing shared"), b);
+    let s = col(14, "same = rows", "r", "rows' outer list", "rows' inner list", "r", "r");
+    s += col(248, "rows[:]", "a", "new outer list", "rows' inner list", "g", "r");
+    s += col(482, "deepcopy(rows)", "g", "new outer list", "new inner list", "g", "g");
+    return s;
+}, "Ask how deep the copy goes: every shared box can surprise you", "a"),
+"t77-legb": diagram("Lookup Follows Where Code Is Written", 268, () => {
+    let s = panel(14, 12, 460, 200, "Built-in: print, len", "s");
+    s += panel(32, 54, 424, 144, "Global (module): currency = 'EUR'", "g");
+    s += card2(54, 104, 170, 70, "show()", "no local currency", "a");
+    s += card2(264, 104, 170, 70, "caller()", "currency = 'USD'", "s");
+    s += arr(139, 101, 139, 90, "a");
+    s += panel(496, 12, 210, 200, "Call stack", "b");
+    s += card(512, 68, 178, 34, "show", "a") + card(512, 112, 178, 34, "caller", "b") + card(512, 156, 178, 34, "module", "b");
+    return s;
+}, "The stack says who called; the nested boxes say where a name is found", "g"),
+"t77-cell": diagram("Three Lambdas, One Drawer", 260, () => {
+    let s = panel(14, 12, 340, 192, "lambda: n", "r");
+    [0, 1, 2].forEach(i => { s += card(30, 56 + i * 46, 90, 32, "f" + (i + 1), "b") + arr(124, 72 + i * 46, 216, 118, "r"); });
+    s += card2(220, 96, 110, 44, "cell n", "holds 3", "r");
+    s += panel(366, 12, 340, 192, "lambda n=n: n", "g");
+    [0, 1, 2].forEach(i => { s += card(382, 56 + i * 46, 90, 32, "f" + (i + 1), "b") + arr(476, 72 + i * 46, 568, 72 + i * 46, "g") + card(572, 56 + i * 46, 110, 32, "n = " + (i + 1), "g"); });
+    return s;
+}, "A closure reads the cell now; a default value is fixed when defined", "r"),
+"t77-cursor": diagram("The Cursor Never Goes Back", 260, () => {
+    const row = (y, label, used, text) => note(20, y + 21, label, "w") + cells(["3.2", "3.2", "3.5"], 190, y, 66, { hl: used }) + note(410, y + 21, text);
+    let s = row(30, "it = iter(rows)", {}, "cursor before item 1");
+    s += row(90, "next(it)", { 0: "s" }, "gives 3.2, one item used");
+    s += row(150, "list(it) twice", { 0: "s", 1: "s", 2: "s" }, "[3.2, 3.5], then []");
+    s += mid(223, 80, "next ▲", "a") + mid(289, 140, "next ▲", "a") + mid(410, 200, "cursor at the end", "r");
+    return s;
+}, "An iterator is one pass; ask the list again for a new one", "b"),
+"t77-frame": diagram("A Generator Keeps Its Place and Its Locals", 270, () => {
+    let s = panel(14, 12, 330, 200, "body of running()", "b");
+    ["total = 0", "for cents in amounts:", "    total += cents", "    yield total"].forEach((t, i) => { s += card(34, 56 + i * 36, 260, 28, t, i === 3 ? "a" : "s"); });
+    s += arr(332, 178, 298, 178, "a");
+    s += panel(390, 12, 316, 200, "saved frame", "p");
+    s += card(410, 60, 276, 30, "total = 99250", "g") + card(410, 100, 276, 30, "cents = 4250", "g") + card(410, 140, 276, 30, "paused at yield", "a") + note(410, 196, "after two next() calls");
+    return s;
+}, "Between two requests it rests on one yield, with its locals intact", "a"),
+"t77-lookup": diagram("The First Place That Has the Name Wins", 250, () => {
+    const steps = [["data", "descriptor", "p"], ["instance", "__dict__", "b"], ["rest of", "the class", "g"], ["__getattr__", "if present", "s"]];
+    let s = note(20, 30, "read obj.x", "w") + note(200, 30, "asks left to right and stops at the first hit");
+    steps.forEach((st, i) => {
+        const x = 20 + i * 178;
+        s += card2(x, 56, 146, 52, st[0], st[1], st[2]);
+        if (i < 3) s += arr(x + 150, 82, x + 174, 82, "a");
+    });
+    s += note(20, 134, "b.currency", "w") + mid(93, 154, "property: EUR", "g") + mid(271, 154, "'USD' is ignored", "r");
+    s += note(20, 182, "b.limit", "w") + mid(271, 182, "1500: found here", "g") + mid(449, 182, "1400: never reached", "r") + mid(627, 154, "last resort", "");
+    return s;
+}, "A property beats the instance dictionary; a plain class value does not", "p"),
+"t77-mro": diagram("super() Means Next in Line", 206, () => {
+    const names = ["Report", "Stamped", "Csv", "Exporter", "object"];
+    let s = note(20, 30, "Report.__mro__", "w");
+    names.forEach((n, i) => {
+        const x = 20 + i * 140;
+        s += card(x, 50, 112, 40, n, i === 0 ? "a" : (i === 4 ? "s" : "b"));
+        if (i < 4) s += arr(x + 116, 70, x + 136, 70, "a");
+    });
+    s += mid(216, 118, "adds 'date'", "g") + mid(356, 118, "adds 'csv'", "g") + mid(496, 118, "adds 'total'", "g");
+    s += mid(360, 144, "Stamped's super() reaches Csv, its sibling, not Exporter");
+    return s;
+}, "The line belongs to the object's class, and lookup only moves forward", "b"),
+"t77-slots": diagram("The Hash Picks a Slot, Equality Confirms", 282, () => {
+    let s = note(20, 26, "index table (8 slots)", "w");
+    s += cells(["", "0", "", "", "1", "", "2", ""], 20, 52, 48, { idx: true, hl: { 1: "a", 4: "b", 6: "g" } });
+    s += note(20, 112, "ids 1 and 9 both start at slot 1") + note(20, 132, "id 9 probes on and lands in slot 6", "g");
+    s += note(450, 26, "entries, in insertion order", "w");
+    s += card(450, 44, 250, 32, "0: key 1, '950.00'", "a") + card(450, 84, 250, 32, "1: key 4, '18.00'", "b") + card(450, 124, 250, 32, "2: key 9, '55.10'", "g");
+    s += arr(406, 68, 444, 68, "p") + mid(425, 92, "number", "p");
+    s += card(20, 170, 680, 34, "change a stored key's hash and the search can start in the wrong slot", "r");
+    return s;
+}, "Keys must keep their hash and equality while they are in the table", "r"),
+"t77-import": diagram("The Cache Answers First", 270, () => {
+    let s = card(20, 70, 130, 40, "import x", "b") + arr(154, 90, 196, 90, "a") + card2(200, 68, 160, 44, "sys.modules?", "the desk", "p");
+    s += arr(364, 90, 556, 90, "g") + tag(460, 84, "yes: use it", "g") + card(560, 70, 140, 40, "bind name x", "g");
+    s += arr(280, 116, 280, 156, "a") + note(290, 140, "no", "a");
+    s += card2(200, 160, 160, 44, "finders", "meta_path", "a") + arr(364, 182, 396, 182, "a") + card2(400, 160, 124, 44, "store it", "on the desk", "b") + arr(528, 182, 556, 182, "a") + card2(560, 160, 140, 44, "run its code", "top to bottom", "b");
+    s += arr(630, 156, 630, 114, "g");
+    return s;
+}, "Stored before it runs: a cycle meets a half-built module", "a"),
+"t77-unwind": diagram("An Error Climbs to the First Matching Handler", 262, () => {
+    let s = card2(230, 20, 260, 46, "parse('abc')", "int() raises ValueError", "r");
+    s += arr(360, 70, 360, 90, "r") + card2(230, 94, 260, 46, "load()", "finally runs, no except", "a");
+    s += arr(360, 144, 360, 164, "r") + card2(230, 168, 260, 46, "caller", "except ValueError takes it", "g");
+    s += note(20, 46, "newest call", "w") + note(20, 194, "oldest call", "w") + note(510, 120, "cleanup on the way", "a") + note(510, 194, "search stops here", "g");
+    return s;
+}, "The error travels to callers and never returns to the failed line", "r"),
+"t77-bracket": diagram("Every Way Out Passes Through Exit", 256, () => {
+    let s = card(280, 18, 160, 34, "__enter__", "g") + arr(360, 56, 360, 76, "g");
+    s += box(60, 80, 600, 60, "b") + pill(90, 96, 150, 30, "normal end", "g") + pill(285, 96, 150, 30, "return", "b") + pill(480, 96, 150, 30, "exception", "r");
+    s += arr(165, 144, 300, 170, "g") + arr(360, 144, 360, 170, "b") + arr(555, 144, 420, 170, "r");
+    s += card(280, 174, 160, 34, "__exit__", "a");
+    return s;
+}, "If enter returned, exit runs once, however the block ends", "a"),
+"t77-lane": diagram("One Blocking Call Empties the Other Lane", 250, () => {
+    let s = panel(14, 12, 340, 184, "await asyncio.sleep", "g");
+    s += note(28, 76, "first") + card(84, 58, 60, 28, "start", "a") + card(148, 58, 126, 28, "asleep", "s") + card(278, 58, 62, 28, "end", "a");
+    s += note(28, 130, "second") + card(160, 112, 90, 28, "runs", "g");
+    s += mid(184, 172, "the gap is used", "g");
+    s += panel(366, 12, 340, 184, "time.sleep", "r");
+    s += note(380, 76, "first") + card(436, 58, 60, 28, "start", "a") + card(500, 58, 126, 28, "asleep", "r") + card(630, 58, 62, 28, "end", "a");
+    s += note(380, 130, "second") + card(622, 112, 70, 28, "runs", "s");
+    s += mid(536, 172, "second must wait", "r");
+    return s;
+}, "Only an await that pauses lets another task have the thread", "g"),
+"t77-baton": diagram("The Kind of Work Decides the Picture", 288, () => {
+    const lane = (y, label, k) => note(20, y + 19, label, "w");
+    let s = lane(30, "I/O wait, GIL") + card(170, 30, 250, 24, "thread 1 waiting", "s") + card(200, 58, 250, 24, "thread 2 waiting", "s") + note(470, 62, "waits overlap", "g");
+    s += lane(108, "compute, GIL") + card(170, 108, 130, 24, "thread 1", "a") + card(304, 136, 130, 24, "thread 2", "b") + note(470, 140, "take turns", "a");
+    s += lane(186, "compute, free") + card(170, 186, 130, 24, "thread 1", "g") + card(170, 214, 130, 24, "thread 2", "g") + note(470, 218, "side by side", "g");
+    return s;
+}, "Changing one constraint redraws the rows: locks are still your job", "b"),
+"t77-rooms": diagram("A Child Changes Its Own Copy", 232, () => {
+    let s = panel(14, 12, 270, 164, "parent room", "b") + card(34, 62, 230, 34, "rows = ['rent']", "b") + card(34, 122, 230, 34, "gets back 2", "g");
+    s += panel(436, 12, 270, 164, "child room", "p") + card(456, 62, 230, 34, "copy: ['rent']", "p") + card(456, 122, 230, 34, "['rent', 'coffee']", "a");
+    s += arr(290, 79, 430, 79, "a") + mid(360, 70, "pickled bytes", "a") + arr(430, 139, 290, 139, "g") + mid(360, 130, "result", "g");
+    s += arr(571, 100, 571, 118, "a");
+    return s;
+}, "Messages are copies: the parent's list still holds only 'rent'", "p"),
+"t77-gate": diagram("Only the Gate Turns One World into the Other", 244, () => {
+    let s = panel(14, 12, 190, 176, "str (text)", "g") + card(34, 70, 150, 36, "'€3'", "g") + mid(109, 136, "len 2");
+    s += panel(516, 12, 190, 176, "bytes", "b") + card(532, 70, 158, 36, "e2 82 ac 33", "b") + mid(611, 136, "len 4");
+    s += arr(210, 74, 510, 74, "a") + mid(360, 64, "encode('utf-8')", "a");
+    s += arr(510, 102, 210, 102, "g") + mid(360, 120, "decode('utf-8')", "g");
+    s += card(230, 144, 260, 34, "latin-1: 4 chars, wrong text", "r");
+    return s;
+}, "Decode on the way in and encode on the way out, naming the encoding", "a"),
+"t77-strip": diagram("One Real Hour, Two Clock Hours", 232, () => {
+    let s = note(20, 62, "UTC", "w") + note(20, 132, "Paris", "w");
+    s += card(120, 42, 170, 34, "00:30", "b") + arr(296, 59, 444, 59, "a") + tag(370, 52, "+1 hour", "a") + card(450, 42, 170, 34, "01:30", "b");
+    s += card(120, 112, 170, 34, "01:30 +0100", "g") + card(450, 112, 170, 34, "03:30 +0200", "g");
+    s += arr(205, 80, 205, 108, "s") + arr(535, 80, 535, 108, "s");
+    s += mid(370, 134, "02:30 never happens", "r");
+    return s;
+}, "The UTC strip is steady; only local labels jump or repeat", "g"),
+    });
+
+    /* Topic 78: Tips, Heuristics & Common Pitfalls */
+    Object.assign(DIAGRAMS, {
+"t78-silent": diagram("The Worst Traps Raise No Error", 296, () => {
+    let s = txt(150, 22, "this line runs", C.muted, 10.4) + txt(392, 22, "you get", C.muted, 10.4) + txt(592, 22, "write instead", C.muted, 10.4);
+    [["x = amounts.sort()", "x is None", "sorted(amounts)"],
+     ["price = 3.20,", "a tuple", "price = 3.20"],
+     ["seen = {}", "a dict", "seen = set()"],
+     ["int(4.35 * 100)", "434", "round(4.35 * 100)"],
+     ["[[0] * 2] * 3", "one row, 3 times", "a comprehension"]].forEach((r, i) => {
+        const y = 34 + i * 40;
+        s += card(30, y, 240, 30, r[0], "b") + arr(274, y + 15, 312, y + 15, "r") + card(316, y, 152, 30, r[1], "r") + arr(472, y + 15, 498, y + 15, "g") + card(502, y, 180, 30, r[2], "g");
+    });
+    return s;
+}, "No traceback will point here: check the value, not only that it ran", "r"),
+"t78-symptom": diagram("The Symptom Picks the First Command", 270, () => {
+    let s = txt(140, 22, "what you see", C.muted, 10.4) + txt(500, 22, "try first", C.muted, 10.4);
+    [["it raises", "read bottom up, then pdb.pm()", "r"],
+     ["wrong value", "breakpoint() just before use", "a"],
+     ["it hangs", "faulthandler stack dump", "p"],
+     ["wrong module imported", "print module.__file__", "b"],
+     ["slow", "measure: timeit or a profiler", "g"]].forEach((r, i) => {
+        const y = 34 + i * 36;
+        s += card(40, y, 200, 28, r[0], r[2]) + arr(244, y + 14, 312, y + 14, r[2]) + card(316, y, 370, 28, r[1], r[2]);
+    });
+    return s;
+}, "Choose the tool from the symptom, not from your first guess", "a"),
+"t78-perf-order": diagram("Check in This Order Before You Optimise", 246, () => {
+    const steps = [["1 correct?", "right total", "g"], ["2 measured?", "find the slow part", "b"], ["3 less work?", "avoid repeats", "p"], ["4 container?", "set for lookups", "p"]];
+    let s = "";
+    steps.forEach((r, i) => {
+        const x = 16 + i * 176;
+        s += card2(x, 34, 148, 48, r[0], r[1], r[2]);
+        if (i < 3) s += arr(x + 152, 58, x + 172, 58, "a");
+    });
+    s += arr(618, 86, 618, 122, "a");
+    s += card2(544, 126, 148, 48, "5 tune lines", "last, and small", "a") + arr(540, 150, 366, 150, "a") + card2(214, 126, 148, 48, "measure again", "same input", "b");
+    s += note(16, 144, "no gain, or output differs?", "r") + note(16, 160, "undo the change", "r");
+    return s;
+}, "Most of the gain comes from doing less work, so tune single lines last", "g"),
+"t78-edges": diagram("One Short Function, Five Surprises", 306, () => {
+    let s = card(16, 112, 200, 44, "sum(a) / len(a)", "p", 12) + mid(116, 176, "the naive average()", "");
+    [["[]", "ZeroDivisionError", "r"],
+     ["a generator", "TypeError: no len()", "r"],
+     ["[Decimal, None]", "TypeError", "r"],
+     ["[0.1, 0.2]", "0.15000000000000002", "a"],
+     ["[1, Decimal nan]", "nan, no error", "a"],
+     ["[Decimal 3.20]", "3.20", "g"]].forEach((r, i) => {
+        const y = 16 + i * 39;
+        s += card(300, y, 170, 30, r[0], "b") + arr(220, 134, 296, y + 15, "s") + arr(474, y + 15, 510, y + 15, r[2]) + card(514, y, 190, 30, r[1], r[2]);
+    });
+    return s;
+}, "Loud failures are easy to find; drift and nan travel on silently", "a"),
+    });
+
+    /* Topic 79: Cheat Sheet, Templates & Where to Go Next */
+    Object.assign(DIAGRAMS, {
+"t79-pick-container": diagram("The Question You Ask Picks the Container", 308, () => {
+    let s = card(20, 126, 190, 44, "What do you ask it?", "p");
+    const rows = [["item number i?", "list", "amounts[2]", "b"], ["value for key k?", "dict", "totals['rent']", "g"], ["seen x before?", "set", "'tea' in seen", "a"], ["add, remove at ends?", "deque", "popleft()", "b"], ["smallest next?", "heapq", "heappop(h)", "g"]];
+    rows.forEach((r, i) => {
+        const y = 14 + i * 49;
+        s += curve("M214 148 C250 148 240 " + (y + 18) + " 276 " + (y + 18), "s");
+        s += card(280, y, 180, 36, r[0], "s") + arr(464, y + 18, 494, y + 18, r[3]);
+        s += card(498, y, 80, 36, r[1], r[3]) + note(590, y + 22, r[2], "w");
+    });
+    return s;
+}, "Start from the operation you repeat most, not from the data you have", "g"),
+"t79-pick-concurrency": diagram("Waiting or Computing Picks the Tool", 290, () => {
+    let s = card(250, 14, 220, 40, "Where does time go?", "p");
+    s += arr(300, 56, 182, 98, "b") + tag(214, 76, "waiting", "b");
+    s += arr(420, 56, 538, 98, "a") + tag(508, 76, "computing", "a");
+    s += panel(14, 102, 336, 128, "Network, disk, another program", "b");
+    s += card2(30, 146, 146, 46, "asyncio", "many waits", "b") + card2(188, 146, 146, 46, "threads", "blocking calls", "b");
+    s += mid(182, 214, "set a limit and a timeout");
+    s += panel(370, 102, 336, 128, "Pure Python loops", "a");
+    s += card2(386, 146, 100, 46, "measure", "profile", "s") + arr(488, 169, 506, 169, "a") + card2(510, 146, 180, 46, "processes", "one per core", "a");
+    s += mid(538, 214, "data is pickled across");
+    return s;
+}, "On the default build the GIL stops threads from computing in parallel", "a"),
+"t79-command-path": diagram("One Install Turns a Folder into a Command", 270, () => {
+    let s = panel(14, 14, 214, 150, "Your folder", "b");
+    s += card(30, 62, 182, 34, "pyproject.toml", "b") + card(30, 112, 182, 34, "src/spendbook/", "b");
+    s += arr(232, 89, 292, 89, "a") + mid(262, 76, "pip", "a");
+    s += panel(296, 14, 190, 150, "In .venv", "p");
+    s += card2(312, 62, 158, 46, "bin/spendbook", "small launcher", "p");
+    s += mid(391, 138, "pip install -e .");
+    s += arr(490, 85, 534, 85, "g");
+    s += card2(538, 62, 168, 46, "cli.main()", "returns an int", "g");
+    s += arr(622, 112, 622, 158, "g");
+    s += card(538, 162, 168, 36, "exit status 0", "g");
+    s += note(30, 194, "[project.scripts] names the command:");
+    s += note(30, 212, 'spendbook = "spendbook.cli:main"', "w");
+    return s;
+}, "Editable install: change the source and the command sees it at once", "b"),
     });
 
     /* Node: export for check-diagrams.js. Browser: fill the placeholders. */

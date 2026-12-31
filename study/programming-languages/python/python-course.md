@@ -44,6 +44,7 @@ Python is a general-purpose programming language that reads almost like plain En
 18. [Dataclasses and Enums](#18-dataclasses-enums)
 19. [Virtual Environments and pip](#19-venv-pip)
 20. [Reading Tracebacks and Debugging](#20-debugging-basics)
+21. [Basic Recap](#21-basic-recap)
 
 **Advanced**
 
@@ -100,6 +101,11 @@ Python is a general-purpose programming language that reads almost like plain En
 72. [Style, Idioms and Project Layout](#72-style-idioms)
 73. [Beyond Pure Python: ctypes, C Extensions and the Stable ABI](#73-c-extensions)
 74. [Python Versions and Upgrading: 3.10 to 3.15](#74-versions-upgrading)
+75. [Case Study: Building Spendbook End to End](#75-case-study)
+76. [How to Approach Different Kinds of Python Problems](#76-approach)
+77. [Mental Models & Visualisation Guide](#77-mental-models)
+78. [Tips, Heuristics & Common Pitfalls](#78-tips-pitfalls)
+79. [Cheat Sheet, Templates & Where to Go Next](#79-cheat-sheet)
 
 ---
 
@@ -220,7 +226,7 @@ The REPL is good for trying an idea. In CPython 3.15 it can do all this:
 
 1. **Edit several lines** of one block and bring it back from history.
 2. **Colour the code** as you type, and colour error messages.
-3. **Complete with the Tab key.** Since 3.15 the suggestions are coloured by kind, and they work in `from … import` lines too.
+3. **Complete with the Tab key.** Since 3.15 the suggestions are coloured by kind, and after `from … import` they offer the names inside the module.
 4. **Paste large blocks** in paste mode: press `F3`, paste, press `F3` again.
 5. **Read help** with `F1`, and browse history with `F2`.
 6. **Leave** by typing `exit` or `quit`. `Ctrl-D` also works (`Ctrl-Z`, then `Enter`, on Windows).
@@ -1761,8 +1767,8 @@ A report row uses a width for each column. Predict the output, including every s
 note, amount = "Flat white", 3.2
 print(f"|{note:<12}|{amount:>6.2f}|")    # |Flat white  |  3.20|
 print(f"|{note:.4}|{amount}|{12:4}|")    # |Flat|3.2|  12|
-note = "Electricity for March"
-print(f"|{note:<12}|")    # |Electricity for March|
+note = "Metro card top-up"
+print(f"|{note:<12}|")    # |Metro card top-up|
 ```
 
 #### 1. Read Spec by Spec **Width is a minimum**
@@ -1771,7 +1777,7 @@ print(f"|{note:<12}|")    # |Electricity for March|
 2. `>6.2f` first makes `3.20` (4 characters), then adds 2 spaces on the left.
 3. `.4` on a string keeps 4 characters. `{amount}` with no spec shows `3.2`: the float does not remember a trailing zero.
 4. `{12:4}` has no align sign. A number goes right.
-5. The last note has 21 characters. A width never cuts text, so the column breaks. To cut and pad, write `{note:<12.12}`.
+5. The last note has 17 characters. A width never cuts text, so the column breaks. To cut and pad, write `{note:<12.12}`.
 
 3. Build One CSV Line from Its Parts
 
@@ -2145,7 +2151,7 @@ else:
 
 2. Where Did the Zero Limit Go?
 
-Each category may have a spending limit. `None` means "not set", so the default of 60.00 applies. This month Mira set the dining limit to `0`: no eating out. Spendbook still allows 60.00.
+Each category may have a spending limit. `None` means "not set", so the default of 60.00 applies. Say that for one month Mira sets the dining limit to `0`: no eating out. Spendbook still allows 60.00.
 
 ```text
 limit = 0      printed: 60.0   expected: 0
@@ -2785,7 +2791,7 @@ There are four common ways to create a list:
 
 A **slice** `items[start:stop]` builds a new list. It takes the items from `start` up to, but not including, `stop`.
 
-1. A missing `start` means `0`. A missing `stop` means the end.
+1. With the usual forward direction, a missing `start` means `0` and a missing `stop` means the end.
 2. A third number is the **step**: `items[::2]` takes every second item, and `items[::-1]` takes them backwards.
 3. A slice never raises `IndexError`. Bounds that are too far are cut back to the list, so the result may be empty.
 
@@ -2803,7 +2809,7 @@ amounts[9]
 # IndexError: list index out of range
 ```
 
-> **Diagram:** `t07-references` — A List Slot Holds an Arrow, Not the Value. Three names of expenses → each slot points at its own object → replacing a slot moves one arrow.
+> **Diagram:** `t07-references` — A List Slot Holds an Arrow, Not the Value. A list of three categories → each slot points at its own object → replacing a slot moves one arrow.
 
 #### Changing Items: Assignment, Slices and del
 
@@ -2813,7 +2819,7 @@ Because a list is mutable, you can put something new on the left of `=`.
 2. `items[i:j] = other` replaces that whole range with the items of `other`. The two sizes may differ, so the list can grow or shrink.
 3. `items[i:i] = other` replaces an empty range, so it inserts without removing anything.
 4. `del items[i]` or `del items[i:j]` removes items and closes the gap.
-5. With a step, as in `items[::2] = other`, the sizes must match exactly. Otherwise you get `ValueError`.
+5. With a step other than 1, as in `items[::2] = other`, the sizes must match exactly. Otherwise you get `ValueError`.
 
 ```python
 letters = ["a", "b", "c", "d", "e"]
@@ -3644,7 +3650,7 @@ print(entry)    # ('coffee', [320, 320, 350])
 
 3. Unpack a Row Whose Note Has a Comma
 
-A hand-written export line is split on commas. The note contains a comma, so there are seven pieces for six names. Keep the whole note.
+A hand-written export line is split on commas. Suppose the note of expense 8 was typed with a comma, as `Pizza, with Leo`. There are then seven pieces for six names. Keep the whole note.
 
 ```text
 line = "8,2026-03-14,27.80,EUR,dining,Pizza, with Leo"
@@ -4256,7 +4262,7 @@ These costs are what CPython, the standard Python program, documents for the bui
 A set is not free:
 
 - Building it from a list takes one step per item, `O(n)`.
-- It uses more memory than a list. In one run on CPython 3.15.3, `sys.getsizeof` gave 8,056 bytes for a list of 1,000 numbers and 32,984 bytes for a set of the same numbers. Neither figure counts the numbers themselves.
+- It uses more memory than a list. In one run on CPython 3.15.3, `sys.getsizeof` gave 8,056 bytes for `list(range(1000))` and 32,984 bytes for a set of the same numbers. Neither figure counts the numbers themselves.
 
 So a set pays off when you test membership many times. For a single test on a list you already have, just use the list.
 
@@ -5058,16 +5064,16 @@ Spendbook, our expense tracker, must convert a dollar bill and a pound bill to e
 
 #### Defining, Calling and Returning
 
-A **parameter** is a name in the `def` line. An **argument** is the value you pass in the call. In `def to_eur(amount, rate):` the parameters are `amount` and `rate`. In `to_eur(40.00, 1.20)` the arguments are `40.00` and `1.20`.
+A **parameter** is a name in the `def` line. An **argument** is the value you pass in the call. In `def in_euros(amount, rate):` the parameters are `amount` and `rate`. In `in_euros(40.00, 1.20)` the arguments are `40.00` and `1.20`.
 
 ```python
-def to_eur(amount, rate):        # amount and rate are parameters
+def in_euros(amount, rate):      # amount and rate are parameters
     return amount * rate
 
 def show(amount):                # no return statement
     print("spent", amount)
 
-book = to_eur(40.00, 1.20)       # 40.00 and 1.20 are arguments
+book = in_euros(40.00, 1.20)     # 40.00 and 1.20 are arguments
 print(book)                      # 48.0
 result = show(book)              # spent 48.0
 print(result)                    # None
@@ -5235,7 +5241,7 @@ Use keyword-only parameters for flags and options, so that a call explains itsel
 
 #### What the Function Receives: Shared Objects and Side Effects
 
-Python passes **object references**. The parameter becomes a new name for the very object the caller has ([topic 2](#2-names-and-objects)). Many people call this **call by sharing**. Two results follow:
+Python passes **object references**. The parameter becomes a new name for the very object the caller has ([topic 2](#2-names-and-objects)). The Python FAQ says arguments are **passed by assignment**. The tutorial calls it **call by object reference**, and many people say **call by sharing**. Two results follow:
 
 1. **Changing the object is visible outside.** `amounts.append(...)` changes the caller's list.
 2. **Rebinding the name is private.** `amounts = [...]` only moves the local name.
@@ -5309,15 +5315,15 @@ Use `def` as soon as the logic needs a name, two steps or a docstring. A functio
 A **docstring** is a string literal written as the first statement of a function. Python stores it in `__doc__`, and `help()` shows it. Since Python 3.13 the common indentation is removed from the stored text.
 
 ```python
-def to_eur(amount: float, rate: float) -> float:
+def in_euros(amount: float, rate: float) -> float:
     """Return amount converted to euros.
 
     rate is the value of one unit of the currency in EUR.
     """
     return amount * rate
 
-print(to_eur.__doc__.splitlines()[0])   # Return amount converted to euros.
-print(to_eur("ab", 2))                  # abab
+print(in_euros.__doc__.splitlines()[0])   # Return amount converted to euros.
+print(in_euros("ab", 2))                # abab
 ```
 
 The usual style comes from PEP 257:
@@ -5330,7 +5336,7 @@ The usual style comes from PEP 257:
 
 Running Python with `-OO` removes docstrings, so program logic must not depend on them.
 
-The parts after `:` and `->` in the example are **annotations**. They say which types you expect. Python does **not** check them: `to_eur("ab", 2)` ran and repeated the string. Editors and type checkers read them ([topic 44](#44-type-hints)). Since Python 3.14, annotations are evaluated only when something reads them, not when the function is defined.
+The parts after `:` and `->` in the example are **annotations**. They say which types you expect. Python does **not** check them: `in_euros("ab", 2)` ran and repeated the string. Editors and type checkers read them ([topic 44](#44-type-hints)). Since Python 3.14, annotations are evaluated only when something reads them, not when the function is defined.
 
 > **Analogy** 🧾
 >
@@ -6267,7 +6273,10 @@ To give handlers data instead of only text, add an `__init__` method. It runs wh
 ```python
 from decimal import Decimal
 
-class BudgetExceededError(Exception):
+class SpendbookError(Exception):
+    """Base class for every Spendbook error."""
+
+class BudgetExceededError(SpendbookError):
     def __init__(self, category, over):
         super().__init__(category, over)      # every argument
         self.category = category
@@ -6470,7 +6479,7 @@ total(texts)  → 0        expected 1075.40 and a note about '3,20'
 
 #### 1. Swallow Everything **Hides the real bug**
 
-The handler was meant for the comma. But `float(text)` gives a `float`, and `Decimal + float` raises `TypeError` on **every** row. `except Exception: pass` eats all of them, so the total never moves.
+The handler was meant for the comma. But `float(text)` gives a `float`, and `Decimal + float` raises `TypeError` on **every** row that converts. `except Exception: pass` eats all of them, so the total never moves.
 
 ```python
 from decimal import Decimal
@@ -6613,13 +6622,13 @@ Without `with` you must call `f.close()` yourself, and an error before that line
 
 Writing goes through a **buffer**: a block of memory that collects small writes, so that the disk is used less often. On most systems it holds 128 KiB (131,072 bytes). `f.flush()` empties it early. Closing also flushes. A flush hands the data to the operating system; to force it onto the disk itself there is `os.fsync()`.
 
-> **Diagram:** `t15-buffer` — A Small Write Waits in a Buffer. `f.write(...)` → a buffer in memory → the file on disk at `flush()` or close.
+> **Diagram:** `t15-buffer` — A Small Write Waits in a Buffer. `f.write(...)` → a buffer in memory → the file at `flush()` or close.
 
 > **Analogy** 📓
 >
 > **Picture it — a notebook and a pen with a delay**
 >
-> You dictate lines to a helper. The helper keeps them on a scrap of paper and copies them into the notebook in one go. Draw three boxes: your program, the scrap (buffer), the notebook (disk). The invariant: after the `with` block, the scrap is empty and the notebook holds everything you said.
+> You dictate lines to a helper. The helper keeps them on a scrap of paper and copies them into the notebook in one go. Draw three boxes: your program, the scrap (buffer), the notebook (the file). The invariant: after the `with` block, the scrap is empty and the notebook holds everything you said.
 
 > **Interactive animation:** `t15-with-write`
 
@@ -6670,7 +6679,7 @@ show("w ")  # w  ''
 There are four ways to read. Pick by how much you need at once.
 
 1. `f.read()` returns the whole file as one string. `f.read(10)` returns at most 10 characters.
-2. `f.readline()` returns the next line, with its `\n` at the end.
+2. `f.readline()` returns the next line, with its `\n` at the end. The last line of a file may have none.
 3. `for line in f:` gives one line per turn. It is the usual choice.
 4. `list(f)` or `f.readlines()` returns a list of all lines.
 
@@ -6804,7 +6813,7 @@ except FileNotFoundError as error:
     print(error.filename)  # 2027/plan.txt
 
 print(list(Path("2027").glob("*")))  # []
-Path("2027").iterdir().__next__()
+Path("2027").iterdir()
 # FileNotFoundError: [Errno 2] No such file or directory: '2027'
 ```
 
@@ -6830,6 +6839,7 @@ with open("expenses.csv", "w", encoding="utf-8", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["id", "amount", "note"])
     writer.writerow([1, "950.00", "March rent"])
+    # a comma added to this note, to show quoting
     writer.writerow([8, "27.80", "Pizza, with Leo"])
 
 with open("expenses.csv", encoding="utf-8", newline="") as f:
@@ -6886,7 +6896,7 @@ Do not build your own store when you need searching or safe updates by several p
 
 > **Warning**
 >
-> A file name from a user can escape your folder. `Path("data") / "/etc/passwd"` gives `/etc/passwd`, and `..` parts are kept as they are. Check the result, for example with `resolve()` and then `is_relative_to()`.
+> A file name from a user can escape your folder. `Path("data") / "/etc/passwd"` gives `/etc/passwd`, and `..` parts are kept as they are. Check where the path really leads, with `resolve()` and then `is_relative_to()`; [topic 50](#50-files-in-depth) shows how.
 
 > **Tip**
 >
@@ -6900,7 +6910,7 @@ Do not build your own store when you need searching or safe updates by several p
 
 1. The Ledger That Kept Only One Row
 
-Mira's `expenses.csv` has a header and two coffee rows (ids 3 and 7). She adds the cappuccino, id 11. Afterwards the file holds one line. Why, and what is the fix?
+Mira's `expenses.csv` has a header and two coffee rows (ids 3 and 7). She adds the cappuccino, id 11. The examples keep only the `id` and `amount` columns. Afterwards the file holds one line. Why, and what is the fix?
 
 ```text
 before:  header, id 3 (3.20), id 7 (3.20)
@@ -7282,9 +7292,9 @@ A package can offer a command: a file `book/__main__.py` runs when you type `pyt
 import importlib
 from pathlib import Path
 
-body = 'import math\nRATE = 0.90\n_cache = {}\ndef to_eur(x):\n    return x * RATE\n'
+body = 'import math\nRATE = 0.90\n_cache = {}\ndef in_euros(x):\n    return x * RATE\n'
 Path("loose.py").write_text(body)
-Path("tight.py").write_text('__all__ = ["to_eur"]\n' + body)
+Path("tight.py").write_text('__all__ = ["in_euros"]\n' + body)
 importlib.invalidate_caches()
 
 for name in ["loose", "tight"]:
@@ -7292,11 +7302,11 @@ for name in ["loose", "tight"]:
     # run the star import into an empty dictionary to see what arrives
     exec(f"from {name} import *", space)
     print(sorted(n for n in space if n != "__builtins__"))
-# ['RATE', 'math', 'to_eur']
-# ['to_eur']
+# ['RATE', 'in_euros', 'math']
+# ['in_euros']
 ```
 
-Avoid star imports in files you keep. A reader cannot tell where `to_eur` came from, and a later import can replace a name without any message. `__all__` is still useful: it states which names you mean others to use.
+Avoid star imports in files you keep. A reader cannot tell where `in_euros` came from, and a later import can replace a name without any message. `__all__` is still useful: it states which names you mean others to use.
 
 #### A Tour of the Standard Library
 
@@ -8159,7 +8169,7 @@ print(Expense(4, "a lot").amount)  # a lot
 Two rules catch beginners:
 
 - A name **without** an annotation is not a field. `count = 0` stays an ordinary class attribute, shared by all objects. It is not an argument of `__init__`.
-- A method you write yourself wins. If the class already defines `__repr__`, the decorator leaves it alone.
+- A method you write yourself wins. If the class already defines `__init__`, `__repr__` or `__eq__`, the decorator leaves that method alone.
 
 > **Analogy** 📝
 >
@@ -8755,17 +8765,17 @@ python -m pip freeze > requirements.txt     # write down what is installed
 python -m pip install -r requirements.txt   # install exactly that elsewhere
 ```
 
-A `pyproject.toml` file describes a project itself. This is a small one for Spendbook once it is a package. `tinyrates` stands for any dependency.
+A `pyproject.toml` file describes a project itself. This is a small one for Spendbook once it is a package. The made-up `tinyrates` only shows where a dependency goes. Spendbook itself needs none.
 
 ```toml
 [build-system]
-requires = ["setuptools >= 77"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "spendbook"
 version = "0.3.0"
-requires-python = ">= 3.12"
+requires-python = ">=3.15"
 dependencies = ["tinyrates>=1.2,<2"]
 ```
 
@@ -8778,7 +8788,7 @@ dependencies = ["tinyrates>=1.2,<2"]
 
 `python -m pip install -e .` installs the project in the current folder (`.`) in **editable** mode: your code edits take effect without installing again. [Topic 48](#48-packaging) covers packaging in full.
 
-The standard library can read the file ([`tomllib`](#16-modules) is a module for the TOML format):
+The standard library can read the file ([`tomllib`](#51-data-formats) is a module for the TOML format):
 
 ```python
 import tomllib
@@ -8810,7 +8820,7 @@ error: externally-managed-environment
 
 1. The system says so with a marker file named `EXTERNALLY-MANAGED` in its standard library folder.
 2. pip refuses when both are true: you are not in a virtual environment, and the marker is there.
-3. The fix is an environment. For a command-line program you only want to *use*, the message itself suggests `pipx`, a tool that makes an environment for it.
+3. The fix is an environment. For a command-line program you only want to *use*, the full message also suggests `pipx`, a tool that makes an environment for it.
 4. `--break-system-packages` overrides the refusal. The name is the warning.
 5. A Python built from the official source code has no marker unless somebody adds one.
 
@@ -9088,14 +9098,14 @@ A **traceback** is the report Python prints when an error stops your program. It
 Here is a small part of Spendbook. One amount was typed with a comma, the way many European bank statements write it.
 
 ```python
-def parse_amount(text):
+def read_amount(text):
     return float(text)
 
 
 def total(rows):
     result = 0.0
     for row in rows:
-        result += parse_amount(row["amount"])
+        result += read_amount(row["amount"])
     return result
 
 
@@ -9112,9 +9122,9 @@ Traceback (most recent call last):
     print(total(rows))
           ~~~~~^^^^^^
   File "spendbook.py", line 8, in total
-    result += parse_amount(row["amount"])
-              ~~~~~~~~~~~~^^^^^^^^^^^^^^^
-  File "spendbook.py", line 2, in parse_amount
+    result += read_amount(row["amount"])
+              ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "spendbook.py", line 2, in read_amount
     return float(text)
 ValueError: could not convert string to float: '42,50'
 ```
@@ -9122,8 +9132,8 @@ ValueError: could not convert string to float: '42,50'
 Read it in this order:
 
 1. **Last line.** `ValueError`: the type of the value was fine (a string), but its content was not. The message shows the bad text, `'42,50'`.
-2. **Bottom frame.** Line 2, inside `parse_amount`. This is the line that raised.
-3. **One frame up.** Line 8, inside `total`. It passed `row["amount"]` to `parse_amount`.
+2. **Bottom frame.** Line 2, inside `read_amount`. This is the line that raised.
+3. **One frame up.** Line 8, inside `total`. It passed `row["amount"]` to `read_amount`.
 4. **Top frame.** Line 13, in `<module>`, which means code outside any function.
 5. **Ask where the value came from.** Not from any of those three lines. It came from the data on line 12.
 
@@ -9151,7 +9161,7 @@ TypeError: sort() got an unexpected keyword argument 'revers'. Did you mean 'rev
 SyntaxError: invalid syntax. Did you mean 'while'?
 ```
 
-The `push` hint is new in 3.15: Python knows some method names from other languages. A suggestion is a guess, so check it before you accept it. It appears in the printed traceback only. The message you get from `str(error)` in an `except` block does not contain it.
+The `push` hint is new in 3.15: Python knows some method names from other languages. A suggestion is a guess, so check it before you accept it. For `NameError`, `AttributeError` and `ModuleNotFoundError`, the hint is added when the traceback is printed, so `str(error)` in an `except` block does not contain it. Some other messages, such as the `sort()` one above, do carry it.
 
 Two longer shapes of traceback are worth knowing:
 
@@ -9171,7 +9181,7 @@ In a terminal, tracebacks are in colour since 3.13. Set the environment variable
 7. `ZeroDivisionError`: the right side of `/`, `//` or `%` is zero. An empty list gives `len()` 0.
 8. `ModuleNotFoundError`, a kind of `ImportError`: `import` found no module of that name. Check the spelling and which environment is running ([topic 19](#19-venv-pip)). A plain `ImportError` often means the module exists but the name you asked for does not.
 9. `UnboundLocalError`: a function assigns to a name somewhere, so the name is local in the whole function, and you read it before the assignment ran ([topic 13](#13-scope)).
-10. `SyntaxError` and its child `IndentationError`: Python cannot read the file as code.
+10. `SyntaxError` and its child `IndentationError`: Python cannot read the file as code. `IndentationError` means the spaces at the start of a line are wrong, for example `expected an indented block` after a `def` or `if` line.
 
 This script raises eight of them on purpose and prints each type and message. `lambda:` wraps an expression in a tiny function, so that it runs later, inside the `try`.
 
@@ -9330,13 +9340,13 @@ With the comma example from above, after the traceback of `python -i spendbook.p
 >>> rows[1]
 {'amount': '42,50'}
 >>> import pdb; pdb.pm()
-> spendbook.py(2)parse_amount()
+> spendbook.py(2)read_amount()
 -> return float(text)
 (Pdb) p text
 '42,50'
 (Pdb) u
 > spendbook.py(8)total()
--> result += parse_amount(row["amount"])
+-> result += read_amount(row["amount"])
 (Pdb) p row
 {'amount': '42,50'}
 ```
@@ -9355,13 +9365,13 @@ Guessing and changing lines at random creates new bugs. Follow these steps inste
 6. **Add a test**, so the bug cannot come back unnoticed.
 
 ```python
-def parse_amount(text):
+def read_amount(text):
     return float(text.replace(",", "."))
 
 
 # `assert` is silent when true and raises AssertionError when false.
-assert parse_amount("42,50") == 42.50
-assert parse_amount("950.00") == 950.00
+assert read_amount("42,50") == 42.50
+assert read_amount("950.00") == 950.00
 print("both checks passed")    # both checks passed
 ```
 
@@ -9422,7 +9432,7 @@ total(rows) → ValueError ... '42,50'      expected 992.5
 The crash goes away, so it looks fixed. Picture the row being thrown in the bin: the program still adds up, just not everything.
 
 ```python
-def parse_amount(text):
+def read_amount(text):
     try:
         return float(text)
     except ValueError:
@@ -9431,7 +9441,7 @@ def parse_amount(text):
 def total(rows):
     result = 0.0
     for row in rows:
-        result += parse_amount(row["amount"])
+        result += read_amount(row["amount"])
     return result
 
 rows = [{"amount": "950.00"}, {"amount": "42,50"}]
@@ -9440,22 +9450,22 @@ print(total(rows))    # 950.0
 
 #### 2. Follow the Value, Then Decide **Right total, errors stay loud**
 
-The bottom frame shows where the value was rejected. The frames above show it came unchanged from `row["amount"]`, so it was already in the data. Now decide: is `"42,50"` legal input? Here it is, so teach the one parser to accept it. Text that is still not a number keeps raising.
+The bottom frame shows where the value was rejected. The frames above show it came unchanged from `row["amount"]`, so it was already in the data. Now decide: is `"42,50"` legal input? That is a choice for each program ([topic 14](#14-exceptions) rejects it). For this script, say yes, and teach `read_amount` to accept it. Text that is still not a number keeps raising.
 
 ```python
-def parse_amount(text):
+def read_amount(text):
     # a comma is a valid decimal mark in our input
     return float(text.replace(",", "."))
 
 def total(rows):
     result = 0.0
     for row in rows:
-        result += parse_amount(row["amount"])
+        result += read_amount(row["amount"])
     return result
 
 rows = [{"amount": "950.00"}, {"amount": "42,50"}]
 print(total(rows))            # 992.5
-print(parse_amount("abc"))
+print(read_amount("abc"))
 # ValueError: could not convert string to float: 'abc'
 ```
 
@@ -9534,6 +9544,184 @@ print(f"{amounts=}")    # amounts=[950.0, 42.5, 3.2]
 ```
 
 > **Interactive animation:** `t20-q3-none`
+
+---
+
+<a id="21-basic-recap"></a>
+
+## 21. Basic Recap
+
+### Theory
+
+- **One picture** `names point at objects` <!-- great -->
+- **Containers** `list, tuple, dict, set` <!-- good -->
+- **First place to look** `last line of a traceback` <!-- ok -->
+- **Money** `never trust a float` <!-- bad -->
+
+A **recap** collects what you should keep from [Basic](#basic). It adds no new rules. Each line links to the topic that explains it, so follow the link when a line surprises you.
+
+Five rules hold the other twenty topics together:
+
+1. **Names refer to objects.** Assignment ties a name to an object. It copies nothing ([topic 2](#2-names-and-objects)).
+2. **Only mutable objects change.** A list, dict or set can change in place. A number, string or tuple cannot ([topic 2](#2-names-and-objects)).
+3. **The type decides what works.** `"12" + 3` raises `TypeError` instead of guessing ([topic 2](#2-names-and-objects)).
+4. **A call runs a body with its own names.** When it ends normally, it gives back exactly one object ([topic 12](#12-functions)).
+5. **An error travels up** through the callers until an `except` takes it ([topic 14](#14-exceptions)).
+
+#### A Map of Basic
+
+The four units build on each other. When a later idea feels hard, the gap is usually one unit to the left.
+
+> **Diagram:** `t21-map` — Each Unit of Basic Stands on the One Before. Values and control → containers → functions and files → your own types and tools.
+
+#### Unit 1: First Steps
+
+[Unit 1](#unit-1) is about running code, naming values and deciding what happens next.
+
+1. **The whole file is compiled first.** One syntax error means that not even line 1 runs ([topic 1](#1-how-python-runs)).
+2. **`b = a` gives one object a second name.** `is` asks "one object?", `==` asks "equal value?" ([topic 2](#2-names-and-objects)).
+3. **An `int` is exact, a `float` is close.** `0.1 + 0.2 == 0.3` is `False`. Count money in whole cents or `Decimal` ([topic 3](#3-numbers)).
+4. **A string never changes.** A method returns a new one, so keep the result. f-strings format values at the end ([topic 4](#4-strings)).
+5. **Empty and zero count as false.** `0`, `""`, `[]`, `{}` and `None` are false. Test for `None` with `is None` ([topic 5](#5-conditions)).
+6. **`and` and `or` return one of their operands,** and stop as soon as the answer is settled ([topic 5](#5-conditions)).
+7. **`for` takes items, `while` tests a condition.** Use `enumerate` for positions and `zip` for two lists side by side ([topic 6](#6-loops)).
+8. **Do not add or remove items** in the collection you are looping over ([topic 6](#6-loops)).
+
+#### Unit 2: Collections
+
+[Unit 2](#unit-2) gives you four containers and two short ways to build them.
+
+1. **A list is an ordered, changeable row of references.** `append` is cheap. Inserting at the front moves every item ([topic 7](#7-lists)).
+2. **`sort()` changes the list and returns `None`.** `sorted()` builds a new list ([topic 7](#7-lists)).
+3. **A copy made by `copy()` is shallow.** Inner lists stay shared. `copy.deepcopy` copies them too ([topic 7](#7-lists)).
+4. **The comma makes a tuple.** Its slots are fixed, but an object inside may still change ([topic 8](#8-tuples)).
+5. **Unpacking names the parts:** `day, amount = row`. Without a starred name, the counts must match ([topic 8](#8-tuples)).
+6. **A dict maps unique keys to values** and keeps insertion order. `d[key]` raises `KeyError`, `d.get(key)` does not ([topic 9](#9-dictionaries)).
+7. **A set holds no equal values twice** and has no positions. Testing `in` is fast on average ([topic 10](#10-sets)).
+8. **A comprehension builds a new list, set or dict** from a loop and an optional filter ([topic 11](#11-comprehensions)).
+9. **A generator expression can be used once.** A second pass sees nothing and raises no error ([topic 11](#11-comprehensions)).
+
+#### Unit 3: Functions, Errors, Files and Modules
+
+[Unit 3](#unit-3) splits a program into parts and lets it survive bad input.
+
+1. **`return` gives the caller a value. `print` only shows text.** Without `return` the result is `None` ([topic 12](#12-functions)).
+2. **A default is computed once,** when `def` runs. Use `None` and build the list inside ([topic 12](#12-functions)).
+3. **Arguments are shared, not copied.** `append` reaches the caller's list. Rebinding the parameter does not ([topic 12](#12-functions)).
+4. **Names are searched Local, Enclosing, Global, Built-in.** Binding a name anywhere in a function makes it local in all of it, unless `global` or `nonlocal` says otherwise ([topic 13](#13-scope)).
+5. **Catch the narrowest class, only where you can act.** `else` runs on success, `finally` always ([topic 14](#14-exceptions)).
+6. **`raise ... from error` keeps the cause** when you turn one error into another ([topic 14](#14-exceptions)).
+7. **Open files with `with`.** Mode `"w"` erases the old content at once. Pass `encoding="utf-8"` ([topic 15](#15-files)).
+8. **A module runs once per program** and then comes from `sys.modules` ([topic 16](#16-modules)).
+9. **Put actions under `if __name__ == "__main__":`,** so that importing the file stays quiet ([topic 16](#16-modules)).
+
+#### Unit 4: Classes and Everyday Tools
+
+[Unit 4](#unit-4) adds your own types and the tools every project needs.
+
+1. **A class bundles data with functions.** `__init__` fills each new object through `self` ([topic 17](#17-classes)).
+2. **A list on the class is shared by all objects.** Create per-object containers in `__init__` ([topic 17](#17-classes)).
+3. **`@dataclass` writes `__init__`, `__repr__` and `__eq__` for a record.** It does not check the types ([topic 18](#18-dataclasses-enums)).
+4. **An `Enum` is a closed set of choices.** A misspelt member fails loudly ([topic 18](#18-dataclasses-enums)).
+5. **One virtual environment per project.** Install with `python -m pip`, so packages go to the Python you run ([topic 19](#19-venv-pip)).
+6. **Read a traceback from the bottom.** Then follow the bad value back to the line that made it ([topic 20](#20-debugging-basics)).
+7. **`print(f"{x=}")` and `breakpoint()`** show what a value really is ([topic 20](#20-debugging-basics)).
+
+#### The Picture Under Everything: Names Point at Objects
+
+Arguments, copies, defaults and class attributes all come down to one drawing. Put names on the left, objects on the right, and draw one arrow per reference.
+
+1. A **name** has one arrow. `=` moves it ([topic 2](#2-names-and-objects)).
+2. A **container slot** also has one arrow. `append` adds a slot ([topic 7](#7-lists)).
+3. An **object** can have many arrows pointing at it ([topic 2](#2-names-and-objects)).
+
+> **Diagram:** `t21-names` — One Append, and Only Some Names See It. `backup = ledger` shares the list; `ledger.copy()` makes new slots that point at the same numbers.
+
+> **Analogy** 🏷️
+>
+> **Picture it — luggage tags**
+>
+> A tag is a name and a suitcase is an object. You can tie two tags to one suitcase. Whatever you pack in it, both tags lead there. Draw the tags and the cases before you guess an output. The invariant: a name refers to one object at a time.
+
+#### One Script That Touches It All
+
+This small script reads three rows, two coffees and one grocery shop (ids 3, 2 and 7), and adds them up per category. It uses text, exact numbers, a list, a dict, a loop, a function and a class. The animation replays it line by line.
+
+```python
+from dataclasses import dataclass
+from decimal import Decimal
+
+@dataclass
+class Row:
+    amount: Decimal
+    category: str
+
+def by_category(rows):
+    totals = {}
+    for row in rows:
+        old = totals.get(row.category, Decimal("0"))
+        totals[row.category] = old + row.amount
+    return totals
+
+lines = ["3.20,coffee", "42.50,groceries", "3.20,coffee"]
+rows = []
+for line in lines:
+    text, category = line.split(",")
+    rows.append(Row(Decimal(text), category))
+totals = by_category(rows)
+print(totals["coffee"], totals["groceries"])  # 6.40 42.50
+```
+
+> **Interactive animation:** `t21-script`
+
+#### The Ten Mistakes Beginners Make Most
+
+This is a study list, not a measured ranking. Each line gives the mistake, then the fix.
+
+1. **Using `=` to copy a list.** Write `ledger.copy()` ([topic 2](#2-names-and-objects)).
+2. **Comparing money floats with `==`.** Use cents or `Decimal` ([topic 3](#3-numbers)).
+3. **Treating text as a number.** `1 == "1"` is `False` with no error. Convert when the text arrives ([topic 5](#5-conditions)).
+4. **Writing `command == "add" or "a"`.** It is always true. Write `command in ("add", "a")` ([topic 5](#5-conditions)).
+5. **Removing from a list inside its own loop.** Items are skipped. Build a new list ([topic 6](#6-loops)).
+6. **Writing `items = items.sort()`.** You get `None`. Call `items.sort()` alone, or use `sorted(items)` ([topic 7](#7-lists)).
+7. **Giving a parameter the default `[]`.** Use `None` ([topic 12](#12-functions)).
+8. **Printing where you meant to return.** The caller gets `None` ([topic 12](#12-functions)).
+9. **Hiding errors with `except: pass`.** Name the class you expect and handle it ([topic 14](#14-exceptions)).
+10. **Calling your own file `random.py` or `csv.py`.** It can be imported instead of the real module ([topic 16](#16-modules)).
+
+#### You Can Now ...
+
+1. Run code as a script, a module or in the interactive shell ([topic 1](#1-how-python-runs)).
+2. Predict what a few lines print when two names share a list ([topic 2](#2-names-and-objects)).
+3. Choose a list, tuple, dict or set, and say why ([topic 7](#7-lists), [topic 9](#9-dictionaries), [topic 10](#10-sets)).
+4. Write a function with clear inputs and one result ([topic 12](#12-functions)).
+5. Read and write a text or CSV file, and handle the missing one ([topic 15](#15-files)).
+6. Split a program into modules that are safe to import ([topic 16](#16-modules)).
+7. Model a record with a dataclass and a choice with an enum ([topic 18](#18-dataclasses-enums)).
+8. Set up a virtual environment and read a traceback ([topic 19](#19-venv-pip), [topic 20](#20-debugging-basics)).
+
+#### What Advanced Adds
+
+[Advanced](#advanced) explains why the rules work, and adds the tools for larger programs.
+
+1. [The language core](#unit-5): special methods, hashing, Unicode, iterators, generators and decorators.
+2. [Objects in depth](#unit-6): attribute lookup, descriptors, inheritance and memory.
+3. [Type hints](#unit-7), checked by a tool before the program runs.
+4. [Modules, packaging and the standard library](#unit-8): imports, dates, SQLite, logging and command lines.
+5. [Concurrency](#unit-9): threads, processes and `asyncio`.
+6. [Quality and internals](#unit-10): testing, profiling, security, and Spendbook built end to end.
+
+> **Key idea**
+>
+> Names point at objects. Before you explain any surprise, find out which names point where.
+
+> **Tip**
+>
+> Cover the fix in the ten mistakes and say it aloud. Any line you miss is the topic to reread.
+
+> **Interview**
+>
+> "What is the difference between `is` and `==`?" `is` asks whether both sides are one object. `==` asks whether their values are equal.
 
 ---
 
@@ -10289,7 +10477,7 @@ The invariant: **an operator is a lookup on the operand's type, followed by a do
 
 #### Python Looks on the Type, Not the Instance
 
-When *you* write `p.__len__`, Python runs the normal attribute lookup. It checks the instance, the class, `__getattribute__` and `__getattr__` (see [topic 37](#37-attribute-lookup)). When the *interpreter* needs `__len__` for `len(p)`, it skips all of that and searches only the type and its base classes.
+When *you* write `p.__len__`, Python runs the normal attribute lookup. `__getattribute__` searches the instance and the class, and `__getattr__` is the last resort (see [topic 37](#37-attribute-lookup)). When the *interpreter* needs `__len__` for `len(p)`, it skips all of that and searches only the type and its base classes.
 
 1. **An instance attribute is ignored.** `c.__len__ = lambda: 5` does not make `len(c)` work.
 2. **`__getattr__` is not asked.** A wrapper that forwards every name still has no length.
@@ -10319,7 +10507,7 @@ except TypeError as error:
 
 #### Text Forms: repr, str, format and bytes
 
-Four methods turn an object into text or bytes. Each has its own callers and fallback.
+Four methods turn an object into text or bytes. Each has its own callers and fallback. [Topic 17](#17-classes) introduces `__repr__` and `__str__`.
 
 1. **`__repr__`** is called by `repr()`. It is for developers: unambiguous and full of facts. Where possible it looks like the code that rebuilds the object.
 2. **`__str__`** is called by `str()` and `print()`. It is for readers. If you leave it out, `__repr__` is used.
@@ -10346,11 +10534,15 @@ class Money:
         # an empty spec means "same as str()"; otherwise reuse Decimal's rules
         return format(self.amount, spec) if spec else str(self)
 
+    def __bytes__(self):
+        return str(self.amount).encode("ascii")
+
 coffee = Money("3.20")
 print(coffee)                        # 3.20 EUR
 print([coffee])                      # [Money('3.20')]
 print(f"{coffee}|{coffee!r}")        # 3.20 EUR|Money('3.20')
 print(f"[{coffee:>8.2f}]")           # [    3.20]
+print(bytes(coffee))                 # b'3.20'
 ```
 
 A list prints the `repr` of its items, not their `str`. That is why a missing `__repr__` fills logs with `<__main__.Money object at 0x...>`. Write `__repr__` first. Keep passwords and tokens out of it, because a `repr` ends up in logs. The format mini-language is the subject of [topic 26](#26-formatting).
@@ -10366,7 +10558,7 @@ A **hash** is an integer that `dict` and `set` use to decide where to store a ke
 5. **Only hash what never changes.** A mutable class with `__eq__` should not define `__hash__`.
 6. **A subclass that redefines `__eq__`** also loses the parent's hash. To keep it, write `__hash__ = Parent.__hash__`.
 
-> **Diagram:** `t23-eq-hash` — Equal Objects Must Share One Hash. `Category("coffee")` twice → equal → one hash → one set entry.
+> **Diagram:** `t23-eq-hash` — Equal Objects Must Share One Hash. `Tag("Coffee")` and `Tag("coffee")` → equal → one hash → one set entry.
 
 ```python
 class Tag:
@@ -10457,7 +10649,7 @@ Each binary operator has up to three methods. For `+` they are `__add__`, the re
 1. **`x + y`** calls `x.__add__(y)` first.
 2. **If that is missing or returns `NotImplemented`**, Python calls `y.__radd__(x)`, only when the two types differ.
 3. **A subclass on the right** that provides its own `__radd__` is asked before the left side.
-4. **`x += y`** calls `x.__iadd__(y)` and then binds `x` to whatever it returns. Without `__iadd__` it does `x = x + y`.
+4. **`x += y`** calls `x.__iadd__(y)` and then binds `x` to whatever it returns. Without `__iadd__`, or if it returns `NotImplemented`, Python does `x = x + y`.
 5. **`__iadd__` must return the result**, usually `self`. A method that changes `self` and returns nothing binds `x` to `None`.
 6. **Refuse unknown types** with `NotImplemented`. Then the other class gets its turn and the final error names both types.
 
@@ -10598,7 +10790,7 @@ Do not overload an operator with a surprising meaning. If readers cannot guess w
 
 > **Key idea**
 >
-> Python looks up special methods on the type. `NotImplemented` means "ask the other side", and `TypeError` appears only when nobody accepts.
+> Python looks up special methods on the type. `NotImplemented` means "ask the other side". For arithmetic and ordering, `TypeError` appears only when nobody accepts.
 
 > **Warning**
 >
@@ -10614,73 +10806,7 @@ Do not overload an operator with a surprising meaning. If readers cannot guess w
 
 ### Questions
 
-1. The Expense Key That Disappears
-
-Spendbook keeps a set of "expenses already imported". A `Key` hashes its date and amount. Mira corrects a typo in the amount after adding the key. Then the set can no longer find it, although the set still holds it.
-
-```text
-seen.add(key); key.amount = "3.50"
-key in seen        → False    (expected True)
-len(seen)          → 1
-```
-
-#### 1. Mutable Key With a Hash **Entry gets lost**
-
-Recognise it by an object that is used as a key and then changed. The set filed the entry under the old hash. The lookup computes a new hash and searches elsewhere.
-
-```python
-# Approach: a key whose hash depends on a field that can change (broken on purpose)
-class Key:
-    def __init__(self, day, amount):
-        self.day, self.amount = day, amount
-
-    def __eq__(self, other):
-        if not isinstance(other, Key):
-            return NotImplemented
-        return (self.day, self.amount) == (other.day, other.amount)
-
-    def __hash__(self):
-        return hash((self.day, self.amount))
-
-key = Key("2026-03-25", "3.20")
-seen = {key}
-key.amount = "3.50"                               # the typo fix
-print(key in seen, len(seen))                     # False 1
-print(Key("2026-03-25", "3.20") in seen)          # False
-print(any(key == item for item in seen))          # True
-```
-
-The old value fails too. Its hash finds the entry, but `__eq__` now says the amounts differ.
-
-#### 2. Immutable Key **Cannot go stale**
-
-Make the parts that define equality read-only. A correction creates a new key, and you move it in the set yourself. A frozen dataclass writes both methods.
-
-```python
-# Approach: freeze the fields, so the hash cannot change
-from dataclasses import dataclass, replace
-
-@dataclass(frozen=True)
-class Key:
-    day: str
-    amount: str
-
-key = Key("2026-03-25", "3.20")
-seen = {key}
-try:
-    key.amount = "3.50"
-except AttributeError as error:
-    print(error)                        # cannot assign to field 'amount'
-
-fixed = replace(key, amount="3.50")     # a new object
-seen.remove(key)
-seen.add(fixed)
-print(fixed in seen, len(seen))         # True 1
-```
-
-> **Interactive animation:** `t23-q1-set`
-
-2. Make sum() Work on Money
+1. Make sum() Work on Money
 
 `Money` has `__add__`, yet `sum()` of three grocery amounts fails. Fix it. The expected total is `162.50`.
 
@@ -10742,48 +10868,129 @@ print(sum(items, Money("0")))        # Money('162.50')
 
 `sum(items, Money("0"))` also works with the first version, because it never adds an `int`. Use it when you cannot change the class.
 
-> **Interactive animation:** `t23-q2-sum`
+> **Interactive animation:** `t23-q1-sum`
 
-3. The Tuple That Raises and Changes
+2. Who Is Asked First?
 
-Leo keeps a pair of lists in a tuple. What does this print?
+`Tagged` is a subclass of `Cents`. Which method runs for `Cents(320) + Tagged(350)`, and what type is the result?
 
 ```text
-basket = (["tea"], ["bread"])
-basket[0] += ["milk"]       → ?
-print(basket)               → ?
+total = Cents(320) + Tagged(350)
+print(type(total).__name__, total.n)    → ?
 ```
 
-#### 1. Follow the Two Steps **Fails after mutating**
+#### 1. Inherit __radd__ Unchanged **Left side first**
 
-`+=` on an item is two operations: call `__iadd__`, then store the result back with `__setitem__`. The first step extends the list. The second asks the tuple to assign, and a tuple cannot.
+Compare the two types first. The right one is a subclass, but it brings no reflected method of its own. So the usual order holds: the left operand is asked.
 
 ```python
-# Approach: run it, and catch the error to look at the tuple afterwards
-basket = (["tea"], ["bread"])
-try:
-    basket[0] += ["milk"]
-except TypeError as error:
-    print(error)      # 'tuple' object does not support item assignment
-print(basket)         # (['tea', 'milk'], ['bread'])
+# Approach: print inside each method to see who is asked
+class Cents:
+    def __init__(self, n):
+        self.n = n
+
+    def __add__(self, other):
+        print("Cents.__add__")
+        return Cents(self.n + other.n)
+
+    def __radd__(self, other):
+        print("Cents.__radd__")
+        return Cents(other.n + self.n)
+
+class Tagged(Cents):
+    pass
+
+total = Cents(320) + Tagged(350)         # Cents.__add__
+print(type(total).__name__, total.n)     # Cents 670
 ```
 
-#### 2. Call a Mutating Method **No assignment step**
+#### 2. Override __radd__ **Subclass goes first**
 
-`extend` changes the list and assigns nothing, so the tuple is not asked. The same applies to `append`.
+Now the subclass on the right provides a different `__radd__`. Python asks it *before* the left operand, so the more specific class decides the result.
 
 ```python
-# Approach: change the list without an augmented assignment
-basket = (["tea"], ["bread"])
-basket[0].extend(["milk"])
-print(basket)         # (['tea', 'milk'], ['bread'])
+# Approach: the same call, with a reflected method on the subclass
+class Cents:
+    def __init__(self, n):
+        self.n = n
+
+    def __add__(self, other):
+        print("Cents.__add__")
+        return Cents(self.n + other.n)
+
+class Tagged(Cents):
+    def __radd__(self, other):
+        print("Tagged.__radd__")
+        return Tagged(other.n + self.n)
+
+total = Cents(320) + Tagged(350)         # Tagged.__radd__
+print(type(total).__name__, total.n)     # Tagged 670
 ```
 
-> **Interactive animation:** `t23-q3-tuple`
+A key that changes after it went into a set is another classic question. [Topic 28](#28-hashing) works through it.
 
-4. The Logging Wrapper With No Length
+> **Interactive animation:** `t23-q2-order`
 
-A wrapper forwards everything to a list through `__getattr__`. `w.append(1)` works, but `len(w)`, `for x in w` and `if w:` misbehave. Why, and how do you fix it?
+3. The Backup That Changed With the Original
+
+Leo's `Log` class keeps a list of category names. He saves `backup = log`, then writes `log += Log(["coffee"])`. The backup changes too. Why, and how do you stop it?
+
+```text
+backup = log
+log += Log(["coffee"])
+print(backup.rows)    → ['rent', 'coffee']    (Leo expected ['rent'])
+```
+
+#### 1. __iadd__ Changes self **Every name sees it**
+
+`backup = log` adds a second name, not a second object. `+=` calls `__iadd__`, which extends the list of that one object and returns `self`.
+
+```python
+# Approach: an in-place method, the way list behaves
+class Log:
+    def __init__(self, rows):
+        self.rows = list(rows)
+
+    def __add__(self, other):
+        return Log(self.rows + other.rows)
+
+    def __iadd__(self, other):
+        self.rows.extend(other.rows)
+        return self                        # without this, log becomes None
+
+log = Log(["rent"])
+backup = log
+log += Log(["coffee"])
+print(backup.rows, log is backup)          # ['rent', 'coffee'] True
+```
+
+#### 2. Leave __iadd__ Out **A new object**
+
+Without `__iadd__`, `log += other` means `log = log + other`. `__add__` builds a new `Log`, and only the name `log` moves to it. Choose this when your objects should behave as values, like `tuple` and `str`.
+
+```python
+# Approach: only __add__, so += rebinds the name
+class Log:
+    def __init__(self, rows):
+        self.rows = list(rows)
+
+    def __add__(self, other):
+        return Log(self.rows + other.rows)
+
+log = Log(["rent"])
+backup = log
+log += Log(["coffee"])
+print(backup.rows, log.rows)               # ['rent'] ['rent', 'coffee']
+print(log is backup)                       # False
+```
+
+The same two steps explain why `+=` on a list inside a tuple both changes the list and raises. [Topic 8](#8-tuples) works through that trap.
+
+> **Interactive animation:** `t23-q3-iadd`
+
+4. The Wrapper With No Length
+
+A wrapper forwards everything to a list through `__getattr__`. `w.append(3.20)` works, but `len(w)` and `for x in w` raise `TypeError`, and `if w:` is true even for an empty list. Why, and how do you fix it?
 
 #### 1. Define the Methods on the Class **Explicit but reliable**
 
@@ -11387,33 +11594,40 @@ class SpendbookError(Exception):
     pass
 
 class ParseError(SpendbookError):
-    pass
+    def __init__(self, line, text, reason):
+        super().__init__(line, text, reason)
+        self.line, self.text, self.reason = line, text, reason
 
-def parse_amount(text):
+    def __str__(self):
+        return f"line {self.line}: {self.reason}"
+
+def parse_amount(text, line=1):
     if len(text) > 12:
-        raise ParseError("too long")
+        raise ParseError(line, text, "too long")
     try:
         value = Decimal(text)
         if not value.is_finite() or not 0 < value <= 1_000_000:
-            raise ParseError("out of range")
+            raise ParseError(line, text, "out of range")
         with localcontext() as ctx:
             ctx.traps[Inexact] = True
             return value.quantize(Decimal("0.01"))
     except Inexact:
-        raise ParseError("too many places") from None
+        raise ParseError(line, text, "too many places") from None
     except DecimalException:
-        raise ParseError("not a number") from None
+        raise ParseError(line, text, "not a number") from None
 
-for text in ["12.50", "NaN", "1e999999", "12.505", "abc"]:
+# line 1 of the file is the header, so the rows start at line 2
+texts = ["12.50", "NaN", "1e999999", "12.505", "abc"]
+for line, text in enumerate(texts, start=2):
     try:
-        print(parse_amount(text))
+        print(parse_amount(text, line))
     except ParseError as error:
         print(error)
 # 12.50
-# out of range
-# out of range
-# too many places
-# not a number
+# line 3: out of range
+# line 4: out of range
+# line 5: too many places
+# line 6: not a number
 ```
 
 `Inexact` is caught first because it is itself a `DecimalException`. The length check also protects any later `int()` call, long before the 4300-digit limit.
@@ -11497,7 +11711,7 @@ print(data[0], data[0:1])              # 67 b'C'
 print(note == data)                    # False
 ```
 
-The last line is a quiet trap: a `str` never equals a `bytes`, even `"a" == b"a"`. The option `python -b` warns about such comparisons, and `-bb` turns the warning into an error.
+The last line is a quiet trap: a `str` never equals a `bytes`, even `"a" == b"a"`. The option `python -b` warns about such comparisons, and `-bb` turns the warning into an error. Both options are deprecated since 3.15 and stop doing anything in 3.17. A type checker is the replacement.
 
 Two more surprises come from the constructors. `bytes(3)` makes three zero bytes, not the digit 3. `str(b"abc")` gives the text `b'abc'`, with the letter `b` and the quotes. To get `abc`, call `b"abc".decode()`.
 
@@ -11614,9 +11828,9 @@ Read the message in this order:
 1. **Decode or encode?** A decode error means the bytes are not what you said. An encode error means the target encoding lacks a character.
 2. **Which codec?** `'ascii'` or `'charmap'` in a program that should use UTF-8 means that some code chose another encoding. CPython names many one-byte Windows codecs `'charmap'`.
 3. **Which byte?** A lone `0xe9` before a space suggests latin-1 or cp1252, where it is `é`. `ff fe` at the start suggests UTF-16.
-4. **"unexpected end of data"** means a character was cut in half, often by reading in chunks.
+4. **"unexpected end of data"** means the input stopped inside a multi-byte group. Reading in chunks can cut a character in half. A last byte in another encoding, as in `b"Caf\xe9"`, gives the same message.
 
-> **Diagram:** `t25-find-cause` — The Exception Type Points to the Wrong Side. Decode error → check the source encoding; encode error → check the target.
+> **Diagram:** `t25-find-cause` — The Exception Type Says Which Side to Check. Decode error → check the source encoding; encode error → check the target.
 
 Not every mistake raises. latin-1 accepts all 256 byte values, so it never fails to decode. UTF-8 read as cp1252 often "works" and shows `Ã©` for `é`. This damage is called **mojibake**. No library can tell for certain which encoding a file uses. Ask the producer, or read the format's specification.
 
@@ -12618,9 +12832,9 @@ The second call shows the limit: `$note` is replaced and `.__init__` stays ordin
 
 > **Interactive animation:** `t26-q2-template`
 
-3. The Search That Returns Every Row
+3. Use a t-String to Stop a Search Returning Every Row
 
-This search builds SQL with an f-string. A note with an apostrophe crashes it, and one input returns the whole table. Fix it.
+This search builds SQL with an f-string. A note with an apostrophe crashes it, and one input returns the whole table. [Topic 52](#52-persistence) shows this injection and the plain fix, `?` placeholders. Here, keep the query as readable as an f-string: fix it with a t-string.
 
 ```text
 find("x' OR '1'='1")   → all rows, expected none
@@ -12767,7 +12981,7 @@ A **sequence** is a collection with a fixed order that you reach by position. `l
 
 1. **Positions start at 0.** A sequence of length `n` has the indexes `0` to `n - 1`.
 2. **A slice is a second kind of index.** `s[1:3]` passes a `slice` object where `s[1]` passes an integer.
-3. **A list holds references.** A **reference** is the address of an object. The list stores addresses, not the objects themselves.
+3. **A list holds references.** A **reference** points at an object. The list stores references, not the objects themselves. In CPython a reference is the object's address in memory.
 4. **Invariant:** building, slicing or copying a list moves references. Only `copy.deepcopy` also tries to copy the objects behind them.
 
 #### What Makes a Sequence
@@ -12827,7 +13041,7 @@ print(list(range(*slice(1, 99, 2).indices(5))))
 # [1, 3]
 ```
 
-`range(*s.indices(n))` is the list of positions a slice selects. Use it when your own class must support slicing and cannot hand the slice to a list. Note `(4, -1, -1)`: that `-1` means "stop before position 0". Do not write it back as `s[4:-1:-1]`, where `-1` means "the last item" and the result is empty.
+`range(*s.indices(n))` gives the positions a slice selects. Use it when your own class must support slicing and cannot hand the slice to a list. Note `(4, -1, -1)`: that `-1` means "stop before position 0". Do not write it back as `s[4:-1:-1]`, where `-1` means "the last item" and the result is empty.
 
 > **Diagram:** `t27-slice-indices` — A Slice Becomes Three Exact Numbers. `slice(-3, None)` on 5 items → `(2, 5, 1)` → positions 2, 3, 4.
 
@@ -12861,7 +13075,7 @@ When the new block is a different length, every item behind it has to move. That
 
 #### How a List Is Stored
 
-CPython stores a list as a **variable-length array**: one block of references side by side, plus the current length. It is not a linked list.
+[Lists](#7-lists) showed that appending is cheap. Here is the layout behind that. CPython stores a list as a **variable-length array**: one block of references side by side, plus the current length. It is not a linked list.
 
 1. `a[i]` computes where slot `i` is, so the cost does not depend on `i` or on the length.
 2. When the block is full, CPython asks for a bigger one with spare slots. This is **over-allocation**.
@@ -12922,6 +13136,22 @@ for row in sorted(rows, key=itemgetter(1, 2)):
 # (5, 'groceries', 64.9)
 ```
 
+`attrgetter` does the same for attributes:
+
+```python
+from collections import namedtuple
+from operator import attrgetter
+
+Row = namedtuple("Row", "id category amount")
+rows = [Row(3, "coffee", 3.20), Row(1, "rent", 950.00),
+        Row(4, "transport", 18.00)]
+
+by_amount = sorted(rows, key=attrgetter("amount"), reverse=True)
+print([r.id for r in by_amount])   # [1, 4, 3]
+print(attrgetter("category", "amount")(rows[0]))
+# ('coffee', 3.2)
+```
+
 The algorithm is **Timsort**. It reads the list from left to right and finds **runs**, stretches that are already in order (a falling stretch is turned around). Then it merges the runs. CPython 3.15.3 chooses the merge order with a rule called **powersort**, which aims to merge runs of similar size.
 
 1. Ordered input is one run and needs only `n - 1` comparisons.
@@ -12947,7 +13177,7 @@ print([1, 2] == (1, 2))            # False
 Strings compare by character code, so `"10"` comes before `"2"`. Lists and tuples are never equal to each other, and ordering them raises. A sort fails in three common ways:
 
 1. **`None` in the data.** `None < 1` raises `TypeError`. `list.sort()` may leave the list half sorted.
-2. **NaN** (a float meaning "not a number"). Every comparison with it is false, so the result is silently out of order.
+2. **NaN** (a float meaning "not a number"). `<`, `>` and `==` with it are all false, so the result can be silently out of order.
 3. **Changing the list during the sort.** The effect is undefined. CPython shows the list as empty meanwhile and raises `ValueError` if it detects a change.
 
 To keep missing values, make the key a tuple whose first part says "is it missing?". `False` sorts before `True`, so missing values go last.
@@ -13061,6 +13291,30 @@ Assignment copies nothing ([topic 2](#2-names-and-objects)). `copy.copy(x)`, `a.
 4. A deep copy may copy too much, such as a large table meant to be shared.
 5. A class controls the result with `__copy__(self)` and `__deepcopy__(self, memo)`. Inside `__deepcopy__`, pass `memo` on to `copy.deepcopy`.
 6. `a[:]` and `a.copy()` may give back a plain `list` for a subclass of `list`. `copy.copy` normally keeps the subclass.
+
+Here one class defines both hooks. A shallow copy of this `Plan` gets its own list of rows. A deep copy also copies each row. Both keep sharing the rate table.
+
+```python
+import copy
+
+class Plan:
+    def __init__(self, rows, rates):
+        self.rows, self.rates = rows, rates
+
+    def __copy__(self):
+        return Plan(self.rows.copy(), self.rates)
+
+    def __deepcopy__(self, memo):
+        # Hand memo on, so shared rows stay shared in the copy.
+        return Plan(copy.deepcopy(self.rows, memo), self.rates)
+
+plan = Plan([["rent", "950.00"]], {"USD": "0.90"})
+light, full = copy.copy(plan), copy.deepcopy(plan)
+print(light.rows is plan.rows, light.rows[0] is plan.rows[0])
+# False True
+print(full.rows[0] is plan.rows[0], full.rates is plan.rates)
+# False True
+```
 
 `copy.replace(obj, field=value)` (since 3.13) builds a **new** object with some fields changed. It works on named tuples, [dataclasses](#18-dataclasses-enums) and classes with `__replace__`, not on lists or dicts. Fields you do not name are reused, not copied.
 
@@ -13461,17 +13715,12 @@ print(hash(0.5) == hash(Fraction(1, 2)))                 # True
 # -1 and -2 share a hash but are different keys
 print(hash(-1), hash(-2), -1 == -2)                      # -2 -2 False
 
-seats = {1: "int"}
-seats[1.0] = "float"
-seats[True] = "bool"
-print(seats)                                             # {1: 'bool'}
-
 missing = float("nan")
 print(missing == missing, missing in {missing})          # False True
 print(float("nan") in {missing})                         # False
 ```
 
-The dictionary keeps the **first** key object and only replaces the value. That is why it still shows `1`, not `True`.
+Because `1`, `1.0` and `True` are equal and share a hash, they reach one dictionary entry. [Topic 9](#9-dictionaries) shows that the **first** key object stays and only the value changes.
 
 #### Randomised Hashes for str and bytes
 
@@ -13479,7 +13728,7 @@ Python mixes a random **seed** into the hashes of `str` and `bytes`. The seed is
 
 1. Inside one run, `hash("coffee")` is always the same number.
 2. In the next run it is a different number.
-3. So the iteration order of a set of strings can differ between runs. A tuple that holds strings changes too.
+3. So the iteration order of a set of strings can differ between runs. The hash of a tuple that holds strings changes too.
 4. Small integers are not randomised. Their hashes are the same in every run.
 5. The environment variable `PYTHONHASHSEED` fixes the seed: an integer from `0` to `4294967295`. `0` switches randomisation off. Use it to reproduce a bug, not as a normal setting.
 
@@ -13867,7 +14116,7 @@ def __hash__(self):
     return NUMBER[self.currency]
 ```
 
-#### 1. Hash Only the Currency **45 comparisons for 10 rows**
+#### 1. Hash Only the Currency **45 calls for 12 rows**
 
 The hash is legal: equal rows have equal hashes. But all EUR rows share one hash, so each new EUR row is compared with every EUR row already stored. Picture one long probe path.
 
@@ -13953,22 +14202,30 @@ def order(seed):
 print(order("1") == order("2"))   # False
 ```
 
-#### 2. Deduplicate with dict.fromkeys **First-seen order kept**
+#### 2. Sort Before You Print **Same under every seed**
 
-Dictionary keys are unique and keep their arrival order. The result now depends only on the data. Use `sorted(set(...))` instead if you want alphabetical order.
+Do not try to fix the seed for the whole program. Ask for the order you want at the point of output. `sorted()` returns a list whose order depends only on the values. The same test under two seeds now agrees.
 
 ```python
-# Approach: dictionary keys remove repeats and keep order
-seen = ["rent", "groceries", "coffee", "transport", "groceries",
-        "software", "coffee", "dining", "groceries", "books",
-        "coffee", "utilities"]
+# Approach: the set removes repeats, sorted() fixes the order
+import os
+import subprocess
+import sys
 
-print(list(dict.fromkeys(seen))[:4])
-# ['rent', 'groceries', 'coffee', 'transport']
-print(sorted(set(seen))[:4])
-# ['books', 'coffee', 'dining', 'groceries']
-# Time: O(n), memory: O(k) for k categories
+code = "print(sorted({'rent', 'groceries', 'coffee', 'transport', 'books'}))"
+
+def order(seed):
+    env = {**os.environ, "PYTHONHASHSEED": seed}
+    command = [sys.executable, "-c", code]
+    return subprocess.check_output(command, env=env, text=True).strip()
+
+print(order("1") == order("2"))   # True
+print(order("1"))
+# ['books', 'coffee', 'groceries', 'rent', 'transport']
+# Time: O(k log k) for k categories
 ```
+
+If the report needs first-seen order instead, use `dict.fromkeys()`, as in [topic 10](#10-sets).
 
 4. Cache a Total That Takes Exchange Rates
 
@@ -14266,9 +14523,10 @@ config = ChainMap(flags, from_file, defaults)
 print(config["base_currency"], config["monthly_budget"])   # EUR 1400
 config["color"] = "never"              # written to flags
 print(flags, defaults["color"])        # {'color': 'never'} auto
-defaults["base_currency"] = "GBP"      # seen through the chain
-print(config["base_currency"])         # GBP
-print(list(config))  # ['base_currency', 'color', 'monthly_budget']
+from_file["log_file"] = "spendbook.log"  # seen through the chain
+print(config["log_file"])              # spendbook.log
+print(list(config))
+# ['base_currency', 'color', 'monthly_budget', 'log_file']
 del config["monthly_budget"]
 # KeyError: "Key not found in the first mapping: 'monthly_budget'"
 ```
@@ -14337,8 +14595,8 @@ rates = UpperDict(usd="0.90")
 rates["gbp"] = "1.20"
 rates.update(inr="0.011")
 print(rates)    # {'USD': '0.90', 'GBP': '1.20', 'INR': '0.011'}
-rates |= {"chf": "1.05"}       # the one that still slips past
-print("chf" in rates.data)     # True
+rates |= {"eur": "1"}          # the one that still slips past
+print("eur" in rates.data)     # True
 ```
 
 > **Diagram:** `t29-userdict` — A dict Subclass Is Bypassed, a UserDict Is Not. update() → dict table directly, or → your __setitem__.
@@ -14624,29 +14882,29 @@ The class is not safe for several threads: the check and the move are separate s
 
 > **Interactive animation:** `t29-q3-lru`
 
-4. Why Is the Currency None?
+4. Why Is the Budget None?
 
-Spendbook layers command-line options over the settings file and the defaults. When Mira gives no `--currency`, the program gets `None` instead of `EUR`.
+Spendbook layers command-line options over the settings file and the defaults. When Mira gives no `--budget`, the program gets `None` instead of the 1400 in the settings file.
 
 ```text
-flags  = {"base_currency": None, "color": "never"}
-expected base_currency: EUR     got: None
+flags  = {"monthly_budget": None, "verbose": True}
+expected monthly_budget: 1400     got: None
 ```
 
 #### 1. Chain the Raw Options **None counts as a value**
 
-A lookup stops at the first mapping that **has the key**. The value does not matter, so `None` wins over `"EUR"`.
+A lookup stops at the first mapping that **has the key**. The value does not matter, so `None` wins over `1400`.
 
 ```python
 from collections import ChainMap
 
-flags = {"base_currency": None, "color": "never"}
+flags = {"monthly_budget": None, "verbose": True}
 from_file = {"base_currency": "EUR", "monthly_budget": 1400}
-defaults = {"color": "auto"}
+defaults = {"verbose": False}
 
 config = ChainMap(flags, from_file, defaults)
-print(config["base_currency"])   # None
-print(config["color"])           # never
+print(config["monthly_budget"])   # None
+print(config["verbose"])          # True
 ```
 
 #### 2. Filter Out Unset Options **Absent keys fall through**
@@ -14656,14 +14914,14 @@ Build the front layer only from options that were given. Test with `is not None`
 ```python
 from collections import ChainMap
 
-flags = {"base_currency": None, "color": "never"}
+flags = {"monthly_budget": None, "verbose": True}
 from_file = {"base_currency": "EUR", "monthly_budget": 1400}
-defaults = {"color": "auto"}
+defaults = {"verbose": False}
 
 given = {k: v for k, v in flags.items() if v is not None}
 config = ChainMap(given, from_file, defaults)
-print(config["base_currency"])   # EUR
-print(config["color"])           # never
+print(config["monthly_budget"])   # 1400
+print(config["verbose"])          # True
 ```
 
 The library documentation uses this filter with `argparse`, which gives `None` for an option that was not typed and has no default ([topic 55](#55-argparse-cli)).
@@ -14978,6 +15236,7 @@ Patterns nest and combine.
 5. **Irrefutable case:** a case with no guard whose pattern cannot fail, such as `_` or a bare name. There may be at most one, and it must be last.
 
 ```python
+# made-up commands for this example, not Spendbook's
 def parse(words):
     match words:
         case ["rm" | "delete" as verb, ident] if ident.isdecimal():
@@ -16925,20 +17184,7 @@ print(remember.__defaults__)    # (['rent', 'coffee'],)
 
 The same rule explains a quieter bug. `def stamp(day=date.today())` freezes the day on which the module was imported. A program that runs for a week keeps using the first day.
 
-The usual cure is a `None` default and a test inside the body:
-
-```python
-def remember(item, seen=None):
-    if seen is None:
-        seen = []          # a new list on every such call
-    seen.append(item)
-    return seen
-
-print(remember("rent"))    # ['rent']
-print(remember("coffee"))  # ['coffee']
-```
-
-Write `if seen is None:`, not `if not seen:`. An empty list that the caller passed on purpose is also false, and the second form would replace it.
+The usual cure is the `None` default of [topic 12](#12-functions): store `None`, test `is None` in the body and build the value there. The expression then runs on every call that needs it. The second question below shows such a case.
 
 #### None, object() or sentinel()
 
@@ -17124,7 +17370,7 @@ A **recursive** function calls itself. Each unfinished call keeps a **frame**: i
 3. `sys.getrecursionlimit()` reads it, `sys.setrecursionlimit(n)` changes it.
 4. A new limit that is too low for the current depth also raises `RecursionError`.
 5. CPython does not remove the frame for a **tail call** (a call in the `return` line).
-6. Since 3.12 the limit applies only to Python code. C code has a separate guard based on the remaining C stack.
+6. Since 3.12 the limit applies only to Python code. Built-in functions do not use it; a separate mechanism protects them.
 
 ```python
 import sys
@@ -17209,9 +17455,9 @@ Draw three boxes left to right: `amount`, `category`, `currency`, then `note` an
 3. **C fails.** `"USD"` fills `currency` by position. The keyword then fills it again.
 4. **D fails.** Only three boxes accept positions. `note` is keyword-only.
 
-#### 2. Ask the Signature **Checked without calling**
+#### 2. Make the Calls **Python names the problem**
 
-`bind` applies the same rules. Its messages are shorter than the ones a real call prints, so the code below makes the real calls.
+Run each call and read the message. `signature.bind` applies the same rules without calling, but its messages are worded differently.
 
 ```python
 # Approach: make each call and print what was bound or why it failed
@@ -17336,14 +17582,17 @@ An imported file nests amounts in lists: `[[[1], 1], 1]`, thousands of levels de
 
 #### 1. Recurse **Fails on deep input**
 
-The natural solution follows the shape of the data: one call per level. That is exactly why the depth of the data sets the depth of the stack.
+The natural solution follows the shape of the data: one call per level. That is exactly why the depth of the data sets the depth of the stack. A plain loop is used on purpose: `sum()` over a generator expression would add a second frame per level and fail about twice as early.
 
 ```python
 # Approach: one call for each nested list
 def deep_total(node):
     if not isinstance(node, list):
         return node
-    return sum(deep_total(child) for child in node)
+    total = 0
+    for child in node:
+        total += deep_total(child)
+    return total
 
 data = 1
 for _ in range(5000):
@@ -17498,12 +17747,14 @@ def logged(func):
         return func(*args, **kwargs)
     return wrapper
 
-@logged
-def to_eur(amount, currency="EUR"):
-    return amount
+RATES = {"EUR": 1, "USD": 0.90, "GBP": 1.20}
 
-print(inspect.signature(to_eur))   # (amount, currency='EUR')
-print(to_eur.__wrapped__(3.20))    # 3.2
+@logged
+def to_eur(amount, currency):
+    return amount * RATES[currency]
+
+print(inspect.signature(to_eur))          # (amount, currency)
+print(to_eur.__wrapped__(3.20, "EUR"))    # 3.2
 print(inspect.signature(to_eur, follow_wrapped=False))
 # (*args, **kwargs)
 ```
@@ -17649,11 +17900,11 @@ class CountCalls:
         return self.func(*args, **kwargs)
 
 @CountCalls
-def parse_amount(text):
+def read_number(text):
     return float(text)
 
-parse_amount("3.20"); parse_amount("3.50")
-print(parse_amount.calls, parse_amount.__name__)   # 2 parse_amount
+read_number("3.20"); read_number("3.50")
+print(read_number.calls, read_number.__name__)     # 2 read_number
 
 class Ledger:
     @CountCalls
@@ -18695,7 +18946,7 @@ The `sqlite3` case surprises most people. The block is a transaction, not a life
 1. A block that finishes is committed. A block that raises, or a commit that fails, is rolled back.
 2. Entering the block does not start a transaction, and leaving it does not close the connection. Since 3.13, deleting a connection that was never closed emits a `ResourceWarning`.
 3. With `autocommit=True` the manager does nothing at all.
-4. With the default setting, only `INSERT`, `UPDATE`, `DELETE` and `REPLACE` open a transaction by themselves. A `CREATE TABLE` inside the block is not rolled back.
+4. With the default setting, only `INSERT`, `UPDATE`, `DELETE` and `REPLACE` open a transaction by themselves. A `CREATE TABLE` that runs before any of them is saved at once and is not rolled back.
 5. The documentation recommends `connect(..., autocommit=False)`, which keeps a transaction open at all times.
 
 ```python
@@ -19852,19 +20103,19 @@ from decimal import Decimal
 class Budget:
     limit = Decimal("1400.00")       # one value, shared
 
-mira, leo = Budget(), Budget()
-mira.limit = Decimal("950.00")       # creates an instance attribute
-print(mira.limit, leo.limit)         # 950.00 1400.00
-print(vars(mira))                    # {'limit': Decimal('950.00')}
-print(vars(leo))                     # {}
+march, april = Budget(), Budget()
+april.limit = Decimal("950.00")      # creates an instance attribute
+print(april.limit, march.limit)      # 950.00 1400.00
+print(vars(april))                   # {'limit': Decimal('950.00')}
+print(vars(march))                   # {}
 
-del mira.limit                       # removes only the instance value
-print(mira.limit)                    # 1400.00
-del mira.limit                       # nothing left on the instance
+del april.limit                      # removes only the instance value
+print(april.limit)                   # 1400.00
+del april.limit                      # nothing left on the instance
 # AttributeError: 'Budget' object has no attribute 'limit'
 ```
 
-> **Diagram:** `t37-shadowing` — Assigning Through an Instance Hides, It Does Not Change. `mira.limit = 950.00` adds to Mira's dict; the class keeps 1400.00.
+> **Diagram:** `t37-shadowing` — Assigning Through an Instance Hides, It Does Not Change. `april.limit = 950.00` adds to April's dict; the class keeps 1400.00.
 
 #### __getattr__ and __getattribute__
 
@@ -21902,7 +22153,7 @@ print(list(b))               # ['groceries', 'coffee', 'dining']
 print(isinstance(b, dict))   # False
 ```
 
-- Lookups still need lowercase names. Override `__getitem__` and `__contains__` if callers may use capitals.
+- Lookups still need lowercase names. Override `__getitem__` and `__contains__` if callers may use capitals, as the case-insensitive mapping in [topic 29](#29-collections-module) does.
 - Code that demands a real `dict` needs `b.data`, and writes to `b.data` skip the rule.
 - One gap in CPython: `b |= {"Books": 40}` also writes straight into `b.data`. Add an `__ior__` method that calls `self.update(other)` and returns `self`.
 
@@ -22023,7 +22274,7 @@ code = Currency(" usd ")
 print(code, len(code), code == "USD")  # USD 3 True
 ```
 
-A subclass of an immutable type whose `__new__` needs different arguments must also think about copying. `copy` and `pickle` call `__new__` again. `__getnewargs__` tells them which arguments to pass.
+A subclass of an immutable type whose `__new__` needs different arguments must also think about copying. `copy` and `pickle` call `__new__` again. `__getnewargs__` tells them which arguments to pass. `tuple` already has one that passes all the items as **one** argument, so `Point(x, y)` must replace it.
 
 ```python
 import copy
@@ -22259,6 +22510,7 @@ This one rejects a name defined twice in a class body, which normally passes sil
 ```python
 class OnceDict(dict):
     def __setitem__(self, key, value):
+        # a property setter reuses the getter's name, so let it through
         if key in self and not isinstance(value, property):
             raise TypeError(f"{key!r} is defined twice")
         super().__setitem__(key, value)
@@ -22285,7 +22537,7 @@ If a metaclass `__new__` passes on its own copy of the namespace, keep the `__cl
 **Two metaclasses you already use.**
 
 1. **`Enum`** uses `EnumType`. Its `__prepare__` returns a special dict (`EnumDict`) that rejects a reused member name. It creates the members while building the class. It gives the class `len()`, iteration and `Color["RED"]`. See [topic 42](#42-dataclasses-in-depth).
-2. **`ABC`** is a plain class whose metaclass is `ABCMeta`. The metaclass blocks instances while abstract methods remain, and adds `register()`. See [topic 41](#41-abcs-protocols).
+2. **`ABC`** is a plain class whose metaclass is `ABCMeta`. The metaclass records which methods are still abstract, and Python then refuses to create an instance. The metaclass also adds `register()`. See [topic 41](#41-abcs-protocols).
 
 #### `__class_getitem__` and What the Compiler Records
 
@@ -22450,22 +22702,22 @@ print(type(code).__name__)   # Currency
 
 3. Why Did the Budget Forget What Was Spent?
 
-Spendbook wants one `Budget` object per month. After a second lookup the recorded spending is gone.
+Spendbook wants one `MonthBudget` object per month, which records what was spent. After a second lookup the recorded spending is gone.
 
 ```text
-march = Budget("2026-03")
+march = MonthBudget("2026-03")
 march.spent += 950.00
-Budget("2026-03").spent   → 0        expected 950.00
+MonthBudget("2026-03").spent   → 0        expected 950.00
 ```
 
 #### 1. Cache in `__new__` **State reset on lookup**
 
-The cache works: both calls give one object. Picture what happens next: the result is a `Budget`, so Python runs `__init__` on it again.
+The cache works: both calls give one object. Picture what happens next: the result is a `MonthBudget`, so Python runs `__init__` on it again.
 
 ```python
 from decimal import Decimal
 
-class Budget:
+class MonthBudget:
     _by_month = {}
 
     def __new__(cls, month):
@@ -22476,9 +22728,9 @@ class Budget:
     def __init__(self, month):
         self.month, self.spent = month, Decimal("0")
 
-march = Budget("2026-03")
+march = MonthBudget("2026-03")
 march.spent += Decimal("950.00")
-again = Budget("2026-03")
+again = MonthBudget("2026-03")
 print(again is march, march.spent)  # True 0
 ```
 
@@ -22489,7 +22741,7 @@ Let construction stay normal, and put the lookup in a named method. `__init__` t
 ```python
 from decimal import Decimal
 
-class Budget:
+class MonthBudget:
     _by_month = {}
 
     def __init__(self, month):
@@ -22501,9 +22753,9 @@ class Budget:
             cls._by_month[month] = cls(month)
         return cls._by_month[month]
 
-march = Budget.for_month("2026-03")
+march = MonthBudget.for_month("2026-03")
 march.spent += Decimal("950.00")
-again = Budget.for_month("2026-03")
+again = MonthBudget.for_month("2026-03")
 again.spent += Decimal("42.50")
 print(again is march, march.spent)  # True 992.50
 ```
@@ -22815,7 +23067,7 @@ totals["coffee"] = 0
 # TypeError: 'Totals' object does not support item assignment
 ```
 
-A `Mapping` is read-only because it has no `__setitem__`. That is a narrower promise than a `dict`, and often the right one to hand out. Subclass `MutableMapping` when callers must write: its `update()` and `setdefault()` go through your `__setitem__`.
+A `Mapping` is read-only because it has no `__setitem__`. That is a narrower promise than a `dict`, and often the right one to hand out. Subclass `MutableMapping` when callers must write. It needs five methods: `__getitem__`, `__setitem__`, `__delitem__`, `__iter__` and `__len__`. Its `update()` and `setdefault()` go through your `__setitem__`. Unlike `dict`, it does not give you the `|` or `|=` operators.
 
 > **Tip**
 >
@@ -22852,6 +23104,7 @@ print(list(iter(Ledger())))  # [950.0, 42.5, 3.2]
 A **protocol class** inherits from `typing.Protocol` and lists members. A **type checker**, a tool such as mypy that reads your code without running it ([topic 44](#44-type-hints)), accepts any class that has those members with matching types. The class does not import or mention the protocol.
 
 ```python
+from decimal import Decimal
 from typing import Protocol
 
 
@@ -22865,7 +23118,7 @@ class FixedRates:
 
 
 def in_eur(amount: str, currency: str, source: RateSource) -> str:
-    return f"{float(amount) * float(source.rate(currency)):.2f}"
+    return f"{Decimal(amount) * Decimal(source.rate(currency)):.2f}"
 
 
 print(in_eur("40.00", "GBP", FixedRates()))  # 48.00
@@ -22876,6 +23129,7 @@ If a class has `def rate(self, currency: int)`, mypy rejects the call and prints
 
 ```text
 error: Argument 3 to "in_eur" has incompatible type "Wrong"; expected "RateSource"
+note: Following member(s) of "Wrong" have conflicts:
 note:     Expected:
 note:         def rate(self, currency: str) -> str
 note:     Got:
@@ -23320,7 +23574,7 @@ The last line shows the limit. The annotation chose the field, and nothing check
 
 #### Every Option of dataclass() and field()
 
-All options of `@dataclass` are keyword arguments:
+All options of `@dataclass` are keyword arguments. Each is shown with its default, followed by what it does when it is `True`:
 
 1. `init=True`: write `__init__`. Skipped if the class defines one.
 2. `repr=True`: write `__repr__`.
@@ -23328,7 +23582,7 @@ All options of `@dataclass` are keyword arguments:
 4. `order=False`: write `<`, `<=`, `>` and `>=`. It needs `eq=True`.
 5. `unsafe_hash=False`: force a `__hash__`. The next section explains.
 6. `frozen=False`: block assignment and deletion of attributes.
-7. `match_args=True`: set `__match_args__`, the names that [`match`](#30-pattern-matching) uses for positional patterns (since 3.10).
+7. `match_args=True`: set `__match_args__`, the names that [`match`](#30-pattern-matching) uses for positional patterns. Keyword-only fields are left out (since 3.10).
 8. `kw_only=False`: every field must be passed by name (since 3.10).
 9. `slots=False`: give the class `__slots__` (since 3.10).
 10. `weakref_slot=False`: add a `__weakref__` slot so weak references work (since 3.11). It needs `slots=True`.
@@ -23374,7 +23628,7 @@ print(last.name, last.metadata["unit"], last.doc)
 The generated `__eq__` first requires **the same class**. A subclass instance with equal values is not equal: the method returns `NotImplemented` and Python ends with `False`.
 
 1. Since Python 3.13 it compares field by field, as in `self.a == other.a and self.b == other.b`.
-2. Before 3.13 it compared two tuples. Tuples treat an identical object as equal, so a field holding `nan` now compares differently.
+2. Before 3.13 it compared two tuples. Tuples treat an identical object as equal, so two records that hold the same `nan` object were equal then and are not now.
 3. `order=True` still compares tuples of the fields, in field order. It raises `TypeError` if the class already defines one of the four methods.
 
 A **hash** is the number a set or a dictionary uses to find an object ([topic 28](#28-hashing)). Equal objects must have equal hashes, and a hash must not change. That is why the two flags decide it:
@@ -23470,18 +23724,18 @@ class Positive:
         setattr(obj, self.slot, value)
 
 @dataclass
-class Budget:
+class CategoryLimit:
     limit: Positive = Positive(150)
 
-food = Budget()
-print(food)          # Budget(limit=150)
+food = CategoryLimit()
+print(food)          # CategoryLimit(limit=150)
 food.limit = -5
 # ValueError: must be positive
 ```
 
 #### Field Order, Inheritance and KW_ONLY
 
-A field without a default may not follow one with a default. The rule is checked over the **whole** field list, inherited fields included, and it raises `TypeError` when the class is defined.
+Among the positional arguments of `__init__`, one without a default may not follow one with a default. Keyword-only fields and `init=False` fields do not count. The rule covers inherited fields too, and breaking it raises `TypeError` when the class is defined.
 
 1. Fields of the base come first, in their order.
 2. A child that declares the same name again keeps the **old position**, with the new type and default.
@@ -23638,6 +23892,36 @@ Member values can carry data. A tuple value is passed to `__init__`, or to `__ne
 
 **match** treats `case Category.COFFEE:` as a value to compare with `==`, because the name has a dot. A bare name would capture anything ([topic 30](#30-pattern-matching)). A plain member does not match the string `"coffee"`.
 
+```python
+import json
+import pickle
+from enum import Enum
+
+class Category(Enum):
+    COFFEE = "coffee"
+
+member = Category.COFFEE
+# the pickle holds the value; loading looks the member up again
+print(pickle.loads(pickle.dumps(member)) is member)   # True
+
+try:
+    json.dumps({"category": member})
+except TypeError as error:
+    print(error)
+# Object of type Category is not JSON serializable
+
+# default= is called for objects that json cannot write
+print(json.dumps({"category": member}, default=lambda m: m.value))
+# {"category": "coffee"}
+
+match member:
+    case "coffee":
+        print("the string")
+    case Category.COFFEE:
+        print("the member")
+# the member
+```
+
 #### IntEnum, StrEnum, Flag and IntFlag
 
 `IntEnum` and `StrEnum` members **are** integers and strings. That helps when you replace old constants, and it weakens the type.
@@ -23713,6 +23997,7 @@ except ValueError as error:
 4. Since 3.14, `super()` inside its methods raises `TypeError`. Since 3.15, the keyword form `NamedTuple("P", x=int)` is gone.
 
 ```python
+import copy
 from typing import NamedTuple, TypedDict
 
 class Rate(NamedTuple):
@@ -23726,6 +24011,8 @@ usd = Rate("USD", "0.90")
 print(usd == ("USD", "0.90"))      # True
 code, value = usd
 print(code, value, usd[0])         # USD 0.90 USD
+print(copy.replace(usd, currency="GBP", value="1.20"))
+# Rate(currency='GBP', value='1.20')
 row = Row(currency=123)            # not checked
 print(type(row).__name__, row)     # dict {'currency': 123}
 usd.value = "1"
@@ -23991,7 +24278,7 @@ replace(row, hits=3)
 
 The library documentation says `ValueError` for this last case. CPython 3.15.3 raises `TypeError`, so catch both if you must handle it.
 
-#### 2. Give replace() the Value **Keeps what you pass**
+#### 2. Make It a Normal Field **The count is copied**
 
 If the count belongs to the data, make it a normal keyword-only field. `replace` then copies it like any other.
 
@@ -24764,8 +25051,11 @@ to_eur("12.00", "USD")
 
 Python finds the mistake only when line 10 runs. mypy finds it before anything runs. Save the script as `spend.py`, install mypy with `python -m pip install mypy` (see [topic 19](#19-venv-pip)), and run `mypy spend.py`:
 
+The long report line is wrapped here:
+
 ```text
-spend.py:10: error: Argument 1 to "to_eur" has incompatible type "str"; expected "Decimal"  [arg-type]
+spend.py:10: error: Argument 1 to "to_eur" has incompatible type "str";
+    expected "Decimal"  [arg-type]
 Found 1 error in 1 file (checked 1 source file)
 ```
 
@@ -24870,6 +25160,8 @@ print(keep((c for c in [1800, 320]), is_small))  # [320]
 ```
 
 > **Diagram:** `t44-accept-wide` — Accept Wide, Return Exact. `list`, `tuple`, generator → `Iterable[int]` → `list[int]`.
+
+A `list` parameter is also strict about its items. A `list[int]` is not accepted as a `list[float]`, although `Sequence[float]` takes it. [Topic 45](#45-generics) explains why.
 
 One trap: a `str` is itself a sequence of `str`. A parameter typed `Sequence[str]` accepts `"abc"` without any report.
 
@@ -25135,49 +25427,58 @@ amount_of('{"amount": null}')
 
 > **Interactive animation:** `t44-q1-json`
 
-2. Why Is a List of Ints Not a List of Floats?
+2. The Average That Worked for Lists Only
 
-An `int` is accepted where a `float` is expected. Yet mypy rejects this call.
+`average` is hinted with `Iterable[int]`. A list of the three coffee amounts in cents works. A generator of the same amounts crashes. mypy reports nothing.
 
 ```text
-def average(amounts: list[float]) -> float: ...
-cents: list[int] = [320, 320, 350]
-average(cents)
-
-error: Argument 1 to "average" has incompatible type "list[int]"; expected "list[float]"  [arg-type]
+average([320, 320, 350])             → 330.0
+average(c for c in [320, 320, 350])  → ZeroDivisionError
 ```
 
-#### 1. Ask for a list **Rejected, for good reason**
+#### 1. Loop Twice Over an Iterable **Clean report, crash**
 
-A `list` can be changed. A function that receives `list[float]` may append `0.5` to it. If the caller's `list[int]` were accepted, that list would now hold a float. So the checker demands the same item type. This rule is called **invariance** ([topic 45](#45-generics)).
+`Iterable` promises one thing: you can loop over the value. It does not promise a second loop. A generator can be read only once ([topic 32](#32-generators)). The first line of the body uses it up, so the count is 0. The hint allowed the call, and the body broke the hint's promise.
 
 ```python
-def add_fee(amounts: list[float]) -> None:
-    amounts.append(0.5)     # legal for a list of floats
+from collections.abc import Iterable
 
-cents: list[int] = [320, 320, 350]
-add_fee(cents)              # mypy rejects this line
-print(cents)                # [320, 320, 350, 0.5]
+def average(amounts: Iterable[int]) -> float:
+    total = sum(amounts)                 # first pass
+    count = sum(1 for _ in amounts)      # second pass
+    return total / count
+
+print(average([320, 320, 350]))          # 330.0
+average(c for c in [320, 320, 350])
+# ZeroDivisionError: division by zero
 ```
 
-Python runs it, and the "list of ints" now ends in `0.5`.
+#### 2. Ask for a Sequence **Mismatch caught early**
 
-#### 2. Ask for a Sequence **Read-only, accepted**
-
-`average` only reads. `Sequence` has no `append`, so nothing can go wrong, and a `list[int]` fits `Sequence[float]`.
+The body needs a length and a value it can read again. `Sequence` promises both. Now a checker rejects a generator at the call, and the caller decides to build a list.
 
 ```python
 from collections.abc import Sequence
 
-# Approach: promise to read only
-def average(amounts: Sequence[float]) -> float:
+# Approach: ask for exactly what the body needs
+def average(amounts: Sequence[int]) -> float:
     return sum(amounts) / len(amounts)
 
-cents: list[int] = [320, 320, 350]
-print(average(cents))   # 330.0
+cents = (c for c in [320, 320, 350])
+print(average(list(cents)))              # 330.0
 ```
 
-> **Interactive animation:** `t44-q2-invariance`
+Passing the generator itself now gives this report, wrapped here:
+
+```text
+error: Argument 1 to "average" has incompatible type
+    "Generator[int, None, None]"; expected "Sequence[int]"  [arg-type]
+```
+
+1. An empty list still raises `ZeroDivisionError`. No hint says "not empty", so test for it if it can happen.
+2. The other repair keeps `Iterable` and copies first with `values = list(amounts)`. It accepts more callers and costs one extra list.
+
+> **Interactive animation:** `t44-q2-onepass`
 
 3. Silence the Error or Fix It?
 
@@ -25355,10 +25656,13 @@ corner: Pair[int] = (0, 0)
 print(corner)  # (0, 0)
 ```
 
+The examples here use `float` to keep the hints short. Spendbook holds real money as `Decimal` ([topic 3](#3-numbers)).
+
 A call such as `amounts.push("rent")` still runs. mypy rejects it:
 
 ```text
-error: Argument 1 to "push" of "Stack" has incompatible type "str"; expected "float"  [arg-type]
+error: Argument 1 to "push" of "Stack" has incompatible type "str";
+    expected "float"  [arg-type]
 ```
 
 Code written for 3.11 or older spells the same idea with `TypeVar` and `Generic`. You will read it for years, and it still works.
@@ -25720,7 +26024,7 @@ Do not use generics when one concrete type is all you have. `def total(amounts: 
 Leo shares some bills, so Mira added a subclass `SharedExpense`. The call below runs, but mypy rejects it with `Argument 1 to "report_total" has incompatible type "list[SharedExpense]"; expected "list[Expense]"`. Why, and what should the signature be?
 
 ```text
-shared: electricity 120.00, pizza 27.80   expected total 147.80
+two made-up shared bills: 60.00 and 25.00   expected total 85.00
 ```
 
 #### 1. Ask for a List **Rejected by mypy**
@@ -25739,9 +26043,9 @@ class SharedExpense(Expense):
 def report_total(expenses: list[Expense]) -> float:
     return sum(e.amount for e in expenses)
 
-shared = [SharedExpense(120.0), SharedExpense(27.8)]
+shared = [SharedExpense(60.0), SharedExpense(25.0)]
 # Runs, but mypy rejects this argument
-print(f"{report_total(shared):.2f}")  # 147.80
+print(f"{report_total(shared):.2f}")  # 85.00
 ```
 
 #### 2. Ask for a Sequence **Accepted and safe**
@@ -25762,8 +26066,8 @@ class SharedExpense(Expense):
 def report_total(expenses: Sequence[Expense]) -> float:
     return sum(e.amount for e in expenses)
 
-shared = [SharedExpense(120.0), SharedExpense(27.8)]
-print(f"{report_total(shared):.2f}")  # 147.80
+shared = [SharedExpense(60.0), SharedExpense(25.0)]
+print(f"{report_total(shared):.2f}")  # 85.00
 # Time: O(n), memory: O(1)
 ```
 
@@ -25836,7 +26140,7 @@ For `to_eur("12", "USD")` mypy now says `Argument 1 to "to_eur" has incompatible
 
 3. The Function That Forgot the Subclass
 
-`largest` returns the biggest expense. Mira passes only shared expenses and reads `.partner` from the result. mypy says `"Expense" has no attribute "partner"`. Which fix keeps the subclass: a bound or constraints?
+`largest` returns the biggest expense. Mira passes only shared expenses (two made-up bills here) and reads `.partner` from the result. mypy says `"Expense" has no attribute "partner"`. Which fix keeps the subclass: a bound or constraints?
 
 ```text
 largest(shared).partner   expected "Leo"
@@ -25860,8 +26164,8 @@ class SharedExpense(Expense):
 def largest[E: Expense](items: Sequence[E]) -> E:
     return max(items, key=lambda e: e.amount)
 
-top = largest([SharedExpense(120.0), SharedExpense(27.8)])
-print(top.amount, top.partner)  # 120.0 Leo
+top = largest([SharedExpense(60.0), SharedExpense(25.0)])
+print(top.amount, top.partner)  # 60.0 Leo
 # Time: O(n), memory: O(1)
 ```
 
@@ -26015,7 +26319,7 @@ main.py:16: note: Did you mean "note"?
 Found 2 errors in 1 file (checked 1 source file)
 ```
 
-`reveal_type(x)` asks the checker to print what it knows. Imported from `typing`, it also runs: it prints the runtime type to stderr and returns `x`.
+`reveal_type(x)` ([topic 44](#44-type-hints)) asks the checker to print what it knows. Imported from `typing`, it also runs: it prints the runtime type to stderr and returns `x`.
 
 > **Diagram:** `t46-two-readers` — The Checker Reads the Shape, Python Sees a dict. The class → the checker compares keys and types; Python builds an ordinary dict.
 
@@ -26050,7 +26354,7 @@ print(Entry.__closed__, sorted(Entry.__readonly_keys__))  # True ['id', 'tags']
 print(rent)  # {'id': 1, 'tags': ['home']}
 ```
 
-Checker support for new features arrives at different times. On this file, pyright 1.1.414 reports nothing. mypy 2.5.0 does not know `extra_items` yet:
+Checker support for new features arrives at different times. On this file, pyright 1.1.414 (another checker, not the one this course runs) reports nothing. mypy 2.5.0 does not know `extra_items` yet:
 
 ```text
 $ mypy main.py
@@ -26073,6 +26377,8 @@ Found 2 errors in 1 file (checked 1 source file)
 4. **`Final` keeps the exact value.** `FIXED: Final = "USD"` can be passed where the literal is expected. Assigning `FIXED` again is an error.
 5. **`Final` is not frozen.** `ROWS: Final[list[int]] = []` still allows `ROWS.append(1)`.
 6. **`LiteralString`** (since 3.11) means "a string written in the source code", or built only from such strings. It exists for functions that run SQL or shell text, to stop injection.
+
+The rates below are `float` to keep the example short. Spendbook holds real money as `Decimal` ([topic 3](#3-numbers)).
 
 ```python
 from typing import Final, Literal
@@ -26098,7 +26404,7 @@ Found 1 error in 1 file (checked 1 source file)
 
 > **Warning**
 >
-> mypy 2.5.0 treats `LiteralString` as plain `str`. It accepts `run_query("... " + name)` without a word. pyright 1.1.414 rejects it. Check which checker guards your query functions, and keep using query parameters ([topic 52](#52-persistence)).
+> mypy 2.5.0 treats `LiteralString` as plain `str`. It accepts `run_query("... " + name)` without a word. pyright 1.1.414, which is not the course's tool, rejects it. Check which checker guards your query functions, and keep using query parameters ([topic 52](#52-persistence)).
 
 #### ClassVar, Annotated and NewType
 
@@ -26153,18 +26459,18 @@ from decimal import Decimal
 from typing import overload
 
 @overload
-def parse_amount(text: None) -> None: ...
+def parse_cell(text: None) -> None: ...
 @overload
-def parse_amount(text: str) -> Decimal: ...
-def parse_amount(text: str | None) -> Decimal | None:
+def parse_cell(text: str) -> Decimal: ...
+def parse_cell(text: str | None) -> Decimal | None:
     return None if text is None else Decimal(text)
 
-price = parse_amount("3.20")       # the checker says Decimal
+price = parse_cell("3.20")       # the checker says Decimal
 print(price + Decimal("0.30"))     # 3.50
-print(parse_amount(None))          # None
+print(parse_cell(None))          # None
 ```
 
-> **Diagram:** `t46-overload-pick` — The First Overload That Fits Decides the Return Type. parse_amount("3.20") → signature 1 does not fit → signature 2 → Decimal.
+> **Diagram:** `t46-overload-pick` — The First Overload That Fits Decides the Return Type. parse_cell("3.20") → signature 1 does not fit → signature 2 → Decimal.
 
 Use a type parameter ([topic 45](#45-generics)) instead when the rule is "returns the same type it got". Use overloads when the link cannot be written that way.
 
@@ -26266,14 +26572,23 @@ Enums and dataclasses are typed almost for free ([topic 42](#42-dataclasses-in-d
 Two additions of Python 3.15 are mainly for library and stub authors.
 
 1. **`TypeForm[T]`** types a value that is itself a type, such as `int | None`. `def convert[T](form: TypeForm[T], raw: object) -> T` returns the matching type.
-2. **`@disjoint_base`** says that a class cannot be combined by multiple inheritance with another such class. The checker can then report impossible classes and unreachable branches.
+2. **`@disjoint_base`** says that a class cannot be combined by multiple inheritance with another, unrelated class marked the same way. The checker can then report impossible classes and unreachable branches.
+
+What mypy 2.5.0 says about both:
+
+```text
+reveal_type(convert(int | None, "1"))   → int | None
+
+class C(A, B): ...    # A and B are both @disjoint_base
+  error: Class "C" has incompatible disjoint bases  [misc]
+```
 
 #### Run-Time Validation Is a Separate Job
 
 Type hints describe what your code **expects**. Files, HTTP responses and user input do not read your hints.
 
 1. **`json.loads` returns `Any`.** `Any` fits everywhere, so `row: Row = json.loads(text)` passes even `--strict`.
-2. **`cast(Row, data)` checks nothing.** It returns `data` unchanged.
+2. **`cast(Row, data)` checks nothing** ([topic 44](#44-type-hints)). It returns `data` unchanged.
 3. **Check once, at the edge.** Test the keys and types where data enters, raise a clear error, and trust the types afterwards.
 4. **A library can do this for you** by reading your annotations. None is in the standard library. Write the checks by hand for small shapes.
 
@@ -26290,7 +26605,7 @@ A **stub file** (`.pyi`) holds signatures without code, such as `def rate(curren
 
 > **Diagram:** `t46-stub-order` — Where the Checker Looks for Types. Your path → your code → stdlib stubs → stub packages → py.typed packages.
 
-By default mypy skips the body of a function that has no annotations. An old code base can therefore report success and still hold type errors. `mypy --strict` turns on a group of flags. It rejects missing annotations, bare `list` or `dict`, calls to untyped functions, returning `Any` from a typed function and unused `# type: ignore` comments.
+By default mypy skips the body of a function that has no annotations ([topic 44](#44-type-hints)). An old code base can therefore report success and still hold type errors. `mypy --strict` turns on a group of flags. It rejects missing annotations, bare `list` or `dict`, calls to untyped functions, returning `Any` from a typed function and unused `# type: ignore` comments.
 
 Do not switch everything on in one day.
 
@@ -26521,10 +26836,10 @@ print(label(" 12 "))   # text 12
 
 4. One Function, Two Return Types
 
-`parse_amount` returns `None` for a missing cell. A caller passes a real string and adds to the result, and mypy complains. Why, and what is the fix?
+`parse_cell` returns `None` for a missing cell. A caller passes a real string and adds to the result, and mypy complains. Why, and what is the fix?
 
 ```text
-parse_amount("3.20") + Decimal("1")
+parse_cell("3.20") + Decimal("1")
 error: Unsupported operand types for + ("None" and "Decimal")
 ```
 
@@ -26535,10 +26850,10 @@ The signature says any input may give either result. The checker never reads the
 ```python
 from decimal import Decimal
 
-def parse_amount(text: str | None) -> Decimal | None:
+def parse_cell(text: str | None) -> Decimal | None:
     return None if text is None else Decimal(text)
 
-result = parse_amount("3.20")
+result = parse_cell("3.20")
 if result is not None:                  # forced on every caller
     print(result + Decimal("1"))        # 4.20
 ```
@@ -26552,16 +26867,16 @@ from decimal import Decimal
 from typing import overload, reveal_type
 
 @overload
-def parse_amount(text: None) -> None: ...
+def parse_cell(text: None) -> None: ...
 @overload
-def parse_amount(text: str) -> Decimal: ...
-def parse_amount(text: str | None) -> Decimal | None:
+def parse_cell(text: str) -> Decimal: ...
+def parse_cell(text: str | None) -> Decimal | None:
     return None if text is None else Decimal(text)
 
 def cell(text: str | None) -> None:
-    reveal_type(parse_amount(text))
+    reveal_type(parse_cell(text))
 
-print(parse_amount("3.20") + Decimal("1"))   # 4.20
+print(parse_cell("3.20") + Decimal("1"))   # 4.20
 cell(None)
 ```
 
@@ -27226,7 +27541,7 @@ class BudgetExceededError(Exception):
 
 def check(spent):
     if spent > 150.00:                   # the groceries limit
-        raise BudgetExceededError(spent - 150.00)
+        raise BudgetExceededError("groceries", spent - 150.00)
 
 if __name__ == "__main__":
     import main                      # this very file, under its own name
@@ -27358,7 +27673,7 @@ The keys of `[project]` that you will meet most:
 6. `scripts` and `gui-scripts` create commands. They differ only on Windows, where a `gui-scripts` command opens no terminal window.
 7. `entry-points` advertises objects that other programs can look up, for example plugins.
 
-A dependency may carry an **environment marker** after a semicolon. It is a condition that the installer evaluates on the target machine. The library `packaging`, which pip carries a copy of, reads these strings.
+A dependency may carry an **environment marker** after a semicolon. It is a condition that the installer evaluates on the target machine. The library `packaging` reads these strings. pip carries a private copy, so to import it yourself, install it with `python -m pip install packaging`.
 
 ```python
 from packaging.requirements import Requirement
@@ -27499,7 +27814,7 @@ Installing a wheel is mostly unzipping.
 2. A folder `name-version.dist-info` goes beside them. It holds `METADATA`, `RECORD` (the installed files, with hashes), `INSTALLER` and `entry_points.txt`.
 3. For each entry under `[project.scripts]` the installer writes a small launcher into `bin` (`Scripts` on Windows).
 4. The launcher imports the module, calls the function with no arguments and passes the result to `sys.exit`. So returning `0` or `None` means success.
-5. pip compiles the `.py` files to `.pyc` during the install. Wheels do not carry `.pyc` files.
+5. pip compiles the `.py` files to `.pyc` during the install. Wheels normally carry no `.pyc` files.
 
 ```python
 import subprocess
@@ -27567,11 +27882,11 @@ os.rename(".venv/pyvenv.cfg", ".venv/pyvenv.off")
 print(inside())  # False
 ```
 
-The example uses the Linux and macOS layout. Installed commands start with a line that holds the **absolute path** of the environment's Python. So do not move or copy an environment. Create it again.
+The example uses the Linux and macOS layout. An environment also cannot be moved or copied, because installed commands hold absolute paths. [Topic 19](#19-venv-pip) shows that failure and the fix.
 
 #### Versions, Specifiers and Resolution
 
-A version has this shape: an optional epoch, the release numbers, then optional suffixes. An example is `1.4.0rc1`. Tools compare numbers as numbers, so `1.10` is newer than `1.9`.
+[Topic 19](#19-venv-pip) introduced the common specifiers. Here are the finer rules. A version has this shape: an optional epoch, the release numbers, then optional suffixes. An example is `1.4.0rc1`. Tools compare numbers as numbers, so `1.10` is newer than `1.9`.
 
 ```text
 1.0.dev1  <  1.0a1  <  1.0rc1  <  1.0  <  1.0.post1
@@ -27618,7 +27933,7 @@ Ranges say what you **accept**. A **lock file** records what you **got**, so tha
 2. An application that you deploy, such as a web service, also keeps a lock file with exact versions.
 3. A hash is a fingerprint of a file. A lock with hashes rejects a file that was changed or swapped.
 
-The long-standing form is a requirements file with hashes. `python -m pip hash file.whl` prints the line.
+The long-standing form is a requirements file with hashes. `python -m pip hash file.whl` prints the `--hash=sha256:...` part of a line.
 
 ```text
 rates==1.0 --hash=sha256:30a94a027a35...
@@ -27811,7 +28126,7 @@ print(done.stderr.splitlines()[-1])
 
 2. pip Says ResolutionImpossible
 
-`charts 2.0` needs `rates>=2`. `charts 1.0` needs `rates>=1`. `ledger 1.0` needs `rates<2`. What happens for `pip install charts ledger`, and for `pip install charts==2.0 ledger`?
+Three made-up packages are on an index. `charts 2.0` needs `rates>=2`. `charts 1.0` needs `rates>=1`. `ledger 1.0` needs `rates<2`. What happens for `pip install charts ledger`, and for `pip install charts==2.0 ledger`?
 
 ```text
 pip install charts ledger         → charts 1.0, ledger 1.0, rates 1.0
@@ -27928,7 +28243,7 @@ for point in entry_points(group="spendbook.reports"):
 
 4. Make the Deployment Repeatable
 
-Mira's report server installs `rates>=1`. Last month it got `1.0`, today it gets `2.0`. How does she make every install use the same file, and notice if the file changed?
+Say a script of Mira's depends on the made-up package `rates`, declared as `rates>=1`. Last month the install got `1.0`, today it gets `2.0`. How does she make every install use the same file, and notice if the file changed?
 
 ```text
 rates>=1   → 1.0 last month, 2.0 today
@@ -28114,7 +28429,7 @@ run("-W", "error", "-W", "ignore")         # 0 ran
 3. `-X utf8=0` or `1` turns UTF-8 mode off or on. In 3.15 it is on by default ([topic 25](#25-unicode-bytes)).
 4. `-X tracemalloc=N` records where memory was allocated, keeping `N` frames. `-X faulthandler` prints the Python traceback when the process crashes, for example on a segmentation fault.
 5. `-X lazy_imports=all` (new in 3.15) makes eligible module-level imports load on first use. The default, `normal`, only delays `lazy import` ([topic 47](#47-import-system)).
-6. `-X gil=0` works only on a free-threaded build; other builds stop with a fatal error ([topic 65](#65-free-threading)).
+6. `-X gil=0` (or the variable `PYTHON_GIL=0`) works only on a free-threaded build; other builds stop with a fatal error ([topic 65](#65-free-threading)).
 7. There is no `-X jit`. The experimental compiler is switched with `PYTHON_JIT=1` or `0`, on builds that include it ([topic 70](#70-cpython-internals)).
 8. Others: `frozen_modules`, `pycache_prefix`, `int_max_str_digits`, `no_debug_ranges`, `warn_default_encoding`, `cpu_count`, `perf`, `perf_jit`, `disable-remote-debug`, `context_aware_warnings`, `thread_inherit_context`, `tlbc` and `pathconfig_warnings`. `showrefcount` and `presite` need a debug build.
 
@@ -28171,7 +28486,7 @@ In a virtual environment the system `site-packages` is added only if `pyvenv.cfg
 
 The `site` module reads two kinds of files in each `site-packages` folder, in alphabetical order.
 
-1. A `name.pth` file lists one folder per line to **append** to `sys.path`. Blank lines and `#` lines are skipped. Missing folders are not added.
+1. A `name.pth` file lists one folder per line to **append** to `sys.path`. Blank lines and `#` lines are skipped. A missing folder is not added, and 3.15.3 prints a line on `stderr` that says so.
 2. A `.pth` line that starts with `import` is executed as code. This old trick is **deprecated since 3.15**. Such lines still run, and only `-v` shows a notice.
 3. A `name.start` file (new in 3.15, PEP 829) lists one **entry point** per line, written `package.module:function`. Each function is called with no arguments.
 4. If `name.start` exists, the `import` lines of the matching `name.pth` are ignored.
@@ -28183,13 +28498,13 @@ The planned removal of `import` lines in `.pth` files: silently ignored in 3.18 
 
 > **Diagram:** `t49-pth-start` — A .start File Takes Over From the import Line. Same folder, before and after: paths still apply, code moves to an entry point.
 
-After these files, `site` tries `import sitecustomize` (for an administrator), then `import usercustomize` (for one user, only if user site is enabled). A missing module is ignored. If `sitecustomize` raises `ValueError`, 3.15.3 prints `Error in sitecustomize; set PYTHONVERBOSE for traceback:` and carries on.
+After these files, `site` tries `import sitecustomize` (for an administrator), then `import usercustomize` (for one user, only if user site is enabled). A missing module is ignored. If `sitecustomize` raises an error, 3.15.3 prints `Error in sitecustomize; set PYTHONVERBOSE for traceback:` with the error, and carries on.
 
 The **user site** is where `pip install --user` puts packages: `~/.local/lib/python3.15/site-packages` on Linux. `PYTHONUSERBASE` moves it. `python -m site` prints `sys.path` and the user folders.
 
 > **Warning**
 >
-> Startup files run in **every** Python process of that environment, even if nothing imports the package. `-I` does not stop them; only `-S` does. Treat installing a package as running its code.
+> Startup files run in **every** Python process of that environment, even if nothing imports the package. `-I` does not stop the ones in the environment's `site-packages`; only `-S` does. Treat installing a package as running its code.
 
 #### The sys Module and Exit Codes
 
@@ -28241,7 +28556,7 @@ except SystemExit as stop:
 
 #### The Interactive Prompt and python -m Tools
 
-Since 3.13 the default prompt (the **REPL**: read, evaluate, print, loop) edits several lines at once, shows colors, and accepts `exit` without parentheses. `F1` opens help, `F2` shows history, `F3` enters paste mode. 3.14 added syntax highlighting and import completion.
+The default prompt since 3.13, the **REPL**, is introduced in [topic 1](#1-how-python-runs): multi-line editing, colors, `F1` to `F3`. These variables change how it behaves.
 
 1. `PYTHON_BASIC_REPL=1` brings back the old prompt. Try it if a terminal behaves badly.
 2. `PYTHONSTARTUP=file` runs a file in the prompt's namespace before the first `>>>`. It is not run for scripts, nor for `python -i script.py`.
@@ -28270,9 +28585,9 @@ A **zip application** is a zip file with a `__main__.py` at its top level. Pytho
 
 ```bash
 python -m pip install -r requirements.txt --target app   # copy dependencies in
-python -m zipapp app -m "sb.cli:main" -p "/usr/bin/env python3" -o sb.pyz
-./sb.pyz report --month 2026-03
-python -m zipapp sb.pyz --info                           # show the #! line
+python -m zipapp app -m "spendbook.cli:main" -p "/usr/bin/env python3" -o spendbook.pyz
+./spendbook.pyz report --month 2026-03
+python -m zipapp spendbook.pyz --info                           # show the #! line
 ```
 
 1. `-m pkg.mod:fn` writes a `__main__.py` that imports the module and calls the function. Without it, the folder must already hold a `__main__.py`.
@@ -28294,7 +28609,7 @@ Think of this topic when the same code behaves differently in two places: your t
 5. **Use `-v`** to see startup files, and `-X importtime` for slow startup.
 6. **Use `-X dev -W error`** in tests to find problems early.
 
-Do not use these switches for your program's own settings. Use arguments, a config file or your own variables such as `SPENDBOOK_DB`. For installing a real tool for other people, build a package with an entry point ([topic 48](#48-packaging)). Use `zipapp` for a small internal tool.
+Do not use these switches for your program's own settings. Use arguments, a config file or your own variables such as `SPENDBOOK_MONTHLY_BUDGET`. For installing a real tool for other people, build a package with an entry point ([topic 48](#48-packaging)). Use `zipapp` for a small internal tool.
 
 - **Strength — Change behaviour without editing code.** One option turns on extra checks or timing.
 - **Strength — Built-in tools.** `python -m` gives a server, a JSON checker and a timer with no install.
@@ -28313,30 +28628,30 @@ Do not use these switches for your program's own settings. Use arguments, a conf
 
 1. Why Does CI Stay Green When the Budget Check Fails?
 
-Spendbook is shipped as `sb.pyz`. Its `main()` returns `1` when a category is over budget. Groceries are 162.50 against a budget of 150.00, yet the CI job passes.
+Mira ships a small budget check of its own as `check.pyz`. Its `main()` returns `1` when a category is over budget. Groceries are 162.50 against a budget of 150.00, yet the CI job passes.
 
 ```text
-python sb.pyz        → groceries over by 12.50
+python check.pyz     → groceries over by 12.50
 echo $?              → 0     expected 1
 ```
 
 #### 1. Let zipapp Write the Entry Point **Status always 0**
 
-`-m sb.cli:main` generates two lines: `import sb.cli` and `sb.cli.main()`. The return value is thrown away, so the interpreter ends normally with status `0`. Picture the number `1` leaving `main()` and finding no one to catch it.
+`-m check.cli:main` generates two lines: `import check.cli` and `check.cli.main()`. The return value is thrown away, so the interpreter ends normally with status `0`. Picture the number `1` leaving `main()` and finding no one to catch it.
 
 ```python
 # Approach: build the archive the way the CI job does, then read its status
 import os, subprocess, sys, zipapp
 
-os.makedirs("app/sb", exist_ok=True)
-open("app/sb/__init__.py", "w").close()
-with open("app/sb/cli.py", "w") as f:
+os.makedirs("app/check", exist_ok=True)
+open("app/check/__init__.py", "w").close()
+with open("app/check/cli.py", "w") as f:
     f.write("def main():\n"
             "    print(f'groceries over by {162.50 - 150.00:.2f}')\n"
             "    return 1\n")
 
-zipapp.create_archive("app", "sb.pyz", main="sb.cli:main")
-done = subprocess.run([sys.executable, "sb.pyz"], capture_output=True, text=True)
+zipapp.create_archive("app", "check.pyz", main="check.cli:main")
+done = subprocess.run([sys.executable, "check.pyz"], capture_output=True, text=True)
 print(done.stdout, end="")  # groceries over by 12.50
 print(done.returncode)      # 0
 ```
@@ -28349,17 +28664,17 @@ Write `__main__.py` yourself and hand the return value to `sys.exit`. An install
 # Approach: own the two lines that connect main() to the process
 import os, subprocess, sys, zipapp
 
-os.makedirs("app/sb", exist_ok=True)
-open("app/sb/__init__.py", "w").close()
-with open("app/sb/cli.py", "w") as f:
+os.makedirs("app/check", exist_ok=True)
+open("app/check/__init__.py", "w").close()
+with open("app/check/cli.py", "w") as f:
     f.write("def main():\n"
             "    print(f'groceries over by {162.50 - 150.00:.2f}')\n"
             "    return 1\n")
 with open("app/__main__.py", "w") as f:
-    f.write("import sys\nfrom sb.cli import main\nsys.exit(main())\n")
+    f.write("import sys\nfrom check.cli import main\nsys.exit(main())\n")
 
-zipapp.create_archive("app", "sb.pyz")   # no main=: we wrote it
-done = subprocess.run([sys.executable, "sb.pyz"], capture_output=True, text=True)
+zipapp.create_archive("app", "check.pyz")   # no main=: we wrote it
+done = subprocess.run([sys.executable, "check.pyz"], capture_output=True, text=True)
 print(done.stdout, end="")  # groceries over by 12.50
 print(done.returncode)      # 1
 ```
@@ -28641,7 +28956,7 @@ with open("log.txt", "w", encoding="utf-8", buffering=1) as f:
 >
 > **Picture it — letters on their way out**
 >
-> Your desk tray is Python's buffer. The mailroom is the OS. The delivered letter is the disk. `flush()` carries the tray to the mailroom. `fsync()` waits until the mailroom confirms delivery. Draw three boxes and mark where each byte is after every line of code. The invariant: a byte moves forward only when some call, or a full buffer, pushes it.
+> Your desk tray is Python's buffer. The mailroom is the OS. The delivered letter is the disk. `flush()` carries the tray to the mailroom. `fsync()` waits until the mailroom confirms delivery. Draw three boxes and mark where each byte is after every line of code. The invariant: a byte leaves your program only when a call or a full buffer pushes it, and only `fsync()` tells you that it has reached the disk.
 
 > **Interactive animation:** `t50-write-path`
 
@@ -28852,7 +29167,7 @@ call                     copies or does                    if the target exists
 shutil.copyfile(a, b)    content only                      b is replaced
 shutil.copy(a, b)        content + permission bits         replaced; b may be a folder
 shutil.copy2(a, b)       like copy, + times where possible replaced; b may be a folder
-Path(a).copy(b)    3.14  file or tree                      file replaced
+Path(a).copy(b)    3.14  file or tree                      file replaced; folder: error
 shutil.copytree(a, b)    tree, files with copy2            FileExistsError
 shutil.move(a, b)        rename, or copy then delete       goes inside an existing folder
 Path(a).move(b)    3.14  rename, or copy then delete       file replaced
@@ -28860,7 +29175,7 @@ Path(a).move(b)    3.14  rename, or copy then delete       file replaced
 
 1. **No copy keeps everything.** On POSIX (Linux, macOS and similar) the owner, group and access control lists are lost.
 2. `copytree(..., dirs_exist_ok=True)` merges into an existing tree and overwrites files with the same name. `ignore=shutil.ignore_patterns("*.tmp")` skips names.
-3. `Path.copy` keeps only content and structure unless you pass `preserve_metadata=True`. `Path.copy_into(folder)` and `move_into(folder)` put the source inside a folder.
+3. `Path.copy` guarantees only content and structure unless you pass `preserve_metadata=True`. `Path.copy_into(folder)` and `move_into(folder)` put the source inside a folder.
 4. `shutil.move` and `Path.move` can cross file systems, which a plain rename may not do. That copy-then-delete is not atomic.
 
 ```python
@@ -29026,11 +29341,11 @@ with open("m.csv", "wb") as f:
 with open("m.csv", "r+b") as f, mmap.mmap(f.fileno(), 0) as m:
     print(len(m), m.find(b"7,"))   # 18 9
     # changes the file; the size must stay the same
-    m[0:1] = b"4"
+    m[2:8] = b"COFFEE"
     m.flush()
 
 with open("m.csv", "rb") as f:
-    print(f.readline())            # b'4,coffee\n'
+    print(f.readline())            # b'3,COFFEE\n'
 ```
 
 1. Length `0` maps the whole file. An empty file raises `ValueError: cannot mmap an empty file`.
@@ -29070,7 +29385,7 @@ Do not reach for raw I/O, `mmap` or `fsync` to make a program faster without mea
 
 1. The Budget File That Came Up Empty
 
-Spendbook rewrites `spendbook.toml` to change a setting. The program dies in the middle, and afterwards the file is empty. Make the update safe.
+Mira tries a higher budget, so Spendbook rewrites `spendbook.toml`. The program dies in the middle, and afterwards the file is empty. Make the update safe.
 
 ```text
 old content:  monthly_budget = 1400
@@ -29154,7 +29469,7 @@ print(stat.filemode(path.stat().st_mode))         # -rw-r--r--
 
 2. What Does the Second Reader See?
 
-This script writes two expense lines and checks the file three times from a second handle. What does it print, and why?
+This script writes two shortened expense lines (id and category only) and checks the file three times from a second handle. What does it print, and why?
 
 ```python
 def peek():
@@ -29565,11 +29880,11 @@ Two limits matter when input is bad. By default `strict=False`, so an unclosed q
 ```python
 import csv
 
-sample = "id;amount;note\n1;950,00;rent\n2;42,50;shop\n"
+sample = "id;amount;note\n1;950,00;March rent\n2;42,50;Weekly shop\n"
 dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
 print(dialect.delimiter)  # ;
 print(list(csv.reader(sample.splitlines(), dialect))[1])
-# ['1', '950,00', 'rent']
+# ['1', '950,00', 'March rent']
 ```
 
 **Encoding** is not part of CSV. The `excel` dialect sets delimiters and quoting only, never the encoding. Python opens text files as UTF-8 by default in 3.15, but the file may come from elsewhere. The codec `utf-8-sig` skips a BOM when reading and writes one when saving. Use it when a file comes from, or goes to, a program such as a spreadsheet that writes or expects the mark. Codecs are explained in [topic 25](#25-unicode-bytes).
@@ -29671,7 +29986,7 @@ For big files, `ET.iterparse()` reports elements as they end. It still keeps the
 
 **Security.** A hostile XML document can declare **entities**, named shortcuts that expand into more text. Nested ones can grow a tiny file into gigabytes (the "billion laughs" attack). The parsers use the Expat library, and versions below 2.7.2 may be open to this and similar attacks. Python can use its bundled copy or the system one, so check `pyexpat.EXPAT_VERSION`. Limit the size of untrusted input, also after decompression. See [topic 71](#71-security).
 
-For HTML, `html.escape()` makes text safe to place in a page, and `html.parser` reads imperfect real-world HTML.
+For HTML, `html.escape()` makes text safe to put between HTML tags or inside a quoted attribute, and `html.parser` reads imperfect real-world HTML.
 
 **Base64** writes any bytes using ASCII letters, so binary data fits inside JSON or a URL. Every 3 bytes become 4 characters. It is **not encryption**: anyone can decode it.
 
@@ -29896,7 +30211,7 @@ print(fields[5])  # Pizza, with Leo
 
 4. KeyError on a Column That Is There
 
-Leo sends `expenses.csv`, saved by a spreadsheet. The header reads `id,amount`, yet `row["id"]` raises `KeyError: 'id'`. Why?
+Leo sends `export.csv`, saved by a spreadsheet. The header reads `id,amount`, yet `row["id"]` raises `KeyError: 'id'`. Why?
 
 ```text
 file bytes start:  EF BB BF 69 64 2C ...
@@ -29911,11 +30226,11 @@ The three bytes decode to one invisible character, `\ufeff`. It sticks to the fi
 import csv
 
 # The BOM bytes a spreadsheet put at the start of the file.
-with open("expenses.csv", "wb") as f:
+with open("export.csv", "wb") as f:
     f.write(b"\xef\xbb\xbfid,amount\r\n3,3.20\r\n")
 
 # Approach: open with the usual codec.
-with open("expenses.csv", newline="", encoding="utf-8") as f:
+with open("export.csv", newline="", encoding="utf-8") as f:
     row = next(csv.DictReader(f))
 print(ascii(list(row)))  # ['\ufeffid', 'amount']
 row["id"]
@@ -29929,11 +30244,11 @@ row["id"]
 ```python
 import csv
 
-with open("expenses.csv", "wb") as f:
+with open("export.csv", "wb") as f:
     f.write(b"\xef\xbb\xbfid,amount\r\n3,3.20\r\n")
 
 # Approach: let the codec consume the mark.
-with open("expenses.csv", newline="", encoding="utf-8-sig") as f:
+with open("export.csv", newline="", encoding="utf-8-sig") as f:
     row = next(csv.DictReader(f))
 print(list(row))  # ['id', 'amount']
 print(row["id"], row["amount"])  # 3 3.20
@@ -30031,9 +30346,9 @@ A **transaction** is a group of changes that succeed or fail together. `commit()
 
 1. **`autocommit=False`** (recommended, since 3.12). A transaction is always open. `commit()` and `rollback()` end it and open the next one. Closing with pending changes rolls them back.
 2. **`autocommit=True`**. SQLite commits each statement on its own. `commit()` and `rollback()` do nothing.
-3. **The default is still the legacy mode**, `sqlite3.LEGACY_TRANSACTION_CONTROL`. Here `isolation_level` decides. It opens a transaction only before `INSERT`, `UPDATE`, `DELETE` and `REPLACE`. So a `CREATE TABLE` cannot be rolled back. The docs say the default will become `False`.
+3. **The default is still the legacy mode**, `sqlite3.LEGACY_TRANSACTION_CONTROL`. Here `isolation_level` decides. It opens a transaction only before `INSERT`, `UPDATE`, `DELETE` and `REPLACE`. So a `CREATE TABLE` that runs when no transaction is open is saved at once and cannot be rolled back. If one of those four statements has already opened a transaction, a `CREATE TABLE` after it is part of that transaction and is rolled back with it. The docs say the default will become `False`.
 4. **Legacy `isolation_level`** can be `"DEFERRED"` (default), `"IMMEDIATE"`, `"EXCLUSIVE"` or `None` (open nothing). It has no effect when `autocommit` is `True` or `False`.
-5. **`with con:`** commits when the block ends well and rolls back when an exception leaves it. The exception still travels on. It does **not** close the connection.
+5. **`with con:`** commits when the block ends well and rolls back when an exception leaves it. The exception still travels on. It does **not** close the connection. With `autocommit=True` it does nothing.
 6. **Locks.** Another connection may hold a lock you need. SQLite waits `timeout` seconds (default 5.0), then raises `OperationalError: database is locked`. Keep transactions short, also the ones that only read.
 
 > **Diagram:** `t52-transaction` — A Transaction Is All or Nothing. Two inserts in `with con:` → both kept; a failure on the second → neither kept.
@@ -30171,7 +30486,7 @@ print(pickle.DEFAULT_PROTOCOL, pickle.HIGHEST_PROTOCOL)  # 5 5
 
 #### Loading a Pickle Runs Code
 
-A pickle is a small program. Its instructions can import any function and call it. So **never unpickle data you do not fully trust**. This is by design, not a bug that will be fixed.
+A pickle is a small program. Its instructions can import any function and call it. So **never unpickle data you do not fully trust**. This is how the format is designed to work.
 
 ```python
 import pickle
@@ -30250,7 +30565,7 @@ with zstd.open("month.csv.zst", "rt") as file:
     print(file.read().strip())  # id,amount
 ```
 
-A few bytes can expand into gigabytes. That is a **decompression bomb**. For untrusted input, do not call one-shot `decompress`. Use a decompressor object and limit each step with `max_length`.
+A few bytes can expand into gigabytes. That is a **decompression bomb**. For untrusted input, do not call one-shot `decompress`. Use a decompressor object, limit each step with `max_length` and stop when the total passes your limit.
 
 ```python
 import gzip
@@ -30275,7 +30590,7 @@ An **archive** bundles many files and their names into one file. **Path traversa
 4. **Limits of filters.** They do not stop huge files or millions of files. After a refusal, earlier members are already on disk.
 5. **shutil.** `make_archive(base_name, format, root_dir, base_dir)` builds `zip`, `tar`, `gztar`, `bztar`, `xztar` or `zstdtar` in one call. `unpack_archive` reverses it. Its `filter` argument is for tar files only.
 
-> **Diagram:** `t52-traversal` — A Member Name Must Stay Inside the Target. `ok.txt` → written; `../evil.txt` → the data filter refuses it.
+> **Diagram:** `t52-traversal` — A Member Name Must Stay Inside the Target. `a.txt` → written; `../evil.txt` → the data filter refuses it.
 
 ```python
 import shutil
@@ -31063,9 +31378,9 @@ print(local.date())  # 2026-04-01
 
 > **Interactive animation:** `t53-q2-month`
 
-3. Why Does the Rent Date Drift to the 28th?
+3. Why Does a Due Date Drift to the 28th?
 
-Rent is due on the 31st, or on the last day of a shorter month. The code adds one month to the previous due date again and again. Starting on 31 January 2026, it prints 28 February and then stays on the 28th.
+A yearly storage contract is billed monthly, on the 31st or on the last day of a shorter month. It is a made-up bill, not one of the Spendbook expenses. The code adds one month to the previous due date again and again. Starting on 31 January 2026, it prints 28 February and then stays on the 28th.
 
 ```text
 wanted   01-31, 02-28, 03-31, 04-30
@@ -31113,9 +31428,9 @@ def add_months(day, count):
     return date(year, month0 + 1, min(day.day, last))
 
 
-rent_day = date(2026, 1, 31)
+first_due = date(2026, 1, 31)
 for count in (1, 2, 3):
-    print(add_months(rent_day, count))
+    print(add_months(first_due, count))
 # 2026-02-28
 # 2026-03-31
 # 2026-04-30
@@ -31441,9 +31756,9 @@ A **flag** changes how a pattern behaves. Combine flags with `|`, or write them 
 ```python
 import re
 
-log = "info start\nERROR no rate for GBP\ninfo stop"
+log = "info start\nERROR no rate for 'CHF'\ninfo stop"
 print(re.findall(r"^error (.*)$", log, flags=re.I | re.M))
-# ['no rate for GBP']
+# ["no rate for 'CHF'"]
 print(re.findall(r"(?im)^info (\w+)", log))   # ['start', 'stop']
 ```
 
@@ -31482,6 +31797,12 @@ except re.PatternError as error:
     print(error)       # missing ), unterminated subpattern at position 0
     print(error.pos)   # 0
 ```
+
+What changed in recent versions:
+
+1. **3.13.** `re.error` became `re.PatternError`, and the old name still works. The undocumented `re.template` and `re.TEMPLATE` were removed. Passing `count`, `maxsplit` or `flags` by position to `re.sub`, `re.subn` and `re.split` became deprecated.
+2. **3.14.** `\z` was added. `\B` now also matches in an empty string, so it is always the opposite of `\b`.
+3. **3.15.** `prefixmatch` was added, and `match` became soft deprecated.
 
 #### Catastrophic Backtracking
 
@@ -31759,7 +32080,7 @@ total so far 6.40
 total, skipped = Decimal("0"), 0
 for line in text.splitlines():
     if m := LINE.fullmatch(line):
-        date.fromisoformat(m["day"])      # rejects impossible dates
+        date.fromisoformat(m["day"])      # raises ValueError: no such date
         total += Decimal(m["amount"])
     else:
         skipped += 1
@@ -31767,6 +32088,7 @@ print(total, skipped)   # 9.90 1
 ```
 
 - Time is proportional to the input for this pattern: every repeat is followed by something it cannot match.
+- A date with the right shape that does not exist, such as `2026-13-45`, makes `fromisoformat` raise `ValueError`. In a real import, catch it and count that line as skipped too.
 - In a real import, record the line number of each skipped line.
 
 > **Interactive animation:** `t54-q4-lines`
@@ -31930,14 +32252,14 @@ print(b.verbose, b.colour, b.out)   # 0 True None
 ```python
 import argparse
 
-p = argparse.ArgumentParser(prog="spendbook report", description="Monthly report.")
+p = argparse.ArgumentParser(prog="monthly-report", description="Monthly report.")
 p.add_argument("--month", default="2026-03", metavar="YYYY-MM",
                help="month to report (default: %(default)s)")
 fmt = p.add_mutually_exclusive_group()
 fmt.add_argument("--json", action="store_true", help="print JSON")
 fmt.add_argument("--csv", action="store_true", help="print CSV")
 p.print_help()
-# usage: spendbook report [-h] [--month YYYY-MM] [--json | --csv]
+# usage: monthly-report [-h] [--month YYYY-MM] [--json | --csv]
 #
 # Monthly report.
 #
@@ -32048,7 +32370,7 @@ The usual convention is that `-` or a missing file name means "read stdin". `str
 import io, sys
 
 def read_amounts(stream):
-    """Sum one amount per line, whatever the lines come from."""
+    """Collect one amount per line, from any source."""
     if stream.isatty():
         print("type amounts, then Ctrl+D", file=sys.stderr)
     return [line.strip() for line in stream if line.strip()]
@@ -32064,9 +32386,11 @@ Two facts about pipes surprise people:
 2. **Broken pipe.** In `spendbook list | head -1`, `head` closes the pipe early. Python ignores the `SIGPIPE` signal, so a later write raises `BrokenPipeError`. Catch it around `main()`, point stdout at `os.devnull` and return 1.
 
 ```python
+import os, sys
+
 def run():
     try:
-        status = main()
+        status = main()     # main() is defined elsewhere
         sys.stdout.flush()      # raise the error here, inside the try
     except BrokenPipeError:
         # Python flushes stdout again at exit: give it somewhere to go
@@ -32108,7 +32432,7 @@ import argparse, tomllib
 from collections import ChainMap
 
 DEFAULTS = {"monthly_budget": 1000, "base_currency": "EUR"}
-FILE = tomllib.loads("monthly_budget = 1400")
+FILE = tomllib.loads('monthly_budget = 1400\nbase_currency = "EUR"')
 ENV = {"SPENDBOOK_MONTHLY_BUDGET": "1500"}      # stands in for os.environ
 
 parser = argparse.ArgumentParser(prog="spendbook")
@@ -32183,8 +32507,8 @@ When not to use it:
 
 1. One fixed argument in a private script: `sys.argv[1]` is enough.
 2. You need behaviour `argparse` cannot give, such as forbidding options between positionals: see `optparse`, or a third-party library such as `click` or `typer`.
-3. `optparse` is superseded by `argparse` for new code but is not deprecated.
-4. `getopt` copies the C function and is kept mostly for old code; it is not deprecated.
+3. `optparse` is not deprecated, but `argparse` is the recommended choice for new programs.
+4. `getopt` copies the C function. It is kept almost entirely for old code.
 
 - **Strength — Help and errors for free.** One declaration gives parsing, usage, `--help` and messages.
 - **Strength — No dependency.** It ships with Python.
@@ -32707,13 +33031,13 @@ A filter on a handler may also return a new record (since 3.12). Then the change
 
 A slow handler, such as one that sends email, makes the logging thread wait. That matters most inside an asyncio event loop ([topic 64](#64-asyncio-practice)). The fix is a queue.
 
-1. Attach only a `QueueHandler` to your loggers. It puts the record on a queue and returns.
+1. Attach only a `QueueHandler` to your loggers. It puts the record on a queue and returns. First, in the calling thread, it merges the message, arguments and any traceback into one string. So the listener's formatter gets no `args` and no `exc_info`.
 2. A `QueueListener` runs a thread that takes records off the queue and passes them to the real handlers.
 3. Pass `respect_handler_level=True` or the listener ignores the handlers' levels.
 4. Since 3.14 the listener works in a `with` block, and starting it twice raises `RuntimeError`.
 5. With `dictConfig()` (since 3.12), get the listener with `logging.getHandlerByName("q").listener`, then start and stop it yourself.
 
-Several **processes** must not write to the same file: there is no standard way to share the lock. Send records to one writer with a `multiprocessing.Queue`, or over a socket.
+Several **processes** must not write to the same file: there is no standard way to share the lock. Send records to one writer with a `multiprocessing.Queue`, or over a socket. [Topic 62](#62-multiprocessing) uses the same design with a process pool.
 
 > **Diagram:** `t56-queue` — One Writer Owns the File. Workers enqueue records → one listener thread writes spendbook.log.
 
@@ -32769,7 +33093,7 @@ Reach for logging when the program runs where you cannot watch it, when you need
 Do not use logging for data the program depends on, such as the expenses themselves: a handler error does not stop the program, so a lost record goes unnoticed by the code. Store data in a file or database ([topic 52](#52-persistence)). To find a bug at your desk, a debugger is often faster ([topic 68](#68-debugging)). For timing, use a profiler ([topic 69](#69-profiling-performance)).
 
 - **Strength — One setup for all code.** Your modules and third-party libraries share handlers and levels.
-- **Strength — Cheap when off.** A call below the level stops after a cached check.
+- **Strength — Cheap when off.** In CPython a call below the level stops after a cached check.
 - **Weakness — Global state.** The logger tree is shared by the whole process, so a second setup can surprise you.
 - **Weakness — Quiet failures.** A broken call or a full queue reports to `stderr` at most and execution continues.
 
@@ -33101,13 +33425,13 @@ A child can fail in four different ways, and each one looks different in your co
 import subprocess
 import sys
 
-bad = "import sys; print('no rate for CHF', file=sys.stderr); sys.exit(3)"
+bad = "import sys; print(\"no rate for 'CHF'\", file=sys.stderr); sys.exit(3)"
 try:
     subprocess.run([sys.executable, "-c", bad],
                    capture_output=True, text=True, check=True)
 except subprocess.CalledProcessError as error:
     print(error.returncode)        # 3
-    print(error.stderr.strip())    # no rate for CHF
+    print(error.stderr.strip())    # no rate for 'CHF'
 
 slow = "import time; print('started', flush=True); time.sleep(30)"
 try:
@@ -33257,7 +33581,7 @@ print(proc.returncode)   # 0
 
 A Python child buffers its stdout in blocks when it writes to a pipe. That is why the child above uses `flush=True`. The `-u` option or `PYTHONUNBUFFERED` turns buffering off. Other programs have their own rules.
 
-To build `first | second`, give the second process the first one's stdout. Close your copy so that the first child gets `SIGPIPE` (a "nobody is reading" signal) if the second exits early.
+To build `first | second`, give the second process the first one's stdout. Close your copy, so that the first child finds out if the second exits early. It gets `SIGPIPE`, a "nobody is reading" signal. A Python child ignores that signal and gets `BrokenPipeError` instead.
 
 ```python
 import subprocess
@@ -33324,7 +33648,7 @@ A **signal** is a short notice the operating system delivers to a process. It ca
 `signal.signal(signum, handler)` installs your function. It receives the signal number and the current stack frame. Two rules surprise people:
 
 1. The handler runs **in the main thread**, whichever thread got the signal. Only the main thread may install one.
-2. It does not run at the instant the signal arrives. The low-level handler sets a flag, and Python calls your function a little later, between bytecode instructions. A long calculation inside C code delays it.
+2. It does not run at the instant the signal arrives. The low-level handler sets a flag, and CPython calls your function a little later, between bytecode instructions. A long calculation inside C code delays it.
 
 > **Diagram:** `t57-signal-flag` — A Signal Only Sets a Flag. signal arrives → flag → the main thread runs your handler between instructions → your loop sees the flag and stops cleanly.
 
@@ -33391,7 +33715,7 @@ Exit statuses should stay between 0 and 127. On Linux only the low 8 bits surviv
 #### Asking About the Machine
 
 1. **`shutil.which("git")`** returns the full path that would run, or `None`. Check before you call a tool, and give a clear message.
-2. **`sys.platform`** is `"linux"`, `"darwin"` (macOS) or `"win32"` (all Windows). **`platform.system()`** returns `"Linux"`, `"Darwin"` or `"Windows"`.
+2. **`sys.platform`** is `"linux"` on Linux, `"darwin"` on macOS and `"win32"` on all Windows; other systems have their own values. **`platform.system()`** returns `"Linux"`, `"Darwin"` or `"Windows"` for the same three.
 3. **`os.getpid()`** is your process ID. `proc.pid` is the child's (the shell's, with `shell=True`).
 4. **`os.cpu_count()`** counts the logical CPUs of the machine. **`os.process_cpu_count()`** (3.13) counts the ones your process may use. Size pools with the second. It can be lower, and either can return `None`.
 
@@ -34002,7 +34326,7 @@ The documentation says it plainly: `http.server` is not recommended for producti
 3. `send_header` does not check for line breaks. Never put untrusted text in a header.
 4. `HTTPServer` handles one request at a time, and a browser that opens spare connections can stall it. Use `ThreadingHTTPServer`.
 5. Since 3.14 it can serve HTTPS: `HTTPSServer`, or `--tls-cert` and `--tls-key`. TLS does not make it fit for production.
-6. Since 3.15 the request log is coloured, and `-H` and `--content-type` set headers. `CGIHTTPRequestHandler` and `--cgi` are removed.
+6. Since 3.15 the request log is coloured, `-H` adds response headers, and `--content-type` sets the type for unknown files. `CGIHTTPRequestHandler` and `--cgi` are removed.
 
 #### IP Addresses: ipaddress
 
@@ -34121,7 +34445,7 @@ with socket.create_server(("127.0.0.1", 0)) as server:
             print(read_line(conn))      # (b'3.20,coffee', b'3.50,')
 ```
 
-`conn.makefile("rb").readline(10_000)` does the same buffering for you. The limit matters: without it, a client that never sends a newline fills your memory.
+`conn.makefile("rb").readline(10_000)` does the same buffering for you. At the limit it returns what it has without raising, so check that the result ends with `b"\n"`. The limit matters: without it, a client that never sends a newline fills your memory.
 
 > **Interactive animation:** `t58-q1-framing`
 
@@ -34228,7 +34552,7 @@ opener = build_opener(ProxyHandler({}))
 # Approach: HTTPError, then URLError, then a late timeout
 def rate(base, code):
     try:
-        with opener.open(f"{base}/rates/{code}", timeout=2) as response:
+        with opener.open(f"{base}/rates/{code}", timeout=5) as response:
             return json.load(response)["rate"]
     except HTTPError as error:
         with error:                       # it holds the response: close it
@@ -34346,26 +34670,28 @@ print(info[0][4])                   # ('127.0.0.1', 80)
 
 #### 2. Resolve, Then Ask ipaddress **Checks real addresses**
 
-First turn the text into the addresses the socket would use. Then require every one of them to be global.
+First turn the text into the addresses the socket would use. Then require every one of them to be global and not multicast.
 
 ```python
 import ipaddress
 import socket
 
-# Approach: allow only hosts whose addresses are all global
+# Approach: every address must be global and not multicast
 def allowed(host):
     info = socket.getaddrinfo(host, 80, type=socket.SOCK_STREAM)
-    return all(ipaddress.ip_address(entry[4][0]).is_global for entry in info)
+    addresses = [ipaddress.ip_address(entry[4][0]) for entry in info]
+    return all(a.is_global and not a.is_multicast for a in addresses)
 
-for host in ["8.8.8.8", "127.0.0.1", "169.254.169.254", "2130706433"]:
+for host in ["8.8.8.8", "127.0.0.1", "169.254.169.254", "2130706433", "224.0.0.1"]:
     print(host, allowed(host))
 # 8.8.8.8 True
 # 127.0.0.1 False
 # 169.254.169.254 False
 # 2130706433 False
+# 224.0.0.1 False
 ```
 
-This check is one layer, not the whole defence. A second name lookup at connect time may give another answer, so connect to the address you checked. A redirect leads to a new URL, which needs the same check. Wider advice is in [topic 71](#71-security).
+The multicast test is needed because `is_global` alone is `True` for some multicast addresses, such as `224.0.0.1`. This check is one layer, not the whole defence. A second name lookup at connect time may give another answer, so connect to the address you checked. A redirect leads to a new URL, which needs the same check. General rules for outside data are in [topic 71](#71-security).
 
 <a id="unit-9"></a>
 
@@ -34436,19 +34762,27 @@ Before you pick a tool, find out where the time goes.
 ```python
 import time
 
-def mostly_waiting(job):
+def clocks(job):
     wall, cpu = time.perf_counter(), time.process_time()
     job()
-    wall = time.perf_counter() - wall
-    cpu = time.process_time() - cpu
-    # Under 2% of the elapsed time spent on the processor
-    return cpu < wall * 0.02
+    return time.perf_counter() - wall, time.process_time() - cpu
+
+def wait():
+    time.sleep(0.3)
 
 def compute():
     sum(i * i for i in range(2_000_000))
 
-print(mostly_waiting(lambda: time.sleep(0.3)))  # True
-print(mostly_waiting(compute))                  # False
+for job in (wait, compute):
+    elapsed, processor = clocks(job)
+    print(f"{job.__name__}: {elapsed:.2f} s elapsed, {processor:.2f} s CPU")
+```
+
+One run on a 4-core Linux machine printed:
+
+```text
+wait: 0.30 s elapsed, 0.00 s CPU
+compute: 0.07 s elapsed, 0.07 s CPU
 ```
 
 #### What the GIL Is and What It Protects
@@ -34508,7 +34842,7 @@ from concurrent.futures import ThreadPoolExecutor
 all_waiting = threading.Barrier(4)
 
 def fetch(currency):
-    all_waiting.wait(timeout=5)
+    all_waiting.wait(timeout=60)
     time.sleep(0.1)  # stands for waiting on the network
     return currency
 
@@ -34531,7 +34865,7 @@ with ThreadPoolExecutor(max_workers=4) as pool:
 
 #### Measure It: Waiting and Computing
 
-Do not trust a rule you have not seen. This script runs the same two jobs one by one and then on pools of four workers. `wait` sleeps for 0.2 s. `compute` adds three million numbers in a Python loop.
+Do not trust a rule you have not seen. This script runs the same two jobs one by one and then on pools of four workers. `wait` sleeps for 0.2 s. `compute` adds twenty million numbers in a Python loop.
 
 ```python
 import time
@@ -34543,7 +34877,7 @@ def wait(_):
 
 def compute(_):
     total = 0
-    for i in range(3_000_000):
+    for i in range(20_000_000):
         total += i
     return total
 
@@ -34566,12 +34900,21 @@ if __name__ == "__main__":
             print(job.__name__, pool.__name__, round(base / best, 1))
 ```
 
-MEASURED_BLOCK
+One run on a 4-core Linux machine (CPython 3.15.3, default build) printed:
+
+```text
+wait ThreadPoolExecutor 4.0
+wait ProcessPoolExecutor 3.8
+wait InterpreterPoolExecutor 3.4
+compute ThreadPoolExecutor 1.0
+compute ProcessPoolExecutor 3.9
+compute InterpreterPoolExecutor 3.8
+```
 
 1. The speed-up is the time one by one divided by the time with the pool.
 2. **Threads** give close to 4 for waiting and close to 1 for computing.
 3. **Processes and interpreters** can use four cores for computing. They stay below 4 because starting workers and moving data cost time.
-4. For short waits, their start-up cost makes them a poor choice.
+4. For waiting, they gain less than threads do and cost more to start.
 5. Your numbers depend on your machine and its load. The pattern is what to look for.
 
 #### The Four Tools
@@ -34611,9 +34954,9 @@ asyncio.run(main())
 #### What Each Model Costs
 
 1. **Memory.** Threads and asyncio tasks share the program's objects. Each thread also has its own stack, and `threading.stack_size()` sets its size for new threads. A process is a whole extra interpreter with its own copy of the modules. A subinterpreter sits in between: it imports its own modules, and the 3.14 notes say it uses more memory than necessary for now.
-2. **Start-up.** A thread is cheap. A process is much slower to start. A subinterpreter has not been optimised for start-up yet. Reuse a pool instead of starting a worker per job.
+2. **Start-up.** In one run on that machine, starting and ending a thread took under 0.1 ms, a process about 2 ms and a subinterpreter about 7 ms. Reuse a pool instead of starting a worker per job.
 3. **How processes start.** Since 3.14 the default on Linux is `forkserver`: a small server process forks each worker. Windows and macOS use `spawn`, a fresh interpreter. Both import your main module again, so scripts need the `if __name__ == "__main__":` guard.
-4. **Data crossing a boundary** must be copied. Processes serialise arguments and results with `pickle`, and so does `InterpreterPoolExecutor`. Locks, open sockets and, for processes, lambdas cannot be sent.
+4. **Data crossing a boundary** must be copied. Processes serialise arguments and results with `pickle`, and so does `InterpreterPoolExecutor`. A lock cannot be pickled, and a process pool cannot be sent a lambda.
 5. **Debugging.** Thread bugs depend on timing and may not repeat. Process errors come back as a copy, or as `BrokenProcessPool` when a worker dies. asyncio bugs are often one blocking call or a forgotten `await`.
 
 ```python
@@ -34644,7 +34987,7 @@ A **race condition** means the result depends on which thread gets there first. 
 
 > **Diagram:** `t59-check-act` — The Turn Can Pass Between Check and Act. Both threads read 6.40 → both add 3.50 → 13.40 against a limit of 10.00.
 
-Some single operations on built-in types, such as `list.append(x)`, do not get torn apart. The FAQ lists them, and lists `i = i+1` and `D[x] = D[x] + 1` as not atomic. The glossary adds a caution: rely on atomicity only where it is documented. When two steps must happen together, lock them.
+Some single operations on built-in types, such as `list.append(x)`, do not get torn apart. The FAQ lists them, and lists `i = i+1` and `D[x] = D[x] + 1` as not atomic. The glossary adds a caution: rely on atomicity only where it is documented. When two steps must happen together, lock them. [Topic 65](#65-free-threading) lists what each list, dict and set operation promises without a GIL.
 
 > **Warning**
 >
@@ -34871,21 +35214,33 @@ asyncio.run(main())
 
 #### 2. Move It to a Thread **Loop stays free**
 
-`asyncio.to_thread()` runs the blocking function in another thread and gives you something to `await`. The task suspends, and the next one starts.
+`asyncio.to_thread()` runs the blocking function in another thread and gives you something to `await`. The task suspends, and the next one starts. Here the slow USD reply is an `Event` that is set only after GBP is done, so the order does not depend on the speed of the machine.
 
 ```python
 # Approach: await a worker thread instead of blocking
 import asyncio
+import threading
 import time
 
-async def fetch(code, seconds, log):
+gbp_done = threading.Event()
+
+def slow_reply():
+    gbp_done.wait(timeout=60)  # USD answers after GBP
+
+def fast_reply():
+    time.sleep(0.05)
+
+async def fetch(code, request, log):
     log.append(f"start {code}")
-    await asyncio.to_thread(time.sleep, seconds)
+    await asyncio.to_thread(request)
     log.append(f"end {code}")
+    if code == "GBP":
+        gbp_done.set()
 
 async def main():
     log = []
-    await asyncio.gather(fetch("USD", 0.3, log), fetch("GBP", 0.05, log))
+    await asyncio.gather(fetch("USD", slow_reply, log),
+                         fetch("GBP", fast_reply, log))
     print(log)
     # ['start USD', 'start GBP', 'end GBP', 'end USD']
 
@@ -35063,13 +35418,21 @@ def record(args):
 
 threading.excepthook = record
 
-def fetch_rate():
-    raise LookupError("no rate for 'CHF'")
+class UnknownCurrencyError(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
 
-t = threading.Thread(target=fetch_rate, name="rate-CHF")
+    def __str__(self):
+        return f"no rate for {self.code!r}"
+
+def fetch_rate(currency):
+    raise UnknownCurrencyError(currency)
+
+t = threading.Thread(target=fetch_rate, args=("CHF",), name="rate-CHF")
 t.start()
 t.join()
-print(failures[0])  # rate-CHF: LookupError: no rate for 'CHF'
+print(failures[0])  # rate-CHF: UnknownCurrencyError: no rate for 'CHF'
 print(t.is_alive())  # False
 ```
 
@@ -35218,7 +35581,7 @@ A `Barrier(n)` makes `n` threads wait for each other, then releases them togethe
 import threading
 
 slots = threading.BoundedSemaphore(2)   # at most 2 lookups at once
-pair = threading.Barrier(2, timeout=5)  # proves that two really overlap
+pair = threading.Barrier(2, timeout=20) # proves that two really overlap
 count_lock = threading.Lock()
 active = peak = 0
 
@@ -35660,9 +36023,9 @@ expected: GBP 1.20, INR 0.011, USD 0.90
 and for CHF, which the service does not know: an error entry
 ```
 
-#### 1. Queue, Two Workers, Shutdown **Bounded and clean**
+#### 1. Queue, Two Workers, Shutdown **Two workers, clean stop**
 
-The main thread puts currency codes in a queue. Each worker takes a code, fetches, and records a result or an error. `task_done()` sits in `finally`, so a failed request cannot make `join()` wait for ever. Each worker writes different dictionary keys, one assignment each, with no read before it.
+The main thread puts currency codes in a queue. Each worker takes a code, fetches, and records a result or an error. `fetch_rate` turns a 404 answer into `UnknownCurrencyError`. The opener with an empty `ProxyHandler` stops a proxy setting from catching the local request. `task_done()` sits in `finally`, so a failed request cannot make `join()` wait for ever. Each worker writes different dictionary keys, one assignment each, with no read before it.
 
 ```python
 # Approach: a queue hands out codes; shutdown() tells idle workers to return.
@@ -35670,7 +36033,8 @@ import json
 import queue
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import ProxyHandler, build_opener
 
 RATES = {"USD": "0.90", "GBP": "1.20", "INR": "0.011"}
 
@@ -35687,6 +36051,28 @@ class RateHandler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+class SpendbookError(Exception):
+    pass
+
+class UnknownCurrencyError(SpendbookError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+    def __str__(self):
+        return f"no rate for {self.code!r}"
+
+def fetch_rate(code):
+    try:
+        # a timeout, so a silent server cannot hold the thread for ever
+        with opener.open(base + code, timeout=5) as reply:
+            return json.load(reply)["rate"]
+    except HTTPError as error:
+        if error.code == 404:
+            raise UnknownCurrencyError(code) from None
+        raise
+
+opener = build_opener(ProxyHandler({}))       # no proxy for 127.0.0.1
 server = ThreadingHTTPServer(("127.0.0.1", 0), RateHandler)
 threading.Thread(target=server.serve_forever).start()
 base = f"http://127.0.0.1:{server.server_port}/rates/"
@@ -35701,10 +36087,8 @@ def worker():
         except queue.ShutDown:
             return
         try:
-            # a timeout, so a silent server cannot hold the thread for ever
-            with urlopen(base + code, timeout=5) as reply:
-                rates[code] = json.load(reply)["rate"]
-        except OSError as error:
+            rates[code] = fetch_rate(code)
+        except (SpendbookError, OSError) as error:
             errors[code] = str(error)
         finally:
             jobs.task_done()
@@ -35723,7 +36107,7 @@ server.server_close()
 
 print(sorted(rates.items()))
 # [('GBP', '1.20'), ('INR', '0.011'), ('USD', '0.90')]
-print(errors)  # {'CHF': 'HTTP Error 404: Not Found'}
+print(errors)  # {'CHF': "no rate for 'CHF'"}
 ```
 
 - `HTTPError` and timeouts are subclasses of `OSError`.
@@ -35764,7 +36148,7 @@ Which pool you pick depends on the work. [Topic 59](#59-concurrency-gil) explain
 `submit(fn, *args, **kwargs)` schedules `fn(*args, **kwargs)`. A future then moves through a few states.
 
 1. **Pending.** The call sits in the queue. `cancel()` works and returns `True`.
-2. **Running.** A worker has it. `cancel()` returns `False`: you cannot stop a running call.
+2. **Running.** A worker has it. `cancel()` returns `False`: you cannot stop a running call. A CPython process pool also marks a few queued calls as running before a worker takes them.
 3. **Finished.** It holds a value or an exception. `done()` is `True`.
 4. **Cancelled.** It will never run. `done()` and `cancelled()` are both `True`.
 
@@ -35780,6 +36164,7 @@ You read a future with two methods.
 ```python
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 
 started = threading.Event()
 gate = threading.Event()                  # holds the only worker busy
@@ -35791,7 +36176,7 @@ def hold():
 with ThreadPoolExecutor(max_workers=1) as pool:
     slow = pool.submit(hold)
     started.wait()                        # now "slow" is surely running
-    good = pool.submit(float, "42.50")
+    good = pool.submit(Decimal, "42.50")
     bad = pool.submit(int, "42.50")
     print(slow.running(), good.running())     # True False
     print(slow.cancel(), good.done())         # False False
@@ -35800,7 +36185,7 @@ with ThreadPoolExecutor(max_workers=1) as pool:
     except TimeoutError:
         print("still queued")                 # still queued
     gate.set()                                # let the worker go on
-    print(good.result(), good.exception())    # 42.5 None
+    print(good.result(), good.exception())    # 42.50 None
     print(type(bad.exception()).__name__)     # ValueError
 ```
 
@@ -35813,12 +36198,14 @@ with ThreadPoolExecutor(max_workers=1) as pool:
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 
+coffees = [Decimal("3.20"), Decimal("3.20"), Decimal("3.50")]
 with ThreadPoolExecutor() as pool:
-    future = pool.submit(sum, [3.20, 3.20, 3.50])
+    future = pool.submit(sum, coffees)
     future.result()                       # make sure it has finished
     # already done, so this runs right now
-    future.add_done_callback(lambda f: print(f"coffee {f.result():.2f}"))
+    future.add_done_callback(lambda f: print(f"coffee {f.result()}"))
     print("after")
 # coffee 9.90
 # after
@@ -35834,7 +36221,7 @@ with ThreadPoolExecutor() as pool:
 
 1. **It submits early.** All the input is read and queued when you call it, not when you loop. `buffersize` changes this.
 2. **It runs calls at the same time.** The results still come back **in input order**. A slow first call holds back every later result.
-3. **It raises in order.** The first failing call raises when the loop reaches its position. The loop ends there, and you cannot resume it.
+3. **It raises in order.** The first failing call raises when the loop reaches its position. The loop ends there, and you cannot resume it. CPython then cancels the calls that have not started.
 
 The options are these.
 
@@ -35971,15 +36358,15 @@ Nothing is shared, so everything that crosses over is **pickled**: turned into b
 ```python
 from concurrent.futures import ProcessPoolExecutor
 
-def add_fee(amounts):
-    amounts.append(1.0)                   # changes the worker's copy only
-    return amounts
+def add_fee(cents):
+    cents.append(100)                     # changes the worker's copy only
+    return cents
 
 if __name__ == "__main__":
-    bill = [12.0]
+    bill = [1200]                         # amounts in cents
     with ProcessPoolExecutor(max_workers=1) as pool:
-        print(pool.submit(add_fee, bill).result())    # [12.0, 1.0]
-        print(bill)                                   # [12.0]
+        print(pool.submit(add_fee, bill).result())    # [1200, 100]
+        print(bill)                                   # [1200]
         try:
             pool.submit(lambda: 1).result()
         except Exception as error:
@@ -35993,6 +36380,8 @@ More settings matter in long-running programs.
 3. `mp_context=multiprocessing.get_context("fork")` asks for `fork`. Forking a program with several threads is unsafe ([topic 62](#62-multiprocessing)).
 
 If a worker dies without raising an exception (a crash, `os._exit`, a kill from outside), the pool is **broken**. Every unfinished future raises `BrokenProcessPool`, and so does every new submit. Make a new pool. Since 3.15 the traceback's cause names the process ID and its exit code.
+
+An exception of your own can break a process pool too. If the parent cannot unpickle it, you get `BrokenProcessPool` instead of your error. Pass every `__init__` argument on to `super().__init__()` ([topic 36](#36-exceptions-in-depth)).
 
 ```python
 import os
@@ -36018,7 +36407,7 @@ Never call methods of an executor or a future from inside a function that a proc
 `InterpreterPoolExecutor` (since 3.14) is a subclass of `ThreadPoolExecutor`. Each worker thread runs its calls in its own **interpreter**: a separate Python runtime inside the same process. Each one has its own GIL, so Python code can use several cores.
 
 1. Modules, globals and `sys.stdout` are separate in each interpreter.
-2. Callables, arguments and results are serialised with `pickle` on the way over and back. Workers get copies.
+2. Workers get copies. The documentation says the callable, its arguments and the return value travel as `pickle` data.
 3. An exception comes back with an `ExecutionFailed` object as its `__cause__`.
 4. A failing initializer breaks the pool with `BrokenInterpreterPool`.
 5. A C extension module must be written to support several interpreters. Test that your imports work.
@@ -36026,15 +36415,15 @@ Never call methods of an executor or a future from inside a function that a proc
 ```python
 from concurrent.futures import InterpreterPoolExecutor
 
-def add_fee(amounts):
-    amounts.append(1.0)
-    return amounts
+def add_fee(cents):
+    cents.append(100)
+    return cents
 
 if __name__ == "__main__":
-    bill = [12.0]
+    bill = [1200]
     with InterpreterPoolExecutor(max_workers=2) as pool:
-        print(pool.submit(add_fee, bill).result())   # [12.0, 1.0]
-        print(bill)                                  # [12.0]
+        print(pool.submit(add_fee, bill).result())   # [1200, 100]
+        print(bill)                                  # [1200]
 ```
 
 [Topic 65](#65-free-threading) covers interpreters and the free-threaded build in depth.
@@ -36073,14 +36462,14 @@ For the size, start from what the workers do.
 
 Report a **speed-up**: the time of the plain loop divided by the time with the pool. A value of 3 means three times as fast. A value below 1 means the pool made it slower.
 
-This script gives 8 threads 16 calls that each wait 0.1 s.
+This script gives 16 threads 16 calls that each wait 0.2 s. It tests only for a speed-up above 2, which stays true on a busy machine.
 
 ```python
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 def fetch(_):
-    time.sleep(0.1)                       # stands for a slow server
+    time.sleep(0.2)                       # stands for a slow server
 
 def seconds(job):
     start = time.perf_counter()
@@ -36088,17 +36477,17 @@ def seconds(job):
     return time.perf_counter() - start
 
 plain = seconds(lambda: [fetch(n) for n in range(16)])
-with ThreadPoolExecutor(max_workers=8) as pool:
+with ThreadPoolExecutor(max_workers=16) as pool:
     pooled = seconds(lambda: list(pool.map(fetch, range(16))))
-print(plain / pooled > 4)                 # True
+print(plain / pooled > 2)                 # True
 ```
 
-On the course machine (CPython 3.15.3, Linux, 4 CPUs) the ratio grew with the pool until every call waited at once.
+In one run on the course machine (CPython 3.15.3, Linux, 4 CPUs) the ratio grew with the pool until every call waited at once.
 
 ```text
-16 waits of 0.1 s, speed-up over a plain loop
+16 waits of 0.2 s, speed-up over a plain loop
 threads     1     4     8     16
-speed-up   1.0   4.0   7.5   15.9
+speed-up   1.0   4.0   8.0   15.0
 ```
 
 For computing, compare the pool types on the same jobs. The script below is not run by the course checker, because its ratios depend on your machine and on what else it is doing.
@@ -36127,9 +36516,20 @@ if __name__ == "__main__":
         print(kind.__name__, round(plain / pooled, 1))
 ```
 
+One run of it on the course machine, which other programs were also using, gave these ratios. `InterpreterPoolExecutor` was added to the loop for this run.
+
+```text
+8 computing jobs, 4 workers, speed-up over a plain loop
+ThreadPoolExecutor        1.0
+ProcessPoolExecutor       2.5
+InterpreterPoolExecutor   2.5
+```
+
+Threads gained nothing, because of the GIL. The other two gained less than 4: the machine was busy, and starting workers and copying data cost time.
+
 > **Diagram:** `t61-chunksize` — Small Tasks Drown in Messages. 4000 tiny calls → 4000 messages, or 40 messages of 100.
 
-On the same machine, 4000 calls of `abs` on a warm process pool took about 50 times longer with `chunksize=1` than with `chunksize=100`. The plain loop beat both by a wide margin.
+On the same machine, 4000 calls of `abs` on a warm process pool took tens of times longer with `chunksize=1` than with `chunksize=100`. The plain loop beat both by a wide margin.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -36168,7 +36568,7 @@ wanted   USD 0.90, CHF no rate for 'CHF', GBP 1.20
 
 #### 1. Loop Over map **First error ends it**
 
-`map` raises when the loop reaches the failed position. GBP was fetched, but you never see it.
+`map` raises when the loop reaches the failed position. GBP was submitted too, but you never get its rate.
 
 ```python
 import json, threading
@@ -36189,15 +36589,24 @@ class Handler(BaseHTTPRequestHandler):        # the fake rate service
     def log_message(self, *args):
         pass                                  # keep the output clean
 
-class UnknownCurrencyError(Exception):
+class SpendbookError(Exception):
     pass
 
-def fetch_rate(port, code):
+class UnknownCurrencyError(SpendbookError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+    def __str__(self):
+        return f"no rate for {self.code!r}"
+
+def fetch_rate(code):
+    port = server.server_port                 # the fake service below
     connection = HTTPConnection("127.0.0.1", port, timeout=5)
     connection.request("GET", f"/rates/{code}")
     response = connection.getresponse()
     if response.status == 404:
-        raise UnknownCurrencyError(f"no rate for {code!r}")
+        raise UnknownCurrencyError(code)
     return json.load(response)["rate"]
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)   # free port
@@ -36205,8 +36614,7 @@ threading.Thread(target=server.serve_forever).start()
 codes = ["USD", "CHF", "GBP"]
 try:
     with ThreadPoolExecutor(max_workers=3) as pool:
-        ports = [server.server_port] * len(codes)
-        for code, rate in zip(codes, pool.map(fetch_rate, ports, codes)):
+        for code, rate in zip(codes, pool.map(fetch_rate, codes)):
             print(code, rate)
 except UnknownCurrencyError as error:
     print("stopped:", error)
@@ -36239,22 +36647,31 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-class UnknownCurrencyError(Exception):
+class SpendbookError(Exception):
     pass
 
-def fetch_rate(port, code):
+class UnknownCurrencyError(SpendbookError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+    def __str__(self):
+        return f"no rate for {self.code!r}"
+
+def fetch_rate(code):
+    port = server.server_port                 # the fake service below
     connection = HTTPConnection("127.0.0.1", port, timeout=5)
     connection.request("GET", f"/rates/{code}")
     response = connection.getresponse()
     if response.status == 404:
-        raise UnknownCurrencyError(f"no rate for {code!r}")
+        raise UnknownCurrencyError(code)
     return json.load(response)["rate"]
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 threading.Thread(target=server.serve_forever).start()
 rates, problems = {}, []
 with ThreadPoolExecutor(max_workers=3) as pool:
-    futures = {pool.submit(fetch_rate, server.server_port, code): code
+    futures = {pool.submit(fetch_rate, code): code
                for code in ["USD", "CHF", "GBP"]}
     for future in as_completed(futures):
         try:
@@ -36287,11 +36704,12 @@ The only worker runs `report`. `load` waits in the queue for a worker. `report` 
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 
 pool = ThreadPoolExecutor(max_workers=1)
 
 def load():
-    return 1347.00
+    return Decimal("1347.00")
 
 def report():
     inner = pool.submit(load)             # queued behind ourselves
@@ -36310,12 +36728,13 @@ Let the main thread do the waiting. It submits the first step, takes its result,
 
 ```python
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 
 def load():
-    return 1347.00
+    return Decimal("1347.00")
 
 def report(total):
-    return f"left {1400.00 - total:.2f}"
+    return f"left {Decimal('1400.00') - total}"
 
 with ThreadPoolExecutor(max_workers=1) as pool:
     total = pool.submit(load).result()    # the caller waits, not a worker
@@ -36329,29 +36748,31 @@ with ThreadPoolExecutor(max_workers=1) as pool:
 
 3. What Do the Workers See?
 
-The program changes a global rate after start, then asks a process pool to convert 12.00 USD. What is printed on Linux with 3.15?
+The program sets a global USD rate after start, then asks a process pool to convert 12.00 USD. What is printed on Linux with 3.15?
 
 ```text
 RATE = 0 at import time, set to 0.90 under the __main__ guard
 ```
 
-#### 1. Rely on the Global **Workers see 0.0**
+#### 1. Rely on the Global **Workers see 0.00**
 
 With `forkserver` or `spawn`, a worker imports the module afresh. The guarded line does not run there, so the worker's `RATE` is still the import-time value.
 
 ```python
 from concurrent.futures import ProcessPoolExecutor
+from decimal import Decimal
 
-RATE = 0.0                                # not loaded yet
+RATE = Decimal("0")                       # not loaded yet
 
-def to_eur(amount):
-    return round(amount * RATE, 2)
+def usd_to_eur(amount):
+    return (amount * RATE).quantize(Decimal("0.01"))
 
 if __name__ == "__main__":
-    RATE = 0.90                           # only the parent runs this
-    print(to_eur(12.00))                  # 10.8
+    RATE = Decimal("0.90")                # only the parent runs this
+    price = Decimal("12.00")
+    print(usd_to_eur(price))                                # 10.80
     with ProcessPoolExecutor(max_workers=1) as pool:
-        print(pool.submit(to_eur, 12.00).result())    # 0.0
+        print(pool.submit(usd_to_eur, price).result())      # 0.00
 ```
 
 No error is raised. The total is just wrong.
@@ -36362,20 +36783,21 @@ Set the value in each worker with an `initializer`. Passing the rate as a normal
 
 ```python
 from concurrent.futures import ProcessPoolExecutor
+from decimal import Decimal
 
-RATE = 0.0
+RATE = Decimal("0")
 
 def set_rate(rate):
     global RATE
     RATE = rate                           # runs once in each worker
 
-def to_eur(amount):
-    return round(amount * RATE, 2)
+def usd_to_eur(amount):
+    return (amount * RATE).quantize(Decimal("0.01"))
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(max_workers=1, initializer=set_rate,
-                             initargs=(0.90,)) as pool:
-        print(pool.submit(to_eur, 12.00).result())    # 10.8
+                             initargs=(Decimal("0.90"),)) as pool:
+        print(pool.submit(usd_to_eur, Decimal("12.00")).result())   # 10.80
 ```
 
 4. Feed a Long File Without Filling Memory
@@ -36383,7 +36805,7 @@ if __name__ == "__main__":
 An import converts many rows with a thread pool of 2 workers. The file is far larger than memory. How do you keep only a few rows in flight?
 
 ```text
-rows 1..6, at most 2 results outstanding
+rows 1..6, buffersize 2: never the whole input at once
 ```
 
 #### 1. Submit Everything First **Queue grows with input**
@@ -36584,7 +37006,7 @@ If you freeze the program into an executable with a tool such as PyInstaller, ca
 
 > **Diagram:** `t62-pickle-boundary` — An Object Crosses as Bytes and Arrives as a Copy. Parent object → pickle → pipe → unpickle → a new equal object.
 
-A function or class is pickled **by name**: only the module and the name travel, never the code. That explains what cannot cross.
+A function or class is pickled **by name**: only the module and the name travel, never the code. A function from your script travels as `__main__.convert`, and in the child `__main__` is another name for the imported `__mp_main__`. That explains what cannot cross.
 
 ```text
 object                        what you get
@@ -36875,7 +37297,7 @@ Then work in this order.
 6. Set up connections and large tables once per worker with `initializer`.
 7. Measure again.
 
-**When processes make it slower.** The parent pickles each input and unpickles each result alone, one after the other. If that costs more than the work, adding cores cannot help. A list of one million integers from `range(1_000_000)` is 4,871,352 bytes when pickled. In one run on a 4-core Linux machine, summing it in four pool workers took about three times as long as summing it directly. Your numbers will differ.
+**When processes make it slower.** The parent pickles each input and unpickles each result alone, one after the other. If that costs more than the work, adding cores cannot help. A list of one million integers from `range(1_000_000)` is 4,871,352 bytes when pickled. In runs on a 4-core Linux machine, sending those numbers to four pool workers and summing there took several times as long as `sum()` in the parent. Your numbers will differ.
 
 ```python
 import pickle
@@ -37290,7 +37712,8 @@ async def main():
     background.add(task)                        # a strong reference
     task.add_done_callback(background.discard)  # drop it when done
     print(task.get_name(), task.done())         # audit-8 False
-    await asyncio.sleep(0.05)
+    # awaited only so that this demo can check the end state
+    await task
     print(task.done(), len(background))
 
 asyncio.run(main())
@@ -37303,10 +37726,10 @@ The set does not handle errors. If a task raises and nobody reads the exception,
 ```text
 Task exception was never retrieved
 future: <Task finished name='Task-2' coro=<boom() done, ...>
-        exception=ValueError("no rate for 'CHF'")>
+        exception=UnknownCurrencyError('CHF')>
 Traceback (most recent call last):
   ...
-ValueError: no rate for 'CHF'
+UnknownCurrencyError: no rate for 'CHF'
 ```
 
 One more thing can surprise you. When the main coroutine of `asyncio.run()` returns, tasks that are still running are cancelled. A background job does not get extra time, so await what must finish.
@@ -37322,19 +37745,21 @@ Since 3.12 a loop can use `asyncio.eager_task_factory`: a new task then starts r
 ```python
 import asyncio
 
-async def rate(code, delay, value):
-    await asyncio.sleep(delay)
+async def rate(code, turns, value):
+    # pause `turns` times; no clock, so the order never varies
+    for _ in range(turns):
+        await asyncio.sleep(0)
     print("got", code)
     return value
 
 async def main():
     async with asyncio.TaskGroup() as tg:
-        usd = tg.create_task(rate("USD", 0.2, "0.90"))
-        gbp = tg.create_task(rate("GBP", 0.1, "1.20"))
+        usd = tg.create_task(rate("USD", 2, "0.90"))
+        gbp = tg.create_task(rate("GBP", 1, "1.20"))
     print(usd.result(), gbp.result())
 
-    print(await asyncio.gather(rate("USD", 0.2, "0.90"),
-                               rate("GBP", 0.1, "1.20")))
+    print(await asyncio.gather(rate("USD", 2, "0.90"),
+                               rate("GBP", 1, "1.20")))
 
 asyncio.run(main())
 # got GBP
@@ -37354,7 +37779,7 @@ The two differ when something fails.
 
 > **Diagram:** `t63-group-vs-gather` — One Failure: gather Leaves Siblings Running. same three lookups, one fails → gather: the others continue; TaskGroup: the others are cancelled.
 
-Use `TaskGroup` for new code. Use `gather(..., return_exceptions=True)` when every job should run to the end and you want each outcome. Since 3.15 a group also has `tg.cancel()`, which ends it early without raising. Cancellation and error handling in groups are in [topic 64](#64-asyncio-practice).
+Use `TaskGroup` for new code. Use `gather(..., return_exceptions=True)` when every job should run to the end and you want each outcome. Since 3.15 a group also has `tg.cancel()`, which ends it early without raising. [Topic 64](#64-asyncio-practice) covers cancellation and error handling in groups, and works through one failing lookup both ways.
 
 #### Blocking the Loop, and the Way Out
 
@@ -37373,7 +37798,7 @@ async def heartbeat():
     print("heartbeat")
 
 def read_report(month):
-    time.sleep(0.2)             # stands for a slow, blocking read
+    time.sleep(1)               # stands for a slow, blocking read
     return f"report {month}"
 
 async def main():
@@ -37602,7 +38027,7 @@ The second form is not faster. The order shown follows how CPython's loop handle
 
 2. Three Rate Lookups Are Too Slow
 
-Spendbook needs the rates for USD, GBP and INR before it can total a month. In this test the lookups wait 3, 2 and 1 steps. A step is 0.1 s in the code and is drawn as 1 s in the animation. The program takes 6 steps. Make it take 3.
+Spendbook needs the rates for USD, GBP and INR before it can total a month. In this test the lookups wait 3, 2 and 1 steps. In the code a step is ten turns of the event loop, not a clock time, so the output is the same on any machine. The animation draws the steps on a timeline. The program takes 6 steps. Make it take 3.
 
 ```text
 rates: USD 0.90, GBP 1.20, INR 0.011
@@ -37619,10 +38044,15 @@ import asyncio
 
 RATES = {"USD": (3, "0.90"), "GBP": (2, "1.20"), "INR": (1, "0.011")}
 
+# one step is ten turns of the event loop: no real clock
+async def wait_steps(n):
+    for _ in range(n * 10):
+        await asyncio.sleep(0)
+
 async def rate(code):
     delay, value = RATES[code]
     print("ask", code)
-    await asyncio.sleep(delay / 10)     # stands for the network
+    await wait_steps(delay)             # stands for the network
     print("got", code)
     return value
 
@@ -37653,10 +38083,15 @@ from decimal import Decimal
 
 RATES = {"USD": (3, "0.90"), "GBP": (2, "1.20"), "INR": (1, "0.011")}
 
+# one step is ten turns of the event loop: no real clock
+async def wait_steps(n):
+    for _ in range(n * 10):
+        await asyncio.sleep(0)
+
 async def rate(code):
     delay, value = RATES[code]
     print("ask", code)
-    await asyncio.sleep(delay / 10)     # stands for the network
+    await wait_steps(delay)             # stands for the network
     print("got", code)
     return Decimal(value)
 
@@ -37705,7 +38140,7 @@ async def heartbeat():
     print("heartbeat")
 
 def build_report():
-    time.sleep(0.2)                     # blocking I/O
+    time.sleep(1)                       # blocking I/O
     return "report ready"
 
 async def main():
@@ -37734,7 +38169,7 @@ async def heartbeat():
     print("heartbeat")
 
 def build_report():
-    time.sleep(0.2)
+    time.sleep(1)
     return "report ready"
 
 async def main():
@@ -37752,82 +38187,6 @@ asyncio.run(main())
 2. If the slow part were a pure Python calculation, a process pool would be the better executor.
 
 > **Interactive animation:** `t63-q3-heartbeat`
-
-4. One Lookup Fails: What Keeps Running?
-
-The CHF lookup fails after 1 step of 0.1 s. The USD and GBP lookups need 2 and 3 steps. Spendbook cannot total the month without all three. What happens to the other two?
-
-```text
-rate("CHF") raises LookupError: no rate for 'CHF'
-```
-
-#### 1. gather with the Default **Siblings keep running**
-
-`gather()` passes the first error to the caller and leaves the other tasks alone. They go on using the network, and their results are thrown away. The sleep after `except` shows that they still finish.
-
-```python
-# Approach: see what gather leaves behind
-import asyncio
-
-async def rate(code, delay):
-    await asyncio.sleep(delay / 10)
-    if code == "CHF":
-        raise LookupError(f"no rate for '{code}'")
-    print("got", code)
-
-async def main():
-    try:
-        await asyncio.gather(
-            rate("USD", 2), rate("GBP", 3), rate("CHF", 1))
-    except LookupError as exc:
-        print("caught:", exc)
-    await asyncio.sleep(0.5)
-    print("end")
-
-asyncio.run(main())
-# caught: no rate for 'CHF'
-# got USD
-# got GBP
-# end
-```
-
-#### 2. TaskGroup **Siblings are cancelled**
-
-The group cancels USD and GBP as soon as CHF fails, waits for them to stop, then raises an `ExceptionGroup`. Use `except*`, because the error arrives wrapped.
-
-```python
-# Approach: let the group clean up
-import asyncio
-
-async def rate(code, delay):
-    try:
-        await asyncio.sleep(delay / 10)
-    except asyncio.CancelledError:
-        print("cancelled", code)
-        raise                           # always pass it on
-    if code == "CHF":
-        raise LookupError(f"no rate for '{code}'")
-    print("got", code)
-
-async def main():
-    try:
-        async with asyncio.TaskGroup() as tg:
-            for code, delay in ("USD", 2), ("GBP", 3), ("CHF", 1):
-                tg.create_task(rate(code, delay))
-    except* LookupError as group:
-        print("caught:", group.exceptions[0])
-    print("end")
-
-asyncio.run(main())
-# cancelled USD
-# cancelled GBP
-# caught: no rate for 'CHF'
-# end
-```
-
-1. Choose `gather(..., return_exceptions=True)` instead when a partial answer is useful.
-
-> **Interactive animation:** `t63-q4-failure`
 
 ---
 
@@ -37857,7 +38216,7 @@ The invariant: **when the block that started a task ends, the task has finished*
 
 1. `cancel()` returns `True`, or `False` if the task is already done.
 2. `CancelledError` is a subclass of `BaseException`, not `Exception` (since 3.8). So `except Exception:` does not catch it.
-3. If the task is awaiting another task or future, that one is cancelled too.
+3. If the task is directly awaiting another task or future, that one is cancelled too, unless `shield` protects it.
 4. Put cleanup in `finally` or `async with`. If you catch `CancelledError`, finish the cleanup and `raise` again.
 5. A task cancelled before its first step never runs its body.
 6. `cancel("reason")` passes a message along with the exception.
@@ -37921,7 +38280,7 @@ async def main():
     try:
         async with asyncio.timeout_at(deadline) as cm:
             try:
-                await asyncio.sleep(5)
+                await asyncio.sleep(60)
             except asyncio.CancelledError:
                 print("inside: CancelledError")
                 raise
@@ -37938,17 +38297,19 @@ asyncio.run(main())
 ```python
 import asyncio
 
-async def commit():
-    await asyncio.sleep(0.2)
+async def commit(server_ready):
+    await server_ready.wait()               # a slow server
     print("committed")
 
 async def main():
-    task = asyncio.create_task(commit())    # keep a reference
+    ready = asyncio.Event()
+    task = asyncio.create_task(commit(ready))   # keep a reference
     try:
         async with asyncio.timeout(0.01):
             await asyncio.shield(task)
     except TimeoutError:
         print("stopped waiting, done:", task.done())
+    ready.set()                             # now the server answers
     await task
 
 asyncio.run(main())
@@ -37962,11 +38323,11 @@ asyncio.run(main())
 
 #### Error Handling: TaskGroup and gather
 
-A **task group** is a block that owns tasks. It waits for all of them when the block ends.
+[Topic 63](#63-asyncio-basics) compares the two: a **task group** cancels its other tasks when one fails, while `gather` leaves them running. Here are the details that decide real error handling.
 
-1. When one task fails with anything but `CancelledError`, the group cancels the other tasks. If the block's body is still running, it is cancelled too.
-2. After all tasks have finished, the failures are raised together as an `ExceptionGroup`. Handle it with `except*` ([topic 36](#36-exceptions-in-depth)).
-3. An exception from the body of the block joins the same group.
+1. A task that ends with `CancelledError` does not count as a failure of the group.
+2. If the group's body is still running when a task fails, the body is cancelled too.
+3. An exception from the body of the block joins the same `ExceptionGroup` as the task errors. Handle it with `except*` ([topic 36](#36-exceptions-in-depth)).
 4. `KeyboardInterrupt` and `SystemExit` are re-raised as they are, not grouped.
 5. A finished or failing group refuses new tasks with `RuntimeError`.
 6. New in 3.15: `tg.cancel()` ends the group early and raises nothing.
@@ -37974,21 +38335,24 @@ A **task group** is a block that owns tasks. It waits for all of them when the b
 ```python
 import asyncio
 
-async def rate(code, delay, ok=True):
+class UnknownCurrencyError(Exception):
+    def __str__(self):
+        return f"no rate for '{self.args[0]}'"
+
+async def rate(code, delay):
     try:
         await asyncio.sleep(delay)
     except asyncio.CancelledError:
         print(code, "cancelled")
         raise
-    if not ok:
-        raise ValueError(f"no rate for {code!r}")
+    raise UnknownCurrencyError(code)
 
 async def main():
     try:
         async with asyncio.TaskGroup() as tg:
-            tg.create_task(rate("CHF", 0.01, ok=False))
-            tg.create_task(rate("USD", 1))
-    except* ValueError as group:
+            tg.create_task(rate("CHF", 0))
+            tg.create_task(rate("USD", 60))     # still waiting
+    except* UnknownCurrencyError as group:
         for error in group.exceptions:
             print(error)
 
@@ -37997,16 +38361,12 @@ asyncio.run(main())
 # no rate for 'CHF'
 ```
 
-`asyncio.gather(*aws)` is older. It returns results **in argument order**, but its error handling has traps.
+`gather` has two more traps.
 
-1. By default the first exception reaches you at once. The other awaitables are **not** cancelled and keep running without an owner.
-2. After that, calling `cancel()` on the gather does nothing to them, because the gather is already done.
-3. With `return_exceptions=True` nothing is raised. Exceptions appear in the result list, and you must check each item.
-4. Cancelling a gather that is still waiting does cancel its awaitables.
+1. After it has passed on the first exception, calling `cancel()` on the gather does nothing to the other awaitables, because the gather is already done.
+2. Cancelling a gather that is still waiting does cancel its awaitables.
 
-> **Diagram:** `t64-group-vs-gather` — One Task Fails: What Happens to the Others. `gather` → the sibling runs on; `TaskGroup` → the sibling is cancelled before the error reaches you.
-
-A related trap: the loop keeps only **weak references** to tasks. A task from `create_task` that you do not store may be garbage collected before it finishes. Keep it in a set, or use a task group.
+The loop also keeps only weak references to tasks, so [store every task you create](#63-asyncio-basics) or use a group.
 
 > **Interview**
 >
@@ -38025,19 +38385,22 @@ Two functions let you react before everything is finished.
 ```python
 import asyncio
 
-async def mirror(name, delay):
-    await asyncio.sleep(delay)
+async def mirror(name, ready):
+    await ready.wait()                  # "the server answers"
     return name
 
 async def main():
-    slow = asyncio.create_task(mirror("slow", 1))
-    fast = asyncio.create_task(mirror("fast", 0.01))
-    mid = asyncio.create_task(mirror("mid", 0.2))
+    now, later, never = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    now.set()
+    slow = asyncio.create_task(mirror("slow", never))
+    fast = asyncio.create_task(mirror("fast", now))
+    mid = asyncio.create_task(mirror("mid", later))
 
     done, pending = await asyncio.wait(
         {slow, fast, mid}, return_when=asyncio.FIRST_COMPLETED)
     print([t.result() for t in done], len(pending))
 
+    later.set()
     mid.add_done_callback(lambda t: slow.cancel())
     async for task in asyncio.as_completed([slow, mid]):
         print(task is mid, task.cancelled())
@@ -38220,7 +38583,7 @@ async def main():
     server = await asyncio.start_server(echo, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
     async with server:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(20):
             reader, writer = await asyncio.open_connection("127.0.0.1", port)
             writer.write(b"flat white\n")
             await writer.drain()
@@ -38244,7 +38607,7 @@ async def main():
         sys.executable, "-c", "print(input()[::-1])",
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
     try:
-        async with asyncio.timeout(10):
+        async with asyncio.timeout(25):
             out, _ = await proc.communicate(b"rent\n")
     except TimeoutError:
         proc.kill()            # cancelling the wait does not stop the child
@@ -38262,13 +38625,11 @@ asyncio.run(main())
 
 #### Threads, Context Variables and Eager Tasks
 
-One blocking call, such as `time.sleep` or a slow library, freezes every task of the loop. Move it to a thread.
+[Topic 63](#63-asyncio-basics) moves a blocking call off the loop with `to_thread` or `run_in_executor`. Real programs also need the way back, from a thread into the loop.
 
-1. `await asyncio.to_thread(func, *args)` runs `func` in a worker thread. It helps with waiting on input and output. Because of the **GIL** ([topic 59](#59-concurrency-gil)), pure Python computation usually gains nothing.
-2. `loop.run_in_executor(executor, func, *args)` is the lower-level form. Pass a process pool for heavy computation ([topic 61](#61-futures)).
-3. From another thread, start a coroutine with `asyncio.run_coroutine_threadsafe(coro, loop)`. It returns a `concurrent.futures.Future`.
-4. From another thread, call a plain function with `loop.call_soon_threadsafe(func, *args)`.
-5. Cancelling an `await to_thread(...)` stops the waiting. The thread itself cannot be cancelled and runs to the end.
+1. From another thread, start a coroutine with `asyncio.run_coroutine_threadsafe(coro, loop)`. It returns a `concurrent.futures.Future`.
+2. From another thread, call a plain function with `loop.call_soon_threadsafe(func, *args)`.
+3. Cancelling an `await to_thread(...)` stops the waiting. The thread itself cannot be cancelled and runs to the end.
 
 > **Diagram:** `t64-thread-bridges` — Cross the Thread Border Only Through These Doors. Loop → thread: `to_thread`. Thread → loop: `run_coroutine_threadsafe`, `call_soon_threadsafe`.
 
@@ -38280,7 +38641,7 @@ def blocking_job(loop, seen):
         return "0.90"
     future = asyncio.run_coroutine_threadsafe(lookup(), loop)
     loop.call_soon_threadsafe(seen.append, "note from the thread")
-    return future.result(timeout=5)
+    return future.result(timeout=20)
 
 async def main():
     loop, seen = asyncio.get_running_loop(), []
@@ -38341,13 +38702,7 @@ asyncio.run(main())
 
 #### Debugging and Testing
 
-Turn on **debug mode** while developing: `asyncio.run(main(), debug=True)`, the variable `PYTHONASYNCIODEBUG=1`, or `python -X dev`.
-
-1. It logs any step that blocks the loop for more than 100 ms (`loop.slow_callback_duration`).
-2. It raises when some non-thread-safe loop methods are called from the wrong thread.
-3. It records where a task or coroutine was created.
-4. "coroutine ... was never awaited" means you called it and forgot `await` or `create_task`.
-5. "Task exception was never retrieved" means a task failed and nobody awaited it.
+Turn on [debug mode](#63-asyncio-basics) while developing. It finds blocking calls, never-awaited coroutines and lost task exceptions.
 
 For a program that hangs, ask what each task is waiting for. In the program, `asyncio.print_call_graph(task)` (3.14) prints its stack and who awaits it. From outside, two commands read a running process without executing code in it (3.14, supported platforms, may need extra permission).
 
@@ -38357,15 +38712,17 @@ python -m asyncio pstree 12345
 ```
 
 ```text
-pstree, shortened: a task group holding two lookups
+pstree, paths shortened: a task group holding two lookups
 └── (T) Task-1
-    └──  main app.py
-        └──  ...
-            ├── (T) rates-USD
-            │   └──  play app.py
-            │       └──  sleep Lib/asyncio/tasks.py
-            └── (T) rates-GBP
-                └──  ...
+    └──  main app.py:7
+        └──  TaskGroup.__aexit__ Lib/asyncio/taskgroups.py:75
+            └──  TaskGroup._aexit Lib/asyncio/taskgroups.py:125
+                ├── (T) rates-USD
+                │   └──  fetch app.py:4
+                │       └──  sleep Lib/asyncio/tasks.py:732
+                └── (T) rates-GBP
+                    └──  fetch app.py:4
+                        └──  sleep Lib/asyncio/tasks.py:732
 ```
 
 Name your tasks (`create_task(coro, name="rates-USD")`) so that these listings are readable.
@@ -38481,35 +38838,44 @@ The same broken `lookup` also defeats `wait_for`, `TaskGroup` and Ctrl+C handlin
 
 2. Who Is Still Running?
 
-Three lookups start. `CHF` fails at once. What is printed, and what changes with a task group?
+Three lookups start. `CHF` fails first. What is printed, and what changes with a task group?
 
 ```text
-CHF fails after 0.01 s
-USD answers after 0.05 s
-GBP answers after 0.06 s
+CHF fails after 1 step
+USD answers after 5 steps
+GBP answers after 6 steps
+(a step is ten turns of the event loop, not a clock time)
 ```
 
 #### 1. gather **Siblings keep running**
 
-The error reaches `main` while `USD` and `GBP` are still working. Nobody owns them now. They finish during the later `sleep` and print their lines **after** the error message.
+The error reaches `main` while `USD` and `GBP` are still working. Nobody owns them now. They finish while `main` waits and print their lines **after** the error message.
 
 ```python
 # Approach: watch what happens after the exception
 import asyncio
 
-async def rate(code, delay):
-    await asyncio.sleep(delay)
+class UnknownCurrencyError(Exception):
+    def __str__(self):
+        return f"no rate for '{self.args[0]}'"
+
+async def wait_steps(n):
+    for _ in range(n * 10):
+        await asyncio.sleep(0)
+
+async def rate(code, steps):
+    await wait_steps(steps)
     if code == "CHF":
-        raise ValueError("no rate for 'CHF'")
+        raise UnknownCurrencyError(code)
     print(code, "saved")
 
 async def main():
     try:
         await asyncio.gather(
-            rate("CHF", 0.01), rate("USD", 0.05), rate("GBP", 0.06))
-    except ValueError as error:
+            rate("CHF", 1), rate("USD", 5), rate("GBP", 6))
+    except UnknownCurrencyError as error:
         print("failed:", error)
-    await asyncio.sleep(0.1)
+    await wait_steps(10)                # main goes on with other work
 
 asyncio.run(main())
 # failed: no rate for 'CHF'
@@ -38525,21 +38891,29 @@ The group cancels `USD` and `GBP`, waits for them to stop, and only then raises.
 # Approach: let one block own all three tasks
 import asyncio
 
-async def rate(code, delay):
-    await asyncio.sleep(delay)
+class UnknownCurrencyError(Exception):
+    def __str__(self):
+        return f"no rate for '{self.args[0]}'"
+
+async def wait_steps(n):
+    for _ in range(n * 10):
+        await asyncio.sleep(0)
+
+async def rate(code, steps):
+    await wait_steps(steps)
     if code == "CHF":
-        raise ValueError("no rate for 'CHF'")
+        raise UnknownCurrencyError(code)
     print(code, "saved")
 
 async def main():
     try:
         async with asyncio.TaskGroup() as tg:
-            tg.create_task(rate("CHF", 0.01))
-            tg.create_task(rate("USD", 0.05))
-            tg.create_task(rate("GBP", 0.06))
-    except* ValueError as group:
+            tg.create_task(rate("CHF", 1))
+            tg.create_task(rate("USD", 5))
+            tg.create_task(rate("GBP", 6))
+    except* UnknownCurrencyError as group:
         print("failed:", group.exceptions[0])
-    await asyncio.sleep(0.1)
+    await wait_steps(10)
 
 asyncio.run(main())
 # failed: no rate for 'CHF'
@@ -38572,6 +38946,8 @@ async def main(rows):
 #### 1. Cancel the Idle Workers **Works before 3.13**
 
 `join()` returns, but each worker is paused in `get()` forever, and the group waits for its tasks. After `join()` all work is finished, so cancelling the workers is safe. A task cancelled this way does not count as a failure of the group.
+
+In this run the first worker never has to wait, so it handles all three amounts before the second one starts. With a real `await` in the work, the two would share them.
 
 ```python
 # Approach: join, then cancel the workers you no longer need
@@ -38645,27 +39021,27 @@ asyncio.run(main())
 A save takes two steps: write the rows, then write the total. A timeout between them leaves the data half written. Make the pair finish.
 
 ```text
-timeout after 0.15 s, each step takes 0.1 s
+timeout after 0.05 s, writing the total takes 0.2 s
 wanted: ['rows', 'total'] and a TimeoutError for the caller
 ```
 
 #### 1. Await It Directly **Leaves half a save**
 
-The cancel arrives at the second `await`, so only the first step happens.
+The cancel arrives at the `await` between the two writes, so only the first one happens.
 
 ```python
 # Approach: the naive version, to see the damage
 import asyncio
 
 async def save(log):
-    for step in ("rows", "total"):
-        await asyncio.sleep(0.1)
-        log.append(step)
+    log.append("rows")                  # first write
+    await asyncio.sleep(0.2)            # the second one is slow
+    log.append("total")
 
 async def main():
     log = []
     try:
-        async with asyncio.timeout(0.15):
+        async with asyncio.timeout(0.05):
             await save(log)
     except TimeoutError:
         print(log)
@@ -38683,9 +39059,9 @@ Run the save as its own task and await it through `shield`. When the cancel arri
 import asyncio
 
 async def save(log):
-    for step in ("rows", "total"):
-        await asyncio.sleep(0.1)
-        log.append(step)
+    log.append("rows")                  # first write
+    await asyncio.sleep(0.2)            # the second one is slow
+    log.append("total")
 
 async def safe_save(log):
     task = asyncio.create_task(save(log))
@@ -38698,7 +39074,7 @@ async def safe_save(log):
 async def main():
     log = []
     try:
-        async with asyncio.timeout(0.15):
+        async with asyncio.timeout(0.05):
             await safe_save(log)
     except TimeoutError:
         print("late, but complete:", log)
@@ -38874,21 +39250,23 @@ Check `sys._is_gil_enabled()` **after** all imports, for example at the end of s
 
 #### What a Second Core Buys
 
-A CPU-bound test ran four equal jobs, each counting the primes below 100,000, on a 4-core Linux machine. It ran once serially and once with four threads. Best of five rounds:
+A CPU-bound test ran four equal jobs, each counting the primes below 200,000, on a 4-core Linux machine with CPython 3.15.3. The box shows one run on that machine; each timing is the best of five.
 
 ```text
-CPython 3.15.3          serial     4 threads   speed-up
-normal build            SPEED_GS    SPEED_GT     SPEED_GX
-free-threaded, GIL off  SPEED_FS    SPEED_FT     SPEED_FX
-free-threaded, GIL on   SPEED_OS    SPEED_OT     SPEED_OX
+build                    serial     4 threads   speed-up
+normal build             0.784 s    0.788 s     0.99
+free-threaded, GIL off   0.844 s    0.215 s     3.92
+free-threaded, GIL on    0.843 s    0.850 s     0.99
 ```
 
 Read it this way:
 
 1. With a GIL, four threads are no faster than one.
-2. With the GIL off, the same code, unchanged, used the other cores.
-3. The speed-up stays below 4: the machine does other work, and threads cost something.
-4. These figures belong to one machine and one run. Measure your own, as in [topic 69](#69-profiling-performance).
+2. With the GIL off, the same code, unchanged, ran almost four times faster.
+3. In this run the free-threaded build was about 8% slower on one thread. The howto's average over many benchmarks is 1% to 8%.
+4. An earlier run of the same test, on a busier machine, reached only 1.91 with the GIL off. Free cores are needed.
+5. On the normal build, the same run gave a speed-up of 3.49 with four worker interpreters and 3.75 with four processes. [Topic 59](#59-concurrency-gil) measures a different job.
+6. These figures belong to one machine. Measure your own, as in [topic 69](#69-profiling-performance).
 
 Pure arithmetic with no shared data is the best case. Threads that write to the same list or counter wait for each other, and gain far less.
 
@@ -38909,8 +39287,8 @@ from concurrent import interpreters
 interp = interpreters.create()
 
 # state stays in the interpreter between calls
-interp.exec("total = 1288")
-interp.exec("total += 59; print(total)")  # 1347
+interp.exec("cents = 128820")
+interp.exec("cents += 5880; print(cents)")  # 134700
 
 # the argument and the result are copied
 rows = [42.50, 64.90]
@@ -39030,7 +39408,7 @@ Two threads each add one flat white (3.20, expenses 3 and 7) to a shared total. 
 
 #### 1. No Lock **Loses an update**
 
-`totals["coffee"] = old + amount` is a read followed by a write. Picture two threads that both read before either writes. The barrier (a meeting point that releases threads together) forces exactly that timing, so the bug appears on every run, on both builds.
+`totals["coffee"] = old + amount` is a read followed by a write. It is the same family of bug as the check-then-act budget in [topic 59](#59-concurrency-gil). Picture two threads that both read before either writes. The barrier (a meeting point that releases threads together) forces exactly that timing, so the bug appears on every run, on both builds.
 
 ```python
 # Approach: force the bad timing to make the race visible.
@@ -39181,34 +39559,34 @@ Picture the call as a parcel: what the worker needs goes inside it. The function
 from concurrent.futures import InterpreterPoolExecutor
 from decimal import Decimal
 
-def to_eur(amount, rate):
+def in_euros(amount, rate):
     return amount * rate
 
 if __name__ == "__main__":
     with InterpreterPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(to_eur, Decimal("40.00"), Decimal("1.20"))
+        future = pool.submit(in_euros, Decimal("40.00"), Decimal("1.20"))
         print(future.result())  # 48.0000
 ```
 
-A process pool behaves the same way for the same reason ([topic 62](#62-multiprocessing)).
+A process pool behaves the same way for the same reason ([topic 62](#62-multiprocessing)). [Topic 59](#59-concurrency-gil), question 4, shows it with a list.
 
 > **Interactive animation:** `t65-q4-rates`
 
-5. Choose the Model for Three Spendbook Jobs
+5. Choose the Model for Three CPU-Bound Jobs
 
-Pick a model for each job and say why:
+All three jobs compute, so more waiting threads would not help. [Topic 59](#59-concurrency-gil) covers jobs that wait. Pick a model for each and say why:
 
-1. Fetch 30 currency rates from the rate service.
-2. Recompute reports for ten years of expenses, month by month, in pure Python.
-3. Search one very large in-memory index of expense notes from many threads.
+1. Recompute reports for ten years of expenses, month by month, in pure Python.
+2. Search one very large in-memory index of expense notes from many threads.
+3. Score old bank files with a third-party C extension that supports neither free threading nor subinterpreters.
 
-#### 1. Match Waiting, Computing and Sharing **Three different answers**
+#### 1. Match Sharing and Support **Three different answers**
 
-Ask two questions for each job: does it wait or compute, and how much data must the workers share?
+Ask two questions for each job: how much data must the workers share, and what do its dependencies support?
 
-1. **Job 1 waits.** Use a thread pool or `asyncio`. The GIL is released while a thread waits for the network, so a normal build is fine.
-2. **Job 2 computes on separate parts.** Use an interpreter pool or a process pool, one task per month. Pick processes if a needed extension does not support subinterpreters, or if a crash must not stop the program.
-3. **Job 3 computes on shared data.** Copying a large index to every worker is wasteful. Free-threaded threads can read it in place. Keep it unchanged during the search, or guard changes with a lock.
+1. **Job 1 has separate parts.** Use an interpreter pool or a process pool, one task per month. Both run on the normal build. Pick processes if a crash must not stop the program.
+2. **Job 2 computes on shared data.** Copying a large index to every worker is wasteful. Free-threaded threads can read it in place. Keep it unchanged during the search, or guard changes with a lock.
+3. **Job 3 is limited by its extension.** In a subinterpreter the import fails. On a free-threaded build the import turns the GIL back on. Use a process pool: each worker is an ordinary interpreter with its own GIL.
 
 In all three cases, first measure whether parallel work is needed. With a few thousand rows, a plain loop is likely fast enough and much easier to debug.
 
@@ -39378,7 +39756,7 @@ AssertionError: 1.1 != 1.2
 ```
 
 1. `skip`, `skipIf(condition, reason)` and `skipUnless` leave a test out and print why. `self.skipTest(reason)` does it from inside a test.
-2. A skipped test gets no `setUp` or `tearDown`.
+2. A test skipped by a decorator gets no `setUp` or `tearDown`.
 3. `expectedFailure` marks a known bug. A failure then counts as expected.
 4. If that test passes, it is an **unexpected success** and the run fails. Remove the decorator.
 
@@ -39434,7 +39812,7 @@ Your code may call a rate service, send a message or read the clock. A test cann
 
 1. `Mock()` creates any attribute you touch, as another mock.
 2. `return_value` is what a call returns.
-3. `side_effect` wins over `return_value`. An exception is raised. A list gives one item per call. A function is called with the same arguments.
+3. `side_effect` wins over `return_value`. An exception is raised. A list gives one item per call, and an item that is an exception is raised. A function is called with the same arguments.
 4. When a list runs out, the next call raises `StopIteration`.
 5. `MagicMock` is a `Mock` that also supports special methods, so `len()`, `with` and iteration work.
 
@@ -39460,7 +39838,7 @@ The check methods are `assert_called`, `assert_called_once`, `assert_called_with
 
 #### patch: Replace a Name for a While
 
-`patch("package.module.name")` swaps one name for a mock and puts the original back when the test ends. It works as a decorator or as a `with` block.
+`patch("package.module.name")` swaps one name for a mock. It works as a decorator or as a `with` block, and puts the original back when the decorated function or the block ends.
 
 The rule is **patch where the name is looked up**, not where the object was defined. `from rates import fetch_rate` inside `report.py` creates a second name, `report.fetch_rate`. Patching `rates.fetch_rate` leaves that second name on the real function. If `report.py` wrote `import rates` and called `rates.fetch_rate()`, then `rates.fetch_rate` would be the right target.
 
@@ -39540,7 +39918,7 @@ for label, client in doubles:
 
 A mock also guards against some misspelled checks: names starting with `assert` or `assret` raise `AttributeError`, and so does `called_once_with`. Other wrong names, such as `was_called_with`, still create a child mock, which is always true.
 
-Autospec has two limits. It cannot see attributes that exist only after `__init__` runs. It also reads attributes of the real object, so a property that runs code may run.
+Autospec has two limits. When you give it a class, it cannot see attributes that exist only after `__init__` runs. It also reads attributes of what you give it, so for an object with a property, the property's code may run.
 
 **Over-mocking** means replacing so much that the test only repeats the code. It passes while the program is broken, and it fails after harmless refactoring.
 
@@ -39925,7 +40303,7 @@ print(doctest.testmod())   # TestResults(failed=0, attempted=1)
 The standard library already has `unittest` ([topic 66](#66-unittest)). pytest asks for less code: a test is a plain function, and a check is a plain `assert`.
 
 1. **Collect, then run.** pytest first imports your test files and builds a list of tests. Only then does it run them.
-2. **One function, one result.** A test passes when it returns without an exception. Any exception makes it fail.
+2. **One function, one result.** A test passes when it returns without an exception. An exception makes it fail, apart from the special ones that skip it.
 3. **Ask by name.** A parameter of a test names a **fixture**: a function that prepares something for the test.
 4. **Every test stands alone.** It must pass whether it runs first, last or by itself. This is the invariant to protect.
 
@@ -39935,7 +40313,7 @@ In this topic, each test file is shown as Python. The box after it shows the com
 
 You do not register tests. pytest finds them by their names.
 
-1. **Where it starts.** From the paths on the command line. With no paths, from the `testpaths` setting, else from the current folder.
+1. **Where it starts.** From the paths on the command line. With no paths, from the `testpaths` setting if you run from the project root, else from the current folder.
 2. **Files.** `test_*.py` or `*_test.py`, in that folder and below.
 3. **Functions.** Names that start with `test`.
 4. **Classes.** Names that start with `Test` and have no `__init__` method. Their `test` methods run. A class is only a group; it needs no base class.
@@ -40031,7 +40409,7 @@ import warnings
 import pytest
 
 
-def parse_amount(text):
+def read_float(text):
     if "," in text:
         warnings.warn("comma decimals are deprecated", DeprecationWarning)
         text = text.replace(",", ".")
@@ -40040,12 +40418,12 @@ def parse_amount(text):
 
 def test_comma():
     with pytest.warns(DeprecationWarning, match="comma"):
-        assert parse_amount("3,20") == pytest.approx(3.20)
+        assert read_float("3,20") == pytest.approx(3.20)
 
 
 def test_bad_text():
     with pytest.raises(ValueError, match=r"could not convert") as info:
-        parse_amount("abc")
+        read_float("abc")
     # exactly ValueError, not a subclass of it
     assert info.type is ValueError
 ```
@@ -40099,7 +40477,7 @@ def test_two(ledger):
     assert ledger == [950]
 ```
 
-`--setup-show` prints the order. `M` is module scope, `F` is function scope. `-s` lets the two `print` lines through.
+`--setup-show` prints the order. `M` is module scope, `F` is function scope. `-s` lets the two `print` lines through. It also splits some lines, which are tidied in the box.
 
 ```text
 $ pytest -q -s --setup-show test_ledger.py
@@ -40133,7 +40511,7 @@ Three more tools:
 pytest ships fixtures for the four things tests most often disturb. Run `pytest --fixtures` for the full list.
 
 1. **`tmp_path`** is a new empty folder for this test, as a `Path` ([topic 15](#15-files)). pytest keeps the folders of the last 3 runs, so you can look inside after a failure. `tmp_path_factory` makes folders for session-scoped fixtures.
-2. **`monkeypatch`** changes something for one test and undoes it afterwards: `setattr`, `delattr`, `setitem`, `delitem`, `setenv`, `delenv`, `chdir`, `syspath_prepend`.
+2. **`monkeypatch`** changes something for one test and undoes it afterwards: `setattr`, `delattr`, `setitem`, `delitem`, `setenv`, `delenv`, `chdir`, `syspath_prepend`. To replace a function, patch the name where the code looks it up ([topic 66](#66-unittest)).
 3. **`capsys`** reads what was written to `sys.stdout` and `sys.stderr`; `readouterr()` returns `.out` and `.err` and starts again. `capfd` captures at the operating-system level, so it also sees output of child processes.
 4. **`caplog`** holds the log records ([topic 56](#56-logging)). By default you see `WARNING` and above; call `caplog.set_level(logging.INFO)` to see more.
 
@@ -40184,7 +40562,7 @@ A **mark** is a label on a test. Some change how it runs; your own are for selec
 
 1. **`skip(reason=…)`**: do not run.
 2. **`skipif(condition, reason=…)`**: do not run when the condition is true, such as `sys.platform == "win32"`.
-3. **`xfail(reason=…)`**: a known failure. It runs; a failure shows as `x`, a pass as `X`. Neither fails the run unless `strict=True`. `raises=KeyError` accepts only that failure.
+3. **`xfail(reason=…)`**: a known failure. It runs; a failure shows as `x`, a pass as `X`. Neither fails the run, but with `strict=True` a pass does. `raises=KeyError` accepts only that failure.
 4. **Your own**, such as `slow`: register it in the configuration, or pytest warns `PytestUnknownMarkWarning`.
 
 ```python
@@ -40238,7 +40616,7 @@ While fixing one thing, you do not want to wait for everything.
 2. **By name:** `-k "parse and not rent"` matches names of tests, classes, files and marks, ignoring case.
 3. **By mark:** `-m "not slow"`.
 4. **Stop early:** `-x` stops at the first failure, `--maxfail=3` at the third.
-5. **Rerun:** `--lf` runs only the tests that failed last time; `--ff` runs those first. Both need the cache folder `.pytest_cache`, so they do nothing useful with `-p no:cacheprovider`.
+5. **Rerun:** `--lf` runs only the tests that failed last time; `--ff` runs those first. Both need the cache folder `.pytest_cache`. With `-p no:cacheprovider` the options do not exist, and pytest stops with a usage error.
 6. **Look closer:** `-v` more detail, `-q` less, `--pdb` opens the debugger at a failure ([topic 68](#68-debugging)).
 
 ```text
@@ -40312,9 +40690,9 @@ Plugins add what the core leaves out. An `async def` test fails in plain pytest 
 
 > **Analogy** 🧪
 >
-> **Picture it — a lab bench set up fresh for each experiment**
+> **Picture it — a stage crew between two scenes**
 >
-> A test is one experiment. A fixture is the assistant who lays out clean glassware before it and washes up after it. You only write the list of what you need. To trace a run, draw a column of setups, the test, then the same setups crossed off from bottom to top. The invariant: the bench after a test looks as it did before.
+> A test is one scene. Fixtures are the stage crew: you list the props, the crew sets them up before the scene and clears them afterwards, last prop first. To trace a run, draw a column of setups, the test, then the same setups crossed off from bottom to top. The invariant: the stage after a test looks as it did before.
 
 #### When to Use It & How to Approach Problems with It
 
@@ -40360,7 +40738,7 @@ $ pytest -q test_coffee.py -k total    → 1 passed, 1 deselected
 
 #### 1. Share the List Per Module **Order changes the result**
 
-Recognise it: a result that depends on which other tests ran. Picture one list that both tests hold. `scope="module"` builds it once for the file, so the row that `test_add` appends is still there for `test_total`.
+This is the shared-state problem of [topic 66](#66-unittest), now caused by a fixture. Recognise it: a result that depends on which other tests ran. Picture one list that both tests hold. `scope="module"` builds it once for the file, so the row that `test_add` appends is still there for `test_total`.
 
 ```python
 # test_coffee.py
@@ -40423,87 +40801,92 @@ Keep wide scopes for things that are slow to build **and** that tests do not cha
 
 > **Interactive animation:** `t67-q1-scope`
 
-2. The Fake That Is Never Called
+2. The Connection That Is Never Closed
 
-`report.py` does `from rates import fetch_rate`. The test replaces `rates.fetch_rate` with a fake, yet the real function still runs and raises `no network in tests`.
+A fixture opens a database and then loads the rates. Loading fails. The test errors, which is expected, but the database is never closed. Why, and what is the fix?
 
-```python
-# rates.py
-from decimal import Decimal
-
-
-def fetch_rate(currency):
-    raise RuntimeError("no network in tests")
+```text
+$ pytest -q -s test_half.py    → "open db" is printed, "close db" never is
 ```
 
-```python
-# report.py
-from rates import fetch_rate
+#### 1. Two Steps in One Fixture **The database stays open**
 
-
-def to_eur(amount, currency):
-    return amount * fetch_rate(currency)
-```
-
-#### 1. Patch Where It Is Defined **The fake is ignored**
-
-Recognise it: the traceback still enters the real function. Picture two names on one function object: `rates.fetch_rate` and `report.fetch_rate`. Patching the first moves only that label. `to_eur` looks up the name in `report`.
+Recognise it: setup that can fail **after** it has taken something. pytest runs the code after `yield` only if the fixture reached the `yield`. Picture the exception jumping out of the function above that line.
 
 ```python
-# test_patch.py
-from decimal import Decimal
-
-import rates
-import report
+# test_half.py
+import pytest
 
 
-def fake_rate(currency):
-    return Decimal("0.90")
+def load_rates():
+    raise OSError("rates file missing")
 
 
-def test_to_eur(monkeypatch):
-    monkeypatch.setattr(rates, "fetch_rate", fake_rate)
-    assert report.to_eur(Decimal("12.00"), "USD") == Decimal("10.80")
+@pytest.fixture
+def ledger():
+    print("open db")
+    rates = load_rates()      # fails here
+    yield rates
+    # skipped when the line above the yield raises
+    print("close db")
+
+
+def test_total(ledger):
+    pass
 ```
 
 ```text
-$ pytest -q test_patch.py
-report.py:6: in to_eur
-    return amount * fetch_rate(currency)
-E       RuntimeError: no network in tests
-1 failed
+$ pytest -q -s test_half.py
+open db
+E
+E       OSError: rates file missing
+ERROR test_half.py::test_total - OSError: rates file missing
+1 error
 ```
 
-#### 2. Patch Where It Is Used **The fake answers**
+#### 2. One Fixture Per Resource **Closed even after failure**
 
-Replace the name that the code under test reads: `report.fetch_rate`. After the test, `monkeypatch` puts the real function back.
+Give the database its own fixture and request it. `db` reached its `yield`, so pytest tears it down although `ledger` failed. Picture a stack: only what was fully set up is taken down.
 
 ```python
-# test_used.py
-from decimal import Decimal
-
-import report
+# test_split.py
+import pytest
 
 
-def fake_rate(currency):
-    return Decimal("0.90")
+def load_rates():
+    raise OSError("rates file missing")
 
 
-def test_to_eur(monkeypatch):
-    monkeypatch.setattr(report, "fetch_rate", fake_rate)
-    assert report.to_eur(Decimal("12.00"), "USD") == Decimal("10.80")
+@pytest.fixture
+def db():
+    print("open db")
+    yield []
+    print("close db")
+
+
+@pytest.fixture
+def ledger(db):
+    rates = load_rates()      # fails here
+    yield db, rates
+
+
+def test_total(ledger):
+    pass
 ```
 
 ```text
-$ pytest -q test_used.py
-.                                                                        [100%]
-1 passed
+$ pytest -q -s test_split.py
+open db
+Eclose db
+E       OSError: rates file missing
+ERROR test_split.py::test_total - OSError: rates file missing
+1 error
 ```
 
-- If `report.py` said `import rates` and called `rates.fetch_rate(…)`, patching `rates` would be right.
-- A cleaner design passes the rate function in as an argument. Then no patch is needed.
+- The `E` is the errored test, and `close db` is printed right after it, during teardown.
+- Inside one fixture, `try` with `finally` around the later step and the `yield` also closes the database.
 
-> **Interactive animation:** `t67-q2-patch`
+> **Interactive animation:** `t67-q2-setup`
 
 3. Two Green Tests That Cannot Fail
 
@@ -40540,7 +40923,7 @@ test_weak.py:10: PytestAssertRewriteWarning: assertion is always true, perhaps r
 
 #### 2. Assert One Exact Thing **Now both can fail**
 
-Remove the brackets, name the exact exception and match its message. Then break the code once to see each test fail.
+Remove the brackets and expect the right value, 320. Name the exact exception and match its message: now the typo would raise `NameError` and fail the test, so fix it too. Then break the code once to see each test fail.
 
 ```python
 # test_strong.py
@@ -40666,7 +41049,7 @@ FAILED test_table.py::test_table[rupees] - AssertionError: assert Decimal('11...
 3. **Every tool reads those stacks.** `pdb` lets you walk one by hand. `traceback` turns it into text. `faulthandler` prints it when Python is stuck or crashing. `inspect` gives it to your code.
 4. **The invariant:** a name has a meaning only inside a frame. Ask "which frame am I looking at?" before you trust a value.
 
-> **Diagram:** `t68-stack` — A Stopped Program Is a Stack of Frames. module → total → to_eur; each frame has its own names; pdb, traceback, faulthandler and inspect all read it.
+> **Diagram:** `t68-stack` — A Stopped Program Is a Stack of Frames. module → total → convert; each frame has its own names; pdb, traceback, faulthandler and inspect all read it.
 
 #### Pick the Tool from the Symptom
 
@@ -40699,17 +41082,17 @@ A file named `.pdbrc` in your home folder or the current folder runs as if you t
 
 #### Moving, Looking and Stopping
 
-This is a real session. The script adds two converted amounts. Paths are shortened here and in every session below.
+This is a real session. The script adds two converted amounts. Paths are shortened here and in every session below, and most `->` source lines are left out.
 
 ```python
-def to_eur(amount, rate):
+def convert(amount, rate):
     eur = amount * rate
     return eur
 
 def total(rows):
     result = 0
     for amount, rate in rows:
-        result += to_eur(amount, rate)
+        result += convert(amount, rate)
     return result
 
 print(total([(10, 1.0), (40, 1.2)]))  # 58.0
@@ -40726,9 +41109,9 @@ Breakpoint 1 at steps.py:6
 > steps.py(8)total()
 (Pdb) s
 --Call--
-> steps.py(1)to_eur()
+> steps.py(1)convert()
 (Pdb) n
-> steps.py(2)to_eur()
+> steps.py(2)convert()
 (Pdb) p amount, rate
 (10, 1.0)
 (Pdb) u
@@ -40736,10 +41119,10 @@ Breakpoint 1 at steps.py:6
 (Pdb) p result
 0
 (Pdb) d
-> steps.py(2)to_eur()
+> steps.py(2)convert()
 (Pdb) r
 --Return--
-> steps.py(3)to_eur()->10.0
+> steps.py(3)convert()->10.0
 (Pdb) retval
 10.0
 ```
@@ -40750,7 +41133,7 @@ The line shown is the one that runs **next**, not the one that just ran. The com
 2. **Look.** `w` prints the stack with the newest frame at the bottom (`w 2` limits it, since 3.14). `u` and `d` move between frames. `ll` lists the whole function, `l` 11 lines. `a` prints the arguments. `p` and `pp` print a value, `whatis` its type. `retval` shows what the function is returning.
 3. **Stop.** `b 8`, `b total` or `b rates.py:12` sets a breakpoint. `b 8, amount < 0` stops only when the condition is true. `tbreak` is a one-time breakpoint. `b` alone lists them with hit counts. `ignore 1 100` skips the next 100 hits. `condition`, `disable`, `enable` and `cl` change them.
 
-> **Diagram:** `t68-step-commands` — Four Ways to Leave One Line. From line 8: n → next line here; s → inside to_eur; r → where total returns; unt → past the loop.
+> **Diagram:** `t68-step-commands` — Four Ways to Leave One Line. From line 8: n → next line here; s → inside convert; r → where total returns; unt → past the loop.
 
 > **Interactive animation:** `t68-walk`
 
@@ -40785,7 +41168,7 @@ Uncaught exception. Entering post mortem debugging
 1. You start in the frame that raised.
 2. `u` walks toward the caller. `w` shows the whole path.
 3. A **chain** is an exception raised while another was being handled ([topic 36](#36-exceptions-in-depth)). `exceptions` (since 3.13) lists the chain, and `exceptions 0` jumps to the first one, which is usually the real cause.
-4. The frames are finished. You can look, but you cannot resume them. `c` restarts the program.
+4. The frames are finished. You can look, but you cannot resume them. Under `python -m pdb`, `c` restarts the program.
 
 > **Diagram:** `t68-postmortem` — Post-Mortem Walks a Failed Run. ValueError raised in convert; its cause KeyError raised in rate_for, one exception away.
 
@@ -40872,7 +41255,7 @@ Use `inspect` to ask objects about themselves. This is how test tools, framework
 ```python
 import inspect
 
-def to_eur(amount, currency="EUR", *, digits=2):
+def record(amount, currency="EUR", *, digits=2):
     return round(amount, digits)
 
 def who_called():
@@ -40882,11 +41265,11 @@ def who_called():
 def report():
     return who_called()
 
-sig = inspect.signature(to_eur)
+sig = inspect.signature(record)
 print(sig)  # (amount, currency='EUR', *, digits=2)
 # bind() shows which argument goes to which parameter
 print(sig.bind(12, "USD").arguments)  # {'amount': 12, 'currency': 'USD'}
-print(inspect.getsource(to_eur).splitlines()[1].strip())
+print(inspect.getsource(record).splitlines()[1].strip())
 # return round(amount, digits)
 print(report())  # report line 11
 # the newest frame comes first
@@ -41080,11 +41463,16 @@ from decimal import Decimal
 RATES = {"EUR": Decimal("1"), "GBP": Decimal("1.20")}
 
 class UnknownCurrencyError(Exception):
-    pass
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+    def __str__(self):
+        return f"no rate for {self.code!r}"
 
 def to_eur(amount, currency):
     if currency not in RATES:
-        raise UnknownCurrencyError(f"no rate for {currency!r}")
+        raise UnknownCurrencyError(currency)
     return amount * RATES[currency]
 
 print(f"{to_eur(Decimal('40.00'), 'GBP '.strip()):.2f}")  # 48.00
@@ -41246,7 +41634,7 @@ for ins in dis.get_instructions(add):
 2. `BINARY_OP +=` extends that list in place. The change is now done.
 3. `STORE_SUBSCR` stores the result back into `row[0]`. A tuple refuses, so it raises.
 
-Nothing undoes step 2. To change the list without the error, call `row[0].extend(["tea"])`. The opcode names are what CPython 3.15 prints; other versions differ.
+Nothing undoes step 2 ([topic 8](#8-tuples) shows the same trap). To change the list without the error, call `row[0].extend(["tea"])`. The opcode names are what CPython 3.15 prints; other versions differ.
 
 > **Interactive animation:** `t68-q4-augmented`
 
@@ -41371,7 +41759,7 @@ A printed table has these columns.
 3. `cumtime`: time in the function **and** everything it called.
 4. `percall`: the time to its left divided by the number of calls. After `cumtime`, CPython divides by the primitive calls.
 
-> **Diagram:** `t69-tot-cum` — tottime Is Own Work, cumtime Includes Children. report → load and total → to_eur, with both numbers on each box.
+> **Diagram:** `t69-tot-cum` — tottime Is Own Work, cumtime Includes Children. report → load and total → convert, with both numbers on each box.
 
 `sort_stats()` takes a key. These are the ones you will use.
 
@@ -41460,7 +41848,7 @@ A function that is large in `wall` mode and missing in `cpu` mode is waiting, no
 Other limits and switches matter in practice.
 
 1. Only the main thread is sampled unless you add `-a`.
-2. `--async-aware` builds stacks from `asyncio` tasks ([topic 63](#63-asyncio-basics)). By default it shows only the running task; `--async-mode=all` adds suspended ones. It cannot be combined with `-a`, `--native` or the `cpu` and `gil` modes.
+2. `--async-aware` builds stacks from `asyncio` tasks ([topic 63](#63-asyncio-basics)). By default it shows only the running task; `--async-mode=all` adds suspended ones. It cannot be combined with `-a`, `--native`, `--no-gc`, `--binary` or any mode except `wall`.
 3. `--native` adds `<native>` frames. Without it, time in C code counts for the Python function that called it.
 4. `-r` sets the rate and `-d` the duration in seconds.
 5. `attach` and `dump` read another process's memory, so they usually need extra rights such as root on Linux. The profiler and the target must run the same Python minor version.
@@ -41539,33 +41927,12 @@ print(wanted in lookup, Id.calls)     # True 1
 These are facts about CPython, not rules of the language.
 
 1. **Local names are the cheapest.** A function keeps its locals in a numbered array. A global or built-in name is looked up in a dictionary. An attribute such as `math.sqrt` is one more lookup.
-2. **A call costs something.** Python sets up a frame for each call. In one `timeit` run here, a loop calling a one-line function took about 1.5 times as long as the same loop with the sum written inline.
+2. **A call costs something.** Python sets up a frame for each call. In one `timeit` run here, a loop calling a one-line function took about 1.7 times as long as the same loop with the sum written inline.
 3. **Objects cost something.** Every new list, tuple or instance is an allocation, and many of them also give the garbage collector more work.
 
 Since Python 3.11, CPython has a **specializing adaptive interpreter** (PEP 659). It watches the instructions that run often. It replaces a general instruction with a faster one made for the types it keeps seeing. If the types change, it switches again.
 
-> **Diagram:** `t69-specialise` — A Hot Instruction Adapts to Its Types. BINARY_OP → float version → string version when the types change.
-
-```python
-import dis
-
-def add(a, b):
-    return a + b
-
-def plus():
-    ops = dis.get_instructions(add, adaptive=True)
-    return next(i.opname for i in ops if i.opname.startswith("BINARY_OP"))
-
-print(plus())                    # BINARY_OP
-for _ in range(100):
-    add(1.5, 2.0)
-print(plus())                    # BINARY_OP_ADD_FLOAT
-for _ in range(1000):
-    add("a", "b")
-print(plus())                    # BINARY_OP_ADD_UNICODE
-```
-
-So hot code with stable types runs faster without any change from you. It also means old tricks may buy much less than they used to. Measure them on your version. [Topic 70](#70-cpython-internals) shows bytecode and frames.
+So hot code with stable types can run faster without any change from you. It also means old tricks may buy much less than they used to. Measure them on your version. [Topic 70](#70-cpython-internals) shows the rewritten instructions, the bytecode and the frames.
 
 CPython also has an **experimental** JIT (just-in-time) compiler, which turns hot code into machine code while the program runs. The 3.15 release upgraded it a lot. The "What's New" page reports these results on the `pyperformance` benchmark suite.
 
@@ -41573,15 +41940,15 @@ CPython also has an **experimental** JIT (just-in-time) compiler, which turns ho
 2. A mean gain of 11 to 12 percent on AArch64 macOS, against the tail-calling interpreter.
 3. Single benchmarks range from about 15 percent slower to more than twice as fast.
 
-`sys._jit.is_available()` says whether your build has it, and `PYTHON_JIT=1` turns it on in such a build. Do not plan around it. Separately, the official 64-bit Windows binaries of 3.15 use a **tail-calling** interpreter, a different way to write the main loop. The same page reports 15 to 20 percent gains for it.
+`sys._jit.is_available()` says whether your build has it, and `PYTHON_JIT=1` turns it on in such a build. Do not plan around it. [Topic 70](#70-cpython-internals) explains how the JIT works. Separately, the official 64-bit Windows binaries of 3.15 use a **tail-calling** interpreter, a different way to write the main loop. The same page reports 15 to 20 percent gains for it.
 
 #### Idioms That Pay
 
 Apply these to the bottleneck, not to every line.
 
 1. Test membership in a `set` or `dict` when you test many times. Build it once, outside the loop.
-2. Join strings with `"".join(parts)`. In one run here, joining 10,000 pieces was about 30 times faster than `+=` inside `timeit`.
-3. Use a comprehension to build a list. In one run it was about 1.1 times as fast as an `append` loop, so choose it mainly for clarity.
+2. Join strings with `"".join(parts)`. In `timeit` runs here, joining 10,000 short pieces was about 8 times faster than `+=`.
+3. Use a comprehension to build a list. In runs here it was about 1.2 to 1.5 times as fast as an `append` loop for 1,000 items or more, so choose it mainly for clarity.
 4. Use built-ins written in C, such as `sum()`, `min()`, `sorted()` and `str.join`. They are likely to beat a hand-written loop.
 5. Use a **generator** ([topic 32](#32-generators)) when you read items once. It saves memory, not always time.
 6. Keep a sorted list searchable with `bisect`, which takes about log n comparisons. `insort()` is still `O(n)`, because inserting moves items. For exact matches, a `dict` is better.
@@ -41697,7 +42064,7 @@ The monthly report takes 46 ms. A tracing profile shows the functions below. To 
 
 ```text
 report() calls load(), then total(rows)
-total() calls to_eur() once for each of 5 rows
+total() calls convert() once for each of 5 rows
 ```
 
 #### 1. Sort by Cumulative Time **Points at the caller**
@@ -41711,7 +42078,7 @@ import pstats
 
 now = 0                      # fake clock, in milliseconds
 
-def to_eur(amount):
+def convert(amount):
     global now
     now += 2
     return amount
@@ -41719,7 +42086,7 @@ def to_eur(amount):
 def total(rows):
     global now
     now += 5
-    return sum([to_eur(a) for a in rows])
+    return sum([convert(a) for a in rows])
 
 def load():
     global now
@@ -41734,18 +42101,18 @@ def report():
 pr = profiling.tracing.Profile(lambda: now, 0.001)
 pr.runcall(report)
 funcs = pstats.Stats(pr).get_stats_profile().func_profiles
-mine = ["report", "load", "total", "to_eur"]
+mine = ["report", "load", "total", "convert"]
 for name in sorted(mine, key=lambda n: -funcs[n].cumtime):
     print(name, funcs[name].cumtime)
 # report 0.046
 # load 0.03
 # total 0.015
-# to_eur 0.01
+# convert 0.01
 ```
 
 #### 2. Sort by Own Time **Finds the real work**
 
-Sort by `tottime` to see where the clock moved. `load` spends 30 of the 46 ms in its own code. `to_eur` comes next with 10 ms spread over 5 calls.
+Sort by `tottime` to see where the clock moved. `load` spends 30 of the 46 ms in its own code. `convert` comes next with 10 ms spread over 5 calls.
 
 ```python
 # Approach: rank by tottime, then check how often each runs.
@@ -41754,7 +42121,7 @@ import pstats
 
 now = 0
 
-def to_eur(amount):
+def convert(amount):
     global now
     now += 2
     return amount
@@ -41762,7 +42129,7 @@ def to_eur(amount):
 def total(rows):
     global now
     now += 5
-    return sum([to_eur(a) for a in rows])
+    return sum([convert(a) for a in rows])
 
 def load():
     global now
@@ -41777,18 +42144,18 @@ def report():
 pr = profiling.tracing.Profile(lambda: now, 0.001)
 pr.runcall(report)
 funcs = pstats.Stats(pr).get_stats_profile().func_profiles
-mine = ["report", "load", "total", "to_eur"]
+mine = ["report", "load", "total", "convert"]
 for name in sorted(mine, key=lambda n: -funcs[n].tottime):
     f = funcs[name]
     print(name, f.ncalls, f.tottime)
 # load 1 0.03
-# to_eur 5 0.01
+# convert 5 0.01
 # total 1 0.005
 # report 1 0.001
 ```
 
 1. Fixing `load` can save at most 30 ms of 46.
-2. Fixing `to_eur` can save at most 10 ms, and it grows with the number of rows. With many rows it would overtake a fixed `load`, so profile with a realistic size.
+2. Fixing `convert` can save at most 10 ms, and it grows with the number of rows. With many rows it would overtake a fixed `load`, so profile with a realistic size.
 
 > **Interactive animation:** `t69-q1-tree`
 
@@ -42035,7 +42402,7 @@ print(ast.dump(ast.parse(line).body[0].value))
 # BinOp(left=Name(id='price'), op=Mult(), right=Constant(value=2))
 ```
 
-The symbol table is the stage people forget. It decides, before the program runs, which instruction reads each name. That is why a name assigned anywhere in a function is local in the whole function ([topic 22](#22-execution-model)).
+The symbol table is the stage people forget. It decides, before the program runs, which instruction reads each name. That is why a name assigned anywhere in a function is local in the whole function, unless it is declared `global` or `nonlocal` ([topic 22](#22-execution-model)).
 
 ```python
 import symtable
@@ -42215,7 +42582,7 @@ for value in settings.__code__.co_consts:
 
 1. `24 * 60 * 60` is stored as `86400`. The `24` still listed in the table is an unused leftover.
 2. A set literal after `in` becomes a constant `frozenset`, and a list literal there becomes a tuple.
-3. `if False:` blocks produce no code.
+3. The body of an `if False:` block is left out of the bytecode.
 4. Some results are left for run time. `2 ** 100` above is computed on each call, and so is a very long repeated string such as `"a" * 5000`.
 5. A name is never folded. `MINUTE * 60` reads `MINUTE` each time, because someone may rebind it.
 
@@ -42292,7 +42659,7 @@ Two further layers change the speed, not the meaning.
 
 1. **Tail-calling interpreter** (since 3.14). The usual loop is one huge C `switch`. This build instead has one small C function per instruction, each jumping to the next. It needs a recent compiler. The official 64-bit Windows binaries use it since 3.15. It does **not** add tail call optimisation to your Python functions.
 2. **JIT** (just-in-time compiler, experimental since 3.13, PEP 744). Hot bytecode is translated into smaller steps called **micro-ops**, optimised, and turned into machine code. The technique is **copy-and-patch**: machine code templates are built in advance, then copied and filled in at run time.
-3. 3.15 upgrades the JIT with a new tracing front end and basic register allocation. The docs report a mean gain of about 7-8% on x86-64 Linux and 11-12% on AArch64 macOS, with single benchmarks from about 15% slower to over twice as fast.
+3. 3.15 upgrades the JIT with a new tracing front end and basic register allocation. The speed gains that the release notes report are in [topic 69](#69-profiling-performance).
 4. The JIT is off unless the build enables it. Where the build supports it, `PYTHON_JIT=1` turns it on. `sys._jit.is_available()` and `sys._jit.is_enabled()` report the state.
 
 CPython is not the only implementation:
@@ -42377,7 +42744,7 @@ print(eval(text, {"__builtins__": {}}))   # object
 
 The tree is useful without running anything. Linters, formatters and refactoring tools work on syntax trees.
 
-1. `ast.literal_eval(text)` turns a text holding only literals (numbers, strings, lists, dicts and so on) into a value. It runs no code.
+1. `ast.literal_eval(text)` turns a text holding only literals (numbers, strings, lists, dicts and so on) into a value. It runs no code, but a hostile input can still crash it or exhaust memory.
 2. `ast.NodeVisitor` walks a tree. It calls `visit_Call` for each call node, `visit_Name` for each name, and so on. Call `self.generic_visit(node)` to go on into the children.
 3. `ast.NodeTransformer` returns replacement nodes. After adding nodes, call `ast.fix_missing_locations` before you compile.
 
@@ -42609,14 +42976,14 @@ print(finder.lines)   # [2, 4]
 
 > **Interactive animation:** `t70-q4-visit`
 
-5. The Old Rate That Would Not Leave
+5. The Old Fee That Would Not Leave
 
-A deploy script replaces `rates.py` and copies the old modification time onto the new file. The new rate is 0.95, but the program still prints 0.9. Why, and how do you fix it?
+A deploy script replaces `fees.py` and copies the old modification time onto the new file. The new fee is 0.95, but the program still prints 0.9. Why, and how do you fix it?
 
 ```text
-rates.py before: USD = 0.90     11 bytes, mtime T
-rates.py after:  USD = 0.95     11 bytes, mtime T
-python -c "import rates; print(rates.USD)"  → 0.9   expected 0.95
+fees.py before: CARD = 0.90     11 bytes, mtime T
+fees.py after:  CARD = 0.95     11 bytes, mtime T
+python -c "import fees; print(fees.CARD)"  → 0.9   expected 0.95
 ```
 
 #### 1. Trust the Timestamp **Stale bytecode runs**
@@ -42631,14 +42998,14 @@ import subprocess
 import sys
 
 def run():
-    command = [sys.executable, "-c", "import rates; print(rates.USD)"]
+    command = [sys.executable, "-c", "import fees; print(fees.CARD)"]
     return subprocess.run(command, capture_output=True, text=True).stdout.strip()
 
-source = pathlib.Path("rates.py")
-source.write_text("USD = 0.90\n")
+source = pathlib.Path("fees.py")
+source.write_text("CARD = 0.90\n")
 os.utime(source, (1_700_000_000, 1_700_000_000))
 print(run())     # 0.9
-source.write_text("USD = 0.95\n")
+source.write_text("CARD = 0.95\n")
 os.utime(source, (1_700_000_000, 1_700_000_000))
 print(run())     # 0.9
 ```
@@ -42656,17 +43023,17 @@ import subprocess
 import sys
 
 def run():
-    command = [sys.executable, "-c", "import rates; print(rates.USD)"]
+    command = [sys.executable, "-c", "import fees; print(fees.CARD)"]
     return subprocess.run(command, capture_output=True, text=True).stdout.strip()
 
-def save(rate):
-    source = pathlib.Path("rates.py")
-    source.write_text(f"USD = {rate}\n")
+def save(fee):
+    source = pathlib.Path("fees.py")
+    source.write_text(f"CARD = {fee}\n")
     os.utime(source, (1_700_000_000, 1_700_000_000))
 
 save("0.90")
 py_compile.compile(
-    "rates.py", doraise=True,
+    "fees.py", doraise=True,
     invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
 print(run())     # 0.9
 save("0.95")
@@ -42788,6 +43155,7 @@ SQL follows the same rule. Put a **placeholder** (`?` or `:name`) in the query a
 1. Placeholders stand for values only, not for table or column names. Choose names from a fixed list in your own code.
 2. `execute()` runs one statement only. A second one raises `ProgrammingError`. That limits damage but does not stop `OR '1'='1'`.
 3. A **t-string** (`t"..."`, [topic 26](#26-formatting)) keeps the text and the values apart for a library to handle. `sqlite3` still needs placeholders: an f-string built query stays injectable.
+4. [Topic 52](#52-persistence) works through the attack and the fix on a real table.
 
 **Log injection** is the same mistake with a log file as the parser. A newline inside a value starts what looks like a new record.
 
@@ -42874,7 +43242,7 @@ for name in ["march.csv", "../secret.txt", "/etc/hostname"]:
 
 > **Diagram:** `t71-path-escape` — Resolve First, Then Ask. ../secret.txt → the text test says inside, the resolved path says outside.
 
-The check and the later `open()` are two steps. If others can change the folder between them, use a folder that only your program can write.
+The check and the later `open()` are two steps. If others can change the folder between them, use a folder that only your program can write. [Topic 50](#50-files-in-depth) builds this check as a worked question, with a symbolic link.
 
 **Temporary files** have the same gap in a sharper form. `tempfile.mktemp()` returns a name that did not exist at that moment, and creates nothing. Someone else can create the file, or a link, before you open it. It is deprecated.
 
@@ -42888,7 +43256,7 @@ The check and the later `open()` are two steps. If others can change the folder 
 2. **`tarfile`** can carry links and device files. Since 3.14 the default extraction filter is `"data"`: it refuses names that would land outside, links that point outside and device files. Before 3.14 the default trusted the archive.
 3. **Write `filter="data"` anyway.** It states your intent and protects the code on 3.12 and 3.13.
 4. **A refused member** raises a subclass of `tarfile.FilterError` and stops the extraction. Files already written stay, so extract into a new temporary folder.
-5. **Neither module limits size.** A **zip bomb** is a tiny archive that unpacks to an enormous one. Check the number of members and their total `file_size`, and set operating system limits on disk and memory.
+5. **Neither module limits size.** A **zip bomb** is a tiny archive that unpacks to an enormous one. Check the number of members and their total `file_size`, and set operating system limits on disk and memory. [Topic 52](#52-persistence) walks through checking a tar before extracting it.
 
 ```python
 import io, tarfile, zipfile
@@ -42988,6 +43356,7 @@ Python puts a folder at the front of `sys.path`, the list it searches for import
 2. **`-I`** (isolated mode) implies `-P`, ignores every `PYTHON*` environment variable (`-E`) and skips your user site-packages (`-s`).
 3. **Use `-I`** for tools that run in folders other people can write, such as a downloads folder or a checked-out pull request ([topic 49](#49-interpreter-cli)).
 4. **Modules already loaded at startup** are not replaced this way, so the trap hits some names and not others.
+5. **`-I` does not stop startup code** from installed packages (`.pth`, `.start` and `sitecustomize`). Only `-S` skips it.
 
 > **Diagram:** `t71-import-order` — The First Folder Wins. import secrets → the script's folder is searched first; -I removes that step.
 
@@ -43009,7 +43378,7 @@ for options in ([], ["-O"]):
 # 0 ledger deleted (pretend)
 ```
 
-Write the check as `if not allowed: raise PermissionError(...)`.
+Write the check as `if not allowed: raise PermissionError(...)`. [Topic 49](#49-interpreter-cli) shows the same trap with `PYTHONOPTIMIZE`.
 
 An **audit hook** is a function that CPython calls before sensitive actions, such as opening a file, compiling code or starting a process. Add one with `sys.addaudithook(hook)`; it receives an event name and a tuple of arguments.
 
@@ -43023,15 +43392,15 @@ Installing a package means running code that someone else wrote.
 
 1. **Read the name.** A name one letter off is a different project. Attackers can register look-alike names (**typosquatting**). Copy the name from the project's own documentation.
 2. **Pin versions** and record hashes in a lock file. The standard format is `pylock.toml`, which lists hashes for each file ([topic 48](#48-packaging)).
-3. **Verify hashes at install.** With `pip install --require-hashes -r requirements.txt`, every requirement must be pinned with `==`, and a file with another hash is refused. `pip hash FILE` prints the line to record.
+3. **Verify hashes at install.** With `pip install --require-hashes -r requirements.txt`, a file with another hash is refused. Every package pip installs, dependencies too, needs its line: pin it with `==` and add the hash. `pip hash FILE` prints the hash option.
 4. **Know what a hash proves.** It proves you got the same file as before, not that the file is honest.
 5. **Yanked files** are releases their publisher withdrew. Installers must skip them when another version fits, but a `==` pin or a lock file can still bring one in. A warning about a yanked file is a reason to move.
-6. **Be careful with a second index.** pip gives `--extra-index-url` no priority, so a name can be served by either index.
+6. **Be careful with a second index.** pip gives `--extra-index-url` no lower priority: it takes the best version found on any index. A public package with your private name and a higher version wins.
 
 ```text
 demo-pkg==1.0 --hash=sha256:0000...0000     (a wrong hash on purpose)
 
-ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE.
+ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE. ...
   Expected sha256 0000...0000
        Got        8c5cea42...
 ```
@@ -43075,108 +43444,7 @@ Do not invent your own cryptography or sandbox. To run code you do not trust, us
 
 ### Questions
 
-1. The Search That Returns Everything
-
-Spendbook lets a user filter by category. Someone types `x' OR '1'='1` and sees every row. Why, and what fixes it?
-
-```text
-find("coffee")          → [('coffee', '3.20')]
-find("x' OR '1'='1")    → should be []
-```
-
-#### 1. Build the Query as Text **Input becomes SQL**
-
-Recognise it by an f-string, `%` or `+` next to the word `SELECT`. Picture one string that the database parses as a whole: the quote in the input closes yours.
-
-```python
-import sqlite3
-
-# Approach: paste the value into the SQL text (unsafe)
-db = sqlite3.connect(":memory:")
-db.execute("CREATE TABLE expenses (category TEXT, amount TEXT)")
-db.executemany("INSERT INTO expenses VALUES (?, ?)",
-               [("coffee", "3.20"), ("rent", "950.00")])
-
-def find(category):
-    sql = f"SELECT * FROM expenses WHERE category = '{category}'"
-    return db.execute(sql).fetchall()
-
-print(find("coffee"))        # [('coffee', '3.20')]
-print(find("x' OR '1'='1"))  # [('coffee', '3.20'), ('rent', '950.00')]
-# Time: one scan of the table. Verdict: leaks every row.
-```
-
-#### 2. Use a Placeholder **Input stays a value**
-
-The query text is fixed. Picture two envelopes: one holds the SQL, one holds the values.
-
-```python
-import sqlite3
-
-# Approach: fixed SQL, value passed separately
-db = sqlite3.connect(":memory:")
-db.execute("CREATE TABLE expenses (category TEXT, amount TEXT)")
-db.executemany("INSERT INTO expenses VALUES (?, ?)",
-               [("coffee", "3.20"), ("rent", "950.00")])
-
-def find(category):
-    sql = "SELECT * FROM expenses WHERE category = ?"
-    return db.execute(sql, (category,)).fetchall()
-
-print(find("coffee"))        # [('coffee', '3.20')]
-print(find("x' OR '1'='1"))  # []
-# Time: the same scan. Verdict: no injection through this value.
-```
-
-Note `(category,)`: the second argument is a tuple or other sequence, one item per `?`.
-
-> **Interactive animation:** `t71-q1-sql`
-
-2. Keep Downloads Inside One Folder
-
-`read_report(name)` must return files from `reports/` only. Write it so that `../spendbook.db` is refused.
-
-```text
-read_report("march.txt")        → "total 1347.00"
-read_report("../spendbook.db")  → ValueError
-```
-
-#### 1. Resolve, Then Compare **Stops dots and links**
-
-Recognise it when a name from outside is joined to a folder. Picture the final address: compute where the path really ends, then ask whether that place is under the base.
-
-```python
-from pathlib import Path
-
-# Approach: resolve both sides, then require containment
-BASE = Path("reports")
-BASE.mkdir()
-(BASE / "march.txt").write_text("total 1347.00")
-Path("spendbook.db").write_text("private")
-
-def read_report(name):
-    base = BASE.resolve()
-    path = (base / name).resolve()
-    if not path.is_relative_to(base):
-        raise ValueError(f"not a report: {name!r}")
-    return path.read_text()
-
-print(read_report("march.txt"))      # total 1347.00
-for name in ["../spendbook.db", "/etc/hostname"]:
-    try:
-        read_report(name)
-    except ValueError as error:
-        print(error)
-# not a report: '../spendbook.db'
-# not a report: '/etc/hostname'
-# Cost: a few file system lookups per call.
-```
-
-If names are meant to be simple, add a second rule: accept only `name == Path(name).name` and the extension you expect.
-
-> **Interactive animation:** `t71-q2-path`
-
-3. Store Mira's Password
+1. Store Mira's Password
 
 The web version of Spendbook needs a login. A colleague stores `sha256(password)`. What is wrong, and what do you write?
 
@@ -43230,36 +43498,114 @@ print(len(mira[0]), len(mira[1]))   # 16 64
 
 The settings here are an example. Raise them as far as your server can afford, and store them with each record. Also limit login attempts, because a weak password stays weak.
 
-> **Interactive animation:** `t71-q3-password`
+> **Interactive animation:** `t71-q1-password`
 
-4. The Check That Vanished
+2. The Reset Code Anyone Can Work Out
 
-A service starts with `python -O`. Why can Leo now delete Mira's ledger, and what should the line be?
+The web version of Spendbook mails a six-digit code to reset a password. The code is made from a generator seeded with the time of the request. Why can someone else produce it, and what do you write?
 
 ```text
-python    app.py  → AssertionError: owner only
-python -O app.py  → ledger deleted
+request at about a known second  → code mailed to Mira only
+wanted: nobody else can compute it
 ```
 
-#### 1. Raise an Exception **Survives every option**
+#### 1. Seed From the Clock **Code can be recomputed**
 
-Recognise it by `assert` guarding a permission or an input. The statement `assert x` acts like `if __debug__: if not x: raise AssertionError`, and `-O` makes `__debug__` false. A plain `if` has no such switch.
+Recognise it by `random` next to the word code, token or password. Picture the seed as the only secret: the same seed gives the same code, and a time of day has few possible values.
 
 ```python
-# Approach: an ordinary condition that raises
-def delete_ledger(user):
-    if user != "mira":
-        raise PermissionError("owner only")
-    return "ledger deleted"
+import random
 
-print(delete_ledger("mira"))    # ledger deleted
-try:
-    delete_ledger("leo")
-except PermissionError as error:
-    print(error)                # owner only
+# Approach: seed with the request time (unsafe)
+def reset_code(seconds):
+    return f"{random.Random(seconds).randrange(1_000_000):06d}"
+
+issued = 1_800_000_123              # a made-up time in whole seconds
+code = reset_code(issued)
+
+# knowing the time within 5 seconds leaves 11 seeds
+candidates = [reset_code(t) for t in range(issued - 5, issued + 6)]
+print(len(candidates), code in candidates)     # 11 True
+# Verdict: 11 guesses instead of a million.
 ```
 
-Keep `assert` for facts that must be true if your own code is right.
+#### 2. Ask secrets **No seed to guess**
+
+Picture a draw that depends on nothing the outsider can know. `secrets.randbelow()` uses the secure source of the operating system, and there is no seed to set.
+
+```python
+import secrets
+
+# Approach: secure source, plus limits on guessing
+def reset_code():
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+code = reset_code()
+print(len(code), code.isdigit())    # 6 True
+```
+
+1. Six digits are only a million values. Also expire the code after a few minutes and allow a few attempts.
+2. For a link in a mail, use `secrets.token_urlsafe()`. It is far longer than a code a person types.
+
+> **Interactive animation:** `t71-q2-code`
+
+3. Did This Message Change on the Way?
+
+A Spendbook helper sends an expense to the server with a fingerprint of the text. The server accepts a message when the fingerprint matches. Why does that not stop someone who edits the message?
+
+```text
+sent      {"id": 3, "amount": "3.20"}    + tag
+altered   {"id": 3, "amount": "320.00"}  + new tag   must be refused
+```
+
+#### 1. Send a Plain Hash **Anyone can recompute**
+
+Recognise it by a check that uses no secret. Picture the person in the middle: they change the text, run the same public function and replace the tag.
+
+```python
+import hashlib
+
+# Approach: tag = hash of the text (unsafe)
+def tag(body):
+    return hashlib.sha256(body).hexdigest()
+
+def accept(body, received):
+    return tag(body) == received
+
+altered = b'{"id": 3, "amount": "320.00"}'
+# the sender's tag is simply replaced
+print(accept(altered, tag(altered)))    # True
+```
+
+#### 2. Sign With a Shared Key **Needs the key**
+
+`hmac` mixes a secret key into the fingerprint. Both ends hold the key; the message never carries it. Without the key nobody can make a matching tag for new text.
+
+```python
+import hashlib, hmac, secrets
+
+# Approach: HMAC with a key, compared in constant time
+KEY = secrets.token_bytes(32)    # shared by both ends
+
+def tag(body, key):
+    return hmac.new(key, body, hashlib.sha256).hexdigest()
+
+def accept(body, received):
+    return hmac.compare_digest(tag(body, KEY), received)
+
+body = b'{"id": 3, "amount": "3.20"}'
+altered = b'{"id": 3, "amount": "320.00"}'
+good = tag(body, KEY)
+print(accept(body, good))       # True
+print(accept(altered, good))    # False
+wrong_key = secrets.token_bytes(32)
+print(accept(altered, tag(altered, wrong_key)))    # False
+```
+
+1. The tag proves that the sender holds the key and that the text is unchanged. It hides nothing; TLS does the hiding.
+2. An old, valid message can be sent again. Put an id or a time inside the signed text and refuse repeats.
+
+> **Interactive animation:** `t71-q3-sign`
 
 ---
 
@@ -43345,17 +43691,17 @@ The built-in `help()` and the `pydoc` module build their text from these strings
 ```python
 import pydoc
 
-def to_eur(amount, currency, rates):
+def convert(amount, currency, rates):
     """Return amount converted to euros.
 
     Raise KeyError if rates has no entry for currency.
     """
     return amount * rates[currency]
 
-text = pydoc.render_doc(to_eur, renderer=pydoc.plaintext)
+text = pydoc.render_doc(convert, renderer=pydoc.plaintext)
 for line in text.splitlines()[2:]:
     print(line.rstrip())
-# to_eur(amount, currency, rates)
+# convert(amount, currency, rates)
 #     Return amount converted to euros.
 #
 #     Raise KeyError if rates has no entry for currency.
@@ -43380,7 +43726,7 @@ An idiom is worth using because it removes a chance to be wrong.
 8. **Chain comparisons:** `0 < amount <= limit`.
 9. **Ask a question of many items with `any()` or `all()`.** Both stop as soon as the answer is known. `all([])` is `True` and `any([])` is `False`.
 10. **Default a missing key with `dict.get`.** `setdefault` also stores the default. Its second argument is built on every call, even when the key exists.
-11. **Join many strings with `"".join(parts)`.** Repeated `+=` builds new strings again and again. In general that costs quadratic time.
+11. **Join many strings with `"".join(parts)`.** Repeated `+=` builds new strings again and again, which can cost quadratic time. CPython can sometimes extend a string in place, but do not rely on it.
 12. **Build paths with `pathlib`.** `Path("data") / "expenses.csv"` uses the right separator on every system.
 13. **Format with f-strings.** The value sits where it appears.
 
@@ -43408,7 +43754,7 @@ Keep the `try` body small, so the handler cannot catch an error from a different
 
 > **Interactive animation:** `t72-eafp-steps`
 
-A **sentinel** is a unique object that means "nothing was passed", for the case where `None` is a real value. Python 3.15 has a built-in `sentinel(name)`. Older code writes `_MISSING = object()`. Compare with `is`. A sentinel is true in a condition, so `if value:` does not detect it.
+A **sentinel** is a unique object that means "nothing was passed", for the case where `None` is a real value. Python 3.15 has a built-in `sentinel(name)`. Older code writes `_MISSING = object()`. Compare with `is`. A sentinel is true in a condition, so `if value:` does not detect it. [Topic 33](#33-functions-in-depth) covers its other features.
 
 ```python
 MISSING = sentinel("MISSING")
@@ -43454,7 +43800,7 @@ print(reduce(mul, factors, 1), reduce(mul, [], 1))   # 24 1
 
 An **anti-pattern** is a common solution that causes trouble later.
 
-1. **Mutable default.** `def add(x, seen=[])` creates one list when the `def` runs, and every call shares it. Default to `None` and create the list inside.
+1. **Mutable default.** `def add(x, seen=[])` creates one list when the `def` runs, and every call shares it. Default to `None` and create the list inside ([topic 12](#12-functions) shows the proof).
 2. **Bare `except:`.** It also catches `KeyboardInterrupt` and `SystemExit`, and it hides bugs. Name the exceptions you expect. `except Exception:` belongs only where you log the traceback or raise again.
 3. **`from module import *`.** A reader cannot tell where a name came from, and tools have trouble too. A later import can silently replace a name.
 4. **`type(x) == dict`.** It rejects subclasses. Use `isinstance(x, dict)`, or just use the object and let it fail ([topic 41](#41-abcs-protocols)).
@@ -43502,12 +43848,12 @@ The **public API** is the set of names you promise to keep working. Everything e
 6. Imported names are an implementation detail unless you document them, for example a package's `__init__.py` that re-exports from submodules.
 7. A double leading underscore in a class changes the stored name (**name mangling**). It avoids clashes with subclasses. It is not privacy.
 
-> **Diagram:** `t72-star-import` — __all__ Decides What a Star Import Copies. Four names in `money.py` → without `__all__`: three arrive; with `__all__ = ["to_eur"]`: one.
+> **Diagram:** `t72-star-import` — __all__ Decides What a Star Import Copies. Three names in `money.py` → without `__all__`: two arrive; with `__all__ = ["to_eur"]`: one.
 
 ```python
 from pathlib import Path
 
-body = "from math import floor\ndef to_eur(x): ...\ndef _cents(x): ...\n"
+body = "from math import floor\ndef to_eur(amount, currency): ...\ndef _cents(amount): ...\n"
 Path("money.py").write_text(body)
 Path("strict.py").write_text(body + "__all__ = ['to_eur']\n")
 
@@ -43540,14 +43886,16 @@ spendbook/                  the project folder
       report.py             totals
       rates.py              currency rates
   tests/
+    conftest.py
     test_report.py
+    test_rates.py
 ```
 
 The other choice is the **flat layout**, with `spendbook/` directly in the project folder. Python puts the current directory (with `-m`) or the script's directory at the front of the import path. In a flat layout, that can import your working copy instead of the installed one. A file missing from the built package then goes unnoticed until a user installs it.
 
 > **Diagram:** `t72-src-layout` — The src Layout Makes You Test the Installed Copy. Flat: `import spendbook` finds the folder beside you. src: it finds only what was installed.
 
-The price of src layout: you must install the project before you can run it. During development use an **editable install**, which points the installation at your source files, so edits take effect without reinstalling ([topic 48](#48-packaging)).
+The price of src layout: you must install the project before you can run it. During development use an **editable install**, which points the installation at your source files, so edits take effect without reinstalling ([topic 48](#48-packaging)). An editable install reads your source files, so before a release also run the tests against a normal install. That is the copy your users get.
 
 ```bash
 python -m venv .venv
@@ -43574,7 +43922,7 @@ sys.exit(main())
 spendbook = "spendbook.cli:main"
 ```
 
-`__main__.py` stays short. The documentation recommends no `if __name__ == "__main__":` block in it. Logic in `cli.py` can be imported and tested. Tests live in `tests/`, outside the package. The pytest documentation suggests `--import-mode=importlib` for new projects ([topic 67](#67-pytest)).
+`__main__.py` stays short. The documentation notes that it usually has no `if __name__ == "__main__":` block. Logic in `cli.py` can be imported and tested. Tests live in `tests/`, outside the package. The pytest documentation suggests `--import-mode=importlib` for new projects ([topic 67](#67-pytest)).
 
 #### Deprecating Your Own API
 
@@ -43661,7 +44009,7 @@ Do not restyle a whole code base just to match PEP 8. Do not force an idiom wher
 
 > **Warning**
 >
-> "Cleaning up" `if x == None` is safe. Changing `if x is None` into `if not x` is not: `0`, `""` and `[]` would now take that branch.
+> Changing `if x == None` to `if x is None` is almost always safe. Only a class with an unusual `__eq__` answers differently. Changing `if x is None` into `if not x` is not: `0`, `""` and `[]` would now take that branch.
 
 > **Interview**
 >
@@ -43669,56 +44017,54 @@ Do not restyle a whole code base just to match PEP 8. Do not force an idiom wher
 
 ### Questions
 
-1. The Tag List That Keeps Growing
+1. The Import That Broke open()
 
-Mira tags a new expense. The second call still contains the tag of the first. Why, and how do you fix it?
+Mira adds a star import to `report.py` to get `getcwd`. A few lines later, writing a file fails. Why?
 
 ```text
-tag("coffee")  → ['coffee']
-tag("books")   → expected ['books'], got ['coffee', 'books']
+folder = getcwd()                 → works
+file = open(path, "w")            → TypeError: 'str' object cannot be
+                                    interpreted as an integer
 ```
 
-#### 1. Default to an Empty List **One list for all**
+#### 1. Star Import **A built-in gets hidden**
 
-The signature looks harmless. But the `def` statement runs once, and it creates the default list then. Picture one box stored on the function object, and every call without `tags` writing into that box.
+`os` has its own function called `open`. It is a low-level one that expects a number as its second argument. Picture two tables of names: the module's own and the built-ins. Python looks in the module's table first, and the star import put `os.open` there.
 
 ```python
-# Approach: show that the default is one stored object
-def tag(word, tags=[]):
-    tags.append(word)
-    return tags
+# Approach: show which open the name now means
+import builtins
+from os import *
 
-first = tag("coffee")
-second = tag("books")
-print(second)                 # ['coffee', 'books']
-print(first is second)        # True
-print(tag.__defaults__)       # (['coffee', 'books'],)
+print(open is builtins.open)      # False
+try:
+    open("total.txt", "w")
+except TypeError as error:
+    print(error)
+# 'str' object cannot be interpreted as an integer
 ```
 
-#### 2. Default to None **Fresh list per call**
+#### 2. Import the Module **Every name shows its source**
 
-`None` is immutable, so sharing it does no harm. The body creates a list each time the caller gave none. A caller's own list is still used, even an empty one, because the test is `is None`.
+Import `os` and write `os.getcwd()`. Only one new name, `os`, enters the module, so `open` still means the built-in. `from os import getcwd` is just as safe.
 
 ```python
-# Approach: create the list inside the call
-def tag(word, tags=None):
-    if tags is None:          # not "if not tags": keep a caller's []
-        tags = []
-    tags.append(word)
-    return tags
+# Approach: bring in one name, the module
+import builtins
+import os
 
-print(tag("coffee"))          # ['coffee']
-print(tag("books"))           # ['books']
-mine = []
-tag("rent", mine)
-print(mine)                   # ['rent']
+print(open is builtins.open)      # True
+path = os.path.join(os.getcwd(), "total.txt")
+with open(path, "w", encoding="utf-8") as file:
+    file.write("1347.00")
+print(os.path.getsize("total.txt"))  # 7
 ```
 
-> **Interactive animation:** `t72-q1-default`
+> **Interactive animation:** `t72-q1-star`
 
 2. A Limit of Zero Turns Into No Limit
 
-`cap(category)` returns the category limit, or `None` for "no limit". Mira sets the coffee limit to `0` to stop buying coffee. Spendbook then reports no limit at all. Then make `cap` accept a fallback that may itself be `None`.
+`cap(category)` returns the category limit, or `None` for "no limit". Suppose Mira sets the coffee limit to `0` to stop buying coffee. Spendbook then reports no limit at all. Then make `cap` accept a fallback that may itself be `None`.
 
 ```text
 limits = {"coffee": 0}
@@ -44032,7 +44378,7 @@ C functions report failure with a return value, often `-1` or `NULL`, plus a glo
 2. Set `function.errcheck` to a function of `(result, func, args)`. It runs after every call and may raise.
 3. Returning `args` unchanged tells `ctypes` to carry on with its normal result. Anything else you return becomes the result.
 
-A crash is different. No `except` clause catches a segmentation fault, because the whole process dies.
+A crash is different. On Linux and macOS no `except` clause catches a segmentation fault, because the whole process dies.
 
 ```python
 import signal
@@ -44045,7 +44391,7 @@ child = subprocess.run([sys.executable, "-c", code], capture_output=True)
 print(child.returncode == -signal.SIGSEGV)     # True
 ```
 
-To debug a crash, run `python -X faulthandler script.py`. It prints the Python stack of the dying thread ([topic 68](#68-debugging)).
+To debug a crash, run `python -X faulthandler script.py`. It prints the Python stack of every thread and marks the one that was running as current ([topic 68](#68-debugging)).
 
 `ctypes` can also read and write any address, so never let untrusted input choose a library, a function, an address or a size ([topic 71](#71-security)).
 
@@ -44236,10 +44582,10 @@ The price is possible speed: some fast macros, such as `PyList_GET_ITEM`, are no
 A **wheel** is the ready-built package file that `pip` installs ([topic 48](#48-packaging)). Its name ends in three tags: Python, ABI and platform.
 
 ```text
-spendbook-0.3.0-cp315-cp315-manylinux_2_28_x86_64.whl       3.15, GIL
-spendbook-0.3.0-cp315-cp315t-manylinux_2_28_x86_64.whl      3.15t
-spendbook-0.3.0-cp312-abi3-manylinux_2_28_x86_64.whl        3.12+, GIL
-spendbook-0.3.0-cp315-abi3.abi3t-manylinux_2_28_x86_64.whl  3.15+, both
+spendfast-1.0.0-cp315-cp315-manylinux_2_28_x86_64.whl       3.15, GIL
+spendfast-1.0.0-cp315-cp315t-manylinux_2_28_x86_64.whl      3.15t
+spendfast-1.0.0-cp312-abi3-manylinux_2_28_x86_64.whl        3.12+, GIL
+spendfast-1.0.0-cp315-abi3.abi3t-manylinux_2_28_x86_64.whl  3.15+, both
 ```
 
 1. Use a build backend made for extensions: setuptools, meson-python, scikit-build-core, or maturin for Rust.
@@ -44430,7 +44776,7 @@ print(data)                         # bytearray(b'1347.00 EUR ok')
 
 4. Which Wheels Do You Ship?
 
-Spendbook gets an optional C speed-up. It must cover CPython 3.12 and later with the GIL, free-threaded 3.14, and 3.15 and later of both kinds, on one Linux platform. What is the smallest set of wheels that avoids a rebuild at every release?
+The `spendfast` speed-up ships as a package of its own, apart from Spendbook. It must cover CPython 3.12 and later with the GIL, free-threaded 3.14, and 3.15 and later of both kinds, on one Linux platform. What is the smallest set of wheels that avoids a rebuild at every release?
 
 #### 1. One Wheel per Version and Build **Grows every October**
 
@@ -44450,7 +44796,7 @@ def tags(wheel):
     python, abi, platform = stem.split("-")[-3:]
     return [f"{p}-{a}" for p in python.split(".") for a in abi.split(".")]
 
-print(tags("spendbook-0.3.0-cp315-abi3.abi3t-linux_x86_64.whl"))
+print(tags("spendfast-1.0.0-cp315-abi3.abi3t-linux_x86_64.whl"))
 # ['cp315-abi3', 'cp315-abi3t']
 ```
 
@@ -44479,7 +44825,7 @@ A version number such as `3.15.3` has three parts. `3` is the major version. `15
 
 #### The Release Calendar
 
-A release moves through phases.
+A release moves through phases. [Topic 1](#1-how-python-runs) gave the short version.
 
 1. **Pre-release.** Alpha releases add features. After beta 1 no new features come in. Release candidates fix only serious bugs.
 2. **Bugfix phase.** Fixes and installers come about every two months. It lasts 2 years for 3.13 and later. It lasted 1.5 years for 3.9 to 3.12.
@@ -44739,16 +45085,18 @@ In `pyproject.toml`, the key `requires-python` states which interpreters your pa
 [project]
 name = "spendbook"
 version = "0.3.0"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 ```
 
 1. An installer such as `pip` reads it before installing.
 2. On an older Python, it looks for an older release of your package that does fit.
 3. Raise the floor when you drop a version, and publish that change as its own release.
-4. Do not add an upper cap such as `<3.15`. The packaging guide warns that caps cause version conflicts.
+4. Think twice before an upper cap such as `<3.16`. The packaging guide warns that caps can cause problems: a newer Python is refused even if your code works on it.
 5. It does not test anything. Run your tests on every version the range allows.
 
-> **Diagram:** `t74-requires-python` — An Older Python Gets an Older Release. pip on 3.11 skips 0.3.0 and takes 0.2.0.
+Spendbook 0.3.0 uses 3.15 features. The older 0.2.0 needed only 3.12.
+
+> **Diagram:** `t74-requires-python` — An Older Python Gets an Older Release. pip on 3.14 skips 0.3.0 and takes 0.2.0.
 
 #### A Safe Way to Upgrade
 
@@ -44756,7 +45104,7 @@ Move one minor version at a time. Each step then has a short list of causes, and
 
 1. **Start green.** On the old version, run the tests with `-X dev -W error` and fix what fails.
 2. **Read the notes.** Open "What's New" for the next version. Read "Porting to Python 3.x", "Removed" and "Deprecated".
-3. **Check the dependencies.** Each package with compiled code needs a **wheel** (a ready-built package file) for the new version. A file name with `cp314-cp314` fits only 3.14. One with `abi3` fits many versions of the normal build. `py3-none-any` is pure Python.
+3. **Check the dependencies.** Each package with compiled code needs a **wheel** (a ready-built package file) for the new version. A file name with `cp314-cp314` fits only 3.14. One with `abi3` fits many versions of the normal build, and `abi3t` (from 3.15) also covers the free-threaded one. `py3-none-any` is pure Python.
 4. **Make a new environment.** Do not reuse the old `.venv` ([topic 19](#19-venv-pip)).
 5. **Run the tests again,** with warnings as errors.
 6. **Run the program** on real data and compare the results.
@@ -44817,7 +45165,7 @@ When not to upgrade yet: a needed package has no wheel for the new version, and 
 
 1. Which Version Check Is Right on 3.15.3?
 
-Spendbook wants a new code path on 3.9 and later. It runs on 3.15.3. Which test lets it in?
+A script wants a new code path on 3.9 and later. It runs on 3.15.3. Which test lets it in?
 
 ```text
 sys.version >= "3.9"             ?
@@ -44904,7 +45252,7 @@ print(re.sub(",", ".", "42,50", count=1))    # 42.50
 
 3. One File That Runs on 3.10 and 3.15
 
-Mira's flatmate Leo still has Python 3.10. Spendbook must read `spendbook.toml` on both, and `tomllib` exists only since 3.11. What do you write?
+Mira's flatmate Leo still has Python 3.10. Spendbook itself needs a newer Python, but Leo wrote a small helper script that reads `spendbook.toml` for the shared budget. It must run on his 3.10 and on Mira's 3.15, and `tomllib` exists only since 3.11. What do you write?
 
 #### 1. Try the Import **Follows what exists**
 
@@ -44966,3 +45314,2749 @@ python -m pip download --only-binary=:all: --python-version 3.15 \
 2. `py3-none-any` wheels pass for any Python 3.
 3. A wheel existing does not prove the package works. The tests still decide.
 4. Your choices: wait for a release, build it yourself and test it, or replace the package.
+
+---
+
+<a id="75-case-study"></a>
+
+## 75. Case Study: Building Spendbook End to End
+
+### Theory
+
+- **Outside text** `checked at one door` <!-- great -->
+- **An import** `all rows or none` <!-- great -->
+- **Tests** `52, no outside network` <!-- good -->
+- **First import design** `500,500 parses for 1,000 rows` <!-- bad -->
+
+This topic builds one real program with the tools of the whole course. Spendbook becomes a package that you install, with a command called `spendbook`. It reads a CSV file, keeps expenses in SQLite, looks up exchange rates and prints a monthly report. The code and the output below come from the finished package, run on Python 3.15.3. Blocks of package code leave out some type hints, docstrings and log calls to stay short.
+
+The target is one sentence: after an import, `spendbook report --month 2026-03` must say 1347.00 EUR spent and 53.00 EUR left.
+
+1. **Start from the data.** Decide what an expense is before you write any command.
+2. **Work from the inside out.** Model, storage, report, rates, then the command line. Each step can be tested before the next one starts.
+3. **Check at the door.** Text from a file, a terminal or a server becomes a typed value in one place, or it raises an error.
+4. **The invariant.** Inside the program an expense is always a valid `Expense` object. No other function has to check it again.
+
+#### The Plan: One Module per Reason to Change
+
+A module should have one job, so that one kind of change touches one file ([topic 72](#72-style-idioms)). Spendbook has five modules with code of their own.
+
+```text
+spendbook/
+    pyproject.toml
+    expenses.csv
+    src/spendbook/
+        __init__.py  __main__.py
+        models.py    what an expense is, and the errors
+        storage.py   CSV files and SQLite
+        report.py    totals and the printed page
+        rates.py     exchange rates
+        cli.py       arguments, settings, exit status
+    tests/
+        conftest.py  test_models.py  test_report.py
+        test_storage.py  test_rates.py  test_cli.py
+```
+
+1. `models.py` imports nothing from Spendbook. Everything else may import it. So there is no import cycle ([topic 47](#47-import-system)).
+2. `report.py` never opens a file or a connection. You can test it with three objects in memory.
+3. `cli.py` is the only module that prints and the only one that reads settings.
+
+> **Diagram:** `t75-architecture` — Imports Point One Way, Down to the Models. `cli.py` → `storage.py`, `report.py`, `rates.py` → `models.py`.
+
+#### Step 1: Make It Installable First
+
+Begin with packaging, not with features. Then every later test runs against the installed package. The src layout makes sure of that ([topic 48](#48-packaging)).
+
+```toml
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spendbook"
+version = "0.3.0"
+description = "A small personal expense tracker"
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+spendbook = "spendbook.cli:main"
+
+[dependency-groups]
+test = ["pytest>=9"]
+dev = [{include-group = "test"}, "mypy"]
+
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]
+strict = true
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+```
+
+1. `dependencies` is empty. The standard library covers all of it.
+2. `requires-python` is honest: the code uses `lazy` imports and the built-in `frozendict`, both new in 3.15 ([topic 74](#74-versions-upgrading)).
+3. `__main__.py` holds `sys.exit(main())`, so `python -m spendbook` works too.
+
+Work in a virtual environment ([topic 19](#19-venv-pip)). Install in editable mode while you develop, and build the wheel to see what users will get.
+
+```bash
+python -m pip install -e . --group dev
+python -m pip install build
+python -m build
+# Successfully built spendbook-0.3.0.tar.gz and spendbook-0.3.0-py3-none-any.whl
+```
+
+#### Step 2: The Domain Model
+
+The **domain model** is the set of types that name the things your program is about. Here that is `Expense`, `Category`, `Budget` and the errors.
+
+1. **`Expense` is a frozen dataclass** with slots ([topic 42](#42-dataclasses-in-depth)). It compares by value, and its fields cannot be reassigned after the check.
+2. **`amount` is a `Decimal`**, because cents must be exact ([topic 24](#24-numbers-in-depth)).
+3. **`Category` is an `Enum`**. A typing mistake fails when it enters, not in the report ([topic 18](#18-dataclasses-enums)).
+4. **`parse_amount` allows one shape of text** and refuses the rest. `Decimal` alone would also accept `nan`, `-3.20` and `1e999999`.
+5. **Errors share the base `SpendbookError`** and hand all their arguments to `super()`, so they survive pickling ([topic 36](#36-exceptions-in-depth)).
+
+```python
+import re
+from decimal import Decimal
+
+AMOUNT = re.compile(r"[0-9]{1,9}(\.[0-9]{1,2})?")
+
+class SpendbookError(Exception):
+    """Every error that Spendbook raises on purpose."""
+
+class ParseError(SpendbookError):
+    def __init__(self, line, text, what="amount"):
+        super().__init__(line, text, what)
+        self.line, self.text, self.what = line, text, what
+
+    def __str__(self):
+        place = "" if self.line is None else f"line {self.line}: "
+        return f"{place}bad {self.what} {self.text!r}"
+
+def parse_amount(text):
+    # The pattern is an allow list: digits, a point, two places.
+    if not AMOUNT.fullmatch(text) or not Decimal(text):
+        raise ParseError(None, text)
+    return Decimal(text)
+
+print(repr(parse_amount("3.20")))  # Decimal('3.20')
+for text in ["42,50", "-3.20", "nan", "1e999999", "0.00"]:
+    try:
+        parse_amount(text)
+    except ParseError as error:
+        print(error)
+# bad amount '42,50'
+# bad amount '-3.20'
+# bad amount 'nan'
+# bad amount '1e999999'
+# bad amount '0.00'
+```
+
+The package has small sisters of this function: `parse_day`, `parse_category`, `parse_currency` and `parse_note`. Each one raises `ParseError` with its own `what`.
+
+#### Step 3: Read the CSV and Name the Bad Line
+
+A CSV file gives you strings only ([topic 51](#51-data-formats)). `load_expenses` turns each row into an `Expense`. If one row is bad, it refuses the whole file and says where to look.
+
+1. Open with `newline=""` for the `csv` module, and with `utf-8-sig` to drop the invisible mark that some spreadsheet programs write first ([topic 25](#25-unicode-bytes)).
+2. Check the header, then the number of fields, then each field.
+3. The parsers do not know the line number. The loop does, so the loop adds it.
+4. `reader.line_num` counts lines of the file. It stays right even when a quoted note spans two lines, where `enumerate` would drift.
+
+```python
+import csv
+from decimal import Decimal, InvalidOperation
+
+class ParseError(Exception):
+    def __str__(self):
+        line, text = self.args
+        return f"line {line}: bad amount {text!r}"
+
+def load_amounts(path):
+    amounts = []
+    with open(path, encoding="utf-8-sig", newline="") as file:
+        reader = csv.reader(file, strict=True)
+        next(reader)                        # the header
+        for row in reader:
+            try:
+                amounts.append(Decimal(row[1]))
+            except InvalidOperation:
+                # from None: the reader needs the line, not our internals
+                raise ParseError(reader.line_num, row[1]) from None
+    return amounts
+
+with open("bad.csv", "w", encoding="utf-8", newline="") as file:
+    file.write('id,amount,note\n5,64.90,"Weekly\nshop"\n7,"3,20",Flat white\n')
+try:
+    load_amounts("bad.csv")
+except ParseError as error:
+    print(error)  # line 4: bad amount '3,20'
+```
+
+The bad row is the third record, counting the header, but it stands on the fourth line. The message gives the number that an editor shows.
+
+#### Step 4: Store All Rows or None
+
+SQLite keeps the rows ([topic 52](#52-persistence)). Amounts go in as `TEXT`, so `3.20` comes back as `3.20`. Two functions do the work. `only_new` decides, and `add_expenses` writes.
+
+```python
+def only_new(con, expenses):
+    """Drop expenses that are stored already; refuse an id used twice."""
+    stored = {e.id: e for e in stored_expenses(con)}
+    fresh = []
+    for expense in expenses:
+        old = stored.setdefault(expense.id, expense)
+        if old is expense:
+            fresh.append(expense)
+        elif old != expense:
+            raise SpendbookError(f"id {expense.id} is stored with other values")
+    return fresh
+
+def add_expenses(con, expenses):
+    """Store all of them, or none."""
+    with con:
+        cursor = con.executemany("INSERT INTO expenses VALUES(?, ?, ?, ?, ?, ?)",
+                                 map(to_row, expenses))
+    return cursor.rowcount
+```
+
+1. **Placeholders** keep every value a value, whatever text it holds.
+2. **`with con:`** commits at the end or rolls back on an exception. The connection was opened with `autocommit=False`.
+3. **Importing twice is harmless.** An equal row is skipped. That works because a dataclass compares by value.
+4. **A clash is an error.** The same id with another amount means that one of the two is wrong. A program must not pick.
+
+> **Diagram:** `t75-import-flow` — Every Check Comes Before the First Write. File → `load_expenses` → `only_new` → `add_expenses` → database, and an error in any step leaves the stored rows as they were.
+
+> **Interactive animation:** `t75-import-steps`
+
+```bash
+spendbook import expenses.csv --dry-run
+# would import 12, already stored 0
+spendbook import expenses.csv
+# imported 12, already stored 0
+spendbook import expenses.csv
+# imported 0, already stored 12
+spendbook import bad.csv
+# spendbook: error: line 8: bad amount '3,20'
+```
+
+`--dry-run` is easy because deciding and writing are separate. It runs the first function and skips the second.
+
+#### Step 5: The Report
+
+The report works on euros only. `rates.in_euros` converts the rows first, so `report.py` knows nothing about currencies. A `defaultdict` adds up the money and a `Counter` counts the rows ([topic 29](#29-collections-module)). Format specs line up the columns ([topic 26](#26-formatting)).
+
+```python
+from collections import Counter, defaultdict
+from decimal import Decimal
+
+RATES = frozendict(EUR=Decimal(1), USD=Decimal("0.90"), GBP=Decimal("1.20"))
+ROWS = """950.00 EUR rent|42.50 EUR groceries|3.20 EUR coffee|18.00 EUR transport
+64.90 EUR groceries|12.00 USD software|3.20 EUR coffee|27.80 EUR dining
+55.10 EUR groceries|40.00 GBP books|3.50 EUR coffee|120.00 EUR utilities"""
+
+def to_eur(amount, currency, rates=RATES):
+    # Round each row to the cent, so the printed rows add up to the total.
+    return (amount * rates[currency]).quantize(Decimal("0.01"))
+
+sums, counts = defaultdict(Decimal), Counter()
+for row in ROWS.replace("\n", "|").split("|"):
+    amount, currency, category = row.split()
+    sums[category] += to_eur(Decimal(amount), currency)
+    counts[category] += 1
+
+total = sum(sums.values())
+for category, spent in sorted(sums.items(), key=lambda pair: -pair[1]):
+    print(f"{category:<12}{spent:>9.2f}{spent / total:>8.1%}{counts[category]:>4}")
+print(f"{'total':<12}{total:>9.2f}")
+print(f"{'left':<12}{1400 - total:>9.2f}{total / 1400:>8.1%} used")
+# rent           950.00   70.5%   1
+# groceries      162.50   12.1%   3
+# utilities      120.00    8.9%   1
+# books           48.00    3.6%   1
+# dining          27.80    2.1%   1
+# transport       18.00    1.3%   1
+# software        10.80    0.8%   1
+# coffee           9.90    0.7%   3
+# total         1347.00
+# left            53.00   96.2% used
+```
+
+In the package this is split in two. `monthly_report(expenses, month)` returns a `Report` object, and `format_report(report, budget)` turns it into text. Tests check numbers on the first and layout on the second. The command prints a few lines around this table:
+
+```bash
+spendbook report --month 2026-03 --budget 1300
+# ... the header and the categories
+# total         1347.00
+# budget        1300.00
+# over            47.00  103.6% used
+# warning: above 90 % of the budget
+```
+
+#### Step 6: Exchange Rates, Several at Once
+
+Without a rate service, Spendbook uses a built-in `frozendict` of rates. If the setting `rates_url` is given, it asks that server for each currency. The program only waits there, so `asyncio` fits ([topic 63](#63-asyncio-basics)).
+
+```python
+async def fetch_rate(currency, base_url):
+    try:
+        async with asyncio.timeout(TIMEOUT):                     # 5 seconds
+            return await asyncio.to_thread(_get, currency, base_url)
+    except (OSError, HTTPException, ValueError, KeyError, TypeError) as error:
+        reason = type(error).__name__
+        raise SpendbookError(f"no usable rate for {currency} ({reason})") from error
+
+async def fetch_rates(currencies, base_url):
+    slots = asyncio.Semaphore(AT_ONCE)                           # 4 requests
+
+    async def one(currency):
+        async with slots:
+            return await fetch_rate(currency, base_url)
+
+    async with asyncio.TaskGroup() as group:
+        tasks = {code: group.create_task(one(code))
+                 for code in sorted(set(currencies) - {"EUR"})}
+    rates = {code: Decimal(task.result()) for code, task in tasks.items()}
+    return {"EUR": Decimal(1), **rates}
+```
+
+1. **Ask once per currency.** The set removes repeats: twelve rows need only two lookups, USD and GBP.
+2. **The semaphore** protects the server. **The timeout** protects the user ([topic 64](#64-asyncio-practice)).
+3. **`_get` is a blocking `urllib` call**, so it runs in a thread ([topic 58](#58-networking-stdlib)). Cancelling the wait does not stop that thread. The request therefore has its own socket timeout of 5 seconds.
+4. **The task group** cancels the other lookups when one fails. A report with a missing rate would be wrong anyway.
+5. **One door out.** `load_rates` calls `asyncio.run` and unpacks the exception group. The rest of the program sees a plain function and a plain `SpendbookError`.
+
+> **Diagram:** `t75-rates-overlap` — Four Slots Turn Six Waits into Two. Six lookups of 1 second: one by one 6 s, four at once 2 s.
+
+How do you prove that lookups overlap without a stopwatch? Let the fake server hold every answer until two requests have arrived. One-by-one code could never pass.
+
+```python
+import asyncio, json, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.request import ProxyHandler, build_opener
+
+RATES = {"USD": "0.90", "GBP": "1.20"}
+both_here = threading.Barrier(2, timeout=20)
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        both_here.wait()              # nobody is served until two have come
+        code = self.path.removeprefix("/rates/")
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps({"rate": RATES[code]}).encode())
+
+    def log_message(self, *args):
+        pass
+
+def get(url):
+    with build_opener(ProxyHandler({})).open(url, timeout=20) as reply:
+        return json.loads(reply.read(1000))["rate"]
+
+async def main(base):
+    async with asyncio.TaskGroup() as group:
+        tasks = {code: group.create_task(asyncio.to_thread(get, base + code))
+                 for code in RATES}
+    print({code: task.result() for code, task in tasks.items()})
+
+with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    threading.Thread(target=server.serve_forever).start()
+    asyncio.run(main(f"http://127.0.0.1:{server.server_port}/rates/"))
+    server.shutdown()
+# {'USD': '0.90', 'GBP': '1.20'}
+```
+
+> **Warning**
+>
+> Read the rows, end the transaction, and only then wait for the network. With `autocommit=False` even a `SELECT` holds a transaction open. In a trial run a second connection could not commit: it got `database is locked` until the first one ended its read. So `cmd_report` reads its rows inside a short `with con:` block.
+
+#### Step 7: Command Line, Settings and Logs
+
+`cli.py` connects the parts. It holds no arithmetic and no SQL. `argparse` calls the same `parse_amount` and `parse_category` as the CSV import, so both doors have the same rules ([topic 55](#55-argparse-cli)).
+
+```python
+lazy from spendbook import rates, report
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
+                        format="%(levelname)s %(name)s: %(message)s")
+    try:
+        with closing(storage.open_db(DATABASE)) as con:
+            args.func(args, con)
+    except (SpendbookError, OSError, sqlite3.Error) as error:
+        print(f"spendbook: error: {error}", file=sys.stderr)
+        return 1
+    return 0
+```
+
+1. **Three endings.** Status 0 is success, 1 is an error in the data or the machine, and 2 is wrong usage, which `argparse` reports itself.
+2. **Expected errors get one line. Bugs get a traceback.** A `TypeError` in our code is not in the `except` list, and it should not be.
+3. **Results go to stdout, messages to stderr.** A pipe then carries only data.
+4. **Modules only call `logging.getLogger(__name__)`.** The one `basicConfig` is here ([topic 56](#56-logging)). `-v` shows the `INFO` records.
+5. **`lazy`** delays two imports until first use. `spendbook list` never loads `asyncio` ([topic 47](#47-import-system)).
+
+```bash
+SPENDBOOK_RATES_URL=http://127.0.0.1:8765 spendbook -v report --month 2026-03
+# INFO spendbook.rates: rate for USD is 0.90
+# INFO spendbook.rates: rate for GBP is 1.20
+# ... and the report
+spendbook add abc coffee
+# usage: spendbook add [-h] [--note NOTE] [--currency CURRENCY] [--date DATE]
+#                      amount category
+# spendbook add: error: argument amount: bad amount 'abc'
+```
+
+Each setting passes through four layers, and the strongest one that has a value wins. A `ChainMap` does exactly that lookup. The budget from any layer then goes through `parse_amount`, so a bad environment variable fails like a bad argument.
+
+> **Diagram:** `t75-layers` — The Strongest Layer with a Value Wins. no flag → environment 1500 → file 1400 → default 1000: the budget is 1500.
+
+#### Step 8: Types and Tests
+
+Run both tools after every step, not once at the end. mypy finds calls that cannot work ([topic 44](#44-type-hints)). pytest finds wrong answers ([topic 67](#67-pytest)).
+
+```bash
+mypy
+# Success: no issues found in 13 source files
+pytest -q
+# ....................................................                     [100%]
+# 52 passed in 4.21s
+```
+
+1. **26 unit tests** cover parsing, totals and conversion. They touch no file and no network.
+2. **17 tests of parts** cover storage and lookups. Most use a real SQLite file in `tmp_path` or a real server on `127.0.0.1`.
+3. **8 command tests** run the code behind the commands in the same process. Most call `main([...])` and check the status and the output.
+4. **One test starts a new process** with `python -m spendbook`. It proves that the installed program starts.
+
+> **Diagram:** `t75-pyramid` — Half of the Tests Need No File and No Network. 26 unit, 17 parts, 8 commands, 1 process.
+
+The fake server is a fixture in `conftest.py`. It uses a free port, serves in a thread and is shut down after `yield`. This test reads like the sentence it checks:
+
+```python
+def test_unknown_currency(rate_server):
+    with pytest.raises(UnknownCurrencyError, match="no rate for 'CHF'"):
+        load_rates(["USD", "CHF"], rate_server.url)
+```
+
+#### Step 9: Find the Slow Import
+
+The first design did not have `only_new`. For each row of the file it asked "is this id stored?" by reading through the stored rows. With 12 rows nobody noticed. With 1,000 rows it took 2.8 seconds. Do not guess. Profile ([topic 69](#69-profiling-performance)).
+
+```bash
+python -m profiling.tracing -s tottime -m spendbook import big.csv
+# 20578017 function calls (20577014 primitive calls) in 8.778 seconds
+#   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+#   500500    2.131    0.000    4.153    0.000 _strptime.py:534(_strptime)
+#   500500    1.128    0.000    7.702    0.000 storage.py:23(to_expense)
+#   500500    0.547    0.000    8.228    0.000 storage.py:83(<genexpr>)
+#   ...
+#     1000    0.062    0.000    8.387    0.008 storage.py:82(is_stored)
+```
+
+1. The top line tempts you to replace `strptime`. That would save about half at best, and the time would still grow just as fast.
+2. Read `ncalls` first. A file of 1,000 rows needs 1,000 calls of `to_expense`, not 500,500.
+3. The extra 499,500 are 0 + 1 + 2 + … + 999. Every new row rebuilds all rows stored so far. The cost grows with the square of the file.
+4. The fix is a better algorithm: read the table once into a dict and look each id up there. That is `only_new`.
+5. The old loop also committed once per row, so a crash left half a file. One transaction at the end fixed that too.
+
+> **Diagram:** `t75-slow-import` — One Dict Replaces Half a Million Rebuilds. `to_expense` runs 500,500 times before the fix and 1,000 times after it.
+
+The profile of the same file now shows 88,907 calls. On the same machine the plain import went from 2.8 to 0.05 seconds, and 100,000 rows took about 0.6 seconds. Your times will differ, but the call counts of `to_expense` will not.
+
+> **Key idea**
+>
+> A profile says where the time goes. The call count often says why.
+
+#### Step 10: The Security Review
+
+Walk along the doors where data enters, and ask what the worst input could do ([topic 71](#71-security)).
+
+1. **CSV and arguments.** The patterns limit shape and length. `Decimal("1e999999")` is legal, and formatting it with `:.2f` builds a text of 1,000,003 characters. `parse_amount` refuses it.
+2. **SQL.** Values travel as placeholders only. No query is built from input.
+3. **Notes.** `list` prints them to a terminal, which obeys control codes. `parse_note` accepts only text for which `str.isprintable()` is true.
+4. **The rate address.** `urllib` also opens `file:` addresses. `_get` accepts only `http://` and `https://`, reads at most 1,000 bytes and checks the rate against a pattern.
+5. **Code from data.** There is no `eval`, `pickle` or shell in the package.
+6. **What stays open.** `load_expenses` holds the whole file in memory and sets no size limit. And `spendbook.toml` is read from the current folder, so run the program only in folders you trust. Write such limits down.
+
+#### How to Approach a Project Like This
+
+1. **Write the target output first**, with real figures. It becomes your first command test.
+2. **Name the doors.** List every place where text comes in. Put one parser at each.
+3. **Build inside out**, and keep the package installable all the time.
+4. **Separate deciding from doing.** `only_new` decides and `add_expenses` does. That gives you `--dry-run` and easy tests.
+5. **Fail early, with a place and a value**: "line 8: bad amount '3,20'".
+6. **Measure before you tune.** Use a file as large as the one you fear.
+7. **Know when to stop.** A single script of 60 lines needs none of these modules. Split when a second reason to change appears.
+
+> **Analogy** 🏭
+>
+> **Picture it — a small bakery**
+>
+> Flour is checked at the delivery door. Bakers inside never check it again. One room keeps the stock, one bakes, one writes the bill, and the shop window is the only place that talks to customers. Draw the rooms as boxes and the doors as gaps. For each value, trace the way from the door to the window. The invariant: nothing unchecked is ever past the delivery door.
+
+- **Strength — Small parts.** Each module can be read, tested and replaced alone.
+- **Strength — No runtime dependencies.** One wheel installs everything.
+- **Weakness — More files.** Following one command means opening three modules.
+- **Weakness — One user at a time.** SQLite in one folder suits Mira, not a web service with many writers.
+
+> **Interview**
+>
+> "How would you structure a small Python tool?" Name the layers and the direction of the imports. Then say where input is checked, what one transaction covers, and which exit statuses the tool returns.
+
+### Questions
+
+1. The Expense That Vanished
+
+Leo rewrites `add`. The command prints the new expense and ends with status 0. The next `spendbook list` is empty. A test that adds and reads on the same connection passes. What is wrong?
+
+```text
+add 3.20 coffee   → added 3
+list              → (nothing)
+```
+
+#### 1. Insert Without Commit **Closing rolls back**
+
+Suspect a transaction when data exists inside one run and not in the next. Picture two places: what this connection sees, and what the file holds. With `autocommit=False` a transaction is always open. Nobody ends it here, so `close()` throws the change away.
+
+```python
+# Approach: repeat the bug with two connections, like two runs.
+import sqlite3
+from contextlib import closing
+
+def connect():
+    return closing(sqlite3.connect("spendbook.db", autocommit=False))
+
+def count(con):
+    return con.execute("SELECT count(*) FROM expenses").fetchone()[0]
+
+with connect() as con, con:
+    con.execute("CREATE TABLE expenses(id INTEGER, amount TEXT)")
+
+with connect() as con:
+    con.execute("INSERT INTO expenses VALUES(3, '3.20')")
+    print("same connection:", count(con))  # same connection: 1
+with connect() as con:
+    print("next run:", count(con))         # next run: 0
+```
+
+#### 2. End the Transaction with the Block **Saved before we report**
+
+`with con:` marks where the change is finished. The message is printed after it, so the program never claims something that is not stored.
+
+```python
+# Approach: the same insert, inside "with con:".
+import sqlite3
+from contextlib import closing
+
+def connect():
+    return closing(sqlite3.connect("spendbook.db", autocommit=False))
+
+with connect() as con, con:
+    con.execute("CREATE TABLE expenses(id INTEGER, amount TEXT)")
+
+with connect() as con:
+    with con:                       # commit, or roll back on an error
+        con.execute("INSERT INTO expenses VALUES(3, '3.20')")
+    print("added 3")                # added 3
+with connect() as con:
+    print(con.execute("SELECT * FROM expenses").fetchall())  # [(3, '3.20')]
+```
+
+1. `closing` closes and `with con:` commits. You need both ([topic 35](#35-context-managers)).
+2. The old test could not fail, because a connection always sees its own changes. Read back through a **new** connection, as Spendbook's `test_database_round_trip` does.
+
+> **Interactive animation:** `t75-q1-vanish`
+
+2. The Categories That Do Not Add Up
+
+A pull request replaces the loop in `by_category` with a shorter `groupby`. The total is still 1347.00, but groceries now show 55.10 instead of 162.50. No error appears. Find the cause.
+
+```text
+rows by date:  groceries 42.50, coffee 3.20, groceries 64.90,
+               coffee 3.20, groceries 55.10, coffee 3.50
+expected       groceries 162.50, coffee 9.90
+```
+
+#### 1. groupby on Rows Sorted by Date **Keeps the last run only**
+
+The wrong figure is a real row: 55.10 is the last weekly shop. That is the clue. `groupby` starts a new group whenever the key changes ([topic 31](#31-iterators)). The dict comprehension then writes the same key three times, and the last write wins.
+
+```python
+# Approach: show the runs, then the dict that swallows them.
+from decimal import Decimal
+from itertools import groupby
+
+rows = [("groceries", "42.50"), ("coffee", "3.20"), ("groceries", "64.90"),
+        ("coffee", "3.20"), ("groceries", "55.10"), ("coffee", "3.50")]
+
+def category(row):
+    return row[0]
+
+print(len(list(groupby(rows, key=category))))  # 6
+sums = {name: sum(Decimal(text) for _, text in group)
+        for name, group in groupby(rows, key=category)}
+print(sums)
+# {'groceries': Decimal('55.10'), 'coffee': Decimal('3.50')}
+```
+
+#### 2. Add into a Dict **One pass, any order**
+
+A `defaultdict` keeps one running sum per key. It does not care about the order of the rows, so it cannot break when the query changes its `ORDER BY`.
+
+```python
+# Approach: one running sum per category, then check the parts.
+from collections import defaultdict
+from decimal import Decimal
+
+rows = [("groceries", "42.50"), ("coffee", "3.20"), ("groceries", "64.90"),
+        ("coffee", "3.20"), ("groceries", "55.10"), ("coffee", "3.50")]
+
+sums = defaultdict(Decimal)
+for name, text in rows:
+    sums[name] += Decimal(text)
+print(dict(sums))
+# {'groceries': Decimal('162.50'), 'coffee': Decimal('9.90')}
+print(sum(sums.values()) == sum(Decimal(text) for _, text in rows))  # True
+# Time: O(n), memory: one entry per category
+```
+
+1. Sorting by category before `groupby` also works. It costs a sort and one more thing to remember.
+2. Turn the last line into a test. "The parts add up to the total" catches this bug whenever a category appears in two runs.
+
+> **Interactive animation:** `t75-q2-groupby`
+
+3. The Lookup That Times Out in the Queue
+
+The rate service now allows one request at a time, so Leo sets `AT_ONCE = 1`. Each answer takes 3 seconds and the limit is 5. In his version USD works, but GBP always fails with `TimeoutError`. The server log shows that GBP got only 2 seconds. Where is the mistake?
+
+#### 1. Timeout Around the Semaphore **The queue eats the time**
+
+When a limit fails only for later tasks, ask what the clock is counting. Here the timer starts before the task has a slot. Waiting in line counts as slowness of the server. In the snippet the only slot stays taken, so the lookup gives up without having asked anyone.
+
+```python
+# Approach: hold the only slot and watch a lookup give up in the queue.
+import asyncio
+
+async def main():
+    slots = asyncio.Semaphore(1)
+    asked = []
+
+    async def lookup(code):
+        async with asyncio.timeout(0.05):     # the clock starts here
+            async with slots:                 # ... and runs in the queue
+                asked.append(code)
+
+    await slots.acquire()                     # USD is using the slot
+    try:
+        await lookup("GBP")
+    except TimeoutError:
+        print("timed out, asked:", asked)     # timed out, asked: []
+
+asyncio.run(main())
+```
+
+#### 2. Timeout Inside the Semaphore **Times only the request**
+
+Take the slot first, then start the clock. Now 5 seconds means 5 seconds of asking. The snippet prints whether a clock is running while GBP waits in line.
+
+```python
+# Approach: wait for the slot without a clock, then time the request.
+import asyncio
+
+async def main():
+    slots = asyncio.Semaphore(1)
+    clock = []
+
+    async def lookup(code):
+        async with slots:                     # queue: no clock yet
+            async with asyncio.timeout(5):    # the clock starts here
+                clock.append(code)
+                await asyncio.sleep(0)        # stands for the request
+                return "1.20"
+
+    await slots.acquire()                     # USD is using the slot
+    task = asyncio.create_task(lookup("GBP"))
+    await asyncio.sleep(0.05)                 # GBP is in the queue now
+    print("clock started for:", clock)        # clock started for: []
+    slots.release()                           # USD is finished
+    print("GBP", await task, clock)           # GBP 1.20 ['GBP']
+
+asyncio.run(main())
+```
+
+1. The whole run now has no limit of its own. If the user must get an answer within 20 seconds, put a second timeout around the task group.
+2. Spendbook uses the second order: `one` takes the slot, and `fetch_rate` starts the clock.
+
+> **Interactive animation:** `t75-q3-timeout`
+
+4. Review: Sort by Any Column
+
+Leo wants `spendbook list --sort amount`. His first version puts the column name into the SQL. After a review comment ("use placeholders!") he sends a second one. Both are wrong. Why, and what do you propose?
+
+```text
+rows: 1 950.00, 2 42.50, 3 3.20, 4 18.00, 12 120.00
+sorted by amount → ids 3, 4, 2, 12, 1
+```
+
+#### 1. Put the Name into the Query **Wrong order both times**
+
+A placeholder stands for a value. `ORDER BY ?` with `"amount"` sorts by the constant text `'amount'`, which is equal for all rows. There is no error, so only a test with unsorted data finds it. The f-string version does sort, but its text becomes SQL, so the caller can write any expression there.
+
+```python
+# Approach: run both of Leo's versions on five real rows.
+import sqlite3
+
+con = sqlite3.connect(":memory:")
+con.execute("CREATE TABLE expenses(id INTEGER, amount TEXT)")
+con.executemany("INSERT INTO expenses VALUES(?, ?)", [
+    (1, "950.00"), (2, "42.50"), (3, "3.20"), (4, "18.00"), (12, "120.00")])
+
+def ids(query, *values):
+    return [row[0] for row in con.execute(query, values)]
+
+print(ids("SELECT id FROM expenses ORDER BY ?", "amount"))  # [1, 2, 3, 4, 12]
+column = "amount"
+print(ids(f"SELECT id FROM expenses ORDER BY {column}"))    # [12, 4, 3, 2, 1]
+con.close()
+```
+
+Look at the second line again. Even the injectable version is wrong, because `amount` is `TEXT`. Text compares character by character, so `"120.00"` comes before `"18.00"`, and `"18.00"` before `"3.20"`.
+
+#### 2. Choose from a Fixed Table, Sort in Python **Safe and correct**
+
+Input may choose a key. It must not write code. A dict from allowed names to functions gives exactly that. Sorting `Expense` objects compares `Decimal` with `Decimal`, so the order is by value.
+
+```python
+# Approach: input picks an entry of our own table, nothing else.
+from collections import namedtuple
+from decimal import Decimal
+
+Expense = namedtuple("Expense", "id amount")
+SORT_KEYS = {"id": lambda e: e.id, "amount": lambda e: e.amount}
+
+rows = [Expense(1, Decimal("950.00")), Expense(2, Decimal("42.50")),
+        Expense(3, Decimal("3.20")), Expense(4, Decimal("18.00")),
+        Expense(12, Decimal("120.00"))]
+
+def sort_by(rows, name):
+    return sorted(rows, key=SORT_KEYS[name])
+
+print([e.id for e in sort_by(rows, "amount")])  # [3, 4, 2, 12, 1]
+# add_argument("--sort", choices=SORT_KEYS) rejects any other name first
+# Time: O(n log n), memory: O(n)
+```
+
+1. In the review, ask one more question: amount in which currency? The 12.00 USD row is worth 10.80 EUR. Convert first, then sort.
+2. If the table grows too large for memory, store whole cents in an `INTEGER` column. Then SQL can sort the numbers itself, with the column name still taken from a fixed table.
+
+5. The Nightly Import That Failed for a Week
+
+A scheduled job runs every night. The bank changed its number format, so each import stops at the first row. Nobody was told, and the job sent a report with old data every morning. Here is the job and a shortened version of the `main` it used. What has to change?
+
+```text
+spendbook import bank.csv && spendbook report --month 2026-03 > report.txt
+expected: a failed import stops the job, and its message is not lost
+```
+
+#### 1. Catch Everything and Print **Failure looks like success**
+
+In `a && b`, the shell runs `b` only if `a` ends with status 0. So ask what status the program returns on the bad path. A function that ends without `return` gives `None`, and `sys.exit(None)` means status 0. The broad `except Exception` also hides real bugs behind one friendly line.
+
+```python
+# Approach: run the program as the shell would, and look at its status.
+import subprocess
+import sys
+from pathlib import Path
+
+Path("tool.py").write_text('''
+import sys
+
+def main():
+    try:
+        raise ValueError("line 2: bad amount '3,20'")
+    except Exception as error:
+        print("error:", error)
+
+sys.exit(main())
+''')
+done = subprocess.run([sys.executable, "tool.py"], capture_output=True, text=True)
+print("status", done.returncode)       # status 0
+print("stdout:", done.stdout.strip())  # stdout: error: line 2: bad amount '3,20'
+print("stderr:", done.stderr.strip())  # stderr:
+```
+
+#### 2. Return 1 and Write to stderr **The shell can react**
+
+Catch only the errors you expect, send the message to stderr and return 1. This is what Spendbook's `main` does. Any other exception ends the program with a traceback, and Python then sets status 1 by itself.
+
+```python
+# Approach: expected errors become one line on stderr and status 1.
+import subprocess
+import sys
+from pathlib import Path
+
+Path("tool.py").write_text('''
+import sys
+
+class SpendbookError(Exception):
+    pass
+
+def main():
+    try:
+        raise SpendbookError("line 2: bad amount '3,20'")
+    except SpendbookError as error:
+        print(f"spendbook: error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+sys.exit(main())
+''')
+done = subprocess.run([sys.executable, "tool.py"], capture_output=True, text=True)
+print("status", done.returncode)       # status 1
+print("stdout:", done.stdout.strip())  # stdout:
+print("stderr:", done.stderr.strip())
+# stderr: spendbook: error: line 2: bad amount '3,20'
+```
+
+1. The status is part of the contract of a command, so test it. `test_missing_file_is_status_1` checks the status, the empty stdout and the message on stderr.
+2. mypy helps here as well. With `def main(...) -> int` in the signature, it reports a path that ends without `return` ([topic 44](#44-type-hints)).
+3. [Topic 57](#57-subprocess-os) shows the other side: a Python program that starts commands and checks their status with `check=True`.
+
+---
+
+<a id="76-approach"></a>
+
+## 76. How to Approach Different Kinds of Python Problems
+
+### Theory
+
+- **Reproduce before you fix** `one small failing case` <!-- great -->
+- **Name the kind of problem** `13 archetypes here` <!-- good -->
+- **Guessing and editing** `hides the cause` <!-- bad -->
+
+A **problem archetype** is a kind of problem that keeps coming back with different details. "The total is wrong", "it hangs" and "it works on my machine" are three of them. Each has signals that give it away, and a short list of steps that works. This topic collects the archetypes of the course in one place and links each one to the topic that teaches it.
+
+1. **One workflow serves them all.** Only the tools in the middle change.
+2. **Signals pick the archetype.** Read the error, the symptom and the constraints before you read the code.
+3. **The first idea can be wrong.** Every playbook below says where to go next.
+4. **The invariant:** you change code only when you can show the problem, and you stop only when you can show it is gone.
+
+#### One Workflow for Every Problem
+
+Use these six steps for a bug, a design question or a speed complaint.
+
+1. **Restate.** Say what you have and what you want, with real values. "The March report says 1288.20, the sheet says 1347.00."
+2. **Reproduce small.** Cut the input until the problem still shows: two rows instead of twelve.
+3. **Set a baseline.** Write the check that fails now: an `assert`, a [test](#67-pytest) or a timing.
+4. **Find the wrong assumption**, or the bottleneck for a speed problem. Look at real values in the middle of the path.
+5. **Choose the tool** that removes that cause, and change one thing.
+6. **Verify the edges.** Empty input, one item, a repeated item, a missing key, text that is not ASCII, very large input. Keep the check as a test.
+
+> **Diagram:** `t76-workflow` — Six Steps, With Two Ways Back. restate → reproduce → baseline → find the cause → change one thing → verify; a failed check returns to the cause.
+
+The animation runs the six steps on one real bug. A report gives 1288.20 for March, which is exactly the sum of the ten rows in euros.
+
+> **Interactive animation:** `t76-workflow-steps`
+
+The smallest case needs two rows: the rent in euros and the software licence in dollars.
+
+```python
+from decimal import Decimal
+
+RATES = {"EUR": Decimal("1"), "USD": Decimal("0.90")}
+
+def total(rows):
+    # the fix: convert every row; do not skip the ones that are not EUR
+    return sum((amount * RATES[cur] for amount, cur in rows), Decimal("0"))
+
+rows = [(Decimal("950.00"), "EUR"), (Decimal("12.00"), "USD")]
+print(total(rows).quantize(Decimal("0.01")))   # 960.80
+# edge: an empty month is a Decimal zero, not the int 0
+print(repr(total([])))                         # Decimal('0')
+```
+
+> **Tip**
+>
+> Write step 1 as one sentence with two values, "got X, expected Y". If you cannot fill in Y, the problem is the requirement, not the code.
+
+#### Sort the Problem First
+
+Spend one minute on signals before you choose a playbook.
+
+1. **A traceback** names a class. Read the last line, then the frames from the bottom ([topic 20](#20-debugging-basics)).
+2. **A wrong value and no error** means a wrong assumption. Halve the path between input and output.
+3. **No answer at all** means waiting or looping. Look at the stacks.
+4. **Right answer, too slow** means measure. Do not read the code for "slow looking" lines.
+5. **A question about design** has no failing run. List the values, the operations and what may change.
+
+> **Diagram:** `t76-triage` — The Symptom Picks the Playbook. traceback → read it; wrong value → halve the path; no answer → dump stacks; too slow → profile.
+
+The thirteen archetypes below are in this order: values and design first, then size and speed, then the borders of a program, then tests.
+
+#### 1. "What Does This Print?"
+
+**Signals.** A short snippet with two names for one list, a default such as `[]`, a loop that builds functions, or `+=` on something. When you see this, reach for a drawing of [names and objects](#2-names-and-objects) because memory of "what Python usually does" fails here.
+
+1. Draw one box per object and one label per name ([topic 2](#2-names-and-objects)).
+2. Mark each line: does it move a label (`x = ...`) or change an object (`x.append(...)`)?
+3. For a name inside a function, check whether the body binds it. If it does, it is local ([topic 13](#13-scope)).
+4. For a closure or a generator, ask **when** the name is read, not when the function was made ([topic 22](#22-execution-model)).
+5. Say your answer, then run it.
+
+```python
+a = [3.20]
+b = a
+a += [3.50]          # changes the list that both names share
+print(b)             # [3.2, 3.5]
+a = a + [4.00]       # builds a new list and moves only a
+print(b)             # [3.2, 3.5]
+print(a is b)        # False
+```
+
+**If that fails:** check the type. `+=` changes a list but builds a new `str` or `tuple`. The odd case of a list inside a tuple is in [topic 8](#8-tuples).
+
+#### 2. Choose a Data Structure
+
+**Signals.** "Seen before?", "per category", "first in, first out", "the smallest so far", "all dates in a range". When you see one of these phrases, reach for the matching container because it makes that one operation cheap.
+
+1. Write the operation you repeat most, in words.
+2. Position and order: a [list](#7-lists). Fixed record: a [tuple](#8-tuples) or a [dataclass](#18-dataclasses-enums).
+3. Value by key: a [dict](#9-dictionaries). Presence only: a [set](#10-sets).
+4. Count or group: `Counter` or `defaultdict`. Both ends: `deque` ([topic 29](#29-collections-module)).
+5. Smallest so far: `heapq`. Ranges on sorted data: `bisect` ([topic 27](#27-sequences-in-depth)).
+6. Data that must survive or be searched in many ways: SQLite ([topic 52](#52-persistence)).
+
+> **Diagram:** `t76-structure` — Choose by the Operation You Repeat. by position → list; by name → dict; present? → set; both ends → deque; smallest → heapq; range → bisect.
+
+> **Interactive animation:** `t76-structure-change`
+
+**If that fails:** the operation changed. A dict that you now sort on every read wants to be a sorted list or a database index. A "missing" key that you can see in `print(list(d))` means a hash and equality problem ([topic 28](#28-hashing)).
+
+#### 3. Process a Big File
+
+**Signals.** The file grows every month, memory climbs, or you only need a total or a few matching rows. When you see "one answer from many rows", reach for a [generator pipeline](#32-generators) because it holds one row at a time.
+
+1. Ask how many passes you need. Sorting and `len()` need a [list](#31-iterators). A second pass needs a list, a database or a second read of the file.
+2. Loop over the file object, not `read()` or `readlines()` ([topic 15](#15-files)).
+3. Use `csv` with `newline=""` and a stated `encoding`; do not split lines by hand ([topic 51](#51-data-formats)).
+4. Keep the `with` block around the whole consumption, or put it inside the generator.
+5. Save results in batches with `itertools.batched` ([topic 31](#31-iterators)), inside a transaction if a half import is wrong ([topic 52](#52-persistence)).
+
+> **Diagram:** `t76-stream` — A Pipeline Holds One Row at a Time. file → csv reader → filter coffee → convert → sum; only the running total grows.
+
+```python
+import csv
+from decimal import Decimal
+
+with open("expenses.csv", "w", newline="", encoding="utf-8") as f:
+    f.write("amount,category\n950.00,rent\n3.20,coffee\n3.20,coffee\n")
+    f.write("3.50,coffee\n")
+
+with open("expenses.csv", newline="", encoding="utf-8") as f:
+    coffee = (Decimal(row["amount"]) for row in csv.DictReader(f)
+              if row["category"] == "coffee")
+    # sum must run while the file is still open
+    print(sum(coffee))   # 9.90
+```
+
+**If that fails:** you do need random access or several questions about the same data. Import once into SQLite and ask it.
+
+#### 4. A Function Needs Configuration or State
+
+**Signals.** The same argument is passed everywhere, a `global` looks tempting, or a value must be remembered between calls. When you see this, climb the list below only as far as you need, because each step adds machinery.
+
+1. A value per call: a parameter with a default. Never a mutable default such as `[]` ([topic 12](#12-functions)); use `None`, or a `sentinel` when `None` is a real value ([topic 33](#33-functions-in-depth)).
+2. A value fixed once: `functools.partial` or a closure ([topic 34](#34-decorators), [topic 22](#22-execution-model)).
+3. Repeated results: `functools.lru_cache`, if the arguments are hashable and the answer cannot go stale ([topic 34](#34-decorators), [topic 28](#28-hashing)).
+4. Several values that change together: a class ([topic 17](#17-classes)).
+5. Settings from outside: default, then file, then environment variable, then command-line flag, each overriding the one before ([topic 55](#55-argparse-cli), [topic 57](#57-subprocess-os)).
+
+> **Diagram:** `t76-state` — Use the Smallest Holder That Fits. parameter → partial or closure → class; settings: built-in default < file < environment < flag.
+
+**If that fails:** hidden state is making tests depend on each other. Pass the value in again. A function whose result depends only on its arguments is the easiest one to test.
+
+#### 5. A Class Design Question
+
+**Signals.** "Should this inherit?", "where does this method go?", parallel lists, or an `if kind == ...` ladder that appears twice. When you see a group of values with rules, reach for a [dataclass](#18-dataclasses-enums) first because it gives you `__init__`, `__repr__` and `__eq__`.
+
+1. Name the thing in one sentence, then list its state and its rules.
+2. A short closed choice, such as a category, is an [enum](#18-dataclasses-enums).
+3. Put rules where no bad object can be made: `__post_init__` ([topic 18](#18-dataclasses-enums)) or a property ([topic 37](#37-attribute-lookup)).
+4. Inherit only when the child can stand in for the parent. To reuse code, hold an object as a field ([topic 39](#39-inheritance-mro)).
+5. Several unrelated classes used the same way: a `Protocol`. Shared code too: an abstract base class ([topic 41](#41-abcs-protocols)).
+6. Python syntax on your object, such as `+` or `len()`, needs [special methods](#23-data-model).
+
+**If that fails:** the hierarchy needs flags to switch behaviour off. Replace the child classes with functions passed in as arguments.
+
+#### 6. "Make It Faster"
+
+**Signals.** A user waits, a job misses its time window, or memory keeps climbing. Without a number to reach, there is nothing to optimise. When you see a slow run, reach for a [profiler](#69-profiling-performance) before the editor because the slow line is often not the one you suspect.
+
+1. State the target, such as "under 1 second for 100,000 rows".
+2. Fix the input and time the run.
+3. Profile. Read own time (`tottime`) to find work, and cumulative time to find who asks for it.
+4. In order: skip the work, use a better algorithm or container, cache, and only then tune the loop.
+5. Change one thing, run the tests, measure again, stop at the target.
+
+```bash
+python -m profiling.sampling run slow_report.py
+python -m cProfile -s tottime slow_report.py
+python -m timeit -s "seen = set(range(1000))" "999 in seen"
+```
+
+**If that fails:** the time may be spent waiting, not computing. Count round trips to the database or the network, then go to archetype 8.
+
+#### 7. It Hangs or Deadlocks
+
+**Signals.** No output, no error, low CPU use; or one core busy and nothing happening. When you see silence, reach for a [stack dump](#68-debugging) because it shows the line each thread is waiting on. Do not restart first: the evidence goes with the process.
+
+1. Press Ctrl+C in a small program. The traceback shows where the main thread was ([topic 60](#60-threading)).
+2. For a live process, try `python -m profiling.sampling dump PID`, or `python -m asyncio ps PID` for tasks. In code, arm `faulthandler.dump_traceback_later(30)` ([topic 68](#68-debugging), [topic 69](#69-profiling-performance)).
+3. Two locks taken in opposite order: always take them in one order ([topic 60](#60-threading)).
+4. A pool worker waiting for work in the same pool: do not wait inside a worker ([topic 61](#61-futures)).
+5. `join()` before reading the results of a process: read first ([topic 62](#62-multiprocessing)).
+6. `wait()` on a child whose output pipe is full: use `communicate()` or `run()` ([topic 57](#57-subprocess-os)).
+7. A frozen event loop: a blocking call inside a coroutine ([topic 63](#63-asyncio-basics)).
+8. Add a `timeout` to every wait, so the next hang becomes an error.
+
+> **Diagram:** `t76-hang` — A Deadlock Is a Circle of Waiting. thread A holds lock 1 and wants lock 2; thread B holds lock 2 and wants lock 1; one global order breaks the circle.
+
+```python
+import threading
+
+a, b = threading.Lock(), threading.Lock()
+both_hold, both_tried = threading.Barrier(2), threading.Barrier(2)
+got = {}
+
+def work(name, mine, other):
+    with mine:
+        both_hold.wait()
+        # without the timeout both threads would wait for ever
+        got[name] = other.acquire(timeout=0.2)
+        both_tried.wait()
+
+threads = [threading.Thread(target=work, args=("A", a, b)),
+           threading.Thread(target=work, args=("B", b, a))]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+print(got["A"], got["B"])   # False False
+```
+
+**If that fails:** the stacks differ each time you dump them, so it is a live loop and not a deadlock. Debug the exit condition.
+
+#### 8. I/O-Bound or CPU-Bound?
+
+**Signals.** Several slow jobs run one after another. **I/O-bound** means the time goes into waiting for disk or network. **CPU-bound** means it goes into calculating. When you see waiting, reach for threads or `asyncio`; when you see calculating, reach for processes, because on the default build the [GIL](#59-concurrency-gil) lets one thread run Python code at a time.
+
+1. Measure which it is. A function that sleeps or downloads is waiting.
+2. Waiting, tens of jobs, blocking libraries: [`ThreadPoolExecutor`](#61-futures).
+3. Waiting, very many connections, async libraries: [`asyncio`](#63-asyncio-basics) with a [limit and timeouts](#64-asyncio-practice).
+4. Calculating in pure Python: a [process pool](#62-multiprocessing). Send small inputs, get small results.
+5. A C library that releases the GIL: threads can be enough. Measure.
+6. [Subinterpreters and the free-threaded build](#65-free-threading) are other routes; check that your extension modules support them.
+
+> **Diagram:** `t76-wait-compute` — Waiting Overlaps, Computing Does Not. three waits on threads take about one wait; three calculations on threads take about three; three processes on free cores take about one.
+
+**If that fails:** the parallel version is slower. Copying data to workers costs more than the work, so send less or stay sequential ([topic 62](#62-multiprocessing)).
+
+#### 9. An Import or Packaging Failure
+
+**Signals.** `ModuleNotFoundError`, `ImportError: cannot import name`, "partially initialized", or "works here, fails there". When you see these, reach for `module.__file__`, `sys.path` and `python -m pip -V` because the usual cause is that another file or another interpreter is in use.
+
+1. `ModuleNotFoundError`: the name was not found. `cannot import name`: the module was found, the name was not ([topic 16](#16-modules)).
+2. Print `module.__file__`. A file of your own with a library's name hides the library.
+3. Check the environment: `python -m pip -V` with the same `python` ([topic 19](#19-venv-pip)).
+4. A relative import that fails: start with `python -m package.module`, or install the project ([topic 47](#47-import-system)).
+5. A cycle: move the shared name to a third module, or import inside the function.
+6. Fails only after installing: list the wheel with `python -m zipfile -l` and test the installed copy ([topic 48](#48-packaging)).
+7. Fails only on a newer Python: run the old one with `-W error` and read the release notes ([topic 74](#74-versions-upgrading)).
+
+```python
+import json
+
+print(json.__name__, json.__file__.endswith("__init__.py"))   # json True
+try:
+    from json import dumpz
+except ImportError as error:
+    print(type(error).__name__, error.name)   # ImportError json
+```
+
+**If that fails:** an old process or a stale cache may be running old code. Restart, then see what loads with `python -v`.
+
+#### 10. A Text Encoding Failure
+
+**Signals.** `UnicodeDecodeError`, `CafÃ©` instead of `Café`, two names that look equal but compare unequal. When you see these, find the **boundary** where bytes turn into text, because the mistake is made there and seen later.
+
+1. Decode on the way in, work on `str`, encode on the way out ([topic 25](#25-unicode-bytes)).
+2. Name the encoding at every boundary. Python 3.15 defaults to UTF-8, but a file from another program may use something else ([topic 15](#15-files)).
+3. Garbled text: decode the **original bytes** again with the right encoding.
+4. Unequal "equal" text: normalise with `unicodedata.normalize`, and use `casefold()` if case does not matter.
+5. Count the right thing: `len()` counts code points, not bytes and not the signs on screen.
+
+> **Diagram:** `t76-border` — Convert Once, at the Border. bytes and text from outside → decode, parse, check → str, Decimal, aware datetime inside → encode on the way out.
+
+```python
+raw = "Café".encode("utf-8")
+print(len("Café"), len(raw))           # 4 5
+# the wrong decoder gives no error, only wrong text
+print(raw.decode("latin-1"))           # CafÃ©
+print(raw.decode("utf-8"))             # Café
+```
+
+**If that fails:** you do not know the encoding. Ask the producer of the file. Do not hide the problem with `errors="replace"`, which destroys characters.
+
+#### 11. Money and Time Correctness
+
+**Signals.** A total off by a cent, a report off by a day or an hour, a comparison that raises `TypeError`. When you see money, reach for [`Decimal`](#24-numbers-in-depth) or whole cents. When you see a moment in time, reach for an aware [`datetime`](#53-datetime), because both remove a hidden guess.
+
+1. Money: parse text straight into `Decimal`, never through `float` ([topic 3](#3-numbers)).
+2. Name the rounding rule: how many places, which mode, per line or on the total.
+3. Time: name the kind of value. A calendar day is a `date`. A past moment is an aware UTC `datetime`. A future local appointment is local time plus a zone name.
+4. Attach the zone where the value enters. Use `zoneinfo`, not your own offsets.
+5. Test ties, negative values, month ends and both clock changes.
+
+```python
+from datetime import datetime, UTC
+from decimal import Decimal, ROUND_HALF_UP
+from zoneinfo import ZoneInfo
+
+tie = Decimal("2.665")
+print(tie.quantize(Decimal("0.01")))                         # 2.66
+print(tie.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))  # 2.67
+
+# half an hour before midnight UTC is already April in Paris
+paid = datetime(2026, 3, 31, 23, 30, tzinfo=UTC)
+local = paid.astimezone(ZoneInfo("Europe/Paris"))
+print(local.date())                                          # 2026-04-01
+```
+
+**If that fails:** the value was wrong before your code saw it. Check the stored type: amounts kept as `REAL` in a database, or times saved without a zone.
+
+#### 12. Untrusted Input
+
+**Signals.** Data from a user, a file, an upload or a server reaches `eval`, `pickle`, a shell, SQL, a path or an archive. When you see that path, reach for the tool that keeps **data apart from commands**, because checking strings by hand misses cases.
+
+1. List every entry point and follow each value to where it is used ([topic 71](#71-security)).
+2. SQL: placeholders ([topic 52](#52-persistence)). Commands: a list of arguments, no shell ([topic 57](#57-subprocess-os)).
+3. Data: `json` or `tomllib`, never `pickle` or `eval` ([topic 51](#51-data-formats)). `ast.literal_eval` is not safe for hostile input either.
+4. Paths: resolve, then check the result stays inside the folder ([topic 50](#50-files-in-depth)).
+5. Limit sizes, allow only known values, and test the refusal.
+
+```python
+import sqlite3
+
+db = sqlite3.connect(":memory:", autocommit=False)
+db.execute("CREATE TABLE expenses (note TEXT)")
+note = "x'); DROP TABLE expenses; --"
+db.execute("INSERT INTO expenses VALUES (?)", (note,))   # data, not SQL
+print(db.execute("SELECT note FROM expenses").fetchone()[0] == note)   # True
+db.close()
+```
+
+**If that fails:** the job is to run code you do not trust. No Python trick does that safely. Use operating system isolation such as a container or a virtual machine.
+
+#### 13. A Flaky Test
+
+**Signals.** A **flaky** test passes and fails without a code change, passes alone and fails in the suite, or fails only at night or on another machine. When you see this, look for an input the test does not control, because the code under test is reading it.
+
+1. Run it alone (`pytest path::name`), then with its file, then everything ([topic 67](#67-pytest)).
+2. Different result alone: shared state. Build fresh data in a fixture and undo changes with `monkeypatch`.
+3. Clock: pass "now" in as an argument ([topic 53](#53-datetime)).
+4. Network: a fake object ([topic 66](#66-unittest)), or a fake server on `127.0.0.1` ([topic 58](#58-networking-stdlib)).
+5. Files: `tmp_path`. Randomness: a seeded generator. Order of a `set` of strings: `sorted()` ([topic 28](#28-hashing)).
+6. Threads and tasks: replace `sleep` guesses with `Event` or `Barrier` ([topic 60](#60-threading)).
+
+```python
+from datetime import date
+
+def is_current_month(day, today):
+    # "today" is an argument, so a test can fix it
+    return (day.year, day.month) == (today.year, today.month)
+
+print(is_current_month(date(2026, 3, 28), date(2026, 3, 31)))   # True
+print(is_current_month(date(2026, 3, 28), date(2026, 4, 1)))    # False
+```
+
+**If that fails:** run the test many times in a loop with logging on, and keep the first failing log. A retry that turns it green only hides it.
+
+#### When Archetypes Hide Each Other
+
+Real reports rarely name their kind. Work out which one is underneath.
+
+1. "The report is slow" may be a data structure problem (archetype 2), found by profiling (archetype 6).
+2. "It hangs on the big file" may be memory filling up (archetype 3), not a deadlock. Watch memory and CPU first.
+3. "The test is flaky" may be a real race in the code (archetype 7). The test is right.
+4. "The total is off" may be rounding (11), a skipped row (workflow step 4) or a shared list (1).
+5. "It fails only on the server" may be another Python, another package version or another time zone (9 and 11).
+
+> **Analogy** 🩺
+>
+> **Picture it — a doctor's first minutes**
+>
+> A doctor asks what hurts, repeats the symptom on the examination table, takes one measurement and only then treats. A new symptom sends the doctor back to the questions. On paper, draw the path from input to output and mark the last point where the value was right. The invariant: the cause lies between the last good point and the first bad one.
+
+- **Strength — Works on unfamiliar code.** You do not need to understand a whole program to halve a path or dump its stacks.
+- **Strength — Leaves a test behind.** The baseline of step 3 guards the fix.
+- **Weakness — Feels slow at the start.** A lucky guess is faster, once.
+- **Weakness — Needs a way to reproduce.** For a rare production fault, add [logging](#56-logging) first and wait for evidence.
+
+> **Key idea**
+>
+> Show the problem, then change the code, then show that it is gone. Every archetype is a way to do the middle step well.
+
+> **Warning**
+>
+> Changing three things at once and seeing the symptom disappear tells you nothing about which change did it, or whether the cause is only hidden.
+
+> **Interview**
+>
+> "Something is wrong in production. What do you do?" Restate the symptom with numbers, keep the evidence (traceback, stacks, versions, input), reproduce it small, then fix and add a test.
+
+---
+
+<a id="77-mental-models"></a>
+
+## 77. Mental Models & Visualisation Guide
+
+### Theory
+
+- **One idea** `one picture, one invariant` <!-- great -->
+- **Draw state** `not lines of code` <!-- good -->
+- **Stuck?** `change one constraint, redraw` <!-- ok -->
+
+A **mental model** is a small picture of how something works, simple enough to draw by hand. An **invariant** is a sentence about that picture that stays true while the program runs. When code surprises you, draw the picture and check the sentence. The wrong guess usually shows up as an arrow you did not expect.
+
+1. **Draw state, not code.** Boxes for objects, lanes for tasks, rows for steps.
+2. **Use real values.** `950.00` and `"coffee"` catch mistakes that `x` and `y` hide.
+3. **Change one thing per step.** Redraw only what that line changed.
+4. **Say the invariant aloud.** If your picture breaks it, the picture is wrong.
+5. **Stop when the answer is visible.** A sketch is a tool, not a document.
+
+#### Pick the Picture from the Symptom
+
+1. A value changed "by itself": draw arrows.
+2. `UnboundLocalError` or a wrong name: draw scope boxes.
+3. Data is missing on a second pass: draw a cursor or a paused frame.
+4. The wrong method or attribute runs: draw the search order.
+5. A key is "lost" in a `dict`: draw slots.
+6. Something hangs or overlaps: draw lanes over time.
+7. Text or time comes out wrong: draw two worlds and the gate between them.
+
+> **Diagram:** `t77-pick` — Start from the Symptom, Then Draw. Symptom → the picture that shows it → the invariant to check.
+
+#### Names and Objects: Arrows
+
+1. **Draw.** One box per object, one label per name, one arrow from each name to its box.
+2. **Invariant.** `name = value` moves an arrow. It never copies or changes an object. Writing into an object (`rows[0] = x`, `obj.a = x`, or `+=` on a list) changes a box instead ([topic 2](#2-names-and-objects)).
+3. **Watch for.** `=`, argument passing and `for` all attach names to objects ([topic 2](#2-names-and-objects), [topic 12](#12-functions)).
+4. **Check it.** Print `a is b`. `True` means two arrows into one box. Use `==` to ask a different question: do two boxes hold equal values? `amounts == backup` can be `True` while `is` is `False`.
+
+```python
+amounts = [950.00, 42.50]
+backup = amounts
+amounts = amounts + [3.20]     # builds a new list, moves one arrow
+print(backup)                  # [950.0, 42.5]
+print(amounts is backup)       # False
+```
+
+> **Diagram:** `t77-arrows` — A Name Is an Arrow, Not a Box. `backup = amounts` → two arrows, one list; `amounts = amounts + [3.2]` → one arrow moves.
+
+#### Mutable Aliasing: Count the Boxes
+
+Two names on one mutable object are **aliases**. A change through either name shows through both.
+
+1. **Draw.** Follow every arrow down, including the arrows inside a list.
+2. **Invariant.** Mutation changes a box. Every arrow into that box sees it.
+3. **Change the constraint.** How many levels did you copy? The answer redraws the picture ([topic 7](#7-lists), [topic 27](#27-sequences-in-depth)).
+4. **Check it.** Test one inner pair, such as `shallow[0] is rows[0]`. In a function, ask whether the caller expects its list to change. If not, build a new list and return it.
+
+```python
+import copy
+
+rows = [["rent", "950.00"], ["coffee", "3.20"]]
+same, shallow, deep = rows, rows[:], copy.deepcopy(rows)
+rows[1][1] = "3.50"            # change one inner list
+rows.append(["books", "48"])   # change the outer list
+print(len(same), same[1][1])        # 3 3.50
+print(len(shallow), shallow[1][1])  # 2 3.50
+print(len(deep), deep[1][1])        # 2 3.20
+```
+
+> **Diagram:** `t77-copy-levels` — Each Copy Depth Draws a Different Picture. `rows` → assignment, shallow copy, deep copy → which boxes are shared.
+
+> **Interactive animation:** `t77-copy-depth`
+
+#### Call Stack and Scopes: Nested Boxes
+
+1. **Draw.** A stack of **frames**, one per running call. Beside it, draw the scopes of the code as nested boxes: Local, Enclosing, Global, Built-in (**LEGB**).
+2. **Invariant.** A name search goes outward through the boxes where the function is written, not through the stack of callers.
+3. **Watch for.** Assigning a name anywhere in a function makes it local in the whole function, unless it is declared `global` or `nonlocal` ([topic 13](#13-scope), [topic 22](#22-execution-model)).
+4. **Check it.** A traceback prints your stack drawing with the oldest call at the top and the failing line at the bottom, so read it from the bottom up ([topic 20](#20-debugging-basics)).
+
+```python
+currency = "EUR"
+
+def show():
+    # found in Global, not in the caller
+    print(currency)
+
+def caller():
+    currency = "USD"    # local to caller only
+    show()
+
+caller()                # EUR
+```
+
+> **Diagram:** `t77-legb` — Lookup Follows Where Code Is Written. `show` searches its own box, then the module; the caller's local is never searched.
+
+#### Closures: A Shared Cell
+
+1. **Draw.** A **cell** is a small box holding one reference. Draw it outside both functions, with an arrow from each function that uses it.
+2. **Invariant.** A closure holds the cell, not the value. It reads what is in the cell now ([topic 22](#22-execution-model)).
+3. **Watch for.** Callbacks made in a loop all share the loop variable.
+4. **Check it.** `f.__closure__[0].cell_contents` shows what a drawer holds now. If every callback shows the same value, they share one drawer.
+
+```python
+late = [lambda: n for n in (1, 2, 3)]
+print([f() for f in late])            # [3, 3, 3]
+
+fixed = [lambda n=n: n for n in (1, 2, 3)]
+print([f() for f in fixed])           # [1, 2, 3]
+```
+
+> **Diagram:** `t77-cell` — Three Lambdas, One Drawer. All three → one cell → the last value `3`; a default per lambda → three separate values.
+
+#### Iteration: A Cursor That Only Moves Forward
+
+1. **Draw.** A strip of items with one arrow that marks the next one.
+2. **Invariant.** The arrow of an **iterator** never moves back. A list can hand out a fresh arrow; an iterator is one pass ([topic 31](#31-iterators)). A file can be rewound with `seek(0)`, but that is a file method, not part of iteration ([topic 50](#50-files-in-depth)).
+3. **Watch for.** A second loop over `map`, `zip` or a file object finds nothing left.
+4. **Check it.** `iter(x) is x` is `True` for an iterator and `False` for a list. If you need two passes, store a list first, or ask the source for a new iterator.
+
+```python
+it = iter([3.20, 3.20, 3.50])
+print(next(it))        # 3.2
+print(list(it))        # [3.2, 3.5]
+print(list(it))        # []
+```
+
+> **Diagram:** `t77-cursor` — The Cursor Never Goes Back. `next(it)` → one item used; `list(it)` → the rest; a second `list(it)` → empty.
+
+#### Generators: A Paused Frame
+
+1. **Draw.** The function's lines, a bookmark on the `yield` where it paused, and a small box of its local values.
+2. **Invariant.** A suspended generator rests on one `yield` with its locals kept. Only `next()`, `send()`, `throw()` or `close()` moves it ([topic 32](#32-generators)).
+3. **Watch for.** Calling the function runs none of its body.
+4. **Check it.** `inspect.getgeneratorstate(gen)` names the state: created, running, suspended or closed. A closed frame never runs again, so build a new generator.
+
+```python
+def running(amounts):
+    total = 0
+    for cents in amounts:
+        total += cents
+        yield total
+
+gen = running([95000, 4250, 320])
+print(next(gen), next(gen))     # 95000 99250
+print(gen.gi_frame.f_locals["total"])   # 99250
+```
+
+> **Diagram:** `t77-frame` — A Generator Keeps Its Place and Its Locals. Two `next` calls → paused at `yield` → `total` is 99250.
+
+#### Attribute Lookup: A Chain of Places
+
+1. **Draw.** The instance's dictionary and the class (with its parents) as two boxes.
+2. **Invariant.** Reading `obj.x` asks in a fixed order: a **data descriptor** on the class (such as a `property`), then the instance dictionary, then other class attributes, then `__getattr__` ([topic 37](#37-attribute-lookup), [topic 38](#38-descriptors)).
+3. **Watch for.** Assigning `obj.x` usually creates an instance entry that hides the class value.
+4. **Check it.** Print `vars(b)` and `vars(type(b))` to see which box holds the name (parent classes have their own). A method is a class attribute too, so an instance entry with the same name hides it.
+
+```python
+class Budget:
+    limit = 1400                       # plain class attribute
+
+    @property
+    def currency(self):                # data descriptor
+        return "EUR"
+
+b = Budget()
+b.__dict__["currency"] = "USD"
+b.limit = 1500
+print(b.currency, b.limit, Budget.limit)  # EUR 1500 1400
+```
+
+> **Diagram:** `t77-lookup` — The First Place That Has the Name Wins. data descriptor → instance dictionary → rest of the class → `__getattr__`.
+
+#### The MRO: One Straight Line
+
+1. **Draw.** Flatten the class family into one line: the **method resolution order** (MRO).
+2. **Invariant.** Lookup and `super()` move only forward along the MRO of the object's own class ([topic 39](#39-inheritance-mro)).
+3. **Watch for.** `super()` may call a sibling, not the parent you wrote.
+4. **Check it.** Print `type(obj).__mro__` before you guess. Each class that wants the line to continue must call `super()`; one that does not call it ends the walk.
+
+```python
+class Exporter:
+    def lines(self): return ["total"]
+
+class Csv(Exporter):
+    def lines(self): return ["csv"] + super().lines()
+
+class Stamped(Exporter):
+    def lines(self): return ["date"] + super().lines()
+
+class Report(Stamped, Csv):
+    pass
+
+print([c.__name__ for c in Report.__mro__])
+# ['Report', 'Stamped', 'Csv', 'Exporter', 'object']
+print(Report().lines())   # ['date', 'csv', 'total']
+```
+
+> **Diagram:** `t77-mro` — super() Means Next in Line. `Report` → `Stamped` → `Csv` → `Exporter` → `object`, so `Stamped` hands on to `Csv`.
+
+#### The Hash Table: Numbered Slots
+
+1. **Draw.** Eight slots, and a list of entries beside them.
+2. **Invariant.** A key lies on a path that starts from its hash. Its hash and equality must not change while it is stored ([topic 28](#28-hashing)).
+3. **Watch for.** A class that hashes a field you later change: the entry is still there, but the search starts elsewhere.
+4. **Check it.** `key in table` and `key in list(table)` disagreeing is the classic sign of a changed hash. Use immutable keys, such as a `str`, a `tuple` or a frozen dataclass.
+
+```python
+class Tag:
+    def __init__(self, code): self.code = code
+    def __hash__(self): return self.code
+    def __eq__(self, other): return self.code == other.code
+
+tag = Tag(1)
+table = {tag: "950.00"}
+tag.code = 2
+print(tag in table, Tag(1) in table, len(table))  # False False 1
+```
+
+> **Diagram:** `t77-slots` — The Hash Picks a Slot, Equality Confirms. ids `1`, `4`, `9` → slots 1, 4 and, after a collision, 6 → entry rows in insertion order.
+
+#### The Import System: Cache, Then Finders
+
+1. **Draw.** A desk (`sys.modules`) and a queue of helpers (the finders on `sys.meta_path`: built-in, frozen, then the `sys.path` search).
+2. **Invariant.** One module name gives one module object, and it goes on the desk **before** its code runs. If that code raises, it is taken off again ([topic 16](#16-modules), [topic 47](#47-import-system)).
+3. **Watch for.** A circular import finds a half-filled module. Your own `csv.py` can shadow the standard one.
+4. **Check it.** Print `module.__file__` to see which file you really got. To reason about a cycle, mark how far each module has run when the other one asks for a name.
+
+```python
+import sys
+
+print("colorsys" in sys.modules)     # False
+import colorsys
+print(sys.modules["colorsys"] is colorsys)   # True
+import colorsys as again
+print(again is colorsys)             # True
+```
+
+> **Diagram:** `t77-import` — The Cache Answers First. `import x` → in `sys.modules`? yes → bind; no → finders → store → run → bind.
+
+#### Exceptions: Unwinding the Stack
+
+1. **Draw.** The call stack, with an error note that travels down to the callers.
+2. **Invariant.** The note keeps travelling until a matching `except` takes it. Each `finally` on the way runs. Nothing returns to the failed line ([topic 14](#14-exceptions), [topic 36](#36-exceptions-in-depth)).
+3. **Watch for.** A bare `except` that stops the note early hides the cause. Catch the narrowest class you can act on, and use `raise` or `raise ... from` to keep the trail.
+
+```python
+def parse(text):
+    return int(text)
+
+def load():
+    try:
+        return parse("abc")
+    finally:
+        print("load: cleanup")
+
+try:
+    load()
+except ValueError:
+    print("caller handles it")
+# load: cleanup
+# caller handles it
+```
+
+> **Diagram:** `t77-unwind` — An Error Climbs to the First Matching Handler. `parse` raises → `load` runs `finally` → the caller's `except` takes it.
+
+#### Context Managers: A Bracket Around a Block
+
+1. **Draw.** A bracket: enter at the top, exit at the bottom, and every way out passing through the bottom.
+2. **Invariant.** If `__enter__` returned, `__exit__` runs, once ([topic 35](#35-context-managers)).
+3. **Watch for.** The bracket cleans up only what its author wrote. A `sqlite3` connection's bracket commits or rolls back, but does not close ([topic 52](#52-persistence)).
+4. **Check it.** If `__enter__` itself raises, draw no bracket: `__exit__` is not called. A true value returned by `__exit__` stops the error from travelling on.
+
+```python
+from contextlib import contextmanager
+
+@contextmanager
+def bracket():
+    print("enter")
+    try:
+        yield
+    finally:
+        print("exit")
+
+try:
+    with bracket():
+        raise KeyError("rent")
+except KeyError:
+    print("error passed on")
+# enter
+# exit
+# error passed on
+```
+
+> **Diagram:** `t77-bracket` — Every Way Out Passes Through Exit. Normal end, `return` or error → `__exit__` → then on.
+
+#### The Event Loop: One Lane
+
+1. **Draw.** One lane per task and a single cursor, the thread.
+2. **Invariant.** One task runs at a time on the loop's thread. It gives up the thread only when it pauses at an `await` or ends ([topic 63](#63-asyncio-basics), [topic 64](#64-asyncio-practice)).
+3. **Change the constraint.** Swap `await asyncio.sleep()` for `time.sleep()` and the other lane stays empty.
+4. **Check it.** `asyncio.run(main(), debug=True)` reports steps that hold the thread for more than 100 ms. A coroutine that you called but never awaited draws no lane at all.
+
+```python
+import asyncio
+import time
+
+async def first(block):
+    print("first: start")
+    if block:
+        time.sleep(0.05)            # keeps the thread
+    else:
+        await asyncio.sleep(0.05)   # gives it back
+    print("first: end")
+
+async def second():
+    print("second")
+
+async def main(block):
+    async with asyncio.TaskGroup() as tg:
+        tg.create_task(first(block))
+        tg.create_task(second())
+
+asyncio.run(main(block=False))
+asyncio.run(main(block=True))
+# first: start
+# second
+# first: end
+# first: start
+# first: end
+# second
+```
+
+> **Diagram:** `t77-lane` — One Blocking Call Empties the Other Lane. `await asyncio.sleep` → `second` runs in the gap; `time.sleep` → `second` waits.
+
+> **Interactive animation:** `t77-lane-change`
+
+#### Threads and the GIL: A Baton
+
+1. **Draw.** One row per thread. Shade who holds the **GIL**, the lock that lets one thread run Python code.
+2. **Invariant.** In the default build, at most one thread of an interpreter runs Python code at any instant. You cannot predict where the baton passes ([topic 59](#59-concurrency-gil), [topic 60](#60-threading)).
+3. **Change the constraint.** Waiting threads put the baton down, so waits overlap. Computing threads take turns. The **free-threaded** build can run without the GIL, so rows can overlap, and your own locks matter as much as before ([topic 65](#65-free-threading)).
+4. **Check it.** For shared data, draw the whole read, decide and write sequence, and put one lock round all of it. The GIL does not do this for you.
+
+```python
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+total = 0
+lock = threading.Lock()
+
+def add(cents):
+    global total
+    with lock:              # protects read, add and write together
+        total += cents
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    list(pool.map(add, [320, 320, 350]))
+print(total)                # 990
+```
+
+> **Diagram:** `t77-baton` — The Kind of Work Decides the Picture. waiting → rows overlap; computing with the GIL → one at a time; free-threaded → side by side.
+
+#### Processes: Separate Rooms
+
+1. **Draw.** One room per process, with its own copy of every variable. Draw an envelope for each message.
+2. **Invariant.** Nothing is shared by accident. Arguments and results cross as **pickled** bytes and arrive as copies ([topic 62](#62-multiprocessing)).
+3. **Watch for.** A child's change never shows in the parent. Lambdas and open files cannot be sent.
+4. **Check it.** Keep the `if __name__ == "__main__":` guard: a child may import your file to find the function. Send results back with a return value, not by changing an argument.
+
+```python
+import multiprocessing as mp
+
+def append(rows):
+    rows.append("coffee")
+    return len(rows)
+
+if __name__ == "__main__":
+    rows = ["rent"]
+    with mp.Pool(1) as pool:
+        print(pool.apply(append, [rows]))   # 2
+    print(rows)                             # ['rent']
+```
+
+> **Diagram:** `t77-rooms` — A Child Changes Its Own Copy. parent list → pickled bytes → child list → only the result `2` comes back.
+
+#### Bytes and Text: Two Worlds and a Gate
+
+1. **Draw.** `str` on one side, `bytes` on the other, a gate between them labelled with an encoding.
+2. **Invariant.** Bytes have no meaning without an encoding. Cross only with `encode()` and `decode()`, at the edge of the program ([topic 25](#25-unicode-bytes), [topic 15](#15-files)).
+3. **Watch for.** `"a" + b"b"` raises `TypeError`: Python never crosses the gate for you. A wrong encoding may raise an error or may silently give wrong characters.
+4. **Check it.** Compare `len()` on both sides and print `repr()` of the bytes. Name the encoding in every `open()` that reads or writes text.
+
+```python
+data = "€3".encode("utf-8")
+print(data, len("€3"), len(data))   # b'\xe2\x82\xac3' 2 4
+print(data.decode("utf-8"))         # €3
+print(len(data.decode("latin-1")))  # 4
+```
+
+> **Diagram:** `t77-gate` — Only the Gate Turns One World into the Other. `"€3"` → encode utf-8 → 4 bytes → decode utf-8 → `"€3"`; the wrong gate gives 4 characters of wrong text.
+
+#### Naive and Aware Time: A Strip and Labels
+
+1. **Draw.** A straight strip in UTC. Under it, write what a Paris clock shows.
+2. **Invariant.** The strip never skips or repeats. Only the local labels do ([topic 53](#53-datetime)).
+3. **Watch for.** A **naive** `datetime` has no zone, so you cannot place it on the strip. Keep instants aware, in UTC.
+4. **Check it.** `dt.utcoffset() is None` tells you the value is naive. When a local time is typed by a person, ask whether it falls in a skipped or a repeated hour; `fold` chooses between two repeats.
+
+```python
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+paris = ZoneInfo("Europe/Paris")
+start = datetime(2026, 3, 29, 0, 30, tzinfo=UTC)
+for moment in (start, start + timedelta(hours=1)):
+    print(moment.astimezone(paris).strftime("%H:%M %z"))
+# 01:30 +0100
+# 03:30 +0200
+```
+
+> **Diagram:** `t77-strip` — One Real Hour, Two Clock Hours. UTC 00:30 → 01:30 in Paris; one hour later → 03:30, because 02:30 never happens.
+
+#### Change One Constraint and Redraw
+
+A good test of a model is to change one fact and predict the new picture before you run it.
+
+1. **Copy depth.** From `rows` to `rows[:]` to `deepcopy(rows)`, the shared boxes disappear one level at a time.
+2. **A pause or no pause.** From `await asyncio.sleep()` to `time.sleep()`, the second lane goes empty until the first ends.
+3. **Waiting or computing.** With the same threads, waits overlap, but Python arithmetic takes turns on the default build.
+4. **List or iterator.** Pass `iter(rows)` in place of `rows`, and a second loop draws an arrow already at the end.
+5. **Field of a key.** If a hashed field can change, the path to the entry can break. Make it frozen and the problem cannot be drawn.
+
+#### How to Use These Models on a New Problem
+
+1. State the symptom in one sentence, with the real value you saw and the one you expected.
+2. Pick the picture from the symptom list at the top.
+3. Draw the state **before** the suspicious line, then after it.
+4. Find the first step where your drawing and the real output differ.
+5. Check that step with a three-line program ([topic 20](#20-debugging-basics), [topic 68](#68-debugging)).
+6. If two pictures apply, draw both. A lazy generator inside a `with` block needs a paused frame and a bracket ([topic 32](#32-generators)).
+
+The broader routine for solving a problem is in [topic 76](#76-approach). Short rules and traps are in [topic 78](#78-tips-pitfalls).
+
+- **Strength — Cheap and fast.** A few boxes often settle a question before you run anything.
+- **Weakness — A model leaves things out.** Interpreter details can differ by version. A real run outranks the sketch.
+
+> **Key idea**
+>
+> Each model is a sentence that stays true. When a result surprises you, find the step where your picture broke that sentence.
+
+> **Tip**
+>
+> Ask Python to confirm an arrow: `a is b` for sharing, `type(x).__mro__` for the search order, `"name" in sys.modules` for the import cache.
+
+> **Warning**
+>
+> Do not turn a CPython detail into a rule of the language. Object reuse, the GIL and the slot layout of `dict` describe this interpreter.
+
+> **Interview**
+>
+> "Explain what happens here." Say the picture first ("two names, one list"), then the invariant, then the line that changes the box.
+
+---
+
+<a id="78-tips-pitfalls"></a>
+
+## 78. Tips, Heuristics & Common Pitfalls
+
+### Theory
+
+- **Silent traps** `no error, wrong result` <!-- bad -->
+- **First debugging move** `read the traceback bottom up` <!-- great -->
+- **Before optimising** `measure` <!-- good -->
+- **Before shipping** `run the edge cases` <!-- ok -->
+
+A **heuristic** is a rule of thumb: a first guess that is usually right and cheap to apply. A **pitfall** is a trap: code that looks correct and is not. This topic collects both from the whole course. Each item is short and links to the topic that explains it. Read the list once now. Come back to one section when you have that kind of problem.
+
+1. **Use a rule to choose what to try first.** It saves time when you do not yet know the answer ([topic 76](#76-approach)).
+2. **Let a run decide.** When a rule and a run disagree, the run wins. Then find out why ([topic 68](#68-debugging)).
+3. **Keep the invariant in view.** A rule of thumb is a shortcut to a mechanism. If you cannot name the mechanism, open the linked topic.
+4. **Turn each surprise into a test** ([topic 67](#67-pytest)), so you meet it only once.
+
+> **Analogy** ✈️
+>
+> **Picture it — a pilot's pre-flight checklist**
+>
+> Draw a short list with one box per line: empty input, `None`, duplicates, and so on. A pilot knows how to fly and still reads the list, because memory skips lines. The invariant: a box is ticked only after you looked, never because it is probably fine.
+
+#### Rules of Thumb: Names, Data and Containers
+
+1. **Assignment never copies.** `b = a` gives one object a second name ([topic 2](#2-names-and-objects)).
+2. **Use `==` for values and `is` for identity.** In practice, `is` is for `None` and other single objects ([topic 2](#2-names-and-objects), [topic 5](#5-conditions)).
+3. **Copy on purpose.** `list(a)` or `a.copy()` copies one level. Nested objects stay shared, and `copy.deepcopy` copies them too ([topic 27](#27-sequences-in-depth)).
+4. **Pick the container by the question you ask.** Position or order: `list`. A key: `dict`. "Have I seen it?": `set`. A fixed record: a tuple or a dataclass ([topic 7](#7-lists), [topic 9](#9-dictionaries), [topic 10](#10-sets), [topic 18](#18-dataclasses-enums)).
+5. **Both ends busy? Use `deque`.** Counting? Use `Counter`. Grouping? Use `defaultdict(list)` ([topic 29](#29-collections-module)).
+6. **Never change a list, dict or set while you loop over it.** Build a new one, or loop over a copy ([topic 6](#6-loops)).
+7. **A generator works once.** Make a list when you need two passes ([topic 32](#32-generators)).
+8. **Keys must be hashable, and equal keys must hash alike.** A tuple that holds a list is not hashable ([topic 28](#28-hashing)).
+
+#### Rules of Thumb: Functions, Errors and Classes
+
+1. **Default to `None`, then build the list inside.** A default value is made once, at `def` ([topic 12](#12-functions)).
+2. **Return new data, or change the argument. Not both.** `list.sort()` changes and returns `None`; `sorted()` returns a new list ([topic 7](#7-lists)).
+3. **Make options keyword-only** with a bare `*`, so a call reads clearly ([topic 33](#33-functions-in-depth)).
+4. **Wrap with `functools.wraps`** so a decorated function keeps its name and docstring ([topic 34](#34-decorators)).
+5. **Catch the narrowest error you can handle.** Keep the `try` body small ([topic 14](#14-exceptions)).
+6. **Translate an error with `raise ... from error`**, so the cause stays in the traceback ([topic 36](#36-exceptions-in-depth)).
+7. **Release with `with`.** Files and locks have context managers ([topic 35](#35-context-managers)).
+8. **Start with a function, then a dataclass, then a full class** when behaviour and state belong together ([topic 17](#17-classes), [topic 18](#18-dataclasses-enums)).
+9. **Prefer composition** (an object that holds another) until "is a" is really true ([topic 39](#39-inheritance-mro)).
+10. **Add type hints at boundaries first**, and check them with mypy. Python does not enforce them when it runs ([topic 44](#44-type-hints)).
+
+#### Rules of Thumb: Files, Text, Money and Time
+
+1. **Name the encoding:** `encoding="utf-8"`. Python 3.15 defaults to UTF-8, but older versions may not ([topic 25](#25-unicode-bytes)).
+2. **Decode at the edge, work with `str`, encode on the way out** ([topic 25](#25-unicode-bytes)).
+3. **Open CSV files with `newline=""`** ([topic 51](#51-data-formats)).
+4. **Replace a file, do not rewrite it in place:** write a temporary file in the same folder, then `os.replace` ([topic 50](#50-files-in-depth)).
+5. **Money is `Decimal` or whole cents.** Build a `Decimal` from text, not from a float ([topic 24](#24-numbers-in-depth)).
+6. **Compare floats with `math.isclose`**, not `==` ([topic 3](#3-numbers)).
+7. **Store instants as aware UTC, show local time at the edge** with `zoneinfo`. For a future local appointment, keep the local time and the zone name ([topic 53](#53-datetime)).
+8. **Time a duration with `monotonic` or `perf_counter`**, never with the wall clock ([topic 53](#53-datetime)).
+
+#### Rules of Thumb: Concurrency, Security and Projects
+
+1. **Ask first: waiting or computing?** Waiting suits threads or `asyncio`. Computing suits processes on the normal build ([topic 59](#59-concurrency-gil)).
+2. **Protect the whole read-change-write** with one lock, or hand work over through a `Queue` ([topic 60](#60-threading)).
+3. **Read every future** you submit, or its error stays hidden ([topic 61](#61-futures)).
+4. **Keep a reference to every task,** or use a `TaskGroup` ([topic 63](#63-asyncio-basics)).
+5. **Give every network call and child process a timeout** ([topic 58](#58-networking-stdlib), [topic 57](#57-subprocess-os)).
+6. **Never build a command or a query by gluing text.** Pass an argument list, and use SQL placeholders ([topic 71](#71-security)).
+7. **Never unpickle data you did not make** ([topic 52](#52-persistence)).
+8. **One project, one virtual environment.** Install with `python -m pip`, so the package goes to that interpreter ([topic 19](#19-venv-pip)).
+
+#### High-Frequency Traps and Their Fixes
+
+The most expensive traps raise no error. The program runs on with a wrong value.
+
+> **Diagram:** `t78-silent` — The Worst Traps Raise No Error. five lines that run cleanly → the value you get → the fix.
+
+```python
+amounts = [950.00, 42.50, 3.20]
+# sort() works in place and returns None
+print(amounts.sort())              # None
+
+# a trailing comma builds a tuple
+price = 3.20,
+print(price)                       # (3.2,)
+
+# {} is a dict; an empty set is set()
+print(type({}).__name__)           # dict
+
+# int() cuts off, round() goes to the nearest
+print(int(4.35 * 100))             # 434
+print(round(4.35 * 100))           # 435
+
+# "a" is true on its own
+command = "list"
+print(bool(command == "add" or "a"))   # True
+```
+
+A second group comes from sharing and from timing: when is a value made, and when is it read?
+
+```python
+# one inner list, repeated three times
+grid = [[0] * 2] * 3
+grid[0][0] = 9
+print(grid)                        # [[9, 0], [9, 0], [9, 0]]
+
+
+# one default list for all calls
+def remember(item, seen=[]):
+    seen.append(item)
+    return seen
+
+
+print(remember("tea"))             # ['tea']
+print(remember("rent"))            # ['tea', 'rent']
+
+# each lambda reads n when called, not when made
+readers = [lambda: n for n in range(3)]
+print([read() for read in readers])    # [2, 2, 2]
+
+# a generator is empty after one pass
+coffee = (cents for cents in [320, 320, 350])
+print(sum(coffee), sum(coffee))    # 990 0
+```
+
+The fixes for the first five, in order:
+
+1. `sorted(amounts)` when you want the list back ([topic 7](#7-lists)).
+2. Remove the trailing comma ([topic 8](#8-tuples)).
+3. `set()` for an empty set ([topic 10](#10-sets)).
+4. `round()` for the nearest whole number, or `Decimal` from text for money ([topic 3](#3-numbers)).
+5. `command in ("add", "a")` ([topic 5](#5-conditions)).
+
+The fixes for the second group, in order:
+
+1. `[[0] * 2 for _ in range(3)]` builds three inner lists ([topic 7](#7-lists)).
+2. `seen=None`, then `if seen is None: seen = []` ([topic 12](#12-functions)).
+3. `lambda n=n: n` stores the value now ([topic 22](#22-execution-model)).
+4. `coffee = [320, 320, 350]` can be read again ([topic 11](#11-comprehensions)).
+
+More traps worth a second look:
+
+1. A file named `random.py` or `csv.py` beside your script can be imported instead of the standard module. Rename your file ([topic 16](#16-modules)).
+2. `total += amount` on a global name inside a function raises `UnboundLocalError`. Pass the value in and return the result ([topic 13](#13-scope)).
+3. `return` inside `finally` throws away a pending exception. Move the `return` after the block ([topic 36](#36-exceptions-in-depth)).
+4. `with sqlite3.connect(path) as db:` ends a transaction and does not close the connection. Close it yourself, for example with `contextlib.closing` ([topic 52](#52-persistence)).
+5. `case MAX_SIZE:` captures any value. Use a dotted name to compare ([topic 30](#30-pattern-matching)).
+6. `re.search(r"^\d+$", value)` accepts `"5\n"`. Validate with `re.fullmatch` ([topic 54](#54-regex)).
+7. `basicConfig()` does nothing, silently, if the root logger already has a handler. Call it once, early, in the entry point ([topic 56](#56-logging)).
+8. `bool("False")` is `True`, because the string is not empty. Compare the text, such as `answer == "yes"` ([topic 5](#5-conditions)).
+9. A missing comma joins two string literals: `["rent" "coffee"]` has one item. Add the comma ([topic 4](#4-strings)).
+10. `Path("data") / "/etc/passwd"` gives `/etc/passwd`. An absolute part throws away what came before it, so `resolve()` names that come from outside and test `is_relative_to()` ([topic 15](#15-files), [topic 50](#50-files-in-depth)).
+
+#### Debugging Shortcuts
+
+Start from what you see, not from what you suspect.
+
+> **Diagram:** `t78-symptom` — The Symptom Picks the First Command. raises → traceback and post-mortem; wrong value → breakpoint; hangs → stack dump; import fails → print where Python looks.
+
+1. **Read a traceback from the last line up.** The last line names the error. The frame above it is where it was raised ([topic 20](#20-debugging-basics)).
+2. **`print(f"{amount=}")`** prints the name and the value together ([topic 20](#20-debugging-basics)).
+3. **`python -i spendbook.py`** leaves you at the prompt after a crash. `import pdb; pdb.pm()` then opens the failing frame ([topic 20](#20-debugging-basics)).
+4. **`python -m pdb -c continue script.py`** runs until a crash, then stops there ([topic 68](#68-debugging)).
+5. **`python -X dev`** shows hidden warnings such as `ResourceWarning` and turns on asyncio debug mode ([topic 49](#49-interpreter-cli)).
+6. **Silent hang:** `faulthandler.dump_traceback_later(30)` dumps every thread ([topic 68](#68-debugging)). For a running asyncio program, `python -m asyncio ps PID` lists its tasks.
+7. **Wrong package?** Print `sys.executable` and the module's `__file__` ([topic 19](#19-venv-pip), [topic 47](#47-import-system)).
+8. **Slow start?** `python -X importtime` shows the cost of each import ([topic 49](#49-interpreter-cli)).
+9. **While fixing a test:** `pytest --lf -x` reruns the failures and stops at the first. `--pdb` opens the debugger there ([topic 67](#67-pytest)).
+10. **Halve the distance.** Check the value in the middle of its path. Right there: look later. Wrong there: look earlier ([topic 68](#68-debugging)).
+
+#### Performance Sanity Checks
+
+Ask these in order. Stop at the first "no".
+
+> **Diagram:** `t78-perf-order` — Check in This Order Before You Optimise. correct → measured → less work → better container → only then tune lines.
+
+1. **Is the result correct?** A fast wrong total is worth nothing. A test says so ([topic 67](#67-pytest)).
+2. **Did you measure?** `timeit` for one expression, a sampling profiler for a whole program, `tracemalloc` for memory ([topic 69](#69-profiling-performance)).
+3. **Does the work grow too fast?** Look for `x in some_list` inside a loop. A `set` or `dict` lookup is `O(1)` on average; a list scan is `O(n)` ([topic 69](#69-profiling-performance)).
+4. **Do you repeat work?** Compute once outside the loop, or cache it with a size limit ([topic 34](#34-decorators)).
+5. **Do you hold too much?** Read a large file line by line, or chain generators ([topic 32](#32-generators)).
+6. **Are you joining strings in a loop?** Collect the parts and use `"".join` ([topic 4](#4-strings)).
+7. **Are you waiting one call at a time?** Overlap the waits with threads or tasks ([topic 61](#61-futures), [topic 63](#63-asyncio-basics)).
+8. **Did the same measurement improve, with the same output?** If not, undo the change ([topic 69](#69-profiling-performance)).
+
+#### The Edge-Case Checklist
+
+An **edge case** is an input at the border of what you had in mind. Run your function on each line of this list.
+
+1. **Empty:** `[]`, `""`, an empty file ([topic 5](#5-conditions)).
+2. **One item,** and two equal items. A `set` keeps one of them, a `list` keeps both ([topic 10](#10-sets)).
+3. **`None`** or a missing key ([topic 9](#9-dictionaries)).
+4. **Zero and negative numbers.** Remember that `a[-0:]` is the whole list ([topic 27](#27-sequences-in-depth)).
+5. **Floats:** `0.1 + 0.2`, `nan`, `inf` ([topic 24](#24-numbers-in-depth)).
+6. **Unicode:** accents, composed or split, and emoji. `len()` counts code points, not what you see ([topic 25](#25-unicode-bytes)).
+7. **Time:** the two clock-change days of your zone, the end of a month, naive against aware ([topic 53](#53-datetime)).
+8. **A one-pass input:** pass a generator where you tested with a list ([topic 31](#31-iterators)).
+9. **Huge input:** does it fit in memory, and how long does it take? ([topic 69](#69-profiling-performance))
+10. **Hostile input:** very long text, paths with `..`, deeply nested data ([topic 71](#71-security)).
+11. **Concurrency:** two callers at the same moment ([topic 60](#60-threading)).
+
+> **Diagram:** `t78-edges` — One Short Function, Five Surprises. average() → empty raises; generator raises; None raises; floats drift; nan spreads; one item is fine.
+
+The function below answers those inputs on purpose. It returns `None` for "no data" and refuses anything that is not a finite `Decimal`.
+
+```python
+from decimal import Decimal
+
+
+def average(amounts):
+    values = list(amounts)          # a generator has no len()
+    if not values:
+        return None                 # no data is not zero
+    for value in values:
+        if not (isinstance(value, Decimal) and value.is_finite()):
+            raise ValueError(f"bad amount: {value!r}")
+    return sum(values) / len(values)
+
+
+coffee = [Decimal("3.20"), Decimal("3.20"), Decimal("3.50")]
+print(average(coffee))                  # 3.30
+print(average(c for c in coffee))       # 3.30
+print(average([]))                      # None
+try:
+    average([Decimal("3.20"), None])
+except ValueError as error:
+    print(error)                        # bad amount: None
+```
+
+> **Interactive animation:** `t78-edge-run`
+
+#### Myths and the Truth
+
+1. **"Python runs a script line by line from the text."** It compiles the whole file first, so one syntax error means nothing runs ([topic 1](#1-how-python-runs)).
+2. **"`b = a` makes a copy."** It adds a name ([topic 2](#2-names-and-objects)).
+3. **"Arguments are passed by value."** Or "by reference". The docs say "passed by assignment": the parameter is a new name for the same object ([topic 12](#12-functions)).
+4. **"`is` is a faster `==`."** It asks a different question: the same object, not an equal value ([topic 2](#2-names-and-objects)).
+5. **"`round()` always rounds a half up."** A true tie goes to the even neighbour ([topic 3](#3-numbers)).
+6. **"A dictionary has no order."** It keeps insertion order ([topic 9](#9-dictionaries)).
+7. **"A tuple can never change."** Its slots are fixed, but a list inside it can grow ([topic 8](#8-tuples)).
+8. **"A name with two underscores is private."** It is only renamed ([topic 37](#37-attribute-lookup)).
+9. **"`del x` destroys the object."** It removes one name ([topic 43](#43-object-lifetime)).
+10. **"Type hints are checked when the program runs."** A separate checker reads them ([topic 44](#44-type-hints)).
+11. **"The GIL makes my code thread-safe."** A thread switch can fall between a read and a write ([topic 59](#59-concurrency-gil)).
+12. **"Threads are useless in Python."** Waiting releases the GIL, and the free-threaded build runs threads in parallel ([topic 59](#59-concurrency-gil), [topic 65](#65-free-threading)).
+13. **"`async` makes code faster."** It overlaps waits. Code that computes blocks the loop ([topic 63](#63-asyncio-basics)).
+14. **"`literal_eval` is safe for any input."** Hostile input can crash it or exhaust memory ([topic 71](#71-security)).
+15. **"A virtual environment is a sandbox."** It separates packages. An installed package still runs with your rights ([topic 19](#19-venv-pip), [topic 48](#48-packaging)).
+16. **"A big enough integer overflows."** `int` has no fixed size. A `float` can still overflow ([topic 24](#24-numbers-in-depth)).
+17. **"`len()` counts the characters on screen."** It counts code points, and one visible symbol can be several ([topic 25](#25-unicode-bytes)).
+
+#### Rules of Thumb: Tests, Logs and Review
+
+1. **A bug gets a test first.** Watch it fail, fix the code, watch it pass ([topic 67](#67-pytest)).
+2. **Test behaviour, not the steps inside.** Then you can change the inside without rewriting tests ([topic 67](#67-pytest)).
+3. **Patch where the name is looked up**, not where the object was defined ([topic 66](#66-unittest)).
+4. **Give each test its own folder and settings.** `tmp_path` and `monkeypatch` do that and clean up ([topic 67](#67-pytest)).
+5. **A flaky test has a hidden input:** time, order, randomness, the network or a thread. Find it and pass it in ([topic 67](#67-pytest)).
+6. **Inside `except`, use `logger.exception`,** which records the traceback ([topic 56](#56-logging)).
+7. **Never log secrets or whole user records** ([topic 71](#71-security)).
+8. **Use `assert` for your own assumptions only.** `python -O` removes it, so it cannot guard input ([topic 14](#14-exceptions)).
+9. **In review, ask three questions:** what is the empty case, what happens on failure, and who else holds this object? ([topic 2](#2-names-and-objects))
+
+#### When a Rule of Thumb Fails
+
+A rule fails when its hidden condition is false. Ask what the rule assumed.
+
+1. **"Use a set for membership."** It assumes hashable items and many lookups. For unhashable items, or one lookup, a list is fine ([topic 10](#10-sets)).
+2. **"Use threads for waiting."** It assumes few enough calls for one thread each. For very many connections, look at `asyncio` ([topic 59](#59-concurrency-gil)).
+3. **"Cache repeated work."** It assumes the same arguments give the same answer, and that they are hashable ([topic 34](#34-decorators)).
+4. **"Catch narrow errors."** It assumes you can do something about the error. A broad `except Exception` that only logs and then raises again hides nothing ([topic 36](#36-exceptions-in-depth), [topic 56](#56-logging)).
+5. **"Money is `Decimal`."** It assumes exactness matters. A rough chart can use floats ([topic 24](#24-numbers-in-depth)).
+
+```text
+rule fails
+  ├─ write down what it assumed
+  ├─ check that assumption with one small run
+  └─ pick the tool whose assumption is true
+```
+
+#### Strengths and Limits of Rules of Thumb
+
+- **Strength — Fast start.** A checklist finds common faults before you think hard.
+- **Strength — Shared words.** A reviewer can say "mutable default" and everyone knows the fix.
+- **Weakness — Not proof.** A ticked list does not show that the code is right. Tests and runs do.
+- **Weakness — They age.** Defaults change between versions, such as the text encoding in 3.15 ([topic 74](#74-versions-upgrading)).
+
+> **Key idea**
+>
+> A rule of thumb tells you where to look first. Only a run on the real input tells you what is there.
+
+> **Tip**
+>
+> Run tests with `python -X dev -W error`. Problems that only warned now fail early.
+
+> **Warning**
+>
+> Code that "worked every time I tried" may still hold a race. Repeated runs are not evidence of thread safety.
+
+> **Interview**
+>
+> "Which Python trap have you met?" A good answer names the trap, the mechanism and the test that now guards it. For example: a mutable default, made once at `def`, caught by calling the function twice.
+
+---
+
+<a id="79-cheat-sheet"></a>
+
+## 79. Cheat Sheet, Templates & Where to Go Next
+
+### Theory
+
+- **Look up** `one line per fact` <!-- great -->
+- **Copy** `tested templates` <!-- good -->
+- **Trust** `the official docs first` <!-- ok -->
+
+This is the page you keep open while you write code. It does not teach anything new. Each entry is a short reminder with a link to the topic that explains it.
+
+1. **Look up, then check.** Find the line here. If you cannot say why it is true, follow the link.
+2. **Copy, then adapt.** Every template runs on CPython 3.15.3. Change names first, behaviour second.
+3. **Keep one invariant.** A name points at an object. Ask which names point at the object you are about to change ([topic 2](#2-names-and-objects)).
+
+> **Analogy** 🧰
+>
+> **Picture it — a labelled toolbox**
+>
+> Each drawer holds one kind of tool, and a card says where the manual is. Draw your problem as input, work and output. The invariant: pick the tool from the shape of the problem, never from the tool you learned last.
+
+#### Syntax at a Glance
+
+The shapes you type most often ([topic 5](#5-conditions), [topic 6](#6-loops), [topic 30](#30-pattern-matching)).
+
+```python
+amounts = [950.00, 42.50, 3.20]
+
+# branch; := names a value inside the test
+if (count := len(amounts)) > 2:
+    size = "many"
+elif count:
+    size = "few"
+else:
+    size = "none"
+print(size, "ok" if count else "empty")      # many ok
+
+# loop over position and item together
+for i, amount in enumerate(amounts, start=1):
+    if amount > 900:
+        continue
+    print(i, amount)
+# 2 42.5
+# 3 3.2
+
+# match compares shapes and binds names
+match "add 3.20 coffee".split():
+    case ["add", value, category]:
+        print(category, value)               # coffee 3.20
+    case _:
+        print("unknown command")
+```
+
+1. **False values:** `False`, `None`, zero of any number type, and empty containers. Your class decides with `__bool__`, then `__len__` ([topic 23](#23-data-model)).
+2. **`and` and `or`** return one of their operands, not always a `bool`.
+3. **`is`** asks "the same object?". Use it for `None`. Use `==` for values.
+4. **Loop `else`** runs when the loop ends without `break`.
+5. **Scope** is searched as Local, Enclosing, Global, Built-in. Any assignment in a function makes the name local unless you declare `global` or `nonlocal` ([topic 13](#13-scope), [topic 22](#22-execution-model)).
+
+#### Built-in Types and Their Costs
+
+`n` is the number of items. Costs are CPython behaviour, and hash tables give average costs.
+
+1. **`list`**, ordered and mutable ([topic 7](#7-lists)): index and `append` are `O(1)` (amortised for `append`, so cheap on average over many calls). `pop()` is `O(1)`. `insert(0, x)`, `pop(0)` and `x in items` are `O(n)`. `sort()` is `O(n log n)` and stable.
+2. **`tuple`**, ordered and fixed ([topic 8](#8-tuples)): index is `O(1)`. It can be a `dict` key only if every item is hashable.
+3. **`dict`**, keys to values, keeps insertion order ([topic 9](#9-dictionaries)): `d[k]`, `d.get(k)`, `k in d` are `O(1)` on average. Also `items()`, `setdefault()`, `pop()`, `|` to merge.
+4. **`set`** and `frozenset`, unique hashable items ([topic 10](#10-sets)): `x in s` is `O(1)` on average. `|`, `&`, `-`, `^` combine sets. An empty set is `set()`, since `{}` is a `dict`.
+5. **`frozendict`**, new in 3.15: a read-only mapping ([topic 28](#28-hashing)). It is not a subclass of `dict`.
+6. **`str`** (text) and **`bytes`** (raw bytes), both immutable ([topic 4](#4-strings), [topic 25](#25-unicode-bytes)): `split`, `join`, `strip`, `replace`, `find`, `startswith`, `removeprefix`, `casefold`. Cross between them with `encode()` and `decode()`.
+7. **`deque`**: both ends in `O(1)`, the middle in `O(n)` ([topic 29](#29-collections-module)).
+8. **`Counter`** and **`defaultdict`**: counting and grouping without key checks ([topic 29](#29-collections-module)).
+9. **`heapq`**: smallest item first, push and pop in `O(log n)`. **`bisect`**: search a sorted list in `O(log n)`, but inserting is still `O(n)` ([topic 27](#27-sequences-in-depth)).
+
+The methods you reach for most:
+
+```text
+list   append extend insert pop remove index count sort reverse copy
+dict   get setdefault update pop popitem keys values items copy
+set    add discard remove update union intersection difference
+str    split join strip replace find startswith endswith casefold
+tuple  index count
+```
+
+1. A method that changes a list in place, such as `sort`, `append` or `reverse`, returns `None` ([topic 7](#7-lists)).
+2. A string method never changes the string. Keep what it returns ([topic 4](#4-strings)).
+3. `remove` raises when the item is missing; a set's `discard` does not ([topic 10](#10-sets)).
+
+> **Diagram:** `t79-pick-container` — The Question You Ask Picks the Container. By position → `list`; by key → `dict`; "seen it?" → `set`; both ends → `deque`; smallest next → `heapq`.
+
+#### Numbers and Money
+
+Pick the number type before you compute ([topic 3](#3-numbers), [topic 24](#24-numbers-in-depth)).
+
+```python
+from decimal import Decimal, ROUND_HALF_EVEN
+import math
+
+print(7 / 2, 7 // 2, -7 // 2, -7 % 2)    # 3.5 3 -4 1
+print(divmod(125, 60))                   # (2, 5)
+print(round(0.5), round(1.5))            # 0 2
+print(math.isclose(0.1 + 0.2, 0.3))      # True
+
+usd = Decimal("12.00") * Decimal("0.90")
+cent = Decimal("0.01")
+print(usd.quantize(cent, rounding=ROUND_HALF_EVEN))    # 10.80
+```
+
+1. `int` is exact and has no size limit. `float` is the nearest binary value. `Decimal`, built from text, is exact in base ten.
+2. `//` rounds down, toward minus infinity, and `%` takes the sign of the right side.
+3. A tie in `round` goes to the even neighbour.
+4. Store money as `Decimal` or whole cents, and say the rounding rule when you `quantize`.
+
+#### Strings and Format Specs
+
+Inside `{value:spec}` the usual order is fill and align, sign, width, grouping, precision, type ([topic 26](#26-formatting)).
+
+```python
+from datetime import date
+from decimal import Decimal
+
+total = Decimal("1347.00")
+print(f"{total:.2f}|{total:,.2f}")     # 1347.00|1,347.00
+print(f"[{'rent':<8}][{950:>8.2f}]")   # [rent    ][  950.00]
+print(f"[{'march':^11}] {7:03d}")     # [   march   ] 007
+print(f"{total / 1400:.1%}")           # 96.2%
+print(f"{date(2026, 3, 1):%d %b %Y}")  # 01 Mar 2026
+print(f"{total=}")                     # total=Decimal('1347.00')
+print(", ".join(["tea", "rent"]))      # tea, rent
+print("42,50".replace(",", "."))       # 42.50
+```
+
+1. `str(x)` is for people, `repr(x)` is for programmers. `f"{x!r}"` picks `repr`.
+2. Build long text with `"".join(parts)`, not repeated `+=`.
+3. A t-string, `t"..."`, is not a `str`. It keeps text and values apart so a function can process them ([topic 26](#26-formatting)).
+4. Use raw strings, `r"\d+"`, for regular expressions ([topic 54](#54-regex)).
+
+#### Sorting and Picking
+
+Sorting tools take a `key`, a function that returns what to compare ([topic 27](#27-sequences-in-depth)).
+
+```python
+rows = [("rent", 950), ("coffee", 3), ("books", 48)]
+
+print(sorted(rows, key=lambda row: row[1])[0])   # ('coffee', 3)
+print(max(rows, key=lambda row: row[1])[0])      # rent
+print(sorted(["b", "A", "c"], key=str.casefold))  # ['A', 'b', 'c']
+print(list(reversed([1, 2, 3])))                 # [3, 2, 1]
+print(list(zip("ab", [1, 2], strict=True)))      # [('a', 1), ('b', 2)]
+```
+
+1. `sorted()` returns a new list; `list.sort()` changes the list and returns `None`.
+2. Sorting is stable: items with equal keys keep their order, also with `reverse=True`.
+3. A tuple key sorts by several things, such as `(row.category, row.day)`.
+4. `min` and `max` return the first of tied items. `strict=True` makes `zip` fail on unequal lengths.
+
+#### Comprehensions, Generators and Signatures
+
+A comprehension builds a container. A generator expression or a `yield` function produces items one at a time ([topic 11](#11-comprehensions), [topic 32](#32-generators)).
+
+```text
+[f(x) for x in xs if keep(x)]     list
+{f(x) for x in xs}                set
+{k(x): v(x) for x in xs}          dict
+(f(x) for x in xs)                generator: one pass only
+[*row for row in rows]            flatten (new in 3.15)
+
+def f(pos_only, /, either, *args, kw_only, **kwargs): ...
+      by position  by both          by name only
+f(*items, **options)              unpack at the call
+```
+
+1. **Defaults are made once**, when `def` runs. For a fresh list use `None` and create it inside ([topic 12](#12-functions)). If `None` is a real value, use `sentinel()`, new in 3.15 ([topic 33](#33-functions-in-depth)).
+2. **Arguments are shared objects.** Mutating one is visible to the caller. Rebinding the parameter is not.
+3. **Closures look up late.** A function reads the variable when it is called, not when it was made ([topic 22](#22-execution-model)).
+4. **A decorator** is `f = decorator(f)`, run at definition time ([topic 34](#34-decorators)).
+
+The loop helpers that save the most code ([topic 6](#6-loops), [topic 31](#31-iterators)):
+
+```text
+enumerate(xs, start=1)     position and item
+zip(a, b, strict=True)     side by side, equal lengths
+any(...)   all(...)        stop as soon as the answer is known
+chain(a, b)                one stream after the other
+islice(it, 10)             the first 10 of any iterable
+batched(it, 100)           tuples of up to 100 items
+```
+
+#### Classes, Dataclasses and Enums
+
+```text
+class Ledger:                      an ordinary class
+    currency = "EUR"               class attribute, shared
+    def __init__(self):            runs for each new instance
+        self.rows = []             instance attribute, its own
+
+@dataclass(frozen=True, slots=True)
+class Expense:                     writes __init__, __repr__, __eq__
+    id: int
+    tags: list = field(default_factory=list)
+
+class Category(Enum):              a fixed set of choices
+    COFFEE = "coffee"
+Category("coffee")                 look up by value
+```
+
+1. `__repr__` is for debugging, `__str__` for people. Defining `__eq__` without `__hash__` makes instances unhashable ([topic 23](#23-data-model)).
+2. `@property` adds code behind a dot. `@classmethod` gets the class, `@staticmethod` gets neither ([topic 17](#17-classes)).
+3. `super()` calls the next class in the method resolution order (MRO), the line Python searches ([topic 39](#39-inheritance-mro)).
+4. Prefer composition (hold an object) to inheritance when "is a" sounds wrong.
+5. Attribute lookup order: data descriptor on the class, instance `__dict__`, other class attributes, then `__getattr__` ([topic 37](#37-attribute-lookup), [topic 38](#38-descriptors)).
+6. For shape without a base class use `typing.Protocol`; to force methods use an abstract base class ([topic 41](#41-abcs-protocols)).
+
+#### Exceptions, Files and Paths
+
+```text
+try:
+    work()
+except (ValueError, KeyError) as err:   the narrowest types you can
+    raise SpendbookError("bad row") from err
+else:                                   only if no exception
+    commit()
+finally:                                always
+    close()
+```
+
+1. A bare `raise` re-raises with the original traceback ([topic 14](#14-exceptions)).
+2. Derive your own errors from `Exception`, never from `BaseException` ([topic 36](#36-exceptions-in-depth)).
+3. `except*` handles an `ExceptionGroup`, several errors raised together ([topic 36](#36-exceptions-in-depth)).
+4. Use `with` for anything that must be closed or released ([topic 35](#35-context-managers)).
+
+```python
+import csv
+import json
+from pathlib import Path
+
+folder = Path("data")
+folder.mkdir(exist_ok=True)
+path = folder / "expenses.csv"
+path.write_text("id,amount\n1,950.00\n2,42.50\n", encoding="utf-8")
+
+# newline="" is what the csv module expects
+with path.open(newline="", encoding="utf-8") as f:
+    rows = list(csv.DictReader(f))
+print(rows[0])            # {'id': '1', 'amount': '950.00'}
+print(path.name, path.suffix, path.parent)  # expenses.csv .csv data
+print(json.dumps(rows[1]))  # {"id": "2", "amount": "42.50"}
+```
+
+1. Since 3.15 the default text encoding is UTF-8. Writing `encoding="utf-8"` still helps readers and older versions.
+2. `read_text()` loads the whole file. Loop over the open file for large ones ([topic 50](#50-files-in-depth)).
+3. To replace a file safely, write a temporary file in the same folder, flush, `os.fsync`, then `os.replace` ([topic 50](#50-files-in-depth)).
+
+#### The Standard Library Shortlist
+
+Reach for these before installing anything ([topic 16](#16-modules)).
+
+1. **Files and formats:** `pathlib`, `csv`, `json`, `tomllib` (reads TOML, does not write it), `sqlite3` ([topic 51](#51-data-formats), [topic 52](#52-persistence)).
+2. **Data tools:** `collections`, `itertools`, `functools`, `heapq`, `bisect` ([topic 31](#31-iterators)).
+3. **Numbers, time, text:** `decimal` for money, `math`, `datetime` with `zoneinfo`, `re` ([topic 24](#24-numbers-in-depth), [topic 53](#53-datetime)).
+4. **Programs:** `argparse`, `logging`, `subprocess`, `os`, `sys` ([topic 55](#55-argparse-cli), [topic 56](#56-logging), [topic 57](#57-subprocess-os)).
+5. **Network and concurrency:** `urllib.request`, `asyncio`, `threading`, `concurrent.futures`, `multiprocessing` ([topic 58](#58-networking-stdlib), [topic 59](#59-concurrency-gil)).
+6. **Security:** `secrets` for tokens, `hashlib.scrypt` for passwords, `hmac.compare_digest` to compare secrets ([topic 71](#71-security)).
+
+> **Diagram:** `t79-pick-concurrency` — Waiting or Computing Picks the Tool. Waiting on I/O → `asyncio` or threads; computing → measure, then processes.
+
+#### Imports, Time and Logging
+
+```text
+import json                      the module, used as json.dumps
+from pathlib import Path         one name from a module
+from . import models             a sibling inside your package
+lazy import json                 load at first use (new in 3.15)
+
+if __name__ == "__main__": ...   runs as a script, not on import
+
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+now = datetime.now(UTC)          aware, never datetime.utcnow()
+now.astimezone(ZoneInfo("Europe/Paris"))     for display
+
+log = logging.getLogger(__name__)            in every module
+logging.basicConfig(level=logging.INFO)      once, in main()
+log.info("saved %s rows", count)             formatted only if shown
+log.exception("import failed")               inside except, adds traceback
+```
+
+1. A module runs once per process. Later imports reuse the object in `sys.modules` ([topic 16](#16-modules), [topic 47](#47-import-system)).
+2. Do not name your file after a module you import, such as `random.py`.
+3. A `lazy` import is allowed only at module level.
+4. Keep moments in UTC and convert at the edges ([topic 53](#53-datetime)).
+5. Never log passwords or tokens ([topic 56](#56-logging), [topic 71](#71-security)).
+
+#### Typing and Testing
+
+Type hints are not checked when the program runs. A type checker such as mypy reads them ([topic 44](#44-type-hints)).
+
+```text
+list[int]   dict[str, Decimal]   tuple[int, str]   int | None
+def first[T](items: list[T]) -> T        generic function (3.12+)
+type Row = dict[str, str]                type alias (3.12+)
+class Reader(Protocol): def read(self) -> str: ...
+
+mypy src                 check types
+pytest -q                run all tests
+pytest --lf -x           last failures only, stop at the first
+pytest -k coffee         tests whose name matches
+python -m unittest       the standard library runner
+```
+
+1. Accept broad types (`Iterable`), return precise ones (`list`) ([topic 44](#44-type-hints), [topic 45](#45-generics)).
+2. A test follows three steps: arrange, act, check ([topic 66](#66-unittest), [topic 67](#67-pytest)).
+3. Compare floats with `pytest.approx`. Compare money as `Decimal`.
+4. When you patch, patch the name where it is looked up.
+
+#### Command Line, venv and pip
+
+```bash
+python3 -m venv .venv               # Windows: py -m venv .venv
+source .venv/bin/activate           # Windows: .venv\Scripts\activate
+python -m pip install -e .          # your project, editable
+python -m pip install "pytest>=9"
+python -m pip list                  # what is installed
+python -m pip check                 # anything missing or clashing?
+python -m pip freeze > requirements.txt
+deactivate
+```
+
+```bash
+python script.py a b                # run a file; a b go to sys.argv
+python -m package.module            # run a module by import name
+python -c "print(2 ** 10)"          # run one line
+python -i script.py                 # stay in the prompt afterwards
+python -X dev -W error script.py    # extra checks, warnings fail
+python -m pdb script.py             # debugger
+python -m timeit "sum(range(100))"  # time a small piece
+python -m profiling.sampling run script.py       # sampling profiler
+python -m profiling.tracing -s cumulative x.py   # count every call
+```
+
+1. Call pip as `python -m pip`, so you know which interpreter gets the package ([topic 19](#19-venv-pip)).
+2. Options before the script belong to Python, options after it to your program ([topic 49](#49-interpreter-cli)).
+3. Exit status: `0` success, `1` error, `2` bad command line ([topic 49](#49-interpreter-cli)).
+
+#### Template: A Script with main() and argparse
+
+`main()` takes the argument list and returns the exit status. A test can then call it directly ([topic 55](#55-argparse-cli)).
+
+```python
+import argparse
+import sys
+from decimal import Decimal, InvalidOperation
+
+
+def money(text: str) -> Decimal:
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        # argparse turns this into a usage error, status 2
+        raise argparse.ArgumentTypeError(f"bad amount {text!r}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Add up amounts.")
+    parser.add_argument("amounts", nargs="+", type=money)
+    parser.add_argument("-v", "--verbose", action="store_true")
+    args = parser.parse_args(argv)    # None means sys.argv[1:]
+    if args.verbose:
+        print(f"{len(args.amounts)} amounts")
+    print(f"total {sum(args.amounts):.2f} EUR")
+    return 0
+
+
+if __name__ == "__main__":
+    # demo values are used when you give no arguments
+    raise SystemExit(main(sys.argv[1:] or ["3.20", "3.20", "3.50"]))
+# total 9.90 EUR
+```
+
+#### Template: A Dataclass and a Context Manager
+
+The dataclass is a fixed record. The context manager keeps a batch of rows all or nothing ([topic 42](#42-dataclasses-in-depth), [topic 35](#35-context-managers)).
+
+```python
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
+from decimal import Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Row:
+    note: str
+    amount: Decimal
+
+
+@contextmanager
+def batch(ledger: list[Row]):
+    pending: list[Row] = []
+    yield pending               # the with block runs here
+    ledger.extend(pending)      # reached only if it did not raise
+
+
+ledger: list[Row] = []
+coffee = Row("Flat white", Decimal("3.20"))
+with batch(ledger) as rows:
+    rows.append(coffee)
+    rows.append(replace(coffee, note="Cappuccino",
+                        amount=Decimal("3.50")))
+try:
+    with batch(ledger) as rows:
+        rows.append(coffee)
+        raise ValueError("bad row")
+except ValueError as err:
+    print("dropped:", err)              # dropped: bad row
+print(len(ledger), ledger[1].note)      # 2 Cappuccino
+```
+
+A `yield` without `try` is right here, because a failed block must not commit. When cleanup must always run, wrap the `yield` in `try` and `finally`.
+
+#### Template: A Decorator with wraps
+
+`ParamSpec`, written `**P`, keeps the signature of the wrapped function for the type checker ([topic 34](#34-decorators), [topic 45](#45-generics)).
+
+```python
+from collections.abc import Callable
+from functools import wraps
+
+
+def logged[**P, R](func: Callable[P, R]) -> Callable[P, R]:
+    @wraps(func)    # keeps the name, docstring and more
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        result = func(*args, **kwargs)
+        print(func.__name__, args, "->", result)
+        return result
+    return wrapper
+
+
+@logged
+def cents(amount: str) -> int:
+    """Whole cents from text such as 3.20."""
+    euros, _, rest = amount.partition(".")
+    return int(euros) * 100 + int(rest.ljust(2, "0"))
+
+
+cents("3.20")            # cents ('3.20',) -> 320
+print(cents.__name__)    # cents
+print(cents.__doc__)     # Whole cents from text such as 3.20.
+```
+
+This helper is for plain amounts with at most two decimals and no minus sign. It only shows the decorator.
+
+#### Template: A Generator Pipeline
+
+Each stage pulls one item from the stage before it. Memory does not grow with the number of lines ([topic 32](#32-generators)).
+
+```python
+from decimal import Decimal
+
+
+def read(lines):
+    for line in lines:
+        yield line.rstrip("\n").split(",")
+
+
+def only(rows, category):
+    return (row for row in rows if row[0] == category)
+
+
+def amounts(rows):
+    for _, text in rows:
+        yield Decimal(text)
+
+
+# any iterable of lines works, an open file included
+lines = ["coffee,3.20\n", "rent,950.00\n",
+         "coffee,3.20\n", "coffee,3.50\n"]
+pipeline = amounts(only(read(lines), "coffee"))
+print(sum(pipeline))    # 9.90
+print(sum(pipeline))    # 0
+```
+
+The second `sum` prints `0`: a generator can be consumed only once. To read the data again, build the pipeline again from a source that can be read twice.
+
+#### Template: A Retry Helper
+
+Retry only errors that may go away, such as a timeout. Wait longer after each failure. Stop after a fixed number of tries. Passing `sleep` in lets a test run without waiting ([topic 34](#34-decorators) builds the decorator form).
+
+```python
+import time
+
+
+def retry(action, attempts=3, delay=0.5,
+          retry_on=(ConnectionError, TimeoutError),
+          sleep=time.sleep):
+    for attempt in range(1, attempts + 1):
+        try:
+            return action()
+        except retry_on:
+            if attempt == attempts:
+                raise               # give up with the real error
+            sleep(delay)
+            delay *= 2              # exponential backoff
+
+
+replies = iter([TimeoutError, TimeoutError, "0.90"])
+
+
+def fetch():
+    reply = next(replies)
+    if reply is TimeoutError:
+        raise TimeoutError
+    return reply
+
+
+waits: list[float] = []
+print(retry(fetch, sleep=waits.append))  # 0.90
+print(waits)                             # [0.5, 1.0]
+```
+
+> **Interactive animation:** `t79-retry`
+
+> **Warning**
+>
+> Retrying repeats the action. Do it only when a second run does no harm, such as reading a rate. Retrying "add an expense" can store it twice.
+
+#### Template: An asyncio Fan-Out
+
+A **semaphore** is a counter that lets only so many tasks in at once. A timeout limits each call. Each task catches its own error, so one failure does not cancel the others ([topic 64](#64-asyncio-practice)).
+
+```python
+import asyncio
+
+RATES = {"USD": "0.90", "GBP": "1.20", "INR": "0.011"}
+
+
+class UnknownCurrencyError(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+async def fetch_rate(code):
+    # stands in for a network call; "SLOW" never answers in time
+    await asyncio.sleep(60 if code == "SLOW" else 0.01)
+    if code not in RATES:
+        raise UnknownCurrencyError(code)
+    return RATES[code]
+
+
+async def one(code, gate, seconds):
+    async with gate:                        # at most 2 inside
+        try:
+            async with asyncio.timeout(seconds):
+                return await fetch_rate(code)
+        except TimeoutError:
+            return "timed out"
+        except UnknownCurrencyError:
+            return "no rate"
+
+
+async def main(codes, seconds=0.2):
+    gate = asyncio.Semaphore(2)
+    async with asyncio.TaskGroup() as group:
+        tasks = {c: group.create_task(one(c, gate, seconds))
+                 for c in codes}
+    return {c: t.result() for c, t in tasks.items()}
+
+
+found = asyncio.run(main(["USD", "GBP", "CHF", "SLOW"]))
+for code, rate in found.items():
+    print(code, rate)
+# USD 0.90
+# GBP 1.20
+# CHF no rate
+# SLOW timed out
+```
+
+A real Spendbook fetch uses a timeout of 5 seconds.
+
+#### Template: A pytest Test with a Fixture
+
+A **fixture** prepares something and hands it to any test that names it as a parameter. `tmp_path` is a built-in fixture: a new empty folder for each test ([topic 67](#67-pytest)).
+
+```python
+import contextlib
+import io
+from decimal import Decimal
+
+import pytest
+
+
+def total(path):
+    return sum(Decimal(s) for s in path.read_text().split())
+
+
+@pytest.fixture
+def coffee_file(tmp_path):
+    path = tmp_path / "coffee.txt"
+    path.write_text("3.20\n3.20\n3.50\n")
+    return path
+
+
+def test_total(coffee_file):
+    assert total(coffee_file) == Decimal("9.90")
+
+
+def test_missing_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        total(tmp_path / "nothing.txt")
+
+
+if __name__ == "__main__":
+    # normally you type "pytest"; this runs the file by itself
+    with contextlib.redirect_stdout(io.StringIO()):
+        status = pytest.main([__file__, "-q", "-p", "no:cacheprovider"])
+    print(int(status))    # 0
+```
+
+#### Template: A Minimal pyproject.toml
+
+This is enough to install a `src` layout project and get a command ([topic 48](#48-packaging), [topic 72](#72-style-idioms)). A **src layout** keeps the package in `src/`, so tests use the installed package and not the folder you happen to be in.
+
+```toml
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spendbook"
+version = "0.3.0"
+requires-python = ">=3.15"
+dependencies = []
+
+[project.scripts]
+spendbook = "spendbook.cli:main"
+
+[dependency-groups]
+test = ["pytest>=9"]
+dev = [{include-group = "test"}, "mypy"]
+
+[tool.pytest]
+testpaths = ["tests"]
+```
+
+> **Diagram:** `t79-command-path` — One Install Turns a Folder into a Command. `pyproject.toml` and `src/spendbook/` → `pip install -e .` → `spendbook` → `cli.main()` → exit status.
+
+#### Decision Playbook
+
+Read each line as: when you see this, use that, and watch out for the last part.
+
+1. **Membership tests in a loop:** build a `set` first. Watch out: items must be hashable ([topic 10](#10-sets)).
+2. **Grouping or counting:** `defaultdict(list)` or `Counter`. Watch out: reading a missing key of a `defaultdict` creates it ([topic 29](#29-collections-module)).
+3. **A file too big for memory:** a generator pipeline. Watch out: one pass only ([topic 32](#32-generators)).
+4. **A record with named fields:** a dataclass. Watch out: a mutable default needs `default_factory` ([topic 18](#18-dataclasses-enums)).
+5. **A value from a fixed list:** an `Enum`. Watch out: a plain `Enum` member is not equal to its text ([topic 18](#18-dataclasses-enums)).
+6. **Money:** `Decimal` from text, or whole cents. Watch out: `Decimal(0.1)` copies the float's error ([topic 24](#24-numbers-in-depth)).
+7. **A moment in time:** an aware `datetime` in UTC. Watch out: clock changes when you add days in a local zone ([topic 53](#53-datetime)).
+8. **The same expensive call again:** `functools.cache`. Watch out: it keeps arguments alive and needs them hashable ([topic 34](#34-decorators)).
+9. **Many slow network calls:** `asyncio` or a thread pool. Watch out: a limit and a timeout ([topic 61](#61-futures)).
+10. **Heavy computation:** measure first, then processes. Watch out: arguments and results are pickled ([topic 62](#62-multiprocessing)).
+11. **Shared data between threads:** a `queue.Queue` or a `Lock`. Watch out: `n += 1` is not atomic ([topic 60](#60-threading)).
+12. **Running another program:** `subprocess.run` with a list and `check=True`. Watch out: avoid `shell=True` with user input ([topic 57](#57-subprocess-os)).
+13. **Data from outside:** `json.loads` plus your own checks. Watch out: never unpickle or `eval` it ([topic 71](#71-security)).
+14. **A message for the person who debugs:** `logging`. Watch out: configure it once, in the entry point ([topic 56](#56-logging)).
+15. **"It is slow":** profile, change one thing, measure again ([topic 69](#69-profiling-performance)).
+
+#### Debugging and Edge-Case Checklist
+
+When something is wrong, go in this order ([topic 20](#20-debugging-basics), [topic 68](#68-debugging)).
+
+1. Read the traceback from the bottom: error type, message, then the line ([topic 20](#20-debugging-basics)).
+2. Make the smallest input that still fails.
+3. Print `f"{value=!r}"`, or stop with `breakpoint()` ([topic 20](#20-debugging-basics)).
+4. Check which code runs: `sys.executable`, `sys.path`, `module.__file__` ([topic 19](#19-venv-pip), [topic 47](#47-import-system)).
+5. Write a test that fails, fix the code, keep the test ([topic 67](#67-pytest)).
+
+Before you call it done, try each of these:
+
+1. Empty input: `max([])` raises `ValueError`; pass `default=` ([topic 3](#3-numbers)).
+2. One item, and duplicates ([topic 10](#10-sets)).
+3. `None` where a value was expected ([topic 5](#5-conditions)).
+4. Zero, negative numbers, and division by zero ([topic 3](#3-numbers)).
+5. Floats: `0.1 + 0.2 != 0.3`; use `math.isclose` ([topic 3](#3-numbers)).
+6. Non-English text, emoji, and a file that is not UTF-8 ([topic 25](#25-unicode-bytes)).
+7. A missing file or a permission error ([topic 15](#15-files)).
+8. Month ends, 29 February and clock changes ([topic 53](#53-datetime)).
+9. Very large input, and input chosen to hurt you ([topic 69](#69-profiling-performance), [topic 71](#71-security)).
+10. Two callers at the same time ([topic 60](#60-threading)).
+
+#### Easily Confused Terms
+
+1. **Mutate / rebind:** change the object / point the name somewhere else ([topic 2](#2-names-and-objects)).
+2. **`is` / `==`:** same object / equal value ([topic 2](#2-names-and-objects)).
+3. **Parameter / argument:** the name in `def` / the value in the call ([topic 12](#12-functions)).
+4. **Iterable / iterator:** can give an iterator / gives the next item and remembers its place ([topic 31](#31-iterators)).
+5. **Generator function / generator:** the `def` with `yield` / the object a call returns ([topic 32](#32-generators)).
+6. **Shallow / deep copy:** new outer object with shared items / copies all the way down ([topic 27](#27-sequences-in-depth)).
+7. **`sort()` / `sorted()`:** changes the list and returns `None` / returns a new list ([topic 7](#7-lists)).
+8. **`str` / `bytes`:** text / raw bytes ([topic 25](#25-unicode-bytes)).
+9. **Module / package:** one importable unit, often a file / a module that can hold other modules ([topic 47](#47-import-system)).
+10. **Distribution / import name:** what you `pip install` / what you `import`. They can differ ([topic 48](#48-packaging)).
+11. **Class / instance attribute:** shared through the class / stored on one object ([topic 17](#17-classes)).
+12. **Error / warning:** stops the flow unless caught / reports and continues ([topic 36](#36-exceptions-in-depth)).
+13. **Concurrency / parallelism:** tasks that take turns / tasks that run at the same instant ([topic 59](#59-concurrency-gil)).
+14. **Coroutine function / coroutine / Task:** `async def` / the object a call returns / a coroutine scheduled on the loop ([topic 63](#63-asyncio-basics)).
+15. **GIL / lock:** the interpreter's own lock in the default build / your lock that protects your data ([topic 65](#65-free-threading)).
+16. **Naive / aware datetime:** without / with time zone information ([topic 53](#53-datetime)).
+17. **Annotation / check:** a hint you write / something a type checker does ([topic 44](#44-type-hints)).
+
+> **Interview**
+>
+> "What is the difference between `is` and `==`?" `==` compares values and a class can define it. `is` compares identity and cannot be overridden. Then name the one everyday use: `x is None`.
+
+#### Ten Practice Tasks on Spendbook
+
+Use the March 2026 data. Most tasks name their answer, so you can check yourself. `spendbook report` requires `--month`.
+
+1. Load `expenses.csv` and print the March total: `1347.00` EUR ([topic 15](#15-files), [topic 51](#51-data-formats)).
+2. Print totals by category, largest first. Rent `950.00` comes first and coffee `9.90` last ([topic 27](#27-sequences-in-depth)).
+3. Raise `BudgetExceededError` for groceries: "groceries is over by 12.50 EUR" ([topic 36](#36-exceptions-in-depth)).
+4. Find the three largest expenses in EUR with `heapq.nlargest`: `950.00`, `120.00`, `64.90` ([topic 27](#27-sequences-in-depth)).
+5. Stream the rows through a generator pipeline and total the coffee: `9.90` ([topic 32](#32-generators)).
+6. Store the rows in SQLite with amounts as text, and read the same total back ([topic 52](#52-persistence)).
+7. Write tests for `parse_amount`, including `parse_amount("42,50")`, which must raise `ParseError` ([topic 67](#67-pytest)).
+8. Add `--budget` to `spendbook report --month 2026-03`. The flag beats `SPENDBOOK_MONTHLY_BUDGET`, which beats `spendbook.toml`. With the file's 1400.00, `53.00` is left; with `--budget 1300`, the month is 47.00 over ([topic 55](#55-argparse-cli)).
+9. Fetch the USD and GBP rates at once from a fake server on `127.0.0.1` ([topic 58](#58-networking-stdlib), [topic 64](#64-asyncio-practice)).
+10. Run mypy, then profile a report over 100,000 made-up rows and fix the slowest part ([topic 69](#69-profiling-performance)).
+
+The finished package is built step by step in [topic 75](#75-case-study).
+
+#### Where to Go Next
+
+First, on TechToday:
+
+1. [Programming Languages](../programming-languages.html): the catalog of language courses.
+2. [JavaScript](../javascript/javascript-course.html): the language of the browser.
+3. [Data Structures and Algorithms](../../dsa/dsa-my-course.html): choosing structures and solving problems.
+4. [Machine Learning](../../machine-learning/machine-learning-course.html): a field where Python is widely used.
+
+Then the official sources this course was built from:
+
+1. [Python documentation](https://docs.python.org/3.15/): start here for any question about 3.15.
+2. [The tutorial](https://docs.python.org/3.15/tutorial/index.html): a guided first tour.
+3. [The language reference](https://docs.python.org/3.15/reference/index.html): the exact rules of syntax and behaviour.
+4. [The library reference](https://docs.python.org/3.15/library/index.html): every built-in and standard module.
+5. [What's New in Python 3.15](https://docs.python.org/3.15/whatsnew/3.15.html): read it before you upgrade.
+6. [PEP index](https://peps.python.org/): the design documents, and why a feature looks as it does.
+7. [Typing documentation](https://typing.python.org/): the type system specification and guides.
+8. [Python Packaging User Guide](https://packaging.python.org/): building, publishing and installing.
+9. [pytest documentation](https://docs.pytest.org/): fixtures, parametrize and plugins.
+10. [CPython source](https://github.com/python/cpython): when you need to see how it really works.
+
+#### When to Use It & How to Approach Problems with It
+
+1. **Name the problem in one sentence**, with a real input and the output you expect.
+2. **Find it in the playbook.** If nothing fits, [topic 76](#76-approach) gives a longer method.
+3. **Draw the objects** if a value changes unexpectedly ([topic 77](#77-mental-models)).
+4. **Copy the nearest template** and make the smallest version run.
+5. **Run the edge-case list**, then read [topic 78](#78-tips-pitfalls) for traps.
+6. **Do not use this page to learn a subject.** It leaves out the reasons. Follow the link.
+
+- **Strength — Fast recall.** One page answers "how was that spelled again?".
+- **Weakness — No depth.** A short line hides the exceptions to the rule.
+
+> **Key idea**
+>
+> Choose by the question your code asks, write the smallest version, and check it with a real input.
+
+> **Tip**
+>
+> `help(str.removeprefix)` and `dir(obj)` answer many questions without leaving the prompt.
