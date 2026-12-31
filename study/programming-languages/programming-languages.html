@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TechToday - Programming Languages</title>
+    <meta name="description"
+        content="Explore comprehensive Python and JavaScript courses — a 79-topic Python 3.15 course with 295 worked questions, plus language syntax, object-oriented patterns, async runtimes, closures, and engine internals." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../style.css" />
+</head>
+
+<body>
+    <header>
+        <nav class="nav container">
+            <a href="../../index.html" class="brand">
+                <span class="logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="../../index.html" class="nav-back-link">&larr; Home</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="project-shell" id="top">
+            <div class="container">
+                <div class="app-header">
+                    <div class="brand-wrapper">
+                        <div class="brand-icon" aria-hidden="true">
+                            <svg class="prog-lang-icon" viewBox="0 0 24 24" width="24" height="24" fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="progLangHeaderGrad" x1="2" y1="2" x2="22" y2="22"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#38bdf8" />
+                                        <stop offset="100%" stop-color="#0284c7" />
+                                    </linearGradient>
+                                    <linearGradient id="progLangHeaderFill" x1="2" y1="2" x2="22" y2="22"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.25" />
+                                        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.08" />
+                                    </linearGradient>
+                                    <filter id="progLangHeaderGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                        <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#38bdf8"
+                                            flood-opacity="0.5" />
+                                    </filter>
+                                </defs>
+                                <rect x="3" y="4" width="18" height="14" rx="2" fill="url(#progLangHeaderFill)"
+                                    stroke="url(#progLangHeaderGrad)" stroke-width="1.5" filter="url(#progLangHeaderGlow)" />
+                                <path d="M7 10L9.5 12L7 14M12 14H16" stroke="#38bdf8" stroke-width="1.4"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M8 20H16" stroke="#38bdf8" stroke-width="1.3" stroke-linecap="round" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="brand-title">Programming Languages</h1>
+                            <p class="brand-tagline">Deep-dive language internals, runtime architectures, OOP patterns &amp; asynchronous
+                                models</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="container">
+                <div class="grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="pyCourseGrad" x1="2" y1="2" x2="22" y2="22"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#38bdf8" />
+                                            <stop offset="100%" stop-color="#fbbf24" />
+                                        </linearGradient>
+                                        <filter id="pyCourseGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#fbbf24"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <path
+                                        d="M11.8 3C8.5 3 6.8 4.2 6.8 6.5V8.5H12.2V9.5H4.5C2.5 9.5 1 11.2 1 13.5C1 15.8 2.5 17.5 4.5 17.5H6.2V15.2C6.2 12.8 8 11 10.5 11H15.2C17 11 18.5 9.5 18.5 7.8V6.5C18.5 4.2 16.5 3 11.8 3Z"
+                                        fill="#0284c7" stroke="#38bdf8" stroke-width="1.1" />
+                                    <circle cx="9" cy="5.8" r="0.8" fill="#ffffff" />
+                                    <path
+                                        d="M12.2 21C15.5 21 17.2 19.8 17.2 17.5V15.5H11.8V14.5H19.5C21.5 14.5 23 12.8 23 10.5C23 8.2 21.5 6.5 19.5 6.5H17.8V8.8C17.8 11.2 16 13 13.5 13H8.8C7 13 5.5 14.5 5.5 16.2V17.5C5.5 19.8 7.5 21 12.2 21Z"
+                                        fill="#d97706" stroke="#fbbf24" stroke-width="1.1" filter="url(#pyCourseGlow)" />
+                                    <circle cx="15" cy="18.2" r="0.8" fill="#ffffff" />
+                                </svg>
+                            </span>
+                            <h3>Python Course</h3>
+                        </div>
+                        <p>
+                            79 topics (21 Basic, 58 Advanced) with 295 worked questions, 313 animations, 452 diagrams and runnable Python code &mdash; covering values, collections, functions, exceptions, files, modules and classes, then the data model, generators, decorators, descriptors and metaclasses, type hints, the import system and packaging, the standard library, threads, asyncio and free threading, testing, profiling, CPython internals and security, a Spendbook expense-tracker case study, playbooks, and a cheat sheet.
+                        </p>
+                        <a href="python/python-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-31">31 Dec 2026</time></p>
+                    </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="pyMyGrad" x1="2" y1="2" x2="22" y2="22"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#38bdf8" />
+                                        <stop offset="100%" stop-color="#e0af68" />
+                                    </linearGradient>
+                                    <filter id="pyMyGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                        <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                            flood-opacity="0.45" />
+                                    </filter>
+                                </defs>
+                                <path d="M13 2L4 13.5H11L10 22L20 9.5H13L13 2Z"
+                                    fill="url(#pyMyGrad)" stroke="#38bdf8" stroke-width="1.2"
+                                    stroke-linejoin="round" filter="url(#pyMyGlow)" />
+                            </svg>
+                        </span>
+                        <h3>Python My Course</h3>
+                    </div>
+                    <p>
+                            Fast-track Python essentials covering variables, types, loops, collections, comprehensions, functions, OOP, modules, logging, generators, decorators, regex, async/await, and parallel processing.
+                        </p>
+                    <a href="python/python-my-course.html">Start learning &rarr;</a>
+                    <p class="card-updated">Updated on <time datetime="2026-12-29">29 Dec 2026</time></p>
+                </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="jsCourseGrad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#fde047" />
+                                            <stop offset="100%" stop-color="#f97316" />
+                                        </linearGradient>
+                                        <linearGradient id="jsCourseFill" x1="4" y1="4" x2="20" y2="20"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#fde047" stop-opacity="0.25" />
+                                            <stop offset="100%" stop-color="#f97316" stop-opacity="0.08" />
+                                        </linearGradient>
+                                        <filter id="jsCourseGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#fde047"
+                                                flood-opacity="0.5" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="3" y="3" width="18" height="18" rx="3.5" fill="url(#jsCourseFill)"
+                                        stroke="url(#jsCourseGrad)" stroke-width="1.6" filter="url(#jsCourseGlow)" />
+                                    <path d="M13 6.5L8.5 13H13.5L11 18.5L17.5 11.5H12.5L15 6.5H13Z" fill="#fde047"
+                                        stroke="#ca8a04" stroke-width="0.8" stroke-linejoin="round" />
+                                </svg>
+                            </span>
+                            <h3>JavaScript Course</h3>
+                        </div>
+                        <p>
+                            48 topics (16 Basic, 32 Advanced) and 112 worked questions &mdash; covering types, scope, closures, prototypes, classes, Proxy, generators, promises, the event loop, DOM, fetch, Web Workers, Node.js, and performance.
+                        </p>
+                        <a href="javascript/javascript-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-29">29 Dec 2026</time></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 TechToday.</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>

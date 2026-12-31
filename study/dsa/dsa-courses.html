@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TechToday - Data Structures &amp; Algorithms Courses</title>
+    <meta name="description"
+        content="Explore comprehensive Data Structures and Algorithms courses — visual crash course with animated diagrams to deep-dive algorithmic paradigms and interview problem patterns." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../style.css" />
+</head>
+
+<body>
+    <header>
+        <nav class="nav container">
+            <a href="../../index.html" class="brand">
+                <span class="logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="../../index.html" class="nav-back-link">&larr; Home</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="project-shell" id="top">
+            <div class="container">
+                <div class="app-header">
+                    <div class="brand-wrapper">
+                        <div class="brand-icon" aria-hidden="true">
+                            <svg class="dsa-icon" viewBox="0 0 24 24" width="24" height="24" fill="none"
+                                xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <linearGradient id="dsaHeaderGrad" x1="2" y1="2" x2="22" y2="22"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#38bdf8" />
+                                        <stop offset="100%" stop-color="#0284c7" />
+                                    </linearGradient>
+                                    <linearGradient id="dsaHeaderFill" x1="2" y1="2" x2="22" y2="22"
+                                        gradientUnits="userSpaceOnUse">
+                                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.3" />
+                                        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.1" />
+                                    </linearGradient>
+                                    <filter id="dsaHeaderGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                        <feDropShadow dx="0" dy="0" stdDeviation="1" flood-color="#38bdf8"
+                                            flood-opacity="0.5" />
+                                    </filter>
+                                </defs>
+                                <rect x="3" y="14" width="5" height="7" rx="1.2" fill="url(#dsaHeaderFill)"
+                                    stroke="url(#dsaHeaderGrad)" stroke-width="1.4" filter="url(#dsaHeaderGlow)" />
+                                <rect x="9.5" y="9" width="5" height="12" rx="1.2" fill="url(#dsaHeaderFill)"
+                                    stroke="url(#dsaHeaderGrad)" stroke-width="1.4" filter="url(#dsaHeaderGlow)" />
+                                <rect x="16" y="3" width="5" height="18" rx="1.2" fill="url(#dsaHeaderFill)"
+                                    stroke="url(#dsaHeaderGrad)" stroke-width="1.4" filter="url(#dsaHeaderGlow)" />
+                                <path d="M5.5 11L12 6L18.5 2" stroke="#38bdf8" stroke-width="1.3"
+                                    stroke-linecap="round" stroke-dasharray="2 2" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="brand-title">Data Structures &amp; Algorithms</h1>
+                            <p class="brand-tagline">Visual explanations, real-world mental models, algorithmic paradigms &amp;
+                                complexity analysis</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="container">
+                <div class="grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsaCourseGrad" x1="4" y1="3" x2="20" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#2dd4bf" />
+                                            <stop offset="100%" stop-color="#c084fc" />
+                                        </linearGradient>
+                                        <filter id="dsaCourseGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#818cf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <path
+                                        d="M10.5 6.5L7 10.5M13.5 6.5L17 10.5M6 14L4.5 17.5M8 14L9.5 17.5M16 14L14.5 17.5M18 14L19.5 17.5"
+                                        stroke="#818cf8" stroke-width="1.3" stroke-linecap="round" />
+                                    <circle cx="12" cy="5" r="2.5" fill="#0f766e" stroke="url(#dsaCourseGrad)"
+                                        stroke-width="1.5" filter="url(#dsaCourseGlow)" />
+                                    <circle cx="7" cy="12" r="2.2" fill="#4338ca" stroke="url(#dsaCourseGrad)"
+                                        stroke-width="1.5" />
+                                    <circle cx="17" cy="12" r="2.2" fill="#4338ca" stroke="url(#dsaCourseGrad)"
+                                        stroke-width="1.5" />
+                                    <circle cx="4.5" cy="18.5" r="1.8" fill="#c084fc" />
+                                    <circle cx="9.5" cy="18.5" r="1.8" fill="#c084fc" />
+                                    <circle cx="14.5" cy="18.5" r="1.8" fill="#c084fc" />
+                                    <circle cx="19.5" cy="18.5" r="1.8" fill="#c084fc" />
+                                </svg>
+                            </span>
+                            <h3>DSA Course</h3>
+                        </div>
+                        <p>
+                            The complete course: 87 topics and 957 questions across Basic &amp; Advanced, with everything from the other DSA courses in one place. Each problem appears once with all its different solutions, and Blind 75, Grind 75 and Striver&rsquo;s sheets are listed in their original order. With 1,376 animations, in JavaScript and Python.
+                        </p>
+                        <a href="dsa-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsaMyGrad" x1="2" y1="2" x2="22" y2="22"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#38bdf8" />
+                                            <stop offset="100%" stop-color="#34d399" />
+                                        </linearGradient>
+                                        <filter id="dsaMyGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" fill="rgba(56, 189, 248, 0.2)"
+                                        stroke="url(#dsaMyGrad)" stroke-width="1.5" stroke-linecap="round"
+                                        stroke-linejoin="round" filter="url(#dsaMyGlow)" />
+                                </svg>
+                            </span>
+                            <h3>DSA My Course</h3>
+                        </div>
+                        <p>
+                            Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complexity, arrays,
+                            strings, bit manipulation, recursion, hashing, sorting, searching, linked lists, stacks,
+                            trees, heaps, DP, and graphs.
+                        </p>
+                        <a href="dsa-my-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="grind75Grad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#f59e0b" />
+                                            <stop offset="100%" stop-color="#ef4444" />
+                                        </linearGradient>
+                                        <filter id="grind75Glow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#f59e0b"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="3" y="4.5" width="18" height="16" rx="3" stroke="url(#grind75Grad)" stroke-width="1.6" filter="url(#grind75Glow)" />
+                                    <path d="M3 9.5h18M8 3v3M16 3v3M7.5 13h2M11 13h2M14.5 13h2M7.5 16.8h2M11 16.8h2" stroke="url(#grind75Grad)" stroke-width="1.6" stroke-linecap="round" />
+                                </svg>
+                            </span>
+                            <h3>Grind 75 Course</h3>
+                        </div>
+                        <p>
+                            The 75 questions of the Grind 75 study plan in the original order: 8 weeks with about 8 hours each, from easy basics to hard questions. With LeetCode samples and constraints, suggested times, 101 tested solutions with code animations, and a pattern guide, in JavaScript and Python.
+                        </p>
+                        <a href="grind-75-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="patternsGrad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#2dd4bf" />
+                                            <stop offset="100%" stop-color="#a78bfa" />
+                                        </linearGradient>
+                                        <filter id="patternsGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <g stroke="url(#patternsGrad)" stroke-width="1.6" filter="url(#patternsGlow)">
+                                        <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+                                        <rect x="13.5" y="3" width="7.5" height="7.5" rx="3.75" />
+                                        <rect x="3" y="13.5" width="7.5" height="7.5" rx="3.75" />
+                                        <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+                                    </g>
+                                </svg>
+                            </span>
+                            <h3>DSA 108 Course</h3>
+                        </div>
+                        <p>
+                            20 interview patterns and 108 problems in 26 topics &mdash; two pointers, hash maps, recursion, sliding windows, binary search, stacks, heaps, intervals, trees, tries, graphs, backtracking, DP, greedy, bits and math, plus a problem-solving toolkit, in JavaScript and Python.
+                        </p>
+                        <a href="dsa-108-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-27">27 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="blind75Grad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#38bdf8" />
+                                            <stop offset="100%" stop-color="#22c55e" />
+                                        </linearGradient>
+                                        <filter id="blind75Glow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <path d="M5 4.5h14M5 9.5h14M5 14.5h8" stroke="url(#blind75Grad)" stroke-width="1.7" stroke-linecap="round" filter="url(#blind75Glow)" />
+                                    <path d="M14.5 17.5l2.2 2.2 4-4.6" stroke="url(#blind75Grad)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </span>
+                            <h3>Blind 75 Course</h3>
+                        </div>
+                        <p>
+                            All 75 questions of the original Blind 75 list in the same order: arrays, bits, dynamic programming, graphs, intervals, linked lists, matrices, strings, trees and heaps. With LeetCode samples and constraints, 111 tested solutions with code animations, and a pattern guide, in JavaScript and Python.
+                        </p>
+                        <a href="blind-75-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsaAdvGrad" x1="3" y1="20" x2="21" y2="4"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#38bdf8" />
+                                            <stop offset="100%" stop-color="#e0af68" />
+                                        </linearGradient>
+                                        <filter id="dsaAdvGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#e0af68"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="3" y="14" width="3.2" height="6" rx="0.8"
+                                        fill="rgba(56, 189, 248, 0.35)" />
+                                    <rect x="8.2" y="10.5" width="3.2" height="9.5" rx="0.8"
+                                        fill="rgba(56, 189, 248, 0.5)" />
+                                    <rect x="13.4" y="7" width="3.2" height="13" rx="0.8"
+                                        fill="rgba(224, 175, 104, 0.5)" />
+                                    <path d="M3.5 11.5L9.8 7.5L15 4.5L20.5 3.5" stroke="url(#dsaAdvGrad)"
+                                        stroke-width="1.6" stroke-linecap="round" filter="url(#dsaAdvGlow)" />
+                                    <circle cx="20.5" cy="3.5" r="1.6" fill="#ffffff" />
+                                </svg>
+                            </span>
+                            <h3>DSA My All Course</h3>
+                        </div>
+                        <p>
+                            63 topics across Basic &amp; Advanced &mdash; covering theory, questions, and problems on sliding windows, binary search, recursion, trees, Morris traversal, backtracking, heaps, DP, and graphs.
+                        </p>
+                        <a href="dsa-my-advanced-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="recCourseGrad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#2dd4bf" />
+                                            <stop offset="100%" stop-color="#c084fc" />
+                                        </linearGradient>
+                                        <filter id="recCourseGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#2dd4bf"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="3" y="3" width="18" height="18" rx="3.5" fill="rgba(45, 212, 191, 0.1)"
+                                        stroke="url(#recCourseGrad)" stroke-width="1.5" filter="url(#recCourseGlow)" />
+                                    <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="rgba(192, 132, 252, 0.14)"
+                                        stroke="#2dd4bf" stroke-width="1.3" />
+                                    <rect x="10" y="10" width="4" height="4" rx="1" fill="#c084fc" />
+                                </svg>
+                            </span>
+                            <h3>Recursion Course</h3>
+                        </div>
+                        <p>
+                            44 topics (139 questions, 188 animations) &mdash; covering call stacks, Leap of Faith, trees, backtracking, N-Queens, graph DFS, Master Theorem, memoization-to-DP, trampolines, and playbooks.
+                        </p>
+                        <a href="recursion/recursion-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-25">25 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="structuresGrad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#fbbf24" />
+                                            <stop offset="100%" stop-color="#34d399" />
+                                        </linearGradient>
+                                        <filter id="structuresGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#34d399"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <g stroke="url(#structuresGrad)" stroke-width="1.6" stroke-linejoin="round"
+                                        filter="url(#structuresGlow)">
+                                        <path d="M12 3L21 7.5L12 12L3 7.5L12 3Z" />
+                                        <path d="M3 12L12 16.5L21 12" stroke-linecap="round" />
+                                        <path d="M3 16.5L12 21L21 16.5" stroke-linecap="round" />
+                                    </g>
+                                </svg>
+                            </span>
+                            <h3>Data Structures Course</h3>
+                        </div>
+                        <p>
+                            How every data structure works inside and how to build it: 22 topics and 130 implementation questions &mdash; arrays, bitsets, strings, linked lists, skip lists, stacks, queues, hash maps, Bloom filters, binary, AVL and red-black trees, B-trees, heaps, tries, graphs, union-find, Fenwick, segment and interval trees, and sparse tables, in JavaScript and Python.
+                        </p>
+                        <a href="data-structures-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsaA2zGrad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#38bdf8" />
+                                            <stop offset="100%" stop-color="#f472b6" />
+                                        </linearGradient>
+                                        <filter id="dsaA2zGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <path d="M3 18L6.5 7L10 18M4.3 14.2H8.7" stroke="url(#dsaA2zGrad)" stroke-width="1.6"
+                                        stroke-linecap="round" stroke-linejoin="round" filter="url(#dsaA2zGlow)" />
+                                    <path d="M14.5 7H21L14.5 18H21" stroke="url(#dsaA2zGrad)" stroke-width="1.6"
+                                        stroke-linecap="round" stroke-linejoin="round" />
+                                    <path d="M11.2 12.5H13.2" stroke="#e0af68" stroke-width="1.4" stroke-linecap="round" />
+                                </svg>
+                            </span>
+                            <h3>DSA A2Z Course</h3>
+                        </div>
+                        <p>
+                            All 495 items of Striver&rsquo;s A2Z DSA Sheet in the same order: 20 units, 84 topics and 453 questions with 537 code animations &mdash; from loops, patterns, sorting and arrays to linked lists, stacks, trees, heaps, graphs, DP, tries, string algorithms and primes, in JavaScript and Python.
+                        </p>
+                        <a href="dsa-a2z-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-26">26 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsa75Grad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#38bdf8" />
+                                            <stop offset="100%" stop-color="#6366f1" />
+                                        </linearGradient>
+                                        <filter id="dsa75Glow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="url(#dsa75Grad)" stroke-width="1.6" filter="url(#dsa75Glow)" />
+                                    <text x="12" y="14.8" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.6" font-weight="700" fill="url(#dsa75Grad)">75</text>
+                                </svg>
+                            </span>
+                            <h3>DSA 75 Course</h3>
+                        </div>
+                        <p>
+                            The shortest list that still covers every important interview pattern: all 75 problems of Striver&rsquo;s 75 in the same order. 12 topics with 101 code animations &mdash; arrays, binary search, sliding window, linked lists, stacks, trees, backtracking, graphs, DP and primes, in JavaScript and Python.
+                        </p>
+                        <a href="dsa-75-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-26">26 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsa150Grad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#34d399" />
+                                            <stop offset="100%" stop-color="#0ea5e9" />
+                                        </linearGradient>
+                                        <filter id="dsa150Glow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="url(#dsa150Grad)" stroke-width="1.6" filter="url(#dsa150Glow)" />
+                                    <text x="12" y="14.8" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.6" font-weight="700" fill="url(#dsa150Grad)">150</text>
+                                </svg>
+                            </span>
+                            <h3>DSA 150 Course</h3>
+                        </div>
+                        <p>
+                            All 150 problems of Striver&rsquo;s 150 in the same order: 17 units and 34 topics, one pattern each, with 195 code animations &mdash; from linear scans and two pointers to monotonic stacks, tree DP, disjoint sets, partition DP and bitwise tries, in JavaScript and Python.
+                        </p>
+                        <a href="dsa-150-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-26">26 Dec 2026</time></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="dsa180Grad" x1="3" y1="3" x2="21" y2="21"
+                                            gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#f472b6" />
+                                            <stop offset="100%" stop-color="#a855f7" />
+                                        </linearGradient>
+                                        <filter id="dsa180Glow" x="-20%" y="-20%" width="140%" height="140%">
+                                            <feDropShadow dx="0" dy="0" stdDeviation="1.1" flood-color="#38bdf8"
+                                                flood-opacity="0.45" />
+                                        </filter>
+                                    </defs>
+                                    <rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke="url(#dsa180Grad)" stroke-width="1.6" filter="url(#dsa180Glow)" />
+                                    <text x="12" y="14.8" text-anchor="middle" font-family="system-ui, sans-serif" font-size="7.6" font-weight="700" fill="url(#dsa180Grad)">180</text>
+                                </svg>
+                            </span>
+                            <h3>DSA 180 Course</h3>
+                        </div>
+                        <p>
+                            Every problem of Striver&rsquo;s 180 in the same order: 17 units, 33 topics and 179 questions with 228 code animations &mdash; it goes one step deeper with Morris traversal, Kosaraju, bridges, Floyd-Warshall, matrix chain multiplication, KMP and the sieve, in JavaScript and Python.
+                        </p>
+                        <a href="dsa-180-course.html">Start learning &rarr;</a>
+                        <p class="card-updated">Updated on <time datetime="2026-12-26">26 Dec 2026</time></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 TechToday.</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>

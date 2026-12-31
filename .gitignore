@@ -1,0 +1,5 @@
+# Secrets
+.env
+
+# Local preview tree assembled for deploy testing
+.preview/

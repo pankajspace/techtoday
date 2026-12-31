@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>13. RAG Chunking Strategies &amp; HyDE | AI Study | TechToday</title>
+    <meta name="description" content="Fixed-size, recursive, semantic, and document-aware chunking plus Hypothetical Document Embeddings (HyDE)." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="ai-study-study.css" />
+    <link rel="stylesheet" href="../diagram-style.css" />
+    <link rel="stylesheet" href="../../site-header.css" />
+</head>
+
+<body>
+    <header class="tt-site-header">
+        <nav class="tt-site-nav" aria-label="Main navigation">
+            <a class="tt-site-brand" href="../../index.html">
+                <span class="tt-site-logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="ai-study-courses.html" class="nav-back-link">&larr; AI Study</a>
+        </nav>
+    </header>
+    <div class="progress" aria-hidden="true"></div>
+    <main class="study-layout">
+        <nav class="topic-menu" aria-label="Topics">
+            <details class="topic-menu-panel">
+                <summary>Topics</summary>
+                <ol class="table-of-contents">
+                    <li><a href="#1-why-chunking-matters-finding-the-right-chunk-size">1. Why Chunking Matters &amp; Finding the Right Chunk Size</a></li><li><a href="#2-fixed-length-chunking-its-structural-blind-spot">2. Fixed-Length Chunking &amp; Its Structural Blind Spot</a></li><li><a href="#3-semantic-chunking-splitting-on-meaning-shifts">3. Semantic Chunking (Splitting on Meaning Shifts)</a></li><li><a href="#4-structure-based-chunking-markdown-headers-metadata">4. Structure-Based Chunking (Markdown Headers &amp; Metadata)</a></li><li><a href="#5-hyde-hypothetical-document-embeddings">5. HyDE — Hypothetical Document Embeddings</a></li><li><a href="#6-strategy-selection-practical-pitfalls">6. Strategy Selection &amp; Practical Pitfalls</a></li><li><a href="#7-how-all-building-blocks-connect">7. How All Building Blocks Connect</a></li><li><a href="#8-quick-self-check-questions">8. Quick Self-Check Questions</a></li>
+                </ol>
+            </details>
+        </nav>
+        <script>
+            if (window.matchMedia("(min-width: 961px)").matches) {
+                document.currentScript.previousElementSibling.querySelector(".topic-menu-panel").open = true;
+            }
+        </script>
+        <article class="study">
+            <h1 id="13-rag-chunking-strategies">13. RAG Chunking Strategies &amp; HyDE<a class="headerlink" href="#13-rag-chunking-strategies" title="Permanent link">#</a></h1>
+            <p class="page-updated">Updated on <time datetime="2026-12-15">15 Dec 2026</time></p>
+            <p class="lede">A fast, conceptual revision guide for <code>13-rag-chunking-strategies</code>. Focused on how chunk size, fixed-length splitting, semantic chunking, structure-based Markdown splitting, and HyDE (Hypothetical Document Embeddings) shape retrieval quality in RAG pipelines — without boilerplate code clutter.</p>
+
+            <div class="course-toolbar">
+                <div class="course-toolbar-info">
+                    <span>8 Sections</span> <span class="dot">&bull;</span> <span>2 Code Snippets</span> <span class="dot">&bull;</span> <span>3 Diagrams</span> <span class="dot">&bull;</span> <span>7 Self-Check Q&amp;As</span>
+                </div>
+            </div>
+            <div class="course-toolbar-actions">
+                <button type="button" class="action-btn" data-course-action="expand-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline></svg>
+                    <span>Expand All</span>
+                </button>
+                <button type="button" class="action-btn" data-course-action="collapse-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
+                    <span>Collapse All</span>
+                </button>
+            </div>
+
+            <!-- ============================================================ 1 -->
+            <section class="topic-section is-collapsed" id="sec-1-why-chunking-matters-finding-the-right-chunk-size" data-topic="1-why-chunking-matters-finding-the-right-chunk-size">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-1-why-chunking-matters-finding-the-right-chunk-size">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">1</span>
+                        <h2 id="1-why-chunking-matters-finding-the-right-chunk-size" class="topic-title">Why Chunking Matters &amp; Finding the Right Chunk Size<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-1-why-chunking-matters-finding-the-right-chunk-size">
+                    <div class="part-section is-collapsed" id="1-why-chunking-matters-finding-the-right-chunk-size-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-why-chunking-matters-finding-the-right-chunk-size-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-why-chunking-matters-finding-the-right-chunk-size-theory">
+                            <p><strong>Reference files:</strong> <code>1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Explainer.html</code> <em>(Part 2.1 — requires <code>OPENAI_API_KEY</code>)</em></p>
+<h3 id="1-why-chunking-matters-finding-the-right-chunk-size-concept">Concept<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size-concept" title="Permanent link">#</a></h3>
+<p>A RAG system does not feed an entire book or manual into the LLM; it retrieves only the top-<code>k</code> pieces that match a user&#x27;s question. Those pieces — <strong>chunks</strong> — are the atomic &quot;units of knowledge&quot; your retriever can find. How you slice a document directly determines whether the right fact is retrieved cleanly, shattered across fragments, or drowned inside noisy surrounding text.</p>
+<h3 id="1-why-chunking-matters-finding-the-right-chunk-size-how-it-works">How It Works<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size-how-it-works" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m13-d1" aria-label="Figure 1: Chunk Granularity &amp; Overlap Benchmark">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 1: Chunk Granularity &amp; Overlap Benchmark</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>GRANULARITY TRADE-OFF</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 1: Chunk Granularity &amp; Overlap Benchmark">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 352" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 1: Chunk Granularity &amp; Overlap Benchmark">
+<defs>
+<linearGradient id="grad-m13-d1-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m13-d1-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m13-d1-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m13-d1-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m13-d1-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m13-d1-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m13-d1-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m13-d1-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m13-d1-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m13-d1-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="328" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="103.5" width="176.0" height="145.0" rx="8" fill="url(#grad-m13-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="112.5" width="158.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="116.0" y="129.5" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Source Document</text>
+<rect x="37.0" y="145.5" width="158.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="163.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• LangChain Document</text>
+<text x="44.0" y="180.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Provenance metadata</text>
+<text x="44.0" y="197.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Inherited per chunk</text>
+<text x="116.0" y="238.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">heart_article</text>
+<rect x="244.0" y="93.5" width="206.0" height="165.0" rx="8" fill="url(#grad-m13-d1-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="253.0" y="102.5" width="188.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="347.0" y="119.5" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Recursive Splitter</text>
+<rect x="253.0" y="135.5" width="188.0" height="95.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="260.0" y="153.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Cuts 
+
+ → 
+ → &#x27; &#x27;</text>
+<text x="260.0" y="170.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 10% chunk_overlap</text>
+<text x="260.0" y="187.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Keeps boundary facts</text>
+<text x="260.0" y="204.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Deterministic IDs</text>
+<text x="347.0" y="248.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Idempotent indexing</text>
+<rect x="770.0" y="103.5" width="182.0" height="145.0" rx="8" fill="url(#grad-m13-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="779.0" y="112.5" width="164.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="861.0" y="129.5" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Side-by-Side Eval</text>
+<rect x="779.0" y="145.5" width="164.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="786.0" y="163.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Separate Chroma DBs</text>
+<text x="786.0" y="180.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• text-embed-3-small</text>
+<text x="786.0" y="197.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• k = min(k, count)</text>
+<text x="861.0" y="238.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Prod: 500–1000 chars</text>
+<path d="M 206.0 176.0 L 240.0 176.0" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m13-d1-cyan)" />
+<rect x="494.0" y="34.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m13-d1-rose)" stroke="#f87171" stroke-width="1.5" />
+<rect x="503.0" y="43.0" width="218.0" height="25" rx="4" fill="#dc2626" fill-opacity="0.28" stroke="#f87171" stroke-width="0.8" />
+<text x="612.0" y="60.0" fill="#fecaca" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">50 Chars · 15 Chunks</text>
+<rect x="503.0" y="76.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="94.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Torn mid-sentence</text>
+<text x="510.0" y="111.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Weak fragmented hits</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 76.0 L 490.0 76.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m13-d1-violet)" />
+<path d="M 732.0 76.0 L 751.0 76.0 L 751.0 176.0 L 766.0 176.0" stroke="#f87171" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m13-d1-rose)" />
+<rect x="494.0" y="134.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m13-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="503.0" y="143.0" width="218.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="612.0" y="160.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">150 Chars · 5 Chunks</text>
+<rect x="503.0" y="176.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="194.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 1 idea per chunk</text>
+<text x="510.0" y="211.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Clean top-k recall</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 176.0 L 490.0 176.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m13-d1-violet)" />
+<path d="M 732.0 176.0 L 751.0 176.0 L 751.0 176.0 L 766.0 176.0" stroke="#34d399" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m13-d1-emerald)" />
+<rect x="494.0" y="234.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m13-d1-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="503.0" y="243.0" width="218.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="612.0" y="260.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">400 Chars · 2 Chunks</text>
+<rect x="503.0" y="276.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="294.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Multi-topic blur</text>
+<text x="510.0" y="311.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Wastes LLM tokens</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 276.0 L 490.0 276.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m13-d1-violet)" />
+<path d="M 732.0 276.0 L 751.0 276.0 L 751.0 176.0 L 766.0 176.0" stroke="#fbbf24" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m13-d1-amber)" />
+</svg>
+    </div>
+    <p class="study-diagram-caption">Splitting the same source document across isolated Chroma collections exposes the core RAG trade-off: tiny chunks shatter ideas mid-sentence, huge chunks dilute embeddings across topics, and medium chunks with 10%–20% overlap preserve complete boundary sentences.</p>
+</div>
+<ol>
+<li><strong><code>RecursiveCharacterTextSplitter</code> as the default baseline</strong>: Rather than cutting blindly, it tries natural boundaries in priority order — paragraph breaks first, then line breaks, then spaces, and only splits inside a word as a last resort.</li>
+<li><strong>Controlled comparison on the heart article</strong>: Splitting the same short text into <code>chunk_size</code> values of <code>50</code>, <code>150</code>, and <code>400</code> characters (with <code>10%</code> <code>chunk_overlap</code>) produces <code>16</code>, <code>6</code>, and <code>2</code> chunks respectively, each stored in its own <code>Chroma</code> collection (<code>heart_chunks_{size}</code>) so experiments do not cross-contaminate.</li>
+</ol>
+<h3 id="1-why-chunking-matters-finding-the-right-chunk-size-key-mental-models">Key Mental Models<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>The sticky-note analogy</strong>: Think of chunks as exam study notes.
+<ol>
+<li><strong>Too small (<code>50</code> chars)</strong> — Notes torn mid-sentence. A single idea is fragmented across multiple chunks, so no individual chunk scores cleanly against the query.</li>
+<li><strong>Just right (<code>150</code> chars for this short article)</strong> — One sticky note per complete idea. Retrieval returns whole, self-contained sentences that directly answer the question.</li>
+<li><strong>Too large (<code>400</code> chars)</strong> — Half the article on one card. Multiple topics blur the chunk&#x27;s embedding vector, bury the actual answer, and waste LLM context tokens.</li>
+</ol></li>
+<li><strong>Why overlap (<code>10%</code>–<code>20%</code>) exists</strong>: If a key sentence falls right across a chunk boundary, zero overlap leaves only two incomplete halves. Repeating a small tail of each chunk at the start of the next ensures boundary sentences remain intact in at least one chunk.</li>
+<li><strong>Production starting point</strong>: There is no universal best chunk size; for real-world documents, start around <code>500</code>–<code>1,000</code> characters with <code>10%</code>–<code>20%</code> overlap, then evaluate with real user questions.</li>
+</ol>
+<h3 id="1-why-chunking-matters-finding-the-right-chunk-size-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Idempotent indexing with explicit <code>ids</code></strong>: Passing deterministic <code>ids</code> (e.g., <code>f&quot;{size}-{i}&quot;</code>) to <code>Chroma.from_documents(...)</code> updates existing records on re-runs instead of inserting duplicates that make the same chunk appear multiple times in top-<code>k</code> results.</li>
+<li><strong>Guarding <code>k</code> against small collections</strong>: Requesting <code>k=3</code> from a collection with only <code>2</code> chunks triggers a warning; capping with <code>k=min(k, len(chunks))</code> keeps retrieval clean.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="1-why-chunking-matters-finding-the-right-chunk-size-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-why-chunking-matters-finding-the-right-chunk-size-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#1-why-chunking-matters-finding-the-right-chunk-size-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">2</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-why-chunking-matters-finding-the-right-chunk-size-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Chunking Strategies</span><span class="code-ref-file">1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</span></div>
+<pre><code data-lang="python">
+# Run this once if the libraries are not installed yet (remove the # first):
+# %pip install -q -r ../../00_Setup/requirements.txt
+
+# --- next cell ---
+
+import os
+import getpass
+from dotenv import load_dotenv
+
+# Load API credentials from .env first; fall back to a hidden interactive prompt in notebooks.
+load_dotenv()  # reads OPENAI_API_KEY from a .env file if you have one
+if not os.getenv(&quot;OPENAI_API_KEY&quot;):
+    os.environ[&quot;OPENAI_API_KEY&quot;] = getpass.getpass(&quot;Enter your OpenAI API key: &quot;)
+print(&quot;API key loaded:&quot;, bool(os.getenv(&quot;OPENAI_API_KEY&quot;)))
+
+# --- next cell ---
+
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+document_text = &quot;&quot;&quot;
+The human heart is a muscular organ that pumps blood through the circulatory system.
+This blood delivers oxygen and nutrients to the body and removes metabolic waste. The heart
+has four chambers: the right atrium, the right ventricle, the left atrium, and the left ventricle.
+The average adult heart beats about 60 to 100 times per minute. The circulatory system consists of the heart,
+blood vessels, and blood. It is a vital part of the human body, responsible for transporting essential substances.
+A healthy lifestyle, including regular exercise and a balanced diet, is crucial for cardiovascular health.
+&quot;&quot;&quot;
+
+# Wrap raw text in a LangChain Document so provenance metadata (source, page, etc.)
+# is automatically inherited by every child chunk created by the splitter.
+documents = [Document(page_content=document_text, metadata={&quot;source&quot;: &quot;heart_article&quot;})]
+
+# Compare three chunk granularities to observe the precision vs. context trade-off:
+# tiny chunks (50) risk fragmenting sentences; large chunks (400) dilute embedding focus.
+chunk_sizes = [50, 150, 400]   # small, medium, large (in characters)
+chunked_documents = {}         # size -&gt; list of chunks
+
+for size in chunk_sizes:
+    # ----- TODO 1: Split the document with RecursiveCharacterTextSplitter (10% overlap) and store the chunks -----
+    # RecursiveCharacterTextSplitter tries natural boundaries in order (\n\n -&gt; \n -&gt; space -&gt; char)
+    # and 10% overlap preserves context for facts that straddle a split boundary.
+    # Hint: RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=int(size * 0.1))
+    # Hint: splitter.split_documents(documents) returns a list of smaller Documents
+    chunks = []  # replace with your code
+    chunked_documents[size] = chunks
+    print(f&quot;chunk_size={size:&lt;4} -&gt; {len(chunks)} chunks&quot;)
+
+print(&quot;\nThe medium (150) chunks look like this:&quot;)
+for i, chunk in enumerate(chunked_documents.get(150, []), start=1):
+    print(f&quot;  [{i}] {chunk.page_content!r}&quot;)
+
+# --- next cell ---
+
+from langchain_chroma import Chroma
+from langchain_openai import OpenAIEmbeddings
+
+# OpenAI text-embedding-3-small outputs 1,536-dim vectors; isolating each chunk size in its own
+# Chroma collection lets us benchmark retrieval quality across granularities cleanly.
+embeddings = OpenAIEmbeddings(model=&quot;text-embedding-3-small&quot;)
+
+vector_dbs = {}  # size -&gt; Chroma vector store
+
+for size, chunks in chunked_documents.items():
+    # ----- TODO 2: Store the chunks of this size in their own Chroma collection -----
+# ... (see full file: chunking_strategies.ipynb)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+API key loaded: True
+
+# Before completing TODO 1 (chunks = []):
+chunk_size=50   -&gt; 0 chunks
+chunk_size=150  -&gt; 0 chunks
+chunk_size=400  -&gt; 0 chunks
+
+The medium (150) chunks look like this:
+(none yet — fill in TODO 1 to populate chunks)
+</code></pre>
+</div><div class="code-ref-header"><span class="code-ref-title">Chunking Strategies</span><span class="code-ref-file">2_SHARE_AFTER_Solution_Code/chunking_strategies.ipynb</span></div>
+<pre><code data-lang="python">
+# Run this once if the libraries are not installed yet (remove the # first):
+# %pip install -q -r ../../00_Setup/requirements.txt
+
+# --- next cell ---
+
+import os
+import getpass
+from dotenv import load_dotenv
+
+# Load API credentials from .env first; fall back to an interactive hidden prompt in notebooks.
+load_dotenv()  # reads OPENAI_API_KEY from a .env file if you have one
+if not os.getenv(&quot;OPENAI_API_KEY&quot;):
+    os.environ[&quot;OPENAI_API_KEY&quot;] = getpass.getpass(&quot;Enter your OpenAI API key: &quot;)
+print(&quot;API key loaded:&quot;, bool(os.getenv(&quot;OPENAI_API_KEY&quot;)))
+
+# --- next cell ---
+
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+document_text = &quot;&quot;&quot;
+The human heart is a muscular organ that pumps blood through the circulatory system.
+This blood delivers oxygen and nutrients to the body and removes metabolic waste. The heart
+has four chambers: the right atrium, the right ventricle, the left atrium, and the left ventricle.
+The average adult heart beats about 60 to 100 times per minute. The circulatory system consists of the heart,
+blood vessels, and blood. It is a vital part of the human body, responsible for transporting essential substances.
+A healthy lifestyle, including regular exercise and a balanced diet, is crucial for cardiovascular health.
+&quot;&quot;&quot;
+
+# Wrap the text in a LangChain Document so metadata (&quot;source&quot;: &quot;heart_article&quot;) is copied onto every chunk.
+documents = [Document(page_content=document_text, metadata={&quot;source&quot;: &quot;heart_article&quot;})]
+
+# Test small (50), medium (150), and large (400) character budgets to compare retrieval precision vs. context.
+chunk_sizes = [50, 150, 400]   # small, medium, large (in characters)
+chunked_documents = {}         # size -&gt; list of chunks
+
+for size in chunk_sizes:
+    # ----- TODO 1 (solved): Split the document with RecursiveCharacterTextSplitter (10% overlap) and store the chunks -----
+    # Recursive splitting prefers paragraph/line/word boundaries before cutting mid-word;
+    # 10% overlap repeats boundary tokens so key facts are not severed across adjacent chunks.
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=int(size * 0.1))
+    # -&gt; chunk_overlap: 5 (size=50), 15 (size=150), 40 (size=400)
+    chunks = text_splitter.split_documents(documents)
+    # -&gt; size=50:  15 Documents (fragmented mid-sentence)
+    # -&gt; size=150:  5 Documents (each inherits metadata={&#x27;source&#x27;: &#x27;heart_article&#x27;})
+    # -&gt; size=400:  2 Documents (half the article per chunk)
+    chunked_documents[size] = chunks
+    print(f&quot;chunk_size={size:&lt;4} -&gt; {len(chunks)} chunks&quot;)
+
+print(&quot;\nThe medium (150) chunks look like this:&quot;)
+for i, chunk in enumerate(chunked_documents.get(150, []), start=1):
+    print(f&quot;  [{i}] {chunk.page_content!r}&quot;)
+
+# --- next cell ---
+
+from langchain_chroma import Chroma
+from langchain_openai import OpenAIEmbeddings
+
+# OpenAI text-embedding-3-small maps each chunk into a 1,536-dim vector for semantic retrieval.
+embeddings = OpenAIEmbeddings(model=&quot;text-embedding-3-small&quot;)
+
+vector_dbs = {}  # size -&gt; Chroma vector store
+
+for size, chunks in chunked_documents.items():
+    # ----- TODO 2 (solved): Store the chunks of this size in their own Chroma collection -----
+    # Separate collections per chunk_size prevent cross-granularity contamination during side-by-side queries.
+    db = Chroma.from_documents(
+# ... (see full file: chunking_strategies.ipynb)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+API key loaded: True
+chunk_size=50   -&gt; 15 chunks
+chunk_size=150  -&gt; 5 chunks
+chunk_size=400  -&gt; 2 chunks
+
+The medium (150) chunks look like this:
+  [1] &#x27;The human heart is a muscular organ that pumps blood through the circulatory system.&#x27;
+  [2] &#x27;This blood delivers oxygen and nutrients to the body and removes metabolic waste. The heart&#x27;
+  [3] &#x27;has four chambers: the right atrium, the right ventricle, the left atrium, and the left ventricle.&#x27;
+  [4] &#x27;The average adult heart beats about 60 to 100 times per minute. The circulatory system consists of the heart,&#x27;
+  [5] &#x27;blood vessels, and blood. It is a vital part of the human body, responsible for transporting essential substances.\nA healthy lifestyle, including regular exercise and a balanced diet, is crucial for cardiovascular health.&#x27;
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 2 -->
+            <section class="topic-section is-collapsed" id="sec-2-fixed-length-chunking-its-structural-blind-spot" data-topic="2-fixed-length-chunking-its-structural-blind-spot">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-2-fixed-length-chunking-its-structural-blind-spot">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">2</span>
+                        <h2 id="2-fixed-length-chunking-its-structural-blind-spot" class="topic-title">Fixed-Length Chunking &amp; Its Structural Blind Spot<a class="headerlink" href="#2-fixed-length-chunking-its-structural-blind-spot" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-2-fixed-length-chunking-its-structural-blind-spot">
+                    <div class="part-section is-collapsed" id="2-fixed-length-chunking-its-structural-blind-spot-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-fixed-length-chunking-its-structural-blind-spot-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#2-fixed-length-chunking-its-structural-blind-spot-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-fixed-length-chunking-its-structural-blind-spot-theory">
+                            <p><strong>Reference files:</strong> <code>1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Explainer.html</code> <em>(Part 2.2)</em></p>
+<h3 id="2-fixed-length-chunking-its-structural-blind-spot-concept">Concept<a class="headerlink" href="#2-fixed-length-chunking-its-structural-blind-spot-concept" title="Permanent link">#</a></h3>
+<p>Fixed-length chunking (<code>CharacterTextSplitter</code>) is the simplest splitting strategy: pack characters up to a hard budget (<code>chunk_size</code>). Comparing pure character slicing against line-break slicing exposes both why boundary awareness matters and why character counting alone still breaks document structure.</p>
+<h3 id="2-fixed-length-chunking-its-structural-blind-spot-key-mental-models">Key Mental Models<a class="headerlink" href="#2-fixed-length-chunking-its-structural-blind-spot-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Pure fixed-length (<code>separator=&quot;&quot;</code>)</strong>: Cuts strictly every <code>N</code> characters (<code>chunk_size=100</code>, <code>chunk_overlap=0</code>), slicing right through the middle of words (e.g., <code>enable|s</code>, <code>M|achine</code>) and destroying token/meaning integrity.</li>
+<li><strong>Line-aware fixed-length (<code>separator=&quot;\n&quot;</code>)</strong>: Treats <code>chunk_size=200</code> as a ceiling and packs whole lines until the next line would exceed the limit, with <code>chunk_overlap=20</code>. Words stay intact, producing cleaner chunks.</li>
+<li><strong>Pre-chunking text hygiene (<code>textwrap.dedent</code>)</strong>: Indented multiline strings carry leading spaces on every line. Character-based splitters count those spaces toward <code>chunk_size</code>, wasting budget and polluting stored chunks, so normalizing whitespace before splitting is an essential habit.</li>
+</ol>
+<h3 id="2-fixed-length-chunking-its-structural-blind-spot-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#2-fixed-length-chunking-its-structural-blind-spot-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Headings get orphaned from their content</strong>: Even with <code>separator=&quot;\n&quot;</code>, a character budget does not understand document hierarchy. In the Machine Learning example, Chunk 3 ends with <code>### Unsupervised Learning</code>, while the explanation of unsupervised learning lands in Chunk 4.</li>
+<li><strong>When it works vs. when it fails</strong>: Fast, zero-cost, and predictable for flat plain text, but blind to both topic shifts and section boundaries — the exact gap solved by semantic and structure-based chunking.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 3 -->
+            <section class="topic-section is-collapsed" id="sec-3-semantic-chunking-splitting-on-meaning-shifts" data-topic="3-semantic-chunking-splitting-on-meaning-shifts">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-3-semantic-chunking-splitting-on-meaning-shifts">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">3</span>
+                        <h2 id="3-semantic-chunking-splitting-on-meaning-shifts" class="topic-title">Semantic Chunking (Splitting on Meaning Shifts)<a class="headerlink" href="#3-semantic-chunking-splitting-on-meaning-shifts" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-3-semantic-chunking-splitting-on-meaning-shifts">
+                    <div class="part-section is-collapsed" id="3-semantic-chunking-splitting-on-meaning-shifts-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-semantic-chunking-splitting-on-meaning-shifts-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#3-semantic-chunking-splitting-on-meaning-shifts-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-semantic-chunking-splitting-on-meaning-shifts-theory">
+                            <p><strong>Reference files:</strong> <code>1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Explainer.html</code> <em>(Part 2.3 — requires <code>OPENAI_API_KEY</code>)</em></p>
+<h3 id="3-semantic-chunking-splitting-on-meaning-shifts-concept">Concept<a class="headerlink" href="#3-semantic-chunking-splitting-on-meaning-shifts-concept" title="Permanent link">#</a></h3>
+<p>Instead of counting characters or relying on formatting, <strong>semantic chunking</strong> (<code>SemanticChunker</code>) uses embeddings to detect where the <em>meaning</em> of the text shifts, placing chunk boundaries at natural topic jumps.</p>
+<h3 id="3-semantic-chunking-splitting-on-meaning-shifts-how-it-works">How It Works<a class="headerlink" href="#3-semantic-chunking-splitting-on-meaning-shifts-how-it-works" title="Permanent link">#</a></h3>
+<div class="ascii">Raw text ──► Split into sentences ──► Embed each sentence (text-embedding-3-small)
+                                                    │
+                                                    ▼
+        Start new chunk at jumps ◄── Measure distance between adjacent sentences
+         (default: &gt; 95th percentile gap)</div>
+<ol>
+<li>Break the document into individual sentences.</li>
+<li>Embed every sentence into a vector using <code>OpenAIEmbeddings(model=&quot;text-embedding-3-small&quot;)</code>.</li>
+<li>Compute the semantic distance between each pair of adjacent sentences.</li>
+<li>Insert a chunk boundary wherever the distance spikes above a statistical threshold (by default, larger than 95% of all gaps in the document; configurable via parameters such as <code>breakpoint_threshold_type=&quot;standard_deviation&quot;</code>).</li>
+</ol>
+<h3 id="3-semantic-chunking-splitting-on-meaning-shifts-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#3-semantic-chunking-splitting-on-meaning-shifts-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Variable-length, topic-coherent chunks</strong>: Chunks naturally expand or shrink to match one coherent topic rather than an arbitrary character limit.</li>
+<li><strong>One-time indexing cost &amp; latency</strong>: Requires embedding every sentence during ingestion, making indexing slower and more expensive than character splitters. Because indexing happens once while queries happen repeatedly, this cost is often worth paying for unstructured, topic-drifting text like meeting transcripts or long articles.</li>
+<li><strong>Non-deterministic cut points</strong>: Exact boundaries depend on embedding geometry and threshold statistics, so minor variations across runs or models are normal.</li>
+<li><strong>Library lifecycle note</strong>: <code>SemanticChunker</code> currently lives in <code>langchain-experimental</code> (which emits a <code>DeprecationWarning</code>), but the four-step algorithm itself is simple enough to implement directly if needed.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 4 -->
+            <section class="topic-section is-collapsed" id="sec-4-structure-based-chunking-markdown-headers-metadata" data-topic="4-structure-based-chunking-markdown-headers-metadata">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-4-structure-based-chunking-markdown-headers-metadata">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">4</span>
+                        <h2 id="4-structure-based-chunking-markdown-headers-metadata" class="topic-title">Structure-Based Chunking (Markdown Headers &amp; Metadata)<a class="headerlink" href="#4-structure-based-chunking-markdown-headers-metadata" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-4-structure-based-chunking-markdown-headers-metadata">
+                    <div class="part-section is-collapsed" id="4-structure-based-chunking-markdown-headers-metadata-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-structure-based-chunking-markdown-headers-metadata-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#4-structure-based-chunking-markdown-headers-metadata-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-structure-based-chunking-markdown-headers-metadata-theory">
+                            <p><strong>Reference files:</strong> <code>1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Explainer.html</code> <em>(Part 2.4)</em></p>
+<h3 id="4-structure-based-chunking-markdown-headers-metadata-concept">Concept<a class="headerlink" href="#4-structure-based-chunking-markdown-headers-metadata-concept" title="Permanent link">#</a></h3>
+<p>Many real-world documents — policies, manuals, wikis, technical docs, Markdown, and HTML — already encode their own logical boundaries through headings (<code>#</code>, <code>##</code>, <code>###</code>). <strong>Structure-based chunking</strong> (<code>MarkdownHeaderTextSplitter</code>) splits directly along those headings and attaches the full heading path to each chunk as structured <strong>metadata</strong>.</p>
+<h3 id="4-structure-based-chunking-markdown-headers-metadata-how-it-works">How It Works<a class="headerlink" href="#4-structure-based-chunking-markdown-headers-metadata-how-it-works" title="Permanent link">#</a></h3>
+<ol>
+<li>Define a mapping of heading markers to metadata keys via <code>headers_to_split_on</code> (<code>#</code> → <code>Header 1</code>, <code>##</code> → <code>Header 2</code>, <code>###</code> → <code>Header 3</code>).</li>
+<li><code>MarkdownHeaderTextSplitter.split_text(...)</code> outputs <code>Document</code> objects where each chunk contains one clean section and <code>.metadata</code> records its exact &quot;address&quot; in the document (e.g., <code>Header 1: Machine Learning Fundamentals</code> → <code>Header 2: Types of Machine Learning</code> → <code>Header 3: Unsupervised Learning</code>).</li>
+</ol>
+<h3 id="4-structure-based-chunking-markdown-headers-metadata-key-mental-models">Key Mental Models<a class="headerlink" href="#4-structure-based-chunking-markdown-headers-metadata-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Metadata turns chunks into addressable knowledge</strong>: Carrying the section hierarchy in <code>.metadata</code> unlocks three high-value RAG capabilities:
+<ol>
+<li><strong>Prepending context before embedding</strong>: Injecting the heading path into the chunk text helps embeddings understand what a chunk is about (e.g., linking <em>clustering</em> explicitly to <em>Unsupervised Learning</em>).</li>
+<li><strong>Metadata filtering</strong>: Restricting retrieval to a specific chapter or policy section before or during similarity search.</li>
+<li><strong>Clean source citations</strong>: Showing users exactly where an answer came from (e.g., <code>Leave Policy → Maternity Leave</code>).</li>
+</ol></li>
+<li><strong>Two-stage hybrid chunking for real documents</strong>: For long structured documents (like a 300-page HR policy PDF with headings), split by structure first so headings stay attached as metadata, then pass any oversized section through <code>RecursiveCharacterTextSplitter</code> to enforce a maximum chunk size.</li>
+</ol>
+<h3 id="4-structure-based-chunking-markdown-headers-metadata-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#4-structure-based-chunking-markdown-headers-metadata-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Requires real structural markers</strong>: If you pass plain text without <code>#</code> headings (such as a naively extracted PDF converted to raw text), <code>MarkdownHeaderTextSplitter</code> returns only <code>1</code> giant chunk.</li>
+<li><strong>Unbounded section sizes</strong>: A single Markdown section can span thousands of words, which is why combining structure-based splitting with a secondary recursive splitter is standard practice.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 5 -->
+            <section class="topic-section is-collapsed" id="sec-5-hyde-hypothetical-document-embeddings" data-topic="5-hyde-hypothetical-document-embeddings">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-5-hyde-hypothetical-document-embeddings">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">5</span>
+                        <h2 id="5-hyde-hypothetical-document-embeddings" class="topic-title">HyDE — Hypothetical Document Embeddings<a class="headerlink" href="#5-hyde-hypothetical-document-embeddings" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-5-hyde-hypothetical-document-embeddings">
+                    <div class="part-section is-collapsed" id="5-hyde-hypothetical-document-embeddings-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-hyde-hypothetical-document-embeddings-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#5-hyde-hypothetical-document-embeddings-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-hyde-hypothetical-document-embeddings-theory">
+                            <p><strong>Reference files:</strong> <code>1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Code/chunking_strategies.ipynb</code>, <code>2_SHARE_AFTER_Solution_Explainer.html</code> <em>(Part 2.5 — requires <code>OPENAI_API_KEY</code>)</em></p>
+<h3 id="5-hyde-hypothetical-document-embeddings-concept">Concept<a class="headerlink" href="#5-hyde-hypothetical-document-embeddings-concept" title="Permanent link">#</a></h3>
+<p><strong>HyDE (Hypothetical Document Embeddings)</strong> is a <strong>retrieval-time technique, not a chunking strategy</strong>. It solves the <strong>vocabulary and style mismatch</strong> between short, vague user queries and real indexed documents: instead of searching with the user&#x27;s raw question, an LLM first imagines a <em>hypothetical answer</em> written in the style of the target documents, and the retriever searches using that imagined text.</p>
+<h3 id="5-hyde-hypothetical-document-embeddings-how-it-works">How It Works<a class="headerlink" href="#5-hyde-hypothetical-document-embeddings-how-it-works" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m13-d2" aria-label="Figure 2: HyDE Query-to-Document Bridge">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 2: HyDE Query-to-Document Bridge</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>RETRIEVAL ENHANCEMENT</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 2: HyDE Query-to-Document Bridge">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 285" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 2: HyDE Query-to-Document Bridge">
+<defs>
+<linearGradient id="grad-m13-d2-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m13-d2-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m13-d2-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m13-d2-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m13-d2-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m13-d2-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m13-d2-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m13-d2-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m13-d2-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m13-d2-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="261" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m13-d2-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="45.0" width="189.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="131.5" y="62.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. Vague Query</text>
+<rect x="37.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• &quot;I want running shoes&quot;</text>
+<text x="44.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Colloquial phrasing</text>
+<text x="44.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Low lexical overlap</text>
+<text x="131.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Raw BM25: 1 weak hit</text>
+<rect x="267.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m13-d2-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="276.0" y="45.0" width="189.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="370.5" y="62.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. HyDE Draft LLM</text>
+<rect x="276.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="283.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• ChatOpenAI call</text>
+<text x="283.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• reasoning=&quot;none&quot;</text>
+<text x="283.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Drafts 4 store titles</text>
+<text x="370.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Pegasus, Gel-Kayano</text>
+<rect x="506.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m13-d2-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="515.0" y="45.0" width="189.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="609.5" y="62.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. Enriched Search</text>
+<rect x="515.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="522.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Query + HyDE draft</text>
+<text x="522.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• BM25Okapi or Vector</text>
+<text x="522.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Answer-to-answer sim</text>
+<text x="609.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Score ~1.6 → ~9.8</text>
+<rect x="745.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m13-d2-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="754.0" y="45.0" width="189.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="848.5" y="62.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">4. Grounded Hits</text>
+<rect x="754.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="761.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Real catalog items</text>
+<text x="761.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fake draft discarded</text>
+<text x="761.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Zero user exposure</text>
+<text x="848.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">All 3 trainers found</text>
+<path d="M 237.0 113.5 L 263.0 113.5" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m13-d2-cyan)" />
+<path d="M 476.0 113.5 L 502.0 113.5" stroke="#a78bfa" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m13-d2-violet)" />
+<path d="M 715.0 113.5 L 741.0 113.5" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m13-d2-amber)" />
+<rect x="28" y="209.0" width="924" height="46" rx="7" fill="#090e17" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="5 3" />
+<text x="44" y="236.0" fill="#7dd3fc" font-size="11" font-weight="700" font-family="monospace">HYDE TRADE-OFFS</text>
+<rect x="194.6" y="222.0" width="209.4" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="299.3" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Fake text never shown to user</text>
+<rect x="452.6" y="222.0" width="202.8" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="554.0" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">+1 LLM call per search query</text>
+<rect x="697.4" y="222.0" width="222.6" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="808.7" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Reserve for short/vague queries</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">HyDE bridges the phrasing gap between short, colloquial shopper queries and domain-specific catalog text by prompting a fast LLM to draft plausible target passages before searching, while still grounding the final answer strictly in real retrieved items.</p>
+</div>
+<ol>
+<li><strong>The mismatch without HyDE</strong>: A shopper searches <code>&quot;I want running shoes&quot;</code>, while the catalog lists <code>&quot;Nike Air Zoom Pegasus trainers&quot;</code>, <code>&quot;Asics Gel-Kayano stability trainers&quot;</code>, and <code>&quot;New Balance Fresh Foam trail trainers&quot;</code>. Classic keyword search (<code>BM25Okapi</code>) finds only <code>1</code> item (<code>Adidas Ultraboost sneakers for men , Marathon Shoes</code>, score <code>1.59</code>) purely because it happens to contain the word <code>Shoes</code>.</li>
+<li><strong>The bridge with HyDE</strong>: Prompting <code>ChatOpenAI(model=&quot;gpt-6-luna&quot;, reasoning_effort=&quot;none&quot;)</code> to invent 4 realistic shoe-store titles produces domain-native terms (<code>Pegasus</code>, <code>Ultraboost</code>, <code>Fresh Foam</code>, <code>Gel-Kayano</code>, <code>trainers</code>). Searching BM25 with <code>shopper_query + &quot; &quot; + hyde_answer</code> lifts top scores from <code>~1.6</code> to <code>~9–10</code> and retrieves all three real running products.</li>
+<li><strong>BM25 vs. Vector Search</strong>: The notebook uses <code>BM25Okapi</code> so word overlap is immediately visible, while the original HyDE pattern embeds the hypothetical document and runs <code>db.similarity_search(hyde_answer)</code> — converting harder <em>question-to-answer</em> vector matching into <em>answer-to-answer</em> matching.</li>
+</ol>
+<h3 id="5-hyde-hypothetical-document-embeddings-key-mental-models">Key Mental Models<a class="headerlink" href="#5-hyde-hypothetical-document-embeddings-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Hallucinations in the fake document are harmless</strong>: The hypothetical answer is <strong>never shown to the user</strong>. Even if the LLM invents a shoe model that does not exist in your store, its vocabulary and semantic &quot;shape&quot; still steer the retriever toward the right <em>real</em> documents, and the final grounded answer comes strictly from those retrieved documents.</li>
+<li><strong>Fast, non-thinking generation</strong>: Setting <code>reasoning_effort=&quot;none&quot;</code> keeps the extra LLM call fast and direct because HyDE only needs plausible domain phrasing, not deep multi-step reasoning.</li>
+</ol>
+<h3 id="5-hyde-hypothetical-document-embeddings-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#5-hyde-hypothetical-document-embeddings-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Extra latency and cost per query</strong>: Unlike chunking (a one-time indexing step), HyDE adds an LLM call on <em>every</em> user search, increasing response time and API spend.</li>
+<li><strong>Best reserved for hard queries</strong>: Most valuable for short, vague, or differently-worded user queries; unnecessary when users already search with exact domain terminology.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 6 -->
+            <section class="topic-section is-collapsed" id="sec-6-strategy-selection-practical-pitfalls" data-topic="6-strategy-selection-practical-pitfalls">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-6-strategy-selection-practical-pitfalls">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">6</span>
+                        <h2 id="6-strategy-selection-practical-pitfalls" class="topic-title">Strategy Selection &amp; Practical Pitfalls<a class="headerlink" href="#6-strategy-selection-practical-pitfalls" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-6-strategy-selection-practical-pitfalls">
+                    <div class="part-section is-collapsed" id="6-strategy-selection-practical-pitfalls-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-6-strategy-selection-practical-pitfalls-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#6-strategy-selection-practical-pitfalls-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-6-strategy-selection-practical-pitfalls-theory">
+                            <p><strong>Reference files:</strong> <code>2_SHARE_AFTER_Solution_Explainer.html</code>, <code>.env.example</code></p>
+<h3 id="6-strategy-selection-practical-pitfalls-concept">Concept<a class="headerlink" href="#6-strategy-selection-practical-pitfalls-concept" title="Permanent link">#</a></h3>
+<p>No single chunking or retrieval technique wins everywhere. Choosing well means matching the splitter to your document&#x27;s structure and adding retrieval-time enhancements like HyDE only where query-document mismatch hurts recall.</p>
+<h3 id="6-strategy-selection-practical-pitfalls-choosing-the-right-strategy">Choosing the Right Strategy<a class="headerlink" href="#6-strategy-selection-practical-pitfalls-choosing-the-right-strategy" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Recursive / Fixed-Length (<code>RecursiveCharacterTextSplitter</code>, <code>CharacterTextSplitter</code>)</strong>:
+<ol>
+<li><strong>Best for</strong>: Plain text, quick prototypes, general-purpose baselines, and as a second-pass cap on oversized sections.</li>
+<li><strong>Watch out for</strong>: Can split headings away from their body text if used alone on structured docs.</li>
+</ol></li>
+<li><strong>Semantic (<code>SemanticChunker</code>)</strong>:
+<ol>
+<li><strong>Best for</strong>: Long, unstructured text that drifts across topics (meeting transcripts, essays, long-form articles) where retrieval quality outweighs one-time indexing cost.</li>
+<li><strong>Watch out for</strong>: One embedding call per sentence increases indexing time and cost.</li>
+</ol></li>
+<li><strong>Structure-Based (<code>MarkdownHeaderTextSplitter</code>)</strong>:
+<ol>
+<li><strong>Best for</strong>: Documents with explicit hierarchy — policies, manuals, Markdown, HTML — where section metadata aids citations and filtering.</li>
+<li><strong>Watch out for</strong>: Single sections can still be huge (follow up with a recursive splitter), and plain-text extractions without <code>#</code> markers will not split at all.</li>
+</ol></li>
+<li><strong>HyDE (Retrieval-time enhancement)</strong>:
+<ol>
+<li><strong>Best for</strong>: Short, vague, or colloquial queries whose phrasing differs from the indexed corpus.</li>
+<li><strong>Watch out for</strong>: Adds one extra LLM call (latency + cost) on every query.</li>
+</ol></li>
+</ol>
+<h3 id="6-strategy-selection-practical-pitfalls-common-operational-pitfalls">Common Operational Pitfalls<a class="headerlink" href="#6-strategy-selection-practical-pitfalls-common-operational-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Duplicate search results</strong>: Re-running <code>Chroma.from_documents(...)</code> without explicit <code>ids</code> appends duplicate copies of every chunk.</li>
+<li><strong>Retriever <code>k</code> exceeding chunk count</strong>: Passing <code>k=3</code> to a 2-chunk store triggers a warning; use <code>min(k, len(chunks))</code>.</li>
+<li><strong>Single-chunk output from Markdown splitter</strong>: Usually means the input lacks <code>#</code> heading syntax (e.g., raw PDF text extraction).</li>
+<li><strong>API &amp; model configuration</strong>: Missing/invalid <code>OPENAI_API_KEY</code> in <code>.env</code> causes <code>AuthenticationError</code> (401), and account-restricted model names (like <code>gpt-6-luna</code>) raise <code>NotFoundError</code> requiring a fallback model.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 7 -->
+            <section class="topic-section is-collapsed" id="sec-7-how-all-building-blocks-connect" data-topic="7-how-all-building-blocks-connect">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-7-how-all-building-blocks-connect">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">7</span>
+                        <h2 id="7-how-all-building-blocks-connect" class="topic-title">How All Building Blocks Connect<a class="headerlink" href="#7-how-all-building-blocks-connect" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-7-how-all-building-blocks-connect">
+                    <div class="part-section is-collapsed" id="7-how-all-building-blocks-connect-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-how-all-building-blocks-connect-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#7-how-all-building-blocks-connect-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-how-all-building-blocks-connect-theory">
+                            <p>Chunking and HyDE operate on opposite sides of the RAG pipeline, and strong systems pair them cleanly:</p>
+<div class="study-diagram" data-diagram-id="m13-d3" aria-label="Figure 3: Indexing Strategy Hierarchy vs. Query-Time Retrieval">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 3: Indexing Strategy Hierarchy vs. Query-Time Retrieval</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>END-TO-END RAG PIPELINE</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 3: Indexing Strategy Hierarchy vs. Query-Time Retrieval">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 426" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 3: Indexing Strategy Hierarchy vs. Query-Time Retrieval">
+<defs>
+<linearGradient id="grad-m13-d3-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m13-d3-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m13-d3-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m13-d3-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m13-d3-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m13-d3-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m13-d3-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m13-d3-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m13-d3-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m13-d3-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="402" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28" y="28.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="50.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace">LANE 1 · INDEXING TIME (RUNS ONCE PER DOCUMENT)</text>
+<rect x="44.0" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m13-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="53.0" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="181.3" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. Clean &amp; Dedent</text>
+<rect x="53.0" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• textwrap.dedent()</text>
+<text x="60.0" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Strip indent waste</text>
+<text x="60.0" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Attach doc metadata</text>
+<rect x="352.7" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m13-d3-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="361.7" y="69.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="490.0" y="86.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. Strategy Router</text>
+<rect x="361.7" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Headed → Markdown+Rec</text>
+<text x="368.7" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Topic drift → Semantic</text>
+<text x="368.7" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Flat → Recursive 10%</text>
+<rect x="661.3" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m13-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="670.3" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="798.7" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. Vector Store</text>
+<rect x="670.3" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Embed + header path</text>
+<text x="677.3" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Deterministic IDs</text>
+<text x="677.3" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Chroma HNSW index</text>
+<path d="M 320.7 116.0 L 348.7 116.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m13-d3-cyan)" />
+<path d="M 629.3 116.0 L 657.3 116.0" stroke="#a78bfa" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m13-d3-violet)" />
+<rect x="28" y="242.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="264.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace">LANE 2 · QUERY TIME (RUNS ON EVERY USER QUESTION)</text>
+<rect x="44.0" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m13-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="53.0" y="283.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="181.3" y="300.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. User Question</text>
+<rect x="53.0" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Natural-language ask</text>
+<text x="60.0" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Check phrasing gap</text>
+<text x="60.0" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Optional section tag</text>
+<rect x="352.7" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m13-d3-amber)" stroke="#fbbf24" stroke-width="1.5" class="node-glow" />
+<rect x="361.7" y="283.0" width="256.7" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="490.0" y="300.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. HyDE + Search</text>
+<rect x="361.7" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Optional HyDE draft</text>
+<text x="368.7" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Vector / BM25 + filter</text>
+<text x="368.7" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Guard min(k, count)</text>
+<rect x="661.3" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m13-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="670.3" y="283.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="300.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. Grounded Answer</text>
+<rect x="670.3" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Top-k real chunks</text>
+<text x="677.3" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Header path citations</text>
+<text x="677.3" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Grounded synthesis</text>
+<path d="M 320.7 330.0 L 348.7 330.0" stroke="#34d399" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m13-d3-emerald)" />
+<path d="M 629.3 330.0 L 657.3 330.0" stroke="#fbbf24" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m13-d3-amber)" />
+<path d="M 798.7 174.0 L 798.7 214.0 L 490.0 214.0 L 490.0 269.0" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m13-d3-amber)" />
+<rect x="513.2" y="204.0" width="262.2" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="644.3" y="218.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Addressable chunks + section metadata</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">Chunking shapes what units of knowledge exist in the index (paid once at ingestion), whereas HyDE and metadata filters shape how user questions locate those chunks at runtime (paid per query).</p>
+</div>
+<ol>
+<li><strong>Chunking shapes what can be found</strong> by defining clean, well-sized, metadata-rich units of knowledge at ingestion time.</li>
+<li><strong>HyDE shapes how you search for it</strong> by bridging the phrasing gap between a user&#x27;s question and those stored chunks at query time.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 8 -->
+            <section class="topic-section is-collapsed" id="sec-8-quick-self-check-questions" data-topic="8-quick-self-check-questions">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-8-quick-self-check-questions">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">8</span>
+                        <h2 id="8-quick-self-check-questions" class="topic-title">Quick Self-Check Questions<a class="headerlink" href="#8-quick-self-check-questions" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-8-quick-self-check-questions">
+                    <div class="part-section is-collapsed" id="8-quick-self-check-questions-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-8-quick-self-check-questions-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Self-Check Questions<a class="headerlink" href="#8-quick-self-check-questions-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">12</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-8-quick-self-check-questions-questions">
+                            <div class="mcq-quiz">
+                                <div class="mcq-toolbar">
+                                    <div class="mcq-score" aria-live="polite">Answered: <strong>0 / 12</strong> &middot; Score: <strong>0 / 12</strong></div>
+                                    <div class="mcq-actions">
+                                        <button type="button" class="mcq-btn" data-mcq-action="reveal">Show All Answers</button>
+                                        <button type="button" class="mcq-btn" data-mcq-action="reset">Reset Quiz</button>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q1</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why do RAG pipelines typically add 10%–20% overlap between adjacent chunks, and what breaks when overlap is set to zero?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Overlap increases embedding dimensionality so vector stores can index shorter queries; with zero overlap, ChromaDB refuses to create cosine collections.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Overlap repeats boundary text at the start of the next chunk so sentences straddling a split stay intact in at least one chunk; with zero overlap, those sentences break into incomplete halves that match queries poorly.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Overlap deduplicates repeated headings across pages during ingestion; with zero overlap, the vector store inserts identical chunks multiple times in top-k results.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Overlap forces every chunk to contain an equal number of tokens for the LLM; with zero overlap, variable-length chunks fail similarity search.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; When a key fact or sentence falls directly across a chunk boundary, zero overlap splits it into two incomplete fragments, neither of which scores strongly against a user query. Adding 10%–20% overlap repeats a small tail of each chunk at the start of the next so boundary sentences remain whole in at least one chunk.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q2</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In the controlled benchmark on the short heart article, why did <code>chunk_size=150</code> outperform both <code>50</code> and <code>400</code> characters?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text"><code>50</code> characters fragmented single facts mid-sentence across multiple pieces, while <code>400</code> characters packed half the article into one blurry embedding with wasted tokens; <code>150</code> kept roughly one complete idea per chunk.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text"><code>50</code> characters exceeded OpenAI&#x27;s minimum token threshold for <code>text-embedding-3-small</code>, while <code>400</code> characters exceeded ChromaDB&#x27;s maximum document size limit.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text"><code>150</code> characters is the universal optimal chunk size for all production RAG systems regardless of document length or domain.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>150</code> characters automatically aligned with Markdown heading markers, whereas <code>50</code> and <code>400</code> ignored paragraph breaks.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Like study sticky notes, <code>50</code>-character chunks tear sentences apart so no single chunk scores cleanly, while <code>400</code>-character chunks mix multiple topics into a diluted vector and waste LLM context tokens. <code>150</code> characters matched roughly one complete idea for that short article (for longer production documents, <code>500</code>–<code>1,000</code> characters is a typical starting point).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q3</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What structural flaw remains in <code>CharacterTextSplitter(separator=&quot;\n&quot;)</code> even though it avoids cutting words in half?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It strips out all punctuation and numeric characters when packing lines up to <code>chunk_size</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It requires calling an embedding model on every line, making indexing significantly slower than <code>SemanticChunker</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It only tracks character budgets and line breaks without understanding document hierarchy, so a heading like <code>### Unsupervised Learning</code> can end up orphaned at the bottom of one chunk while its explanation lands in the next.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It merges the entire document into a single chunk whenever paragraph breaks (<code>\n\n</code>) are present.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Line-aware fixed-length splitting keeps words intact by packing whole lines up to <code>chunk_size</code>, but it is still blind to section hierarchy. A section heading can be left at the end of Chunk 3 while the body text explaining that heading falls into Chunk 4.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q4</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">You are building a RAG system over a 300-page HR policy PDF that has clear section headings. Which chunking strategy is best suited for this document?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Pure fixed-length splitting with <code>CharacterTextSplitter(separator=&quot;&quot;, chunk_size=100, chunk_overlap=0)</code> to guarantee uniform vector sizes.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Using <code>MarkdownHeaderTextSplitter</code> alone without any secondary size cap, because every policy section is guaranteed to fit within a single embedding window.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Replacing chunking entirely with HyDE so the retriever can search the full 300-page document in one pass.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Two-stage hybrid chunking: split by structure/headings first so every chunk retains its section heading path in metadata, then apply <code>RecursiveCharacterTextSplitter</code> to any section that exceeds your maximum chunk size.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Splitting by headings first keeps sections intact and attaches the heading hierarchy as metadata for filtering and citations. Because individual policy sections can still span thousands of words, passing oversized sections through <code>RecursiveCharacterTextSplitter</code> enforces a clean upper bound.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q5</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When is the extra indexing cost and latency of <code>SemanticChunker</code> most justified?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">When documents already have strict Markdown or HTML heading hierarchies that cleanly define every section boundary.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">When documents lack headings or structural markers and drift across topics—such as meeting transcripts or long-form articles—and retrieval quality matters more than a one-time ingestion cost.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">When you need 100% deterministic, byte-identical cut points across different embedding models and software versions.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">When user queries are short and vague and you want to rewrite the query at runtime without changing how documents are indexed.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; <code>SemanticChunker</code> embeds every sentence during ingestion to split on meaning shifts, which adds one-time indexing cost and latency. That trade-off pays off on unstructured, topic-drifting text like transcripts or essays where structural splitters have no headings to follow.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q6</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How does metadata produced by <code>MarkdownHeaderTextSplitter</code> improve RAG quality for a targeted query like &quot;What is clustering?&quot;</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Each chunk carries its full heading path (such as <code>Header 3: Unsupervised Learning</code>) in <code>.metadata</code>, which can be prepended before embedding for stronger semantic matching, used for section filtering, or shown as a clear source citation.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It automatically translates vague user queries into hypothetical product descriptions before searching ChromaDB.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It compresses the chunk text by removing parent section titles so the embedding focuses only on individual words.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It enforces a hard 150-character cap on every section so no chunk ever spans multiple paragraphs.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; <code>MarkdownHeaderTextSplitter</code> records each chunk&#x27;s structural address in <code>.metadata</code> (<code>Header 1</code>, <code>Header 2</code>, <code>Header 3</code>). Prepending that hierarchy links concepts like *clustering* explicitly to *Unsupervised Learning*, enables metadata filtering, and produces precise citations.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q7</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In HyDE (Hypothetical Document Embeddings), the LLM-generated hypothetical document can contain made-up facts or nonexistent product names. Why does that not corrupt the final RAG answer?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">ChromaDB automatically fact-checks the hypothetical document against an external SQL database before embedding it.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Setting <code>reasoning_effort=&quot;none&quot;</code> mathematically guarantees that the LLM cannot hallucinate product names.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">The hypothetical document is discarded after retrieval and never shown to the user; it only acts as a domain-styled search query to surface real indexed documents, which strictly ground the final answer.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">HyDE runs during document ingestion rather than query time, so human reviewers edit out hallucinations before indexing.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; The fake passage is used strictly to bridge the vocabulary and style gap between a colloquial user query and the real corpus (turning question-to-answer search into answer-to-answer search). The final answer is generated solely from the real retrieved documents.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q8</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In what priority order does <code>RecursiveCharacterTextSplitter</code> attempt to split text before falling back to cutting mid-word?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Individual characters first, then spaces, then single line breaks, and finally paragraph breaks.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Markdown headings first, then sentence embeddings, then fixed 100-character blocks.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Spaces first, then paragraph breaks, then single line breaks, and finally punctuation marks.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Paragraph breaks (<code>\n\n</code>) first, then single line breaks (<code>\n</code>), then spaces, and only inside a word as a last resort.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; <code>RecursiveCharacterTextSplitter</code> preserves natural text boundaries by trying larger structural separators in order (<code>\n\n</code> -&gt; <code>\n</code> -&gt; space -&gt; character), making it the standard general-purpose baseline splitter.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q9</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What happens if you re-run <code>Chroma.from_documents(...)</code> on the same collection without passing explicit <code>ids</code>, and how do you make indexing idempotent?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Chroma appends duplicate copies of every chunk so the same text can appear multiple times in top-<code>k</code> results; passing deterministic <code>ids</code> (like <code>f&quot;{size}-{i}&quot;</code>) updates existing records instead.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Chroma automatically overwrites the entire collection by hashing <code>page_content</code>; explicit <code>ids</code> are only required when using <code>BM25Okapi</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Chroma raises an <code>AuthenticationError</code> on the second run unless <code>k=min(k, len(chunks))</code> is configured.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Chroma merges old and new chunks into larger vectors, doubling the embedding dimensionality on each re-run.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Without deterministic <code>ids</code>, Chroma generates new random IDs on every call to <code>Chroma.from_documents(...)</code>, inserting duplicate chunks that crowd out unique results in top-<code>k</code> retrieval. Explicit <code>ids</code> make re-runs idempotent.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q10</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why is normalizing whitespace with <code>textwrap.dedent</code> recommended before passing indented multiline strings into character-based splitters?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Because <code>RecursiveCharacterTextSplitter</code> raises a <code>SyntaxError</code> whenever lines begin with leading spaces.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Because <code>OpenAIEmbeddings</code> ignores any line that starts with four or more spaces.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Because character-based splitters count leading indentation spaces toward <code>chunk_size</code>, wasting character budget and polluting stored chunks with stray whitespace.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Because <code>textwrap.dedent</code> automatically inserts <code>#</code> Markdown headers so <code>MarkdownHeaderTextSplitter</code> can split plain text.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Indented multiline Python strings carry leading spaces on every line. Character splitters count those spaces against <code>chunk_size</code>, shrinking useful text per chunk and storing noisy whitespace unless cleaned first with <code>textwrap.dedent</code>.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q11</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How does <code>SemanticChunker</code> decide where to place a chunk boundary inside an unstructured document?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It counts tokens per paragraph and splits whenever a paragraph exceeds 500 characters.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It asks a chat LLM to rewrite each paragraph into a standalone summary and stores each summary as one chunk.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It scans for <code>#</code>, <code>##</code>, and <code>###</code> markers and groups sentences that share the same heading prefix.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It splits the text into sentences, embeds each sentence, measures semantic distance between adjacent sentences, and starts a new chunk wherever the distance spikes above a statistical threshold (default &gt; 95th percentile).</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; <code>SemanticChunker</code> executes a four-step pipeline: split into sentences, embed every sentence, compute adjacent semantic distances, and place boundaries where distance spikes above a statistical threshold (such as the 95th percentile or <code>standard_deviation</code>).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q12</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What is the primary operational trade-off of enabling HyDE in a RAG pipeline, and when should you use it?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It slows down one-time document ingestion by requiring per-sentence embeddings, so it should only be used on small static corpora.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It adds an extra LLM call (latency and API cost) on every user query, so it is best reserved for short, vague, or colloquial queries whose phrasing differs from the indexed documents.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It replaces vector similarity with exact keyword matching, so it only works when users already know exact catalog product names.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It disables metadata filtering in ChromaDB, so it should not be used alongside <code>MarkdownHeaderTextSplitter</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Unlike chunking (paid once at indexing time), HyDE runs at query time and incurs an extra LLM call per search. Using <code>reasoning_effort=&quot;none&quot;</code> keeps it fast, and it delivers the biggest gain when user queries are short or differently worded from the target corpus.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <nav class="study-page-nav" aria-label="Module navigation">
+                <a href="12-rag-embeddings-similarity-reranking.html">&larr; 12. RAG: Embeddings, Similarity &amp; Reranking</a>
+                <a href="ai-study-courses.html">All AI Study Modules</a>
+                <a href="14-rag-tool-calling-basics.html">14. Tool Calling Basics &rarr;</a>
+            </nav>
+        </article>
+    </main>
+    <footer class="study-footer">
+        <p>TechToday &middot; AI Study Revision Notes &amp; Code Reference &middot; <a href="ai-study-courses.html">All AI Study Modules</a> &middot; <a href="../../index.html">Home</a></p>
+    </footer>
+    <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
+    <script src="ai-study-study.js"></script>
+    <script src="../diagram-modal.js" defer></script>
+</body>
+
+</html>

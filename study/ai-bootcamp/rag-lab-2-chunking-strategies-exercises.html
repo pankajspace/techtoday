@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Shivank Agarwal">
+<title>Module 2 — Chunking Strategies and HyDE: Exercises — Shivank Agarwal</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6475;--line:#e3e7ee;--bg:#fbfaf7;--card:#ffffff;--accent:#0f6e66;--accent-soft:#e6f3f1;
+--todo:#b45309;--todo-soft:#fff4e5;--blue:#1d4ed8;--blue-soft:#eaf1ff;--red:#b42318;--red-soft:#fdecea;--green:#15803d;--green-soft:#eaf7ee}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:0 22px 60px}
+header.top{background:linear-gradient(135deg,#0f3d3a,#0f6e66);color:#fff;padding:38px 0 30px;margin-bottom:28px}
+header.top .wrap{padding-bottom:0}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:12.5px;font-weight:700;opacity:.85}
+header.top h1{font-size:34px;line-height:1.2;margin:8px 0 10px;font-weight:800}
+header.top p.sub{margin:0;font-size:18px;opacity:.92;max-width:760px}
+.byline{margin-top:16px;font-size:14px;opacity:.9}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.badge{background:var(--dkb-255-255-255-0_14, rgba(255,255,255,.14));border:1px solid var(--dkd-255-255-255-0_25, rgba(255,255,255,.25));border-radius:999px;padding:3px 12px;font-size:13.5px}
+h2{font-size:26px;margin:44px 0 12px;padding-top:6px;border-top:2px solid var(--line)}
+h3{font-size:20.5px;margin:30px 0 8px}
+h4{font-size:17px;margin:20px 0 6px}
+p{margin:10px 0}
+a{color:var(--accent)}
+code{font-family:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;font-size:.88em;background:var(--dkb-eef1f5, #eef1f5);padding:1px 5px;border-radius:4px}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 20px;margin:18px 0}
+.toc ol{margin:6px 0;padding-left:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin:18px 0;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.exercise{border-left:6px solid var(--accent)}
+.exercise > h3:first-child{margin-top:4px}
+.file{display:inline-block;font-family:Menlo,Consolas,monospace;font-size:14px;background:var(--accent-soft);color:var(--accent);padding:2px 9px;border-radius:6px}
+.todo{border:1px solid var(--dkd-f3d9b5, #f3d9b5);background:var(--todo-soft);border-radius:12px;padding:12px 16px;margin:12px 0}
+.todo .num{display:inline-block;background:var(--dkv-bg-todo, var(--todo));color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:1px 10px;margin-right:8px}
+.todo .title{font-weight:650}
+details{margin:8px 0 2px}
+summary{cursor:pointer;color:var(--todo);font-weight:600;font-size:15px}
+details ul{margin:6px 0 4px}
+.callout{border-radius:12px;padding:12px 16px;margin:16px 0;border:1px solid}
+.callout.tip{background:var(--green-soft);border-color:var(--dkd-bfe3c9, #bfe3c9)}
+.callout.note{background:var(--blue-soft);border-color:var(--dkd-c9d8fb, #c9d8fb)}
+.callout.warn{background:var(--todo-soft);border-color:var(--dkd-f3d9b5, #f3d9b5)}
+.callout.stop{background:var(--red-soft);border-color:var(--dkd-f5c2bc, #f5c2bc)}
+.callout b.lbl{display:block;margin-bottom:2px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:15.5px;background:var(--dkb-ffffff, #fff)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--dkb-f3f5f8, #f3f5f8)}
+.code{border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow:hidden;background:var(--dkb-ffffff, #fff)}
+.code .label{font-size:12.5px;color:var(--muted);background:var(--dkb-f6f7f9, #f6f7f9);border-bottom:1px solid var(--line);padding:4px 12px;font-family:Menlo,Consolas,monospace}
+.code pre{margin:0;padding:12px 14px;overflow-x:auto;font-size:14px;line-height:1.5}
+.out{background:#0f172a;color:#d6e2f0;border-radius:10px;margin:12px 0;overflow:hidden}
+.out .label{font-size:12.5px;color:#93a4bd;background:#18233a;padding:4px 12px;font-family:Menlo,Consolas,monospace}
+.out pre{margin:0;padding:12px 14px;overflow-x:auto;font:13.5px/1.5 Menlo,Consolas,monospace;white-space:pre-wrap}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:16px 0}
+.flow .box{flex:1 1 140px;background:var(--dkb-ffffff, #fff);border:1.5px solid var(--accent);border-radius:12px;padding:10px 12px;text-align:center;font-size:15px}
+.flow .box b{display:block;color:var(--accent)}
+.flow .arrow{align-self:center;font-size:24px;color:var(--muted)}
+.qa{border-bottom:1px dashed var(--line);padding:8px 0}
+.qa .q{font-weight:650}
+.done{background:var(--green-soft);border:1px solid var(--dkd-bfe3c9, #bfe3c9);border-radius:10px;padding:10px 14px;margin:12px 0}
+.done b{color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){table{display:block;overflow-x:auto} .grid2{grid-template-columns:1fr} header.top h1{font-size:27px}}
+footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+.pill{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:middle}
+.pill.core{background:var(--accent-soft);color:var(--accent)}
+.pill.opt{background:var(--dkb-f1f2f6, #f1f2f6);color:var(--muted)}
+@media print{header.top{background:#0f6e66 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact} details{display:block} details>*{display:block}}
+
+pre { line-height: 125%; }
+td.linenos .normal { color: var(--dkf-666666, #666666); background-color: transparent; padding-left: 5px; padding-right: 5px; }
+span.linenos { color: var(--dkf-666666, #666666); background-color: transparent; padding-left: 5px; padding-right: 5px; }
+td.linenos .special { color: var(--dkf-000000, #000000); background-color: var(--dkb-ffffc0, #ffffc0); padding-left: 5px; padding-right: 5px; }
+span.linenos.special { color: var(--dkf-000000, #000000); background-color: var(--dkb-ffffc0, #ffffc0); padding-left: 5px; padding-right: 5px; }
+.code pre .hll { background-color: var(--dkb-ffffcc, #ffffcc) }
+.code pre { background: var(--dkb-f0f0f0, #f0f0f0); }
+.code pre .c { color: #60A0B0; font-style: italic } /* Comment */
+.code pre .err { border: 1px solid #F00 } /* Error */
+.code pre .k { color: var(--dkf-007020, #007020); font-weight: bold } /* Keyword */
+.code pre .o { color: var(--dkf-666666, #666) } /* Operator */
+.code pre .ch { color: #60A0B0; font-style: italic } /* Comment.Hashbang */
+.code pre .cm { color: #60A0B0; font-style: italic } /* Comment.Multiline */
+.code pre .cp { color: var(--dkf-007020, #007020) } /* Comment.Preproc */
+.code pre .cpf { color: #60A0B0; font-style: italic } /* Comment.PreprocFile */
+.code pre .c1 { color: #60A0B0; font-style: italic } /* Comment.Single */
+.code pre .cs { color: #60A0B0; background-color: var(--dkb-fff0f0, #FFF0F0) } /* Comment.Special */
+.code pre .gd { color: var(--dkf-a00000, #A00000) } /* Generic.Deleted */
+.code pre .ge { font-style: italic } /* Generic.Emph */
+.code pre .ges { font-weight: bold; font-style: italic } /* Generic.EmphStrong */
+.code pre .gr { color: #F00 } /* Generic.Error */
+.code pre .gh { color: var(--dkf-000080, #000080); font-weight: bold } /* Generic.Heading */
+.code pre .gi { color: var(--dkf-00a000, #00A000) } /* Generic.Inserted */
+.code pre .go { color: #888 } /* Generic.Output */
+.code pre .gp { color: var(--dkf-c65d09, #C65D09); font-weight: bold } /* Generic.Prompt */
+.code pre .gs { font-weight: bold } /* Generic.Strong */
+.code pre .gu { color: var(--dkf-800080, #800080); font-weight: bold } /* Generic.Subheading */
+.code pre .gt { color: var(--dkf-0044dd, #04D) } /* Generic.Traceback */
+.code pre .kc { color: var(--dkf-007020, #007020); font-weight: bold } /* Keyword.Constant */
+.code pre .kd { color: var(--dkf-007020, #007020); font-weight: bold } /* Keyword.Declaration */
+.code pre .kn { color: var(--dkf-007020, #007020); font-weight: bold } /* Keyword.Namespace */
+.code pre .kp { color: var(--dkf-007020, #007020) } /* Keyword.Pseudo */
+.code pre .kr { color: var(--dkf-007020, #007020); font-weight: bold } /* Keyword.Reserved */
+.code pre .kt { color: var(--dkf-902000, #902000) } /* Keyword.Type */
+.code pre .m { color: var(--dkf-40a070, #40A070) } /* Literal.Number */
+.code pre .s { color: var(--dkf-4070a0, #4070A0) } /* Literal.String */
+.code pre .na { color: var(--dkf-4070a0, #4070A0) } /* Name.Attribute */
+.code pre .nb { color: var(--dkf-007020, #007020) } /* Name.Builtin */
+.code pre .nc { color: var(--dkf-0e84b5, #0E84B5); font-weight: bold } /* Name.Class */
+.code pre .no { color: #60ADD5 } /* Name.Constant */
+.code pre .nd { color: var(--dkf-555555, #555); font-weight: bold } /* Name.Decorator */
+.code pre .ni { color: #D55537; font-weight: bold } /* Name.Entity */
+.code pre .ne { color: var(--dkf-007020, #007020) } /* Name.Exception */
+.code pre .nf { color: var(--dkf-06287e, #06287E) } /* Name.Function */
+.code pre .nl { color: var(--dkf-002070, #002070); font-weight: bold } /* Name.Label */
+.code pre .nn { color: var(--dkf-0e84b5, #0E84B5); font-weight: bold } /* Name.Namespace */
+.code pre .nt { color: var(--dkf-062873, #062873); font-weight: bold } /* Name.Tag */
+.code pre .nv { color: #BB60D5 } /* Name.Variable */
+.code pre .ow { color: var(--dkf-007020, #007020); font-weight: bold } /* Operator.Word */
+.code pre .w { color: #BBB } /* Text.Whitespace */
+.code pre .mb { color: var(--dkf-40a070, #40A070) } /* Literal.Number.Bin */
+.code pre .mf { color: var(--dkf-40a070, #40A070) } /* Literal.Number.Float */
+.code pre .mh { color: var(--dkf-40a070, #40A070) } /* Literal.Number.Hex */
+.code pre .mi { color: var(--dkf-40a070, #40A070) } /* Literal.Number.Integer */
+.code pre .mo { color: var(--dkf-40a070, #40A070) } /* Literal.Number.Oct */
+.code pre .sa { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Affix */
+.code pre .sb { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Backtick */
+.code pre .sc { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Char */
+.code pre .dl { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Delimiter */
+.code pre .sd { color: var(--dkf-4070a0, #4070A0); font-style: italic } /* Literal.String.Doc */
+.code pre .s2 { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Double */
+.code pre .se { color: var(--dkf-4070a0, #4070A0); font-weight: bold } /* Literal.String.Escape */
+.code pre .sh { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Heredoc */
+.code pre .si { color: #70A0D0; font-style: italic } /* Literal.String.Interpol */
+.code pre .sx { color: var(--dkf-c65d09, #C65D09) } /* Literal.String.Other */
+.code pre .sr { color: var(--dkf-235388, #235388) } /* Literal.String.Regex */
+.code pre .s1 { color: var(--dkf-4070a0, #4070A0) } /* Literal.String.Single */
+.code pre .ss { color: var(--dkf-517918, #517918) } /* Literal.String.Symbol */
+.code pre .bp { color: var(--dkf-007020, #007020) } /* Name.Builtin.Pseudo */
+.code pre .fm { color: var(--dkf-06287e, #06287E) } /* Name.Function.Magic */
+.code pre .vc { color: #BB60D5 } /* Name.Variable.Class */
+.code pre .vg { color: #BB60D5 } /* Name.Variable.Global */
+.code pre .vi { color: #BB60D5 } /* Name.Variable.Instance */
+.code pre .vm { color: #BB60D5 } /* Name.Variable.Magic */
+.code pre .il { color: var(--dkf-40a070, #40A070) } /* Literal.Number.Integer.Long */</style>
+<link rel="icon" href="../../logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../site-header.css">
+<style>
+  html { scroll-padding-top: 61px; }
+</style>
+<script src="ai-bootcamp-theme.js"></script>
+<style>/* tt-dark-mode */
+.tt-theme-btn{margin-left:auto;padding:4px 12px;color:#9e9e9e;background:transparent;border:1px solid #2c2c2c;border-radius:999px;font:500 13px/1.4 Roboto,system-ui,-apple-system,sans-serif;cursor:pointer;transition:color .15s ease,border-color .15s ease}.tt-theme-btn::before{content:"\25D0";margin-right:6px;color:#90caf9}.tt-theme-btn:hover,.tt-theme-btn:focus-visible{color:#e0e0e0;border-color:#90caf9}@media print{.tt-theme-btn{display:none}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--dkb-255-255-255-0_14:rgba(26, 26, 26, 0.14);--dkb-eef1f5:#1d2025;--dkb-f0f0f0:#222222;--dkb-f1f2f6:#1d1e23;--dkb-f3f5f8:#1b1e22;--dkb-f6f7f9:#1b1d20;--dkb-fff0f0:#2b1010;--dkb-ffffc0:#3e3e18;--dkb-ffffcc:#393916;--dkb-ffffff:#1a1a1a;--dkd-255-255-255-0_25:rgba(51, 51, 51, 0.25);--dkd-bfe3c9:#3a5641;--dkd-c9d8fb:#24355c;--dkd-f3d9b5:#604a2d;--dkd-f5c2bc:#5e302b;--dkf-000000:#ebebeb;--dkf-000080:#9e9ef7;--dkf-002070:#a5bdf8;--dkf-0044dd:#739bf4;--dkf-007020:#a5f8bd;--dkf-00a000:#8ff68f;--dkf-062873:#a6bef3;--dkf-06287e:#a0b8f3;--dkf-0e84b5:#88cfec;--dkf-235388:#a0bee0;--dkf-4070a0:#97b3ce;--dkf-40a070:#97ceb3;--dkf-517918:#cce7a6;--dkf-555555:#c0c0c0;--dkf-666666:#b8b8b8;--dkf-800080:#f79ef7;--dkf-902000:#f7ac97;--dkf-a00000:#f68f8f;--dkf-c65d09:#efb17f;--dkv-bg-todo:#b45309;--ink:#e6e9ef;--muted:#a3abba;--line:#2c3340;--bg:#111418;--card:#181c22;--accent:#4fd1c5;--accent-soft:#12302d;--todo:#f59e0b;--todo-soft:#33240f;--blue:#7aa2ff;--blue-soft:#172440;--red:#f87171;--red-soft:#3a1a1a;--green:#4ade80;--green-soft:#13301f;color-scheme:dark;}}
+:root[data-theme="dark"]{--dkb-255-255-255-0_14:rgba(26, 26, 26, 0.14);--dkb-eef1f5:#1d2025;--dkb-f0f0f0:#222222;--dkb-f1f2f6:#1d1e23;--dkb-f3f5f8:#1b1e22;--dkb-f6f7f9:#1b1d20;--dkb-fff0f0:#2b1010;--dkb-ffffc0:#3e3e18;--dkb-ffffcc:#393916;--dkb-ffffff:#1a1a1a;--dkd-255-255-255-0_25:rgba(51, 51, 51, 0.25);--dkd-bfe3c9:#3a5641;--dkd-c9d8fb:#24355c;--dkd-f3d9b5:#604a2d;--dkd-f5c2bc:#5e302b;--dkf-000000:#ebebeb;--dkf-000080:#9e9ef7;--dkf-002070:#a5bdf8;--dkf-0044dd:#739bf4;--dkf-007020:#a5f8bd;--dkf-00a000:#8ff68f;--dkf-062873:#a6bef3;--dkf-06287e:#a0b8f3;--dkf-0e84b5:#88cfec;--dkf-235388:#a0bee0;--dkf-4070a0:#97b3ce;--dkf-40a070:#97ceb3;--dkf-517918:#cce7a6;--dkf-555555:#c0c0c0;--dkf-666666:#b8b8b8;--dkf-800080:#f79ef7;--dkf-902000:#f7ac97;--dkf-a00000:#f68f8f;--dkf-c65d09:#efb17f;--dkv-bg-todo:#b45309;--ink:#e6e9ef;--muted:#a3abba;--line:#2c3340;--bg:#111418;--card:#181c22;--accent:#4fd1c5;--accent-soft:#12302d;--todo:#f59e0b;--todo-soft:#33240f;--blue:#7aa2ff;--blue-soft:#172440;--red:#f87171;--red-soft:#3a1a1a;--green:#4ade80;--green-soft:#13301f;color-scheme:dark;}
+</style>
+<link rel="stylesheet" href="ai-bootcamp-mobile.css">
+</head>
+<body>
+<header class="tt-site-header">
+  <nav class="tt-site-nav" aria-label="Main navigation">
+    <a class="tt-site-brand" href="../../index.html">
+      <span class="tt-site-logo" aria-hidden="true"></span>
+      <span>TechToday</span>
+    </a>
+    <button type="button" class="tt-theme-btn" data-tt-theme-toggle aria-label="Switch between light and dark theme">Theme</button>
+    <a href="rag-lab-2-chunking-strategies.html" class="nav-back-link">&larr; Chunking Strategies &amp; HyDE</a>
+  </nav>
+</header>
+
+<header class="top"><div class="wrap">
+<div class="kicker">Hands-on exercises · Give to learners</div>
+<h1>Module 2 — Chunking Strategies and HyDE: Exercises</h1>
+<p class="page-updated">Updated on <time datetime="2026-11-24">24 Nov 2026</time></p>
+<p class="sub">Hands-on exercise sheet. Try every TODO yourself before you see the solution.</p>
+<div class="badges"><span class="badge">For learners</span><span class="badge">About 60 minutes</span><span class="badge">OpenAI API key needed</span></div>
+<div class="byline">Created by <b>Shivank Agarwal</b></div>
+</div></header>
+<main class="wrap">
+
+<div class="card">
+<h3 style="margin-top:4px">What you will build</h3>
+<p>One notebook, five small experiments. Each one answers a question that every RAG engineer faces:</p>
+<table><tr><th>Part</th><th>Question</th><th>TODOs</th></tr>
+<tr><td>2.1</td><td>Does the chunk <b>size</b> change what the search finds?</td><td>1, 2, 3</td></tr>
+<tr><td>2.2</td><td>What happens if we cut every N characters (<b>fixed-length</b>)?</td><td>4</td></tr>
+<tr><td>2.3</td><td>Can we cut where the <b>meaning</b> changes instead?</td><td>5</td></tr>
+<tr><td>2.4</td><td>Can we use the document's own <b>headings</b>?</td><td>6</td></tr>
+<tr><td>2.5</td><td>Can an LLM's <b>fake answer</b> help us search better (HyDE)?</td><td>7, 8</td></tr></table>
+<p><b>Time:</b> about 60 minutes &nbsp;·&nbsp; <b>API key needed:</b> Yes (OpenAI). Total cost for this notebook: well under one rupee.</p>
+</div>
+
+<h2>Before you start</h2>
+<ol>
+<li>Finish the setup: <a href="rag-lab-setup-guide.html">11-rag-setup/Setup_Guide_for_Learners.html</a> (your <code>.env</code> file must contain <code>OPENAI_API_KEY</code>).</li>
+<li>Open <span class="file">1_GIVE_FIRST_Starter_Code/chunking_strategies.ipynb</span> in Jupyter or VS Code.</li>
+<li>Run the cells in order. When a cell has a <code># ----- TODO n</code> line, replace the placeholder with your code, then run the cell.</li>
+</ol>
+<div class="callout note"><b class="lbl">Words you will see</b><p><b>Chunk</b>: a small piece of a bigger document. <b>Overlap</b>: a few characters repeated at the start of the next chunk, so a sentence cut in half still appears whole somewhere. <b>Vector store</b>: a database that saves chunks with their embeddings and finds the closest ones to a question.</p></div>
+
+<h2>2.1 Finding a good chunk size</h2>
+<div class="card exercise">
+<p><b>Story:</b> We cut a short article about the human heart into chunks of 50, 150 and 400 characters, store each version in its own
+vector store, and ask all three the same question: <i>"What is the primary function of the heart and its connection to the circulatory system?"</i></p>
+<div class="flow"><div class="box"><b>Article</b></div><div class="arrow">&rarr;</div><div class="box"><b>Split</b>50 / 150 / 400 chars</div><div class="arrow">&rarr;</div><div class="box"><b>Embed + store</b>3 vector stores</div><div class="arrow">&rarr;</div><div class="box"><b>Same question</b>to all three</div><div class="arrow">&rarr;</div><div class="box"><b>Compare</b>which answer is best?</div></div>
+<div class="todo"><span class="num">TODO 1</span><span class="title">Split the document with RecursiveCharacterTextSplitter (10% overlap) and store the chunks</span><p>You should get <b>16</b>, <b>6</b> and <b>2</b> chunks.</p><details><summary>Need a hint?</summary><ul><li><code>RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=int(size * 0.1))</code></li><li><code>splitter.split_documents(documents)</code> returns a list of smaller Documents</li></ul></details></div>
+<div class="todo"><span class="num">TODO 2</span><span class="title">Store the chunks of this size in their own Chroma collection</span><details><summary>Need a hint?</summary><ul><li><code>Chroma.from_documents(chunks, embeddings, collection_name=..., ids=...)</code></li><li>Use a different <code>collection_name</code> per size, <code>e.g. f"heart_chunks_{size}"</code></li><li>ids like <code>f"{size}-{i}"</code> stop duplicates if you run the cell twice</li></ul></details></div>
+<div class="todo"><span class="num">TODO 3</span><span class="title">Retrieve the k most similar chunks from this vector store</span><details><summary>Need a hint?</summary><ul><li><code>db.similarity_search(query, k=...)</code> returns a list of Documents</li><li>A small store may have fewer than k chunks, so use <code>min(k, len(chunked_documents[size]))</code></li></ul></details></div>
+<div class="done"><b>You are done when</b><ul><li>The counts print as 16 / 6 / 2</li>
+<li>All three chunk sizes print up to 3 results</li>
+<li>You can say which size gave the cleanest answer, and why</li></ul></div>
+</div>
+
+<h2>2.2 Fixed-length chunking</h2>
+<div class="card exercise">
+<p><b>Story:</b> The simplest idea: cut every N characters. The notebook first shows the "pure" version that cuts anywhere (look at the broken words). Then you build a better version that only cuts at line breaks.</p>
+<div class="todo"><span class="num">TODO 4</span><span class="title">Fixed-length chunks of up to 200 characters that only cut at line breaks, with 20 characters overlap</span><p>You should get <b>5</b> chunks, each at most 200 characters.</p><details><summary>Need a hint?</summary><ul><li><code>CharacterTextSplitter(chunk_size=200, chunk_overlap=20, separator="\n")</code></li><li><code>.split_text(text)</code> returns a list of strings</li></ul></details></div>
+</div>
+
+<h2>2.3 Semantic chunking</h2>
+<div class="card exercise">
+<p><b>Story:</b> Instead of counting characters, embed each sentence and cut where two neighbouring sentences are far apart in meaning (a topic jump).</p>
+<div class="todo"><span class="num">TODO 5</span><span class="title">Create a SemanticChunker with OpenAI embeddings and split the text into Documents</span><details><summary>Need a hint?</summary><ul><li><code>SemanticChunker(OpenAIEmbeddings(model="text-embedding-3-small"))</code></li><li><code>.create_documents([text])</code> returns a list of Documents</li></ul></details></div>
+<div class="done"><b>You are done when</b> the cell prints a few chunks and each chunk is about one topic. (The exact cut points can differ from your neighbour's.)</div>
+</div>
+
+<h2>2.4 Structure-based chunking (Markdown headings)</h2>
+<div class="card exercise">
+<p><b>Story:</b> Our text already has headings (<code>#</code>, <code>##</code>, <code>###</code>). Cut at the headings, and remember which heading each chunk belongs to.</p>
+<div class="todo"><span class="num">TODO 6</span><span class="title">Split the Markdown text at the headings listed above</span><p>You should get <b>4</b> chunks. Look at the <code>Metadata</code> line under each one.</p><details><summary>Need a hint?</summary><ul><li><code>MarkdownHeaderTextSplitter(headers_to_split_on=headers_to_split_on)</code></li><li><code>.split_text(text)</code> returns Documents that carry the headings in .metadata</li></ul></details></div>
+</div>
+
+<h2>2.5 HyDE: search with a fake answer</h2>
+<div class="card exercise">
+<p><b>Story:</b> A shopper types <i>"I want running shoes"</i>. The product titles say <i>trainers</i>, <i>sneakers</i>, <i>Ultraboost</i>, <i>Pegasus</i>... almost no words match. Keyword search (BM25) finds only one product.
+<b>HyDE</b> fixes this: ask an LLM to <i>imagine</i> what matching products would be called, and search with that imagined text.</p>
+<div class="flow"><div class="box"><b>Shopper query</b>I want running shoes</div><div class="arrow">&rarr;</div><div class="box"><b>LLM imagines</b>4 fake product titles</div><div class="arrow">&rarr;</div><div class="box"><b>Search with</b>query + fake answer</div><div class="arrow">&rarr;</div><div class="box"><b>Real products</b>found</div></div>
+<div class="todo"><span class="num">TODO 7</span><span class="title">Ask the LLM to write a hypothetical answer (fake product listings) for the shopper's query</span><details><summary>Need a hint?</summary><ul><li>Write a prompt like: <code>"Write 4 short product titles from an online shoe store that match: &lt;query&gt;"</code></li><li><code>llm.invoke(prompt).text</code> gives you the text answer</li></ul></details></div>
+<div class="todo"><span class="num">TODO 8</span><span class="title">Search again with the query + hypothetical answer and print the top 3 products</span><details><summary>Need a hint?</summary><ul><li><code>hyde_query = shopper_query + " " + hyde_answer</code></li><li>Lower-case and split it into words, then <code>bm25.get_scores(words)</code></li><li><code>np.argsort(scores)[::-1][:3]</code> gives the indexes of the 3 best products</li></ul></details></div>
+<div class="done"><b>You are done when</b><ul><li>"WITHOUT HyDE" shows only 1 product</li>
+<li>"WITH HyDE" shows 3 running products (for example Pegasus, Ultraboost, Fresh Foam, Gel-Kayano) with much higher scores</li></ul></div>
+</div>
+
+<h2>Think about it</h2>
+<div class="card"><ol>
+<li>Why did we add 10% <b>overlap</b> between chunks in 2.1? What could go wrong with zero overlap?</li>
+<li>You are building a RAG bot over a 300-page HR policy PDF with clear section headings. Which strategy would you start with, and why?</li>
+<li>Semantic chunking needs an embedding call for every sentence. When is that cost worth it?</li>
+<li>HyDE's fake answer may contain wrong facts (for example a shoe model that does not exist). Why does that not break the search?</li>
+<li>In 2.4, how could the <code>Metadata</code> (headings) help when a user asks "What is clustering?"</li>
+</ol></div>
+
+<h2>Stretch challenges</h2>
+<div class="card"><ul>
+<li>2.1: Try <code>chunk_size=100</code> and <code>250</code>. Where is the "sweet spot" for this article?</li>
+<li>2.3: Pass <code>breakpoint_threshold_type="standard_deviation"</code> to <code>SemanticChunker</code>. Do the cut points change?</li>
+<li>2.5: Change the shopper query to <i>"something for trekking in the hills"</i>. Does HyDE find the Woodland boots?</li>
+</ul></div>
+<footer>Created by Shivank Agarwal. Solutions are shared by your instructor after the exercise.</footer>
+</main>
+</body>
+</html>

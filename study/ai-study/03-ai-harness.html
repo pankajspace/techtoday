@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>03. Your First Agent (AI Harness) | AI Study | TechToday</title>
+    <meta name="description" content="The ReAct loop, placeholder and Tavily web search tools, built-in tools, and Pydantic structured outputs." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="ai-study-study.css" />
+    <link rel="stylesheet" href="../diagram-style.css" />
+    <link rel="stylesheet" href="../../site-header.css" />
+</head>
+
+<body>
+    <header class="tt-site-header">
+        <nav class="tt-site-nav" aria-label="Main navigation">
+            <a class="tt-site-brand" href="../../index.html">
+                <span class="tt-site-logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="ai-study-courses.html" class="nav-back-link">&larr; AI Study</a>
+        </nav>
+    </header>
+    <div class="progress" aria-hidden="true"></div>
+    <main class="study-layout">
+        <nav class="topic-menu" aria-label="Topics">
+            <details class="topic-menu-panel">
+                <summary>Topics</summary>
+                <ol class="table-of-contents">
+                    <li><a href="#1-agent-execution-traces-message-history">1. Agent Execution Traces &amp; Message History</a></li><li><a href="#2-the-react-agent-loop-tool-menu-cards">2. The ReAct Agent Loop &amp; Tool &quot;Menu Cards&quot;</a></li><li><a href="#3-live-web-search-parallel-tool-calling">3. Live Web Search &amp; Parallel Tool Calling</a></li><li><a href="#4-custom-wrapper-vs-built-in-vendor-tools">4. Custom Wrapper vs. Built-In Vendor Tools</a></li><li><a href="#5-structured-output-with-pydantic-responseformat">5. Structured Output with Pydantic (`response_format`)</a></li><li><a href="#6-how-all-building-blocks-connect">6. How All Building Blocks Connect</a></li><li><a href="#7-quick-self-check-questions">7. Quick Self-Check Questions</a></li>
+                </ol>
+            </details>
+        </nav>
+        <script>
+            if (window.matchMedia("(min-width: 961px)").matches) {
+                document.currentScript.previousElementSibling.querySelector(".topic-menu-panel").open = true;
+            }
+        </script>
+        <article class="study">
+            <h1 id="03-ai-harness">03. Your First Agent (AI Harness)<a class="headerlink" href="#03-ai-harness" title="Permanent link">#</a></h1>
+            <p class="page-updated">Updated on <time datetime="2026-12-15">15 Dec 2026</time></p>
+            <p class="lede">A fast, conceptual revision guide for <code>03-ai-harness</code>. Focused on how agents work — the ReAct loop, tool schemas, live search, custom vs. vendor tools, parallel tool calls, and validated structured outputs — without boilerplate code clutter.</p>
+
+            <div class="course-toolbar">
+                <div class="course-toolbar-info">
+                    <span>7 Sections</span> <span class="dot">&bull;</span> <span>5 Code Snippets</span> <span class="dot">&bull;</span> <span>3 Diagrams</span> <span class="dot">&bull;</span> <span>6 Self-Check Q&amp;As</span>
+                </div>
+            </div>
+            <div class="course-toolbar-actions">
+                <button type="button" class="action-btn" data-course-action="expand-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline></svg>
+                    <span>Expand All</span>
+                </button>
+                <button type="button" class="action-btn" data-course-action="collapse-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
+                    <span>Collapse All</span>
+                </button>
+            </div>
+
+            <!-- ============================================================ 1 -->
+            <section class="topic-section is-collapsed" id="sec-1-agent-execution-traces-message-history" data-topic="1-agent-execution-traces-message-history">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-1-agent-execution-traces-message-history">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">1</span>
+                        <h2 id="1-agent-execution-traces-message-history" class="topic-title">Agent Execution Traces &amp; Message History<a class="headerlink" href="#1-agent-execution-traces-message-history" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-1-agent-execution-traces-message-history">
+                    <div class="part-section is-collapsed" id="1-agent-execution-traces-message-history-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-agent-execution-traces-message-history-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#1-agent-execution-traces-message-history-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-agent-execution-traces-message-history-theory">
+                            <p><strong>Reference files:</strong> <code>pyproject.toml</code>, <code>agent_trace_printer.py</code></p>
+<h3 id="1-agent-execution-traces-message-history-concept">Concept<a class="headerlink" href="#1-agent-execution-traces-message-history-concept" title="Permanent link">#</a></h3>
+<p>A simple chain runs once: one prompt in, one <code>AIMessage</code> out. An <strong>agent</strong>, by contrast, runs in a loop and produces a <strong>multi-message conversation trajectory</strong> stored in <code>result[&quot;messages&quot;]</code>. Reading that message trail is the core skill for debugging and understanding why an agent behaved the way it did.</p>
+<h3 id="1-agent-execution-traces-message-history-key-mental-models">Key Mental Models<a class="headerlink" href="#1-agent-execution-traces-message-history-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Every step in the loop is a typed message</strong>:
+<ol>
+<li><code>HumanMessage</code> — The user&#x27;s original question.</li>
+<li><code>AIMessage</code> <em>(with <code>tool_calls</code>)</em> — The model&#x27;s decision to call one or more tools with specific arguments.</li>
+<li><code>ToolMessage</code> — The output returned by executing a tool, tagged with the tool&#x27;s name.</li>
+<li>Final <code>AIMessage</code> <em>(no <code>tool_calls</code>)</em> — The model&#x27;s synthesized answer once it decides it has enough information.</li>
+</ol></li>
+<li><strong>Why trace readability matters</strong>: Real search tools return large JSON payloads that easily flood a terminal. Summarizing each message to a single truncated line (<code>agent_trace_printer.py</code>) — and enabling <strong>LangSmith</strong> (<code>LANGSMITH_TRACING=true</code>) for visual timelines — lets you immediately inspect the model&#x27;s reasoning path, tool arguments, and loop count.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="1-agent-execution-traces-message-history-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-agent-execution-traces-message-history-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#1-agent-execution-traces-message-history-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-agent-execution-traces-message-history-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Agent Trace Printer</span><span class="code-ref-file">agent_trace_printer.py</span></div>
+<pre><code data-lang="python">
+# -----------------------------------------------------------------------------
+# _one_line()
+# -----------------------------------------------------------------------------
+# Squashes any text to a single line and cuts it to `limit` characters, so long
+# search results don&#x27;t flood the terminal.
+#
+#   _one_line(&quot;a\nb\nc&quot;, 10)   → &quot;a b c&quot;
+#   _one_line(&quot;x&quot; * 500, 10)   → &quot;xxxxxxxxxx … (+490 chars)&quot;
+def _one_line(text: str, limit: int = 160) -&gt; str:
+    # str(text).split() collapses newlines, tabs, and repeated spaces in one pass;
+    # casting to str() first also lets us pass dicts (like tool args) safely.
+    flat = &quot; &quot;.join(str(text).split())
+    # -&gt; &quot;{&#x27;query&#x27;: &#x27;Bengaluru weather now&#x27;}&quot; (newlines/extra spaces collapsed)
+    if len(flat) &lt;= limit:
+        return flat
+    # Show how many characters were omitted so the reader knows output was truncated.
+    return f&quot;{flat[:limit]} … (+{len(flat) - limit} chars)&quot;
+
+
+# -----------------------------------------------------------------------------
+# print_agent_trace()
+# -----------------------------------------------------------------------------
+#   Input : result (dict) — the value returned by agent.invoke(...)
+#           It always has a &quot;messages&quot; key; with response_format=... it also
+#           has a &quot;structured_response&quot; key (see Script 04).
+#   Output: None (prints to the terminal)
+def print_agent_trace(result: dict) -&gt; None:
+    # LangChain agents return the entire conversation history (Human -&gt; AI tool call
+    # -&gt; Tool result -&gt; final AI answer) so every step of the loop is inspectable.
+    messages = result[&quot;messages&quot;]
+    # -&gt; [HumanMessage(&quot;What&#x27;s the weather...&quot;), AIMessage(tool_calls=[...]),
+    #     ToolMessage(name=&#x27;search&#x27;, ...), AIMessage(&quot;It&#x27;s about 24°C...&quot;)]
+    print(f&quot;\nThe agent produced {len(messages)} messages:&quot;)
+    for index, message in enumerate(messages):
+        kind = type(message).__name__
+        # -&gt; &#x27;HumanMessage&#x27; | &#x27;AIMessage&#x27; | &#x27;ToolMessage&#x27;
+        # AIMessages that request tools carry their calls in `.tool_calls` and
+        # usually have empty text. `getattr(..., None)` safely handles Human/Tool
+        # messages that don&#x27;t define that attribute.
+        tool_calls = getattr(message, &quot;tool_calls&quot;, None) or []
+        # -&gt; [{&#x27;name&#x27;: &#x27;search&#x27;, &#x27;args&#x27;: {&#x27;query&#x27;: &#x27;Bengaluru weather now&#x27;}, ...}]
+        #    on msg [1]; [] on HumanMessage, ToolMessage, and final AIMessage
+        if tool_calls:
+            # One AIMessage can request multiple tools in parallel, so iterate over all.
+            for call in tool_calls:
+                print(
+                    f&quot;  [{index}] {kind}: 🛠  tool call → {call[&#x27;name&#x27;]}({_one_line(call[&#x27;args&#x27;], 120)})&quot;
+                )
+        elif kind == &quot;ToolMessage&quot;:
+            # ToolMessages pair the tool&#x27;s name with the raw payload returned to the LLM.
+            print(f&quot;  [{index}] {kind}: ({message.name}) {_one_line(message.text)}&quot;)
+        else:
+            print(f&quot;  [{index}] {kind}: {_one_line(message.text)}&quot;)
+
+    # Once the LLM stops requesting tools, the final entry in `messages` is its answer.
+    print(&quot;\nFINAL ANSWER:&quot;)
+    print(messages[-1].text)
+
+
+# ↑ Example:
+#   result = agent.invoke({&quot;messages&quot;: [HumanMessage(content=&quot;What&#x27;s the weather like in Bengaluru right now?&quot;)]})
+#   print_agent_trace(result)
+#   → prints the 4-line trail shown in the module docstring, then the final answer.
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+&gt;&gt;&gt; from agent_trace_printer import print_agent_trace
+&gt;&gt;&gt; print_agent_trace(result)
+
+The agent produced 4 messages:
+  [0] HumanMessage: What&#x27;s the weather like in Bengaluru right now?
+  [1] AIMessage: 🛠  tool call → search({&#x27;query&#x27;: &#x27;Bengaluru weather now&#x27;})
+  [2] ToolMessage: (search) Bengaluru right now: 24°C, light drizzle, humidity 78%
+  [3] AIMessage: It&#x27;s about 24°C in Bengaluru right now, with light drizzle and 78% humidity — keep an umbrella handy!
+
+FINAL ANSWER:
+It&#x27;s about 24°C in Bengaluru right now, with light drizzle and 78% humidity — keep an umbrella handy!
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 2 -->
+            <section class="topic-section is-collapsed" id="sec-2-the-react-agent-loop-tool-menu-cards" data-topic="2-the-react-agent-loop-tool-menu-cards">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-2-the-react-agent-loop-tool-menu-cards">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">2</span>
+                        <h2 id="2-the-react-agent-loop-tool-menu-cards" class="topic-title">The ReAct Agent Loop &amp; Tool &quot;Menu Cards&quot;<a class="headerlink" href="#2-the-react-agent-loop-tool-menu-cards" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-2-the-react-agent-loop-tool-menu-cards">
+                    <div class="part-section is-collapsed" id="2-the-react-agent-loop-tool-menu-cards-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-the-react-agent-loop-tool-menu-cards-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#2-the-react-agent-loop-tool-menu-cards-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-the-react-agent-loop-tool-menu-cards-theory">
+                            <p><strong>Reference file:</strong> <code>01_agent_with_placeholder_tool.py</code> <em>(requires <code>OPENAI_API_KEY</code>)</em></p>
+<h3 id="2-the-react-agent-loop-tool-menu-cards-concept">Concept<a class="headerlink" href="#2-the-react-agent-loop-tool-menu-cards-concept" title="Permanent link">#</a></h3>
+<p>A standalone LLM is frozen at its training cutoff — it cannot check today&#x27;s weather, live news, or internal databases. An <strong>agent</strong> pairs an <strong>LLM (the decision-maker)</strong> with <strong>tools (callable capabilities)</strong> inside an automated <strong>ReAct (Reason + Act) loop</strong> wired up by <code>create_agent(model, tools)</code>.</p>
+<h3 id="2-the-react-agent-loop-tool-menu-cards-how-the-agent-loop-works">How the Agent Loop Works<a class="headerlink" href="#2-the-react-agent-loop-tool-menu-cards-how-the-agent-loop-works" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m03-d1" aria-label="Figure 1: The ReAct Agent Loop &amp; Execution Boundary">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 1: The ReAct Agent Loop &amp; Execution Boundary</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>REACT LOOP</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 1: The ReAct Agent Loop &amp; Execution Boundary">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 343" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 1: The ReAct Agent Loop &amp; Execution Boundary">
+<defs>
+<linearGradient id="grad-m03-d1-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m03-d1-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m03-d1-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m03-d1-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m03-d1-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m03-d1-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m03-d1-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m03-d1-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m03-d1-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m03-d1-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="319" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m03-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="45.0" width="189.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="131.5" y="62.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. HumanMessage</text>
+<rect x="37.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• User live question</text>
+<text x="44.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• + @tool menu schemas</text>
+<text x="44.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Stored at messages[0]</text>
+<text x="131.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Initial prompt</text>
+<rect x="267.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m03-d1-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="276.0" y="45.0" width="189.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="370.5" y="62.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. AIMessage (Call)</text>
+<rect x="276.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="283.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• LLM selects tool</text>
+<text x="283.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Emits name + args</text>
+<text x="283.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Never runs code!</text>
+<text x="370.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Structured request</text>
+<rect x="506.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m03-d1-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="515.0" y="45.0" width="189.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="609.5" y="62.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. ToolMessage</text>
+<rect x="515.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="522.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Host runs search()</text>
+<text x="522.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Serializes payload</text>
+<text x="522.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Appends tool output</text>
+<text x="609.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Runtime execution</text>
+<rect x="745.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m03-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="754.0" y="45.0" width="189.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="848.5" y="62.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">4. Final AIMessage</text>
+<rect x="754.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="761.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• tool_calls is []</text>
+<text x="761.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Synthesizes facts</text>
+<text x="761.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Answer at messages[-1]</text>
+<text x="848.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Loop complete</text>
+<path d="M 237.0 113.5 L 263.0 113.5" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m03-d1-cyan)" />
+<rect x="218.0" y="81.5" width="64.0" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="250.0" y="95.5" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">reason</text>
+<path d="M 476.0 113.5 L 502.0 113.5" stroke="#a78bfa" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m03-d1-violet)" />
+<rect x="457.0" y="81.5" width="64.0" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="489.0" y="95.5" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">act</text>
+<path d="M 715.0 113.5 L 741.0 113.5" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m03-d1-amber)" />
+<rect x="695.9" y="81.5" width="64.2" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="728.0" y="95.5" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">observe</text>
+<path d="M 609.5 193.0 L 609.5 231.0 L 370.5 231.0 L 370.5 196.0" stroke="#fbbf24" stroke-width="2.2" class="dash-animated" marker-end="url(#arr-m03-d1-amber)" />
+<rect x="339.1" y="221.0" width="301.8" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="490.0" y="235.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Needs more info? Emit next tool_calls round</text>
+<rect x="28" y="267.0" width="924" height="46" rx="7" fill="#090e17" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="5 3" />
+<text x="44" y="294.0" fill="#ddd6fe" font-size="11" font-weight="700" font-family="monospace">@TOOL MENU CARD SENT TO LLM</text>
+<rect x="309.5" y="280.0" width="123.6" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="371.3" y="294.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">1. Function Name</text>
+<rect x="505.7" y="280.0" width="183.0" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="597.2" y="294.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">2. Type Hints (JSON args)</text>
+<rect x="725.0" y="280.0" width="196.2" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="823.1" y="294.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">3. Docstring (when to call)</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">The LLM never executes Python code itself: it inspects @tool schemas and emits a structured tool_calls request inside an AIMessage, while LangChain runs the function on the host and loops the resulting ToolMessage back until the model answers in plain text.</p>
+</div>
+<h3 id="2-the-react-agent-loop-tool-menu-cards-key-mental-models">Key Mental Models<a class="headerlink" href="#2-the-react-agent-loop-tool-menu-cards-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>The LLM never executes code</strong>: This is the most important boundary in agent design. The LLM only <em>requests</em> a tool call by emitting structured JSON (<code>name</code> + <code>args</code>) inside <code>AIMessage.tool_calls</code>. Your application runtime (LangChain) executes the Python function and feeds the output back as a <code>ToolMessage</code>.</li>
+<li><strong>The <code>@tool</code> &quot;Menu Card&quot; is written for the model, not just humans</strong>: LangChain inspects three things on a decorated Python function and sends them to the LLM:
+<ol>
+<li><strong>Function name</strong> — Identifies the capability (e.g., <code>search</code>).</li>
+<li><strong>Type hints</strong> — Defines the expected input/output schema (<code>query: str -&gt; str</code>).</li>
+<li><strong>Docstring</strong> — Tells the model <em>when</em> to reach for this tool and what each argument means. If an agent answers from stale memory instead of calling a tool, a vague docstring is often the culprit.</li>
+</ol></li>
+<li><strong>Why start with a placeholder tool</strong>: Hardcoding a fake weather response lets you verify the entire 4-message ReAct loop deterministically without external API keys, network flakiness, or rate limits. You can also unit-test any <code>@tool</code> directly in isolation before wiring it into an agent.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="2-the-react-agent-loop-tool-menu-cards-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-the-react-agent-loop-tool-menu-cards-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#2-the-react-agent-loop-tool-menu-cards-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-the-react-agent-loop-tool-menu-cards-code">
+                            <div class="code-ref-header"><span class="code-ref-title">01 Agent With Placeholder Tool</span><span class="code-ref-file">01_agent_with_placeholder_tool.py</span></div>
+<pre><code data-lang="python">
+import os
+
+from dotenv import load_dotenv
+
+# Load OPENAI_API_KEY (and optional LANGSMITH_* settings) BEFORE creating the LLM client.
+load_dotenv()
+
+from langchain.agents import create_agent  # noqa: E402
+from langchain.tools import tool  # noqa: E402
+from langchain_core.messages import HumanMessage  # noqa: E402
+from langchain_openai import ChatOpenAI  # noqa: E402
+
+from agent_trace_printer import print_agent_trace  # noqa: E402
+
+OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.6-sol&quot;)
+QUESTION = &quot;What&#x27;s the weather like in Bengaluru right now?&quot;
+
+
+# -----------------------------------------------------------------------------
+# search()  —  a LangChain TOOL (placeholder implementation)
+# -----------------------------------------------------------------------------
+# @tool converts an ordinary Python function into a schema the LLM can read:
+#   - function NAME  -&gt; &quot;search&quot;
+#   - TYPE HINTS     -&gt; query: str, returns str
+#   - DOCSTRING      -&gt; tells the model WHEN to call the tool and what `query` means
+# The LLM never executes Python; it returns a structured tool-call request and
+# LangChain runs this function on its behalf.
+@tool
+def search(query: str) -&gt; str:
+    &quot;&quot;&quot;Look up live information on the internet.
+
+    Use this for anything that changes over time and that you cannot know
+    from memory: today&#x27;s weather, recent news, current prices, upcoming events.
+
+    Args:
+        query: What to look up, as a short search phrase.
+
+    Returns:
+        The most relevant result as plain text.
+    &quot;&quot;&quot;
+    print(f&quot;🔎 search tool called with: {query}&quot;)
+    # -&gt; 🔎 search tool called with: Bengaluru weather now
+    return &quot;Bengaluru right now: 24°C, light drizzle, humidity 78%&quot;
+
+
+# ↑ You can also invoke a @tool directly when unit-testing without an LLM:
+#   search.invoke({&quot;query&quot;: &quot;Bengaluru weather now&quot;})
+#   -&gt; &quot;Bengaluru right now: 24°C, light drizzle, humidity 78%&quot;
+#   search.name        -&gt; &quot;search&quot;
+#   search.description -&gt; &quot;Look up live information on the internet. ...&quot;
+
+
+# -----------------------------------------------------------------------------
+# Build the agent: a reasoning engine (LLM) + a list of tools
+# -----------------------------------------------------------------------------
+llm = ChatOpenAI(model=OPENAI_MODEL)
+tools = [search]
+
+# create_agent() wires the full ReAct loop automatically:
+#   1. Send messages + tool schemas to the LLM
+#   2. If the LLM returns tool_calls, run each tool and append a ToolMessage
+#   3. Repeat until the LLM replies in plain text with no more tool_calls
+agent = create_agent(model=llm, tools=tools)
+
+
+def main() -&gt; None:
+    print(&quot;Hello from Future with Shivank — AI Harness!&quot;)
+
+    # An agent takes a dict with a &quot;messages&quot; list — the same shape as a chat history.
+    result = agent.invoke({&quot;messages&quot;: [HumanMessage(content=QUESTION)]})
+    # -&gt; {
+    #      &quot;messages&quot;: [
+    #        HumanMessage(content=&quot;What&#x27;s the weather like in Bengaluru right now?&quot;),
+    #        AIMessage(content=&quot;&quot;, tool_calls=[{&#x27;name&#x27;: &#x27;search&#x27;, &#x27;args&#x27;: {&#x27;query&#x27;: &#x27;Bengaluru weather now&#x27;}, ...}]),
+    #        ToolMessage(name=&quot;search&quot;, content=&quot;Bengaluru right now: 24°C, light drizzle, humidity 78%&quot;),
+    #        AIMessage(content=&quot;It&#x27;s about 24°C in Bengaluru right now, with light drizzle and 78% humidity...&quot;)
+    #      ]
+    #    }
+
+    # Print each message turn in the loop followed by the final answer.
+    print_agent_trace(result)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ uv run python 01_agent_with_placeholder_tool.py
+Hello from Future with Shivank — AI Harness!
+🔎 search tool called with: Bengaluru weather now
+
+The agent produced 4 messages:
+  [0] HumanMessage: What&#x27;s the weather like in Bengaluru right now?
+  [1] AIMessage: 🛠  tool call → search({&#x27;query&#x27;: &#x27;Bengaluru weather now&#x27;})
+  [2] ToolMessage: (search) Bengaluru right now: 24°C, light drizzle, humidity 78%
+  [3] AIMessage: It&#x27;s about 24°C in Bengaluru right now, with light drizzle and 78% humidity — keep an umbrella handy!
+
+FINAL ANSWER:
+It&#x27;s about 24°C in Bengaluru right now, with light drizzle and 78% humidity — keep an umbrella handy!
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 3 -->
+            <section class="topic-section is-collapsed" id="sec-3-live-web-search-parallel-tool-calling" data-topic="3-live-web-search-parallel-tool-calling">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-3-live-web-search-parallel-tool-calling">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">3</span>
+                        <h2 id="3-live-web-search-parallel-tool-calling" class="topic-title">Live Web Search &amp; Parallel Tool Calling<a class="headerlink" href="#3-live-web-search-parallel-tool-calling" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-3-live-web-search-parallel-tool-calling">
+                    <div class="part-section is-collapsed" id="3-live-web-search-parallel-tool-calling-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-live-web-search-parallel-tool-calling-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#3-live-web-search-parallel-tool-calling-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-live-web-search-parallel-tool-calling-theory">
+                            <p><strong>Reference file:</strong> <code>02_agent_with_tavily_sdk_tool.py</code> <em>(requires <code>OPENAI_API_KEY</code> + <code>TAVILY_API_KEY</code>)</em></p>
+<h3 id="3-live-web-search-parallel-tool-calling-concept">Concept<a class="headerlink" href="#3-live-web-search-parallel-tool-calling-concept" title="Permanent link">#</a></h3>
+<p>Because the agent only interacts with tools through their schema and return value, upgrading from a fake placeholder to real live web search (<code>tavily-python</code>) changes <strong>only the body of the tool function</strong> — <code>create_agent(model, tools)</code>, the tool name, and the docstring remain identical.</p>
+<h3 id="3-live-web-search-parallel-tool-calling-key-mental-models">Key Mental Models<a class="headerlink" href="#3-live-web-search-parallel-tool-calling-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Decoupled agent architecture</strong>: Your agent loop does not care whether a tool returns a hardcoded string, calls a REST API, queries SQL, or searches the web.</li>
+<li><strong>Automatic serialization of structured tool returns</strong>: Returning a JSON-serializable <code>dict</code> (e.g., Tavily&#x27;s list of search results with <code>title</code>, <code>url</code>, <code>content</code>, and <code>score</code>) is automatically serialized into text inside the <code>ToolMessage</code> so the LLM can read and synthesize it.</li>
+<li><strong>Parallel tool calls</strong>: For broader questions (like finding 3 upcoming developer meetups), modern LLMs often emit <strong>multiple tool calls inside a single <code>AIMessage</code></strong> (e.g., issuing two complementary search queries at once). LangChain executes all of them and appends a <code>ToolMessage</code> for each before the LLM writes its final answer.</li>
+</ol>
+<div class="study-diagram" data-diagram-id="m03-d2" aria-label="Figure 2: Parallel Tool Calling &amp; Multi-Query Synthesis">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 2: Parallel Tool Calling &amp; Multi-Query Synthesis</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>PARALLEL TOOLS</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 2: Parallel Tool Calling &amp; Multi-Query Synthesis">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 454" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 2: Parallel Tool Calling &amp; Multi-Query Synthesis">
+<defs>
+<linearGradient id="grad-m03-d2-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m03-d2-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m03-d2-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m03-d2-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m03-d2-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m03-d2-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m03-d2-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m03-d2-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m03-d2-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m03-d2-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="430" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="154.5" width="176.0" height="145.0" rx="8" fill="url(#grad-m03-d2-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="163.5" width="158.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="116.0" y="180.5" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Broad Query</text>
+<rect x="37.0" y="196.5" width="158.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="214.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 3 BLR tech meetups</text>
+<text x="44.0" y="231.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Needs date &amp; venue</text>
+<text x="44.0" y="248.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Single HumanMessage</text>
+<text x="116.0" y="289.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Turn 0 input</text>
+<rect x="244.0" y="144.5" width="206.0" height="165.0" rx="8" fill="url(#grad-m03-d2-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="253.0" y="153.5" width="188.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="347.0" y="170.5" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Parallel Fan-Out</text>
+<rect x="253.0" y="186.5" width="188.0" height="95.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="260.0" y="204.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Single AIMessage</text>
+<text x="260.0" y="221.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Multiple tool_calls</text>
+<text x="260.0" y="238.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Rich vendor params</text>
+<text x="347.0" y="299.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Turn 1 decision</text>
+<rect x="770.0" y="154.5" width="182.0" height="145.0" rx="8" fill="url(#grad-m03-d2-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="779.0" y="163.5" width="164.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="861.0" y="180.5" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Synthesized Reply</text>
+<rect x="779.0" y="196.5" width="164.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="786.0" y="214.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Merges all results</text>
+<text x="786.0" y="231.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Deduplicates links</text>
+<text x="786.0" y="248.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Final AIMessage</text>
+<text x="861.0" y="289.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Turn 2 answer</text>
+<path d="M 206.0 227.0 L 240.0 227.0" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m03-d2-cyan)" />
+<rect x="494.0" y="34.0" width="236.0" height="118.0" rx="8" fill="url(#grad-m03-d2-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="503.0" y="43.0" width="218.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="612.0" y="60.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Query 1: AI Builders</text>
+<rect x="503.0" y="76.0" width="218.0" height="66.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="94.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• tavily_search(&#x27;AI meetups</text>
+<text x="510.0" y="111.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">  BLR&#x27;)</text>
+<text x="510.0" y="128.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Appends ToolMessage [2] JSON</text>
+<path d="M 452.0 227.0 L 473.0 227.0 L 473.0 93.0 L 490.0 93.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m03-d2-violet)" />
+<path d="M 732.0 93.0 L 751.0 93.0 L 751.0 227.0 L 766.0 227.0" stroke="#fbbf24" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m03-d2-amber)" />
+<rect x="494.0" y="168.0" width="236.0" height="118.0" rx="8" fill="url(#grad-m03-d2-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="503.0" y="177.0" width="218.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="612.0" y="194.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Query 2: Dev Events</text>
+<rect x="503.0" y="210.0" width="218.0" height="66.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="228.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• tavily_search(&#x27;dev events</text>
+<text x="510.0" y="245.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">  BLR&#x27;)</text>
+<text x="510.0" y="262.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Appends ToolMessage [3] JSON</text>
+<path d="M 452.0 227.0 L 473.0 227.0 L 473.0 227.0 L 490.0 227.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m03-d2-violet)" />
+<path d="M 732.0 227.0 L 751.0 227.0 L 751.0 227.0 L 766.0 227.0" stroke="#38bdf8" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m03-d2-cyan)" />
+<rect x="494.0" y="302.0" width="236.0" height="118.0" rx="8" fill="url(#grad-m03-d2-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="503.0" y="311.0" width="218.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="612.0" y="328.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Vendor Filter Args</text>
+<rect x="503.0" y="344.0" width="218.0" height="66.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="362.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• time_range=&#x27;month&#x27;,</text>
+<text x="510.0" y="379.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">  topic=&#x27;general&#x27;</text>
+<text x="510.0" y="396.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Exposed automatically by</text>
+<text x="510.0" y="413.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">  TavilySearch</text>
+<path d="M 452.0 227.0 L 473.0 227.0 L 473.0 361.0 L 490.0 361.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m03-d2-violet)" />
+<path d="M 732.0 361.0 L 751.0 361.0 L 751.0 227.0 L 766.0 227.0" stroke="#34d399" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m03-d2-emerald)" />
+</svg>
+    </div>
+    <p class="study-diagram-caption">For broad research questions, modern LLMs emit multiple tool_calls inside a single AIMessage; LangChain executes every search concurrently, appends one ToolMessage per call, and lets the model synthesize a deduplicated answer in the next turn.</p>
+</div>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="3-live-web-search-parallel-tool-calling-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-live-web-search-parallel-tool-calling-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#3-live-web-search-parallel-tool-calling-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-live-web-search-parallel-tool-calling-code">
+                            <div class="code-ref-header"><span class="code-ref-title">02 Agent With Tavily Sdk Tool</span><span class="code-ref-file">02_agent_with_tavily_sdk_tool.py</span></div>
+<pre><code data-lang="python">
+import os
+import sys
+
+from dotenv import load_dotenv
+
+# Loads OPENAI_API_KEY and TAVILY_API_KEY into os.environ before SDK clients initialize.
+load_dotenv()
+
+from langchain.agents import create_agent  # noqa: E402
+from langchain.tools import tool  # noqa: E402
+from langchain_core.messages import HumanMessage  # noqa: E402
+from langchain_openai import ChatOpenAI  # noqa: E402
+from tavily import TavilyClient  # noqa: E402
+
+from agent_trace_printer import print_agent_trace  # noqa: E402
+
+OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.6-sol&quot;)
+
+DEFAULT_QUESTION = (
+    &quot;Find 3 upcoming AI or developer meetups in Bengaluru and give the date, &quot;
+    &quot;venue and a link for each.&quot;
+)
+
+# The raw Tavily SDK client automatically reads TAVILY_API_KEY from os.environ.
+tavily = TavilyClient()
+
+
+# -----------------------------------------------------------------------------
+# search()  —  our own @tool wrapper, now backed by live Tavily web search
+# -----------------------------------------------------------------------------
+# Same name, docstring, and argument as Script 01, so the LLM sees the exact same
+# tool contract — only the function body changed from a fake string to a live API call.
+# Returning a `dict` works seamlessly: LangChain serializes it to JSON text inside ToolMessage.
+@tool
+def search(query: str) -&gt; dict:
+    &quot;&quot;&quot;Look up live information on the internet.
+
+    Use this for anything that changes over time and that you cannot know
+    from memory: today&#x27;s weather, recent news, current prices, upcoming events.
+
+    Args:
+        query: What to look up, as a short search phrase.
+
+    Returns:
+        The most relevant results, each with a title, URL and short snippet.
+    &quot;&quot;&quot;
+    print(f&quot;🔎 search tool called with: {query}&quot;)
+    # -&gt; 🔎 search tool called with: upcoming AI meetups Bengaluru
+    return tavily.search(query=query)  # tip: tavily.search(query=query, max_results=5)
+    # -&gt; {
+    #      &quot;query&quot;: &quot;upcoming AI meetups Bengaluru&quot;,
+    #      &quot;results&quot;: [
+    #        {&quot;title&quot;: &quot;Bengaluru AI Builders | Meetup&quot;, &quot;url&quot;: &quot;https://www.meetup.com/...&quot;,
+    #         &quot;content&quot;: &quot;&lt;snippet&gt;&quot;, &quot;score&quot;: 0.93}, ...
+    #      ],
+    #      &quot;response_time&quot;: 1.2
+    #    }
+
+
+# Notice the agent construction is 100% identical to Script 01.
+llm = ChatOpenAI(model=OPENAI_MODEL)
+tools = [search]
+agent = create_agent(model=llm, tools=tools)
+
+
+def main() -&gt; None:
+    print(&quot;Hello from Future with Shivank — AI Harness!&quot;)
+
+    # Accept an optional custom question from CLI arguments, or fall back to DEFAULT_QUESTION.
+    question = &quot; &quot;.join(sys.argv[1:]) or DEFAULT_QUESTION
+    # -&gt; &quot;Find 3 upcoming AI or developer meetups in Bengaluru and give the date, venue and a link for each.&quot;
+    print(f&quot;Question: {question}&quot;)
+
+    # For open-ended research questions, the LLM may emit multiple parallel tool_calls
+    # in a single AIMessage and loop across several search rounds before answering.
+    result = agent.invoke({&quot;messages&quot;: [HumanMessage(content=question)]})
+    # -&gt; {&quot;messages&quot;: [HumanMessage, AIMessage(2 tool_calls), ToolMessage, ToolMessage, ..., AIMessage(final)]}
+    print_agent_trace(result)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ uv run python 02_agent_with_tavily_sdk_tool.py
+Hello from Future with Shivank — AI Harness!
+Question: Find 3 upcoming AI or developer meetups in Bengaluru and give the date, venue and a link for each.
+🔎 search tool called with: upcoming AI meetups Bengaluru
+🔎 search tool called with: developer meetups Bangalore this month
+
+The agent produced 6 messages:
+  [0] HumanMessage: Find 3 upcoming AI or developer meetups in Bengaluru and give the date, venue and a link for each.
+  [1] AIMessage: 🛠  tool call → search({&#x27;query&#x27;: &#x27;upcoming AI meetups Bengaluru&#x27;})
+  [1] AIMessage: 🛠  tool call → search({&#x27;query&#x27;: &#x27;developer meetups Bangalore this month&#x27;})
+  [2] ToolMessage: (search) {&quot;query&quot;: &quot;upcoming AI meetups Bengaluru&quot;, &quot;results&quot;: [{&quot;url&quot;: &quot;https://www.meetup.com/bengaluru-ai-builders/&quot;, ... … (+1840 chars)
+  [3] ToolMessage: (search) {&quot;query&quot;: &quot;developer meetups Bangalore this month&quot;, &quot;results&quot;: [{&quot;url&quot;: &quot;https://lu.ma/bengaluru-dev&quot;, ... … (+1620 chars)
+  [4] AIMessage: Here are 3 upcoming meetups in Bengaluru: 1) Bengaluru AI Builders Night — Sat 14 Jun — Indiranagar, Bengaluru — https://www.meetup.com/bengaluru-ai-builders/ … (+210 chars)
+
+FINAL ANSWER:
+Here are 3 upcoming meetups in Bengaluru:
+1) Bengaluru AI Builders Night — Sat 14 Jun — Indiranagar, Bengaluru — https://www.meetup.com/bengaluru-ai-builders/
+2) Bangalore Python &amp; LLM Hackday — Sun 22 Jun — HSR Layout, Bengaluru — https://lu.ma/bengaluru-dev
+3) Cloud Native Bengaluru — Sat 28 Jun — Koramangala, Bengaluru — https://www.meetup.com/cncf-bengaluru/
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 4 -->
+            <section class="topic-section is-collapsed" id="sec-4-custom-wrapper-vs-built-in-vendor-tools" data-topic="4-custom-wrapper-vs-built-in-vendor-tools">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-4-custom-wrapper-vs-built-in-vendor-tools">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">4</span>
+                        <h2 id="4-custom-wrapper-vs-built-in-vendor-tools" class="topic-title">Custom Wrapper vs. Built-In Vendor Tools<a class="headerlink" href="#4-custom-wrapper-vs-built-in-vendor-tools" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-4-custom-wrapper-vs-built-in-vendor-tools">
+                    <div class="part-section is-collapsed" id="4-custom-wrapper-vs-built-in-vendor-tools-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-custom-wrapper-vs-built-in-vendor-tools-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#4-custom-wrapper-vs-built-in-vendor-tools-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-custom-wrapper-vs-built-in-vendor-tools-theory">
+                            <p><strong>Reference file:</strong> <code>03_agent_with_builtin_tavily_tool.py</code> <em>(requires <code>OPENAI_API_KEY</code> + <code>TAVILY_API_KEY</code>)</em></p>
+<h3 id="4-custom-wrapper-vs-built-in-vendor-tools-concept">Concept<a class="headerlink" href="#4-custom-wrapper-vs-built-in-vendor-tools-concept" title="Permanent link">#</a></h3>
+<p>When integrating a third-party service (like Tavily), you have two options: wrap the raw vendor SDK yourself with <code>@tool</code>, or use the vendor&#x27;s official LangChain tool (<code>langchain_tavily.TavilySearch</code>). In most cases, the vendor&#x27;s built-in tool is strictly better.</p>
+<h3 id="4-custom-wrapper-vs-built-in-vendor-tools-trade-offs-hand-written-wrapper-vs-vendor-tool">Trade-Offs: Hand-Written Wrapper vs. Vendor Tool<a class="headerlink" href="#4-custom-wrapper-vs-built-in-vendor-tools-trade-offs-hand-written-wrapper-vs-vendor-tool" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Maintenance &amp; boilerplate</strong>:
+<ol>
+<li>A hand-written wrapper requires you to initialize the SDK client, write docstrings, and keep up with vendor API changes.</li>
+<li>A built-in vendor tool (<code>TavilySearch()</code>) eliminates that boilerplate and is maintained directly by the vendor.</li>
+</ol></li>
+<li><strong>Schema richness (&quot;bigger menu card&quot; for the LLM)</strong>:
+<ol>
+<li>A simple custom <code>search(query: str)</code> tool only lets the model pass a single search string.</li>
+<li><code>TavilySearch()</code> exposes rich optional parameters (<code>time_range</code>, <code>topic</code>, <code>search_depth</code>, <code>include_domains</code>, <code>exclude_domains</code>, <code>start_date</code>, <code>end_date</code>) in its schema. Because the LLM sees those options, it can autonomously set <code>time_range=&#x27;month&#x27;</code> for upcoming events without extra prompting.</li>
+</ol></li>
+<li><strong>Still controllable in Python</strong>: You can lock down defaults when instantiating the vendor tool (e.g., capping <code>max_results=5</code>).</li>
+<li><strong>When to still write a custom <code>@tool</code></strong>: Use custom wrappers for internal/proprietary APIs, custom business rules, or when you deliberately want to <strong>restrict</strong> which parameters the LLM is allowed to choose.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="4-custom-wrapper-vs-built-in-vendor-tools-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-custom-wrapper-vs-built-in-vendor-tools-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#4-custom-wrapper-vs-built-in-vendor-tools-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-custom-wrapper-vs-built-in-vendor-tools-code">
+                            <div class="code-ref-header"><span class="code-ref-title">03 Agent With Builtin Tavily Tool</span><span class="code-ref-file">03_agent_with_builtin_tavily_tool.py</span></div>
+<pre><code data-lang="python">
+import os
+import sys
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from langchain.agents import create_agent  # noqa: E402
+from langchain_core.messages import HumanMessage  # noqa: E402
+from langchain_openai import ChatOpenAI  # noqa: E402
+from langchain_tavily import TavilySearch  # noqa: E402
+
+from agent_trace_printer import print_agent_trace  # noqa: E402
+
+OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.6-sol&quot;)
+
+DEFAULT_QUESTION = (
+    &quot;Find 3 upcoming AI or developer meetups in Bengaluru and give the date, &quot;
+    &quot;venue and a link for each.&quot;
+)
+
+llm = ChatOpenAI(model=OPENAI_MODEL)
+
+# Official vendor-maintained LangChain tool — replaces our hand-written @tool wrapper
+# from Script 02 and reads TAVILY_API_KEY from os.environ automatically.
+# Exposes a richer Pydantic schema (`query`, `time_range`, `topic`, `include_domains`,
+# `search_depth`, etc.) so the LLM can narrow searches on its own.
+search_tool = TavilySearch()
+# -&gt; search_tool.name == &quot;tavily_search&quot;
+# -&gt; list(search_tool.args.keys()) == [
+#      &#x27;query&#x27;, &#x27;include_domains&#x27;, &#x27;exclude_domains&#x27;, &#x27;search_depth&#x27;,
+#      &#x27;include_images&#x27;, &#x27;time_range&#x27;, &#x27;topic&#x27;, &#x27;start_date&#x27;, &#x27;end_date&#x27;
+#    ]
+
+tools = [search_tool]
+agent = create_agent(model=llm, tools=tools)
+
+
+def main() -&gt; None:
+    print(&quot;Hello from Future with Shivank — AI Harness!&quot;)
+    print(f&quot;Tool name the LLM sees: {search_tool.name}&quot;)
+    # -&gt; Tool name the LLM sees: tavily_search
+
+    question = &quot; &quot;.join(sys.argv[1:]) or DEFAULT_QUESTION
+    print(f&quot;Question: {question}&quot;)
+
+    result = agent.invoke({&quot;messages&quot;: [HumanMessage(content=question)]})
+    # -&gt; AIMessage tool_call now uses optional vendor params automatically:
+    #    tavily_search({&#x27;query&#x27;: &#x27;upcoming AI developer meetups Bengaluru&#x27;,
+    #                   &#x27;time_range&#x27;: &#x27;month&#x27;, &#x27;topic&#x27;: &#x27;general&#x27;})
+    print_agent_trace(result)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ uv run python 03_agent_with_builtin_tavily_tool.py
+Hello from Future with Shivank — AI Harness!
+Tool name the LLM sees: tavily_search
+Question: Find 3 upcoming AI or developer meetups in Bengaluru and give the date, venue and a link for each.
+
+The agent produced 4 messages:
+  [0] HumanMessage: Find 3 upcoming AI or developer meetups in Bengaluru and give the date, venue and a link for each.
+  [1] AIMessage: 🛠  tool call → tavily_search({&#x27;query&#x27;: &#x27;upcoming AI developer meetups Bengaluru&#x27;, &#x27;time_range&#x27;: &#x27;month&#x27;, &#x27;topic&#x27;: &#x27;general&#x27;})
+  [2] ToolMessage: (tavily_search) {&quot;query&quot;: &quot;upcoming AI developer meetups Bengaluru&quot;, &quot;follow_up_questions&quot;: null, &quot;results&quot;: [{&quot;title&quot;: &quot;AI Meetups in Bengaluru | Meetup&quot;, ... … (+1950 chars)
+  [3] AIMessage: Here are 3 upcoming meetups in Bengaluru: 1) Bengaluru AI Builders Night — Sat 14 Jun — Indiranagar — https://www.meetup.com/bengaluru-ai-builders/ … (+198 chars)
+
+FINAL ANSWER:
+Here are 3 upcoming meetups in Bengaluru:
+1) Bengaluru AI Builders Night — Sat 14 Jun — Indiranagar, Bengaluru — https://www.meetup.com/bengaluru-ai-builders/
+2) Bangalore Python &amp; LLM Hackday — Sun 22 Jun — HSR Layout, Bengaluru — https://lu.ma/bengaluru-dev
+3) Cloud Native Bengaluru — Sat 28 Jun — Koramangala, Bengaluru — https://www.meetup.com/cncf-bengaluru/
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 5 -->
+            <section class="topic-section is-collapsed" id="sec-5-structured-output-with-pydantic-responseformat" data-topic="5-structured-output-with-pydantic-responseformat">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-5-structured-output-with-pydantic-responseformat">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">5</span>
+                        <h2 id="5-structured-output-with-pydantic-responseformat" class="topic-title">Structured Output with Pydantic (`response_format`)<a class="headerlink" href="#5-structured-output-with-pydantic-responseformat" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-5-structured-output-with-pydantic-responseformat">
+                    <div class="part-section is-collapsed" id="5-structured-output-with-pydantic-responseformat-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-structured-output-with-pydantic-responseformat-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#5-structured-output-with-pydantic-responseformat-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-structured-output-with-pydantic-responseformat-theory">
+                            <p><strong>Reference file:</strong> <code>04_agent_with_structured_output.py</code> <em>(requires <code>OPENAI_API_KEY</code> + <code>TAVILY_API_KEY</code>)</em></p>
+<h3 id="5-structured-output-with-pydantic-responseformat-concept">Concept<a class="headerlink" href="#5-structured-output-with-pydantic-responseformat-concept" title="Permanent link">#</a></h3>
+<p>Free-text answers are great for humans, but fragile for downstream software (rendering UI cards, storing citations in a database, or returning JSON from a backend API). Passing a Pydantic model via <code>response_format=AgentAnswer</code> to <code>create_agent(...)</code> guarantees that the agent returns a <strong>validated, typed Python object</strong> in <code>result[&quot;structured_response&quot;]</code> alongside its normal message trace.</p>
+<h3 id="5-structured-output-with-pydantic-responseformat-key-mental-models">Key Mental Models<a class="headerlink" href="#5-structured-output-with-pydantic-responseformat-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Schema descriptions are prompt instructions</strong>: Class docstrings (<code>Source</code>, <code>AgentAnswer</code>) and every <code>Field(description=...)</code> are compiled into a JSON schema sent to the LLM, telling it exactly what belongs in each field (e.g., a plain-text <code>answer</code> plus a list of <code>sources</code>, each with a <code>title</code> and <code>https://</code> <code>url</code>).</li>
+<li><strong>Nested models &amp; safe defaults</strong>: Composing models (<code>sources: list[Source]</code> with a default empty list) gives downstream code strongly typed attributes (<code>source.title</code>, <code>source.url</code>) instead of untyped dictionaries or fragile regex parsing.</li>
+<li><strong>Two under-the-hood enforcement strategies</strong>: LangChain automatically picks the best strategy for your model (or lets you override it explicitly):
+<ol>
+<li><strong><code>ProviderStrategy</code></strong> <em>(OpenAI, Anthropic, xAI)</em>: Uses the provider&#x27;s native structured-output JSON schema enforcement; the final <code>AIMessage</code> contains the schema-compliant JSON.</li>
+<li><strong><code>ToolStrategy</code></strong> <em>(models without native structured output)</em>: Injects a synthetic final-answer tool whose parameters match your Pydantic schema; the model returns its structured answer by calling that tool.</li>
+</ol></li>
+<li><strong>Read from <code>result[&quot;structured_response&quot;]</code>, never parse raw text</strong>: Always consume the validated Pydantic instance directly from <code>result[&quot;structured_response&quot;]</code> (and use <code>.model_dump()</code> if you need a plain <code>dict</code>).</li>
+</ol>
+<div class="study-diagram" data-diagram-id="m03-d3" aria-label="Figure 3: Validated Structured Output — Provider vs. Tool Strategy">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 3: Validated Structured Output — Provider vs. Tool Strategy</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>PYDANTIC SCHEMA</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 3: Validated Structured Output — Provider vs. Tool Strategy">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 426" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 3: Validated Structured Output — Provider vs. Tool Strategy">
+<defs>
+<linearGradient id="grad-m03-d3-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m03-d3-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m03-d3-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m03-d3-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m03-d3-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m03-d3-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m03-d3-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m03-d3-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m03-d3-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m03-d3-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="402" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28" y="28.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="50.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace">STRATEGY A: PROVIDER STRATEGY (OPENAI, ANTHROPIC, XAI — NATIVE SCHEMA)</text>
+<rect x="44.0" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m03-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="53.0" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="181.3" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Pydantic Contract</text>
+<rect x="53.0" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• AgentAnswer(BaseModel)</text>
+<text x="60.0" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Field(description=...)</text>
+<text x="60.0" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Nested list[Source]</text>
+<rect x="352.7" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m03-d3-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="361.7" y="69.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="490.0" y="86.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Native API Schema</text>
+<rect x="361.7" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• JSON schema sent to API</text>
+<text x="368.7" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Constrained token output</text>
+<text x="368.7" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Guaranteed schema match</text>
+<rect x="661.3" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m03-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="670.3" y="69.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="86.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Validated Instance</text>
+<rect x="670.3" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Hydrates AgentAnswer</text>
+<text x="677.3" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Typed .answer &amp; .sources</text>
+<text x="677.3" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Zero regex / str parsing</text>
+<path d="M 320.7 116.0 L 348.7 116.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m03-d3-cyan)" />
+<path d="M 629.3 116.0 L 657.3 116.0" stroke="#a78bfa" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m03-d3-violet)" />
+<rect x="28" y="242.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="264.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace">STRATEGY B: TOOL STRATEGY (AUTOMATIC FALLBACK FOR OTHER MODELS)</text>
+<rect x="44.0" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m03-d3-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="53.0" y="283.0" width="256.7" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="181.3" y="300.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Synthetic Schema Tool</text>
+<rect x="53.0" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Registers hidden finish tool</text>
+<text x="60.0" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Tool args == AgentAnswer</text>
+<text x="60.0" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Same Pydantic definitions</text>
+<rect x="352.7" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m03-d3-violet)" stroke="#a78bfa" stroke-width="1.5" />
+<rect x="361.7" y="283.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="490.0" y="300.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Final Tool Call</text>
+<rect x="361.7" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• LLM invokes finish tool</text>
+<text x="368.7" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Emits structured args dict</text>
+<text x="368.7" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Terminates ReAct loop</text>
+<rect x="661.3" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m03-d3-emerald)" stroke="#34d399" stroke-width="1.5" class="node-glow" />
+<rect x="670.3" y="283.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="300.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">structured_response</text>
+<rect x="670.3" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• result[&#x27;structured_response&#x27;]</text>
+<text x="677.3" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Identical Python object</text>
+<text x="677.3" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• .model_dump() ready for UI</text>
+<path d="M 320.7 330.0 L 348.7 330.0" stroke="#fbbf24" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m03-d3-amber)" />
+<path d="M 629.3 330.0 L 657.3 330.0" stroke="#a78bfa" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m03-d3-violet)" />
+<path d="M 798.7 174.0 L 798.7 214.0 L 798.7 214.0 L 798.7 269.0" stroke="#34d399" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m03-d3-emerald)" />
+<rect x="644.5" y="204.0" width="308.4" height="20.0" rx="10" fill="#0b2922" stroke="#34d399" stroke-width="1" /><text x="798.7" y="218.0" fill="#6ee7b7" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Uniform result[&#x27;structured_response&#x27;] object</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">Passing response_format=AgentAnswer guarantees a validated Pydantic instance in result[&#x27;structured_response&#x27;]: LangChain uses native provider schema decoding when supported and seamlessly falls back to a synthetic final-answer tool on other models.</p>
+</div>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="5-structured-output-with-pydantic-responseformat-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-structured-output-with-pydantic-responseformat-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#5-structured-output-with-pydantic-responseformat-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-structured-output-with-pydantic-responseformat-code">
+                            <div class="code-ref-header"><span class="code-ref-title">04 Agent With Structured Output</span><span class="code-ref-file">04_agent_with_structured_output.py</span></div>
+<pre><code data-lang="python">
+import os
+
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field
+
+load_dotenv()
+
+from langchain.agents import create_agent  # noqa: E402
+from langchain_core.messages import HumanMessage  # noqa: E402
+from langchain_openai import ChatOpenAI  # noqa: E402
+from langchain_tavily import TavilySearch  # noqa: E402
+
+from agent_trace_printer import print_agent_trace  # noqa: E402
+
+OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.6-sol&quot;)
+
+QUESTION = (
+    &quot;Find 3 upcoming AI or developer meetups in Bengaluru and give the date, &quot;
+    &quot;venue and a link for each.&quot;
+)
+
+
+# -----------------------------------------------------------------------------
+# The OUTPUT SCHEMA (Pydantic models)
+# -----------------------------------------------------------------------------
+# Pydantic classes define the exact data contract we require back. Both class
+# docstrings and Field(description=...) strings are sent to the LLM as schema
+# instructions — just like @tool docstrings.
+class Source(BaseModel):
+    &quot;&quot;&quot;A web page the answer is based on.&quot;&quot;&quot;
+
+    title: str = Field(description=&quot;Short title of the page, e.g. the event name&quot;)
+    url: str = Field(description=&quot;Full link to the page, starting with https://&quot;)
+
+
+# ↑ Example: Source(title=&quot;Bengaluru AI Builders&quot;, url=&quot;https://www.meetup.com/...&quot;)
+
+
+class AgentAnswer(BaseModel):
+    &quot;&quot;&quot;The agent&#x27;s final reply: a readable answer plus the pages it used.&quot;&quot;&quot;
+
+    answer: str = Field(description=&quot;The answer to the user&#x27;s question, in plain text&quot;)
+    sources: list[Source] = Field(
+        default_factory=list,  # defaults to [] if the agent cites no pages
+        description=&quot;Every web page used to write the answer&quot;,
+    )
+
+
+# ↑ Example:
+#   AgentAnswer(answer=&quot;Here are 3 meetups ...&quot;, sources=[Source(title=&quot;...&quot;, url=&quot;https://...&quot;)])
+#   .model_dump() -&gt; {&quot;answer&quot;: &quot;Here are 3 meetups ...&quot;, &quot;sources&quot;: [{&quot;title&quot;: &quot;...&quot;, &quot;url&quot;: &quot;...&quot;}]}
+
+
+llm = ChatOpenAI(model=OPENAI_MODEL)
+search_tool = TavilySearch()
+tools = [search_tool]
+
+# Passing `response_format=AgentAnswer` is the ONLY change compared with Script 03.
+# LangChain automatically selects ProviderStrategy (native JSON schema on OpenAI)
+# or ToolStrategy (synthetic finishing tool on providers without native support).
+agent = create_agent(model=llm, tools=tools, response_format=AgentAnswer)
+
+
+def main() -&gt; None:
+    print(&quot;Hello from Future with Shivank — AI Harness!&quot;)
+    result = agent.invoke({&quot;messages&quot;: [HumanMessage(content=QUESTION)]})
+    # -&gt; {
+    #      &quot;messages&quot;: [HumanMessage, AIMessage(tool_calls), ToolMessage, AIMessage(JSON)],
+    #      &quot;structured_response&quot;: AgentAnswer(
+    #        answer=&quot;Here are 3 upcoming meetups in Bengaluru: ...&quot;,
+    #        sources=[Source(title=&quot;...&quot;, url=&quot;https://www.meetup.com/...&quot;), ...]
+    #      )
+    #    }
+
+    # The usual message trail is still available for debugging/observability ...
+    print_agent_trace(result)
+
+    # ... plus a NEW key holding a validated Pydantic AgentAnswer instance — no regex
+    # or manual json.loads() required in downstream application code.
+    structured: AgentAnswer = result[&quot;structured_response&quot;]
+    print(&quot;\n&quot; + &quot;=&quot; * 60)
+    print(&quot;STRUCTURED RESPONSE&quot;)
+    print(&quot;=&quot; * 60)
+    print(f&quot;type: {type(structured).__name__}&quot;)
+    # -&gt; type: AgentAnswer
+    print(&quot;answer:&quot;)
+    for line in structured.answer.splitlines():
+        print(f&quot;  {line}&quot;)
+    print(f&quot;sources ({len(structured.sources)}):&quot;)
+    # -&gt; sources (3):
+    for source in structured.sources:
+        print(f&quot;  - {source.title}&quot;)
+        print(f&quot;    {source.url}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ uv run python 04_agent_with_structured_output.py
+Hello from Future with Shivank — AI Harness!
+... (message trail as in Script 03) ...
+
+============================================================
+STRUCTURED RESPONSE
+============================================================
+type: AgentAnswer
+answer:
+  Here are 3 upcoming meetups in Bengaluru:
+  1) Bengaluru AI Builders Night — Sat 14 Jun — Indiranagar
+  2) Bangalore Python &amp; LLM Hackday — Sun 22 Jun — HSR Layout
+  3) Cloud Native Bengaluru — Sat 28 Jun — Koramangala
+sources (3):
+  - Bengaluru AI Builders Night | Meetup
+    https://www.meetup.com/bengaluru-ai-builders/
+  - Bangalore Python &amp; LLM Hackday | Luma
+    https://lu.ma/bengaluru-dev
+  - Cloud Native Bengaluru | Meetup
+    https://www.meetup.com/cncf-bengaluru/
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 6 -->
+            <section class="topic-section is-collapsed" id="sec-6-how-all-building-blocks-connect" data-topic="6-how-all-building-blocks-connect">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-6-how-all-building-blocks-connect">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">6</span>
+                        <h2 id="6-how-all-building-blocks-connect" class="topic-title">How All Building Blocks Connect<a class="headerlink" href="#6-how-all-building-blocks-connect" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-6-how-all-building-blocks-connect">
+                    <div class="part-section is-collapsed" id="6-how-all-building-blocks-connect-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-6-how-all-building-blocks-connect-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#6-how-all-building-blocks-connect-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-6-how-all-building-blocks-connect-theory">
+                            <p>Each script in <code>03-ai-harness</code> introduces <strong>exactly one new concept</strong> on top of the previous one:</p>
+<ol>
+<li><strong>Script 01 (<code>01_agent_with_placeholder_tool.py</code>)</strong>: Establishes the core ReAct loop (<code>HumanMessage</code> → <code>AIMessage</code> tool call → <code>ToolMessage</code> → final <code>AIMessage</code>) with <code>@tool</code> and <code>create_agent(model, tools)</code>.</li>
+<li><strong>Script 02 (<code>02_agent_with_tavily_sdk_tool.py</code>)</strong>: Swaps the fake tool body for live web search via <code>tavily-python</code>, introducing real-world data and parallel tool calls without changing the agent loop.</li>
+<li><strong>Script 03 (<code>03_agent_with_builtin_tavily_tool.py</code>)</strong>: Replaces the hand-written wrapper with the vendor&#x27;s <code>TavilySearch()</code> tool, giving the LLM a richer parameter schema with less code to maintain.</li>
+<li><strong>Script 04 (<code>04_agent_with_structured_output.py</code>)</strong>: Adds <code>response_format=AgentAnswer</code> so the agent produces a validated Pydantic object (<code>result[&quot;structured_response&quot;]</code>) ready for real applications.</li>
+<li><strong>Observability (<code>agent_trace_printer.py</code> + LangSmith)</strong>: Gives both concise terminal traces and full visual LangSmith timelines of every model decision and tool execution.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 7 -->
+            <section class="topic-section is-collapsed" id="sec-7-quick-self-check-questions" data-topic="7-quick-self-check-questions">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-7-quick-self-check-questions">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">7</span>
+                        <h2 id="7-quick-self-check-questions" class="topic-title">Quick Self-Check Questions<a class="headerlink" href="#7-quick-self-check-questions" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-7-quick-self-check-questions">
+                    <div class="part-section is-collapsed" id="7-quick-self-check-questions-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-quick-self-check-questions-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Self-Check Questions<a class="headerlink" href="#7-quick-self-check-questions-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">14</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-quick-self-check-questions-questions">
+                            <div class="mcq-quiz">
+                                <div class="mcq-toolbar">
+                                    <div class="mcq-score" aria-live="polite">Answered: <strong>0 / 14</strong> &middot; Score: <strong>0 / 14</strong></div>
+                                    <div class="mcq-actions">
+                                        <button type="button" class="mcq-btn" data-mcq-action="reveal">Show All Answers</button>
+                                        <button type="button" class="mcq-btn" data-mcq-action="reset">Reset Quiz</button>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q1</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Does the LLM itself execute the Python code inside a <code>@tool</code>-decorated function?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Yes; the LLM runs the Python bytecode inside its remote inference container and returns the result.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Yes, but only when <code>ProviderStrategy</code> is enabled on OpenAI or Anthropic models.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">No; the LLM only emits a structured <code>tool_calls</code> request (name and arguments) inside an <code>AIMessage</code>, while LangChain runs the Python function on the host and feeds back a <code>ToolMessage</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">No; <code>@tool</code> compiles the Python function into a prompt string that the LLM simulates mentally.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; The execution boundary is fundamental in agent design: the LLM never runs code. It outputs an <code>AIMessage</code> with <code>tool_calls</code>, and the LangChain runtime executes the Python function and appends the output as a <code>ToolMessage</code>.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q2</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What three pieces of information does LangChain&#x27;s <code>@tool</code> decorator extract from a Python function to build the &quot;menu card&quot; sent to the LLM?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">The function <strong>name</strong>, <strong>type hints</strong>, and <strong>docstring</strong>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">The function <strong>body</strong>, <strong>line numbers</strong>, and <strong>module filename</strong>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">The function <strong>return value</strong>, <strong>execution latency</strong>, and <strong>exception types</strong>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">The function <strong>author</strong>, <strong>unit tests</strong>, and <strong>environment variables</strong>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; <code>@tool</code> inspects the function name (identifies the capability), type hints (defines the input/output JSON schema), and docstring (explains when to use the tool and what each argument means).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q3</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why might a single <code>AIMessage</code> in an agent trace contain multiple tool calls at the exact same step?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Because the previous tool call failed and LangChain automatically retried it with modified arguments.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Because <code>create_agent()</code> always duplicates each tool call to cross-check factual accuracy.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Because <code>agent_trace_printer.py</code> merges separate agent runs into one <code>AIMessage</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Because modern LLMs support <strong>parallel tool calling</strong>, emitting multiple entries in <code>AIMessage.tool_calls</code> to gather information concurrently in one turn.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; For broad research queries (such as finding upcoming meetups), modern LLMs often emit multiple complementary tool calls in a single <code>AIMessage</code>. LangChain executes all of them and appends a <code>ToolMessage</code> for each before the next LLM turn.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q4</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why is an official vendor tool like <code>langchain_tavily.TavilySearch()</code> usually preferable to a hand-written <code>search(query: str)</code> wrapper?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It bypasses the need for a <code>TAVILY_API_KEY</code> in <code>.env</code> by routing through LangChain&#x27;s servers.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It removes wrapper maintenance and exposes a much richer parameter schema (<code>time_range</code>, <code>topic</code>, <code>search_depth</code>, domain filters) that the LLM can leverage autonomously.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It executes directly inside the LLM so no <code>ToolMessage</code> round-trip is required.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It forces the agent to run strictly one search call per query, preventing parallel tool calls.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Vendor-maintained tools eliminate SDK boilerplate and expose rich optional schema parameters (such as <code>time_range=&#x27;month&#x27;</code> or <code>include_domains</code>), allowing the LLM to narrow searches intelligently without extra prompting.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q5</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How do <code>ProviderStrategy</code> and <code>ToolStrategy</code> differ when enforcing <code>response_format</code> on an agent?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text"><code>ProviderStrategy</code> validates outputs locally with regex, whereas <code>ToolStrategy</code> sends outputs to LangSmith for validation.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text"><code>ProviderStrategy</code> only works with local Ollama models, whereas <code>ToolStrategy</code> is required for OpenAI and Anthropic.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text"><code>ProviderStrategy</code> uses the model provider&#x27;s native JSON-schema structured output enforcement, whereas <code>ToolStrategy</code> injects a synthetic schema-typed tool that the model calls to deliver its final answer.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>ProviderStrategy</code> returns a plain dictionary, whereas <code>ToolStrategy</code> returns a Pydantic <code>BaseModel</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; LangChain automatically selects <code>ProviderStrategy</code> for providers with native structured-output support (OpenAI, Anthropic, xAI) and falls back to <code>ToolStrategy</code> (a synthetic final-answer tool whose arguments match the Pydantic schema) for other models.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q6</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When <code>response_format=AgentAnswer</code> is passed to <code>create_agent(...)</code>, where should downstream application code read the validated Pydantic object?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">From <code>result[&quot;structured_response&quot;]</code>, never by manually parsing <code>result[&quot;messages&quot;][-1].text</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">From <code>result[&quot;messages&quot;][0].content</code> using <code>json.loads()</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">From <code>result[&quot;tool_calls&quot;][0][&quot;args&quot;]</code> inside the final <code>ToolMessage</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">From <code>result[&quot;response_metadata&quot;][&quot;pydantic&quot;]</code> on the root trace.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; When <code>response_format</code> is enabled, LangChain populates <code>result[&quot;structured_response&quot;]</code> with the validated Pydantic instance directly, eliminating fragile regex or JSON string parsing of raw message text.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q7</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What is the standard 4-message trajectory stored in <code>result[&quot;messages&quot;]</code> for an agent run that makes one tool call and then answers?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text"><code>SystemMessage</code> → <code>HumanMessage</code> → <code>ToolMessage</code> → <code>AIMessage</code></span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text"><code>HumanMessage</code> → <code>AIMessage</code> (with <code>tool_calls</code>) → <code>ToolMessage</code> → final <code>AIMessage</code> (no <code>tool_calls</code>)</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text"><code>HumanMessage</code> → <code>ToolMessage</code> → <code>AIMessage</code> (with <code>tool_calls</code>) → <code>HumanMessage</code></span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>AIMessage</code> → <code>HumanMessage</code> → <code>AIMessage</code> (with <code>tool_calls</code>) → <code>ToolMessage</code></span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; A single-round ReAct loop begins with <code>HumanMessage</code>, followed by an <code>AIMessage</code> requesting a tool call, a <code>ToolMessage</code> containing the tool&#x27;s output, and a final <code>AIMessage</code> with empty <code>tool_calls</code> synthesizing the answer.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q8</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In <code>agent_trace_printer.py</code>, why does <code>print_agent_trace()</code> pass tool payloads through <code>_one_line(text, limit=160)</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">To reduce the number of tokens sent back to the LLM on the next ReAct iteration.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">To strip HTML tags before saving the trace into a SQL database.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">To convert <code>ToolMessage</code> objects into <code>AIMessage</code> objects for LangSmith.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">To collapse whitespace and truncate large JSON search results so the reasoning trail stays readable without flooding the terminal.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Live search APIs return large JSON payloads that quickly overwhelm terminal output. <code>_one_line()</code> squashes whitespace and truncates long strings with a <code>(+N chars)</code> indicator so you can inspect the agent&#x27;s steps at a glance.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q9</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Your agent answers a live-weather question using outdated training knowledge instead of invoking your <code>@tool</code> search function. What is the most likely root cause?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">You forgot to pass <code>temperature=1.0</code> to <code>ChatOpenAI</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">The tool function did not include a <code>print()</code> statement inside its body.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">The tool&#x27;s docstring is vague or missing, so the LLM does not realize when it should call the tool.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">The tool returned a <code>str</code> instead of a <code>dict</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Because the <code>@tool</code> docstring is sent directly to the LLM as part of its tool schema, an unclear or incomplete docstring often causes the model to skip the tool and answer from stale memory.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q10</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why does Script 01 (<code>01_agent_with_placeholder_tool.py</code>) start with a hardcoded fake weather tool before integrating Tavily in Script 02?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It lets you deterministically verify the 4-message ReAct loop and unit-test the tool without external API keys, network flakiness, or rate limits.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">LangChain requires registering a dummy tool before <code>TavilySearch</code> can be imported.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Placeholder tools skip the <code>ToolMessage</code> step to reduce OpenAI token costs by 50%.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Hardcoded tools run directly inside the LLM, whereas live tools run on the host.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Starting with a deterministic placeholder isolates the mechanics of the ReAct loop from external network dependencies, API keys, and rate limits, and demonstrates that swapping the tool body later leaves the agent loop untouched.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q11</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In Script 02, the custom <code>search</code> tool returns Tavily&#x27;s Python <code>dict</code> containing <code>title</code>, <code>url</code>, <code>content</code>, and <code>score</code>. How does the LLM consume this dictionary?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">You must manually format the dictionary into Markdown bullet points or LangChain raises a <code>TypeError</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">LangChain automatically serializes the JSON-serializable <code>dict</code> into text inside the <code>ToolMessage</code> so the LLM can read and synthesize it.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">LangChain stores the <code>dict</code> in <code>result[&quot;structured_response&quot;]</code> and hides it from the LLM.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">The LLM only receives the <code>url</code> strings and fetches the web pages itself.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; LangChain automatically serializes JSON-serializable return values (such as dicts and lists) into text inside the <code>ToolMessage</code>, enabling the LLM to read structured search metadata directly.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q12</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In which scenario should you still write a custom <code>@tool</code> wrapper instead of adopting an official vendor tool?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Whenever you want the agent to support parallel tool calling.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Whenever you want the LLM to automatically discover extra optional parameters like <code>time_range</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Whenever you plan to enable LangSmith tracing on the agent.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">When integrating internal/proprietary APIs, enforcing custom business rules, or deliberately restricting which parameters the LLM is allowed to choose.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Official vendor tools are ideal for public third-party services, but custom <code>@tool</code> wrappers remain essential for proprietary internal APIs, custom business logic, or tightly constraining the parameter surface exposed to the LLM.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q13</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When defining <code>Source</code> and <code>AgentAnswer</code> as Pydantic models for <code>response_format</code>, why do class docstrings and <code>Field(description=...)</code> annotations matter?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">They are strictly for human developers and are stripped before calling the LLM API.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">They determine whether LangChain picks <code>ProviderStrategy</code> or <code>ToolStrategy</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">They are compiled into the JSON schema sent to the LLM, acting as prompt instructions that guide what belongs in each field.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">They automatically execute URL reachability checks on every <code>source.url</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Pydantic docstrings and <code>Field(description=...)</code> strings are embedded in the JSON schema sent to the model, functioning as explicit field-level prompt instructions (e.g., ensuring <code>url</code> holds an <code>https://</code> link).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q14</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Once you retrieve the validated Pydantic instance via <code>ans = result[&quot;structured_response&quot;]</code>, how do you convert it into a plain Python dictionary if a downstream API requires one?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Call <code>ans.model_dump()</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Call <code>json.loads(ans.text)</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Access <code>ans.response_metadata</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Pass <code>ans</code> into <code>print_agent_trace()</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Because <code>result[&quot;structured_response&quot;]</code> is a validated Pydantic <code>BaseModel</code> instance, you can access typed attributes directly (<code>ans.sources</code>) or call <code>ans.model_dump()</code> when a plain <code>dict</code> is needed.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <nav class="study-page-nav" aria-label="Module navigation">
+                <a href="02-langchain-foundation.html">&larr; 02. LangChain Foundations</a>
+                <a href="ai-study-courses.html">All AI Study Modules</a>
+                <a href="04-agentic-bug-fixing.html">04. Agentic Bug Fixing &rarr;</a>
+            </nav>
+        </article>
+    </main>
+    <footer class="study-footer">
+        <p>TechToday &middot; AI Study Revision Notes &amp; Code Reference &middot; <a href="ai-study-courses.html">All AI Study Modules</a> &middot; <a href="../../index.html">Home</a></p>
+    </footer>
+    <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
+    <script src="ai-study-study.js"></script>
+    <script src="../diagram-modal.js" defer></script>
+</body>
+
+</html>

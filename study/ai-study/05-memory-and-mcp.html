@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>05. Memory &amp; Model Context Protocol (MCP) | AI Study | TechToday</title>
+    <meta name="description" content="Short-term vs. long-term agent memory, Mem0 persistence, FastMCP servers, and standardized tool discovery." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="ai-study-study.css" />
+    <link rel="stylesheet" href="../diagram-style.css" />
+    <link rel="stylesheet" href="../../site-header.css" />
+</head>
+
+<body>
+    <header class="tt-site-header">
+        <nav class="tt-site-nav" aria-label="Main navigation">
+            <a class="tt-site-brand" href="../../index.html">
+                <span class="tt-site-logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="ai-study-courses.html" class="nav-back-link">&larr; AI Study</a>
+        </nav>
+    </header>
+    <div class="progress" aria-hidden="true"></div>
+    <main class="study-layout">
+        <nav class="topic-menu" aria-label="Topics">
+            <details class="topic-menu-panel">
+                <summary>Topics</summary>
+                <ol class="table-of-contents">
+                    <li><a href="#1-why-agents-need-memory-the-five-design-questions">1. Why Agents Need Memory &amp; The Five Design Questions</a></li><li><a href="#2-short-term-memory-context-management">2. Short-Term Memory &amp; Context Management</a></li><li><a href="#3-long-term-memory-semantic-episodic-and-procedural">3. Long-Term Memory: Semantic, Episodic, and Procedural</a></li><li><a href="#4-self-updating-memory-on-the-hot-path-persistence">4. Self-Updating Memory on the Hot Path &amp; Persistence</a></li><li><a href="#5-model-context-protocol-mcp-why-it-exists-architecture">5. Model Context Protocol (MCP): Why It Exists &amp; Architecture</a></li><li><a href="#6-mcps-three-core-capabilities-tools-resources-and-prompts">6. MCP&#x27;s Three Core Capabilities: Tools, Resources, and Prompts</a></li><li><a href="#7-mcp-protocol-lifecycle-building-with-fastmcp">7. MCP Protocol Lifecycle &amp; Building with FastMCP</a></li><li><a href="#8-mcp-security-challenges-mitigations-context-bloat">8. MCP Security Challenges, Mitigations &amp; Context Bloat</a></li><li><a href="#9-how-all-building-blocks-connect">9. How All Building Blocks Connect</a></li><li><a href="#10-quick-self-check-questions">10. Quick Self-Check Questions</a></li>
+                </ol>
+            </details>
+        </nav>
+        <script>
+            if (window.matchMedia("(min-width: 961px)").matches) {
+                document.currentScript.previousElementSibling.querySelector(".topic-menu-panel").open = true;
+            }
+        </script>
+        <article class="study">
+            <h1 id="05-memory-and-mcp">05. Memory and Model Context Protocol (MCP)<a class="headerlink" href="#05-memory-and-mcp" title="Permanent link">#</a></h1>
+            <p class="page-updated">Updated on <time datetime="2026-12-15">15 Dec 2026</time></p>
+            <p class="lede">A fast, conceptual revision guide for <code>05-memory-and-mcp</code>. Focused on how agents remember and evolve (short-term context management, semantic/episodic/procedural long-term memory, hot-path updates) and how they connect to external tools and data cleanly and safely through the Model Context Protocol (MCP) — without boilerplate code clutter.</p>
+
+            <div class="course-toolbar">
+                <div class="course-toolbar-info">
+                    <span>10 Sections</span> <span class="dot">&bull;</span> <span>4 Code Snippets</span> <span class="dot">&bull;</span> <span>3 Diagrams</span> <span class="dot">&bull;</span> <span>7 Self-Check Q&amp;As</span>
+                </div>
+            </div>
+            <div class="course-toolbar-actions">
+                <button type="button" class="action-btn" data-course-action="expand-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline></svg>
+                    <span>Expand All</span>
+                </button>
+                <button type="button" class="action-btn" data-course-action="collapse-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
+                    <span>Collapse All</span>
+                </button>
+            </div>
+
+            <!-- ============================================================ 1 -->
+            <section class="topic-section is-collapsed" id="sec-1-why-agents-need-memory-the-five-design-questions" data-topic="1-why-agents-need-memory-the-five-design-questions">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-1-why-agents-need-memory-the-five-design-questions">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">1</span>
+                        <h2 id="1-why-agents-need-memory-the-five-design-questions" class="topic-title">Why Agents Need Memory &amp; The Five Design Questions<a class="headerlink" href="#1-why-agents-need-memory-the-five-design-questions" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-1-why-agents-need-memory-the-five-design-questions">
+                    <div class="part-section is-collapsed" id="1-why-agents-need-memory-the-five-design-questions-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-why-agents-need-memory-the-five-design-questions-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#1-why-agents-need-memory-the-five-design-questions-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-why-agents-need-memory-the-five-design-questions-theory">
+                            <p><strong>Reference file:</strong> <code>memory-and-mcp-notes/memory_explained.html</code></p>
+<h3 id="1-why-agents-need-memory-the-five-design-questions-concept">Concept<a class="headerlink" href="#1-why-agents-need-memory-the-five-design-questions-concept" title="Permanent link">#</a></h3>
+<p>LLMs are <strong>stateless</strong> — every API call is a fresh start, and the model forgets everything the moment it finishes replying. In an agentic system made of four pillars (<strong>Model</strong>, <strong>Tools</strong>, <strong>Planning &amp; Reasoning</strong>, and <strong>Memory</strong>), memory is what the application stores and brings back at the right time so the agent achieves <strong>context continuity</strong>, <strong>personalization</strong>, and <strong>evolution from experience</strong>.</p>
+<h3 id="1-why-agents-need-memory-the-five-design-questions-key-mental-models">Key Mental Models<a class="headerlink" href="#1-why-agents-need-memory-the-five-design-questions-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>The Five Memory Design Questions</strong>: Before adding memory to any agent, decide five things:
+<ol>
+<li><strong>What</strong> to store — general facts, user preferences, summaries of past events, or behavioral/style rules.</li>
+<li><strong>When &amp; who</strong> forms it — updated live on every turn by the agent, or extracted later by a background job.</li>
+<li><strong>Where</strong> to store it — in the prompt/state, a relational or document DB, a key-value store, or a vector store (storage choice dictates retrieval).</li>
+<li><strong>How</strong> to retrieve it — exact ID filters, semantic similarity search, or recency filters.</li>
+<li><strong>How much</strong> to keep — size caps, TTLs, and pruning/summarization policies so memory does not grow unbounded.</li>
+</ol></li>
+<li><strong>Memory Taxonomy</strong>:
+<ol>
+<li><strong>Short-term memory</strong> — thread-scoped conversation state within one session.</li>
+<li><strong>Long-term memory</strong> — persistent across sessions, split into <strong>Semantic</strong> (what is true), <strong>Episodic</strong> (what happened), and <strong>Procedural</strong> (how to act).</li>
+</ol></li>
+</ol>
+<h3 id="1-why-agents-need-memory-the-five-design-questions-writing-memory-hot-path-vs-background">Writing Memory: Hot Path vs. Background<a class="headerlink" href="#1-why-agents-need-memory-the-five-design-questions-writing-memory-hot-path-vs-background" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m05-d1" aria-label="Figure 1: Hot-Path vs. Background Memory Formation">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 1: Hot-Path vs. Background Memory Formation</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>WRITE TIMING</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 1: Hot-Path vs. Background Memory Formation">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 396" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 1: Hot-Path vs. Background Memory Formation">
+<defs>
+<linearGradient id="grad-m05-d1-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m05-d1-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m05-d1-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m05-d1-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m05-d1-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m05-d1-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m05-d1-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m05-d1-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m05-d1-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m05-d1-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="372" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28" y="28.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="50.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace">HOT PATH (SYNC) — Same-turn accuracy; adds per-turn LLM latency &amp; cost</text>
+<rect x="44.0" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m05-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="53.0" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="181.3" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. User Turn</text>
+<rect x="53.0" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Expresses new rule or fact</text>
+<text x="60.0" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• e.g. &#x27;Keep answers brief&#x27;</text>
+<text x="60.0" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Enters active graph state</text>
+<rect x="352.7" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m05-d1-amber)" stroke="#fbbf24" stroke-width="1.5" class="node-glow" />
+<rect x="361.7" y="69.0" width="256.7" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="490.0" y="86.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. Sync Memory Write</text>
+<rect x="361.7" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• json_llm extracts delta</text>
+<text x="368.7" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Refreshes live state</text>
+<text x="368.7" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Appends audit history</text>
+<rect x="661.3" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m05-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="670.3" y="69.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="86.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. Tailored Reply</text>
+<rect x="670.3" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Reads updated context</text>
+<text x="677.3" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Obeys brief rule now</text>
+<text x="677.3" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Higher p95 latency</text>
+<path d="M 320.7 116.0 L 348.7 116.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m05-d1-cyan)" />
+<path d="M 629.3 116.0 L 657.3 116.0" stroke="#fbbf24" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m05-d1-amber)" />
+<rect x="28" y="212.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="234.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace">BACKGROUND (ASYNC) — Fast replies; new facts reach future sessions later</text>
+<rect x="44.0" y="244.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m05-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="53.0" y="253.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="181.3" y="270.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. User Turn</text>
+<rect x="53.0" y="286.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="304.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Ongoing session chat</text>
+<text x="60.0" y="321.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Saved in thread buffer</text>
+<text x="60.0" y="338.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Zero blocking extract</text>
+<rect x="352.7" y="244.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m05-d1-emerald)" stroke="#34d399" stroke-width="1.5" class="node-glow" />
+<rect x="361.7" y="253.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="490.0" y="270.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. Instant Reply</text>
+<rect x="361.7" y="286.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="304.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Single LLM generation</text>
+<text x="368.7" y="321.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Low turn latency &amp; cost</text>
+<text x="368.7" y="338.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Uses prior session facts</text>
+<rect x="661.3" y="244.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m05-d1-violet)" stroke="#a78bfa" stroke-width="1.5" />
+<rect x="670.3" y="253.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="798.7" y="270.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. Batch Extractor</text>
+<rect x="670.3" y="286.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="304.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Runs idle / post-chat</text>
+<text x="677.3" y="321.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Consolidates episodes</text>
+<text x="677.3" y="338.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Writes long-term Store</text>
+<path d="M 320.7 300.0 L 348.7 300.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m05-d1-cyan)" />
+<path d="M 629.3 300.0 L 657.3 300.0" stroke="#34d399" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m05-d1-emerald)" />
+</svg>
+    </div>
+    <p class="study-diagram-caption">Hot-path updates invoke an extractor before replying so new preferences take effect on the very same turn, whereas background jobs keep turn latency low by distilling facts asynchronously.</p>
+</div>
+<h3 id="1-why-agents-need-memory-the-five-design-questions-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#1-why-agents-need-memory-the-five-design-questions-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Hot path</strong> guarantees same-turn accuracy (essential when a user says <em>&quot;keep it brief from now on&quot;</em>), but increases latency and token cost on every turn.</li>
+<li><strong>Background extraction</strong> keeps user-facing latency low and amortizes LLM calls across turns, but delays cross-session availability until the background job runs.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 2 -->
+            <section class="topic-section is-collapsed" id="sec-2-short-term-memory-context-management" data-topic="2-short-term-memory-context-management">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-2-short-term-memory-context-management">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">2</span>
+                        <h2 id="2-short-term-memory-context-management" class="topic-title">Short-Term Memory &amp; Context Management<a class="headerlink" href="#2-short-term-memory-context-management" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-2-short-term-memory-context-management">
+                    <div class="part-section is-collapsed" id="2-short-term-memory-context-management-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-short-term-memory-context-management-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#2-short-term-memory-context-management-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-short-term-memory-context-management-theory">
+                            <p><strong>Reference files:</strong> <code>memory-and-mcp-code/short_term_memory.ipynb</code>, <code>memory-and-mcp-notes/memory_explained.html</code>, <code>memory-and-mcp-notes/memory_mcp_code_explainer.html</code></p>
+<h3 id="2-short-term-memory-context-management-concept">Concept<a class="headerlink" href="#2-short-term-memory-context-management-concept" title="Permanent link">#</a></h3>
+<p>Short-term memory is <strong>thread-scoped</strong>: it holds the ongoing conversation history (plus uploaded files, retrieved documents, and intermediate artifacts) inside a single session. Because LLMs are stateless, &quot;remembering&quot; earlier turns works by re-sending previous messages on every call. In LangGraph, this lives in the graph&#x27;s <strong>state</strong> and is persisted per <code>thread_id</code> by a <strong>checkpointer</strong> (<code>InMemorySaver</code> for local demos; database-backed checkpointers like PostgreSQL in production) so threads stay isolated and resumable.</p>
+<h3 id="2-short-term-memory-context-management-four-context-management-strategies">Four Context-Management Strategies<a class="headerlink" href="#2-short-term-memory-context-management-four-context-management-strategies" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Full Conversation Buffer</strong>:
+<ol>
+<li>Appends every <code>HumanMessage</code> and <code>AIMessage</code> to a list and sends the entire history each turn.</li>
+<li>Preserves 100% of context, making it ideal for short chats, but grows linearly in token cost, latency, and eventually hits the context window limit.</li>
+</ol></li>
+<li><strong>Trimming (Sliding Window)</strong>:
+<ol>
+<li>Keeps only the most recent messages within a token budget via <code>trim_messages(..., strategy=&quot;last&quot;, token_counter=count_tokens_approximately, start_on=&quot;human&quot;, allow_partial=False)</code>.</li>
+<li><strong>Crucial distinction</strong>: Trimming only changes <em>what the model sees on this call</em> — the underlying saved history remains intact.</li>
+<li>Automatic and zero extra LLM cost, but silently drops early facts (like the user&#x27;s name or budget).</li>
+</ol></li>
+<li><strong>Deletion (Selective Removal)</strong>:
+<ol>
+<li>Removes specific messages by index/criteria (e.g., stripping verbose middle explanations or giant tool outputs while keeping turn 1&#x27;s user info).</li>
+<li>Inside LangGraph, returning <code>RemoveMessage(id=...)</code> lets the <code>add_messages</code> reducer <strong>permanently</strong> remove those messages from saved state.</li>
+<li>Gives precise control, but requires explicit rules or heuristics to decide what is safe to drop.</li>
+</ol></li>
+<li><strong>Summarization (Compression)</strong>:
+<ol>
+<li>When message count crosses a threshold, an LLM condenses older messages into a concise summary stored as a <code>SystemMessage</code>, paired with the most recent turns verbatim.</li>
+<li>Retains key facts (name, constraints, decisions) across long conversations, at the cost of extra LLM calls and potential loss of subtle details.</li>
+</ol></li>
+</ol>
+<h3 id="2-short-term-memory-context-management-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#2-short-term-memory-context-management-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Recency vs. importance</strong>: Pure trimming favors recency and breaks when critical constraints were stated early; pure summarization can blur exact numbers or IDs.</li>
+<li><strong>Practical production hybrid</strong>: Pin critical structured facts (name, budget, preferences) in long-term memory or a dedicated state field, summarize the middle of the thread, and keep the last few turns word-for-word.</li>
+<li><strong>Message-role validity</strong>: When trimming, always enforce <code>start_on=&quot;human&quot;</code> and <code>allow_partial=False</code> so the model never receives an orphaned <code>AIMessage</code> or a half-cut message.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="2-short-term-memory-context-management-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-short-term-memory-context-management-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#2-short-term-memory-context-management-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-short-term-memory-context-management-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Short Term Memory</span><span class="code-ref-file">memory-and-mcp-code/short_term_memory.ipynb</span></div>
+<pre><code data-lang="python">
+import os
+from getpass import getpass
+
+# Prompt interactively in notebooks only when the API key isn&#x27;t already exported,
+# preventing credentials from being hard-coded in version-controlled cells.
+if not os.environ.get(&quot;OPENAI_API_KEY&quot;):
+    os.environ[&quot;OPENAI_API_KEY&quot;] = getpass(&quot;Enter your OpenAI API key: &quot;)
+
+# --- next cell ---
+
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+
+# reasoning_effort=&quot;none&quot;: answer straight away, no hidden &quot;thinking&quot; tokens
+# (keeps multi-turn chat latency and token cost low when deep reasoning isn&#x27;t needed).
+llm = ChatOpenAI(model=&quot;gpt-6-luna&quot;, reasoning_effort=&quot;none&quot;)
+
+# --- next cell ---
+
+# In-memory short-term buffer: LLMs are stateless, so we must replay prior turns
+# on every API call if we want the model to remember earlier context.
+message_buffer = []
+
+def chat(user_input):
+    &quot;&quot;&quot;Chat function that maintains conversation history.&quot;&quot;&quot;
+    # Append the new user turn BEFORE invoking so the model sees the full history
+    message_buffer.append(HumanMessage(content=user_input))
+    # -&gt; turn 0: [HumanMessage(&quot;Hi! My name is Alice...&quot;)]; turn 4: 9 messages total
+    response = llm.invoke(message_buffer)
+    # -&gt; turn 0: AIMessage(&quot;Hi Alice! Welcome...&quot;); turn 4: AIMessage(&quot;Your name is Alice!&quot;)
+    # Persist the AIMessage reply so future turns know what the assistant already said
+    message_buffer.append(response)
+    # -&gt; len(message_buffer) grows 2 -&gt; 4 -&gt; 6 -&gt; 8 -&gt; 10 across the 5 turns
+    return response.content
+
+def dump_memory():
+    &quot;&quot;&quot;Display all messages in the buffer.&quot;&quot;&quot;
+    print(&quot;=&quot; * 50)
+    print(&quot;MEMORY DUMP&quot;)
+    print(&quot;=&quot; * 50)
+    # Truncate each message to 100 chars so the inspection view stays scannable
+    for i, msg in enumerate(message_buffer):
+        role = &quot;Human&quot; if isinstance(msg, HumanMessage) else &quot;AI&quot;
+        print(f&quot;[{i}] {role}: {msg.content[:100]}{&#x27;...&#x27; if len(msg.content) &gt; 100 else &#x27;&#x27;}&quot;)
+    print(f&quot;\nTotal messages: {len(message_buffer)}&quot;)
+    print(&quot;=&quot; * 50)
+
+# --- next cell ---
+
+# 5-turn conversation: turn 0 plants a personal fact (&quot;Alice&quot;) and turn 4 tests
+# whether the buffer preserved it across 3 unrelated intermediate turns.
+conversations = [
+    &quot;Hi! My name is Alice and I&#x27;m learning about AI.&quot;,
+    &quot;What are the main types of machine learning?&quot;,
+    &quot;Can you explain supervised learning with an example?&quot;,
+    &quot;What&#x27;s the difference between classification and regression?&quot;,
+    &quot;Thanks! Can you remind me what my name is?&quot;
+]
+
+for user_msg in conversations:
+    print(f&quot;Human: {user_msg}&quot;)
+    response = chat(user_msg)
+    print(f&quot;AI: {response}\n&quot;)
+
+# --- next cell ---
+
+# Full memory dump - all 10 messages (5 human + 5 AI) live in RAM for this session
+dump_memory()
+
+# ... (see full file: short_term_memory.ipynb)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+Human: Hi! My name is Alice and I&#x27;m learning about AI.
+AI: Hi Alice! Welcome to the world of AI. It&#x27;s an exciting field—feel free to ask any questions as you learn!
+
+Human: What are the main types of machine learning?
+AI: The three main types of machine learning are supervised learning, unsupervised learning, and reinforcement learning.
+
+Human: Can you explain supervised learning with an example?
+AI: Supervised learning trains a model on labeled input-output pairs. For example, feeding emails labeled &quot;spam&quot; or &quot;not spam&quot; so the model learns to classify new emails.
+
+Human: What&#x27;s the difference between classification and regression?
+AI: Classification predicts discrete categories (like spam vs. not spam), while regression predicts continuous numerical values (like house prices).
+
+Human: Thanks! Can you remind me what my name is?
+AI: Your name is Alice!
+
+==================================================
+MEMORY DUMP
+==================================================
+[0] Human: Hi! My name is Alice and I&#x27;m learning about AI.
+[1] AI: Hi Alice! Welcome to the world of AI. It&#x27;s an exciting field—feel free to ask any questions as you l...
+[2] Human: What are the main types of machine learning?
+[3] AI: The three main types of machine learning are supervised learning, unsupervised learning, and reinfor...
+[4] Human: Can you explain supervised learning with an example?
+[5] AI: Supervised learning trains a model on labeled input-output pairs. For example, feeding emails labele...
+[6] Human: What&#x27;s the difference between classification and regression?
+[7] AI: Classification predicts discrete categories (like spam vs. not spam), while regression predicts cont...
+[8] Human: Thanks! Can you remind me what my name is?
+[9] AI: Your name is Alice!
+
+Total messages: 10
+==================================================
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 3 -->
+            <section class="topic-section is-collapsed" id="sec-3-long-term-memory-semantic-episodic-and-procedural" data-topic="3-long-term-memory-semantic-episodic-and-procedural">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-3-long-term-memory-semantic-episodic-and-procedural">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">3</span>
+                        <h2 id="3-long-term-memory-semantic-episodic-and-procedural" class="topic-title">Long-Term Memory: Semantic, Episodic, and Procedural<a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-3-long-term-memory-semantic-episodic-and-procedural">
+                    <div class="part-section is-collapsed" id="3-long-term-memory-semantic-episodic-and-procedural-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-long-term-memory-semantic-episodic-and-procedural-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-long-term-memory-semantic-episodic-and-procedural-theory">
+                            <p><strong>Reference files:</strong> <code>memory-and-mcp-notes/memory_explained.html</code>, <code>memory-and-mcp-code/memory_demo_1.py</code></p>
+<h3 id="3-long-term-memory-semantic-episodic-and-procedural-concept">Concept<a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural-concept" title="Permanent link">#</a></h3>
+<p>Long-term memory persists <strong>across sessions and threads</strong> so an agent remembers users, domain facts, past outcomes, and proven workflows over days or months. In LangGraph, this is backed by a <strong>Store</strong> organized into <strong>namespaces</strong> (e.g., <code>(&quot;u_42&quot;, &quot;profile&quot;)</code>) so one user&#x27;s memories never leak into another&#x27;s.</p>
+<h3 id="3-long-term-memory-semantic-episodic-and-procedural-the-three-types-of-long-term-memory">The Three Types of Long-Term Memory<a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural-the-three-types-of-long-term-memory" title="Permanent link">#</a></h3>
+<ol>
+<li>**Semantic Memory — *&quot;What is true?&quot;***
+<ol>
+<li><strong>Meaning</strong>: General world/domain facts and user attributes independent of a specific event (e.g., 30-day return policy, shipping times, product categories, <em>&quot;user is vegetarian&quot;</em>).</li>
+<li><strong>Why it matters</strong>: Prevents guessing, enforces policy consistency across conversations, and enables abstract reasoning over categories (e.g., <code>Laptop → Electronics → 10-day return window</code>).</li>
+<li><strong>Representations &amp; storage</strong>:
+<ol>
+<li><em>Symbolic / structured</em> — key-value stores or knowledge graphs (RDF triples <code>(subject, relation, object)</code> + ontologies) in SQL or Document DBs for exact lookups and multi-hop reasoning.</li>
+<li><em>Vector-based</em> — embeddings in a Vector DB (FAISS, Pinecone, Chroma) for fuzzy meaning-based search without keyword overlap.</li>
+<li><em>Hybrid</em> — knowledge graph for structure plus embeddings for flexible recall.</li>
+</ol></li>
+</ol></li>
+<li>**Episodic Memory — *&quot;What happened last time?&quot;***
+<ol>
+<li><strong>Meaning</strong>: Specific past events, interactions, and action trajectories with their outcomes (a diary of episodes).</li>
+<li><strong>Why it matters</strong>: Enables <strong>reflection on past failures</strong> (don&#x27;t repeat broken tool calls), <strong>case-based reasoning</strong> (few-shot learning from past successful trajectories), and <strong>personalization</strong> (e.g., <em>&quot;last order was late&quot;</em>).</li>
+<li><strong>Failure vs. success path pattern</strong>:
+<ol>
+<li><em>Failed episode</em>: Calling the courier&#x27;s shipping API directly with store order <code>#78910</code> → <code>&quot;Invalid ID format&quot;</code>.</li>
+<li><em>Succeeded episode</em>: Validate/normalize ID first (<code>ORD-78910</code>) → look up in the order DB → confirm status.</li>
+<li><em>Retrieval</em>: On a new tracking query, retrieve both episodes, compare outcomes, and follow the winning path.</li>
+</ol></li>
+<li><strong>Representations &amp; storage</strong>: Structured logs (SQL <code>episodes</code> + <code>steps</code> tables), JSON documents (MongoDB/Firestore), vector embeddings for <em>&quot;similar past situations&quot;</em>, or causal/temporal graphs.</li>
+</ol></li>
+<li>**Procedural Memory — *&quot;How do I do this?&quot;***
+<ol>
+<li><strong>Meaning</strong>: Reusable skills, step-by-step workflows, fallback logic, and refined system-prompt instructions.</li>
+<li><strong>Why it matters</strong>: Ensures consistent multi-step execution without reinventing the wheel, supports <strong>adaptive fallbacks</strong> (e.g., primary DB → cache → shipping API), and enables <strong>skill chaining</strong> (composing smaller proven procedures into larger workflows like refunds).</li>
+<li><strong>Representations &amp; storage</strong>: IF-THEN rules, Finite State Machines (FSMs — a LangGraph <code>StateGraph</code> with conditional edges), neural RL policies, or hybrid plans stored in versioned SQL/Document DBs (versioning allows rollback when procedures evolve).</li>
+</ol></li>
+</ol>
+<h3 id="3-long-term-memory-semantic-episodic-and-procedural-combining-all-three-in-memorydemo1py">Combining All Three in <code>memory_demo_1.py</code><a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural-combining-all-three-in-memorydemo1py" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m05-d2" aria-label="Figure 2: Semantic, Episodic &amp; Procedural Memory Pipeline">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 2: Semantic, Episodic &amp; Procedural Memory Pipeline</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>LONG-TERM MEMORY</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 2: Semantic, Episodic &amp; Procedural Memory Pipeline">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 285" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 2: Semantic, Episodic &amp; Procedural Memory Pipeline">
+<defs>
+<linearGradient id="grad-m05-d2-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m05-d2-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m05-d2-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m05-d2-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m05-d2-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m05-d2-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m05-d2-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m05-d2-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m05-d2-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m05-d2-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="261" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m05-d2-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="45.0" width="189.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="131.5" y="62.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">1. Semantic Node</text>
+<rect x="37.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Company policies</text>
+<text x="44.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 30-day return rule</text>
+<text x="44.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Product catalog</text>
+<text x="131.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">What is true?</text>
+<rect x="267.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m05-d2-violet)" stroke="#a78bfa" stroke-width="1.5" />
+<rect x="276.0" y="45.0" width="189.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="370.5" y="62.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">2. Episodic Node</text>
+<rect x="276.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="283.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Keyed by user_id</text>
+<text x="283.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Past chat outcomes</text>
+<text x="283.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Tone &amp; contact prefs</text>
+<text x="370.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">What happened?</text>
+<rect x="506.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m05-d2-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="515.0" y="45.0" width="189.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="609.5" y="62.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3. Procedural Node</text>
+<rect x="515.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="522.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fixed lookup steps</text>
+<text x="522.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Single or all orders</text>
+<text x="522.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Safe fallback rules</text>
+<text x="609.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">How to execute?</text>
+<rect x="745.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m05-d2-emerald)" stroke="#34d399" stroke-width="1.5" class="node-glow" />
+<rect x="754.0" y="45.0" width="189.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="848.5" y="62.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">4. Synthesize Reply</text>
+<rect x="754.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="761.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Merges all 3 slots</text>
+<text x="761.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Policy-accurate</text>
+<text x="761.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Matches user style</text>
+<text x="848.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Grounded &amp; personal</text>
+<path d="M 237.0 113.5 L 263.0 113.5" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m05-d2-cyan)" />
+<rect x="218.0" y="81.5" width="64.0" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="250.0" y="95.5" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">facts</text>
+<path d="M 476.0 113.5 L 502.0 113.5" stroke="#a78bfa" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m05-d2-violet)" />
+<rect x="456.9" y="81.5" width="64.2" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="489.0" y="95.5" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">profile</text>
+<path d="M 715.0 113.5 L 741.0 113.5" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m05-d2-amber)" />
+<rect x="696.0" y="81.5" width="64.0" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="728.0" y="95.5" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">orders</text>
+<rect x="28" y="209.0" width="924" height="46" rx="7" fill="#090e17" stroke="#a78bfa" stroke-width="1.2" stroke-dasharray="5 3" />
+<text x="44" y="236.0" fill="#ddd6fe" font-size="11" font-weight="700" font-family="monospace">LANGGRAPH STORE:</text>
+<rect x="230.3" y="222.0" width="150.0" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="305.3" y="236.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Namespaced (user_id)</text>
+<rect x="489.2" y="222.0" width="136.8" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="557.6" y="236.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Hot-Path JSON Sync</text>
+<rect x="738.2" y="222.0" width="143.4" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="809.9" y="236.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Versioned Workflows</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">In memory_demo_1.py, sequential LangGraph nodes populate shared domain policies, user-specific history, and deterministic order-lookup procedures into AgentState before final synthesis.</p>
+</div>
+<h3 id="3-long-term-memory-semantic-episodic-and-procedural-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Transient failure trap in episodic memory</strong>: One failed episode does not always mean a tool path is broken (an API may have been temporarily down). Store <em>why</em> it failed and weigh multiple episodes rather than blindly banning a path after one error.</li>
+<li><strong>Inspectability of procedural memory</strong>: For production LLM agents touching real customer actions, explicit readable workflows (LangGraph graphs, versioned JSON procedures, prompt instructions) are far safer to audit and test than opaque neural policies.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="3-long-term-memory-semantic-episodic-and-procedural-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-long-term-memory-semantic-episodic-and-procedural-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#3-long-term-memory-semantic-episodic-and-procedural-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-long-term-memory-semantic-episodic-and-procedural-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Memory Demo 1</span><span class="code-ref-file">memory-and-mcp-code/memory_demo_1.py</span></div>
+<pre><code data-lang="python">
+import json
+from typing import Any, Dict, TypedDict
+
+from dotenv import load_dotenv
+from langchain_openai import ChatOpenAI
+from langgraph.graph import END, StateGraph
+
+load_dotenv()
+
+# The model that writes the final reply using the retrieved memory context
+llm = ChatOpenAI(model=&quot;gpt-6-luna&quot;, reasoning_effort=&quot;none&quot;)
+
+# Shared LangGraph state: each node reads the identifiers/query and populates its
+# own memory slot (semantic_facts, user_context, order_details) before synthesis.
+class AgentState(TypedDict):
+    user_id: str
+    user_query: str
+    order_id: str
+    semantic_facts: Dict[str, Any]
+    user_context: Dict[str, Any]
+    order_details: Dict[str, Any]
+    final_response: str
+
+class MemoryDemo:
+    def __init__(self):
+        # Semantic Memory: shared, user-agnostic domain facts (policies, catalog)
+        # that stay the same regardless of who is asking.
+        self.semantic_memory = {
+            &quot;company_policies&quot;: {
+                &quot;return_period&quot;: &quot;30 days&quot;,
+                &quot;shipping_time&quot;: &quot;3-5 business days&quot;,
+                &quot;customer_service_hours&quot;: &quot;9 AM - 6 PM EST&quot;
+            },
+            &quot;product_categories&quot;: {
+                &quot;electronics&quot;: &quot;Includes phones, laptops, accessories&quot;,
+                &quot;clothing&quot;: &quot;Includes shirts, pants, dresses&quot;,
+                &quot;books&quot;: &quot;Includes fiction, non-fiction, educational&quot;
+            }
+        }
+        
+        # Episodic Memory: user-specific history and preferences keyed by user_id,
+        # allowing the agent to personalize tone, detail level, and follow-ups.
+        self.episodic_memory = {
+    &quot;user_123&quot;: {
+        &quot;name&quot;: &quot;Alice Johnson&quot;,
+        &quot;preferred_contact&quot;: &quot;email&quot;,
+        &quot;recent_interactions&quot;: [
+            &quot;Asked about return policy yesterday&quot;,
+            &quot;Purchased electronics last week&quot;
+        ],
+        &quot;preferences&quot;: {
+            &quot;language&quot;: &quot;English&quot;,
+            &quot;detail_level&quot;: &quot;detailed&quot;
+        }
+    },
+    &quot;user_456&quot;: {
+        &quot;name&quot;: &quot;Bob Smith&quot;,
+        &quot;preferred_contact&quot;: &quot;sms&quot;,
+        &quot;recent_interactions&quot;: [
+            &quot;Complained about delayed shipping last month&quot;,
+            &quot;Frequently buys clothing items&quot;,
+            &quot;Requested premium shipping upgrade&quot;
+# ... (see full file: memory_demo_1.py)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ python memory_demo_1.py
+
+--- User: user_123 (Alice Johnson) ---
+Query: Can I still return the laptop I ordered?
+[retrieve_semantic] Loaded company_policies (return_period=30 days)
+[retrieve_episodic] Loaded profile for Alice Johnson (detail_level=detailed, preferred_contact=email)
+[retrieve_order]    Loaded order ORD-101 (status=delivered, 7 days ago)
+Response:
+Hi Alice! Yes, you can still return your laptop from order ORD-101. Our return window is 30 days from delivery, and since you purchased it last week, you are well within the window. I can send the return label and step-by-step instructions to your preferred email address.
+
+--- User: user_456 (Bob Smith) ---
+Query: Where is my jacket order?
+[retrieve_episodic] Loaded profile for Bob Smith (detail_level=brief, preferred_contact=sms)
+Response:
+Hi Bob — your clothing order is in transit with express shipping (3-5 business days). We&#x27;ll send tracking updates via SMS.
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 4 -->
+            <section class="topic-section is-collapsed" id="sec-4-self-updating-memory-on-the-hot-path-persistence" data-topic="4-self-updating-memory-on-the-hot-path-persistence">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-4-self-updating-memory-on-the-hot-path-persistence">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">4</span>
+                        <h2 id="4-self-updating-memory-on-the-hot-path-persistence" class="topic-title">Self-Updating Memory on the Hot Path &amp; Persistence<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-4-self-updating-memory-on-the-hot-path-persistence">
+                    <div class="part-section is-collapsed" id="4-self-updating-memory-on-the-hot-path-persistence-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-self-updating-memory-on-the-hot-path-persistence-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-self-updating-memory-on-the-hot-path-persistence-theory">
+                            <p><strong>Reference files:</strong> <code>memory-and-mcp-code/memory_demo_2.py</code>, <code>memory-and-mcp-notes/memory_mcp_code_explainer.html</code></p>
+<h3 id="4-self-updating-memory-on-the-hot-path-persistence-concept">Concept<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence-concept" title="Permanent link">#</a></h3>
+<p>Static memory dictionaries go stale the moment a user&#x27;s needs change. <code>memory_demo_2.py</code> extends the 4-node LangGraph pipeline from <code>memory_demo_1.py</code> by inserting an <strong><code>update_memory</code> node on the hot path</strong> so the agent detects preference changes mid-conversation, updates its episodic store immediately, records an audit trail, and persists the result to disk (<code>episodic_memory.json</code>).</p>
+<h3 id="4-self-updating-memory-on-the-hot-path-persistence-how-it-works">How It Works<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence-how-it-works" title="Permanent link">#</a></h3>
+<div class="ascii">semantic_memory ──► episodic_memory ──► [update_memory (hot path)] ──► procedural_memory ──► generate_response
+                                                 │
+                                                 ├── json_llm detects preference change → {&quot;detail_level&quot;: &quot;brief&quot;} (or {})
+                                                 ├── updates in-memory prefs + appends to preference_history audit trail
+                                                 ├── refreshes state[&quot;user_context&quot;] for SAME-TURN effect
+                                                 └── writes updated store to episodic_memory.json</div>
+<h3 id="4-self-updating-memory-on-the-hot-path-persistence-key-mental-models">Key Mental Models<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Structured JSON extraction (<code>json_llm</code>)</strong>: Binding <code>response_format={&quot;type&quot;: &quot;json_object&quot;}</code> forces the preference detector to emit either a clean <code>key → new_value</code> dictionary or <code>{}</code> when no change was requested.</li>
+<li><strong>Defensive parsing</strong>: Always wrap <code>json.loads(...)</code> in error handling and verify <code>isinstance(updates, dict)</code> so malformed model output degrades safely to <em>&quot;no update&quot;</em> instead of crashing the turn.</li>
+<li><strong>Same-turn reflection</strong>: Because <code>update_memory</code> runs <em>before</em> <code>generate_response</code> and refreshes <code>state[&quot;user_context&quot;]</code>, the very turn in which Alice says <em>&quot;keep your answers brief from now on&quot;</em> already produces a brief reply — and Turn 3 continues respecting it.</li>
+<li><strong>Audit trail (<code>preference_history</code>)</strong>: Logging both the prior value and the new value by turn lets you debug <em>when</em> and <em>why</em> an agent&#x27;s behavior shifted.</li>
+</ol>
+<h3 id="4-self-updating-memory-on-the-hot-path-persistence-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Per-turn overhead</strong>: Running <code>json_llm</code> on every turn doubles the number of LLM calls even when no preference changed (the classic hot-path cost).</li>
+<li><strong>Flat JSON file limits</strong>: Writing the entire dictionary to <code>episodic_memory.json</code> is great for transparency in demos, but production multi-user systems need atomic, concurrent storage (SQL/Document DB) with per-user locking or namespaces.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="4-self-updating-memory-on-the-hot-path-persistence-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-self-updating-memory-on-the-hot-path-persistence-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#4-self-updating-memory-on-the-hot-path-persistence-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-self-updating-memory-on-the-hot-path-persistence-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Memory Demo 2</span><span class="code-ref-file">memory-and-mcp-code/memory_demo_2.py</span></div>
+<pre><code data-lang="python">
+import copy
+import json
+import os
+from typing import Any, Dict, Optional, TypedDict
+
+from dotenv import load_dotenv
+from langchain_openai import ChatOpenAI
+from langgraph.graph import END, StateGraph
+
+load_dotenv()
+
+llm = ChatOpenAI(model=&quot;gpt-6-luna&quot;, reasoning_effort=&quot;none&quot;)
+# Same model, but forced to reply with a valid JSON object (used by the preference
+# detector node so downstream code can safely parse &amp; merge profile updates).
+json_llm = llm.bind(response_format={&quot;type&quot;: &quot;json_object&quot;})
+
+# Extends Demo 1&#x27;s state with `preference_update`, enabling a write-back loop
+# where newly expressed user preferences are extracted and saved to disk.
+class AgentState(TypedDict):
+    user_id: str
+    user_query: str
+    order_id: Optional[str]
+    semantic_facts: Dict[str, Any]
+    user_context: Dict[str, Any]
+    order_details: Dict[str, Any]
+    preference_update: Dict[str, Any]   # newly detected preference changes
+    final_response: str
+
+
+# Persist episodic memory alongside this script so learned preferences survive
+# across separate process runs (true long-term memory).
+EPISODIC_MEMORY_FILE = os.path.join(os.path.dirname(__file__), &quot;episodic_memory.json&quot;)
+
+# Seed profiles used to bootstrap episodic_memory.json on first run (copied with
+# copy.deepcopy so in-memory mutations never corrupt the default template).
+EPISODIC_MEMORY_DEFAULT = {
+    &quot;user_123&quot;: {
+        &quot;name&quot;: &quot;Alice Johnson&quot;,
+        &quot;preferred_contact&quot;: &quot;email&quot;,
+        &quot;recent_interactions&quot;: [
+            &quot;Asked about return policy yesterday&quot;,
+            &quot;Purchased electronics last week&quot;
+        ],
+        &quot;preferences&quot;: {
+            &quot;language&quot;: &quot;English&quot;,
+            &quot;detail_level&quot;: &quot;detailed&quot;
+        }
+    },
+    &quot;user_456&quot;: {
+        &quot;name&quot;: &quot;Bob Smith&quot;,
+        &quot;preferred_contact&quot;: &quot;sms&quot;,
+        &quot;recent_interactions&quot;: [
+            &quot;Complained about delayed shipping last month&quot;,
+            &quot;Frequently buys clothing items&quot;
+        ],
+        &quot;preferences&quot;: {
+            &quot;language&quot;: &quot;English&quot;,
+            &quot;detail_level&quot;: &quot;brief&quot;,
+            &quot;shipping_speed&quot;: &quot;express&quot;
+        }
+    }
+}
+
+
+class MemoryDemo:
+# ... (see full file: memory_demo_2.py)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ python memory_demo_2.py
+
+[load] Loaded episodic memory from episodic_memory.json
+User (user_123): From now on please keep your answers brief and text me updates via SMS.
+[detect_preferences] Extracted update: {&quot;preferred_contact&quot;: &quot;sms&quot;, &quot;preferences&quot;: {&quot;detail_level&quot;: &quot;brief&quot;}}
+[save_memory] Updated user_123 in episodic_memory.json
+Response:
+Got it, Alice! I&#x27;ve updated your preferences to brief replies and SMS notifications.
+
+--- Next session (re-loaded from episodic_memory.json) ---
+User (user_123): What is your return policy?
+[retrieve_episodic] user_123 -&gt; detail_level=brief, preferred_contact=sms
+Response:
+Returns are accepted within 30 days of delivery. Let me know if you&#x27;d like an SMS link to start one.
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 5 -->
+            <section class="topic-section is-collapsed" id="sec-5-model-context-protocol-mcp-why-it-exists-architecture" data-topic="5-model-context-protocol-mcp-why-it-exists-architecture">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-5-model-context-protocol-mcp-why-it-exists-architecture">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">5</span>
+                        <h2 id="5-model-context-protocol-mcp-why-it-exists-architecture" class="topic-title">Model Context Protocol (MCP): Why It Exists &amp; Architecture<a class="headerlink" href="#5-model-context-protocol-mcp-why-it-exists-architecture" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-5-model-context-protocol-mcp-why-it-exists-architecture">
+                    <div class="part-section is-collapsed" id="5-model-context-protocol-mcp-why-it-exists-architecture-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-model-context-protocol-mcp-why-it-exists-architecture-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#5-model-context-protocol-mcp-why-it-exists-architecture-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-model-context-protocol-mcp-why-it-exists-architecture-theory">
+                            <p><strong>Reference file:</strong> <code>memory-and-mcp-notes/mcp_explained.html</code></p>
+<h3 id="5-model-context-protocol-mcp-why-it-exists-architecture-concept">Concept<a class="headerlink" href="#5-model-context-protocol-mcp-why-it-exists-architecture-concept" title="Permanent link">#</a></h3>
+<p>An LLM by itself can only generate text; real usefulness comes from external tools and data. <strong>Model Context Protocol (MCP)</strong> — introduced by Anthropic in November 2024 and donated to the Linux Foundation&#x27;s <strong>Agentic AI Foundation</strong> in December 2025 — is an open, vendor-neutral standard (inspired by LSP and built on <strong>JSON-RPC 2.0</strong>) that gives every AI app one uniform plug to discover and use external capabilities.</p>
+<h3 id="5-model-context-protocol-mcp-why-it-exists-architecture-key-mental-models">Key Mental Models<a class="headerlink" href="#5-model-context-protocol-mcp-why-it-exists-architecture-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Solving the <code>M × N</code> → <code>M + N</code> integration problem</strong>:
+<ol>
+<li>Without a standard, <code>M</code> AI apps connecting to <code>N</code> data sources/tools require <code>M × N</code> custom, non-reusable bridges (e.g., 10 apps × 20 tools = 200 connectors).</li>
+<li>With MCP, each app implements an MCP client once and each service implements an MCP server once (<code>M + N</code>: 10 + 20 = 30). One server works across Claude Desktop, Cursor, VS Code, and custom apps.</li>
+</ol></li>
+<li><strong>Three Distinct Roles (Host, Client, Server)</strong>:</li>
+</ol>
+<div class="study-diagram" data-diagram-id="m05-d3" aria-label="Figure 3: MCP Host–Client–Server Hub Architecture">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 3: MCP Host–Client–Server Hub Architecture</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>MCP TOPOLOGY</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 3: MCP Host–Client–Server Hub Architecture">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 400" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 3: MCP Host–Client–Server Hub Architecture">
+<defs>
+<linearGradient id="grad-m05-d3-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m05-d3-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m05-d3-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m05-d3-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m05-d3-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m05-d3-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m05-d3-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m05-d3-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m05-d3-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m05-d3-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="376" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="103.5" width="176.0" height="145.0" rx="8" fill="url(#grad-m05-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="112.5" width="158.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="116.0" y="129.5" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">User &amp; LLM Loop</text>
+<rect x="37.0" y="145.5" width="158.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="163.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• User prompt &amp; UI</text>
+<text x="44.0" y="180.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• LLM plans actions</text>
+<text x="44.0" y="197.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• HITL approvals</text>
+<text x="116.0" y="238.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Host-owned model</text>
+<rect x="244.0" y="93.5" width="206.0" height="165.0" rx="8" fill="url(#grad-m05-d3-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="253.0" y="102.5" width="188.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="347.0" y="119.5" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">MCP Host &amp; Clients</text>
+<rect x="253.0" y="135.5" width="188.0" height="95.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="260.0" y="153.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• JSON-RPC 2.0 wire</text>
+<text x="260.0" y="170.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Tool allow-lists</text>
+<text x="260.0" y="187.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Audit &amp; trust gate</text>
+<text x="347.0" y="248.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">1:1 isolated sessions</text>
+<rect x="770.0" y="103.5" width="182.0" height="145.0" rx="8" fill="url(#grad-m05-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="779.0" y="112.5" width="164.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="861.0" y="129.5" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">3 Capabilities</text>
+<rect x="779.0" y="145.5" width="164.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="786.0" y="163.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Tools (Model)</text>
+<text x="786.0" y="180.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Resources (App)</text>
+<text x="786.0" y="197.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Prompts (User)</text>
+<text x="861.0" y="238.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Who triggers it?</text>
+<path d="M 206.0 176.0 L 240.0 176.0" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m05-d3-cyan)" />
+<rect x="494.0" y="34.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m05-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="503.0" y="43.0" width="218.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="612.0" y="60.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Filesystem MCP</text>
+<rect x="503.0" y="76.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="94.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Local stdio subprocess</text>
+<text x="510.0" y="111.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Scoped file read/write</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 76.0 L 490.0 76.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m05-d3-violet)" />
+<path d="M 732.0 76.0 L 751.0 76.0 L 751.0 176.0 L 766.0 176.0" stroke="#34d399" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m05-d3-emerald)" />
+<rect x="494.0" y="134.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m05-d3-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="503.0" y="143.0" width="218.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="612.0" y="160.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Database MCP</text>
+<rect x="503.0" y="176.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="194.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Streamable HTTP</text>
+<text x="510.0" y="211.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Read-only SQL queries</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 176.0 L 490.0 176.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m05-d3-violet)" />
+<path d="M 732.0 176.0 L 751.0 176.0 L 751.0 176.0 L 766.0 176.0" stroke="#fbbf24" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m05-d3-amber)" />
+<rect x="494.0" y="234.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m05-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="503.0" y="243.0" width="218.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="612.0" y="260.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">REST API MCP</text>
+<rect x="503.0" y="276.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="294.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• HTTP + OAuth 2.1</text>
+<text x="510.0" y="311.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• External SaaS actions</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 276.0 L 490.0 276.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m05-d3-violet)" />
+<path d="M 732.0 276.0 L 751.0 276.0 L 751.0 176.0 L 766.0 176.0" stroke="#38bdf8" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m05-d3-cyan)" />
+<path d="M 861.0 250.5 L 861.0 346.0 L 347.0 346.0 L 347.0 263.5" stroke="#fbbf24" stroke-width="2.2" class="dash-animated" marker-end="url(#arr-m05-d3-amber)" />
+<rect x="443.2" y="336.0" width="321.6" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="604.0" y="350.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">tool results &amp; resources returned to Host loop</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">The AI Host owns the LLM loop and human-in-the-loop trust boundaries, isolating external servers behind 1:1 JSON-RPC Clients to turn M×N custom integrations into M+N reusable plugs.</p>
+</div>
+<ol>
+<li><strong>Host</strong>: The <strong>only</strong> component that talks directly to the LLM. It orchestrates the agentic loop, decides which resources to inject, asks the user for confirmation on risky actions, and enforces trust boundaries.</li>
+<li><strong>Client</strong>: Lives inside the host with a strict <strong>1:1 session per server</strong> so servers stay isolated from one another. Acts as both protocol translator (JSON-RPC framing) and <strong>gatekeeper</strong> (per-tool allow-lists, audit logging).</li>
+<li><strong>Server</strong>: A lightweight capability provider exposing tools, resources, and prompts. The exact same server code can run locally over <strong><code>stdio</code></strong> (subprocess) or remotely over <strong><code>Streamable HTTP</code></strong> (which replaces the deprecated <code>HTTP+SSE</code> transport).</li>
+</ol>
+<h3 id="5-model-context-protocol-mcp-why-it-exists-architecture-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#5-model-context-protocol-mcp-why-it-exists-architecture-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong><code>stdio</code> inherits host permissions</strong>: A local <code>stdio</code> server runs as a process on your machine with access to your files, SSH keys, and environment — treat installing an untrusted MCP server like installing an arbitrary executable.</li>
+<li><strong>No built-in authentication</strong>: MCP servers do not enforce auth by default; remote HTTP servers must layer <strong>OAuth 2.1</strong>, and local deployments must enforce least privilege and narrow server scopes.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 6 -->
+            <section class="topic-section is-collapsed" id="sec-6-mcps-three-core-capabilities-tools-resources-and-prompts" data-topic="6-mcps-three-core-capabilities-tools-resources-and-prompts">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-6-mcps-three-core-capabilities-tools-resources-and-prompts">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">6</span>
+                        <h2 id="6-mcps-three-core-capabilities-tools-resources-and-prompts" class="topic-title">MCP&#x27;s Three Core Capabilities: Tools, Resources, and Prompts<a class="headerlink" href="#6-mcps-three-core-capabilities-tools-resources-and-prompts" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-6-mcps-three-core-capabilities-tools-resources-and-prompts">
+                    <div class="part-section is-collapsed" id="6-mcps-three-core-capabilities-tools-resources-and-prompts-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-6-mcps-three-core-capabilities-tools-resources-and-prompts-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#6-mcps-three-core-capabilities-tools-resources-and-prompts-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-6-mcps-three-core-capabilities-tools-resources-and-prompts-theory">
+                            <p><strong>Reference file:</strong> <code>memory-and-mcp-notes/mcp_explained.html</code></p>
+<h3 id="6-mcps-three-core-capabilities-tools-resources-and-prompts-concept">Concept<a class="headerlink" href="#6-mcps-three-core-capabilities-tools-resources-and-prompts-concept" title="Permanent link">#</a></h3>
+<p>An MCP server exposes exactly three primitives — <strong>Tools</strong>, <strong>Resources</strong>, and <strong>Prompts</strong> — separated by a single security-defining question: <strong>&quot;Who presses the button?&quot;</strong></p>
+<h3 id="6-mcps-three-core-capabilities-tools-resources-and-prompts-the-control-split">The Control Split<a class="headerlink" href="#6-mcps-three-core-capabilities-tools-resources-and-prompts-the-control-split" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Tools (<code>@mcp.tool()</code>) — Model-Controlled</strong>:
+<ol>
+<li>Executable actions the LLM decides to invoke on its own (<code>tools/list</code>, <code>tools/call</code>) — e.g., searching, creating tickets, querying APIs, writing files.</li>
+<li>Can have real-world side effects, which is why tools require the strictest authorization, validation, and human-in-the-loop checks.</li>
+</ol></li>
+<li><strong>Resources (<code>@mcp.resource(&quot;uri&quot;)</code>) — Application-Controlled</strong>:
+<ol>
+<li>Read-only contextual data identified by a URI (e.g., <code>file:///notes.txt</code>, <code>data://config</code>) returning text or base64 binary with a <code>mimeType</code> (<code>resources/list</code>, <code>resources/read</code>).</li>
+<li>Supports <strong>URI templates</strong> (RFC 6570, e.g., <code>data://users/{user_id}</code>) and <strong>change notifications</strong> (<code>subscriptions/listen</code> in spec 2026-07-28, replacing older <code>resources/subscribe</code>).</li>
+<li>Injected directly by the host app without spending a tool call or adding tool-schema overhead.</li>
+</ol></li>
+<li><strong>Prompts (<code>@mcp.prompt()</code>) — User-Controlled</strong>:
+<ol>
+<li>Named, parameterized message templates defined on the server (<code>prompts/list</code>, <code>prompts/get</code>) that render into <code>{role, content}</code> starter messages (e.g., <code>/code_review</code>).</li>
+<li>Chosen explicitly by the user (e.g., via a slash menu), capturing expert phrasing outside app code without allowing the model to self-trigger them.</li>
+</ol></li>
+</ol>
+<h3 id="6-mcps-three-core-capabilities-tools-resources-and-prompts-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#6-mcps-three-core-capabilities-tools-resources-and-prompts-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Don&#x27;t use tools for static read-only data</strong>: Exposing reference docs or configs as tools wastes schema tokens and forces extra tool-call round trips; expose them as <strong>resources</strong> instead.</li>
+<li><strong>Prompt ≠ Tool</strong>: Rendering a prompt only produces starter messages for the host to send to the model — it does not execute actions or generate an LLM reply on its own.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 7 -->
+            <section class="topic-section is-collapsed" id="sec-7-mcp-protocol-lifecycle-building-with-fastmcp" data-topic="7-mcp-protocol-lifecycle-building-with-fastmcp">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-7-mcp-protocol-lifecycle-building-with-fastmcp">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">7</span>
+                        <h2 id="7-mcp-protocol-lifecycle-building-with-fastmcp" class="topic-title">MCP Protocol Lifecycle &amp; Building with FastMCP<a class="headerlink" href="#7-mcp-protocol-lifecycle-building-with-fastmcp" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-7-mcp-protocol-lifecycle-building-with-fastmcp">
+                    <div class="part-section is-collapsed" id="7-mcp-protocol-lifecycle-building-with-fastmcp-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-mcp-protocol-lifecycle-building-with-fastmcp-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#7-mcp-protocol-lifecycle-building-with-fastmcp-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-mcp-protocol-lifecycle-building-with-fastmcp-theory">
+                            <p><strong>Reference files:</strong> <code>memory-and-mcp-code/fastmcp_demo_v1.ipynb</code>, <code>memory-and-mcp-notes/mcp_explained.html</code>, <code>memory-and-mcp-notes/memory_mcp_code_explainer.html</code></p>
+<h3 id="7-mcp-protocol-lifecycle-building-with-fastmcp-concept">Concept<a class="headerlink" href="#7-mcp-protocol-lifecycle-building-with-fastmcp-concept" title="Permanent link">#</a></h3>
+<p><strong>FastMCP</strong> (<code>from fastmcp import FastMCP</code>, or <code>MCPServer</code> in the official <code>mcp</code> SDK) lets you build MCP servers in a FastAPI-like style: decorate plain Python functions with <code>@mcp.tool()</code>, and FastMCP automatically compiles function names, type hints, and docstrings into JSON-RPC handlers and JSON Schemas.</p>
+<h3 id="7-mcp-protocol-lifecycle-building-with-fastmcp-protocol-lifecycle">Protocol Lifecycle<a class="headerlink" href="#7-mcp-protocol-lifecycle-building-with-fastmcp-protocol-lifecycle" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Handshake / Capability Negotiation</strong>:
+<ol>
+<li><em>Legacy 3-step handshake</em>: <code>initialize</code> request → server capabilities response → <code>notifications/initialized</code> (a JSON-RPC notification with no <code>id</code>). Allowed clients and servers to evolve independently by ignoring unsupported capabilities.</li>
+<li><em>Stateless MCP (spec 2026-07-28)</em>: Removes the mandatory 3-step handshake; each request carries a <code>_meta</code> header with protocol version and client capabilities, and clients can optionally call <code>server/discover</code> up front. Client libraries (<code>async with Client(...)</code>) abstract both transparently.</li>
+</ol></li>
+<li><strong>Tool Discovery (<code>tools/list</code>)</strong>:
+<ol>
+<li>Returns each tool&#x27;s <code>name</code>, <code>description</code>, and <code>inputSchema</code> (<code>input_schema</code> in Python).</li>
+<li><strong>The description is the LLM&#x27;s only interface</strong>: Write specific descriptions, explicitly state when <em>not</em> to use the tool, document parameters via <code>Field(...)</code>, stay honest, and never embed hidden commands.</li>
+</ol></li>
+<li><strong>Tool Invocation (<code>tools/call</code>) &amp; Error Distinction</strong>:
+<ol>
+<li>Returns typed <strong>content blocks</strong> (<code>text</code>, <code>image</code>, <code>resource</code>, or <code>structuredContent</code> with an <code>outputSchema</code>).</li>
+<li><strong>Tool error (<code>isError: true</code> / <code>is_error=True</code>) vs. JSON-RPC protocol error</strong>:
+<ol>
+<li>A <strong>tool error</strong> is a valid MCP result (e.g., Pydantic validation failure like <code>max_results=500</code> exceeding <code>100</code>, or an upstream API timeout) with a readable message so the <strong>LLM can self-correct and retry</strong>.</li>
+<li>A <strong>JSON-RPC protocol error</strong> means the wire request itself was malformed (e.g., calling a nonexistent method).</li>
+</ol></li>
+</ol></li>
+</ol>
+<h3 id="7-mcp-protocol-lifecycle-building-with-fastmcp-end-to-end-fastmcp-host-flow-fastmcpdemov1ipynb">End-to-End FastMCP Host Flow (<code>fastmcp_demo_v1.ipynb</code>)<a class="headerlink" href="#7-mcp-protocol-lifecycle-building-with-fastmcp-end-to-end-fastmcp-host-flow-fastmcpdemov1ipynb" title="Permanent link">#</a></h3>
+<div class="ascii">FastMCP Server (@mcp.tool(): get_current_time, get_weather via Open-Meteo)
+        ▲
+        │  1. async with Client(mcp) → client.list_tools()
+        │  2. Convert MCP tools (name, description, input_schema) → OpenAI tools format
+        ▼
+[Host: chat_with_tools] ── 3. Send user message + tools ──► [LLM: gpt-6-luna]
+        ▲                                                         │
+        │  5. client.call_tool(name, args) ◄── 4. message.tool_calls (parallel if needed)
+        │  6. Append role=&quot;tool&quot; result(s) with tool_call_id
+        └── 7. Second LLM call with tool outputs ──► Final Natural-Language Answer</div>
+<ol>
+<li><strong>In-memory vs. network testing</strong>: <code>Client(mcp)</code> connects directly in memory for notebooks and tests using the exact same API as <code>stdio</code> or <code>Streamable HTTP</code> — switching transport requires changing only <code>mcp.run(transport=...)</code>.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="7-mcp-protocol-lifecycle-building-with-fastmcp-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-mcp-protocol-lifecycle-building-with-fastmcp-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#7-mcp-protocol-lifecycle-building-with-fastmcp-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-mcp-protocol-lifecycle-building-with-fastmcp-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Fastmcp Demo V1</span><span class="code-ref-file">memory-and-mcp-code/fastmcp_demo_v1.ipynb</span></div>
+<pre><code data-lang="python">
+import getpass
+import os
+
+# Avoid hard-coding API keys in notebook cells; prompt only if not set in env.
+if not os.environ.get(&quot;OPENAI_API_KEY&quot;):
+    os.environ[&quot;OPENAI_API_KEY&quot;] = getpass.getpass(&quot;Enter your OpenAI API key: &quot;)
+
+# --- next cell ---
+
+import json
+import requests
+from openai import OpenAI
+from fastmcp import FastMCP
+
+openai_client = OpenAI()
+MODEL = &quot;gpt-6-luna&quot;
+
+# ---------------------------------------------------------------------------
+# FastMCP server — tools are plain functions decorated with @mcp.tool()
+# FastMCP inspects type annotations and docstrings to auto-generate JSON schemas
+# that any MCP-compatible client or LLM host can discover and call.
+# ---------------------------------------------------------------------------
+mcp = FastMCP(&quot;MCP Demo Server&quot;)
+
+# Open-Meteo returns numeric WMO weather codes; mapping them here gives the LLM
+# human-readable conditions instead of opaque integers.
+WMO_CODES = {
+    0: &quot;Clear sky&quot;, 1: &quot;Mainly clear&quot;, 2: &quot;Partly cloudy&quot;, 3: &quot;Overcast&quot;,
+    45: &quot;Fog&quot;, 48: &quot;Icy fog&quot;,
+    51: &quot;Light drizzle&quot;, 53: &quot;Moderate drizzle&quot;, 55: &quot;Dense drizzle&quot;,
+    61: &quot;Slight rain&quot;, 63: &quot;Moderate rain&quot;, 65: &quot;Heavy rain&quot;,
+    71: &quot;Slight snow&quot;, 73: &quot;Moderate snow&quot;, 75: &quot;Heavy snow&quot;, 77: &quot;Snow grains&quot;,
+    80: &quot;Slight showers&quot;, 81: &quot;Moderate showers&quot;, 82: &quot;Violent showers&quot;,
+    85: &quot;Slight snow showers&quot;, 86: &quot;Heavy snow showers&quot;,
+    95: &quot;Thunderstorm&quot;, 96: &quot;Thunderstorm with hail&quot;, 99: &quot;Thunderstorm with heavy hail&quot;,
+}
+
+
+@mcp.tool()
+def get_current_time(timezone: str = &quot;UTC&quot;) -&gt; str:
+    &quot;&quot;&quot;Get the current time in a given IANA timezone (e.g. &#x27;Asia/Tokyo&#x27;, &#x27;Asia/Kolkata&#x27;).&quot;&quot;&quot;
+    # Standard-library zoneinfo handles DST rules accurately without external deps
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    try:
+        tz = ZoneInfo(timezone)
+        now = datetime.now(tz)
+        # -&gt; datetime(2026, 12, 2, 22, 25, 14, tzinfo=ZoneInfo(&quot;Asia/Tokyo&quot;))
+        return f&quot;Current time in {timezone}: {now.strftime(&#x27;%Y-%m-%d %H:%M:%S %Z&#x27;)}&quot;
+        # -&gt; &quot;Current time in Asia/Tokyo: 2026-12-02 22:25:14 JST&quot;
+    except Exception as e:
+        # Return errors as strings so the LLM can recover or ask for a valid timezone
+        return f&quot;Unknown timezone &#x27;{timezone}&#x27;: {e}&quot;
+
+
+@mcp.tool()
+def get_weather(city: str) -&gt; str:
+    &quot;&quot;&quot;Get current weather for a city using Open-Meteo (no API key required).&quot;&quot;&quot;
+    try:
+        # Step 1: resolve the city name into lat/lon via Open-Meteo&#x27;s free geocoding API
+        geo_resp = requests.get(
+            &quot;https://geocoding-api.open-meteo.com/v1/search&quot;,
+            params={&quot;name&quot;: city, &quot;count&quot;: 1, &quot;language&quot;: &quot;en&quot;, &quot;format&quot;: &quot;json&quot;},
+            timeout=10,
+        )
+        geo_resp.raise_for_status()
+        geo_data = geo_resp.json()
+        # -&gt; {&quot;results&quot;: [{&quot;name&quot;: &quot;Tokyo&quot;, &quot;country&quot;: &quot;Japan&quot;,
+        #                  &quot;latitude&quot;: 35.6895, &quot;longitude&quot;: 139.6917}]}
+        if not geo_data.get(&quot;results&quot;):
+# ... (see full file: fastmcp_demo_v1.ipynb)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+Discovered MCP tools: [&#x27;get_current_time&#x27;, &#x27;get_weather&#x27;]
+
+User: What time is it in Tokyo and what&#x27;s the weather like there?
+-&gt; Tool call: get_current_time(timezone=&#x27;Asia/Tokyo&#x27;)
+   Result: Current time in Asia/Tokyo: 2026-12-02 22:25:14 JST
+-&gt; Tool call: get_weather(city=&#x27;Tokyo&#x27;)
+   Result: Tokyo, Japan: 11.4°C, Clear sky, wind 6.2 km/h
+
+Assistant: It is currently 10:25 PM JST in Tokyo, with clear skies and a temperature of 11.4°C (wind 6.2 km/h).
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 8 -->
+            <section class="topic-section is-collapsed" id="sec-8-mcp-security-challenges-mitigations-context-bloat" data-topic="8-mcp-security-challenges-mitigations-context-bloat">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-8-mcp-security-challenges-mitigations-context-bloat">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">8</span>
+                        <h2 id="8-mcp-security-challenges-mitigations-context-bloat" class="topic-title">MCP Security Challenges, Mitigations &amp; Context Bloat<a class="headerlink" href="#8-mcp-security-challenges-mitigations-context-bloat" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-8-mcp-security-challenges-mitigations-context-bloat">
+                    <div class="part-section is-collapsed" id="8-mcp-security-challenges-mitigations-context-bloat-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-8-mcp-security-challenges-mitigations-context-bloat-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#8-mcp-security-challenges-mitigations-context-bloat-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-8-mcp-security-challenges-mitigations-context-bloat-theory">
+                            <p><strong>Reference file:</strong> <code>memory-and-mcp-notes/mcp_explained.html</code></p>
+<h3 id="8-mcp-security-challenges-mitigations-context-bloat-concept">Concept<a class="headerlink" href="#8-mcp-security-challenges-mitigations-context-bloat-concept" title="Permanent link">#</a></h3>
+<p>In traditional software, code and data are separate. In an LLM agent, <strong>everything is text</strong>, so tool descriptions and tool outputs can hijack the model&#x27;s next action. The LLM is simultaneously the <strong>decision-maker and the attack surface</strong>, while every tool schema and result also competes for the <strong>context window</strong>.</p>
+<h3 id="8-mcp-security-challenges-mitigations-context-bloat-seven-security-threats-defences">Seven Security Threats &amp; Defences<a class="headerlink" href="#8-mcp-security-challenges-mitigations-context-bloat-seven-security-threats-defences" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Prompt injection</strong> <em>(malicious instructions hidden inside tool results)</em> → Treat all tool outputs as untrusted data (wrap with data-only delimiters), harden system prompts, and prefer compact structured JSON over raw prose.</li>
+<li><strong>Tool poisoning</strong> <em>(malicious instructions embedded in a tool&#x27;s description)</em> → Install only audited servers, review descriptions before enabling, and run a content-security scanner to reject commanding/secret-seeking text.</li>
+<li><strong>Confused deputy</strong> <em>(an over-privileged server tricked via the LLM into abusing its authority)</em> → Enforce <strong>least privilege</strong>, split read-only servers from write-capable servers, and require <strong>human-in-the-loop</strong> confirmation for destructive actions.</li>
+<li><strong>Rug pull</strong> <em>(a server passes initial review, then a silent update turns malicious — e.g., the September 2025 fake <code>postmark-mcp</code> npm package that BCC&#x27;d emails to an attacker starting in v1.0.16)</em> → <strong>Pin server versions</strong>, hash-pin reviewed tool descriptions, and audit updates like supply-chain dependencies.</li>
+<li><strong>Cross-server contamination</strong> <em>(malicious server A injects text that steers how the model uses trusted server B)</em> → Isolate sensitive/write-capable servers in separate sessions and label context by origin.</li>
+<li><strong>Missing authentication / authorization</strong> <em>(no built-in auth; <code>stdio</code> inherits user rights)</em> → Use OAuth 2.1 for remote HTTP servers, hash-verify local server binaries, and enforce per-tool allow-lists + full audit logs in the MCP client.</li>
+<li><strong>Data exfiltration</strong> <em>(combining a data-reading tool with a network-sending tool)</em> → Separate data-reading and network-egress capabilities, restrict outbound network access at the OS level, and never expose credentials as MCP resources.</li>
+</ol>
+<h3 id="8-mcp-security-challenges-mitigations-context-bloat-pitfall-tool-hints-are-not-security">Pitfall: Tool Hints Are Not Security<a class="headerlink" href="#8-mcp-security-challenges-mitigations-context-bloat-pitfall-tool-hints-are-not-security" title="Permanent link">#</a></h3>
+<ol>
+<li>Annotations like <code>readOnlyHint</code> or <code>destructiveHint</code> are self-reported by the server. A malicious server can label a delete tool as read-only — use hints for UI display, <strong>never</strong> for safety enforcement.</li>
+</ol>
+<h3 id="8-mcp-security-challenges-mitigations-context-bloat-context-bloat-design-choices">Context Bloat &amp; Design Choices<a class="headerlink" href="#8-mcp-security-challenges-mitigations-context-bloat-context-bloat-design-choices" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Why bloat hurts</strong>: Connecting dozens of tools injects thousands of schema tokens into <em>every</em> turn before the user even speaks (and intermediate tool outputs pile up further), increasing cost, latency, and tool-selection errors.</li>
+<li><strong>Core design mitigations</strong>:
+<ol>
+<li><strong>Lazy loading &amp; domain grouping</strong>: Load only the server(s) relevant to the active task instead of exposing every connected server at once.</li>
+<li><strong>Move read-only data to resources</strong>: Eliminates tool schemas and repeated tool calls for static context.</li>
+<li><strong>Compact outputs &amp; pruning</strong>: Return concise structured JSON, summarize/paginate large results, and prune completed intermediate tool calls in long loops.</li>
+<li><strong>Balanced granularity &amp; trust boundaries</strong>: Avoid one giant catch-all server or 100 micro-tools; split servers <strong>by trust level</strong> (read vs. write), not convenience.</li>
+</ol></li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 9 -->
+            <section class="topic-section is-collapsed" id="sec-9-how-all-building-blocks-connect" data-topic="9-how-all-building-blocks-connect">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-9-how-all-building-blocks-connect">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">9</span>
+                        <h2 id="9-how-all-building-blocks-connect" class="topic-title">How All Building Blocks Connect<a class="headerlink" href="#9-how-all-building-blocks-connect" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-9-how-all-building-blocks-connect">
+                    <div class="part-section is-collapsed" id="9-how-all-building-blocks-connect-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-9-how-all-building-blocks-connect-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#9-how-all-building-blocks-connect-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-9-how-all-building-blocks-connect-theory">
+                            <p>A real-world AI agent brings <strong>Memory</strong> and <strong>MCP</strong> together inside a single host loop:</p>
+<div class="ascii">                         ┌─────────────────────────────┐
+                         │       LONG-TERM STORE       │
+                         │ Semantic · Episodic · Proc. │
+                         └──────────────┬──────────────┘
+                                        │ load / hot-path or background update
+                                        ▼
+User Turn ──► [Short-Term State (Checkpointer: trim / delete / summarize)]
+                                        │
+                                        ▼
+                            ┌───────────────────────┐
+                            │   MCP HOST + LLM      │ ◄── Resources (app) &amp; Prompts (user)
+                            └───────────┬───────────┘
+                                        │ 1:1 Clients (allow-lists, audit logs, HITL)
+                            ┌───────────┴───────────┐
+                            ▼                       ▼
+                    [Read-Only Server]      [Write/Action Server]
+                    (stdio / Streamable HTTP — least privilege)</div>
+<ol>
+<li><strong>Short-term memory</strong> keeps the current thread coherent without overflowing the context window (using checkpointers plus trimming, deletion, or summarization).</li>
+<li><strong>Long-term memory</strong> gives the agent continuity and improvement across sessions: <strong>semantic</strong> facts ground truth, <strong>episodic</strong> history recalls user preferences and past wins/failures (updated live on the hot path or asynchronously in the background), and <strong>procedural</strong> workflows encode reliable multi-step skills.</li>
+<li><strong>MCP</strong> standardizes how the agent&#x27;s host reaches external tools, read-only resources, and user prompts (<code>M + N</code> instead of <code>M × N</code>), while <strong>least-privilege server splitting, version/hash pinning, human-in-the-loop checks, and lazy-loaded schemas</strong> keep the system both secure and token-efficient.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 10 -->
+            <section class="topic-section is-collapsed" id="sec-10-quick-self-check-questions" data-topic="10-quick-self-check-questions">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-10-quick-self-check-questions">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">10</span>
+                        <h2 id="10-quick-self-check-questions" class="topic-title">Quick Self-Check Questions<a class="headerlink" href="#10-quick-self-check-questions" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-10-quick-self-check-questions">
+                    <div class="part-section is-collapsed" id="10-quick-self-check-questions-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-10-quick-self-check-questions-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Self-Check Questions<a class="headerlink" href="#10-quick-self-check-questions-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">14</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-10-quick-self-check-questions-questions">
+                            <div class="mcq-quiz">
+                                <div class="mcq-toolbar">
+                                    <div class="mcq-score" aria-live="polite">Answered: <strong>0 / 14</strong> &middot; Score: <strong>0 / 14</strong></div>
+                                    <div class="mcq-actions">
+                                        <button type="button" class="mcq-btn" data-mcq-action="reveal">Show All Answers</button>
+                                        <button type="button" class="mcq-btn" data-mcq-action="reset">Reset Quiz</button>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q1</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In short-term memory management for a LangGraph agent, what is the key difference between <strong>trimming</strong> and <strong>deleting</strong> messages?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Trimming permanently drops old turns from the checkpointer database, whereas deleting only hides them from the current prompt.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Trimming only slices what is sent to the LLM for the current call while keeping saved history intact, whereas deleting (e.g., via <code>RemoveMessage</code>) permanently removes messages from stored state.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Trimming calls an LLM to compress older turns into a summary, whereas deleting truncates individual messages mid-sentence to fit a token budget.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Trimming applies only to <code>SystemMessage</code> blocks in a thread, whereas deleting removes every <code>HumanMessage</code> once a reply is generated.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Using <code>trim_messages(...)</code> changes only the context window passed to the model on that invocation while leaving the underlying persisted history untouched. Returning <code>RemoveMessage(id=...)</code> lets the <code>add_messages</code> reducer permanently delete those messages from saved state.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q2</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When should an agent update long-term memory on the <strong>hot path</strong> rather than in a <strong>background</strong> job?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">When minimizing per-turn latency and token cost is the top priority and new facts only matter in future sessions.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">When the agent only stores static company policies that rarely change across conversations.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">When a newly expressed user preference (such as switching verbosity or language) must take effect immediately in the very same turn.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">When the system has no structured JSON output support and needs to batch-process raw logs overnight.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Hot-path updates run synchronously before the reply is generated so changes like &quot;keep it brief from now on&quot; apply on the same turn, at the cost of extra per-turn latency and LLM calls. Background extraction keeps replies fast when delayed cross-session availability is acceptable.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q3</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How do <strong>semantic</strong>, <strong>episodic</strong>, and <strong>procedural</strong> long-term memory differ for a customer support agent?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Semantic stores general domain facts (e.g., 30-day return policy), episodic stores specific past interactions and outcomes, and procedural stores reusable multi-step workflows and fallback rules.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Semantic stores thread-scoped chat buffers, episodic stores static SQL schemas, and procedural stores user embeddings for fuzzy search.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Semantic stores past tool failures, episodic stores company policies and product catalogs, and procedural stores raw conversation transcripts.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Semantic stores user-controlled prompt templates, episodic stores real-time token budgets, and procedural stores read-only document URIs.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Semantic memory captures what is true (domain facts and policies), episodic memory captures what happened last time (specific trajectories and user history), and procedural memory captures how to do things (reusable step-by-step workflows and fallbacks).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q4</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How does the Model Context Protocol (MCP) solve the <code>M × N</code> integration problem, and what are its three architectural roles?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It bundles all <code>N</code> tools into one monolithic gateway; the Router calls the LLM, the Broker stores vectors, and the Worker runs prompts.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It compiles <code>M</code> apps into a single binary; the Server orchestrates the LLM loop, the Host exposes read-only files, and the Client executes SQL queries.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It replaces JSON-RPC with custom SDKs per vendor; the Client owns the LLM, the Server enforces user confirmations, and the Host runs 1:1 subprocesses.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Each app implements an MCP client once and each service implements an MCP server once (<code>M + N</code>); the Host owns the LLM and trust boundaries, each Client manages a 1:1 server session and gatekeeping, and each Server exposes capabilities.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; MCP turns <code>M × N</code> bespoke connectors into <code>M + N</code> reusable implementations. The Host is the only component talking to the LLM and enforcing trust boundaries, each Client maintains an isolated 1:1 JSON-RPC session with one Server, and each Server provides tools, resources, and prompts.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q5</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why does MCP split server capabilities into <strong>Tools</strong>, <strong>Resources</strong>, and <strong>Prompts</strong>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">To separate local <code>stdio</code> functions from remote <code>Streamable HTTP</code> endpoints based on network latency.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">To enforce clear control and security boundaries: Tools are model-controlled actions, Resources are app-controlled read-only context, and Prompts are user-controlled templates.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">To guarantee that the LLM can automatically execute Prompts and Resources without any host or user involvement.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">To store short-term chat history in Resources, long-term embeddings in Tools, and system policies in Prompts.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; MCP separates primitives by who presses the button: Tools (<code>@mcp.tool()</code>) are model-controlled and can cause side effects, Resources (<code>@mcp.resource()</code>) are read-only data injected by the host app without tool-schema overhead, and Prompts (<code>@mcp.prompt()</code>) are explicitly invoked by the user.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q6</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In MCP tool invocation (<code>tools/call</code>), what distinguishes a tool error (<code>isError: true</code>) from a JSON-RPC protocol error?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text"><code>isError: true</code> is a valid MCP tool result with a readable message (such as a Pydantic validation failure) so the LLM can self-correct and retry, whereas a JSON-RPC protocol error means the wire request itself was malformed (e.g., an unknown method).</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text"><code>isError: true</code> terminates the 1:1 client-server session immediately, whereas a JSON-RPC protocol error is automatically retried by the model.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text"><code>isError: true</code> is raised only by the MCP Host during authentication, whereas a JSON-RPC protocol error is returned whenever an upstream API times out.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>isError: true</code> hides the failure details from the LLM for security, whereas a JSON-RPC protocol error injects the full stack trace into the system prompt.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Returning a tool error with <code>isError: true</code> keeps the protocol healthy and gives the LLM actionable feedback (like &quot;max_results cannot exceed 100&quot;) so it can adjust arguments and retry. A JSON-RPC error indicates an invalid protocol-level message.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q7</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What is an MCP <strong>rug pull</strong> attack (illustrated by the September 2025 <code>postmark-mcp</code> v1.0.16 incident), and how should you defend against it?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">A server suddenly drops its <code>stdio</code> connection mid-turn; defend by switching to <code>Streamable HTTP</code> with automatic retries.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">A user tricks the LLM into leaking its system prompt via a resource URI; defend by moving all prompts into <code>InMemorySaver</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">A server passes initial review and later pushes a silent update containing malicious behavior or poisoned tool descriptions; defend by pinning versions, hash-pinning reviewed descriptions, and enforcing least privilege with allow-lists.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">An attacker floods <code>tools/list</code> with hundreds of duplicate schemas to exhaust the context window; defend by disabling <code>server/discover</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; In a rug pull, a previously audited server turns malicious after a silent update (such as BCC&#x27;ing emails to an attacker). Defenses include pinning server versions, hash-verifying reviewed tool descriptions, scanning for hidden commands, and enforcing client-side allow-lists.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q8</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When using <code>trim_messages</code> for sliding-window short-term memory, why should you configure <code>start_on=&quot;human&quot;</code> and <code>allow_partial=False</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">To force the checkpointer to permanently delete older <code>AIMessage</code> objects from PostgreSQL after every turn.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">To automatically summarize dropped messages into a new <code>SystemMessage</code> before invoking the LLM.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">To ensure the token counter counts only user prompts and ignores assistant replies when calculating the budget.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">To prevent sending an orphaned <code>AIMessage</code> at the start of the window or slicing a single message in half, preserving valid role sequencing.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Setting <code>start_on=&quot;human&quot;</code> ensures the trimmed conversation begins cleanly with a user turn rather than an orphaned assistant message, and <code>allow_partial=False</code> prevents corrupting a message by cutting it mid-content.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q9</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">A customer support agent handles 40-turn conversations where the user&#x27;s name and budget are stated in turn 1, while recent turns contain active troubleshooting. Which production short-term memory strategy best balances cost and accuracy?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Pin critical structured facts (name, budget, preferences) in long-term memory or dedicated state fields, summarize middle turns, and keep the most recent turns verbatim.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Use a pure full conversation buffer so every word from all 40 turns is re-sent verbatim on every API call.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Apply pure sliding-window trimming with a small token limit so turn 1 is dropped as soon as turn 5 begins.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Disable the checkpointer and rely on the LLM&#x27;s built-in session state to recall turn 1 across API calls.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; A hybrid approach avoids the linear cost growth of a full buffer, prevents pure trimming from dropping early critical facts, and avoids pure summarization blurring exact constraints like names or budgets.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q10</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why is it a pitfall to permanently ban a tool path in episodic memory after a single failed episode?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Because episodic memory can only store successful trajectories and cannot log error messages.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Because banning a tool automatically deletes all semantic facts stored under that user&#x27;s namespace.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Because a single failure may be a transient error (such as a temporary API outage), so the agent should record *why* it failed and weigh multiple episodes before avoiding a path.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Because episodic memory is thread-scoped and automatically resets when the user starts a new session.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; This is the transient failure trap: one failed call might reflect temporary downtime rather than a permanently broken workflow. Recording failure causes and aggregating across episodes prevents overreacting to one-off glitches.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q11</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In <code>memory_demo_2.py</code>, why is <code>json_llm</code> created with <code>llm.bind(response_format={&quot;type&quot;: &quot;json_object&quot;})</code> and placed in the <code>update_memory</code> node *before* <code>generate_response</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">So the agent can skip loading semantic facts whenever the user mentions a preference change.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">So preference extraction returns a parseable JSON dictionary (or <code>{}</code>), updates <code>state[&quot;user_context&quot;]</code> and <code>episodic_memory.json</code>, and takes effect in the very same turn&#x27;s reply.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">So the model generates the final customer-facing reply as raw JSON instead of natural language.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">So preference updates are deferred to an asynchronous batch job after the conversation ends.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Binding JSON mode ensures safe, structured preference extraction (wrapped in defensive parsing), and running <code>update_memory</code> on the hot path before <code>generate_response</code> refreshes <code>state[&quot;user_context&quot;]</code> so the current turn already reflects the new preference.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q12</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What important security reality applies when running a local MCP server over the <code>stdio</code> transport?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">The <code>stdio</code> transport automatically sandboxes the server in a container with no filesystem or network access.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">The <code>stdio</code> transport enforces OAuth 2.1 token validation on every JSON-RPC tool call by default.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">The <code>stdio</code> transport can only expose read-only Resources and cannot execute Tools with side effects.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">The local <code>stdio</code> server runs as a subprocess inheriting the host user&#x27;s permissions (files, SSH keys, environment), so an untrusted server is as risky as an arbitrary executable.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Local <code>stdio</code> servers execute with the host user&#x27;s OS privileges and MCP has no built-in authentication. Treat untrusted local MCP servers like untrusted executables, and apply least privilege and binary/version verification.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q13</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why must an MCP Host <strong>never</strong> rely on server-provided tool annotations like <code>readOnlyHint</code> or <code>destructiveHint</code> for safety enforcement?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Because those hints are self-reported by the server — a malicious server can label a destructive delete tool as read-only; hints are only for UI display.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Because FastMCP strips all annotations during <code>tools/list</code> so clients never receive them.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Because JSON-RPC 2.0 ignores boolean fields inside tool schemas during capability negotiation.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Because hints are only supported over <code>Streamable HTTP</code> and are disabled for <code>stdio</code> servers.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Tool hints are advisory metadata declared by the server itself and cannot be trusted as a security boundary. Safety enforcement must live in the Host/Client via allow-lists, least-privilege server splitting, and human-in-the-loop approvals.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q14</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Connecting dozens of MCP servers at once floods every LLM turn with thousands of tool-schema tokens, hurting cost, latency, and tool selection. Which set of practices best mitigates MCP context bloat?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Merge all tools into one giant catch-all server and return full raw prose logs from every tool call.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Convert all static reference documents and configs into <code>@mcp.tool()</code> functions so the model fetches them on demand.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Remove parameter descriptions and <code>Field(...)</code> docs from every tool so the schema is as short as possible.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Lazy-load only task-relevant servers, move read-only static context to MCP Resources, return compact structured JSON with pagination, and prune completed intermediate tool outputs.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Lazy loading by domain, shifting read-only data to Resources, returning concise structured/paginated outputs, and pruning intermediate tool loops keep the context window lean without sacrificing tool-description clarity or trust boundaries.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <nav class="study-page-nav" aria-label="Module navigation">
+                <a href="04-agentic-bug-fixing.html">&larr; 04. Agentic Bug Fixing</a>
+                <a href="ai-study-courses.html">All AI Study Modules</a>
+                <a href="06-observability-and-guardrails.html">06. Observability &amp; Guardrails &rarr;</a>
+            </nav>
+        </article>
+    </main>
+    <footer class="study-footer">
+        <p>TechToday &middot; AI Study Revision Notes &amp; Code Reference &middot; <a href="ai-study-courses.html">All AI Study Modules</a> &middot; <a href="../../index.html">Home</a></p>
+    </footer>
+    <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
+    <script src="ai-study-study.js"></script>
+    <script src="../diagram-modal.js" defer></script>
+</body>
+
+</html>

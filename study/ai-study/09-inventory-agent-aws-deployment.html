@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>09. Inventory Agent — AWS Deployment | AI Study | TechToday</title>
+    <meta name="description" content="Containerizing an AI agent, FastAPI serving, AWS App Runner / ECS deployment, secrets, and health checks." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="ai-study-study.css" />
+    <link rel="stylesheet" href="../diagram-style.css" />
+    <link rel="stylesheet" href="../../site-header.css" />
+</head>
+
+<body>
+    <header class="tt-site-header">
+        <nav class="tt-site-nav" aria-label="Main navigation">
+            <a class="tt-site-brand" href="../../index.html">
+                <span class="tt-site-logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="ai-study-courses.html" class="nav-back-link">&larr; AI Study</a>
+        </nav>
+    </header>
+    <div class="progress" aria-hidden="true"></div>
+    <main class="study-layout">
+        <nav class="topic-menu" aria-label="Topics">
+            <details class="topic-menu-panel">
+                <summary>Topics</summary>
+                <ol class="table-of-contents">
+                    <li><a href="#1-system-architecture-app-separation">1. System Architecture &amp; App Separation</a></li><li><a href="#2-tool-calling-agent-reorder-math-guardrails">2. Tool-Calling Agent, Reorder Math &amp; Guardrails</a></li><li><a href="#3-containerization-persistent-storage-pitfalls">3. Containerization &amp; Persistent Storage Pitfalls</a></li><li><a href="#4-aws-infrastructure-as-code-cloudformation-stack">4. AWS Infrastructure as Code (CloudFormation Stack)</a></li><li><a href="#5-security-defence-in-depth-design-trade-offs-cost-control">5. Security (Defence in Depth), Design Trade-Offs &amp; Cost Control</a></li><li><a href="#6-manual-deployment-lifecycle-troubleshooting">6. Manual Deployment Lifecycle &amp; Troubleshooting</a></li><li><a href="#7-cicd-automation-keyless-aws-auth-via-github-oidc">7. CI/CD Automation &amp; Keyless AWS Auth via GitHub OIDC</a></li><li><a href="#8-how-all-building-blocks-connect">8. How All Building Blocks Connect</a></li><li><a href="#9-quick-self-check-questions">9. Quick Self-Check Questions</a></li>
+                </ol>
+            </details>
+        </nav>
+        <script>
+            if (window.matchMedia("(min-width: 961px)").matches) {
+                document.currentScript.previousElementSibling.querySelector(".topic-menu-panel").open = true;
+            }
+        </script>
+        <article class="study">
+            <h1 id="09-inventory-agent-aws-deployment">09. Inventory Planning Agent — AWS Deployment<a class="headerlink" href="#09-inventory-agent-aws-deployment" title="Permanent link">#</a></h1>
+            <p class="page-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+            <p class="lede">A fast, conceptual revision guide for <code>09-inventory-agent-aws-deployment</code>. Covers how a multi-container AI agent (Gradio + FastAPI + LangChain + SQLite) is architected, containerized, deployed declaratively to AWS ECS Fargate via CloudFormation, and automated end-to-end with keyless GitHub Actions CI/CD (OIDC).</p>
+
+            <div class="course-toolbar">
+                <div class="course-toolbar-info">
+                    <span>9 Sections</span> <span class="dot">&bull;</span> <span>11 Code Snippets</span> <span class="dot">&bull;</span> <span>3 Diagrams</span> <span class="dot">&bull;</span> <span>7 Self-Check Q&amp;As</span>
+                </div>
+            </div>
+            <div class="course-toolbar-actions">
+                <button type="button" class="action-btn" data-course-action="expand-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline></svg>
+                    <span>Expand All</span>
+                </button>
+                <button type="button" class="action-btn" data-course-action="collapse-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
+                    <span>Collapse All</span>
+                </button>
+            </div>
+
+            <!-- ============================================================ 1 -->
+            <section class="topic-section is-collapsed" id="sec-1-system-architecture-app-separation" data-topic="1-system-architecture-app-separation">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-1-system-architecture-app-separation">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">1</span>
+                        <h2 id="1-system-architecture-app-separation" class="topic-title">System Architecture &amp; App Separation<a class="headerlink" href="#1-system-architecture-app-separation" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-1-system-architecture-app-separation">
+                    <div class="part-section is-collapsed" id="1-system-architecture-app-separation-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-system-architecture-app-separation-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#1-system-architecture-app-separation-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-system-architecture-app-separation-theory">
+                            <p><strong>Reference files:</strong> <code>frontend/app.py</code>, <code>backend/api.py</code>, <code>backend/db_client.py</code>, <code>db/schema.sql</code>, <code>01-understand-the-system.html</code></p>
+<h3 id="1-system-architecture-app-separation-concept">Concept<a class="headerlink" href="#1-system-architecture-app-separation-concept" title="Permanent link">#</a></h3>
+<p>The Inventory Planning Agent is split into <strong>two independent services</strong> — a public <strong>Gradio UI</strong> (<code>frontend</code> on port <code>7860</code>) and a private <strong>FastAPI + LangChain API</strong> (<code>backend</code> on port <code>8000</code>) backed by a <strong>SQLite database</strong> (<code>inventory</code> and <code>sessions</code> tables). Splitting the UI from the agent backend mirrors real production systems: the API stays hidden from the public internet, can serve multiple clients (UI, CLI, ERP webhooks), and scales or restarts independently of the frontend.</p>
+<h3 id="1-system-architecture-app-separation-end-to-end-request-flow">End-to-End Request Flow<a class="headerlink" href="#1-system-architecture-app-separation-end-to-end-request-flow" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m09-d1" aria-label="Figure 1: Public Edge vs. Private VPC Agent &amp; Storage Lanes">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 1: Public Edge vs. Private VPC Agent &amp; Storage Lanes</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>VPC ARCHITECTURE</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 1: Public Edge vs. Private VPC Agent &amp; Storage Lanes">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 426" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 1: Public Edge vs. Private VPC Agent &amp; Storage Lanes">
+<defs>
+<linearGradient id="grad-m09-d1-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m09-d1-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m09-d1-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m09-d1-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m09-d1-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m09-d1-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m09-d1-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m09-d1-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m09-d1-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m09-d1-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="402" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28" y="28.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="50.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace">PUBLIC EDGE LANE  •  HTTP :80 Ingress &amp; Browser-Held Chat State</text>
+<rect x="44.0" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="53.0" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="181.3" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Browser Client</text>
+<rect x="53.0" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Holds chat history</text>
+<text x="60.0" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Optional SKU filter</text>
+<text x="60.0" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• HTTP :80 to AWS ALB</text>
+<rect x="352.7" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="361.7" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="490.0" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Public AWS ALB</text>
+<rect x="361.7" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 2-AZ public ingress</text>
+<text x="368.7" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 120s LLM idle timeout</text>
+<text x="368.7" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Sticky lb_cookie</text>
+<rect x="661.3" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="670.3" y="69.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="798.7" y="86.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Gradio Frontend</text>
+<rect x="670.3" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fargate 0.5 vCPU/1GiB</text>
+<text x="677.3" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Target IP port :7860</text>
+<text x="677.3" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Injects X-API-Key</text>
+<path d="M 320.7 116.0 L 348.7 116.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m09-d1-cyan)" />
+<path d="M 629.3 116.0 L 657.3 116.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m09-d1-cyan)" />
+<rect x="28" y="242.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="264.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace">INTERNAL VPC LANE  •  Private FastAPI Agent, OpenAI Tools &amp; Encrypted EFS</text>
+<rect x="44.0" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="53.0" y="283.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="181.3" y="300.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">FastAPI Backend</text>
+<rect x="53.0" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fargate 1 vCPU / 2GiB</text>
+<text x="60.0" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• /chat &amp; /inventory</text>
+<text x="60.0" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Stateless 2x Uvicorn</text>
+<rect x="352.7" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="361.7" y="283.0" width="256.7" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="490.0" y="300.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">LangChain + OpenAI</text>
+<rect x="361.7" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• lookup_inventory tool</text>
+<text x="368.7" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• calculate_reorder math</text>
+<text x="368.7" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• gpt-5.4-mini (temp=0)</text>
+<rect x="661.3" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m09-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="670.3" y="283.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="300.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Encrypted AWS EFS</text>
+<rect x="670.3" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• NFS :2049 TLS mount</text>
+<text x="677.3" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• /app/data/inventory.db</text>
+<text x="677.3" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• POSIX UID/GID 1000</text>
+<path d="M 320.7 330.0 L 348.7 330.0" stroke="#a78bfa" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m09-d1-violet)" />
+<path d="M 629.3 330.0 L 657.3 330.0" stroke="#fbbf24" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m09-d1-amber)" />
+<path d="M 798.7 174.0 L 798.7 214.0 L 181.3 214.0 L 181.3 269.0" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d1-amber)" />
+<rect x="345.7" y="204.0" width="288.6" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="490.0" y="218.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Cloud Map Private DNS (:8000 + X-API-Key)</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">Public HTTP traffic terminates at the ALB and stateless Gradio UI, while FastAPI/LangChain reasoning and encrypted EFS SQLite persistence remain isolated behind Cloud Map private DNS.</p>
+</div>
+<h3 id="1-system-architecture-app-separation-key-mental-models">Key Mental Models<a class="headerlink" href="#1-system-architecture-app-separation-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>The backend&#x27;s four endpoints (<code>backend/api.py</code>)</strong>:
+<ol>
+<li><code>GET /health</code> <em>(no API key)</em> — Returns <code>{&quot;status&quot;: &quot;ok&quot;}</code> for container and platform liveness checks.</li>
+<li><code>POST /chat</code> <em>(requires <code>X-API-Key</code>)</em> — Prepends optional <code>[SKU: ...]</code> context, invokes the LangChain agent with conversation history, logs the turn to <code>sessions</code>, and returns the reply. On LLM/tool failure it returns <strong>HTTP 502</strong> with the exception details instead of an opaque 500.</li>
+<li><code>GET /inventory/{sku_id}</code> <em>(requires <code>X-API-Key</code>)</em> — Direct database read used by the UI&#x27;s &quot;Lookup SKU&quot; panel.</li>
+<li><code>POST /inventory</code> <em>(requires <code>X-API-Key</code>)</em> — Idempotent upsert (<code>INSERT ... ON CONFLICT(sku_id) DO UPDATE</code>) for adding or modifying SKUs.</li>
+</ol></li>
+<li><strong>Stateless backend, client-held conversation memory</strong>: The backend keeps no in-memory chat state between requests. Gradio holds the conversation <code>history</code> in the browser session and sends it on every <code>POST /chat</code> call; the backend converts it into <code>HumanMessage</code>/<code>AIMessage</code> objects for the agent. This lets backend tasks restart or scale out without dropping active conversations.</li>
+<li><strong>Configuration via environment variables</strong>: Neither container hardcodes secrets or addresses. <code>BACKEND_URL</code>, <code>API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>OPENAI_MODEL</code>, <code>DB_PATH</code>, and <code>PORT</code> are injected at runtime — locally via <code>.env</code> / <code>docker-compose.yaml</code> and on AWS via ECS task definitions + SSM Parameter Store.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="1-system-architecture-app-separation-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-system-architecture-app-separation-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#1-system-architecture-app-separation-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">2</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-system-architecture-app-separation-code">
+                            <div class="code-ref-header"><span class="code-ref-title">App</span><span class="code-ref-file">inventory-agent-aws-deployment-code/frontend/app.py</span></div>
+<pre><code data-lang="python">
+import os
+import uuid
+import requests
+from dotenv import load_dotenv
+import gradio as gr
+
+load_dotenv()
+
+# Environment-driven URL lets the same image target localhost, Docker Compose DNS, or AWS Cloud Map
+BACKEND_URL = os.getenv(&quot;BACKEND_URL&quot;, &quot;http://localhost:8000&quot;)
+API_KEY = os.getenv(&quot;API_KEY&quot;, &quot;dev-secret&quot;)
+HEADERS = {&quot;X-API-Key&quot;: API_KEY}
+
+# One session ID per server instance groups turns in the backend audit log (good enough for local/single-user)
+SESSION_ID = str(uuid.uuid4())
+
+
+def chat(user_message: str, history: list, sku_id: str) -&gt; tuple[str, list]:
+    &quot;&quot;&quot;Send message to backend and return updated history.&quot;&quot;&quot;
+    # Normalize Gradio history (messages dict format or legacy tuple format) into OpenAI-style role/content dicts
+    backend_history = []
+    for msg in history:
+        if isinstance(msg, dict):
+            backend_history.append({&quot;role&quot;: msg[&quot;role&quot;], &quot;content&quot;: msg[&quot;content&quot;]})
+        else:
+            # Fallback for older Gradio versions that pass (user, assistant) tuples
+            human, assistant = msg
+            backend_history.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: human})
+            if assistant:
+                backend_history.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: assistant})
+
+    # Strip optional SKU filter so empty whitespace becomes None instead of an invalid lookup key
+    payload = {
+        &quot;query&quot;: user_message,
+        &quot;session_id&quot;: SESSION_ID,
+        &quot;sku_id&quot;: sku_id.strip() or None,
+        &quot;history&quot;: backend_history,
+    }
+    # -&gt; {
+    #      &quot;query&quot;: &quot;Should we reorder SKU001 today?&quot;,
+    #      &quot;session_id&quot;: &quot;6f2a9c18-...&quot;, &quot;sku_id&quot;: &quot;SKU001&quot;, &quot;history&quot;: []
+    #    }
+
+    try:
+        # 60s timeout accommodates multi-step LLM reasoning and tool calls on the backend
+        resp = requests.post(f&quot;{BACKEND_URL}/chat&quot;, json=payload, headers=HEADERS, timeout=60)
+        resp.raise_for_status()
+        agent_reply = resp.json()[&quot;response&quot;]
+        # -&gt; &quot;SKU001 (Wireless Mouse) currently has 45 units on hand...&quot;
+    except requests.exceptions.ConnectionError:
+        agent_reply = &quot;Error: Cannot reach the backend. Make sure the backend server is running.&quot;
+    except requests.exceptions.HTTPError as e:
+        agent_reply = f&quot;Backend error {e.response.status_code}: {e.response.text}&quot;
+    except Exception as e:
+        agent_reply = f&quot;Unexpected error: {e}&quot;
+
+    # Return &quot;&quot; to clear the input textbox while appending both turns to the chatbot state
+    history.append({&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: user_message})
+    history.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: agent_reply})
+    return &quot;&quot;, history
+
+
+def lookup_sku(sku_id: str) -&gt; str:
+    if not sku_id.strip():
+        return &quot;Enter a SKU ID above and click Lookup.&quot;
+    try:
+        # Uppercase the SKU to match normalized primary keys in SQLite; shorter timeout since no LLM is involved
+        resp = requests.get(f&quot;{BACKEND_URL}/inventory/{sku_id.strip().upper()}&quot;, headers=HEADERS, timeout=10)
+# ... (see full file: app.py)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ python frontend/app.py
+* Running on local URL:  http://0.0.0.0:7860
+
+--- Sample UI interaction ---
+User (SKU: SKU001): Should we reorder SKU001 today?
+Assistant: SKU001 (Wireless Mouse) currently has 45 units on hand with an average
+demand of 12 units/day, a 5-day lead time, and 20 units of safety stock.
+Reorder point = (12 × 5) + 20 = 80 units. Since 45 &lt; 80, you should reorder
+at least 35 units now (recommended order: 95 units to cover the next cycle).
+</code></pre>
+</div><div class="code-ref-header"><span class="code-ref-title">Api</span><span class="code-ref-file">inventory-agent-aws-deployment-code/backend/api.py</span></div>
+<pre><code data-lang="python">
+import os
+import uuid
+from typing import Optional
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Security, Depends
+from fastapi.security.api_key import APIKeyHeader
+from pydantic import BaseModel
+
+import db_client
+import agent as agent_module
+
+load_dotenv()
+
+API_KEY = os.getenv(&quot;API_KEY&quot;, &quot;dev-secret&quot;)
+# auto_error=True immediately rejects requests missing X-API-Key with HTTP 403 before route logic runs
+api_key_header = APIKeyHeader(name=&quot;X-API-Key&quot;, auto_error=True)
+
+app = FastAPI(title=&quot;Inventory Planning Agent API&quot;)
+
+
+# ---------------------------------------------------------------------------
+# Auth
+# ---------------------------------------------------------------------------
+
+def verify_api_key(key: str = Security(api_key_header)) -&gt; str:
+    # Shared-secret gate used as a FastAPI dependency on protected endpoints
+    if key != API_KEY:
+        raise HTTPException(status_code=403, detail=&quot;Invalid API key&quot;)
+    return key
+
+
+# ---------------------------------------------------------------------------
+# Startup
+# ---------------------------------------------------------------------------
+
+@app.on_event(&quot;startup&quot;)
+def startup():
+    # Idempotent bootstrap ensures tables and seed SKUs exist even on a brand-new EFS volume
+    db_client.init_db()
+    db_client.seed_sample_data()
+
+
+# ---------------------------------------------------------------------------
+# Models
+# ---------------------------------------------------------------------------
+
+class ChatRequest(BaseModel):
+    # Pydantic validates incoming JSON types and auto-generates OpenAPI docs at /docs
+    query: str
+    session_id: Optional[str] = None
+    sku_id: Optional[str] = None
+    history: Optional[list[dict]] = None  # [{&quot;role&quot;: &quot;user&quot;|&quot;assistant&quot;, &quot;content&quot;: &quot;...&quot;}]
+
+
+class ChatResponse(BaseModel):
+    session_id: str
+    response: str
+
+
+class InventoryItem(BaseModel):
+    sku_id: str
+# ... (see full file: api.py)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ uvicorn api:app --host 0.0.0.0 --port 8000
+INFO:     Started server process [12041]
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+
+$ curl -s -X POST http://localhost:8000/chat \
+  -H &quot;Content-Type: application/json&quot; \
+  -H &quot;X-API-Key: dev-secret&quot; \
+  -d &#x27;{&quot;query&quot;: &quot;Do we need to reorder SKU001?&quot;, &quot;sku_id&quot;: &quot;SKU001&quot;}&#x27;
+{
+  &quot;session_id&quot;: &quot;6f2a9c18-4b10-4d3e-9a88-1c3e2b7f4091&quot;,
+  &quot;response&quot;: &quot;Yes — SKU001 has 45 units on hand, which is below its reorder point of 80 units (12 units/day × 5-day lead time + 20 safety stock). Recommend placing a reorder.&quot;
+}
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 2 -->
+            <section class="topic-section is-collapsed" id="sec-2-tool-calling-agent-reorder-math-guardrails" data-topic="2-tool-calling-agent-reorder-math-guardrails">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-2-tool-calling-agent-reorder-math-guardrails">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">2</span>
+                        <h2 id="2-tool-calling-agent-reorder-math-guardrails" class="topic-title">Tool-Calling Agent, Reorder Math &amp; Guardrails<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-2-tool-calling-agent-reorder-math-guardrails">
+                    <div class="part-section is-collapsed" id="2-tool-calling-agent-reorder-math-guardrails-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-tool-calling-agent-reorder-math-guardrails-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-tool-calling-agent-reorder-math-guardrails-theory">
+                            <p><strong>Reference files:</strong> <code>backend/agent.py</code>, <code>backend/tools/inventory_lookup.py</code>, <code>backend/tools/reorder_calculator.py</code></p>
+<h3 id="2-tool-calling-agent-reorder-math-guardrails-concept">Concept<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-concept" title="Permanent link">#</a></h3>
+<p>Instead of letting an LLM guess stock numbers or do mental arithmetic, the agent delegates facts and math to <strong>two deterministic <code>@tool</code> functions</strong> inside a LangChain tool-calling loop (<code>create_tool_calling_agent</code> + <code>AgentExecutor</code>). The LLM handles natural-language understanding, tool orchestration, and plain-English explanation; Python handles database queries and arithmetic.</p>
+<h3 id="2-tool-calling-agent-reorder-math-guardrails-how-one-question-flows-through-the-agent">How One Question Flows Through the Agent<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-how-one-question-flows-through-the-agent" title="Permanent link">#</a></h3>
+<ol>
+<li>User asks: <em>&quot;Should I reorder SKU001?&quot;</em></li>
+<li><strong>Round 1</strong>: The LLM sees the tool schemas (function names, type hints, docstrings) and emits a tool call for <code>lookup_inventory(sku_id=&quot;SKU001&quot;)</code>.</li>
+<li>LangChain runs the Python function against SQLite and returns the SKU&#x27;s live metrics (<code>current_inventory</code>, <code>avg_demand</code>, <code>lead_time</code>, <code>safety_stock</code>).</li>
+<li><strong>Round 2</strong>: The LLM passes those exact numbers to <code>calculate_reorder(...)</code>.</li>
+<li>Python computes the deterministic formula:
+<ol>
+<li><strong>Reorder point</strong> = <code>avg_demand * lead_time + safety_stock</code>.</li>
+<li>If <code>current_inventory &lt;= reorder_point</code>: reorder is needed, with recommended quantity <code>max(0, int(reorder_point + avg_demand * lead_time - current_inventory))</code>.</li>
+<li>Otherwise: no reorder needed, and it reports estimated <code>days_until_reorder = (current_inventory - reorder_point) / avg_demand</code>.</li>
+</ol></li>
+<li><strong>Final turn</strong>: The LLM synthesizes the tool output into a concise, actionable recommendation. If the user provides numbers directly (no SKU), the agent skips <code>lookup_inventory</code> and calls <code>calculate_reorder</code> directly; if numbers are missing, the system prompt instructs it to ask.</li>
+</ol>
+<h3 id="2-tool-calling-agent-reorder-math-guardrails-four-production-guardrails-in-agentpy">Four Production Guardrails in <code>agent.py</code><a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-four-production-guardrails-in-agentpy" title="Permanent link">#</a></h3>
+<ol>
+<li><strong><code>temperature=0</code></strong>: Produces consistent, deterministic business recommendations rather than creative phrasing.</li>
+<li><strong><code>max_iterations=6</code></strong>: Hard cap on reasoning rounds to prevent infinite tool-calling loops and runaway token bills.</li>
+<li><strong><code>timeout=45</code> and <code>max_retries=2</code></strong>: Absorbs transient OpenAI hiccups without hanging requests indefinitely.</li>
+<li><strong>Model configurable via <code>OPENAI_MODEL</code></strong>: Defaults to <code>gpt-5.4-mini</code> (a small model with reliable tool calling) and can be upgraded (e.g., to <code>gpt-5.4</code>) via environment variable without touching code.</li>
+</ol>
+<h3 id="2-tool-calling-agent-reorder-math-guardrails-safety-choice-read-only-tools">Safety Choice: Read-Only Tools<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-safety-choice-read-only-tools" title="Permanent link">#</a></h3>
+<p>Both tools only <strong>read</strong> data or compute numbers. Keeping an agent&#x27;s toolset read-only dramatically reduces the blast radius of prompt injection; any future write tool (such as <code>place_order</code>) would require human confirmation, authorization checks, and spend caps.</p>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="2-tool-calling-agent-reorder-math-guardrails-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-tool-calling-agent-reorder-math-guardrails-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#2-tool-calling-agent-reorder-math-guardrails-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">2</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-tool-calling-agent-reorder-math-guardrails-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Agent</span><span class="code-ref-file">inventory-agent-aws-deployment-code/backend/agent.py</span></div>
+<pre><code data-lang="python">
+import os
+from dotenv import load_dotenv
+from langchain_openai import ChatOpenAI
+from langchain.agents import AgentExecutor, create_tool_calling_agent
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import HumanMessage, AIMessage
+
+from tools.reorder_calculator import calculate_reorder
+from tools.inventory_lookup import lookup_inventory
+
+load_dotenv()
+
+# System prompt enforces tool-first grounding so the model never invents stock counts or reorder math
+SYSTEM_PROMPT = &quot;&quot;&quot;You are an expert Inventory Planning Agent. Your job is to help users manage inventory and decide when and how much to reorder.
+
+You have access to two tools:
+1. lookup_inventory — retrieves live inventory data from the database for a given SKU.
+2. calculate_reorder — computes whether a reorder is needed and the recommended quantity.
+
+Guidelines:
+- Always look up the SKU from the database first if the user mentions one.
+- Use calculate_reorder with the actual numbers (from DB or user input).
+- Explain your reasoning clearly and in plain English.
+- If information is missing (e.g., demand, lead time), ask the user for it.
+- Keep responses concise but actionable.
+&quot;&quot;&quot;
+
+TOOLS = [lookup_inventory, calculate_reorder]
+
+# OpenAI model used by the agent. gpt-5.4-mini is a small model with
+# reliable tool calling; set OPENAI_MODEL=gpt-5.4 for higher quality.
+OPENAI_MODEL = os.getenv(&quot;OPENAI_MODEL&quot;, &quot;gpt-5.4-mini&quot;)
+
+
+def build_agent() -&gt; AgentExecutor:
+    # temperature=0 keeps tool selection and numerical reasoning deterministic;
+    # timeout and retries guard FastAPI workers against transient API stalls.
+    llm = ChatOpenAI(
+        model=OPENAI_MODEL,
+        temperature=0,
+        api_key=os.getenv(&quot;OPENAI_API_KEY&quot;),
+        timeout=45,
+        max_retries=2,
+    )
+
+    # chat_history carries prior conversation turns; agent_scratchpad is required by
+    # create_tool_calling_agent to track intermediate tool calls and their outputs.
+    prompt = ChatPromptTemplate.from_messages([
+        (&quot;system&quot;, SYSTEM_PROMPT),
+        MessagesPlaceholder(variable_name=&quot;chat_history&quot;),
+        (&quot;human&quot;, &quot;{input}&quot;),
+        MessagesPlaceholder(variable_name=&quot;agent_scratchpad&quot;),
+    ])
+
+    agent = create_tool_calling_agent(llm, TOOLS, prompt)
+    # max_iterations=6 prevents runaway tool-calling loops from burning tokens or timing out requests
+    return AgentExecutor(agent=agent, tools=TOOLS, verbose=True, max_iterations=6)
+
+
+# Module-level singleton avoids rebuilding the LLM client and prompt graph on every HTTP request
+_executor: AgentExecutor | None = None
+
+
+def get_executor() -&gt; AgentExecutor:
+# ... (see full file: agent.py)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+&gt; Entering new AgentExecutor chain...
+
+Invoking: `lookup_inventory` with `{&#x27;sku_id&#x27;: &#x27;SKU001&#x27;}`
+SKU: SKU001 | Name: Wireless Mouse | Current Inventory: 45 units | Avg Demand: 12.0 units/day | Lead Time: 5 days | Safety Stock: 20 units
+
+Invoking: `calculate_reorder` with `{&#x27;current_inventory&#x27;: 45, &#x27;avg_demand&#x27;: 12.0, &#x27;lead_time&#x27;: 5, &#x27;safety_stock&#x27;: 20}`
+Reorder Needed: YES | Reorder Point: 80.0 units | Recommended Order Qty: 95 units
+
+You should reorder SKU001 (Wireless Mouse). Current stock (45 units) is below
+the reorder point of 80 units; recommended order quantity is 95 units.
+
+&gt; Finished chain.
+</code></pre>
+</div><div class="code-ref-header"><span class="code-ref-title">Inventory Lookup</span><span class="code-ref-file">inventory-agent-aws-deployment-code/backend/tools/inventory_lookup.py</span></div>
+<pre><code data-lang="python">
+from langchain_core.tools import tool
+import sys
+import os
+
+# Add backend/ to sys.path so db_client resolves whether invoked from backend/ or repo root
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+import db_client
+
+
+# @tool exposes the function signature and docstring as the JSON schema the LLM reads to call it
+@tool
+def lookup_inventory(sku_id: str) -&gt; str:
+    &quot;&quot;&quot;
+    Look up current inventory data for a given SKU ID from the database.
+
+    Args:
+        sku_id: The unique product identifier (e.g., &#x27;SKU001&#x27;).
+
+    Returns:
+        Inventory details as a formatted string, or a not-found message.
+    &quot;&quot;&quot;
+    # Normalize to uppercase so user inputs like &#x27;sku001&#x27; still hit the primary key
+    row = db_client.get_inventory(sku_id.upper())
+    # -&gt; {
+    #      &quot;sku_id&quot;: &quot;SKU001&quot;, &quot;name&quot;: &quot;Wireless Mouse&quot;, &quot;current_inventory&quot;: 45,
+    #      &quot;avg_demand&quot;: 12.0, &quot;lead_time&quot;: 5, &quot;safety_stock&quot;: 20
+    #    }
+    if not row:
+        # Return a plain-text message instead of raising so the agent can recover and ask the user
+        return f&quot;No inventory record found for SKU &#x27;{sku_id}&#x27;.&quot;
+
+    # Pipe-delimited summary gives the LLM explicit units alongside every field for downstream math
+    return (
+        f&quot;SKU: {row[&#x27;sku_id&#x27;]} | Name: {row[&#x27;name&#x27;]} | &quot;
+        f&quot;Current Inventory: {row[&#x27;current_inventory&#x27;]} units | &quot;
+        f&quot;Avg Demand: {row[&#x27;avg_demand&#x27;]} units/day | &quot;
+        f&quot;Lead Time: {row[&#x27;lead_time&#x27;]} days | &quot;
+        f&quot;Safety Stock: {row[&#x27;safety_stock&#x27;]} units&quot;
+    )
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+&gt;&gt;&gt; from tools.inventory_lookup import lookup_inventory
+&gt;&gt;&gt; lookup_inventory.invoke({&quot;sku_id&quot;: &quot;sku001&quot;})
+&#x27;SKU: SKU001 | Name: Wireless Mouse | Current Inventory: 45 units | Avg Demand: 12.0 units/day | Lead Time: 5 days | Safety Stock: 20 units&#x27;
+&gt;&gt;&gt; lookup_inventory.invoke({&quot;sku_id&quot;: &quot;SKU999&quot;})
+&quot;No inventory record found for SKU &#x27;SKU999&#x27;.&quot;
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 3 -->
+            <section class="topic-section is-collapsed" id="sec-3-containerization-persistent-storage-pitfalls" data-topic="3-containerization-persistent-storage-pitfalls">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-3-containerization-persistent-storage-pitfalls">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">3</span>
+                        <h2 id="3-containerization-persistent-storage-pitfalls" class="topic-title">Containerization &amp; Persistent Storage Pitfalls<a class="headerlink" href="#3-containerization-persistent-storage-pitfalls" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-3-containerization-persistent-storage-pitfalls">
+                    <div class="part-section is-collapsed" id="3-containerization-persistent-storage-pitfalls-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-containerization-persistent-storage-pitfalls-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#3-containerization-persistent-storage-pitfalls-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-containerization-persistent-storage-pitfalls-theory">
+                            <p><strong>Reference files:</strong> <code>backend/Dockerfile</code>, <code>frontend/Dockerfile</code>, <code>backend/init_db.py</code>, <code>backend/db_client.py</code>, <code>docker-compose.yaml</code>, <code>README.md</code></p>
+<h3 id="3-containerization-persistent-storage-pitfalls-concept">Concept<a class="headerlink" href="#3-containerization-persistent-storage-pitfalls-concept" title="Permanent link">#</a></h3>
+<p>Docker packages the app and its exact Python dependencies (<code>python:3.11-slim</code>) into immutable images so local runs (<code>docker compose up --build</code>) behave identically to cloud tasks on AWS Fargate. Several subtle production bugs were deliberately solved in this module&#x27;s Docker setup.</p>
+<h3 id="3-containerization-persistent-storage-pitfalls-key-mental-models-pitfalls-avoided">Key Mental Models &amp; Pitfalls Avoided<a class="headerlink" href="#3-containerization-persistent-storage-pitfalls-key-mental-models-pitfalls-avoided" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Never mount a persistent volume over bundled code (<code>schema.sql</code> trap)</strong>:
+<ol>
+<li><code>db/schema.sql</code> is baked into the backend image at <code>/app/db/schema.sql</code>.</li>
+<li>The persistent volume (Docker <code>db_data</code> locally, AWS EFS in the cloud) is mounted at a <strong>separate path</strong> (<code>/app/data</code>), with <code>DB_PATH=/app/data/inventory.db</code>.</li>
+<li>Mounting the volume at <code>/app/db</code> would hide <code>schema.sql</code> inside the container and crash <code>init_db()</code> on a real cloud mount.</li>
+</ol></li>
+<li><strong>Idempotent startup (<code>init_db.py</code> + <code>INSERT OR IGNORE</code>)</strong>:
+<ol>
+<li>On startup, the backend runs <code>init_db.py</code> before launching <code>uvicorn</code> (2 workers) and also initializes on FastAPI startup.</li>
+<li>Schema creation uses <code>CREATE TABLE IF NOT EXISTS</code>, and sample SKU seeding (<code>SKU001</code>, <code>SKU002</code>, <code>SKU003</code>) uses <code>INSERT OR IGNORE</code> so user edits to inventory records survive container restarts.</li>
+</ol></li>
+<li><strong>Python health check instead of <code>curl</code></strong>: <code>python:3.11-slim</code> does not ship with <code>curl</code>. Both Docker and ECS health checks run a one-line Python <code>urllib.request.urlopen</code> call against <code>http://127.0.0.1:8000/health</code> so no extra OS packages are needed.</li>
+<li><strong>Cross-architecture builds (<code>--platform linux/amd64</code>)</strong>: Apple Silicon Macs build ARM64 images by default, but the ECS Fargate task definitions target <code>X86_64</code>. Pushing an ARM image to an x86 Fargate task fails with <code>exec format error</code>; explicitly building with <code>--platform linux/amd64</code> prevents this on any developer machine.</li>
+<li><strong>Local vs. Cloud service discovery</strong>: In <code>docker-compose.yaml</code>, <code>frontend</code> reaches the backend via Docker&#x27;s built-in DNS (<code>http://backend:8000</code>) and waits on <code>depends_on: backend (condition: service_healthy)</code>. On AWS, the exact same <code>BACKEND_URL</code> env var is switched to Cloud Map private DNS (<code>http://backend.inventory-&lt;ver&gt;.local:8000</code>).</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="3-containerization-persistent-storage-pitfalls-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-containerization-persistent-storage-pitfalls-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#3-containerization-persistent-storage-pitfalls-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">2</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-containerization-persistent-storage-pitfalls-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Init Db</span><span class="code-ref-file">inventory-agent-aws-deployment-code/backend/init_db.py</span></div>
+<pre><code data-lang="python">
+&quot;&quot;&quot;Run this once to initialize the database and seed sample data.&quot;&quot;&quot;
+import db_client
+
+# Both calls are idempotent (CREATE TABLE IF NOT EXISTS + upsert), so running on every container boot is safe
+db_client.init_db()
+db_client.seed_sample_data()
+print(&quot;Database initialized and seeded at:&quot;, db_client.DB_PATH)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ python init_db.py
+Database initialized and seeded at: ../db/inventory.db
+</code></pre>
+</div><div class="code-ref-header"><span class="code-ref-title">Db Client</span><span class="code-ref-file">inventory-agent-aws-deployment-code/backend/db_client.py</span></div>
+<pre><code data-lang="python">
+import sqlite3
+import os
+from typing import Optional
+
+DB_PATH = os.getenv(&quot;DB_PATH&quot;, &quot;../db/inventory.db&quot;)
+
+# schema.sql ships inside the image next to the backend code. The persistent
+# volume (EFS on AWS) is mounted at a *different* path (/app/data) so the
+# schema file is never hidden by the mount.
+SCHEMA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), &quot;..&quot;, &quot;db&quot;, &quot;schema.sql&quot;)
+
+
+def _connect() -&gt; sqlite3.Connection:
+    # 30s lock timeout lets concurrent Uvicorn workers wait on SQLite writes instead of failing immediately
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    # sqlite3.Row allows accessing columns by name (row[&quot;sku_id&quot;]) and converting cleanly with dict(row)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db() -&gt; None:
+    # Ensure the parent directory exists before SQLite attempts to create the file (important on fresh volumes)
+    db_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    os.makedirs(db_dir, exist_ok=True)
+    with open(SCHEMA_PATH) as f:
+        sql = f.read()
+    with _connect() as conn:
+        conn.executescript(sql)
+
+
+def get_inventory(sku_id: str) -&gt; Optional[dict]:
+    with _connect() as conn:
+        # Parameterized ? placeholder prevents SQL injection
+        row = conn.execute(
+            &quot;SELECT * FROM inventory WHERE sku_id = ?&quot;, (sku_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def upsert_inventory(data: dict) -&gt; None:
+    fields = [&quot;sku_id&quot;, &quot;name&quot;, &quot;current_inventory&quot;, &quot;avg_demand&quot;, &quot;lead_time&quot;, &quot;safety_stock&quot;]
+    values = [data.get(f) for f in fields]
+    # -&gt; [&#x27;SKU001&#x27;, &#x27;Wireless Mouse&#x27;, 45, 12.0, 5, 20]
+    with _connect() as conn:
+        # ON CONFLICT DO UPDATE makes both seeding and API updates idempotent atomic upserts
+        conn.execute(
+            &quot;&quot;&quot;
+            INSERT INTO inventory (sku_id, name, current_inventory, avg_demand, lead_time, safety_stock)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(sku_id) DO UPDATE SET
+                name = excluded.name,
+                current_inventory = excluded.current_inventory,
+                avg_demand = excluded.avg_demand,
+                lead_time = excluded.lead_time,
+                safety_stock = excluded.safety_stock,
+                updated_at = datetime(&#x27;now&#x27;)
+            &quot;&quot;&quot;,
+            values,
+        )
+
+
+def log_session(session_id: str, user_query: str, agent_response: str, sku_ref: Optional[str] = None) -&gt; None:
+    with _connect() as conn:
+        conn.execute(
+# ... (see full file: db_client.py)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+&gt;&gt;&gt; import db_client
+&gt;&gt;&gt; db_client.init_db()
+&gt;&gt;&gt; db_client.upsert_inventory({
+...     &quot;sku_id&quot;: &quot;SKU001&quot;, &quot;name&quot;: &quot;Wireless Mouse&quot;,
+...     &quot;current_inventory&quot;: 45, &quot;avg_demand&quot;: 12.0, &quot;lead_time&quot;: 5, &quot;safety_stock&quot;: 20
+... })
+&gt;&gt;&gt; db_client.get_inventory(&quot;SKU001&quot;)
+{&#x27;sku_id&#x27;: &#x27;SKU001&#x27;, &#x27;name&#x27;: &#x27;Wireless Mouse&#x27;, &#x27;current_inventory&#x27;: 45, &#x27;avg_demand&#x27;: 12.0, &#x27;lead_time&#x27;: 5, &#x27;safety_stock&#x27;: 20, &#x27;updated_at&#x27;: &#x27;2026-04-12 10:15:02&#x27;}
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 4 -->
+            <section class="topic-section is-collapsed" id="sec-4-aws-infrastructure-as-code-cloudformation-stack" data-topic="4-aws-infrastructure-as-code-cloudformation-stack">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-4-aws-infrastructure-as-code-cloudformation-stack">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">4</span>
+                        <h2 id="4-aws-infrastructure-as-code-cloudformation-stack" class="topic-title">AWS Infrastructure as Code (CloudFormation Stack)<a class="headerlink" href="#4-aws-infrastructure-as-code-cloudformation-stack" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-4-aws-infrastructure-as-code-cloudformation-stack">
+                    <div class="part-section is-collapsed" id="4-aws-infrastructure-as-code-cloudformation-stack-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-aws-infrastructure-as-code-cloudformation-stack-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#4-aws-infrastructure-as-code-cloudformation-stack-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-aws-infrastructure-as-code-cloudformation-stack-theory">
+                            <p><strong>Reference files:</strong> <code>infra/inventory-stack.yaml</code>, <code>01-understand-the-system.html</code></p>
+<h3 id="4-aws-infrastructure-as-code-cloudformation-stack-concept">Concept<a class="headerlink" href="#4-aws-infrastructure-as-code-cloudformation-stack-concept" title="Permanent link">#</a></h3>
+<p>Rather than clicking through the AWS Console or running dozens of imperative CLI commands (one per resource), the entire AWS environment (~35 resources) is declared in a single <strong>CloudFormation template</strong> (<code>infra/inventory-stack.yaml</code>). You describe the desired end state; CloudFormation resolves dependencies, builds resources in order, tracks them as one <strong>versioned stack</strong> (<code>inventory-stack-v1</code>, <code>v2</code>, ...), and tears them all down cleanly with a single delete command.</p>
+<h3 id="4-aws-infrastructure-as-code-cloudformation-stack-the-aws-building-blocks-mapped-to-their-roles">The AWS Building Blocks (Mapped to Their Roles)<a class="headerlink" href="#4-aws-infrastructure-as-code-cloudformation-stack-the-aws-building-blocks-mapped-to-their-roles" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Networking (VPC, 2 Public Subnets, Internet Gateway, Route Table)</strong>:
+<ol>
+<li>Isolated VPC (<code>10.0.0.0/16</code>) split into two public subnets (<code>10.0.1.0/24</code>, <code>10.0.2.0/24</code>) across two Availability Zones (required by ALB).</li>
+<li>Both subnets route <code>0.0.0.0/0</code> to the Internet Gateway so tasks can pull images from ECR and call the OpenAI API without paying for a NAT Gateway.</li>
+</ol></li>
+<li><strong>Chained Security Groups (Zero-Trust Hop-by-Hop Firewall)</strong>:
+<ol>
+<li><code>AlbSecurityGroup</code> accepts HTTP <code>:80</code> from <code>0.0.0.0/0</code>.</li>
+<li><code>FrontendSecurityGroup</code> accepts <code>:7860</code> <strong>only</strong> from <code>AlbSecurityGroup</code>.</li>
+<li><code>BackendSecurityGroup</code> accepts <code>:8000</code> <strong>only</strong> from <code>FrontendSecurityGroup</code>.</li>
+<li><code>EfsSecurityGroup</code> accepts NFS <code>:2049</code> <strong>only</strong> from <code>BackendSecurityGroup</code>.</li>
+</ol></li>
+<li><strong>ECR (Elastic Container Registry)</strong>: Stores versioned Docker images (<code>inventory-backend</code>, <code>inventory-frontend</code>) shared across stack versions.</li>
+<li><strong>ECS + Fargate (Serverless Containers)</strong>:
+<ol>
+<li><strong>Cluster</strong> (<code>inventory-&lt;ver&gt;</code>) runs two <strong>Services</strong> (<code>inventory-backend</code>, <code>inventory-frontend</code>) on Fargate (no EC2 servers to patch or manage).</li>
+<li><strong>Task Definitions</strong> specify image URI, CPU/memory (backend <code>1 vCPU / 2 GiB</code>, frontend <code>0.5 vCPU / 1 GiB</code>), env vars, SSM secrets, EFS volume mount, and log driver.</li>
+<li><strong>Rolling updates + Circuit Breaker</strong>: <code>MaximumPercent: 200</code>, <code>MinimumHealthyPercent: 100</code> starts new healthy tasks before stopping old ones; <code>DeploymentCircuitBreaker</code> (<code>Enable: true</code>, <code>Rollback: true</code>) automatically reverts broken deployments.</li>
+</ol></li>
+<li><strong>Application Load Balancer (ALB)</strong>: Public entry point on port <code>80</code> forwarding to <code>FrontendTargetGroup</code> (<code>:7860</code>, target type <code>ip</code>). Uses a <strong>120-second idle timeout</strong> (to accommodate multi-step LLM responses) and <strong>sticky cookies (<code>lb_cookie</code>)</strong> so multi-replica Gradio sessions stay pinned to one task.</li>
+<li><strong>AWS Cloud Map (Private DNS)</strong>: Registers the backend task&#x27;s private IP under <code>backend.inventory-&lt;ver&gt;.local</code> inside the VPC so the frontend discovers it without exposing the backend publicly.</li>
+<li><strong>EFS + Access Point (Persistent Disk)</strong>: Encrypted network filesystem with mount targets in both subnets. An <strong>Access Point</strong> pins the root directory (<code>/inventorydb</code>) and POSIX UID/GID (<code>1000:1000</code>) so containers can always read/write SQLite regardless of container user, with transit encryption enabled.</li>
+<li><strong>SSM Parameter Store (<code>SecureString</code>)</strong>: Stores <code>OPENAI_API_KEY</code> (<code>/inventory/openai-api-key</code>) and <code>API_KEY</code> (<code>/inventory/api-key</code>) encrypted with KMS; ECS injects them as container environment variables at task launch.</li>
+<li><strong>Two Distinct IAM Roles</strong>:
+<ol>
+<li><strong><code>TaskExecutionRole</code></strong> <em>(for ECS itself)</em> — Pulls images from ECR, pushes logs to CloudWatch, and fetches/decrypts the two SSM secrets (<code>ssm:GetParameter</code> + <code>kms:Decrypt</code> scoped via <code>kms:ViaService</code>).</li>
+<li><strong><code>TaskRole</code></strong> <em>(for the running app)</em> — Grants <code>ssmmessages:*</code> (for ECS Exec debugging inside running containers) and EFS <code>ClientMount</code>/<code>ClientWrite</code>.</li>
+</ol></li>
+<li><strong>CloudWatch Logs</strong>: Captures stdout/stderr from both services (<code>/ecs/inventory-&lt;ver&gt;/backend</code> and <code>/frontend</code>) with 7-day retention.</li>
+</ol>
+<div class="study-diagram" data-diagram-id="m09-d2" aria-label="Figure 2: Zero-Trust Security Group Chain &amp; CloudFormation Stack">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 2: Zero-Trust Security Group Chain &amp; CloudFormation Stack</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>DEFENCE IN DEPTH</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 2: Zero-Trust Security Group Chain &amp; CloudFormation Stack">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 285" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 2: Zero-Trust Security Group Chain &amp; CloudFormation Stack">
+<defs>
+<linearGradient id="grad-m09-d2-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m09-d2-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m09-d2-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m09-d2-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m09-d2-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m09-d2-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m09-d2-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m09-d2-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m09-d2-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m09-d2-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="261" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m09-d2-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="45.0" width="189.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="131.5" y="62.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">AlbSecurityGroup</text>
+<rect x="37.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Allows :80 0.0.0.0/0</text>
+<text x="44.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Spans 2 public AZs</text>
+<text x="44.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Blocks direct task IPs</text>
+<text x="131.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Perimeter Layer</text>
+<rect x="267.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m09-d2-violet)" stroke="#a78bfa" stroke-width="1.5" />
+<rect x="276.0" y="45.0" width="189.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="370.5" y="62.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">FrontendSG</text>
+<rect x="276.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="283.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Source: AlbSG only</text>
+<text x="283.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Serves Gradio :7860</text>
+<text x="283.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Resolves Cloud Map</text>
+<text x="370.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">UI Task Layer</text>
+<rect x="506.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m09-d2-amber)" stroke="#fbbf24" stroke-width="1.5" class="node-glow" />
+<rect x="515.0" y="45.0" width="189.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="609.5" y="62.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">BackendSG</text>
+<rect x="515.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="522.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Source: FrontendSG</text>
+<text x="522.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Checks X-API-Key</text>
+<text x="522.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• HTTPS to OpenAI API</text>
+<text x="609.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Agent API Layer</text>
+<rect x="745.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m09-d2-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="754.0" y="45.0" width="189.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="848.5" y="62.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">EfsSecurityGroup</text>
+<rect x="754.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="761.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Source: BackendSG</text>
+<text x="761.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Access Point 1000:1000</text>
+<text x="761.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• KMS at-rest + TLS</text>
+<text x="848.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Storage Layer</text>
+<path d="M 237.0 113.5 L 263.0 113.5" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d2-cyan)" />
+<rect x="208.0" y="81.5" width="84.0" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="250.0" y="95.5" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">:7860 only</text>
+<path d="M 476.0 113.5 L 502.0 113.5" stroke="#a78bfa" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d2-violet)" />
+<rect x="443.7" y="81.5" width="90.6" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="489.0" y="95.5" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">:8000 + Key</text>
+<path d="M 715.0 113.5 L 741.0 113.5" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d2-amber)" />
+<rect x="689.3" y="81.5" width="77.4" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="728.0" y="95.5" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">NFS :2049</text>
+<rect x="28" y="209.0" width="924" height="46" rx="7" fill="#090e17" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="5 3" />
+<text x="44" y="236.0" fill="#7dd3fc" font-size="11" font-weight="700" font-family="monospace">SHARED STACK CONTROL PLANE</text>
+<rect x="271.7" y="222.0" width="130.2" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="336.8" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">SSM + KMS Secrets</text>
+<rect x="429.7" y="222.0" width="156.6" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="508.0" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Exec &amp; Task IAM Roles</text>
+<rect x="607.5" y="222.0" width="143.4" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="679.2" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">ECS Circuit Breaker</text>
+<rect x="782.0" y="222.0" width="136.8" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="850.4" y="236.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">CloudWatch 7d Logs</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">Each Security Group allows inbound traffic only from its immediate upstream Security Group ID rather than broad CIDR blocks, enforcing hop-by-hop least privilege across the versioned stack.</p>
+</div>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="4-aws-infrastructure-as-code-cloudformation-stack-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-aws-infrastructure-as-code-cloudformation-stack-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#4-aws-infrastructure-as-code-cloudformation-stack-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-aws-infrastructure-as-code-cloudformation-stack-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Inventory Stack</span><span class="code-ref-file">inventory-agent-aws-deployment-code/infra/inventory-stack.yaml</span></div>
+<pre><code data-lang="yaml">
+AWSTemplateFormatVersion: &quot;2010-09-09&quot;
+Description: &gt;
+  Inventory Planning Agent - one versioned deployment (the AWS equivalent of an
+  Azure resource group). Creates: VPC + 2 public subnets, security groups,
+  EFS (persistent SQLite), ECS Fargate cluster, Cloud Map private DNS for the
+  internal backend, public ALB for the Gradio frontend, IAM roles, log groups.
+  Delete this stack to remove every resource it created.
+
+# ---------------------------------------------------------------------------
+# Parameters - all passed from the CLI (see docs/02-deploy-by-hand.html)
+# ---------------------------------------------------------------------------
+Parameters:
+  # Scopes every resource name so v1 and v2 stacks can run side-by-side for safe rollbacks
+  Version:
+    Type: String
+    Description: Deployment version tag (v1, v2, ...). Used in every resource name.
+    AllowedPattern: &quot;^[a-z0-9-]{1,12}$&quot;
+    ConstraintDescription: lowercase letters, digits and dashes only (max 12 chars, e.g. v1, v2, demo-3)
+
+  # Immutable ECR URIs pin exact container builds for reproducible deploys
+  BackendImage:
+    Type: String
+    Description: Full ECR image URI for the backend, e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/inventory-backend:v1
+
+  FrontendImage:
+    Type: String
+    Description: Full ECR image URI for the frontend
+
+  # Pass SSM parameter *names* (not raw secret values) so secrets never appear in CloudFormation events
+  OpenAIKeyParameterName:
+    Type: String
+    Default: /inventory/openai-api-key
+    Description: SSM Parameter Store SecureString holding the OpenAI API key
+
+  ApiKeyParameterName:
+    Type: String
+    Default: /inventory/api-key
+    Description: SSM Parameter Store SecureString holding the internal X-API-Key
+
+  OpenAIModel:
+    Type: String
+    Default: gpt-5.4-mini
+    Description: OpenAI chat model used by the agent (must support tool calling)
+
+  # MinValue: 0 lets you scale Fargate tasks to zero to pause compute cost while keeping EFS data intact
+  DesiredCount:
+    Type: Number
+    Default: 1
+    MinValue: 0
+    MaxValue: 3
+    Description: Number of tasks for each service (0 = stopped, like min-replicas 0)
+
+  # Fargate requires valid CPU/Memory pairs; 1024 CPU (1 vCPU) + 2048 MiB handles 2 Uvicorn workers comfortably
+  BackendCpu:
+    Type: Number
+    Default: 1024
+    Description: Backend task CPU units (1024 = 1 vCPU)
+
+  BackendMemory:
+    Type: Number
+    Default: 2048
+    Description: Backend task memory in MiB
+
+# ... (see full file: inventory-stack.yaml)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ aws cloudformation deploy \
+    --template-file infra/inventory-stack.yaml \
+    --stack-name inventory-agent-v1 \
+    --capabilities CAPABILITY_NAMED_IAM \
+    --parameter-overrides Version=v1 \
+      BackendImage=123456789012.dkr.ecr.us-east-1.amazonaws.com/inventory-backend:v1 \
+      FrontendImage=123456789012.dkr.ecr.us-east-1.amazonaws.com/inventory-frontend:v1
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - inventory-agent-v1
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 5 -->
+            <section class="topic-section is-collapsed" id="sec-5-security-defence-in-depth-design-trade-offs-cost-control" data-topic="5-security-defence-in-depth-design-trade-offs-cost-control">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-5-security-defence-in-depth-design-trade-offs-cost-control">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">5</span>
+                        <h2 id="5-security-defence-in-depth-design-trade-offs-cost-control" class="topic-title">Security (Defence in Depth), Design Trade-Offs &amp; Cost Control<a class="headerlink" href="#5-security-defence-in-depth-design-trade-offs-cost-control" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-5-security-defence-in-depth-design-trade-offs-cost-control">
+                    <div class="part-section is-collapsed" id="5-security-defence-in-depth-design-trade-offs-cost-control-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-security-defence-in-depth-design-trade-offs-cost-control-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#5-security-defence-in-depth-design-trade-offs-cost-control-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-security-defence-in-depth-design-trade-offs-cost-control-theory">
+                            <p><strong>Reference files:</strong> <code>infra/inventory-stack.yaml</code>, <code>backend/api.py</code>, <code>01-understand-the-system.html</code></p>
+<h3 id="5-security-defence-in-depth-design-trade-offs-cost-control-defence-in-depth-layered-security">Defence in Depth (Layered Security)<a class="headerlink" href="#5-security-defence-in-depth-design-trade-offs-cost-control-defence-in-depth-layered-security" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Perimeter</strong>: Only the ALB is publicly reachable (port <code>80</code>); neither container accepts direct internet traffic despite having public IPs for outbound calls.</li>
+<li><strong>Network segmentation</strong>: Security groups enforce strict hop-by-hop ingress (<code>ALB → Frontend → Backend → EFS</code>).</li>
+<li><strong>Application authentication</strong>: Even though the backend has no public URL, it still requires <code>X-API-Key</code> on <code>/chat</code> and <code>/inventory</code> (defence in depth if a misconfiguration ever exposes it).</li>
+<li><strong>Secret management &amp; encryption</strong>: Secrets live in KMS-encrypted SSM Parameter Store (never in git or images); EFS encrypts data both at rest and in transit.</li>
+<li><strong>Known classroom gap</strong>: The Gradio UI itself has <strong>no user login</strong> and runs over plain <strong>HTTP</strong>. Anyone with the ALB URL can consume OpenAI credits. In production, add <strong>HTTPS via AWS Certificate Manager</strong> (redirecting HTTP → HTTPS) and authentication (e.g., <strong>Amazon Cognito</strong> or SSO on the ALB).</li>
+</ol>
+<h3 id="5-security-defence-in-depth-design-trade-offs-cost-control-key-architectural-trade-offs-interview-ready">Key Architectural Trade-Offs (Interview-Ready)<a class="headerlink" href="#5-security-defence-in-depth-design-trade-offs-cost-control-key-architectural-trade-offs-interview-ready" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Public subnets with public IPs vs. Private subnets + NAT Gateway</strong>:
+<ol>
+<li><em>Choice</em>: Tasks sit in public subnets with <code>AssignPublicIp: ENABLED</code>, while Security Groups block all unwanted inbound traffic.</li>
+<li><em>Why</em>: Saves ~\$32/month per NAT Gateway in a learning environment.</li>
+<li><em>Production upgrade</em>: Move tasks to private subnets behind a NAT Gateway (or VPC Endpoints for ECR/SSM/Logs).</li>
+</ol></li>
+<li><strong>SQLite on EFS vs. Managed RDS/Aurora</strong>:
+<ol>
+<li><em>Choice</em>: Single SQLite file on EFS (<code>timeout=30</code>).</li>
+<li><em>Why</em>: Zero database server cost/setup and identical local-to-cloud schema; fine for single-task demos.</li>
+<li><em>Production upgrade</em>: Multiple concurrent backend tasks writing to SQLite over NFS risk lock contention; switch to <strong>Amazon RDS (PostgreSQL)</strong> for multi-replica production workloads.</li>
+</ol></li>
+<li><strong>One CloudFormation stack per version (<code>v1</code>, <code>v2</code>)</strong>:
+<ol>
+<li><em>Why</em>: Gives complete blast-radius isolation (like an Azure Resource Group). You can spin up <code>v2</code> side-by-side with <code>v1</code>, verify it, and delete <code>v1</code> cleanly without leftover resources.</li>
+</ol></li>
+<li><strong>Azure Container Apps vs. AWS ECS Fargate (Key Conceptual Shifts)</strong>:
+<ol>
+<li>Azure Container Apps hides VPCs, ingress, and DNS inside a managed environment and can <strong>scale to zero</strong> automatically on idle.</li>
+<li>On AWS ECS Fargate, you explicitly declare VPC, ALB, Cloud Map, EFS, and IAM in CloudFormation, and <strong>ECS does not auto-wake from 0 tasks</strong> when HTTP traffic arrives.</li>
+</ol></li>
+</ol>
+<h3 id="5-security-defence-in-depth-design-trade-offs-cost-control-cost-control-the-rented-car-mental-model">Cost Control: The &quot;Rented Car&quot; Mental Model<a class="headerlink" href="#5-security-defence-in-depth-design-trade-offs-cost-control-cost-control-the-rented-car-mental-model" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Keep running</strong>: Paying for Fargate vCPU/RAM + ALB + public IPv4s + EFS/Logs + OpenAI tokens.</li>
+<li><strong>Pause (<code>--desired-count 0</code>)</strong>: Stops Fargate compute charges (&quot;engine off&quot;), but you still pay ~\$1/day (&quot;parking spot&quot;) for the ALB, its public IPs, and DNS. Must be manually resumed (<code>--desired-count 1</code>).</li>
+<li><strong>Delete the stack (<code>delete-stack</code>)</strong>: Returns the car — removes compute, ALB, EFS, VPC, and DNS, dropping ongoing AWS cost to nearly \$0.</li>
+<li><strong>Preventive guardrails</strong>: Always configure an <strong>AWS Budget alert</strong> (e.g., \$10/month at 80%) and an <strong>OpenAI monthly spend limit</strong>.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 6 -->
+            <section class="topic-section is-collapsed" id="sec-6-manual-deployment-lifecycle-troubleshooting" data-topic="6-manual-deployment-lifecycle-troubleshooting">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-6-manual-deployment-lifecycle-troubleshooting">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">6</span>
+                        <h2 id="6-manual-deployment-lifecycle-troubleshooting" class="topic-title">Manual Deployment Lifecycle &amp; Troubleshooting<a class="headerlink" href="#6-manual-deployment-lifecycle-troubleshooting" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-6-manual-deployment-lifecycle-troubleshooting">
+                    <div class="part-section is-collapsed" id="6-manual-deployment-lifecycle-troubleshooting-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-6-manual-deployment-lifecycle-troubleshooting-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#6-manual-deployment-lifecycle-troubleshooting-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-6-manual-deployment-lifecycle-troubleshooting-theory">
+                            <p><strong>Reference files:</strong> <code>02-deploy-by-hand.html</code>, <code>README.md</code></p>
+<h3 id="6-manual-deployment-lifecycle-troubleshooting-the-5-phases-of-the-11-step-manual-deploy">The 5 Phases of the 11-Step Manual Deploy<a class="headerlink" href="#6-manual-deployment-lifecycle-troubleshooting-the-5-phases-of-the-11-step-manual-deploy" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Prepare (Steps 1–2)</strong>: Verify AWS identity (<code>sts get-caller-identity</code>), create one-time AWS service-linked roles (for ECS/ELB if absent), and create shared ECR repositories (<code>inventory-backend</code>, <code>inventory-frontend</code>).</li>
+<li><strong>Pack (Steps 3–4)</strong>: Authenticate Docker to ECR, build both images for <code>linux/amd64</code>, push them tagged with <code>$VERSION</code>, and write <code>OPENAI_API_KEY</code> + <code>API_KEY</code> into SSM Parameter Store as <code>SecureString</code>.</li>
+<li><strong>Build (Step 5)</strong>: Run one <code>aws cloudformation deploy</code> command (~7 minutes) to provision the entire versioned stack (<code>--capabilities CAPABILITY_IAM --disable-rollback</code>).</li>
+<li><strong>Verify (Steps 6–9)</strong>: Check ECS running task counts, inspect internal Cloud Map DNS, optionally exec into a running container via <strong>ECS Exec</strong> (Session Manager) to curl the private backend, open the ALB <code>FrontendURL</code>, run the chat test, and prove persistence by stopping the backend task and confirming edited SKUs survive on EFS.</li>
+<li><strong>Operate &amp; Clean Up (Steps 10–11)</strong>: Pause services (<code>--desired-count 0</code>), perform targeted rolling updates when code changes, or run <code>delete-stack</code> to remove every versioned resource.</li>
+</ol>
+<h3 id="6-manual-deployment-lifecycle-troubleshooting-the-four-question-troubleshooting-method">The Four-Question Troubleshooting Method<a class="headerlink" href="#6-manual-deployment-lifecycle-troubleshooting-the-four-question-troubleshooting-method" title="Permanent link">#</a></h3>
+<p>Whenever a deployment fails or the UI returns 503/errors, inspect in this exact order:</p>
+<ol>
+<li><strong>Did CloudFormation reject a resource?</strong> → Check failed stack events (<code>describe-stack-events</code>).</li>
+<li><strong>Did ECS fail to schedule or register tasks?</strong> → Check ECS service events (<code>describe-services</code>).</li>
+<li><strong>Why did a container exit?</strong> → Inspect stopped task reasons (<code>list-tasks --desired-status STOPPED</code> + <code>describe-tasks</code>) — catches image pull errors, SSM permission errors, or <code>exec format error</code>.</li>
+<li><strong>What did the app print before crashing?</strong> → Tail CloudWatch Logs (<code>/ecs/inventory-&lt;ver&gt;/backend</code> or <code>/frontend</code>).</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 7 -->
+            <section class="topic-section is-collapsed" id="sec-7-cicd-automation-keyless-aws-auth-via-github-oidc" data-topic="7-cicd-automation-keyless-aws-auth-via-github-oidc">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-7-cicd-automation-keyless-aws-auth-via-github-oidc">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">7</span>
+                        <h2 id="7-cicd-automation-keyless-aws-auth-via-github-oidc" class="topic-title">CI/CD Automation &amp; Keyless AWS Auth via GitHub OIDC<a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-7-cicd-automation-keyless-aws-auth-via-github-oidc">
+                    <div class="part-section is-collapsed" id="7-cicd-automation-keyless-aws-auth-via-github-oidc-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-cicd-automation-keyless-aws-auth-via-github-oidc-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-cicd-automation-keyless-aws-auth-via-github-oidc-theory">
+                            <p><strong>Reference files:</strong> <code>infra/github-oidc.yaml</code>, <code>.github/workflows/deploy.yml</code>, <code>.github/workflows/destroy.yml</code>, <code>03-automate-with-github-actions.html</code></p>
+<h3 id="7-cicd-automation-keyless-aws-auth-via-github-oidc-concept">Concept<a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc-concept" title="Permanent link">#</a></h3>
+<p>Manual deployments don&#x27;t scale to frequent code changes and risk human error. <code>.github/workflows/deploy.yml</code> automates the entire build → push → SSM sync → CloudFormation deploy → smoke-test pipeline on every push to <code>main</code>, using <strong>GitHub OIDC</strong> so <strong>zero long-lived AWS access keys</strong> are ever stored in GitHub.</p>
+<h3 id="7-cicd-automation-keyless-aws-auth-via-github-oidc-how-keyless-oidc-authentication-works">How Keyless OIDC Authentication Works<a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc-how-keyless-oidc-authentication-works" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m09-d3" aria-label="Figure 3: Keyless GitHub OIDC Auth &amp; Automated ECS Deployment">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 3: Keyless GitHub OIDC Auth &amp; Automated ECS Deployment</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>KEYLESS OIDC CI/CD</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 3: Keyless GitHub OIDC Auth &amp; Automated ECS Deployment">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 275" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 3: Keyless GitHub OIDC Auth &amp; Automated ECS Deployment">
+<defs>
+<linearGradient id="grad-m09-d3-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m09-d3-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m09-d3-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m09-d3-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m09-d3-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m09-d3-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m09-d3-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m09-d3-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m09-d3-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m09-d3-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="251" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="36.0" width="165.6" height="155.0" rx="8" fill="url(#grad-m09-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="45.0" width="147.6" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="110.8" y="62.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">GitHub Runner</text>
+<rect x="37.0" y="78.0" width="147.6" height="103.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="96.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Push to main paths</text>
+<text x="44.0" y="113.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Concurrency queue</text>
+<text x="44.0" y="130.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• id-token: write</text>
+<rect x="217.6" y="36.0" width="165.6" height="155.0" rx="8" fill="url(#grad-m09-d3-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="226.6" y="45.0" width="147.6" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="300.4" y="62.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">AWS STS + IAM</text>
+<rect x="226.6" y="78.0" width="147.6" height="103.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="233.6" y="96.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Verifies repo sub</text>
+<text x="233.6" y="113.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Checks sts aud</text>
+<text x="233.6" y="130.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Zero static keys</text>
+<rect x="407.2" y="36.0" width="165.6" height="155.0" rx="8" fill="url(#grad-m09-d3-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="416.2" y="45.0" width="147.6" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="490.0" y="62.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">ECR + SSM Sync</text>
+<rect x="416.2" y="78.0" width="147.6" height="103.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="423.2" y="96.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• linux/amd64 build</text>
+<text x="423.2" y="113.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Tag :git-sha-7</text>
+<text x="423.2" y="130.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Sync SecureStrings</text>
+<rect x="596.8" y="36.0" width="165.6" height="155.0" rx="8" fill="url(#grad-m09-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="605.8" y="45.0" width="147.6" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="679.6" y="62.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">CFN + ECS Rollout</text>
+<rect x="605.8" y="78.0" width="147.6" height="103.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="612.8" y="96.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Stack changeset</text>
+<text x="612.8" y="113.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• 200%/100% rolling</text>
+<text x="612.8" y="130.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Circuit breaker</text>
+<rect x="786.4" y="36.0" width="165.6" height="155.0" rx="8" fill="url(#grad-m09-d3-rose)" stroke="#f87171" stroke-width="1.5" />
+<rect x="795.4" y="45.0" width="147.6" height="25" rx="4" fill="#dc2626" fill-opacity="0.28" stroke="#f87171" stroke-width="0.8" />
+<text x="869.2" y="62.0" fill="#fecaca" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Smoke &amp; Triage</text>
+<rect x="795.4" y="78.0" width="147.6" height="103.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="802.4" y="96.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Poll HTTP 200 (5m)</text>
+<text x="802.4" y="113.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• 4-step log dump</text>
+<text x="802.4" y="130.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">• Auto-revert bad</text>
+<text x="802.4" y="147.0" fill="#cbd5e1" font-size="10.2" font-family="monospace">  push</text>
+<path d="M 195.6 113.5 L 213.6 113.5" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d3-cyan)" />
+<rect x="162.6" y="14.0" width="84.0" height="20.0" rx="10" fill="#0c2538" stroke="#38bdf8" stroke-width="1" /><text x="204.6" y="28.0" fill="#7dd3fc" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Signed JWT</text>
+<path d="M 385.2 113.5 L 403.2 113.5" stroke="#a78bfa" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d3-violet)" />
+<rect x="342.3" y="14.0" width="103.8" height="20.0" rx="10" fill="#1d1638" stroke="#a78bfa" stroke-width="1" /><text x="394.2" y="28.0" fill="#ddd6fe" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">1h Temp Creds</text>
+<path d="M 574.8 113.5 L 592.8 113.5" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d3-amber)" />
+<rect x="545.1" y="14.0" width="77.4" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="583.8" y="28.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">SHA Image</text>
+<path d="M 764.4 113.5 L 782.4 113.5" stroke="#34d399" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m09-d3-emerald)" />
+<rect x="741.3" y="14.0" width="64.2" height="20.0" rx="10" fill="#0b2922" stroke="#34d399" stroke-width="1" /><text x="773.4" y="28.0" fill="#6ee7b7" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">ALB URL</text>
+<path d="M 869.2 193.0 L 869.2 231.0 L 679.6 231.0 L 679.6 196.0" stroke="#f87171" stroke-width="2.2" class="dash-animated" marker-end="url(#arr-m09-d3-rose)" />
+<rect x="620.2" y="221.0" width="308.4" height="20.0" rx="10" fill="#2e1418" stroke="#f87171" stroke-width="1" /><text x="774.4" y="235.0" fill="#fecaca" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Non-200 or crash -&gt; Circuit Breaker Rollback</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">GitHub Actions exchanges a short-lived signed OIDC JWT with AWS STS for 1-hour IAM credentials, deploying commit-SHA container tags with live smoke verification and automatic rollback.</p>
+</div>
+<h3 id="7-cicd-automation-keyless-aws-auth-via-github-oidc-key-mental-models-in-deployyml">Key Mental Models in <code>deploy.yml</code><a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc-key-mental-models-in-deployyml" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Path-filtered triggers + concurrency locking</strong>:
+<ol>
+<li>Triggers on pushes to <code>main</code> only when app/infra files change (<code>backend/**</code>, <code>frontend/**</code>, <code>db/**</code>, <code>infra/inventory-stack.yaml</code>, <code>deploy.yml</code>), plus manual <code>workflow_dispatch</code>.</li>
+<li><code>concurrency: group: deploy-&lt;version&gt;</code> with <code>cancel-in-progress: false</code> queues overlapping pushes so two runs never mutate the same CloudFormation stack simultaneously.</li>
+</ol></li>
+<li><strong>Fail-fast configuration check</strong>: Validates <code>AWS_ROLE_ARN</code> (variable) and <code>OPENAI_API_KEY</code> / <code>API_KEY</code> (secrets) in step 1 instead of failing 10 minutes into a build.</li>
+<li><strong>Immutable commit-SHA image tags (&quot;medicine batch numbers&quot;)</strong>:
+<ol>
+<li>Images are tagged with both the 7-char commit SHA (<code>${GITHUB_SHA::7}</code>) and <code>$VERSION</code>, and CloudFormation deploys the <strong>commit-SHA tag</strong>.</li>
+<li>Every deployment is traceable to an exact commit, forces ECS to roll out new task definitions cleanly, and makes rollbacks trivial (<code>git revert</code> + push, or re-run an earlier green workflow).</li>
+</ol></li>
+<li><strong>Smart rollback behavior (First Creation vs. Updates)</strong>:
+<ol>
+<li><strong>No stack yet</strong>: Uses <code>--disable-rollback</code> so failed resources stay intact for the <code>if: failure()</code> diagnostics step.</li>
+<li><strong>Previous first creation failed</strong> (<code>CREATE_FAILED</code> / <code>ROLLBACK_COMPLETE</code>): Automatically deletes the broken stack and starts clean.</li>
+<li><strong>Healthy stack exists</strong>: Updates with <strong>normal rollback enabled</strong> + ECS circuit breaker, so a bad commit never takes down the live app.</li>
+</ol></li>
+<li><strong>Automated smoke test &amp; failure diagnostics</strong>: Polls the ALB <code>FrontendURL</code> for HTTP <code>200</code> (up to 5 minutes), publishes a run summary, and on any failure automatically runs the <strong>four-question troubleshooting method</strong> in collapsible log groups.</li>
+</ol>
+<h3 id="7-cicd-automation-keyless-aws-auth-via-github-oidc-safe-teardown-destroyyml-deletion-order">Safe Teardown (<code>destroy.yml</code>) &amp; Deletion Order<a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc-safe-teardown-destroyyml-deletion-order" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Manual-only with safety catch</strong>: <code>destroy.yml</code> runs only via <code>workflow_dispatch</code> and aborts unless the operator types <code>DELETE</code> in the confirmation box.</li>
+<li><strong>Retry loop + verification report</strong>: Retries <code>delete-stack</code> up to 3 times (60s apart) to handle AWS releasing ENIs/Cloud Map registrations, optionally deletes shared ECR repos and SSM secrets (<code>delete_shared</code>), and prints a verification audit of remaining resources.</li>
+<li><strong>Order matters when tearing everything down</strong>: Always run <code>destroy.yml</code> <strong>first</strong>, and delete the <code>github-oidc-inventory-agent</code> role stack from your laptop <strong>last</strong> — deleting the IAM role first cuts off the workflow&#x27;s ability to authenticate to AWS.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="7-cicd-automation-keyless-aws-auth-via-github-oidc-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-cicd-automation-keyless-aws-auth-via-github-oidc-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#7-cicd-automation-keyless-aws-auth-via-github-oidc-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">2</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-cicd-automation-keyless-aws-auth-via-github-oidc-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Github Oidc</span><span class="code-ref-file">inventory-agent-aws-deployment-code/infra/github-oidc.yaml</span></div>
+<pre><code data-lang="yaml">
+AWSTemplateFormatVersion: &quot;2010-09-09&quot;
+Description: &gt;
+  One-time setup for GitHub Actions -&gt; AWS (OIDC). Creates the GitHub OIDC
+  identity provider (optional, one per account) and an IAM role that ONLY
+  workflows from the named GitHub repository can assume. No long-lived AWS
+  access keys are stored in GitHub. Delete this stack to remove both.
+
+Parameters:
+  # Restricts the IAM trust policy to this exact owner/repo so no other GitHub repo can assume the role
+  GitHubRepo:
+    Type: String
+    Description: GitHub repository allowed to deploy, as owner/name (e.g. shivank101/inventory-agent-aws)
+    AllowedPattern: &quot;^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$&quot;
+    ConstraintDescription: must be owner/name
+
+  # Toggle handles AWS&#x27;s limit of one OIDC provider per issuer URL per account
+  CreateOidcProvider:
+    Type: String
+    Default: &quot;true&quot;
+    AllowedValues: [&quot;true&quot;, &quot;false&quot;]
+    Description: &gt;
+      An AWS account can hold only ONE provider for token.actions.githubusercontent.com.
+      Set to &quot;false&quot; if the first deploy fails with EntityAlreadyExists (the provider is
+      already there from another project) - the role will reuse the existing provider.
+
+  RoleName:
+    Type: String
+    Default: github-actions-inventory-agent-deploy
+    Description: Name of the IAM role GitHub Actions will assume
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, &quot;true&quot;]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      # Audience must match what aws-actions/configure-aws-credentials requests from GitHub
+      ClientIdList:
+        - sts.amazonaws.com
+      # AWS validates GitHub&#x27;s certificate chain itself; these thumbprints are
+      # the documented placeholders and are accepted as-is.
+      ThumbprintList:
+        - 6938fd4d98bab03faadb97b34396831e3780aea1
+        - 1c58a3a8518e8759bf075b76b750d4f2df264fcd
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref RoleName
+      Description: !Sub Assumed by GitHub Actions workflows of ${GitHubRepo} to deploy the inventory agent
+      # Caps temporary STS credentials to 1 hour to limit blast radius
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: &quot;2012-10-17&quot;
+        Statement:
+          - Effect: Allow
+            Principal:
+              # Uses the newly created provider or references the existing account-level provider ARN
+              Federated: !If
+                - MakeProvider
+# ... (see full file: github-oidc.yaml)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ aws cloudformation deploy \
+    --template-file infra/github-oidc.yaml \
+    --stack-name inventory-github-oidc \
+    --capabilities CAPABILITY_NAMED_IAM \
+    --parameter-overrides GitHubRepo=myorg/inventory-agent-aws
+
+Waiting for stack create/update to complete
+Successfully created/updated stack - inventory-github-oidc
+
+$ aws cloudformation describe-stacks --stack-name inventory-github-oidc \
+    --query &quot;Stacks[0].Outputs&quot; --output table
+--------------------------------------------------------------------------------------
+|                                  DescribeStacks                                    |
++---------------+--------------------------------------------------------------------+
+|  OutputKey    |                            OutputValue                             |
++---------------+--------------------------------------------------------------------+
+|  DeployRoleArn|  arn:aws:iam::123456789012:role/github-actions-inventory-agent-deploy|
++---------------+--------------------------------------------------------------------+
+</code></pre>
+</div><div class="code-ref-header"><span class="code-ref-title">Deploy</span><span class="code-ref-file">inventory-agent-aws-deployment-code/.github/workflows/deploy.yml</span></div>
+<pre><code data-lang="yaml">
+# =============================================================================
+# Deploy to AWS — the CI/CD version of docs/02-deploy-by-hand.html
+#
+#   push to main  ──▶  build images ──▶ push to ECR ──▶ secrets to SSM
+#                 ──▶  aws cloudformation deploy (network, EFS, ECS, ALB, services)
+#                 ──▶  print the public URL in the job summary
+#
+# Authentication: GitHub OIDC -&gt; IAM role (infra/github-oidc.yaml). No AWS keys
+# are stored in GitHub.
+#
+# Repository configuration (Settings -&gt; Secrets and variables -&gt; Actions):
+#   variables:  AWS_ROLE_ARN (required)  AWS_REGION (default us-east-1)
+#               DEPLOY_VERSION (default v1)  OPENAI_MODEL (default gpt-5.4-mini)
+#   secrets:    OPENAI_API_KEY (required)  API_KEY (required)
+# =============================================================================
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [main]
+    # Path filter skips expensive Docker builds &amp; deploys on docs-only commits
+    paths:
+      - &quot;backend/**&quot;
+      - &quot;frontend/**&quot;
+      - &quot;db/**&quot;
+      - &quot;infra/inventory-stack.yaml&quot;
+      - &quot;.github/workflows/deploy.yml&quot;
+  # Allows triggering a manual redeploy from the GitHub Actions UI
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # needed to request the OIDC token for AWS
+  contents: read
+
+# Queue overlapping pushes instead of cancelling mid-flight CloudFormation updates
+concurrency:
+  group: deploy-${{ vars.DEPLOY_VERSION || &#x27;v1&#x27; }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || &#x27;us-east-1&#x27; }}
+  VERSION: ${{ vars.DEPLOY_VERSION || &#x27;v1&#x27; }}
+  OPENAI_MODEL: ${{ vars.OPENAI_MODEL || &#x27;gpt-5.4-mini&#x27; }}
+
+jobs:
+  deploy:
+    name: Build, push and deploy
+    runs-on: ubuntu-latest
+    # Failsafe timeout prevents a stalled ECS stabilization from burning runner minutes
+    timeout-minutes: 40
+
+    steps:
+      # Fail fast before building images if required repo variables or secrets are missing
+      - name: Check repository configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          API_KEY: ${{ secrets.API_KEY }}
+        run: |
+          missing=&quot;&quot;
+          [ -z &quot;$AWS_ROLE_ARN&quot; ]   &amp;&amp; missing=&quot;$missing AWS_ROLE_ARN(variable)&quot;
+          [ -z &quot;$OPENAI_API_KEY&quot; ] &amp;&amp; missing=&quot;$missing OPENAI_API_KEY(secret)&quot;
+# ... (see full file: deploy.yml)
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+GitHub Actions — Workflow: Deploy to AWS (main)
+  ✓ Check repository configuration (1s)
+  ✓ Configure AWS credentials via OIDC (2s)
+  ✓ Build and push backend &amp; frontend images to ECR (1m 42s)
+  ✓ Sync secrets to SSM Parameter Store (3s)
+  ✓ Deploy CloudFormation stack inventory-agent-v1 (4m 18s)
+
+Job Summary:
+  Stack:   inventory-agent-v1 (us-east-1)
+  App URL: http://inventory-alb-v1-984312045.us-east-1.elb.amazonaws.com
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 8 -->
+            <section class="topic-section is-collapsed" id="sec-8-how-all-building-blocks-connect" data-topic="8-how-all-building-blocks-connect">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-8-how-all-building-blocks-connect">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">8</span>
+                        <h2 id="8-how-all-building-blocks-connect" class="topic-title">How All Building Blocks Connect<a class="headerlink" href="#8-how-all-building-blocks-connect" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-8-how-all-building-blocks-connect">
+                    <div class="part-section is-collapsed" id="8-how-all-building-blocks-connect-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-8-how-all-building-blocks-connect-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#8-how-all-building-blocks-connect-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-8-how-all-building-blocks-connect-theory">
+                            <p>This module progresses through three cohesive layers from code to cloud automation:</p>
+<ol>
+<li><strong>Application Layer (<code>backend/</code>, <code>frontend/</code>, <code>db/</code>)</strong>: Separates a Gradio chat UI from a stateless FastAPI backend running a deterministic two-tool LangChain agent (<code>lookup_inventory</code> + <code>calculate_reorder</code>) backed by SQLite, protected by <code>X-API-Key</code> and agent guardrails (<code>temperature=0</code>, <code>max_iterations=6</code>).</li>
+<li><strong>Packaging &amp; Infrastructure Layer (<code>Dockerfile</code>s, <code>docker-compose.yaml</code>, <code>infra/inventory-stack.yaml</code>)</strong>: Packages both services as <code>linux/amd64</code> containers with <code>/app/data</code> separated from <code>/app/db/schema.sql</code>, then maps the exact same architecture onto AWS via one versioned CloudFormation stack (VPC, chained Security Groups, ALB, Cloud Map, ECS Fargate, EFS, SSM, IAM, CloudWatch).</li>
+<li><strong>Automation &amp; Operations Layer (<code>infra/github-oidc.yaml</code>, <code>.github/workflows/deploy.yml</code>, <code>destroy.yml</code>)</strong>: Replaces manual CLI steps with keyless OIDC CI/CD, commit-SHA image tagging, safe rolling updates with circuit-breaker rollback, automated smoke testing/diagnostics, and guarded teardown.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="8-how-all-building-blocks-connect-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-8-how-all-building-blocks-connect-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#8-how-all-building-blocks-connect-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">2</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-8-how-all-building-blocks-connect-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Dockerfile</span><span class="code-ref-file">inventory-agent-aws-deployment-code/backend/Dockerfile</span></div>
+<pre><code data-lang="dockerfile">
+# Slim base image keeps ECR pulls and ECS Fargate cold starts fast
+FROM python:3.11-slim
+
+# Set working directory to app root so relative paths (../db/) work correctly
+WORKDIR /app
+
+# Copy backend source and db schema
+COPY backend/ ./backend/
+COPY db/schema.sql ./db/schema.sql
+
+WORKDIR /app/backend
+
+# --no-cache-dir omits pip&#x27;s download cache to shrink the final container image
+RUN pip install --no-cache-dir -r requirements.txt
+
+# The SQLite file lives on a persistent volume mounted at /app/data (EFS on AWS).
+# NOTE: this is deliberately NOT /app/db — mounting there would hide schema.sql.
+ENV DB_PATH=/app/data/inventory.db
+ENV PORT=8000
+
+EXPOSE 8000
+
+# Health check uses stdlib urllib so we don&#x27;t have to install curl in python:slim
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c &quot;import urllib.request,os; urllib.request.urlopen(&#x27;http://127.0.0.1:&#x27; + os.environ.get(&#x27;PORT&#x27;,&#x27;8000&#x27;) + &#x27;/health&#x27;, timeout=4)&quot; || exit 1
+
+# init_db.py is idempotent: creates schema + seeds sample data if not present before Uvicorn binds 0.0.0.0
+CMD [&quot;sh&quot;, &quot;-c&quot;, &quot;python init_db.py &amp;&amp; uvicorn api:app --host 0.0.0.0 --port ${PORT:-8000} --workers 2&quot;]
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ docker build -f backend/Dockerfile -t inventory-backend:v1 .
+[+] Building 18.4s (10/10) FINISHED
+ =&gt; exporting to image inventory-backend:v1
+
+$ docker run -p 8000:8000 -e OPENAI_API_KEY=sk-... inventory-backend:v1
+Database initialized and seeded at: /app/data/inventory.db
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     Started parent process [7]
+INFO:     Started server process [9]
+INFO:     Started server process [10]
+</code></pre>
+</div><div class="code-ref-header"><span class="code-ref-title">Docker Compose</span><span class="code-ref-file">inventory-agent-aws-deployment-code/docker-compose.yaml</span></div>
+<pre><code data-lang="yaml">
+services:
+  backend:
+    # Build context is repo root so backend/Dockerfile can COPY both backend/ and db/schema.sql
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - &quot;8000:8000&quot;
+    volumes:
+      - db_data:/app/data       # Persist SQLite db across restarts (same path as EFS on AWS)
+    env_file:
+      - .env
+    environment:
+      - DB_PATH=/app/data/inventory.db
+    # Mirrors the Dockerfile probe so Compose knows when /health is ready for frontend traffic
+    healthcheck:
+      test: [&quot;CMD&quot;, &quot;python&quot;, &quot;-c&quot;, &quot;import urllib.request; urllib.request.urlopen(&#x27;http://127.0.0.1:8000/health&#x27;, timeout=4)&quot;]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - &quot;7860:7860&quot;
+    env_file:
+      - .env
+    environment:
+      - BACKEND_URL=http://backend:8000   # Overrides .env — uses Docker network name
+      - PORT=7860
+    # Wait for backend&#x27;s healthcheck to pass so Gradio doesn&#x27;t serve requests before the API is up
+    depends_on:
+      backend:
+        condition: service_healthy
+
+# Named volume managed by Docker; survives `docker compose down` unless `-v` is passed
+volumes:
+  db_data:
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+$ docker compose up --build
+[+] Running 3/3
+ ✔ Network inventory-agent_default       Created
+ ✔ Container inventory-agent-backend-1   Healthy
+ ✔ Container inventory-agent-frontend-1  Started
+backend-1   | Database initialized and seeded at: /app/data/inventory.db
+backend-1   | INFO:     Uvicorn running on http://0.0.0.0:8000
+frontend-1  | * Running on local URL:  http://0.0.0.0:7860
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 9 -->
+            <section class="topic-section is-collapsed" id="sec-9-quick-self-check-questions" data-topic="9-quick-self-check-questions">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-9-quick-self-check-questions">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">9</span>
+                        <h2 id="9-quick-self-check-questions" class="topic-title">Quick Self-Check Questions<a class="headerlink" href="#9-quick-self-check-questions" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-9-quick-self-check-questions">
+                    <div class="part-section is-collapsed" id="9-quick-self-check-questions-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-9-quick-self-check-questions-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Self-Check Questions<a class="headerlink" href="#9-quick-self-check-questions-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">14</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-9-quick-self-check-questions-questions">
+                            <div class="mcq-quiz">
+                                <div class="mcq-toolbar">
+                                    <div class="mcq-score" aria-live="polite">Answered: <strong>0 / 14</strong> &middot; Score: <strong>0 / 14</strong></div>
+                                    <div class="mcq-actions">
+                                        <button type="button" class="mcq-btn" data-mcq-action="reveal">Show All Answers</button>
+                                        <button type="button" class="mcq-btn" data-mcq-action="reset">Reset Quiz</button>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q1</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why is the persistent volume (Docker <code>db_data</code> locally or AWS EFS in the cloud) mounted at <code>/app/data</code> instead of <code>/app/db</code> inside the backend container?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">AWS EFS mount targets refuse to bind to any directory path that contains <code>.sql</code> files.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text"><code>db/schema.sql</code> is baked into the image at <code>/app/db/schema.sql</code>, so mounting an empty volume at <code>/app/db</code> would hide it and crash <code>init_db()</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">SQLite requires database files to reside under a directory named <code>data</code> to enable concurrent write locking.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Uvicorn workers only have read-write POSIX permissions inside <code>/app/data</code> when running on <code>python:3.11-slim</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; The backend Dockerfile copies <code>db/schema.sql</code> into <code>/app/db/schema.sql</code>. Mounting a persistent volume onto <code>/app/db</code> masks the image&#x27;s directory contents, hiding <code>schema.sql</code> from <code>init_db()</code>. Separating persistent storage at <code>/app/data</code> (<code>DB_PATH=/app/data/inventory.db</code>) keeps bundled code intact.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q2</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why does the ECS Fargate backend task definition use two distinct IAM roles (<code>TaskExecutionRole</code> and <code>TaskRole</code>)?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text"><code>TaskExecutionRole</code> is used by the ECS platform to pull ECR images, push CloudWatch logs, and fetch SSM secrets, while <code>TaskRole</code> is assumed by the running app for EFS access and ECS Exec.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text"><code>TaskExecutionRole</code> grants permissions for the Gradio frontend container, while <code>TaskRole</code> grants permissions exclusively for the FastAPI backend container.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text"><code>TaskExecutionRole</code> handles inbound ALB traffic routing, while <code>TaskRole</code> handles outbound calls to the OpenAI API through the Internet Gateway.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>TaskExecutionRole</code> is used only during initial CloudFormation stack creation, while <code>TaskRole</code> is used during rolling updates and circuit-breaker rollbacks.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; ECS separates platform lifecycle permissions (<code>TaskExecutionRole</code>: ECR image pulls, CloudWatch log delivery, and KMS-decrypted SSM secret injection) from runtime application permissions (<code>TaskRole</code>: EFS <code>ClientMount</code>/<code>ClientWrite</code> and <code>ssmmessages:*</code> for ECS Exec).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q3</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">If the FastAPI backend is private inside the VPC and has no public ALB listener, why does it still enforce <code>X-API-Key</code> on <code>/chat</code> and <code>/inventory</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">AWS Cloud Map requires an <code>X-API-Key</code> header on every HTTP request to resolve <code>.local</code> private DNS records.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">FastAPI disables CORS and Pydantic request validation unless an <code>APIKeyHeader</code> security dependency is registered.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Defence in depth: a single misconfigured security group or load balancer rule could expose the backend and OpenAI bill if network boundaries were the only lock.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">ECS Fargate health checks require an <code>X-API-Key</code> header to distinguish live Gradio traffic from container liveness probes.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Relying solely on network isolation means one accidental security group or ALB misconfiguration would expose the API and OpenAI credits publicly. Requiring <code>X-API-Key</code> adds an independent application-layer lock (while <code>/health</code> stays unauthenticated for liveness probes).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q4</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why are the ECS Fargate tasks in <code>infra/inventory-stack.yaml</code> placed in public subnets with <code>AssignPublicIp: ENABLED</code> instead of private subnets?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">ECS Fargate tasks cannot mount AWS EFS Access Points unless they are assigned public IPv4 addresses.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">AWS Cloud Map private DNS namespaces only resolve service IPs for tasks launched inside public subnets.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Public subnets allow the ALB to skip Security Group evaluation and forward traffic directly to container ports.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Tasks can pull ECR images and call the OpenAI API via the Internet Gateway without paying ~$32/month for a NAT Gateway, while Security Groups block unauthorized inbound traffic.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; In a learning environment, placing tasks in public subnets with public IPs avoids the ~$32/month NAT Gateway cost for outbound ECR and OpenAI calls, while chained Security Groups still prevent direct public inbound access to containers.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q5</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How does pausing the ECS services (<code>--desired-count 0</code>) compare to deleting the CloudFormation stack (<code>delete-stack</code>)?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Pausing drops all AWS charges to $0 and automatically wakes tasks when HTTP traffic hits the ALB, whereas deleting the stack preserves the ALB.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Pausing stops Fargate compute charges but still incurs ~$1/day for the ALB, public IPs, and DNS without auto-waking, whereas deleting the stack removes all versioned resources and drops ongoing cost to nearly $0.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Pausing deletes the EFS SQLite database while keeping containers warm, whereas deleting the stack retains the EFS filesystem and VPC.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Pausing removes the CloudFormation stack template from AWS, whereas deleting the stack only scales the backend and frontend services down to zero.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Under the &#x27;rented car&#x27; model, setting <code>--desired-count 0</code> turns off Fargate compute (&#x27;engine off&#x27;) but still bills ~$1/day for the ALB and public IPs — and unlike Azure Container Apps, ECS Fargate does not auto-wake from 0. Running <code>delete-stack</code> tears down all versioned resources.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q6</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why does <code>.github/workflows/deploy.yml</code> tag and deploy Docker images with the 7-character commit SHA (<code>${GITHUB_SHA::7}</code>) instead of reusing <code>:v1</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Commit-SHA tags make every deployment immutable and traceable to an exact commit, force ECS to register a new task definition revision, and allow exact rollbacks.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Amazon ECR rejects image pushes that reuse an existing tag like <code>:v1</code> unless the repository is recreated first.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">CloudFormation cannot parse version strings shorter than 7 characters inside <code>BackendImage</code> and <code>FrontendImage</code> parameters.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">GitHub OIDC temporary STS credentials only authorize <code>docker push</code> commands whose tag matches the current commit SHA.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Treating commit-SHA tags like &#x27;medicine batch numbers&#x27; ensures every CloudFormation update references a brand-new immutable image URI, forcing a clean ECS task definition rollout and making rollbacks trivial via <code>git revert</code> or re-running an earlier green workflow.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q7</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When tearing down the entire AWS setup, why must you run <code>destroy.yml</code> before deleting the <code>github-oidc-inventory-agent</code> CloudFormation stack?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">CloudFormation blocks deletion of any IAM OIDC stack until all ECR images tagged with commit SHAs are manually purged.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Deleting <code>github-oidc-inventory-agent</code> first automatically deletes the EFS volume without running the retry loop for ENIs.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">GitHub Actions requires the OIDC stack to remain active permanently so future repositories can reuse the same IAM role.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>destroy.yml</code> assumes the IAM role created by <code>github-oidc-inventory-agent</code> via OIDC, so deleting that role stack first locks the workflow out of AWS.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; The <code>destroy.yml</code> workflow authenticates to AWS by exchanging a GitHub OIDC JWT for temporary credentials on the role defined in <code>github-oidc-inventory-agent</code>. Removing that role first prevents <code>destroy.yml</code> from deleting the application stack.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q8</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How is conversation memory handled between the Gradio frontend (<code>frontend/app.py</code>) and the FastAPI backend (<code>backend/api.py</code>)?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">The FastAPI backend caches active chat sessions in a global Python dictionary keyed by <code>session_id</code> across Uvicorn workers.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">The LangChain <code>AgentExecutor</code> queries the SQLite <code>sessions</code> table on every request to reload prior conversation turns.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">The backend is stateless; Gradio holds conversation <code>history</code> in the browser session and sends it on every <code>POST /chat</code> call to be converted into <code>HumanMessage</code>/<code>AIMessage</code> objects.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">The ALB stores serialized chat transcripts inside the <code>lb_cookie</code> sticky session cookie and injects them into backend headers.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Keeping conversation state in the Gradio client and passing <code>history</code> on each <code>POST /chat</code> request leaves the FastAPI backend completely stateless, allowing backend tasks to restart or scale out without dropping active chats.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q9</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">For <code>SKU001</code> (<code>current_inventory=45</code>, <code>avg_demand=12.0</code> units/day, <code>lead_time=5</code> days, <code>safety_stock=20</code>), how does the deterministic <code>calculate_reorder</code> tool evaluate whether to reorder?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It computes <code>reorder_point = 12 * 5 + 20 = 80</code>; since <code>45 &lt;= 80</code>, it flags a reorder with recommended quantity <code>80 + (12 * 5) - 45 = 95</code> units.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It asks <code>gpt-5.4-mini</code> at <code>temperature=0</code> to estimate the reorder point and safety buffer directly from the SKU description.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It computes <code>reorder_point = 12 * 5 = 60</code> ignoring safety stock; since <code>45 &lt; 60</code>, it recommends ordering <code>15</code> units.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It compares <code>current_inventory</code> against <code>safety_stock</code> (<code>45 &gt; 20</code>) and reports that no reorder is needed for another 2 days.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; The Python <code>@tool</code> function <code>calculate_reorder</code> computes <code>reorder_point = avg_demand * lead_time + safety_stock</code> (<code>12 * 5 + 20 = 80</code>). Because <code>45 &lt;= 80</code>, a reorder is needed with <code>max(0, int(reorder_point + avg_demand * lead_time - current_inventory)) = 95</code> units.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q10</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">A developer builds the backend image on an Apple Silicon Mac without extra flags and pushes it to ECR, causing the ECS Fargate (<code>X86_64</code>) task to crash on startup with <code>exec format error</code>. What fixes this?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Switching the Dockerfile health check from Python <code>urllib.request.urlopen</code> to <code>curl</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Explicitly building the Docker image with <code>--platform linux/amd64</code> so the binary architecture matches the <code>X86_64</code> Fargate task definition.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Increasing <code>BackendCpu</code> from <code>1024</code> to <code>2048</code> in <code>infra/inventory-stack.yaml</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Running <code>python init_db.py</code> before <code>docker build</code> so the SQLite file is pre-compiled for Linux.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Apple Silicon machines build ARM64 images by default, which fail with <code>exec format error</code> when run on <code>X86_64</code> ECS Fargate tasks. Building with <code>--platform linux/amd64</code> ensures architecture compatibility across developer machines and CI.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q11</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In the zero-trust chained Security Group architecture of <code>infra/inventory-stack.yaml</code>, which inbound rule is configured on <code>BackendSecurityGroup</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Accepts HTTP <code>:80</code> and <code>:8000</code> from <code>0.0.0.0/0</code> so both the ALB and Gradio can reach it.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Accepts <code>:8000</code> from <code>AlbSecurityGroup</code> and NFS <code>:2049</code> from <code>EfsSecurityGroup</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Accepts <code>:8000</code> from the entire VPC CIDR (<code>10.0.0.0/16</code>) so any subnet resource can query <code>/inventory</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Accepts <code>:8000</code> only from <code>FrontendSecurityGroup</code>, enforcing hop-by-hop least privilege (<code>ALB -&gt; Frontend -&gt; Backend -&gt; EFS</code>).</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Each Security Group references only its immediate upstream Security Group ID rather than broad CIDR blocks: <code>AlbSecurityGroup</code> (:80 from <code>0.0.0.0/0</code>) -&gt; <code>FrontendSecurityGroup</code> (:7860) -&gt; <code>BackendSecurityGroup</code> (:8000) -&gt; <code>EfsSecurityGroup</code> (NFS :2049).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q12</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why is the public Application Load Balancer configured with a <strong>120-second idle timeout</strong> and **<code>lb_cookie</code> stickiness** on <code>FrontendTargetGroup</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">To give CloudFormation 120 seconds to register Cloud Map DNS records and to cache OpenAI API responses at the ALB edge.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">To wait for <code>init_db.py</code> to seed SQLite tables on every browser click and to encrypt HTTP <code>:80</code> traffic without ACM.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">To accommodate multi-step LLM + tool-calling response times without premature gateway timeouts, and to keep multi-replica Gradio browser sessions pinned to the same frontend task.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">To prevent the ECS <code>DeploymentCircuitBreaker</code> from rolling back healthy deployments while Uvicorn restarts workers.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Multi-step LangChain reasoning and tool calls can exceed the default 60-second ALB timeout, so the ALB uses a 120-second idle timeout. Sticky <code>lb_cookie</code> routing ensures stateful Gradio sessions stay pinned to a single frontend replica.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q13</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What is the primary production limitation of running SQLite on AWS EFS when scaling the backend service to multiple concurrent ECS tasks?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Multiple concurrent backend tasks writing to a single SQLite file over NFS risk database lock contention, making managed Amazon RDS (PostgreSQL) the recommended production upgrade.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">AWS EFS mount targets only allow a single ECS Fargate task per VPC to mount an Access Point at a time.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">SQLite does not support <code>ON CONFLICT(sku_id) DO UPDATE</code> upserts when accessed over encrypted EFS transit.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">EFS wipes the <code>/inventorydb</code> directory whenever an ECS rolling update replaces a backend task.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; SQLite on EFS (<code>timeout=30</code>) is cost-free and works well for single-task demos, but concurrent writers across multiple replicas over NFS suffer from lock contention. Multi-replica production workloads should migrate to Amazon RDS (PostgreSQL).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q14</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How does <code>.github/workflows/deploy.yml</code> adjust CloudFormation rollback behavior between a brand-new stack creation and an update to an already-healthy stack?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">It always passes <code>--disable-rollback</code> on every deployment so CloudWatch logs are preserved for 7 days.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">It uses <code>--disable-rollback</code> on initial creation so failed resources remain inspectable by diagnostics, but enables normal rollback plus the ECS circuit breaker when updating an existing healthy stack.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">It enables rollback on initial creation to avoid orphaned VPCs, but disables rollback on updates so partial blue-green traffic stays live.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">It deletes and recreates the entire stack on every push to <code>main</code>, relying on <code>concurrency</code> locking to prevent downtime.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; On first creation, <code>--disable-rollback</code> keeps failed resources around for the <code>if: failure()</code> 4-question diagnostics dump (and cleans up <code>CREATE_FAILED</code>/<code>ROLLBACK_COMPLETE</code> stacks on retry). Once healthy, updates use normal rollback + ECS circuit breaker so a bad commit never breaks the live app.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <nav class="study-page-nav" aria-label="Module navigation">
+                <a href="08-ai-evals-in-practice.html">&larr; 08. AI Evals in Practice</a>
+                <a href="ai-study-courses.html">All AI Study Modules</a>
+                <a href="10-ai-agents-in-finance.html">10. AI Agents in Finance &rarr;</a>
+            </nav>
+        </article>
+    </main>
+    <footer class="study-footer">
+        <p>TechToday &middot; AI Study Revision Notes &amp; Code Reference &middot; <a href="ai-study-courses.html">All AI Study Modules</a> &middot; <a href="../../index.html">Home</a></p>
+    </footer>
+    <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
+    <script src="ai-study-study.js"></script>
+    <script src="../diagram-modal.js" defer></script>
+</body>
+
+</html>

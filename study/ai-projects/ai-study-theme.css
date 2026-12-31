@@ -1,0 +1,1067 @@
+/* Dark theme overrides for the existing AI study-guide layouts. */
+body.study-guide {
+    --paper: #111315;
+    --paper-2: #181c20;
+    --card: #20252a;
+    --ink: #f4eee8;
+    --ink-soft: #c4bab0;
+    --ink-faint: #918981;
+    --orange: #ff7657;
+    --orange-deep: #ff9b82;
+    --orange-tint: #38231e;
+    --teal: #68cbbb;
+    --teal-tint: #19312e;
+    --blue: #91afe4;
+    --blue-tint: #1d293d;
+    --gold: #e7b65a;
+    --gold-tint: #342b1a;
+    --purple: #c39ce2;
+    --purple-tint: #2d2337;
+    --pink: #e687af;
+    --pink-tint: #38232d;
+    --line: #3b3d3f;
+    --code-bg: #090b0d;
+    --code-ink: #eee7df;
+    --shadow: 0 2px 0 rgba(0, 0, 0, .16), 0 18px 40px -22px rgba(0, 0, 0, .8);
+    --shadow-lift: 0 4px 0 rgba(0, 0, 0, .2), 0 30px 60px -28px rgba(0, 0, 0, .9);
+    background: radial-gradient(circle at 12% 6%, #28201c 0, transparent 38%),
+        radial-gradient(circle at 88% 3%, #261b1d 0, transparent 30%), var(--paper);
+    color-scheme: dark;
+}
+
+#topnav {
+    background: rgba(17, 19, 21, .88);
+}
+
+body.study-guide .kicker,
+body.study-guide .wow,
+body.study-guide .react-msg.answer {
+    border-color: #6b3a2e;
+}
+
+/* .wow keeps its light peach gradient by default, which makes the dark-mode ink invisible */
+body.study-guide .wow {
+    background: linear-gradient(135deg, #2b1e18, #34241c);
+}
+
+body.study-guide .analogy.teal,
+body.study-guide .react-msg.obs,
+body.study-guide .recap .r {
+    border-color: #315f58;
+}
+
+body.study-guide .analogy.blue,
+body.study-guide .react-msg.thought {
+    border-color: #405578;
+}
+
+body.study-guide .analogy.gold,
+body.study-guide .react-msg.action {
+    border-color: #68552b;
+}
+
+body.study-guide .analogy.purple,
+body.study-guide .note {
+    border-color: #58426b;
+}
+
+body.study-guide .analogy.pink {
+    border-color: #704056;
+}
+
+body.study-guide .note p,
+body.study-guide .bub.toolchip,
+body.study-guide .builder .blockpiece.prompt,
+body.study-guide .cmsg.t,
+body.study-guide .cmsg.src,
+body.study-guide .nw.y .w,
+body.study-guide .mcard.ma .mr,
+body.study-guide .hcol.bm h5 .tag {
+    color: var(--ink-soft);
+}
+
+body.study-guide .cmsg.b,
+body.study-guide .li-card,
+body.study-guide .keysim,
+body.study-guide .pipe .chunk-pill {
+    background: var(--card);
+}
+
+body.study-guide .strat-tab:hover,
+body.study-guide .cchunk.split {
+    background: var(--paper-2);
+}
+
+body.study-guide .cchunk[style] {
+    background: var(--card) !important;
+}
+
+body.study-guide .slider::-webkit-slider-thumb {
+    background: var(--ink);
+    border-color: var(--paper);
+}
+
+body.study-guide .slider::-moz-range-thumb {
+    background: var(--ink);
+    border-color: var(--paper);
+}
+
+/* these keep a light gradient/solid background by default, making --ink text invisible */
+body.study-guide .piece.now,
+body.study-guide .strat-tab.active {
+    background: linear-gradient(180deg, #2b2118, #241b14);
+}
+
+body.study-guide .cmp-card.left {
+    background: linear-gradient(180deg, #332a1a, #20252a);
+}
+
+body.study-guide .cmp-card.right {
+    background: linear-gradient(180deg, #1c2636, #20252a);
+}
+
+body.study-guide .cmp-card.teal-l {
+    background: linear-gradient(180deg, #17302c, #20252a);
+}
+
+body.study-guide .cmp-card.purple-r {
+    background: linear-gradient(180deg, #2a2032, #20252a);
+}
+
+/* decode step chips use --ink as bg in light theme; force a dark bg for dark theme */
+body.study-guide .decode .dn {
+    background: #37414c;
+    color: var(--ink);
+}
+
+body.study-guide .rerank .doc.gold {
+    background: linear-gradient(135deg, #342b1a, #3a2f1c);
+}
+
+body.docker-guide {
+    --ink: #edf4fa;
+    --paper: #10161c;
+    --card: #18212a;
+    --cargo: #ff7b47;
+    --teal: #55c7bf;
+    --crane: #f4c94f;
+    --sea: #71a5ff;
+    --plum: #c18cdd;
+    --line: #344352;
+    --muted: #a9b8c5;
+    --code-bg: #090f15;
+    --code-ink: #dce7f2;
+    color-scheme: dark;
+}
+
+body.docker-guide .hero,
+body.docker-guide footer {
+    background: #0b1117;
+}
+
+body.docker-guide .route {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, .35);
+}
+
+body.docker-guide>.pill {
+    background: #0b1117;
+}
+
+body.docker-guide .port:hover,
+body.docker-guide td code,
+body.docker-guide .check li:hover {
+    background: #22303c;
+}
+
+body.docker-guide .why {
+    background: #2b1e19;
+}
+
+body.docker-guide .analogy {
+    background: #162b2a;
+}
+
+body.docker-guide .wow {
+    background: #2b2818;
+}
+
+body.docker-guide .trap {
+    background: #2d1d20;
+}
+
+body.docker-guide .iq {
+    background: #281e2e;
+}
+
+body.docker-guide .plain {
+    background: #29251c;
+}
+
+body.docker-guide .decode {
+    background: #141d25;
+    border-color: #405263;
+}
+
+body.docker-guide .decode dt,
+body.docker-guide .searchwrap input,
+body.docker-guide .fc {
+    background: var(--card);
+}
+
+body.docker-guide .decode dd,
+body.docker-guide .fc .a {
+    color: var(--muted);
+}
+
+body.docker-guide .howto {
+    background: linear-gradient(135deg, #111c26, #1b2b39);
+}
+
+/* th reuses var(--ink) as its background, which flips light in this theme */
+body.docker-guide th {
+    background: #0b1117;
+}
+
+/* nav hover keeps a hardcoded light background, making the (now light) --ink text invisible */
+body.docker-guide #topnav nav a:hover {
+    background: rgba(255, 255, 255, .08);
+}
+
+.back-to-top {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    width: 38px;
+    height: 38px;
+    color: #fff;
+    background: var(--accent, var(--orange, #ff5b35));
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 800;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 260;
+}
+
+.back-to-top.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* ==========================================================================
+   TechToday - AI Study Guides Shared Layout & Theme
+   Matches the 2-column sticky sidebar layout of Python & DSA guides.
+   ========================================================================== */
+
+:root {
+    --page: #0b0d10;
+    --surface: #11151a;
+    --surface-raised: #171c22;
+    --line: #28303a;
+    --line-soft: #1e252d;
+    --text: #dce4ec;
+    --muted: #94a0ad;
+    --accent: #e0af68;
+    --accent-bright: #f2c98a;
+    --blue: #8cc8ff;
+    --green: #73c991;
+    --red: #f48771;
+    --violet: #c586c0;
+    --cyan: #4ec9b0;
+    --code: #080a0d;
+}
+
+/* Base reading progress bar */
+.progress {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 100;
+    width: 0;
+    height: 3px;
+    background: var(--accent, #ff7657);
+    transition: width 0.1s linear;
+}
+
+/* 2-column study grid layout */
+.study-layout {
+    display: grid;
+    grid-template-columns: 268px minmax(0, 1fr);
+    justify-content: center;
+    gap: 28px;
+    width: 90%;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 24px 0 96px;
+}
+
+.study-layout .study {
+    width: auto;
+    margin: 0;
+    padding: 20px 0 0;
+    min-width: 0;
+}
+
+/* Hide in-article TOC when inside study-layout (as sidebar renders it) */
+.study-layout .study>#table-of-contents,
+.study-layout .study>.table-of-contents {
+    display: none;
+}
+
+/* Sticky sidebar topic navigation */
+.topic-menu {
+    position: sticky;
+    top: 53px;
+    z-index: 40;
+    align-self: start;
+    max-height: calc(100vh - 53px);
+    overflow-y: auto;
+    padding: 28px 14px 28px 0;
+    border-right: 1px solid var(--line, #28303a);
+}
+
+.topic-menu::-webkit-scrollbar {
+    width: 4px;
+}
+
+.topic-menu::-webkit-scrollbar-thumb {
+    background: var(--line, #28303a);
+    border-radius: 4px;
+}
+
+.topic-menu-title,
+.topic-menu-panel>summary {
+    margin: 0 0 12px;
+    color: var(--accent, #ff7657);
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.topic-menu-panel>summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.topic-menu-panel>summary::-webkit-details-marker {
+    display: none;
+}
+
+.topic-menu .table-of-contents {
+    display: block;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.topic-menu .table-of-contents li {
+    margin: 0 0 2px;
+}
+
+.topic-menu .table-of-contents a {
+    display: block;
+    padding: 5px 10px;
+    color: var(--muted, #94a0ad);
+    font-size: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+    border-radius: 4px;
+    border-left: 2px solid transparent;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.topic-menu .table-of-contents a:hover {
+    color: var(--text, #fff);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.topic-menu .table-of-contents a.is-active {
+    color: var(--accent-bright, var(--accent, #ff7657));
+    background: rgba(255, 255, 255, 0.08);
+    border-left-color: var(--accent, #ff7657);
+    font-weight: 600;
+}
+
+/* In-page Table of Contents */
+.table-of-contents {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 28px;
+    padding-left: 0;
+    list-style: none;
+    margin: 24px 0 48px;
+}
+
+.table-of-contents li {
+    margin: 0;
+}
+
+.table-of-contents a {
+    display: block;
+    padding: 6px 10px;
+    border-left: 2px solid transparent;
+    color: var(--muted, #94a0ad);
+    text-decoration: none;
+    border-radius: 4px;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.table-of-contents a:hover,
+.table-of-contents a:focus-visible {
+    color: var(--accent-bright, var(--accent, #ff7657));
+    background: rgba(255, 255, 255, 0.05);
+    border-left-color: var(--accent, #ff7657);
+}
+
+.table-of-contents-numbered {
+    counter-reset: toc-item;
+}
+
+.table-of-contents-numbered li {
+    counter-increment: toc-item;
+}
+
+.table-of-contents-numbered a::before {
+    content: counter(toc-item) ". ";
+    color: var(--muted, #94a0ad);
+    font-variant-numeric: tabular-nums;
+    margin-right: 4px;
+}
+
+/* Permanent heading links */
+.headerlink {
+    margin-left: 8px;
+    color: var(--line, #28303a);
+    font-family: sans-serif;
+    font-size: 0.65em;
+    text-decoration: none;
+    opacity: 0.7;
+    transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+h2:hover .headerlink,
+h3:hover .headerlink,
+h1:hover .headerlink {
+    color: var(--accent, #ff7657);
+    opacity: 1;
+}
+
+/* Floating Back to Top button */
+.back-to-top {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--line, #28303a);
+    border-radius: 50%;
+    background: var(--surface-raised, #171c22);
+    color: var(--text, #fff);
+    font-size: 18px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.back-to-top.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.back-to-top:hover {
+    background: var(--line, #28303a);
+    transform: translateY(-2px);
+}
+
+/* Unified footer */
+.study-footer {
+    padding: 32px 0;
+    border-top: 1px solid var(--line, #28303a);
+    color: var(--muted, #94a0ad);
+    font-size: 13px;
+    text-align: center;
+    margin-top: 60px;
+}
+
+/* Responsive Table Wrapper */
+.table-wrap {
+    overflow-x: auto;
+    margin: 20px 0;
+}
+
+/* Inner wrappers inside article.study must fill article width */
+.study-layout .wrap,
+.study .wrap,
+body.docker-guide .study-layout .wrap,
+body.docker-guide .study .hero-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin: 0 !important;
+}
+
+body.docker-guide .content,
+body.study-guide .content {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Base table responsiveness across all AI study guides */
+.study table,
+body.study-guide table,
+body.docker-guide table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Base pre / code responsiveness across all AI study guides */
+pre,
+.code pre,
+.term pre,
+.runbox pre,
+.codeblock pre {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box;
+}
+
+/* Mobile layout matching Python and DSA reference guides */
+@media (max-width: 960px) {
+
+    .study-layout,
+    main.study-layout {
+        display: block !important;
+        width: 90% !important;
+        max-width: 1500px !important;
+        margin: 0 auto !important;
+        padding: 0 0 64px !important;
+    }
+
+    .study-layout .study,
+    .study {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 16px 0 0 !important;
+    }
+
+    .topic-menu {
+        position: sticky;
+        top: 53px;
+        max-height: none;
+        margin: 0 -20px 12px;
+        padding: 0 20px;
+        overflow: visible;
+        background: var(--page, #0b0d10);
+        border-right: 0;
+        border-bottom: 1px solid var(--line, #28303a);
+    }
+
+    .topic-menu-panel[open] {
+        padding-bottom: 12px;
+    }
+
+    .topic-menu-panel>summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0;
+        padding: 14px 0;
+        cursor: pointer;
+        pointer-events: auto;
+    }
+
+    .topic-menu-panel>summary::after {
+        content: "\25BE";
+        color: var(--accent, #ff7657);
+        font-size: 14px;
+        transition: transform 0.2s ease;
+    }
+
+    .topic-menu-panel[open]>summary::after {
+        transform: rotate(180deg);
+    }
+
+    .topic-menu .table-of-contents {
+        max-height: min(60vh, 420px);
+        overflow-y: auto;
+        padding-bottom: 8px;
+    }
+
+    .table-of-contents {
+        grid-template-columns: 1fr;
+    }
+
+    /* Hero & visual components on tablet/mobile */
+    .hero-inner,
+    .hero .wrap {
+        padding: 36px 16px 28px !important;
+        grid-template-columns: 1fr !important;
+        gap: 24px !important;
+    }
+
+    .phone {
+        transform: none !important;
+        max-width: 100% !important;
+        margin: 20px auto 0 !important;
+    }
+
+    .li-card {
+        width: 100% !important;
+        max-width: 560px !important;
+        margin: 20px auto !important;
+    }
+
+    .arena-grid,
+    .arch,
+    .senses,
+    .cmp-grid {
+        grid-template-columns: 1fr !important;
+        flex-direction: column !important;
+    }
+
+    .sec-head h2 {
+        min-width: 0 !important;
+    }
+
+    .route-inner {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+
+    .port {
+        min-width: 0 !important;
+    }
+
+    body.docker-guide .flip {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.docker-guide .fc {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    body.docker-guide .decode dt {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (min-width: 961px) {
+    .topic-menu-panel>summary {
+        cursor: default;
+        pointer-events: none;
+    }
+}
+
+/* Small mobile screens matching DSA & Python reference guides */
+@media (max-width: 640px) {
+
+    .study,
+    .study-layout,
+    main.study-layout {
+        width: 90% !important;
+        max-width: 1500px !important;
+        padding-top: 0 !important;
+    }
+
+    .study>h1:first-child,
+    .hero h1 {
+        margin-bottom: 16px;
+        font-size: clamp(1.7rem, 6vw, 2.2rem) !important;
+    }
+
+    .table-of-contents {
+        grid-template-columns: 1fr !important;
+    }
+
+    pre,
+    .code pre,
+    .term pre,
+    .runbox pre,
+    .codeblock pre {
+        padding: 16px 14px !important;
+        font-size: 13px !important;
+    }
+
+    .strat-tabs {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    .builder .slots,
+    .builder .tray {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        justify-content: center !important;
+    }
+
+    .builder .blockpiece {
+        font-size: 12.5px !important;
+        padding: 8px 12px !important;
+    }
+
+    .sec-head h2,
+    h2 {
+        font-size: clamp(1.35rem, 4.5vw, 1.7rem) !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .strat-tabs {
+        grid-template-columns: 1fr !important;
+    }
+
+    .howto .passes {
+        grid-template-columns: 1fr !important;
+    }
+
+    .agenda .row {
+        grid-template-columns: 60px 1fr !important;
+    }
+
+    .sec-num {
+        width: 38px !important;
+        height: 38px !important;
+        font-size: 15px !important;
+    }
+}
+
+@media print {
+
+    body.study-guide,
+    body.docker-guide {
+        color-scheme: light;
+    }
+}
+
+/* Prevent horizontal overflow across guides */
+html,
+body {
+    overflow-x: clip;
+}
+
+main,
+.study,
+.wrap,
+.wrap>*,
+.content>*,
+.code,
+pre,
+.runbox,
+svg {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* ==========================================================================
+   Canonical TechToday study theme
+   These guides were imported with three different bespoke palettes and font
+   stacks. The rules below map each guide's legacy variables onto the shared
+   study look used by the sibling units (AI Engineering, AWS, DSA, OS, ...).
+   Legacy hue names (--gold, --crane, --pink, --plum) are kept because the
+   markup references them; only the values are re-pointed.
+   ========================================================================== */
+
+/* ------------------------------------------------- palette: study guides */
+body.study-guide {
+    --paper: var(--page);
+    --paper-2: var(--surface);
+    --card: var(--surface-raised);
+    --ink: var(--text);
+    --ink-soft: #b6c2ce;
+    --ink-faint: var(--muted);
+    --orange: var(--accent);
+    --orange-deep: var(--accent-bright);
+    --orange-tint: #332a1b;
+    --teal: var(--cyan);
+    --teal-tint: #16302b;
+    --blue: #8cc8ff;
+    --blue-tint: #17283a;
+    --gold: var(--green);
+    --gold-tint: #18301f;
+    --purple: var(--violet);
+    --purple-tint: #2b1f2a;
+    --pink: var(--red);
+    --pink-tint: #33211d;
+    --line: #28303a;
+    --code-bg: var(--code);
+    --code-ink: var(--text);
+}
+
+/* -------------------------------------------------- palette: docker guide */
+body.docker-guide {
+    --ink: var(--text);
+    --paper: var(--page);
+    --card: var(--surface-raised);
+    --cargo: var(--accent);
+    --teal: var(--cyan);
+    --crane: var(--green);
+    --sea: var(--blue);
+    --plum: var(--violet);
+    --line: #28303a;
+    --muted: #94a0ad;
+    --code-bg: var(--code);
+    --code-ink: var(--text);
+}
+
+/* -------------------------------------------- palette: AWS Strands guide */
+:root {
+    --bg: #0b0d10;
+    --bg-2: #11151a;
+    --surface-2: #1e252d;
+    --dim: #7b8792;
+    --accent-soft: #332a1b;
+    --green-soft: #18301f;
+    --red-soft: #33211d;
+    --blue-soft: #17283a;
+    --purple: #c586c0;
+    --purple-soft: #2b1f2a;
+}
+
+/* ------------------------------------------------- shared page background */
+body,
+body.study-guide,
+body.docker-guide {
+    background:
+        linear-gradient(rgba(224, 175, 104, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(224, 175, 104, 0.03) 1px, transparent 1px),
+        var(--page);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+    color: var(--text);
+}
+
+/* -------------------------------------------------------------- typography */
+body,
+body * {
+    font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif !important;
+}
+
+html,
+body {
+    font-size: 16px;
+    line-height: 1.75;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: Georgia, "Times New Roman", serif !important;
+    color: #f3f8fc;
+    line-height: 1.25;
+}
+
+code,
+pre,
+kbd,
+samp,
+.code,
+.mono,
+.chip,
+.pill,
+.tag,
+.kicker,
+.eyebrow,
+.badge,
+.big-o,
+.copy,
+.copy-code,
+.topic-menu-title,
+.topic-menu-panel>summary {
+    font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace !important;
+}
+
+:not(pre)>code {
+    overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------- flattened heroes */
+.study .hero {
+    padding: 0 !important;
+    margin: 0 0 8px !important;
+    background: none !important;
+    border: 0 !important;
+    color: inherit;
+    overflow: visible;
+}
+
+.study .hero::before,
+.study .hero::after {
+    display: none !important;
+}
+
+.study .hero .hero-inner {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.study .hero h1,
+.study>h1 {
+    margin: 0 0 18px;
+    font-size: clamp(38px, 6vw, 62px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+}
+
+.study .hero h1 em,
+.study .hero h1 .accent,
+.study>h1 em {
+    color: var(--accent);
+    font-style: italic;
+}
+
+.study .hero .lede,
+.study .hero p.sub {
+    max-width: 74ch;
+    margin: 0;
+    color: #c6d1dc;
+    font-size: 18px;
+}
+
+/* eyebrow above the title, matching the sibling study pages */
+.study .hero .kicker,
+.study .hero .eyebrow {
+    display: block;
+    margin: 0 0 14px;
+    padding: 0;
+    background: none !important;
+    border: 0 !important;
+    border-radius: 0;
+    color: var(--accent) !important;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.study .hero .kicker .dot {
+    display: none;
+}
+
+.study .hero .meta,
+.study .hero .hero-meta {
+    gap: 8px;
+    margin-top: 22px;
+}
+
+.study .hero .chip {
+    background: var(--surface-raised) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 6px;
+    padding: 5px 11px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* --------------------------------------------------------- section rhythm */
+.study>h2,
+.study>section>h2 {
+    margin: 64px 0 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-size: clamp(26px, 4vw, 36px);
+}
+
+.study h2,
+.study h3,
+.study h4 {
+    scroll-margin-top: 76px;
+}
+
+.study a {
+    color: var(--accent);
+}
+
+.study a:hover {
+    color: var(--accent-bright);
+}
+
+/* Legacy rules that painted a background with the ink colour: ink is now the
+   light text colour, so they need an explicit dark surface. */
+body.study-guide .sim .sim-head,
+body.study-guide .run-steps .rs::before,
+body.study-guide .phone .ph-bar,
+body.docker-guide .p5 .box,
+body.docker-guide .pill,
+body.docker-guide .tag[style] {
+    background: var(--surface-raised) !important;
+    color: var(--text) !important;
+}
+
+body.study-guide .sec-num {
+    background: var(--surface-raised) !important;
+    color: var(--accent) !important;
+    border: 1px solid var(--line);
+    box-shadow: none;
+}
+
+/* The shared palette is lighter than the imported brand colours, so anything
+   filled with it needs dark text instead of white. */
+body.study-guide .analogy .ico,
+body.study-guide .live,
+body.study-guide .btn:not(.ghost),
+body.study-guide .bub.user,
+body.study-guide .cmsg.u,
+body.study-guide .li-av,
+body.study-guide .brain-core,
+body.study-guide .copybtn.done,
+body.study-guide .pickrow .opt2.on,
+body.study-guide .varith .pick.active,
+body.study-guide .pdfui .docpicker button.on {
+    color: #0b0d10 !important;
+}
+
+body.study-guide .chatui .cbar {
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright)) !important;
+    color: #0b0d10 !important;
+}
+
+body.study-guide .pdfui .pbar {
+    background: linear-gradient(90deg, var(--cyan), #8fe3d0) !important;
+    color: #0b0d10 !important;
+}
+
+/* Decorative glows and inline SVG diagrams still carry the imported brand
+   orange as literal values; re-point them at the shared accent. */
+.study .hero .orb {
+    background: radial-gradient(circle, rgba(224, 175, 104, 0.18), transparent 65%) !important;
+}
+
+.study svg [stroke="#ff8c42"] {
+    stroke: var(--accent);
+}
+
+.study svg [fill="#3a2a1a"] {
+    fill: var(--accent-soft);
+}
+
+.study pre .k {
+    color: var(--accent);
+}
+
+.study pre .c {
+    color: var(--muted);
+}

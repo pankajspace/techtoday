@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <title>18. AI Agents in Finance &amp; NPS Analyst | AI Study | TechToday</title>
+    <meta name="description" content="Deterministic financial tools, analyst workflows, compliance guardrails, and the NPS Analyst in a Box architecture." />
+    <link rel="icon" href="../../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="ai-study-study.css" />
+    <link rel="stylesheet" href="../diagram-style.css" />
+    <link rel="stylesheet" href="../../site-header.css" />
+</head>
+
+<body>
+    <header class="tt-site-header">
+        <nav class="tt-site-nav" aria-label="Main navigation">
+            <a class="tt-site-brand" href="../../index.html">
+                <span class="tt-site-logo" aria-hidden="true"></span>
+                <span>TechToday</span>
+            </a>
+            <a href="ai-study-courses.html" class="nav-back-link">&larr; AI Study</a>
+        </nav>
+    </header>
+    <div class="progress" aria-hidden="true"></div>
+    <main class="study-layout">
+        <nav class="topic-menu" aria-label="Topics">
+            <details class="topic-menu-panel">
+                <summary>Topics</summary>
+                <ol class="table-of-contents">
+                    <li><a href="#1-finance-domain-foundations-model-selection">1. Finance Domain Foundations &amp; Model Selection</a></li><li><a href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools">2. Structured Outputs, Knowledge Cutoffs &amp; Live Financial Tools</a></li><li><a href="#3-working-memory-episodic-memory-context-upkeep">3. Working Memory, Episodic Memory &amp; Context Upkeep</a></li><li><a href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails">4. Reasoning Patterns, Evaluator–Optimizer Loops &amp; Guardrails</a></li><li><a href="#5-sequential-multi-agent-pipelines-json-contracts">5. Sequential Multi-Agent Pipelines &amp; JSON Contracts</a></li><li><a href="#6-capstone-architecture-nps-analyst-in-a-box">6. Capstone Architecture: NPS Analyst in a Box</a></li><li><a href="#7-how-all-building-blocks-connect">7. How All Building Blocks Connect</a></li><li><a href="#8-quick-self-check-questions">8. Quick Self-Check Questions</a></li>
+                </ol>
+            </details>
+        </nav>
+        <script>
+            if (window.matchMedia("(min-width: 961px)").matches) {
+                document.currentScript.previousElementSibling.querySelector(".topic-menu-panel").open = true;
+            }
+        </script>
+        <article class="study">
+            <h1 id="18-ai-agents-finance-notes">18. AI Agents in Finance &amp; NPS Analyst in a Box<a class="headerlink" href="#18-ai-agents-finance-notes" title="Permanent link">#</a></h1>
+            <p class="page-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+            <p class="lede">A fast, conceptual revision guide for <code>02-ai-agents-finance-notes</code>. Focused on building trustworthy, auditable AI agents in financial services — covering model selection, financial ratio literacy, working and episodic memory, reasoning and verification loops, sequential JSON pipelines, and a multi-agent NPS analytics capstone with deterministic fact-checking.</p>
+
+            <div class="course-toolbar">
+                <div class="course-toolbar-info">
+                    <span>8 Sections</span> <span class="dot">&bull;</span> <span>5 Code Snippets</span> <span class="dot">&bull;</span> <span>3 Diagrams</span> <span class="dot">&bull;</span> <span>7 Self-Check Q&amp;As</span>
+                </div>
+            </div>
+            <div class="course-toolbar-actions">
+                <button type="button" class="action-btn" data-course-action="expand-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline></svg>
+                    <span>Expand All</span>
+                </button>
+                <button type="button" class="action-btn" data-course-action="collapse-all">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"></polyline><polyline points="17 18 12 13 7 18"></polyline></svg>
+                    <span>Collapse All</span>
+                </button>
+            </div>
+
+            <!-- ============================================================ 1 -->
+            <section class="topic-section is-collapsed" id="sec-1-finance-domain-foundations-model-selection" data-topic="1-finance-domain-foundations-model-selection">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-1-finance-domain-foundations-model-selection">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">1</span>
+                        <h2 id="1-finance-domain-foundations-model-selection" class="topic-title">Finance Domain Foundations &amp; Model Selection<a class="headerlink" href="#1-finance-domain-foundations-model-selection" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-1-finance-domain-foundations-model-selection">
+                    <div class="part-section is-collapsed" id="1-finance-domain-foundations-model-selection-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-finance-domain-foundations-model-selection-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#1-finance-domain-foundations-model-selection-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-finance-domain-foundations-model-selection-theory">
+                            <p><strong>Reference file:</strong> <code>Project - AI Agents in Finance.html</code> <em>(Sections 1.1–1.3, 1.5–1.6)</em></p>
+<h3 id="1-finance-domain-foundations-model-selection-concept">Concept<a class="headerlink" href="#1-finance-domain-foundations-model-selection-concept" title="Permanent link">#</a></h3>
+<p>General-purpose agent patterns only become bank-ready when paired with financial domain literacy and strict data-governance discipline. In finance, choosing a model or adaptation strategy is driven by <strong>data sensitivity first</strong> and <strong>reasoning depth second</strong>, not by picking the largest frontier model for every job.</p>
+<h3 id="1-finance-domain-foundations-model-selection-key-mental-models">Key Mental Models<a class="headerlink" href="#1-finance-domain-foundations-model-selection-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Core finance vocabulary you must recognize</strong>:
+<ol>
+<li><strong>Earnings &amp; performance</strong>: <strong>Revenue</strong> (top line), <strong>Net income</strong> (bottom line after costs, interest, and tax), <strong>EPS</strong> (<code>net income ÷ shares</code>), <strong>Net profit margin</strong> (<code>net income ÷ revenue</code>), <strong>Guidance</strong> (management&#x27;s forward forecast), <strong>YoY</strong> (year-over-year comparison), and <strong>Fiscal quarter</strong> (company-specific accounting calendar).</li>
+<li><strong>Market data</strong>: <strong>Ticker</strong> (e.g., <code>AAPL</code>, <code>NVDA</code>), <strong>OHLCV</strong> (Open, High, Low, Close, Volume), <strong>Sentiment</strong> (positive, negative, neutral), and <strong>Portfolio Manager (PM)</strong> (the decision-maker who needs concise, evidence-backed briefs).</li>
+</ol></li>
+<li><strong>Two-axis model selection (&quot;Cashier vs. Auditor&quot;)</strong>:
+<ol>
+<li><strong>Axis 1 — Data sensitivity</strong>: Closed APIs (GPT, Claude, Gemini) offer peak capability, but prompts leave the bank. Self-hosted open-weights models (Llama, Mistral, Gemma, GPT-OSS) keep confidential client data in-house at the cost of GPU and ops overhead.</li>
+<li><strong>Axis 2 — Reasoning depth</strong>: Fast non-reasoning models (&quot;cashiers&quot;) handle high-volume, simple tasks like intraday summaries or sentiment tagging; reasoning models (&quot;auditors&quot;) spend extra hidden steps for multi-quarter analysis or complex trade-offs.</li>
+</ol></li>
+<li><strong>Classifiers vs. generative finance models</strong>:
+<ol>
+<li><strong>Specialized classifiers</strong> (<code>FinBERT</code>, <code>SEC-BERT</code>) take a sentence or filing and output a label plus confidence score at high speed and tiny cost — they cannot write summaries, but often beat giant chat models on high-volume tagging (e.g., 50,000 public headlines per hour).</li>
+<li><strong>Generative / instruction-tuned finance models</strong> (<code>FinGPT</code>, <code>InvestLM</code>, <code>FinLlama</code>, <code>FinMA</code>, <code>BloombergGPT</code>) and embedded platform assistants (Claude for Financial Services, FactSet Mercury, LSEG Workspace AI, CoCounsel, AlphaSense) handle Q&amp;A, synthesis, and filings analysis.</li>
+<li><strong>Finance benchmarks (&quot;exam papers&quot;)</strong>: <code>Financial PhraseBank</code> (headline sentiment), <code>FinQA</code> (numerical reasoning over statements), <code>ECTSum</code> (earnings-call summaries), and <code>FiQA</code> (aspect-based Q&amp;A and sentiment).</li>
+</ol></li>
+<li><strong>Prompting vs. fine-tuning vs. tools/RAG</strong>:
+<ol>
+<li>Use <strong>zero-shot</strong> for simple tasks, <strong>few-shot</strong> (e.g., 3 labeled headlines) for house style, and <strong>Chain-of-Thought (CoT)</strong> when arithmetic or multi-step logic is required (e.g., comparing profit margins across two years).</li>
+<li><strong>Fine-tuning is rarely the first move in finance</strong> because markets move weekly (retaining goes stale fast), client records cannot be uploaded to external sandboxes, decisions depend on live market signals, and bank data is messy.</li>
+<li><strong>Decision rule</strong>:
+<ol>
+<li>Stable house style or narrow high-volume classification → fine-tuning or a small specialized classifier.</li>
+<li>Fresh facts (prices, news, ratios) → <strong>live data tools</strong>.</li>
+<li>Private bank documents → <strong>RAG</strong>.</li>
+<li>Multi-step analysis, checks, and decisions → <strong>agents with tools and memory</strong>.</li>
+</ol></li>
+</ol></li>
+</ol>
+<h3 id="1-finance-domain-foundations-model-selection-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#1-finance-domain-foundations-model-selection-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>The 100-example few-shot wall</strong>: Putting 3 examples in a prompt is cheap and effective; putting 100 examples bloats every request&#x27;s token cost, slows latency, and crowds the context window — switch to retrieval or fine-tuning instead.</li>
+<li><strong>Profit up ≠ healthier business</strong>: If revenue grows faster than net income, the net profit margin shrinks. Always check ratios, not just raw dollar increases.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="1-finance-domain-foundations-model-selection-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-1-finance-domain-foundations-model-selection-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#1-finance-domain-foundations-model-selection-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-1-finance-domain-foundations-model-selection-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Deterministic Financial Tool vs. LLM Math</span><span class="code-ref-file">finance_tools.py</span></div>
+<pre><code data-lang="python">
+from pydantic import BaseModel, Field
+
+# Strict Pydantic schema guarantees downstream dashboards and risk checks receive
+# typed floats rather than unparsed prose from an LLM.
+class PortfolioMetrics(BaseModel):
+    total_value: float
+    cagr_pct: float
+    sharpe_ratio: float
+
+def compute_cagr(start_val: float, end_val: float, years: float) -&gt; float:
+    &quot;&quot;&quot;Never let an LLM do arithmetic — delegate to a verified Python tool.&quot;&quot;&quot;
+    # Guard against division-by-zero or negative bases before exponentiation,
+    # surfacing a clear validation error instead of a NaN or complex number.
+    if start_val &lt;= 0 or years &lt;= 0:
+        raise ValueError(&quot;start_val and years must be positive&quot;)
+    # Compound Annual Growth Rate: ((V_end / V_start) ** (1 / n) - 1) * 100
+    return round(((end_val / start_val) ** (1 / years) - 1) * 100, 2)
+    # -&gt; for (100_000, 161_051, 5): ((1.61051) ** 0.2 - 1) * 100 -&gt; 10.0
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+from finance_tools import PortfolioMetrics, compute_cagr
+
+cagr = compute_cagr(start_val=100_000, end_val=161_051, years=5)
+metrics = PortfolioMetrics(total_value=161_051.0, cagr_pct=cagr, sharpe_ratio=1.42)
+print(metrics.model_dump())
+# {&#x27;total_value&#x27;: 161051.0, &#x27;cagr_pct&#x27;: 10.0, &#x27;sharpe_ratio&#x27;: 1.42}
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 2 -->
+            <section class="topic-section is-collapsed" id="sec-2-structured-outputs-knowledge-cutoffs-live-financial-tools" data-topic="2-structured-outputs-knowledge-cutoffs-live-financial-tools">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-2-structured-outputs-knowledge-cutoffs-live-financial-tools">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">2</span>
+                        <h2 id="2-structured-outputs-knowledge-cutoffs-live-financial-tools" class="topic-title">Structured Outputs, Knowledge Cutoffs &amp; Live Financial Tools<a class="headerlink" href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-2-structured-outputs-knowledge-cutoffs-live-financial-tools">
+                    <div class="part-section is-collapsed" id="2-structured-outputs-knowledge-cutoffs-live-financial-tools-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-structured-outputs-knowledge-cutoffs-live-financial-tools-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-structured-outputs-knowledge-cutoffs-live-financial-tools-theory">
+                            <p><strong>Reference file:</strong> <code>Project - AI Agents in Finance.html</code> <em>(Labs 1A, 1B, 1C, 2A &amp; Section 2.1)</em></p>
+<h3 id="2-structured-outputs-knowledge-cutoffs-live-financial-tools-concept">Concept<a class="headerlink" href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools-concept" title="Permanent link">#</a></h3>
+<p>A standalone LLM is both <strong>frozen in time</strong> (knowledge cutoff) and <strong>unpredictable in formatting</strong>. In finance, stale data is wrong data, and loosely formatted text breaks downstream dashboards. Reliable finance agents pair <strong>strict output contracts</strong> with <strong>live deterministic data tools</strong> — while remembering that the LLM&#x27;s <em>interpretation</em> of real numbers still needs human-grade scrutiny.</p>
+<h3 id="2-structured-outputs-knowledge-cutoffs-live-financial-tools-key-mental-models">Key Mental Models<a class="headerlink" href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>&quot;Valid JSON&quot; is not &quot;usable JSON&quot; (Lab 1A)</strong>:
+<ol>
+<li>Asking three models (GPT-4.1-mini, Gemini 2.5 Flash, Llama 3.1 8B) for JSON with <code>revenue</code> and <code>eps</code> produces valid JSON from all three — yet one returns <code>98700000000</code> (a number) while others return <code>&quot;$98.7B (+6% YoY)&quot;</code> (a string), crashing dashboard code like <code>summary[&quot;revenue&quot;] &gt; 90e9</code>.</li>
+<li><strong>Fix</strong>: Specify exact key names, data types, and units in the contract (e.g., <code>revenue_usd: number</code>, <code>revenue_growth_yoy_pct: number</code>), or enforce a strict schema via structured outputs (<code>output_type</code> / JSON Schema).</li>
+</ol></li>
+<li><strong>Stale is wrong — live tools &amp; freshness checks (Labs 1B &amp; 1C)</strong>:
+<ol>
+<li>Asking a plain LLM for &quot;the latest NVIDIA news or price&quot; yields either training-cutoff history (e.g., June 2024) or a polite refusal.</li>
+<li>Wrapping a Python data fetcher (<code>yfinance</code>) with <code>@function_tool</code> exposes a <strong>&quot;menu card&quot;</strong> (function name, docstring, type hints) to the LLM. The LLM autonomously translates <code>&quot;Nvidia&quot;</code> into ticker <code>&quot;NVDA&quot;</code>, calls the tool, and reads the live result.</li>
+<li><strong>Freshness lie detector</strong>: Asking for both the price <em>and</em> the date lets you verify instantly whether the answer came from the live tool or stale training memory.</li>
+</ol></li>
+<li><strong>The three financial ratio families (Section 2.1 &amp; Lab 2A)</strong>:
+<ol>
+<li><strong>Profitability</strong> (<em>how efficiently it earns</em>): Gross margin, Operating margin, Net profit margin, ROA (<code>net income ÷ total assets</code>), ROE (<code>net income ÷ shareholders&#x27; equity</code>).</li>
+<li><strong>Valuation</strong> (<em>is the price tag fair?</em>): P/E, P/B, P/CF / P/FCF, EV/EBITDA, EV/Sales.</li>
+<li><strong>Liquidity</strong> (<em>can it pay bills due this year?</em>): Current ratio, Quick ratio, Cash ratio, Working capital.</li>
+</ol></li>
+<li><strong>Defensive tool design (Lab 2A)</strong>:
+<ol>
+<li>When pulling dozens of ratios from a financial API (<code>Finance Toolkit</code> / FMP), filter with safe intersection (<code>ratios.index.intersection(desired_names)</code>) so a missing or renamed metric never crashes the tool with a <code>KeyError</code>.</li>
+<li>Anchor the current year in the prompt (e.g., <em>&quot;knowing that we are in 2026&quot;</em>) so the agent selects the true most recent fiscal year instead of its training cutoff year.</li>
+</ol></li>
+</ol>
+<h3 id="2-structured-outputs-knowledge-cutoffs-live-financial-tools-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Tools make numbers trustworthy; interpretation is still the LLM&#x27;s</strong>:
+<ol>
+<li><strong>The denominator trap</strong>: Apple&#x27;s ~171% ROE and ~55× P/B look extreme, not because of an API bug, but because heavy share buybacks shrank shareholders&#x27; equity (the denominator).</li>
+<li><strong>Shallow textbook readings</strong>: An LLM seeing Apple&#x27;s current ratio of <code>0.89</code> (&lt; 1.0) will often warn of &quot;potential liquidity issues,&quot; missing that Apple generates massive operating cash flow and holds large long-term investments. Always prompt for peer and historical comparisons.</li>
+</ol></li>
+<li><strong>Model size still affects analytical depth</strong>: Small 8B open models can extract surface facts into JSON, whereas larger models synthesize drivers, margins, and strategic context more deeply.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="2-structured-outputs-knowledge-cutoffs-live-financial-tools-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-2-structured-outputs-knowledge-cutoffs-live-financial-tools-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#2-structured-outputs-knowledge-cutoffs-live-financial-tools-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-2-structured-outputs-knowledge-cutoffs-live-financial-tools-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Structured Financial Filing Extraction</span><span class="code-ref-file">filing_extractor.py</span></div>
+<pre><code data-lang="python">
+from openai import OpenAI
+from pydantic import BaseModel
+
+# Requiring source_citations alongside numeric fields makes every extracted figure
+# auditable against the original SEC 10-K/10-Q paragraph.
+class EarningsSummary(BaseModel):
+    ticker: str
+    revenue_usd_m: float
+    yoy_growth_pct: float
+    key_risks: list[str]
+    source_citations: list[str]
+
+client = OpenAI()
+# beta.chat.completions.parse() uses constrained Structured Outputs so the response
+# is guaranteed to match EarningsSummary; temperature=0 maximizes extraction repeatability.
+resp = client.beta.chat.completions.parse(
+    model=&quot;gpt-5.4-mini&quot;,
+    temperature=0,
+    messages=[
+        {&quot;role&quot;: &quot;system&quot;, &quot;content&quot;: &quot;Extract metrics strictly from the provided 10-K excerpt.&quot;},
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: filing_excerpt},
+    ],
+    response_format=EarningsSummary,
+)
+# .parsed returns a validated EarningsSummary instance directly (no manual json.loads).
+summary: EarningsSummary = resp.choices[0].message.parsed
+# -&gt; EarningsSummary(ticker=&#x27;ACME&#x27;, revenue_usd_m=4250.0, yoy_growth_pct=12.4,
+# -&gt;   key_risks=[&#x27;FX headwinds in EMEA markets&#x27;, ...],
+# -&gt;   source_citations=[&quot;Item 7, MD&amp;A p. 42: &#x27;FY2025 revenue rose 12.4% YoY...&#x27;&quot;])
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+# Given a 10-K excerpt for ACME Corp reporting $4,250M revenue (+12.4% YoY):
+print(summary.model_dump_json(indent=2))
+{
+  &quot;ticker&quot;: &quot;ACME&quot;,
+  &quot;revenue_usd_m&quot;: 4250.0,
+  &quot;yoy_growth_pct&quot;: 12.4,
+  &quot;key_risks&quot;: [
+    &quot;FX headwinds in EMEA markets&quot;,
+    &quot;Customer concentration among top 3 enterprise clients&quot;
+  ],
+  &quot;source_citations&quot;: [
+    &quot;Item 7, MD&amp;A p. 42: &#x27;FY2025 revenue rose 12.4% YoY to $4,250 million.&#x27;&quot;
+  ]
+}
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 3 -->
+            <section class="topic-section is-collapsed" id="sec-3-working-memory-episodic-memory-context-upkeep" data-topic="3-working-memory-episodic-memory-context-upkeep">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-3-working-memory-episodic-memory-context-upkeep">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">3</span>
+                        <h2 id="3-working-memory-episodic-memory-context-upkeep" class="topic-title">Working Memory, Episodic Memory &amp; Context Upkeep<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-3-working-memory-episodic-memory-context-upkeep">
+                    <div class="part-section is-collapsed" id="3-working-memory-episodic-memory-context-upkeep-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-working-memory-episodic-memory-context-upkeep-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-working-memory-episodic-memory-context-upkeep-theory">
+                            <p><strong>Reference file:</strong> <code>Project - AI Agents in Finance.html</code> <em>(Labs 2B, 2C &amp; Section 2.8)</em></p>
+<h3 id="3-working-memory-episodic-memory-context-upkeep-concept">Concept<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep-concept" title="Permanent link">#</a></h3>
+<p>Portfolio advisory is never a one-shot query: an agent must remember what the client said two minutes ago (<strong>working memory</strong>), recall what happened in similar market regimes months ago (<strong>episodic memory</strong>), respect house rules (<strong>semantic memory</strong>), and follow standard operating checklists (<strong>procedural memory</strong>) — all without bloating the context window or violating client suitability rules.</p>
+<h3 id="3-working-memory-episodic-memory-context-upkeep-how-working-episodic-memory-flow-labs-2b-2c">How Working &amp; Episodic Memory Flow (Labs 2B &amp; 2C)<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep-how-working-episodic-memory-flow-labs-2b-2c" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m18-d1" aria-label="Figure 1: Working Session &amp; Episodic Memory Lifecycle">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 1: Working Session &amp; Episodic Memory Lifecycle</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>FINANCE MEMORY</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 1: Working Session &amp; Episodic Memory Lifecycle">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 426" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 1: Working Session &amp; Episodic Memory Lifecycle">
+<defs>
+<linearGradient id="grad-m18-d1-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m18-d1-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m18-d1-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m18-d1-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m18-d1-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m18-d1-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m18-d1-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m18-d1-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m18-d1-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m18-d1-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="402" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28" y="28.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="50.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace">DAY 1 — WORKING MEMORY TO EPISODIC JOURNAL</text>
+<rect x="44.0" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m18-d1-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="53.0" y="69.0" width="256.7" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="181.3" y="86.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">SQLiteSession</text>
+<rect x="53.0" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Desk RAM notepad</text>
+<text x="60.0" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Keeps 70/20/10 base</text>
+<text x="60.0" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Explicit client caps</text>
+<rect x="352.7" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m18-d1-violet)" stroke="#a78bfa" stroke-width="1.5" />
+<rect x="361.7" y="69.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="490.0" y="86.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">End-of-Day Reflect</text>
+<rect x="361.7" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Structured JSON log</text>
+<text x="368.7" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Allocation path</text>
+<text x="368.7" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• What worked/failed</text>
+<rect x="661.3" y="60.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m18-d1-emerald)" stroke="#34d399" stroke-width="1.5" class="node-glow" />
+<rect x="670.3" y="69.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="86.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">ChromaDB Archive</text>
+<rect x="670.3" y="102.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="120.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Semantic embedding</text>
+<text x="677.3" y="137.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Flattened metadata</text>
+<text x="677.3" y="154.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Unique session IDs</text>
+<path d="M 320.7 116.0 L 348.7 116.0" stroke="#38bdf8" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m18-d1-cyan)" />
+<path d="M 629.3 116.0 L 657.3 116.0" stroke="#a78bfa" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m18-d1-violet)" />
+<rect x="28" y="242.0" width="924" height="158.0" rx="9" fill="#090d14" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1.2" />
+<text x="44" y="264.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace">DAY 2 — REGIME-AWARE PORTFOLIO REBALANCING</text>
+<rect x="44.0" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m18-d1-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="53.0" y="283.0" width="256.7" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="181.3" y="300.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">New Market Query</text>
+<rect x="53.0" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="60.0" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fresh regime shift</text>
+<text x="60.0" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Chroma top-1 match</text>
+<text x="60.0" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Sourced house rules</text>
+<rect x="352.7" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m18-d1-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="361.7" y="283.0" width="256.7" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="490.0" y="300.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Rebalancing Agent</text>
+<rect x="361.7" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="368.7" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fresh SQLiteSession</text>
+<text x="368.7" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Episode = guidance</text>
+<text x="368.7" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Python trade sizing</text>
+<rect x="661.3" y="274.0" width="274.7" height="112.0" rx="8" fill="url(#grad-m18-d1-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="670.3" y="283.0" width="256.7" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="798.7" y="300.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Auditable Advice</text>
+<rect x="670.3" y="316.0" width="256.7" height="60.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="677.3" y="334.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Suitability intact</text>
+<text x="677.3" y="351.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• No stale bet replay</text>
+<text x="677.3" y="368.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Exact trade deltas</text>
+<path d="M 320.7 330.0 L 348.7 330.0" stroke="#fbbf24" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m18-d1-amber)" />
+<path d="M 629.3 330.0 L 657.3 330.0" stroke="#a78bfa" stroke-width="2.3" class="dash-animated" marker-end="url(#arr-m18-d1-violet)" />
+<path d="M 798.7 174.0 L 798.7 214.0 L 490.0 214.0 L 490.0 269.0" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m18-d1-amber)" />
+<rect x="490.1" y="204.0" width="308.4" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="644.3" y="218.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Top episode injected as guidance, not a rule</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">SQLiteSession preserves multi-turn portfolio state within Day 1, while end-of-day JSON reflections feed ChromaDB so future sessions recall past market regimes as guidance rather than rigid rules.</p>
+</div>
+<h3 id="3-working-memory-episodic-memory-context-upkeep-key-mental-models">Key Mental Models<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Four memory types in a bank</strong>:
+<ol>
+<li><strong>Working memory</strong>: Today&#x27;s desk notepad (<code>SQLiteSession</code>) holding the current allocation, constraints, and multi-turn chat. Without passing the same session on Turn 2, the agent loses the 70/20/10 starting point and cannot size trades — in finance, forgetting turn 1 causes a wrong trade.</li>
+<li><strong>Episodic memory</strong>: An end-of-day journal capturing past sessions, especially <code>portfolio_allocation_trajectory</code> (how allocations moved under each market regime), filed in a persistent vector store (<code>ChromaDB</code>) sorted by meaning rather than date.</li>
+<li><strong>Semantic memory</strong>: Static rulebooks and facts (e.g., max 35% per sector, min 30% in defensive sectors like Healthcare and Utilities, allowed order types).</li>
+<li><strong>Procedural memory</strong>: Bank SOP checklists (fetch ratios → check sentiment → check sector exposure → compare to targets → write risk notes), kept under strict controls so agents do not learn bad habits.</li>
+</ol></li>
+<li><strong>Guidance, not strict rules</strong>: Past episodes may come from a different market regime (e.g., high-volatility declining market vs. low-volatility bullish market). Injecting retrieved memories as <em>guidance</em> lets the agent carry forward client risk preferences without blindly repeating outdated trades.</li>
+<li><strong>Context &amp; memory upkeep (Section 2.8)</strong>:
+<ol>
+<li><strong>Selective context</strong>: Feed only current allocation, recent volatility, relevant past episodes, and active tool schemas — never ten years of raw trade logs.</li>
+<li><strong>Threshold flushing &amp; overflow handling</strong>: Frameworks like <code>LlamaIndex</code> flush short-term chat past a token threshold into three long-term blocks (static facts, extracted facts, vector history), while <code>CrewAI</code> either summarizes or halts on overflow.</li>
+<li><strong>Hierarchical summaries &amp; forgetting curves</strong>: Compress detailed chats → daily summaries → overall profile, and let unused one-off trivia fade while frequently recalled preferences strengthen on each recall.</li>
+</ol></li>
+</ol>
+<h3 id="3-working-memory-episodic-memory-context-upkeep-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Compliance rule on client profiles</strong>: Never let memory frameworks infer hidden personality traits or moods. Financial suitability rules require client preferences to be <strong>explicit, sourced, and correctable</strong> (e.g., <em>&quot;max 35% per sector, set by client on 12 Oct&quot;</em>).</li>
+<li><strong>Two common implementation traps</strong>:
+<ol>
+<li><strong>Curly-brace escaping</strong>: When using <code>.format(conversation=...)</code> on a prompt template containing a JSON schema example, double the literal braces (<code>{{</code> / <code>}}</code>) so Python does not mistake JSON keys for format slots.</li>
+<li><strong>Chroma query shape &amp; IDs</strong>: <code>collection.query(...)</code> returns nested lists (<code>[&#x27;documents&#x27;][query_index][rank_index]</code>), so <code>[0][0]</code> means <em>first query, best match</em>. Always generate unique IDs per session (or use <code>upsert</code>) so new memories are not silently skipped.</li>
+</ol></li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="3-working-memory-episodic-memory-context-upkeep-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-3-working-memory-episodic-memory-context-upkeep-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#3-working-memory-episodic-memory-context-upkeep-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-3-working-memory-episodic-memory-context-upkeep-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Multi-Agent Financial Research Router</span><span class="code-ref-file">finance_router.py</span></div>
+<pre><code data-lang="python">
+def route_query(intent: str, query: str, tools: dict) -&gt; dict:
+    &quot;&quot;&quot;Route live prices to market APIs, filings to RAG, math to Python.&quot;&quot;&quot;
+    # Explicit intent-based dispatch keeps each data modality on its strongest engine:
+    # live quotes never come from stale RAG chunks, and math never comes from LLM guessing.
+    if intent == &quot;market_price&quot;:
+        return tools[&quot;market_api&quot;](query)
+    if intent == &quot;sec_filing&quot;:
+        return tools[&quot;filing_rag&quot;](query, top_k=5)
+    if intent == &quot;portfolio_calc&quot;:
+        return tools[&quot;python_calc&quot;](query)
+    # Fail closed on unsupported intents (e.g., tax advice or unverified speculation)
+    # to satisfy financial compliance boundaries.
+    return {&quot;refusal&quot;: &quot;Query outside supported financial scope.&quot;}
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+tools = {
+    &quot;market_api&quot;: lambda q: {&quot;ticker&quot;: q, &quot;price&quot;: 228.45, &quot;source&quot;: &quot;live_quote&quot;},
+    &quot;filing_rag&quot;: lambda q, top_k=5: {&quot;matches&quot;: top_k, &quot;top_hit&quot;: &quot;10-K Item 1A Risk Factors&quot;},
+    &quot;python_calc&quot;: lambda q: {&quot;result&quot;: 10.0, &quot;unit&quot;: &quot;cagr_pct&quot;},
+}
+
+print(route_query(&quot;market_price&quot;, &quot;AAPL&quot;, tools))
+# {&#x27;ticker&#x27;: &#x27;AAPL&#x27;, &#x27;price&#x27;: 228.45, &#x27;source&#x27;: &#x27;live_quote&#x27;}
+
+print(route_query(&quot;crypto_tip&quot;, &quot;Which coin will 10x?&quot;, tools))
+# {&#x27;refusal&#x27;: &#x27;Query outside supported financial scope.&#x27;}
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 4 -->
+            <section class="topic-section is-collapsed" id="sec-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails" data-topic="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">4</span>
+                        <h2 id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails" class="topic-title">Reasoning Patterns, Evaluator–Optimizer Loops &amp; Guardrails<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails">
+                    <div class="part-section is-collapsed" id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-theory">
+                            <p><strong>Reference file:</strong> <code>Project - AI Agents in Finance.html</code> <em>(Section 2.5 &amp; Lab 2E)</em></p>
+<h3 id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-concept">Concept<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-concept" title="Permanent link">#</a></h3>
+<p>High-stakes financial workflows cannot rely on a single unverified LLM pass. Production systems combine <strong>structured planning</strong>, <strong>deterministic computation</strong>, <strong>visible reasoning traces</strong>, <strong>multi-path voting</strong> for ambiguous calls, <strong>evaluator–optimizer verification loops</strong>, and <strong>multi-layer guardrails</strong>.</p>
+<h3 id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-how-the-evaluatoroptimizer-news-loop-works-lab-2e">How the Evaluator–Optimizer News Loop Works (Lab 2E)<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-how-the-evaluatoroptimizer-news-loop-works-lab-2e" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m18-d2" aria-label="Figure 2: Evaluator–Optimizer Loop &amp; 4-Layer Risk Guardrails">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 2: Evaluator–Optimizer Loop &amp; 4-Layer Risk Guardrails</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>RISK GUARDRAILS</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 2: Evaluator–Optimizer Loop &amp; 4-Layer Risk Guardrails">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 343" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 2: Evaluator–Optimizer Loop &amp; 4-Layer Risk Guardrails">
+<defs>
+<linearGradient id="grad-m18-d2-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m18-d2-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m18-d2-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m18-d2-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m18-d2-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m18-d2-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m18-d2-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m18-d2-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m18-d2-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m18-d2-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="319" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m18-d2-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="45.0" width="189.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="131.5" y="62.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Input Scope Gate</text>
+<rect x="37.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Reject out-of-scope</text>
+<text x="44.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Dynamic date window</text>
+<text x="44.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Restricted tickers</text>
+<text x="131.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Input + Tool guards</text>
+<rect x="267.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m18-d2-violet)" stroke="#a78bfa" stroke-width="1.5" />
+<rect x="276.0" y="45.0" width="189.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="370.5" y="62.0" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Searcher + Python</text>
+<rect x="276.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="283.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Live Web/Market API</text>
+<text x="283.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Python exact math</text>
+<text x="283.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Full input_items</text>
+<text x="370.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Draft generation</text>
+<rect x="506.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m18-d2-amber)" stroke="#fbbf24" stroke-width="1.5" class="node-glow" />
+<rect x="515.0" y="45.0" width="189.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="609.5" y="62.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Typed Evaluator</text>
+<rect x="515.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="522.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Fresh-eyes outline</text>
+<text x="522.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Literal pass/fail</text>
+<text x="522.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Hard max_iteration</text>
+<text x="609.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Task baton guard</text>
+<rect x="745.0" y="36.0" width="207.0" height="155.0" rx="8" fill="url(#grad-m18-d2-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="754.0" y="45.0" width="189.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="848.5" y="62.0" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Compliance Gate</text>
+<rect x="754.0" y="78.0" width="189.0" height="85.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="761.0" y="96.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Blocks guarantees</text>
+<text x="761.0" y="113.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Requires citations</text>
+<text x="761.0" y="130.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Redacts client PII</text>
+<text x="848.5" y="181.0" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Output guard</text>
+<path d="M 237.0 113.5 L 263.0 113.5" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m18-d2-cyan)" />
+<path d="M 476.0 113.5 L 502.0 113.5" stroke="#a78bfa" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m18-d2-violet)" />
+<path d="M 715.0 113.5 L 741.0 113.5" stroke="#fbbf24" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m18-d2-amber)" />
+<path d="M 609.5 193.0 L 609.5 231.0 L 370.5 231.0 L 370.5 196.0" stroke="#f87171" stroke-width="2.2" class="dash-animated" marker-end="url(#arr-m18-d2-rose)" />
+<rect x="342.4" y="221.0" width="295.2" height="20.0" rx="10" fill="#2e1418" stroke="#f87171" stroke-width="1" /><text x="490.0" y="235.0" fill="#fecaca" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">unsuccessful + feedback (&lt;= max_iteration)</text>
+<rect x="28" y="267.0" width="924" height="46" rx="7" fill="#090e17" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5 3" />
+<text x="44" y="294.0" fill="#fde68a" font-size="11" font-weight="700" font-family="monospace">GOLDEN FINANCE RULE</text>
+<rect x="248.3" y="280.0" width="150.0" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="323.3" y="294.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Python Computes Math</text>
+<rect x="493.4" y="280.0" width="150.0" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="568.4" y="294.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Typed JSON Contracts</text>
+<rect x="731.9" y="280.0" width="163.2" height="20.0" rx="10" fill="#2b200e" stroke="#fbbf24" stroke-width="1" /><text x="813.5" y="294.0" fill="#fde68a" font-size="10.5" font-weight="600" font-family="monospace" text-anchor="middle">Citation-Backed Claims</text>
+</svg>
+    </div>
+    <p class="study-diagram-caption">A typed Evaluator–Optimizer loop with a hard retry ceiling verifies freshness and links, surrounded by input, tool, task, and output guardrails that block restricted tickers and ungrounded claims.</p>
+</div>
+<h3 id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-key-mental-models">Key Mental Models<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Five planning patterns on a trading desk</strong>:
+<ol>
+<li><strong>Plan-then-execute</strong>: Write the full plan upfront, then execute in order (e.g., trend detection via 20-day moving average).</li>
+<li><strong>Plan-and-execute</strong>: Act, inspect results, and dynamically insert new steps (e.g., spotting a debt jump triggers a cash-flow quality check).</li>
+<li><strong>Hierarchical</strong>: Break a high-level goal (&quot;cut portfolio volatility&quot;) into sub-plans (rebalance equities, shorten bond duration, hedge currency) and concrete trades.</li>
+<li><strong>Planning + ReAct</strong>: Each plan step runs its own Think → Act → Observe loop.</li>
+<li><strong>Planning + reflection</strong>: Critique the plan <em>before</em> fetching data (e.g., catching a missing cash-flow check early).</li>
+</ol></li>
+<li><strong>Workflow engineering (LLM vs. code)</strong>: Not every step in a plan should use an LLM. Let the LLM plan and explain, and let plain Python compute arithmetic (like rolling moving averages) — cheaper, faster, and guaranteed exact.</li>
+<li><strong>Auditable ReAct &amp; graceful tool errors (Lab 2D, LlamaIndex)</strong>:
+<ol>
+<li>Streaming <code>Thought → Action → Observation</code> steps creates an inspectable audit trail for compliance (&quot;why did the system say that?&quot;).</li>
+<li>Returning a structured error dict (e.g., <code>{&quot;error&quot;: &quot;No data found...&quot;}</code>) instead of raising an exception lets a ReAct agent read the error and retry with a corrected ticker.</li>
+</ol></li>
+<li><strong>Self-consistency for ambiguous calls</strong>: For high-stakes judgments (e.g., an earnings beat with falling margins and a CEO departure), run the same CoT prompt multiple times (e.g., 5 paths) with <code>temperature=1.0</code> and take the majority vote so one brittle reasoning path cannot dominate.</li>
+<li><strong>Typed evaluator forms &amp; retry caps (Lab 2E)</strong>:
+<ol>
+<li>Enforcing an <code>output_type</code> dataclass with <code>Literal[&quot;successful&quot;, &quot;unsuccessful&quot;]</code> turns the judge into a strict tick-box form so Python control flow never parses ambiguous prose.</li>
+<li>Always enforce a <code>max_iteration</code> cap — an unbounded loop between two LLMs can burn tokens indefinitely. Note the off-by-one nuance: checking <code>nbr_iterations &gt; max_iteration</code> with <code>max_iteration = 4</code> allows <strong>5 total runs</strong> (1 initial try + 4 retries).</li>
+</ol></li>
+<li><strong>Four guardrail layers in finance</strong>:
+<ol>
+<li><strong>Input guardrails</strong>: Reject out-of-scope requests before wasting tokens (e.g., asking a fundamentals agent for a 5-year price chart).</li>
+<li><strong>Output guardrails</strong>: Block leaks of another client&#x27;s name or account details before the user sees the reply.</li>
+<li><strong>Tool guardrails</strong>: Validate tickers and block restricted-list stocks before calling an external API.</li>
+<li><strong>Task guardrails</strong>: Verify intermediate JSON batons contain valid numbers/fields before passing them to the next agent.</li>
+</ol></li>
+</ol>
+<h3 id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Self-consistency cost</strong>: 5 reasoning paths cost 5× the tokens — reserve it for decisions that matter, not routine headline tagging.</li>
+<li><strong>Stale date-window baking</strong>: Interpolating <code>today_date</code> and <code>two_days_ago</code> into agent instructions via f-strings at initialization time goes stale if a notebook or server stays running overnight; compute dates dynamically per run in production.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-4-reasoning-patterns-evaluatoroptimizer-loops-guardrails-code">
+                            <div class="code-ref-header"><span class="code-ref-title">Compliance &amp; Advice Guardrail Check</span><span class="code-ref-file">compliance_guard.py</span></div>
+<pre><code data-lang="python">
+# Hard-coded blocklist catches high-liability advisory language before an answer
+# ever reaches the end user (defense-in-depth alongside system-prompt rules).
+FORBIDDEN_PHRASES = (&quot;guaranteed return&quot;, &quot;buy now&quot;, &quot;risk-free profit&quot;)
+
+def check_compliance(draft_answer: str, citations: list[str]) -&gt; tuple[bool, str]:
+    # Case-insensitive scan prevents trivial casing bypasses (&quot;BUY NOW&quot;).
+    lower = draft_answer.lower()
+    if any(p in lower for p in FORBIDDEN_PHRASES):
+        return False, &quot;Blocked: contains prohibited investment guarantee language.&quot;
+    # Grounding gate: every financial claim must trace back to at least one verified filing.
+    if not citations:
+        return False, &quot;Blocked: financial claim requires at least one filing citation.&quot;
+    return True, draft_answer
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+from compliance_guard import check_compliance
+
+print(check_compliance(&quot;This fund offers a guaranteed return of 15%.&quot;, [&quot;10-K p.12&quot;]))
+# (False, &#x27;Blocked: contains prohibited investment guarantee language.&#x27;)
+
+print(check_compliance(&quot;Revenue grew 12.4% YoY in FY2025.&quot;, []))
+# (False, &#x27;Blocked: financial claim requires at least one filing citation.&#x27;)
+
+print(check_compliance(&quot;Revenue grew 12.4% YoY in FY2025.&quot;, [&quot;10-K Item 7 p.42&quot;]))
+# (True, &#x27;Revenue grew 12.4% YoY in FY2025.&#x27;)
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 5 -->
+            <section class="topic-section is-collapsed" id="sec-5-sequential-multi-agent-pipelines-json-contracts" data-topic="5-sequential-multi-agent-pipelines-json-contracts">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-5-sequential-multi-agent-pipelines-json-contracts">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">5</span>
+                        <h2 id="5-sequential-multi-agent-pipelines-json-contracts" class="topic-title">Sequential Multi-Agent Pipelines &amp; JSON Contracts<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-5-sequential-multi-agent-pipelines-json-contracts">
+                    <div class="part-section is-collapsed" id="5-sequential-multi-agent-pipelines-json-contracts-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-sequential-multi-agent-pipelines-json-contracts-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-sequential-multi-agent-pipelines-json-contracts-theory">
+                            <p><strong>Reference file:</strong> <code>Project - AI Agents in Finance.html</code> <em>(Lab 2F)</em></p>
+<h3 id="5-sequential-multi-agent-pipelines-json-contracts-concept">Concept<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts-concept" title="Permanent link">#</a></h3>
+<p>When producing an investment memo (<code>BUY / HOLD / SELL</code>), cramming data fetching, ratio interpretation, and final decision-making into one monolithic prompt makes it hard to audit where an error crept in. Splitting the workflow into a <strong>sequential relay race</strong> of single-purpose agents connected by <strong>strict JSON contracts</strong> isolates facts from opinions and makes every step inspectable.</p>
+<h3 id="5-sequential-multi-agent-pipelines-json-contracts-how-the-relay-pipeline-works-lab-2f">How the Relay Pipeline Works (Lab 2F)<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts-how-the-relay-pipeline-works-lab-2f" title="Permanent link">#</a></h3>
+<div class="ascii">Ticker (&quot;AAPL&quot;)
+    │
+    ▼
+[1. Fundamental Retrieval Agent]  ── tools: get_company_fundamentals (profitability + valuation)
+    │  JSON baton: { ticker, fundamentals }   (STRICTLY factual — NO interpretation)
+    ▼
+[2. Fundamental Analysis Agent]   ── no tools (interprets baton only)
+    │  JSON baton: { ticker, fundamentals, analysis: { Profitability, valuation, risks } }
+    ▼
+[3. Decision Agent]               ── no tools (decides from analysis baton only)
+    │
+    ▼
+Final JSON: { ticker, stance: &quot;BUY|HOLD|SELL&quot;, summary: { reasons[3], watchlist[3] } }</div>
+<h3 id="5-sequential-multi-agent-pipelines-json-contracts-key-mental-models">Key Mental Models<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Strict separation of concerns</strong>:
+<ol>
+<li><strong>Agent 1 (Retrieval)</strong> fetches only the needed ratio families (profitability + valuation, omitting liquidity to keep context focused) and is forbidden from interpreting.</li>
+<li><strong>Agent 2 (Analysis)</strong> rates profitability (<code>strong|neutral|weak</code>) and valuation (<code>cheap|fair|expensive</code>), cites short evidence, lists 2–3 risks, and <strong>carries raw <code>fundamentals</code> forward</strong> so downstream agents can still verify the numbers.</li>
+<li><strong>Agent 3 (Decision)</strong> synthesizes a <code>BUY</code>, <code>HOLD</code>, or <code>SELL</code> stance (e.g., strong business + expensive valuation → <code>HOLD</code>), backed by 3 grounded reasons and a <strong>3-item watchlist</strong>.</li>
+</ol></li>
+<li><strong>Why the watchlist matters most to a PM</strong>: Listing concrete tripwires that would flip the stance (e.g., <em>&quot;net profit margin drops below 25%&quot;</em> or <em>&quot;P/E compresses&quot;</em>) turns a static opinion into an actionable monitoring rule.</li>
+<li><strong>Fixed vocabularies simplify hand-offs</strong>: Constraining ratings and stances to fixed enums (<code>BUY|HOLD|SELL</code>) keeps each downstream agent&#x27;s logic clean and testable.</li>
+</ol>
+<h3 id="5-sequential-multi-agent-pipelines-json-contracts-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Knowledge leakage (&quot;spotting the leak&quot;)</strong>: Even with strict instructions, an analysis agent may sneak ungrounded claims from general training knowledge into <code>risks</code> (e.g., <em>&quot;market competition impacting future growth&quot;</em> when no ratio mentions competition). In regulated memos, explicitly require every risk to cite an input metric — or ground it with retrieved industry reports.</li>
+<li><strong>Prompt-only JSON is fragile</strong>: Describing JSON in instructions can break if a model wraps output in markdown code fences. In production, enforce the contract with <code>output_type</code> (Pydantic/dataclass) or validate the baton with a task guardrail before the next agent runs.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                    <div class="part-section is-collapsed" id="5-sequential-multi-agent-pipelines-json-contracts-code">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-5-sequential-multi-agent-pipelines-json-contracts-code">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-code"></span>
+                                <h3 class="part-heading">Code Reference<a class="headerlink" href="#5-sequential-multi-agent-pipelines-json-contracts-code" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">1</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-5-sequential-multi-agent-pipelines-json-contracts-code">
+                            <div class="code-ref-header"><span class="code-ref-title">NPS Analyst in a Box — Feedback Rubric Scoring</span><span class="code-ref-file">nps_analyst.py</span></div>
+<pre><code data-lang="python">
+from pydantic import BaseModel, Field
+
+# Structured rubric schema forces the LLM to classify each customer verbatim into
+# consistent dimensions (sentiment, theme, root cause, fix) for reliable aggregation.
+class FeedbackTag(BaseModel):
+    sentiment: str = Field(description=&quot;promoter | passive | detractor&quot;)
+    theme: str = Field(description=&quot;e.g. onboarding, fees, support, mobile_ux&quot;)
+    root_cause: str
+    actionable_fix: str
+
+def compute_nps(scores: list[int]) -&gt; float:
+    # Standard Net Promoter Score formula: %Promoters (9–10) minus %Detractors (0–6);
+    # Passives (7–8) remain in the denominator but contribute 0 to the numerator.
+    promoters = sum(1 for s in scores if s &gt;= 9)
+    # -&gt; for [10, 9, 8, 5, 9, 3, 10, 7]: 4  (scores: 10, 9, 9, 10)
+    detractors = sum(1 for s in scores if s &lt;= 6)
+    # -&gt; 2  (scores: 5, 3; passives 8 and 7 stay in len(scores)=8)
+    return round(((promoters - detractors) / len(scores)) * 100, 1)
+    # -&gt; round(((4 - 2) / 8) * 100, 1) = 25.0
+</code></pre>
+<div class="code-output">
+    <div class="code-output-header"><span class="code-output-label">Usage &amp; Sample Output</span></div>
+<pre class="code-output-pre"><code data-lang="text">
+from nps_analyst import FeedbackTag, compute_nps
+
+print(&quot;NPS:&quot;, compute_nps([10, 9, 8, 5, 9, 3, 10, 7]))
+# NPS: 25.0
+
+tag = FeedbackTag(
+    sentiment=&quot;detractor&quot;,
+    theme=&quot;onboarding&quot;,
+    root_cause=&quot;KYC document upload timed out twice on mobile&quot;,
+    actionable_fix=&quot;Add resumable uploads and client-side image compression&quot;,
+)
+print(tag.model_dump())
+# {&#x27;sentiment&#x27;: &#x27;detractor&#x27;, &#x27;theme&#x27;: &#x27;onboarding&#x27;, &#x27;root_cause&#x27;: &#x27;KYC document upload timed out twice on mobile&#x27;, &#x27;actionable_fix&#x27;: &#x27;Add resumable uploads and client-side image compression&#x27;}
+</code></pre>
+</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 6 -->
+            <section class="topic-section is-collapsed" id="sec-6-capstone-architecture-nps-analyst-in-a-box" data-topic="6-capstone-architecture-nps-analyst-in-a-box">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-6-capstone-architecture-nps-analyst-in-a-box">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">6</span>
+                        <h2 id="6-capstone-architecture-nps-analyst-in-a-box" class="topic-title">Capstone Architecture: NPS Analyst in a Box<a class="headerlink" href="#6-capstone-architecture-nps-analyst-in-a-box" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-6-capstone-architecture-nps-analyst-in-a-box">
+                    <div class="part-section is-collapsed" id="6-capstone-architecture-nps-analyst-in-a-box-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-6-capstone-architecture-nps-analyst-in-a-box-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#6-capstone-architecture-nps-analyst-in-a-box-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-6-capstone-architecture-nps-analyst-in-a-box-theory">
+                            <p><strong>Reference file:</strong> <code>Project - NPS Analyst in a Box.html</code></p>
+<h3 id="6-capstone-architecture-nps-analyst-in-a-box-concept">Concept<a class="headerlink" href="#6-capstone-architecture-nps-analyst-in-a-box-concept" title="Permanent link">#</a></h3>
+<p>The capstone applies the multi-agent finance blueprint to a bank&#x27;s internal customer experience problem: turning 600 quarterly Net Promoter Score (NPS) survey responses (with 536 free-text comments) into a CEO-ready one-page brief that explains <strong>how bad the drop is</strong>, <strong>why it happened</strong>, <strong>how much revenue is at risk</strong>, and <strong>what to fix first vs. who to call back this week</strong> — with every number computed and verified by plain Python.</p>
+<h3 id="6-capstone-architecture-nps-analyst-in-a-box-how-the-3-phase-team-code-auditor-work">How the 3-Phase Team &amp; Code Auditor Work<a class="headerlink" href="#6-capstone-architecture-nps-analyst-in-a-box-how-the-3-phase-team-code-auditor-work" title="Permanent link">#</a></h3>
+<div class="study-diagram" data-diagram-id="m18-d3" aria-label="Figure 3: NPS Analyst in a Box &amp; Deterministic Code Auditor">
+    <div class="study-diagram-header">
+        <span class="study-diagram-title">Figure 3: NPS Analyst in a Box &amp; Deterministic Code Auditor</span>
+        <div class="diagram-actions">
+            <span class="study-diagram-badge"><span class="badge-pulse"></span>CAPSTONE</span>
+            <button class="diagram-btn-expand" type="button" aria-label="Expand Figure 3: NPS Analyst in a Box &amp; Deterministic Code Auditor">&#x26F6; Expand</button>
+        </div>
+    </div>
+    <div class="study-diagram-svg-wrap">
+<svg viewBox="0 0 980 352" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Figure 3: NPS Analyst in a Box &amp; Deterministic Code Auditor">
+<defs>
+<linearGradient id="grad-m18-d3-cyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#162436" /><stop offset="100%" stop-color="#0d1624" /></linearGradient>
+<marker id="arr-m18-d3-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" /></marker>
+<linearGradient id="grad-m18-d3-emerald" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#112823" /><stop offset="100%" stop-color="#0a1916" /></linearGradient>
+<marker id="arr-m18-d3-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" /></marker>
+<linearGradient id="grad-m18-d3-violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1f1938" /><stop offset="100%" stop-color="#120f24" /></linearGradient>
+<marker id="arr-m18-d3-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" /></marker>
+<linearGradient id="grad-m18-d3-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#291f11" /><stop offset="100%" stop-color="#17120a" /></linearGradient>
+<marker id="arr-m18-d3-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" /></marker>
+<linearGradient id="grad-m18-d3-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1519" /><stop offset="100%" stop-color="#190c0f" /></linearGradient>
+<marker id="arr-m18-d3-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" /></marker>
+</defs>
+<rect x="12" y="12" width="956" height="328" rx="10" fill="#0c1015" stroke="#1f2937" stroke-width="1.5" />
+<rect x="28.0" y="103.5" width="176.0" height="145.0" rx="8" fill="url(#grad-m18-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="37.0" y="112.5" width="158.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="116.0" y="129.5" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Orchestrator</text>
+<rect x="37.0" y="145.5" width="158.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="44.0" y="163.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 600 NPS surveys</text>
+<text x="44.0" y="180.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 3-phase director</text>
+<text x="44.0" y="197.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• .as_tool() calls</text>
+<text x="116.0" y="238.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Manager layer</text>
+<rect x="244.0" y="93.5" width="206.0" height="165.0" rx="8" fill="url(#grad-m18-d3-violet)" stroke="#a78bfa" stroke-width="1.5" class="node-glow" />
+<rect x="253.0" y="102.5" width="188.0" height="25" rx="4" fill="#7c3aed" fill-opacity="0.28" stroke="#a78bfa" stroke-width="0.8" />
+<text x="347.0" y="119.5" fill="#ddd6fe" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Python Tool Hands</text>
+<rect x="253.0" y="135.5" width="188.0" height="95.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="260.0" y="153.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• survey_tools.py</text>
+<text x="260.0" y="170.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 95% MoE &amp; &lt;30 flag</text>
+<text x="260.0" y="187.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• ₹ lakh churn math</text>
+<text x="347.0" y="248.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Zero LLM arithmetic</text>
+<rect x="770.0" y="103.5" width="182.0" height="145.0" rx="8" fill="url(#grad-m18-d3-emerald)" stroke="#34d399" stroke-width="1.5" />
+<rect x="779.0" y="112.5" width="164.0" height="25" rx="4" fill="#059669" fill-opacity="0.28" stroke="#34d399" stroke-width="0.8" />
+<text x="861.0" y="129.5" fill="#6ee7b7" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">Writer + Auditor</text>
+<rect x="779.0" y="145.5" width="164.0" height="75.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="786.0" y="163.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 1-page CEO brief</text>
+<text x="786.0" y="180.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• DATA CAVEATS block</text>
+<text x="786.0" y="197.5" fill="#cbd5e1" font-size="11.0" font-family="monospace">• fact_check.py gate</text>
+<text x="861.0" y="238.5" fill="#94a3b8" font-size="10.5" font-family="sans-serif" text-anchor="middle">Verified numbers</text>
+<path d="M 206.0 176.0 L 240.0 176.0" stroke="#38bdf8" stroke-width="2.4" class="dash-animated" marker-end="url(#arr-m18-d3-cyan)" />
+<rect x="494.0" y="34.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m18-d3-cyan)" stroke="#38bdf8" stroke-width="1.5" />
+<rect x="503.0" y="43.0" width="218.0" height="25" rx="4" fill="#0284c7" fill-opacity="0.28" stroke="#38bdf8" stroke-width="0.8" />
+<text x="612.0" y="60.0" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">ScoreAnalystAgent</text>
+<rect x="503.0" y="76.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="94.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Segment NPS &amp; MoE</text>
+<text x="510.0" y="111.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Flags low_sample</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 76.0 L 490.0 76.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m18-d3-violet)" />
+<path d="M 732.0 76.0 L 751.0 76.0 L 751.0 176.0 L 766.0 176.0" stroke="#38bdf8" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m18-d3-cyan)" />
+<rect x="494.0" y="134.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m18-d3-amber)" stroke="#fbbf24" stroke-width="1.5" />
+<rect x="503.0" y="143.0" width="218.0" height="25" rx="4" fill="#d97706" fill-opacity="0.28" stroke="#fbbf24" stroke-width="0.8" />
+<text x="612.0" y="160.0" fill="#fde68a" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">VoiceOfCustomer</text>
+<rect x="503.0" y="176.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="194.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• 536 text comments</text>
+<text x="510.0" y="211.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Verbatim quotes</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 176.0 L 490.0 176.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m18-d3-violet)" />
+<path d="M 732.0 176.0 L 751.0 176.0 L 751.0 176.0 L 766.0 176.0" stroke="#fbbf24" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m18-d3-amber)" />
+<rect x="494.0" y="234.0" width="236.0" height="84.0" rx="8" fill="url(#grad-m18-d3-rose)" stroke="#f87171" stroke-width="1.5" />
+<rect x="503.0" y="243.0" width="218.0" height="25" rx="4" fill="#dc2626" fill-opacity="0.28" stroke="#f87171" stroke-width="0.8" />
+<text x="612.0" y="260.0" fill="#fecaca" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="middle">ChurnRisk &amp; Plan</text>
+<rect x="503.0" y="276.0" width="218.0" height="36.0" rx="4" fill="#090d14" stroke="#1e293b" stroke-width="0.8" />
+<text x="510.0" y="294.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• ₹ lakh rev at risk</text>
+<text x="510.0" y="311.0" fill="#cbd5e1" font-size="11.0" font-family="monospace">• Rank pts vs ₹ saved</text>
+<path d="M 452.0 176.0 L 473.0 176.0 L 473.0 276.0 L 490.0 276.0" stroke="#a78bfa" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m18-d3-violet)" />
+<path d="M 732.0 276.0 L 751.0 276.0 L 751.0 176.0 L 766.0 176.0" stroke="#f87171" stroke-width="2.1" class="dash-animated" marker-end="url(#arr-m18-d3-rose)" />
+</svg>
+    </div>
+    <p class="study-diagram-caption">Parallel specialist agents connect survey comments to financial churn exposure, while fact_check.py deterministically recomputes every metric, sign, and ₹ lakh figure before CEO delivery.</p>
+</div>
+<h3 id="6-capstone-architecture-nps-analyst-in-a-box-key-mental-models">Key Mental Models<a class="headerlink" href="#6-capstone-architecture-nps-analyst-in-a-box-key-mental-models" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Just-enough NPS math &amp; statistical honesty</strong>:
+<ol>
+<li><strong>Three buckets (0–10 scale)</strong>: <strong>Promoters</strong> (9–10), <strong>Passives</strong> (7–8), <strong>Detractors</strong> (0–6 — note how harsh the scale is: a 6 is a detractor).</li>
+<li><strong>Formula</strong>: <code>NPS = % promoters − % detractors</code> (passives stay in the denominator). NPS ranges from <code>−100</code> to <code>+100</code> and is <strong>a score, never a percentage</strong> (write <code>+18.5</code>, not <code>18.5%</code>).</li>
+<li><strong>Small groups wobble</strong>: Attach a 95% margin of error to every segment NPS. Flag any segment with <code>&lt; 30</code> responses as <code>low_sample</code> and forbid agents from crowning it &quot;best&quot; or &quot;worst.&quot;</li>
+</ol></li>
+<li><strong>Connecting CX to finance (&quot;NPS is a money number&quot;)</strong>:
+<ol>
+<li><strong>Expected loss formula</strong>: <code>revenue at risk = Σ (customer&#x27;s annual revenue × assumed annual churn probability)</code>, using explicit house assumptions in <code>config.py</code> (e.g., Promoter <code>3%</code>, Passive <code>10%</code>, Detractor <code>25%</code>).</li>
+<li><strong>Loud ≠ expensive</strong>: The complaint with the highest headcount (e.g., Savings/Card app OTP failures) may represent far less annual revenue than a handful of unhappy Wealth customers (e.g., unexplained advisory fees). Therefore, the brief must rank fixes <strong>two ways</strong> — by <strong>NPS points recovered</strong> and by <strong>₹ lakh saved</strong> — and prioritize immediate high-value callbacks separately from product fixes.</li>
+<li><strong>Unit hygiene</strong>: Report monetary values in <strong>₹ lakh</strong> (<code>1 lakh = ₹1,00,000</code>) from Python tools so the LLM never miscounts zeros.</li>
+</ol></li>
+<li><strong>Hands, Brains, Manager, and Auditor</strong>:
+<ol>
+<li><strong>Hands (Tools)</strong>: Plain pandas/Python functions (<code>survey_tools.py</code>, <code>theme_tools.py</code>, <code>whatif_tools.py</code>) that are unit-testable without an LLM and never crash on bad input.</li>
+<li><strong>Brains (5 Specialists)</strong>: Decide where to drill down, interpret customer comments, connect themes to money, and explain trade-offs.</li>
+<li><strong>Manager (<code>OrchestratorAgent</code>)</strong>: Delegates to specialists via <code>.as_tool()</code> across three phases (parallel analysis → dependent planning → synthesis) without doing the analysis itself.</li>
+<li><strong>Auditor (<code>fact_check.py</code>)</strong>: Deterministic Python code that re-computes headline numbers and verifies the final brief quotes them accurately with correct signs and units — turning a probabilistic demo into something safe to hand to a CEO.</li>
+</ol></li>
+<li><strong>The three hidden stories &amp; skeptical data analysis</strong>:
+<ol>
+<li>What caused the NPS drop from <code>+32</code> (July) to <code>−6.5</code> (September).</li>
+<li>Where the revenue at risk actually concentrates (loudest complaint vs. most expensive segment).</li>
+<li><strong>Data-quality traps</strong>: Detecting score–comment mismatches (e.g., a customer who enters <code>0</code> but writes <em>&quot;Excellent service, love it!&quot;</em> — likely reversing the scale). A disciplined analyst <strong>flags the anomaly and reports the alternative NPS</strong>, without silently altering the official headline score.</li>
+</ol></li>
+</ol>
+<h3 id="6-capstone-architecture-nps-analyst-in-a-box-trade-offs-pitfalls">Trade-Offs &amp; Pitfalls<a class="headerlink" href="#6-capstone-architecture-nps-analyst-in-a-box-trade-offs-pitfalls" title="Permanent link">#</a></h3>
+<ol>
+<li><strong>Hidden assumptions break trust</strong>: Churn probabilities (<code>3% / 10% / 25%</code>) are illustrative assumptions, not observed facts. Echoing them in every tool payload and printing them under <code>DATA CAVEATS</code> makes them transparent and challengeable.</li>
+<li><strong>Why agents instead of a 20-line pandas script?</strong>: Pandas computes the score instantly, but agents add value in reading hundreds of unstructured comments, choosing follow-up slices dynamically, linking themes to revenue impact, and synthesizing an executive brief — while keeping all arithmetic strictly inside Python.</li>
+<li><strong>Deterministic verification vs. LLM-only checks</strong>: Keyword-based theme rules are fast and reproducible, while stretch upgrades like LLM theme tagging (<code>Literal[...]</code> + CSV cache), label-aware fact-checking, or retry guardrails (sending failed briefs back to the writer at most twice) push reliability even further.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 7 -->
+            <section class="topic-section is-collapsed" id="sec-7-how-all-building-blocks-connect" data-topic="7-how-all-building-blocks-connect">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-7-how-all-building-blocks-connect">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">7</span>
+                        <h2 id="7-how-all-building-blocks-connect" class="topic-title">How All Building Blocks Connect<a class="headerlink" href="#7-how-all-building-blocks-connect" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-7-how-all-building-blocks-connect">
+                    <div class="part-section is-collapsed" id="7-how-all-building-blocks-connect-theory">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-7-how-all-building-blocks-connect-theory">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-theory"></span>
+                                <h3 class="part-heading">Revision Notes<a class="headerlink" href="#7-how-all-building-blocks-connect-theory" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-7-how-all-building-blocks-connect-theory">
+                            <p>This module progresses from single-call finance basics to a full, auditable multi-agent system:</p>
+<ol>
+<li><strong>Governance &amp; Domain Grounding (Section 1)</strong>: Start by picking the right model for data sensitivity and reasoning depth, and use live tools rather than stale training weights or premature fine-tuning.</li>
+<li><strong>Trustworthy Data &amp; Contracts (Labs 1A–1C, 2A)</strong>: Enforce typed schemas (<code>output_type</code> / explicit units) and wrap financial APIs in defensive <code>@function_tool</code> functions — while applying ratio literacy to catch shallow LLM interpretations.</li>
+<li><strong>Continuity &amp; Learning (Labs 2B–2C, Section 2.8)</strong>: Add <code>SQLiteSession</code> for within-chat working memory and persistent <code>ChromaDB</code> journals for cross-session episodic memory, keeping client profiles explicit and compliance-friendly.</li>
+<li><strong>Reliability &amp; Auditability (Section 2.5, Labs 2D–2F)</strong>: Combine workflow engineering (code for math, LLM for reasoning), streamed ReAct traces, self-consistency voting, bounded Evaluator–Optimizer loops, four guardrail layers, and sequential JSON-baton pipelines.</li>
+<li><strong>Production Blueprint (NPS Analyst in a Box)</strong>: Synthesizes every pattern into a 3-phase orchestrated team (<code>parallel analysis → dependent planning → synthesis</code>) governed by the golden rule of financial AI: <strong>code computes, agents reason, and deterministic code audits the final output</strong>.</li>
+</ol>
+<hr>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- ============================================================ 8 -->
+            <section class="topic-section is-collapsed" id="sec-8-quick-self-check-questions" data-topic="8-quick-self-check-questions">
+                <div class="topic-header" role="button" tabindex="0" aria-expanded="false"
+                    aria-controls="content-8-quick-self-check-questions">
+                    <div class="topic-header-main">
+                        <span class="topic-badge">8</span>
+                        <h2 id="8-quick-self-check-questions" class="topic-title">Quick Self-Check Questions<a class="headerlink" href="#8-quick-self-check-questions" title="Permanent link">#</a></h2>
+                    </div>
+                    <div class="topic-header-meta">
+                        <span class="topic-chevron" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="topic-content" id="content-8-quick-self-check-questions">
+                    <div class="part-section is-collapsed" id="8-quick-self-check-questions-questions">
+                        <div class="part-header" role="button" tabindex="0" aria-expanded="false"
+                            aria-controls="body-8-quick-self-check-questions-questions">
+                            <div class="part-header-left">
+                                <span class="part-indicator ind-questions"></span>
+                                <h3 class="part-heading">Self-Check Questions<a class="headerlink" href="#8-quick-self-check-questions-questions" title="Permanent link">#</a></h3>
+                            </div>
+                            <div class="part-header-right">
+                                <span class="part-counter">14</span>
+                                <span class="part-arrow" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="part-body" id="body-8-quick-self-check-questions-questions">
+                            <div class="mcq-quiz">
+                                <div class="mcq-toolbar">
+                                    <div class="mcq-score" aria-live="polite">Answered: <strong>0 / 14</strong> &middot; Score: <strong>0 / 14</strong></div>
+                                    <div class="mcq-actions">
+                                        <button type="button" class="mcq-btn" data-mcq-action="reveal">Show All Answers</button>
+                                        <button type="button" class="mcq-btn" data-mcq-action="reset">Reset Quiz</button>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q1</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">When selecting an LLM for a financial institution, why must you evaluate data sensitivity before reasoning depth?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Reasoning models are always open-weights and self-hosted, whereas non-reasoning models are only available via closed APIs.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Evaluating reasoning depth first violates SEC benchmark rules on <code>Financial PhraseBank</code> and <code>FinQA</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">If confidential client or transaction data cannot legally leave the bank&#x27;s infrastructure, hosted closed APIs are immediately ruled out regardless of capability—forcing self-hosted open-weights models first, then sizing for reasoning depth.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Data sensitivity determines whether you can use Chain-of-Thought prompting, which is prohibited on closed cloud APIs.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; In banking, data governance is a hard gate. If prompts cannot leave the bank&#x27;s perimeter, closed cloud APIs (GPT, Claude, Gemini) are off the table regardless of benchmark scores; you start with self-hosted open-weights models and then choose fast &#x27;cashier&#x27; vs. deeper &#x27;auditor&#x27; reasoning tiers.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q2</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In Lab 1A, why is receiving &#x27;valid JSON&#x27; from an LLM insufficient for a production financial dashboard?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Different models can emit valid JSON with formatted strings like <code>&quot;$98.7B (+6% YoY)&quot;</code> instead of typed numbers in a fixed unit (<code>98700000000</code>), crashing numeric comparisons like <code>summary[&quot;revenue&quot;] &gt; 90e9</code> unless a strict schema (<code>output_type</code> / JSON Schema) is enforced.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">JSON parsers in Python cannot deserialize floating-point numbers larger than one billion without Pydantic.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Valid JSON strips out all fiscal quarter timestamps unless the prompt uses at least 100 few-shot examples.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Closed APIs refuse to return JSON when <code>temperature=0</code> is set.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Valid JSON syntax does not guarantee consistent keys, types, or units. One model may return a raw integer while another returns a human-formatted string, breaking downstream code. Enforce explicit field names, numeric types, and units via structured outputs (<code>output_type</code> / Pydantic).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q3</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Apple&#x27;s ROE is roughly <code>171%</code> and its current ratio is roughly <code>0.89</code>. What critical lesson do these two ratios teach builders of financial AI agents?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Live market APIs like <code>yfinance</code> and Financial Modeling Prep frequently invert numerators and denominators and should be replaced by LLM training memory.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Any company with a current ratio below <code>1.0</code> should automatically receive a <code>SELL</code> rating from the Decision Agent.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Ratios above <code>100%</code> indicate a <code>KeyError</code> in pandas and must be clamped to <code>100%</code> inside the Python tool.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Tools guarantee accurate numbers, not accurate interpretations: heavy share buybacks shrank Apple&#x27;s equity denominator (inflating ROE), and massive operating cash flow makes a sub-1.0 current ratio deliberate rather than distressed.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Live tools prevent hallucinated numbers, but an LLM can still give shallow textbook interpretations. Understanding ratio denominators, business models, and prompting for peer and historical comparisons is essential to avoid false liquidity warnings.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q4</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What breaks in a multi-turn portfolio rebalancing chat if you forget to pass the same <code>SQLiteSession</code> object on Turn 2?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">ChromaDB automatically deletes all historical episodic memories for that client.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Each agent run is stateless, so without the session re-sending Turn 1, the agent loses the client&#x27;s starting allocation (e.g., 70/20/10) and cannot accurately size the required buy/sell trades.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">The OpenAI SDK raises an unhandled <code>KeyError</code> on the Pydantic <code>PortfolioMetrics</code> schema.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">The compliance guardrail blocks the response because <code>SQLiteSession</code> is required to store filing citations.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Working memory (<code>SQLiteSession</code>) acts as today&#x27;s desk notepad. Because LLM calls are stateless, omitting the session on Turn 2 drops the starting portfolio weights and constraints established on Turn 1, leading to wrong trade sizing.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q5</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">Why are episodic memories retrieved from <code>ChromaDB</code> injected into a portfolio rebalancing prompt as &#x27;guidance, not strict rules&#x27;?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Vector databases cannot store exact numerical portfolio weights without rounding errors.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Financial regulations prohibit using any prior session history when advising an existing client.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Market regimes change (e.g., high-volatility declining yesterday vs. low-volatility bullish today), so the agent should carry forward client preferences and lessons learned without blindly repeating outdated trades.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Treating retrieved episodes as strict rules disables the <code>compute_cagr</code> Python tool.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Past allocation trajectories happened under specific market conditions. Injecting retrieved episodes as guidance preserves client risk preferences and domain lessons while allowing the agent to adapt to the current market regime.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q6</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In the Evaluator–Optimizer news verification loop (Lab 2E), why must the evaluator use a strict <code>output_type</code> (such as <code>Literal[&quot;successful&quot;, &quot;unsuccessful&quot;]</code>) together with a <code>max_iteration</code> cap?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">A typed output gives Python a deterministic pass/fail branch without parsing ambiguous prose, and a hard retry cap stops two LLMs from looping and burning tokens indefinitely.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Using <code>Literal</code> forces the evaluator to call <code>yfinance</code> directly, and <code>max_iteration</code> sets the HTTP timeout in seconds.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Typed outputs allow the evaluator to bypass input guardrails, while <code>max_iteration</code> guarantees zero hallucinated links on the first attempt.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Python cannot run a <code>while</code> loop around an LLM call unless the response is serialized as a <code>Literal</code> enum.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; A strict typed dataclass turns the judge into a reliable tick-box form for Python control flow, while <code>max_iteration</code> prevents runaway token burn when two LLMs repeatedly critique and revise.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q7</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In the NPS Analyst in a Box capstone, why does the executive brief rank fixes in two separate ways (NPS points recovered vs. <code>₹ lakh</code> saved) and run <code>fact_check.py</code> after the LLM writer?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Ranking two ways is required to satisfy ChromaDB indexing rules, and <code>fact_check.py</code> translates the brief from JSON into HTML.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Because the loudest complaint by headcount is always the most expensive one, and <code>fact_check.py</code> uses a second LLM to rewrite the tone for the CEO.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Ranking two ways hides low-sample segments from the CEO, and <code>fact_check.py</code> adjusts anomalous survey scores automatically before publishing.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Because the loudest complaint by headcount is often not the most expensive by revenue (<code>loud != expensive</code>), and running a deterministic Python auditor after the writer guarantees every headline number, sign, and unit matches the underlying data.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; A high-volume complaint (e.g., Savings/Card app OTP failures) can represent far less annual revenue at risk than a few unhappy Wealth clients. Ranking both ways highlights both volume and money impact, and deterministic <code>fact_check.py</code> verifies every number, sign, and <code>₹ lakh</code> unit before CEO delivery.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q8</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">A bank needs to tag 50,000 public financial news headlines per hour with sentiment labels and also wants an assistant to answer questions about live stock prices and private loan policies. Which combination best follows the module&#x27;s adaptation decision rule?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Fine-tune a single frontier reasoning model nightly on all 50,000 headlines, live prices, and private loan PDFs.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Use a fast specialized classifier (<code>FinBERT</code>) for high-volume headline tagging, live data tools for fresh prices, and RAG for private bank policies.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Include 100 labeled few-shot examples in every prompt to a reasoning model so it handles all three workloads identically.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Use zero-shot prompting on a general chat model without tools, relying on its training cutoff for prices and policies.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Specialized classifiers like <code>FinBERT</code> beat giant chat models on speed and cost for narrow high-volume tagging; live tools supply fresh prices; RAG handles private bank documents; and fine-tuning is rarely the first move because markets change weekly. Also, 100 few-shot examples hit the token/context wall.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q9</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In <code>finance_tools.py</code> and <code>filing_extractor.py</code>, how do deterministic tools and structured extraction work together to make financial outputs auditable?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Python functions like <code>compute_cagr</code> handle exact arithmetic with input validation (avoiding LLM math errors), while <code>client.beta.chat.completions.parse(..., response_format=EarningsSummary, temperature=0)</code> enforces typed fields plus <code>source_citations</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">The LLM computes CAGR inline inside a markdown table while <code>compute_cagr</code> parses the prose using regular expressions.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Setting <code>temperature=1.0</code> in <code>filing_extractor.py</code> ensures the model invents missing <code>source_citations</code> whenever a 10-K excerpt is incomplete.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text"><code>EarningsSummary</code> omits numeric types and stores all metrics as free-text strings so dashboards can display currency symbols directly.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Never let an LLM do financial arithmetic—delegate calculations like CAGR to verified Python tools with bounds checks (<code>start_val &lt;= 0 or years &lt;= 0</code>). For 10-K extraction, constrained Structured Outputs at <code>temperature=0</code> with mandatory <code>source_citations</code> make every figure typed and traceable.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="D">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q10</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">What compliance rule governs client preference profiles in financial memory systems, and what Python/ChromaDB pitfall must you handle when querying <code>collection.query(...)</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Memory frameworks should automatically infer hidden client risk moods from tone, and <code>collection.query(...)</code> returns a flat dictionary keyed by date.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Client preferences must be stored inside the system prompt only, and <code>collection.query(...)</code> automatically deduplicates identical IDs by overwriting them.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Client preferences should be overwritten silently every night without timestamps, and <code>collection.query(...)</code> returns a single string requiring no indexing.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Suitability rules require client preferences to be explicit, sourced, and correctable (never inferred personality traits); <code>collection.query(...)</code> returns nested lists (<code>[&#x27;documents&#x27;][0][0]</code> for first query, best match) and requires unique IDs or <code>upsert</code> so new memories aren&#x27;t skipped.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: D</strong> &mdash; Financial suitability compliance forbids inferring hidden personality traits or moods—preferences must be explicit, sourced, and correctable. In ChromaDB, results are nested by <code>[query_index][rank_index]</code>, and reusing IDs with <code>add</code> silently skips new entries unless you generate unique IDs or use <code>upsert</code>.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="C">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q11</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">For an ambiguous, high-stakes call (e.g., an earnings beat paired with shrinking margins and a CEO departure), how does self-consistency help, and what off-by-one detail applies to <code>nbr_iterations &gt; max_iteration</code> with <code>max_iteration = 4</code>?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Self-consistency runs once at <code>temperature=0</code> to guarantee determinism, and <code>max_iteration = 4</code> allows 3 total runs.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Self-consistency averages five different stock tickers, and <code>max_iteration = 4</code> allows exactly 4 total runs including the initial attempt.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Self-consistency runs the same CoT prompt multiple times (e.g., 5 paths at <code>temperature=1.0</code>) and takes the majority vote so one brittle path doesn&#x27;t dominate; <code>nbr_iterations &gt; max_iteration</code> with <code>max_iteration = 4</code> allows 5 total runs (1 initial + 4 retries).</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Self-consistency eliminates token overhead by caching one reasoning chain, and <code>max_iteration = 4</code> disables the evaluator after the first retry.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: C</strong> &mdash; Self-consistency trades 5x token cost for higher reliability on ambiguous high-stakes calls by sampling diverse reasoning paths (<code>temperature=1.0</code>) and taking the majority vote. Checking <code>nbr_iterations &gt; 4</code> after incrementing allows 1 initial run plus 4 retries (5 total).</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q12</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">How do the four guardrail layers in financial agents divide responsibility, and what does <code>check_compliance</code> in <code>compliance_guard.py</code> enforce?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Input guardrails validate JSON batons between agents, while <code>check_compliance</code> verifies stock ticker symbols before calling <code>yfinance</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Input guardrails reject out-of-scope requests, Tool guardrails block restricted-list tickers, Task guardrails validate intermediate JSON batons, and Output guardrails prevent leaks; <code>check_compliance</code> blocks prohibited guarantee phrases (case-insensitively) and requires non-empty filing citations.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Output guardrails are the only layer needed in finance because <code>check_compliance</code> automatically blocks restricted tickers and fixes malformed JSON batons.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Task guardrails redact client names from final replies, while <code>check_compliance</code> permits guarantee language as long as one citation is present.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Defense-in-depth separates Input (scope), Tool (ticker/restricted-list), Task (intermediate JSON baton integrity), and Output (leak/policy) guardrails. <code>check_compliance</code> provides a deterministic output check that rejects prohibited phrases like <code>&quot;guaranteed return&quot;</code> (lowercased) and refuses uncited claims.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="A">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q13</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In the 3-agent sequential investment memo pipeline (Lab 2F: Retrieval -&gt; Analysis -&gt; Decision), why does Agent 2 carry raw <code>fundamentals</code> forward, why is the 3-item <code>watchlist</code> valuable to a PM, and what is &#x27;knowledge leakage&#x27;?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">Carrying raw <code>fundamentals</code> forward lets downstream steps verify numbers; the <code>watchlist</code> turns a static <code>BUY|HOLD|SELL</code> stance into concrete flip-tripwires; and knowledge leakage occurs when the Analysis agent sneaks ungrounded claims from training memory into <code>risks</code> without citing an input metric.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">Carrying raw <code>fundamentals</code> forward lets Agent 3 re-call <code>yfinance</code>; the <code>watchlist</code> lists restricted tickers; and knowledge leakage means exposing API keys in stdout logs.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">Carrying raw <code>fundamentals</code> forward reduces prompt length; the <code>watchlist</code> replaces <code>reasons</code>; and knowledge leakage happens when Agent 1 fetches liquidity ratios.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">Carrying raw <code>fundamentals</code> forward encrypts the JSON baton; the <code>watchlist</code> tracks LLM token usage; and knowledge leakage refers to wrapping JSON in markdown code fences.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: A</strong> &mdash; Separating Retrieval (facts only), Analysis (interpretation + carrying raw facts), and Decision (<code>BUY|HOLD|SELL</code> + reasons + concrete monitoring tripwires in <code>watchlist</code>) makes memos auditable. Even with strict instructions, LLMs can leak ungrounded training knowledge into <code>risks</code> unless required to cite input metrics.</p>
+                                    </div>
+                                </div>
+                                <div class="mcq-card" data-answer="B">
+                                    <div class="mcq-card-head">
+                                        <span class="mcq-num">Q14</span>
+                                        <span class="mcq-status" aria-live="polite"></span>
+                                    </div>
+                                    <p class="mcq-q">In <code>nps_analyst.py</code> and the NPS Analyst capstone, how is NPS calculated, how are segments with fewer than 30 responses handled, and what should an analyst do upon finding a customer who scored <code>0</code> but wrote &#x27;Excellent service, love it!&#x27;?</p>
+                                    <div class="mcq-options" role="group" aria-label="Answer choices">
+                                        <button type="button" class="mcq-option" data-choice="A" aria-pressed="false"><span class="mcq-opt-key">A</span><span class="mcq-opt-text">NPS is <code>% Promoters (8-10) - % Detractors (0-5)</code> excluding Passives from the denominator; segments <code>&lt; 30</code> are merged into the largest segment; and the <code>0</code> score is silently changed to <code>10</code>.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="B" aria-pressed="false"><span class="mcq-opt-key">B</span><span class="mcq-opt-text">NPS is <code>% Promoters (9-10) - % Detractors (0-6)</code> with Passives (7-8) kept in the denominator (a score from <code>-100</code> to <code>+100</code>, not a percentage); segments <code>&lt; 30</code> are flagged <code>low_sample</code> and barred from &#x27;best/worst&#x27; rankings; and the mismatch is flagged with an alternative NPS without silently altering the headline score.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="C" aria-pressed="false"><span class="mcq-opt-key">C</span><span class="mcq-opt-text">NPS is the arithmetic mean of all 0-10 scores multiplied by 10; segments <code>&lt; 30</code> are ranked normally with no margin of error; and mismatched comments are deleted from the CSV.</span></button>
+                                        <button type="button" class="mcq-option" data-choice="D" aria-pressed="false"><span class="mcq-opt-key">D</span><span class="mcq-opt-text">NPS counts scores <code>7-10</code> as Promoters; segments <code>&lt; 30</code> are treated as high-confidence Wealth segments; and the score is replaced with the median score <code>5</code>.</span></button>
+                                    </div>
+                                    <div class="mcq-explanation" hidden>
+                                        <p><strong>Answer: B</strong> &mdash; Standard NPS puts 9-10 in Promoters, 7-8 in Passives (still in the denominator), and 0-6 in Detractors, yielding a score from <code>-100</code> to <code>+100</code>. Small segments (<code>&lt; 30</code>) wobble statistically and are flagged <code>low_sample</code>, and score-comment anomalies are reported transparently alongside an alternative NPS without tampering with the official figure.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <nav class="study-page-nav" aria-label="Module navigation">
+                <a href="17-weekend-sessions-aws-agents.html">&larr; 17. Agentic AI on AWS (Weekend Sessions)</a>
+                <a href="ai-study-courses.html">All AI Study Modules</a>
+                <a href="19-ai-engineer-interview-notes.html">19. AI Engineering Interview Workshop &rarr;</a>
+            </nav>
+        </article>
+    </main>
+    <footer class="study-footer">
+        <p>TechToday &middot; AI Study Revision Notes &amp; Code Reference &middot; <a href="ai-study-courses.html">All AI Study Modules</a> &middot; <a href="../../index.html">Home</a></p>
+    </footer>
+    <button class="back-to-top" type="button" aria-label="Back to top">&uarr;</button>
+    <script src="ai-study-study.js"></script>
+    <script src="../diagram-modal.js" defer></script>
+</body>
+
+</html>

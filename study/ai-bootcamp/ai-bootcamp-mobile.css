@@ -1,0 +1,1293 @@
+/* Keeps the self-contained AI Bootcamp pages inside the screen on phones.
+   Each page has its own inline styles; this file is linked after them. */
+
+/* Long code, paths and URLs may break instead of widening the page. */
+body {
+    overflow-wrap: break-word;
+}
+
+code,
+.file,
+p > a,
+li > a {
+    overflow-wrap: anywhere;
+}
+
+/* Inside tables, "anywhere" would squeeze a column to one letter per line. */
+td code,
+th code {
+    overflow-wrap: break-word;
+}
+
+/* Grid items refuse to shrink below their content by default, so one long
+   line of code stretches the whole column. Let them shrink; <pre> scrolls. */
+.grid2 > *,
+.grid3 > *,
+.grid4 > *,
+.twocol > *,
+.step > *,
+.parts > *,
+.facts > *,
+.quiz > *,
+.quiz .opts > *,
+.topbar > .wrap {
+    min-width: 0;
+}
+
+@media (max-width: 640px) {
+    .step,
+    .parts,
+    .facts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .parts dt code {
+        white-space: normal;
+    }
+
+    /* Long course names in the header are shortened rather than overflowing. */
+    .tt-site-nav {
+        gap: 12px;
+    }
+
+    .tt-site-brand {
+        flex: none;
+    }
+
+    .tt-site-nav .nav-back-link {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+/* === TIGHT BOX SPACING START === */
+/* Less margin and padding around every box, so the content itself gets the room.
+   Each family of pages keeps its own inline styles; the rules below repeat the
+   spacing rules of each family with smaller values, and let the content column
+   use more of the window. :where() keeps every selector at its original weight,
+   so the pages' own overrides still apply. */
+
+/* --- Sections 01-07 --- */
+:where(body:has(> .shell > .main > .wrap > .sec)) {
+  & h3 { margin-top: 2.24rem }
+  & h4 { margin-top: 1.4rem }
+  & p { margin: .7rem 0 }
+  & li { margin: .3rem 0 }
+  & hr { margin: 2.1rem 0 }
+  & .wrap { padding: 0 24px }
+  & .sec { padding: 43px 0 24px }
+  & .sec-head { gap: 12px }
+}
+@media (max-width:1100px) {
+  :where(body:has(> .shell > .main > .wrap > .sec)) {
+    & .wrap { padding: 0 14px }
+  }
+}
+@media (max-width:640px) {
+  :where(body:has(> .shell > .main > .wrap > .sec)) {
+    & .wrap { padding: 0 10px }
+    & .sec { padding: 34px 0 19px }
+  }
+}
+:where(body:has(> .shell > .main > .wrap > .sec)) {
+  & .hero { padding: 38px 0 22px }
+  & .hero .sub { margin-top: 13px }
+  & .hero-meta { gap: 7px; margin-top: 14px }
+  & .fig { margin: 1.2rem 0 1.44rem; padding: 13px 13px 8px }
+  & .fig figcaption { padding: 8px 4px 4px; margin-top: 8px }
+  & .scroll-hint { margin-bottom: 4px }
+  & .callout { padding: 11px 13px; margin: .96rem 0 }
+  & .callout h5 { margin: 0 0 4px; gap: 8px }
+  & .callout p { margin: .35rem 0 }
+  & .two { gap: 12px; margin: .96rem 0 }
+  & .two .callout { margin: 0 }
+  & .steps { padding: 0; margin: .96rem 0; gap: 9px }
+  & .steps>li { gap: 12px; padding: 11px 13px; margin: 0 }
+  & .steps h4 { margin: 2px 0 4px }
+  & .steps p { margin: .35rem 0 }
+  & .tbl-wrap { margin: .96rem 0 }
+  & th, & td { padding: 7px 10px }
+  & .code { margin: .84rem 0 }
+  & .code .bar { gap: 7px; padding: 5px 8px }
+  & .code pre { margin: 0; padding: 10px 11px }
+  & .term-body { padding: 10px 11px }
+  & .term-body pre { margin: 0; padding: 0 }
+  & .term-body p { margin: .35rem 0 }
+  & .term-body h6 { margin: .56rem 0 .2rem }
+  & .term-body ol, & .term-body ul { margin: .3rem 0 }
+  & .term-panel { margin: 7px 0; padding: 5px 7px 6px }
+  & .term-panel .ttl { margin-bottom: 4px }
+  & .term-panel th, & .term-panel td { padding: 4px 6px }
+  & .illus { padding: 1px 9px }
+  & .annot { gap: 13px; margin: .96rem 0 }
+  & .annot .code { margin: 0 }
+  & .annot ol { margin: 0; gap: 7px }
+  & .annot ol li { padding: 7px 10px }
+  & .kw { padding: 0 }
+  & .sim { margin: 1.2rem 0 1.56rem }
+  & .sim-head { gap: 8px; padding: 8px 12px }
+  & .sim-head h4 { margin: 0 }
+  & .sim-body { padding: 12px }
+  & .ctrls { gap: 7px; margin-bottom: 8px }
+  & .out { padding: 8px 10px }
+  & .log { margin: 0; padding: 0; gap: 5px }
+  & .log li { margin: 0; padding: 6px 8px }
+  & .grid-2 { gap: 12px }
+  & .field { gap: 4px }
+  & .statusrow { gap: 5px }
+  & .mini-label { margin: 0 0 4px }
+  & .chunks { gap: 4px }
+  & .doc-list { gap: 5px }
+  & .doc { gap: 7px; padding: 5px 7px }
+  & .doc .sc { gap: 4px }
+  & .cards-3 { gap: 10px; margin: .96rem 0 }
+  & .card { padding: 10px 11px }
+  & .card h4 { margin: 0 0 4px }
+  & .json { padding: 7px 8px }
+  & .gantt { gap: 5px; margin: 4px 0 }
+  & .gantt .row { gap: 7px }
+  & .gantt .bar { padding: 0 8px }
+  & .tool-cards { gap: 7px; margin: 6px 0 }
+  & .wire { gap: 7px }
+  & .wire .msg .hd { gap: 7px; padding: 4px 7px }
+  & .wire .msg pre { padding: 6px 7px }
+  & .phase { padding: 2px 6px }
+  & .ftree { margin: 0; padding: 0 }
+  & .ftree li { margin: 0; padding: 0 8px }
+  & .quiz { gap: 12px }
+  & .q { padding: 10px 11px }
+  & .q p { margin: .2rem 0 .56rem }
+  & .q .opts { gap: 5px }
+  & .q .why { margin-top: 6px }
+  & .gloss { gap: 8px 14px; margin: .96rem 0 }
+  & .gloss div { padding: 8px 0 }
+  & .gloss p { margin: .2rem 0 0 }
+  & footer { padding: 29px 0 48px }
+  & .envs { gap: 7px; margin: 5px 0 4px }
+  & .env { padding: 5px 7px }
+  & .kpis { gap: 7px; margin: 6px 0 }
+  & .kpi { padding: 6px 7px }
+  & .checks { gap: 5px; margin: 4px 0 7px }
+  & .sess { margin: 5px 0 }
+  & .legend-row { gap: 9px }
+  & .verdict { gap: 5px; padding: 4px 8px }
+  & .turns { gap: 5px; margin: 5px 0 7px }
+  & .turn { padding: 6px 7px; gap: 4px }
+  & .envbox { padding: 7px 8px; margin: 0 }
+  & .envbox .chg { padding: 0 2px }
+  & .trace-list { gap: 4px }
+  & .phases { gap: 5px; margin: 4px 0 7px }
+  & .agent-card { padding: 8px 10px; margin: 0 }
+}
+:where(body:has(> .shell > .main > .wrap > .sec)) {
+  & .wrap { max-width: 84rem }
+  & .prose, & .callout, & .hero .sub { max-width: 54rem }
+  & .lede { max-width: 52rem }
+  & .steps, & .quiz { max-width: 60rem }
+  & .code { max-width: 64rem }
+}
+
+/* --- Projects 01-02 --- */
+:where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+  & .trail { margin: 4px 0 2px }
+  & .wrap { margin: 0 auto; padding: 0 24px }
+  & main { padding: 17px 0 48px }
+}
+@media (max-width:1100px) {
+  :where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+    & .wrap { padding: 0 14px }
+    & main { padding-top: 10px }
+  }
+}
+@media (max-width:640px) {
+  :where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+    & .wrap { padding: 0 10px }
+  }
+}
+:where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+  & footer { padding: 29px 0 48px }
+  & h1 .small { margin-top: 4px }
+  & h2 { margin: 0 0 .3em }
+  & h3 { margin: 1.54em 0 .35em; gap: 8px }
+  & h4 { margin: 1.12em 0 .3em }
+  & p { margin: .42em 0 .7em }
+  & .kicker { margin: 0 }
+  & hr.sec { margin: 38px 0 29px }
+  & .hero { padding: 14px 0 5px }
+  & .story { margin: 12px 0; padding: 10px 11px }
+  & .build-grid { gap: 8px; margin: 11px 0 }
+  & .build-grid .card { padding: 8px 10px }
+  & .legend { gap: 5px; margin: 8px 0 4px }
+  & .box { margin: 12px 0; padding: 8px 11px }
+  & .box ul { margin: .3em 0 .2em }
+  & .code { margin: 10px 0 11px }
+  & .code .head { gap: 7px; padding: 5px 7px 5px 10px }
+  & .code pre { margin: 0; padding: 8px 10px 10px }
+  & .prompt { margin: 8px 0; padding: 8px 10px }
+  & .prompt .hl { padding: 0 3px }
+  & ol.walk { padding: 0; margin: 7px 0 12px }
+  & ol.walk > li { padding: 7px 10px 7px 50px; margin: 6px 0 }
+  & .tw { margin: 10px 0 }
+  & .tbl th, & .tbl td { padding: 6px 8px }
+  & figure { margin: 13px 0; padding: 10px }
+  & figcaption { margin-top: 7px }
+  & .sim { margin: 13px 0; padding: 10px 11px 11px }
+  & .sim h4 { margin: .1em 0 .3em }
+  & .row { gap: 5px; margin: 6px 0 }
+  & .state { gap: 5px; margin: 5px 0 }
+  & .state div { padding: 4px 6px }
+  & .rbrow { gap: 7px; margin: 4px 0 }
+  & .inp { gap: 7px; margin: 6px 0 }
+  & .out { margin-top: 6px; padding: 7px 8px }
+  & .stepper .panel { margin-top: 6px; padding: 8px 10px }
+  & .stepper .panel h5 { margin: 0 0 4px }
+  & .stepper .panel .lbl { margin: 6px 0 4px }
+  & .stepper .panel pre { margin: 0; padding: 6px 7px }
+  & .dots { gap: 4px }
+  & .gloss { gap: 7px; margin: 10px 0 }
+  & .gloss div { padding: 6px 8px }
+  & .rgrid { gap: 7px; margin: 8px 0 }
+  & .rcard { padding: 7px 8px }
+  & .rcard .v { margin: 2px 0 4px }
+  & .famhead { gap: 7px; margin: 11px 0 0 }
+  & .df th, & .df td { padding: 4px 6px }
+  & .chat { gap: 5px; margin-top: 5px }
+  & .bub { padding: 5px 8px }
+  & .shape { padding: 8px 10px }
+  & .qgrid { gap: 4px; margin: 6px 0 }
+  & .pipe { margin: 7px 0 }
+}
+@media (max-width:700px) {
+  :where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+    & .pipe .arr { padding: 4px 0 }
+  }
+}
+:where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+  & .paths { gap: 5px; margin: 6px 0 }
+  & .paths button .c { margin-top: 4px }
+  & .bars { gap: 4px 7px }
+  & .q { margin: 8px 0; padding: 8px 10px }
+  & .q p { margin: 0 0 6px }
+  & .q .why { margin-top: 4px }
+  & footer { padding: 17px 14px 29px }
+}
+@media (max-width:600px) {
+  :where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+    & figure { padding: 7px }
+  }
+}
+:where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+  & .stats { gap: 7px; margin: 10px 0 }
+  & .stats div { padding: 7px 8px }
+  & .fwfilter { gap: 4px; margin: 6px 0 4px }
+  & .fwgrid { gap: 8px; margin: 7px 0 }
+  & .fw { padding: 8px 10px }
+  & .fw h5 { margin: 0 }
+  & .fw .pw { margin: 4px 0 5px; padding: 2px 8px }
+  & .fw p { margin: 0 0 4px }
+  & .fw .k { margin-top: 4px }
+  & .fw .mem { padding: 6px 9px; margin: 4px 0 }
+  & .oneword { gap: 4px; margin: 7px 0 }
+  & .oneword div { padding: 5px 7px }
+  & .tabs { gap: 4px; margin: 6px 0 0 }
+  & .tabpanel .code { margin-top: 0 }
+  & .opt { margin: 11px 0 }
+  & .opt > summary .optb { padding: 1px 7px }
+  & .opt .inner { padding: 0 10px 8px }
+  & .ratingtbl th { padding: 4px }
+  & .trace { padding: 6px 8px }
+  & .twocol { gap: 8px; margin: 7px 0 }
+  & .slider { gap: 7px; margin: 4px 0 }
+  & .verdict { padding: 3px 6px }
+  & .brief { padding: 8px 10px }
+  & .lesson { gap: 7px; margin: 7px 0 }
+  & .lesson div { padding: 7px 8px }
+  & .lesson div .fix { margin-top: 4px }
+  & .basket { gap: 4px; margin: 5px 0 }
+  & .hlword { padding: 0 2px }
+  & .flag { padding: 0 5px }
+  & .selrow { gap: 7px; margin: 5px 0 }
+  & .game .opts { gap: 5px; margin: 6px 0 }
+  & .game .scen { margin: 4px 0 }
+  & .scale { gap: 4px; margin: 7px 0 4px }
+  & .scale div { padding: 8px 0 6px }
+  & .npbar { margin: 7px 0 4px }
+  & table.wf th, & table.wf td { padding: 7px 8px }
+  & .gp { padding: 1px 9px }
+}
+:where(body:has(> .shell > .side > nav:not([class]):not([id])):has(> .shell > .main > .wrap > main)) {
+  & main { max-width: 1000px }
+  & .lede { max-width: 860px }
+  & ol.walk > li { padding: 7px 10px 7px 44px }
+  & ol.walk > li::before { left: 10px; top: 7px }
+}
+
+/* --- Section 09 --- */
+:where(body:has(> .shell > .side > nav.toc)) {
+  & h1, & h2, & h3, & h4 { margin: 1.12em 0 .35em }
+  & h2 { margin-top: 0 }
+  & p { margin: .42em 0 .63em }
+  & li { margin: .25em 0 }
+  & pre { padding: 8px 10px; margin: .48em 0 .66em }
+  & table { margin: .48em 0 .72em }
+  & th, & td { padding: 5px 7px }
+  & .wrap { padding: 0 22px }
+  & main { padding: 17px 0 48px }
+}
+@media (max-width:1100px) {
+  :where(body:has(> .shell > .side > nav.toc)) {
+    & .wrap { padding: 0 12px }
+    & main { padding-top: 10px }
+  }
+}
+@media (max-width:640px) {
+  :where(body:has(> .shell > .side > nav.toc)) {
+    & .wrap { padding: 0 8px }
+  }
+}
+:where(body:has(> .shell > .side > nav.toc)) {
+  & .module { margin: 0 auto 38px; padding-top: 7px }
+  & .module-head { gap: 9px; margin-bottom: 5px }
+  & .meta-row { gap: 5px; margin: .3em 0 .66em }
+  & .learn { padding: 8px 11px; margin: .6em 0 .84em }
+  & .hero { margin: 6px auto 34px; padding: 20px 20px 18px }
+  & .hero-grid { gap: 8px; margin-top: 12px }
+  & .stat { padding: 7px 8px }
+  & .callout { padding: 8px 10px 7px; margin: .66em 0 }
+  & .callout>.ct { gap: 4px }
+  & .lab-box { padding: 8px 11px; margin: .78em 0 }
+  & .lab-box h4 { margin: .2em 0 .3em }
+  & .takeaways { padding: 4px 0 4px 10px; margin: .96em 0 }
+  & .takeaways h4 { margin: 0 0 .3em }
+  & figure { margin: .84em 0; padding: 8px }
+  & figcaption { margin-top: 6px }
+  & .sim { padding: 10px 11px; margin: .9em 0 }
+  & .sim h4 { margin: .2em 0 .35em }
+  & .controls { gap: 8px 12px; margin: .36em 0 }
+  & .out { padding: 6px 7px; margin-top: 6px }
+  & .kv { gap: 5px; margin-top: 6px }
+  & .kv div { padding: 5px 6px }
+  & .chunk-view { gap: 4px; margin-top: 6px }
+  & .chunk { padding: 4px 6px }
+  & .grid2 { gap: 9px }
+  & .ranklist { padding: 0; margin: 0 }
+  & .ranklist li { gap: 6px; padding: 5px 8px; margin: 3px 0 }
+  & .q-item { gap: 5px; padding: 6px 8px; margin: 4px 0 }
+  & .quiz { padding: 8px 11px; margin: .96em 0 }
+  & .qq { margin: .54em 0 .66em }
+  & .qq p { margin: .2em 0 .3em }
+  & .mark-done { margin-top: 6px }
+  & details { padding: 6px 8px; margin: .6em 0 }
+  & .cols { gap: 9px }
+  & .card { padding: 7px 8px }
+  & .card h4 { margin: .1em 0 .3em }
+  & footer { margin: 0 auto; padding: 18px 0 36px }
+}
+@media print {
+  :where(body:has(> .shell > .side > nav.toc)) {
+    & main { padding: 0 }
+  }
+}
+:where(body:has(> .shell > .side > nav.toc)) {
+  & .module, & .hero, & footer { max-width: 1000px }
+}
+@media (max-width:640px) {
+  :where(body:has(> .shell > .side > nav.toc)) {
+    & .wrap { padding: 0 10px }
+  }
+}
+
+/* --- Section 10 --- */
+:where(body:has(> .shell > .side > .route)) {
+  & h2 { margin: 0 0 13px }
+  & h3 { margin: 28px 0 8px }
+  & h4 { margin: 18px 0 6px }
+  & p { margin: 0 0 11px }
+  & .hero { padding: 34px 17px 18px }
+  & .hero .lede { margin: 13px 0 5px }
+  & .byline { margin-top: 6px }
+  & .mapbox { margin-top: 20px; padding: 13px 13px 11px }
+  & .map-controls { gap: 7px; margin: 4px 0 8px }
+  & .journey { margin: 8px 0 0; padding: 0 }
+  & .journey li { gap: 9px }
+  & .legend { gap: 12px; margin-top: 6px }
+  & .wrap { margin: 0 auto; padding: 0 22px }
+}
+@media (max-width: 1100px) {
+  :where(body:has(> .shell > .side > .route)) {
+    & .wrap { padding: 0 12px }
+  }
+}
+@media (max-width: 640px) {
+  :where(body:has(> .shell > .side > .route)) {
+    & .wrap { padding: 0 8px }
+  }
+}
+:where(body:has(> .shell > .side > .route)) {
+  & main > section { padding-top: 17px; margin-bottom: 34px }
+  & .station-no { margin-bottom: 8px }
+  & .kicker { margin-top: -4px; margin-bottom: 13px }
+  & .analogy { padding: 10px 12px; margin: 13px 0 }
+  & .analogy .h { margin-bottom: 4px }
+  & .note { padding: 8px 12px; margin: 13px 0 }
+  & .warn { padding: 8px 12px; margin: 13px 0 }
+  & ul.clean, & ol.clean { margin: 0 0 11px }
+  & ul.clean li, & ol.clean li { margin: 4px 0 }
+  & table.t { margin: 11px 0 16px }
+  & table.t th, & table.t td { padding: 6px 8px }
+  & figure { margin: 14px 0 }
+  & figcaption { margin-top: 6px }
+  & .panel { padding: 12px }
+  & .code { margin: 11px 0 13px }
+  & .code .file { padding: 5px 8px }
+  & .code pre { margin: 0; padding: 10px 11px }
+  & .explain { margin: -5px 0 16px; padding: 0 }
+  & .explain li { padding: 6px 0 6px 40px }
+  & details.more { margin: 7px 0 14px }
+  & details.more > .inner { padding: 0 10px 5px }
+  & .lab { padding: 12px 12px 10px; margin: 16px 0 }
+  & .lab .lab-title { margin-bottom: 4px }
+  & .lab .lab-sub { margin-bottom: 8px }
+  & .chunks { gap: 5px }
+  & .chunk-row { gap: 7px; padding: 5px 6px }
+  & .chunk-key { margin: 6px 0 0 }
+  & .range-row { gap: 12px; margin-bottom: 7px }
+  & .sim-list { padding: 0; margin: 6px 0 0 }
+  & .sim-list li { gap: 8px; padding: 4px 0 }
+  & .sim-list .bar { margin-top: 5px }
+  & .q { padding: 10px 11px; margin: 10px 0 }
+  & .q .qt { margin-bottom: 6px }
+  & .q .opts { gap: 5px }
+  & .q .fb { margin-top: 6px }
+  & .trace { margin: 12px 0 16px; padding: 0 }
+  & .trace > li { padding: 0 0 13px 48px }
+  & .io { gap: 7px; margin-top: 5px }
+  & .io > div { padding: 6px 7px }
+  & .cases { gap: 9px; margin: 12px 0 16px }
+  & .case { padding: 10px 11px }
+  & .case h4 { margin: 0 0 6px }
+  & .case dl { gap: 4px 9px; margin: 0 }
+  & .case dd { margin: 0 }
+}
+@media (max-width:640px) {
+  :where(body:has(> .shell > .side > .route)) {
+    & .case dl { gap: 2px }
+    & .case dd { margin-bottom: 6px }
+  }
+}
+:where(body:has(> .shell > .side > .route)) {
+  & footer { padding: 18px 17px 30px }
+}
+@media (max-width: 960px) {
+  :where(body:has(> .shell > .side > .route)) {
+    & .wrap { gap: 0 }
+  }
+}
+@media (max-width: 640px) {
+  :where(body:has(> .shell > .side > .route)) {
+    & .hero { padding: 22px 10px 12px }
+    & .wrap { padding: 6px 10px 36px }
+    & .mapbox { padding: 8px 7px }
+    & .journey li { gap: 0 }
+    & footer { padding: 14px 10px 24px }
+  }
+}
+:where(body:has(> .shell > .side > .route)) {
+  & main > section { max-width: 1000px }
+  & main > section.wide { max-width: none }
+  & .explain li::before { top: 7px }
+}
+
+/* --- Section 11 --- */
+:where(body:has(> .shell > .side > .progress)) {
+  & .main { padding: 0 0 72px }
+  & .wrap { padding: 0 22px }
+  & .wide { margin: 17px auto }
+}
+@media (max-width: 1100px) {
+  :where(body:has(> .shell > .side > .progress)) {
+    & .wrap { padding: 0 11px }
+  }
+}
+:where(body:has(> .shell > .side > .progress)) {
+  & .hero { margin: 0 auto; padding: 34px 0 14px }
+  & .hero h1 { margin: 0 0 13px }
+  & .hero .lede { margin: 0 0 6px }
+  & .hero .byline { margin: 0 0 17px }
+  & .resolver { padding: 13px 13px 11px }
+  & .resolver .q { margin-bottom: 7px }
+  & .rv-grid { gap: 7px }
+  & .rv-card { padding: 6px 7px 5px }
+  & .rv-card .val { margin: 3px 0 2px }
+  & .rv-answer { margin-top: 8px; padding: 7px 8px }
+  & .rv-controls { gap: 7px; margin-top: 7px }
+  & section.module { padding-top: 28px; margin-top: 34px }
+  & .mod-head { margin: 0 auto 5px }
+  & h2 { margin: 4px 0 8px }
+  & h3 { margin: 31px 0 7px }
+  & h4 { margin: 20px 0 4px }
+  & p { margin: 0 0 .74em }
+  & .col ul, & .col ol { margin: 0 0 .66em }
+  & .col li { margin: .3em 0 }
+  & .goals { padding: 8px 11px 4px; margin: 10px 0 14px }
+  & .mk { padding: 0 2px }
+  & blockquote { margin: .84em 0; padding: .2em 0 .2em .7em }
+  & .note { padding: 8px 11px 4px; margin: 13px 0 }
+  & .note .t { margin-bottom: 4px }
+  & .tbl-wrap { margin: 11px 0 14px }
+  & th, & td { padding: 5px 7px }
+  & pre { padding: 10px 11px; margin: 11px 0 14px }
+  & pre .file { margin-bottom: 5px }
+  & figure { margin: 18px auto }
+  & figure.diagram { padding: 10px 10px 6px }
+  & figcaption { margin: 7px 4px 2px }
+  & .sim { margin: 18px auto; padding: 11px 12px 12px }
+  & .sim-title { margin: 0 0 2px }
+  & .sim-sub { margin: 0 0 8px }
+  & .sim-row { gap: 9px 14px; margin: 6px 0 }
+  & .sim .out { padding: 7px 8px; margin-top: 7px }
+  & .sim .grid2 { gap: 10px }
+  & .meter { margin: 4px 0 }
+  & .log { padding: 7px; margin-top: 6px }
+  & .tabs { gap: 4px; margin: 5px 0 7px }
+  & .cluster { padding: 8px; gap: 4px }
+  & .quiz { margin: 18px auto; padding: 11px 12px 7px }
+  & .quiz h4 { margin: 0 0 7px }
+  & .qz-q { margin: 8px 0 11px }
+  & .qz-q > p { margin-bottom: 6px }
+  & .qz-opt { padding: 5px 7px; margin: 4px 0 }
+  & .qz-why { padding: 6px 2px 0 }
+  & .mod-done { gap: 8px; margin: 16px auto 0 }
+  & .footer { margin: 48px auto 0; padding-top: 11px }
+}
+:where(body:has(> .shell > .side > .progress)) {
+  --measure: 82ch;
+  & .wide, & .hero, & figure.diagram, & .sim { max-width: 1120px }
+  & .col > figure.diagram, & .col > .sim { width: min(1120px, calc(100vw - var(--side-w) - 44px)); max-width: none }
+}
+@media (max-width: 1100px) {
+  :where(body:has(> .shell > .side > .progress)) {
+    & .col > figure.diagram, & .col > .sim { width: calc(100vw - 22px) }
+  }
+}
+
+/* --- Project 03 --- */
+:where(body:has(> .shell > .side > .by)) {
+  & .main { padding: 0 0 54px }
+  & .wrap { padding: 0 22px }
+  & header.hero { padding: 6px 0 17px; margin-bottom: 22px }
+  & h1 { margin: 6px 0 7px }
+  & .meta { margin-top: 8px }
+  & h2 { margin: 39px 0 8px }
+  & h3 { margin: 21px 0 6px }
+  & li { margin: 4px 0 }
+  & pre { padding: 10px 11px }
+  & .tbl-wrap { margin: 11px 0 14px }
+  & .tbl-wrap table { margin: 0 }
+  & table { margin: 8px 0 5px }
+  & th, & td { padding: 5px 7px }
+  & .card { padding: 11px 13px; margin: 11px 0 }
+  & .card h3 { margin-top: 0 }
+  & .callout { padding: 7px 10px; margin: 11px 0 }
+  & .callout p { margin: 4px 0 }
+  & .grid2 { gap: 10px }
+  & .ms { margin: 13px 0 }
+  & .ms header { gap: 9px; padding: 8px 12px }
+  & .ms .body { padding: 4px 12px 11px }
+  & .verdict { padding: 2px 8px }
+  & figure { margin: 12px 0 }
+  & figcaption { margin-top: 4px }
+  & footer { margin-top: 42px; padding-top: 11px }
+}
+@media (max-width:1100px) {
+  :where(body:has(> .shell > .side > .by)) {
+    & .wrap { padding: 0 11px }
+    & .ms header { gap: 5px 8px }
+  }
+}
+:where(body:has(> .shell > .side > .by)) {
+  & p, & ul, & ol { max-width: 84ch }
+  & .sub { max-width: 82ch }
+  & .callout { max-width: 92ch }
+}
+
+/* --- Section 08 --- */
+:where(body:has(> .workspace)) {
+  & p { margin-bottom: 13px }
+  & h1 { margin: 10px 0 18px }
+  & main { padding: 25px 29px 86px; margin: 0 auto }
+  & .page-meta { gap: 7px; margin-bottom: 9px }
+  & .brief-layout { gap: 23px; margin-top: 18px }
+  & .brief-story { padding-top: 14px }
+  & .case-number { margin: 4px 22px 7px 0 }
+  & .constraint-card { padding: 15px 16px }
+  & .constraint-card h2 { margin-bottom: 11px }
+  & .constraints { margin: 0 }
+  & .brief-bottom { margin-top: 18px; gap: 12px }
+  & .brief-bottom p { margin: 0 }
+  & .journey { gap: 0; margin-top: 21px; padding-top: 14px }
+  & .attribution { margin-top: 17px }
+  & .stepnav { gap: 5px; margin: 0 0 15px }
+  & .step { padding: 0 }
+  & .question-title { margin-bottom: 14px }
+  & .question-card { padding: 17px 19px }
+  & .question-card .eyebrow { margin-bottom: 8px }
+  & .question-prompt { margin: 0 }
+  & .discussion { gap: 7px; margin: 12px 0 0 }
+  & .question-note { margin-top: 11px }
+  & .hints { margin-top: 14px }
+  & .hint { padding: 9px 12px; margin: 6px 0; gap: 8px }
+  & .hide-hints { margin-top: 4px }
+  & .answer-status { padding: 10px 12px; margin-top: 16px; gap: 8px }
+  & .answer { margin-top: 20px; padding-top: 15px }
+  & .answer-top { gap: 13px; margin-bottom: 7px }
+  & .answer h2 { margin: 7px 0 17px }
+  & .answer-body p { margin-bottom: 13px }
+  & .explain { padding: 14px 16px; margin: 16px 0 12px }
+  & .explain h3, & .example h3 { margin: 0 0 7px }
+  & .explain p, & .example p { margin: 0 }
+  & .example { padding: 4px 0 4px 22px; margin: 15px 0 18px }
+  & .recap-grid { gap: 10px; margin: 17px 0 }
+  & .recap-card { padding: 14px }
+  & .recap-card .eyebrow { margin-bottom: 7px }
+  & .recap-card h2 { margin-bottom: 8px }
+  & .recap-card p { margin-bottom: 0 }
+  & .recap-result { padding: 13px 15px; margin-bottom: 17px }
+  & .recap-result p { margin: 6px 0 0 }
+  & .session-stat { gap: 16px; margin: 18px 0; padding: 15px 0 }
+  & .session-stat p { margin: 0 }
+  & .end-links { gap: 8px; margin-top: 15px }
+  & .key-list { gap: 7px 10px }
+  & .shortcut-note { margin-top: 14px; margin-bottom: 0 }
+}
+@media(min-width:1600px) {
+  :where(body:has(> .workspace)) {
+    & main { padding-top: 33px }
+    & .brief-layout { gap: 33px }
+    & .question-card { padding: 21px 23px }
+  }
+}
+@media(max-width:1150px) {
+  :where(body:has(> .workspace)) {
+    & main { padding: 20px 18px 87px }
+    & .constraint-card { padding: 13px 15px }
+  }
+}
+@media(max-width:850px) {
+  :where(body:has(> .workspace)) {
+    & main { padding: 18px 15px 97px }
+    & .question-card { padding: 14px 15px }
+    & .recap-grid { gap: 8px }
+  }
+}
+@media(max-width:560px) {
+  :where(body:has(> .workspace)) {
+    & main { padding: 15px 12px 118px }
+    & .page-meta { gap: 5px }
+    & .stepnav { gap: 4px }
+    & .brief-layout { gap: 14px; margin-top: 13px }
+    & .constraint-card { padding: 13px }
+    & .question-card { padding: 13px }
+    & .hint { padding: 8px; gap: 4px }
+    & .explain { padding: 12px }
+    & .recap-card { padding: 13px }
+  }
+}
+@media print {
+  :where(body:has(> .workspace)) {
+    & .workspace { margin: 0 }
+    & main { padding: 0 }
+    & .recap-card { margin-bottom: 7px }
+  }
+}
+:where(body:has(> .workspace)) {
+  & .answer-step { margin: 0 0 15px; padding-bottom: 11px }
+  & .answer-step h3 { margin-bottom: 7px }
+  & .answer-step p { margin-bottom: 0 }
+  & .practice-tools { gap: 9px; margin: 17px 0 11px }
+  & .practice-field { gap: 5px }
+  & .practice-list-meta { gap: 13px; margin: 0 0 10px }
+  & .practice-list { gap: 7px }
+  & .practice-level { padding: 4px 7px }
+  & .practice-answer { padding: 15px 16px 4px }
+  & .practice-topic { margin: 0 0 12px }
+  & .practice-empty { padding: 21px 15px }
+  & .practice-sources { margin-top: 19px }
+}
+@media(max-width:560px) {
+  :where(body:has(> .workspace)) {
+    & .practice-tools { gap: 7px }
+    & .practice-answer { padding: 13px 11px 3px }
+    & .practice-list-meta { gap: 7px }
+  }
+}
+:where(body:has(> .workspace)) {
+  & main { padding: 25px 32px 143px }
+}
+@media(min-width:1600px) {
+  :where(body:has(> .workspace)) {
+    & main { padding-top: 33px }
+  }
+}
+@media(max-width:1150px) {
+  :where(body:has(> .workspace)) {
+    & main { padding: 20px 23px 145px }
+  }
+}
+@media(max-width:850px) {
+  :where(body:has(> .workspace)) {
+    & main { padding: 18px 20px 162px }
+  }
+}
+@media(max-width:560px) {
+  :where(body:has(> .workspace)) {
+    & main { padding: 15px 14px 196px }
+  }
+}
+@media print {
+  :where(body:has(> .workspace)) {
+    & main { padding: 0 }
+  }
+}
+
+/* --- AI Agents in Finance sections --- */
+:where(body:has(> .layout > #main)) {
+  & .trail { margin: 4px 0 2px }
+  & .layout { gap: 26px; margin: 0 auto; padding: 0 14px }
+  & main { padding: 17px 0 48px }
+}
+@media (max-width:1100px) {
+  :where(body:has(> .layout > #main)) {
+    & .layout { padding: 0 10px }
+    & main { padding-top: 10px }
+  }
+}
+:where(body:has(> .layout > #main)) {
+  & h1 .small { margin-top: 4px }
+  & h2 { margin: 0 0 .3em }
+  & h3 { margin: 1.54em 0 .35em; gap: 8px }
+  & h4 { margin: 1.12em 0 .3em }
+  & p { margin: .42em 0 .7em }
+  & .kicker { margin: 0 }
+  & hr.sec { margin: 38px 0 29px }
+  & .hero { padding: 14px 0 5px }
+  & .story { margin: 12px 0; padding: 10px 11px }
+  & .build-grid { gap: 8px; margin: 11px 0 }
+  & .build-grid .card { padding: 8px 10px }
+  & .legend { gap: 5px; margin: 8px 0 4px }
+  & .box { margin: 12px 0; padding: 8px 11px }
+  & .box ul { margin: .3em 0 .2em }
+  & .code { margin: 10px 0 11px }
+  & .code .head { gap: 7px; padding: 5px 7px 5px 10px }
+  & .code pre { margin: 0; padding: 8px 10px 10px }
+  & .prompt { margin: 8px 0; padding: 8px 10px }
+  & .prompt .hl { padding: 0 3px }
+  & ol.walk { padding: 0; margin: 7px 0 12px }
+  & ol.walk > li { padding: 7px 10px 7px 50px; margin: 6px 0 }
+  & .tw { margin: 10px 0 }
+  & .tbl th, & .tbl td { padding: 6px 8px }
+  & figure { margin: 13px 0; padding: 10px }
+  & figcaption { margin-top: 7px }
+  & .sim { margin: 13px 0; padding: 10px 11px 11px }
+  & .sim h4 { margin: .1em 0 .3em }
+  & .row { gap: 5px; margin: 6px 0 }
+  & .state { gap: 5px; margin: 5px 0 }
+  & .state div { padding: 4px 6px }
+  & .rbrow { gap: 7px; margin: 4px 0 }
+  & .inp { gap: 7px; margin: 6px 0 }
+  & .out { margin-top: 6px; padding: 7px 8px }
+  & .stepper .panel { margin-top: 6px; padding: 8px 10px }
+  & .stepper .panel h5 { margin: 0 0 4px }
+  & .stepper .panel .lbl { margin: 6px 0 4px }
+  & .stepper .panel pre { margin: 0; padding: 6px 7px }
+  & .dots { gap: 4px }
+  & .gloss { gap: 7px; margin: 10px 0 }
+  & .gloss div { padding: 6px 8px }
+  & .rgrid { gap: 7px; margin: 8px 0 }
+  & .rcard { padding: 7px 8px }
+  & .rcard .v { margin: 2px 0 4px }
+  & .famhead { gap: 7px; margin: 11px 0 0 }
+  & .df th, & .df td { padding: 4px 6px }
+  & .chat { gap: 5px; margin-top: 5px }
+  & .bub { padding: 5px 8px }
+  & .shape { padding: 8px 10px }
+  & .qgrid { gap: 4px; margin: 6px 0 }
+  & .pipe { margin: 7px 0 }
+}
+@media (max-width:700px) {
+  :where(body:has(> .layout > #main)) {
+    & .pipe .arr { padding: 4px 0 }
+  }
+}
+:where(body:has(> .layout > #main)) {
+  & .paths { gap: 5px; margin: 6px 0 }
+  & .paths button .c { margin-top: 4px }
+  & .bars { gap: 4px 7px }
+  & .q { margin: 8px 0; padding: 8px 10px }
+  & .q p { margin: 0 0 6px }
+  & .q .why { margin-top: 4px }
+  & footer { padding: 17px 14px 29px }
+}
+@media (max-width:600px) {
+  :where(body:has(> .layout > #main)) {
+    & figure { padding: 7px }
+  }
+}
+:where(body:has(> .layout > #main)) {
+  & .stats { gap: 7px; margin: 10px 0 }
+  & .stats div { padding: 7px 8px }
+  & .fwfilter { gap: 4px; margin: 6px 0 4px }
+  & .fwgrid { gap: 8px; margin: 7px 0 }
+  & .fw { padding: 8px 10px }
+  & .fw h5 { margin: 0 }
+  & .fw .pw { margin: 4px 0 5px; padding: 2px 8px }
+  & .fw p { margin: 0 0 4px }
+  & .fw .k { margin-top: 4px }
+  & .fw .mem { padding: 6px 9px; margin: 4px 0 }
+  & .oneword { gap: 4px; margin: 7px 0 }
+  & .oneword div { padding: 5px 7px }
+  & .tabs { gap: 4px; margin: 6px 0 0 }
+  & .tabpanel .code { margin-top: 0 }
+  & .opt { margin: 11px 0 }
+  & .opt > summary .optb { padding: 1px 7px }
+  & .opt .inner { padding: 0 10px 8px }
+  & .ratingtbl th { padding: 4px }
+  & .trace { padding: 6px 8px }
+  & .twocol { gap: 8px; margin: 7px 0 }
+  & .slider { gap: 7px; margin: 4px 0 }
+  & .verdict { padding: 3px 6px }
+  & .brief { padding: 8px 10px }
+  & .lesson { gap: 7px; margin: 7px 0 }
+  & .lesson div { padding: 7px 8px }
+  & .lesson div .fix { margin-top: 4px }
+  & .basket { gap: 4px; margin: 5px 0 }
+  & .hlword { padding: 0 2px }
+  & .flag { padding: 0 5px }
+  & .selrow { gap: 7px; margin: 5px 0 }
+  & .game .opts { gap: 5px; margin: 6px 0 }
+  & .game .scen { margin: 4px 0 }
+  & .board th, & .board td { padding: 4px 6px }
+  & .st { padding: 2px 8px }
+  & .codeline { padding: 5px 7px; margin: 5px 0 }
+  & .gold3 { gap: 7px; margin: 8px 0 }
+  & .gold3 div { padding: 7px 8px }
+  & .gold3 div .tag3 { padding: 1px 7px; margin: 4px 0 }
+  & .vtab th, & .vtab td { padding: 6px 8px }
+  & .msg { padding: 4px 6px; margin: 4px 0 }
+  & .raw { padding: 7px 8px }
+}
+@media (max-width:600px) {
+  :where(body:has(> .layout > #main)) {
+    & .board th, & .board td { padding: 6px }
+    & .vtab th, & .vtab td { padding: 5px 2px }
+  }
+}
+:where(body:has(> .layout > #main)) {
+  & .advb { padding: 3px 8px }
+  & .week { gap: 5px; margin: 8px 0 }
+  & .week div { padding: 6px 7px }
+  & .formula { padding: 7px 10px; margin: 7px 0 }
+  & .mode { gap: 4px; margin: 5px 0 }
+  & .ptrace td, & .ptrace th { padding: 6px 8px }
+  & .mem { padding: 5px 6px; margin: 5px 0 }
+  & .brief-line { padding: 6px 8px; margin: 5px 0 }
+  & .sim .inp2 { gap: 7px; margin: 5px 0 }
+  & .iv .q1 { margin: 0 0 4px }
+  & .walls { gap: 7px; margin: 8px 0 }
+  & .walls div { padding: 7px 8px }
+  & .evid td, & .evid th { padding: 5px 6px }
+  & .sbtns { gap: 4px; margin: 5px 0 6px }
+  & .scard { gap: 9px }
+  & .bidrow { gap: 5px; margin: 4px 0 }
+  & .dtree { gap: 4px; margin: 6px 0 }
+  & .dtree div { padding: 5px 7px }
+  & .qa details { margin: 5px 0 }
+  & .qa .ans { padding: 6px 10px 7px }
+  & .qa .ans p { margin: .3em 0 .42em }
+  & .stages { gap: 4px; margin: 6px 0 }
+  & .stages .stg { gap: 7px; padding: 5px 7px }
+  & .audit { padding: 6px 8px }
+  & .inp3 { gap: 7px 9px; margin: 6px 0 }
+  & .bigv { gap: 5px; margin: 6px 0 }
+  & .bigv div { padding: 5px 7px }
+  & .checks { padding: 0; margin: 5px 0 }
+  & .checks li { padding: 4px 7px; margin: 4px 0 }
+  & .btgrid th, & .btgrid td { padding: 5px 6px }
+  & .phase { gap: 4px; margin: 7px 0 }
+  & .phase div { padding: 5px 6px }
+  & .kchunks { gap: 4px; margin: 6px 0 }
+  & .kchunk { gap: 5px; padding: 4px 6px }
+  & .ev { gap: 4px; margin: 5px 0 }
+  & .meter { gap: 9px; margin: 5px 0 }
+  & .meter div { padding: 5px 7px }
+  & .grade { padding: 2px 8px }
+  & .claims { gap: 4px; margin: 6px 0 }
+  & .fusetbl td, & .fusetbl th { padding: 4px 6px !important }
+  & .sm3 { gap: 5px; margin: 6px 0 }
+  & .sm3 div { padding: 5px 6px }
+  & .chart { margin: 6px 0; padding: 6px 7px 4px }
+  & .chart .legend2 { gap: 9px; margin-bottom: 4px }
+  & .cbars { gap: 5px }
+  & .cbars .grp2 { gap: 2px }
+  & .cbars .col { gap: 2px }
+  & .cxl { gap: 5px; margin-top: 4px }
+  & .rowsx { gap: 4px; margin: 5px 0 }
+  & .rowsx div { gap: 5px }
+  & .rowsx .tl { gap: 4px }
+  & .ckl h5 { margin: 8px 0 4px }
+  & .lay3 { gap: 5px; margin: 6px 0 }
+  & .lay3 div { padding: 6px }
+}
+:where(body:has(> .layout > #main)) {
+  & .layout { max-width: 1340px }
+  & main { max-width: 1000px }
+  & .lede { max-width: 860px }
+  & ol.walk > li { padding: 7px 10px 7px 44px }
+  & ol.walk > li::before { left: 10px; top: 7px }
+}
+
+/* --- Inventory Agent on AWS --- */
+:where(body:has(> .hero > .hero-inner)) {
+  & .hero { padding: 1.92rem .75rem 2.16rem }
+  & .hero-inner { gap: 1.63rem }
+  & .hero h1 { margin: 0 0 .7rem }
+  & .hero .part { margin: 0 0 .36rem }
+  & .hero .byline { margin: .66rem 0 0 }
+  & .label { padding: .54rem .6rem .48rem }
+  & .label dl { margin: 0; gap: .35rem .52rem }
+  & .label dd { margin: 0 }
+  & .label .barcode { margin-top: .42rem }
+  & .label .sku { margin-top: .2rem }
+  & .layout { padding: 1.5rem .75rem 2.4rem; gap: 1.95rem }
+  & main > section { margin-bottom: 1.92rem }
+  & main > section + section { padding-top: .96rem }
+  & h2 { margin: 0 0 .7rem; padding-top: .35rem }
+  & h3 { margin: 1.54rem 0 .42rem }
+  & h4 { margin: 1.12rem 0 .3rem }
+  & main > section > h2 { padding-top: 0 }
+  & p { margin: 0 0 .7rem }
+  & ul, & ol { margin: 0 0 .6rem }
+  & li { margin: .25rem 0 }
+  & li > ul, & li > ol { margin: .25rem 0 0 }
+  & hr { margin: 1.4rem 0 }
+  & .code { margin: .3rem 0 .84rem }
+  & .code pre { margin: 0; padding: 1.26rem .66rem .6rem }
+  & .code-cap { margin: .72rem 0 .3rem }
+  & .note { margin: .84rem 0; padding: .54rem .66rem .3rem }
+  & .note > .nt { margin: 0 0 .35rem }
+  & .table-wrap { margin: .36rem 0 .84rem }
+  & th, & td { padding: .36rem .45rem }
+  & .parts { margin: .3rem 0 .84rem }
+  & .parts dt, & .parts dd { padding: .5rem .2rem; margin: 0 }
+  & .block { margin: 1.44rem 0 }
+  & .block h3 { margin-top: 0; gap: .52rem }
+  & .facts { gap: .2rem .65rem; margin: .2rem 0 .6rem }
+  & .facts dd { margin: 0 0 .35rem }
+  & .step { gap: .72rem; margin: 1.56rem 0 }
+  & .step h3 { margin-top: .35rem }
+  & .step-body > :last-child { margin-bottom: 0 }
+  & .phases { gap: .33rem; margin: .6rem 0 .96rem }
+  & .phase { padding: .42rem .45rem }
+  & figure.dia { margin: .84rem 0 1.08rem }
+  & figure.dia figcaption { margin-top: .35rem }
+  & .widget { padding: .66rem .72rem .6rem; margin: .84rem 0 1.08rem }
+  & .widget > .wt { margin: 0 0 .3rem }
+  & .grid-inputs { gap: .52rem .65rem; margin: .48rem 0 .6rem }
+  & .out { padding-top: .48rem }
+  & .out .verdict { margin: 0 0 .3rem }
+  & .agent-says { padding: .36rem .45rem; margin: .36rem 0 0 }
+  & .journey-text h4 { margin-top: .3rem }
+  & .quiz { margin: .72rem 0; padding: .6rem .66rem }
+  & .quiz .q { margin-bottom: .36rem }
+  & .quiz .opts { gap: .3rem }
+  & .quiz .explain { margin-top: .42rem }
+  & details.deep { margin: .6rem 0 .84rem }
+  & details.deep > div { padding: .54rem .6rem .2rem }
+  & .stop { gap: .65rem; padding: .66rem .72rem }
+  & .stop h3 { margin: .1rem 0 .3rem }
+  & .stop p { margin: 0 0 .3rem }
+  & footer.foot { padding: .72rem }
+}
+@media (max-width: 640px) {
+  :where(body:has(> .hero > .hero-inner)) {
+    & .facts dt, & .parts dt { padding-bottom: 0 }
+  }
+}
+@media print {
+  :where(body:has(> .hero > .hero-inner)) {
+    & .hero { padding: .9rem }
+  }
+}
+:where(body:has(> .hero > .hero-inner)) {
+  --measure: 54rem; --wide: 66rem;
+  & .topbar-inner, & .hero-inner, & .layout, & .pager { max-width: 84rem }
+  & .topbar-inner { padding: .55rem .75rem }
+  & .code pre { padding: 2.1rem .7rem .6rem }
+}
+
+/* --- Explainers (agent evals, memory and MCP, observability, bug fixing) --- */
+:where(body:has(> .layout > .toc > .brand)) {
+  & main { padding: 20px 26px 48px }
+}
+@media (max-width:1000px) {
+  :where(body:has(> .layout > .toc > .brand)) {
+    & main { padding: 13px 10px 36px }
+    & .mobile-toc { margin-bottom: 11px; padding: 6px 8px }
+  }
+}
+:where(body:has(> .layout > .toc > .brand)) {
+  & .hero { padding: 24px 24px 20px; margin-bottom: 16px }
+  & .hero h1 { margin: 7px 0 8px }
+  & .hero p { margin: 0 0 6px }
+  & .legend { gap: 5px; margin-top: 10px }
+  & .intro { padding: 13px 16px; margin-bottom: 18px }
+  & .intro h2 { margin: 0 0 7px }
+  & .roadmap { gap: 5px; margin-top: 5px }
+  & .roadmap .step { padding: 5px 7px }
+  & .part { margin: 28px 0 8px; gap: 9px }
+  & .part h2 { margin: 0 }
+  & section.slide { padding: 16px 18px 14px; margin: 11px 0 16px }
+  & .slide-head { gap: 8px; margin-bottom: 4px }
+  & .slide-head .num { padding: 3px 6px }
+  & .slide-head h3 { margin: 0 }
+  & .oneliner { margin: 2px 0 8px }
+  & section.slide h4 { margin: 0 0 4px }
+  & section.slide p { margin: 0 0 7px }
+  & section.slide ul, & section.slide ol { margin: 4px 0 6px }
+  & section.slide li { margin: 3px 0 }
+  & .box { padding: 8px 11px 5px; margin: 8px 0 }
+  & details.orig { margin: 4px 0 }
+  & .codebox { margin: 7px 0 4px }
+  & .codebar { gap: 7px; padding: 5px 7px }
+  & pre.hl { margin: 0; padding: 8px 10px }
+  & .outbox { margin: 0 0 7px; padding-top: 4px }
+  & .outbar { padding: 5px 8px 0 }
+  & .outbox pre { margin: 0; padding: 4px 8px 7px }
+  & table.t { margin: 6px 0 8px }
+  & table.t th, & table.t td { padding: 5px 6px }
+  & .threecol { gap: 9px }
+  & pre.tree { padding: 7px 8px; margin: 5px 0 7px }
+  & pre.mini { padding: 7px 8px; margin: 5px 0 7px }
+  & .vbars { margin: 6px 0 4px }
+  & .vbars .row { gap: 7px; margin: 4px 0 }
+  & .kgrid { gap: 8px }
+  & pre.tree, & pre.mini { padding: 7px 8px; margin: 5px 0 7px }
+  & details.orig { margin: 6px 0 }
+  & details.orig > .codebox { margin-top: 6px }
+  & figure.shot { margin: 7px 0 }
+  & figure.shot figcaption { padding: 4px 8px }
+  & .vtag { padding: 2px 7px }
+  & .vbars { margin: 7px 0 4px; padding: 7px 8px }
+  & .vbars h5 { margin: 0 0 4px }
+  & .vbars .legend2 { gap: 10px; margin: 2px 0 6px }
+  & .vbars .grp { margin: 5px 0 6px }
+  & .vbars .glabel { margin-bottom: 3px }
+  & .vbars .brow { gap: 5px; margin: 3px 0 }
+  & .vbars .note { margin-top: 4px }
+  & .diagram { padding: 10px; margin: 7px 0 }
+  & .flow { gap: 7px }
+  & .flow .b { padding: 5px 8px }
+  & .caption { margin-top: 5px }
+  & .twocol { gap: 9px }
+  & .card { padding: 7px 8px }
+  & .card h5 { margin: 0 0 4px }
+  & .grid-kv { gap: 3px }
+  & .grid-kv .row { gap: 3px }
+  & .bars .bar { gap: 7px; margin: 4px 0 }
+  & .widget { padding: 8px 10px; margin: 7px 0 }
+  & .widget h5 { margin: 0 0 7px }
+  & .widget .row { gap: 7px 10px; margin-bottom: 6px }
+  & .widget .res { padding: 6px 7px }
+  & .stream-out { padding: 6px 7px; margin-top: 5px }
+  & dl.gloss { gap: 4px 10px; margin: 0 }
+  & dl.gloss dd { margin: 0 }
+}
+@media (max-width:700px) {
+  :where(body:has(> .layout > .toc > .brand)) {
+    & dl.gloss dd { margin-bottom: 6px }
+  }
+}
+:where(body:has(> .layout > .toc > .brand)) {
+  & details.q { padding: 6px 8px; margin: 5px 0 }
+  & details.q p { margin: 6px 0 2px }
+  & footer { margin-top: 24px }
+}
+@media print {
+  :where(body:has(> .layout > .toc > .brand)) {
+    & main { padding: 0 }
+  }
+}
+:where(body:has(> .layout > .toc > .brand)) {
+  & .outbox.standalone { margin: 6px 0 8px }
+  & pre.mini { padding: 7px 8px; margin: 5px 0 6px }
+}
+:where(body:has(> .layout > .toc > .brand)) {
+  & .layout { max-width: 1340px }
+  & details.orig { margin: 4px 0 }
+}
+
+/* --- AI Evals in Practice, LLM system building blocks --- */
+:where(body:has(> #side)) {
+  & main { padding: 20px 4.5vw 54px }
+}
+@media (max-width:960px) {
+  :where(body:has(> #side)) {
+    & main { padding: 38px 10px 42px }
+  }
+}
+:where(body:has(> #side)) {
+  & h2.chapter { margin-top: 34px; padding: 16px 17px }
+  & h3.sec { margin: 38px 0 6px; padding-bottom: 5px }
+  & h4 { margin: 24px 0 6px }
+  & p { margin: .45em 0 }
+  & li { margin: .25em 0 }
+  & pre { padding: 10px 11px }
+  & .tbl { margin: 8px 0 }
+  & th { padding: 6px 7px }
+  & td { padding: 5px 7px }
+  & .hero { padding: 20px 20px 17px }
+  & .hero .kicker { padding: 4px 7px }
+  & .author { gap: 8px; margin: 8px 0 4px }
+  & .legend { gap: 7px; margin-top: 10px }
+  & .legend div { padding: 6px 7px }
+  & .learn { column-gap: 18px }
+  & .box { padding: 8px 11px; margin: 11px 0 }
+  & .fig { padding: 16px 10px 10px; margin: 13px 0 }
+  & .fig .ft { margin: -5px 0 8px 4px }
+  & .cap { margin-top: 8px }
+  & .node { padding: 6px 8px }
+  & .db { padding: 10px }
+  & .diamond { padding: 0 23px }
+  & .fh { gap: 4px }
+  & .cols { gap: 13px }
+  & .grp { padding: 14px 8px 8px; margin: 7px 4px }
+  & .grp>.gt { padding: 0 8px }
+  & .va { margin: 4px auto 6px }
+  & .ha { margin: 0 7px 0 4px }
+  & .lbl { padding: 2px 9px; margin: 3px }
+  & .grid2 { gap: 10px; margin: 8px 0 }
+  & .grid3 { gap: 10px; margin: 8px 0 }
+  & .grid4 { gap: 8px; margin: 8px 0 }
+  & .card { padding: 8px 10px }
+  & .card h5 { margin: 0 0 4px }
+  & .card ul, & .card ol { margin: .3em 0 }
+  & .card pre { margin: 5px 0 0 }
+  & .quote { padding: 5px 8px }
+  & .demo { padding: 11px 12px; margin: 12px 0 }
+  & .demo h5 { margin: 0 0 4px }
+  & .demo p.hint { margin: 4px 0 6px }
+  & .panel { padding: 7px 8px }
+  & .log { padding: 6px 7px; margin-top: 6px }
+  & .state { padding: 4px 8px; margin: 4px }
+  & .bar { margin: 3px 0 }
+  & .slot { padding: 4px 8px; margin: 2px }
+  & .seqctl { margin-top: 6px }
+  & .seqcap { padding: 6px 8px; margin-top: 5px }
+  & .formula { margin: 10px 0 }
+  & .frac { margin: 0 4px }
+  & .er { gap: 10px }
+  & .ent div { padding: 4px 6px; gap: 5px }
+  & .rel { padding: 5px }
+  & details { padding: 7px 10px; margin: 6px 0 }
+  & .phone { margin: auto; padding: 11px 8px }
+  & .footer { margin-top: 42px; padding-top: 13px }
+  & .steps>li { margin: 7px 0 }
+  & .kv { gap: 4px 9px }
+  & .kv dd { margin: 0 }
+}
+@media (max-width:1080px) {
+  :where(body:has(> #side)) {
+    & .fh:has(>.ha)>.ha, & .ladder .step>.ha { margin: 4px auto 6px }
+    & .hero { padding: 14px 11px }
+  }
+}
+:where(body:has(> #side)) {
+  & main { padding: 20px 2.4vw 54px }
+}
+@media (max-width:960px) {
+  :where(body:has(> #side)) {
+    & main { padding: 56px 10px 42px }
+  }
+}
+
+/* --- Codex for Backend Engineering --- */
+:where(body[data-key]) {
+  & .wrap { padding: 17px 10px 48px }
+  & .top { gap: 8px; margin-bottom: 11px }
+  & .hero { padding: 16px 16px 13px; margin-bottom: 13px }
+  & h1 { margin: 4px 0 7px }
+  & .lede { margin: 0 0 8px }
+  & .meta { gap: 5px }
+  & .ptext { margin-top: 4px }
+  & .box { padding: 11px 13px; margin-bottom: 11px }
+  & .box h2 { margin: 0 0 6px }
+  & .box ul, & .box ol { margin: 4px 0 0 }
+  & .box p { margin: 4px 0 }
+  & .settings { padding: 7px 10px; margin: 7px 0 }
+  & .settings-h { margin-bottom: 4px }
+  & .set-grid { gap: 4px 12px }
+  & .step { padding: 11px 13px 10px; margin-bottom: 10px }
+  & .sh { gap: 8px }
+  & .num { margin-top: 1px }
+  & .st h3 { margin: 2px 0 }
+  & .vt { padding: 1px 7px }
+  & .chk { gap: 4px; margin-top: 4px }
+  & .body { margin-top: 5px }
+  & .body p { margin: 6px 0 }
+  & .body ul, & .body ol { margin: 4px 0 }
+  & .cbtn { padding: 4px 8px }
+  & .call { padding: 6px 8px; margin: 6px 0 }
+  & .call p { margin: 4px 0 }
+  & .call ul { margin: 4px 0 }
+  & .idx .row { gap: 8px; padding: 7px 10px }
+  & .idx { padding: 0 }
+}
+@media (max-width:600px) {
+  :where(body[data-key]) {
+    & .hero { padding: 12px }
+    & .step { padding: 10px }
+  }
+}
+:where(body[data-key]) {
+  & .wrap { max-width: 1040px }
+}
+
+/* --- RAG labs --- */
+:where(body:has(> .top > .wrap)) {
+  & .wrap { padding: 0 13px 36px }
+  & header.top { padding: 23px 0 18px; margin-bottom: 17px }
+  & header.top h1 { margin: 6px 0 7px }
+  & .byline { margin-top: 10px }
+  & h2 { margin: 31px 0 8px; padding-top: 4px }
+  & h3 { margin: 21px 0 6px }
+  & h4 { margin: 14px 0 4px }
+  & p { margin: 7px 0 }
+  & .card { padding: 11px 13px; margin: 11px 0 }
+  & .file { padding: 2px 9px }
+  & .todo { padding: 7px 10px; margin: 7px 0 }
+  & .todo .num { padding: 1px 6px }
+  & details { margin: 5px 0 2px }
+  & details ul { margin: 4px 0 }
+  & .callout { padding: 7px 10px; margin: 10px 0 }
+  & table { margin: 7px 0 }
+  & th, & td { padding: 5px 6px }
+  & .code { margin: 7px 0 }
+  & .code .label { padding: 4px 7px }
+  & .code pre { margin: 0; padding: 7px 8px }
+  & .out { margin: 7px 0 }
+  & .out .label { padding: 4px 7px }
+  & .out pre { margin: 0; padding: 7px 8px }
+  & .flow { gap: 5px; margin: 10px 0 }
+  & .flow .box { padding: 6px 7px }
+  & .qa { padding: 8px 0 }
+  & .done { padding: 6px 8px; margin: 7px 0 }
+  & .grid2 { gap: 9px }
+  & footer { margin-top: 30px; padding-top: 10px }
+}
+:where(body:has(> .top > .wrap)) {
+  & .wrap { max-width: 1080px }
+  & header.top p.sub { max-width: 880px }
+}
+/* === TIGHT BOX SPACING END === */
