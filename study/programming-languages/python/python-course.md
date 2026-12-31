@@ -48111,10 +48111,11 @@ The finished package is built step by step in [topic 75](#75-case-study).
 
 First, on TechToday:
 
-1. [Programming Languages](../programming-languages.html): the catalog of language courses.
-2. [JavaScript](../javascript/javascript-course.html): the language of the browser.
-3. [Data Structures and Algorithms](../../dsa/dsa-my-course.html): choosing structures and solving problems.
-4. [Machine Learning](../../machine-learning/machine-learning-course.html): a field where Python is widely used.
+1. [Python Crash Course](python-crash-course.html): a fast 30-topic overview of the whole language with a complete cheat sheet.
+2. [Programming Languages](../programming-languages.html): the catalog of language courses.
+3. [JavaScript](../javascript/javascript-course.html): the language of the browser.
+4. [Data Structures and Algorithms](../../dsa/dsa-my-course.html): choosing structures and solving problems.
+5. [Machine Learning](../../machine-learning/machine-learning-course.html): a field where Python is widely used.
 
 Then the official sources this course was built from:
 

@@ -137,9 +137,9 @@ techtoday/
     ├── lld/                     ← lld-courses.html catalog + course (Basic + Advanced); also lists the Design Patterns My Course; listed under the System Design homepage tile
     ├── networking/              ← networking-courses.html catalog + crash course (30 topics) + course (Basic + Advanced, 94 topics incl. 1 case study)
     ├── os/                      ← os-courses.html catalog + crash course (28 topics) + course (Basic + Advanced, 86 topics incl. 1 case study)
-    ├── programming-languages/   ← programming-languages.html catalog (3 cards)
+    ├── programming-languages/   ← programming-languages.html catalog (4 cards)
     │   ├── javascript/          ← javascript-course.html (Basic + Advanced, 48 topics incl. 1 case study)
-    │   └── python/              ← python-course.html (Basic + Advanced, 79 topics incl. 1 case study) + my course
+    │   └── python/              ← crash course (30 topics) + python-course.html (Basic + Advanced, 79 topics incl. 1 case study) + my course
     ├── machine-learning/        ← machine-learning-courses.html catalog + course (Basic + Advanced, 63 topics incl. 1 case study)
     ├── mern-stack/              ← mern-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)
     ├── react-stack/             ← react-stack-courses.html catalog + course (Basic + Advanced, 56 topics incl. 1 case study)

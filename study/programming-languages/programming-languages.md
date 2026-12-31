@@ -1,7 +1,7 @@
 <!--
 Source: programming-languages.html
 Title: TechToday - Programming Languages
-Description: Explore comprehensive Python and JavaScript courses — a 79-topic Python 3.15 course with 295 worked questions, plus language syntax, object-oriented patterns, async runtimes, closures, and engine internals.
+Description: Explore comprehensive Python and JavaScript courses — a 30-topic Python Crash Course, a 79-topic Python 3.15 course with 295 worked questions, plus language syntax, object-oriented patterns, async runtimes, closures, and engine internals.
 Stylesheets: ../../style.css
 -->
 
@@ -10,6 +10,12 @@ Navigation: [TechToday](../../index.html) · [← Home](../../index.html)
 # Programming Languages
 
 Deep-dive language internals, runtime architectures, OOP patterns & asynchronous models
+
+### Python Crash Course
+
+The whole subject, quickly: 30 topics (15 Basic, 15 Advanced) with 29 worked questions, 29 animations, 29 diagrams and runnable Python code — from values and collections to asyncio, CPython, and security.
+
+[Start learning →](python/python-crash-course.html) · Updated on 31 Dec 2026
 
 ### Python Course
 
