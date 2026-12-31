@@ -4967,6 +4967,11 @@ pre.is-collapsible-code.is-code-collapsed > code[hidden="until-found"] {
     overflow-wrap: anywhere;
 }
 
+/* The crash course page shares this stylesheet and has its own line above the title */
+body.is-crash .study > h1:first-child::before {
+    content: "JavaScript crash course";
+}
+
 /* === TIGHT BOX SPACING START === */
 /* Less margin and padding around every box, so the content itself gets the room. */
 @media (min-width: 961px) {

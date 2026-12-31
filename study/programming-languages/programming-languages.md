@@ -1,7 +1,7 @@
 <!--
 Source: programming-languages.html
 Title: TechToday - Programming Languages
-Description: Explore comprehensive Python and JavaScript courses — a 30-topic Python Crash Course, a 79-topic Python 3.15 course with 295 worked questions, plus language syntax, object-oriented patterns, async runtimes, closures, and engine internals.
+Description: Explore comprehensive Python and JavaScript courses — 30-topic Python and JavaScript Crash Courses, a 79-topic Python 3.15 course, and a 52-topic ECMAScript 2026 JavaScript course covering closures, async runtimes, prototypes, and engine internals.
 Stylesheets: ../../style.css
 -->
 
@@ -28,6 +28,12 @@ The whole subject, quickly: 30 topics (15 Basic, 15 Advanced) with 29 worked que
 Fast-track Python essentials covering variables, types, loops, collections, comprehensions, functions, OOP, modules, logging, generators, decorators, regex, async/await, and parallel processing.
 
 [Start learning →](python/python-my-course.html) · Updated on 29 Dec 2026
+
+### JavaScript Crash Course
+
+The whole subject, quickly: 30 topics (14 Basic, 16 Advanced) with 29 worked questions, 29 animations, 29 diagrams and runnable JavaScript — from values and async to closures, the event loop, V8, and security.
+
+[Start learning →](javascript/javascript-crash-course.html) · Updated on 31 Dec 2026
 
 ### JavaScript Course
 

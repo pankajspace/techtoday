@@ -11106,17 +11106,18 @@ Build each one in the bookshop. Write the simple version first, then handle the 
 
 #### Where to Go Next
 
-1. [Programming Languages Catalog](../programming-languages.html): the other language courses on TechToday, such as Python.
-2. [React Stack course](../../react-stack/react-stack-course.html): build user interfaces with the JavaScript you learned here.
-3. [MERN Stack course](../../mern-stack/mern-stack-course.html): the same bookshop as a full application with Node.js, Express, MongoDB and React.
-4. [Web Security course](../../web-security/web-security-course.html): attacks on web pages and how to stop them.
-5. [ECMAScript Language Specification](https://tc39.es/ecma262/): the exact rules of the language. Best for settling what "really" happens in an edge case.
-6. [TC39 finished proposals](https://github.com/tc39/proposals/blob/main/finished-proposals.md): which feature belongs to which edition, and what comes next.
-7. [MDN JavaScript Reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference): every built-in object and method, with examples and browser support.
-8. [MDN JavaScript Guide](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide): longer chapters that explain a subject from start to end.
-9. [Node.js 26 API documentation](https://nodejs.org/docs/latest-v26.x/api/): every built-in module, its options, and the version that added each feature.
-10. [Node.js release schedule](https://github.com/nodejs/Release#release-schedule): which lines are supported, and until when.
-11. [WHATWG HTML Standard: event loops](https://html.spec.whatwg.org/multipage/webappapis.html#event-loops): the exact order of tasks, microtasks and rendering in browsers.
-12. [V8 blog](https://v8.dev/blog): how the engine of Chrome and Node.js works inside, and what is new in it.
-13. [The Modern JavaScript Tutorial (javascript.info)](https://javascript.info/): a well-known tutorial with exercises, good for a second explanation of a topic.
+1. [JavaScript Crash Course](javascript-crash-course.html): the fast 30-topic overview and single-page cheat sheet for quick revision.
+2. [Programming Languages Catalog](../programming-languages.html): the other language courses on TechToday, such as Python.
+3. [React Stack course](../../react-stack/react-stack-course.html): build user interfaces with the JavaScript you learned here.
+4. [MERN Stack course](../../mern-stack/mern-stack-course.html): the same bookshop as a full application with Node.js, Express, MongoDB and React.
+5. [Web Security course](../../web-security/web-security-course.html): attacks on web pages and how to stop them.
+6. [ECMAScript Language Specification](https://tc39.es/ecma262/): the exact rules of the language. Best for settling what "really" happens in an edge case.
+7. [TC39 finished proposals](https://github.com/tc39/proposals/blob/main/finished-proposals.md): which feature belongs to which edition, and what comes next.
+8. [MDN JavaScript Reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference): every built-in object and method, with examples and browser support.
+9. [MDN JavaScript Guide](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide): longer chapters that explain a subject from start to end.
+10. [Node.js 26 API documentation](https://nodejs.org/docs/latest-v26.x/api/): every built-in module, its options, and the version that added each feature.
+11. [Node.js release schedule](https://github.com/nodejs/Release#release-schedule): which lines are supported, and until when.
+12. [WHATWG HTML Standard: event loops](https://html.spec.whatwg.org/multipage/webappapis.html#event-loops): the exact order of tasks, microtasks and rendering in browsers.
+13. [V8 blog](https://v8.dev/blog): how the engine of Chrome and Node.js works inside, and what is new in it.
+14. [The Modern JavaScript Tutorial (javascript.info)](https://javascript.info/): a well-known tutorial with exercises, good for a second explanation of a topic.
 
