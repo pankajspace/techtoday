@@ -1662,7 +1662,7 @@
         </script>
         <article class="study">
             <h1 id="dsa-my-course">DSA My Course</h1>
-            <p class="page-updated">Updated on <time datetime="2026-12-28">28 Dec 2026</time></p>
+            <p class="page-updated">Updated on <time datetime="2027-01-01">1 Jan 2027</time></p>
             <p class="lede">The fast-track Scaler DSA curriculum: core theory, essential formulas, and high-frequency
                 problem patterns with Python and JavaScript solutions, test cases, and time and space complexity
                 analysis.</p>
@@ -34923,8 +34923,172 @@ Explanation: There are three ways to climb to the top.
                                 <div class="cs-diagram" data-cs-diagram="dm48-climb-stairs-tree"></div>
                                 <p>To find total paths to stair 4, we add:</p>
                                 <p>(Total paths from source to stair 3) + (Total paths from source to stair 2)</p>
-                                <h4 id="49-dp-1-one-dimensional-1-space-optimized-bottom-up" class="theory-subheading">1. Space-Optimized Bottom-Up | Dynamic Programming (Paths)<a class="headerlink"
-                                        href="#49-dp-1-one-dimensional-1-space-optimized-bottom-up"
+                                <h4 id="49-dp-1-one-dimensional-q2-1-top-down-memoization" class="theory-subheading">1.
+                                    Top-Down (Memoization)<a class="headerlink"
+                                        href="#49-dp-1-one-dimensional-q2-1-top-down-memoization"
+                                        title="Permanent link">#</a></h4>
+                                <p>Use recursion with a cache (<code>memo</code>) to store the number of ways to reach
+                                    each stair so overlapping subproblems like <code>ways(2)</code> and
+                                    <code>ways(3)</code> are computed only once.</p>
+                                <div class="code-tabs">
+                                    <div class="tab-pane" data-lang="python">
+                                        <pre><code data-lang="python">
+# Calculates the number of distinct ways to climb a staircase of n steps
+# using top-down recursion with memoization.
+#
+# Parameters:
+#   n (int): The number of stairs.
+# Returns:
+#   int: The number of distinct ways to climb to the top.
+def climb_stairs_memoized(n):
+    # Dictionary (cache) mapping stair index `num` -&gt; number of ways to reach `num`.
+    memo = {}
+
+    def solve(num):
+        # Base cases: 0 stairs = 1 way (stay at start), 1 stair = 1 way ([1]).
+        if num &lt;= 1:
+            return 1
+        # If already computed, return the cached value in O(1) time.
+        if num in memo:
+            return memo[num]
+
+        # Recurrence: arrive from (num - 1) via +1 step or from (num - 2) via +2 steps.
+        memo[num] = solve(num - 1) + solve(num - 2)
+        return memo[num]
+
+    return solve(n)
+
+
+# Test cases:
+print(climb_stairs_memoized(4))  # 5
+print(climb_stairs_memoized(5))  # 8
+
+# Time Complexity: O(n) - Each stair state in 2..n is computed once by solve(num) and cached in memo for O(1) lookup on repeat calls.
+# Space Complexity: O(n) - Stores up to n - 1 entries in the memo dictionary plus O(n) maximum recursion call-stack depth.
+</code></pre>
+                                    </div>
+                                    <div class="tab-pane" data-lang="javascript">
+                                        <pre><code data-lang="javascript">
+/**
+ * Calculates the number of distinct ways to climb a staircase of n steps
+ * using a top-down recursive approach with memoization.
+ *
+ * @param {number} n The number of stairs.
+ * @returns {number} The number of distinct ways to climb.
+ */
+function climbStairsMemoized(n) {
+  // Cache array of size n + 1 initialized to -1 ("not yet computed").
+  const memo = new Array(n + 1).fill(-1);
+
+  function solve(num) {
+    // Base cases: ways(0) = 1, ways(1) = 1.
+    if (num &lt;= 1) {
+      return 1;
+    }
+
+    // Return cached result if already solved.
+    if (memo[num] !== -1) {
+      return memo[num];
+    }
+
+    // Compute recursively, cache the result, and return it.
+    memo[num] = solve(num - 1) + solve(num - 2);
+    return memo[num];
+  }
+
+  return solve(n);
+}
+
+// Test cases:
+console.log(climbStairsMemoized(4)); // 5
+console.log(climbStairsMemoized(5)); // 8
+
+// Time Complexity: O(n) - Each stair state in 0..n is computed at most once, with repeat calls served from memo[num] in O(1) time.
+// Space Complexity: O(n) - Allocates the memo array of length n + 1 and uses up to O(n) frames on the recursion call stack.
+</code></pre>
+                                    </div>
+                                </div>
+                                <h4 id="49-dp-1-one-dimensional-q2-2-bottom-up-tabulation" class="theory-subheading">2.
+                                    Bottom-Up (Tabulation)<a class="headerlink"
+                                        href="#49-dp-1-one-dimensional-q2-2-bottom-up-tabulation"
+                                        title="Permanent link">#</a></h4>
+                                <p>Eliminate recursion by filling a 1D DP table <code>dp[0..n]</code> iteratively from
+                                    the base cases <code>dp[0] = 1</code> and <code>dp[1] = 1</code> up to stair
+                                    <code>n</code>.</p>
+                                <div class="code-tabs">
+                                    <div class="tab-pane" data-lang="python">
+                                        <pre><code data-lang="python">
+# Calculates the number of distinct ways to climb a staircase of n steps
+# using bottom-up iterative Dynamic Programming (tabulation).
+#
+# Parameters:
+#   n (int): The number of stairs.
+# Returns:
+#   int: The number of distinct ways to climb to the top.
+def climb_stairs_tabulation(n):
+    # Base cases: 0 or 1 stair has 1 way.
+    if n &lt;= 1:
+        return 1
+
+    # DP table where dp[i] holds the number of distinct ways to reach stair i.
+    dp = [0] * (n + 1)
+    dp[0] = 1
+    dp[1] = 1
+
+    # Fill the table bottom-up from stair 2 through stair n.
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+
+    return dp[n]
+
+
+# Test cases:
+print(climb_stairs_tabulation(4))  # 5
+print(climb_stairs_tabulation(5))  # 8
+
+# Time Complexity: O(n) - Single loop iterates i from 2 to n, filling each dp[i] entry in O(1) time.
+# Space Complexity: O(n) - Allocates a 1D dp list of length n + 1 to store counts for stairs 0..n.
+</code></pre>
+                                    </div>
+                                    <div class="tab-pane" data-lang="javascript">
+                                        <pre><code data-lang="javascript">
+/**
+ * Calculates the number of distinct ways to climb a staircase of n steps
+ * using a bottom-up iterative approach (tabulation).
+ *
+ * @param {number} n The number of stairs.
+ * @returns {number} The number of distinct ways to climb.
+ */
+function climbStairsTabulated(n) {
+  // Base cases: ways(0) = 1, ways(1) = 1.
+  if (n &lt;= 1) {
+    return 1;
+  }
+
+  // Create a DP table where dp[i] stores the number of ways to reach stair i.
+  const dp = new Array(n + 1).fill(0);
+  dp[0] = 1;
+  dp[1] = 1;
+
+  // Iteratively compute ways from stair 2 up to stair n.
+  for (let i = 2; i &lt;= n; i++) {
+    dp[i] = dp[i - 1] + dp[i - 2];
+  }
+
+  return dp[n];
+}
+
+// Test cases:
+console.log(climbStairsTabulated(4)); // 5
+console.log(climbStairsTabulated(5)); // 8
+
+// Time Complexity: O(n) - Single for loop iterates i from 2 to n, computing dp[i] with one O(1) addition per step.
+// Space Complexity: O(n) - Allocates the dp array of length n + 1 to store ways for stairs 0..n.
+</code></pre>
+                                    </div>
+                                </div>
+                                <h4 id="49-dp-1-one-dimensional-q2-3-space-optimized-bottom-up" class="theory-subheading">3. Space-Optimized Bottom-Up | Dynamic Programming (Paths)<a class="headerlink"
+                                        href="#49-dp-1-one-dimensional-q2-3-space-optimized-bottom-up"
                                         title="Permanent link">#</a></h4>
                                 <p>Since this problem is a variation of Fibonacci, the most efficient solution is the
                                     space-optimized one.</p>

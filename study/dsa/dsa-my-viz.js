@@ -28799,17 +28799,163 @@ window.DSA_VIZ_PLUGINS.push((api) => {
     VIZ["my-t49-q02"] = {
         title: "Count Distinct Ways to Climb n = 5 Stairs (1 or 2 Steps)",
         legend: [
-            ["lg-act", "current stair i"],
-            ["lg-cmp", "stairs i-1 (+1) & i-2 (+2)"],
-            ["lg-done", "solved ways count"],
+            ["lg-act", "current stair / computing state"],
+            ["lg-cmp", "memo hit / stairs i-1 (+1) & i-2 (+2)"],
+            ["lg-done", "cached / solved ways count"],
         ],
         options: [
-            { value: "opt", label: "Space-Optimized Bottom-Up O(N), O(1)" },
-            { value: "tab", label: "DP Table & Distinct Paths O(N), O(N)" },
+            { value: "memo", label: "1. Top-Down Memoization O(N), O(N)" },
+            { value: "tab", label: "2. Bottom-Up Tabulation O(N), O(N)" },
+            { value: "opt", label: "3. Space-Optimized Bottom-Up O(N), O(1)" },
         ],
         build(option) {
-            const mode = option || "opt";
+            const mode = option || "memo";
             const frames = [];
+
+            if (mode === "memo") {
+                const nodes = [
+                    { v: "w(5)", x: 300, y: 26, l: 1, r: 8 },
+                    { v: "w(4)", x: 205, y: 76, l: 2, r: 7 },
+                    { v: "w(3)", x: 135, y: 126, l: 3, r: 6 },
+                    { v: "w(2)", x: 85, y: 176, l: 4, r: 5 },
+                    { v: "w(1)", x: 48, y: 222, l: null, r: null },
+                    { v: "w(0)", x: 124, y: 222, l: null, r: null },
+                    { v: "w(1)", x: 195, y: 176, l: null, r: null },
+                    { v: "w(2)", x: 275, y: 126, l: null, r: null },
+                    { v: "w(3)", x: 395, y: 76, l: null, r: null },
+                ];
+                const memo = ["—", "—", "—", "—", "—", "—"];
+                const st = {};
+                const subs = {};
+                const edges = {};
+
+                const snapMemo = (mMarks, mTags, stackItems, note) => {
+                    frames.push({
+                        stage: stackHTML(
+                            treeSVG(nodes, {
+                                w: 520,
+                                h: 256,
+                                states: { ...st },
+                                subs: { ...subs },
+                                edgeStates: { ...edges },
+                                radius: 17,
+                            }),
+                            rowHTML("memo[0..5]", cellsHTML(clone(memo), mMarks, mTags)),
+                            panesHTML([{ title: "Call Stack & Cache Event", items: stackItems }])
+                        ),
+                        note,
+                    });
+                };
+
+                snapMemo(
+                    {},
+                    {},
+                    [{ text: "solve(5) started; memo = {}", cls: "is-act" }],
+                    `Naive recursion recomputes overlapping stair subproblems like <code>ways(3)</code> and <code>ways(2)</code> exponentially. Top-Down DP caches each solved <code>memo[num]</code> so duplicate branches stop immediately.`
+                );
+
+                st[0] = "n-act";
+                st[1] = "n-act";
+                st[2] = "n-act";
+                st[3] = "n-act";
+                edges["0-1"] = "e-act";
+                edges["1-2"] = "e-act";
+                edges["2-3"] = "e-act";
+                snapMemo(
+                    {},
+                    {},
+                    [{ text: "Stack: solve(5) → solve(4) → solve(3) → solve(2)", cls: "is-act" }],
+                    `Recurse down the left spine: <code>solve(5) → solve(4) → solve(3) → solve(2)</code> because none of <code>5, 4, 3, 2</code> are in <code>memo</code> yet.`
+                );
+
+                st[4] = "n-done";
+                st[5] = "n-done";
+                subs[4] = "base=1";
+                subs[5] = "base=1";
+                st[3] = "n-done";
+                subs[3] = "=2";
+                edges["3-4"] = "e-done";
+                edges["3-5"] = "e-done";
+                memo[0] = 1;
+                memo[1] = 1;
+                memo[2] = 2;
+                snapMemo(
+                    { 0: "is-done", 1: "is-done", 2: "is-active" },
+                    { 2: "cached!" },
+                    [
+                        { text: "Base cases: solve(1)=1, solve(0)=1", cls: "is-done" },
+                        { text: "memo[2] = 1 + 1 = 2", cls: "is-act" },
+                    ],
+                    `<code>solve(2)</code> hits base cases <code>solve(1) = 1</code> and <code>solve(0) = 1</code>, stores <code>memo[2] = 2</code>, and returns <code>2</code>.`
+                );
+
+                st[6] = "n-done";
+                subs[6] = "base=1";
+                st[2] = "n-done";
+                subs[2] = "=3";
+                edges["2-6"] = "e-done";
+                edges["1-2"] = "e-done";
+                memo[3] = 3;
+                snapMemo(
+                    { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-active" },
+                    { 3: "cached!" },
+                    [{ text: "memo[3] = solve(2) + solve(1) = 2 + 1 = 3", cls: "is-act" }],
+                    `Back in <code>solve(3)</code>: combine <code>2</code> with base case <code>solve(1) = 1</code> → cache <code>memo[3] = 3</code>.`
+                );
+
+                st[7] = "n-cmp";
+                subs[7] = "HIT=2";
+                edges["1-7"] = "e-act";
+                snapMemo(
+                    { 0: "is-done", 1: "is-done", 2: "is-cmp", 3: "is-done" },
+                    { 2: "memo hit!" },
+                    [
+                        { text: "solve(4) asks for solve(2) → 2 in memo!", cls: "is-cmp" },
+                        { text: "Instant O(1) lookup: memo[2] = 2 (subtree pruned)", cls: "is-done" },
+                    ],
+                    `<code>solve(4)</code> calls its right child <code>solve(2)</code>. Since <code>2 in memo</code>, it returns <code>memo[2] = 2</code> in <code>O(1)</code> without recursing to <code>w(1)</code> and <code>w(0)</code>!`
+                );
+
+                st[7] = "n-done";
+                st[1] = "n-done";
+                subs[1] = "=5";
+                edges["1-7"] = "e-done";
+                edges["0-1"] = "e-done";
+                memo[4] = 5;
+                snapMemo(
+                    { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-active" },
+                    { 4: "cached!" },
+                    [{ text: "memo[4] = 3 + 2 = 5", cls: "is-act" }],
+                    `<code>solve(4)</code> stores <code>memo[4] = 3 + 2 = 5</code> and returns <code>5</code> to <code>solve(5)</code>.`
+                );
+
+                st[8] = "n-cmp";
+                subs[8] = "HIT=3";
+                edges["0-8"] = "e-act";
+                snapMemo(
+                    { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-cmp", 4: "is-done" },
+                    { 3: "memo hit!" },
+                    [
+                        { text: "solve(5) asks for solve(3) → 3 in memo!", cls: "is-cmp" },
+                        { text: "Prunes entire right subtree!", cls: "is-done" },
+                    ],
+                    `<code>solve(5)</code> calls <code>solve(3)</code>: <code>3 in memo</code> hits immediately with <code>memo[3] = 3</code>, pruning the entire right subtree!`
+                );
+
+                st[8] = "n-done";
+                st[0] = "n-done";
+                subs[0] = "=8";
+                edges["0-8"] = "e-done";
+                memo[5] = 8;
+                snapMemo(
+                    { 0: "is-done", 1: "is-done", 2: "is-done", 3: "is-done", 4: "is-done", 5: "is-done" },
+                    { 5: "ans=8" },
+                    [{ text: "memo[5] = 5 + 3 = 8 → return 8", cls: "is-done" }],
+                    `<b>Conclusion.</b> <code>climb_stairs_memoized(5)</code> returns <code>8</code> distinct ways. Each stair state <code>0..N</code> is computed at most once, cutting time from <code>O(2^N)</code> to <code>O(N)</code> with <code>O(N)</code> space for <code>memo</code> and the call stack.`
+                );
+
+                return frames;
+            }
 
             const stairsSVG = (ways, curStep, showArcs) => {
                 const W = 520;
@@ -28854,152 +29000,153 @@ window.DSA_VIZ_PLUGINS.push((api) => {
                 return svgHTML(W, H, body);
             };
 
-            if (mode === "opt") {
-                const ways = [1, 1, 2, "?", "?", "?"];
-                let prev2 = 1;
-                let prev1 = 2;
+            if (mode === "tab") {
+                /* Bottom-Up Tabulation & Distinct Paths variant */
+                const pathSets = [
+                    ["start"],
+                    ["1"],
+                    ["1+1", "2"],
+                    ["1+1+1", "2+1", "1+2"],
+                    ["1+1+1+1", "2+1+1", "1+2+1", "1+1+2", "2+2"],
+                    [
+                        "1+1+1+1+1",
+                        "2+1+1+1",
+                        "1+2+1+1",
+                        "1+1+2+1",
+                        "2+2+1",
+                        "1+1+1+2",
+                        "2+1+2",
+                        "1+2+2",
+                    ],
+                ];
+                const dp = [1, 1, "?", "?", "?", "?"];
 
-                frames.push({
-                    stage: stackHTML(
-                        stairsSVG([1, 1, "?", "?", "?", "?"], 1, false),
-                        panesHTML([
-                            {
-                                title: "Recurrence & Base Cases",
-                                items: [
-                                    { text: "ways(i) = ways(i - 1) + ways(i - 2)", cls: "is-act" },
-                                    { text: "Stair 1 → 1 way ([1]); Stair 2 → 2 ways ([1+1, 2])", cls: "is-done" },
-                                ],
-                            },
-                        ])
-                    ),
-                    note: `To land on stair <code>i</code>, your last move was either <b>1 step</b> from <code>i - 1</code> or <b>2 steps</b> from <code>i - 2</code>. Thus <code>ways(i) = ways(i - 1) + ways(i - 2)</code> — a shifted Fibonacci sequence!`,
-                });
-
-                frames.push({
-                    stage: stackHTML(
-                        stairsSVG(clone(ways), 2, false),
-                        panesHTML([
-                            {
-                                title: "Initialize Rolling Scalars (for i = 3)",
-                                items: [
-                                    { text: "prev2 = ways(1) = 1", cls: "is-cmp" },
-                                    { text: "prev1 = ways(2) = 2", cls: "is-cmp" },
-                                ],
-                            },
-                        ])
-                    ),
-                    note: `For <code>n = 5 &gt; 2</code>, initialize <code>prev2 = 1</code> (stair 1) and <code>prev1 = 2</code> (stair 2) instead of allocating an <code>O(N)</code> array.`,
-                });
-
-                for (let step = 3; step <= 5; step += 1) {
-                    const curr = prev1 + prev2;
-                    ways[step] = curr;
+                const snapPaths = (step, showArcs, note) => {
+                    const m = {};
+                    dp.forEach((v, idx) => {
+                        if (idx === step) m[idx] = "is-active";
+                        else if (showArcs && (idx === step - 1 || idx === step - 2)) m[idx] = "is-cmp";
+                        else if (v !== "?") m[idx] = "is-done";
+                    });
+                    const shownStep = step >= 0 ? step : 5;
+                    const pList = pathSets[shownStep];
+                    const pMarks = {};
+                    pList.forEach((p, k) => {
+                        if (shownStep >= 2 && showArcs) {
+                            pMarks[k] = p.endsWith("+1") ? "is-act" : "is-cmp";
+                        } else {
+                            pMarks[k] = "is-done";
+                        }
+                    });
                     frames.push({
                         stage: stackHTML(
-                            stairsSVG(clone(ways), step, true),
-                            panesHTML([
-                                {
-                                    title: `Step i = ${step}`,
-                                    items: [
-                                        { text: `From stair ${step - 1} (+1 step): prev1 = ${prev1} ways`, cls: "is-cmp" },
-                                        { text: `From stair ${step - 2} (+2 steps): prev2 = ${prev2} ways`, cls: "is-cmp" },
-                                        { text: `curr = ${prev1} + ${prev2} = ${curr} ways`, cls: "is-act" },
-                                    ],
-                                },
-                            ])
+                            stairsSVG(clone(dp), step, showArcs),
+                            rowHTML("dp[0..5]", cellsHTML(clone(dp), m, step >= 0 ? { [step]: `i=${step}` } : { 5: "ans=8" })),
+                            rowHTML(`stair ${shownStep} paths`, chipsHTML(pList, pMarks))
                         ),
-                        note: `Stair <code>${step}</code>: sum paths ending with <code>+1</code> from stair <code>${step - 1}</code> (<code>${prev1}</code>) and paths ending with <code>+2</code> from stair <code>${step - 2}</code> (<code>${prev2}</code>) → <code>curr = ${curr}</code>, then roll <code>prev2 ← ${prev1}</code>, <code>prev1 ← ${curr}</code>.`,
+                        note,
                     });
-                    prev2 = prev1;
-                    prev1 = curr;
+                };
+
+                snapPaths(
+                    1,
+                    false,
+                    `Bottom-Up Tabulation eliminates recursion. Seed base cases <code>dp[0] = 1</code> (stay at start) and <code>dp[1] = 1</code> (single path <code>1</code>).`
+                );
+
+                for (let i = 2; i <= 5; i += 1) {
+                    dp[i] = dp[i - 1] + dp[i - 2];
+                    snapPaths(
+                        i,
+                        true,
+                        `Stair <code>${i}</code>: append <code>+1</code> to all <code>${dp[i - 1]}</code> paths of stair <code>${i - 1}</code> and <code>+2</code> to all <code>${dp[i - 2]}</code> paths of stair <code>${i - 2}</code> → <code>dp[${i}] = ${dp[i - 1]} + ${dp[i - 2]} = ${dp[i]}</code> disjoint paths.`
+                    );
                 }
 
-                frames.push({
-                    stage: stackHTML(
-                        stairsSVG(clone(ways), -1, false),
-                        panesHTML([
-                            {
-                                title: "Final Result",
-                                items: [
-                                    { text: `return prev1 = ${prev1} distinct ways`, cls: "is-done" },
-                                    { text: "Time: O(N), Space: O(1)", cls: "is-done" },
-                                ],
-                            },
-                        ])
-                    ),
-                    note: `<b>Conclusion.</b> There are <code>8</code> distinct ways to climb <code>5</code> stairs. Keeping only <code>prev2</code> and <code>prev1</code> solves the problem in single-pass <code>O(N)</code> time and <code>O(1)</code> space.`,
-                });
+                snapPaths(
+                    -1,
+                    false,
+                    `<b>Conclusion.</b> Tabulation computes <code>dp = [1, 1, 2, 3, 5, 8]</code>, giving <code>dp[5] = 8</code> distinct paths in <code>O(N)</code> time and <code>O(N)</code> table space (reducible to <code>O(1)</code>).`
+                );
 
                 return frames;
             }
 
-            /* Tabulation & Distinct Paths variant */
-            const pathSets = [
-                ["start"],
-                ["1"],
-                ["1+1", "2"],
-                ["1+1+1", "2+1", "1+2"],
-                ["1+1+1+1", "2+1+1", "1+2+1", "1+1+2", "2+2"],
-                [
-                    "1+1+1+1+1",
-                    "2+1+1+1",
-                    "1+2+1+1",
-                    "1+1+2+1",
-                    "2+2+1",
-                    "1+1+1+2",
-                    "2+1+2",
-                    "1+2+2",
-                ],
-            ];
-            const dp = [1, 1, "?", "?", "?", "?"];
+            /* Space-Optimized Bottom-Up variant */
+            const ways = [1, 1, 2, "?", "?", "?"];
+            let prev2 = 1;
+            let prev1 = 2;
 
-            const snapPaths = (step, showArcs, note) => {
-                const m = {};
-                dp.forEach((v, idx) => {
-                    if (idx === step) m[idx] = "is-active";
-                    else if (showArcs && (idx === step - 1 || idx === step - 2)) m[idx] = "is-cmp";
-                    else if (v !== "?") m[idx] = "is-done";
-                });
-                const shownStep = step >= 0 ? step : 5;
-                const pList = pathSets[shownStep];
-                const pMarks = {};
-                pList.forEach((p, k) => {
-                    if (shownStep >= 2 && showArcs) {
-                        pMarks[k] = p.endsWith("+1") ? "is-act" : "is-cmp";
-                    } else {
-                        pMarks[k] = "is-done";
-                    }
-                });
+            frames.push({
+                stage: stackHTML(
+                    stairsSVG([1, 1, "?", "?", "?", "?"], 1, false),
+                    panesHTML([
+                        {
+                            title: "Recurrence & Base Cases",
+                            items: [
+                                { text: "ways(i) = ways(i - 1) + ways(i - 2)", cls: "is-act" },
+                                { text: "Stair 1 → 1 way ([1]); Stair 2 → 2 ways ([1+1, 2])", cls: "is-done" },
+                            ],
+                        },
+                    ])
+                ),
+                note: `To land on stair <code>i</code>, your last move was either <b>1 step</b> from <code>i - 1</code> or <b>2 steps</b> from <code>i - 2</code>. Thus <code>ways(i) = ways(i - 1) + ways(i - 2)</code> — a shifted Fibonacci sequence!`,
+            });
+
+            frames.push({
+                stage: stackHTML(
+                    stairsSVG(clone(ways), 2, false),
+                    panesHTML([
+                        {
+                            title: "Initialize Rolling Scalars (for i = 3)",
+                            items: [
+                                { text: "prev2 = ways(1) = 1", cls: "is-cmp" },
+                                { text: "prev1 = ways(2) = 2", cls: "is-cmp" },
+                            ],
+                        },
+                    ])
+                ),
+                note: `For <code>n = 5 &gt; 2</code>, initialize <code>prev2 = 1</code> (stair 1) and <code>prev1 = 2</code> (stair 2) instead of allocating an <code>O(N)</code> array.`,
+            });
+
+            for (let step = 3; step <= 5; step += 1) {
+                const curr = prev1 + prev2;
+                ways[step] = curr;
                 frames.push({
                     stage: stackHTML(
-                        stairsSVG(clone(dp), step, showArcs),
-                        rowHTML("ways[0..5]", cellsHTML(clone(dp), m, step >= 0 ? { [step]: `i=${step}` } : { 5: "ans=8" })),
-                        rowHTML(`stair ${shownStep} paths`, chipsHTML(pList, pMarks))
+                        stairsSVG(clone(ways), step, true),
+                        panesHTML([
+                            {
+                                title: `Step i = ${step}`,
+                                items: [
+                                    { text: `From stair ${step - 1} (+1 step): prev1 = ${prev1} ways`, cls: "is-cmp" },
+                                    { text: `From stair ${step - 2} (+2 steps): prev2 = ${prev2} ways`, cls: "is-cmp" },
+                                    { text: `curr = ${prev1} + ${prev2} = ${curr} ways`, cls: "is-act" },
+                                ],
+                            },
+                        ])
                     ),
-                    note,
+                    note: `Stair <code>${step}</code>: sum paths ending with <code>+1</code> from stair <code>${step - 1}</code> (<code>${prev1}</code>) and paths ending with <code>+2</code> from stair <code>${step - 2}</code> (<code>${prev2}</code>) → <code>curr = ${curr}</code>, then roll <code>prev2 ← ${prev1}</code>, <code>prev1 ← ${curr}</code>.`,
                 });
-            };
-
-            snapPaths(
-                1,
-                false,
-                `Seed base cases <code>ways[0] = 1</code> (stay at start) and <code>ways[1] = 1</code> (single path <code>1</code>).`
-            );
-
-            for (let i = 2; i <= 5; i += 1) {
-                dp[i] = dp[i - 1] + dp[i - 2];
-                snapPaths(
-                    i,
-                    true,
-                    `Stair <code>${i}</code>: append <code>+1</code> to all <code>${dp[i - 1]}</code> paths of stair <code>${i - 1}</code> and <code>+2</code> to all <code>${dp[i - 2]}</code> paths of stair <code>${i - 2}</code> → <code>ways[${i}] = ${dp[i - 1]} + ${dp[i - 2]} = ${dp[i]}</code> disjoint paths.`
-                );
+                prev2 = prev1;
+                prev1 = curr;
             }
 
-            snapPaths(
-                -1,
-                false,
-                `<b>Conclusion.</b> Tabulation computes <code>ways = [1, 1, 2, 3, 5, 8]</code>, giving <code>ways[5] = 8</code> distinct paths in <code>O(N)</code> time and <code>O(N)</code> table space (reducible to <code>O(1)</code>).`
-            );
+            frames.push({
+                stage: stackHTML(
+                    stairsSVG(clone(ways), -1, false),
+                    panesHTML([
+                        {
+                            title: "Final Result",
+                            items: [
+                                { text: `return prev1 = ${prev1} distinct ways`, cls: "is-done" },
+                                { text: "Time: O(N), Space: O(1)", cls: "is-done" },
+                            ],
+                        },
+                    ])
+                ),
+                note: `<b>Conclusion.</b> There are <code>8</code> distinct ways to climb <code>5</code> stairs. Keeping only <code>prev2</code> and <code>prev1</code> solves the problem in single-pass <code>O(N)</code> time and <code>O(1)</code> space.`,
+            });
 
             return frames;
         },

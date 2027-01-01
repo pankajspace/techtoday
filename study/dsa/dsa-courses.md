@@ -33,7 +33,7 @@ All 75 questions of the 8-week Grind 75 study plan in order, from easy basics to
 
 Fast-track Scaler DSA curriculum covering 56 topics across 5 units: time complexity, arrays, strings, bit manipulation, recursion, hashing, sorting, searching, linked lists, stacks, trees, heaps, DP, and graphs.
 
-[Start learning →](dsa-my-course.html) · Updated on 28 Dec 2026
+[Start learning →](dsa-my-course.html) · Updated on 1 Jan 2027
 
 ### Blind 75 Course
 

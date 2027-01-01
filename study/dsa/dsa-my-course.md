@@ -17,7 +17,7 @@ Navigation: [TechToday](../../index.html) · [← DSA Courses](dsa-courses.html)
 
 # DSA My Course
 
-Updated on 28 Dec 2026
+Updated on 1 Jan 2027
 
 The fast-track Scaler DSA curriculum: core theory, essential formulas, and high-frequency problem patterns with Python and JavaScript solutions, test cases, and time and space complexity analysis.
 
@@ -30116,7 +30116,157 @@ The problem can be visualized as finding all paths from a source (stair 0) to a 
 To find total paths to stair 4, we add:
 (Total paths from source to stair 3) + (Total paths from source to stair 2)
 
-#### 1. Space-Optimized Bottom-Up
+#### 1. Top-Down (Memoization)
+
+Use recursion with a cache (`memo`) to store the number of ways to reach each stair so overlapping subproblems like `ways(2)` and `ways(3)` are computed only once.
+
+```python
+# Calculates the number of distinct ways to climb a staircase of n steps
+# using top-down recursion with memoization.
+#
+# Parameters:
+#   n (int): The number of stairs.
+# Returns:
+#   int: The number of distinct ways to climb to the top.
+def climb_stairs_memoized(n):
+    # Dictionary (cache) mapping stair index `num` -> number of ways to reach `num`.
+    memo = {}
+
+    def solve(num):
+        # Base cases: 0 stairs = 1 way (stay at start), 1 stair = 1 way ([1]).
+        if num <= 1:
+            return 1
+        # If already computed, return the cached value in O(1) time.
+        if num in memo:
+            return memo[num]
+
+        # Recurrence: arrive from (num - 1) via +1 step or from (num - 2) via +2 steps.
+        memo[num] = solve(num - 1) + solve(num - 2)
+        return memo[num]
+
+    return solve(n)
+
+
+# Test cases:
+print(climb_stairs_memoized(4))  # 5
+print(climb_stairs_memoized(5))  # 8
+
+# Time Complexity: O(n) - Each stair state in 2..n is computed once by solve(num) and cached in memo for O(1) lookup on repeat calls.
+# Space Complexity: O(n) - Stores up to n - 1 entries in the memo dictionary plus O(n) maximum recursion call-stack depth.
+```
+
+```javascript
+/**
+ * Calculates the number of distinct ways to climb a staircase of n steps
+ * using a top-down recursive approach with memoization.
+ *
+ * @param {number} n The number of stairs.
+ * @returns {number} The number of distinct ways to climb.
+ */
+function climbStairsMemoized(n) {
+  // Cache array of size n + 1 initialized to -1 ("not yet computed").
+  const memo = new Array(n + 1).fill(-1);
+
+  function solve(num) {
+    // Base cases: ways(0) = 1, ways(1) = 1.
+    if (num <= 1) {
+      return 1;
+    }
+
+    // Return cached result if already solved.
+    if (memo[num] !== -1) {
+      return memo[num];
+    }
+
+    // Compute recursively, cache the result, and return it.
+    memo[num] = solve(num - 1) + solve(num - 2);
+    return memo[num];
+  }
+
+  return solve(n);
+}
+
+// Test cases:
+console.log(climbStairsMemoized(4)); // 5
+console.log(climbStairsMemoized(5)); // 8
+
+// Time Complexity: O(n) - Each stair state in 0..n is computed at most once, with repeat calls served from memo[num] in O(1) time.
+// Space Complexity: O(n) - Allocates the memo array of length n + 1 and uses up to O(n) frames on the recursion call stack.
+```
+
+#### 2. Bottom-Up (Tabulation)
+
+Eliminate recursion by filling a 1D DP table `dp[0..n]` iteratively from the base cases `dp[0] = 1` and `dp[1] = 1` up to stair `n`.
+
+```python
+# Calculates the number of distinct ways to climb a staircase of n steps
+# using bottom-up iterative Dynamic Programming (tabulation).
+#
+# Parameters:
+#   n (int): The number of stairs.
+# Returns:
+#   int: The number of distinct ways to climb to the top.
+def climb_stairs_tabulation(n):
+    # Base cases: 0 or 1 stair has 1 way.
+    if n <= 1:
+        return 1
+
+    # DP table where dp[i] holds the number of distinct ways to reach stair i.
+    dp = [0] * (n + 1)
+    dp[0] = 1
+    dp[1] = 1
+
+    # Fill the table bottom-up from stair 2 through stair n.
+    for i in range(2, n + 1):
+        dp[i] = dp[i - 1] + dp[i - 2]
+
+    return dp[n]
+
+
+# Test cases:
+print(climb_stairs_tabulation(4))  # 5
+print(climb_stairs_tabulation(5))  # 8
+
+# Time Complexity: O(n) - Single loop iterates i from 2 to n, filling each dp[i] entry in O(1) time.
+# Space Complexity: O(n) - Allocates a 1D dp list of length n + 1 to store counts for stairs 0..n.
+```
+
+```javascript
+/**
+ * Calculates the number of distinct ways to climb a staircase of n steps
+ * using a bottom-up iterative approach (tabulation).
+ *
+ * @param {number} n The number of stairs.
+ * @returns {number} The number of distinct ways to climb.
+ */
+function climbStairsTabulated(n) {
+  // Base cases: ways(0) = 1, ways(1) = 1.
+  if (n <= 1) {
+    return 1;
+  }
+
+  // Create a DP table where dp[i] stores the number of ways to reach stair i.
+  const dp = new Array(n + 1).fill(0);
+  dp[0] = 1;
+  dp[1] = 1;
+
+  // Iteratively compute ways from stair 2 up to stair n.
+  for (let i = 2; i <= n; i++) {
+    dp[i] = dp[i - 1] + dp[i - 2];
+  }
+
+  return dp[n];
+}
+
+// Test cases:
+console.log(climbStairsTabulated(4)); // 5
+console.log(climbStairsTabulated(5)); // 8
+
+// Time Complexity: O(n) - Single for loop iterates i from 2 to n, computing dp[i] with one O(1) addition per step.
+// Space Complexity: O(n) - Allocates the dp array of length n + 1 to store ways for stairs 0..n.
+```
+
+#### 3. Space-Optimized Bottom-Up
 
 Since this problem is a variation of Fibonacci, the most efficient solution is the space-optimized one.
 
