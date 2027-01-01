@@ -30430,6 +30430,8 @@ If we subtract `j*j`, we are left with the subproblem of finding the minimum squ
 We do this for all possible `j` and take the minimum.
 `dp[n] = min(dp[n - j*j]) + 1` for all `j` such that `j*j <= n`.
 
+**Why is space-optimized `O(1)` DP not possible here?** Unlike Fibonacci or Climbing Stairs — where `dp[i]` only depends on a fixed constant window (`dp[i - 1]` and `dp[i - 2]`) — here `dp[i]` looks back at `dp[i - 1]`, `dp[i - 4]`, `dp[i - 9]`, …, all the way down to `dp[0]`. Because the lookback distance grows with `n` rather than staying constant, bottom-up DP must keep the `O(n)` table.
+
 #### Diagrams
 
 **Recursion Tree for `n=12`:**

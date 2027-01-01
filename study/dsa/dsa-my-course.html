@@ -35265,6 +35265,14 @@ Explanation: 13 = 9 + 4 (3^2 + 2^2)</div>
                                 <p><code>dp[n] = min(dp[n - j*j]) + 1</code> for all <code>j</code> such that
                                     <code>j*j &lt;= n</code>.
                                 </p>
+                                <p><strong>Why is space-optimized <code>O(1)</code> DP not possible here?</strong>
+                                    Unlike Fibonacci or Climbing Stairs — where <code>dp[i]</code> only depends on a
+                                    fixed constant window (<code>dp[i - 1]</code> and <code>dp[i - 2]</code>) — here
+                                    <code>dp[i]</code> looks back at <code>dp[i - 1]</code>, <code>dp[i - 4]</code>,
+                                    <code>dp[i - 9]</code>, …, all the way down to <code>dp[0]</code>. Because the
+                                    lookback distance grows with <code>n</code> rather than staying constant, bottom-up
+                                    DP must keep the <code>O(n)</code> table.
+                                </p>
                                 <h4 id="49-dp-1-one-dimensional-diagrams-3" class="theory-subheading">Diagrams<a
                                         class="headerlink" href="#49-dp-1-one-dimensional-diagrams-3"
                                         title="Permanent link">#</a></h4>
